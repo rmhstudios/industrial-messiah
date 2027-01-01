@@ -4473,6 +4473,53 @@ func test_tablets() -> void:
 	run(s, 1.1); s.request(1, "tablet_paste", [Pattern.to_text(one)]); ok(t.list[-1].n == 1 and t.list[-1].name == "Gift b" and told_(said, "toast")[-1][1][0] == "2 unknown pieces left out", "from a stranger: %s" % [t.heads()[-1]]); while t.list.size() < 40: t._add(one, "A")
 	run(s, 1.1); s.request(1, "tablet_paste", [Pattern.to_text(one)]); s.request(1, "carve", ["Sea", Rect2i(10, 10, 32, 32)]); ok(t.list.size() == 40 and told_(said, "toast")[-1][1][0] == "40 tablets are carved. Erase one first", "forty"); s.request(1, "tablet_erase", [5]); s.request(1, "tablet_erase", [5]); ok(t.list.size() == 39 and t._find([5]).is_empty(), "one erased")
 	run(s, 1.1); s.request(1, "tablet_paste", [Pattern.to_text(one)]); ok(t.list[-1].id == 41, "no number is used twice"); s.kill_player(s.players[1]); s.request(1, "tablet_erase", [6]); ok(t.list.size() == 40, "not by the fallen")
+## Your shelf: files of tablets in folders, on your own computer. It is read once, on a thread.
+func wipe_(at: String) -> void:
+	if not DirAccess.dir_exists_absolute(at): return
+	for d in DirAccess.get_directories_at(at): wipe_(at.path_join(d))
+	for f in DirAccess.get_files_at(at): DirAccess.remove_absolute(at.path_join(f))
+	DirAccess.remove_absolute(at)
+func put_(path: String, text: String) -> void: var f := FileAccess.open(path, FileAccess.WRITE); f.store_string(text); f.close()
+func names_(l: Shelf) -> Array: return l.all().map(func(e): return [e.folder, e.name])
+func test_shelf() -> void:
+	var was := Shelf.dir; Shelf.dir = "user://test_shelf/"; wipe_("user://test_shelf"); var l := Shelf.new(); l.look(); l.settle(); ok(l.all().is_empty() and l.folders().is_empty(), "nothing yet")
+	var t := {name = "Mill", size = Vector2i(3, 3), rows = [["wall", 0, 0, 0, "", ""], ["belt1", 1, 1, 2, "", ""]]}
+	ok(l.put(t) and l.put(t, "Iron") and names_(l) == [["Iron", "Mill"], ["", "Mill"]] and l.folders() == ["Iron"], "kept: %s %s" % [names_(l), l.trouble]); ok(l.has(t) and FileAccess.file_exists("user://test_shelf/Mill.txt") and FileAccess.file_exists("user://test_shelf/Iron/Mill.txt"), "as files")
+	ok(Pattern.from_text(FileAccess.get_file_as_string("user://test_shelf/Mill.txt"))[0] == t, "as the text one passes round"); var again := Shelf.new(); again.look(); again.settle(); ok(again.all().size() == 2 and Shelf.same(again.all()[0].tablet, t) and again.all()[0].folder == "Iron", "and read back: %s" % [names_(again)])
+	# names that no system takes, or that lead somewhere else
+	for q in [["CON", "_CON"], ["com1.old", "_com1.old"], ["a/b\\c:d*e?f\"g<h>i|j", "a b c d e f g h i j"], ["..", "Tablet"], ["../../x", "x"], ["dots...  ", "dots"], [".hidden", "hidden"], ["Fine", "Fine"]]: ok(Shelf.safe(q[0]) == q[1], "%s becomes %s" % [q[0], Shelf.safe(q[0])])
+	t.name = "mill"; ok(l.put(t) and l.find("user://test_shelf/mill 2.txt").name == "mill", "a clash, whatever the case: %s" % [DirAccess.get_files_at("user://test_shelf")]); t.name = "CON"; ok(l.put(t, "../..") and l.folders() == ["Iron", "Tablet"] and l.all().any(func(e): return e.name == "CON" and e.file.begins_with("user://test_shelf/Tablet/_CON")), "nothing leads outside: %s" % [l.all().map(func(e): return e.file)])
+	# what is no tablet stays as it is, and is not listed
+	var junk := {"user://test_shelf/notes.txt": "buy more plates", "user://test_shelf/huge.txt": "EDEN1." + "A".repeat(Data.TABLET.text * 3), "user://test_shelf/bytes.txt": char(1) + char(2), "user://test_shelf/Iron/torn.txt": "EDEN1.abc"}
+	for k in junk: put_(k, junk[k])
+	var n := l.all().size(); quiet_("reading what is none", func(): l.look(); l.settle()); ok(l.all().size() == n, "none of them listed: %d, %d" % [l.all().size(), n])
+	# a file that is dropped in shows up at the next look
+	put_("user://test_shelf/from a friend.txt", Pattern.to_text({name = "Gift", size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]})); l.look(); l.settle(); ok(l.all().any(func(e): return e.name == "Gift" and e.folder == ""), "dropped in: %s" % [names_(l)])
+	# rename, move, erase
+	var mill: Dictionary = l.find("user://test_shelf/Mill.txt"); ok(l.rename(mill.file, "Press") and FileAccess.file_exists("user://test_shelf/Press.txt") and not FileAccess.file_exists("user://test_shelf/Mill.txt") and l.find("user://test_shelf/Press.txt").tablet.name == "Press", "renamed: %s" % l.trouble)
+	ok(Pattern.from_text(FileAccess.get_file_as_string("user://test_shelf/Press.txt"))[0].name == "Press", "in the text too"); ok(l.rename("user://test_shelf/Press.txt", "PRESS") and l.find("user://test_shelf/PRESS.txt") and DirAccess.get_files_at("user://test_shelf").has("PRESS.txt") and not DirAccess.get_files_at("user://test_shelf").has("Press.txt"), "only the case: %s" % [DirAccess.get_files_at("user://test_shelf")])
+	ok(l.move("user://test_shelf/PRESS.txt", "iron") and FileAccess.file_exists("user://test_shelf/Iron/PRESS.txt"), "into a folder that is there, under any case: %s %s" % [l.trouble, l.folders()]); ok(l.erase("user://test_shelf/Iron/PRESS.txt") and l.erase("user://test_shelf/Iron/Mill.txt") and not "Iron" in l.folders() and FileAccess.file_exists("user://test_shelf/Iron/torn.txt"), "a folder with none goes, what is in it stays")
+	var tab: String = l.all().filter(func(e): return e.folder == "Tablet")[0].file; ok(l.move(tab, "") and not DirAccess.dir_exists_absolute("user://test_shelf/Tablet"), "an empty directory goes")
+	# somebody changes a file meanwhile
+	put_("user://test_shelf/from a friend.txt", "my shopping list"); ok(not l.erase("user://test_shelf/from a friend.txt") and FileAccess.get_file_as_string("user://test_shelf/from a friend.txt") == "my shopping list" and l.trouble != "", "not erased: %s" % l.trouble)
+	# a write that fails
+	Shelf.dir = "user://test_shelf/notes.txt/"; var bad := Shelf.new(); ok(not bad.put(t) and bad.trouble != "" and bad.all().is_empty(), "nowhere to write: %s" % bad.trouble); Shelf.dir = "user://test_shelf/"
+	# as many as there may be
+	while l.all().size() < Data.TABLET.shelf: l._list.append(l.all()[0])
+	ok(not l.put(t) and l.trouble == "your shelf is full", "full")
+	wipe_("user://test_shelf"); Shelf.dir = was
+## Who may erase one may rename it and carve it anew. The heads need not change for a new pattern, so it is said.
+func test_tablet_rename_redraw() -> void:
+	var q := crew_(["A", "B"]); var s: Sim = q[0]; var said: Array = q[1]; var t = s.parts.tablets; still(s, Vector2i(10, 10)); s.request(1, "carve", ["House", Rect2i(10, 10, 8, 8)]); var head: Array = t.heads(s.players[1])[0]; var body: PackedByteArray = t.list[0].body; said.clear()
+	s.request(2, "tablet_name", [1, "Mine"]); s.request(2, "tablet_redraw", [1, Rect2i(10, 10, 8, 8)]); ok(t.list[0].name == "House" and t.list[0].body == body and told_(said, "tablets").all(func(m): return m[2] == 2) and told_(said, "tablet_anew") == [["tablet_anew", [1], 2], ["tablet_anew", [1], 2]], "not a friend's, who is told how it is: %s" % [said]); said.clear()
+	s.request(1, "tablet_name", [1, "Home [b]"]); ok(t.list[0].name == "Home b" and Pattern.unpack(t._raw(t.list[0]))[0].name == "Home b" and Pattern.unpack(t._raw(t.list[0]))[0].rows == Pattern.unpack(body.decompress(Data.TABLET.raw, FileAccess.COMPRESSION_DEFLATE))[0].rows, "renamed, the pieces stay"); ok(told_(said, "tablets").size() == 2 and told_(said, "tablets")[0][1][0].slice(0, 3) == [1, "Home b", "A"], "all are told")
+	# laying goes on with the old pattern
+	said.clear(); var n0 := s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(-40, 10), 0]); s.tick(); var walls := s.fac.all.values().filter(func(b): return b.type == "wall").size(); var id: int = t.list[0].id
+	s.fac.add("wall", Vector2i(30, 30), 0); s.fac.add("wall", Vector2i(31, 30), 0); s.players[1].pos = s.terrain.at(Vector2(62, 62)); var size: Vector2i = t.list[0].size
+	s.request(1, "tablet_redraw", [1, Rect2i(30, 30, 8, 8)]); ok(t.list[0].id == id and t.list[0].name == "Home b" and t.list[0].by == "A" and t.list[0].n == 2 and t.list[0].size == size and t.list[0].whole, "another pattern, the same tablet: %s" % [t.heads(s.players[1])]); ok(told_(said, "tablet_anew") == [["tablet_anew", [1], 0]], "told, though size is the same"); run(s, 2.0); ok(told_(said, "tablet_laid")[-1][1][0] == head[5], "what was being laid is the old one: %s" % [told_(said, "tablet_laid")])
+	said.clear(); body = t.list[0].body; s.request(1, "tablet_redraw", [1, Rect2i(50, 50, 4, 4)]); ok(t.list[0].body == body and told_(said, "toast")[0][1][0] == "Nothing is wholly inside" and told_(said, "tablet_anew") == [["tablet_anew", [1], 1]], "an empty frame changes nothing, and they read it again")
+	said.clear(); s.request(1, "tablet_redraw", [1, Rect2i(400, 400, 4, 4)]); s.request(1, "tablet_redraw", [9, Rect2i(10, 10, 4, 4)]); s.request(1, "tablet_redraw", [1]); s.request(1, "tablet_name", [1, 7]); ok(t.list[0].body == body and t.list[0].name == "Home b", "too far, gone, nonsense")
+	s.kill_player(s.players[1]); said.clear(); s.request(1, "tablet_name", [1, "Late"]); ok(t.list[0].name == "Home b" and told_(said, "tablets").size() == 1, "nor by the fallen, who see it as it is")
 ## Who may do away with a tablet for good: whoever carved it, and whoever runs the world. Everybody reads who it was.
 func test_tablet_erase() -> void:
 	var A := "00000000000000aa"; var B := "00000000000000bb"; var C := "00000000000000cc"; var said := []; var now := [1.8e9]
@@ -5089,16 +5136,20 @@ func test_multitude_save() -> void:
 	t.parts.land.fix(0.39); run(t, 1.1); ok(n.shrines.size() == 3, "they stay until it is worse"); t.parts.land.fix(0.34); run(t, 1.1); ok(n.shrines.is_empty() and n.lead == 0 and t.pilgrims() > 14, "seen no more, though the machines feel them"); t.parts.land.fix(0.39); run(t, 1.1); ok(n.shrines.is_empty(), "and come back only when it is better")
 ## The movements of the crowd: every clip runs in a circle, nobody sinks into the ground, and they walk as far as their feet do.
 func test_crowd_clips() -> void:
-	var t0 := Time.get_ticks_usec(); var b := NativeFigures.bake(); print("  baked in %.1f ms" % ((Time.get_ticks_usec() - t0) * 0.001)); ok(b.size() == 48 * 288 * 8, "48 x 288 half floats"); var v := PackedFloat32Array(); var fine := true
+	var t0 := Time.get_ticks_usec(); var b := NativeFigures.bake(); print("  baked in %.1f ms" % ((Time.get_ticks_usec() - t0) * 0.001)); ok(b.size() == 48 * 408 * 8, "48 x 408 half floats"); var v := PackedFloat32Array(); var fine := true
 	for i in b.size() / 2: v.append(b.decode_half(i * 2)); fine = fine and is_finite(v[i])
 	ok(fine, "every number is one"); ok(NativeFigures.paces().distance_to(NativeFigures.reckoned()) < 0.06, "a clip goes %s, reckoned with %s" % [NativeFigures.paces(), NativeFigures.reckoned()])
 	var at := func(c: int, k: int, j: int) -> Transform3D: var o := ((c * 24 + k) * 48 + j * 3) * 4; return Transform3D(Vector3(v[o], v[o + 4], v[o + 8]), Vector3(v[o + 1], v[o + 5], v[o + 9]), Vector3(v[o + 2], v[o + 6], v[o + 10]), Vector3(v[o + 3], v[o + 7], v[o + 11]))
-	for c in 12:
+	var lasts := NativeFigures.lasts(); ok(lasts.size() == Data.GESTURES.names.size() and Data.GESTURES.time.size() == lasts.size(), "a length for every sign")
+	for i in 5: ok(is_equal_approx(lasts[i], Data.GESTURES.time[i]) and lasts[i] <= 2.0, "%s takes %.1f s, and the crowd has 24 drawings for it" % [Data.GESTURES.names[i], lasts[i]])
+	for c in 17:
 		var bad := ""; var low := INF; var most := 0.0
 		for j in 16:
 			var step := func(a: int, d: int) -> float: var x: Transform3D = at.call(c, a, j); var y: Transform3D = at.call(c, d, j); return maxf(x.basis.x.distance_to(y.basis.x), maxf(x.basis.y.distance_to(y.basis.y), x.basis.z.distance_to(y.basis.z)))
 			var top := 0.0; for k in 23: top = maxf(top, step.call(k, k + 1))
-			most = maxf(most, top); if step.call(23, 0) > 2.0 * top + 0.004: bad += " %d (%.3f, else %.3f)" % [j, step.call(23, 0), top]
+			most = maxf(most, top); var once := c >= 12   # a sign is made once: it starts and ends standing, as the first one starts
+			if once: var d: Transform3D = at.call(c, 23, j); var e: Transform3D = at.call(12, 0, j); var f: Transform3D = at.call(c, 0, j); if maxf(d.basis.x.distance_to(e.basis.x), d.basis.y.distance_to(e.basis.y)) > 0.35 or maxf(f.basis.x.distance_to(e.basis.x), f.basis.y.distance_to(e.basis.y)) > 0.35: bad += " %d (not at rest)" % j
+			if not once and step.call(23, 0) > 2.0 * top + 0.004: bad += " %d (%.3f, else %.3f)" % [j, step.call(23, 0), top]
 		for k in 24: for q in [[14, Vector3(-0.1, 0, -0.15)], [15, Vector3(0.1, 0, -0.15)], [14, Vector3(-0.1, 0, 0.09)], [15, Vector3(0.1, 0, 0.09)], [0, Vector3(0, 0.92, 0.15)], [2, Vector3(0, 1.7, 0.13)]]: low = minf(low, (at.call(c, k, q[0]) * q[1]).y)
 		ok(bad == "", "clip %d jumps at its end, joints%s" % [c, bad]); ok(low > (-0.25 if c == 7 else -0.08), "clip %d sinks %.2f m" % [c, low]);
 		if c in [1, 2, 8]:   # a foot on the ground stays where it is, while the body goes as far as the crowd is reckoned with

@@ -46,6 +46,7 @@ Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per
 | `Player` | Camera, movement and collision against the height map, the walls of rooms and the shapes of buildings. There is no physics engine. Vehicles are solved in `native/src/ride.rs`. To move one from outside, also call `ents.ride.take(pos, yaw, speed)`, or it drives back |
 | `Solid` | What of a building is in the way, see "Buildings are solid where their models are" |
 | `SkyEye` | The free camera, one for looking from above, carving and laying tablets. The body stays, the pointer is free. Whatever asks what is pointed at takes `Player.sky.ray()`, never the middle of the camera. A feature that wants the view from above calls `sky.show(true)`, see `Tablets._rise` |
+| `AreaFrame` | The frame around tiles that is drawn from above, for tablets and for taking down an area. `follow` says when it lies around something else |
 | `Cockpit` | The seat of every vehicle: interiors (`cab_*` models), needles, levers, gloves and the camera inside. All stand ready from the loading cover on. The hull leaves out a box (`surf_cut.gdshader`) for the cab |
 
 ### Buildings are solid where their models are
@@ -378,6 +379,16 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 - **Only one of the two worlds is drawn.** While the eye is below, land, plants and sky are off. The rock is 64 pieces, drawn anew when something in them was dug, and only as far as one can walk from an open shaft: neither the view from above nor the map gives a hall away that nobody has found.
 - **What may stand there** is `Data.CAVERN.may`. Machines there are no prey, make no noise that serpents hear and do nothing to the land.
 
+## The clouds
+
+`native/src/clouds.rs` makes the islands out of the seed, `scripts/client/features/clouds.gd` has what one sees and how one gets home. Nothing about them is saved.
+
+- **They lie beside the planet, like the caverns**, `Data.CLOUD.aside` tiles along x, which is the other way. `Data.above(x)` says whether a place is up there, `Data.skyward(p)` and `Data.loft(tile)` give what is straight above or below it. **Whoever asks "is this the garden?" asks `Data.apart(x)`**, which is true for both places. `Data.under_sun(p)` turns any place into the one of the garden that it belongs to.
+- **Every island can be walked or leapt to.** `clouds.rs` sets the gaps for a body that falls as slowly as `CLOUD.fall` says, and `test_gait_clouds` runs and leaps to every one of them. Whoever changes jumps, speed or gaps has to keep that test green.
+- **Over the edge is home.** A few metres below the islands the view turns white, and at `CLOUD.gone` the player's own machine sets the body high over the same place of the garden. Falling never hurts.
+- **Drifts of manna** are ore veins of `raw_spice` in `Terrain.ores`. Whoever goes over that list for the garden leaves out all that are `Data.apart`.
+- **Only one of the places is drawn**, as with the caverns, buildings included. Neither storm nor rain reaches up there.
+
 ## Golden tracks
 
 `native/src/rails.rs` owns tracks, blocks and chariots, on the host and on each client. The host decides (`tick`), clients follow (`follow`, `hear`, `run`). What is saved of a chariot is its way and how far along it stands.
@@ -486,6 +497,14 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 
 **Names.** The console says and completes the words on screen, through `Cvars.slug`, never those of the code.
 
+## The wiki in the game
+
+`Wiki` (`scripts/wiki.gd`) reads `docs/wiki` itself: `page` cuts a page into blocks, `search` looks through all of them, `about(kind, what)` says which page and heading tell of a thing. It knows no nodes. `WikiView` draws the blocks, in the window of the feature `wiki` and on the title screen. The heading that was asked for is made first and shown, what stands above it follows out of sight, a few milliseconds in each frame.
+
+Godot does not export Markdown. `addons/wiki` puts the pages and their pictures into every build, the pictures as WebP of at most 960 pixels under their old names, about 9 MB. `tools/ci/pck.py has` fails if they are missing.
+
+A page needs nothing to appear, only its row in `docs/wiki/README.md`. **A new building, window or creature** gets a row in the tables on top of `scripts/wiki.gd`, so that F4 finds its page. `tools/lint_wiki.py` fails for a building without one and for a place that is gone. Markdown that no page has used yet needs a case in `Wiki.parse`.
+
 ## Updates
 
 A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/core.gd` swaps, `native/src/install.rs` has the locks and the renaming. `main.update` is null in the editor, in tests, under Steam (`SteamAppId`) and where there is no build for the system. The menu shows its `state`. A server does it only with `--update x`.
@@ -516,7 +535,7 @@ A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/
 | `IndustrialMessiah-update/` beside the game (macOS: beside the `.app`) | `HASH.part`, `new/`, `old/`, `ready`, `trial.log`, and `lock`, held by the one game that loads. On the same disk, so that moving is instant. Gone after a swap |
 | `user://installs/HASH.txt` | Which tag was put in or failed, for each place a game runs from. `.lock` beside it is held by every running game, on Linux and a Mac the program itself too |
 
-**The number** of a build is made by CI: `tools/ci/version.sh` takes `Data.VERSION` if it is higher than all that is published, and then the merge is a release. Else it takes the newest published number, and the build is only the pre-release *Latest build from main*. `tools/ci/stamp.sh` writes it into the files before the export. The repository is not changed by that. A build from `main` and the version published before it have the same number and yet are different builds: they do not get into each other's games. `main` builds and tests nothing: `.github/workflows/publish.yml` looks for the run of `build.yml` that passed with exactly the files of this commit (`tools/ci/built.sh`), a pull request's or the merge queue's, and publishes what that one packed (`tools/ci/pack.sh`). It puts the tag there, too. A tag pushed by hand publishes nothing, and while a number has its tag on another commit, only the pre-release is made. Releases are immutable on GitHub: files that are out can never be replaced, and a tag that was taken away can never be used again. So each pre-release has a tag of its own, `main-` and the commit, and once it is out the one before is deleted. `tests/number.sh` tries all of it.
+**The number** of a build is made by CI: `tools/ci/version.sh` takes `Data.VERSION` if it is higher than all that is published, and then the merge is a release. Else it takes the newest published number, and the build is only the pre-release *Latest build from main*. `tools/ci/stamp.sh` writes it into the files before the export, also into `project.godot`, which has none in the repository, and puts the files in `scripts/news/` into `scripts/news.gd`, sorted by the versions whose tags already hold them (`tools/ci/news.py`). The repository is not changed by that. A build from `main` and the version published before it have the same number and yet are different builds: they do not get into each other's games. `main` builds and tests nothing: `.github/workflows/publish.yml` looks for the run of `build.yml` that passed with exactly the files of this commit (`tools/ci/built.sh`), a pull request's or the merge queue's, and publishes what that one packed (`tools/ci/pack.sh`). It puts the tag there, too. A tag pushed by hand publishes nothing, and while a number has its tag on another commit, only the pre-release is made. Releases are immutable on GitHub: files that are out can never be replaced, and a tag that was taken away can never be used again. So each pre-release has a tag of its own, `main-` and the commit, and once it is out the one before is deleted. `tests/number.sh` tries all of it.
 
 **The files of a release**, packed by `tools/ci/pack.sh`, published by `tools/ci/release.sh`: people take `IndustrialMessiah-1.2.3.exe`, `.dmg` or `.tar.gz`. The game takes `IndustrialMessiah-v1.2.3-windows.exe`, `windows.zip`, `macos.zip` or `linux.tar.gz`, shown on the page as *for updates*. Games out there look for exactly these four, so they stay: without them nobody gets the next version. The disk image is made on Linux (`tools/ci/dmg.sh`), because GitHub often has no Mac to give and drops the job after a quarter of an hour. A real Mac opens one and starts the game from it only when that script changes (`disk` in `.github/workflows/build.yml`). Pictures of the menu: `--menushot home --update coming`, `ready` or `byhand`. `tests/update.sh BUILD` plays all of it with an exported build and a stand-in for GitHub (`tests/update.py`), which `MESSIAH_UPDATE_FEED` points the game to.
 

@@ -18,13 +18,27 @@ chmod +x "$T/bin/gh"; export T PATH=$T/bin:$PATH GITHUB_REPOSITORY=o/r GITHUB_RE
 is() { if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1: $2, not $3"; R=1; fi; }
 source_() { sed -i.b -E "s/^const VERSION := \"[^\"]*\"/const VERSION := \"$1\"/" scripts/data.gd; }
 number() { tools/ci/version.sh | tr '\n' ' '; }
-printf 'v0.5.4\nv0.5.9\nv0.5.10\n' > "$T/published"; printf 'class_name News\nconst ALL := [\n\t["next", [\n\t\t["Bread", ""],\n\t]],\n\t["0.5.5", [\n\t\t["Old", ""],\n\t]],\n]\n' > scripts/news.gd
+printf 'v0.5.4\nv0.5.9\nv0.5.10\n' > "$T/published"; printf 'class_name News\nconst ALL := [\n\t["0.5.5", [\n\t\t["Old", ""],\n\t]],\n]\n' > scripts/news.gd
 source_ 0.5.5;  is "behind what is published, counted as numbers" "$(number)" "version=0.5.10 last=0.5.10 news=latest "
 source_ 0.5.10; is "a number that is out already" "$(number)" "version=0.5.10 last=0.5.10 news=latest "
 source_ 0.5.11; is "one that somebody raised" "$(number)" "version=0.5.11 last=0.5.10 news=0.5.11 "
 : > "$T/published"; is "the very first" "$(number)" "version=0.5.11 last= news=0.5.11 "
 source_ x; tools/ci/version.sh > /dev/null 2>&1; is "no number at all" $? 1; source_ 0.5.5
-tools/ci/stamp.sh 0.5.11 latest > /dev/null; is "stamped" "$(grep -hE '^const VERSION|^config/version|^	\["[0-9nl]' scripts/data.gd project.godot scripts/news.gd | tr '\n' ' ')" 'const VERSION := "0.5.11" config/version="0.5.11" 	["latest", [ 	["0.5.5", [ '
+# The news: a repository whose tags hold more and more files in scripts/news/, and a shallow copy of it as in CI
+G=(git -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c tag.gpgsign=false -C "$T/repo"); git init -q "$T/repo"; "${G[@]}" config uploadpack.allowFilter true; mkdir -p "$T/repo/scripts" "$T/repo/scripts/news"; cp -r tools "$T/repo/"; cp project.godot "$T/repo/"; cp scripts/data.gd scripts/news.gd "$T/repo/scripts/"
+save() { local i; rm -f "$T"/repo/scripts/news/*; touch "$T/repo/scripts/news/.gdignore"; for i in "${@:2}"; do printf '%s\nIt says "%s" \\ and\nmore.\n' "$i" "$i" > "$T/repo/scripts/news/$(tr A-Z a-z <<< "$i").txt"; done; "${G[@]}" add -A; "${G[@]}" commit -q --allow-empty -m "$1"; [ "$1" = main ] || "${G[@]}" tag "$1"; }
+save v0.5.4 Never; save v0.5.6 Bread; save v0.5.7 Bread; save v0.5.10 Bread Wine Gone; save main Late Bread Wine Honey
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=protocol.file.allow GIT_CONFIG_VALUE_0=always   # git asks a folder for single files only if told to
+sorted() { rm -rf "$T/copy"; git clone -q --depth 1 "file://$T/repo" "$T/copy"; "$T/copy/tools/ci/stamp.sh" "$@" > /dev/null && grep -oE '^	+\["[^"]+"' "$T/copy/scripts/news.gd" | tr -d '\t["' | tr '\n' ' '; }
+is "news under the version they came with, late ones under the next" "$(sorted 0.5.11 0.5.11)" "0.5.11 Honey Late 0.5.10 Wine 0.5.6 Bread 0.5.5 Old "
+is "stamped" "$(cd "$T/copy"; grep -hoE '^const VERSION := "[^"]*"|^config/version.*' scripts/data.gd project.godot | tr '\n' ' ')" 'const VERSION := "0.5.11" config/version="0.5.11" '
+is "or the latest" "$(sorted 0.5.10 latest)" "latest Honey Late 0.5.10 Wine 0.5.6 Bread 0.5.5 Old "
+is "word for word" "$(grep 'Honey' "$T/copy/scripts/news.gd")" '		["Honey", "It says \"Honey\" \\ and more."],'
+save main Bread Wine; is "a version without news has no row" "$(sorted 0.5.11 0.5.11)" "0.5.10 Wine 0.5.6 Bread 0.5.5 Old "
+save main; is "nor has an empty one" "$(sorted 0.5.11 0.5.11)" "0.5.5 Old "
+sed -i.b 's/^const ALL := \[$/&~	["next", [~		["Map", "Of \\"old\\"."],~	]],/' "$T/repo/scripts/news.gd"; tr '~' '\n' < "$T/repo/scripts/news.gd" > "$T/n"; cp "$T/n" "$T/repo/scripts/news.gd"; rm "$T/repo/scripts/news.gd.b"; save v0.5.12 Bread; save main Bread Honey
+is "the row next is sorted as well" "$(sorted 0.5.13 0.5.13)" "0.5.13 Honey 0.5.12 Map 0.5.6 Bread 0.5.5 Old "
+check() { (cd "$T/repo" && python3 -I tools/ci/news.py check > /dev/null 2>&1); echo $?; }; save main Bread; is "a good file" "$(check)" 0; echo > "$T/repo/scripts/news/wine.txt"; is "one without a name" "$(check)" 1; rm "$T/repo/scripts/news/wine.txt"; echo Wine > "$T/repo/scripts/news/Red wine.txt"; is "one that is called oddly" "$(check)" 1
 tools/ci/stamp.sh 0.5.11 "" > /dev/null 2>&1; is "not without both" $? 1
 
 # The disk image: what goes in comes out again, read the way a Mac does. Empty stretches, dense ones and an end that is not a whole piece

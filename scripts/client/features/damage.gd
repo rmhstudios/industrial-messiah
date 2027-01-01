@@ -160,7 +160,7 @@ func _count_broken() -> int:
 	return n
 ## Its row stands in the head of the map, beside "Charters": the legend beside the map is full to the bottom.
 func map_side(v: VBoxContainer) -> void:
-	var head: HBoxContainer = v.get_parent().get_parent().get_child(0); var r := UI.h(8); head.add_child(r); head.move_child(r, head.get_child_count() - 3)
+	var head: HBoxContainer = UI.band(v.get_parent().get_parent()); var r := UI.h(8); head.add_child(r); head.move_child(r, head.get_child_count() - 3)
 	var sign := Control.new(); sign.custom_minimum_size = Vector2(12, 12); sign.size_flags_vertical = Control.SIZE_SHRINK_CENTER; sign.draw.connect(func(): sign.draw_set_transform(sign.size * 0.5); _cross(sign, 4.0)); r.add_child(sign)
 	var b := UI.button("", func(): w.hud.open("damage")); b.set_meta("what", "damage"); r.add_child(b)
 	var f := func(): var n := _count_broken(); r.visible = n > 0; b.text = "Damage %d" % n

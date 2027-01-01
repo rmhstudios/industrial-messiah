@@ -81,6 +81,7 @@ static func prepare(o: Dictionary) -> void:
 	if n in ["flows", "ui"]: Stage.flows(s, Vector2i((_flat(s) / Data.TILE).floor()))
 	if n == "readout": Stage.readout(s, Vector2i((_flat(s) / Data.TILE).floor()))
 	if n == "rest": Stage.base(s)
+	if n == "fishing": s.techs.merge(Data.TECHS); Stage.crew(s, 2)
 	if n == "farm": s.techs.merge(Data.TECHS); Stage.crew(s, 3); Stage.farm(s, _meadow(s))
 	if n == "dye": s.fac.add("windtrap", LILY, 0)
 	if n == "baskets": for q in [["shack", Vector2i(-8, 34)], ["silo", Vector2i(-14, 36)]]: Stage.put(s, q[0], q[1])
@@ -118,6 +119,7 @@ func start() -> void:
 	if a.shot in ["grove", "river"]: _grove(); return
 	if a.shot == "glide": _glide(); return
 	if a.shot == "farm": _farm(); return
+	if a.shot == "fishing": _fishing(); return
 	if a.shot == "bow": _bow(); return
 	if a.shot == "depths": _depths(); return
 	if a.shot == "friends": _ringside(); return
@@ -141,6 +143,7 @@ func start() -> void:
 	if a.shot == "tower": _tower(); return
 	if a.shot == "smite": _smite(); return
 	if a.shot == "caverns": _caverns(); return
+	if a.shot == "clouds": _clouds_shot(); return
 	if String(a.shot).begins_with("along"): _along(); return
 	if a.shot in BIRDS: _birds(); return
 	if a.shot in VILLAGE: _village(); return
@@ -1216,6 +1219,39 @@ func _caverns() -> void:
 	if only.is_empty() or "over" in only: w.hud.visible = true; p.overview = true; await rest.call(2.5); await snap.call("over")
 	set_script_done()
 
+## `--shot clouds`: the islands Jacob's ladder leads to. `--only far,eyes,edge,neck,drift,map,evening,night` takes just those.
+func _clouds_shot() -> void:
+	var p := w.player; cam = p.cam; var only := String(a.get("only", "")).split(",", false); var out := String(a.out).trim_suffix(".png"); var D := Data.CLOUD
+	var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_%s.png" % n); print("SHOT clouds ", n)
+	var clock := func(c: float) -> void: Net.sim.clock = c; w.st.clock = c; w.sky.clock = c; w.sky._last = -1.0
+	var rest := func(sec: float) -> void: var e := t + sec; while t < e: RenderingServer.render_loop_enabled = t > e - 0.25; await get_tree().process_frame
+	var m := Vector2(D.aside * Data.TILE, 0); const MID := 31.0   # the largest island lies about the middle of the square
+	var drifts := []; for o in w.terrain.ores: if Data.above(o.pos.x): drifts.append(o.pos)
+	drifts.sort_custom(func(x, y): return x.distance_to(m) < y.distance_to(m))
+	var far: Vector2 = drifts[-1]; var drift: Vector2 = drifts[0]
+	var at := func(v: Vector2, up := 0.0) -> Vector3: return Vector3(v.x, D.floor + up, v.y)
+	var stand := func(v: Vector2) -> void: p.hop(w.terrain.at(v))
+	var look := func(eye: Vector3, to: Vector3, fov := 65.0) -> void: p.camera_owned = false; p.first_person = false; p._in = 0.0; cam.fov = fov; cam.look_at_from_position(eye, to)
+	p.control = false; p.puppet = true; w.hud.visible = false
+	var want := func(n: String) -> bool: return only.is_empty() or n in only
+	var far_shot := func() -> void:
+		var d := (m - far).normalized(); var v := far - d * 3.0; stand.call(v + d * 3.0); p.body_yaw = atan2(-d.x, -d.y)
+		look.call(at.call(v - d * 4.0, 5.0), at.call(m, -6.0))
+	clock.call(float(a.get("clock", "0.45")))
+	if want.call("far"): far_shot.call(); await rest.call(2.0); await snap.call("far")
+	if want.call("edge"):
+		var d := (far - m).normalized(); var v := m + d * (MID - 5.0); stand.call(v); look.call(at.call(v - d * 1.0, 4.5), at.call(v + d * 14.0, -12.0)); await rest.call(1.5); await snap.call("edge")
+	if want.call("neck"):
+		var d := ((drifts[1] as Vector2) - m).normalized(); var v := m + d * (MID - 3.0); stand.call(v); look.call(at.call(v - d * 7.0 + d.orthogonal() * 5.0, 5.0), at.call(v + d * 12.0, -5.0)); await rest.call(1.5); await snap.call("neck")
+	if want.call("drift"):
+		stand.call(drift + Vector2(1.5, 1.0)); p.body_yaw = 0.8; look.call(at.call(drift + Vector2(4.5, 6.0), 3.0), at.call(drift, -0.2), 60.0); await rest.call(1.5); await snap.call("drift")
+	if want.call("eyes"):
+		stand.call(m + Vector2(0, 8)); var d := (far - m).normalized(); p.yaw = atan2(-d.x, -d.y); p.pitch = -0.08; p.puppet = false; p.camera_owned = true; p.first_person = true; p._in = 1.0; w.hud.visible = true; await rest.call(2.5); await snap.call("eyes"); w.hud.visible = false; p.puppet = true
+	if want.call("map"): stand.call(m); w.hud.visible = true; w.hud.open("map"); await rest.call(0.6); await snap.call("map"); w.hud.close(); w.hud.visible = false
+	for q in [["evening", 0.725], ["night", 0.93]]:
+		if want.call(q[0]): clock.call(q[1]); far_shot.call(); await rest.call(2.0); await snap.call(q[0])
+	set_script_done()
+
 func _smite() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; w.hud.visible = false; var c := _flat(s); var only := String(a.get("only", "")).split(",", false); var out := String(a.out).trim_suffix(".png")
 	var b := s.join(2, "Benjamin"); b.guise = Look.any(8); Settings.profile.look = Look.to_text(Look.any(3)); w.looks[2] = b.guise; w.ents.dress(w.my_id); p.control = true; var air := [Vector3.ZERO, false]
@@ -1491,6 +1527,29 @@ func _farm() -> void:
 		else: cam.fov = views[n][2]; var e: Vector3 = o + views[n][0]; e.y = maxf(e.y, w.terrain.height(e.x, e.z) + 1.4); cam.look_at_from_position(e, o + views[n][1])
 		put.call(); mow.call(); await _friends(1.2); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out if n == "all" else out + "_%s.png" % n); print("SHOT farm ", n, "  ", p.target.get("text", ""))
 	get_tree().quit()
+## `--shot fishing`: friends at a bank, one with a line out, one throwing a net, `eyes`: the same bank as you see it, `under`: from below. --only bank,eyes,under
+func _fishing() -> void:
+	var p := w.player; var s := Net.sim; cam = p.cam; w.hud.visible = false; p.control = false; p.camera_owned = false; p.first_person = false; p._in = 0.0; var f: Feature = w.feature("fish"); var out := String(a.out).trim_suffix(".png"); s.techs.fishing = true; s.parts.land.fix(1.0); w.feature("land").nat.fill(s.parts.land.nat.bytes())
+	var best := 0; var most := -INF; for i in f.nat.len(): var q: Vector2 = f.nat.at(i); var v: float = -absf(f.nat.lies(i).y - 5.5) - q.length() * 0.004; if v > most and q.length() > 90.0: most = v; best = i
+	var c: Vector2 = f.nat.at(best); var g: float = w.terrain.level; var way := Vector2.ZERO; var near := INF   # to the nearest bank
+	for k in 48:
+		var d := Vector2.from_angle(k * TAU / 48.0); var r := 1.0; while r < 30.0 and w.terrain.wet(c.x + d.x * r, c.y + d.y * r): r += 0.5
+		if r < near: near = r; way = d
+	var side := way.orthogonal(); var on_ := func(x: float, y: float) -> Vector3: return w.terrain.at(c + way * (near + y) + side * x)
+	s.clock = float(a.get("clock", "0.40")); w.st.clock = s.clock; w.sky.clock = s.clock; w.sky._last = -1.0; var friends: Array = [2, 3].map(func(i): return s.players[i]); for q in friends: w.looks[q.peer] = q.guise; w.ents.dress(q.peer)
+	var o := Vector3(c.x, g, c.y); var stand := func() -> void:
+		for i in 2: var q: Sim.P = friends[i]; q.pos = on_.call([-1.6, 2.4][i], 0.7); var d := o - q.pos; q.yaw = atan2(-d.x, -d.z); q.anim = 0; q.stamp = s.time
+		f.lines = {friends[0].peer: [f.nat.cell(best), c + side * -1.5]}
+	p.pos = on_.call(6.0, 9.0); w.tv.update(o, 0.0); w.garden.update(o, 0.0, true); stand.call(); await _friends(2.0)
+	for n: String in ["bank", "under", "eyes"]:
+		if a.has("only") and not n in String(a.only).split(","): continue
+		if n == "bank": cam.fov = 58; cam.look_at_from_position(on_.call(8.5, 2.4) + Vector3.UP * 2.6, o + Vector3(way.x, 0.2, way.y) * 1.2); f._throw(friends[1].peer, c + side * 1.0, func() -> void: pass)
+		if n == "under": var e := o + Vector3(way.x, 0, way.y) * -1.8; e.y = maxf(g - 1.3, w.terrain.height(e.x, e.z) + 0.3); cam.fov = 70; cam.look_at_from_position(e, o + Vector3(way.x, -0.4, way.y) * 1.5)
+		if n == "eyes": w.hud.visible = true; p.control = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.pos = on_.call(0.4, 0.5); p.yaw = atan2(way.x, way.y); p.body_yaw = p.yaw; p.pitch = -0.32
+		var t0 := t; while t - t0 < 0.45: stand.call(); await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, n]); print("SHOT fishing ", n, "  ", p.target.get("text", ""))
+		if n == "eyes": w.hud.visible = false; p.control = false; p.camera_owned = false; p.first_person = false; p._in = 0.0
+	get_tree().quit()
 ## `--shot glide`: you walk and look around, always the same way. Once as it is and once with --set-gen 1, 2 or 3, at --fixed-fps 60, and tests/between.py
 ## tells how near the made pictures come to the drawn ones. --fast: how quickly you look around. --own: from behind. --toggle: switched to and fro first.
 func _glide() -> void:
@@ -1653,6 +1712,7 @@ const PLAYED := [
 	"chains",
 	"chariots",
 	"chronicle",
+	"clouds",
 	"cords",
 	"damage",
 	"depths",
@@ -1695,7 +1755,7 @@ func tick(dt: float) -> void:
 	if a.shot in PLAYED + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + TEMPLE.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
-	if a.shot == "farm": t += dt; return
+	if a.shot in ["farm", "fishing"]: t += dt; return
 	if a.shot == "readout": t += dt; return
 	t += dt; frames += 1
 	if a.shot in ["sand"]: w.player.pos = w.terrain.at(Vector2(20 - t * 9.0, 262 + t * 3.0)); w.player.ground_speed = 6.0; w.player.body_yaw = 1.2

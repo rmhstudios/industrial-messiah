@@ -11,16 +11,17 @@ var fac: Factory; var t: Terrain
 var cells := {}            ## "x,y,type" or "x,y,type,tier" -> {ids, xf, nodes, parts, cap, ver}: ver counts changes, for the ray tracer
 var changes := 0; var moved := PackedInt32Array(); var dirty := {}; var active := {}; var belt_view := NativeBeltView.new(); var item_nodes: Array = []; var item_rids: Array[RID] = []
 const ITEM_CAP := 6000
+const MODELS := ["item", "pile", "ingot", "can", "draught"]   ## what a good looks like on a stream. SHAPES says which of them it is
 const SHAPES := {raw_spice = 1, ore_fe = 1, ore_cu = 1, sapphire = 1, onyx = 1, sand = 1, residue = 1, feed = 1, plate = 2, steel = 2, wire = 2, refined = 2, glass = 2, canned = 3, fuel = 3, water = 3, bile = 3, essence = 3, elixir = 3,
-	blade_shard = 2, shroud = 2, quill = 2, ember = 1, seal = 3, fang = 1, brass = 2, goldwork = 2, wheat = 1, grape = 1, honey = 3, milk = 3, bread = 2, wine = 3, cake = 2}
+	blade_shard = 2, shroud = 2, quill = 2, ember = 1, seal = 3, fang = 1, brass = 2, goldwork = 2, wheat = 1, grape = 1, honey = 3, milk = 3, bread = 2, wine = 3, cake = 2, fish = 4}
 
 func setup(f: Factory, terrain: Terrain) -> void:
 	fac = f; t = terrain; var sh := PackedInt32Array([0]); var co := PackedColorArray([Color.WHITE])
 	for k in Data.ITEMS: sh.append(SHAPES.get(k, 0)); co.append((Data.ITEMS[k].color as Color).lightened(0.22).srgb_to_linear())
-	belt_view.setup(sh, co, 4)
+	belt_view.setup(sh, co, MODELS.size())
 	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.7; m.metallic = 0.0; m.albedo_texture = null; m.normal_enabled = false; var trim: StandardMaterial3D = m.duplicate(); trim.albedo_color = Color(0.62, 0.52, 0.60)
 	var lily := StandardMaterial3D.new(); lily.albedo_color = Color("6fcf8e"); lily.roughness = 0.6; lily.cull_mode = BaseMaterial3D.CULL_DISABLED; var foam: StandardMaterial3D = lily.duplicate(); foam.albedo_color = Color("f4fdff")   # the leaf it floats on, and the small wave before it
-	for n in ["item", "pile", "ingot", "can"]:
+	for n: String in MODELS:
 		var from: Mesh = Mats.model(n)[0].mesh; var mesh := ArrayMesh.new()
 		for i in from.get_surface_count():   # a model keeps shade, wear and dirt in its colours, here only the shade counts
 			var q := from.surface_get_arrays(i); var shade: PackedColorArray = q[Mesh.ARRAY_COLOR] if q[Mesh.ARRAY_COLOR] else PackedColorArray(); for k in shade.size(): var l := lerpf(0.72, 1.0, shade[k].r); shade[k] = Color(l, l, l)

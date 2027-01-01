@@ -55,12 +55,14 @@ func _tend(p: Sim.P, b: Factory.B) -> void:
 	b._touch()
 
 # ---------------------------------------------------------------- a feast
+## What a guest eats out of these stores: fish as well, if there is enough of it.
+static func meal(stores: Dictionary) -> Dictionary: return T.cost.merged({fish = T.fish}) if stores.get("fish", 0) >= T.fish else T.cost
 func _eat(p: Sim.P, b: Factory.B) -> void:
 	if s.ending(): s.toast("Nobody eats while the waters rise", "bad", p.peer); return
-	var f: Dictionary = tables.get(b.id, {t = 0.0, who = []}); if p.name in f.who: s.toast("You have eaten", "bad", p.peer); return
+	var f: Dictionary = tables.get(b.id, {t = 0.0, who = [], fish = false}); if p.name in f.who: s.toast("You have eaten", "bad", p.peer); return
 	for k: String in T.cost: if s.storage.get(k, 0) < T.cost[k] and not s.parts.dev.gratis(): s.toast("Your stores lack %s" % Data.ITEMS[k].name.to_lower(), "bad", p.peer); return
-	s.pay(T.cost); f.who.append(p.name); f.t = T.together; tables[b.id] = f; var n: int = f.who.size()
-	for who: String in f.who: fed[who] = maxf(fed.get(who, 0.0), T.time + T.more * (n - 1))
+	var eats := meal(s.storage); s.pay(eats); f.fish = f.fish or eats.has("fish"); f.who.append(p.name); f.t = T.together; tables[b.id] = f; var n: int = f.who.size()
+	for who: String in f.who: fed[who] = maxf(fed.get(who, 0.0), T.time + T.more * (n - 1) + (T.longer if f.fish else 0.0))
 	s.emit.call("feast", [p.name, b.id, n], 0); s.happen("feast", p.name, [n])
 	if n > 1: for q: Sim.P in s.players.values(): if q.name in f.who: s.ach("feast", q.peer)
 func second() -> void:
@@ -87,4 +89,4 @@ func swift(p: Sim.P) -> PackedByteArray:
 	return r
 func keep() -> Dictionary: return {fed = fed.duplicate()} if fed else {}
 func take(d: Dictionary) -> void:
-	fed = {}; tables = {}; _had = []; if d.get("fed") is Dictionary: for k in d.fed: if k is String and (d.fed[k] is float or d.fed[k] is int) and is_finite(d.fed[k]) and d.fed[k] > 0.0: fed[k] = minf(float(d.fed[k]), T.time + T.more * 7)
+	fed = {}; tables = {}; _had = []; if d.get("fed") is Dictionary: for k in d.fed: if k is String and (d.fed[k] is float or d.fed[k] is int) and is_finite(d.fed[k]) and d.fed[k] > 0.0: fed[k] = minf(float(d.fed[k]), T.time + T.more * 7 + T.longer)

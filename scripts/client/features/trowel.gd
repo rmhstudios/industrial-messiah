@@ -216,11 +216,11 @@ func card_pips(t: String) -> UI.Pips: return pips_of(t, build_tier(t)) if choosa
 func fleet_pips(tech: String) -> UI.Pips:
 	for k in Tiers.FLEET: var i: int = Tiers.FLEET[k].find(tech); if i >= 0: return UI.pips(i + 1, Tiers.FLEET[k].size())
 	return null
-## The window of a machine: pips beside its name, and a button for each tier it can be raised to now. The first child of `c` is the row with
+## The window of a machine: pips beside its name, and a button for each tier it can be raised to now. `head` is the row with
 ## the name, the pips go at `slot` in it.
-func window(c: Control, b: Factory.B, hud: Node, slot := 2) -> void:
+func window(c: Control, b: Factory.B, hud: Node, head: Control, slot := 2) -> void:
 	if not raisable(b.type): return
-	var head: Control = c.get_child(0); var p := pips_of(b.type, Tiers.at(b.type, b.tier)); head.add_child(p); head.move_child(p, slot); var rows := c.get_child_count()
+	var p := pips_of(b.type, Tiers.at(b.type, b.tier)); head.add_child(p); head.move_child(p, slot); var rows := c.get_child_count()
 	for t: int in Tiers.next(b.type, Tiers.at(b.type, b.tier)):
 		if not Tiers.known(b.type, t, w.st.techs): continue
 		var row := Tiers.row(b.type, t); var r := UI.h(14); r.add_child(UI.label(Tiers.says(b.type, t), 14, UI.DIM)); r.add_child(UI.gap()); var cost := UI.h(6); r.add_child(cost)

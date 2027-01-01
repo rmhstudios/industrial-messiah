@@ -36,6 +36,10 @@ See "Garden" in `docs/ART_GUIDE.md`. All movement is in the vertex shaders. The 
 
 **Thick grass, flowers and full trees stand around `World.middle()`**, not around the camera: from behind that is you. The shaders read it as the global `middle`. A change from your own eyes to the view from behind therefore plants nothing anew. `Player._away` lets the camera go 60 m off, `Garden.BACK` allows for that.
 
+## The time of year
+
+The global `season` holds a weight for spring, summer, autumn and winter. All zero draws the garden as it always was. `World.season_look` sets it, and with it the sky and sun (`SkyView.season`), the falling leaves (`NativeLeaves.season`), petals and flakes in the air, and what rays bounce off the ground (not on a Mac). Shaders include `season.gdshaderinc`, ask `year_at(x)`, which is zero in the caverns, and leave everything alone without a season. Snow lies in `sand.gdshader` on what is flat, above the water, thinner where people walked and where manna lies. `--shot seasons` shows all of it.
+
 ## Under water
 
 `Depths` (`scripts/client/depths.gd`) asks one thing: does the camera lie lower than `garden.level`, and the land lower than the camera? So lakes, rivers, the flood and every kind of camera are covered, a dug gallery is not, and nobody has to report going in or out. Everything else hangs on its `under`, 0 to 1 in 0.12 s. At 0 it draws, plays and sets nothing.

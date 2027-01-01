@@ -154,7 +154,7 @@ func add_feature(id: String, f: Feature) -> void:
 	if title: f.set_process_input(false); f.set_process_unhandled_input(false); f.set_process_unhandled_key_input(false)
 func _exit_tree() -> void:
 	if Con.w == self: Con.w = null
-	if Con.w == null: Engine.time_scale = 1.0; RenderingServer.global_shader_parameter_set("strokes_lens", 1.0)   # else the next garden stands already and has its own
+	if Con.w == null: Engine.time_scale = 1.0; RenderingServer.global_shader_parameter_set("strokes_lens", 1.0); RenderingServer.global_shader_parameter_set("season", Vector4.ZERO)   # else the next garden stands already and has its own
 	Voice.leave(self); Sfx.leave()
 	if _pm: for k in ["held", "seeds_a", "seeds_b"]: _pm.set_shader_parameter(k, false if k == "held" else null)   # it may end before it was all there
 	for t in daubs.tex: t.texture_rd_rid = RID()
@@ -258,6 +258,21 @@ func may_build(type: String) -> bool: return Data.knows(Data.BUILDINGS[type], st
 func _gifts() -> Dictionary: return {} if player and player.decked() else st.gifts
 func can_make(r: String) -> bool: return Data.knows(Data.RECIPES[r], st.techs) or Data.RECIPES[r].machine in st.get("brought", []) and not Data.RECIPES[r].has("writ")
 func value(item: String) -> float: return float(Data.ITEMS[item].value) * mod("price") * (mod("scales") if item == "tooth" else 1.0)
+## The look of the time of year: a weight for spring, summer, autumn and winter, all zero for the garden as it always was. Who lets it
+## glide calls this every frame.
+var year := Vector4.ZERO; var _snow := -999.0; var _falls: Array[GPUParticles3D] = []   ## _falls: petals of spring, flakes of winter
+func season_look(weights: Vector4) -> void:
+	if weights == year: return
+	year = weights; RenderingServer.global_shader_parameter_set("season", weights); sky.season = weights; garden.loose.season(weights); rt.season(weights)
+## Petals and flakes in the air around the eye, and no snow under water, which the flood may lift.
+func _year_air(c: Vector3) -> void:
+	if year.w > 0.0 and _snow != garden.level: _snow = garden.level; tv.mat.set_shader_parameter("snow_level", _snow)
+	var out := not player.within and not Data.below(c.x) and depths.under == 0.0
+	for i in 2:
+		var g := _falls[i]; var k: float = year.x if i == 0 else year.w; var on := k > 0.01 and out and not player.cab.on
+		if on: g.position = c + Vector3.UP * (4.0 if i == 0 else 6.0); g.amount_ratio = k
+		if on != g.emitting: g.emitting = on; if on: g.restart()
+		g.visible = out
 ## What fat or lean years make of it, as Sim.season.
 func season(item: String) -> float: var f = feature("years"); return f.season(item) if f else 1.0
 ## What a whole line costs. The first of them are gifts, as long as there are any. A stream of this kind only turns, one of another kind counts towards the price.
@@ -375,12 +390,16 @@ func _scenery() -> void:
 	var fall := fx.proc(11.0, 0.20, Vector2(0.3, 1.1), Vector3(0.86, -0.25, 0.51), 40.0, Vector3(15, 4, 15), Vector3(0.10, -0.16, 0.06), 1.0); fall.turbulence_enabled = true; fall.turbulence_noise_strength = 0.9; fall.turbulence_noise_scale = 5.0; fall.turbulence_influence_min = 0.05; fall.turbulence_influence_max = 0.16
 	var hang := fx.proc(9.0, 0.10, Vector2(0.05, 0.35), Vector3.UP, 180.0, Vector3(13, 3, 13), Vector3(0.02, 0.01, 0.01), 1.0)
 	for q in [["blossom", 90, fall, 11.0], ["mote", 60, hang, 9.0]]: var g := fx.emitter(q[0], q[1], q[2], q[3]); g.visibility_aabb = AABB(Vector3(-60, -30, -60), Vector3(120, 60, 120)); g.local_coords = false; g.preprocess = 8.0; add_child(g); drifting.append(g)
+	var flake: ShaderMaterial = fx._dust.blossom.duplicate(); flake.set_shader_parameter("flake", 1.0)
+	for q in [[260, fx.proc(9.0, 0.13, Vector2(0.3, 1.0), Vector3(0.86, -0.3, 0.51), 40.0, Vector3(16, 4, 16), Vector3(0.12, -0.20, 0.07), 1.0), 9.0, fx._dust.blossom], [900, fx.proc(8.0, 0.055, Vector2(0.2, 0.7), Vector3.DOWN, 40.0, Vector3(20, 6, 20), Vector3(0.05, -0.22, 0.03), 1.0), 8.0, flake]]:
+		var g := fx.emitter("blossom", q[0], q[1], q[2]); g.material_override = q[3]; g.visibility_aabb = AABB(Vector3(-60, -30, -60), Vector3(120, 60, 120)); g.local_coords = false; g.preprocess = 8.0; g.emitting = false; add_child(g); _falls.append(g)
 
 ## A few petals and points of light in the air. Few on purpose: each is a speck that blinks as it turns. After a jump they start anew, as if they had always been here.
 func _air(c: Vector3) -> void:
 	for g in drifting:
-		var to := c + Vector3.UP * (3.0 if g == drifting[0] else 0.5); var far := g.position.distance_to(to) > 25.0; g.position = to; g.emitting = not player.cab.on; g.visible = g != drifting[0] or not player.within and not Data.apart(c.x) and depths.under == 0.0
+		var to := c + Vector3.UP * (3.0 if g == drifting[0] else 0.5); var far := g.position.distance_to(to) > 25.0; g.position = to; g.emitting = not player.cab.on; g.visible = g != drifting[0] or not player.within and not Data.apart(c.x) and depths.under == 0.0 and year.w < 0.5
 		if far and g.emitting: g.restart()
+	_year_air(c)
 func foot(p: Vector3, yaw: float, spd: float, soft := false) -> void:
 	steps += 1; if pool.deep(p) > 0.03 or p.y < fac.water: return   # the water itself answers, see pool.gd
 	var v := 0.05 if soft else (0.12 if spd > 5.0 else 0.10)   # your own feet are so near that all above 0.27 is equally loud, see `max_db` of the players in sfx.gd

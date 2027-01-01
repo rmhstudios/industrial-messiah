@@ -24,7 +24,7 @@ struct Shook { p: Vector3, power: f32, age: f32 }
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeLeaves {
-    land: Option<Gd<NativeTerrain>>, all: Vec<Leaf>, next: usize, trees: Vec<Tree>, shook: Vec<Shook>, due: f32, t: f32, dice: u32, pile: Vec<u8>,
+    land: Option<Gd<NativeTerrain>>, all: Vec<Leaf>, next: usize, trees: Vec<Tree>, shook: Vec<Shook>, due: f32, t: f32, dice: u32, pile: Vec<u8>, year: Vector4,
     base: Base<RefCounted>,
 }
 impl NativeLeaves {
@@ -48,6 +48,9 @@ impl NativeLeaves {
     /// Trees that stand near enough to be watched: flat [x, y, z, size, kind] with 0 olive, 1 cypress, 2 pomegranate.
     #[func]
     fn stand(&mut self, at: PackedFloat32Array) { self.trees = at.as_slice().chunks_exact(5).map(|c| Tree { p: Vector3::new(c[0], c[1], c[2]), size: c[3], kind: c[4] as u8 }).collect(); }
+    /// The time of year, weights as the shaders have them: petals in spring, many coloured leaves in autumn, white flakes in winter.
+    #[func]
+    fn season(&mut self, weights: Vector4) { self.year = weights; }
     /// Something hits the ground or a trunk: every tree within reach trembles and lets go of leaves. -> how many trees
     #[func]
     fn shake(&mut self, at: Vector3, reach: f32, power: f32) -> i64 {
@@ -65,9 +68,9 @@ impl NativeLeaves {
     /// feet: who comes through, [x, y, z, reach]. rate: leaves each tree loses per second in still air. -> transforms and colours for a MultiMesh
     #[func]
     fn step(&mut self, dt: f32, cam: Vector3, storm: f32, feet: PackedVector4Array, garden: Gd<NativeGarden>, rate: f32) -> PackedFloat32Array {
-        let Some(land) = self.land.clone() else { return PackedFloat32Array::new() }; let land = land.bind(); let g = garden.bind(); let level = g.level; self.t += dt; let t = self.t;
+        let Some(land) = self.land.clone() else { return PackedFloat32Array::new() }; let land = land.bind(); let g = garden.bind(); let level = g.level; self.t += dt; let t = self.t; let year = self.year; let many = 1.0 + 1.5 * year.x + 5.0 * year.z + 0.5 * year.w;
         for s in &mut self.shook { s.age += dt; } self.shook.retain(|s| s.power * (-s.age * 1.6).exp() > 0.03);
-        let gust = 0.5 + 0.5 * (t * 0.37).sin() * (t * 0.23 + 1.0).sin(); self.due += dt * rate * (0.3 + 1.4 * gust * gust + storm * 6.0) * self.trees.len().min(14) as f32;
+        let gust = 0.5 + 0.5 * (t * 0.37).sin() * (t * 0.23 + 1.0).sin(); self.due += dt * rate * many * (0.3 + 1.4 * gust * gust + storm * 6.0) * self.trees.len().min(14) as f32;
         while self.due > 1.0 && !self.trees.is_empty() { self.due -= 1.0; let k = (self.roll() * self.trees.len() as f32) as usize % self.trees.len(); let q = self.trees[k]; self.drop_from(q, 0.1); }
         let wind = Vector3::new(0.86, 0.0, 0.34) * (0.35 + 0.9 * gust + storm * 5.0); let mut out = Vec::with_capacity(self.all.len() * 16);
         for k in 0..self.all.len() {
@@ -92,8 +95,12 @@ impl NativeLeaves {
             }
             self.all[k] = l; if l.at == At::Gone { out.extend([0.0; 16]); continue; }
             let turn = w + l.age * if l.at == At::Air { 2.0 + l.seed } else if l.at == At::Water { 0.25 } else { 0.0 }; let tip = if l.at == At::Air { Vector2::new((l.age * 3.1 + w).sin(), (l.age * 2.3 + w).cos()) * 0.9 } else { Vector2::new(l.tilt - 0.25, (l.seed - 0.5) * 0.6) };
-            let fade = match l.at { At::Ground => (90.0 - l.age).clamp(0.0, 1.0), At::Water => (40.0 - l.age).clamp(0.0, 1.0), _ => (l.age * 4.0).min(1.0) }; let b = Basis::from_axis_angle(Vector3::UP, turn) * Basis::from_axis_angle(Vector3::RIGHT, tip.x) * Basis::from_axis_angle(Vector3::BACK, tip.y); let s = l.size * fade;
+            let fade = match l.at { At::Ground => (90.0 - l.age).clamp(0.0, 1.0), At::Water => (40.0 - l.age).clamp(0.0, 1.0), _ => (l.age * 4.0).min(1.0) }; let b = Basis::from_axis_angle(Vector3::UP, turn) * Basis::from_axis_angle(Vector3::RIGHT, tip.x) * Basis::from_axis_angle(Vector3::BACK, tip.y); let s = l.size * fade * (1.0 + 0.2 * year.z - 0.55 * year.w);
             let (x, y, z) = (b.col_a() * s, b.col_b() * s, b.col_c() * s); let c = match l.kind { 1 => [0.10, 0.42, 0.34], 2 => [1.0, 0.44, 0.58], _ => if l.seed < 0.25 { [0.42, 0.74, 0.46] } else { [1.0, 0.70, 0.22] } }; let v = 0.85 + 0.3 * (l.seed * 7.0).fract();
+            let mut c: [f32; 3] = c; let pick = (l.seed * 13.0).fract(); let mut turn_to = |to: [f32; 3], w: f32| for i in 0..3 { c[i] += (to[i] - c[i]) * w; };
+            if year.x > 0.0 { turn_to(if pick < 0.5 { [1.0, 0.90, 0.88] } else { [1.0, 0.46, 0.62] }, year.x); }
+            if year.z > 0.0 && l.kind != 1 { turn_to(if pick < 0.35 { [1.0, 0.68, 0.10] } else if pick < 0.7 { [0.92, 0.38, 0.05] } else { [0.62, 0.08, 0.08] }, year.z); }
+            if year.w > 0.0 { turn_to([0.92, 0.95, 1.0], year.w); }
             out.extend([x.x, y.x, z.x, l.p.x - cam.x, x.y, y.y, z.y, l.p.y - cam.y, x.z, y.z, z.z, l.p.z - cam.z, c[0] * v, c[1] * v, c[2] * v, 1.0]);
         }
         PackedFloat32Array::from(out)

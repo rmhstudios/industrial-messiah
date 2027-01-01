@@ -288,8 +288,13 @@ func test_menu_pages() -> void:
 	m.notice("No answer from 1.2.3.4:24545"); ok(m.note.text != "", "says what went wrong"); m.free()
 ## What is new comes up once after an update, and never for somebody who has just begun.
 func test_news() -> void:
-	ok(News.ALL[0][0] == "next" and News.ALL.filter(func(q): return q[0] == "next").size() == 1, "one row \"next\", on top"); for q in News.ALL: ok((q[1].size() > 0 or q[0] == "next") and q[1].all(func(x): return x.size() == 2 and x[0] != ""), q[0])
-	var a := [["next", [["Bread", ""]]], ["1.0.0", [["Old", ""]]]]; ok(News.rows(a, "1.0.0") == a, "what is not out yet"); ok(News.rows(a, "1.0.1") == [["1.0.1", a[0][1]], a[1]], "raising the number is enough"); ok(News.rows([["next", []], a[1]], "1.0.1") == [a[1]], "a version without news has no row")
+	for q in News.rows(): ok(q[1].size() > 0 and q[1].all(func(x): return x.size() == 2 and x[0] != ""), q[0])
+	const D := "user://some_news"; DirAccess.make_dir_recursive_absolute(D); var put := func(n: String, s: String): var f := FileAccess.open(D + "/" + n, FileAccess.WRITE); f.store_string(s); f.close()
+	var a := [["1.0.0", [["Old", ""]]]]; ok(News.rows(a, "1.0.1", D) == a and News.rows(a, "1.0.1", "res://none") == a, "a version without news has no row"); put.call("wine.txt", "Wine\nIt keeps.\n"); put.call("bread.txt", "Bread\n")
+	var n := [["Bread", ""], ["Wine", "It keeps."]]; ok(News.rows(a, "1.0.0", D) == [["next", n], a[0]], "what is not out yet: %s" % [News.rows(a, "1.0.0", D)]); ok(News.rows(a, "1.0.1", D) == [["1.0.1", n], a[0]], "raising the number is enough")
+	ok(News.rows([["next", [["Map", ""]]], a[0]], "1.0.0", D) == [["next", n + [["Map", ""]]], a[0]], "with those from the script")
+	for f in DirAccess.get_files_at(D): DirAccess.remove_absolute(D + "/" + f)
+	DirAccess.remove_absolute(D)
 	var first := "news" if News.rows().any(func(q): return q[0] == Data.VERSION) else "home"
 	var S = Settings; var Menu_: GDScript = load("res://scripts/client/menu.gd"); var known: bool = S._known; S.temp = false
 	for t in [[true, "", first], [true, "0.0.1", first], [true, Data.VERSION, "home"], [false, "", "home"]]:
@@ -2856,6 +2861,27 @@ func copiers_() -> Array:
 	var aim := func(at: Vector3) -> void:
 		for i in 12: var d := at - w.player.cam.global_position; w.player.yaw = atan2(-d.x, -d.z); w.player.pitch = asin(clampf(d.normalized().y, -1.0, 1.0)); await frames(1)
 	return [w, s, w.player, f, aim]
+## The ring round what reaches somewhere: in the hand, and when you look at it. What it lights is what the rules mean.
+func test_reach() -> void:
+	var h: Array = await copiers_(); var w: World = h[0]; var p: Player = h[2]; var aim: Callable = h[4]; var f = w.feature("reach"); var id := [6000]
+	var put := func(type: String, at: Vector2i) -> Factory.B: id[0] += 1; w.placed([id[0], type, at, 0, float(Data.BUILDINGS[type].hp), "", ""], false); return w.fac.all[id[0]]
+	var lit := func(b: Factory.B) -> bool: return f._slot.has(b.id) and b.center().distance_to(f._at) <= f._far
+	var ground := w.terrain.at(Vector2(83, 75)); await aim.call(ground); p.set_build("smelter"); await seconds(0.3); ok(f._of == "" and not f._ring.visible, "a furnace reaches nowhere")
+	var near: Factory.B = put.call("smelter", Vector2i(46, 38)); var stream: Factory.B = put.call("belt1", Vector2i(46, 42)); var away: Factory.B = put.call("crate", Vector2i(75, 38)); var vine: Factory.B = put.call("vineyard", Vector2i(36, 34))
+	for type: String in f.KINDS: ok(f.far(type) > 0.0, type); for t in range(1, (Tiers.count(type) if Tiers.OF.has(type) else 1) + 1): ok(f.far(type, t) >= f.far(type) - 0.01, "%s %d: %.0f m" % [type, t, f.far(type, t)])
+	w.feature("trowel").chosen.clear(); p.set_build("turret"); await seconds(0.8); ok(f._of == "turret" and f._ring.visible and f._shown == 1.0 and f._laid.z == 26.0, "an eye in the hand: %s" % f._laid)
+	ok(f._at.distance_to((Vector2(p.path[0][0]) + Vector2(0.5, 0.5)) * Data.TILE) < 0.02, "round the tile it would stand on: %s" % f._at); ok(lit.call(near) and not lit.call(stream) and f._slot.has(away.id) and not lit.call(away), "a furnace is covered, a stream needs no eye, and the far chest lies outside")
+	var high: PackedFloat32Array = f._mat.get_shader_parameter("high"); var e: Vector2 = f._at + Vector2(0, 26); ok(absf(high[f.N / 4] - maxf(w.garden.level, w.terrain.height(e.x, e.y))) < 0.01, "it lies on the ground")
+	w.st.mods = {sight = 0.5}; f.step(0.0); ok(f._laid.z == 13.0, "in the dark it sees half as far"); w.st.mods = {}
+	p.command("swap"); await frames(2); ok(f._laid.z == f.far("turret", 2), "the tier in your hand"); w.feature("trowel").chosen.clear()
+	p.set_build("grove"); await seconds(0.4); ok(lit.call(stream) and not lit.call(near), "a grove keeps streams"); p.set_build("hive"); await seconds(0.4); ok(lit.call(vine) and not lit.call(near), "bees go to what blossoms"); p.set_build("repair"); await seconds(0.4); ok(lit.call(stream) and lit.call(near), "a balm mends all")
+	var late: Factory.B = put.call("crate", Vector2i(45, 36)); await frames(2); ok(lit.call(late), "what comes meanwhile"); w.gone(late.id, false, true); await frames(2); ok(not f._slot.has(late.id), "and goes")
+	p.set_build(""); await seconds(0.5); ok(f._of == "" and not f._ring.visible and f._slot.is_empty(), "put away")
+	var pot: Factory.B = put.call("potter", Vector2i(41, 36)); var chest: Factory.B = put.call("crate", Vector2i(48, 36)); await aim.call(spot_(w, pot)); await seconds(0.6); ok(f._of == "potter" and f._laid.z == Data.CLAY.reach and lit.call(chest) and not lit.call(near) and not f._slot.has(pot.id), "one that stands, when you look at it: %s" % f._of)
+	for b: Factory.B in w.fac.all.values(): if f._slot.has(b.id) and b.type == "crate": ok(lit.call(b) == Servants.reaches(pot, b.center()), "as its servants have it")
+	var room: int = f._lit.multimesh.instance_count; for i in 300: put.call("crate", Vector2i(100 + i % 20 * 2, 100 + i / 20 * 2))
+	await frames(12); ok(f._lit.multimesh.instance_count > room and lit.call(chest) and f._slot.size() >= 301, "room for more: %d" % f._slot.size())
+	await aim.call(ground + Vector3.UP * 30.0); await seconds(0.5); ok(f._of == "", "you look away"); leave(w)
 ## Where to look at it from the open ground south of it.
 func spot_(w: World, b: Factory.B) -> Vector3:
 	if b.kind != "shell": return w.terrain.at(b.center()) + Vector3.UP * (0.15 if Factory.beltlike(b) or b.type == "track" else 0.8)

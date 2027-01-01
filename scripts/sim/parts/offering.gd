@@ -18,7 +18,7 @@ func lacks() -> Dictionary:
 ## The manna for the next rank is there and only goods are wanting. Said once for each rank.
 func want() -> void:
 	if told == s.level + 1: return
-	told = s.level + 1; s.toast("To be a %s, bring the offering to the scriptorium" % Data.PROPHECIES[told].title, "faith")
+	told = s.level + 1; s.toast("Next rank: %s. Bring the offering to the scriptorium" % Data.PROPHECIES[told].title, "faith")
 ## A new rank: its offering is spent, and the next one asks anew.
 func ranked() -> void: _given = {}; _for = s.level + 1; _tell()
 func _tell() -> void: s.emit.call("offered", [given().duplicate(), s.level + 1], 0)

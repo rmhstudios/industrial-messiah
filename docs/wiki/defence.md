@@ -21,8 +21,8 @@ Lead a stream into an eye, a great bow or a watchmen's tower and it does more. W
 | Building | Takes | While it has some |
 |---|---|---|
 | Watching eye | Glass | Sees 6 m further, 32 m at the first tier |
-| Great bow | Fireforged steel | Strikes half as hard again, and strikes raiders in the open as well as serpents |
-| Watchmen's tower | Pots of manna | Its watchmen strike half as hard again, and one who fell stands again after 5 seconds, not 20 |
+| Great bow | Fireforged steel | Strikes 50% harder, and strikes raiders in the open as well as serpents |
+| Watchmen's tower | Pots of manna | Its watchmen strike 50% harder, and one who fell stands again after 5 seconds, not 20 |
 
 - Each holds 20 and uses 6 a minute, only while an enemy is within reach. So a line fills up and rests, and one [parting of waters](factory.md) along the wall feeds them all.
 - A column over the building shows how much it has: green and full, amber and low, red and empty. It shows once a stream lies beside the building or it holds something.

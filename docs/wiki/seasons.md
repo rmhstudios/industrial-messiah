@@ -7,10 +7,10 @@ A season lasts 3 garden days, about 72 minutes, and a year has four. A garden be
 
 | Season | What it brings |
 |---|---|
-| **Spring** | Fields, vineyards and beehives grow half as fast again, and rivers carry you faster |
+| **Spring** | Fields, vineyards and beehives grow 50% faster, and rivers carry you faster |
 | **Summer** | Great sunflowers give a quarter more |
 | **Autumn** | Every harvest of a field or vineyard is doubled |
-| **Winter** | Fields, vineyards and beehives rest, burning bushes eat half as much fuel again, and you can walk on frozen ponds |
+| **Winter** | Fields, vineyards and beehives rest, burning bushes burn 50% more fuel, and you can walk on frozen ponds |
 
 <!-- /data -->
 

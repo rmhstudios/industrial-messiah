@@ -10,17 +10,16 @@ var _once := false                                      ## it began in a window,
 var _rose := false                                      ## the view from above came with it and goes with it
 var _home := Vector2i.ZERO; var _ways: Array = []; var _g: Tablets.Ghosts; var _sides: Array = [null, null]; var _light_mat := ShaderMaterial.new()
 var _states := PackedByteArray(); var _dream := {}; var _i := 0; var _asked_of := []; var _seen := 0; var _late := false; var _level := 0.0; var _red := 0; var _wants := false   ## see `tablets`
-var _tag: PanelContainer; var _cannot: Label; var _shake := 0.0
 var _was := {}                                          ## request -> {id: [tile, turn, filter]}: where it stood before you moved it, until the host has answered
 
 func _init() -> void: hue = "free"
 func _ready() -> void:
 	super(); _light_mat.shader = load("res://shaders/ghost.gdshader")
-	_tag = UI.card(10); _tag.mouse_filter = Control.MOUSE_FILTER_IGNORE; _cannot = UI.label("", 14, UI.BAD); _tag.add_child(_cannot); w.hud._pin(_tag, 0.5, 0.5, Vector2(84, 0), Vector2.ZERO); _tag.grow_vertical = Control.GROW_DIRECTION_BOTH; _tag.visible = false
 
 # ---------------------------------------------------------------- in your hands
 func busy() -> bool: return out
 func pad_mode() -> String: return "hang" if held else "trowel" if out else ""
+func refusal() -> String: return "%d cannot stand here" % _red if held and _g.visible and _red > 0 else ""
 func hint() -> String:
 	if held: return "{hit} set down     {turn} turn     {mirror} mirror     {done} leave it"
 	return "{hit} pick up     {guard} let it stand" if _frame.drawn and not _one() else "{hit} pick up, drag: an area     {swap} take down     {done} done"
@@ -81,7 +80,6 @@ func _say() -> void: _frame.show_as("Pick up %d" % picks.size() if not _many() e
 func step(dt: float) -> void:
 	if not out: return
 	if not _may(): away(); return
-	_shake -= dt
 	if held.is_empty(): super(dt); return
 	_follow(dt)
 
@@ -91,7 +89,7 @@ func _hold(l: Array) -> void:
 	turns = 0; at = _home; _g.transform = _stand(at, 0); _asked_of = []; _states = PackedByteArray(); _wants = false; _red = 0
 func _drop() -> void:
 	for g in _sides: if g: g.queue_free()
-	_sides = [null, null]; _g = null; held = []; picks = []; _key = 0; _wants = false; _tag.visible = false; _light(); w.hud.refresh()
+	_sides = [null, null]; _g = null; held = []; picks = []; _key = 0; _wants = false; _light(); w.hud.refresh()
 func _ghosts(t: Dictionary) -> Tablets.Ghosts: var g := Tablets.Ghosts.new(); g.setup(t, _light_mat, w.builds); g.visible = false; add_child(g); return g
 func _mirror() -> void:
 	var yaw := w.player.yaw; turns = Pattern.flipped(turns, absf(cos(yaw)) >= absf(sin(yaw))); var i := turns >> 2; if not _sides[i]: _sides[i] = _ghosts(Pattern.way(Moving.pattern(held), i << 2))
@@ -109,9 +107,8 @@ func _follow(dt: float) -> void:
 		_seen = w.builds.changes; _late = true; if held.any(func(b): return w.fac.all.get(b.id) != b): _drop(); return   # somebody took it down
 	var c := w.player.cursor
 	if not _wants:
-		if not c.is_finite(): _g.visible = false; _tag.visible = false; return
+		if not c.is_finite(): _g.visible = false; return
 		at = w.player.tile_at(c) - _way(turns).size / 2
-		var o: Vector2 = w.hud.beside(_tag, Vector2(28, 0)) if w.player.sky.points() else Vector2(84, 0); o.x += sin(_shake * 60.0) * 5.0 * maxf(0.0, _shake / 0.3); _tag.offset_left = o.x; _tag.offset_right = o.x; _tag.offset_top = o.y; _tag.offset_bottom = o.y
 	BuildView.glide(_g, _stand(at, turns), dt); _g.visible = true; _ask(); if _wants and _i == held.size(): _put()
 ## A slice of the question whether there is room, as `tablets` asks it, but with what is in your hand thought away.
 func _ask() -> void:
@@ -123,9 +120,9 @@ func _ask() -> void:
 		var r: Array = rows[k]; var t := at + Vector2i(r[1], r[2]); var room := Pattern.layer(r[0]) >= 0; var on: bool = not way.floors.is_empty() if room else way.floors.has(Vector2i(r[1], r[2]))
 		_g.put(r[6], (_level if on else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, Tablets.can() if _states[k] == Pattern.FREE else Tablets.taken())
 	w.fac.rejoin(); _g.send()
-	if _i == rows.size(): _red = rows.size() - _states.count(Pattern.FREE); _tag.visible = _red > 0; _cannot.text = "%d cannot stand here" % _red; _tag.reset_size()
+	if _i == rows.size(): _red = rows.size() - _states.count(Pattern.FREE);
 func _put() -> void:
-	_wants = false; if _red > 0: _shake = 0.3; Sfx.play("bad"); return
+	_wants = false; if _red > 0: w.hud.jolt(); Sfx.play("bad"); return
 	var ids := held.map(func(b): return b.id); var to := [ids, at, turns]; var same := at == _home and turns == 0; var once := _once; w.player.gesture(Figures.PLACE); _drop(); if not same: w.guess.act("move", to)
 	if once: away()
 

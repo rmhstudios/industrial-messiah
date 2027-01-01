@@ -11,14 +11,14 @@ Beasts live where the land is alive. Nobody has given them names yet, so the gam
 
 |  | Group | Runs, m/s | Once tame |
 |---|--:|--:|---|
-| <img src="../../assets/icons/beast_lamb.png" width="72" alt=""> | 3 to 5 | 7 | Rest beside it to mend |
-| <img src="../../assets/icons/beast_hart.png" width="72" alt=""> | 2 to 4 | 11 | You run faster beside it |
-| <img src="../../assets/icons/beast_fox.png" width="72" alt=""> | 1 to 2 | 9 | On open land it finds things |
-| <img src="../../assets/icons/beast_hare.png" width="72" alt=""> | 2 to 4 | 10 | It hears raids 60 s early |
-| <img src="../../assets/icons/beast_dove.png" width="72" alt=""> | 3 to 5 | 11 | Kneel, and it shows you manna |
-| <img src="../../assets/icons/beast_raven.png" width="72" alt=""> | 1 to 3 | 11 | It cries before a serpent rises |
-| <img src="../../assets/icons/beast_ass.png" width="72" alt=""> | 1 to 3 | 7 | It carries 60 for you |
-| <img src="../../assets/icons/beast_lion.png" width="72" alt=""> | 1 to 2 | 9 | Raiders flinch at it |
+| <img src="../../assets/icons/beast_lamb.png" width="72" alt=""> | 3 to 5 | 7 | Rest beside it to mend. |
+| <img src="../../assets/icons/beast_hart.png" width="72" alt=""> | 2 to 4 | 11 | You run faster beside it. |
+| <img src="../../assets/icons/beast_fox.png" width="72" alt=""> | 1 to 2 | 9 | On open land it finds things. |
+| <img src="../../assets/icons/beast_hare.png" width="72" alt=""> | 2 to 4 | 10 | It hears raids 60 s early. |
+| <img src="../../assets/icons/beast_dove.png" width="72" alt=""> | 3 to 5 | 11 | Kneel, and it shows you manna. |
+| <img src="../../assets/icons/beast_raven.png" width="72" alt=""> | 1 to 3 | 11 | It cries before a serpent rises. |
+| <img src="../../assets/icons/beast_ass.png" width="72" alt=""> | 1 to 3 | 7 | It carries 60 for you. |
+| <img src="../../assets/icons/beast_lion.png" width="72" alt=""> | 1 to 2 | 9 | Raiders flinch at it. |
 
 <!-- /data -->
 

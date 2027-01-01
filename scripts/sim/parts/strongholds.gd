@@ -265,7 +265,7 @@ func second() -> void:
 		h.gone = 0.0 if _people(h.q.at, H.far) else h.gone + 1.0; if h.gone >= H.refill and h.band == 0: h.left = null; h.met = 0
 func _retake(h: Camp) -> void:
 	h.broken = false; h.free = 0; h.left = null; h.met = 0; h.empty = 0.0; h.by = 0; _fence(h)
-	s.toast("Squatters are back on their vein" if h.q.kind == SQUATTERS else "The %s hath taken back the rock by the %s" % [Data.HOUSES[h.q.house].name, Data.ERGS[h.q.field].name], "bad"); if h.q.kind != SQUATTERS: s.parts.wrath.regained(h.q.house); s.happen("retaken", "", [h.q.house])
+	s.toast("Squatters are back on their vein" if h.q.kind == SQUATTERS else "The %s has taken back the rock by the %s" % [Data.HOUSES[h.q.house].name, Data.ERGS[h.q.field].name], "bad"); if h.q.kind != SQUATTERS: s.parts.wrath.regained(h.q.house); s.happen("retaken", "", [h.q.house])
 ## Does anything stand there that somebody has built, so near? What was found last is asked first. A fortress leaves less free than the camp it was, so
 ## whoever built in between keeps the place: only a fortress that stands asks no farther than it keeps free.
 func _stands(h: Camp, far: float = H.build) -> bool:

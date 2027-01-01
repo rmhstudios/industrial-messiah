@@ -537,8 +537,10 @@ A page needs nothing to appear, only its row in `docs/wiki/README.md`. **A new b
 ## The log
 Godot writes `user://logs/godot.log` and keeps the last five. Every line is on the disk at once (`flush_stdout_on_print` in `project.godot`), or a game that crashes would leave an empty file.
 
+- Write with `Note.info`, `Note.warn` and `Note.error` (`scripts/note.gd`), never with a bare `print`: they put the time, the area and how bad it is in front, and keep the same warning to once a minute. Older lines go over to it bit by bit.
 - The first line names the version, the commit (from `tools/ci/stamp.sh`, missing in a game that is run from the source), the time and the machine. Then one line for each thing that changes what the game is doing: the menu, a garden, the graphics preset, and why a game was over.
-- A question to the site that comes to nothing says at which step, or what the site answered with its trace number (`Errand.why`), the same once a minute at most. Ids and codes in the address are written as `*`.
+- A question to the site that comes to nothing says at which step, or what the site answered with its trace number (`Errand.why`), as `WARN SITE`. Ids and codes in the address are written as `*`.
+- A server also says who joined and left and when it has saved. Names, no addresses.
 - Players send logs to us and put them where everybody can read them. So never write a key, a token, a password, a code to join by or what somebody has said in the chat.
 
 ## Updates

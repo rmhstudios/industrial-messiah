@@ -95,12 +95,7 @@ func api(method: int, path: String, body: Variant = null, ms := 20000, most := 1
 		return _answer(a)
 	return {}
 ## Every question that came to nothing is one line in the log, the same one once a minute at most. No key, nothing that was sent and no code of a world: whoever has a log must not get in with it.
-var _noted := {}   ## line -> ms
-func _note(what: String, a: Errand) -> void:
-	var y := a.why(); if y == "": return
-	var k := what + y.get_slice(",", 0); var t := Time.get_ticks_msec(); if t - _noted.get(k, -60000) < 60000: return
-	if _noted.size() > 99: _noted.clear()
-	_noted[k] = t; print("SITE ", what, ": ", y)
+func _note(what: String, a: Errand) -> void: var y := a.why(); if y != "": Note.warn("SITE", "%s: %s" % [what, y], what + y.get_slice(",", 0))
 static func _plain(method: int, path: String) -> String:   # only the plain words of the address: an id or a code to join by is a *
 	var p := PackedStringArray(Array(path.get_slice("?", 0).split("/")).map(func(x: String) -> String: return x if x.length() < 13 and Array(x.to_ascii_buffer()).all(func(c): return c > 96 and c < 123) else "*")); return ["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS", "TRACE", "CONNECT", "PATCH"][method] + " " + "/".join(p)
 func _answer(a: Errand) -> Dictionary:

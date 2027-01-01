@@ -21,7 +21,7 @@ jobs:
     permissions: { contents: read, actions: read }
     outputs: { run: '${{ steps.find.outputs.run }}', version: '${{ steps.v.outputs.version }}', last: '${{ steps.v.outputs.last }}' }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { filter: 'blob:none', sparse-checkout: "tools/ci\nscripts" }
       - id: v
         env: { GH_TOKEN: '${{ github.token }}' }
@@ -44,8 +44,8 @@ jobs:
     timeout-minutes: 25
     permissions: { contents: write, actions: read }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: pack, path: pack, run-id: '${{ needs.find.outputs.run }}', github-token: '${{ github.token }}' }
       - env: { GH_TOKEN: '${{ github.token }}', VERSION: '${{ needs.find.outputs.version }}', LAST: '${{ needs.find.outputs.last }}' }
         run: tools/ci/release.sh
@@ -59,27 +59,27 @@ jobs:
     timeout-minutes: 15
     permissions: { contents: read, actions: read }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: key
         run: echo "core=$(git ls-files -s native tools/ci/mac_* | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
       - run: rm -rf native/bin
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: native-windows, path: native/bin, run-id: '${{ needs.find.outputs.run }}', github-token: '${{ github.token }}' }
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: native/bin, key: 'core-windows-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
       - run: rm -rf native/bin
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: native-mac, path: native/bin, run-id: '${{ needs.find.outputs.run }}', github-token: '${{ github.token }}' }
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: native/bin, key: 'core-mac-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
       - run: rm -rf native/bin
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: native-linux, path: native/bin, run-id: '${{ needs.find.outputs.run }}', github-token: '${{ github.token }}' }
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: native/bin, key: 'core-linux-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
-      - uses: actions/cache@v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: ~/godot, key: 'godot-${{ env.GODOT_VERSION }}' }
-      - uses: actions/cache@v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: .godot, key: "import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import') }}", restore-keys: 'import-${{ env.GODOT_VERSION }}-' }
       - run: tools/ci/godot.sh $GODOT_VERSION
       - run: tools/ci/import.sh

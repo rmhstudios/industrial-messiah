@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 5
     outputs: { version: '${{ steps.v.outputs.version }}', last: '${{ steps.v.outputs.last }}', news: '${{ steps.v.outputs.news }}' }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { filter: 'blob:none', sparse-checkout: "tools/ci\nscripts" }
       - id: v
         env: { GH_TOKEN: '${{ github.token }}' }
@@ -38,7 +38,7 @@ jobs:
     permissions: { contents: read, actions: read }
     outputs: { run: '${{ steps.find.outputs.run }}', tested: '${{ steps.find.outputs.tested }}' }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { filter: 'blob:none', sparse-checkout: tools/ci }   # only the names of the files are needed
       - id: find
         env: { GH_TOKEN: '${{ github.token }}' }
@@ -60,15 +60,15 @@ jobs:
         include:
           - { name: linux, os: ubuntu-22.04, lib: libmessiah_native.so }
     steps: &core
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: key   # by git, because Windows ends its lines otherwise and hashFiles would call the same files something else there
         shell: bash
         run: echo "core=$(git ls-files -s native tools/ci/mac_* | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
       - id: core
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: native/bin, key: 'core-${{ matrix.name }}-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
       - if: steps.core.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -79,13 +79,13 @@ jobs:
         if: steps.core.outputs.cache-hit != 'true'
         shell: bash
         run: if [ ${{ matrix.name }} = mac ]; then tools/ci/mac_core.sh; else cd native && cargo build --release --locked && mkdir -p bin && cp target/release/${{ matrix.lib }} bin/; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: 'native-${{ matrix.name }}', path: 'native/bin/${{ matrix.lib }}', if-no-files-found: error, retention-days: 14 }
       - id: tree   # tells the merge queue and main later which files this run was about, and which number they have, see tools/ci/built.sh
         if: matrix.name == 'linux'
         run: T=$(git rev-parse 'HEAD^{tree}')-${{ needs.number.outputs.version }}-${{ needs.number.outputs.news }}; echo "$T" > tree.txt; echo "tree=$T" >> "$GITHUB_OUTPUT"
       - if: steps.tree.outputs.tree
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: 'tree-${{ steps.tree.outputs.tree }}', path: tree.txt, overwrite: true, retention-days: 14 }
   core:
     name: Rust core (${{ matrix.name }})
@@ -116,21 +116,21 @@ jobs:
           - { preset: Linux, dir: linux, file: IndustrialMessiah.x86_64 }
           - { preset: macOS, dir: macos, file: IndustrialMessiah.zip }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: native-*, path: native/bin, merge-multiple: true }
-      - uses: actions/cache@v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/godot
             ~/.local/share/godot/export_templates
           key: godot-templates-${{ env.GODOT_VERSION }}
-      - uses: actions/cache/restore@v4   # what Godot made of the models, pictures and sounds. An older one will do: only what has changed is made anew
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0, what Godot made of the models, pictures and sounds. An older one will do: only what has changed is made anew
         with: { path: .godot, key: "import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import') }}", restore-keys: 'import-${{ env.GODOT_VERSION }}-' }
       - run: tools/ci/stamp.sh ${{ needs.number.outputs.version }} ${{ needs.number.outputs.news }}
       - run: tools/ci/godot.sh $GODOT_VERSION templates
       - if: matrix.preset == 'macOS'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: mac_shaders, key: 'mac-shaders-${{ github.run_id }}-0', restore-keys: mac-shaders- }
       - env: { GH_TOKEN: "${{ github.token }}" }   # for mac_shaders.sh
         run: |
@@ -140,7 +140,7 @@ jobs:
           tools/ci/apt.sh xvfb mesa-vulkan-drivers
           xvfb-run -a tools/export.sh ${{ matrix.preset }} build/${{ matrix.dir }}/${{ matrix.file }}
           ls -la build/${{ matrix.dir }}; test -s build/${{ matrix.dir }}/${{ matrix.file }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: 'build/${{ matrix.dir }}', if-no-files-found: error, retention-days: 7 }
 
   # The three builds belong together: only a Mac can compile the shaders of the Mac build. `missing` says how many it lacks.
@@ -152,8 +152,8 @@ jobs:
     timeout-minutes: 10
     outputs: { missing: '${{ steps.look.outputs.missing }}' }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: IndustrialMessiah-*, path: dist }
       - id: look
         run: |
@@ -180,9 +180,9 @@ jobs:
           - { name: Update (linux), os: ubuntu-22.04, dir: linux, run: tests/update.sh build/IndustrialMessiah.x86_64 }
     defaults: { run: { shell: bash } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { filter: 'blob:none', sparse-checkout: "tests\ntools\nmedia/steam/icons" }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: build }
       - run: ${{ matrix.run }}
 
@@ -195,21 +195,21 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: native-mac, path: native/bin }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: IndustrialMessiah-linux, path: linux }
-      - uses: actions/cache/restore@v4   # what an earlier run of this pull request compiled
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0, what an earlier run of this pull request compiled
         with: { path: mac_shaders, key: 'mac-shaders-${{ github.run_id }}-0', restore-keys: mac-shaders- }
       - run: tools/ci/stamp.sh ${{ needs.number.outputs.version }} ${{ needs.number.outputs.news }}
       - run: tools/ci/godot.sh $GODOT_VERSION templates
       - run: tools/ci/import.sh
       - run: tools/ci/mac_bake.sh
       - if: github.event_name == 'pull_request'   # seen by this pull request alone, so never old
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: mac_shaders, key: 'mac-shaders-${{ github.run_id }}-${{ github.run_attempt }}' }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: IndustrialMessiah-macos, path: build/macos, if-no-files-found: error, overwrite: true, retention-days: 7 }
 
   # The very files that people download. The release takes them as they are.
@@ -221,11 +221,11 @@ jobs:
     timeout-minutes: 15
     outputs: { disk: '${{ steps.disk.outputs.changed }}' }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: IndustrialMessiah-*, path: dist }
       - run: tools/ci/apt.sh xorriso && tools/ci/pack.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: pack, path: pack, if-no-files-found: error, overwrite: true, compression-level: 0, retention-days: 14 }
       - id: disk   # whether anything differs from main that could keep the game from starting there
         run: |
@@ -240,9 +240,9 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { filter: 'blob:none', sparse-checkout: tools/ci }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: pack, path: pack }
       - run: tools/ci/dmg.sh --try pack/mac.dmg
 
@@ -255,12 +255,12 @@ jobs:
     timeout-minutes: 5
     outputs: { list: '${{ steps.list.outputs.list }}', whole: '${{ steps.list.outputs.whole }}' }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 2 }
       - id: list   # a pull request is checked out merged into main: what is before that merge is main. In the queue it is what stands ahead. Everywhere else all of them run
         env:
           BASE: "${{ github.event.merge_group.base_sha || (github.event_name == 'pull_request' && 'HEAD^1') || '' }}"
-          WHOLE: .github/workflows/build.yml tools/ci tools/export.sh tests/one.sh tests/update.sh tests/update.py export_presets.cfg project.godot addons native/messiah.gdextension native/Cargo.toml native/Cargo.lock native/src/install.rs native/src/swift.rs scripts/core.gd scripts/update.gd VERSION   # what the builds and the updater hang on
+          WHOLE: .github/workflows/build.yml tools/ci tools/export.sh tests/one.sh tests/update.sh tests/update.py export_presets.cfg project.godot addons native/messiah.gdextension native/Cargo.toml native/Cargo.lock native/rust-toolchain.toml native/src/install.rs native/src/swift.rs scripts/core.gd scripts/update.gd VERSION   # what the builds and the updater hang on
         run: |
           case $BASE in ''|HEAD*) ;; *) git fetch -q --depth 1 origin "$BASE" ;; esac
           L=$(tests/all.sh --changed "$BASE"); echo "list=$L" >> "$GITHUB_OUTPUT"; jq -r '.[].name' <<< "$L" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -277,20 +277,20 @@ jobs:
       fail-fast: false   # whoever mends it wants to see all that is broken
       matrix: { include: '${{ fromJSON(needs.scope.outputs.list) }}' }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4   # built once for all of them
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2, built once for all of them
         with: { name: native-linux, path: native/bin }
       - if: matrix.run == 'rust'   # the only one that compiles
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             native/target
           key: cargo-linux-${{ hashFiles('native/Cargo.lock', 'native/src/**', 'tools/ci/mac_*') }}
           restore-keys: cargo-linux-
-      - uses: actions/cache@v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: ~/godot, key: 'godot-${{ env.GODOT_VERSION }}' }
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: .godot, key: "import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import') }}", restore-keys: 'import-${{ env.GODOT_VERSION }}-' }
       - run: tools/ci/godot.sh $GODOT_VERSION
       - if: matrix.run == 'dye'   # the only one with a picture
@@ -298,7 +298,7 @@ jobs:
       - run: tests/all.sh ${{ matrix.run }}
         env: { HALF: '${{ matrix.half }}', CORE: built, LOGS: logs }
       - if: failure()   # all that its games wrote. The page of the run shows only the end of it
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: 'logs-${{ matrix.run }}${{ matrix.half }}', path: logs, if-no-files-found: ignore, overwrite: true, retention-days: 7 }
 
   # The one check that branch protection asks for: green only if every job above it is. None may fail. A job may be skipped only for the reason given here, so that one

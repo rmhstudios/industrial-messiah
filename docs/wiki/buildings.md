@@ -236,6 +236,7 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 |---|---|--:|---|--:|--:|---|---|
 | <img src="../../assets/icons/shaft.png" width="48" alt=""> | **Shaft** | 2×2 | 40 iron plate, 10 gearset |  | 600 | [Fireforged steel](research.md), 4 | The way into the caverns. Once it is marked out, all of you dig it with the pick. |
 | <img src="../../assets/icons/pillar.png" width="48" alt=""> | **Pillar** | 1×1 | 6 iron plate |  | 300 | [Fireforged steel](research.md), 4 | Holds up the rock within 7 m. |
+| <img src="../../assets/icons/jacob.png" width="48" alt=""> | **Jacob's ladder** | 3×3 | 100 heavy frame, 400 brass fittings, 40 logic core |  | 900 | [Jacob's ladder](research.md), 12 | The way up to the clouds. The way down is a leap over any edge. |
 | <img src="../../assets/icons/miner.png" width="48" alt=""> | **Ore miner** | 2×2 | 12 iron plate | -4 | 200 |  | 60 ore a minute. Place it on an ore vein. |
 | <img src="../../assets/icons/sandpump.png" width="48" alt=""> | **Whelk pump** | 2×2 | 14 iron plate, 4 gearset | -4 | 200 | [Glasswork](research.md), 3 | 60 sand a minute, anywhere. |
 | <img src="../../assets/icons/windtrap.png" width="48" alt=""> | **Dew lily** | 2×2 | 20 iron plate, 10 copper wire | -3 | 200 | [Dew lilies](research.md), 3 | 40 water a minute. |
@@ -271,6 +272,7 @@ How to tend them, and what a feast gives: [Farming and feasts](farming.md).
 
 |  | Building | Tiles | Cost | Power, kW | Health | Research, rank |  |
 |---|---|--:|---|--:|--:|---|---|
+| <img src="../../assets/icons/pot.png" width="48" alt=""> | **Golden pot** | 2×2 | 20 gold fittings, 40 glass, 5 motor | -20 | 200 | [Jacob's ladder](research.md), 12 | Gathers 300 raw manna a minute from a drift in the clouds. No serpent hears it. |
 | <img src="../../assets/icons/pad.png" width="48" alt=""> | **Harvester pad** | 4×4 | 25 iron plate, 5 gearset | -5 | 600 | [Manna harvester](research.md), 1 | Harvesters unload here. Streams carry the manna away. |
 | <img src="../../assets/icons/derrick.png" width="48" alt=""> | **Manna spire** | 2×2 | 20 fireforged steel, 12 gearset, 2 motor | -12 | 300 | [Manna spires](research.md), 6 | Drains the manna under it, 36 a minute. Hums, and serpents can hear it. |
 | <img src="../../assets/icons/dock.png" width="48" alt=""> | **Seraph perch** | 4×4 | 10 heavy frame, 12 motor, 20 circuit | -20 | 600 | [Seraph](research.md), 8 | A seraph snatches up to 3 harvesters away from serpents. |
@@ -285,6 +287,7 @@ A spire takes manna from about 20 m around it, so several side by side share the
 
 |  | Building | Tiles | Cost | Power, kW | Health | Research, rank |  |
 |---|---|--:|---|--:|--:|---|---|
+| <img src="../../assets/icons/rod.png" width="48" alt=""> | **Brazen rod** | 1×1 | 60 brass fittings, 4 logic core | +1200 | 150 | [Jacob's ladder](research.md), 12 | Catches lightning in the clouds: 1200 kW for 30 seconds a bolt. A bolt comes every 12 seconds, in a storm every 4. |
 | <img src="../../assets/icons/turbine.png" width="48" alt=""> | **Wind flower** | 2×2 | 16 iron plate, 8 copper wire | +24 | 150 |  | 24 kW, more in a storm. |
 | <img src="../../assets/icons/solar.png" width="48" alt=""> | **Great sunflower** | 2×2 | 20 glass, 4 circuit, 10 iron plate | +45 | 120 | [Great sunflowers](research.md), 5 | 45 kW in full sun, nothing at night. |
 | <img src="../../assets/icons/generator.png" width="48" alt=""> | **Burning bush** | 2×2 | 20 fireforged steel, 4 motor, 6 circuit | +160 | 300 | [Manna fuel](research.md), 5 | 160 kW. Burns 12 manna fuel a minute, and is not consumed. |

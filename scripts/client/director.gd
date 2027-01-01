@@ -1266,7 +1266,7 @@ func _caverns() -> void:
 	if only.is_empty() or "over" in only: w.hud.visible = true; p.overview = true; await rest.call(2.5); await snap.call("over")
 	set_script_done()
 
-## `--shot clouds`: the islands Jacob's ladder leads to. `--only far,eyes,edge,neck,drift,map,evening,night` takes just those.
+## `--shot clouds`: the islands Jacob's ladder leads to. `--only far,eyes,edge,neck,drift,map,evening,night,foot,tall,head,works,bolt,garden` takes just those.
 func _clouds_shot() -> void:
 	var p := w.player; cam = p.cam; var only := String(a.get("only", "")).split(",", false); var out := String(a.out).trim_suffix(".png"); var D := Data.CLOUD
 	var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_%s.png" % n); print("SHOT clouds ", n)
@@ -1285,6 +1285,22 @@ func _clouds_shot() -> void:
 		var d := (m - far).normalized(); var v := far - d * 3.0; stand.call(v + d * 3.0); p.body_yaw = atan2(-d.x, -d.y)
 		look.call(at.call(v - d * 4.0, 5.0), at.call(m, -6.0))
 	clock.call(float(a.get("clock", "0.45")))
+	var s: Sim = Net.sim; s.techs.ladder = true; var b: Factory.B; for i in 1500: if b == null: var q := Vector2i(8, 8) + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); if s.fac.can_place("jacob", q) == "": b = s.fac.add("jacob", q, 1); s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""], 0)
+	var put := func(type: String, q: Vector2i, rot := 0) -> Factory.B:
+		if s.fac.can_place(type, q) != "": return null
+		var n := s.fac.add(type, q, rot); s.emit.call("badd", [n.id, n.type, n.pos, n.rot, n.hp, "", ""], 0); return n
+	var dt := Factory.tile(Vector3(drift.x, 0, drift.y)) - Vector2i.ONE; put.call("pot", dt); for i in 6: put.call("belt2", dt + Vector2i(2 + i, 0))
+	var rods := []; for i in 3: var r: Factory.B = put.call("rod", dt + Vector2i(i * 2 - 1, -4 - i % 2)); if r: rods.append(r)
+	put.call("turbine", dt + Vector2i(-4, -1)); put.call("smelter", dt + Vector2i(3, 3)); await rest.call(1.0)
+	var foot := w.terrain.at(b.center()); var front := Vector3(0, 0, 1); var up := Data.skyward(b.center())
+	if want.call("foot"): p.hop(foot + front * 5.0 + Vector3(1.5, 0, 0)); p.body_yaw = 0.0; look.call(foot + front * 11.0 + Vector3(-5.0, 2.4, 0), foot + Vector3.UP * 5.0); await rest.call(2.0); await snap.call("foot")
+	if want.call("tall"): p.hop(foot + front * 5.0); look.call(foot + front * 40.0 + Vector3(-26.0, 9.0, 0), foot + Vector3.UP * 27.0); await rest.call(2.0); await snap.call("tall")
+	if want.call("garden"): p.hop(foot + front * 5.0); w.hud.visible = true; w.hud.open("map"); await rest.call(0.6); await snap.call("garden"); w.hud.close(); w.hud.visible = false
+	if want.call("head"): var h := w.terrain.at(up); p.hop(h + front * 3.0 + Vector3(1.4, 0, 0)); p.body_yaw = PI; look.call(h + front * 7.5 + Vector3(-3.5, 2.6, 0), h + Vector3.UP * 1.2); await rest.call(1.5); await snap.call("head")
+	for q in ["works", "bolt"]: if want.call(q):
+		stand.call(drift + Vector2(3.0, 5.0)); p.body_yaw = 0.3; look.call(at.call(drift + Vector2(7.0, 13.0), 5.0), at.call(drift + Vector2(0, -4.0), 2.0)); await rest.call(1.5)
+		if q == "bolt": for r in rods: w._on("bolt", [r.id])
+		await rest.call(0.18 if q == "bolt" else 0.3); await snap.call(q)
 	if want.call("far"): far_shot.call(); await rest.call(2.0); await snap.call("far")
 	if want.call("edge"):
 		var d := (far - m).normalized(); var v := m + d * (MID - 5.0); stand.call(v); look.call(at.call(v - d * 1.0, 4.5), at.call(v + d * 14.0, -12.0)); await rest.call(1.5); await snap.call("edge")

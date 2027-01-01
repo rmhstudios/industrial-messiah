@@ -61,6 +61,7 @@ static func decode(b: PackedByteArray) -> Dictionary:
 	var out := {}; if b.size() < 4: return out
 	var points := b[3]; var at := 4
 	for i in b.decode_u16(0):
+		if at + 30 + points * 2 > b.size(): break   ## cut short, or a host that claims more than it sent
 		var row := b.decode_u16(at); at += 2; var v := []; for k in 6: v.append(b.decode_float(at + k * 4))
 		at += 28; v.append(b.slice(at, at + points)); v.append(b.slice(at + points, at + points * 2)); at += points * 2; out[row] = v
 	return out

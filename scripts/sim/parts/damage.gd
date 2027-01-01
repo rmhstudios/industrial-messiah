@@ -13,9 +13,12 @@ func tick(dt: float) -> void:
 	_t = EVERY; _seen = [s.wrecked, s.ruins.size()]; var now := {}; for r in s.ruins: now[[r[0], r[1], r[2]]] = r
 	var gone := _told.keys().filter(func(k): return not now.has(k)); var new := now.keys().filter(func(k): return _told.get(k) != now[k]).map(func(k): return now[k]); _told = now
 	if gone or new: s.emit.call("ruins", _pack([new, gone]), 0)
-## As [bytes, their size]: after a bad raid these are hundreds of rows.
+## As [bytes, their size]: after a bad raid these are hundreds of rows. The size is another machine's word, and that much room is made at once.
+const MOST := 1 << 22
 static func _pack(x: Array) -> Array: var raw := var_to_bytes(x); return [raw.compress(FileAccess.COMPRESSION_DEFLATE), raw.size()]
-static func opened(d: Array) -> Array: return bytes_to_var((d[0] as PackedByteArray).decompress(d[1], FileAccess.COMPRESSION_DEFLATE))
+static func opened(d: Array) -> Array:
+	var none := [[], []]; if d.size() != 2 or not d[0] is PackedByteArray or not d[1] is int or d[1] < 1 or d[1] > MOST: return none
+	var x: Variant = bytes_to_var((d[0] as PackedByteArray).decompress(d[1], FileAccess.COMPRESSION_DEFLATE)); return x if x is Array and x.size() == 2 and x[0] is Array and x[1] is Array else none
 ## All that they have been told of. What comes after it follows with the next word.
 func hello(_p: Sim.P) -> Dictionary: return {ruins = _pack([_told.values(), []])} if _told else {}
 ## Rubble in whose place something else stands by now is forgotten, as when it is mended.

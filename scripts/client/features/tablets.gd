@@ -271,19 +271,21 @@ var _back := 0.0   ## seconds in which what you laid last can be taken back
 func _take_back() -> void: _back = 0.0; Net.send("tablet_back"); _redraw()
 
 # ---------------------------------------------------------------- what it costs, beside the crosshair
-var _card: PanelContainer; var _lines := {}; var _cannot: Label; var _lower: Label; var _as_plan: Label; var _offer: Control; var _shake := 0.0   ## _lines: item -> [row, have and need, what is short]
+func refusal() -> String: return "%d cannot stand here" % _red if mode == HANG and _red > 0 and _card.visible else ""
+func refusal_card() -> Control: return _card if _card.visible and _card.modulate.a > 0.0 else null
+var _card: PanelContainer; var _lines := {}; var _lower: Label; var _as_plan: Label; var _offer: Control; var _shake := 0.0   ## _lines: item -> [row, have and need, what is short]
 func _make_card() -> void:
 	_card = UI.card(10); _card.mouse_filter = Control.MOUSE_FILTER_IGNORE; var v := UI.v(5); _card.add_child(v); var used := {}; for k in Data.BUILDINGS: used.merge(Data.BUILDINGS[k].cost)
 	for k in Data.ITEMS:
 		if not used.has(k): continue
 		var h := UI.h(8); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(UI.Chip.make(k, 18)); var l := [h, UI.label("", 14), UI.label("", 14, UI.BAD, "body", 600)]; h.add_child(l[1]); h.add_child(l[2]); v.add_child(h); _lines[k] = l
-	_cannot = UI.label("", 14, UI.BAD); v.add_child(_cannot); _lower = UI.label("", 14, UI.DIM); v.add_child(_lower); _as_plan = UI.label("As a plan", 14, UI.EYES, "body", 600); v.add_child(_as_plan); _offer = UI.Keys.make("{swap} lays it as a plan", 14); v.add_child(_offer); w.hud._pin(_card, 0.5, 0.5, Vector2(84, 0), Vector2.ZERO); _card.grow_vertical = Control.GROW_DIRECTION_BOTH; _card.visible = false
+	_lower = UI.label("", 14, UI.DIM); v.add_child(_lower); _as_plan = UI.label("As a plan", 14, UI.EYES, "body", 600); v.add_child(_as_plan); _offer = UI.Keys.make("{swap} lays it as a plan", 14); v.add_child(_offer); w.hud._pin(_card, 0.5, 0.5, Vector2(84, 0), Vector2.ZERO); _card.grow_vertical = Control.GROW_DIRECTION_BOTH; _card.visible = false
 func _show_card() -> void:
 	var dry := false
 	for k in _lines:
 		var l: Array = _lines[k]; var need: int = _cost.get(k, 0); l[0].visible = need > 0; if need == 0: continue
 		var have: int = w.have(k); l[1].text = Hues.lack("%s / %s" % [UI.short(have), UI.short(need)], have < need and not planned); dry = dry or have < need; l[1].add_theme_color_override("font_color", UI.BONE if have >= need or planned else UI.BAD); l[2].visible = have < need and not planned; l[2].text = "%s short" % UI.short(need - have)
-	_cannot.visible = _red > 0; _cannot.text = "%d cannot stand here" % _red; _lower.visible = _lowered > 0; _lower.text = "%d laid a tier lower" % _lowered; _as_plan.visible = planned; _offer.visible = dry and not planned; _card.modulate.a = 1.0 if _cost or _red else 0.0; _card.reset_size()
+	_lower.visible = _lowered > 0; _lower.text = "%d laid a tier lower" % _lowered; _as_plan.visible = planned; _offer.visible = dry and not planned; _card.modulate.a = 1.0 if _cost else 0.0; _card.reset_size()
 func _shake_on(dt: float) -> void:
 	if _shake <= 0.0: return
 	_shake -= dt; for k in _lines: var l: Array = _lines[k]; if l[0].visible and l[2].visible: l[0].position.x = sin(_shake * 60.0) * 5.0 * maxf(0.0, _shake / 0.3)

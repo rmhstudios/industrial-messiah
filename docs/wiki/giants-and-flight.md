@@ -26,7 +26,7 @@ Prices and digging rates are in the table on [Harvesters](harvesters.md#all-vehi
 
 Giants use no pads. Standing on rock within 140 m of the cottage, they empty their hold straight into your stores: the Behemoth 700 a second, the Leviathan 160. The Leviathan adds one residue for every refined manna. They also mend there.
 
-If your stores are full and a [trade mast](trade.md) stands on the ground, the rest is sold abroad for 1 talent per raw and 6 per refined manna, twice that in a world that has grown. This does not lower market prices.
+If your stores are full and a [trade mast](trade.md) stands on the ground, the rest is sold abroad. You get 1 talent per raw and 6 per refined manna, twice that in a world that has grown. This does not lower market prices.
 
 ## The old serpent
 
@@ -35,9 +35,9 @@ A digging giant calls the old serpent. The time runs from when it was last set d
 | | Behemoth | Leviathan |
 |---|---|---|
 | It comes after digging for | 4 to 6 minutes | 1.5 to 3 minutes |
-| Its bite | Takes 40 % of its health and 30 % of its hold. A hurt Behemoth walks slower | Destroys it |
+| Its bite | Takes 40% of its health and 30% of its hold. A hurt Behemoth walks slower | Destroys it |
 
-An ordinary [serpent](serpents.md) takes 380 health and 30 % of the hold from either giant with a bite. Nothing reaches a giant in the air, and it is not hunted on rock. A giant that is lost costs the full price again. More about the old serpent is in [Serpents](serpents.md#the-old-serpent).
+An ordinary [serpent](serpents.md) takes 380 health and 30% of the hold from either giant with a bite. Nothing reaches a giant in the air, and it is not hunted on rock. A giant that is lost costs the full price again. More about the old serpent is in [Serpents](serpents.md#the-old-serpent).
 
 ## The cherub
 
@@ -84,7 +84,7 @@ Research it at rank 7 and buy it at a landing flower for 4,000 talents, 6 motors
 | Space and Ctrl | Climb and descend |
 | E | Get out. Land first, or you drop |
 
-It flies at 46 m/s and up to 260 m high. In the air you make no noise, so no serpent comes for you. Under the curse of Exile nobody can fly, and whoever is in the air has 20 seconds to come down, see [Forbidden fruit](forbidden-fruit.md).
+It flies at 46 m/s and up to 260 m high. In the air you make no noise, so no serpent comes for you. Under the curse of Exile nobody can fly, and anyone in the air has 20 seconds to come down, see [Forbidden fruit](forbidden-fruit.md).
 
 ### Sending it home
 
@@ -109,6 +109,6 @@ When somebody sits at the wheel, others can press E for "Ride along". They have 
 | Serpent | 4, see [Serpents](serpents.md#friends-on-its-back) |
 | Behemoth | Everybody walks on its [deck](behemoth-village.md) |
 
-They need free hands to get on: no building plan, and nobody on the shoulder. Once on, they can fight, and they can get off with E at any time. Whoever leaps off keeps the speed. Serpents and raiders do not go for those who ride along or stand on the deck. Raiders can still hit whoever sits at the wheel.
+They need free hands to get on: no building plan, and nobody on the shoulder. Once on, they can fight, and they can get off with E at any time. If you leap off, you keep the speed. Serpents and raiders do not go for those who ride along or stand on the deck. Raiders can still hit the driver.
 
 [All pages](README.md) · [Harvesters](harvesters.md) · [Silver dove and great eagle](birds.md) · [Behemoth village](behemoth-village.md) · [Serpents](serpents.md)

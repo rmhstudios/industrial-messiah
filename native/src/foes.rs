@@ -137,6 +137,39 @@ impl NativeFoes {
         PackedFloat32Array::from(out)
     }
 }
+/// Whom one of them is after: one of `folk`, a brother, or nobody. on: how high somebody stands somewhere, asked only in a keep.
+#[allow(clippy::too_many_arguments)]
+fn pick<K: std::ops::Deref<Target = NativeKeep>>(up: &[f32], e: &[f32], d: &Sort, fort: Option<&Walls>, folk: &[Man], people: &[[f32; 3]], guards: &[[f32; 3]], goat: [f32; 3], keeps: &[K], on: impl Fn([f32; 2]) -> f32) -> Option<(f32, [f32; 2], Option<usize>)> {
+    if e[WAY] == SAP { return None; }
+    let (p, post, leash) = ([e[2], e[3]], [e[13], e[14]], e[15]);
+    let all = fort.and_then(|f| f.home(post)).filter(|h| leash >= h.1 - 0.1);   // called to defend a fort: all of it, not only round their post
+    let held = |q: [f32; 2]| match all { Some((mid, far)) => len([q[0] - mid[0], q[1] - mid[1]]) <= far, None => leash <= 0.0 || len([q[0] - post[0], q[1] - post[1]]) <= leash };
+    // within a keep: only whom they can see. up: how high in the world that one stands
+    let eyes = if keeps.is_empty() { 0.0 } else { on(p) + EYES };
+    let clear = |q: [f32; 2], up: Option<f32>| keeps.is_empty() || seen(keeps, [p[0], p[1], eyes], [q[0], q[1], up.unwrap_or_else(|| on(q)) + EYES]);
+    // whoever keeps a post sees only who comes near it: so they never stand at the end of the leash, one step to and one step fro
+    let near = |of: &[[f32; 3]], up: &[f32], within: f32| { let mut best = None; let mut bd = within; for (i, o) in of.iter().enumerate() { let q = len([o[0] - p[0], o[1] - p[1]]); if q < bd && held([o[0], o[1]]) && clear([o[0], o[1]], up.get(i).copied()) { bd = q; best = Some((q, [o[0], o[1]], i)); } } best };
+    let see = if e[WAY] == HUNT && leash <= 0.0 && e[18] <= 0.0 { f32::MAX } else if e[WAY] == WALL { d.see.min(6.0) } else { d.see };
+    let foe = near(people, up, see).map(|f| (f.0, f.1, Some(f.2))); let g = [goat[0], goat[1]]; let far = len([g[0] - p[0], g[1] - p[1]]);
+    if far <= goat[2] && held(g) && clear(g, None) { return Some((far, g, folk.iter().position(|m| len([m.at[0] - g[0], m.at[1] - g[1]]) < 0.1))); }
+    if d.far() { return foe; } // a watchman goes only so far from his tower: an archer who stopped to shoot at him would stand out there for good
+    near(guards, &[], foe.map_or(12.0, |f| f.0.min(12.0))).map(|f| (f.0, f.1, None)).or(foe)
+}
+/// Gives out the turns: at one person no more than `ring` strike hand to hand, and as many shoot. Champions first, then whoever is near and has waited long. Whoever has struck and is ready
+/// for more makes room for another, if one waits.
+fn hand_out(sorts: &[Sort], f: &Fight, rows: &mut [f32], folk: &[Man], fort: Option<&Walls>, at: &[Option<(f32, [f32; 2], Option<usize>)>]) {
+    let n = rows.len() / ROW;
+    for m in 0..folk.len() { for shoots in [false, true] {
+        let mut busy = 0; let mut wait: Vec<(f32, usize)> = vec![]; let mut done = vec![];
+        for i in 0..n {
+            let Some((far, _, Some(who))) = at[i] else { continue }; if who != m { continue; } let e = &mut rows[i * ROW..(i + 1) * ROW]; let d = &sorts[e[1] as usize]; if !d.waits || d.far() != shoots { continue; } let within = if shoots { d.range } else { f.round + WAIT };
+            let blind = !fort.is_none_or(|w| w.sees([e[2], e[3]], folk[m].at)); if e[TURN] > 0.0 && (far > within || blind && e[5] == WALK) { e[TURN] = 0.0; }
+            if e[TURN] == 2.0 && e[5] == WALK && e[7] <= NEXT { e[TURN] = 0.0; done.push((far, i)); continue; }
+            if e[TURN] > 0.0 || e[5] == WIND || e[5] == GUARD && e[OWES] > 0.0 { busy += 1; } else if e[5] == WALK && far <= within && !blind { wait.push((far + e[7] * 3.0 + e[TURN] * 2.0 - if d.first { 100.0 } else { 0.0 }, i)); }
+        }
+        for v in [&mut wait, &mut done] { v.sort_by(|a, b| a.0.total_cmp(&b.0)); } for (_, i) in wait.iter().chain(&done).take(f.ring.saturating_sub(busy)) { rows[i * ROW + TURN] = 1.0; }
+    } }
+}
 /// Those who walk as a wall keep level: how fast each goes, of its speed. Whoever is ahead of the others nearby waits for them.
 fn march(rows: &[f32]) -> Vec<f32> {
     let n = rows.len() / ROW; let row = |i: usize| &rows[i * ROW..(i + 1) * ROW]; let mut out = vec![1.0; n];
@@ -148,37 +181,14 @@ fn march(rows: &[f32]) -> Vec<f32> {
     out
 }
 impl NativeFoes {
-    /// Whom each of them is after: one of `folk`, a brother, or nobody.
+    /// Whom each of them is after, see `pick`.
     fn who<K: std::ops::Deref<Target = NativeKeep>>(&self, e: &[f32], d: &Sort, c: &Scene, keeps: &[K]) -> Option<(f32, [f32; 2], Option<usize>)> {
-        if e[WAY] == SAP { return None; }
-        let (p, post, leash) = ([e[2], e[3]], [e[13], e[14]], e[15]);
-        let all = c.fort.and_then(|f| f.home(post)).filter(|h| leash >= h.1 - 0.1);   // called to defend a fort: all of it, not only round their post
-        let held = |q: [f32; 2]| match all { Some((mid, far)) => len([q[0] - mid[0], q[1] - mid[1]]) <= far, None => leash <= 0.0 || len([q[0] - post[0], q[1] - post[1]]) <= leash };
-        // within a keep: only whom they can see. up: how high in the world that one stands
-        let eyes = if keeps.is_empty() { 0.0 } else { ground(keeps, c.land, p) + EYES };
-        let clear = |q: [f32; 2], up: Option<f32>| keeps.is_empty() || seen(keeps, [p[0], p[1], eyes], [q[0], q[1], up.unwrap_or_else(|| ground(keeps, c.land, q)) + EYES]);
-        // whoever keeps a post sees only who comes near it: so they never stand at the end of the leash, one step to and one step fro
-        let near = |of: &[[f32; 3]], up: &[f32], within: f32| { let mut best = None; let mut bd = within; for (i, o) in of.iter().enumerate() { let q = len([o[0] - p[0], o[1] - p[1]]); if q < bd && held([o[0], o[1]]) && clear([o[0], o[1]], up.get(i).copied()) { bd = q; best = Some((q, [o[0], o[1]], i)); } } best };
-        let see = if e[WAY] == HUNT && leash <= 0.0 && e[18] <= 0.0 { f32::MAX } else if e[WAY] == WALL { d.see.min(6.0) } else { d.see };
-        let foe = near(c.people, &self.up, see).map(|f| (f.0, f.1, Some(f.2))); let g = [c.goat[0], c.goat[1]]; let far = len([g[0] - p[0], g[1] - p[1]]);
-        if far <= c.goat[2] && held(g) && clear(g, None) { return Some((far, g, c.folk.iter().position(|m| len([m.at[0] - g[0], m.at[1] - g[1]]) < 0.1))); }
-        if d.far() { return foe; } // a watchman goes only so far from his tower: an archer who stopped to shoot at him would stand out there for good
-        near(c.guards, &[], foe.map_or(12.0, |f| f.0.min(12.0))).map(|f| (f.0, f.1, None)).or(foe)
+        pick(&self.up, e, d, c.fort, c.folk, c.people, c.guards, c.goat, keeps, |q| ground(keeps, c.land, q))
     }
-    /// Gives out the turns: at one person no more than `ring` strike hand to hand, and as many shoot. Champions first, then whoever is near and has waited long. Whoever has struck and is ready
-    /// for more makes room for another, if one waits. -> whom each is after.
+    /// Gives out the turns, see `hand_out`. -> whom each is after.
     fn turns<K: std::ops::Deref<Target = NativeKeep>>(&self, rows: &mut [f32], c: &Scene, keeps: &[K]) -> Vec<Option<(f32, [f32; 2], Option<usize>)>> {
         let n = rows.len() / ROW; let at: Vec<_> = (0..n).map(|i| { let e = &rows[i * ROW..(i + 1) * ROW]; self.sorts.get(e[1] as usize).and_then(|d| self.who(e, d, c, keeps)) }).collect();
-        for m in 0..c.folk.len() { for shoots in [false, true] {
-            let mut busy = 0; let mut wait: Vec<(f32, usize)> = vec![]; let mut done = vec![];
-            for i in 0..n {
-                let Some((far, _, Some(who))) = at[i] else { continue }; if who != m { continue; } let e = &mut rows[i * ROW..(i + 1) * ROW]; let d = &self.sorts[e[1] as usize]; if !d.waits || d.far() != shoots { continue; } let within = if shoots { d.range } else { self.f.round + WAIT };
-                let blind = !c.sees([e[2], e[3]], c.folk[m].at); if e[TURN] > 0.0 && (far > within || blind && e[5] == WALK) { e[TURN] = 0.0; }
-                if e[TURN] == 2.0 && e[5] == WALK && e[7] <= NEXT { e[TURN] = 0.0; done.push((far, i)); continue; }
-                if e[TURN] > 0.0 || e[5] == WIND || e[5] == GUARD && e[OWES] > 0.0 { busy += 1; } else if e[5] == WALK && far <= within && !blind { wait.push((far + e[7] * 3.0 + e[TURN] * 2.0 - if d.first { 100.0 } else { 0.0 }, i)); }
-            }
-            for v in [&mut wait, &mut done] { v.sort_by(|a, b| a.0.total_cmp(&b.0)); } for (_, i) in wait.iter().chain(&done).take(self.f.ring.saturating_sub(busy)) { rows[i * ROW + TURN] = 1.0; }
-        } }
+        hand_out(&self.sorts, &self.f, rows, c.folk, c.fort, &at);
         at
     }
     #[allow(clippy::too_many_arguments)]
@@ -250,5 +260,93 @@ impl NativeFoes {
             e[12] = -e[12]; return;
         } if !fac.low(id) { if e[7] <= 0.0 && d.range > 0.0 { let (x, z, _) = fac.place(id).unwrap_or_default(); e[10] = id as f32; e[5] = WIND; e[6] = 0.0; e[8] = x; e[9] = z; e[11] = 0.0; } return; } }
         p[0] += step[0]; p[1] += step[1];
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const SWORD: Sort = Sort { speed: 3.0, range: 2.0, wind: 0.6, cd: 2.0, see: 20.0, steps: false, waits: true, first: false };
+    const BOW: Sort = Sort { range: 18.0, ..SWORD };
+    const FIGHT: Fight = Fight { up: 1.1, open: 0.9, aside: 2.4, again: 5.0, ring: 2, round: 4.5 };
+    /// A raider of sort 0 at a place, after whatever `way` says, keeping no post.
+    fn raider(x: f32, z: f32, way: f32) -> [f32; ROW] { let mut e = [0.0; ROW]; e[2] = x; e[3] = z; e[WAY] = way; e }
+    fn whom(e: &[f32], d: &Sort, people: &[[f32; 2]], guards: &[[f32; 2]], goat: [f32; 3]) -> Option<[f32; 2]> {
+        let folk: Vec<Man> = people.iter().map(|&at| Man { at, look: 0.0, draws: false }).collect(); let up = |l: &[[f32; 2]]| l.iter().map(|p| [p[0], p[1], 0.0]).collect::<Vec<_>>();
+        pick::<&NativeKeep>(&[], e, d, None, &folk, &up(people), &up(guards), goat, &[], |_| 0.0).map(|w| w.1)
+    }
+    const NO_GOAT: [f32; 3] = [0.0, 0.0, -1.0];
+
+    #[test]
+    fn they_go_for_the_nearest_they_can_see() {
+        let e = raider(0.0, 0.0, 0.0); let two = [[15.0, 0.0], [0.0, -9.0]];
+        assert_eq!(whom(&e, &SWORD, &two, &[], NO_GOAT), Some([0.0, -9.0])); assert_eq!(whom(&e, &SWORD, &[[21.0, 0.0]], &[], NO_GOAT), None, "out of sight");
+        assert_eq!(whom(&raider(0.0, 0.0, HUNT), &SWORD, &[[500.0, 0.0]], &[], NO_GOAT), Some([500.0, 0.0]), "a hunter knows where they are");
+        assert_eq!(whom(&raider(0.0, 0.0, WALL), &SWORD, &[[8.0, 0.0]], &[], NO_GOAT), None, "a wall of them looks only just ahead");
+        assert_eq!(whom(&raider(0.0, 0.0, SAP), &SWORD, &two, &[], NO_GOAT), None, "a saboteur is after the works alone");
+    }
+    #[test]
+    fn the_scapegoat_and_the_brothers_draw_them() {
+        let e = raider(0.0, 0.0, 0.0); let man = [[5.0, 0.0]];
+        assert_eq!(whom(&e, &SWORD, &man, &[], [0.0, 30.0, 40.0]), Some([0.0, 30.0]), "whoever bears the blame, near or far");
+        assert_eq!(whom(&e, &SWORD, &man, &[], [0.0, 30.0, 10.0]), Some([5.0, 0.0]), "unless the blame does not reach that far");
+        assert_eq!(whom(&e, &SWORD, &man, &[[0.0, 3.0]], NO_GOAT), Some([0.0, 3.0]), "a brother nearer than the man");
+        assert_eq!(whom(&e, &SWORD, &man, &[[0.0, 7.0]], NO_GOAT), Some([5.0, 0.0])); assert_eq!(whom(&e, &BOW, &man, &[[0.0, 3.0]], NO_GOAT), Some([5.0, 0.0]), "archers leave the brothers be");
+    }
+    #[test]
+    fn a_guard_follows_only_as_far_as_the_leash() {
+        let mut e = raider(8.0, 0.0, 0.0); e[15] = 10.0; // post at the middle
+        assert_eq!(whom(&e, &SWORD, &[[11.0, 0.0]], &[], NO_GOAT), None); assert_eq!(whom(&e, &SWORD, &[[9.5, 0.0]], &[], NO_GOAT), Some([9.5, 0.0]));
+        assert_eq!(whom(&e, &SWORD, &[[9.0, 0.0]], &[], [30.0, 0.0, 40.0]), Some([9.0, 0.0]), "nor does the blame pull them off it");
+    }
+    /// Who of `rows` may strike, all of them after one man at the middle.
+    fn turns(sorts: &[Sort], rows: &mut [f32]) -> Vec<f32> {
+        let folk = [Man { at: [0.0, 0.0], look: 0.0, draws: false }];
+        let at: Vec<_> = rows.chunks_exact(ROW).map(|e| Some((len([e[2], e[3]]), [0.0, 0.0], Some(0)))).collect();
+        hand_out(sorts, &FIGHT, rows, &folk, None, &at); rows.chunks_exact(ROW).map(|e| e[TURN]).collect()
+    }
+    #[test]
+    fn two_strike_at_a_time_and_as_many_shoot() {
+        let mut rows: Vec<f32> = [5.0, 2.0, 3.0, 4.0, 20.0].iter().flat_map(|&x| raider(x, 0.0, 0.0)).collect();
+        assert_eq!(turns(&[SWORD], &mut rows), [0.0, 1.0, 1.0, 0.0, 0.0], "the two nearest, and nobody else while they have it"); assert_eq!(turns(&[SWORD], &mut rows), [0.0, 1.0, 1.0, 0.0, 0.0]);
+        let mut rows: Vec<f32> = [2.0, 3.0, 4.0, 10.0, 12.0, 14.0].iter().enumerate().flat_map(|(i, &x)| { let mut e = raider(x, 0.0, 0.0); e[1] = (i / 3) as f32; e }).collect();
+        assert_eq!(turns(&[SWORD, BOW], &mut rows), [1.0, 1.0, 0.0, 1.0, 1.0, 0.0]);
+    }
+    #[test]
+    fn champions_and_the_patient_go_first() {
+        let mut rows: Vec<f32> = [2.0, 3.0, 8.0].iter().enumerate().flat_map(|(i, &x)| { let mut e = raider(x, 0.0, 0.0); e[1] = (i == 2) as i32 as f32; e }).collect();
+        assert_eq!(turns(&[SWORD, Sort { first: true, ..SWORD }], &mut rows), [1.0, 0.0, 1.0]);
+        let mut rows: Vec<f32> = [2.0, 3.0, 6.0].iter().flat_map(|&x| raider(x, 0.0, 0.0)).collect(); rows[2 * ROW + TURN] = -10.0; // has waited ten seconds
+        assert_eq!(turns(&[SWORD], &mut rows), [1.0, 0.0, 1.0]);
+    }
+    /// Whoever has struck makes room for the one behind. With nobody waiting they go again.
+    #[test]
+    fn a_turn_passes_on() {
+        let mut rows: Vec<f32> = [2.0, 3.0, 4.0].iter().flat_map(|&x| raider(x, 0.0, 0.0)).collect(); rows[TURN] = 2.0; rows[ROW + TURN] = 1.0;
+        assert_eq!(turns(&[SWORD], &mut rows), [0.0, 1.0, 1.0]);
+        let mut rows: Vec<f32> = [2.0, 3.0].iter().flat_map(|&x| raider(x, 0.0, 0.0)).collect(); rows[TURN] = 2.0; rows[ROW + TURN] = 1.0;
+        assert_eq!(turns(&[SWORD], &mut rows), [1.0, 1.0]);
+        let mut rows = raider(30.0, 0.0, 0.0).to_vec(); rows[TURN] = 1.0; assert_eq!(turns(&[SWORD], &mut rows), [0.0], "too far off to hold on to it");
+    }
+    /// They come round the short way, and no faster than allowed.
+    #[test]
+    fn they_turn_only_so_fast() {
+        let near = |a: f32, b: f32| assert!((a - b).sin().abs() < 1e-4 && (a - b).cos() > 0.0, "{a} {b}");
+        near(turn(0.0, 2.0, 0.5), 0.5); near(turn(0.0, -2.0, 0.5), -0.5); near(turn(0.0, 0.3, 0.5), 0.3);
+        near(turn(3.0, -3.0, 0.1), 3.1); near(turn(-3.0, 3.0, 0.1), -3.1); near(turn(3.0, -3.0, 1.0), -3.0);
+    }
+    /// A step aside ends out of reach of the slow blow, whose reach is 3.6 m, and is as long as a step is at least.
+    #[test]
+    fn a_step_aside_clears_the_blow() {
+        for (d, id) in [(0.5, 1), (2.0, 2), (3.5, 3), (4.1, 4)] {
+            let q = away([10.0, 10.0], [10.0 + d, 10.0], id, 2.4); assert!(len([q[0] - 10.0, q[1] - 10.0]) > 4.4 && len([q[0] - 10.0 - d, q[1] - 10.0]) >= 2.4 - 1e-4, "{d}: {q:?}");
+            assert_eq!(q[1] > 10.0, id % 2 == 0, "each keeps their side");
+        }
+    }
+    #[test]
+    fn a_wall_of_them_keeps_level() {
+        let mut rows: Vec<f32> = [(0.0, -6.0), (2.0, 0.0), (4.0, 0.0)].iter().flat_map(|&(x, z)| raider(x, z, WALL)).collect(); rows.extend(raider(0.0, 3.0, 0.0));
+        let m = march(&rows); // all of them look towards -z
+        assert!(m[0] < MARCH && m[1] > MARCH && m[1] == m[2], "the one ahead waits: {m:?}"); assert_eq!(m[3], 1.0, "others walk as they like");
     }
 }

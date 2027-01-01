@@ -10,6 +10,8 @@ OLD = {
     'scripts/cloud.gd': 2,
     'scripts/net.gd': 3,
     'scripts/online.gd': 9,
+    'scripts/saves.gd': 4,
+    'scripts/sim/sim.gd': 6,
 }
 bad = 0
 for f in sorted(glob.glob('scripts/**/*.gd', recursive=True)):

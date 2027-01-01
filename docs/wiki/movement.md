@@ -29,7 +29,7 @@ You have 3 charges, and one comes back every 4.5 seconds. Three marks over your 
 
 - On the ground you go 14.7 m/s, in the air 17 m/s, or as fast as you were if that was more. Nothing hits you for the first 0.42 seconds.
 - It works in the air too, once before you land.
-- Press Space during a dash and you jump out of it with 85 % of its speed. If you only keep Space held, you dash to the end and then hop.
+- Press Space during a dash and you jump out of it with 85% of its speed. If you only keep Space held, you dash to the end and then hop.
 - While you build, take down or hold the trowel, you dash when you let go of Ctrl, so that Ctrl + Z does not throw you.
 
 ## Second jump
@@ -98,7 +98,7 @@ Where the water is deeper than 1.25 m you swim. Nobody drowns. To get across wit
 
 Under water you see about 20 m far, less at night, further down and in a [river of blood](plagues.md). Sounds are dull there, your friends' voices are not. From the bank a diver is a dark shade in the water.
 
-Your hands are busy: no sword, tool or building. You can still take hold of a [scarlet cord](scarlet-cords.md) and pick up a friend who has fallen. Whoever falls in deep water floats at the top.
+Your hands are busy: no sword, tool or building. You can still take hold of a [scarlet cord](scarlet-cords.md) and pick up a friend who has fallen. If you die in deep water, you float at the top.
 
 [Raiders](raids.md#what-raiders-go-for) do not follow or strike you while you swim.
 

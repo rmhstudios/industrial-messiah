@@ -731,6 +731,29 @@ func test_fishing() -> void:
 	# feet
 	stand.call(4.0); for k in 100: f.step(0.1)
 	ok(not f.nat.away(i), "whoever stands frightens nobody"); p.ground_speed = 7.0; f.step(0.3); ok(f.nat.away(i), "whoever runs does"); f.on("fish", [2, cell, 2, c, false, 5.0]); ok(f.low[cell] == 5.0 and f._nets.size() == 1, "a friend throws"); f.state({lines = {1: [cell, c], 2: [cell, c]}}); ok(f.lines.keys() == [2], "your own line you know better"); leave(w)
+## A boat: got into from the bank, rowed and never onto land, fished from without taking aim, seen under a friend, and left onto the bank.
+func test_boat_view() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("boats"); var fish = w.feature("fish"); var B := Data.BOAT; var p := w.player; p.control = true; p.dead = false; s.techs.fishing = true; s.techs.boat = true; s.parts.land.fix(1.0); w.feature("land").nat.fill(s.parts.land.nat.bytes()); w.st.techs = s.techs.keys(); w.my_stat()[3] = {}; s.players[1].pack = {}
+	var i := -1; for k in fish.nat.len(): if NativeFish.deep(fish.nat.cell(k)) and i < 0: i = k
+	var c: Vector2 = fish.nat.at(i); var e := s.spawn("boat", c + Vector2(9, 0)); e.maxhp = B.hp; e.hp = B.hp; e.state = "idle"; e.y = s.terrain.level; p.pos = Vector3(e.pos.x + 3.0, e.y - 1.0, e.pos.y); s.players[1].pos = p.pos; await seconds(0.5)
+	ok(w.ents.view.has(e.id) and w.ents.view[e.id].node.position.distance_to(Vector3(e.pos.x, e.y, e.pos.y)) < 0.3, "it floats"); p._aim(); ok(p.target.get("text", "") == "Row the boat", "offered, also to a swimmer: %s" % p.target); p.command("use"); await seconds(0.3); ok(p.vehicle == e.id and e.driver == 1 and f.aboard() and w.busy() == f and p.pad_mode() == "row", "aboard")
+	# the deep: a line without taking aim, no net
+	p.vpos = c + Vector2(5, 0); w.ents.ride.take(p.vpos, 0.0, e.y); await seconds(0.2); f.step(0.02); ok(f._have.get("use", "") == "fish_cast" and "cast a line" in f.hint(), "a line at once: %s" % f.hint()); f.press(); ok(fish.drawn(), "it is out"); await seconds(0.2); ok(s.parts.fish.lines.has(1), "the host knows"); fish._line.t = 2.0; fish._line.wait = 0.01; fish.step(0.02); ok("pull it in" in f.hint(), "a bite"); f.press(); await frames(2)
+	ok(s.players[1].pack == {deepfish = 1} and w.my_stat()[3].get("deepfish", 0) == 1, "a fish of the deep: %s" % s.players[1].pack); fish._take_in()
+	# the great fish: it draws the boat, and gives in
+	var g: int = fish.nat.len() - 1; var gc: Vector2 = fish.nat.at(g); s.players[1].pack = {}; p.vpos = gc + Vector2(12, 0); w.ents.ride.take(p.vpos, 0.0, e.y); await seconds(0.3); f.step(0.02); ok(f._have.get("i", -1) == g, "it is within reach: %s" % f._have)
+	if f._have.get("i", -1) == g:
+		f.press(); f.release(); fish._line.t = 2.0; fish._line.wait = 0.0; await frames(2); ok(fish.bites(), "it bites"); f.press(); ok(not fish.fights().is_empty(), "and is on"); f.release(); var was := p.vpos; await seconds(4.0)
+		ok(p.vpos.distance_to(was) > 0.5 and ("let go" in f.hint() or "Hold" in f.hint()), "it draws the boat: %.1f m, %s" % [p.vpos.distance_to(was), f.hint()]); if fish.fights(): fish.fights().merge({force = 0.001, strain = 0.0, runs = false, left = 9.0}, true)
+		f.press(); await seconds(0.3); f.release(); ok(s.players[1].pack == {greatfish = 1} and not fish.drawn(), "landed: %s" % s.players[1].pack)
+	p.vpos = c + Vector2(5, 0); w.ents.ride.take(p.vpos, 0.0, e.y); await seconds(0.2)
+	# rowing against every bank there is
+	var off := -INF; for k in 1600: var r: PackedFloat32Array = f.row(1.0, 1.0 if k % 400 < 60 else 0.0, 0.05); p.vpos = Vector2(r[0], r[1]); p.vyaw = r[2]; p.vspd = r[3]; off = maxf(off, w.terrain.height(r[0], r[1]) - s.terrain.level); ok(r[4] == s.terrain.level or k, "on the water")
+	ok(off < -B.draft * 0.5 and p.vpos.distance_to(c) > 12.0, "80 s of rowing, never on land: %.2f, %.0f m" % [off, p.vpos.distance_to(c)])
+	# out again: onto the bank where there is one, else into the water
+	w.ents.ride.take(p.vpos, p.vyaw, e.y); p.vspd = 0.0; var bank: Vector3 = f.ashore(p.vpos); p.command("use"); await seconds(0.3); ok(p.vehicle == 0 and e.driver == 0 and (not bank.is_finite() or p.p2().distance_to(Vector2(bank.x, bank.z)) < 1.5), "out: %s %s" % [bank, p.pos]); var o := Vector2.INF
+	for k in fish.nat.len(): if fish.nat.lies(k).y < 6.0: o = fish.nat.at(k); break
+	ok(f.ashore(o).is_finite() and not w.terrain.wet(f.ashore(o).x, f.ashore(o).z) and not f.ashore(c).is_finite(), "a bank is found"); leave(w)
 ## The camp of the merchants: what you are offered in each state, the 20 out of your pack at once, and the old camp, which stays until you are away from it.
 func test_merchants() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var part = s.parts.caravan; var f = w.feature("caravan"); var till := func() -> void: for i in 300: if not part.at.is_finite(): part._look()   # one lot a second, flat rock that nobody holds is rare
@@ -2224,10 +2247,11 @@ func test_solid_fast() -> void:
 	ok(bad.is_empty(), "never into something solid: %d, %s" % [bad.size(), bad.slice(0, 10)]); ok(hits > 1000, "and most of them were in the way: %d" % hits); leave(w)
 ## Whoever comes down anywhere on or in a building gets away from it on foot.
 func test_solid_free() -> void:
-	var w := await shapes_(); var stuck := []; var rng := RandomNumberGenerator.new(); rng.seed = 7; var n := 0; var slow := [0, ""]
+	var w := await shapes_(); var stuck := []; var rng := RandomNumberGenerator.new(); var n := 0; var slow := [0, ""]
 	for steep in [false, true]:
 		var site := site_(w, 6, steep)
 		for k: String in Solid.kinds(): for r in 4:
+			rng.seed = hash([k, r, steep])   # its own luck, so that a new building changes nothing for the others
 			var b := stand_(w, k, site, r); var s: int = b.size; var m := mini(s * 2, 5); var mid := w.terrain.at(b.center())
 			for i in m * m:
 				var at := Vector2(site) * 2.0 + Vector2(i % m + rng.randf(), i / m + rng.randf()) * 2.0 * s / m; put_(w, w.terrain.at(at) + Vector3.UP * (40.0 if i & 1 else 0.0)); var from := w.player.pos; n += 1; var t := away_(w, mid, rng)
@@ -3330,6 +3354,18 @@ func test_pins_rules() -> void:
 	t.parts.pins.take({next = "x", all = [3, [1, at], [4, Vector2(NAN, 0), "", "flag", false, "", ""], [5, at, "ok", "flag", false, "k", "Z"]]}); ok(t.parts.pins.all.keys() == [5], "of a strange save only what is sound")
 	for i in 60: s.request(2, "pin_put", [0, at, "", "flag", false]); s.request(2, "pin_put", [0, at, "", "flag", true])
 	ok(pins.all.values().filter(func(q): return not q.own).size() == Data.PINS.most and pins.all.values().filter(func(q): return q.own and q.by == Pins.key(b)).size() == Data.PINS.own, "there is a limit"); s.request(2, "pin_drop", [crew]); ok(not pins.all.has(crew) and told.call(1).size() == Data.PINS.most, "taken down for all")
+
+## The plan of a tent says that it moves the one that stands, and asks only for what that costs. Where you look at it, it says whose it is.
+func test_tent_seen() -> void:
+	var w := world(true); await frames(2); var f: Feature = w.feature("tent"); var s: Sim = Net.sim; var c := w.terrain.outposts[1]; var t := Vector2i.MAX
+	for i in 900:
+		var q := Factory.tile(w.terrain.at(c + Vector2.from_angle(i * 2.4) * sqrt(float(i)))); if s.fac.can_place("tent", q) == "": t = q; break
+	ok(t != Vector2i.MAX and f.ghost_word("tent", c) == "", "the first one moves nothing"); s.players[1].pos = w.terrain.at((Vector2(t) + Vector2(6, 1)) * Data.TILE); Net.send("build", ["tent", t, 0])
+	for i in 240: if not f.mine(): await frames(1)   # the host says it with its next state
+	ok(w.fac.of("tent").size() == 1 and f.mine() and f.ghost_word("tent", c) == "moves the tent" and f.ghost_word("bed", c) == "", "the next one does")
+	var o: Factory.B = w.fac.of("tent")[0]; var z = w.feature("lazarus"); w.player.dead = true; z.bodies[w.my_id] = true; z._lain = 99.0; ok(z.offer().get("text") == "Wake at the tent", "not in a bed: %s" % z.offer()); w.player.dead = false; z.bodies.clear(); ok(f.offer(o) == {use = "", text = "You wake here"}, "yours: %s" % f.offer(o)); var k: Feature = w.feature("callings"); k.bed = 7; ok(not k.wakes(7), "your bed at home can be made yours again"); f.names = []; ok(k.wakes(7), "and is then"); ok(f.offer(o).use == "tent" and f.offer(o).text == "Wake here", "not yours")
+	ok(w.outlay("tent", {plate = 6}).plate == 0 and w.outlay("bed", {plate = 8}).plate == 8, "it costs nothing to move"); w.st.storage.plate = 0; ok(w.cant_afford(w.outlay("tent", w.build_cost("tent"))) == "" and w.cant_afford(w.build_cost("tent")) != "", "also with empty stores")
+	leave(w)
 
 func buttons_(c: Control) -> Dictionary:
 	var r := {}; for b in c.find_children("*", "Button", true, false): r[b.text if b.text else b.tooltip_text] = b

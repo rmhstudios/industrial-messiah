@@ -44,7 +44,7 @@ static func vars() -> Dictionary:
 static func _kinds(npc := false) -> Dictionary:
 	var r := {}
 	if not npc:
-		r = {harvester = {name = "Harvester", kind = "harvester", sub = ""}, thopter = {name = "Wheel of eyes", kind = "thopter", sub = ""}, airlifter = {name = "Cherub", kind = "airlifter", sub = ""}}
+		r = {harvester = {name = "Harvester", kind = "harvester", sub = ""}, thopter = {name = "Wheel of eyes", kind = "thopter", sub = ""}, airlifter = {name = "Cherub", kind = "airlifter", sub = ""}, boat = {name = Data.BOAT.name, kind = "boat", sub = ""}}
 		for k: String in Data.BIRDS: r[_bird(k)] = {name = Data.BIRDS[k].name, kind = k, sub = ""}
 		for k: String in Data.GIANTS: r[k] = {name = Data.GIANTS[k].name, kind = "harvester", sub = k}
 	r.worm = {name = "Serpent", kind = "worm", sub = ""}; r.old = {name = "Old serpent", kind = "worm", sub = "old"}
@@ -371,6 +371,9 @@ func _make(d: Dictionary, at: Vector2) -> String:
 		if s.crane(): return "There is a cherub already"
 		if not s._lands(at, 0.0, Data.AIRLIFTER): return "It needs flat, empty rock"
 		var a := s.spawn("airlifter", at); a.state = "idle"; a.y = s.terrain.height(at.x, at.y); return ""
+	if d.kind == "boat":
+		if s.terrain.level - s.terrain.height(at.x, at.y) < Data.BOAT.draft + 0.1: return "It needs deep water"
+		var b := s.spawn("boat", at); b.maxhp = Data.BOAT.hp; b.hp = b.maxhp; b.state = "idle"; b.y = s.parts.boats.high(); return ""
 	var to := _spot(at, 2.0 if d.kind == "enemy" else 9.0); if not to.is_finite(): return "There is no room"
 	var e := s.spawn(d.kind, to, d.sub); e.state = "idle"
 	match d.kind:
@@ -484,7 +487,7 @@ func _do_build(q: Ask) -> void:
 	_did(q, of[k].name)
 func _put(q: Ask, type: String, pos: Vector2i, rot: int) -> void:
 	var b := s.fac.add(type, pos, rot); s.emit.call("badd", [b.id, type, pos, b.rot, b.hp, b.recipe, b.filter], 0); s._clear_ruin(type, pos, b.rot); s._built(b)
-	if b.kind == "bed" and q.p: s.beds[q.p.name] = b.id
+	if b.kind == "bed" and q.p: s.sleeps(q.p.name, b.id)
 func _do_build_remove(q: Ask) -> void:
 	var b := _b(q); if b == null: return
 	var why := "The %s stays" % b.def.name.to_lower() if b.type in ["hub", "hatch"] else s.take_down(b); if why != "": _no(q, why); return

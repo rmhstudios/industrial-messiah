@@ -88,6 +88,8 @@ Some goods have a use that the table does not show:
 | Sapphire | 30 | 80 |  |  |  |
 | Onyx | 42 | 60 |  |  |  |
 | Fish | 5 | 200 |  | River net |  |
+| Fish of the deep | 45 | 60 |  |  |  |
+| The great fish | 8,000 | 4 |  |  |  |
 
 <!-- /data -->
 

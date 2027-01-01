@@ -136,7 +136,7 @@ Look at nothing in particular, and it opens where you last read. F4 again closes
 | F12 | save a picture, in the folder `shots` of the [game's user folder](console.md#files) |
 | the key left of 1 | [developer console](console.md) |
 
-The world goes on while a window or the menu is open, also when you play alone.
+In a world that is not open to others, everything waits while the menu is open, and in *Settings*, *Crew*, *Invite friends*, *World rules* and the *Journal*. *Deeds*, *Chronicles*, *Recipes*, *News* and the *Wiki* wait too when you open them from there. Every other window lets the world go on, and with others it never waits.
 
 ### Building
 

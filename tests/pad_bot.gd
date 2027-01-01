@@ -44,7 +44,7 @@ func title() -> void:
 	axis("lx", 0.12); await frames(2); check("a trembling stick is not a controller in use", not Pad.on); axis("lx", 0.0)
 	await press("down"); check("first press shows the highlight: %s" % words(Pad.at), Pad.on and Pad.at != null and Pad.view.pen.visible)
 	check("reach Settings", await go("Settings", "down")); await press("a"); check("A opens it", m.page == "settings")
-	check("highlight starts in the list", Pad._box(Pad.at) != null); check("shoulders turn the pages", await _tab("Controls", m.hud_tools))
+	check("highlight starts in the list", Pad._box(Pad.at) != null); check("shoulders turn the pages", await _tab("Controls", m.settings_page))
 	var was: float = Settings.v.sens; await press("right"); check("right raises a slider: %.2f to %.2f" % [was, Settings.v.sens], Settings.v.sens > was)
 	ev("right", true); await wait(1.0); ev("right", false); await frames(2); check("and goes on while held: %.2f" % Settings.v.sens, Settings.v.sens > was + 0.2); Settings.v.sens = 1.0
 	await press("down"); await press("a"); check("A throws a switch", Settings.v.invert); await press("left"); await press("right"); check("left and right leave it", Settings.v.invert); await press("a"); check("A switches it off", not Settings.v.invert)
@@ -62,9 +62,9 @@ func title() -> void:
 	check("reach New expedition", await go("New expedition", "up")); var rules := Data.RULES; Data.RULES = {}; await press("a"); check("no switch for what is not there", not shows("Pranks")); Data.RULES = {pranks = "Pranks"}; m.go("new"); await frames(4); check("one for what is", shows("Pranks")); Data.RULES = rules; m.go("new"); await frames(4); check("starts on Go", words(Pad.at) == "Go"); 
 	check("reach Go", await go("Go")); m.o.rules.pranks = false; ev("a", true); await frames(6); ev("a", false); var end := Time.get_ticks_msec() + 60000; while main.world == null and Time.get_ticks_msec() < end: await frames(1)   # files are read at their own speed
 	check("land", main.world != null); check("with the rules chosen there", not Net.sim.rules.pranks and Net.sim.rules.plagues)
-func _tab(name: String, h) -> bool:
+func _tab(name: String, page) -> bool:
 	for i in 7:
-		if ["Display", "Lighting", "World", "Game", "Controls", "Sound", "Keys"][h.pages.settings.tab] == name: return true
+		if ["Display", "Lighting", "World", "Game", "Controls", "Sound", "Keys"][page.tab] == name: return true
 		await press("rb")
 	return false
 

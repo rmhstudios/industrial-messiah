@@ -26,6 +26,17 @@ func test_blows() -> void:
 		var s := sim(); s.raid_t = 1e9; s.join(1, "A"); s.level = Data.PROPHECIES.size() - 1; var p: Sim.P = s.players[1]; p.pos = s.terrain.at(Vector2(60, 60)); p.hp = Data.PLAYER_HP; p.shield = false
 		var e := s.spawn("enemy", p.p2() + Vector2(0, 2.0), k); e.yaw = 0.0; e.dist = 1.0; e.target = p.p2(); s._enemy_strike(e, Data.ENEMIES[k]); ok(p.hp < Data.PLAYER_HP and p.hp >= 40.0, "%s leaves %.0f of 100" % [k, p.hp])
 
+## A palm catapult throws only who climbed in: the others are told where, and it counts.
+func test_launch() -> void:
+	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); s.join(2, "B"); var p: Sim.P = s.players[1]; p.pos = s.terrain.at(Vector2(30, 30)); var sent := []; s.emit = func(m, d, to = 0): sent.append([m, d, to])
+	s.request(1, "launch", []); ok(sent.any(func(x): return x[0] == "fx" and x[1][0] == "launch" and x[1][1] == p.pos), "the others see it"); ok(["ach", "catapult", 1] in sent, "it counts for whoever flew")
+	sent.clear(); p.dead = 5.0; s.request(1, "launch", []); ok(sent.is_empty(), "the dead stay where they are")
+## A hidden deed is told by the player's own machine: none but the hidden ones are believed.
+func test_hidden_deeds() -> void:
+	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var got := []; s.emit = func(m, d, to = 0): if m == "ach": got.append([d, to])
+	s.request(1, "egg", ["egg_duck"]); ok(got == [["egg_duck", 1]], "a hidden one: %s" % [got]); got.clear()
+	for no in ["catapult", "egg_none", ""]: s.request(1, "egg", [no])
+	ok(got.is_empty(), "nothing else: %s" % [got])
 ## A shaft that is dug by blows, on the first place near home where it can be, and whoever came down it.
 func below_(s: Sim) -> Array:
 	s.raid_t = 1e9; s.join(1, "A"); var p: Sim.P = s.players[1]; var b: Factory.B; for i in 400: if b == null: var t := Vector2i(8, 8) + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); if s.fac.can_place("shaft", t) == "": s.request(1, "build", ["shaft", t, 0]); b = s.fac.at(t)

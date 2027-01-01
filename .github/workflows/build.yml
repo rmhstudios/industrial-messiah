@@ -10,6 +10,7 @@ permissions:
   contents: read
 env:
   GODOT_VERSION: '4.8'   # not GODOT: the scripts read that as the program to run
+# A run leaves 3 GB. What the merge queue and publish.yml look for, by built.sh, stays for 14 days, the rest for 7.
 
 jobs:
   # What raises Data.VERSION goes out under that number once it is in main, everything else only as the pre-release from main. See tools/ci/version.sh.
@@ -77,13 +78,13 @@ jobs:
         shell: bash
         run: if [ ${{ matrix.name }} = mac ]; then tools/ci/mac_core.sh; else cd native && cargo build --release --locked && mkdir -p bin && cp target/release/${{ matrix.lib }} bin/; fi
       - uses: actions/upload-artifact@v4
-        with: { name: 'native-${{ matrix.name }}', path: 'native/bin/${{ matrix.lib }}', if-no-files-found: error }
+        with: { name: 'native-${{ matrix.name }}', path: 'native/bin/${{ matrix.lib }}', if-no-files-found: error, retention-days: 14 }
       - id: tree   # tells the merge queue and main later which files this run was about, and which number they have, see tools/ci/built.sh
         if: matrix.name == 'linux'
         run: T=$(git rev-parse 'HEAD^{tree}')-${{ needs.number.outputs.version }}-${{ needs.number.outputs.news }}; echo "$T" > tree.txt; echo "tree=$T" >> "$GITHUB_OUTPUT"
       - if: steps.tree.outputs.tree
         uses: actions/upload-artifact@v4
-        with: { name: 'tree-${{ steps.tree.outputs.tree }}', path: tree.txt, overwrite: true }
+        with: { name: 'tree-${{ steps.tree.outputs.tree }}', path: tree.txt, overwrite: true, retention-days: 14 }
 
   export:
     name: Export (${{ matrix.preset }})
@@ -124,7 +125,7 @@ jobs:
           xvfb-run -a tools/export.sh ${{ matrix.preset }} build/${{ matrix.dir }}/${{ matrix.file }}
           ls -la build/${{ matrix.dir }}; test -s build/${{ matrix.dir }}/${{ matrix.file }}
       - uses: actions/upload-artifact@v4
-        with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: 'build/${{ matrix.dir }}', if-no-files-found: error }
+        with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: 'build/${{ matrix.dir }}', if-no-files-found: error, retention-days: 7 }
 
   # The three builds belong together: only a Mac can compile the shaders of the Mac build. `missing` says how many it lacks.
   whole:
@@ -193,7 +194,7 @@ jobs:
         uses: actions/cache/save@v4
         with: { path: mac_shaders, key: 'mac-shaders-${{ github.run_id }}-${{ github.run_attempt }}' }
       - uses: actions/upload-artifact@v4
-        with: { name: IndustrialMessiah-macos, path: build/macos, if-no-files-found: error, overwrite: true }
+        with: { name: IndustrialMessiah-macos, path: build/macos, if-no-files-found: error, overwrite: true, retention-days: 7 }
 
   # The very files that people download. The release takes them as they are.
   pack:
@@ -209,7 +210,7 @@ jobs:
         with: { pattern: IndustrialMessiah-*, path: dist }
       - run: tools/ci/apt.sh xorriso && tools/ci/pack.sh
       - uses: actions/upload-artifact@v4
-        with: { name: pack, path: pack, if-no-files-found: error, overwrite: true, compression-level: 0 }
+        with: { name: pack, path: pack, if-no-files-found: error, overwrite: true, compression-level: 0, retention-days: 14 }
       - id: disk   # whether the way the disk image is made differs from main
         run: |
           git fetch -q --depth 1 origin main; C=true; if git diff --quiet FETCH_HEAD HEAD -- 'tools/ci/dmg.*'; then C=false; fi; echo "changed=$C" | tee -a "$GITHUB_OUTPUT"

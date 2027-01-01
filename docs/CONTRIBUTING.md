@@ -15,7 +15,7 @@
 EXTRA="--probe 40" NORT=1 tools/trailer/film.sh /tmp/film 960x540 va_float va_feet
 ```
 
-Then film. The *Trailer* workflow on GitHub gives every shot in the plan a machine of its own, cuts the film and puts it on the current release, where the README links to it. It runs when the plan, a shot or the music changes on `main`, or by hand on any branch. Raise the version in that link together with `VERSION` only once the newer release has a trailer. Here, shot by shot:
+Then film. The *Trailer* workflow on GitHub gives every shot in the plan a machine of its own, cuts the film and puts it on the Releases page as `trailer-N`. It runs when the plan, a shot or the music changes on `main`, or by hand on any branch. Watch it, then put the link that the run names into the README. A version that is out takes no more files, so the trailer is not among those of the game. Here, shot by shot:
 
 ```bash
 FPS=24 NORT=1 JOBS=1 tools/trailer/film.sh /tmp/film 1920x1080 va_float

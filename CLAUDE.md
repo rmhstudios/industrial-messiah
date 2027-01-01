@@ -90,7 +90,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 | In code | On screen |
 |---|---|
 | `spice`, `raw_spice`, `refined` | manna |
-| `sand` (terrain, views) | the ground, grass. The item is silica sand |
+| `sand` (terrain, views) | the ground, grass. The item is white sand |
 | `worm`, `worm_pen`, `old` | serpent, serpent basket, the old serpent |
 | `thumper`, `drum` | ram's horn |
 | `hooks` | shepherd's crook |

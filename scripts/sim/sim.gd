@@ -201,7 +201,7 @@ func resting() -> bool: return parts.sabbath.phase == "rest"
 func ending() -> bool: return parts.flood.phase > 0
 ## Nothing new comes upon the crew by itself: it rests, or its world ends.
 func calm() -> bool: return resting() or ending()
-const HUSH := "Not today. The serpent resteth also"
+const HUSH := "Not today. The serpents rest too"
 ## Tells every part of something worth telling. who: a player's name or nobody. The names are in docs/ARCHITECTURE.md.
 func happen(what: String, who := "", data := []) -> void:
 	for q: Part in having(&"heard"): q.heard(what, who, data)
@@ -460,7 +460,7 @@ func _another(p: P) -> bool: return folk.keys().any(func(k: String): return k !=
 func grow(who := "") -> void:
 	if crew != 0: return
 	var k: float = Data.CREWS[1].reserve / crew_def().reserve; crew = 1; _widen(k); _cap = hub_cap()
-	emit.call("grown", [crew, k], 0); toast("%s is a stranger no more. The garden yields twofold, and asks twofold" % who if who != "" else "Ye are many. The garden yields twofold, and asks twofold", "faith"); happen("grown", who)
+	emit.call("grown", [crew, k], 0); toast("%s is a stranger no more. The garden gives twice as much, and asks twice as much" % who if who != "" else "There are many of you. The garden gives twice as much, and asks twice as much", "faith"); happen("grown", who)
 ## The name as asked for, or with a number if somebody here has it, in whatever letters. Beds, gear, votes and saves go by name.
 ## Who was here before under that name has the one they were given then. Names of people who are away are not kept for them.
 func _own_name(peer: int, asked: String, who: String) -> String:

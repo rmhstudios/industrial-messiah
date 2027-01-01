@@ -76,7 +76,7 @@ func captain(house: int) -> void:
 	if truce[house] > 0.0: return
 	var was: float = s.rep[house]
 	if B.fallen.has(bond(was)): quiet[house] = 0.0; move(house, B.fallen[bond(was)], "captain", false); _betrayal(house, was); anger(house, W.stronghold, {}, true); return
-	truce[house] = B.truce; full_of[house] = 0.0; grown[house] = 0.0; _ask[house] = {}; move(house, 0.0, "captain", false); s.toast("%s keepeth peace for %d hours: captain fell" % [Data.HOUSES[house].name, roundi(B.truce / 3600.0)], "good")
+	truce[house] = B.truce; full_of[house] = 0.0; grown[house] = 0.0; _ask[house] = {}; move(house, 0.0, "captain", false); s.toast("%s keeps the peace for %d hours: you felled its captain" % [Data.HOUSES[house].name, roundi(B.truce / 3600.0)], "good")
 ## What a contract with that house pays, of the usual.
 func pays(house: int) -> float: return B.pays.get(bond(s.rep[house]), 1.0)
 ## Another house is at the walls: who sends fighters to help, or -1. The best friend of those who are allies.
@@ -196,7 +196,7 @@ func drop(id: int) -> void:
 func wave() -> int:
 	var r := s.raid; var n := s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and p.p2().distance_to(s.home()) <= W.home).size(); if n < 2: return 0
 	var had := of_band(r.band).size(); muster("raid", r.house, Vector2.from_angle(r.ang) * 215.0, r.budget * W.wave_size * (n - 1), {band = r.band, pay = W.pay})
-	var more := of_band(r.band).size() - had; if more: s.toast("Behind them cometh another band", "bad", 0, Vector2.from_angle(r.ang) * 215.0)
+	var more := of_band(r.band).size() - had; if more: s.toast("Another band follows them", "bad", 0, Vector2.from_angle(r.ang) * 215.0)
 	return more
 
 # ---------------------------------------------------------------- a party
@@ -280,7 +280,7 @@ func _camp(b: Dictionary, L: Array) -> void:
 # ---------------------------------------------------------------- chains
 ## It stands where it is and digs no more. Nobody hurts it.
 func _cast(id: int, b: Dictionary, h: Sim.Ent) -> void:
-	h.chain = id; h.dig = false; b.hold = {id = h.id, at = h.pos, yaw = h.yaw, left = W.hold}; s.toast("Chains on thy %s. Fell them or lose its load" % (h.sub if h.sub else "harvester"), "bad", 0, h.pos); s.fx("hook", s.terrain.at(h.pos), h.id)
+	h.chain = id; h.dig = false; b.hold = {id = h.id, at = h.pos, yaw = h.yaw, left = W.hold}; s.toast("Raiders have chained your %s. Fell them or lose its load" % (h.sub if h.sub else "harvester"), "bad", 0, h.pos); s.fx("hook", s.terrain.at(h.pos), h.id)
 ## Back to where they caught it: whoever steers it does so on their own machine, and may not know yet.
 func _hold(q: Dictionary) -> void:
 	var e: Sim.Ent = s.ents[q.id]; if e.lift > 0.0: return

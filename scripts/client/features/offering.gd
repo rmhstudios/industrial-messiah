@@ -47,7 +47,7 @@ static func icon(k: String, s: float) -> Control: return UI.icon(k, s) if Resour
 ## The card at the head of the Research window, nothing where the next rank asks for no goods.
 func card(v: Control, hud: Node) -> void:
 	var a := asks(); if a.is_empty(): return
-	var p := UI.card(14); var q := UI.v(10); p.add_child(q); v.add_child(p); var head := UI.h(12); q.add_child(head)
+	var p := UI.card(14); var q := UI.v(10); p.add_child(q); Search.mark(p, a.keys().map(func(k): return Data.ITEMS[k].name)); v.add_child(p); var head := UI.h(12); q.add_child(head)
 	head.add_child(UI.label("Offering for %s" % Data.PROPHECIES[w.st.level + 1].title, 17, UI.BONE, "body", 600)); head.add_child(UI.gap())
 	if a.size() > 1:
 		var all := UI.button("Give all", give.bind(""), true, 13); head.add_child(all)

@@ -5,6 +5,8 @@ import random
 from people import *
 from people import _st, _bt
 OUTDIR = os.path.join(OUT, 'wear'); os.makedirs(OUTDIR, exist_ok=True)
+del Person.sheet   # the net of the multitude: `save` takes anything of that name for a cape. Nothing here is made with it
+import kit; kit.COL.update(scarlet=(.84,.07,.035), sea=(.45,.68,.9))   # the stones of the crown of pure gold
 
 # ---------------------------------------------------------------- hair
 def line(a): return 41 + 8*math.exp(-((a-PART)/13)**2) - 44*smooth(48,78,abs(a)) - 22*smooth(80,120,abs(a))   # where the hair begins, seen from the middle of the head
@@ -356,6 +358,22 @@ def crown_circlet(P):
     f = lambda a: 22 + 7*math.exp(-(a/13)**2) - 10*(1-cos(rad(a)))/2; P.tube('gild', [at(a, f(a), BULK) for a, _ in ring_at(f, 90)], .0040, 8, 'head', flat=.8); P.tube('gild', [at(a, f(a) - 3.4 - 2.5*math.exp(-(a/9)**2), BULK) for a, _ in ring_at(f, 90)], .0026, 7, 'head')
     p = at(0, 25.5, BULK+.004); o = (p-HEAD).normalized(); b = bmesh.new(); bmesh.ops.create_uvsphere(b, u_segments=12, v_segments=8, radius=.0075); b.transform(Matrix.Translation(p)); P.add('pearl', b, 'head', 0, solid=True)
     for s in (-1, 1): [P.tube('gild', [at(s*a, f(a)-1.7+2.2*k, BULK+.001) for k in (-1, 1)], .0024, 6, 'head') for a in (12, 24, 36, 48, 60)]
+def crown_pure(P):
+    """A crown of pure gold (Psalm 21:3): a broad band set with stones, and lilies round it, the tallest over the brow."""
+    f = lambda a: 20 + 3*math.exp(-(a/16)**2) - 11*(1-cos(rad(a)))/2; H = 9.0; out = BULK+.001
+    bm = bmesh.new(); R = [[bm.verts.new(at(a, f(a)+H*v, out + .0015*(v == .5))) for v in (0, .5, 1)] for a, _ in ring_at(lambda a: 0, 90)[:-1]]
+    for a, b in zip(R, R[1:]+R[:1]): [bm.faces.new((a[j], b[j], b[j+1], a[j+1])) for j in (0, 1)]
+    bm.normal_update(); sum(g.normal.dot(g.calc_center_median()-HEAD) for g in bm.faces) < 0 and bmesh.ops.reverse_faces(bm, faces=bm.faces[:]); P.thicken(bm, .0030); P.add('gild', bm, 'head', 0)
+    for v in (0, H): P.tube('gild', [at(a, f(a)+v, out+.002) for a, _ in ring_at(lambda a: 0, 60)], .0034, 6, 'head')
+    def stone(m, p, r): b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=2 if r > .006 else 1, radius=r); b.transform(Matrix.Translation(p)); P.add(m, b, 'head', 0, solid=True)
+    for k in range(8):
+        a = k*45; a -= 360*(a > 180); top = at(a, f(a)+H-1, out+.003); o = top-HEAD; o.z = 0; o.normalize(); up = (Vector((0,0,1)) + o*.20).normalized(); x = up.cross(o).normalized(); l = .082 if k == 0 else .064 if k % 2 == 0 else .048
+        leaf_at(P, 'gild', top, up, o, l, l*.19, .12)
+        for s in (-1, 1): leaf_at(P, 'gild', top, (up*.80 + x*s*.60).normalized(), (o - x*s*.2).normalized(), l*.70, l*.13, .42)
+        stone('gild', top + up*.008 + o*.004, .0058); k % 2 == 0 and stone('pearl', top + up*(l+.004) + o*l*.06, .0052)
+        stone('sea' if k % 2 else 'scarlet', at(a, f(a)+H*.5, out+.0055), .0092 if k == 0 else .0070)
+        for d in (-13, 13): stone('pearl', at(a+22.5+d*.55, f(a+22.5)+H*.5, out+.004), .0036)
+        leaf_at(P, 'gild', at(a+22.5, f(a+22.5)+H-1, out+.003), up if k % 2 else Vector((0,0,1)), (at(a+22.5, 20, 0)-HEAD).normalized(), .020, .0065, .15)
 def crown_wrap(P):
     """A length of cloth wound round the head."""
     P.dome('band', (-180,180), (41,89), lambda a, b: .040 + .010*smooth(30,70,b), .008, (44,14), soft=10, edge=lambda a, b, x, y: (a, b + (1-y)*(-14 - 24*smooth(40,150,abs(a)))))

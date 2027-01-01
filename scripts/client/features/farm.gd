@@ -7,7 +7,7 @@ const UNTOLD := 0.6; const SOWN := 0.3   ## how high a crop stands of which the 
 const RISE := 0.7; const CUT := 3.0      ## of their height in a second, where the host's word is far from what you see
 const WAIT := 1.5                        ## seconds until the host must have heard that you were there
 const HUM := 16.0                        ## metres
-const TAKE := {field = "Harvest", vineyard = "Harvest", hive = "Take", fold = "Take"}
+const TAKE := {field = "Harvest", vineyard = "Harvest", hive = "Take", seine = "Take", fold = "Take"}
 var fed := 0.0; var tables := []         ## seconds a feast still does you good, and the ids of tables with one on them
 var _all := T.time                       ## how long that was when it began
 var _moves := {}; var _done := {}; var _ate := {}   ## id -> how high it is to stand. Tended just now: id -> seconds. Tables you ate at -> since when
@@ -23,7 +23,7 @@ func _came(b: Factory.B, there: bool) -> void:
 	if b.type in F.flowers: _near.clear()
 	if not there: _moves.erase(b.id); _done.erase(b.id)
 	elif b.kind == "grower" and not b.data.has("full"): _stand(b, SOWN)
-func _stand(b: Factory.B, high: float) -> void: w.builds.fill(b, 1.0 if b.type == "hive" else high)
+func _stand(b: Factory.B, high: float) -> void: w.builds.fill(b, 1.0 if b.type == "hive" else 0.0 if b.type == "seine" else high)
 
 # ---------------------------------------------------------------- what the host tells
 func hello(d: Dictionary) -> void: fed = 0.0; tables = []; _ate.clear(); state(d)
@@ -48,6 +48,7 @@ func swift(r: PackedByteArray) -> void:
 		b.data.ripe = r[i * Farm.ROW + 5]; _to(b, r[i * Farm.ROW + 4] / 255.0)
 ## A step of a second is too small to be seen, more of it takes a while. Of a hive only the bees tell something.
 func _to(b: Factory.B, high: float) -> void:
+	if b.type == "seine": high = minf(1.0, float(b.data.get("ripe", 0)) / b.def.cap) ** 0.5
 	if b.type == "hive": high = float(alive(b) > 0.01 and blossoms(b) > 0)
 	var gap := absf(high - b.data.get("full", 0.0)); _moves.erase(b.id)
 	if gap > 0.1: _moves[b.id] = high
@@ -61,6 +62,7 @@ func blossoms(b: Factory.B) -> int:
 static func item(b: Factory.B) -> String: return Data.recipes_for(b.type)[0]
 func _says(b: Factory.B) -> String:
 	if alive(b) <= 0.01: return "nothing grows on withered land"
+	if b.type == "seine": return w.feature("fish").says(b)
 	if b.type == "hive": var n := blossoms(b); return "" if n >= F.full else "%d of %d blossoms" % [n, F.full] if n else "no blossoms within %d m" % F.bees
 	return "no bees within %d m" % F.bees if b.type != "fold" and not Farm.bees(b.center(), w.fac) else ""
 func word(b: Factory.B) -> String:
@@ -75,11 +77,11 @@ func _lacks(b: Factory.B) -> String:
 # ---------------------------------------------------------------- what a hand can do
 ## The use key on this building: {use, text, ...}, or {} for nothing but its name.
 func offer(b: Factory.B) -> Dictionary:
-	if b.id >= Guess.TEMP or Factory.gap(b, w.player.p2()) > F.reach: return {}
+	if b.id >= Guess.TEMP or Factory.gap(b, w.player.p2()) > (w.gift("tend") if b.kind == "grower" else F.reach): return {}
 	if b.kind == "table": return _seat(b)
 	if _done.has(b.id): return {}
 	var ripe: int = b.data.get("ripe", 0); var n := mini(ripe, w.pack_max() - w.pack_load()); var s := _says(b); if s: s = "   " + s
-	if n > 0: return {use = "tend", by = id, text = "%s %d %s%s" % [TAKE[b.type], n, Data.ITEMS[item(b)].name.to_lower(), s]}
+	if n > 0: return {use = "tend", by = id, text = "%s %d %s%s" % [TAKE[b.type], n + Farm.more(n, w.pack_max() - w.pack_load() - n, w.gift("glean")), Data.ITEMS[item(b)].name.to_lower(), s]}
 	var k := _lacks(b); if k == "water" and not w.feature("plagues").here("blood"): return {use = "tend", by = id, text = "Water" + s}
 	if k == "wheat" and (w.st.storage.get(k, 0) > 0 or w.my_stat()[3].get(k, 0) > 0): return {use = "tend", by = id, text = "Feed" + s}
 	return {text = "%s   %d ripe, your pack is full" % [b.def.name, ripe]} if ripe else {}

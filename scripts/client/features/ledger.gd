@@ -5,8 +5,11 @@ extends Feature
 const Part_ := preload("res://scripts/sim/parts/ledger.gd")
 const ASK := 3.0             ## seconds between the words that keep the page open, see KEEP of the part
 const SHOW := 60.0; const NEAR := 8.0   ## "Show" leads for so long, or until this near to its side
-const WIDE := Vector2(952, 430); const NUM := 88.0; const NAME := 150.0; const STORED := 72.0; const LINE := 200.0
-var told := {}               ## row -> [made and used over a minute, over ten, line of made, line of used], as NativeLedger packs them
+const SPANS := ["10 min", "1 h", "10 h", "All"]
+const WIDE := Vector2(952, 414); const NUM := 88.0; const NAME := 150.0; const STORED := 72.0; const LINE := 200.0
+static var span := 0         ## which of `SPANS` is looked at, kept while the game runs
+var told := {}               ## row -> [made and used over a minute, over ten, over the span, line of made, line of used], as NativeLedger packs them
+var told_span := -1          ## the span that `told` tells of
 var open_id := -1            ## the row whose machines are shown
 var mark := 0                ## id of the machine that "Show" leads to
 var _mark_left := 0.0; var _on := false; var _ask := 0.0; var _look := 0.0; var _losing := {}
@@ -17,30 +20,37 @@ func shown() -> bool: return w.hud != null and w.hud.win != null and w.hud.tab =
 
 func on(m: String, d: Variant) -> bool:
 	if m != "ledger": return false
-	told = Part_.decode(d); _look = 0.0; if shown(): w.hud._live()
+	if d.size() < 4 or d[2] != span: return true   # the answer to a question that is not asked any more
+	told = Part_.decode(d); told_span = span; _look = 0.0; if shown(): w.hud._live()
 	return true
 func _process(dt: float) -> void:
 	if mark:
 		var b: Factory.B = w.fac.all.get(mark); _mark_left -= dt
 		if b == null or _mark_left <= 0.0 or Factory.gap(b, w.player.p2()) < NEAR: mark = 0
 	var now := shown(); _ask -= dt; _look -= dt
-	if now != _on or now and _ask <= 0.0: _on = now; _ask = ASK; Net.send("ledger", [now])
+	if now != _on or now and _ask <= 0.0: _on = now; ask(now)
 	# other rows, another order or another word about a machine: the window is made anew, as when anything else in it changes
 	# once a second is enough, and the machines of a large factory are many
 	if now and _look <= 0.0 and w.hud.nxt.is_empty() and w.hud.cur.get("slot") == "stores1": _look = 1.0; if w.hud.cur.key != key(): w.hud.renew()
+
+func ask(open: bool) -> void: _ask = ASK; Net.send("ledger", [open, span])
+func look(i: int) -> void:
+	if i == span: return
+	span = i; ask(true); w.hud._rebuild()
 
 func goal() -> Array:
 	var b: Factory.B = w.fac.all.get(mark) if mark else null
 	return [b.center(), b.def.name] if b else []
 
 # ---------------------------------------------------------------- what the page says
-## [made a minute, used a minute] now or lately, and over ten minutes. Power: what is made and asked for right now, in kW.
+## [made a minute, used a minute] over the last minute and over the span, the latter empty until the host has told of it. Power, in kW:
+## what is made and asked for right now, and the mean of it.
 func values(row: int) -> Array:
-	if row == power(): return [w.st.gen, w.st.draw]
-	var v: Array = told.get(row, []); return v.slice(0, 4) if v else [0.0, 0.0, 0.0, 0.0]
-## More is used than made. It takes a clear gap to begin and has to be nearly gone to end, so that rows do not change places all the time.
+	var v: Array = told.get(row, []); var now: Array = [w.st.gen, w.st.draw] if row == power() else v.slice(0, 2) if v else [0.0, 0.0]
+	return now + ([] if told_span != span else v.slice(4, 6) if v else [0.0, 0.0])
+## More is used than made, over ten minutes whatever span is looked at. It takes a clear gap to begin and has to be nearly gone to end, so that rows do not change places all the time.
 func losing(row: int) -> bool:
-	var v := values(row); var made: float = v[0 if row == power() else 2]; var used: float = v[1 if row == power() else 3]
+	var v: Array = told.get(row, []); var made: float = w.st.gen if row == power() else v[2] if v else 0.0; var used: float = w.st.draw if row == power() else v[3] if v else 0.0
 	if used > made * 1.03 + 0.2: _losing[row] = true
 	elif used <= made * 1.005 + 0.05: _losing.erase(row)
 	return _losing.has(row)
@@ -76,7 +86,7 @@ func machines(row: int) -> Array:
 		for why: String in t[2]: var n: int = t[2][why].size(); out.append(["%d %s still: %s" % [n, "stands" if n == 1 else "stand", why], t[2][why]])
 	return out
 ## Changes when the window has to be made anew.
-func key() -> String: return "%s%d%s" % [order(), open_id, machines(open_id).map(func(q): return q[0]) if open_id >= 0 else []]
+func key() -> String: return "%s%d,%d%s" % [order(), span, open_id, machines(open_id).map(func(q): return q[0]) if open_id >= 0 else []]
 
 func toggle(row: int) -> void: open_id = -1 if open_id == row else row; w.hud._rebuild()
 func lead(ids: Array) -> void:
@@ -95,7 +105,8 @@ static func _line_up(r: HBoxContainer) -> MarginContainer: var m := MarginContai
 func sheet(c: Control) -> void:
 	var top := UI.h(8); var sub := UI.h(8)
 	for r in [top, sub]: for wide in [14.0, 24.0, NAME]: r.add_child(_room(wide))
-	for t in ["Last minute", "Last ten minutes"]: var l := UI.label(t, 13, UI.DIM, "body", 600); l.custom_minimum_size.x = NUM * 2 + 8; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; top.add_child(l)
+	var last := UI.label("Last minute", 13, UI.DIM, "body", 600); last.custom_minimum_size.x = NUM * 2 + 8; last.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; last.size_flags_vertical = Control.SIZE_SHRINK_CENTER; top.add_child(last)
+	var mid := CenterContainer.new(); mid.custom_minimum_size.x = NUM * 2 + 8; mid.add_child(UI.tabs(SPANS, span, look)); top.add_child(mid)
 	for t in ["Made", "Used", "Made", "Used"]: sub.add_child(_right(UI.label(t, 13, UI.DIM), NUM))
 	sub.add_child(_right(UI.label("Stored", 13, UI.DIM), STORED))
 	var legend := UI.h(6); legend.custom_minimum_size.x = LINE; for used in [false, true]: var s := Sample.new(); s.used = used; legend.add_child(s); legend.add_child(UI.label("Used" if used else "Made", 13, UI.DIM))
@@ -124,7 +135,8 @@ func _row(row: int) -> Button:
 			nums[i].text = amount(v[i]) + unit if i < v.size() else ""
 			if i < v.size(): nums[i].add_theme_color_override("font_color", UI.DIM if v[i] < 0.05 else UI.BAD if bad and i % 2 == 1 else UI.BONE)
 		stored.text = UI.short(w.st.storage.get(k, 0)) if good else UI.short(w.st.credits) if row == talents() else ""
-		var t: Array = told.get(row, []); if t: trace.put(t[4], t[5])
+		var t: Array = told.get(row, []) if told_span == span else []; trace.stretch = span == 3
+		if t: trace.put(t[6], t[7])
 		else: trace.put(PackedByteArray(), PackedByteArray())
 	f.call(); w.hud.live.append(f); return b
 
@@ -149,14 +161,15 @@ class Sample extends Control:
 	func _draw() -> void:
 		if used: draw_multiline(PackedVector2Array([Vector2(0, 7), Vector2(6, 7), Vector2(9, 7), Vector2(15, 7), Vector2(18, 7), Vector2(22, 7)]), UI.AMBER, 2.0)
 		else: draw_line(Vector2(0, 7), Vector2(22, 7), UI.GOOD, 2.0)
-## The last ten minutes, the newest at the right, a point for every ten seconds, both on the same scale. Made is a whole line, used a broken one.
+## The span that is looked at, the newest at the right, a point for every slot of it, both on the same scale. Made is a whole line, used a broken
+## one. The whole garden fills the width, however many slots it has.
 class Trace extends Control:
 	const POINTS := 60
-	var made := PackedByteArray(); var used := PackedByteArray()
+	var made := PackedByteArray(); var used := PackedByteArray(); var stretch := false
 	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func put(m: PackedByteArray, u: PackedByteArray) -> void: if m != made or u != used: made = m; used = u; queue_redraw()
 	func points(v: PackedByteArray) -> PackedVector2Array:
-		var out := PackedVector2Array(); var n := v.size(); var step := size.x / (POINTS - 1)
+		var out := PackedVector2Array(); var n := v.size(); var step := size.x / ((maxi(n, 2) if stretch else POINTS) - 1)
 		for i in n: out.append(Vector2(size.x - (n - 1 - i) * step, size.y - 2.0 - v[i] / 255.0 * (size.y - 4.0)))
 		if n == 1: out.insert(0, out[0] - Vector2(step, 0))
 		return out

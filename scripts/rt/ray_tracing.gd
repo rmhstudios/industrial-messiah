@@ -13,10 +13,15 @@ func _opts() -> void:
 	on = Settings.v.rt > 0 and RT.supported(); RenderingServer.global_shader_parameter_set("rays", float(on)); if on and fx == null: _build()
 	if w.player.cam: w.player.cam.compositor = comp if on else null
 	if fx: fx.level = Settings.v.rt; fx.half = Settings.v.rays == 0 and fx.level < 7; fx.reset = true; _key = []
+## What light bounces off the ground takes its colour: white in winter, tawny in autumn.
+var _ground := Color("c6cbb6"); var _year := Vector4.ZERO
+func season(weights: Vector4) -> void:
+	if weights.distance_to(_year) < 0.02 and weights != Vector4.ZERO: return
+	_year = weights; _ground = Color("c6cbb6").lerp(Color("cdb083"), weights.z).lerp(Color("eef1fb"), weights.w); if fx: fx.ground(_ground.srgb_to_linear())
 func _exit_tree() -> void: if fx: RenderingServer.call_on_render_thread(fx.release)
 
 func _build() -> void:
-	fx = RTEffect.new(); comp = Compositor.new(); comp.compositor_effects = [fx]; var t: Array = w.terrain.nat.rt_mesh(2); var sand := Color("c6cbb6").srgb_to_linear(); var rock := Color("a08fae").srgb_to_linear()
+	fx = RTEffect.new(); comp = Compositor.new(); comp.compositor_effects = [fx]; var t: Array = w.terrain.nat.rt_mesh(2); var sand := _ground.srgb_to_linear(); var rock := Color("a08fae").srgb_to_linear()
 	fx.add_mesh("terrain", [[t[0], t[1], t[2], sand, 1.0, Color.BLACK, 0.0, 1]]); fx.mats.append([rock, 1.0, Color.BLACK, 0.0, 1, 0, 0]); fx.add_mesh("person/", [_person()])
 	var moving := func(m: ShaderMaterial, kind: int) -> bool: var form = m.get_shader_parameter("form"); return not kind in STILL or (form != null and int(form) in [1, 2, 3])
 	for f in ResourceLoader.list_directory("res://assets/models"):

@@ -16,6 +16,8 @@ const FLOORS := 70   ## ids up to here are the deck itself: never drawn, sent, s
 ## The flat rock its factory believes to stand on.
 class Flat:
 	func height(_x: float, _z: float) -> float: return Y - 0.2
+	func bed_height(x: float, z: float) -> float: return height(x, z)
+	func frozen(_p: Vector2) -> bool: return false
 	func is_rock(_x: float, _z: float) -> bool: return true
 	func ore_at(_p: Vector2) -> String: return ""
 class Ground:

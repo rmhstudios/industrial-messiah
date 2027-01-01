@@ -77,7 +77,7 @@ func _look() -> void:
 ## At half height, but neither over the goal nor over the news below. On a small picture the goal makes way for a long list.
 func _place() -> void:
 	var hud = w.hud; var room: float = hud.root.size.y; var top := 16.0; var low := room - 16.0
-	if hud.win == null: for c: Control in [hud.obj_card, hud.pin_card]: if c.visible: top = maxf(top, c.position.y + c.size.y + 10.0)
+	if hud.win == null: for c: Control in [hud.obj_card, hud.pin_card, hud.deal_card]: if c.visible: top = maxf(top, c.position.y + c.size.y + 10.0)
 	if hud.toasts.get_child_count(): low = hud.toasts.position.y + hud.toasts.get_child(0).position.y - 10.0
 	var tight := top + panel.size.y > room - 16.0; hud.crowded = tight and hud.win == null; var k := 1.0
 	if tight: top = hud.obj_card.position.y if hud.win == null else 16.0; k = clampf((room - 16.0 - top) / panel.size.y, 0.7, 1.0)   # where the goal hangs, clear of the lintel

@@ -62,12 +62,12 @@ jobs:
     strategy:
       matrix:
         include:
-          - { name: linux, os: ubuntu-22.04, lib: libmessiah_native.so }
+          - { name: linux, os: ubuntu-24.04, lib: libmessiah_native.so }
     steps: &core
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: key   # by git, because Windows ends its lines otherwise and hashFiles would call the same files something else there
         shell: bash
-        run: echo "core=$(git ls-files -s native tools/ci/mac_* | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+        run: echo "core=$(git ls-files -s native tools/ci/mac_* tools/ci/linux_core.sh | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
       - id: core
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: native/bin, key: 'core-${{ matrix.name }}-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
@@ -77,12 +77,12 @@ jobs:
           path: |
             ~/.cargo/registry
             native/target
-          key: cargo-${{ matrix.name }}-${{ hashFiles('native/Cargo.lock', 'native/src/**', 'tools/ci/mac_*') }}
+          key: cargo-${{ matrix.name }}-${{ hashFiles('native/Cargo.lock', 'native/src/**', 'tools/ci/mac_*', 'tools/ci/linux_core.sh') }}
           restore-keys: cargo-${{ matrix.name }}-
       - name: Build
         if: steps.core.outputs.cache-hit != 'true'
         shell: bash
-        run: if [ ${{ matrix.name }} = mac ]; then tools/ci/mac_core.sh; else cd native && cargo build --release --locked && mkdir -p bin && cp target/release/${{ matrix.lib }} bin/; fi
+        run: if [ ${{ matrix.name }} = windows ]; then cd native && cargo build --release --locked && mkdir -p bin && cp target/release/${{ matrix.lib }} bin/; else tools/ci/${{ matrix.name }}_core.sh; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: 'native-${{ matrix.name }}', path: 'native/bin/${{ matrix.lib }}', if-no-files-found: error, retention-days: 14 }
       - id: tree   # tells the merge queue and main later which files this run was about, and which number they have, see tools/ci/built.sh
@@ -101,7 +101,7 @@ jobs:
       matrix:
         include:
           - { name: windows, os: windows-latest, lib: messiah_native.dll }
-          - { name: mac, os: ubuntu-22.04, lib: libmessiah_native.dylib }   # linked on Linux, see tools/ci/mac_core.sh
+          - { name: mac, os: ubuntu-24.04, lib: libmessiah_native.dylib }   # linked on Linux, see tools/ci/mac_core.sh
     steps: *core
 
   # From here to `disk`: the whole game for every system, and whether it starts and updates. The merge queue does it for everything, a pull request only if it touches
@@ -110,7 +110,7 @@ jobs:
     name: Export (${{ matrix.preset }})
     needs: [number, linux, core, scope]
     if: ${{ !cancelled() && needs.linux.result == 'success' && needs.core.result == 'success' && needs.scope.outputs.whole == 'true' }}   # said here, because `built` is skipped mostly, and that would skip all below it
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -153,7 +153,7 @@ jobs:
     name: Builds complete
     needs: export
     if: ${{ !cancelled() && needs.export.result == 'success' }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs: { missing: '${{ steps.look.outputs.missing }}' }
     steps:
@@ -182,7 +182,7 @@ jobs:
           - { name: Single exe (windows), os: windows-latest, dir: windows, run: KINDS=one PARTS=server tests/one.sh build/IndustrialMessiah.exe }
           - { name: 'Update, single exe (windows)', os: windows-latest, dir: windows, run: KINDS=one PARTS="player word wrong" tests/update.sh build/IndustrialMessiah.exe }
           - { name: Update (windows), os: windows-latest, dir: windows, run: KINDS=zip tests/update.sh build/IndustrialMessiah.exe }
-          - { name: Update (linux), os: ubuntu-22.04, dir: linux, run: tests/update.sh build/IndustrialMessiah.x86_64 }
+          - { name: Update (linux), os: ubuntu-24.04, dir: linux, run: tests/update.sh build/IndustrialMessiah.x86_64 }
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -276,7 +276,7 @@ jobs:
     name: ${{ matrix.name }}
     needs: [built, linux, scope]
     if: ${{ !cancelled() && needs.linux.result == 'success' && needs.scope.result == 'success' && needs.scope.outputs.list != '[]' && !needs.built.outputs.tested }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false   # whoever mends it wants to see all that is broken
@@ -291,7 +291,7 @@ jobs:
           path: |
             ~/.cargo/registry
             native/target
-          key: cargo-linux-${{ hashFiles('native/Cargo.lock', 'native/src/**', 'tools/ci/mac_*') }}
+          key: cargo-linux-${{ hashFiles('native/Cargo.lock', 'native/src/**', 'tools/ci/mac_*', 'tools/ci/linux_core.sh') }}
           restore-keys: cargo-linux-
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: ~/godot, key: 'godot-${{ env.GODOT_VERSION }}' }

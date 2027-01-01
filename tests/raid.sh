@@ -3,7 +3,7 @@
 # Whoever guards, parries and strikes who is open wins four of five over all ranks, and most at every rank and against every house. Every fight goes the same way until the game is changed.
 # Without anything: 56 fights at four ranks, judged mostly together, since eight at one rank say little. `all`: 160 at five ranks, judged strictly rank by rank. Run that after a change to
 # raids, raiders or blades. RANKS="5 9" WHO=guard HOUSES="0 1" TRIES=4 take some, JOBS=2 is for a machine that has other work.
-cd "$(dirname "$0")/.."; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; export D; ALL=; [ "$1" != all ] || ALL=1; RANKS=${RANKS:-0 5${ALL:+ 8} 9 12}; WHO=${WHO:-swing guard}
+cd "$(dirname "$0")/.."; D=$(mktemp -d); trap '[ $? != 0 ] || rm -rf "$D"' EXIT; export D; ALL=; [ "$1" != all ] || ALL=1; RANKS=${RANKS:-0 5${ALL:+ 8} 9 12}; WHO=${WHO:-swing guard}
 tries() { if [ "$TRIES" ]; then echo "$TRIES"; elif [ "$ALL" ]; then echo 16; elif [ "$2" = 0 ]; then echo 4; else echo 8; fi; }   # by one process, against one house after the other
 one() { timeout 900 "${GODOT:-godot}" --headless --fixed-fps 30 --path . -- --nosave --host x --port $((24711 + $5)) --bot raid --who "$1" --rank "$2" --house "$3" --tries "$4" > "$D/$1.$2.$3" 2>&1 || echo "NONZERO $1 $2 $3" >> "$D/$1.$2.$3"; }
 export -f one; n=0; for q in $(printf '%s\n' $WHO | sort); do for r in $RANKS; do for h in ${HOUSES:--1}; do echo "$q $r $h $(tries "$q" "$r") $((n++))"; done; done; done | xargs -P "${JOBS:-$(nproc)}" -L1 bash -c 'one "$@"' _

@@ -49,15 +49,18 @@ func _look_back() -> void:
 ## Nor does it keep anything back. When the round trip gets longer than it was, ENet throws away up to 31 of 32 packets that are not reliable, and
 ## goes on with that for seconds, in which others stand still. 5000: as ENet has it. 32: at once back to full. 0: it never slows down. What that costs: docs/NETWORKING.md.
 func _be_patient(id: int) -> void:
+	if OS.get_thread_caller_id() != OS.get_main_thread_id(): _came.append(id); return   # see _meanwhile
 	var q := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id); q.set_timeout(32, PATIENCE, LONGEST); q.throttle_configure(5000, 32, 0)
 
 ## Does work that takes seconds in one go and answers the others meanwhile, from a thread: a guest the host, a host who builds a world their guests. Else
 ## the other side measures those seconds as the round trip, and sends whatever is lost afterwards again only after 10 to 20 s: no order and no message
 ## arrives until then, or the line is given up. What comes in is kept and handed out afterwards. `_wire` keeps what we send and the thread apart.
-## Somebody leaves meanwhile: `peer_disconnected` comes on the thread, so nothing that touches the world or a node may be connected to it. That is what
-## `left` is for: always on the main thread, and never in the middle of the work. So is `server_disconnected`: a guest is told when their world is done.
+## Somebody comes or leaves meanwhile: `peer_connected` and `peer_disconnected` come on the thread, where even `multiplayer` is out of reach, so nothing that
+## touches the world or a node may be connected to them. Who came gets our patience afterwards. Who left is told by `left`: always on the main thread,
+## and never in the middle of the work. So is `server_disconnected`: a guest is told when their world is done.
 signal left(id: int)
 var _gone := PackedInt32Array()   ## who left meanwhile
+var _came := PackedInt32Array()   ## who called meanwhile
 func _goes(id: int) -> void:
 	if OS.get_thread_caller_id() == OS.get_main_thread_id(): left.emit(id)
 	else: _gone.append(id)
@@ -65,6 +68,7 @@ var _wire := Mutex.new()
 func _meanwhile(work: Callable) -> void:
 	if sim and not online: work.call(); return   # alone
 	var p := multiplayer.multiplayer_peer; var busy := [true]; var th := Thread.new(); th.start(_answer_for_us.bind(p, busy)); work.call(); busy[0] = false; th.wait_to_finish(); _frame = ms()   # we have not stood still
+	var c := _came; _came = PackedInt32Array(); for id in c: if _alive(id): _be_patient(id)
 	var l := _gone; _gone = PackedInt32Array(); for id in l: left.emit(id)
 func _answer_for_us(p: MultiplayerPeer, busy: Array) -> void:
 	var n := 0; if p == null: return   # nobody to answer: the line is gone

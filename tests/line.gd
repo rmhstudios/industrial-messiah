@@ -7,7 +7,7 @@ var n := 0; var fails := 0
 func ok(c: bool, what: String) -> void: n += 1; if not c: fails += 1; print("  FAIL ", what)
 func _initialize() -> void:
 	await process_frame; var set_: Node = root.get_node("Settings"); set_.temp = true
-	await _slow_loading(); await _slow_host(); await _left_alone(); await _standstill(); print("%d checks, %d failed" % [n, fails]); quit(1 if fails or n < 23 else 0)
+	await _slow_loading(); await _slow_host(); await _left_alone(); await _standstill(); print("%d checks, %d failed" % [n, fails]); quit(1 if fails or n < 25 else 0)
 
 ## The far side. still: it stands still until then. here: somebody is at the other end.
 ## worst: the longest round trip it believed in, which is about what it waits before it sends a lost packet again.
@@ -47,6 +47,11 @@ func _slow_host() -> void:
 	host.message.connect(build); host._greet(1, true); host.message.disconnect(build); var e := Time.get_ticks_msec() + 500
 	while Time.get_ticks_msec() < e: mine[0] = maxf(mine[0], host.multiplayer.multiplayer_peer.get_peer(id).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)); await process_frame
 	ok(on == [true], "its world is built once"); ok(far.worst < 100.0 and mine[0] < 100.0, "a guest hears from a host who is building, and the host from them. They took the line for one of %.0f and %.0f ms" % [far.worst, mine[0]])
+	# somebody new calls in the middle of it, which the engine says on the thread
+	var ear := Ear.new(); OS.add_logger(ear); var new := Far.new(); new.p.create_client("127.0.0.1", h[1]); var called := []
+	build = func(m, _d): if m == "welcome": new.start(); OS.delay_msec(800); called.append(new.here); called.append(host._came.size())
+	host.message.connect(build); host._greet(1, true); host.message.disconnect(build); await _wait(func(): return false, 0.3); OS.remove_logger(ear)
+	ok(called == [true, 1] and host._came.is_empty() and host.multiplayer.get_peers().size() == 2, "whoever calls while it is built is let in: %s" % [called]); ok(ear.heard.is_empty(), "and nobody complains: %s" % [ear.heard]); new.stop()
 	var there := []; build = func(m, _d): if m == "welcome": far.stop(); OS.delay_msec(800); there.append(host.sim.players.has(id))
 	host.message.connect(build); host._greet(1, true); host.message.disconnect(build); there.append(host.sim.players.has(id)); await _wait(func(): return not host.sim.players.has(id), 2.0)
 	ok(there[0] and not host.sim.players.has(id) and not host.ready_peers.has(id), "whoever leaves meanwhile is still there while it is built, and gone then: %s" % [there]); host.stop(false); host.get_parent().queue_free()

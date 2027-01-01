@@ -21,6 +21,7 @@ const DRUM_TIME := 180.0             ## seconds a drumstake runs once wound
 const DRUM_CALL := 12                ## seconds of drumming until a worm answers
 const WORM_TURN := 0.9; const WORM_RIDE := 21.0; const WORM_TIRE := 150.0   ## rad/s, m/s, seconds until it throws you off
 ## What feet can do, in metres and seconds, read by native/src/gait.rs and `Player`. A speed is never capped, only what each move adds.
+const DIG_LEAVE := 1.5   ## metres: digging that was only pressed for ends when you get this far from where it began, see Settings.v.dig_press
 const GAIT := {
 	fall = 19.0,                                       ## the pull of the ground, `Player.G`
 	friction = 6.5, stop = 2.0, accel = 11.0,          ## share of its speed a foot loses in a second; below `stop` it loses as much as there. How many times its top speed it gains in one

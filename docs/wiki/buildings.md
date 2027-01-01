@@ -1,4 +1,4 @@
-<!-- from: scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd scripts/client/favourites.gd Data.RUINS Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
+<!-- from: scripts/client/features/clear.gd scripts/sim/region.gd Data.CLEAR scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd scripts/client/favourites.gd Data.RUINS Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
@@ -29,7 +29,8 @@ They are kept with your settings on this computer and hold in every world. One y
 | Take one like what stands there | Middle mouse button, see [below](#take-one-like-it) |
 | Draw a line | Hold the left mouse and drag. Everything of one tile goes in lines of up to 80, walls up to 40, floors and roofs in fields of up to 9 by 9 |
 | Rotate what stands | E, *Rotate*, on machines with a window: those where you choose something. Take others down and place them anew |
-| Take down | X, then left mouse. Or *Dismantle* in the machine's window |
+| Take down | X, then left mouse. What will go glows red. Or *Dismantle* in the machine's window |
+| Take down a [whole area](#take-down-an-area) | Tab, then X, and drag a frame |
 | Raise to a higher [tier](tiers.md) | Shift + X for the trowel. Q while building |
 | [Take back](#taking-back) your last deed | Ctrl + Z |
 | Stop | Right mouse |
@@ -39,6 +40,20 @@ A tile is 2 by 2 metres. The picture in your hand is blue where the building may
 **Taking down** also brings back the goods inside, what a machine was just working on what lay on a stream, and all that its tiers cost. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
 
 Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.md) makes them half as high again while it lasts, and what it adds does not come back.
+
+## Take down an area
+
+1. Press Tab to [look from above](controls.md#from-above), then X.
+2. Hold the left mouse button and drag a frame. What goes glows red, and beside the frame you read how many pieces that is and what comes back.
+3. Let go, and all of it comes down. The right mouse button lets it stand.
+
+![A red frame around a row of furnaces with their streams, all glowing red. A plate above it says how many come down and which goods come back](img/clear-area.jpg)
+
+- One press of Ctrl + Z [puts all of it up again](#taking-back).
+- Only what lies wholly inside goes. A roof beside the frame falls if it rested on nothing else, and glows with the rest.
+- The garden temple, the gopher ark, a begun temple of Solomon, a track with a chariot on it and a floor that still carries something stay.
+- The frame is up to 48 by 48 tiles and takes 1,024 pieces, within 60 m of you.
+- On a controller hold RT and move the view.
 
 ## Take one like it
 
@@ -72,7 +87,7 @@ Ctrl + Z, on a controller RB while building, taking down or holding the trowel, 
 |---|---|
 | Built one thing, a line or a room, or turned or replaced a stream | It goes, and you get what you paid and what is in it. A belt you replaced lies there again |
 | Raised or lowered with the trowel | The old [tier](tiers.md) again, and what you paid or got is undone |
-| Took something down | It stands there again as it was, and you pay what you got for it. What was in it returns as far as your stores have it |
+| Took something down, or a whole area | It stands there again as it was, and you pay what you got for it. What was in it returns as far as your stores have it |
 | Laid a [tablet](tablets.md) | As long as the tablet itself can be taken back |
 
 - You are never better off than before. If somebody else has changed the tier since, you get only what taking it down gives.
@@ -80,6 +95,22 @@ Ctrl + Z, on a controller RB while building, taking down or holding the trowel, 
 - What is already gone is passed over. What raiders break is not your deed.
 - You must be within 60 m, 170 m for a line. It does not work while you are fallen or in a game, nor for what is built on the Behemoth.
 - The host remembers your deeds only until you leave.
+
+## How far it reaches
+
+A ring on the ground shows the reach while you place one of these, or look at one that stands. All that it covers is lit at its foot.
+
+![A balm of Gilead about to be built among smelters and streams: a golden ring round it, and gold at the foot of every building and stream within](img/reach.jpg)
+
+| Building | What is lit |
+|---|---|
+| Watching eye, great bow | All buildings in range. With [glass](defence.md#supplying-them) in it an eye has a wider ring |
+| Balm of Gilead | All that it mends, streams and tracks as well |
+| Olive grove | Streams that [thorns](land.md#thorns) stay away from |
+| Beehive | All that blossoms for its [bees](farming.md) |
+| Potter's house | Stores, chests and defences that its [servants](servants.md) reach |
+
+Your building counts once its middle is within the ring. Rooms themselves are not lit. The ring has the [tier](tiers.md) that you are about to build, and is smaller while the [plague of darkness](plagues.md) shortens sight.
 
 ## Tiers
 
@@ -227,7 +258,7 @@ What the machines can make: [Items and recipes](items-and-recipes.md#recipes). W
 | <img src="../../assets/icons/hive.png" width="48" alt=""> | **Beehives** | 2×2 | 12 iron plate |  | 100 | [Vines and bees](research.md), 4 | 3 honey a minute on living land, if 4 fields, vineyards, olive groves or sunflowers blossom within 20 m. |
 | <img src="../../assets/icons/fold.png" width="48" alt=""> | **Sheepfold** | 4×4 | 40 iron plate, 4 gearset |  | 200 | [Flocks](research.md), 5 | 6 milk a minute on living land, from wheat and water. Tend it by hand or by stream. |
 | <img src="../../assets/icons/bakehouse.png" width="48" alt=""> | **House of bread** | 3×3 | 24 iron plate, 4 gearset | -6 | 250 | [Wheat and bread](research.md), 3 | Bread, wine, honey cakes. Does not wither the land. |
-| <img src="../../assets/icons/table.png" width="48" alt=""> | **Feast table** | 3×3 | 20 iron plate, 2 gearset |  | 200 | [Vines and bees](research.md), 4 | A guest eats 2 bread, 1 wine, 1 honey. For 10 minutes, longer with friends: swift feet, hard blows. |
+| <img src="../../assets/icons/table.png" width="48" alt=""> | **Feast table** | 3×3 | 20 iron plate, 2 gearset |  | 200 | [Vines and bees](research.md), 4 | A guest eats 2 bread, 1 wine, 1 honey and 2 fish, if any. For 10 minutes or more: swift feet, hard blows. |
 
 <!-- /data -->
 

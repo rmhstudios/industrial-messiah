@@ -54,6 +54,7 @@ Deeds mark what you have done for the first time. They give no reward and change
 | **Exceeding Magnifical** | Finish the temple of Solomon. |
 | **Keeper of Eden** | Take as much as the garden held when you landed. |
 | **Not My First Planet** | Begin a second garden. |
+| **I Go a Fishing** | Take a fish out of the river. |
 | **My Cup Runneth Over** | Keep a feast with a friend. |
 | **Full Crew** | Play with 8 people at once. |
 | **Shift Lead** | Work the same garden for 30 hours. |
@@ -85,6 +86,7 @@ What the list does not say:
 
 | Deed | How |
 |---|---|
+| **The Tribute Money** | Open the mouth of the right fish. |
 | **Out of Step** | Sneak across open ground for a full minute. The serpents are confused. |
 | **Fowl of the Air** | Kneel before true nobility. |
 | **So That's How** | Find the tiny pyramid. 23,426 bricks. Somebody counted. |

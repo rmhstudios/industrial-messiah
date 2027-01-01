@@ -19,6 +19,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "carve" and not act.begins_with("tablet_"): return false
 	if p.dead > 0.0 and act not in ["tablet_read", "tablet_back"]:
 		if act == "tablet_lay": _refuse(p, a)
+		if act in ["tablet_name", "tablet_redraw"]: _as_it_is(p, a)
 		return true
 	match act:
 		"carve": if _is(a, [TYPE_STRING, TYPE_RECT2I]): _carve(p, a[0], a[1])
@@ -29,6 +30,8 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 			if not may_erase(t, p): _tell_one(p); _hand(p.peer, up.get(p.peer, 0)); return true   # their page shows it as gone already, and their hands as empty
 			if _holder(t.id): _hand(_holder(t.id), 0)
 			list.erase(t); s.toast("%s erased the tablet %s" % [p.name, t.name.replace("{", "(").replace("}", ")")]); _tell()
+		"tablet_name": if _is(a, [TYPE_INT, TYPE_STRING]): _rename(p, a)
+		"tablet_redraw": if _is(a, [TYPE_INT, TYPE_RECT2I]): _redraw(p, a)
 		"tablet_lay":
 			if _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]) and _find(a) and a[2] >= 0 and a[2] < Pattern.WAYS: _order(p, _find(a), a[1], a[2], a.size() > 3 and a[3] is bool and a[3])
 			else: _refuse(p, a)
@@ -67,13 +70,34 @@ func second() -> void: if s.dedicated and list: for p: Sim.P in s.players.values
 
 # ---------------------------------------------------------------- the list
 func _carve(p: Sim.P, name: String, rect: Rect2i) -> void:
-	var most: int = Data.TABLET.side; if rect.size.x < 1 or rect.size.y < 1 or rect.size.x > most or rect.size.y > most: return
-	if ((Vector2(rect.position) + Vector2(rect.size) * 0.5) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach or _full(p): return
-	var t := Pattern.take(s.fac, rect); t.name = name; var n: int = t.rows.size()
+	if not _near(p, rect) or _full(p): return
+	var q := _cut(p, rect); if not q: return
+	q[0].name = name; _add(Pattern.sound(q[0])[0], p.name, p.id); if q[1]: s.toast("Golden tracks left out: not carvable", "info", p.peer)
+func _near(p: Sim.P, rect: Rect2i) -> bool:
+	var most: int = Data.TABLET.side; if rect.size.x < 1 or rect.size.y < 1 or rect.size.x > most or rect.size.y > most: return false
+	return ((Vector2(rect.position) + Vector2(rect.size) * 0.5) * Data.TILE).distance_to(p.p2()) <= Data.TABLET.reach
+## What a frame takes: [the pattern, whether golden tracks were left out], or [] and they are told why.
+func _cut(p: Sim.P, rect: Rect2i) -> Array:
+	var t := Pattern.take(s.fac, rect); var n: int = t.rows.size()
 	var way := range(rect.size.y).any(func(y): return range(rect.size.x).any(func(x): var b := s.fac.at(rect.position + Vector2i(x, y)); return b != null and (b.kind in Factory.RAILS or b.kind == "stop")))
-	if n == 0: s.toast("Golden tracks cannot be carved" if way else "Nothing is wholly inside", "bad", p.peer); return
-	if n > Data.TABLET.pieces: s.toast("Too much for one tablet: %d of %d pieces" % [n, Data.TABLET.pieces], "bad", p.peer); return
-	_add(Pattern.sound(t)[0], p.name, p.id); if way: s.toast("Golden tracks left out: not carvable", "info", p.peer)
+	if n == 0: s.toast("Golden tracks cannot be carved" if way else "Nothing is wholly inside", "bad", p.peer); return []
+	if n > Data.TABLET.pieces: s.toast("Too much for one tablet: %d of %d pieces" % [n, Data.TABLET.pieces], "bad", p.peer); return []
+	return [t, way]
+## Who asked to change one shows it changed already. When it will not be, they are told how it is, and read it again.
+func _as_it_is(p: Sim.P, a: Array) -> void:
+	_tell_one(p)
+	if _find(a): s.emit.call("tablet_anew", [a[0]], p.peer)
+func _rename(p: Sim.P, a: Array) -> void:
+	var t := _find(a); if not t or not may_erase(t, p): _as_it_is(p, a); return
+	var q: Dictionary = Pattern.unpack(_raw(t), true)[0]; q.name = Pattern.clean(a[1])
+	t.name = q.name; t.body = Pattern.pack(q).compress(FileAccess.COMPRESSION_DEFLATE); _tell()
+## The pattern is another one, the tablet the same. The heads need not show it, so all are told to read it anew.
+func _redraw(p: Sim.P, a: Array) -> void:
+	var t := _find(a); var cut := _cut(p, a[1]) if t and may_erase(t, p) and _near(p, a[1]) else []
+	if not cut: _as_it_is(p, a); return
+	var q: Dictionary = Pattern.sound(cut[0])[0]; q.name = t.name
+	t.size = q.size; t.n = q.rows.size(); t.body = Pattern.pack(q).compress(FileAccess.COMPRESSION_DEFLATE); _tell(); s.emit.call("tablet_anew", [t.id], 0)
+	if cut[1]: s.toast("Golden tracks left out: not carvable", "info", p.peer)
 func _paste(p: Sim.P, text: String) -> void:
 	if _full(p): return
 	var q := Pattern.from_text(text); if not q[0]: s.toast("This is no tablet", "bad", p.peer); return
@@ -131,8 +155,7 @@ func _lay(j: Dictionary, n: int) -> int:
 		else: s._built(b, false)
 		s._reached("build", b.type)
 	if stream: s._built(stream, false)   # once for all of them, it tells everybody
-	if made: var raw := var_to_bytes(made); s.emit.call("blay", [raw.compress(FileAccess.COMPRESSION_DEFLATE), raw.size()], 0); s._count_buildings()
-	if higher: s.parts.trowel._said(higher)   # after they are told of, so that there is something to raise
+	s.tell_many(made, higher)
 	if j.at < j.rows.size(): return n
 	jobs.erase(j)
 	if j.ids: last[j.name] = {ids = j.ids, until = s.time + Data.TABLET.back, price = j.price, paid = j.paid}

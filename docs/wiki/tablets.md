@@ -1,11 +1,11 @@
-<!-- from: scripts/sim/parts/tablets.gd scripts/sim/pattern.gd scripts/client/features/tablets.gd scripts/sim/parts/plans.gd scripts/client/features/plans.gd Data.TABLET Data.TABLET_NOT Data.PLAN -->
+<!-- from: scripts/client/shelf.gd scripts/sim/parts/tablets.gd scripts/sim/pattern.gd scripts/client/features/tablets.gd scripts/sim/parts/plans.gd scripts/client/features/plans.gd Data.TABLET Data.TABLET_NOT Data.PLAN -->
 # Tablets
 
-A tablet keeps the pattern of something you built, so that you can lay it again in one go. The whole crew shares one list. Press **O** to open it.
+A tablet keeps the pattern of something you built, so that you can lay it again in one go. Press **O** to open the page. It has two tabs: *This garden*, the list the whole crew shares, and [*Your shelf*](#your-shelf), your own tablets for every garden. *Search* finds by name, on the shelf also by folder.
 
 ## Carving
 
-1. Press *Carve new*. You look [from above](controls.md#from-above) and can fly to the place.
+1. On *This garden*, press *Carve new*. You look [from above](controls.md#from-above) and can fly to the place.
 2. Hold the left mouse button and draw a frame over what you want. A short press of the right mouse button or Esc ends it. Held, the right button turns the view.
 3. Give it a name.
 
@@ -16,6 +16,34 @@ A tablet keeps the pattern of something you built, so that you can lay it again 
 - Carving costs nothing. The list holds 40 tablets.
 
 These are left out: garden temple, cottage, Colossus, golden tracks, signal lamps, chariot stops, the [temple of Solomon](temple.md), the harbour, the hatches of the gopher ark, and shafts, pillars and hoists.
+
+## Your shelf
+
+Your shelf is kept on your own computer and goes with you into every garden. It holds 400 tablets.
+
+| To get one there | |
+|---|---|
+| *Keep* on a tablet of this garden | a copy goes into the folder you opened last on your shelf, or into none. It reads *Kept* while the very same is there |
+| *Paste* with *Your shelf* open | the text on your clipboard becomes a tablet there |
+
+| On your shelf | |
+|---|---|
+| *Lay* | hangs it. If this garden lacks it, it is carved here first |
+| *Carve here* | puts it into this garden's list. It reads *In this garden* while the very same is there |
+| *Move* | into a folder, out of one, or into a *New folder*. A folder with nothing in it is gone |
+| *Copy text* | [to send it](#sharing) |
+| *Erase* | press twice. It is gone from your computer, not from any garden |
+| Its name | click it, type, press Enter |
+
+The buttons above the list open one folder, or *All*.
+
+Each tablet is a text file, the same text *Copy text* gives, so you can hand files round and drop them in. A folder is a folder, one deep. Open the shelf again to see what you dropped in. A file that cannot be read as a tablet is left alone.
+
+| System | Folder |
+|---|---|
+| Windows | `%APPDATA%\Godot\app_userdata\Industrial Messiah\tablets` |
+| Linux | `~/.local/share/godot/app_userdata/Industrial Messiah/tablets` |
+| macOS | `~/Library/Application Support/Godot/app_userdata/Industrial Messiah/tablets` |
 
 ## Laying
 
@@ -71,12 +99,16 @@ The stone breaks if you land too hard, fall in a fight, are thrown or are struck
 
 ## Sharing
 
-*Copy text* puts a tablet on your clipboard as text that you can send to anybody. *Paste* makes a tablet of such a text, in any garden. Pieces that your version of the game does not know are left out. A version of the game without tiers leaves out what has one.
+*Copy text* puts a tablet on your clipboard as text that you can send to anybody. *Paste* makes a tablet of such a text, in any garden or on [your shelf](#your-shelf). You can also pass the [files of your shelf](#your-shelf) around. Pieces that your version of the game does not know are left out. A version of the game without tiers leaves out what has one.
 
 A tablet can go into the next garden aboard the [gopher ark](flood.md).
 
-## Erasing
+## Changing and erasing
 
-Press *Erase* twice. Only who carved it and the host may do that. On a [server](multiplayer.md) anybody who has played there for an hour may erase it while its carver is away.
+In this garden's list only who carved a tablet and the host may change or erase it. On a [server](multiplayer.md) anybody who has played there for an hour may while its carver is away.
+
+- **Rename:** click the name, type, press Enter.
+- **Redraw:** draw a new frame, as for [carving](#carving). The tablet keeps its name and gets the new pattern. A short press of the right mouse button or Esc leaves the old one. What is being laid already goes on with the old pattern, and a tablet that hangs at somebody's pointer is let go.
+- **Erase:** press twice.
 
 [All pages](README.md) · [Factory](factory.md) · [Buildings](buildings.md) · [Flood](flood.md)

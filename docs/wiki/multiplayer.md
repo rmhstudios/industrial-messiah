@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.MEASURES Data.VOTE_SHOWN scripts/crossing_line.gd scripts/client/hud.gd -->
+<!-- from: scripts/client/features/gestures.gd Data.GESTURES native/src/figures.rs scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.MEASURES Data.VOTE_SHOWN scripts/crossing_line.gd scripts/client/hud.gd -->
 # Multiplayer
 
 Up to 8 players share one garden, one store and one purse. Anybody can come in at any time.
@@ -127,6 +127,17 @@ Hold **5** (View + RB on a controller), look at what you mean and let go. A ligh
 - Your colour is that of your robe. If it has none, or somebody wears the same, you get another.
 - Fallen or swallowed you cannot point.
 - To cancel, open a window while you hold the key.
+
+## Gestures
+
+Hold **9** (View + D-pad left on a controller) for a wheel: **Wave**, **Nod**, **Bow**, **Cheer**, **Beckon** and **Sit**. Point at one with the mouse or the right stick and let go. A number from 1 to 6 picks at once.
+
+- Your hands go empty while you make it, then take back what they held.
+- You can wave, nod, cheer and beckon while you walk. Walking ends a bow and gets you up from sitting.
+- You stay sitting until you move or do something else. Everything else ends by itself.
+- You cannot gesture in deep water, in a vehicle or on a mount, while you carry somebody, or fallen. On the back of the Behemoth you can.
+- [Pilgrims](pilgrims.md) who follow you copy you while you stand still.
+- To cancel, let go with nothing picked, or press the right mouse button.
 
 ## The host
 

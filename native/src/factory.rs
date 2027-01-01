@@ -49,6 +49,8 @@ struct Mach {
     now: f32, best: f32, mean: f32, ticks: f32, kw: f32,
     want: Vec<i32>, // what a temple still takes of each item. Empty for everything else
     raised: bool,
+    /// What the year does to it: 1 a field or vineyard, 2 beehives, 3 a burning bush, 0 nothing.
+    yearly: u8,
 }
 impl Mach { fn go(&self) -> f32 { self.pace * self.hinder } fn stands(&self) -> bool { self.hinder == 0.0 }
     /// A rod gives its power while the charge of a bolt lasts. Says how much.
@@ -112,7 +114,7 @@ pub struct NativeFactory {
     b: Vec<Bld>, id_of: Vec<i64>, entry: Vec<bool>, rrs: Vec<u8>, slot_of: FxHashMap<i64, u32>, mach_of: Vec<u32>, free: Vec<u32>, live: Vec<bool>, slow: Vec<f32>, first: Vec<u8>, pick: Vec<Pick>, meter: Vec<Meter>, now: u32,
     m: Vec<Mach>, tiles: FxHashMap<(i32, i32), u32>, order: Vec<u32>, topo: bool, recipes: Vec<Recipe>, items: usize,
     walls: FxHashMap<(i32, i32, bool), Wall>, wall_of: FxHashMap<i64, (i32, i32, bool)>, rooms: Rooms, groves: Vec<(f32, f32)>, blocks: Blocks,
-    sky: Vec<bool>, under: Vec<bool>, skimmed: i64, dearer: f32, skill: f32, storage: Vec<i32>, no: Vec<bool>, cap: i32, made: Vec<i64>, sold: Vec<i32>, share: [f32; 3], spice: Option<Gd<NativeSpice>>, used: Vec<i64>, pumped: i64,
+    sky: Vec<bool>, under: Vec<bool>, skimmed: i64, dearer: f32, skill: f32, lush: f32, ample: f32, thirst: f32, storage: Vec<i32>, no: Vec<bool>, cap: i32, made: Vec<i64>, sold: Vec<i32>, share: [f32; 3], spice: Option<Gd<NativeSpice>>, used: Vec<i64>, pumped: i64,
     #[var] version: i64, #[var] gen_kw: f32, #[var] draw_kw: f32, #[var] sat: f32, #[var] raw_item: i64, #[var] wet_item: i64, #[var] auto_sold: i64,
     base: Base<RefCounted>,
 }
@@ -300,12 +302,13 @@ impl NativeFactory {
     }
     fn power(&mut self, dt: f32, storm: f32, sun: f32) {
         let (mut g, mut need) = (0f32, [0f32; 3]);
+        let thirst = 1.0 + self.thirst;
         for m in &mut self.m {
             if m.stands() { m.active = false; m.kw = 0.0; continue; }
             match self.b[m.slot as usize].kind {
                 Kind::Wind => { m.kw = m.power * (1.0 + storm * 0.8) * m.go(); g += m.kw; } Kind::Solar => { m.kw = m.power * sun * m.hinder; g += m.kw; }
                 Kind::Rod => g += m.discharge(dt),
-                Kind::Burner => { if m.timer <= 0.0 && m.inv[m.burn as usize] > 0 { m.inv[m.burn as usize] -= 1; self.used[m.burn as usize] += 1; m.timer = 60.0 / m.rate; } m.active = m.timer > 0.0; m.kw = 0.0; if m.active { m.timer -= dt * m.load.clamp(0.15, 1.0); m.kw = m.power * m.hinder; g += m.kw; } }
+                Kind::Burner => { if m.timer <= 0.0 && m.inv[m.burn as usize] > 0 { m.inv[m.burn as usize] -= 1; self.used[m.burn as usize] += 1; m.timer = 60.0 / m.rate; } m.active = m.timer > 0.0; m.kw = 0.0; if m.active { m.timer -= dt * m.load.clamp(0.15, 1.0) * if m.yearly == 3 { thirst } else { 1.0 }; m.kw = m.power * m.hinder; g += m.kw; } }
                 k => { m.kw = m.power.max(0.0); if m.power > 0.0 { g += m.power } else if m.power < 0.0 { let ask = m.power * if m.active || matches!(k, Kind::Other | Kind::Supplied) { 1.0 } else { 0.2 }; need[m.group as usize] -= ask; m.kw = ask * (1.0 + self.dearer); } }
             }
         }
@@ -317,16 +320,22 @@ impl NativeFactory {
     fn craft(&mut self, mi: usize, dt: f32) {
         let r = self.m[mi].recipe; if r < 0 { self.m[mi].active = false; return; } let r = r as usize;
         for q in 0..self.recipes[r].output.len() { let it = self.recipes[r].output[q].0; self.flush(mi, it); }
-        let rc = &self.recipes[r]; let m = &mut self.m[mi];
+        let many = self.brings(&self.m[mi]); let rc = &self.recipes[r]; let m = &mut self.m[mi];
         if !m.busy { if !m.begin(rc, &self.no, dt) { return; } for q in &rc.input { self.used[q.0 as usize] += q.1 as i64; } }
         // What a tick is too long by counts for the next piece. Else 8 % faster would be 5 or 9, and 3 % often nothing.
         m.active = true; m.idle = 0.0; m.acc += dt / rc.time;
         if m.acc >= 1.0 {
-            m.busy = false; m.acc -= 1.0; for q in &rc.output { m.out[q.0 as usize] += q.1; self.made[q.0 as usize] += q.1 as i64; }
+            m.busy = false; m.acc -= 1.0;
+            // A double harvest is not heaped higher than there is room for.
+            for q in &rc.output { let it = q.0 as usize; let n = (q.1 * many).min((m.cap - m.out[it]).max(q.1)); m.out[it] += n; self.made[it] += n as i64; }
             m.luck += m.gift; if m.luck >= 1.0 { m.luck -= 1.0; if let Some(q) = rc.output.first() { m.out[q.0 as usize] += 1; self.made[q.0 as usize] += 1; } }
         }
     }
     fn power_to(&self, mi: usize) -> f32 { self.share[self.m[mi].group as usize].max(FLOOR) }
+    /// How fast the year lets it grow, how many times it brings its harvest, and how fast it eats its fuel. All 1 where the year has no say.
+    fn grows(&self, m: &Mach) -> f32 { if m.yearly == 1 || m.yearly == 2 { 1.0 + self.lush } else { 1.0 } }
+    fn brings(&self, m: &Mach) -> i32 { if m.yearly == 1 { (1.0 + self.ample).round() as i32 } else { 1 } }
+    fn eats(&self, m: &Mach) -> f32 { if m.yearly == 3 { 1.0 + self.thirst } else { 1.0 } }
     fn mach(&self, id: i64) -> Option<usize> { self.slot_of.get(&id).map(|&s| self.mach_of[s as usize]).filter(|&m| m != NONE).map(|m| m as usize) }
 }
 
@@ -341,7 +350,7 @@ impl NativeFactory {
         let pairs = |v: PackedInt32Array| v.as_slice().chunks(2).map(|c| (c[0] as u8, c[1])).collect::<Vec<_>>();
         self.recipes = recipes.iter_shared().map(|r| { let r = r.to::<VarArray>(); Recipe { time: r.at(0).to::<f64>() as f32, input: pairs(r.at(1).to()), output: pairs(r.at(2).to()) } }).collect();
     }
-    /// nums: [size, speed, power, rate, cap, product item, burn item, prey, lure, safe, air, raised]. air: how much life it takes out of the land around it, below zero what it gives. prey: how far a raider thinks it is, against how far it is, 0: never burned. lure: the same for a serpent out of its pit.
+    /// nums: [size, speed, power, rate, cap, product item, burn item, prey, lure, safe, air, raised, what the year does to it]. air: how much life it takes out of the land around it, below zero what it gives. prey: how far a raider thinks it is, against how far it is, 0: never burned. lure: the same for a serpent out of its pit.
     #[func]
     fn add(&mut self, id: i64, kind: GString, x: i64, y: i64, rot: i64, nums: PackedFloat32Array) {
         let n = nums.as_slice(); let k = Kind::parse(&kind.to_string()); let (x, y) = (x as i32, y as i32);
@@ -350,7 +359,7 @@ impl NativeFactory {
         let i = s as usize; self.slow[i] = 1.0; self.first[i] = EVEN; self.pick[i] = Pick::default(); self.meter[i] = Meter::default(); self.id_of[i] = id; self.live[i] = true; self.rrs[i] = 0; self.mach_of[i] = NONE; self.slot_of.insert(id, s); let sz = n[0] as i32;
         if !k.bare() {
             self.mach_of[i] = self.m.len() as u32;
-            self.m.push(Mach { slot: s, size: sz, power: n[2], rate: n[3], cap: if k == Kind::Seller { 40 } else { n[4] as i32 }, recipe: -1, product: n[5] as u8, burn: n[6] as u8, busy: false, active: false, rr: 0, acc: 0.0, timer: 0.0, idle: 0.0, still: 0.0, load: 1.0, inv: vec![0; self.items], out: vec![0; self.items], outs: vec![], total: 0, prey: n.get(7).copied().unwrap_or(1.0), lure: n.get(8).copied().unwrap_or(1.0), safe: n.get(9).is_some_and(|v| *v > 0.0), air: n.get(10).copied().unwrap_or(0.0), pace: 1.0, gift: 0.0, luck: 0.0, hinder: 1.0, want: vec![], now: 0.0, best: 0.0, mean: 0.0, ticks: 0.0, kw: 0.0, group: 1, raised: n.get(11).is_some_and(|v| *v > 0.0) });
+            self.m.push(Mach { slot: s, size: sz, power: n[2], rate: n[3], cap: if k == Kind::Seller { 40 } else { n[4] as i32 }, recipe: -1, product: n[5] as u8, burn: n[6] as u8, busy: false, active: false, rr: 0, acc: 0.0, timer: 0.0, idle: 0.0, still: 0.0, load: 1.0, inv: vec![0; self.items], out: vec![0; self.items], outs: vec![], total: 0, prey: n.get(7).copied().unwrap_or(1.0), lure: n.get(8).copied().unwrap_or(1.0), safe: n.get(9).is_some_and(|v| *v > 0.0), air: n.get(10).copied().unwrap_or(0.0), pace: 1.0, gift: 0.0, luck: 0.0, hinder: 1.0, want: vec![], now: 0.0, best: 0.0, mean: 0.0, ticks: 0.0, kw: 0.0, group: 1, raised: n.get(11).is_some_and(|v| *v > 0.0), yearly: n.get(12).copied().unwrap_or(0.0) as u8 });
         }
         for b in 0..sz { for a in 0..sz { self.tiles.insert((x + a, y + b), s); } }
         self.topo = true;
@@ -484,7 +493,7 @@ impl NativeFactory {
     #[func] fn gauge(&self, id: i64) -> PackedFloat32Array {
         let Some(m) = self.mach(id) else { return PackedFloat32Array::new() }; let m = &self.m[m]; let kind = self.b[m.slot as usize].kind;
         let share = if m.kw < 0.0 { self.share[m.group as usize] } else { 1.0 }; let done = if m.busy && matches!(kind, Kind::Crafter | Kind::Grower) { m.acc } else { 0.0 };
-        let fuel = if kind == Kind::Burner && m.rate > 0.0 { (m.timer.max(0.0) + m.inv[m.burn as usize] as f32 * 60.0 / m.rate) / m.load.clamp(0.15, 1.0) } else { 0.0 };
+        let fuel = if kind == Kind::Burner && m.rate > 0.0 { (m.timer.max(0.0) + m.inv[m.burn as usize] as f32 * 60.0 / m.rate) / (m.load.clamp(0.15, 1.0) * self.eats(m)) } else { 0.0 };
         PackedFloat32Array::from(vec![m.mean, m.best, m.kw, share, done, m.hinder, fuel])
     }
     /// A port leaves this many of its item in the hub.
@@ -495,6 +504,8 @@ impl NativeFactory {
     #[func] fn draw_by(&mut self, f: f32) { self.dearer = f - 1.0; }
     /// How much faster whatever is raised above the first tier crafts and digs.
     #[func] fn skill_by(&mut self, f: f32) { self.skill = f - 1.0; }
+    /// The year, [grow, harvest, fuel]: how fast fields, vineyards and hives grow, how many times a field or vineyard brings its harvest, how fast burning bushes eat.
+    #[func] fn season_by(&mut self, n: PackedFloat32Array) { if let [grow, harvest, fuel] = n.as_slice() { (self.lush, self.ample, self.thirst) = (grow - 1.0, harvest - 1.0, fuel - 1.0); } }
     #[func] fn set_recipe(&mut self, id: i64, r: i64) { if let Some(m) = self.mach(id) { let m = &mut self.m[m]; m.recipe = r as i32; m.busy = false; m.acc = 0.0; m.luck = 0.0; (m.now, m.best, m.mean, m.ticks) = (0.0, 0.0, 0.0, 0.0); m.inv.iter_mut().for_each(|v| *v = 0); } }
     #[func] fn inv(&self, id: i64) -> PackedInt32Array { self.mach(id).map_or(PackedInt32Array::new(), |m| PackedInt32Array::from(self.m[m].inv.clone())) }
     #[func] fn out(&self, id: i64) -> PackedInt32Array { self.mach(id).map_or(PackedInt32Array::new(), |m| PackedInt32Array::from(self.m[m].out.clone())) }
@@ -556,8 +567,8 @@ impl NativeFactory {
                     m.best = all * m.pace.max(1.0); m.now = if m.active { all * sat * m.go() } else { 0.0 };
                 }
                 Kind::Grower => {
-                    let f = self.m[mi].go(); if f > 0.01 { self.craft(mi, dt * f); } else { for q in 0..self.items { self.flush(mi, q as u8); } self.m[mi].active = false; }
-                    let m = &mut self.m[mi]; m.best = self.recipes[m.recipe.max(0) as usize].output.first().map_or(0.0, |q| 60.0 / self.recipes[m.recipe.max(0) as usize].time * q.1 as f32); m.now = if m.active { m.best * m.go() } else { 0.0 };
+                    let grows = self.grows(&self.m[mi]); let many = self.brings(&self.m[mi]) as f32; let f = self.m[mi].go() * grows; if f > 0.01 { self.craft(mi, dt * f); } else { for q in 0..self.items { self.flush(mi, q as u8); } self.m[mi].active = false; }
+                    let m = &mut self.m[mi]; m.best = self.recipes[m.recipe.max(0) as usize].output.first().map_or(0.0, |q| 60.0 / self.recipes[m.recipe.max(0) as usize].time * q.1 as f32) * grows * many; m.now = if m.active { m.best * m.go() } else { 0.0 };
                 } // it hurries for nobody. What is ripe goes away all the same
                 Kind::Miner => {
                     let p = self.m[mi].product; let m = &mut self.m[mi]; m.active = !m.outs.is_empty() && m.out[p as usize] < 5;
@@ -596,7 +607,7 @@ impl NativeFactory {
     #[func]
     fn belt_ids(&mut self) -> PackedInt32Array { if self.topo { self.rebuild(); } PackedInt32Array::from(self.order.iter().map(|&s| self.id_of[s as usize] as i32).collect::<Vec<_>>()) }
     /// Machines that have stood still for a while and why, as [id, reason]: an item number it waits for, -1 no room for what it
-    /// makes, -2 nothing leads away from it, -3 nothing chosen, -4 the stores keep the rest, -5 the ground is empty, -6 no life in the land.
+    /// makes, -2 nothing leads away from it, -3 nothing chosen, -4 the stores keep the rest, -5 the ground is empty, -6 no life in the land, -7 it rests in winter.
     #[func]
     fn stuck(&self) -> PackedInt32Array {
         let mut r = vec![];
@@ -606,6 +617,7 @@ impl NativeFactory {
                 Kind::Crafter if m.recipe < 0 => -3,
                 Kind::Crafter => { let rc = &self.recipes[m.recipe as usize]; if let Some(q) = rc.input.iter().find(|q| self.no[q.0 as usize] || m.inv[q.0 as usize] < q.1) { q.0 as i32 } else if m.outs.is_empty() { -2 } else { -1 } }
                 Kind::Grower if m.pace <= 0.01 => -6,
+                Kind::Grower if self.grows(m) <= 0.01 => -7,
                 Kind::Grower => { let rc = &self.recipes[m.recipe.max(0) as usize]; if let Some(q) = rc.input.iter().find(|q| self.no[q.0 as usize] || m.inv[q.0 as usize] < q.1) { q.0 as i32 } else { -1 } }
                 Kind::Derrick if !m.outs.is_empty() && m.out[self.raw_item as usize] < 8 => -5,
                 Kind::Miner | Kind::Derrick => if m.outs.is_empty() { -2 } else { -1 },

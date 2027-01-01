@@ -107,14 +107,14 @@ func _power() -> void:
 		return
 ## The power that its machines will ask for again. One that waits for goods asks for a fifth.
 func _need(id: int) -> float:
-	var n := 0.0; for k in _still: if _still[k] == id and s.fac.all.has(k): n -= minf(0.0, s.fac.all[k].def.power)
+	var n := 0.0; for k in _still: if _still[k] == id and s.fac.all.has(k) and not s.fac.rested.has(k): n -= minf(0.0, s.fac.all[k].def.power)
 	return n * (0.2 + 0.8 * _held[id][1]) * s.mod("draw")
 func _meant(r: Array) -> Array: return s.fac.of({make = "crafter", give = "port"}.get(r[3], r[4])).filter(func(b): return aims(r, b))
 ## Stops what has to stand, and lets the rest go. The first one in `on` that is about a machine has it.
 func _stop() -> void:
 	var now := {}; for id in on: for b: Factory.B in _meant(laws[place(id)][1]): if not now.has(b.id): now[b.id] = id
 	for k in _still: if not now.has(k): s.fac.hinder(k, "law", 1.0)
-	for k in now: if not _still.has(k): s.fac.hinder(k, "law", 0.0)
+	for k in now: if not s.fac.slowed(k, "law"): s.fac.hinder(k, "law", 0.0)
 	_still = now
 
 # ---------------------------------------------------------------- told and kept

@@ -10,6 +10,8 @@ Cream paper `#fffaf0`, plum ink `#3a2349`, coral `#ff8371`, gold, lilac, leaf gr
 - **Things must stand out.** Neighbours differ in lightness first, then in hue. Grass steps back behind what stands on it.
 - **Red with black means wrath**, nothing else.
 
+**Colour that tells things apart** (can or cannot, free or held, which house, enough or too little) is never written down where it is used: it comes from `Hues` (`scripts/client/hues.gd`), which holds the usual set and those for colour-blind eyes. Cloth of a house is dyed with `Hues.dye` and a ghost lit with `Hues.ghost`, so that both follow the setting. Whatever colour alone would say gets a pattern, shape or sign while *Patterns* is on (`Hues.fill`, `ring`, `pip`, `lack`).
+
 ## Form
 
 - Read the shape as a black cut-out first. Detail comes last
@@ -59,13 +61,19 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 | `garage` `airfield` `study` `workshop` | the ark, a flower to land on, an open scroll, the carpenter's shop | Ark, Landing flower, Scriptorium, Carpenter's shop |
 | `seller` | five steps of arches, on them a shaft of brick with one ramp round it, 290 m up into a cloud of its own with golden light in it (Genesis 11:4). Baskets of light go up through the middle while it sells. The cloud hangs above the 260 m to which people fly, so nobody sees an end. It is the part `cloud`: it gathers up there while the tower rises, and throws no shadow. `--shot tower` | Tower of Babel |
 | `temple` | the house of Solomon in seven pieces, `temple1` to `temple7`, that are drawn over each other, and `temple_works1` to `temple_works7`, the scaffolding of each (1 Kings 6 and 7). Marble with cedar and gold, its porch in lilac, brass in `copper`. `temple` is the staked-out site with the desk. All from `tools/blender/temple.py`, whose numbers on top say where doors and floors are | Temple of Solomon |
+| `tent` | two short poles, a ridge that sags, bone linen with one blue hem, a flap tied back, a mat and a rolled blanket (Genesis 12:8). Never the goat hair of the houses' camps. All of it is in `Data.SOFT` | Tent |
 | `field` `vineyard` | six ridges of wheat in a frame of loose stones with a runnel of water before them; three rows of vines on wires between posts of marble, grapes under the leaves and in baskets. The part `crop` is as high as it has grown | Wheat field, Vineyard |
 | `hive` `fold` | three hives of coiled straw on a bench of marble among lavender, honey running over a lip of gold into a jar, and the part `bees`, big enough to be counted from 10 m; a yard of dry stone, its gate ajar, a roof of straw and five sheep | Beehives, Sheepfold |
 | `bakehouse` | a white room under a dome of coral, an oven like a beehive whose fire sinks without work, and a press whose beam goes round over the grapes | House of bread |
+| `jacob` `ladder_head` | a dais of three round steps and on it a ladder of pale wood, marble and gold, 60 m up into the light (Genesis 28:12), with lights going up and down it; its upper end between two posts under an arch of lilies. The model `ladder` is the Behemoth's | Jacob's ladder |
+| `pot` `rod` | a round pot of gold with a wide mouth (Hebrews 9:4); a rod of twisted brass, three horns curled about a crystal that shines after a bolt (Numbers 21:9) | Golden pot, Brazen rod |
 | `table` | linen on marble for eight, cushions, candles at the corners, a fig tree at each end (Psalm 23:5). All that is eaten is the part `dishes`, there only while a feast lasts | Feast table |
 | `grove` `thorn` | three young olives in a ring of loose stones, with a water jar and the straw hive of the bees; briars with pale spikes and thistles from bank to bank (Genesis 3:18) | Olive grove, Thorns |
 | `law` | two round-headed tables of marble with a gilt rim, as tall as a man, on a step in a small paved court. Beside them the pot of manna, the rod that budded (Hebrews 9:4) and an old olive. The game writes on their fronts, so these stay bare between 0.45 and 1.95 m | Tables of stone |
 | `lampstand` | a shaft of gold and six branches out of its sides, cups like almond blossoms, on each a flame at one height, on a foot of coral (Exodus 25:31). It burns while there is power, by day too | Lampstand |
+| `scroll_jar` `scroll_jar_open` | a tall jar of clay as in the caves by the Salt Sea, a bowl for a lid sealed with pitch and cord, a broad band of gold between scarlet so that it is known from afar, tilted in a heap of earth and stones. Open: the lid leans on it, linen hangs out of the dark mouth. From `tools/blender/scrolls.py` | Sealed jar |
+| `treasury` | a face hewn in a mound of boulders, two pillars with lily work, a lintel with pomegranates (1 Kings 7), a lit room of gold behind a millstone. The millstone is the part `stone`, radius 1.42 m, and rolls 2.3 m to +x | Treasury |
+| `trophy_manna` | a golden pot with two handles on a table of acacia with its staves, the lid resting on manna heaped over the rim (Exodus 16:33) | The golden pot of manna |
 | `frog` `locust` `bitterwood` | round and pleased with itself, eyes of gold on top of its head, no mouth; a sliver of gold with two pairs of wings; a crooked branch with a few leaves left on it | Frogs, Locusts, Bitter wood |
 
 - The open eyes of whoever is holy (the main character, angels, watchers) are white all over, without iris or pupil, and light goes out from them: material `holy`, and around it a shell of `gleam` that only adds light. On a face keep it soft enough to see the lids. Large eyes get a thin `gild` rim. The statue sleeps, soldiers have no eyes, the serpent keeps its gold eye with a slit, machines that are creatures have gold ones, the beasts of the field plain dark ones with a point of light.
@@ -162,6 +170,7 @@ Everybody chooses what they look like, in the title or in the menu while on foot
 
 - **A look is a short row of bytes** (`scripts/look.gd`): what is worn, the colours, how the face is shaped. It is kept in the profile, not in the save, and goes over the wire as `look`. `Look.clean` makes anything that arrives valid. Add to the END of a list or of the row, never in between.
 - **Parts are models of their own** in `tools/blender/wear.py`: hair, beard, raiment, crown, light, cloak. `people.py` keeps face, hands, sandals and tools. A part is loaded when somebody first wears it, and one batch draws all who do, so a crew of eight costs no more than eight of the same.
+- **A crown that is earned** (`crown_pure`, `Look.LOCKED`) is made like the others and only finer: gold, lilies and a few stones.
 - **What the game puts on a head** (horns, a wreath) is not part of a look: model it round the head joint, wide enough for `RIM` in `scripts/client/crowns.gd`, and `Crowns` sets it over any hair, wrap or hood.
 - **What the game puts on everybody** (fig leaves) is a part in `wear.py` too, but in no list of `Look`: `Figures.dress(true)` draws it in place of robe and cloak. Nothing of it is kept or sent, so each has back what they wore, also who changed meanwhile.
 - **What it puts on one person** goes through `Figures.wrap` (the linen of whoever was called forth: a robe and a crown in `wear.py`, in no list of `Look`, with colours of its own in `_row`) and `Figures.soil` (slime, a colour laid over all they wear). Linen wins over fig leaves, and no slime sticks to it.
@@ -190,6 +199,10 @@ The heights are rules: saves, physics and the network depend on them. Everything
 - **The factory costs paradise.** Grass and flowers go where you build and dig.
 
 `tools/shot.sh OUT 1280x720 farm` shows fields, vines, hives and a feast from near and far, `EXTRA="--only table,bees"` some of it. `tools/shot.sh OUT 960x540 along village village_in village_night village_up` shows friends on everything they ride and a village on the tortoise. `tools/shot.sh OUT 1600x900 grove river` shows wind and water, `bow` with `EXTRA="--what behemoth"` a giant in the wood.
+
+## Seasons
+
+Winter is a feast for the eye, never grey: snow is blue in the shade with a rose in it, broken into painted patches, and pale straw pokes through. In autumn every tree has its own gold, amber or wine red and some stay green. Cypresses are evergreen and the golden crown knows no time. Manna stays readable in every season.
 
 ## Moving water
 

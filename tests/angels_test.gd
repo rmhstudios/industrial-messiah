@@ -4,10 +4,10 @@ var fails := 0; var n := 0
 func ok(c: bool, what: String) -> void:
 	n += 1; if not c: fails += 1; print("  FAIL ", what)
 func _init() -> void:
-	var only := Array(OS.get_cmdline_user_args()); var pool := ""; if only.size() == 2 and only[0] == "pool": pool = only[1]; only = []
+	var only := Array(OS.get_cmdline_user_args()); var pool := ""; preload("res://tests/tidy.gd").start(); if only.size() == 2 and only[0] == "pool": pool = only[1]; only = []
 	for m: String in get_method_list().map(func(m): return m.name).filter(func(m): return m.begins_with("test_") and (only.is_empty() or m in only)):
 		if pool and DirAccess.make_dir_absolute("%s/%s" % [pool, m]) != OK: continue
-		var t := Time.get_ticks_msec(); call(m); print("DONE %s %d ms" % [m, Time.get_ticks_msec() - t])
+		var t := Time.get_ticks_msec(); call(m); print("DONE %s %d ms" % [m, Time.get_ticks_msec() - t]); preload("res://tests/tidy.gd").up()
 	print("%d checks, %d failed" % [n, fails]); quit(1 if fails else 0)
 
 const A := Data.ANGELS

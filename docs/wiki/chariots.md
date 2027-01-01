@@ -79,7 +79,7 @@ Press *Copy orders* and pick a chariot:
 
 ## Several chariots
 
-Signal lamps part the track into stretches, and each stretch has room for one chariot. Without any lamp the whole net holds one. A lamp glows gold while the track behind it is free and coral while a chariot has it.
+Signal lamps part the track into stretches, and each stretch has room for one chariot. Without any lamp the whole net holds one. A lamp glows gold while the track behind it is free and coral while a chariot has it ([other colours or bands](settings.md#colours-you-can-tell-apart)).
 
 A loop where each stop stands on a siding works well. Here `o` is a signal lamp:
 

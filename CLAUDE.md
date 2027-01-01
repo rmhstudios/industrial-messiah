@@ -44,7 +44,7 @@ tests/discord.sh               # the Discord status in every situation, with rea
 tools/shot.sh OUT 960x540 hub sand worm2 fight   # staged screenshots, works on software Vulkan. EXTRA="--set-rt 3" adds flags
 ```
 
-Look at a screenshot after any visual change. `--shot eyes` shows every first person tool and blow, `ride` and `drum` the serpent camera and the ram's horn, `duel` a whole fight in pictures, `readout` what is said of machines you look at, `grove` and `river` the wind and the water, `stream` somebody wading, `arms` the hands, `along` friends on everything that takes them, `village` the deck of the Behemoth, `tower` the Tower of Babel from its foot to heaven, `mirror` the screen where you choose your looks. `tools/strip.sh OUT.png ACT WHO` lays one movement out as a strip. `tools/look.sh OUT.png NAME` shows one model, `tools/looks.sh` everything a pilgrim can wear. Do not judge a shader or model from code.
+Look at a screenshot after any visual change. `--shot eyes` shows every first person tool and blow, `ride` and `drum` the serpent camera and the ram's horn, `duel` a whole fight in pictures, `readout` what is said of machines you look at, `grove` and `river` the wind and the water, `seasons` the garden in each time of the year, `stream` somebody wading, `arms` the hands, `along` friends on everything that takes them, `village` the deck of the Behemoth, `tower` the Tower of Babel from its foot to heaven, `mirror` the screen where you choose your looks. `tools/strip.sh OUT.png ACT WHO` lays one movement out as a strip. `tools/look.sh OUT.png NAME` shows one model, `tools/looks.sh` everything a pilgrim can wear. Do not judge a shader or model from code.
 
 ## Where things are
 
@@ -55,7 +55,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/sim/parts/`, `scripts/client/features/` | Every larger feature on its own: its rules in a `Part`, what is seen of it in a `Feature`, by the same name. Read "Parts and features" in `docs/ARCHITECTURE.md` |
 | `scripts/sim/pattern.gd`, `scripts/sim/deck.gd` | What is carved into a tablet, and the back of the Behemoth with what is built there |
 | `scripts/verses.gd` | What the chronicle says. A new happening gets a row here |
-| `scripts/news/`, `scripts/news.gd` | What each version brought, one file for each piece of news, and up to 0.6.2 in the script. Shown once after an update, and under *What's new* in the menu |
+| `scripts/news/`, `scripts/news.gd` | What each version brought, one file for each piece of news, and up to 0.6.3 in the script. Shown once after an update, and under *What's new* in the menu |
 | `scripts/wiki.gd`, `scripts/client/wiki_view.gd`, `addons/wiki/` | The wiki inside the game: pages read from `docs/wiki`, search, which page F4 opens. Read "The wiki in the game" in `docs/ARCHITECTURE.md` |
 | `scripts/net.gd`, `scripts/invite.gd` | Transport, LAN discovery, addresses for friends |
 | `scripts/online.gd`, `scripts/account.gd`, `scripts/crossing_line.gd`, `scripts/errand.gd` | Worlds that live on RMH Studios and pass from host to host, signing in there, the way through the site's crossing, one request. Read "Online worlds" in `docs/NETWORKING.md`. The site's side: `docs/hosted-worlds.md` in its repo |

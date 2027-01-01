@@ -11,12 +11,13 @@ const FOOT := {ls = "walk", a = "jump", b = "roll", x = "use", y = "swap", lb = 
 const SEAT := {x = "use", lb = "build", up = "closer", down = "farther", right = "shield", start = "pause"}
 const LAY := {rb = "undo", a = "hit", b = "done", x = "turn", y = "turn_back", lt = "done"}
 static var MAP := {
-	foot = FOOT, place = _with(FOOT, LAY), plan = _with(_with(FOOT, LAY), {right = "swap"}), trowel = _with(FOOT, {rb = "undo", a = "hit", b = "done", x = "copy", y = "swap", lt = "done"}), hang = _with(_with(FOOT, LAY), {lt = "mirror", right = "swap"}), remove = _with(FOOT, {rb = "undo", a = "hit", b = "remove", x = "copy", y = "", lt = "done"}),
+	foot = FOOT, place = _with(FOOT, LAY), plan = _with(_with(FOOT, LAY), {right = "swap"}), trowel = _with(FOOT, {rb = "undo", a = "hit", b = "done", x = "copy", y = "swap", lt = "done"}), hang = _with(_with(FOOT, LAY), {lt = "mirror", right = "swap"}), remove = _with(FOOT, {rb = "undo", a = "hit", b = "remove", x = "copy", y = "swap", lt = "done"}),
+	row = _with(SEAT, {ls = "throttle", a = "hit", rt = "", lt = ""}),
 	drive = _with(SEAT, {a = "dig", y = "auto", left = "lifter", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), soar = _with(SEAT, {ls = "wings", rt = "beat", lt = "stoop", a = "hit"}), ride = _with(SEAT, {ls = "rein", rb = "sneak", l3 = "run"}), reins = _with(SEAT, {y = "auto", ls = "walk"}),   # both together: kneel, see `find`
-	more = {up = "research", right = "market", down = "stores", left = "deeds", a = "chat", y = "bare", rb = "beckon", lb = "plant", lt = "lifter", rt = "talk", b = "tongue", start = "trowel"}}
+	more = {up = "research", right = "market", down = "stores", a = "chat", y = "bare", rb = "beckon", lb = "plant", lt = "lifter", rt = "talk", b = "tongue", start = "trowel"}}
 ## Keys of features, one row each, and nothing else to do for one: its `Feature.command` hears the name. A row comes with the feature that answers it.
 ## name = [key, button, window] and, where the name does not read well, the words for the page "Keys". button: one that is free under View, or the action whose button does this too. window: it opens
-## one, so it also counts while another is open. "": it has places of its own in MAP. A key can ask for another one held down with it. Free on the keyboard: the digits from 6 on. Free under View: none. tests/unit.gd notices what is given twice.
+## one, so it also counts while another is open. "": it has places of its own in MAP. A key can ask for another one held down with it. Free on the keyboard: no digit any more. Free under View: none. tests/unit.gd notices what is given twice.
 static var EXTRA := {
 	only = [KEY_6, "overview", false],   # what only the weapon in hand can, see features/arms.gd
 	tablets = [KEY_O, "l3", true],
@@ -26,8 +27,10 @@ static var EXTRA := {
 	games = [KEY_Y, "r3", true],
 	undo = [KEY_MASK_CTRL | KEY_Z, "", false],
 	beckon = [KEY_5, "", false, "Look here"],
+	gesture = [KEY_9, "left", false, "Gestures"],   # held: a wheel of signs, see features/gestures.gd
 	angel = [KEY_7, "swap", false, "Choose your angel"],   # at a watchmen's tower
 	damage = [KEY_8, "", true, "Damage report"],
+	lens = [KEY_F9, "", false, "Camera for pictures"],   # on a controller a button in the journal
 	wiki = [KEY_F4, "", true, "Wiki, on what you look at"],
 }
 static func extra(e: InputEventKey, window: bool) -> String: var a := Binds.action(e); return a if EXTRA.has(a) and EXTRA[a][2] == window else ""
@@ -92,6 +95,8 @@ func _cursor() -> void: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not _fre
 ## Round dead zone, then the full range again up to just before the rim, which many sticks never quite reach.
 static func zone(v: Vector2, dz: float) -> Vector2: var l := v.length(); return Vector2.ZERO if l <= dz else v / l * minf(1.0, (l - dz) / (0.95 - dz))
 func move() -> Vector2: return zone(Vector2(_ax[0], _ax[1]), Settings.v.pad_zone) if on else Vector2.ZERO
+## The right stick as it points, for a choice among directions.
+func aim() -> Vector2: return zone(Vector2(_ax[2], _ax[3]), Settings.v.pad_zone) if on else Vector2.ZERO
 ## For vehicles: pushing almost straight ahead means straight ahead.
 func steer() -> Vector2: var m := move(); return Vector2(signf(m.x) * maxf(0.0, absf(m.x) - 0.15) / 0.85, signf(m.y) * maxf(0.0, absf(m.y) - 0.15) / 0.85)
 ## A trigger pulled for something else, with View held, moves nothing.

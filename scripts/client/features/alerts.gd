@@ -24,7 +24,7 @@ func step(dt: float) -> void:
 	_shown = l; card.visible = not l.is_empty()
 	for i in _slots.size():
 		var q: Array = _slots[i]; q[0].visible = i < l.size(); if not q[0].visible: continue
-		q[1].item = l[i][0]; q[1].queue_redraw(); q[2].text = l[i][1]; q[2].add_theme_color_override("font_color", UI.BAD if l[i][2] < 0 else UI.GOOD if l[i][2] > 0 else UI.BONE)
+		q[1].item = l[i][0]; q[1].queue_redraw(); q[2].text = Hues.stands(l[i][1], l[i][2]); q[2].add_theme_color_override("font_color", UI.BAD if l[i][2] < 0 else UI.GOOD if l[i][2] > 0 else UI.BONE)
 	card.reset_size()
 ## -1 under the low mark, 1 at the high one, as the host judges it: full stores are full, however high the mark.
 func stands(k: String, n: float) -> int:
@@ -69,12 +69,12 @@ func _field(k: String, i: int) -> LineEdit:
 	var e := UI.edit(_say(limits.get(k, [-1, -1])[i]), "", func(_t): pass, FIELD); e.custom_minimum_size.y = 32; e.max_length = 9; e.alignment = HORIZONTAL_ALIGNMENT_RIGHT; e.set_meta("what", "%s%d" % [k, i]); return e
 static func _head(t: String, wide: float) -> Label: var l := UI.label(t, 13, UI.DIM); l.custom_minimum_size.x = wide; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; return l
 ## Fills the window under its title, see `HUD._stores`.
-func sheet(c: Control) -> void:
+func sheet(c: Control, se: Search) -> void:
 	var top := UI.h(12); var room := Control.new(); room.custom_minimum_size.x = 10 + 24 + 12 + NAME; top.add_child(room)
 	for q in [["Stored", STORED], ["Low", FIELD], ["High", FIELD], ["On screen", 76.0]]: top.add_child(_head(q[0], q[1]))
-	c.add_child(top); var list := UI.v(4); w.hud._scroll(c, list, WIDE); var l := listed()
+	c.add_child(top); var list := UI.v(4); w.hud._scroll(c, list, WIDE - Vector2(0, 50)); se.scroll = w.hud.scroller; list.add_child(se.none); se.group(list, null, false); var l := listed()
 	if l.is_empty(): list.add_child(UI.label("Nothing in the stores yet", 15, UI.DIM))
-	w.hud._rows(l, func(k: String): list.add_child(_row(k)))
+	w.hud._rows(l, func(k: String): var p := _row(k); Search.mark(p, [Data.ITEMS[k].name]); list.add_child(p); se.sift())
 func _row(k: String) -> PanelContainer:
 	var p := UI.card(8); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 24))
 	var name_ := UI.label(Data.ITEMS[k].name, 15); name_.custom_minimum_size.x = NAME; name_.clip_text = true; name_.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(name_)
@@ -89,7 +89,7 @@ func _row(k: String) -> PanelContainer:
 		if not pin(k, x): w.hud.toast("No more than %d goods on the screen" % Data.ALERT.pins, "bad"); sw.flip.call_deferred()
 	r.add_child(note)
 	var f := func() -> void:
-		var n: float = w.st.storage.get(k, 0); var at := stands(k, n); stored.text = UI.short(n); stored.add_theme_color_override("font_color", UI.BAD if at < 0 else UI.GOOD if at > 0 else UI.BONE)
+		var n: float = w.st.storage.get(k, 0); var at := stands(k, n); stored.text = Hues.stands(UI.short(n), at); stored.add_theme_color_override("font_color", UI.BAD if at < 0 else UI.GOOD if at > 0 else UI.BONE)
 		if note.text != "": return
 		var m: Array = limits.get(k, [-1, -1])
 		for i in 2: var e: LineEdit = [low, high][i]; if not e.has_focus() and not (Pad.view.board.visible and Pad.view.edit == e): e.text = _say(m[i])

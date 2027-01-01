@@ -13,7 +13,7 @@ var changes := 0; var moved := PackedInt32Array(); var dirty := {}; var active :
 const ITEM_CAP := 6000
 const MODELS := ["item", "pile", "ingot", "can", "draught"]   ## what a good looks like on a stream. SHAPES says which of them it is
 const SHAPES := {raw_spice = 1, ore_fe = 1, ore_cu = 1, sapphire = 1, onyx = 1, sand = 1, residue = 1, feed = 1, plate = 2, steel = 2, wire = 2, refined = 2, glass = 2, canned = 3, fuel = 3, water = 3, bile = 3, essence = 3, elixir = 3,
-	blade_shard = 2, shroud = 2, quill = 2, ember = 1, seal = 3, fang = 1, brass = 2, goldwork = 2, wheat = 1, grape = 1, honey = 3, milk = 3, bread = 2, wine = 3, cake = 2, fish = 4}
+	blade_shard = 2, shroud = 2, quill = 2, ember = 1, seal = 3, fang = 1, brass = 2, goldwork = 2, wheat = 1, grape = 1, honey = 3, milk = 3, bread = 2, wine = 3, cake = 2, fish = 4, deepfish = 4, greatfish = 4}
 
 func setup(f: Factory, terrain: Terrain) -> void:
 	fac = f; t = terrain; var sh := PackedInt32Array([0]); var co := PackedColorArray([Color.WHITE])
@@ -58,14 +58,14 @@ func transform_of(b: Factory.B) -> Transform3D:
 	if b.kind in Factory.RAILS: var q := fac.rails.shape(b.pos.x, b.pos.y); var lie := track_at(b.pos, q.x, q.y); b.data.lift = lie[1]; return lie[0]
 	var c := b.center(); var d := dirv(b.rot); var deck := fac.level_at(b.pos); if not is_nan(deck) and b.size == 1: return Transform3D(Basis(Vector3.UP, yaw(b.rot)), Vector3(c.x, deck, c.y))
 	if b.size == 1 and b.kind != "wall" and b.kind != "turret" and b.kind != "repair" and b.kind != "thumper" and b.kind != "cord":
-		var hf := t.height(c.x + d.x, c.y + d.z); var hb := t.height(c.x - d.x, c.y - d.z); if bend(b) != 0: var m := (hf + hb) * 0.5; hf = m; hb = m
+		var hf := t.bed_height(c.x + d.x, c.y + d.z); var hb := t.bed_height(c.x - d.x, c.y - d.z); if bend(b) != 0: var m := (hf + hb) * 0.5; hf = m; hb = m
 		return Transform3D(Basis(Vector3(-d.z, 0, d.x), Vector3.UP, Vector3(-d.x, (hb - hf) * 0.5, -d.z)), Vector3(c.x, (hf + hb) * 0.5, c.y))
 	return Transform3D(Basis(Vector3.UP, yaw(b.rot)), Vector3(c.x, base_y(b.type, b.pos), c.y))
 
 ## How a piece of track lies: where, and how much higher each of its edges is than its middle, front, right, back and left, so that the
 ## rails of all tiles meet on a slope. A straight one leans as a whole, the others bend, see 27 and 28 of clockwork().
 func track_at(pos: Vector2i, kind: int, rot: int) -> Array:
-	var c := (Vector2(pos) + Vector2(0.5, 0.5)) * 2.0; var d := dirv(rot); var h := func(k: int) -> float: var q: Vector2i = Factory.DIRS[(rot + k) % 4]; return t.height(c.x + q.x, c.y + q.y)
+	var c := (Vector2(pos) + Vector2(0.5, 0.5)) * 2.0; var d := dirv(rot); var h := func(k: int) -> float: var q: Vector2i = Factory.DIRS[(rot + k) % 4]; return t.bed_height(c.x + q.x, c.y + q.y)
 	var f: float = h.call(0); var b: float = h.call(2)
 	if kind < 3: return [Transform3D(Basis(Vector3(-d.z, 0, d.x), Vector3.UP, Vector3(-d.x, (b - f) * 0.5, -d.z)), Vector3(c.x, (f + b) * 0.5, c.y)), Color(0, 0, 0, 0)]
 	var r: float = h.call(1); var l: float = h.call(3); var y := (f + r) * 0.5 if kind == 3 else (f + r + b + l) * 0.25
@@ -115,7 +115,7 @@ func _state(id: int) -> Color:
 	if Factory.beltlike(b): return Color(0, 0, 4096.0 + float(b.def.speed) * 20.0, 0)   # the water never stops, not even where goods wait
 	var harm := 8.0 * roundf(clampf(1.0 - b.hp / maxf(b.maxhp, 1.0) / 0.75, 0.0, 1.0) * 15.0); if not b.kind in WORKS: return Color(b.data.get("full", 0.0), 0, 1.0 + harm, -99)   # full: how much lies in a stop
 	var g: Color = gear.get(id, Color(fposmod(id * 23.7, 60.0), 0, 0, 0)); g.b = (3.0 if _fed(b) < 0.35 and b.def.power < 0.0 else 2.0) + harm; return g
-func _fed(b: Factory.B) -> float: return 1.0 if shares.is_empty() else maxf(0.12, shares[Factory.group(b)])
+func _fed(b: Factory.B) -> float: return 0.0 if fac.rested.has(b.id) else 1.0 if shares.is_empty() else maxf(0.12, shares[Factory.group(b)])
 func _spin(id: int, on: bool) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null or not b.kind in WORKS: _act(id); if b and b.kind == "station": _waking[id] = true
 	if b == null or not b.kind in WORKS: return
@@ -214,7 +214,7 @@ var posts_new := true   ## one came, went, or stands on another kind of tile now
 const POST := [Vector3.ZERO, Vector3(1.08, 0, 0), Vector3(1.08, 0, 0), Vector3(-0.85, 0, 0.85), Vector3(0, 0, -1.05), Vector3(1.06, 0, 1.06)]
 ## Where the post of a lamp stands, on each kind of tile: beside the rails, on the outside of a bend and on the side of a switch without track.
 func post_at(pos: Vector2i) -> Transform3D:
-	var q := fac.rails.shape(pos.x, pos.y); var at: Vector3 = Basis(Vector3.UP, yaw(q.y)) * POST[q.x] + Vector3(pos.x * 2.0 + 1.0, 0, pos.y * 2.0 + 1.0); at.y = t.height(at.x, at.z); return Transform3D(Basis(Vector3.UP, yaw(q.y)), at)
+	var q := fac.rails.shape(pos.x, pos.y); var at: Vector3 = Basis(Vector3.UP, yaw(q.y)) * POST[q.x] + Vector3(pos.x * 2.0 + 1.0, 0, pos.y * 2.0 + 1.0); at.y = t.bed_height(at.x, at.z); return Transform3D(Basis(Vector3.UP, yaw(q.y)), at)
 func added(b: Factory.B, now := false) -> void:
 	if sinking.has(b.id): _leave(sinking[b.id][0]); sinking.erase(b.id)
 	touch(b); around(b.pos, b.size); _near(b); _arm(b); if not now: young[b.id] = 0.0
@@ -353,7 +353,7 @@ func _wake(dt: float) -> void:
 ## Tells the item view where this belt runs.
 func _place(b: Factory.B) -> void:
 	var c := b.center(); var d := dirv(b.rot); var k := bend(b); var a := -d; if k != 0: a = Vector3(-d.z, 0, d.x) * k
-	var ya := t.height(c.x + a.x, c.y + a.z); var yb := t.height(c.x + d.x, c.y + d.z); var y := (ya + yb) * 0.5; var deck := fac.level_at(b.pos); if not is_nan(deck): y = deck; ya = y; yb = y
+	var ya := t.bed_height(c.x + a.x, c.y + a.z); var yb := t.bed_height(c.x + d.x, c.y + d.z); var y := (ya + yb) * 0.5; var deck := fac.level_at(b.pos); if not is_nan(deck): y = deck; ya = y; yb = y
 	belt_view.place(b.id, PackedFloat32Array([c.x, y + 0.30, c.y, a.x, ya - y, a.z, d.x, yb - y, d.z, float(b.def.speed) * 10.0, {tunnel = 1.0, hoist = 1.0, splitter = 2.0, sorter = 3.0}.get(b.kind, 0.0)]))
 ## The host slows a stream there, see `Factory.hinder`. Without knowing it the view would guess its goods in the wrong places.
 func hinder(id: int, by: String, factor: float) -> void:

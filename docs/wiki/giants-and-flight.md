@@ -102,6 +102,7 @@ When somebody sits at the wheel, others can press E for "Ride along". They have 
 |---|---|
 | Harvester | 3 |
 | Wheel of eyes | 2 |
+| Fishing boat | 2, see [Fishing](fishing.md#out-in-a-boat) |
 | Great eagle | 1, see [Birds](birds.md) |
 | Cherub | 3 |
 | Leviathan | 6 |

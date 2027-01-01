@@ -81,6 +81,8 @@ Press **E** within 6 m of the ark to come aboard. The door shuts after 20 minute
 
 ## The covenant
 
+Each garden has its [seasons](seasons.md), unless a covenant says otherwise.
+
 In the dark hold you see what you saved. After about 40 seconds it gets light and the crew votes for 30 seconds on one of three covenants. Which three depends on the garden. If nobody answers, it is the first.
 
 ![Pilgrims on benches in the hold of the gopher ark](img/flood_hold.jpg)
@@ -89,7 +91,7 @@ In the dark hold you see what you saved. After about 40 seconds it gets light an
 
 | Covenant | In the next garden |
 |---|---|
-| **Long summer** | Days three times as long, nights as before. No storms |
+| **Long summer** | It is always summer. Days three times as long, nights as before. No storms |
 | **The narrow way** | Streams cost double, chariots half |
 | **Giants in the earth** | Old serpents roam from the first day. Scales bring double |
 | **The full ear** | Fields twice as rich and half as many |

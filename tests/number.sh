@@ -39,6 +39,8 @@ save main; is "nor has an empty one" "$(sorted 0.5.11 0.5.11)" "0.5.5 Old "
 sed -i.b 's/^const ALL := \[$/&~	["next", [~		["Map", "Of \\"old\\"."],~	]],/' "$T/repo/scripts/news.gd"; tr '~' '\n' < "$T/repo/scripts/news.gd" > "$T/n"; cp "$T/n" "$T/repo/scripts/news.gd"; rm "$T/repo/scripts/news.gd.b"; save v0.5.12 Bread; save main Bread Honey
 is "the row next is sorted as well" "$(sorted 0.5.13 0.5.13)" "0.5.13 Honey 0.5.12 Map 0.5.6 Bread 0.5.5 Old "
 check() { (cd "$T/repo" && python3 -I tools/ci/news.py check > /dev/null 2>&1); echo $?; }; save main Bread; is "a good file" "$(check)" 0; echo > "$T/repo/scripts/news/wine.txt"; is "one without a name" "$(check)" 1; rm "$T/repo/scripts/news/wine.txt"; echo Wine > "$T/repo/scripts/news/Red wine.txt"; is "one that is called oddly" "$(check)" 1
+save main Bread; cp "$T/repo/scripts/news.gd" "$T/n"; for i in --help "" 0.5; do (cd "$T/repo" && python3 -I tools/ci/news.py "$i" > /dev/null 2>&1); is "it takes no '$i' for a version" "$? $(cmp "$T/n" "$T/repo/scripts/news.gd" && echo as it was)" "1 as it was"; done
+sed -i.b 's/"0.5.5", \[$/"--help", [/' "$T/repo/scripts/news.gd"; is "nor a row that is called so" "$(check)" 1; cp "$T/n" "$T/repo/scripts/news.gd"; rm "$T/repo/scripts/news.gd.b"
 tools/ci/stamp.sh 0.5.11 "" > /dev/null 2>&1; is "not without both" $? 1
 
 # The disk image: what goes in comes out again, read the way a Mac does. Empty stretches, dense ones and an end that is not a whole piece

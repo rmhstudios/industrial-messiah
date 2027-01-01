@@ -40,10 +40,10 @@ func _now() -> Array: return [snappedf(w.mod("machines") * Data.psalm(w.st.get("
 static func _clear(c: Control) -> void: for q in c.get_children(): q.visible = false; q.queue_free()   # hidden first: the button that was pressed may be among them
 func _fill() -> void:
 	_clear(_page); var t := UI.h(12); t.add_child(UI.Chip.make(item, 34)); t.add_child(UI.title(Data.ITEMS[item].name, 20)); _page.add_child(t)
-	for k in Reckon.makes(item): _page.add_child(_recipe(k))
+	for k in Reckon.makes(item): if not Data.RECIPES[k].has("lost") or w.can_make(k): _page.add_child(_recipe(k))
 	if Reckon.DIGS.has(item): _page.add_child(_dug(Reckon.DIGS[item]))
 	elif item == "raw_spice": _page.add_child(UI.wrap(UI.label("Lies in the fields. Take it by hand, with a harvester or with a %s." % Data.BUILDINGS.derrick.name.to_lower(), 15), WIDE - 30.0))
-	elif item == "fish": _page.add_child(UI.wrap(UI.label("Swims in rivers and lakes. Take it by hand, with a net or a line.", 15), WIDE - 30.0)); return   # nothing is made of it, and no machine catches it
+	elif item == "fish": _page.add_child(UI.wrap(UI.label("Swims in rivers and lakes. Take it by hand, with a net or a line.", 15), WIDE - 30.0))
 	if item in LEFT_BY: _page.add_child(UI.label("Felled serpents leave it, too.", 14, UI.DIM))
 	if item in Data.SPOILS:   # no machine makes them or takes them
 		_page.add_child(UI.label("Every grown serpent put to flight leaves one." if item == "fang" else "A fallen %s leaves it." % Data.ENEMIES[Data.HELD.leaves.find_key(item)].name.to_lower(), 15)); _part("Goes into"); _page.add_child(UI.label("Weapons, at the %s" % Data.BUILDINGS.workshop.name.to_lower(), 15)); return
@@ -77,7 +77,7 @@ func _dug(k: String) -> Control:
 func _uses() -> void:
 	var u := Reckon.uses(item); if u.values().all(func(l): return l.is_empty()): return
 	_part("Goes into"); var goods := []; var seen := []; for k in u.recipes: var o: String = Data.RECIPES[k].output.keys()[0]; if not o in seen: seen.append(o); goods.append(_good(o, "", Data.ITEMS[o].name))   # a writing makes what another recipe makes, too
-	_flow(goods + u.burns.map(func(k): return _house(k, 44, ", %s a minute" % num(Data.BUILDINGS[k].burn_rate)))); _flow(u.builds.map(func(k): return _house(k, 40, ", %d" % Data.BUILDINGS[k].cost[item])))
+	_flow(goods + u.burns.map(func(k): return _house(k, 44, ", %s a minute" % num(Data.BUILDINGS[k].burn_rate * w.feature("seasons").thirst(k))))); _flow(u.builds.map(func(k): return _house(k, 40, ", %d" % Data.BUILDINGS[k].cost[item])))
 	if u.raises: _part("Raises"); _flow(u.raises.map(func(k): return _house(k, 40)))
 func _flow(l: Array) -> void:
 	if l.is_empty(): return
@@ -88,7 +88,7 @@ func _flow(l: Array) -> void:
 static func num(x: float) -> String: return Data.fmt(x) if x >= 100.0 else String.num(snappedf(x, 0.1), 1).trim_suffix(".0")
 static func read(t: String) -> float: var x := t.replace(",", ".").strip_edges(); return clampf(x.to_float(), 0.0, 1e6) if x.is_valid_float() else 0.0
 func _reckon() -> void:
-	if item in Data.SPOILS or item == "fish": return
+	if item in Data.SPOILS: return
 	_clear(_sums); var p := Reckon.plan(item, read(amount), _was[0]); if p.made.is_empty() and p.ores.is_empty(): return
 	for q in p.made: var o: String = item if Data.RECIPES[q[0]].output.has(item) else Data.RECIPES[q[0]].output.keys()[0]; _sum(q[1], q[2], o, q[3] * Data.RECIPES[q[0]].output[o])
 	for i in p.ores:

@@ -368,10 +368,10 @@ func _apply_state(id: int, s: Array) -> void:
 	if deck and deck == p.on and p.seat == Sim.WALKS and p.dead <= 0.0: p.turn = turn; p.deck = s[0].limit_length(60.0); p.pos = sim.seat_pos(p); return   # an old one from before they climbed up, or after, is about something else
 	if p.dead > 0.0 or p.on or deck: return   # what holds them says where they are
 	if p.worm:   # the rider steers on their own machine
-		var m: Sim.Ent = sim.ents.get(p.worm); if sim.trust and m and m.driver == id and s[10] == m.id: var to := (s[5] as Vector2).limit_length(1300.0); m.dist += m.pos.distance_to(to); m.pos = to; m.yaw = s[7]
+		var m: Sim.Ent = sim.ents.get(p.worm); if sim.trust and m and m.driver == id and s[10] == m.id: var to := (s[5] as Vector2).limit_length(Data.BEYOND); m.dist += m.pos.distance_to(to); m.pos = to; m.yaw = s[7]
 		return
 	p.pos = s[0]; var e: Sim.Ent = sim.ents.get(p.vehicle)
-	if e and e.driver == id and e.lift <= 0.0 and s[10] == e.id: e.pos = (s[5] as Vector2).limit_length(1300.0); e.y = s[6]; e.yaw = s[7]; e.dig = s[8] and e.kind == "harvester"; p.pos = Vector3(e.pos.x, e.y if e.kind in Data.FLIES or e.kind == "boat" else sim.terrain.height(e.pos.x, e.pos.y), e.pos.y)
+	if e and e.driver == id and e.lift <= 0.0 and s[10] == e.id: e.pos = (s[5] as Vector2).limit_length(Data.BEYOND); e.y = s[6]; e.yaw = s[7]; e.dig = s[8] and e.kind == "harvester"; p.pos = Vector3(e.pos.x, e.y if e.kind in Data.FLIES or e.kind == "boat" else sim.terrain.height(e.pos.x, e.pos.y), e.pos.y)
 
 # ---------------------------------------------------------------- voices
 ## The host passes packets on, see "Voices" in docs/NETWORKING.md. It never opens one and trusts none: size and kind are

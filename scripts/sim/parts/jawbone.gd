@@ -70,7 +70,7 @@ func _throw(p: Sim.P, e: Sim.Ent, dir: Vector2) -> void:
 static func path(terrain: Terrain, fac: Factory, from: Vector2, dir: Vector2, metres: float) -> Array:
 	var at := from; var n := ceili(metres / 0.3 - 0.001)
 	for i in n:
-		var next := from + dir * minf((i + 1) * 0.3, metres); if next.length() > 1300.0: break
+		var next := from + dir * minf((i + 1) * 0.3, metres); if next.length() > Data.BEYOND: break
 		var a := terrain.at(at); var b := terrain.at(next); var there := fac.at(Factory.tile(b)); if there and not Factory.low(there) or fac.wall(a, b, false) or not KeepWalls.clear(terrain, a, next): return [at, true]
 		at = next
 	return [at, false]

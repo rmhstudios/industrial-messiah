@@ -900,6 +900,13 @@ func test_words_covenant() -> void:
 	ok(Data.about("track", "").begins_with("That is for 2 tiles") and Data.about("track", "narrow").begins_with("That is for 4 tiles") and Data.about("silo", "narrow") == Data.BUILDINGS.silo.desc, Data.about("track", "narrow"))
 	var w := world(true); w.covenant = "narrow"; w.hud.open("build"); w.hud.cat = Data.CATS.find("Logistics"); w.hud._rebuild(); await frames(40); ok(w.hud.win.find_children("*", "Button", true, false).any(func(b): return b.tooltip_text == Data.about("track", "narrow")), "in the menu"); w.hud.close(); w.covenant = ""
 	var was: bool = Settings.v.guide; Settings.v.guide = true; w.hud._step = Data.step("raid"); w.hud._done_t = 0.0; w.obj = [Data.step("raid"), 0.0]; w.hud._card_now(); w.obj = [Data.step("auto"), 0.0]; w.hud._card_now(); ok(w.hud.obj_text.text == Pad.say(Data.OBJECTIVES[Data.step("raid")].text), "what was done is told, not what was left out: " + w.hud.obj_text.text); Settings.v.guide = was; leave(w)
+## A guest steers on their own machine, and the host takes their word for it all the way to the ends of the world.
+func test_guest_far_out() -> void:
+	var s := Sim.new(7); s.trust = true; var p := s.join(2, "B"); var n := 0
+	for k: String in ["thopter", "boat", "harvester"]:
+		var e := s.spawn(k, Vector2(60, 0)); e.driver = 2; p.vehicle = e.id
+		for at: Vector2 in [Vector2(-1900, 300), Vector2(1950, 1950), Vector2(400, -1980)]: n += 1; Net.sim = s; Net._apply_state(2, [Vector3(at.x, 5, at.y), 0.0, 0.0, 0, 0, at, 5.0, 0.0, false, float(n), e.id, 0.0, 0]); Net.sim = null; ok(e.pos.distance_to(at) < 0.01, "%s at %s, not at %s" % [k, at, e.pos])
+		e.driver = 0; p.vehicle = 0
 func test_effects() -> void:
 	var w := world(); await frames(2); var p: Vector3 = w.player.pos
 	for k: String in Fx.BURSTS: w.fx.burst(k, p); ok(w.fx._pool.has(k) and w.fx._pool[k].any(func(e): return e.position == p), "burst " + k)

@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/law.gd scripts/client/features/law.gd Data.LAW -->
+<!-- from: scripts/sim/parts/law.gd scripts/client/features/law.gd Data.LAW scripts/sim/parts/switches.gd scripts/client/features/switches.gd Data.RESTS -->
 # Commandments
 
 The crew carves up to ten rules into two tables of stone, and the machines keep them by themselves: "When iron plates are over 2,000, thou shalt not make iron plates".
@@ -33,7 +33,7 @@ The crew carves up to ten rules into two tables of stone, and the machines keep 
 | rest the | all refiner's fires, craftsmen's halls, refineries, ore miners, whelk pumps, dew lilies, manna spires or Towers of Babel |
 | not give out | every wellhouse that gives this |
 
-What rests draws no power and keeps the goods it holds. Look at it to read "rests by commandment III". Serpent baskets cannot be told to rest.
+What rests draws no power and keeps the goods it holds. Look at it to read "rests by commandment III". Serpent baskets cannot be told to rest. A single machine rests by [its own switch](factory.md#rest-a-machine).
 
 ## When they hold
 

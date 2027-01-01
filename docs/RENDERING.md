@@ -47,8 +47,12 @@ See "Garden" in `docs/ART_GUIDE.md`. All movement is in the vertex shaders. The 
 - **Where plants end altogether**, each goes at a distance of its own (`shown` in `levels.gdshaderinc`), so that no ring of them comes or goes round whoever walks.
 - **`Levels.reach`** says how much further than usual all this happens: *Model detail* (its root, so that low settings keep their trees), a long lens, a tall picture.
 - The plain shapes (`olivefar` and so on) only cast shadows.
+- **Where there are two models, the plain one waits until nobody can tell them apart** (`NAME_far`: forts, camps, keeps, diggings, captains, serpents), about 300 m. Give its metres to `Levels.between` or ask `Levels.plain`: both go along with the lens, so nobody sees it through a spyglass.
+- **People** have five meshes, each used from where it is a pixel and a half off (`Figures.PLAIN`, `UNTIL`).
+- **The ground** is changed chunk by chunk from where the surface would be three pixels off at most. `NativeTerrain.relief` measures that, so cliffs stay whole for far longer than meadows.
+- **Stones** lie in the order of their size, and the small ones are left out first (`TerrainView._stones`).
 
-`tools/levels.sh OUT.png olive,cypress 60,120,300` lays trees out at each distance, above with every leaf and below as the game draws them, and says how much differs. `tools/shot.sh OUT 960x540 levels` with `EXTRA="--trees olive --dists 200,60"` shows one in the garden. `test_levels_of_plants` walks about and asks whether a mesh ever lacks something.
+`tools/levels.sh OUT.png olive,cypress 60,120,300` lays plants out at each distance, above with every leaf and below as the game draws them, and says how much differs. For something with a `_far` model, `forts/pison_wall`, it shows that one below: look there before you choose a distance. `tools/shot.sh OUT 960x540 levels` with `EXTRA="--trees olive --dists 200,60"` shows one in the garden. `test_levels_of_plants` walks about and asks whether a mesh ever lacks something.
 
 ## The time of year
 

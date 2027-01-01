@@ -905,6 +905,13 @@ func test_levels_of_plants() -> void:
 					if step > 0 and minf(Levels.share(o.distance_to(at), near * Levels.KINDS[g._f[k].names[j]].near, Levels.whole(g._f[k].names[j]).y), 1.0) > Levels.KINDS[g._f[k].names[j]].steps[step].x + 1e-3: bad += 1
 		ok(drawn.size() > 300 and drawn.values().all(func(c: int) -> bool: return c == 1), "%d trees, each drawn by one layer" % drawn.size())
 	ok(bad == 0 and seen.size() >= 6, "no mesh lacks what should be seen: %d, steps %s" % [bad, seen.keys()]); ok(fields / 12 < 1800, "%d fields at a time" % (fields / 12)); leave(w)
+func test_levels_of_plain_models() -> void:
+	var w := world(); var t := w.tv; var was := Levels.now; var l: Array = t.lying.filter(func(q): return q[3] == 0 and q[1] > 20)[0]; var at: Vector3 = l[4]; var n := []
+	for d: float in [0.0, 300.0, 600.0, 5000.0]: t.update(at + Vector3(d + 64.0, 5, 0), 0.016); n.append(l[0].visible_instance_count)
+	ok(n[0] >= n[1] and n[1] > n[2] and n[2] >= n[3] and n[3] == 0, "small stones go first: %s of %d" % [n, l[1]])
+	var z: PackedFloat32Array = t._sizes[l[0]]; var up := z.duplicate(); up.sort(); ok(z == up and z[0] < 0.0, "the largest comes first")
+	var a := GeometryInstance3D.new(); w.add_child(a); Levels.between(a, 100.0, 0.0); Levels.turn(2.0, get_tree()); ok(a.visibility_range_begin == 200.0 and a.visibility_range_end == 0.0, "a long lens sends the plain one further out")
+	Levels.turn(was, get_tree()); ok(is_equal_approx(a.visibility_range_begin, 100.0 * was), "and back"); a.free(); leave(w)
 func test_garden_seen() -> void:
 	var w := world(); var c: Vector3 = w.terrain.at(Vector2(120, 90)); w.garden.update(c, 0.016, true); var a := w.garden.census(c); ok(a.size() > 8 and a.values().all(func(x): return x[0] > 0), "something grows: %s" % a)
 	w.garden.shake(c, 8.0, 1.0); for i in 30: w.garden.update(c + Vector3(i, 0, 0), 0.05); w.pool.update(0.05, c)

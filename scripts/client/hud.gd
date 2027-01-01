@@ -783,7 +783,7 @@ func _research(c: Control) -> void:
 			if not done:
 				var it := w.tech_items(k); var co := w.learn_cost(k); var row := UI.h(8); q.add_child(row); var holder := UI.h(0); row.add_child(holder); row.add_child(UI.gap()); var b := UI.button("Learn", _learn.bind(k, it, co), true, 13); if open_: row.add_child(b)
 				for f in [_fill_tech.bind(holder, b, it, co), _learner.bind(b, it, co, k)]: f.call(); live.append(f)
-			Search.mark(p, [d.name, d.desc] + _teaches(k), _payable.bind(lv, k, w.tech_items(k), w.tech_cost(k)) if not done else Callable()); g.add_child(p)
+			Search.mark(p, [d.name, d.desc] + _teaches(k), _payable.bind(lv, k, w.tech_items(k), w.learn_cost(k)) if not done else Callable()); g.add_child(p)
 		if n == 0: return
 		var hd := UI.h(12); hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 15, UI.AMBER if w.st.level >= lv else UI.DIM)); if w.st.level < lv:
 			var asks := w.offer(lv); hd.add_child(UI.label(("opens at %s manna" if asks.is_empty() else "opens at %s manna and an offering of") % Data.fmt(ceilf(Data.PROPHECIES[lv].pct * w.st.reserve)), 14, UI.DIM))

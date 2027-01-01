@@ -275,7 +275,10 @@ jobs:
       - if: matrix.run == 'dye'   # the only one with a picture
         run: tools/ci/apt.sh xvfb mesa-vulkan-drivers libvulkan1
       - run: tests/all.sh ${{ matrix.run }}
-        env: { HALF: '${{ matrix.half }}', CORE: built }
+        env: { HALF: '${{ matrix.half }}', CORE: built, LOGS: logs }
+      - if: failure()   # all that its games wrote. The page of the run shows only the end of it
+        uses: actions/upload-artifact@v4
+        with: { name: 'logs-${{ matrix.run }}${{ matrix.half }}', path: logs, if-no-files-found: ignore, overwrite: true, retention-days: 7 }
 
   # The one check that branch protection asks for: green only if every job above it is. None may fail. A job may be skipped only for the reason given here, so that one
   # which never ran for another reason counts as failed. A new job goes into `needs`. GitHub takes a skipped check for a passed one, so this always runs.

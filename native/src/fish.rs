@@ -17,6 +17,7 @@ const DEEP: i32 = 4096;
 const GREAT: i32 = 8192;
 const LOW: f32 = 4.0;              // metres of water they need
 const OUT: f32 = 18.0;             // metres from any bank, further than a line goes
+const OLD: f32 = 930.0;            // the great fish stays within the land as it was before the sea came, or it would have moved in saved worlds
 const WIDE: f32 = 40.0;            // metres between two of them
 const FLED: (f32, f32) = (6.0, 8.5); // seconds after which they come back, and are back
 
@@ -57,7 +58,7 @@ fn survey(h: &[f32], sea: f32) -> Vec<Shoal> {
         if let Some(b) = best { r.push(b); }
     } }
     // the first of the deepest, so that every machine finds the same one
-    let mut top: Option<usize> = None; for i in few..r.len() { if top.is_none_or(|t| r[i].depth > r[t].depth) { top = Some(i); } }
+    let mut top: Option<usize> = None; for i in few..r.len() { let at = r[i].at; if at.x.abs().max(at.y.abs()) > OLD { continue; } if top.is_none_or(|t| r[i].depth > r[t].depth) { top = Some(i); } }
     if let Some(i) = top { let mut g = r.remove(i); g.cell += GREAT - DEEP; r.push(g); }
     r
 }

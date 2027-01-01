@@ -906,7 +906,7 @@ func test_levels_of_plants() -> void:
 		ok(drawn.size() > 300 and drawn.values().all(func(c: int) -> bool: return c == 1), "%d trees, each drawn by one layer" % drawn.size())
 	ok(bad == 0 and seen.size() >= 6, "no mesh lacks what should be seen: %d, steps %s" % [bad, seen.keys()]); ok(fields / 12 < 1800, "%d fields at a time" % (fields / 12)); leave(w)
 func test_levels_of_plain_models() -> void:
-	var w := world(); var t := w.tv; var was := Levels.now; var l: Array = t.lying.filter(func(q): return q[3] == 0 and q[1] > 20)[0]; var at: Vector3 = l[4]; var n := []
+	var w := world(); var t := w.tv; var was := Levels.now; var l: Array = t.lying.filter(func(q): return q[3] == 0 and q[1] > 20 and t._sizes[q[0]][0] < -2.5)[0]; var at: Vector3 = l[4]; var n := []
 	for d: float in [0.0, 300.0, 600.0, 5000.0]: t.update(at + Vector3(d + 64.0, 5, 0), 0.016); n.append(l[0].visible_instance_count)
 	ok(n[0] >= n[1] and n[1] > n[2] and n[2] >= n[3] and n[3] == 0, "small stones go first: %s of %d" % [n, l[1]])
 	var z: PackedFloat32Array = t._sizes[l[0]]; var up := z.duplicate(); up.sort(); ok(z == up and z[0] < 0.0, "the largest comes first")

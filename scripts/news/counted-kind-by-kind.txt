@@ -1,0 +1,2 @@
+Counted kind by kind
+"While you were away" counts every building a tablet laid under its own kind, and leaves out what was taken down again. The chronicle names what was built.

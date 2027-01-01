@@ -514,6 +514,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	var b := B.new(); b.nat = nat; b.def = Data.BUILDINGS[type]; b.type = type; b.kind = b.def.kind; b.pos = pos; b.rot = rot; b.size = b.def.size
 	b.maxhp = b.def.hp; b.hp = b.maxhp
 	if id == 0: id = next_id
+	elif id < next_id: again += 1
 	b.id = id; next_id = maxi(next_id, id + 1); var keep := Vector2.ZERO; var side := ""
 	if b.kind == "shell":
 		if b.def.layer == 2: b.rot = rot & 1
@@ -564,7 +565,7 @@ func rejoin() -> void:
 ## All of these stand somewhere else at once, `to`: [tile, turn, filter] for each. They stay who they are, with their goods, tier, settings, wear and whatever slows them. Whether there is room is asked
 ## before, see `Moving`. l: floors first, then walls, as for building.
 func move(l: Array, to: Array) -> void:
-	var had := []
+	var had := []; again += 1
 	for b: B in l: had.append([hindered.get(b.id, {})] + ([] if b.kind == "shell" or b.kind in RAILS else [nat.belt_state(b.id)] if beltlike(b) else [nat.inv(b.id), nat.out(b.id), nat.mstate(b.id)])); remove(b)
 	for i in l.size():
 		var b: B = l[i]; var h: Array = had[i]; b.pos = to[i][0]; b.rot = to[i][1]; b.data.erase("floor"); _enter(b); b.hp = b.hp
@@ -588,6 +589,9 @@ func hinder(id: int, by: String, factor: float) -> void:
 	if h: hindered[id] = h
 	else: hindered.erase(id)
 	nat.hinder(id, pace(id))
+func slowed(id: int, by: String) -> bool: return hindered.get(id, {}).has(by)
+## How often something came back under the number it had before: taken down and undone, raised out of its rubble, or moved. What slowed it may be gone or not hold there, so whoever slows buildings looks at this, too.
+var again := 0
 func pace(id: int) -> float: return hindered[id].values().min() if hindered.has(id) else 1.0
 
 func remove(b: B) -> void:

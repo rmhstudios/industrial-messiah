@@ -31,7 +31,7 @@ func turned(p: Sim.P, b: Factory.B, was: int, line: bool) -> void: _deed(p, "bui
 ## A room was paid as one: what was paid is shared among its pieces by their prices, to the last grain.
 func room(p: Sim.P, cost: Dictionary) -> void:
 	var l: Array = deeds.get(p.peer, []); if not l or l[-1].seq != p.seq or s.parts.dev.gratis(): return
-	var recs: Array = l[-1].recs; var prices := recs.map(func(r): return Factory.price(s.fac.all[r.id], s.covenant)); for r in recs: r.paid = {}
+	l[-1].room = true; var recs: Array = l[-1].recs; var prices := recs.map(func(r): return Factory.price(s.fac.all[r.id], s.covenant)); for r in recs: r.paid = {}
 	for k in cost:
 		var sum := 0; for c in prices: sum += c.get(k, 0)
 		var at := 0; var had := 0
@@ -56,7 +56,7 @@ func clear(p: Sim.P, ids: Array) -> void:
 	s.as_one = []; var types := {}
 	var down := func(b: Factory.B) -> void:
 		var snap := _snap(b); var why := s.take_down(b); if why != "": no.append(_no(b.type, why)); return
-		recs.append(snap); types[b.type] = true; if b.type == "beacon": _track(snap)
+		recs.append(snap); types[b.type] = types.get(b.type, 0) + 1; if b.type == "beacon": _track(snap)
 	l = Region.order(l); var floors := l.filter(func(b): return Pattern.layer(b.type) == 0)
 	for b: Factory.B in l.slice(0, l.size() - floors.size()):
 		down.call(b); if b.type == "beacon": var o := s.fac.at(b.pos); if o and o.type == "track": down.call(o)
@@ -65,7 +65,7 @@ func clear(p: Sim.P, ids: Array) -> void:
 	var gone := PackedInt32Array(s.as_one); s.as_one = null
 	if gone: s.emit.call("bunlay", [gone], 0); s._count_buildings()
 	if recs: recs.reverse(); _deed(p, "removed").recs = recs   # as they are put up again: floors first
-	for t in types: s.happen("removed", p.name, [t])
+	for t in types: s.happen("removed", p.name, [t, types[t]])
 	for r in recs: if r.type == "beacon": gone.append(r.id)
 	if no: s.toast(no[0] + (". %d more stay too" % (no.size() - 1) if no.size() > 1 else ""), "bad", p.peer)
 	s.emit.call("cleared", [p.seq, gone], p.peer)
@@ -138,7 +138,7 @@ static func _no(type: String, why: String) -> String: return "%s: %s" % [Data.BU
 const POOR := "Not enough materials"
 
 func _unbuilt(p: Sim.P, d: Dictionary, gone: Array) -> Array:
-	var done := 0; var no := []
+	var done := 0; var no := []; var types := {}
 	for i in range(d.recs.size() - 1, -1, -1):
 		var r: Dictionary = d.recs[i]; var b := _same(r); if b == null: continue
 		if r.has("turn"):
@@ -155,13 +155,14 @@ func _unbuilt(p: Sim.P, d: Dictionary, gone: Array) -> Array:
 			var back: Dictionary = r.paid
 			if hurt >= 0.02: var less := Factory.part(back, Data.MEND * hurt); back = back.duplicate(); for k in back: back[k] -= less[k]
 			s.refund(back)
-		done += 1; gone.append(r.id)
+		done += 1; gone.append(r.id); types[r.type] = types.get(r.type, 0) + 1
 		if r.was == null: continue
 		if r.was.type == "track":
 			var o := s.fac.at(r.pos); if o and o.type == "track": _moved(r, o.id)
 		elif s.fac.at(r.pos) == null:   # the belt that was replaced: it counted towards the price, so only what it gave beyond that is owed
 			s.pay(r.left if unchanged else r.was.gave); if r.was.gift: s.gifts[r.was.type] -= 1; if s.gifts[r.was.type] < 1: s.gifts.erase(r.was.type)
 			r.was.hp = minf(r.was.hp, Data.BUILDINGS[r.was.type].hp * (1.0 - hurt)); _stand(p, r.was)
+	if types: s.happen("undone", p.name, [{"room": 1} if d.get("room", false) else types])   # a room was told of as one
 	return [done, no]
 ## Why the belt that was replaced cannot come back, or "". `w`: what taking down the new one gives, if it is not the one that was paid for.
 func _owed(r: Dictionary, unchanged: bool, w: Dictionary) -> String:
@@ -215,7 +216,7 @@ func _cannot(r: Dictionary) -> String:
 	return "" if s.can_afford(r.gave) else POOR
 ## Puts it up again as it was, under its old number: what was told of it before holds of it again.
 func _stand(p: Sim.P, r: Dictionary, many: Variant = null) -> Factory.B:
-	var b := s.fac.add(r.type, r.pos, r.rot, r.id)
+	var b := s.fac.add(r.type, r.pos, r.rot, r.id); s.parts.land.clear([r.id])   # the thorn on it went with it
 	if r.recipe != "": s.fac.set_recipe(b, r.recipe)
 	elif b.kind == "crafter": b.recipe = ""
 	if r.filter != "": s.fac.set_filter(b, r.filter)

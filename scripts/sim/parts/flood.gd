@@ -18,7 +18,7 @@ var ready := {}                    ## peer -> true: aboard, and they want the do
 var pace := _hurry()               ## how fast its clock runs, for tests: --flood-pace
 var _bare: Array = []              ## its squares in Factory.keep_out
 var _pairs := 0                    ## kinds whose two have been called
-var _dry := PackedVector2Array(); var _next := 0; var _known := 0   ## [height it stands at, id] of what the water still has to reach, lowest first. Those before `_next` are under it. Buildings from the id `_known` on are not in it yet
+var _dry := PackedVector2Array(); var _next := 0; var _known := 0; var _again := 0   ## [height it stands at, id] of what the water still has to reach, lowest first. Those before `_next` are under it. Buildings from the id `_known` on are not in it yet
 var _pass := 0.0                   ## seconds until the next serpent swims past
 var _walk := R.first; var _walks := 0   ## seconds until the next old serpent comes by, where the covenant wants it, and how many did
 var _floor := 0.0                  ## the ground under the ark
@@ -362,8 +362,11 @@ func _swim_by() -> void:
 
 # ---------------------------------------------------------------- what lies under it
 ## Everything is measured once when the rain begins, so a tick only looks at the lowest that is still dry. Floors, walls and track have nothing to stop, the hatches float with the ark.
-func _gauge() -> void: _dry = PackedVector2Array(); _next = 0; _known = 0; _more(); _sink(0)
+func _gauge() -> void: _dry = PackedVector2Array(); _next = 0; _known = 0; _again = s.fac.again; _more(); _sink(0)
 func _more() -> void:
+	if s.fac.again != _again:   # some are back under an old number, or stand elsewhere
+		for id: int in s.fac.hindered.keys(): s.fac.hinder(id, "flood", 1.0)
+		_gauge(); _sink(1 << 30); return
 	var l := PackedVector2Array(); var from := _known; _known = s.fac.next_id
 	for b: Factory.B in (s.fac.all.values() if from == 0 else range(from, _known).map(func(i): return s.fac.all.get(i)).filter(func(b): return b != null)):
 		if b.kind != "shell" and not b.kind in Factory.RAILS and b.type != "hatch": l.append(Vector2(s.fac.base_y(b.type, b.pos), b.id))

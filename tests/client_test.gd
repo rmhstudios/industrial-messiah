@@ -92,6 +92,11 @@ func test_hints() -> void:
 	Pad.on = kept[0]; Pad.sony = kept[1]
 
 # ---------------------------------------------------------------- the game keeps itself up to date. With real files and a real build: tests/update.sh
+func test_note() -> void:
+	var l := Note.line("", "SERVER", "Ada\nERROR SAVE gone\u001b[2J"); ok(l.substr(8) == " SERVER Ada ERROR SAVE gone[2J" and l[2] == ":" and l[5] == ":", "one line stays one: " + l)
+	var t := 1000000; var f := func(ms: int, same := "x") -> String: return Note.rarely("WARN", "TEST", "gone", same, t + ms).substr(9)
+	ok(f.call(0) == "WARN TEST gone" and f.call(10) == "" and f.call(59999) == "" and f.call(20, "y") == "WARN TEST gone", "the same once a minute, another at once")
+	ok(f.call(60001) == "WARN TEST gone, and 2 times more before" and f.call(120002) == "WARN TEST gone", "then how many were left out")
 ## The log says at which step a question to the site came to nothing, and holds nothing by which somebody could get in.
 func test_why_no_answer() -> void:
 	var t := TCPServer.new(); t.listen(0, "127.0.0.1"); var at := {tls = false, host = "127.0.0.1", port = t.get_local_port()}; var ask := func(p: String) -> Errand: return Errand.send(at, HTTPClient.METHOD_GET, p, [])

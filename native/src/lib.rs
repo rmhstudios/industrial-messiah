@@ -13,6 +13,7 @@ mod discord;
 mod factory;
 mod fertile;
 mod figures;
+mod fish;
 mod captain;
 mod foes;
 mod fort;

@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd scripts/sim/parts/pins.gd scripts/client/chart.gd Data.LAZARUS Data.STORM_WARN Data.PLAYER_HP Data.WORLD Data.SQUARE Data.PLATEAU_R Data.PINS -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd scripts/sim/parts/pins.gd scripts/client/chart.gd Data.LAZARUS Data.STORM_WARN Data.PLAYER_HP Data.WORLD Data.SQUARE Data.PLATEAU_R Data.PINS scripts/client/features/layers.gd -->
 # Staying alive
 
 Serpents and raiders are what wears you down. Dying costs you the pack you carry and nothing else.
@@ -71,12 +71,33 @@ The world is 4,096 m across and you land in its middle. The settled land, the in
 
 - The round radar shows 210 m around you: fields, ore, home, crew, harvesters, serpents and raiders.
 - The map shows the whole world, how full each field is, deep grass, buildings, crew and vehicles. It rings each field in the colour of its [house](houses-and-raids.md#what-angers-them), marks [rubble](raids.md#what-they-broke) with a red cross, shows a banner where a party is on its way, and a red ring around a harvester in chains. Lost harvesters only appear once you have been within 260 m.
+- Every kind of building has a colour of its own on the map. The [switches](#what-the-map-shows) beside it choose what you see.
 - Turn the mouse wheel for a closer look and pull the map with the left button. [Keys and buttons](controls.md#on-the-map) do the same.
 - The needle in the corner of the map points north. Press it, and the map turns with you, so that what lies ahead of you is up. Press it again for north up. The cross under it shows where you are and goes along with you until you move the map.
 - The compass turns with you. *Compass turns with you* in the [settings](settings.md#all-settings), page Game, keeps north up there too.
 - Press an empty [wheel of eyes](giants-and-flight.md#sending-it-home) or [great eagle](birds.md#the-nest) on the map to send it home.
 
 ![The map closer and turned: the needle in its corner points north, below it the buttons for closer, farther and where you are](img/map_turned.jpg)
+
+### What the map shows
+
+![The map close to a base: purple machines, golden power, blue streams, brown tracks, white defences, and red frames around what stands still](img/map_layers.jpg)
+
+| On the map | What it is | Switch |
+|---|---|:-:|
+| Red frame | A machine that [stands still](factory.md#what-stands-still), or a harvester that waits | yes |
+| White with a dark rim | Defences | yes |
+| Gold | Power | |
+| Purple | Machines: production, manna and serpents | |
+| Green | Fields and flocks | |
+| Brown | Golden tracks, signal lamps and chariot stops | yes |
+| Blue | Streams, partings, eyes, burrows and hoists | yes |
+| Dark | All other buildings | |
+| Names | Names of fields, deep grass, pins, herds and merchants. Numbers stay | yes |
+
+*Idle machines* is off until you switch it on. Come closer and rest the pointer on a red frame to read why the machine stands still. Press it, and you are led there.
+
+The switches are yours alone, and you keep them from world to world.
 
 ### Pins
 

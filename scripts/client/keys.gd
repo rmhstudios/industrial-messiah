@@ -22,7 +22,7 @@ const BEFORE := {sneak = KEY_CTRL, roll = KEY_ALT, kneel = KEY_C}
 const SECOND := {talk = MOUSE_BUTTON_XBUTTON1}
 const GROUPS := ["Moving", "Hands", "Building", "Vehicles and mounts", "Windows", "Crew", "Screen"]
 ## Held, not pressed: each of its keys is one key, never two together.
-const HELD := ["hit", "guard", "forward", "back", "left", "right", "run", "jump", "sneak", "kneel", "use", "throttle", "rein", "climb", "descend", "talk", "dye", "beckon", "map_in", "map_out"]
+const HELD := ["hit", "guard", "forward", "back", "left", "right", "run", "jump", "sneak", "kneel", "use", "throttle", "rein", "climb", "descend", "talk", "dye", "beckon", "gesture", "map_in", "map_out"]
 ## Only asked for while held, so a press is never theirs.
 const POLLED := ["forward", "back", "left", "right", "run", "sneak", "kneel", "throttle", "rein", "climb", "descend", "talk", "map_in", "map_out"]
 ## Never to be had: the way out of everything, the console, the window.

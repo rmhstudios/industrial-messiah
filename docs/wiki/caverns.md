@@ -18,7 +18,7 @@ The last shaft cannot be taken down while somebody is below.
 
 - Face the rock with the pick. A tile takes 4 blows where there is light and 8 in the dark. A lampstand or a shaft lights 11 m.
 - The rock sounds deeper the nearer a hall is behind it.
-- Radar and map show the caverns while you are down there, as far as one can walk from an open shaft. You find the other halls by digging.
+- Radar and map show the caverns while you are down there, as far as one can walk from an open shaft. You find the other halls by digging. One of the [scrolls](scrolls.md) lies in one.
 - Dug rock comes down after 90 seconds, unless a hall or a shaft is close or a pillar stands within 7 m. For the last 20 seconds you hear it groan. It does 45 damage and breaks what stands there.
 
 ## Air

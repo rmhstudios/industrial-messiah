@@ -78,10 +78,10 @@ class Cast extends StyleBox:
 		return [ix, v, c]
 static var _box := {}
 ## kind: up has a firm line, down a faint one like a field to fill in, flat has none. The same request gives the same box.
-static func box(bg: Color, cut := 6.0, pad := Vector2(14, 8), kind := "up", bar := Color.TRANSPARENT, inset := Vector2.ZERO) -> StyleBox:
-	var key := [bg, cut, pad, kind, bar, inset]; if _box.has(key): return _box[key]
+static func box(bg: Color, cut := 6.0, pad := Vector2(14, 8), kind := "up", bar := Color.TRANSPARENT, inset := Vector2.ZERO, below := 0.0) -> StyleBox:
+	var key := [bg, cut, pad, kind, bar, inset, below]; if _box.has(key): return _box[key]
 	var s := Cast.new(); s.cut = cut; s.bar = bar; s.inset = inset; s.top = bg.lightened(0.35) if kind == "up" else bg; s.low = bg; s.edge = Color(BONE, {up = 0.85, down = 0.30, flat = 0.0}[kind] * bg.a); s.rim = 0.01 if kind == "flat" else (1.4 if kind == "up" else 0.8)
-	s.content_margin_left = pad.x; s.content_margin_right = pad.x; s.content_margin_top = pad.y; s.content_margin_bottom = pad.y; _box[key] = s; return s
+	s.content_margin_left = pad.x; s.content_margin_right = pad.x; s.content_margin_top = pad.y; s.content_margin_bottom = pad.y + below; _box[key] = s; return s
 static func clear_box(pad := Vector2(14, 8)) -> StyleBox: var s := StyleBoxEmpty.new(); s.content_margin_left = pad.x; s.content_margin_right = pad.x; s.content_margin_top = pad.y; s.content_margin_bottom = pad.y; return s
 ## A plate inside a window. on: chosen or marked by the guide.
 static func card(pad := 14.0, on := false) -> PanelContainer: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", box(WARM if on else IRON, 9, Vector2(pad + 2, pad), "up", SPICE if on else Color.TRANSPARENT)); return p
@@ -98,6 +98,10 @@ static func button(t: String, f: Callable, primary := false, size := 14, pad := 
 	var c := SPICE if primary else INK; var ink := BONE; for q in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]: b.add_theme_color_override(q, ink)
 	b.add_theme_color_override("font_disabled_color", Color(DIM, 0.5)); b.add_theme_stylebox_override("normal", box(c, 6, pad)); b.add_theme_stylebox_override("hover", box(c.lightened(0.22) if primary else Color("ffe9bd"), 6, pad)); b.add_theme_stylebox_override("pressed", box(c.darkened(0.10) if primary else Color("ffd98f"), 6, pad)); b.add_theme_stylebox_override("disabled", box(OFF, 6, pad, "down"))
 	b.pressed.connect(func(): Sfx.play("click"); f.call()); return b
+## A button with what it brings under its word, smaller and dimmer: `b.get_meta("sum").text`.
+static func priced(b: Button, wide: float) -> Button:
+	for q in [["normal", INK, "up"], ["hover", Color("ffe9bd"), "up"], ["pressed", Color("ffd98f"), "up"], ["disabled", OFF, "down"]]: b.add_theme_stylebox_override(q[0], box(q[1], 6, Vector2(4, 2), q[2], Color.TRANSPARENT, Vector2.ZERO, 16.0))
+	var l := label("", 13, DIM); l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); l.offset_top = -19.0; l.offset_bottom = -2.0; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_child(l); b.set_meta("sum", l); b.custom_minimum_size.x = wide; return b
 ## What the engine draws by itself: notes at the mouse pointer.
 static var _th: Theme
 ## Without a plate of its own: for a sign that lies on something larger.
@@ -252,7 +256,7 @@ const SIGNS := {
 	goal = "M6 21V4h12l-3 4 3 4H6", delete = "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", dots = "M5 12v.01M12 12v.01M19 12v.01", grip = "M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01",
 	check = "M5 12.5l4.5 4.5L19 7", saved = CLOUD + "M9 13.5l2 2 4-4", upload = CLOUD + "M12 16v-5M9.8 13l2.2-2.2 2.2 2.2", download = CLOUD + "M12 11v5M9.8 14l2.2 2.2 2.2-2.2", off = CLOUD + "M4 4l16 17", cloud = CLOUD,
 	computer = "M3 4h18v12H3zM8 20h8M12 16v4", choose = "M12 4L2.5 20h19zM12 10v5M12 17.6v.01", restore = "M4 5v5h5M4.5 10A8 8 0 1 1 4 13.5M12 8.5V13l3 2", leave = "M10 4H4v16h6M15 8l4 4-4 4M19 12H9",
-	flag = "M6 21V4M6 4.5h13l-3.5 4.5 3.5 4.5H6", star = "M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2-5.6-3.2-5.6 3.2 1.3-6.2L3 9.5l6.3-.7z", warn = "M12 4v10M12 19.5v.01", home = "M3 11.5L12 4l9 7.5M6 10v10h12V10",
+	task = "M5 5h14v14H5z", flag = "M6 21V4M6 4.5h13l-3.5 4.5 3.5 4.5H6", star = "M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2-5.6-3.2-5.6 3.2 1.3-6.2L3 9.5l6.3-.7z", warn = "M12 4v10M12 19.5v.01", home = "M3 11.5L12 4l9 7.5M6 10v10h12V10",
 	dig = "M5 20L15 9M8 5c5-1.5 9 2.5 10.5 8", fight = "M5 4l13 13M19 4L6 17M4 15l5 5M20 15l-5 5", drop = "M12 3c4 5 6.5 8 6.5 11.500a6.5 6.5 0 0 1-13 0C5.5 11 8 8 12 3z", eye = "M2.5 12C6 6.5 18 6.5 21.5 12 18 17.5 6 17.5 2.5 12zM12 12v.01"}   ## the last eight stand on pins, see `Data.PINS`
 const CLOUD := "M7 19a4.7 4.7 0 0 1-.4-9.4A6 6 0 0 1 18.2 10a4.5 4.5 0 0 1-.7 9z"
 static var _signs := {}
@@ -262,6 +266,11 @@ static func sign_(n: String) -> Texture2D:
 static func mark(n: String, s := 17.0, c := DIM) -> TextureRect:
 	var r := TextureRect.new(); r.texture = sign_(n); r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; r.custom_minimum_size = Vector2(s, s); r.modulate = c; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; return r
 ## A button with a sign before its word, or with the sign alone. Then `t` is what a hand that rests on it reads.
+## Files. The window of the system for it, or one of ours where there is none. f: gets the paths. A save always ends in .sav.
+static func files(root: Node, mode: FileDialog.FileMode, called: String, f: Callable) -> void:
+	var saves := mode == FileDialog.FILE_MODE_SAVE_FILE; var d := FileDialog.new(); d.file_mode = mode; d.access = FileDialog.ACCESS_FILESYSTEM; d.use_native_dialog = true; d.filters = ["*.sav ; Industrial Messiah"]; d.current_dir = OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS); d.current_file = called + ".sav" if saves else called
+	d.file_selected.connect(func(p): f.call(PackedStringArray([p if not saves or p.get_extension() == "sav" else p + ".sav"]))); d.files_selected.connect(f); for q in [d.file_selected, d.files_selected, d.canceled]: q.connect(func(_p = null): d.queue_free())
+	root.add_child(d); d.popup_centered_ratio(0.7)
 static func signed(n: String, t: String, f: Callable, primary := false, alone := false) -> Button:
 	var b := button("" if alone else t, f, primary); b.icon = sign_(n); b.add_theme_constant_override("icon_max_width", 16); b.add_theme_constant_override("h_separation", 7); b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for q in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color"]: b.add_theme_color_override(q, BONE)

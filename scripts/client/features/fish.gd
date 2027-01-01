@@ -50,7 +50,7 @@ func on(m: String, d: Variant) -> bool:
 # ---------------------------------------------------------------- how many
 func knows() -> bool: return "fishing" in w.st.techs
 func _life(i: int) -> float: return w.feature("land").nat.at(nat.at(i))
-func many(i: int) -> int: return 0 if w.feature("plagues").here("blood") else Fish.stay(_life(i), low.get(nat.cell(i), 0.0))
+func many(i: int) -> int: return 0 if w.feature("plagues").here("blood") or w.terrain.frozen(nat.at(i)) else Fish.stay(_life(i), low.get(nat.cell(i), 0.0))
 func _count(i: int) -> void: nat.fill(i, many(i))
 func _on(p: Vector2) -> Vector3: return Vector3(p.x, _sea, p.y)
 func _room() -> int: return w.pack_max() - w.pack_load()
@@ -64,7 +64,7 @@ func _shoal(q: Vector2) -> int:
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if _line: return {use = "fish_pull", text = "Pull it in" if _line.bite > 0.0 else "Take in the line"}
 	if _sea < -90.0 or _out > 0.0 or o.y <= _sea or dir.y > -0.02 or not _able(): return {}
-	var hit := o + dir * ((o.y - _sea) / -dir.y); var q := Vector2(hit.x, hit.z); var far := q.distance_to(w.player.p2()); if far > F.line or not w.terrain.wet(q.x, q.y): return {}
+	var hit := o + dir * ((o.y - _sea) / -dir.y); var q := Vector2(hit.x, hit.z); var far := q.distance_to(w.player.p2()); if far > F.line or not w.terrain.open(q.x, q.y): return {}
 	var i := _shoal(q); if i < 0 or nat.away(i): return {}
 	var n := many(i); if n == 0: return {text = "No fish left here", late = true} if low.has(nat.cell(i)) else {}
 	if _room() <= 0: return {text = "Your pack is full", late = true}
@@ -158,5 +158,5 @@ func step(dt: float) -> void:
 ## One leaps out of the water somewhere near, so that whoever goes by sees where they are.
 func _play(eye: Vector2) -> void:
 	var l := Array(nat.near(eye, SEEN)).filter(func(i): return nat.count(i) > 1 and not nat.away(i)); if l.is_empty(): return
-	var i: int = l.pick_random(); var a := _on(nat.fish(i, randi() % nat.count(i))); var b := a + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 0.9; if not w.terrain.wet(b.x, b.z): return
+	var i: int = l.pick_random(); var a := _on(nat.fish(i, randi() % nat.count(i))); var b := a + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 0.9; if not w.terrain.open(b.x, b.z): return
 	w.fx.burst("drip", a); _jump(a, b, 0.7, 0.75, true)

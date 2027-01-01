@@ -117,6 +117,7 @@ static func _in(k: Array, p: Vector2) -> bool: return absf(p.x - k[0].x) < k[1] 
 ## Why nothing may be built there, or "".
 func _barred(p: Vector2) -> String:
 	for k in keep_out: if _in(k, p): return k[2] if k.size() > 2 else "Nothing may stand by the tree"
+	var t = sim.terrain; var h := Data.TILE * 0.5; if [Vector2.ZERO, Vector2(-h, -h), Vector2(h, -h), Vector2(-h, h), Vector2(h, h)].any(func(o): return t.frozen(p + o)): return "Not on ice"
 	return ""
 ## Who holds the ground there, told in full, or "".
 func holder(p: Vector2) -> String:
@@ -154,7 +155,7 @@ func floor_at(p: Vector2, ground: float) -> float:
 func base_y(type: String, pos: Vector2i) -> float:
 	var f := level_at(pos); if not is_nan(f): return f
 	var n: int = Data.BUILDINGS[type].size; var s := 0.0; var hi := -1e9; var c := 0
-	for y in n + 1: for x in n + 1: var h: float = sim.terrain.height((pos.x + x) * 2.0, (pos.y + y) * 2.0); s += h; hi = maxf(hi, h); c += 1
+	for y in n + 1: for x in n + 1: var h: float = sim.terrain.bed_height((pos.x + x) * 2.0, (pos.y + y) * 2.0); s += h; hi = maxf(hi, h); c += 1
 	return lerpf(s / c, hi, 0.35)
 func deck(p: Vector3, step := 0.55) -> float:
 	if shell.is_empty(): return NAN
@@ -216,14 +217,14 @@ func can_shell(type: String, pos: Vector2i, rot: int) -> String:
 func _flat(pos: Vector2i, n: int) -> String:
 	var lo := 1e9; var hi := -1e9
 	for y in n + 1: for x in n + 1:
-		var p := Vector2(pos + Vector2i(x, y)) * Data.TILE; var h: float = sim.terrain.height(p.x, p.y); lo = minf(lo, h); hi = maxf(hi, h); if not sim.terrain.is_rock(p.x, p.y): return "Needs solid rock"
+		var p := Vector2(pos + Vector2i(x, y)) * Data.TILE; var h: float = sim.terrain.bed_height(p.x, p.y); lo = minf(lo, h); hi = maxf(hi, h); if not sim.terrain.is_rock(p.x, p.y): return "Needs solid rock"
 	return "" if hi - lo < 0.35 else "Needs flat rock"
 ## The foundation height a piece takes: that of what it joins, else its own from the ground.
 func level_for(type: String, pos: Vector2i, rot: int) -> float:
 	var l: int = Data.BUILDINGS[type].get("layer", 0); var f := piece(pos, 0); if f == null and l == 2: f = piece(pos - (Vector2i(1, 0) if rot & 1 == 0 else Vector2i(0, 1)), 0)
 	if f: return f.level
 	for d in DIRS: var o := piece(pos + d, 0); if o and l == 0: return o.level
-	var hi := -1e9; for i in 4: hi = maxf(hi, sim.terrain.height((pos.x + i % 2) * 2.0, (pos.y + i / 2) * 2.0))
+	var hi := -1e9; for i in 4: hi = maxf(hi, sim.terrain.bed_height((pos.x + i % 2) * 2.0, (pos.y + i / 2) * 2.0))
 	return snappedf(hi + 0.2, 0.05)
 ## As if this piece of a room stood there, so that what is meant to stand on, in or beside it can be asked about. Never without `wake` after it.
 func suppose(type: String, pos: Vector2i, rot: int) -> void:
@@ -382,6 +383,13 @@ func station(type: String, p: Vector2) -> B:
 ## Metres from the edge of a building.
 static func gap(b: B, p: Vector2) -> float: var h := b.size * Data.TILE * 0.5; return ((p - b.center()).abs() - Vector2(h, h)).max(Vector2.ZERO).length()
 static func use(b: B) -> float: return b.def.get("use", 16.0)
+## Burrows. SPAN: tiles from one end to the other at most, as in `rebuild` in native/src/factory.rs. near_burrow: the nearest end ahead (1) or behind (-1) that
+## opens this way. comes_up: whether that one is the end where goods come up. Several in one line pair off from the back.
+const SPAN := 6
+static func near_burrow(f: Factory, at_: Vector2i, rot: int, way: int) -> B:
+	for k in range(1, SPAN + 1): var q := f.at(at_ + DIRS[rot] * k * way); if q and q.kind == "tunnel" and q.rot == rot: return q
+	return null
+static func comes_up(f: Factory, b: B) -> bool: var q := near_burrow(f, b.pos, b.rot, -1); return q != null and not comes_up(f, q)
 static func beltlike(b: B) -> bool: return b.kind in LOGISTICS
 ## (kind, quarter turns) of a tile of track by what it joins, one bool for each of DIRS. The same as `NativeRails.shape`, for tiles nobody has laid yet.
 static func track_shape(has: Array) -> Vector2i:
@@ -423,6 +431,18 @@ func _cave(type: String, pos: Vector2i, deep: bool) -> String:
 			if deep: var no := _barred((Vector2(o) + Vector2(0.5, 0.5)) * Data.TILE); if no: return no
 			if deep and sim.terrain.wet(c.x - Data.CAVERN.aside * Data.TILE, c.y): return "Water stands above it"
 	return ""
+## The same for the clouds.
+func _cloudy(type: String, pos: Vector2i, up: bool) -> String:
+	var nat: NativeTerrain = sim.terrain.nat; var n: int = Data.BUILDINGS[type].size
+	if up and not type in Data.CLOUD.may: return "Not in the clouds"
+	if not up and type != "jacob": return "Only in the clouds"
+	for y in n: for x in n:
+		var o := Data.loft(pos + Vector2i(x, y))
+		if not nat.cloud(pos + Vector2i(x, y) if up else o): return "There is no cloud here" if up else "No cloud hangs over this place"
+		var there := at(o); if there and (there.kind == "jacob" or not up): return "The ladder stands here" if up else "Something stands above it"
+	if type != "pot": return ""
+	var c := (Vector2(pos) + Vector2(n, n) * 0.5) * Data.TILE; if sim.terrain.ore_at(c) != "raw_spice": return "Needs a drift of manna"
+	return "One pot gathers all of a drift" if of("pot").any(func(b): return b.center().distance_to(c) < Data.CLOUD.r * 2.0) else ""
 ## "" if the building may stand here, otherwise the reason shown to the player.
 func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 	var def: Dictionary = Data.BUILDINGS[type]
@@ -434,14 +454,16 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 	if count.get(type, 0) >= def.get("max", 1 << 30): return "You already have one. Take it down first"
 	var decks := 0; var under := 0.0; var deep := Data.below(pos.x * Data.TILE)
 	if deep or def.kind in ["shaft", "pillar", "hoist"]: var no := _cave(type, pos, deep); if no: return no
+	var up := Data.above(pos.x * Data.TILE)
+	if up or type in ["jacob", "pot", "rod"]: var no := _cloudy(type, pos, up); if no: return no
 	var lo := 1e9; var hi := -1e9; var sand := 0; var n: int = def.size
 	for ty in n: for tx in n:
 		var t := pos + Vector2i(tx, ty); var o := at(t)
 		if o and not (def.kind == "belt" and o.kind == "belt" and o.type != type or type == "beacon" and o.type == "track"): return "Something is already here"
 		var p := (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE
-		if not deep and absf(p.x) > 930.0 or absf(p.y) > 930.0: return "Outside the survey area"
+		if not deep and not up and absf(p.x) > 930.0 or absf(p.y) > 930.0: return "Outside the survey area"
 		var no := _barred(p); if no: return no
-		var y: float = sim.terrain.height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y)
+		var y: float = sim.terrain.bed_height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y)
 		if not sim.terrain.is_rock(p.x, p.y): sand += 1
 		if shell.is_empty(): continue
 		var f := piece(t, 0); if f: decks += 1; under = f.level; if def.get("indoor", false) and not indoors(t): return "Needs a finished room"
@@ -464,21 +486,23 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 			if decks == 0 and hi - lo > def.get("even", 0.3 * n): return "Needs flat rock"
 		"shore":
 			var d := Vector2(DIRS[posmod(rot, 4)]); var side := Vector2(-d.y, d.x); var at_ := berth(pos, rot, n); if lo < sim.terrain.level: return "Too far out"
-			for a in [-1.0, 1.5]: for b in [-4.0, 0.0, 4.0]: var q: Vector2 = at_ + d * a + side * b; if not sim.terrain.wet(q.x, q.y): return "Its front needs open water"
+			for a in [-1.0, 1.5]: for b in [-4.0, 0.0, 4.0]: var q: Vector2 = at_ + d * a + side * b; if not sim.terrain.open(q.x, q.y): return "Its front needs open water"
 		"sand": if sand < n * n * 0.9 and not (horn_anywhere and type == "thumper"): return "Needs open ground"
 		"rail":
 			if sim.terrain.wet(c.x, c.y): return "Not in water"
-			var h: float = sim.terrain.height(c.x, c.y); var low_ := INF; var high := -INF
-			for i in 4: var y: float = sim.terrain.height((pos.x + i % 2) * Data.TILE, (pos.y + i / 2) * Data.TILE); low_ = minf(low_, y); high = maxf(high, y)
+			var h: float = sim.terrain.bed_height(c.x, c.y); var low_ := INF; var high := -INF
+			for i in 4: var y: float = sim.terrain.bed_height((pos.x + i % 2) * Data.TILE, (pos.y + i / 2) * Data.TILE); low_ = minf(low_, y); high = maxf(high, y)
 			if high - low_ > RISE: return "Too steep"
-			for d in DIRS: if rails.has_rail(pos.x + d.x, pos.y + d.y) and absf(sim.terrain.height(c.x + d.x * Data.TILE, c.y + d.y * Data.TILE) - h) > RISE: return "Too steep"
+			for d in DIRS: if rails.has_rail(pos.x + d.x, pos.y + d.y) and absf(sim.terrain.bed_height(c.x + d.x * Data.TILE, c.y + d.y * Data.TILE) - h) > RISE: return "Too steep"
 		"track": if at(pos) == null: return "Needs a track"
 	return ""
 
+## What a machine takes or gives there: in the clouds all is light, and the wind strong.
+static func kw(def: Dictionary, pos: Vector2i) -> float: return float(def.power) * (1.0 if not Data.above(pos.x * Data.TILE) else Data.CLOUD.light if def.power < 0 else Data.CLOUD.wind if def.kind == "wind" else 1.0)
 ## What the native core is told of a machine: see `add` in native/src/factory.rs.
 func _nums(b: B, product: int) -> PackedFloat32Array:
-	var deep := Data.below(b.pos.x * Data.TILE); var out_: bool = b.def.get("safe", false) or deep
-	return PackedFloat32Array([b.size, b.def.get("speed", 0.0), b.def.power, b.def.get("rate", b.def.get("burn_rate", 0.0)) * float(Data.ITEMS[Data.KEYS[product]].get("hard", 1.0) if product else 1.0), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0),
+	var deep := Data.apart(b.pos.x * Data.TILE); var out_: bool = b.def.get("safe", false) or deep
+	return PackedFloat32Array([b.size, b.def.get("speed", 0.0), kw(b.def, b.pos), b.def.get("rate", b.def.get("burn_rate", 0.0)) * float(Data.ITEMS[Data.KEYS[product]].get("hard", 1.0) if product else 1.0), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0),
 		0.0 if b.kind == "wall" or out_ else (0.6 if b.kind in ["turret", "pad", "seller", "barracks"] or b.type in ["refinery", "worm_pen"] else 1.0), 0.0 if b.kind == "hub" or out_ else (0.4 if b.type in ["worm_pen", "derrick", "pad"] else 1.0), float(out_), 0.0 if deep else _air(b), float(b.tier > 1)])
 var raised := {}                       ## id -> tier, of all that are not the first. A stream has its tier in its type
 ## Another tier of the same thing, in place: what is in it, on it and set stays, and so does how worn it is. `to` as in Tiers.at. hp: false while a world is
@@ -505,7 +529,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 		return b
 	if b.kind == "belt" or type == "beacon": var o := at(pos); if o: keep = nat.belt_state(o.id); side = o.filter if o.kind == b.kind and o.rot == rot else ""; remove(o)
 	var product := 0
-	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water"}[type]]; b.data.item = Data.KEYS[product]
+	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water", "pot": "raw_spice"}[type]]; b.data.item = Data.KEYS[product]
 	nat.add(id, b.kind, pos.x, pos.y, rot, _nums(b, product))
 	if keep.x > 0.0: nat.put_belt(id, int(keep.x), keep.y)
 	all[id] = b; b.touched = _touched; b.worn = worn; _touched[id] = true; count[type] = count.get(type, 0) + 1
@@ -618,4 +642,5 @@ func load_from(a: Array) -> void:
 		if d[6] != "": set_filter(b, d[6])
 		if beltlike(b): nat.put_belt(b.id, d[7], d[8])
 		else: b.inv = d[7]; b.out = d[8]; nat.set_mstate(b.id, d[9]); b.acc = d[10]; b.timer = d[11]
+	for b: B in all.values(): if beltlike(b) and at(b.pos) != b: remove(b)   # something else stands on its ground: nobody could see, use or take down this one
 	capture()   # so the first save has nothing to catch up on

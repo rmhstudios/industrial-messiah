@@ -21,7 +21,7 @@ static func places(model: String, what: String) -> Array:
 func lay(c: Vector2, turn: float) -> void:
 	if visible and at == c and yaw == turn: return
 	_make(); at = c; yaw = turn; visible = true; floor_ = -INF; var g := ground()
-	for y in range(g.position.y, g.end.y + 1): for x in range(g.position.x, g.end.x + 1): floor_ = maxf(floor_, w.terrain.height(x * Data.TILE, y * Data.TILE))
+	for y in range(g.position.y, g.end.y + 1): for x in range(g.position.x, g.end.x + 1): floor_ = maxf(floor_, w.terrain.bed_height(x * Data.TILE, y * Data.TILE))
 	basis = Basis(Vector3.UP, yaw); position = Vector3(at.x, floor_, at.y)
 func gone() -> void: visible = false; at = Vector2.INF; stage = -1
 func ground() -> Rect2i: return Flood._tiles(at, yaw)

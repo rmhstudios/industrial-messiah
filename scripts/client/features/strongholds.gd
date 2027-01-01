@@ -22,8 +22,8 @@ var _hold := -1; var _t := 0.0; var _ring: UI.Ring; var _look := 0.0; var _time 
 
 func _ready() -> void:
 	for i in MODELS.size():
-		var l := []; for p: Dictionary in Mats.model("camps/" + MODELS[i]): var m := Mats.multi(p.mesh, H.most, false); m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(m); l.append([m.multimesh, p.xf])
-		_many.append(l); var g := Mats.multi(_halo((Data.ITEMS[Strongholds.LEFT[i]].color as Color)), H.most, false); g.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(g); _glow.append(g.multimesh)
+		var l := []; for p: Dictionary in Mats.model("camps/" + MODELS[i]): var m := Mats.multi(p.mesh, H.most, false); m.custom_aabb = Mats.ALL; add_child(m); l.append([m.multimesh, p.xf])
+		_many.append(l); var g := Mats.multi(_halo((Data.ITEMS[Strongholds.LEFT[i]].color as Color)), H.most, false); g.custom_aabb = Mats.ALL; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(g); _glow.append(g.multimesh)
 ## A soft round light on the ground, in the colour of what lies on it.
 static func _halo(c: Color) -> PlaneMesh:
 	var g := Gradient.new(); g.set_color(0, Color.WHITE); g.set_color(1, Color(1, 1, 1, 0)); var t := GradientTexture2D.new(); t.gradient = g; t.width = 48; t.height = 48; t.fill = GradientTexture2D.FILL_RADIAL; t.fill_from = Vector2(0.5, 0.5); t.fill_to = Vector2(1.0, 0.5)

@@ -11,7 +11,7 @@ var _id := 0; var _asked := 0.0; var _now := 0.0; var _read := PackedFloat32Arra
 var _mm: MultiMeshInstance3D; var _first := {}; var _due := false   ## id -> building with a side that comes first
 
 func _ready() -> void:
-	var p: Dictionary = Mats.model("arrow")[0]; _mm = Mats.multi(p.mesh, 16); _mm.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 600, 2400)); _mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _mm.multimesh.visible_instance_count = 0; add_child(_mm)
+	var p: Dictionary = Mats.model("arrow")[0]; _mm = Mats.multi(p.mesh, 16); _mm.custom_aabb = Mats.ALL; _mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _mm.multimesh.visible_instance_count = 0; add_child(_mm)
 	w.builds.changed.connect(_built); for b: Factory.B in w.fac.all.values(): _built(b, true)
 func warm(stand: Node3D) -> void:
 	var m := Mats.multi(_mm.multimesh.mesh, 1); stand.add_child(m); m.multimesh.visible_instance_count = 1; m.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.05), Vector3.ZERO))

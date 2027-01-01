@@ -11,7 +11,7 @@ func _glow(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_color = c; return m
 func _many(mesh: Mesh, n: int) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = n; mm.visible_instance_count = 0
-	var i := MultiMeshInstance3D.new(); i.multimesh = mm; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(i); return i
+	var i := MultiMeshInstance3D.new(); i.multimesh = mm; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.custom_aabb = Mats.ALL; add_child(i); return i
 func _ready() -> void:
 	var disc := CylinderMesh.new(); disc.top_radius = 1.0; disc.bottom_radius = 1.0; disc.height = 0.05; disc.radial_segments = 16; disc.rings = 1; disc.material = _glow(Color(0.85, 0.28, 0.05, 0.55)); _mm = _many(disc, MOST)
 	var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 0.22; cone.height = 0.8; cone.radial_segments = 6; cone.rings = 1; cone.material = _glow(Color(1.0, 0.55, 0.12, 0.7)); _flame = _many(cone, MOST * 5)

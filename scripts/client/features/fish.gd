@@ -19,7 +19,7 @@ var _posts: MultiMeshInstance3D; var _webs: MultiMeshInstance3D; var _due := tru
 
 func _ready() -> void:
 	_sea = w.garden.level; if _sea > -90.0: nat.setup(w.terrain.nat, _sea)
-	var all := AABB(Vector3(-1200, -80, -1200), Vector3(2400, 600, 2400))
+	var all := Mats.ALL
 	_skin.shader = load("res://shaders/fish.gdshader"); _skin.set_shader_parameter("sea", _sea); _mm = Mats.multi(Mats.model("fish")[0].mesh, ROOM); _mm.material_override = _skin; _mm.multimesh.visible_instance_count = 0
 	var cord := ShaderMaterial.new(); cord.shader = load("res://shaders/cord.gdshader"); cord.set_shader_parameter("col", Mats.SLOTS.cloth[1]); cord.set_shader_parameter("thick", 0.011); _cords = Mats.multi(load(World.FEATURES.cords)._tube(cord), 8); _cords.multimesh.visible_instance_count = 0
 	var ball := SphereMesh.new(); ball.radius = 0.075; ball.height = 0.13; ball.radial_segments = 12; ball.rings = 6; ball.material = Mats.slot("scarlet"); _corks = Mats.multi(ball, 8); _corks.multimesh.visible_instance_count = 0

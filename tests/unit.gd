@@ -3502,6 +3502,13 @@ func test_figures_spin() -> void:
 				elif j < 12: far = maxf(far, x.origin.distance_to(p + Vector3.UP))
 		ok(broken == 0, "%d fps: %d broken joints" % [hz, broken]); ok(far < 1.6, "%d fps: a joint is %.2f m away" % [hz, far])
 ## People move: planted feet stay put, nothing jumps when actions change, heads follow the eyes, prints land under feet.
+## Whoever stands on Mount Sinai or at the rim of the world is drawn: the boxes of what may be anywhere hold all of it.
+func test_figures_anywhere() -> void:
+	for p: Vector3 in [Sinai.spots[0], Sinai.spots[1], Vector3(Data.WORLD * 0.5 - 1.0, 0, 1.0 - Data.WORLD * 0.5)]: ok(Mats.ALL.has_point(p), "%s lies within the box of all" % p)
+	for f: String in DirAccess.get_files_at("res://scripts/client") + DirAccess.get_files_at("res://scripts/client/features"):
+		if not f.ends_with(".gd"): continue
+		var path := "res://scripts/client/" + f; if not FileAccess.file_exists(path): path = "res://scripts/client/features/" + f
+		ok(RegEx.create_from_string("AABB\\(Vector3\\(-1[0-9]{3}").search(FileAccess.get_file_as_string(path)) == null, f + " has no box of its own for the world")
 func test_figures() -> void:
 	var dt := 1.0 / 60.0; var go := func(sp: float, a: float) -> Vector3: return Vector3(-sin(a), 0, -cos(a)) * sp
 	var plans := {walk = func(_t): return [go.call(4.6, 0.0), 0], run = func(_t): return [go.call(8.2, 0.0), 0], sideways = func(_t): return [go.call(2.5, PI / 2), 6], backwards = func(_t): return [go.call(2.5, PI), 6], stop = func(t): return [go.call(4.6 if t < 1.0 else 0.0, 0.0), 0], fight = func(t): return [go.call(2.0, 0.0), [6, 4, 0, 5, 5, 9, 9, 7, 0][int(t * 3.0) % 9]], smite = func(t): return [go.call(2.0, 0.0), 23 if fmod(t, 0.8) < 0.5 else 0]}

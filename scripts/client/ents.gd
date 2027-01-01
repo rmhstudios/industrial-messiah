@@ -9,7 +9,7 @@ var _cranes := {}   ## flying cranes that wait for work
 var ride := NativeRide.new()   ## how vehicles move and hang on their springs
 
 func _ready() -> void:
-	ride.setup(w.terrain.nat); worms.setup(w.terrain.nat); worm_mm = Mats.multi(Mats.model("serpent_seg")[0].mesh, NativeWorms.RINGS); worm_mm.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 300, 2400)); add_child(worm_mm)
+	ride.setup(w.terrain.nat); worms.setup(w.terrain.nat); worm_mm = Mats.multi(Mats.model("serpent_seg")[0].mesh, NativeWorms.RINGS); worm_mm.custom_aabb = Mats.ALL; add_child(worm_mm)
 
 ## Things the server moves, once per tick. A big raid comes in several parts.
 func snapshot(stamp: float, es: Array, part: int, parts: int) -> void:

@@ -172,6 +172,8 @@ static func plainer(mesh: ArrayMesh, off: float) -> ArrayMesh:
 		if lods and lods[0] > 0.0001: for i in range(0, lods.size(), 2): if lods[i] <= off: q.index_data = lods[i + 1]; q.index_count = lods[i + 1].size() / wide
 		out.append(q)
 	r.set("_surfaces", out); return r
+## The whole world, with what flies over it: for one mesh of many that may be anywhere. Nothing beyond its box is ever drawn.
+const ALL := AABB(Vector3(-Data.WORLD * 0.5, -80, -Data.WORLD * 0.5), Vector3(Data.WORLD, 620, Data.WORLD))
 static func multi(mesh: Mesh, cap: int, custom := true, colors := false) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = custom; mm.use_colors = colors; mm.mesh = mesh; mm.instance_count = cap; mm.visible_instance_count = 0
 	var i := MultiMeshInstance3D.new(); i.multimesh = mm; return i

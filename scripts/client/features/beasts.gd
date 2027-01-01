@@ -6,7 +6,7 @@ const KINDS := Beasts.KINDS; const H := Data.HERD; const G := Data.HELPS
 const WIDE := 12.0 * PI / 180.0; const FAR := 12.0                   ## how far beside the crosshair one still counts, and metres after which nobody looks for its name any more
 const DOVE := 1.0; const MARK := 60.0; const THERE := 10.0           ## seconds to kneel until the dove is asked, how long its mark stays, how near ends it
 const CALL := Vector2(20.0, 50.0); const HEARD := 25.0               ## seconds between two voices, and metres from which one is heard
-const ALL := AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200))   ## unused places in a MultiMesh lie in the middle of the world
+const ALL := Mats.ALL   ## unused places in a MultiMesh lie in the middle of the world
 const HERD_R := 40.0                                                 ## metres between two of one herd on the map
 var view := NativeHerdView.new(); var near := PackedFloat32Array()   ## near: what is shown, six numbers each, see NativeHerdView.seen
 var given := {}                    ## kind -> [name, who gave it, day]

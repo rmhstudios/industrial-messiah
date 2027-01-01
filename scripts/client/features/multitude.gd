@@ -22,7 +22,7 @@ var _todo: Array[Vector2i] = []; var _solid := {}; var _paths := {}; var _new :=
 
 func _ready() -> void:
 	crowd.setup(w.terrain.nat, w.terrain.seed, M.wave); crowd.water(w.terrain.level); w.builds.changed.connect(_changed)
-	for i in MODELS.size(): var m := _body(i, NativeCrowd.holds(i)); m.multimesh.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 400, 2400)); m.visible = false; add_child(m); _mms.append(m)   # or the engine looks for all of them in every buffer
+	for i in MODELS.size(): var m := _body(i, NativeCrowd.holds(i)); m.multimesh.custom_aabb = Mats.ALL; m.visible = false; add_child(m); _mms.append(m)   # or the engine looks for all of them in every buffer
 	for i in LAMPS: var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.76, 0.46); l.omni_range = 7.0; l.omni_attenuation = 1.2; l.light_specular = 0.2; l.light_energy = 0.0; l.visible = false; add_child(l); _lamps.append(l)
 
 static func _body(i: int, n: int) -> MultiMeshInstance3D:

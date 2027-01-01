@@ -53,7 +53,7 @@ var _seats: Places; var _flames: Places; var _halos: Places; var _wood: Places; 
 var _lit := {}; var _warm := true; var _find := 0.0; var _drawn := 0; var _by := []; var _glow: MultiMeshInstance3D   ## round every lampstand in the darkness, as round a pilgrim
 
 func _init(world: World, feature: Feature) -> void:
-	w = world; f = feature; var box := AABB(Vector3(-1200, -80, -1200), Vector3(2400, 400, 2400))
+	w = world; f = feature; var box := Mats.ALL
 	for q in [["frog", MANY], ["locust", 900], ["lampfire", FIRES], ["bitterwood", BOUGHS]]:
 		var m := Mats.multi(Mats.model(q[0])[0].mesh, q[1]); m.custom_aabb = box; add_child(m); m.name = q[0]
 	_frogs = get_node("frog"); _swarm = get_node("locust"); _fires = get_node("lampfire"); _boughs = get_node("bitterwood"); _swarm.visible = false; _fires.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

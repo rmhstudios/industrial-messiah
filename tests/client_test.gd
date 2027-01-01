@@ -805,7 +805,7 @@ func test_dream_bed() -> void:
 	var said: String = await look.call(); ok(said.begins_with("Make this bed yours"), "as ever: %s" % said)
 	s.fac.load_made({glass = 1000, gear = 1000, plate = 1000})
 	y.wait = 0.0; f.state(y.state()); ok(f.sleep, "the host says that one waits: %s" % y.state()); said = await look.call(); ok(said.begins_with("Sleep here"), "a dream waits: %s" % said)
-	p.command("use"); await seconds(2.5); ok(y.phase == "told" and f.phase == "told", "and it is dreamed: %s, %s" % [y.phase, f.phase]); ok(f._dream != "", "by you"); said = await look.call(); ok(said.begins_with("Make this bed yours"), "once: %s" % said); leave(w)
+	p.command("use"); await seconds(2.5); ok(y.phase == "told" and f.phase == "told", "and it is dreamed: %s, %s" % [y.phase, f.phase]); ok(f._dream != "", "by you"); said = await look.call(); ok(said.begins_with("Take up a calling"), "once, and the bed is yours now: %s" % said); leave(w)
 ## The market says who dreamed what, then which years these are, and marks the two goods. No bar grows past its end.
 func test_market_years() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; s.fac.add("mast", Vector2i(60, 60), 0); var y: Part = s.parts.years; var f = w.feature("years"); y.goods = ["glass", "steel"]; y.signs = [0, 1]; y.who = "Dana"
@@ -859,8 +859,8 @@ func test_thorns_seen() -> void:
 	var was: Transform3D = f._row[ids[5]][1]; w._on("bupd", [ids[5], 1, 1.0, "", "", 2, 0]); await frames(2); ok(not f._row[ids[5]][1].is_equal_approx(was) and right.call(), "it turns with its stream"); ok(paces.call(ids[5]) == [0.5, 0.5], "which stays as slow")
 	w.placed([1 << 21, "belt2", w.fac.all[ids[6]].pos, 0, 1.0, "", ""], false); await frames(2); ok(not ids[6] in seen.call() and right.call(), "another stream in its place has none"); w._on("thorns", [PackedInt32Array([1 << 21]), PackedInt32Array([ids[6]])]); await frames(2); ok(1 << 21 in seen.call() and right.call(), "until one grows there"); w.builds.snapshot(w.fac.nat.belt_bytes()); ok(paces.call(1 << 21) == [0.5, 0.5] and paces.call(ids[6]) == [1.0, -1.0], "the slow one is the new one: %s, %s" % [paces.call(1 << 21), paces.call(ids[6])])
 	w.gone(ids[7], false); await frames(2); ok(not ids[7] in seen.call() and right.call(), "nor has one that is gone")
-	# a blow
-	var a := w.terrain.at(w.fac.all[ids[30]].center() + Vector2(0, 1.2)); var many: int = seen.call().size()
+	# a blow. The host refuses all of them without a word, as it does with the dead
+	Net.sim.players[1].dead = 1e9; var a := w.terrain.at(w.fac.all[ids[30]].center() + Vector2(0, 1.2)); var many: int = seen.call().size()
 	f.blow(a + Vector3(0, 0, 0.5), Vector3(0, 0, 1), 1); ok(seen.call().size() == many, "nothing behind you"); f.blow(a, Vector3(0, 0, -1), 1); await frames(1); ok(not ids[30] in seen.call() and not f.stands(ids[30]) and seen.call().size() == many - 1 and right.call(), "the one before you, at once"); ok(paces.call(ids[30]) == [0.5, 0.5], "goods wait for the host's word")
 	f.blow(a, Vector3(0, 0, -1), 1); await frames(1); ok(seen.call().size() == many - 2, "then the next one beside it"); f.blow(a, Vector3(0, 0, -1), 3); await frames(1); ok(seen.call().size() == many - 3, "and what is left in reach: %d" % (many - seen.call().size()))
 	w._on("thorns", [none, PackedInt32Array([ids[30]])]); ok(paces.call(ids[30]) == [1.0, 1.0], "then they rush on: %s" % [paces.call(ids[30])]); f.step(f.TRUST - 0.5); ok(seen.call().size() == many - 3, "it stays away while the host may be on its way"); f.step(1.0); ok(seen.call().size() == many - 1 and not ids[30] in seen.call() and right.call(), "refused: the others stand again, the one he cleared does not")
@@ -881,6 +881,27 @@ func test_thorn_underfoot() -> void:
 		l._thorn(mid.id); w._on("thorns", [PackedInt32Array([mid.id]), PackedInt32Array()]); p.pos = w.terrain.at(c + Vector2(-sin(look), -cos(look)) * past); p.vel = Vector3.ZERO; p.act = 0; p.yaw = look; p.body_yaw = look; p.grounded = true
 		await frames(2); p.attack(heavy); var t := now(); while f.stands(mid.id) and now() - t < 1500: await frames(1)
 		ok(not f.stands(mid.id), "%s blow, looking %.1f, %.1f m past its middle" % ["a slow" if heavy else "a quick", look, past]); await frames(3); ok(not l.thorns.has(mid.id), "and the host knows"); l.clear([mid.id]); w._on("thorns", [PackedInt32Array(), PackedInt32Array([mid.id])])
+	leave(w)
+## A fast stream carries whoever stands on it metres on before the blade lands: what stood before them when they swung goes all the same.
+func test_thorn_carried() -> void:
+	var w := world(); await frames(4); var s: Sim = Net.sim; var l: Land = s.parts.land; var f = w.feature("land"); var p := w.player; var mid: Factory.B
+	for i in 9: var b := s.fac.add("belt2", Vector2i(-10, 10 + i), 1); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false); if i == 2: mid = b
+	await frames(4); var c := mid.center(); p.control = true; p.weapon = 1; var far := 0.0
+	for heavy: bool in [false, true]: for from: float in [1.2, 1.8, 2.4]:
+		l._thorn(mid.id); w._on("thorns", [PackedInt32Array([mid.id]), PackedInt32Array()]); p.pos = w.terrain.at(c + Vector2(0, from)); p.vel = Vector3.ZERO; p.act = 0; p.yaw = 0.0; p.body_yaw = 0.0; p.grounded = true; p.attack(heavy)
+		while p._due >= 0.0: await frames(1)
+		far = maxf(far, p.p2().distance_to(c)); await frames(3); ok(not f.stands(mid.id) and not l.thorns.has(mid.id), "%s blow from %.1f m, landed at %.1f m" % ["a slow" if heavy else "a quick", from, p.p2().distance_to(c)]); l.clear([mid.id])
+	ok(far > Data.LAND.thorn.reach, "it did carry them out of reach: %.1f m" % far); leave(w)
+## A thorn on a stream that lies hidden under another, as in worlds of older versions, and one the host knows nothing of: whatever is seen can be cut, and stays away.
+func test_thorn_hidden() -> void:
+	var w := world(); await frames(4); var s: Sim = Net.sim; var l: Land = s.parts.land; var f = w.feature("land"); var p := w.player; var at := Vector2i(-10, 14); var none := PackedInt32Array(); p.control = true; p.weapon = 1
+	var lay := func(type: String) -> Factory.B: var b := s.fac.add(type, at, 0); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false); return b
+	var swing := func() -> void: p.pos = w.terrain.at(Vector2(at) * 2.0 + Vector2(1.0, 2.4)); p.vel = Vector3.ZERO; p.act = 0; p.yaw = 0.0; p.body_yaw = 0.0; p.grounded = true; await frames(2); p.attack(false); await seconds(0.8)
+	var low: Factory.B = lay.call("belt1"); var over: Factory.B = lay.call("crate"); ok(s.fac.all.has(low.id) and s.fac.at(at) == over, "a stream under a crate"); s._kill_building(over, false); await frames(2); var top: Factory.B = lay.call("belt1"); await frames(2)
+	ok(s.fac.at(at) == top and w.fac.at(at).id == top.id and w.fac.all.has(low.id), "and then under another stream"); l._thorn(low.id); w._on("thorns", [PackedInt32Array([low.id]), none]); await frames(2); ok(f._row.has(low.id), "its thorn is seen")
+	await swing.call(); ok(not f._row.has(low.id) and not l.thorns.has(low.id), "one blow clears it"); await seconds(f.TRUST + 0.5); ok(f._row.is_empty(), "for good")
+	w._on("thorns", [PackedInt32Array([top.id]), none]); await swing.call(); ok(f._row.is_empty(), "one that only you see"); await seconds(f.TRUST + 0.5); ok(f._row.is_empty() and not f.thorns.has(top.id), "does not come back either")
+	s.fac.load_from([]); ok(not s.fac.all.has(low.id) and s.fac.all.has(top.id) and s.fac.at(at) == top, "a world that is opened has no hidden streams")
 	leave(w)
 ## The light changes slowly the whole day, never by a jump, and there is always some.
 func test_day() -> void:
@@ -973,6 +994,19 @@ func test_swim_lake() -> void:
 	p.gait.spend(9.0); w.hud._gasp = 0.0; press.call(KEY_CTRL, true); await frames(1); ok(p.dodge_t == 0.0 and w.hud._gasp > 0.5, "without breath no dash, and the pips say so: %.2f" % w.hud._gasp); press.call(KEY_CTRL, false); await frames(40); p.gait.spend(-9.0); press.call(KEY_CTRL, true); await frames(1); ok(p.dodge_t > 0.0 and w.hud._gasp == 0.0, "with it there is one: %.2f" % w.hud._gasp); press.call(KEY_CTRL, false)
 	p.dead = true; await frames(4); ok(me.act == Figures.FLOAT and absf(me.at.y - y) < 0.2, "who falls floats where friends see them: %.2f" % (me.at.y - y)); p.dead = false
 	var s: Sim = Net.sim; ok(absf(y - s.ground(w.terrain.at(low)).y - Data.FLOOD.swim) < 0.01, "for the host, too"); p.enter(0, low, 0.0); ok(p.pos.y > y - 1.3, "nobody gets out onto the bed: %.2f" % (p.pos.y - y)); leave(w)
+## Winter on a lake: somebody stands on it, walks across it, and swims again when it thaws. Whoever is under it as it forms comes up onto it.
+func test_ice_walk() -> void:
+	var w := world(); await frames(3); var p := w.player; var t := w.terrain; var y := t.level; var low := Vector2.INF; Net.sim.worm_cd = 1e9
+	var deep := func(o: Vector2) -> bool: return t.still(o) and y - t.bed_height(o.x, o.y) > 2.0 and w.garden.nat.round(o, 0.3) == o
+	for i in 60000: var q := Vector2.from_angle(i * 2.4) * (60.0 + sqrt(i) * 3.0); if deep.call(q) and range(24).all(func(k): return deep.call(q + Vector2.from_angle(k % 8 * 0.8) * (3.0 + (k / 8) * 3.0))): low = q; break
+	ok(low != Vector2.INF, "a still lake"); if low == Vector2.INF: leave(w); return
+	var press := func(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down; Input.parse_input_event(e)
+	p.first_person = true; p.weapon = 1; p.control = true; p.vel = Vector3.ZERO; p.pos = t.at(low); await seconds(2.5); ok(p.swims, "it swims there in summer")
+	t.freeze(true); w.garden.ice(1.0); await frames(2); ok(not p.swims and p.pos.y < y - 0.02, "no leap out of it: %.2f" % (p.pos.y - y)); await seconds(2.0); ok(absf(p.pos.y - y) < 0.05 and p.grounded and not p.swims, "up onto the ice: %.2f" % (p.pos.y - y))
+	ok(w.pool.deep(p.pos) == 0.0 and not w.depths.covers(p.pos + Vector3.DOWN * 0.1) and w.garden._wet.get_shader_parameter("ice") == 1.0, "no water on it, nothing under water, and it is painted")
+	var from := p.p2(); press.call(KEY_W, true); var off := 0.0; var end := now() + 1200; while now() < end: await get_tree().process_frame; if t.frozen(p.p2()): off = maxf(off, absf(p.pos.y - y))
+	press.call(KEY_W, false); ok(p.p2().distance_to(from) > 3.0 and off < 0.1 and not p.swims, "walks across: %.1f m, %.2f off" % [p.p2().distance_to(from), off])
+	p.pos = t.at(low); p.vel = Vector3.ZERO; await seconds(0.5); t.freeze(false); w.garden.ice(0.0); await seconds(3.0); ok(p.swims and p.pos.y < y - 0.3, "it thaws, and you swim: %.2f" % (p.pos.y - y)); leave(w)
 ## The table, the ark one climbs aboard, and its window. What you do shows before the host has said anything.
 func test_flood_ark() -> void:
 	var w := world(true); await frames(3); var s: Sim = Net.sim; var p := w.player; var f := w.feature("flood"); s.worm_cd = 1e9; s.finished = true; s.rules.plagues = false; var b := s.join(2, "Benjamin"); w.stat(2); for i in 90: if f._table == null: await frames(1)
@@ -3280,6 +3314,73 @@ func test_pins_guess() -> void:
 	var w := world(); await frames(2); var f: Feature = w.feature("pins"); var s: Sim = Net.sim; var line = Net.multiplayer.multiplayer_peer; Net.multiplayer.multiplayer_peer = null; Net.sim = null; f.put(0, Vector2(9, 9), "Mine", "flag", true)
 	ok(f.rows.size() == 1 and f.spots().is_empty(), "at once, but not to be pressed yet"); f.on("pins", [[], f._asked - 1]); ok(f.rows.size() == 1, "an older word"); f.on("pins", [[[4, Vector2(9, 9), "Mine", "flag", true, "unit", true]], f._asked]); ok(f.rows[0][0] == 4 and f.spots().size() == 1, "the host's own"); f.drop(4); ok(f.rows.is_empty(), "gone at once")
 	f.hello({rows = [[4, Vector2.ZERO, "", "eye", false, "x", false]]}); f.chase(4); f.hello({}); ok(f.rows.is_empty() and f.follow == 0, "a world without any"); Net.multiplayer.multiplayer_peer = line; Net.sim = s; leave(w)
+
+## Tasks in the crew's own words: written, taken on by two, done and open again, and kept in the save.
+func test_tasks_rules() -> void:
+	var said := []; var s := Sim.new(5); s.emit = func(m, d, to := 0): said.append([m, d, to])
+	var a := s.join(1, "Ada", "a1".repeat(8)); var b := s.join(2, "Ben", "b2".repeat(8)); var t: Tasks = s.parts.tasks; var at := Vector2(30, 40)
+	var told := func(to: int) -> Array: var r: Array = said.filter(func(q): return q[0] == "tasks" and q[2] == to); return r[-1][1][0] if r else [null]
+	var toasts := func(to: int) -> Array: return said.filter(func(q): return q[0] == "toast" and q[2] == to).map(func(q): return q[1])
+	said.clear(); s.request(1, "task_put", [0, "  Bring\n plates {hit}  " + "x".repeat(80), at]); var l: Array = told.call(2)
+	ok(l.size() == 1 and l[0][1].begins_with("Bring plates hit xx") and l[0][1].length() == Data.TASKS.letters and l[0][2] == at and l[0][3] == "Ada" and l[0][4] == [] and not l[0][5] and l[0][6] == 0.0, "written, trimmed: %s" % [l])
+	ok(toasts.call(2).size() == 1 and toasts.call(2)[0][0].begins_with("Ada set a task: Bring plates hit") and toasts.call(2)[0][2] == at and toasts.call(1) == [], "the others hear of it, with the place: %s" % [toasts.call(2)])
+	var i: int = l[0][0]; s.request(2, "task_take", [i, true]); s.request(1, "task_take", [i, true]); s.request(1, "task_take", [i, true])
+	ok(told.call(1)[0][4] == ["Ben", "Ada"] and told.call(1)[0][5] and told.call(2)[0][5], "two on one: %s" % [told.call(1)]); ok(a.id != "" and not str(said).contains(a.id) and not str(t.hello(b)).contains(a.id), "nobody hears who somebody is")
+	s.request(1, "task_take", [i, false]); ok(told.call(1)[0][4] == ["Ben"] and not told.call(1)[0][5], "put down again")
+	s.request(2, "task_put", [i, "Bring glass", null]); ok(told.call(1)[0][1] == "Bring glass" and told.call(1)[0][2] == null and told.call(1)[0][3] == "Ada", "anybody may change it")
+	said.clear(); s.time = 50.0; s.request(2, "task_done", [i, true]); ok(told.call(1)[0][6] == 50.0 and told.call(1)[0][7] == "Ben" and toasts.call(1).size() == 1 and toasts.call(1)[0][0] == "Ben has done: Bring glass" and toasts.call(2) == [], "ticked off: %s" % [told.call(1)])
+	s.request(1, "task_put", [i, "no", null]); s.request(1, "task_take", [i, true]); ok(t.all[i].text == "Bring glass" and t.all[i].on.size() == 1, "a finished one stays as it is")
+	s.request(1, "task_done", [i, false]); ok(told.call(2)[0][6] == 0.0 and told.call(2)[0][4] == ["Ben"], "open again, and still his")
+	var before := var_to_str(t.all)
+	for x in [[], [0], [0, "", null], [0, "  \n ", null], [0, 3, null], [0, "a", "b"], [0, "a", Vector2(INF, 0)], [0, "a", Vector2(5000, 0)], ["0", "a", null], [99, "a", null]]: s.request(2, "task_put", x)
+	for act in ["task_take", "task_done"]:
+		for x in [[], [i], [i, 1], ["1", true], [99, true]]: s.request(2, act, x)
+	for x in [[], ["1"], [99], [i, i]]: s.request(2, "task_drop", x)
+	ok(var_to_str(t.all) == before, "nonsense changes nothing")
+	s.players.erase(2); var c := s.join(3, "Benno", "b2".repeat(8)); ok(t.rows(c)[0][4] == ["Benno"] and t.rows(c)[0][5], "still theirs when they come back: %s" % [t.rows(c)])
+	var u := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var d := u.join(7, "Ben", "b2".repeat(8)); ok(u.parts.tasks.rows(d)[0][5] and u.parts.tasks.all.size() == 1, "there after loading")
+	u.parts.tasks.take({next = "x", all = [3, [1, "a"], [2, "", null, "A", [], 0.0, ""], [3, "a", Vector2(NAN, 0), "A", [], 0.0, ""], [4, "a", null, "A", [], NAN, ""], [5, "good", null, "Z".repeat(99), [["k", "n"], ["k", "n"], 3, ["x"]], 0.0, ""]]})
+	ok(u.parts.tasks.all.keys() == [5] and u.parts.tasks.all[5].on == [["k", "n"]] and u.parts.tasks.all[5].by.length() == 24, "of a strange save only what is sound: %s" % [u.parts.tasks.all])
+	for k in Data.TASKS.most + 5: s.request(1, "task_put", [0, "Task %d" % k, null])
+	var open := func() -> int: return t.all.values().filter(func(q): return q.done == 0.0).size()
+	ok(open.call() == Data.TASKS.most, "only so many are open")
+	var ids: Array = t.all.keys(); for k in 20: s.time = 100.0 + k; s.request(1, "task_done", [ids[k], true])
+	var done: Array = t.all.keys().filter(func(q): return t.all[q].done > 0.0); ok(done.size() == Data.TASKS.done and not t.all.has(ids[0]) and t.all.has(ids[19]), "the oldest finished ones fall out: %s" % [done])
+	s.request(1, "task_drop", [ids[19]]); ok(not t.all.has(ids[19]) and told.call(3).size() == t.all.size(), "removed for all")
+
+## The page, the sheet, a place pressed on the map, the tick and the card on the screen.
+func test_tasks_seen() -> void:
+	var w := world(); await frames(2); var h = w.hud; var f: Feature = w.feature("tasks"); var pins: Feature = w.feature("pins"); var buttons := buttons_
+	var words := func(c: Control) -> Array: return c.find_children("*", "Label", true, false).map(func(q): return q.text)
+	h.open("journal"); await frames(2); ok(buttons.call(h.win).has("Tasks"), "in the journal"); buttons.call(h.win).Tasks.pressed.emit(); await frames(3); ok(h.tab == "tasks", "the page")
+	buttons.call(h.win)["New task"].pressed.emit(); await frames(2); var e: LineEdit = h.over.find_children("*", "LineEdit", true, false)[0]; e.text = "Fetch water"; var b: Dictionary = buttons.call(h.over); ok(b.has("No place") and b.has("Here") and b.has("On the map"), "the sheet: %s" % [b.keys()])
+	b["On the map"].pressed.emit(); await frames(4); ok(h.tab == "map" and f.choosing() and not is_instance_valid(h.over), "on the map")
+	var m: Control = h.win.find_children("*", "Control", true, false).filter(func(c): return c.custom_minimum_size == Vector2(600, 600))[0]; ok("Press where the task is" in words.call(m), "says what to do: %s" % [words.call(m)])
+	key_(KEY_ESCAPE, true); key_(KEY_ESCAPE, false); await frames(3); ok(h.tab == "tasks" and not f.choosing() and h.over.find_children("*", "LineEdit", true, false)[0].text == "Fetch water" and f.rows.is_empty(), "Escape goes back to the sheet")
+	buttons.call(h.over)["On the map"].pressed.emit(); await frames(4)
+	var press := func(q: Vector2) -> void: var ev := InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = true; ev.position = h.chart.spot(q); m.gui_input.emit(ev); ev = ev.duplicate(); ev.pressed = false; m.gui_input.emit(ev)
+	var at := Vector2(200, -150); pins.put(0, at, "Old", "flag", false); press.call(at); await frames(3)
+	ok(h.tab == "tasks" and is_instance_valid(h.over) and h.over.get_meta("slot") == "task" and h.over.find_children("*", "LineEdit", true, false)[0].text == "Fetch water", "a press there, even on a pin, and back in the sheet with the words"); ok(not f.choosing(), "chosen")
+	buttons.call(h.over).Add.pressed.emit(); await frames(3); ok(f.rows.size() == 1 and f.rows[0][1] == "Fetch water" and f.rows[0][2].distance_to(at) < 0.01 and not is_instance_valid(h.over), "written: %s" % [f.rows])
+	ok(not h.pin_card.visible, "not on the screen before you take it on"); b = buttons.call(h.win); b["Take on"].pressed.emit(); await frames(3)
+	ok(f.rows[0][5] and h.pin_card.visible and "Fetch water" in words.call(h.pin_card), "taken on, and on the screen: %s" % [words.call(h.pin_card)])
+	b = buttons.call(h.win); b.Follow.pressed.emit(); await frames(2); ok(h.goal() == [f.rows[0][2], "Fetch water"], "followed: %s" % [h.goal()])
+	pins.chase(pins.rows[0][0]); await frames(2); ok(f.follow == 0 and h.goal() == [at, "Old"], "a pin takes over"); f.chase(f.rows[0][0]); ok(pins.follow == 0 and h.goal() == [f.rows[0][2], "Fetch water"], "and back")
+	h.open("map"); await frames(3); ok(f.spots().size() == 1 and f.spots()[0][0] == f.rows[0][2], "a mark on the map"); f.spots()[0][2].call(); await frames(2); b = buttons.call(h.over); ok(b.has("Put down") and b.has("Done") and b.has("Change"), "pressed: %s" % [b.keys()])
+	b.Done.pressed.emit(); await frames(3); ok(f.rows[0][6] > 0.0 and f.spots().is_empty() and f.follow == 0 and not h.pin_card.visible, "done: no mark, nothing to follow, off the screen")
+	h.open("tasks"); await frames(3); buttons.call(h.win)["Open again"].pressed.emit(); await frames(3); ok(f.rows[0][6] == 0.0 and h.pin_card.visible, "open again"); buttons.call(h.win).Remove.pressed.emit(); await frames(3); ok(f.rows.is_empty() and not h.pin_card.visible, "removed")
+	h.open("tasks"); f.ask(); await frames(2); buttons.call(h.over)["On the map"].pressed.emit(); await frames(3); h.close(); await frames(3); ok(not f.choosing(), "going elsewhere ends the choosing")
+	var pad := Pad.on; Pad.on = true; Pad.changed.emit(); h.open("tasks"); f.ask(); await frames(3); var line: LineEdit = h.over.find_children("*", "LineEdit", true, false)[0]; line.text = "By hand"; buttons.call(h.over)["On the map"].pressed.emit(); await frames(8)
+	ok(Pad.at is Button and Pad.at.text == "Here in the middle" and h.chart.zoom > 1.0, "a controller has no pointer, so the middle of a closer map is it: %s" % Pad.at); var mid: Vector2 = h.chart.place(Vector2.ONE * Chart.SIDE * 0.5); Pad.at.pressed.emit(); await frames(4)
+	ok(h.tab == "tasks" and is_instance_valid(h.over) and h.over.find_children("*", "LineEdit", true, false)[0].text == "By hand", "back in the sheet"); buttons.call(h.over).Add.pressed.emit(); await frames(3); ok(f.rows.size() == 1 and f.rows[0][2].distance_to(mid) < 0.5, "there: %s" % [f.rows])
+	h.open("map"); await frames(3); f.pick({id = 0, text = "x", at = null}); await frames(3); h.pad_back(); await frames(3); ok(h.tab == "tasks" and not f.choosing() and is_instance_valid(h.over), "B goes back to the sheet"); Pad.on = pad; Pad.changed.emit(); leave(w)
+
+## A guest sees what they do before the host has answered.
+func test_tasks_guess() -> void:
+	var w := world(); await frames(2); var f: Feature = w.feature("tasks"); var s: Sim = Net.sim; var line = Net.multiplayer.multiplayer_peer; Net.multiplayer.multiplayer_peer = null; Net.sim = null; f.put(0, "Dig", null)
+	ok(f.rows.size() == 1 and f.rows[0][0] == -1, "at once"); f.on("tasks", [[], f._asked - 1]); ok(f.rows.size() == 1, "an older word"); f.on("tasks", [[[4, "Dig", null, "unit", [], false, 0.0, ""]], f._asked]); ok(f.rows[0][0] == 4, "the host's own")
+	f.take_on(4, true); ok(f.rows[0][5] and f.mine() == ["Dig"], "taken at once"); f.tick_off(4, true); ok(f.rows[0][6] > 0.0 and f.mine().is_empty(), "ticked at once"); f.drop(4); ok(f.rows.is_empty(), "gone at once")
+	Net.multiplayer.multiplayer_peer = line; Net.sim = s; leave(w)
 
 func test_recall() -> void:
 	var s := Sim.new(5); var said := []; s.emit = func(m, d, to := 0): if m == "toast": said.append([d[0], to])

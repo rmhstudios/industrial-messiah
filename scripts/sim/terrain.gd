@@ -30,7 +30,17 @@ var _sea := NAN
 func _level() -> float:
 	if is_nan(_sea): _sea = nat.sea(Data.WATER_SHARE)
 	return _sea
-func wet(x: float, z: float) -> bool: return height(x, z) < level - 0.05
+## Water there, under ice or not.
+func wet(x: float, z: float) -> bool: return bed_height(x, z) < level - 0.05
+## Water there that is open to the sky: what a ship swims in and a staff parts.
+func open(x: float, z: float) -> bool: return wet(x, z) and not nat.frozen(x, z)
+## Winter on still water, see native/src/ice.rs: while it is frozen `height` is the top of the ice there, and everything that walks walks on it. What is
+## made from the land itself asks `bed_height`. Host and its own client share this object, so to say it twice changes nothing.
+func freeze(on: bool) -> void: nat.freeze(on)
+## Is there ice right there, now?
+func frozen(p: Vector2) -> bool: return nat.frozen(p.x, p.y)
+## Would it freeze there?
+func still(p: Vector2) -> bool: return nat.still(p.x, p.y)
 
 ## Planets are immutable, so the host's server and client share one.
 static func of(s: int) -> Terrain:
@@ -42,15 +52,17 @@ static func of(s: int) -> Terrain:
 ## changes nothing, also when the walls have fallen since.
 func level_keep(id: String) -> void:
 	if levelled.has(id): return
-	var m := Keeps.middle(self, id); var half := Keeps.N * Keeps.TILE * 0.5; var where := Rect2(m, Vector2.ZERO).grow(half + BLEND); var _sea_of_the_rough_land := level; levelling.emit(where); nat.level_square(m, half, BLEND, height(m.x, m.y)); levelled[id] = true; KeepWalls.raise(self, id)
+	var m := Keeps.middle(self, id); var half := Keeps.N * Keeps.TILE * 0.5; var where := Rect2(m, Vector2.ZERO).grow(half + BLEND); var _sea_of_the_rough_land := level; levelling.emit(where); nat.level_square(m, half, BLEND, bed_height(m.x, m.y)); levelled[id] = true; KeepWalls.raise(self, id)
 	relevelled.emit(where)
-## For a new world: a planet of which nothing has been levelled. Whoever holds the old one keeps it as it is.
+## For a new world: a planet of which nothing has been levelled or frozen. Whoever holds the old one keeps it as it is.
 static func clean(s: int) -> Terrain:
 	if _cache.has(s) and not _cache[s].levelled.is_empty(): _cache.erase(s)
-	return of(s)
+	var t := of(s); t.freeze(false); return t
 ## A game is over: nobody after it gets ground that was made for it.
 static func drop_levelled() -> void:
-	for s in _cache.keys(): if not _cache[s].levelled.is_empty(): _cache.erase(s)
+	for s in _cache.keys():
+		_cache[s].freeze(false)
+		if not _cache[s].levelled.is_empty(): _cache.erase(s)
 static var _soon := []             ## [seed, NativeTerrain at work]
 ## Begins to make a planet that will be wanted later, on a thread, so that `of` is quick by then. Asked as often as you like. Not on the
 ## WorkerThreadPool: native classes live on the main thread alone, so the thread is a native one, see `NativeTerrain::begin`.
@@ -61,7 +73,7 @@ static func _outpost(i: int) -> Vector2: var d: Dictionary = Data.ERGS[i]; retur
 ## What `NativeTerrain::generate` takes.
 static func _plan(s: int) -> Array:
 	var e := PackedFloat32Array(); for i in Data.ERGS.size(): var c := Data.erg_center(i); var o := _outpost(i); e.append_array([c.x, c.y, float(Data.ERGS[i].r), o.x, o.y])
-	return [s, Data.PLATEAU_R, PLATEAU_H, OUTPOST_R, e]
+	return [s, Data.PLATEAU_R, PLATEAU_H, OUTPOST_R, e, Data.WATER_SHARE]
 
 func _init(s := 1) -> void:
 	seed = s; for i in Data.ERGS.size(): outposts.append(_outpost(i))
@@ -112,6 +124,9 @@ func deep_at(p: Vector2) -> int:
 	return -1
 
 func height(x: float, z: float) -> float: return nat.height(x, z)
+## The land itself, whatever lies over it: for what is built or made there, and for where it is to be, which winter must not change.
+func bed_height(x: float, z: float) -> float: return nat.bed(x, z)
+func bed_at(p: Vector2) -> Vector3: return Vector3(p.x, nat.bed(p.x, p.y), p.y)
 ## What a load in the air measures its height from: the land all around, so that it does not copy every dune it passes.
 func bed(p: Vector2, up: float) -> float:
 	var g := height(p.x, p.y); var k := smoothstep(1.0, 40.0, up); if k <= 0.0: return g

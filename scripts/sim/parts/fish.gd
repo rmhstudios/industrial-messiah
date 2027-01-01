@@ -33,7 +33,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	return true
 func _may(p: Sim.P, cell: int) -> bool:
 	if not s.techs.has("fishing") or s.ending() or s.parts.plagues._is("blood") or p.dead > 0.0 or p.on != 0 or not s.afoot(p): return false
-	var i := shoals().find(cell); return i >= 0 and nat.at(i).distance_to(p.p2()) < F.away + F.near + (F.slack if s.trust else 0.0)
+	var i := shoals().find(cell); return i >= 0 and not s.terrain.frozen(nat.at(i)) and nat.at(i).distance_to(p.p2()) < F.away + F.near + (F.slack if s.trust else 0.0)
 func _catch(p: Sim.P, cell: int, n: int, at: Vector2, line: bool) -> void:
 	n = mini(clampi(n, 0, 1 if line else F.haul), mini(many(cell), s.pack_max(p) - p.load())); var coin: bool = line and n > 0 and randf() < F.coin
 	if n > 0:
@@ -56,11 +56,13 @@ static func share(t: Terrain, b: Factory.B, all: Array) -> float:
 	if q.y == 0.0: return 0.0
 	var at: Vector2 = mid.call(b, q); var n := 1; for o: Factory.B in all: if o.id != b.id: n += int(at.distance_to(mid.call(o, span(t, o.pos, o.rot))) < N.apart)
 	return minf(1.0, (q.y - q.x) / N.full) / n
+## Does it hang in ice?
+static func iced(t: Terrain, b: Factory.B) -> bool: var q := span(t, b.pos, b.rot); var c := b.center() + Vector2(Factory.DIRS[b.rot]) * (q.x + q.y) * 0.5; return q.y > 0.0 and t.frozen(c)
 var _had := []
 func _nets() -> void:
 	var l: Array = s.fac.of("seine"); if l.is_empty(): return
-	var now := l.map(func(b): return [b.id, b.rot]); now.append(s.parts.plagues._is("blood")); if now == _had: return
-	_had = now; for b: Factory.B in l: s.fac.hinder(b.id, "water", 0.0 if now[-1] else share(s.terrain, b, l))
+	var now := l.map(func(b): return [b.id, b.rot, iced(s.terrain, b)]); now.append(s.parts.plagues._is("blood")); if now == _had: return
+	_had = now; for i in l.size(): s.fac.hinder(l[i].id, "water", 0.0 if now[-1] or now[i][2] else share(s.terrain, l[i], l))
 
 func left(p: Sim.P) -> void: lines.erase(p.peer)
 func second() -> void:

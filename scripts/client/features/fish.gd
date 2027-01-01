@@ -52,7 +52,7 @@ func on(m: String, d: Variant) -> bool:
 # ---------------------------------------------------------------- how many
 func knows() -> bool: return "fishing" in w.st.techs
 func _life(i: int) -> float: return w.feature("land").nat.at(nat.at(i))
-func many(i: int) -> int: return 0 if w.feature("plagues").here("blood") else Fish.stay(_life(i), low.get(nat.cell(i), 0.0))
+func many(i: int) -> int: return 0 if w.feature("plagues").here("blood") or w.terrain.frozen(nat.at(i)) else Fish.stay(_life(i), low.get(nat.cell(i), 0.0))
 func _count(i: int) -> void: nat.fill(i, many(i))
 func _on(p: Vector2) -> Vector3: return Vector3(p.x, _sea, p.y)
 func _room() -> int: return w.pack_max() - w.pack_load()
@@ -66,7 +66,7 @@ func _shoal(q: Vector2) -> int:
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if _line: return {use = "fish_pull", text = "Pull it in" if _line.bite > 0.0 else "Take in the line"}
 	if _sea < -90.0 or _out > 0.0 or o.y <= _sea or dir.y > -0.02 or not _able(): return {}
-	var hit := o + dir * ((o.y - _sea) / -dir.y); var q := Vector2(hit.x, hit.z); var far := q.distance_to(w.player.p2()); if far > F.line or not w.terrain.wet(q.x, q.y): return {}
+	var hit := o + dir * ((o.y - _sea) / -dir.y); var q := Vector2(hit.x, hit.z); var far := q.distance_to(w.player.p2()); if far > F.line or not w.terrain.open(q.x, q.y): return {}
 	var i := _shoal(q); if i < 0 or nat.away(i): return {}
 	var n := many(i); if n == 0: return {text = "No fish left here", late = true} if low.has(nat.cell(i)) else {}
 	if _room() <= 0: return {text = "Your pack is full", late = true}
@@ -140,6 +140,7 @@ func _strings() -> void:
 ## Why it takes less than it could.
 func says(b: Factory.B) -> String:
 	if w.feature("plagues").here("blood"): return "the fish have died"
+	if Fish.iced(w.terrain, b): return "under ice"
 	if not _shares.has(b.id): _shares[b.id] = Fish.share(w.terrain, b, w.fac.of("seine"))
 	return "" if _shares[b.id] > 0.99 else "%d %% of a full catch: narrow water or other nets near" % roundi(_shares[b.id] * 100.0)
 func _built(b: Factory.B, _there: bool) -> void: if b.type == "seine": _shares.clear(); _due = true
@@ -153,7 +154,7 @@ func _stake_out() -> void:
 		for i in n: webs.append([l[i], l[i + 1]])
 	for m: Array in [[_posts, posts.size()], [_webs, webs.size()]]: if m[0].multimesh.instance_count < m[1]: m[0].multimesh.instance_count = m[1] + 32
 	_posts.multimesh.visible_instance_count = posts.size(); _webs.multimesh.visible_instance_count = webs.size()
-	for i in posts.size(): var p: Vector3 = posts[i]; var deep := p.y + 0.12 - w.terrain.height(p.x, p.z) + 0.4; _posts.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1, deep, 1)).rotated(Vector3.RIGHT, sin(i * 1.9) * 0.04), p + Vector3(0, 0.12 - deep * 0.5, 0)))
+	for i in posts.size(): var p: Vector3 = posts[i]; var deep := p.y + 0.12 - w.terrain.bed_height(p.x, p.z) + 0.4; _posts.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1, deep, 1)).rotated(Vector3.RIGHT, sin(i * 1.9) * 0.04), p + Vector3(0, 0.12 - deep * 0.5, 0)))
 	for i in webs.size(): var d: Vector3 = webs[i][1] - webs[i][0]; _webs.multimesh.set_instance_transform(i, Transform3D(Basis(d, Vector3.UP * 1.3, d.cross(Vector3.UP).normalized()), webs[i][0])); _webs.multimesh.set_instance_custom_data(i, Color(d.length(), 1.3, 0.0, 1.0))
 ## One stretch of it, 1 by 1, hung up at two corners.
 static func _web() -> ArrayMesh:
@@ -187,5 +188,5 @@ func step(dt: float) -> void:
 ## One leaps out of the water somewhere near, so that whoever goes by sees where they are.
 func _play(eye: Vector2) -> void:
 	var l := Array(nat.near(eye, SEEN)).filter(func(i): return nat.count(i) > 1 and not nat.away(i)); if l.is_empty(): return
-	var i: int = l.pick_random(); var a := _on(nat.fish(i, randi() % nat.count(i))); var b := a + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 0.9; if not w.terrain.wet(b.x, b.z): return
+	var i: int = l.pick_random(); var a := _on(nat.fish(i, randi() % nat.count(i))); var b := a + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 0.9; if not w.terrain.open(b.x, b.z): return
 	w.fx.burst("drip", a); _jump(a, b, 0.7, 0.75, true)

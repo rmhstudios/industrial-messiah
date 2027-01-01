@@ -96,6 +96,7 @@ flowchart LR
 | Page | What it answers |
 |---|---|
 | [Multiplayer](multiplayer.md) | Online worlds, codes and links, joining, voice, rules of the world, votes |
+| [Callings](callings.md) | Smith, shepherd, watchman, scribe, husbandman or pilot: what each one gives |
 | [Pranks and rescue](pranks-and-rescue.md) | Carrying, throwing, bells, getting friends back |
 | [Scapegoat and chronicle](scapegoat-and-chronicle.md) | Who bears the blame, and what the garden remembers |
 | [Deeds](deeds.md) | All achievements |

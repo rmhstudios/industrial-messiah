@@ -314,6 +314,7 @@ func _release() -> void:
 	if lmb and weapon == 1 and hands() and _may_strike(): attack(lmb_t > 0.24)
 	lmb = false
 var _due := -1.0; var _lean := 1.0   ## when the blade reaches what stands before you
+var swung := Vector3.ZERO           ## where you stood when the blow began. A stream carries you metres on before a slow one lands
 ## Nothing in hand is at work, or the quick blow is far enough along for the next.
 func _may_strike() -> bool: return act == 0 or act == Figures.LIGHT and act_t >= _beat[NEXT]
 func attack(heavy: bool, special := false) -> void:
@@ -327,7 +328,7 @@ func attack(heavy: bool, special := false) -> void:
 	if act == Figures.LIGHT: _chain = 0.07
 	var me: Dictionary = w.ents.people.get(w.my_id, {}); if me and not heavy: w.figs.nat.lead(me.fig, stage)
 	if me and anim & 31 == Figures.LIGHT and not heavy: w.figs.nat.restart(me.fig)
-	act = Figures.HEAVY if heavy else Figures.LIGHT; act_t = 0.0; _due = _beat[LANDS]; _pushed = _beat[PUSH] <= 0.0 and not heavy; body_yaw = yaw; Sfx.play(n + "_swing", pos, 1.0, 0.85 if heavy else 1.0)
+	act = Figures.HEAVY if heavy else Figures.LIGHT; act_t = 0.0; _due = _beat[LANDS]; swung = pos; _pushed = _beat[PUSH] <= 0.0 and not heavy; body_yaw = yaw; Sfx.play(n + "_swing", pos, 1.0, 0.85 if heavy else 1.0)
 	if _pushed and not heavy: _lunge(_beat[SPEED])
 func _cut(heavy: bool) -> void:
 	if dead: return
@@ -381,7 +382,8 @@ func _use() -> void:
 		"panel": w.hud.open_machine(target.b)
 		"stores": w.hud.open("stores")
 		"station": w.hud.open_station(target.b)
-		"bed": Net.send("bed", [target.b.id])
+		"bed": Net.send("bed", [target.b.id]); var c: Feature = w.feature("callings"); if c: c.bed = target.b.id
+		"calling": w.hud.open("callings")
 		"mend": Net.send("mend"); kneel_t = 0.9
 		"tow": Net.send("tow", [target.id])
 		"thump": Net.send("thump", [target.b.id])
@@ -427,6 +429,7 @@ func _best(sneak: bool) -> float:
 	return sp
 func _physics(dt: float) -> void:
 	var wd := wish(); var sneak := held("sneak"); var s := surface(pos); var turn := angle_difference(_yaw, yaw); var whole := dt; _yaw = yaw; _heavy = heavy()
+	if on == 0 and not _over and pos.y < w.terrain.level - 0.05 and w.terrain.frozen(p2()) and not w.dry(pos): _surface_up(whole, sneak); return
 	if not _over and _swim(dt, wd, turn, s[0]): return
 	if _over or _climbs(wd): dt -= _vault(dt); s = surface(pos)
 	elif _grips(wd): dt -= _climb(dt, wd); s = surface(pos)
@@ -436,7 +439,7 @@ func _physics(dt: float) -> void:
 	_wade = clampf(w.pool.deep(pos), 0.0, 1.4) if grounded else 0.0; if _wade > 0.0: sp *= 1.0 - 0.42 * minf(_wade, 1.0)
 	push = Vector3.ZERO
 	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0 * (1.0 if w.pool.nat.deep(pos).x > 0.0 else 0.0) * (Data.GAIT.brace if slow else 1.0)   # crouched one holds against it, in a slide the feet hold nothing
-	elif _wade > 0.25: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * minf(_wade, 1.0) * 0.6   # a river takes you along
+	elif _wade > 0.25: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * minf(_wade, 1.0) * 0.6 * w.garden.rush   # a river takes you along
 	var n := maxi(ceili(dt * 120.0 - 0.01), ceili((vel + push).length() * dt / PIECE)); var up: float = w.terrain.height(pos.x + wd.x, pos.z + wd.z) - pos.y
 	var sea := water()
 	for i in n:
@@ -444,6 +447,12 @@ func _physics(dt: float) -> void:
 		if not grounded and pos.y < sea - Data.FLOOD.stand and i < n - 1 and _swim(dt * (n - 1 - i) / n, wd, turn * (n - 1 - i) / n, surface(pos)[0]): return   # in the middle of a picture, so a fall goes as deep at every rate
 	_face(whole, wd); _pose(whole, sneak, wd.length() > 0.1, sand, pos.y - _low_)
 	if gait.mode() in [NativeGait.SLIDE, NativeGait.SURF]: _scrape(dt, sand)
+
+## Under the ice, which only happens to whoever was in the water as it formed, or came into a corner of it: up onto it, gently.
+func _surface_up(dt: float, sneak: bool) -> void:
+	swims = false; gait.let_go(); vel = Vector3.ZERO; push = Vector3.ZERO; _wade = 0.0; var top: float = w.terrain.level
+	pos.y = move_toward(pos.y, top, maxf(1.5, (top - pos.y) * 3.0) * dt); grounded = pos.y >= top - 0.05; _low_ = pos.y; ground_speed = 0.0
+	_face(dt, Vector3.ZERO); _pose(dt, sneak, false, false, 0.0)
 
 # ---------------------------------------------------------------- momentum
 ## The velocity is made by NativeGait, which knows no world. Here is what the body touches and where it may go: in pieces of 0.3 m at most, so
@@ -652,7 +661,7 @@ func _swim(dt: float, wd: Vector3, turn: float, low: float) -> bool:
 		_over = []; set_build(""); drop_work(); drop_deeds()
 		if launched: _ended(pos)
 	_foots = false; var S := Data.SWIM; var free := _loose(); var runs := held("run") and not _heavy; var top: float = (S.run if runs else S.pace) * float(pace > 0.0) * w.mod("pace"); var to := _strokes_to(wd); push = Vector3.ZERO; _wade = 0.0
-	if w.fac.water == -INF: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * 0.6   # a river takes you along
+	if w.fac.water == -INF: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * 0.6 * w.garden.rush   # a river takes you along
 	var n := maxi(ceili(dt * 120.0 - 0.01), ceili((vel + push).length() * dt / PIECE)); var h := dt / n
 	for i in n:
 		var back := -turn * (n - 1 - i) / n; if not swims: _piece(h, wd.rotated(Vector3.UP, back), turn / n, _best(false), 0.0); continue   # out of the water by now
@@ -888,7 +897,7 @@ func _drive(dt: float) -> void:
 		var big: bool = Data.GIANTS.has(e.sub); var way := Vector2(-sin(vyaw), -cos(vyaw)) * (signf(th) if th else signf(vspd)); var free := true
 		var h: Vector2 = Data.GIANTS[e.sub].half if big else Vector2.ZERO; var nose := h.y - 1.0 if big else 5.0
 		for x in ([h.x * -0.64, 0.0, h.x * 0.64] if big else [0.0]): var ahead: Vector2 = vpos + way * nose + way.orthogonal() * x; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5))); free = free and (b == null or b.kind == "belt" or b.kind in Factory.RAILS or b.kind == "pad" and not big) and not w.feature("forts").bars(ahead)
-		r = w.ents.ride.crawl(th, st, (Sim.pace(e.sub, e.hp) * (1.0 if not dig else 0.35)) if big else (4.2 if dig else (float(Data.TOW.speed) if w.ents.pulls(vehicle) else 9.5)), free, nose, dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
+		r = w.ents.ride.crawl(th, st, (Sim.pace(e.sub, e.hp) * (1.0 if not dig else 0.35)) if big else (4.2 if dig else (float(Data.TOW.speed) if w.ents.pulls(vehicle) else 9.5)) * (w.gift("drive") if e.sub == "" else 1.0), free, nose, dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
 		if halt and absf(r[3]) < 0.4: r = PackedFloat32Array([vpos.x, vpos.y, vyaw, 0.0]); w.ents.ride.take(vpos, vyaw, 0.0)   # and does not creep down a slope
 	elif e.kind == "airlifter" and w.ents.docking(e, dt): return
 	elif Data.BIRDS.has(e.kind): r = w.feature("wings").soar(e, dt); _over_keeps(r, dt); vy = r[4]
@@ -1103,7 +1112,10 @@ func _aim() -> void:
 			elif b.kind == "stop": target.use = "panel"; target.text = w.feature("chariots").called(b)
 			elif b.kind == "thumper": target.use = "thump"; target.text = "Sound the ram's horn"
 			elif b.kind == "catapult": target.use = "launch"; target.text = "Climb in"
-			elif b.kind == "bed": target.use = "bed"; target.text = "Sleep here" if w.feature("years").sleep else "Make this bed yours"
+			elif b.kind == "bed":
+				var c: Feature = w.feature("callings"); var sleep: bool = w.feature("years").sleep
+				if c and c.bed == b.id and not sleep: target.use = "calling"; target.text = c.bed_text()
+				else: target.use = "bed"; target.text = "Sleep here" if sleep else "Make this bed yours"
 			elif b.kind == "station" and Factory.gap(b, p2()) < Factory.use(b): target.use = "station"; target.text = b.def.prompt
 			elif b.kind in ["grower", "table"]: target.merge(w.feature("farm").offer(b), true)
 			elif b.kind == "mast": target.use = "hub"; target.text = "Open the market"
@@ -1111,7 +1123,7 @@ func _aim() -> void:
 	if able and not target.has("use") and not late.get("aside", false): target = late; return
 	var home: Factory.B = w.fac.store_near(p2()) if not removing and (b == null or b.def.has("reach")) else null
 	if home: target = {use = "deposit", text = "Unload pack"} if w.can_unload() else ({use = "hub" if home.type == "hub" else "stores", text = "Open the market" if home.type == "hub" else "Open the stores"} if b or home.center().distance_to(p2()) < 6.0 else {})
-	if not removing and (b and b.hp < b.maxhp * 0.98 and (not fly or b.center().distance_to(p2()) < Data.MEND_REACH) or not target.has("use") and w.near_ruin(p2())): target = {b = b, use = "mend", text = "Mend everything near" + ("   %s %d %%" % [b.def.name, b.hp / b.maxhp * 100.0] if b else "")}
+	if not removing and (b and b.hp < b.maxhp * 0.98 and (not fly or b.center().distance_to(p2()) < w.gift("mend")) or not target.has("use") and w.near_ruin(p2())): target = {b = b, use = "mend", text = "Mend everything near" + ("   %s %d %%" % [b.def.name, b.hp / b.maxhp * 100.0] if b else "")}
 	if late and not target or able and (target.get("use", "") == "" or b == null and target.use in ["hub", "stores"]): target = late   # beside the crosshair: after all that, but before a window that opens from anywhere near home
 	if p2().distance_to(w.terrain.landmarks.box) < 3.0: target = {use = "", text = "Put your hand in the box (hold)"}
 

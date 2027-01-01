@@ -2349,7 +2349,7 @@ const UI_OF := {
 	workshop_gear = "workshop",
 	workshop_hidden = "workshop",
 }
-const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "omen", "captions", "gestures", "signs", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "dream", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "report", "console", "console_small", "fed", "tend"]
+const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "place_no", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "omen", "captions", "gestures", "signs", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "dream", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "report", "console", "console_small", "fed", "tend"]
 ## Rubble of many kinds, the most a list of it takes up.
 func _rubble_for_ui() -> void:
 	var rows := []; var n := 0
@@ -2405,7 +2405,7 @@ func _ui() -> void:
 			"armed": p.weapon = 1; m[2] = 44.0; m[5] = 25.0; m[6] = 13.0; m[3] = {raw_spice = 100}; s.threat = 91.0; s.fac.sat = 0.5; s.fac.gen = 300.0
 			"more": Net.online = true; Pad.on = true; Pad._down = {back = "more"}; Pad.changed.emit()   # View held, with friends: the longest line of keys
 			"sword", "jaw": p.control = true; p.grounded = true; p.weapon = 1 if q == "sword" else Figures.JAWBONE   # with every key these rows can have
-			"place", "place_calm": p.build = "refinery"
+			"place", "place_calm", "place_no": p.build = "refinery"; p.why = "Something is in the way" if q == "place_no" else ""
 			"hang": var f := _tablet(); f.hang(1); f._cost = {plate = 183, wire = 99999}; f._red = 13; f._show_card(); f._card.visible = true
 			"tablets": _tablet()._back = 14.0; _plans(); s.storage.clear()   # with plans on top, at their widest: long names, and every good lacking
 			"law", "law_none", "law_full", "law_change": var f := w.feature("law"); Stage.laws(s, {law = 4, law_none = 0, law_full = 10, law_change = 10}[q]); f.on("law", [s.parts.law.laws.map(func(l): return [l[0], l[1], "W".repeat(20)]), [2, 5]]); f._at = 7 if q == "law_change" else 0; f._r = f.laws[6][1].duplicate() if f._at else []
@@ -2572,6 +2572,7 @@ func _ui() -> void:
 		if q.begins_with("tablets_shelf"): var f := w.feature("tablets"); f._tab = 0; f.shelf = Shelf.new(); Shelf.dir = _shelf_was
 		if q in ["damage", "map_damage", "report"]: var f := w.feature("damage"); f.take([[], f.rows.keys()]); f.card.visible = false
 		if q == "reins": p.on = 0; p.seat = 0
+		if q.begins_with("place"): p.build = ""; p.why = ""
 		if q in ["flood", "flood_raft", "covenant"]: var f := w.feature("flood"); f.now = Flood.NONE; f._id = 0; p.on = 0; f._vows = []; if q.begins_with("flood"): f.page_.rehearse(false)
 		if q in ["temple", "temple_done"]: w.feature("temple").page_.rehearse(false)
 		if q in ["scrolls", "scrolls_open", "map_scrolls"]: w.feature("scrolls").take({})

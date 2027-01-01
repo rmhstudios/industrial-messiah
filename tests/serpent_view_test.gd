@@ -19,6 +19,8 @@ func test_serpent_seen() -> void:
 	stand.call(mid + Vector2(200, 0)); run.call(0.2)
 	ok(f.shown.get("mound", []).size() > 30 and not f.shown.has("head") and not f.bar.visible, "asleep: a furrow and nothing else")
 	ok(f.round(mid, 0.4) == mid, "nothing to walk into")
+	var lies := func(far: int) -> int: return f._many.mound[far][0][0].visible_instance_count
+	var near: int = lies.call(0) + lies.call(1); ok(near > 30, "the furrow is drawn: %d" % near); f._many.mound[0][0][0].visible_instance_count = 0; f._many.mound[1][0][0].visible_instance_count = 0; run.call(0.2); ok(lies.call(0) + lies.call(1) == 0, "and not anew while nothing changes")
 
 	var to := mid + Vector2(12, -9)
 	for act: String in D.acts:

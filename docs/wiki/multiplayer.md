@@ -170,7 +170,7 @@ Four more rules have strengths. *Usual* is what every number in this wiki is abo
 | Raids | None, Weak, Usual, Strong | How many raiders come, half as many to half as many again. *None*: no raid and no party comes |
 | Serpents | None, Weak, Usual, Strong | How fast noise calls serpents and rogues, and how hard they bite. *None*: only a ram's horn calls one, and it bites as a weak one does |
 | Manna for a rank | Less, Usual, More | 60 % or 150 % of the manna each [rank](manna-and-ranks.md) takes |
-| Goods to build and learn | Less, Usual, More | Half or one and a half times the goods for buildings, raising them, research, psalms, chariots, the stages of the [temple](temple.md) and the [offering](manna-and-ranks.md) for a rank. Talents stay the same |
+| Goods to build and research | Less, Usual, More | Half or one and a half times the goods for buildings, raising them, research, psalms, chariots, the stages of the [temple](temple.md) and the [offering](manna-and-ranks.md) for a rank. Talents stay the same |
 
 - Your rank stays when *Manna for a rank* changes. You are then nearer to the next one, or farther from it.
 - Taking a building down gives back what it costs now, but never more than the usual price.

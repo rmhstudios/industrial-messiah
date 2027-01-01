@@ -121,35 +121,35 @@ The card at the top left names the next step, with a marker and a dotted way to 
 | 2 | Walk to the golden field |  |
 | 3 | Hold left mouse to sift manna |  |
 | 4 | Unload at your cottage with E |  |
-| 5 | Raise a trade mast with B | Without one nobody buys from you. |
+| 5 | Raise a trade mast with B | Without one nobody buys from you |
 | 6 | Sell the manna with P |  |
 | 7 | Hold left mouse on the iron vein |  |
 | 8 | Place an ore miner on the vein with B |  |
-| 9 | Place a refiner's fire near the miner | A few steps towards your cottage. |
-| 10 | Draw a stream from the miner to the fire | Items run the way the arrows point. |
-| 11 | Draw a stream from the fire to your cottage | Buildings are paid from your stores. |
+| 9 | Place a refiner's fire near the miner | A few steps towards your cottage |
+| 10 | Draw a stream from the miner to the fire | Items run the way the arrows point |
+| 11 | Draw a stream from the fire to your cottage | Buildings are paid from your stores |
 | 12 | Build the same line on copper, set to wire with E |  |
 | 13 | Build a second iron line, for three fires in all | Waiting for something? Build its line twice. |
-| 14 | Place a wellhouse and set it to plates with E | It sends goods from your stores onto streams. |
-| 15 | Lead the wellhouse into a craftsmen's hall and back home | One machine's product feeds the next. |
-| 16 | Drive the squatters from the vein | Fell them all, then hold E at their banner. |
-| 17 | Build a whole room against your cottage | Shelter for a bed and shelves. |
-| 18 | Build a scriptorium with B | Research is learned only there. |
-| 19 | Build a wind flower | Short of power, machines run slower. |
+| 14 | Place a wellhouse and set it to plates with E | It sends goods from your stores onto streams |
+| 15 | Lead a stream from the wellhouse through a craftsmen's hall and home | One machine's product feeds the next |
+| 16 | Drive the squatters from the vein | Defeat them all, then hold E at their banner |
+| 17 | Build a whole room against your cottage | Shelter for a bed and shelves |
+| 18 | Build a scriptorium with B | All research happens there |
+| 19 | Build a wind flower | Without enough power, machines run slower |
 | 20 | Research the harvester at the scriptorium with E |  |
-| 21 | Build an ark near your cottage | Leave open ground in front of its gate. |
+| 21 | Build an ark near your cottage | Leave open ground in front of its gate |
 | 22 | Buy a harvester at the ark and drive it with E |  |
 | 23 | Dig 300 manna and unload on a harvester pad | Serpent coming? Drive onto rock. |
 | 24 | Hook the lost harvester with E and tow it home | Follow the smoke. Its load is yours, but towing is loud. |
 | 25 | Lead manna through a refinery to your cottage | Research it first. 3 raw sell for 6, refined for 11. |
 | 26 | Lead refined manna into a Tower of Babel | Research it first. Selling a lot lowers the price. |
 | 27 | Plant a ram's horn in deep grass with H | Research it first. Stand clear of it. |
-| 28 | Survive a raid. 1 draws your sword | Hold left mouse: a slow blade passes halos. |
-| 29 | Buy the charter for a second field with P | Fields run dry spot by spot. |
-| 30 | Research the autopilot and switch it on with F | Rogue serpents still catch its harvesters. |
-| 31 | Smelt 50 steel | It uses up residue, which blocks refineries. |
-| 32 | Break the hold of a house | Nobody builds while a banner stands there. |
-| 33 | Make 40 circuits | Glass comes from sand. |
+| 28 | Survive a raid. 1 draws your sword | Hold left mouse: a slow blade passes halos |
+| 29 | Buy the charter for a second field with P | Fields run dry spot by spot |
+| 30 | Research the autopilot and switch it on with F | Rogue serpents still catch its harvesters |
+| 31 | Smelt 50 steel | It uses up residue, which blocks refineries |
+| 32 | Break the hold of a house | Nobody can build there while its banner stands |
+| 33 | Make 40 circuits | Make glass from white sand |
 | 34 | Wake the crooked serpent and overcome it |  |
 | 35 | Take all the manna this garden first held |  |
 

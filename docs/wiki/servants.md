@@ -9,7 +9,7 @@ Small figures of clay, woken at a potter's house. They carry goods between chest
 
 1. [Research](research.md) *Servants of clay* at rank 9.
 2. Build a **Potter's house**, in the build menu under Logistics. It needs no power.
-3. Lead water to it, look at it and press **E**. *Wake a servant* costs 30 silica sand and 20 water. A house holds four.
+3. Lead water to it, look at it and press **E**. *Wake a servant* costs 30 white sand and 20 water. A house holds four.
 
 Servants walk to their work. Build a second house where the way gets long. Every house has servants of its own, and where two houses overlap, both help.
 

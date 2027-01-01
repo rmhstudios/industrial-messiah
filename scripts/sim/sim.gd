@@ -413,7 +413,7 @@ func join(peer: int, name: String, id: Variant = "", was: P = null) -> P:
 const REMEMBERED := ["adam", "eve", "noah", "moses", "ruth", "esther", "jonah", "solomon"]
 ## The deeds of coming here. `Net` calls it once they can be told anything: in `join` nobody hears them yet. Nothing for whoever only came back.
 func greeted(peer: int) -> void:
-	var p: P = players.get(peer); if p: parts.tent.greeted(p)
+	var p: P = players.get(peer); var tents: Tents = parts.get("tent"); if p and tents: tents.greeted(p)
 	if p == null or p.asked == "": return
 	if p.asked.to_lower() in REMEMBERED: ach("egg_name", peer); toast("The garden remembers that name.", "faith", peer)
 	p.asked = ""; if players.size() >= 8: ach("eight")
@@ -479,7 +479,7 @@ static func _known_stays(x: Variant, of: Dictionary) -> Dictionary:
 ## At the tent in the field if you wake there, else in your own bunk if you have one. Else beside the shack on the side of the first erg, so the spice is what you see.
 func _arrival(peer: int) -> Vector3:
 	var p: P = players.get(peer); var bed: Factory.B = fac.all.get(beds.get(p.name, 0)) if p else null
-	var tent: Factory.B = parts.tent.wakes(p.name) if p else null; if tent: return parts.tent.beside(tent)
+	var tents: Tents = parts.get("tent"); var tent: Factory.B = tents.wakes(p.name) if p and tents else null; if tent: return tents.beside(tent)
 	if bed and bed.kind == "bed": var c := bed.center(); var y := fac.deck(Vector3(c.x, 0, c.y), -99.0); return _afloat(Vector3(c.x, (terrain.height(c.x, c.y) if is_nan(y) else y) + 0.7, c.y))   # the floor may be broken under it
 	var out := Data.erg_center(0).angle(); var n := p.place if p else peer % Data.MAX_PLAYERS; var free := []; var any := []; var r := 16.0 if fac.count.get("hub", 0) else 10.0
 	for i in 57:   # once round, to both sides by turns

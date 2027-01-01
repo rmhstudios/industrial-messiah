@@ -135,8 +135,7 @@ const BODY := ["derrick/drill", "miner/drill", "thumper/ram", "turret/head", "ga
 ## pieces of it that are as thin as a leaf.
 const SOFT := {all = ["leaf", "leafcrown", "leafdark", "leafgold", "blossom", "bloom", "petal", "petalwhite", "frond", "bough", "boughrose", "halo", "flame", "water", "spice"],
 	some = ["airfield/glow", "airfield/white", "dock/lilac", "dock/peach", "dock/white", "generator/glow", "mast/cloth2", "mast/hull", "mast/sail", "reactor/glow", "shack/sail", "shack/white", "statue/sail", "statue/sun", "statue/white", "turret/lilac", "turret/peach", "turret/white",
-		"field/tawny", "field/duck", "field/eye", "vineyard/gut", "vineyard/hull2", "hive/hull2", "hive/lilac", "table/band",
-		"tent/quilt", "tent/cloth2", "tent/cloth", "tent/clayslip", "tent/wool", "tent/twig", "tent/leather", "tent/gild", "tent/fawn", "tent/russet", "tent/sail"],   # nobody is ever caught in a tent
+		"field/tawny", "field/duck", "field/eye", "vineyard/gut", "vineyard/hull2", "hive/hull2", "hive/lilac", "table/band"],
 	thin = ["stem", "statue/lilac"]}
 
 ## Rules of the world with a switch, by the name on it. A row comes with the first feature that reads the rule. No row: no switch, no

@@ -3234,7 +3234,8 @@ func test_tent_seen() -> void:
 	var w := world(true); await frames(2); var f: Feature = w.feature("tent"); var s: Sim = Net.sim; var c := w.terrain.outposts[1]; var t := Vector2i.MAX
 	for i in 900:
 		var q := Factory.tile(w.terrain.at(c + Vector2.from_angle(i * 2.4) * sqrt(float(i)))); if s.fac.can_place("tent", q) == "": t = q; break
-	ok(t != Vector2i.MAX and f.ghost_word("tent", c) == "", "the first one moves nothing"); s.players[1].pos = w.terrain.at((Vector2(t) + Vector2(6, 1)) * Data.TILE); Net.send("build", ["tent", t, 0]); await frames(3)
+	ok(t != Vector2i.MAX and f.ghost_word("tent", c) == "", "the first one moves nothing"); s.players[1].pos = w.terrain.at((Vector2(t) + Vector2(6, 1)) * Data.TILE); Net.send("build", ["tent", t, 0])
+	for i in 240: if not f.mine(): await frames(1)   # the host says it with its next state
 	ok(w.fac.of("tent").size() == 1 and f.mine() and f.ghost_word("tent", c) == "moves the tent" and f.ghost_word("bed", c) == "", "the next one does")
 	var o: Factory.B = w.fac.of("tent")[0]; var z = w.feature("lazarus"); w.player.dead = true; z.bodies[w.my_id] = true; z._lain = 99.0; ok(z.offer().get("text") == "Wake at the tent", "not in a bed: %s" % z.offer()); w.player.dead = false; z.bodies.clear(); ok(f.offer(o) == {use = "", text = "You wake here"}, "yours: %s" % f.offer(o)); f.names = []; ok(f.offer(o).use == "tent" and f.offer(o).text == "Wake here", "not yours")
 	ok(w.outlay("tent", {plate = 6}).plate == 0 and w.outlay("bed", {plate = 8}).plate == 8, "it costs nothing to move"); w.st.storage.plate = 0; ok(w.cant_afford(w.outlay("tent", w.build_cost("tent"))) == "" and w.cant_afford(w.build_cost("tent")) != "", "also with empty stores")

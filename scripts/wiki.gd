@@ -145,6 +145,7 @@ const WINDOWS := {
 	recipes = "items-and-recipes#the-book-of-recipes",
 	research = "research#how-to-learn",
 	rules = "multiplayer#the-host",
+	seasons = "seasons",
 	servants = "servants#what-they-do",
 	settings = "settings#all-settings",
 	stores = "factory#stores",

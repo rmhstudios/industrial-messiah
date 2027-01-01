@@ -29,7 +29,7 @@ static var EXTRA := {
 	gesture = [KEY_9, "left", false, "Gestures"],   # held: a wheel of signs, see features/gestures.gd
 	angel = [KEY_7, "swap", false, "Choose your angel"],   # at a watchmen's tower
 	damage = [KEY_8, "", true, "Damage report"],
-	lens = [KEY_9, "", false, "Camera for pictures"],   # on a controller a button in the journal
+	lens = [KEY_F9, "", false, "Camera for pictures"],   # on a controller a button in the journal
 	wiki = [KEY_F4, "", true, "Wiki, on what you look at"],
 }
 static func extra(e: InputEventKey, window: bool) -> String: var a := Binds.action(e); return a if EXTRA.has(a) and EXTRA[a][2] == window else ""

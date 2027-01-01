@@ -120,7 +120,7 @@ Look at nothing in particular, and it opens where you last read. F4 again closes
 | 9 (hold) | [gestures](multiplayer.md#gestures): wave, bow, sit and more |
 | 7 | at a watchmen's tower: [choose your angel](angels.md) |
 | 8 | the [damage report](raids.md#what-they-broke) |
-| 9 | the [camera for pictures](camera.md). Controller: *Journal*, *Camera* |
+| F9 | the [camera for pictures](camera.md). Controller: *Journal*, *Camera* |
 | U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
 | 1 to 9 | answer a question put to the crew |
 | F1 | what matters now, everything, nothing. See [The screen](getting-started.md#the-screen) |

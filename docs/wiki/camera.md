@@ -1,7 +1,7 @@
 <!-- from: scripts/client/features/lens.gd scripts/client/pad.gd -->
 # Camera for pictures
 
-Press 9, or pick *Camera* in the *Journal* (with a controller, this is the way). The view leaves your head where it is and flies free, and you see yourself from outside.
+Press F9, or pick *Camera* in the *Journal* (with a controller, this is the way). The view leaves your head where it is and flies free, and you see yourself from outside.
 
 ![A pilgrim seen from outside, with the camera's panel at the right: hour, lens, focus and blur](img/camera.jpg)
 
@@ -32,7 +32,7 @@ Press 9, or pick *Camera* in the *Journal* (with a controller, this is the way).
 | Left mouse on the picture | *Focus on middle* | focus |
 | F1 | View | hide the panel, and bring it back |
 | F12 | *Save* | save the picture |
-| Esc, 9 | B, Menu | leave |
+| Esc, F9 | B, Menu | leave |
 
 With a controller the D-pad moves through the panel and changes the sliders, and A presses a button.
 

@@ -20,13 +20,13 @@ func tap(k: Key) -> void: key(k, true); key(k, false)
 
 func test_lens_waits_and_goes_on() -> void:
 	var w := world(); await seconds(0.5); var p := w.player; var f: Feature = w.feature("lens"); var h = w.hud
-	var view := p.cam.global_position; tap(KEY_9); await frames(3); ok(f.active and h.frozen and Net.halt and get_tree().paused, "alone the world waits")
+	var view := p.cam.global_position; tap(KEY_F9); await frames(3); ok(f.active and h.frozen and Net.halt and get_tree().paused, "alone the world waits")
 	ok(f.eye.distance_to(view) < 0.3, "from where you looked: %s %s" % [f.eye, view]); ok(not p.control and not p.camera_owned and not p.inside(), "you stand, seen from outside"); ok(not h.root.visible and f.panel.is_visible_in_tree(), "only the camera's own panel")
 	var t: float = Net.sim.time; await seconds(0.5); ok(Net.sim.time == t, "not one tick")
 	key(KEY_W, true); await seconds(1.0); key(KEY_W, false); var went: float = f.eye.distance_to(view); ok(went > 2.0, "it flies: %.1f m" % went); ok(p.pos.distance_to(Net.sim.players[1].pos) < 1.0, "and you stay")
 	tap(KEY_ESCAPE); await frames(3); ok(not f.active and not h.frozen and not Net.halt and not get_tree().paused, "Esc leads back"); ok(h.win == null, "into the game, not to the menu"); ok(p.control and p.camera_owned and not p.filmed and h.root.visible and p.cam.attributes == null, "all as it was")
 	await seconds(0.3); ok(Net.sim.time > t and p.cam.global_position.distance_to(view) < 0.5, "and the world goes on")
-	tap(KEY_9); await frames(2); tap(KEY_9); await frames(2); ok(not f.active and not Net.halt, "its own key ends it too"); leave(w)
+	tap(KEY_F9); await frames(2); tap(KEY_F9); await frames(2); ok(not f.active and not Net.halt, "its own key ends it too"); leave(w)
 
 func test_lens_hour_leash_ground() -> void:
 	var w := world(); await seconds(0.5); var f: Feature = w.feature("lens"); var was: float = w.sky.clock; f.start(); await frames(2)

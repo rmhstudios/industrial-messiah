@@ -3546,6 +3546,69 @@ func test_save_refused() -> void:
 	ok(Saves.open("A", Saves.shelf("A") + firsts.call("A")[0]).get("error") == Saves.REFUSED and firsts.call("A").size() == 1, "chosen by hand")
 	bad.call("B", 20.0); ok(Saves.open("B").get("error") == Saves.REFUSED and firsts.call("B").size() == 1 and FileAccess.file_exists(Saves.file("B")), "nothing else opens: %s" % [Saves.open("B")])
 	OS.execute("rm", ["-r", ProjectSettings.globalize_path(Saves.dir)])
+## One wrong entry deep in a save costs that entry and nothing else, see `Sim.cleaned`.
+func test_save_cleaned() -> void:
+	var s := sim(); s.join(1, "Ada", "00000000000000aa"); var psalm: String = Data.PSALMS.keys()[0]
+	var smelter := s.fac.add("smelter", Vector2i(10, 10), 0); s.fac.add("belt1", Vector2i(20, 10), 0); s.fac.add("crate", Vector2i(30, 10), 0); s.fac.nat.put_belt(s.fac.at(Vector2i(20, 10)).id, Data.IDX.plate, 0.5)
+	for i in 2: var h := s.spawn("harvester", Vector2(5 + i * 20, 60)); h.maxhp = 600; h.hp = 600
+	s._to_rubble(["smelter", Vector2i(50, 50), 0, "plate", "", Vector2(102, 102), 1, 900]); s.contracts = [{house = 1, item = "plate", n = 20, pay = 50.0, left = 500.0, on = false}]
+	s.techs = {autopilot = true}; s.psalms = {psalm: 1}; s.glut = {plate = 3.0}; s.stats.kills = 2; s.beds = {Ada = 4}; s.gifts = {study = 1}; s.gear = {Ada = ["halo"]}; s.fac.load_made({plate = 7})
+	var good: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var lost := []
+	var open := func(d: Dictionary) -> Dictionary: lost.clear(); var t := Sim.from_save(bytes_to_var(var_to_bytes(d)), lost); var e: Dictionary = bytes_to_var(var_to_bytes(t.to_save())); t.forget(); return e
+	var whole: Dictionary = open.call(good); ok(lost.is_empty(), "a good one loses nothing: %s" % [lost])
+	var at := func(d: Dictionary, type: String) -> Array: return d.buildings.filter(func(b): return b[1] == type)[0]
+	# [the key of the save, what goes wrong there, what the reason names, how many entries the key has less for it]
+	var rows := [
+		["buildings", func(d): at.call(d, "smelter")[3] = "up", "smelter: direction up", 1],
+		["buildings", func(d): at.call(d, "smelter")[0] = "x", "smelter: its number", 1],
+		["buildings", func(d): at.call(d, "belt1")[0] = smelter.id, "belt1: its number", 1],
+		["buildings", func(d): at.call(d, "smelter")[1] = 5, "building row", 1],
+		["buildings", func(d): at.call(d, "smelter")[2] = Vector2i(99999, 0), "smelter: place", 1],
+		["buildings", func(d): at.call(d, "smelter")[4] = NAN, "smelter: health", 1],
+		["buildings", func(d): at.call(d, "smelter")[5] = 3, "smelter: set to", 1],
+		["buildings", func(d): at.call(d, "smelter")[7] = {zz = 1}, "smelter: goods", 1],
+		["buildings", func(d): at.call(d, "crate")[8] = {plate = "x"}, "crate: goods", 1],
+		["buildings", func(d): at.call(d, "smelter")[9] = PackedFloat32Array([0, NAN, 0, 0, 0]), "smelter: state", 1],
+		["buildings", func(d): at.call(d, "smelter").resize(10), "smelter: state", 1],
+		["buildings", func(d): at.call(d, "belt1")[7] = 250, "belt1: what lies on it", 1],
+		["harvesters", func(d): d.harvesters[0][1] = "zz", "vehicle", 1],
+		["harvesters", func(d): d.harvesters[0][8] = "old", "kind old", 1],
+		["harvesters", func(d): d.harvesters[0][2] = Vector2(NAN, 0), "place", 1],
+		["harvesters", func(d): d.harvesters[1][0] = d.harvesters[0][0], "its number", 1],
+		["harvesters", func(d): d.harvesters[0].resize(4), "vehicle", 1],
+		["storage", func(d): d.storage.zz = 3, "storage zz", 0],
+		["made", func(d): d.made.zz = 3, "made zz", 0],
+		["glut", func(d): d.glut.zz = 3.0, "glut zz", 0],
+		["glut", func(d): d.glut.plate = "much", "glut plate", 1],
+		["techs", func(d): d.techs.zz = true, "techs zz", 0],
+		["psalms", func(d): d.psalms[psalm] = "x", "psalms " + psalm, 1],
+		["stats", func(d): d.stats.kills = [], "stats kills", 1],
+		["beds", func(d): d.beds.Ada = "x", "beds Ada", 1],
+		["gifts", func(d): d.gifts.zz = 1, "gifts zz", 0],
+		["gear", func(d): d.gear.Ada = 3, "gear Ada", 1],
+		["wrecks", func(d): d.wrecks[99] = [], "wrecks 99", 0],
+		["contracts", func(d): d.contracts[0].house = 9, "contract", 1],
+		["ruins", func(d): d.ruins[0][1] = "x", "ruin", 1],
+		["claims", func(d): d.claims[2] = "x", "claim 2", 0],
+		["days", func(d): d.days = -1, "days is -1", 0],
+		["storm", func(d): d.storm = 7.0, "storm is 7", 0]]
+	for r: Array in rows:
+		var d: Dictionary = bytes_to_var(var_to_bytes(good)); r[1].call(d); ok(Sim.fault(d) == "", "%s: no reason to refuse it all: %s" % [r[2], Sim.fault(d)]); var e: Dictionary = open.call(d)
+		ok(lost.size() == 1 and r[2] in lost[0], "%s is said: %s" % [r[2], lost])
+		ok(whole[r[0]] is int or whole[r[0]] is float or e[r[0]].size() == whole[r[0]].size() - r[3], "%s: only that one is gone: %s" % [r[2], e[r[0]]])
+		for k in whole: if k != r[0] and not (r[0] == "buildings" and k == "parts"): ok(var_to_bytes(e[k]) == var_to_bytes(whole[k]), "%s: %s is as it was: %s" % [r[2], k, e[k]])
+	# what can be put right without losing anything is not said
+	var m: Dictionary = bytes_to_var(var_to_bytes(good)); at.call(m, "smelter")[3] = 7; at.call(m, "smelter")[5] = "zz"; m.clock = 3.25; var e: Dictionary = open.call(m)
+	ok(lost.is_empty() and at.call(e, "smelter")[3] == 3 and at.call(e, "smelter")[5] != "zz" and e.clock == 0.25 and e.buildings.size() == whole.buildings.size(), "mended: %s %s" % [lost, at.call(e, "smelter")])
+	# from a file: the note, and the file as it was stays for good
+	Saves.dir = "user://test_cleaned_%d/" % OS.get_process_id()
+	var put := func(n: String, d: Dictionary) -> PackedByteArray: var raw := var_to_bytes(d); var q := NativeSaves.new(); q.start(ProjectSettings.globalize_path(Saves.file(n)), ProjectSettings.globalize_path(Saves.shelf(n)), raw.size(), PackedByteArray(), raw.compress(FileAccess.COMPRESSION_ZSTD), 0); q.finish(); return FileAccess.get_file_as_bytes(Saves.file(n))
+	var firsts := func(n: String) -> Array: return Array(DirAccess.get_files_at(Saves.shelf(n)) if DirAccess.dir_exists_absolute(Saves.shelf(n)) else PackedStringArray()).filter(func(f): return f.contains("-first"))
+	put.call("A", good); var o := Saves.open("A"); ok(o.has("sim") and o.note == "" and o.lost.is_empty() and firsts.call("A").is_empty(), "a good one: %s" % [o]); o.sim.forget()
+	var bad: Dictionary = bytes_to_var(var_to_bytes(good)); bad.storage.zz = 1; var was: PackedByteArray = put.call("A", bad)
+	for i in 2: o = Saves.open("A"); ok(o.has("sim") and o.note == Saves.DAMAGED, "told: %s" % [o.get("note", o.get("error"))]); o.sim.forget()
+	ok(firsts.call("A").size() == 1 and FileAccess.get_file_as_bytes(Saves.shelf("A") + firsts.call("A")[0]) == was, "kept as it was, once: %s" % [firsts.call("A")])
+	OS.execute("rm", ["-r", ProjectSettings.globalize_path(Saves.dir)])
 func test_save() -> void:
 	var s := sim(); s.credits = 1234; s.fac.add("smelter", Vector2i(10, 10), 0).inv = {ore_fe = 4}; s.extract(Data.erg_center(0), 50, 20); s.spawn("harvester", Vector2(5, 60)); run(s, 5)
 	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var t := Sim.from_save(d)

@@ -474,6 +474,7 @@ The part `arms` owns who has which weapon at what tier and what is set into it (
 | Player regrets something | *Continue*, *…*, *Earlier saves*: any copy. The save it replaces is kept too |
 | A number in the world went bad (a fault in a calculation made it `nan` or `inf`) | Every save is checked with `Sim.fault` on the worker before it is written. One that could not be opened is never written. The numbers of `Sim.NUMBERS`, `Sim.MAYBE`, the standing with the houses and the stores go back to what they were at the last good save, or to what the world was begun or opened with (`Sim.good`, `Sim.mend`), the crew is told, and it is saved once more |
 | Something else that `Sim.fault` refuses | Nothing is written, the last save stays, and the player is told it could not save. The log names the key (`SAVE CHECK`) |
+| A single entry inside a save is wrong (a building's direction is no number, an item nobody knows, a vehicle of a wrong kind) | `Sim.cleaned` drops that entry and keeps the world. The log names each one, the file is kept as it was (`-first`), and the player is told. What can be put right without losing anything, such as a direction of 7, is only logged |
 | File whole, but this version cannot open it | Not called damaged. It is kept for good (`-first`), the newest copy that opens is used, and the player and the log are told |
 | New version of the game | The last save of the old version is kept on purpose, see `-keep` below. Also when only `Sim.FORMAT` has gone up and both builds have the same number, and when it was a copy because the main file is damaged or gone |
 | Save from a newer version | Refused and left untouched. Also one with our format and a building we do not know |
@@ -489,7 +490,7 @@ A file from elsewhere (`Cloud.bring_in`) is opened and checked like one from the
 
 Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `-first` is the garden as it was before the flood (`Saves.aside`), one of two that went on without each other (`Cloud`) or a save that this version could not open (`Saves.open`), and is never removed. Autosaves never push out one of those. A sixth does, the oldest goes: every load of an earlier save keeps the save it replaces that way, and so does every new version. The copy that is just being opened never makes room for another (`pin_but`). `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
 
-**Online worlds** have their save on the site, see "Online worlds" in `docs/NETWORKING.md`. What the host wrote last lies in `user://online/ID.sav` with copies like any other, but not in the list of saves: it is there so that nothing is lost while the site is away. `owed.json` beside it names those the site has not got yet. A save that comes from the site or from another player is checked like one from the disk (`Saves._open`): the checksum, the size, `Sim.sound`, which is `Sim.fault` finding nothing.
+**Online worlds** have their save on the site, see "Online worlds" in `docs/NETWORKING.md`. What the host wrote last lies in `user://online/ID.sav` with copies like any other, but not in the list of saves: it is there so that nothing is lost while the site is away. `owed.json` beside it names those the site has not got yet. A save that comes from the site or from another player is checked like one from the disk (`Saves._open`): the checksum, the size, `Sim.sound`, which is `Sim.fault` finding nothing, and single bad entries are dropped as above.
 
 **Your own worlds are on your account too**, see "Worlds on the account" in `docs/NETWORKING.md`. The file here comes first, and nothing about writing it waits for the site.
 
@@ -499,11 +500,13 @@ Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each
 
 What a part saves needs no new format: `Sim.FORMAT` stays, `keep` returns a dictionary, and `take` bears a missing or strange key by leaving its default. What was saved by a part this version does not have is kept and saved again.
 
+**A new key in a save gets its check** in `Sim.cleaned`, which runs on the dictionary before anything is built from it. A table of entries gets a line with `_entries` and a rule for one entry, a list one with `_elements` and a function that says why an element is dropped, a plain number a row in `RANGES`. A value that `from_save` already filters needs none, and what a part saves is checked by its `take`. Refuse whatever `from_save`, the first ticks or the Rust core would index or compute with, and nothing that any published version has written: a removed tech goes into `GONE_TECHS`. Keys and names in a live world can be a `StringName` (`Data._word`). Add a row to `test_save_cleaned`. `Sim.fault` is only for what leaves no world to open.
+
 A new building needs one, also when a part brings it, but only one for each version that is published. Without it the last save that the older game can open is not kept on purpose. And 0.4.19 takes a save of its own format with a building it does not know for damaged, and goes on with an older copy.
 
 A building that the crew has only one of and that is moved by building it again (the tent): `one = true` in its row, see `Sim.outlay` and `Guess._moved`.
 
-Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves in `Sim.from_save`, teach `Sim.sound` what must be there, add a test beside `test_old_save`. `tests/saves.sh` kills a real server in the middle of writing, fills its disk and takes its files away.
+Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves in `Sim.from_save`, teach `Sim.fault` and `Sim.cleaned` what must be there, add a test beside `test_old_save`. `tests/saves.sh` kills a real server in the middle of writing, fills its disk and takes its files away.
 
 ## The console
 

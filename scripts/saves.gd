@@ -9,6 +9,7 @@ var error := ""
 const MENDED := "A number in this world went wrong and is back to what it was at the last save"
 const UNFIT := "Something in this world went wrong, and the last save is kept"   ## follows "Could not save: "
 const REFUSED := "This version could not open that save"
+const DAMAGED := "Some things in this save were damaged and are gone. It is kept as it was among the earlier saves."
 var _sim: WeakRef; var _staying := []; var _retried := false; var _fault := ""; var _seen := {}   ## of the save on its way. Its world is not held on to
 var _disk := NativeSaves.new(); var _of := ""; var _name := ""; var _born := 0; var view := PackedByteArray(); var _task := -1; var _pack := []; var _to := ""; var _meta := PackedByteArray()
 
@@ -130,7 +131,7 @@ static func copies(n: String) -> Array:
 	r.sort_custom(func(a, b): return a.at > b.at); return r
 
 # ---------------------------------------------------------------- opening
-## {sim, note} or {error}. copy: the file of a copy the player chose. Without one it takes the newest that can be read.
+## {sim, note, lost} or {error}. lost: what was damaged in it and is gone, see `Sim.cleaned`. copy: the file of a copy the player chose. Without one it takes the newest that can be read.
 ## A file that is whole and still cannot be opened is not damaged, and another version may well open it: it is kept for good.
 static func open(n: String, copy := "") -> Dictionary:
 	var main := file(n); var tries := [copy] if copy != "" else [main] + copies(n).map(func(c): return c.file); var why := ""; var refused := false
@@ -140,6 +141,9 @@ static func open(n: String, copy := "") -> Dictionary:
 			if (f == copy or (f == main and (r.v != Data.VERSION or r.format < Sim.FORMAT))) and not NativeSaves.read(_os(main)).is_empty(): NativeSaves.pin_but(_os(main), _os(shelf(n)), _os(f))   # what this one replaces stays, whatever comes. So does the last one that an older game can read
 			elif r.format < Sim.FORMAT: NativeSaves.pin(_os(f), _os(shelf(n)))   # also when that is a copy, because the main file is damaged or gone
 			if f != main and copy == "": r.note = ("This version could not open the last save. This one is from %s." if refused else "The last save was damaged. This one is from %s." if FileAccess.file_exists(main) else "The last save was missing. This one is from %s.") % when(int(f.get_file()))
+			if r.lost:   # the world is there, but not all of it: the file stays as it was
+				Sim.tell_lost(r.lost); if not f.contains("-first") and not NativeSaves.seal(_os(f), _os(shelf(n))): printerr("SAVE ", f, " could not be kept for good")
+				if r.note == "": r.note = DAMAGED
 			return r
 		if r.newer: return {error = "That save needs a newer version of the game"}   # an older copy would quietly throw progress away
 		if r.has("refused"):
@@ -213,9 +217,9 @@ static func _open(f: String) -> Dictionary:
 	var bad := {newer = false}; var r := NativeSaves.read(_os(f)); if r.size() < 3 or r[0] <= 0 or r[0] > 1 << 28: return bad
 	var b: PackedByteArray = r[2].decompress(r[0], FileAccess.COMPRESSION_ZSTD); if b.size() != r[0]: return bad
 	var d = bytes_to_var(b); if d is Dictionary and d.get("format") is int and (d.format > Sim.FORMAT or Sim.strange(d)): return {newer = true}
-	var why := Sim.fault(d); var s = Sim.from_save(d) if why == "" else null; var m = bytes_to_var(r[1]) if r[1].size() >= 4 else {}
+	var why := Sim.fault(d); var lost := []; var s = Sim.from_save(d, lost) if why == "" else null; var m = bytes_to_var(r[1]) if r[1].size() >= 4 else {}
 	if not s is Sim: return {newer = false, refused = why if why != "" else "no world came of it"}
-	return {sim = s, note = "", newer = false, format = d.get("format", 0), v = m.get("v", "") if m is Dictionary else ""}
+	return {sim = s, note = "", lost = lost, newer = false, format = d.get("format", 0), v = m.get("v", "") if m is Dictionary else ""}
 
 ## A time of day for today, with the date for older ones.
 static func when(at: int) -> String:

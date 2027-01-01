@@ -112,7 +112,9 @@ Miners, fires, halls, refineries, stores, flowers and more have higher [tiers](t
 
 ## Stores
 
-*Search* above the list, or /, narrows *Stores* and [*Marks*](#marks) to the goods whose names fit.
+*Search* above the list, or /, narrows *Stores*, the [*Ledger*](#the-ledger) and [*Marks*](#marks) to the goods whose names fit.
+
+The *Ledger* and *Marks* show first what matters here, and keep the rest under a row **N more**. Click it to unfold them. A good matters if your stores hold some, or you have marked or pinned it, and in the *Ledger* also if it was made or used in the time shown. Power and talents are always shown. What stands above is chosen when the page opens and when you change the time, so no row moves while the numbers change. A search looks through all of them.
 
 Your stores are one, wherever you are. The limit counts for each item by itself.
 

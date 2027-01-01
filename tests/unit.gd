@@ -3634,7 +3634,7 @@ func test_save_cleaned() -> void:
 	var smelter := s.fac.add("smelter", Vector2i(10, 10), 0); s.fac.add("belt1", Vector2i(20, 10), 0); s.fac.add("crate", Vector2i(30, 10), 0); s.fac.nat.put_belt(s.fac.at(Vector2i(20, 10)).id, Data.IDX.plate, 0.5)
 	for i in 2: var h := s.spawn("harvester", Vector2(5 + i * 20, 60)); h.maxhp = 600; h.hp = 600
 	s._to_rubble(["smelter", Vector2i(50, 50), 0, "plate", "", Vector2(102, 102), 1, 900]); s.contracts = [{house = 1, item = "plate", n = 20, pay = 50.0, left = 500.0, on = false}]
-	s.techs = {autopilot = true}; s.psalms = {psalm: 1}; s.glut = {plate = 3.0}; s.stats.kills = 2; s.beds = {Ada = 4}; s.gifts = {study = 1}; s.gear = {Ada = ["halo"]}; s.fac.load_made({plate = 7})
+	s.techs = {autopilot = true, cast_gear = true, trophy_bed = true}; s.psalms = {psalm: 1}; s.glut = {plate = 3.0}; s.stats.kills = 2; s.beds = {Ada = 4}; s.gifts = {study = 1}; s.gear = {Ada = ["halo"]}; s.fac.load_made({plate = 7})
 	var good: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var lost := []
 	var open := func(d: Dictionary) -> Dictionary: lost.clear(); var t := Sim.from_save(bytes_to_var(var_to_bytes(d)), lost); var e: Dictionary = bytes_to_var(var_to_bytes(t.to_save())); t.forget(); return e
 	var whole: Dictionary = open.call(good); ok(lost.is_empty(), "a good one loses nothing: %s" % [lost])

@@ -1980,7 +1980,7 @@ static func cleaned(d: Dictionary) -> Array:
 	_entries(d, "storage", lost, func(k, v): return Data.ITEMS.has(k) and v >= -1.0 and v <= MOST_STORED)
 	_entries(d, "made", lost, func(k, v): return Data.IDX.has(k) and _number(v) and v >= 0 and v <= MOST_STORED)
 	_entries(d, "glut", lost, func(k, v): return Data.ITEMS.has(k) and _number(v) and absf(v) <= MOST_STORED)
-	_entries(d, "techs", lost, func(k, _v): return Data.TECHS.has(k) or k in Older.GONE.TECHS)
+	_entries(d, "techs", lost, func(k, _v): return Data.TECHS.has(k) or Data.RECIPES.get(k, {}).has("writ") or Data.TROPHIES.has(k) or k in Older.GONE.TECHS)   # writings and what captains leave stand there too
 	_entries(d, "psalms", lost, func(k, v): return Data.PSALMS.has(k) and v is int and v >= 0 and v <= 10000)
 	_entries(d, "stats", lost, func(k, v): return Data._word(k) and _number(v))
 	_entries(d, "beds", lost, func(k, v): return Data._word(k) and v is int)

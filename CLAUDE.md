@@ -174,6 +174,7 @@ How it is written: what to do or know comes first. Second person, short sentence
 ## Checks in CI
 
 - **A test runs when its files have changed, and then it decides.** Every suite is a row in `tests/all.sh` with the files it depends on. If your change touches one of them, or the suite's own script, CI runs it, and nothing is merged while it is red. Else it is skipped. `tests/all.sh --mine` runs the same ones on your machine.
+- **The whole game is built in the merge queue.** A pull request only runs its tests. It exports, packs, starts and updates the builds too if it touches one of the files in `WHOLE` in `.github/workflows/build.yml`. Whatever the builds or the updater hang on belongs into that list. The queue starts the game on a real Mac if the Rust core or the way it is built has changed.
 - **Mind the list of files.** It names what the suite puts to the test, not all that it loads. Too wide, and it runs for nothing. Too narrow, and a fault gets through. New code that a suite is about goes into its row in the same pull request.
 - **What it guards must be worth a merge.** The game could not be started, played alone or together, saved or updated without it, or only far worse. A check for anything less stays out of `tests/all.sh`.
 - **Fast.** Five minutes, ten at the very most, and then it is cut off. One that grows past that is made faster, shared out over more machines or taken out.

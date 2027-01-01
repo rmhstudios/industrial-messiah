@@ -9,7 +9,7 @@ Press B to build. Everything is paid from your [stores](factory.md#stores), wher
 
 **Search.** Press / anywhere, or click the field, and type. It looks through all tabs, by the name of a building or of a good its machine makes: *gear* finds the craftsmen's hall. Enter takes the first one you can build, Esc empties the field.
 
-The same field is in [research](research.md), in [stores](factory.md#stores) and [marks](factory.md#marks), and in the market under [*Sell* and *Buy parts*](trade.md). There / goes into it, it narrows what the page shows, and Esc empties it first and closes the window the second time. On a controller press A on the field and pick the letters.
+The same field is in [research](research.md), in [stores](factory.md#stores) and [marks](factory.md#marks), and in the market under [*Sell* and *Buy parts*](trade.md). There / goes into it, it narrows what the page shows, and Esc empties it first and closes the window the second time. On a controller press the left stick, or A on the field, and pick the letters.
 
 **Favourites.** Nine buildings have a place on the keys 1 to 9.
 

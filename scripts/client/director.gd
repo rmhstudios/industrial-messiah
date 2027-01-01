@@ -2135,6 +2135,7 @@ const UI_WINDOWS := {
 	map_scrolls = 0,
 	damage = 0,
 	map_damage = 0,
+	away = 0,
 	refiner = 0,
 	crafter = 0,
 	port = 0,
@@ -2309,6 +2310,7 @@ func _ui() -> void:
 				t.tell(); w.feature("harbour").state(t.state())
 			"tablets_none": w.feature("tablets").heads = []
 			"tablets_shelf", "tablets_shelf_none": _shelf_staged(q == "tablets_shelf_none")
+			"away": w.feature("away").rehearse(true); for x in h.toasts.get_children(): x.queue_free()
 			# `rest`: it began a while ago, so its great words are gone when a game is on
 			"games", "games_call": s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 247.0; w.feature("sabbath").rest = 247.0; s.join(2, "Ilyra"); w.feature("games").best = {m[1]: 47.3}
 			"game", "count", "seek": s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 247.0; w.feature("sabbath").rest = 247.0; s.join(2, "Ilyra")

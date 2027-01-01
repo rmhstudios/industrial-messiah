@@ -125,6 +125,7 @@ const THINGS := {
 const BEASTS := "beasts#the-eight-kinds"
 const WINDOWS := {
 	airfield = "giants-and-flight",
+	away = "while-you-were-away",
 	beasts = "beasts#taming",
 	build = "buildings#search-and-favourites",
 	callings = "callings#the-gifts",

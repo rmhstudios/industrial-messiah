@@ -393,6 +393,9 @@ const LENT := ["young", "lent"]   ## `sub` of the serpents and harvesters of a g
 ## blame: seconds a throw is remembered for the sale. spit: m/s up at a
 ## machine's mouth. stand: seconds in a stream before one can stand up. dry: seconds after such a mouth in which no stream takes them.
 const CARRY := {reach = 2.2, pace = 0.7, help = 0.85, kicks = 6, most = 8.0, rest = 6.0, longest = 96.0, forgive = 60.0, throw = Vector2(11, 6), silver = 20, again = 120.0, gone = 3.0, height = 60.0, fall = 2.5, tower = 6.0, blame = 120.0, spit = 5.0, stand = 0.5, dry = 2.0}
+## What somebody who was not here is told, see the part `away`. least: seconds of world time they were gone at the least. sat: seconds after coming in which going again changes nothing.
+## people: records that are kept. techs, kinds, giants, by (names): entries of one record, n: the highest count. deeds: shown behind a name. worth: what one of a deed weighs when names are sorted.
+const AWAY := {least = 600.0, sat = 60.0, people = 32, techs = 40, kinds = 24, giants = 4, by = 16, n = 1000000, deeds = 4, worth = {built = 1.0, felled = 3.0, slain = 25.0, found = 20.0, raised = 8.0, sold = 0.01, fell = 0.5}}
 ## A light where somebody points. life: seconds it stands, most: that many in `per` seconds, reach: metres, never more than one sees.
 const BECKON := {life = 8.0, most = 3, per = 10.0, reach = 300.0}
 ## The wheel of signs, in its order, clockwise from the top. time: seconds each lasts, 0: until you move. The same as `LASTS` in figures.rs,

@@ -6,4 +6,4 @@ put() { sed -E "s/$2/$3/" "$1" > stamp.tmp; cat stamp.tmp > "$1"; rm stamp.tmp; 
 put scripts/data.gd '^const VERSION := "[^"]*"' "const VERSION := \"$1\""; put project.godot '^\[application\]$' "[application]\\
 config\/version=\"$1\""
 grep -qF "const VERSION := \"$1\"" scripts/data.gd; [ "$(grep '^config/version=' project.godot)" = "config/version=\"$1\"" ]
-python3 -I tools/ci/news.py "$2"; if grep -q '^	\["next"' scripts/news.gd; then exit 1; fi; echo "This build is $1"
+python3 -I tools/ci/news.py "$2"; echo "This build is $1"

@@ -144,6 +144,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | Direction | What |
 |---|---|
 | client to host | `carve [name, rect]`, `tablet_paste [text]` (one a second), `tablet_erase [id]`: whoever may not gets the list again |
+| client to host | `tablet_name [id, name]` and `tablet_redraw [id, rect]` (carved anew, same checks as `carve`): by whoever may erase it. Who may not, or is refused, gets the list again and `tablet_anew`, because their page shows it changed already |
 | client to host | `tablet_read [id]`: asks for the pieces of one. The client asks for one a second until it has them all |
 | client to host | `tablet_lay [id, corner, way]`: paid as one before the first piece is built. `way`, 0 to 7: quarter turns, and 4 more when it is mirrored before them (`Pattern.way`). `tablet_back []`: takes back what they laid last |
 | client to host | the stone: `tablet_up [id]`, `tablet_down []`, `tablet_give [peer]`, `tablet_slip []` (a hard landing broke it), `tablet_kneel [id]` (begins to carve it again, `tablet_up` ends that). Who is lifted holds on to it, and it breaks when they are thrown |
@@ -154,6 +155,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to one | `tablet_laid [laid, left out, seconds to take it back, id, [corner, way]]`. The last two say which one: several can wait, and they need not end in order |
 | host to one | `tablet_held [id]`: what is in your hands, 0 for nothing. Comes with every change, and answers every `tablet_up` and `tablet_give` |
 | host to all | `tablet_broke [peer, pos]` |
+| host to all, or to one | `tablet_anew [id]`: its pieces are others, or the client thinks so. It forgets them, reads them anew, and lets go if it hangs. The heads need not have changed |
 | client to host | `rest [ids, off]`: machines to switch off or on, see the part `switches` |
 | host to all | `rested [ids, who]`: these rest now, by whom. `""`: they do not. It names every machine that was asked for, as it stands afterwards. Also in the welcome |
 | client to host | `clear [ids]`: all of these come down, as one deed. `cleared [number of the request, ids that are gone]` answers it |

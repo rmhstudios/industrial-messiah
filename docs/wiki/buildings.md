@@ -97,6 +97,22 @@ Ctrl + Z, on a controller RB while building, taking down or holding the trowel, 
 - You must be within 60 m, 170 m for a line. It does not work while you are fallen or in a game, nor for what is built on the Behemoth.
 - The host remembers your deeds only until you leave.
 
+## How far it reaches
+
+A ring on the ground shows the reach while you place one of these, or look at one that stands. All that it covers is lit at its foot.
+
+![A balm of Gilead about to be built among smelters and streams: a golden ring round it, and gold at the foot of every building and stream within](img/reach.jpg)
+
+| Building | What is lit |
+|---|---|
+| Watching eye, great bow | All buildings in range. With [glass](defence.md#supplying-them) in it an eye has a wider ring |
+| Balm of Gilead | All that it mends, streams and tracks as well |
+| Olive grove | Streams that [thorns](land.md#thorns) stay away from |
+| Beehive | All that blossoms for its [bees](farming.md) |
+| Potter's house | Stores, chests and defences that its [servants](servants.md) reach |
+
+Your building counts once its middle is within the ring. Rooms themselves are not lit. The ring has the [tier](tiers.md) that you are about to build, and is smaller while the [plague of darkness](plagues.md) shortens sight.
+
 ## Tiers
 
 Many buildings can be made better where they stand, see [Tiers](tiers.md). The tables on this page show the first tier.
@@ -243,7 +259,7 @@ What the machines can make: [Items and recipes](items-and-recipes.md#recipes). W
 | <img src="../../assets/icons/hive.png" width="48" alt=""> | **Beehives** | 2×2 | 12 iron plate |  | 100 | [Vines and bees](research.md), 4 | 3 honey a minute on living land, if 4 fields, vineyards, olive groves or sunflowers blossom within 20 m. |
 | <img src="../../assets/icons/fold.png" width="48" alt=""> | **Sheepfold** | 4×4 | 40 iron plate, 4 gearset |  | 200 | [Flocks](research.md), 5 | 6 milk a minute on living land, from wheat and water. Tend it by hand or by stream. |
 | <img src="../../assets/icons/bakehouse.png" width="48" alt=""> | **House of bread** | 3×3 | 24 iron plate, 4 gearset | -6 | 250 | [Wheat and bread](research.md), 3 | Bread, wine, honey cakes. Does not wither the land. |
-| <img src="../../assets/icons/table.png" width="48" alt=""> | **Feast table** | 3×3 | 20 iron plate, 2 gearset |  | 200 | [Vines and bees](research.md), 4 | A guest eats 2 bread, 1 wine, 1 honey. For 10 minutes, longer with friends: swift feet, hard blows. |
+| <img src="../../assets/icons/table.png" width="48" alt=""> | **Feast table** | 3×3 | 20 iron plate, 2 gearset |  | 200 | [Vines and bees](research.md), 4 | A guest eats 2 bread, 1 wine, 1 honey and 2 fish, if any. For 10 minutes or more: swift feet, hard blows. |
 
 <!-- /data -->
 

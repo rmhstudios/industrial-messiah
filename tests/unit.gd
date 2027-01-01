@@ -4195,7 +4195,7 @@ func test_wrath_chains() -> void:
 	for level in [1, 5, 12]:
 		var q := calm_(1, level); var s: Sim = q[0]; var said: Array = q[1]; var w: Wrath = s.parts.wrath; var h := digger_(s); var t0 := s.time; var b := ambush_(s, h); var id := h.chain
 		ok(id != 0 and b.kind == "party" and b.house == 0, "rank %d: chained after %.0f s" % [level, s.time - t0]); if id == 0: continue
-		ok(cross_(said).filter(func(x): return "saw thy harvester dig" in x) == ["The House of Hiddekel saw thy harvester dig"], "said once, and why: %s" % [cross_(said)]); ok(told_(said, "toast").all(func(x): return x[1][1] != "raid"), "no headline")
+		ok(cross_(said).filter(func(x): return "saw your harvester dig" in x) == ["The House of Hiddekel saw your harvester dig"], "said once, and why: %s" % [cross_(said)]); ok(told_(said, "toast").all(func(x): return x[1][1] != "raid"), "no headline")
 		var had := h.hopper; var at := h.pos; for i in 200: h.pos += Vector2(0.5, 0); h.dig = true; s.players[1].hp = 100.0; s.tick()
 		ok(h.pos.distance_to(at) < 0.01 and h.hopper == had and h.hp == 600.0, "held: %s, %.1f, %.0f" % [h.pos - at, h.hopper - had, h.hp]); ok(w.state().chains[0][0] == h.id and w.state().chains[0][1] in range(140, 175), "told: %s" % [w.state()])
 		h.pos = Vector2(0, 20); s.tick(); ok(h.chain == id and h.pos == at, "though its driver believes to be at home")
@@ -4255,7 +4255,7 @@ func test_wrath_wave() -> void:
 		for e in w.of_band(s.raid.band): e.maxhp = 1e9; e.hp = 1e9
 		var fresh := {}; for i in 500: s.tick(); for e in w.of_band(s.raid.band): e.hp = e.maxhp; if e.maxhp < 1e9 and not fresh.has(e.id): fresh[e.id] = Data.ENEMIES[e.sub].cost; for p: Sim.P in s.players.values(): p.hp = 100.0
 		var more: float = fresh.values().reduce(func(a, b): return a + b, 0.0); var due: float = budget * 0.35 * maxi(0, q[1] - 1); most += fresh.size()
-		ok(absf(more - due) < 6.5 and (more > 0.0) == (due > 0.0), "%d of %d at home: %.1f behind %.1f, %.1f due" % [q[1], q[0], more, cost, due]); ok(cross_(said).any(func(x): return "another band" in x) == (due > 0.0), "said"); ok(s.raid.budget == budget, "the salvage stays")
+		ok(absf(more - due) < 6.5 and (more > 0.0) == (due > 0.0), "%d of %d at home: %.1f behind %.1f, %.1f due" % [q[1], q[0], more, cost, due]); ok(cross_(said).any(func(x): return "Another band" in x) == (due > 0.0), "said"); ok(s.raid.budget == budget, "the salvage stays")
 ## The day of rest, the darkness, the flood and Swords into plowshares: nobody comes, and nobody grows angrier.
 func test_wrath_calm() -> void:
 	var q := calm_(1, 5, "swords"); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var h := digger_(s); for i in 4: w.anger(i, 500.0)

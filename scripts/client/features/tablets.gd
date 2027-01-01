@@ -3,14 +3,18 @@ extends Feature
 ## stone in somebody's hands. Whether a piece can stand is asked here with the same functions the host uses, see Pattern.
 
 enum {NONE, CARVE, HANG}
-const FREE := Color(0.35, 0.75, 1.0); const RED := Color(1.0, 0.25, 0.12, 2.0)   ## the blue of Player._ghost. Its red would be lost over what stands there, so this one covers it (2, see the shader)
+## The light of a piece that can lie and of one that cannot, as Player._ghost has them. The second would be lost over what stands there, so it covers it (2, see the shader).
+static func can() -> Color: return Hues.pick("free")
+static func taken() -> Color: return Color(Hues.pick("stuck"), 2.0)
 const STONE := Figures.TABLETS
 const SLICE := 96; const SLICE_US := 1500                                 ## a frame asks about so many pieces at most, and no longer than this
 var planned := false                                                     ## lay it as a plan, see the part `plans`
 var mode := NONE; var up := 0                                             ## up: the tablet in your hands
 var heads: Array = []; var bodies := {}                                   ## the list as the host tells it, see its part. bodies: id -> tablet, see Pattern
 
+func _hues() -> void: _asked_of = []   ## hung anew in the colours that are chosen now
 func _ready() -> void:
+	Settings.hues.connect(_hues)
 	Plan.due.clear(); mat.shader = load("res://shaders/ghost.gdshader"); _make_card(); _frame = AreaFrame.new(w, Data.TABLET.side); _frame.process_priority = 95; add_child(_frame); process_priority = 95   # after Between
 	for i in POOL: var q := Shards.new(); q.w = w; _shards.append(q); add_child(q)
 func hello(d: Dictionary) -> void: heads = d.get("heads", [])
@@ -105,7 +109,7 @@ func step(dt: float) -> void:
 var _hold := 0; var _weapon := 0
 
 func warm(stand: Node3D) -> void:
-	var g := Ghosts.new(); g.setup({name = "", size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]}, mat, w.builds); g.put(0, 0.0, FREE); g.send(); stand.add_child(g)
+	var g := Ghosts.new(); g.setup({name = "", size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]}, mat, w.builds); g.put(0, 0.0, can()); g.send(); stand.add_child(g)
 	for p in Mats.model("tablets"): var q := MeshInstance3D.new(); q.mesh = p.mesh; stand.add_child(q)
 	var tiny := {size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]}; Plan.picture(tiny); var plan := Plan.of(tiny); plan.size = Plan.WIDE; stand.add_child(plan)
 	for q in _frame.get_children(): var f := q.duplicate(); f.scale = Vector3.ONE * 0.05; stand.add_child(f)
@@ -148,7 +152,7 @@ class Ghosts extends Node3D:
 		_put(leaves[rows[i][0]], slot[i], y, c); if bow[i] >= 0: _put(leaves.arrow, bow[i], y, c)
 	func _put(L: Array, k: int, y: float, c: Color) -> void:
 		k *= FLOATS; for l: Bunch in L: l.buf[k + 7] = y + l.xf.origin.y; l.buf[k + 12] = c.r; l.buf[k + 13] = c.g; l.buf[k + 14] = c.b; l.buf[k + 15] = c.a; l.stale = true
-	func hide_piece(i: int) -> void: put(i, AWAY, RED)
+	func hide_piece(i: int) -> void: put(i, AWAY, Color.BLACK)
 	func send() -> void: for type in leaves: for l: Bunch in leaves[type]: if l.stale: l.stale = false; l.node.multimesh.buffer = l.buf
 
 var mat := ShaderMaterial.new(); var turns := 0; var at := Vector2i.ZERO   ## turns: which of the ways to lay it, see Pattern.way. at: the pattern's corner in the world
@@ -221,7 +225,7 @@ func _ask() -> void:
 func _show(r: Array, s: int, floors: Dictionary) -> void:
 	if s == Pattern.SAME: _g.hide_piece(r[6]); return
 	var t := at + Vector2i(r[1], r[2]); var room := Pattern.layer(r[0]) >= 0; var on: bool = not floors.is_empty() if room else floors.has(Vector2i(r[1], r[2]))
-	_g.put(r[6], (_level if on else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, FREE if s == Pattern.FREE else RED)
+	_g.put(r[6], (_level if on else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, can() if s == Pattern.FREE else taken())
 func _add_up() -> void:
 	var rows: Array = _way(turns).carved; _red = _states.count(Pattern.TAKEN) + _states.count(Pattern.UNKNOWN); _lowered = 0
 	if planned:   # a plan raises each piece as far as is learnt when its turn comes, whatever the stores hold now
@@ -278,7 +282,7 @@ func _show_card() -> void:
 	var dry := false
 	for k in _lines:
 		var l: Array = _lines[k]; var need: int = _cost.get(k, 0); l[0].visible = need > 0; if need == 0: continue
-		var have: int = w.have(k); l[1].text = "%s / %s" % [UI.short(have), UI.short(need)]; dry = dry or have < need; l[1].add_theme_color_override("font_color", UI.BONE if have >= need or planned else UI.BAD); l[2].visible = have < need and not planned; l[2].text = "%s short" % UI.short(need - have)
+		var have: int = w.have(k); l[1].text = Hues.lack("%s / %s" % [UI.short(have), UI.short(need)], have < need and not planned); dry = dry or have < need; l[1].add_theme_color_override("font_color", UI.BONE if have >= need or planned else UI.BAD); l[2].visible = have < need and not planned; l[2].text = "%s short" % UI.short(need - have)
 	_cannot.visible = _red > 0; _cannot.text = "%d cannot stand here" % _red; _lower.visible = _lowered > 0; _lower.text = "%d laid a tier lower" % _lowered; _as_plan.visible = planned; _offer.visible = dry and not planned; _card.modulate.a = 1.0 if _cost or _red else 0.0; _card.reset_size()
 func _shake_on(dt: float) -> void:
 	if _shake <= 0.0: return
@@ -294,7 +298,7 @@ func _carve_anew(tablet: int) -> void: _carve(); _redraw_id = tablet
 func _outline() -> void:
 	if not _frame.follow(): return
 	var r := _frame.rect; _n = Pattern.take(w.fac, r).rows.size() if _frame.drawn else 0; var fits: bool = _n <= Data.TABLET.pieces
-	_frame.show_as("%d x %d   %d / %d" % [r.size.x, r.size.y, _n, Data.TABLET.pieces], FREE if fits else Color(RED, 1.0), not fits)
+	_frame.show_as("%d x %d   %d / %d" % [r.size.x, r.size.y, _n, Data.TABLET.pieces], can() if fits else Color(taken(), 1.0), not fits)
 
 # ---------------------------------------------------------------- the list
 var _soon: Array = []; var _name := ""; var _pasted := 0.0   ## _soon: what you carved or pasted and the host has not told of yet: {t, tablet}
@@ -534,7 +538,7 @@ func _lay_mine(file: String) -> void:
 
 ## A pattern drawn from above.
 class Plan extends Control:
-	const CATS := {Base = UI.COPPER, Logistics = UI.WATER, Production = UI.SPICE, Farming = UI.GROWN, Manna = UI.AMBER, Power = UI.GOOD, Trade = UI.STONE, Serpents = UI.RUST, Defence = UI.BAD, Faith = UI.EYES}
+	static func cats() -> Dictionary: return {Base = UI.COPPER, Logistics = UI.WATER, Production = UI.SPICE, Farming = UI.GROWN, Manna = UI.AMBER, Power = UI.GOOD, Trade = UI.STONE, Serpents = UI.RUST, Defence = UI.BAD, Faith = UI.EYES}
 	const WIDE := Vector2(150, 110)
 	var t := {}
 	static func of(tablet: Dictionary) -> Plan: var p := Plan.new(); p.custom_minimum_size = WIDE; p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.t = tablet; return p
@@ -556,7 +560,7 @@ class Plan extends Control:
 		for r in tablet.rows:
 			var l := Pattern.layer(r[0]); var at := o + Vector2(r[1], r[2]) * k; var d: Dictionary = Data.BUILDINGS[r[0]]
 			if l == 2: many[2].append([Rect2(at - Vector2(thin * 0.5, 0), Vector2(thin, k)) if r[3] == 0 else Rect2(at - Vector2(0, thin * 0.5), Vector2(k, thin)), UI.BONE if r[0] != "door" else UI.SPICE])
-			elif l < 0: many[1].append([Rect2(at, Vector2.ONE * d.size * k).grow(-air), CATS.get(d.cat, UI.DIM)])
+			elif l < 0: many[1].append([Rect2(at, Vector2.ONE * d.size * k).grow(-air), cats().get(d.cat, UI.DIM)])
 			else: many[0].append([Rect2(at, Vector2.ONE * d.size * k), UI.PIT.darkened(0.12)])
 		var points := PackedVector2Array(); var colours := PackedColorArray(); var ends := PackedInt32Array(); var n := 0
 		for part in many: for q in part:

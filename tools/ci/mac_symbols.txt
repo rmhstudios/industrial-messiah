@@ -25,6 +25,7 @@ __exit
 __tlv_atexit
 __tlv_bootstrap
 _abort
+_acosf
 _asinf
 _atan2f
 _atanf

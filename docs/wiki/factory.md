@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/flow.gd scripts/client/readout.gd scripts/sim/parts/ledger.gd scripts/client/features/ledger.gd native/src/ledger.rs scripts/client/player.gd native/src/factory.rs Data.PORT_KEEP Data.PORT_MOST Data.EYE_MOST Data.POWER Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND Data.HAND_ORE scripts/sim/parts/alerts.gd scripts/client/features/alerts.gd Data.ALERT scripts/client/features/idle.gd -->
+<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/flow.gd scripts/client/readout.gd scripts/sim/parts/ledger.gd scripts/client/features/ledger.gd native/src/ledger.rs scripts/client/player.gd scripts/client/dive.gd native/src/factory.rs Data.PORT_KEEP Data.PORT_MOST Data.EYE_MOST Data.POWER Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND Data.HAND_ORE scripts/sim/parts/alerts.gd scripts/client/features/alerts.gd Data.ALERT scripts/client/features/idle.gd -->
 # Factory
 
 Streams carry goods from machine to machine and into your stores. Everything you build, learn and sell is paid out of those stores, so a line that ends at your cottage pays for the next one.
@@ -20,10 +20,10 @@ Streams carry goods from machine to machine and into your stores. Everything you
 - The trowel makes a stream the next faster one and keeps what is on it.
 - Streams need no power, and nothing that speeds up machines speeds up streams. They run through walls.
 - Draw a line from machine to machine in one drag. The parts on top of the machines fall away. A line that ends beside a machine turns into it, and one that ends on another stream joins it from the side. A line that starts on a stream turns that tile, even where the game warns you that it led somewhere else.
-- Partings, eyes and burrows in the way of a line stay as they are, and the stream goes on behind them. Begin the line beside one, not on it.
+- Partings and eyes in the way of a line stay as they are, and the stream goes on behind them. So do burrows that run the same way. Begin the line beside one, not on it.
 - To turn a tile that lies there, point at it with the same stream in hand, rotate with R and click. That is free.
 - Draw a line over an old one, the same way round, to replace it with another kind. What floats on it stays. You pay only the difference: the old one counts towards the price, less when it is damaged, and what the new kind does not need comes back to your stores.
-- Two streams cannot cross. A line drawn across another or against it is not laid. Go under it with a burrow.
+- Two streams cannot cross on the ground. Once you know [Eyes and burrows](research.md), a line you draw [goes under](#going-under) whatever is in its way. Before that it is not laid.
 - [Thorns](land.md#thorns) halve the speed of a stream on withered land.
 
 **Reading a stream.** Look at it from close by. You read its goods, how many pass in a minute out of how many could, and how full it is, over the last seconds and all of the stretch between two forks. Many pieces and few a minute: it is held up further on. Few pieces: what feeds it is too slow.
@@ -42,9 +42,23 @@ An arrow floats over every side that goes first, at a meeting and at a parting.
 
 - **Parting of waters**: gives to up to three sides in turn. A side that is full or blocked is skipped. It never gives back to where the item came from. A machine that touches it is a way out, too. Press E and choose a side that is first: it gets all it can take, and the others share the rest. So fuel reaches the fires before the surplus is sold.
 - **Discerning eye**: press E and choose up to five items. They go straight on, everything else leaves by the two sides in turn. **All but these** turns it round: what you chose leaves by the sides. If the way of the item in front is blocked, all wait. With nothing chosen under **Only these**, everything leaves by the sides.
-- **Burrow**: place two that face the same way, the second at most six tiles further on. The first is the way in, the second the way out.
+- **Burrow**: place two that face the same way, the second at most six tiles further on. The first is the way in, the second the way out. A stream that you draw over something [sets them by itself](#going-under).
 
 All three take goods straight from a machine only if they face away from it. You cannot see which way a parting faces, so put a tile of stream between it and the machine.
+
+### Going under
+
+Draw a stream straight across other streams, machines, tracks or walls. Before you let go you see both ends of each burrow, and golden arrows for the way below. The price in goods is that of the burrows and the stream together, and Ctrl + Z takes all of it back at once.
+
+![A stream being drawn across another stream and a smelter: both ends of each burrow are seen, and golden arrows show the way below](img/dive.jpg)
+
+The line is red and says why if it cannot go under:
+
+- What is in the way is wider than five tiles. Between two obstacles it comes up only where there is room for both ends.
+- There has to be a free tile in front of it and one behind it, both in a straight line. A stream does not turn below the ground, and it does not go down on a tile where a stream lies already.
+- Another burrow that faces the same way would join up with the new one.
+
+For a rushing stream the burrow gets its second [tier](tiers.md), which lets as much through.
 
 ## Machines
 
@@ -134,15 +148,18 @@ The second page of your stores window: press I, then **Ledger**. It counts for t
 |---|---|
 | **Made** | Crafted, dug, pumped, and what harvesters and giants bring in from the fields. What you carry in by hand does not count |
 | **Used** | Taken by machines that craft, burnt as fuel, sold by sellers. Building, research and selling by hand do not count |
-| **Last minute**, **Last ten minutes** | A minute of each. Power shows the kW made and asked for right now |
+| **Last minute** | A minute of it. Power shows the kW made and asked for right now |
+| **10 min**, **1 h**, **10 h**, **All** | Choose how far back the second pair of columns and the line look: what was made and used a minute, on average. **All** is the whole garden. Power shows the mean kW |
 | **Stored** | What your stores hold |
-| The line | The last ten minutes, the newest at the right. Made is a whole line, used a broken one |
+| The line | The span you chose, the newest at the right. Made is a whole line, used a broken one |
 
 For talents, **Made** is what you earn and **Used** what you spend.
 
-- **A red point** marks a row that uses more than it makes. Those rows stand first.
+- **A red point** marks a row that used more than it made in the last ten minutes, whatever span you look at. Those rows stand first.
 - **Open a row** to see which machines make it, how many stand still and why. **Show** closes the window and marks the nearest of them, until you are there or a minute has passed.
-- The count begins anew when a world is opened. What the Behemoth builds on its back is not in it.
+- The count is saved with the world. Only **Last minute** begins anew when you open it. A new garden starts with an empty ledger.
+- In a world from an older version, **All** begins when you first open it with this one.
+- What the Behemoth builds on its back is not in it.
 
 ## Marks
 
@@ -191,8 +208,9 @@ There are no cables. All sources feed all machines. At the top right you read ho
 | Great sunflower | 45 | Full from about 8:30 to 15:30, nothing at night, 30 % in a storm. About 18 on average over a day |
 | Burning bush | 160 | 12 manna fuel a minute |
 | Pillar of fire | 900 | 6 pots of manna a minute |
+| Brazen rod | 1200 | In the [clouds](clouds.md), for 30 seconds after a bolt |
 
-The last two burn less when less power is asked for, down to 15 % of their fuel. Each holds 20 pieces of it.
+Bushes and pillars burn less when less power is asked for, down to 15 % of their fuel. Each holds 20 pieces of it.
 
 ## What makes machines faster
 

@@ -16,7 +16,10 @@ var top: UI.Plate; var tr: UI.Plate; var vit: UI.Plate; var hp_box: HBoxContaine
 var owed: HBoxContainer; var _owed := 0   ## the goods the next rank asks for, under the rank, and what they say
 var toasts := UI.v(6); var prompt: UI.Plate; var prompt_l: Label; var prompt_k: Label; var prompt_b := UI.Keys.make("{use}", 15); var prompt_s := UI.Keys.make("", 15); var prompt_g: UI.Gauge; var prompt_c := UI.h(0); var readout: Readout; var _costs := ""; var hint: UI.Keys; var hint_box: UI.Plate; var _sit := ""; var _sit_t := 0.0; var _faded := 1.0; var overlay := Control.new(); var chat: LineEdit; var banner: UI.Plate; var ban_t: Label; var ban_s: Label; var perf: Label; var cat := 0; var shown_credits := 0.0; var shown_ext := -1.0; var market_tab := 0; var stores_tab := 0; var ach_q: Array = []; var ach_busy := false; var land: ImageTexture; var dead_l: Label; var dead_box: UI.Plate; var silent: UI.Plate; var set_tab := 0
 
+## What is only made anew when its numbers change is made anew for other colours too.
+func _hues() -> void: _pin_key = []
 func _ready() -> void:
+	Settings.hues.connect(_hues)
 	layer = 5; root.theme = UI.theme(); for c: Control in [root, overlay, main]: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root); overlay.draw.connect(_draw_overlay); root.add_child(overlay); root.add_child(main)
 	var im := Image.create_from_data(1025, 1025, false, Image.FORMAT_RF, w.terrain.nat.patch(0, 0, 1025).to_byte_array()); im.convert(Image.FORMAT_RH); im.generate_mipmaps(); land = ImageTexture.create_from_image(im)
@@ -28,6 +31,8 @@ func _ready() -> void:
 	# what to do next, on the left wall
 	obj_card = UI.Plate.new(Vector4(24, 8, 14, 9), {cut = Vector4(0, 12, 12, 0), bar = UI.SPICE, bar_w = 9.0}); _pin(obj_card, 0, 0, Vector2(-8, 14), Vector2.ZERO); var ov := UI.v(4); obj_card.add_child(ov); obj_text = UI.wrap(UI.label("", 15, UI.BONE, "body", 500), 214); ov.add_child(obj_text); obj_why = UI.wrap(UI.label("", 13, UI.DIM), 214); ov.add_child(obj_why); ov.add_child(obj_bar)
 	pin_card = UI.Plate.new(Vector4(24, 7, 14, 8), {cut = Vector4(0, 12, 12, 0), bar = UI.COPPER, bar_w = 9.0}); _pin(pin_card, 0, 0, Vector2(-8, 100), Vector2.ZERO); pin_card.visible = false; _pin_v = UI.v(3); pin_card.add_child(_pin_v)
+	deal_card = UI.Plate.new(Vector4(24, 7, 14, 8), {cut = Vector4(0, 12, 12, 0), bar = UI.AMBER, bar_w = 9.0}); _pin(deal_card, 0, 0, Vector2(-8, 180), Vector2.ZERO); deal_card.visible = false; _deal_v = UI.v(3); deal_card.add_child(_deal_v)
+	for c: Control in [obj_card, pin_card]: c.item_rect_changed.connect(_deal_below); c.visibility_changed.connect(_deal_below)
 	# the compass in the corner with the serpent on its rim, under it money and the hour, and power only when it matters
 	var col := UI.v(6); right = col; _pin(col, 1, 0, Vector2(-W_ - 12.0, 10), Vector2(W_, 0), root); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	radar = Control.new(); radar.custom_minimum_size = RC * 2.0; radar.size_flags_horizontal = Control.SIZE_SHRINK_END; radar.mouse_filter = Control.MOUSE_FILTER_IGNORE; radar.draw.connect(_draw_radar); col.add_child(radar); var across := (RR + RIM + 12.0) * 2.0; disc = _land(Vector2(across, across), false); disc.position = RC - disc.size * 0.5; disc.show_behind_parent = true; radar.add_child(disc)
@@ -53,13 +58,13 @@ func _ready() -> void:
 	silent = UI.tag(Vector4(18, 8, 18, 9), UI.BAD); silent.add_child(UI.label("The host does not answer", 16, UI.BONE, "body", 500)); _pin(silent, 0.5, 0.42, Vector2(0, -14), Vector2.ZERO, root); silent.grow_horizontal = Control.GROW_DIRECTION_BOTH; silent.grow_vertical = Control.GROW_DIRECTION_BEGIN; silent.z_index = 1; silent.visible = false   # over a window too. It hangs from where dead_box begins, upwards
 	chat = UI.edit("", "Say something", func(_t): pass, 420); _pin(chat, 0, 1, Vector2(24, -84), Vector2(420, 40), root); chat.visible = false; chat.text_submitted.connect(func(t): if t.strip_edges() != "": Net.send("chat", [t]); _chat(false)); perf = UI.label("", 14, UI.BONE, "body", 500); _shadow(perf); _pin(perf, 0, 0, Vector2(24, 170), Vector2(400, 60), root)
 	for c: Control in [top, obj_card, banner, dead_box]: c.item_rect_changed.connect(_clear); c.visibility_changed.connect(_clear)
-	for c: Control in [top, obj_card, pin_card, right, talk_box, breath, vit, hint_box, prompt, readout, banner, dead_box, silent, toasts]: c.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED   # what only shows something takes no click from the ground behind it
+	for c: Control in [top, obj_card, pin_card, deal_card, right, talk_box, breath, vit, hint_box, prompt, readout, banner, dead_box, silent, toasts]: c.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED   # what only shows something takes no click from the ground behind it
 	Pad.host = self; Pad.changed.connect(_device); Pad.mouse(Settings.temp or Con.shown()); _state(true)
 func _clear() -> void:
 	var y := top.size.y + 2.0 if top.visible and top.position.x < obj_card.size.x + 6.0 else 14.0; if obj_card.position.y != y: obj_card.position.y = y   # no room beside the lintel: the goal hangs under it
 	obj_card.modulate.a = 0.0 if crowded or y > 14.0 and (banner.visible or dead_box.visible) else 1.0   # and makes way for news
 var crowded := false: set = _crowd   ## something tall on the left needs its place, too
-func _crowd(on: bool) -> void: if on != crowded: crowded = on; _clear(); pin_card.modulate.a = obj_card.modulate.a
+func _crowd(on: bool) -> void: if on != crowded: crowded = on; _clear(); pin_card.modulate.a = obj_card.modulate.a; deal_card.modulate.a = obj_card.modulate.a
 ## F1, or View held on a controller: everything at once.
 func whole() -> bool: return Settings.v.hud == 1 or Pad.held("more")
 ## The land as a carving, see shaders/disc.gdshader.
@@ -96,9 +101,9 @@ func _state(first := false) -> void:
 	var s := w.st; var offering: Feature = w.features.get("offering"); var dug: bool = offering != null and s.ext >= Data.climb(s.level, s.ext, s.reserve)[1] and offering.waits()   # the manna is there, goods are not
 	_dug = dug; rank.text = "%s   ·   next when the offering is given" % Data.title(s.level, s.ext, s.reserve) if dug else "%s   ·   next in %s" % [Data.title(s.level, s.ext, s.reserve), Data.fmt(maxf(1.0, ceilf(Data.climb(s.level, s.ext, s.reserve)[1] - s.ext)))]
 	if first: shown_credits = s.credits; shown_ext = s.ext
-	_pin_now()
+	_pin_now(); _deal_now()
 	var cl := Data.climb(s.level, s.ext, s.reserve); bar.value = offering.share() if dug else clampf((s.ext - cl[0]) / (cl[1] - cl[0]), 0, 1); bar.color = UI.COPPER if dug else UI.SPICE; var me := w.my_stat(); r_hp.value = me[2] / 100.0; hp_l.text = str(int(ceil(me[2]))); r_sh.value = me[5] / 60.0; r_pack.value = w.pack_load() / float(w.pack_max()); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[2] / 60.0, 0, 1))
-	pw_l.text = "%d / %d kW" % [s.draw, s.gen]; pw_l.add_theme_color_override("font_color", UI.BONE if s.sat >= 1.0 else UI.BAD); sign_l.text = "Serpent %d %%" % maxf(s.threat, 0.0); sign_l.add_theme_color_override("font_color", UI.BAD if s.threat >= 75.0 else UI.BONE); var ck := int(s.clock * 24.0 * 60.0); clock.text = "Storm %s" % UI.clock(s.omen) if s.get("omen", 0) > 0 and s.storm <= 0.3 else ("Storm   " if s.storm > 0.3 else "") + "%02d:%02d" % [ck / 60, ck % 60]
+	pw_l.text = Hues.lack("%d / %d kW" % [s.draw, s.gen], s.sat < 1.0); pw_l.add_theme_color_override("font_color", UI.BONE if s.sat >= 1.0 else UI.BAD); sign_l.text = "Serpent %d %%" % maxf(s.threat, 0.0); sign_l.add_theme_color_override("font_color", UI.BAD if s.threat >= 75.0 else UI.BONE); var ck := int(s.clock * 24.0 * 60.0); clock.text = "Storm %s" % UI.clock(s.omen) if s.get("omen", 0) > 0 and s.storm <= 0.3 else ("Storm   " if s.storm > 0.3 else "") + "%02d:%02d" % [ck / 60, ck % 60]
 	_card_now()
 	if cur:
 		for c in cur.live: c.call()
@@ -238,13 +243,13 @@ const RR := 62.0; const RIM := 10.0; const RC := Vector2(RR + RIM, RR + RIM)   #
 func _draw_radar() -> void:
 	var R := RR; var c := RC; var p := w.player.p2(); var yaw := w.player.yaw if Settings.v.compass_turn else 0.0; var m: ShaderMaterial = disc.material; var sh := _sheet(m); var reach := RADAR if sh.size.x > 2000.0 else RADAR * 0.4; var k := R / reach; m.set_shader_parameter("at", (p - sh.position) / sh.size.x); m.set_shader_parameter("span", reach * 2.0 / sh.size.x); m.set_shader_parameter("yaw", yaw)
 	var P := func(q: Vector2) -> Vector2: return (q - p).rotated(yaw) * k
-	var pip := func(q: Vector2, r: float, col: Color) -> void: var v: Vector2 = P.call(q); if v.length() < R - 3.0: radar.draw_circle(c + v, r + 1.3, Color(UI.INK, 0.75)); radar.draw_circle(c + v, r, col, true, -1, true)
+	var pip := func(q: Vector2, r: float, col: Color, shape := 0) -> void: var v: Vector2 = P.call(q); if v.length() < R - 3.0: Hues.pip(radar, c + v, r, col, shape, 1.3)
 	for i in Data.ERGS.size(): var v: Vector2 = P.call(Data.erg_center(i)); var r: float = Data.ERGS[i].r * k; if v.length() < R + r: _ring(c, v, r, R, Color(UI.SPICE, 0.9 if w.claims[i] else 0.4))
 	if w.st.techs.has("thumpers"): for q in w.terrain.deeps: var v: Vector2 = P.call(q); var r := Data.DEEP_R * k; if v.length() < R + r: _ring(c, v, r, R, UI.WATER)
 	for o in w.terrain.ores: if _known(o.pos): pip.call(o.pos, 3.0, Color(Data.ITEMS[o.item].color).lightened(0.25))
 	var home: Factory.B = w.fac.home(); if home: pip.call(home.center(), 5.0, UI.BONE)
 	var lurks: Feature = w.feature("wrath")
-	for e in w.ents.view.values(): if e.sub != "young" and not lurks.hides(e): pip.call(e.pos, 4.5 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD))
+	for e in w.ents.view.values(): if e.sub != "young" and not lurks.hides(e): pip.call(e.pos, 4.5 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD), _shape(e.kind))
 	for id in seen(): if id != w.my_id: var q: Vector3 = w.ents.people[id].pos; pip.call(_level(Vector2(q.x, q.z)), 3.0, UI.EYES)
 	var on_disc := func(q: Vector2) -> Vector2: var v: Vector2 = P.call(q); return c + v if v.length() < R - 3.0 else Vector2.INF
 	for f: Feature in w.features.values(): f.map(radar, on_disc)
@@ -300,7 +305,7 @@ func _hint() -> void:
 		t = "     ".join(k.map(func(q): return q[1]))
 	if t != "" and (p.build != "" or p.removing or f != null and f.id == "trowel"): t = w.feature("undo").hinted(t)
 	if f == null and p.hands() and not w.playing() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: tips.append(tip); t += ("     " if t else "") + tip
-	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("" if p.idle() else "     {dye} dye     {tablets} tablets     {trowel} trowel") + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
+	if Pad.held("more"): t = "{up} research     {right} market     {down} stores" + ("" if p.idle() else "     {gesture} gestures") + ("" if p.idle() else "     {dye} dye     {tablets} tablets     {trowel} trowel") + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
 	var more: bool = Pad.held("more"); hint.only = _keys_seen(t, sit, k, tips) if not (whole() or p.dead or more) else null
 	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = hint.shows() != "" and not (Pad.on and Pad.root())
 ## What of the keys is to be seen. A row for a situation shows for `SHOW` seconds when its keys change, then only what follows in a
@@ -504,7 +509,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		_: if Pad.EXTRA.has(deed) and Pad.EXTRA[deed][2]: command(deed)
 	if e is InputEventKey: match e.physical_keycode:
 		KEY_ESCAPE:
-			if lift(): return
+			if lift() or w.feature("tasks").unpick(): return
 			if win: close()
 			elif w.player.build != "" or w.player.removing or w.feature("trowel").out: w.player.set_build("")
 			else: open("pause")
@@ -556,7 +561,7 @@ func lift() -> bool:
 const UP := {settings = "pause", journal = "pause", crew = "pause", invite = "crew", rules = "crew"}   ## where "back" leads from there
 func pad_back() -> void:
 	if is_instance_valid(last): _stay()
-	elif lift(): return
+	elif lift() or w.feature("tasks").unpick(): return
 	elif win == null: lead(null)
 	elif UP.has(tab): open(UP[tab])
 	else: close()
@@ -633,7 +638,7 @@ func _key() -> String:
 	var s := w.st; var t: int = s.techs.size()
 	match tab:
 		"build": return "%d%s%s" % [t, pick(), s.gifts.keys()]
-		"research": return "%d,%d%s%s%s" % [t, s.level, pick(), s.psalms, w.mod("research")]
+		"research": return "%d,%d%s%s%s" % [t, s.level, pick(), s.psalms, w.mod("research") * w.gift("learn")]
 		"map": return "%s%d%s" % [s.claims, s.level, _where_now()]
 		"stores": return w.feature(STORES[stores_tab]).key() if stores_tab else "%d" % s.cap
 		"garage", "airfield", "nest": return _fleet_key()
@@ -667,7 +672,7 @@ func _rebuild(anim := false) -> void:
 		"machine": sz = Vector2(652, w.feature("flow").high(machine) if machine else 504.0); _machine(c)
 		"pause": sz = Vector2(560, _pause(c))
 		"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); e.glass = Likeness.new(); e.glass.in_ = w; root.add_child(e.glass); e.glass.fill(c, e.win, close); w.player.glass = e.glass
-		"crew": e.win.set_meta("back", "back"); sz = Vector2(720 if _owner() else 600, 170 + 52 * (w.st.players.size() - 1)); _crew(c)
+		"crew": e.win.set_meta("back", "back"); sz = Vector2(720 if _owner() else 600, (226 if Online.world else 170) + 52 * (w.st.players.size() - 1)); _crew(c)
 		"journal": e.win.set_meta("back", "back"); sz = Vector2(560, _journal(c))
 		"invite": e.win.set_meta("back", "back"); sz = Vector2(632, _invite(c))
 		"settings": e.win.set_meta("back", "done"); sz = Vector2(996, 684); settings_page(c, self, func(): open("pause"))
@@ -746,13 +751,13 @@ func take(k: String) -> void:
 	w.player.set_build(k); w.feature("copy").chose()
 
 ## Runs twice a second for every card, so it does nothing until what you can afford changes.
-func _changed(c: Control, now: Array) -> bool: var h := hash(now); var y: bool = c.get_meta("had", 0) != h; c.set_meta("had", h); return y
+func _changed(c: Control, now: Array) -> bool: var h := hash([now, Hues.signs]); var y: bool = c.get_meta("had", 0) != h; c.set_meta("had", h); return y
 func _price(co: Control, type: String) -> void: _fill_cost(co, w.feature("trowel").build_cost(type))
 func _fill_cost(co: Control, cost: Dictionary) -> void:
 	if not _changed(co, [cost] + cost.keys().map(func(i): return w.have(i) >= cost[i])): return
 	for q in co.get_children(): q.queue_free()
 	if cost.is_empty(): co.add_child(UI.label("Free", 13, UI.GOOD))
-	for i in cost: co.add_child(UI.Chip.make(i, 14)); co.add_child(UI.label(str(cost[i]), 13, UI.BONE if w.have(i) >= cost[i] else UI.BAD))
+	for i in cost: co.add_child(UI.Chip.make(i, 14)); co.add_child(UI.label(Hues.lack(str(cost[i]), w.have(i) < cost[i]), 13, UI.BONE if w.have(i) >= cost[i] else UI.BAD))
 func _fill_tech(holder: Control, b: Button, it: Dictionary, co: float) -> void:
 	if not _changed(holder, it.keys().map(func(i): return w.have(i) >= it[i]) + [w.st.credits >= co]): return
 	for z in holder.get_children(): z.queue_free()
@@ -770,7 +775,7 @@ func _research(c: Control) -> void:
 			if d.desc != "": q.add_child(UI.wrap(UI.label(d.desc, 13, UI.DIM), 276))
 			q.add_child(UI.gap())
 			if not done:
-				var it := w.tech_items(k); var co := w.tech_cost(k); var row := UI.h(8); q.add_child(row); var holder := UI.h(0); row.add_child(holder); row.add_child(UI.gap()); var b := UI.button("Learn", _learn.bind(k, it, co), true, 13); if open_: row.add_child(b)
+				var it := w.tech_items(k); var co := w.learn_cost(k); var row := UI.h(8); q.add_child(row); var holder := UI.h(0); row.add_child(holder); row.add_child(UI.gap()); var b := UI.button("Learn", _learn.bind(k, it, co), true, 13); if open_: row.add_child(b)
 				for f in [_fill_tech.bind(holder, b, it, co), _learner.bind(b, it, co, k)]: f.call(); live.append(f)
 			g.add_child(p)
 		if n == 0: return
@@ -797,11 +802,12 @@ func _market(c: Control) -> void:
 	match market_tab:
 		0:
 			var ys: Feature = w.feature("years"); v.add_child(ys.card(live)); _rows(ys.first(Data.ITEMS.keys()), func(k):
-				var p := UI.card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); r.add_child(n); var mk := UI.label("", 13); mk.custom_minimum_size.x = 48; r.add_child(mk); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 82; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 86; r.add_child(pr); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(90, 12), UI.GOOD); r.add_child(g); r.add_child(UI.gap())
-				for q in [1, 50, 500]: r.add_child(UI.button(str(q), func(): w.guess.act("sell", [k, q]), false, 13))
-				var e := UI.typed(w.st.get("hoard", {}).get(k, 0), Data.HOARD_MOST, _hoard.bind(k)); e.tooltip_text = "\"All\" leaves this many"; var all := UI.button("All", func(): e.release_focus(); w.guess.act("sell", [k, 999999, true]), false, 13); r.add_child(all); r.add_child(UI.label("Keep", 13, UI.DIM)); r.add_child(e)
-				var also := UI.h(3); also.custom_minimum_size.x = 56; also.tooltip_text = "Also kept, for your goals"; also.add_child(UI.mark("goal", 14, UI.AMBER)); var more := UI.label("", 13, UI.AMBER); also.add_child(more); r.add_child(also)
-				live.append(func(): UI.retype(e, w.st.get("hoard", {}).get(k, 0)); var aim := w.for_goals(k); more.text = "+" + UI.short(aim); also.modulate.a = float(aim > 0); all.disabled = w.st.storage.get(k, 0) <= w.kept_back(k)); live.back().call()
+				var p := UI.card(10); var r := UI.h(8); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); r.add_child(n); var mk := UI.label("", 13); mk.custom_minimum_size.x = 46; r.add_child(mk); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 60; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 76; r.add_child(pr); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(90, 12), UI.GOOD); r.add_child(g); r.add_child(UI.gap())
+				var sells: Array = [1, 50, 500].map(func(q): return UI.priced(UI.button(str(q), func(): w.guess.act("sell", [k, q]), false, 13), 64)); for b: Button in sells: r.add_child(b)
+				var e := UI.typed(w.st.get("hoard", {}).get(k, 0), Data.HOARD_MOST, _hoard.bind(k)); e.tooltip_text = "\"All\" leaves this many"; var all := UI.priced(UI.button("All", func(): e.release_focus(); w.guess.act("sell", [k, 999999, true]), false, 13), 64); r.add_child(all); r.add_child(UI.label("Keep", 13, UI.DIM)); r.add_child(e)
+				var also := UI.h(3); also.custom_minimum_size.x = 50; also.tooltip_text = "Also kept, for your goals"; also.add_child(UI.mark("goal", 14, UI.AMBER)); var more := UI.label("", 13, UI.AMBER); also.add_child(more); r.add_child(also)
+				live.append(func(): UI.retype(e, w.st.get("hoard", {}).get(k, 0)); var aim := w.for_goals(k); more.text = "+" + UI.short(aim); also.modulate.a = float(aim > 0)); live.back().call()
+				var back := UI.label("", 13, UI.DIM); back.position.y = 12; g.add_child(back); live.append(func(): _sums(k, sells + [all], back)); live.back().call()
 				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); mk.text = ys.mark(k); mk.visible = mk.text != ""; mk.add_theme_color_override("font_color", ys.tone()); n.custom_minimum_size.x = 110.0 if mk.visible else 170.0; var now: float = w.st.price.get(k, w.value(k) * w.season(k)); pr.text = "◎ %.2f" % now; var full := now / w.value(k); g.value = minf(1.0, full); g.custom_minimum_size.x = 90.0 * clampf(full, 1.0, Data.CARAVAN.high); g.color = UI.GOOD.lerp(UI.BAD, clampf(1.0 - full, 0.0, 1.0)); p.visible = have > 0 or w.st.price.has(k)
 				f.call(); live.append(f); v.add_child(p))
 		1:
@@ -809,21 +815,29 @@ func _market(c: Control) -> void:
 		2:
 			if s.contracts.is_empty(): v.add_child(UI.label("No offers. A house sends one every few minutes." if s.level >= 2 else "Houses send contracts once you are a %s." % Data.PROPHECIES[2].title, 15, UI.DIM))
 			for i in s.contracts.size():
-				var d: Dictionary = s.contracts[i]; var p := UI.card(14); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(d.item, 32)); var t := UI.v(2); r.add_child(t); t.add_child(UI.label("%s wants %d %s" % [Data.HOUSES[d.house].name, d.n, Data.ITEMS[d.item].name.to_lower()], 16)); var l := UI.label("", 14, UI.DIM); t.add_child(l); var b := UI.button("Deliver" if d.on else "Accept", func(): Net.send("deliver" if d.on else "accept", [i, d.item, d.house]), true); live.append(func(): if i < w.st.contracts.size(): var q: Dictionary = w.st.contracts[i]; var got: int = q.get("got", 0); l.text = "Pays ◎ %s     %s left     %syou have %d" % [Data.fmt(d.pay), UI.clock(q.left), "%d delivered     " % got if got else "", w.st.storage.get(d.item, 0)]; b.disabled = d.on and w.st.storage.get(d.item, 0) < 1); live.back().call(); r.add_child(UI.gap()); r.add_child(b); v.add_child(p)
+				var d: Dictionary = s.contracts[i]; var p := UI.card(14); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(d.item, 32)); var t := UI.v(2); r.add_child(t); t.add_child(UI.label("%s wants %d %s" % [Data.HOUSES[d.house].name, d.n, Data.ITEMS[d.item].name.to_lower()], 16)); var l := UI.label("", 14, UI.DIM); t.add_child(l); var b := UI.button("Deliver" if d.on else "Accept", func(): Net.send("deliver" if d.on else "accept", [i, d.item, d.house]), true); live.append(func(): if i < w.st.contracts.size(): var q: Dictionary = w.st.contracts[i]; var got: int = q.get("got", 0); l.text = "Pays ◎ %s     %s left     %syou have %d" % [Data.fmt(d.pay), UI.clock(q.left), "%d delivered     " % got if got else "", w.st.storage.get(d.item, 0)]; b.disabled = d.on and w.st.storage.get(d.item, 0) < 1); live.back().call(); r.add_child(UI.gap()); if d.on: r.add_child(_pin_button(d))
+				r.add_child(b); v.add_child(p)
 			for i in 4: v.add_child(_house(i))
 		3:
 			_rows(range(Data.ERGS.size()).filter(w.spice.bears), func(i): var d: Dictionary = Data.ERGS[i]; var p := UI.card(14); var r := UI.h(16); p.add_child(r); var rg := UI.Ring.new(46); rg.color = UI.SPICE; r.add_child(rg); live.append(func(): rg.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); rg.text = "%d" % (rg.value * 100)); live.back().call(); var t := UI.v(2); r.add_child(t); t.add_child(UI.label(d.name, 17, UI.BONE, "body", 600)); t.add_child(UI.label("%s manna, %d m out" % [UI.short(w.spice.nat.erg_total(i)), d.dist], 14, UI.DIM)); r.add_child(UI.gap()); var have: bool = s.claims[i]; var co := Data.charter_cost(i, w.crew); var b := UI.button("Yours" if have else (("◎ " + UI.short(co)) if s.level >= d.level else "Needs " + Data.PROPHECIES[d.level].title), func(): Net.send("charter", [i]), not have); b.disabled = have or s.level < d.level or s.credits < co; r.add_child(b); v.add_child(p); live.append(func(): b.disabled = w.st.claims[i] or w.st.level < d.level or w.st.credits < co))
 		4:
 			v.add_child(UI.label("%d times what they sell for." % Data.BUY_MARKUP, 14, UI.DIM)); _rows(Data.BUYABLE, func(k): var p := UI.card(12); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); r.add_child(UI.label(Data.ITEMS[k].name, 16)); r.add_child(UI.gap()); v.add_child(p); r.add_child(UI.label("◎ %.1f each" % (Data.ITEMS[k].value * Data.BUY_MARKUP), 14, UI.DIM)); for n in [10, 50, 200]: r.add_child(UI.button("+%d" % n, func(): w.guess.act("buy", [k, n]), false, 13)))
 
+## Under each sell button what it would bring, under the price bar how long until the price is back. Written anew only when something it hangs on has changed.
+func _sums(k: String, sells: Array, back: Label) -> void:
+	var have: int = w.st.storage.get(k, 0); var key := [have, w.kept_back(k), w.price(k), w.depth(k)]; if back.get_meta("key", []) == key: return
+	back.set_meta("key", key); var counts := [mini(1, have), mini(50, have), mini(500, have), maxi(0, have - key[1])]
+	for i in 4:
+		var b: Button = sells[i]; var n: int = counts[i]; var got := w.sale(k, n); b.disabled = n <= 0; b.get_meta("sum").text = "" if n <= 0 else "◎ " + ("%.1f" % got if got < 100.0 else UI.short(got))
+	var t := w.price_back(k); back.text = "back in %d min" % ceili(t / 60.0) if t > 0.0 else ""
 ## How one house thinks of you, what changed that last, and what a gift to it costs now. Neutral is in the middle of the bar.
-const BOND := {sworn = UI.BAD, hostile = UI.BAD, neutral = UI.AMBER, friend = UI.GOOD, ally = UI.GOOD}
+static func bond_tone(k: String) -> Color: return {sworn = UI.BAD, hostile = UI.BAD, neutral = UI.AMBER, friend = UI.GOOD, ally = UI.GOOD}[k]
 func _house(i: int) -> Control:
 	var p := UI.card(12); var r := UI.h(18); p.add_child(r); var f: Feature = w.feature("wrath"); var a := UI.v(1); a.custom_minimum_size.x = 170; r.add_child(a); a.add_child(UI.label(Data.HOUSES[i].name, 15)); a.add_child(UI.label("Rival: " + Data.HOUSES[Wrath.rival(i)].name.trim_prefix("House of "), 13, UI.DIM))
 	var b := UI.v(5); b.custom_minimum_size.x = 340; b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(340, 12), UI.AMBER); b.add_child(g); var t := UI.h(8); b.add_child(t); var k := UI.label("", 14, UI.BONE, "body", 600); t.add_child(k); t.add_child(UI.gap()); var y := UI.label("", 13, UI.DIM); t.add_child(y)
 	r.add_child(UI.gap()); var u := UI.label("", 14, UI.GOOD); r.add_child(u); var o := UI.button("", func(): Net.send("gift", [i]), false, 13); r.add_child(o)
 	live.append(func():
-		var x: float = w.st.rep[i]; var n := Wrath.bond(x); var q: Array = f.why[i] if f.why else []; var c: float = f.gift_price(i); g.value = (x + 100.0) / 200.0; g.color = BOND[n]; k.text = Data.BONDS.names[n]
+		var x: float = w.st.rep[i]; var n := Wrath.bond(x); var q: Array = f.why[i] if f.why else []; var c: float = f.gift_price(i); g.value = (x + 100.0) / 200.0; g.color = bond_tone(n); k.text = Data.BONDS.names[n]
 		y.text = "%s  %+d" % [Wrath.WHY[q[0]], q[1]] if q else ""; u.text = "Truce " + UI.clock(f.truce[i]) if f.truce and f.truce[i] > 0 else ""; o.text = "Send gift  ◎ " + UI.short(c); o.disabled = w.st.credits < c or x >= 100.0)
 	live.back().call(); return p
 const STORES := ["", "ledger", "alerts", "idle"]   ## whose page each tab is, the first is made here
@@ -901,7 +915,9 @@ func _rule(on: Variant, k: String) -> void: Net.send("rule", [k, on]); w.st.rule
 func _crew(c: Control) -> void:
 	_head(c, "Crew"); var more := [["Invite friends", open.bind("invite")]]; if _foot(): more.append(["Your likeness", open.bind("likeness")])
 	if w.chief() and Data.RULES: more.append(["World rules", open.bind("rules")])
-	c.add_child(_buttons(more, 15)); var l: Array = w.st.players.filter(func(p): return p[0] != w.my_id); var ids := l.map(func(p): return p[0])
+	if Online.world: more.append(["Download this world", _download])
+	for i in range(0, more.size(), 2 if Online.world else 3): c.add_child(_buttons(more.slice(i, i + (2 if Online.world else 3)), 15))
+	var l: Array = w.st.players.filter(func(p): return p[0] != w.my_id); var ids := l.map(func(p): return p[0])
 	for p in l:
 		var id: int = p[0]; var r := UI.h(14); r.custom_minimum_size.y = 40; r.add_child(UI.label(p[1], 16)); var z := UI.label("Voice off", 14, UI.DIM); r.add_child(z); r.add_child(UI.gap()); var b := UI.button("", func(): Voice.mute(id, not Voice.muted.has(id)); _live()); b.custom_minimum_size.x = 110; r.add_child(b); c.add_child(r)
 		if _owner():
@@ -910,6 +926,9 @@ func _crew(c: Control) -> void:
 		live.append(func(): z.visible = not id in Voice.ears; b.text = "Unmute" if Voice.muted.has(id) else "Mute")
 	var known := ids.map(Online.who)   # whose account it is may come a moment later
 	live.append(func(): var now: Array = w.st.players.filter(func(p): return p[0] != w.my_id).map(func(p): return p[0]); if now != ids or now.map(Online.who) != known: _rebuild.call_deferred())
+## The world as a file of one's own. Everybody who plays in it may have that, see `Online.download`.
+func _download() -> void: UI.files(root, FileDialog.FILE_MODE_SAVE_FILE, Saves.key(Online.world.get("name", "")), func(p): _download_to(p[0]))
+func _download_to(p: String) -> void: var a: Dictionary = await Online.download(Online.world.get("id", ""), p); if is_inside_tree(): toast(a.get("error", "World downloaded"), "bad" if a.has("error") else "good")
 func _live() -> void: if cur: for f in cur.live: f.call()
 
 ## The world we are in lives on the site and is ours.
@@ -960,15 +979,21 @@ func _map(c: Control) -> void:
 	var r := UI.h(20); c.add_child(r); var m := Control.new(); m.custom_minimum_size = Vector2(600, 600); m.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; m.clip_contents = true; r.add_child(m); var ld := _land(Vector2(600, 600), true); ld.show_behind_parent = true; m.add_child(ld); m.draw.connect(_draw_map.bind(m)); m.gui_input.connect(_touch_map.bind(m)); live.append(m.queue_redraw); _map_buttons(m); var v := UI.v(8); r.add_child(v); var two := UI.h(28); v.add_child(two); var left := UI.v(8); if not deep: two.add_child(left)
 	two.add_child(w.feature("layers").column())
 	if not deep: for i in range(Data.ERGS.size()).filter(w.spice.bears): var q := UI.h(12); left.add_child(q); var g := UI.Ring.new(44); g.color = UI.SPICE if w.claims[i] else UI.DIM; q.add_child(g); live.append(func(): g.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); g.text = "%d" % ceilf(g.value * 100)); live.back().call(); var t := UI.v(0); q.add_child(t); t.add_child(UI.label(Data.ERGS[i].name, 15, UI.BONE if w.claims[i] else UI.DIM, "body", 500)); t.add_child(UI.label("Claimed" if w.claims[i] else "Charter ◎ %s, %s" % [UI.short(Data.charter_cost(i, w.crew)), Data.PROPHECIES[Data.ERGS[i].level].title], 13, UI.DIM))
-	v.add_child(UI.gap()); for q in [["Crew", UI.EYES], ["Harvester", UI.SPICE], ["Serpent or raider", UI.BAD], ["Deep grass", UI.WATER]].filter(func(q): return not deep or q[0] == "Crew"): var h := UI.h(8); var d := ColorRect.new(); d.color = q[1]; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(d); h.add_child(UI.label(q[0], 13, UI.DIM)); v.add_child(h)
+	v.add_child(UI.gap()); for q in [["Crew", UI.EYES], ["Harvester", UI.SPICE], ["Serpent or raider", UI.BAD], ["Deep grass", UI.WATER]].filter(func(q): return not deep or q[0] == "Crew"): var h := UI.h(8); var d: Control = _legend(q[0], q[1]); h.add_child(d); h.add_child(UI.label(q[0], 13, UI.DIM)); v.add_child(h)
 	for f: Feature in [w.features[there]] if deep else w.features.values(): f.map_side(v)
+## What a mark on the maps is by its shape, while signs are on: crew round, harvesters square, watchmen three-cornered, the enemy a diamond.
+func _shape(kind: String) -> int: return Hues.SHAPES.square if kind in FRIENDS else Hues.SHAPES.triangle if kind == "guard" else Hues.SHAPES.diamond
+func _legend(what: String, col: Color) -> Control:
+	var shape: int = {"Harvester": Hues.SHAPES.square, "Serpent or raider": Hues.SHAPES.diamond, "Crew": Hues.SHAPES.round}.get(what, -1)
+	if not Hues.signs or shape < 0: var d := ColorRect.new(); d.color = col; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return d
+	return Hues.swatch(12.0, 12.0, func(c: Control) -> void: Hues.pip(c, c.size * 0.5, 4.5 if shape == 0 else 4.0, col, shape))
 func _draw_map(m: Control) -> void:
 	var lm: ShaderMaterial = (m.get_child(0) as ColorRect).material; _sheet(lm); lm.set_shader_parameter("at", (chart.at - chart.mid) / chart.land + Vector2(0.5, 0.5)); lm.set_shader_parameter("span", 1.0 / chart.zoom); lm.set_shader_parameter("yaw", chart.yaw); var k := chart.scale(); var P := chart.spot
 	for f: Feature in w.features.values(): f.on_map(m, P, k)
 	for i in range(Data.ERGS.size()).filter(w.spice.bears): var c: Vector2 = P.call(Data.erg_center(i)); var R: float = Data.ERGS[i].r * k; var f: float = w.st.left[i] / w.spice.nat.erg_total(i); m.draw_circle(c, R, Color(UI.SPICE, 0.08 + 0.26 * f), true, -1, true); m.draw_arc(c, R, 0, TAU, 64, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, R, 0, TAU, 64, UI.SPICE if w.claims[i] else UI.BONE, 1.4, true); _name(m, c, String(Data.ERGS[i].name), 13, UI.BONE)
 	for i in w.terrain.deeps.size(): var c: Vector2 = P.call(w.terrain.deeps[i]); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, UI.WATER, 1.4, true); _name(m, c, Data.DEEPS[i], 13, UI.EYES.darkened(0.42))
 	w.feature("layers").plot(m, P, k)
-	for e in w.ents.view.values(): if e.sub != "young" and not w.feature("wrath").hides(e) and (e.kind != "wreck" or e.pos.distance_to(w.player.p2()) < 260.0 or e.hopper): m.draw_circle(P.call(e.pos), 4.0 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD), true, -1, true)
+	for e in w.ents.view.values(): if e.sub != "young" and not w.feature("wrath").hides(e) and (e.kind != "wreck" or e.pos.distance_to(w.player.p2()) < 260.0 or e.hopper): Hues.pip(m, P.call(e.pos), 4.0 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD), _shape(e.kind))
 	for f: Feature in w.features.values(): f.map(m, P)
 	for id in seen(): var a: Dictionary = w.ents.people[id]; var q: Vector2 = P.call(_level(Vector2(a.pos.x, a.pos.z))); var f := Vector2(-sin(a.yaw), -cos(a.yaw)).rotated(chart.yaw); var l := PackedVector2Array([q + f * 9.0, q - f * 6.0 + f.orthogonal() * 6.0, q - f * 2.5, q - f * 6.0 - f.orthogonal() * 6.0, q + f * 9.0]); m.draw_colored_polygon(l.slice(0, 4), UI.BONE if id == w.my_id else UI.EYES); m.draw_polyline(l, UI.INK, 1.4, true)
 
@@ -993,6 +1018,7 @@ func _spot_at(px: Vector2) -> Array:
 	for f: Feature in w.features.values(): for q: Array in f.spots(): var d := px.distance_to(chart.spot(q[0]) + (q[3] if q.size() > 3 else Vector2.ZERO)); if d < least: least = d; best = q
 	return best
 func _press_map(px: Vector2) -> void:
+	if w.feature("tasks").choosing(): w.feature("tasks").touched(chart.place(px)); return   # the place of a task, whatever lies there
 	var best := _spot_at(px); if best: best[2].call(); return
 	if _where_now() == "": for f: Feature in w.features.values(): if f.touched(chart.place(px)): return   # pins are for the garden
 ## In its corner: which way is north, closer, farther, you.
@@ -1160,16 +1186,57 @@ var pin_card: UI.Plate; var _pin_v: Control; var _pin_key := []
 func _pin_below() -> void: pin_card.position.y = obj_card.position.y + obj_card.size.y + 8.0 if obj_card.visible else 14.0
 ## A large interface on a small screen has no room for it below the guide: there it is read in the research window.
 func _pin_now() -> void:
-	var l: Array = w.st.get("goals", []).filter(func(g): return g[0] != "tech" or not w.st.techs.has(g[1])); pin_card.visible = l.size() > 0 and (root.size.y > 600.0 or not obj_card.visible); if l.is_empty(): _pin_key = []; return
+	var l: Array = w.st.get("goals", []).filter(func(g): return g[0] != "tech" or not w.st.techs.has(g[1])); var f: Feature = w.features.get("tasks"); var todo: Array = f.mine() if f else []; pin_card.visible = (l.size() > 0 or todo.size() > 0) and (root.size.y > 600.0 or not obj_card.visible); if l.is_empty() and todo.is_empty(): _pin_key = []; return
 	pin_card.modulate.a = obj_card.modulate.a; _pin_below()
+	if l.is_empty():
+		if _pin_key != [todo]: _pin_key = [todo]; _pin_clear(); _pin_tasks(todo)
+		return
 	var kind: String = l[0][0]; var k: String = l[0][1]; var it := w.goal_items(l[0]); var co := w.goal_price(l[0]); var why := _goal_waits(kind, k); var ready_: bool = why == "" and w.cant_afford(it) == "" and w.st.credits >= co; var at: String = "study" if kind == "tech" else Data.SOLD_AT.get(k, "")
-	var key := [root.size.y > 700.0, l, why, ready_, co, w.st.credits >= co, at != "" and w.fac.station(at, w.player.p2()) != null] + it.keys().map(func(i): return mini(w.have(i), it[i])); if key == _pin_key: return
-	_pin_key = key; var v := _pin_v; for z in v.get_children(): v.remove_child(z); z.queue_free()
+	var key := [root.size.y > 700.0, l, todo, why, ready_, co, w.st.credits >= co, at != "" and w.fac.station(at, w.player.p2()) != null] + it.keys().map(func(i): return mini(w.have(i), it[i])); if key == _pin_key: return
+	_pin_key = key; var v := _pin_v; _pin_clear()
 	var h := UI.h(8); v.add_child(h); h.add_child(UI.label(Data.goal_name(kind, k), 14, UI.BONE, "body", 600)); h.add_child(UI.gap()); if w.st.players.size() > 1: h.add_child(UI.label(l[0][2], 13, UI.DIM))
 	if ready_: v.add_child(UI.wrap(UI.label("Ready to build" if at == "" else "Ready. %s %s" % ["Go to the" if key[6] else "Build %s" % ("an" if Data.BUILDINGS[at].name[0] in "AEIOU" else "a"), Data.BUILDINGS[at].name.to_lower()], 13, UI.GOOD), 214))
 	elif why != "": v.add_child(UI.wrap(UI.label(why, 13, UI.DIM), 214))
 	else:
-		var g := HFlowContainer.new(); g.add_theme_constant_override("h_separation", 6); g.custom_minimum_size.x = 214; v.add_child(g); if co > 0.0: g.add_child(UI.label("◎ " + UI.short(co), 13, UI.BONE if w.st.credits >= co else UI.BAD))
-		for i in it: var n: int = mini(w.have(i), it[i]); var pair := UI.h(3); g.add_child(pair); pair.add_child(UI.Chip.make(i, 14)); pair.add_child(UI.label("%s / %s" % [UI.short(n), UI.short(it[i])], 13, UI.BONE if n >= it[i] else UI.BAD))
+		var g := HFlowContainer.new(); g.add_theme_constant_override("h_separation", 6); g.custom_minimum_size.x = 214; v.add_child(g); if co > 0.0: g.add_child(UI.label(Hues.lack("◎ " + UI.short(co), w.st.credits < co), 13, UI.BONE if w.st.credits >= co else UI.BAD))
+		for i in it: var n: int = mini(w.have(i), it[i]); var pair := UI.h(3); g.add_child(pair); pair.add_child(UI.Chip.make(i, 14)); pair.add_child(UI.label(Hues.lack("%s / %s" % [UI.short(n), UI.short(it[i])], n < it[i]), 13, UI.BONE if n >= it[i] else UI.BAD))
 	if l.size() > 1 and root.size.y > 700.0: v.add_child(UI.wrap(UI.label("Then " + ", ".join(l.slice(1, 4).map(func(g): return Data.goal_name(g[0], g[1]))) + (" and %d more" % (l.size() - 4) if l.size() > 4 else ""), 13, UI.DIM), 214))
+	_pin_tasks(todo)
+func _pin_clear() -> void: for z in _pin_v.get_children(): _pin_v.remove_child(z); z.queue_free()
+## Under the goals: what you have taken on, a line each.
+func _pin_tasks(l: Array) -> void:
+	for t: String in l:
+		var h := UI.h(7); _pin_v.add_child(h); h.add_child(UI.mark("task", 12.0, UI.BONE)); var n := UI.label(t, 13); n.custom_minimum_size.x = 195; n.clip_text = true; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; h.add_child(n)
 	pin_card.reset_size()
+## The contracts the crew has accepted, under the goals: what is missing and the time left. Everybody sees them, unless you unpin one
+## for your own screen. A contract has no id: it is known by house, good and number, and forgotten when it is gone.
+var deal_card: UI.Plate; var _deal_v: VBoxContainer; var unpinned: Array = []; var _deals := []; var _deal_rows := []
+static func _deal(c: Dictionary) -> Array: return [c.house, c.item, c.n]
+func _pin_button(c: Dictionary) -> Button:
+	var id := _deal(c); var b := UI.button("Pin" if unpinned.has(id) else "Unpin", _unpin.bind(id)); b.custom_minimum_size.x = 76; live.append(func(): b.text = "Pin" if unpinned.has(id) else "Unpin"); return b
+func _unpin(id: Array) -> void:
+	if unpinned.has(id): unpinned.erase(id)
+	else: unpinned.append(id)
+	_deal_now(); _live()
+func _deal_below() -> void:
+	var y := 14.0; for c: Control in [obj_card, pin_card]: if c.visible: y = maxf(y, c.position.y + c.size.y + 8.0)
+	if deal_card.position.y != y: deal_card.position.y = y
+## Like the goals it makes way where there is no room below the guide.
+func _deal_now() -> void:
+	var all: Array = w.st.get("contracts", []); var there := all.map(_deal); unpinned = unpinned.filter(func(q): return there.has(q))
+	var l := all.filter(func(c): return c.on and not unpinned.has(_deal(c))).slice(0, 3)
+	deal_card.visible = l.size() > 0 and (root.size.y > 600.0 or not obj_card.visible)
+	var ids := l.map(_deal); if ids != _deals: _deals = ids; _deal_lines(l)
+	if not deal_card.visible: return
+	for i in l.size():
+		var c: Dictionary = l[i]; var q: Array = _deal_rows[i]; var want: int = c.n - c.get("got", 0); var have: int = mini(w.st.storage.get(c.item, 0), want); var full := have >= want
+		q[0].text = "%s / %s" % [UI.short(have), UI.short(want)]; q[0].add_theme_color_override("font_color", UI.GOOD if full else UI.BAD)
+		q[2].text = UI.clock(c.left); q[2].add_theme_color_override("font_color", UI.BAD if c.left <= Data.CONTRACT_WARN else UI.BONE)
+		q[1].visible = full; if full and q[3].get_combined_minimum_size().x > 214.0: q[1].visible = false   # only if there is room
+	deal_card.modulate.a = obj_card.modulate.a; deal_card.reset_size(); _deal_below()
+func _deal_lines(l: Array) -> void:
+	for z in _deal_v.get_children(): _deal_v.remove_child(z); z.queue_free()
+	_deal_rows = []
+	for c in l:
+		var r := UI.h(6); r.custom_minimum_size.x = 214; _deal_v.add_child(r); r.add_child(UI.Chip.make(c.item, 14)); var n := UI.label("", 13); r.add_child(n)
+		var ready_ := UI.label("Ready to deliver", 13, UI.GOOD); r.add_child(ready_); r.add_child(UI.gap()); var t := UI.label("", 13); r.add_child(t); _deal_rows.append([n, ready_, t, r])

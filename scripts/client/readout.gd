@@ -100,7 +100,7 @@ func _row(r: HBoxContainer, goods: Array, nums: Array, tail := "", bad: Array = 
 		if l[i] == null: continue
 		var n: Label = l[i]; var k: String = goods[i]
 		n.visible = nums[i] != ""
-		_say(n, nums[i], UI.BAD if i in bad else UI.BONE)
+		_say(n, Hues.lack(nums[i], i in bad), UI.BAD if i in bad else UI.BONE)
 	var t: Label = l.back(); t.visible = tail != ""; _say(t, tail)
 
 ## Under the prompt, whole on the screen. Where it would lie on what your body holds or fall off, above the crosshair or pointer.

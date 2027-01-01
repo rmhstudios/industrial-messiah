@@ -7,14 +7,17 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
-	["next", [
+	["--help", [
+		["Scrolls in jars", "From rank 2 a riddle stands in the journal, under Scrolls. It leads to a sealed jar, the jar to the next, and the last to a lost treasury."],
 		["A shelf of your own tablets", "Keep tablets on your computer, in folders, and lay them in any garden: Tablets, O, Your shelf. You can rename and redraw tablets, too."],
 		["Choose what the map shows", "Every kind of building has its colour. Streams, tracks, defences, names and idle machines each have a switch."],
+		["Download an online world", "Everybody who plays in it can have it as a file: Crew in the pause menu, or Manage under Worlds. Import under Continue opens it as a world of your own."],
 		["Fish", "Research Nets and lines at rank 2. Shoals show as dark shapes under the water: throw a net from close by, cast a line further out and pull when one bites. More fish live where the land lives, and a feast with fish lasts longer."],
 		["One list of orders for many chariots", "In the window of a chariot, Copy orders takes those of another, once with Copy, or for good with Share."],
 		["See how far it reaches", "Place or look at an eye, a great bow, a balm, a grove, a beehive or a potter's house: a ring shows its reach and lights up what it covers."],
 		["The wiki in the game", "F4 opens the page about what you look at, hold or have open. Search all pages, also without the internet. It is on the title screen too."],
 		["What stands still", "Idle, the last page of the stores: every machine and harvester that does nothing, by cause and the worst first. Show leads you there."],
+		["Wheel of gestures", "Hold 9, or View and D-pad left: wave, nod, bow, cheer, beckon or sit. Pilgrims who follow you copy you."],
 	]],
 	["0.6.2", [
 		["The temple of Solomon", "Research it at rank 9. Seven stages want goods by stream, chariot, pack or pilgrim, and each gives the crew a lasting gift. You choose the order of the gifts."],

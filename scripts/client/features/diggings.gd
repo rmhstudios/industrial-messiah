@@ -60,7 +60,7 @@ func _both(n: String, house: int) -> Node3D:
 			else: m.visibility_range_end = FAR
 			for i in m.mesh.get_surface_count():
 				var mat := m.mesh.surface_get_material(i); if Mats.kind(mat) != "house": continue
-				if not _dyed.has(house): _dyed[house] = mat.duplicate(); _dyed[house].set_shader_parameter("tint", (Data.HOUSES[house].color as Color).lightened(0.12))
+				if not _dyed.has(house): _dyed[house] = mat.duplicate(); Hues.dye(_dyed[house], house, 0.12)
 				m.set_surface_override_material(i, _dyed[house])
 	return r
 

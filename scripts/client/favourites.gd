@@ -39,7 +39,7 @@ static func matches(type: String, text: String) -> int:
 	if n.begins_with(t): return 0
 	if n.contains(" " + t): return 1
 	if n.contains(t): return 2
-	var makes: Array = GIVES.get(type, []).duplicate(); for k in Data.recipes_for(type): makes.append_array(Data.RECIPES[k].output.keys())
+	var makes: Array = GIVES.get(type, []).duplicate(); for k in Data.recipes_for(type): if not Data.RECIPES[k].has("lost"): makes.append_array(Data.RECIPES[k].output.keys())
 	return 3 if makes.any(func(i): return String(Data.ITEMS[i].name).to_lower().contains(t)) else -1
 ## All that fit among these, the best first, and what cannot be built yet after its equals.
 static func search(among: Array, text: String, may: Callable) -> Array:

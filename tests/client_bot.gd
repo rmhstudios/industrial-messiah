@@ -545,11 +545,15 @@ func _fallen(num: int) -> void:
 	var id := 0; for q in w.st.players: if q[1] == "Bot3": id = q[0]
 	step("a body", await until(func(): return f.bodies.has(id), 30.0)); var there := func() -> Vector3: return w.ents.people[id].pos
 	await walk(Vector2(there.call().x, there.call().z), 2.0, 40.0); p.weapon = 0; var e := t + 15.0
+	var since := t
 	while t < e and w.ents.load_() != id:
+		if t - since > 2.0: await _around(there.call()); since = t
 		var d: Vector3 = there.call() - p.pos; p.yaw = atan2(-d.x, -d.z); p.pitch = -0.5; key(KEY_W, d.length() > 1.6); await get_tree().process_frame
 		if p.target.get("use", "") == "bear" and p.target.id == id: key(KEY_W, false); await tap(KEY_E); await wait(0.6)   # longer than a guess lasts: the host agrees
 	key(KEY_W, false); bore = w.ents.load_() == id; p.yaw += PI * 0.5; key(KEY_W, true); await wait(4.0); key(KEY_W, false); bore = bore and w.ents.load_() == id; await tap(KEY_E); step("borne and set down", bore and await until(func(): return w.ents.load_() == 0, 3.0))
 var bore := false
+## From where you stand somebody else is nearer, or a machine behind them is what you point at: a few steps to the side, and look again from there.
+func _around(at: Vector3) -> void: var p := w.player; var d := at - p.pos; p.yaw = atan2(-d.x, -d.z) + 1.3; key(KEY_W, true); await wait(0.5); key(KEY_W, false)
 
 ## Every second bot lifts the one before it and throws them after 2 s. The last one leaves the game with its friend on the shoulder. Then
 ## nobody may hang on somebody who is gone, and all can walk. Only once everybody has compared the worlds: from then on somebody is missing.
@@ -560,8 +564,10 @@ func _carried(r: Dictionary) -> void:
 	if p.dead: await tap(KEY_E); step("Bot3 up", await until(func(): return not p.dead, 10.0))
 	if r.lifts:
 		var id: int = ids.get(num - 1, 0); var there := func() -> Vector3: return w.ents.people[id].pos if w.ents.people.has(id) else p.pos
-		await until(func(): return not w.ents.people.get(id, {}).get("dead", false), 15.0); await walk(Vector2(there.call().x, there.call().z), 2.0, 20.0); var e := t + 15.0
+		await until(func(): return not w.ents.people.get(id, {}).get("dead", false), 15.0); await walk(Vector2(there.call().x, there.call().z), 2.0, 20.0); var e := t + 25.0
+		var since := t
 		while t < e and w.ents.load_() != id:
+			if t - since > 2.0: await _around(there.call()); since = t
 			var d: Vector3 = there.call() - p.pos; p.yaw = atan2(-d.x, -d.z); p.pitch = -0.15; key(KEY_W, d.length() > 1.6); await get_tree().process_frame
 			if p.target.get("use", "") == "lift" and p.target.id == id: key(KEY_W, false); await tap(KEY_E); await wait(0.6)   # longer than a guess lasts: the host agrees
 		key(KEY_W, false); r.lifted = w.ents.load_() == id

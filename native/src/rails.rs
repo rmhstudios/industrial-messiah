@@ -660,7 +660,7 @@ impl NativeRails {
     #[func] fn dress(&mut self, id: i64, load: f32, low: bool) { if let Some(k) = self.r.find(id) { let t = &mut self.r.trains[k]; t.load = load.clamp(0.0, 1.0); t.low = low; } }
     /// Seven buffers for MultiMeshes: chariot, wheel, horse, leg, cart, cartwheel, load. See `draw` for what a model has to be like.
     #[func] fn draw(&mut self, clock: f32, land: Gd<NativeTerrain>) -> VarArray {
-        let l = land.bind(); for b in &mut self.bufs { b.clear(); } for t in &self.r.trains { draw(t, clock, &|x, z| l.height(x, z), &mut self.bufs); }
+        let l = land.bind(); for b in &mut self.bufs { b.clear(); } for t in &self.r.trains { draw(t, clock, &|x, z| l.bed(x, z), &mut self.bufs); }
         let mut o = VarArray::new(); for b in &self.bufs { o.push(&PackedFloat32Array::from(b.as_slice()).to_variant()); } o
     }
 }

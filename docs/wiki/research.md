@@ -1,7 +1,7 @@
-<!-- from: scripts/sim/sim.gd scripts/client/hud.gd Data.TECHS Data.PSALMS Data.PSALM_GROWTH Data.GEAR Data.CREWS Data.GOALS -->
+<!-- from: scripts/sim/sim.gd scripts/client/hud.gd Data.TECHS Data.PSALMS Data.PSALM_GROWTH Data.GEAR Data.CREWS Data.GOALS Data.CONTRACT_WARN -->
 # Research
 
-Research opens buildings, recipes, vehicles, gear and higher [tiers](tiers.md) for the whole crew. It is bought with talents and goods and takes no time.
+Research opens buildings, recipes, vehicles, gear and higher [tiers](tiers.md) for the whole crew. It is bought with talents and goods and takes no time. A [scribe](callings.md) who learns it can pay fewer talents.
 
 ![The research window with its cards, sorted by rank](img/research.jpg)
 
@@ -39,6 +39,7 @@ A goal stands on everybody's screen with what is still missing for it. The crew 
 - You can set a goal before you have the rank or the research for it. The card then says what comes first.
 - What all goals take stays in your stores when you sell with [*All*](trade.md#what-is-not-for-sale).
 - With a large interface on a small screen the goals show only in the research window while the guide is up.
+- [Contracts](trade.md#contracts) that the crew has accepted show below the goals.
 
 ## Crews pay more
 
@@ -115,6 +116,7 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 11 | **Behemoth** | 600,000 | 350 heavy frame, 300 motor, 60 logic core | Raw manna to refine, the rest sold. Slow, survives an old serpent. Up the stair at its tail you build on its back. |
 | 11 | **Living water** | 680,000 | 800 manna essence, 60 serpent scale, 100 logic core | Living water. Whoever drinks it sees rushing streams. |
 | 12 | **Pillar of fire** | 540,000 | 400 heavy frame, 120 logic core | Pillar of fire. To give them light, by day and night. |
+| 12 | **Jacob's ladder** | 700,000 | 400 heavy frame, 150 logic core | Jacob's ladder, Golden pot, Brazen rod. Behold the angels of God ascending and descending on it. |
 | 13 | **Light of the camp** | 180,000 | 60 logic core, 100 manna essence | Bushes and pillars of fire can be raised to III. |
 | 13 | **Perfect works** | 200,000 | 80 logic core, 120 manna essence | Fires, halls and refineries can be raised to IV, serpent baskets to III. |
 | 13 | **Deep drilling** | 1,000,000 | 600 heavy frame, 250 logic core, 600 manna essence | Spires work three times faster. |

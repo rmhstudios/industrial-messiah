@@ -20,6 +20,7 @@ mod foes;
 mod fort;
 mod gait;
 mod garden;
+mod ice;
 mod herd;
 mod imbue;
 mod install;

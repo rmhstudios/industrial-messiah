@@ -50,7 +50,7 @@ for f in sorted(glob.glob('scripts/**/*.gd', recursive=True)):
             if ' ' not in m[1]: continue
             n += 1; o = OLD.search(m[1])
             if o: bad.append(f'{f}:{i}: "{o[0]}" is old English. What a player has to understand is plain, see docs/TEXT.md: "{m[1]}"')
-        for m in re.finditer(r'toast\(' + STR, l): 
+        for m in re.finditer(r'toast\(' + STR, l):
             n += 1
             if len(m[1]) > LONG: bad.append(f'{f}:{i}: {len(m[1])} characters, keep it under {LONG}: "{m[1]}"')
 for b in bad: print(b)

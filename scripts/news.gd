@@ -7,8 +7,31 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
-	["--help", [
+	["0.6.3", [
+		["Betraying a friend costs dearly", "Break the works or a stronghold of a friendly or allied house and it costs two or three times as much. Fell the captain of such a house and it turns on you, with no truce."],
+		["Grow in a calling", "Smith, shepherd, watchman, scribe, husbandman or pilot: each brings gifts and grows with what you do. Choose one under Journal, change it at a bed."],
+		["Colours you can tell apart", "Settings, Game, Colours has a set for red, green and blue blindness. Patterns adds stripes and shapes where only colour spoke: houses, lamps, maps, what cannot be built."],
+		["Contracts stay in sight", "An accepted contract shows below your goals with what is missing and the time left, and you are told 5 minutes before the end."],
+		["Streams dive by themselves", "Draw a stream across another or past a machine once you know burrows: it goes under, and arrows show where before you let go."],
+		["Fishing boats", "From rank 5. Row out with two friends to the fish of the deep, which sell for 45 talents each. A jetty sells the boats."],
+		["Jacob's ladder", "Research it at rank 12 and raise it under a cloud. Manna gathers on the islands up there, and rods catch lightning. The way home is a leap over the edge."],
+		["A ledger that looks back further", "In the stores: what is made and used over ten minutes, an hour, ten hours or the whole garden. It is saved with the world."],
+		["Online worlds are not forgotten after a crash", "If the game was killed while it noted that a save still had to go online, it could forget to send it. Now it always sends it at the next start."],
+		["Pick up and set down", "X, then Q. Click a building or drag a frame, and set it down elsewhere with its goods, tier and settings. R turns it, for nothing."],
+		["A camera for pictures", "F9, or Camera in the journal. Fly free of your body and choose hour, lens, focus and blur. F12 saves only the view. Alone, the world waits."],
+		["River nets", "From rank 4. They reach from bank to bank and fill by themselves. Lead a stream away from them."],
 		["Scrolls in jars", "From rank 2 a riddle stands in the journal, under Scrolls. It leads to a sealed jar, the jar to the next, and the last to a lost treasury."],
+		["Search in every long list", "Research, stores, marks and the market have the field of the build menu. In research, Can pay now shows only what your stores and talents pay for."],
+		["Seedtime and harvest", "The garden has four seasons of three days each. Spring grows faster, autumn doubles your harvest, and in winter fields rest, fires eat more and you can walk on frozen ponds."],
+		["Switch off a single machine", "Rest, in its window. Rest more paints it onto a row. It takes no power, and a sign says who did it."],
+		["Take down a whole area", "Look from above with Tab, press X and drag a frame. It shows what goes and what comes back. Ctrl + Z puts all of it up again."],
+		["What you take down glows red", "With X in hand, before you click. A roof that would fall with its wall glows too."],
+		["Tasks", "In the journal. Write what is to be done, give it a place on the map, take it on and tick it off."],
+		["A tent in the field", "Pitch it on any flat rock, however far, and wake there after a fall. The crew has one. Serpents and raiders tear it down."],
+		["The great fish", "One lives in the deepest water of every garden and leaps now and then. It takes a boat, a line and somebody who knows when to let go."],
+		["Every thorn you see can be cut", "A held blow also clears what stood before you when you swung, however far the stream has carried you by then."],
+		["What a sale will bring", "Each sell button in the market says what you would earn, and a fallen price says how long until it is back."],
+		["While you were away", "Come back to a shared garden after 10 minutes or more and a page tells you what was researched, built and lost, how the raids went and who did what."],
 		["A shelf of your own tablets", "Keep tablets on your computer, in folders, and lay them in any garden: Tablets, O, Your shelf. You can rename and redraw tablets, too."],
 		["Choose what the map shows", "Every kind of building has its colour. Streams, tracks, defences, names and idle machines each have a switch."],
 		["Download an online world", "Everybody who plays in it can have it as a file: Crew in the pause menu, or Manage under Worlds. Import under Continue opens it as a world of your own."],

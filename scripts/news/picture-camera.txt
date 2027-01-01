@@ -1,2 +1,0 @@
-A camera for pictures
-F9, or Camera in the journal. Fly free of your body and choose hour, lens, focus and blur. F12 saves only the view. Alone, the world waits.

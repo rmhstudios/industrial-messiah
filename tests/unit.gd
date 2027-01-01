@@ -2442,7 +2442,7 @@ func test_jawbone_raider() -> void:
 	s.trust = true; hard = s.fac.add("crate", Vector2i(30, 25), 0); e = foe.call("raider"); var fx := []; s.emit = func(m, d, p = 0): if m == "fx" and d[0] == "bash": fx.append(p)
 	s.request(1, "smite", [0.0, [], [e.id]]); ok(fx.is_empty(), "not yet"); run(s, 0.6); ok(e.hp == 9.0 and fx == [0], "a crash for all: %s" % [fx]); s.fac.remove(hard); s.trust = false
 	# never beyond the edge of the world, nor out of a building it already stood in
-	ok(Jawbone.path(s.terrain, s.fac, Vector2(1299.5, 0), Vector2.RIGHT, 9.0)[0].x <= 1300.0, "the world ends at 1300 m"); var in_: Factory.B = s.fac.add("smelter", Vector2i(60, 60), 0); ok(Jawbone.path(s.terrain, s.fac, in_.center(), Vector2.RIGHT, 9.0) == [in_.center(), true], "stuck stays stuck")
+	ok(Jawbone.path(s.terrain, s.fac, Vector2(Data.BEYOND - 0.5, 0), Vector2.RIGHT, 9.0)[0].x <= Data.BEYOND, "nothing flies past the end of the world"); var in_: Factory.B = s.fac.add("smelter", Vector2i(60, 60), 0); ok(Jawbone.path(s.terrain, s.fac, in_.center(), Vector2.RIGHT, 9.0) == [in_.center(), true], "stuck stays stuck")
 	# online the striker's machine says whom it met
 	s.trust = true; e = foe.call("raider"); s.request(1, "smite", [0.0, [], []]); ok(e.hp == 60.0, "a miss is a miss"); run(s, 0.5); s.request(1, "smite", [PI, [], [e.id]]); ok(e.hp == 54.0 and e.state == "thrown", "a hit is a hit"); e = foe.call("raider"); e.pos = out + Vector2(0, -20); s.request(1, "smite", [0.0, [], [e.id, 999, "x"]]); ok(e.hp == 60.0, "not from afar")
 ## In the air a raider neither walks nor turns nor strikes, whatever the others are told by native/src/foes.rs, and those still keep out of their way.

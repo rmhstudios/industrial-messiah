@@ -30,6 +30,11 @@ func found(pattern: String, at := "res://scripts") -> Dictionary:
 	for f in scripts(at): for m in x.search_all(FileAccess.get_file_as_string(f)): r[m.get_string(1)] = f.get_file()
 	return r
 
+## A host names the size of what it sends, and that much room is made before the first byte is read.
+func test_hostile_sizes() -> void:
+	var net = Net.get_script().new(); var got := []; net.belts.connect(func(q): got.append(q)); var raw := PackedByteArray([1, 2, 3, 4]); net._belts(raw.compress(FileAccess.COMPRESSION_ZSTD), 4); ok(got == [raw], "streams arrive")
+	net._belts(raw.compress(FileAccess.COMPRESSION_ZSTD), 1500000000); net._belts(raw, -1); ok(got.size() == 1, "none of a size nobody has"); net.free()
+
 # ---------------------------------------------------------------- what scripts name must be there
 func test_files_there() -> void:
 	var all := found("\"(res://[A-Za-z0-9_./]+\\.[a-z0-9]+)\""); ok(all.size() > 40, "%d files named" % all.size())

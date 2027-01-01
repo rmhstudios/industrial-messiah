@@ -3554,6 +3554,15 @@ func test_finish() -> void:
 	run(t, 2); ok(told.is_empty() and t.level == s.level and absf(t.spice.extracted - s.spice.extracted) < 1.0, "loading tells nothing twice %s" % [told])
 func empty(s: Sim, e: int) -> void:
 	for i in 65536: var p := SpiceField.center(i); if s.spice.erg_at(p) == e: s.spice.take(p, 1e9, 0.0)
+## A host in a public world is a stranger. What it sends may be wrong, but ends nobody's game and takes no room to speak of.
+func test_hostile_host() -> void:
+	var n := NativeSpice.new(); n.apply_tints(PackedByteArray([0, 0, 0, 244])); n.apply_tints(PackedByteArray([255, 255, 9])); n.apply_tints(PackedByteArray())
+	var s := sim(); var was := s.spice.reserve; s.spice.nat.apply_tints(PackedByteArray([1, 0, 0, 255, 255, 255, 7])); ok(s.spice.reserve == was, "what is no cell changes none")
+	var D := preload("res://scripts/sim/parts/damage.gd"); var x := [[["a"]], []]; ok(D.opened(D._pack(x)) == x, "ruins arrive"); var b: PackedByteArray = D._pack(x)[0]
+	for bad in [[], [b], [b, -1], [b, 1 << 40], [b, 3], [b, "x"], [1, 2], [PackedByteArray([1, 2, 3]), 9], D._pack([1]), D._pack([1, 2])]: ok(D.opened(bad) == [[], []], "nothing out of %s" % [bad])
+	var L := preload("res://scripts/sim/parts/ledger.gd"); var cut := PackedByteArray([255, 255, 0, 2]); ok(L.decode(cut).is_empty(), "a page of the ledger that says it has 65,535 rows and has none"); cut.append_array([7, 0]); cut.resize(4 + 34); cut[36] = 9; ok(L.decode(cut).keys() == [7] and L.decode(cut)[7][7] == PackedByteArray([9, 0]), "what is there is read")
+	for k in ["belt1", "sorter", "miner", "tunnel"]:   # there are four ways to face, and every other number is one of them
+		for rot in [255, -1, 4, 1 << 40, -9223372036854775807]: var at := Vector2i(300, 300); var o := s.fac.add(k, at, rot); s.fac.set_rot(o, rot); s.fac.nat.belt_bytes(); s.tick(); s.fac.remove(o)
 func test_regrow() -> void:
 	var f := SpiceField.new(Terrain.new(3), 100000.0); f.set_claims([true, true, true, true, true, true, true, true]); var full := f.erg_left[0]; var c := Data.erg_center(0); var k := f.seek(c, []); var at := SpiceField.center(k); var had := f.amount_at(at)
 	f.take(at, 1e9, 0.0); f.nat.drain_dirty(); ok(f.amount_at(at) == 0.0 and f.seek(c, []) != k, "dug sand is left alone"); var ext := f.extracted

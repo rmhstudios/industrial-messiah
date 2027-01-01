@@ -139,7 +139,7 @@ static func parts(model: String, house_: int) -> Array:
 		for i in mesh.get_surface_count():
 			if Mats.kind(mesh.surface_get_material(i)) != "house": continue
 			if mesh == q.mesh: mesh = q.mesh.duplicate()
-			var m: ShaderMaterial = q.mesh.surface_get_material(i).duplicate(); m.set_shader_parameter("tint", Data.HOUSES[house_].color); mesh.surface_set_material(i, m)
+			var m: ShaderMaterial = q.mesh.surface_get_material(i).duplicate(); Hues.dye(m, house_); mesh.surface_set_material(i, m)
 		o.append({name = q.name, mesh = mesh, xf = q.xf})
 	_meshes[key] = o; return o
 static func _there(model: String) -> bool: return ResourceLoader.exists("res://assets/models/%s.glb" % model)

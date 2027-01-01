@@ -1,7 +1,7 @@
 <!-- from: scripts/sim/sim.gd scripts/client/hud.gd Data.TECHS Data.PSALMS Data.PSALM_GROWTH Data.GEAR Data.CREWS Data.GOALS -->
 # Research
 
-Research opens buildings, recipes, vehicles, gear and higher [tiers](tiers.md) for the whole crew. It is bought with talents and goods and takes no time.
+Research opens buildings, recipes, vehicles, gear and higher [tiers](tiers.md) for the whole crew. It is bought with talents and goods and takes no time. A [scribe](callings.md) who learns it can pay fewer talents.
 
 ![The research window with its cards, sorted by rank](img/research.jpg)
 
@@ -115,6 +115,7 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 11 | **Behemoth** | 600,000 | 350 heavy frame, 300 motor, 60 logic core | Raw manna to refine, the rest sold. Slow, survives an old serpent. Up the stair at its tail you build on its back. |
 | 11 | **Living water** | 680,000 | 800 manna essence, 60 serpent scale, 100 logic core | Living water. Whoever drinks it sees rushing streams. |
 | 12 | **Pillar of fire** | 540,000 | 400 heavy frame, 120 logic core | Pillar of fire. To give them light, by day and night. |
+| 12 | **Jacob's ladder** | 700,000 | 400 heavy frame, 150 logic core | Jacob's ladder, Golden pot, Brazen rod. Behold the angels of God ascending and descending on it. |
 | 13 | **Light of the camp** | 180,000 | 60 logic core, 100 manna essence | Bushes and pillars of fire can be raised to III. |
 | 13 | **Perfect works** | 200,000 | 80 logic core, 120 manna essence | Fires, halls and refineries can be raised to IV, serpent baskets to III. |
 | 13 | **Deep drilling** | 1,000,000 | 600 heavy frame, 250 logic core, 600 manna essence | Spires work three times faster. |

@@ -165,8 +165,9 @@ func map(c: Control, at: Callable) -> void:
 	for k: String in keeps:
 		if not stands(k): continue
 		var q: Vector2 = at.call(Keeps.middle(w.terrain, k)); if not q.is_finite(): continue
-		var col: Color = Data.HOUSES[Keeps.IDS.find(k)].color; var box := Rect2(q - Vector2(6, 6), Vector2(12, 12))
+		var h := Keeps.IDS.find(k); var col := Hues.house(h); var box := Rect2(q - Vector2(6, 6), Vector2(12, 12))
 		c.draw_rect(box.grow(1.5), Color(UI.INK, 0.9), false, 4.0); c.draw_rect(box, col.lightened(0.15), false, 2.0)
+		if Hues.signs: Hues.fill(c, Hues.square(q, 5.0), h, col.lightened(0.15))
 		for d: Vector2 in [Vector2(-6, -6), Vector2(6, -6), Vector2(-6, 6), Vector2(6, 6)]: c.draw_rect(Rect2(q + d - Vector2(2, 2), Vector2(4, 4)), col.lightened(0.15))
 ## Its plan, as far as the crew has seen it.
 func on_map(m: Control, to_map: Callable, k: float) -> void:

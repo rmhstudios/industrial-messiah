@@ -80,7 +80,7 @@ func _look() -> void:
 func _root(q: Vector2) -> void: at = q; _bare = [q, Data.FRUIT.room]; s.fac.keep_out.append(_bare)
 func _free(q: Vector2) -> bool:
 	var lo := INF; var hi := -INF
-	for o: Vector2 in [Vector2.ZERO, Vector2(3, 0), Vector2(-3, 0), Vector2(0, 3), Vector2(0, -3)]: var h := s.terrain.height(q.x + o.x, q.y + o.y); lo = minf(lo, h); hi = maxf(hi, h); if not s.terrain.is_rock(q.x + o.x, q.y + o.y): return false
+	for o: Vector2 in [Vector2.ZERO, Vector2(3, 0), Vector2(-3, 0), Vector2(0, 3), Vector2(0, -3)]: var h := s.terrain.bed_height(q.x + o.x, q.y + o.y); lo = minf(lo, h); hi = maxf(hi, h); if not s.terrain.is_rock(q.x + o.x, q.y + o.y): return false
 	if hi - lo >= 1.2 or s.players.values().any(func(p): return p.p2().distance_to(q) < 3.0): return false   # nobody is grown over
 	for e: Sim.Ent in s.ents.values():   # nor through what is parked there or about to come down
 		var hull: Vector2 = Data.GIANTS[e.sub].half if Data.GIANTS.has(e.sub) else Data.FRUIT.hulls.get(e.kind, Vector2.ZERO); if hull == Vector2.ZERO: continue

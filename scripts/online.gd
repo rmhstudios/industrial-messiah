@@ -73,11 +73,25 @@ func create(name_: String, visibility: String, password: String, from_save := ""
 	if j.get("role") == "host": e = await _put(r.world.id, int(j.epoch), b); await _write(_of(r.world.id, "/rest"), {epoch = int(j.epoch)})
 	if e.has("error"): await remove(r.world.id); return e   # half of it is of no use to anybody
 	return r
-## The world as it stands on the site, among our own saves. Answers {name}: what it is called there.
-func keep_copy(id: String) -> Dictionary:
+## The world as it stands on the site: {bytes} or {error, code}. For everybody who has been in it.
+func _newest(id: String) -> Dictionary:
 	var r := await Account.api(HTTPClient.METHOD_GET, _of(id, "/save"), null, 60000, MOST); if r.has("error"): return r
+	return r if r.get("bytes") else {error = "Nobody has played there yet", code = "bad_input"}
+## The same as a file anywhere, for everybody who plays there. Whoever runs the world has the newest of it, and gets it as it is this moment. A save of a newer game is fine too: nothing is opened here.
+func download(id: String, path: String) -> Dictionary:
+	if busy != "": return {error = "Something else is under way", code = "busy"}
+	const SAYS := "Downloading the garden"; busy = SAYS; var b := PackedByteArray()
+	if is_host() and world.get("id") == id and _leaving == 0:
+		var how := []; var on := func(e: String) -> void: how.append(e)
+		Net.save(); Net.saved.connect(on); await Account.until(func(): return not how.is_empty() or not is_host(), 30000); Net.saved.disconnect(on); if how == [""]: b = FileAccess.get_file_as_bytes(Saves.file(_file(id)))
+	var r := {bytes = b} if b else await _newest(id); if busy == SAYS: busy = ""
+	if r.has("error"): return r
+	if Saves.about(r.bytes).is_empty(): return {error = "That save is damaged", code = "bad_save"}
+	return {} if Saves.put_out(r.bytes, path) else {error = "Could not write there", code = "disk"}
+## And among our own saves. Answers {name}: what it is called there.
+func keep_copy(id: String) -> Dictionary:
+	var r := await _newest(id); if r.has("error"): return r
 	var w := await mine(); var called := "Garden"; for x in w.get("worlds", []): if x.id == id: called = x.name
-	if not r.has("bytes") or r.bytes.is_empty(): return {error = "Nobody has played there yet", code = "bad_input"}
 	var s := _unpack(id, r.bytes); if s.has("error"): return s
 	s.sim.forget(); var t := Saves.apart(called); var n := Saves.keep(called, r.bytes, {name = t}); return {name = t} if n != "" else {error = "Could not write to this disk", code = "disk"}
 

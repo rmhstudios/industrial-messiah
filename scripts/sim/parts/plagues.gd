@@ -94,7 +94,7 @@ func _apply() -> void:
 	match why:
 		"frogs": for f in frogs: if f.at: on[f.at] = why
 		"locusts": if _settled(): for b: Factory.B in _food(): if b.center().distance_to(now.cloud.at) <= D.locusts.wide: on[b.id] = why
-		"blood": for b: Factory.B in s.fac.of("windtrap"): on[b.id] = why
+		"blood": for b: Factory.B in s.fac.of("windtrap"): if not Data.apart(b.center().x): on[b.id] = why
 	for id: int in _held: if on.get(id) != _held[id]: s.fac.hinder(id, _held[id], 1.0)
 	for id: int in on: if _held.get(id) != why: s.fac.hinder(id, why, D.locusts.gives if why == "locusts" else 0.0)
 	_held = on; s.fac.nat.forbid(Data.IDX.water, _is("blood")); s.fac.horn_anywhere = _is("locusts")
@@ -185,7 +185,7 @@ func heard(what: String, who: String, data: Array) -> void:
 		"built": if _is("darkness") and data and data[0] == "lampstand" and counts(s.fac.of("lampstand").reduce(func(x, y): return y if y.id > x.id else x), s.home()) and s.players.values().any(func(p): return p.name == who and not Village.up(p)): _deed(who)   # the newest is the one
 
 # ---------------------------------------------------------------- locusts
-func _food() -> Array: return s.fac.of("turbine") + s.fac.of("solar") + s.fac.of("windtrap") + s.fac.of("field") + s.fac.of("vineyard")
+func _food() -> Array: return (s.fac.of("turbine") + s.fac.of("solar") + s.fac.of("windtrap") + s.fac.of("field") + s.fac.of("vineyard")).filter(func(b): return not Data.apart(b.center().x))   # none fly up to the clouds
 func _settled() -> bool: return now.cloud.at == now.cloud.to
 func _smoke(at: Vector2) -> bool: return s.fac.of("generator").any(func(b): return b.active and b.center().distance_to(at) <= D.locusts.bush)
 static func _by(a: Vector2, b: Vector2) -> bool: return a.distance_to(b) <= D.locusts.wide * 2.0
@@ -249,7 +249,7 @@ func _waters() -> Array:
 	while r <= D.blood.span and _springs.size() < D.blood.springs:
 		for i in 24:
 			var q := h + Vector2.from_angle(i * TAU / 24.0) * r
-			if _springs.size() < D.blood.springs and s.terrain.height(q.x, q.y) <= low and _springs.all(func(o): return Vector2(o[0], o[1]).distance_to(q) >= D.blood.apart): _springs.append([q.x, q.y])
+			if _springs.size() < D.blood.springs and s.terrain.bed_height(q.x, q.y) <= low and _springs.all(func(o): return Vector2(o[0], o[1]).distance_to(q) >= D.blood.apart): _springs.append([q.x, q.y])
 		r += 6.0
 	return _springs
 func _wood(p: Sim.P) -> int: return now.wood.get(p.name, 0)

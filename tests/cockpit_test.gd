@@ -10,6 +10,7 @@ class Stand:   # as much of the world and the player as a cockpit asks for
 	var vehicle := 0; var overview := false; var dead := false; var puppet := false; var yaw := 0.0; var pitch := -0.1; var trauma := 0.0; var cam := Camera3D.new(); var _fov := 70.0; var vspd := 0.0; var vpos := Vector2.ZERO; var vyaw := 0.0; var helm := Vector3.ZERO; var dig := false; var first_person := false; var _in := 0.0; var _eye := Vector3.ZERO
 	func sun_dir() -> Vector3: return Vector3(0.0, -0.2, -1.0).normalized()
 	func rich_at(_p: Vector2) -> float: return 0.5
+	func gift(_what: String) -> float: return 1.0
 	func my_stat() -> Array: return [0, 0, 0, 0, 0, 0, 70.0]
 	func height(_x: float, _z: float) -> float: return 0.0
 func test_cockpit() -> void:
@@ -1216,8 +1217,9 @@ func _look_at(p: Player, at: Vector3) -> void:
 func _meadow(kind: String, n := 1) -> Dictionary:
 	var r: Dictionary = await _shore(Vector2(300, 0)); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; s.raid_t = 1e9; s.storm_t = 1e9; s.worm_cd = 1e9; s.parts.land.fix(1.0); s.players[1].pack = {}; p.yaw = 0.0; p.first_person = true
 	var f: Feature = w.feature("beasts"); var b: Beasts = s.parts.beasts; b._open(); var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to]); if to in [0, 1] or to < -1: w._on(m, d)
+	var go: Callable = r.go   # by itself: a function in `r` that holds `r` would keep it, and the world, for good
 	r.see = func(sec: float, each := Callable()) -> void:
-		var last := [-1.0]; r.go.call(sec, func():
+		var last := [-1.0]; go.call(sec, func():
 			if s.time - last[0] >= 0.19: last[0] = s.time; f.swift(b.swift(s.players[1])); var q: Sim.P = s.players[1]; w._on("me", [q.hp, q.pack, q.dead, q.shield_hp, 100.0, q.seq])
 			if each: each.call())
 	r.look = func(id: int, past := 0.0) -> void: var at: Vector3 = f._place_of(id) + Vector3.UP * 0.6; var to: Vector3 = at - (p.pos + Vector3.UP * 1.66); p.yaw = atan2(-to.x, -to.z) + deg_to_rad(past); p.pitch = atan2(to.y, Vector2(to.x, to.z).length())

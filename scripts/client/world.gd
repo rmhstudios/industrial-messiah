@@ -15,6 +15,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	votes = "res://scripts/client/features/votes.gd",
 	scapegoat = "res://scripts/client/features/scapegoat.gd",
 	chronicles = "res://scripts/client/features/chronicles.gd",
+	callings = "res://scripts/client/features/callings.gd",
 	fruit = "res://scripts/client/features/fruit.gd",
 	jawbone = "res://scripts/client/features/jawbone.gd",
 	arms = "res://scripts/client/features/arms.gd",
@@ -47,6 +48,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	serpent = "res://scripts/client/features/serpent.gd",
 	brood = "res://scripts/client/features/brood.gd",
 	trophies = "res://scripts/client/features/trophies.gd",
+	scrolls = "res://scripts/client/features/scrolls.gd",
 	angels = "res://scripts/client/features/angels.gd",
 	captains = "res://scripts/client/features/captains.gd",
 	law = "res://scripts/client/features/law.gd",
@@ -67,11 +69,14 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	idle = "res://scripts/client/features/idle.gd",
 	wonders = "res://scripts/client/features/wonders.gd",
 	tidings = "res://scripts/client/features/tidings.gd",   # before `pins`: it hears first who is followed
+	gestures = "res://scripts/client/features/gestures.gd",
 	captions = "res://scripts/client/features/captions.gd",
 	orders = "res://scripts/client/features/orders.gd",
+	tasks = "res://scripts/client/features/tasks.gd",   # before `pins`: a press on the map that places a task sets no pin
 	pins = "res://scripts/client/features/pins.gd",
 	layers = "res://scripts/client/features/layers.gd",   # after `pins`: whose mark lies on a machine is pressed first
 	recall = "res://scripts/client/features/recall.gd",
+	away = "res://scripts/client/features/away.gd",
 	temple = "res://scripts/client/features/temple.gd",
 	farm = "res://scripts/client/features/farm.gd",
 	years = "res://scripts/client/features/years.gd",
@@ -152,7 +157,7 @@ func add_feature(id: String, f: Feature) -> void:
 	if title: f.set_process_input(false); f.set_process_unhandled_input(false); f.set_process_unhandled_key_input(false)
 func _exit_tree() -> void:
 	if Con.w == self: Con.w = null
-	if Con.w == null: Engine.time_scale = 1.0; RenderingServer.global_shader_parameter_set("strokes_lens", 1.0)   # else the next garden stands already and has its own
+	if Con.w == null: Engine.time_scale = 1.0; RenderingServer.global_shader_parameter_set("strokes_lens", 1.0); RenderingServer.global_shader_parameter_set("season", Vector4.ZERO)   # else the next garden stands already and has its own
 	Voice.leave(self); Sfx.leave()
 	if _pm: for k in ["held", "seeds_a", "seeds_b"]: _pm.set_shader_parameter(k, false if k == "held" else null)   # it may end before it was all there
 	for t in daubs.tex: t.texture_rd_rid = RID()
@@ -240,6 +245,10 @@ func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position
 func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
 ## The mirrors of Sim.mod, Sim.cost_of, Sim.tech_cost, Sim.value and Sim.can_make, and whether you can have one built.
 func mod(key: String) -> float: return st.get("mods", {}).get(key, 1.0)
+## What a gift of your calling is worth to you, see `Callings.worth`. What everybody has where there are no callings.
+func gift(what: String) -> float: var f: Feature = features.get("callings"); return f.gift(what) if f else float(Data.GIFTS[what][1])
+## What a discovery costs if it is you who learns it. `tech_cost` is the same for everybody, as on the host.
+func learn_cost(id: String) -> float: return tech_cost(id) * gift("learn")
 ## See `Sim.back`, `tech_items`, `psalm_items`.
 func kept() -> float: return minf(1.0, Data.measure(st.rules, "goods"))
 func back(cost: Dictionary) -> Dictionary: return Data.scaled(cost, kept())
@@ -252,6 +261,21 @@ func may_build(type: String) -> bool: return Data.knows(Data.BUILDINGS[type], st
 func _gifts() -> Dictionary: return {} if player and player.decked() else st.gifts
 func can_make(r: String) -> bool: return Data.knows(Data.RECIPES[r], st.techs) or Data.RECIPES[r].machine in st.get("brought", []) and not Data.RECIPES[r].has("writ")
 func value(item: String) -> float: return float(Data.ITEMS[item].value) * mod("price") * (mod("scales") if item == "tooth" else 1.0)
+## The look of the time of year: a weight for spring, summer, autumn and winter, all zero for the garden as it always was. Who lets it
+## glide calls this every frame.
+var year := Vector4.ZERO; var _snow := -999.0; var _falls: Array[GPUParticles3D] = []   ## _falls: petals of spring, flakes of winter
+func season_look(weights: Vector4) -> void:
+	if weights == year: return
+	year = weights; RenderingServer.global_shader_parameter_set("season", weights); sky.season = weights; garden.loose.season(weights); rt.season(weights)
+## Petals and flakes in the air around the eye, and no snow under water, which the flood may lift.
+func _year_air(c: Vector3) -> void:
+	if year.w > 0.0 and _snow != garden.level: _snow = garden.level; tv.mat.set_shader_parameter("snow_level", _snow)
+	var out := not player.within and not Data.below(c.x) and depths.under == 0.0
+	for i in 2:
+		var g := _falls[i]; var k: float = year.x if i == 0 else year.w; var on := k > 0.01 and out and not player.cab.on
+		if on: g.position = c + Vector3.UP * (4.0 if i == 0 else 6.0); g.amount_ratio = k
+		if on != g.emitting: g.emitting = on; if on: g.restart()
+		g.visible = out
 ## What fat or lean years make of it, as Sim.season.
 func season(item: String) -> float: var f = feature("years"); return f.season(item) if f else 1.0
 ## What a whole line costs. The first of them are gifts, as long as there are any. A stream of this kind only turns, one of another kind counts towards the price.
@@ -265,11 +289,21 @@ var over := false                 ## you came from the garden before this one
 var covenant := ""                ## what was promised for this garden, see Data.COVENANTS
 ## What a goal of the crew takes, see Sim.goals: goods, and talents.
 func goal_items(g: Array) -> Dictionary: return tech_items(g[1]) if g[0] == "tech" else build_cost(g[1]) if g[0] == "build" else Data.ware(g[1]).cost
-func goal_price(g: Array) -> float: return tech_cost(g[1]) if g[0] == "tech" else 0.0 if g[0] == "build" else ware_price(g[1])
+func goal_price(g: Array) -> float: return learn_cost(g[1]) if g[0] == "tech" else 0.0 if g[0] == "build" else ware_price(g[1])
 func ware_price(k: String) -> float: return (Data.harvester_price(ents.view.values().filter(func(e): return e.kind == "harvester" and e.sub == "").size(), crew) if k == "harvester" else float(Data.ware(k).price)) * float(Data.CREWS[crew].cost)
 ## As Sim.kept_back: what the goals take of a good, and with it what somebody set.
 func for_goals(item: String) -> int: return st.get("goals", []).reduce(func(n, g): return n + int(goal_items(g).get(item, 0)), 0)
 func kept_back(item: String) -> int: return int(st.get("hoard", {}).get(item, 0)) + for_goals(item)
+## How deep the market is for a good, as Sim.depth.
+func depth(item: String) -> float: return float(Data.ITEMS[item].depth) * float(Data.CREWS[crew].cost) * (1.0 + Data.LEGEND_DEPTH * Data.legend(st.ext, st.reserve)) * Data.psalm(st.psalms, "plenty") * mod("market") * feature("years").deep(item)
+## The price of one piece now, as Sim.price.
+func price(item: String) -> float: return st.price.get(item, value(item) * season(item))
+## What `n` of a good would bring now, as Sim.market_sell pays for them.
+func sale(item: String, n: int) -> float: var d := depth(item); return price(item) * d * (1.0 - exp(-n / d))
+## Seconds until the price is the full one again, 0 if it is. It recovers all the time, on the day of rest too, and what is left of a sale below half a piece is forgotten, see Sim._second.
+func price_back(item: String) -> float:
+	var sold := log(value(item) * season(item) / price(item)); var near := maxf(Data.MARKET_BACK, 0.5 / depth(item))
+	return Data.MARKET_RECOVERY * log(sold / near) if sold > near else 0.0
 func tech_cost(id: String) -> float: return 0.0 if gratis else Data.tech_cost(id, crew) * mod("research")
 ## What everybody looks like, by peer. Your own comes from your settings, see Look.
 var looks := {}
@@ -341,9 +375,9 @@ func _scenery() -> void:
 		if Data.above(o.pos.x): continue   # drifts of manna, see features/clouds.gd
 		var n := Mats.node("veins"); var c: Color = Data.ITEMS[o.item].color; for m in n.get_children(): for i in m.mesh.get_surface_count(): if m.mesh.surface_get_material(i) == Mats.slot("white"): var q: ShaderMaterial = Mats.slot("white").duplicate(); q.set_shader_parameter("tint", Color.from_hsv(c.h, minf(1.0, c.s * 1.5), maxf(c.v, 0.82))); q.set_shader_parameter("metallic", 0.1); q.set_shader_parameter("rough", 0.45); q.set_shader_parameter("dust", 0.25); m.set_surface_override_material(i, q)
 		if Data.below(o.pos.x): _bare(n, c)
-		n.position = terrain.at(o.pos); n.rotation.y = o.pos.x; add_child(n); statics.append(["veins", n.transform])
-	for k in ["duck", "pyramid", "box", "monkey"]: var n := Mats.node(k); n.position = terrain.at(terrain.landmarks[k]); n.rotation.y = 0.7; add_child(n); statics.append([k, n.transform])
-	var sign := Label3D.new(); sign.text = "23,426 BRICKS\n(we counted)"; sign.font_size = 48; sign.pixel_size = 0.004; sign.position = terrain.at(terrain.landmarks.pyramid) + Vector3(0, 0.55, 2.1); sign.modulate = Color(0.2, 0.12, 0.06); sign.visibility_range_end = 30.0; add_child(sign)
+		n.position = terrain.bed_at(o.pos); n.rotation.y = o.pos.x; add_child(n); statics.append(["veins", n.transform])
+	for k in ["duck", "pyramid", "box", "monkey"]: var n := Mats.node(k); n.position = terrain.bed_at(terrain.landmarks[k]); n.rotation.y = 0.7; add_child(n); statics.append([k, n.transform])
+	var sign := Label3D.new(); sign.text = "23,426 BRICKS\n(we counted)"; sign.font_size = 48; sign.pixel_size = 0.004; sign.position = terrain.bed_at(terrain.landmarks.pyramid) + Vector3(0, 0.55, 2.1); sign.modulate = Color(0.2, 0.12, 0.06); sign.visibility_range_end = 30.0; add_child(sign)
 	var rng := RandomNumberGenerator.new(); rng.seed = terrain.seed; var lists := {}
 	for i in 5200:
 		var p := Vector2(rng.randf_range(-930, 930), rng.randf_range(-930, 930)); var near := false
@@ -351,7 +385,7 @@ func _scenery() -> void:
 		if not near or p.length() < 60.0 and rng.randf() < 0.7: continue
 		var kind := 1 + rng.randi() % 2 if rng.randf() < 0.93 else 3; var s := rng.randf_range(0.25, 1.3) * (1.0 if kind < 3 else 0.9); var key := "%d,%d,%d" % [kind, floori(p.x / ROCKS), floori(p.y / ROCKS)]
 		if not lists.has(key): lists[key] = []
-		lists[key].append(Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))).scaled(Vector3.ONE * s), terrain.at(p) - Vector3.UP * 0.25 * s))
+		lists[key].append(Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))).scaled(Vector3.ONE * s), terrain.bed_at(p) - Vector3.UP * 0.25 * s))
 	for k in lists:
 		var mi := Mats.multi(Mats.model("rock" + String(k).get_slice(",", 0))[0].mesh, lists[k].size()); for i in lists[k].size(): mi.multimesh.set_instance_transform(i, lists[k][i]); statics.append(["rock" + String(k).get_slice(",", 0), lists[k][i]]); mi.multimesh.set_instance_custom_data(i, Color(0, 0, 0, 0))
 		mi.multimesh.visible_instance_count = lists[k].size(); mi.visibility_range_end = 700.0; add_child(mi)
@@ -359,16 +393,20 @@ func _scenery() -> void:
 	var fall := fx.proc(11.0, 0.20, Vector2(0.3, 1.1), Vector3(0.86, -0.25, 0.51), 40.0, Vector3(15, 4, 15), Vector3(0.10, -0.16, 0.06), 1.0); fall.turbulence_enabled = true; fall.turbulence_noise_strength = 0.9; fall.turbulence_noise_scale = 5.0; fall.turbulence_influence_min = 0.05; fall.turbulence_influence_max = 0.16
 	var hang := fx.proc(9.0, 0.10, Vector2(0.05, 0.35), Vector3.UP, 180.0, Vector3(13, 3, 13), Vector3(0.02, 0.01, 0.01), 1.0)
 	for q in [["blossom", 90, fall, 11.0], ["mote", 60, hang, 9.0]]: var g := fx.emitter(q[0], q[1], q[2], q[3]); g.visibility_aabb = AABB(Vector3(-60, -30, -60), Vector3(120, 60, 120)); g.local_coords = false; g.preprocess = 8.0; add_child(g); drifting.append(g)
+	var flake: ShaderMaterial = fx._dust.blossom.duplicate(); flake.set_shader_parameter("flake", 1.0)
+	for q in [[260, fx.proc(9.0, 0.13, Vector2(0.3, 1.0), Vector3(0.86, -0.3, 0.51), 40.0, Vector3(16, 4, 16), Vector3(0.12, -0.20, 0.07), 1.0), 9.0, fx._dust.blossom], [900, fx.proc(8.0, 0.055, Vector2(0.2, 0.7), Vector3.DOWN, 40.0, Vector3(20, 6, 20), Vector3(0.05, -0.22, 0.03), 1.0), 8.0, flake]]:
+		var g := fx.emitter("blossom", q[0], q[1], q[2]); g.material_override = q[3]; g.visibility_aabb = AABB(Vector3(-60, -30, -60), Vector3(120, 60, 120)); g.local_coords = false; g.preprocess = 8.0; g.emitting = false; add_child(g); _falls.append(g)
 
 ## A few petals and points of light in the air. Few on purpose: each is a speck that blinks as it turns. After a jump they start anew, as if they had always been here.
 func _air(c: Vector3) -> void:
 	for g in drifting:
-		var to := c + Vector3.UP * (3.0 if g == drifting[0] else 0.5); var far := g.position.distance_to(to) > 25.0; g.position = to; g.emitting = not player.cab.on; g.visible = g != drifting[0] or not player.within and not Data.apart(c.x) and depths.under == 0.0
+		var to := c + Vector3.UP * (3.0 if g == drifting[0] else 0.5); var far := g.position.distance_to(to) > 25.0; g.position = to; g.emitting = not player.cab.on; g.visible = g != drifting[0] or not player.within and not Data.apart(c.x) and depths.under == 0.0 and year.w < 0.5
 		if far and g.emitting: g.restart()
+	_year_air(c)
 func foot(p: Vector3, yaw: float, spd: float, soft := false) -> void:
 	steps += 1; if pool.deep(p) > 0.03 or p.y < fac.water: return   # the water itself answers, see pool.gd
 	var v := 0.05 if soft else (0.12 if spd > 5.0 else 0.10)   # your own feet are so near that all above 0.27 is equally loud, see `max_db` of the players in sfx.gd
-	var g := terrain.height(p.x, p.z); if terrain.is_rock(p.x, p.z) or p.y > g + 0.2: Sfx.play("step_rock", p, v); return
+	var g := terrain.height(p.x, p.z); if terrain.is_rock(p.x, p.z) or p.y > g + 0.2 or terrain.frozen(Vector2(p.x, p.z)): Sfx.play("step_rock", p, v); return
 	tv.stamp(p, yaw, 0.13, 0.23, 0.15 if spd > 5.0 else 0.115, 0.05); fx.burst("step" if spd > 5.0 else "puff", p); Sfx.play("step_sand", p, v)
 
 func _on(m: String, d: Variant) -> void:
@@ -420,7 +458,7 @@ func placed(d: Array, loud: bool) -> void:
 	if d[6] != "": b.filter = d[6]
 	builds.added(b, not loud); var c := terrain.at(b.center()); if loud and c.distance_to(player.pos) < 150.0 and (not piece or randf() < 0.3): fx.burst("land" if b.size < 3 else "blast", c); Sfx.play("build", c, 0.6 + b.size * 0.1); tv.scuff(c, b.size * 2.2, 0.9)
 ## What was wrecked and can be raised again lies about as rubble, see the feature `damage`.
-func near_ruin(p: Vector2) -> bool: var f = feature("damage"); return f != null and f.near(p)
+func near_ruin(p: Vector2) -> bool: var f = feature("damage"); var far := gift("mend"); return f != null and f.near(p, far if far > Data.MEND_REACH else f.NEAR)
 func ruins() -> Array: var f = feature("damage"); return f.rows.values() if f else []
 func gone(id: int, violent: bool, quiet := false) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null: return
@@ -489,6 +527,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"carryall": Sfx.play("thopter", p, 1.0)
 		"landed": garden.shake(p, 40.0, 0.7); fx.burst("blast", p); for i in 6: fx.burst("land", p + Vector3(cos(i * 1.05) * 9.0, 0.2, sin(i * 1.05) * 9.0)); shake(0.6 * (1.0 - clampf(cam_pos().distance_to(p) / 150.0, 0.0, 1.0))); Sfx.play("land", p); tv.scuff(p, 24.0, 0.6)
 		"banner": feature("strongholds").fell(x)
+		"scroll_jar", "treasury": feature("scrolls").burst(n, p)
 		"horn": Sfx.play("horn")
 		"research": Sfx.play("research")
 		"gear": Sfx.play("build", p); fx.burst("land", p)

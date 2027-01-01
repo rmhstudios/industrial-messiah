@@ -2,7 +2,6 @@ extends Feature
 ## What the large map shows of your buildings: a colour for every kind, and switches for what can be put out. The choice is the player's own and kept
 ## with their profile, see `hidden`.
 
-const PLOT := {make = Color("7b3fc4"), farm = Color("1d6b2c"), power = Color("e0a800"), guard = Color("fffaf0"), stream = Color("1673c9"), track = Color("8a4b1c"), rest = Color("3a2349")}
 ## [layer, its name, can it be put out]. Drawn from the last to the first, so what is found hardest lies on top.
 const ROWS := [["idle", "Idle machines", true], ["guard", "Defences", true], ["power", "Power", false], ["make", "Machines", false], ["farm", "Fields and flocks", false], ["track", "Tracks", true], ["stream", "Streams", true], ["rest", "Other buildings", false], ["names", "Names", true]]
 const OF := {Production = "make", Manna = "make", Serpents = "make", Farming = "farm", Power = "power", Defence = "guard"}
@@ -23,11 +22,11 @@ func plot(m: Control, P: Callable, k: float) -> void:
 	Chart.ground(m, P, k)
 	for i in range(ROWS.size() - 1, -1, -1):
 		var id_: String = ROWS[i][0]; if not by.has(id_) or not shows(id_): continue
-		var edge := 1.0 / k if id_ == "guard" else 0.0   # pale ones have a rim, or they were lost on pale rock
+		var col: Color = Hues.plot(id_); var edge := 1.0 / k if id_ == "guard" else 0.0   # pale ones have a rim, or they were lost on pale rock
 		for b: Factory.B in by[id_]:
 			var z := Vector2.ONE * maxf((2.4 if edge else 1.0) / k, b.size * 2.0); var c := b.center()
 			if edge: m.draw_rect(Rect2(c - z * 0.5, z).grow(edge), UI.BONE)
-			m.draw_rect(Rect2(c - z * 0.5, z), PLOT[id_])
+			m.draw_rect(Rect2(c - z * 0.5, z), col); Hues.stamp(m, id_, Rect2(c - z * 0.5, z), 1.0 / k)
 	Chart.done(m); if not shows("idle"): return
 	for id_: int in w.stuck: var b: Factory.B = w.fac.all.get(id_); if b: _ring(m, P.call(b.center()), maxf(3.0, b.size * k) + 2.0)
 	for e: Dictionary in w.ents.view.values(): if e.kind == "harvester" and e.sub not in Data.LENT and w.hud.halted(e): _ring(m, P.call(e.pos), 6.0)
@@ -47,7 +46,7 @@ class Swatch extends Control:
 		if id_ == "idle": draw_rect(r, UI.BAD, false, 2.0); return
 		if id_ == "names": draw_string(UI.font("body", 700), Vector2(0, 12), "A", HORIZONTAL_ALIGNMENT_CENTER, 14, 14, UI.BONE); return
 		if id_ == "guard": draw_rect(r.grow(1.0), UI.BONE)
-		draw_rect(r, PLOT[id_])
+		draw_rect(r, Hues.plot(id_)); Hues.stamp(self, id_, r)
 func column() -> VBoxContainer:
 	var v := UI.v(6)
 	for q: Array in ROWS:

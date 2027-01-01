@@ -525,10 +525,10 @@ const ITEMS := {
 	bread = {name = "Bread", value = 5.0, depth = 180.0, color = Color("d89a58"), stack = 100},
 	wine = {name = "Wine", value = 12.0, depth = 180.0, color = Color("b03a68"), stack = 100},
 	cake = {name = "Honey cake", value = 32.0, depth = 180.0, color = Color("f4b866"), stack = 100},
-	flour = {name = "Manna flour", value = 2.6, depth = 200.0, color = Color("fff3da"), stack = 200},
+	flour = {name = "Manna flour", value = 3.2, depth = 200.0, color = Color("fff3da"), stack = 200},
 	oil = {name = "Olive oil", value = 1.8, depth = 120.0, color = Color("c4c64a"), stack = 100},
-	manna_bread = {name = "Manna bread", value = 5.5, depth = 200.0, color = Color("ffe2ae"), stack = 100},
-	wafer = {name = "Honey wafer", value = 7.6, depth = 200.0, color = Color("ffcf70"), stack = 100},
+	manna_bread = {name = "Manna bread", value = 7.0, depth = 200.0, color = Color("ffe2ae"), stack = 100},
+	wafer = {name = "Honey wafer", value = 9.0, depth = 200.0, color = Color("ffcf70"), stack = 100},
 	oilcake = {name = "Oil cake", value = 6.8, depth = 200.0, color = Color("d9b04a"), stack = 100},
 	sapphire = {name = "Sapphire", value = 30.0, depth = 80.0, color = Color("2f5fe0"), stack = 100, hard = 0.2},   # hard: how much of the usual ore a miner or a hand gets out of a vein of it
 	onyx = {name = "Onyx", value = 42.0, depth = 60.0, color = Color("3a3350"), stack = 100, hard = 0.2},

@@ -85,10 +85,10 @@ Some goods have a use that the table does not show:
 | Bread | 5 | 180 |  | House of bread | honey cake |
 | Wine | 12 | 180 |  | House of bread |  |
 | Honey cake | 32 | 180 |  | House of bread |  |
-| Manna flour | 2.6 | 200 |  | Manna mill | manna bread, honey wafer, oil cake |
+| Manna flour | 3.2 | 200 |  | Manna mill | manna bread, honey wafer, oil cake |
 | Olive oil | 1.8 | 120 |  | Olive grove | oil cake |
-| Manna bread | 5.5 | 200 |  | House of bread |  |
-| Honey wafer | 7.6 | 200 |  | House of bread |  |
+| Manna bread | 7 | 200 |  | House of bread |  |
+| Honey wafer | 9 | 200 |  | House of bread |  |
 | Oil cake | 6.8 | 200 |  | House of bread |  |
 | Sapphire | 30 | 80 |  |  |  |
 | Onyx | 42 | 60 |  |  |  |

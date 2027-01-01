@@ -54,7 +54,7 @@ Prices: [Items and recipes](items-and-recipes.md).
 
 It grinds 60 raw manna into 40 flour a minute. The river turns it, so it needs no power, and it does not wither the land. It has to stand on a river bank or a shore, no more than 2 m above the water, with its wheel over it: R turns it. Bring the manna by stream or by [chariot](chariots.md).
 
-Flour and food count for no [rank](manna-and-ranks.md): only raw manna does. They sell for about as much as the refined manna you could have made instead.
+Flour and food count for no [rank](manna-and-ranks.md): only raw manna does. They sell for a little more than what goes into them, but for less than the refined manna you could have made instead.
 
 ## Food to carry
 

@@ -30,7 +30,7 @@ Learning a building does not pay for it, and gear and vehicles still have to be 
 
 Press / or click *Search* and type. A research is found by its name, by what it teaches you to build or buy, and by its description. Psalms, writings and goals are searched as well, and ranks with nothing to show are left out.
 
-Switch on *Can pay now* to see only what is open at your rank, not known yet and paid for by your stores and talents at this moment: researches, psalms and writings. Both can be used together.
+Switch on *Can pay now* to see only the researches, psalms and writings that you can buy right now, with your rank, stores and talents. Both can be used together.
 
 ## Goals
 
@@ -151,7 +151,7 @@ Psalms are research without an end. Each can be learned again and again at the s
 <!-- /data -->
 
 - Every verse costs 1.38 times the talents and 1.19 times the goods of the one before. The fifth costs 3.6 times the talents of the first.
-- Verses add up: five verses of Labour make machines 20 % faster.
+- Verses add up: five verses of Labour make machines 20% faster.
 - Labour speeds up miners, whelk pumps, dew lilies and everything that crafts. Manna spires count with Harvest instead.
 - Skill speeds up only the miners, pumps, lilies and crafting buildings that are raised to [tier](tiers.md) II or higher, on top of Labour. They draw no more power for it. Streams, spires and eyes do not get faster.
 

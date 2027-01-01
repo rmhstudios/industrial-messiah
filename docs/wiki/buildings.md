@@ -9,7 +9,7 @@ Press B to build. Everything is paid from your [stores](factory.md#stores), wher
 
 **Search.** Press / anywhere, or click the field, and type. It looks through all tabs, by the name of a building or of a good its machine makes: *gear* finds the craftsmen's hall. Enter takes the first one you can build, Esc empties the field.
 
-The same field is in [research](research.md), in [stores](factory.md#stores) and [marks](factory.md#marks), and in the market under [*Sell* and *Buy parts*](trade.md). There / goes into it, it narrows what the page shows, and Esc empties it first and closes the window the second time. On a controller press A on the field and pick the letters.
+The same field is in [research](research.md), in [stores](factory.md#stores) and [marks](factory.md#marks), and in the market under [*Sell* and *Buy parts*](trade.md). There / goes into it, it narrows what the page shows, and Esc empties it first and closes the window the second time. On a controller press the left stick, or A on the field, and pick the letters.
 
 **Favourites.** Nine buildings have a place on the keys 1 to 9.
 
@@ -187,9 +187,9 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 ## Damage and mending
 
 - Raiders and serpents never harm beds, shelves, the scriptorium, the ark, the carpenter's shop or the landing flower. Your stores are safe as well.
-- The cottage cannot be destroyed. If raiders break it, it stands again with half its health, you lose 8 % of your talents, and the raid is lost.
+- The cottage cannot be destroyed. If raiders break it, it stands again with half its health, you lose 8% of your talents, and the raid is lost.
 - What was in a broken machine or chest is gone. Rubble shows what stood there. Baskets, ram's horns and tents leave none.
-- **Mend** with E beside damage or rubble. It puts right everything within 14 m that your stores can pay for. A [smith](callings.md) reaches further and pays less. Rebuilding costs half the price, mending the same share of the damage: a wall at 50 % costs a quarter. What a machine made and how it was set comes back with it, and a stream runs the way it ran last. The [damage report](raids.md#what-they-broke) on the map says where everything broken lies and what it costs.
+- **Mend** with E beside damage or rubble. It puts right everything within 14 m that your stores can pay for. A [smith](callings.md) reaches further and pays less. Rebuilding costs half the price, mending the same share of the damage: a wall at 50% costs a quarter. What a machine made and how it was set comes back with it, and a stream runs the way it ran last. The [damage report](raids.md#what-they-broke) on the map says where everything broken lies and what it costs.
 - A balm of Gilead mends by itself and for free, but does not raise rubble. [Servants of clay](servants.md) raise it for the same goods.
 
 ## Base

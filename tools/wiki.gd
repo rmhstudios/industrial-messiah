@@ -113,7 +113,7 @@ func _offering() -> Array:
 	return _table([">Rank", "Title"] + PLAYED.map(func(c): return Data.CREWS[c].name), range(Data.PROPHECIES.size()).filter(func(i): return Data.PROPHECIES[i].has("offer")).map(func(i):
 		return [i, "**%s**" % Data.PROPHECIES[i].title] + PLAYED.map(func(c): return _goods(Data.offer(i, c)))))
 func _fields() -> Array:
-	return _table(["Field", ">Rank", ">Charter, talents", ">Metres from home", ">Share of the manna"], Data.ERGS.map(func(e): return ["**%s**" % e.name, e.level, _num(e.charter) if e.charter else "yours", e.dist, "%d %%" % roundi(e.share * 100.0)]))
+	return _table(["Field", ">Rank", ">Charter, talents", ">Metres from home", ">Share of the manna"], Data.ERGS.map(func(e): return ["**%s**" % e.name, e.level, _num(e.charter) if e.charter else "yours", e.dist, "%d%%" % roundi(e.share * 100.0)]))
 func _soil() -> Array:
 	var g: Array = Data.FERTILE.grades
 	return _table(["Ground", "Digs this many times as fast"], range(g.size()).map(func(i): return ["**%s**" % g[i].name, "under %s" % _num(g[1].from) if i == 0 else ("%s and more" % _num(g[i].from) if i == g.size() - 1 else "%s to %s" % [_num(g[i].from), _num(g[i + 1].from)])]))
@@ -129,9 +129,9 @@ func _enemies() -> Array:
 	return _table(["Enemy", ">Health", ">Damage", ">Reach, m", ">Run, m/s", "Halo", ">Counts as"], Data.ENEMIES.values().filter(func(e): return not e.has("captain") and e.name != Data.ENEMIES.works.name).map(func(e): return ["**%s**" % e.name, _num(e.hp), _num(e.dmg), _num(e.range), _num(e.speed), "yes" if e.shield else "", _num(e.cost)]))
 func _houses() -> Array:
 	return _table(["House", "Wants", "Sends most"], Data.HOUSES.map(func(h):
-		var c: Array = h.comp.keys(); c.sort_custom(func(a, b): return h.comp[a] > h.comp[b]); return ["**%s**" % h.name, ", ".join(h.wants.map(func(k): return Data.ITEMS[k].name.to_lower())), ", ".join(c.map(func(k): return "%s %d %%" % [Data.ENEMIES[k].name.to_lower(), roundi(100.0 * h.comp[k] / h.comp.values().reduce(func(s, x): return s + x))]))]))
+		var c: Array = h.comp.keys(); c.sort_custom(func(a, b): return h.comp[a] > h.comp[b]); return ["**%s**" % h.name, ", ".join(h.wants.map(func(k): return Data.ITEMS[k].name.to_lower())), ", ".join(c.map(func(k): return "%s %d%%" % [Data.ENEMIES[k].name.to_lower(), roundi(100.0 * h.comp[k] / h.comp.values().reduce(func(s, x): return s + x))]))]))
 func _bonds() -> Array:
-	var B := Data.BONDS; var l: Array = B.levels.keys(); l.reverse(); var does := {ally = "Sends fighters when another house raids you. No parties, no raids", friend = "No parties, no raids", neutral = "Parties, but no raids", hostile = "Parties and raids", sworn = "Parties and raids, sooner and %d %% larger" % roundi((B.large - 1.0) * 100.0)}
+	var B := Data.BONDS; var l: Array = B.levels.keys(); l.reverse(); var does := {ally = "Sends fighters when another house raids you. No parties, no raids", friend = "No parties, no raids", neutral = "Parties, but no raids", hostile = "Parties and raids", sworn = "Parties and raids, sooner and %d%% larger" % roundi((B.large - 1.0) * 100.0)}
 	return _table(["Level", ">From", "What the house does", ">Its contracts pay"], l.map(func(k): return ["**%s**" % B.names[k], _num(B.levels[k]), does[k], "×" + _num(B.pays.get(k, 1.0))]))
 func _favour() -> Array:
 	var B := Data.BONDS; var what := {gift = "Send a gift", filled = "Deliver a contract", load = "Loads that autopilots bring home, all together", dig = "Dig a load with a [harvester](harvesters.md) you drive", wreck = "Tie a lost harvester to yours", giant = "Set a [giant](giants-and-flight.md) digging", charter = "Buy a [charter](manna-and-ranks.md#fields)", works = "Break [manna works](held-ground.md#manna-works)", stronghold = "Break a [fortress](held-ground.md#the-fortresses)", failed = "Miss the time of a contract you accepted"}

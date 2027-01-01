@@ -3609,6 +3609,7 @@ func test_save_cleaned() -> void:
 	for i in 2: o = Saves.open("A"); ok(o.has("sim") and o.note == Saves.DAMAGED, "told: %s" % [o.get("note", o.get("error"))]); o.sim.forget()
 	ok(firsts.call("A").size() == 1 and FileAccess.get_file_as_bytes(Saves.shelf("A") + firsts.call("A")[0]) == was, "kept as it was, once: %s" % [firsts.call("A")])
 	OS.execute("rm", ["-r", ProjectSettings.globalize_path(Saves.dir)])
+	Sim.strays = []   # dropped on purpose, see tests/tidy.gd
 func test_save() -> void:
 	var s := sim(); s.credits = 1234; s.fac.add("smelter", Vector2i(10, 10), 0).inv = {ore_fe = 4}; s.extract(Data.erg_center(0), 50, 20); s.spawn("harvester", Vector2(5, 60)); run(s, 5)
 	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var t := Sim.from_save(d)

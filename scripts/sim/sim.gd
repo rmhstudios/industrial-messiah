@@ -154,6 +154,7 @@ var hush := false                  ## nothing more is said to anybody by itself,
 var heir: Sim                      ## the garden after this one, once it is there: Net.pass_on takes everybody over
 var good := {}                     ## `numbers` as they were in the last save, or as this world was begun or opened, see `mend`
 
+static var strays = null ## what `cleaned` has dropped since, while tests see to it that no world of today writes what it would not take back
 static var born = null   ## every world made since, while tests keep count of them, see tests/tidy.gd
 func _init(s := 1, crew_i := 0, planet_n := 1, covenant_ := "") -> void:
 	if born != null: born.append(weakref(self))
@@ -2069,7 +2070,7 @@ static func tell_lost(lost: Array) -> void:
 	if lost.size() > 20: printerr("SAVE and %d more" % (lost.size() - 20))
 ## `lost`: an Array that gets what `cleaned` had to drop. Without one it goes to the log.
 static func from_save(d: Dictionary, lost: Variant = null) -> Sim:
-	var gone := cleaned(d)
+	var gone := cleaned(d); if strays != null: strays.append_array(gone)
 	if lost is Array: lost.append_array(gone)
 	else: tell_lost(gone)
 	if d.format < 2 and d.crew > 0: d.crew += 1   # 0.1.0 had two sizes of group, now kept behind the new one

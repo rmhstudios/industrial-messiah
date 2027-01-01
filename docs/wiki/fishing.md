@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/fish.gd scripts/client/features/fish.gd native/src/fish.rs Data.FISH -->
+<!-- from: scripts/sim/parts/fish.gd scripts/client/features/fish.gd native/src/fish.rs Data.FISH Data.SEINE -->
 # Fishing
 
 Fish live in the rivers and lakes of every garden, and more of them where the [land lives](land.md). They sell for twice as much as an iron plate and make a [feast](farming.md#a-feast) last longer. Research *Nets and lines* first, at rank 2.
@@ -26,6 +26,20 @@ Stand on the bank, look at the fish and press E.
 - **Quiet feet.** Running or swimming within 7 m of a shoal frightens it. Walk.
 - Friends can fish at the same shoal and share what is in it.
 
+## From bank to bank
+
+A river net catches 5 fish a minute without you. Research *River nets* at rank 4 and build one from *Farming*.
+
+![Stakes and netting from the building on the near bank to the far one](img/river_net.jpg)
+
+- It stands on dry ground within 3 m of the water. Its front looks over the water, and the other bank has to be within 40 m of it.
+- The water has to be 14 m wide for a full catch. In narrower water it takes less, and less than 4 m is too narrow.
+- Two nets less than 30 m from each other share the fish between them.
+- Like all that grows it is slower where the [land](land.md) does not live, and stops on withered land.
+- It holds 40 fish. Lead a [stream](factory.md) away from it, or look at it and press E.
+
+Look at it to read how much of a full catch it gets.
+
 <details><summary>A secret: what some fish carry</summary>
 
 One in 25 fish taken with a line has a coin in its mouth, worth 60 talents.
@@ -34,7 +48,7 @@ One in 25 fish taken with a line has a coin in its mouth, worth 60 talents.
 
 ## What stops it
 
-- While the [waters are blood](plagues.md) there are no fish.
+- While the [waters are blood](plagues.md) there are no fish, and river nets stay empty.
 - With a full pack you cannot fish.
 
 [All pages](README.md) · [Farming and feasts](farming.md) · [Living and withered land](land.md) · [Trade](trade.md)

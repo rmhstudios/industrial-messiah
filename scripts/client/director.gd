@@ -1674,15 +1674,30 @@ func _fishing() -> void:
 		for i in 2: var q: Sim.P = friends[i]; q.pos = on_.call([-1.6, 2.4][i], 0.7); var d := o - q.pos; q.yaw = atan2(-d.x, -d.z); q.anim = 0; q.stamp = s.time
 		f.lines = {friends[0].peer: [f.nat.cell(best), c + side * -1.5]}
 	p.pos = on_.call(6.0, 9.0); w.tv.update(o, 0.0); w.garden.update(o, 0.0, true); stand.call(); await _friends(2.0)
-	for n: String in ["bank", "under", "eyes"]:
+	var seine := _seine(s, c)
+	for n: String in ["bank", "under", "eyes", "river"]:
 		if a.has("only") and not n in String(a.only).split(","): continue
 		if n == "bank": cam.fov = 58; cam.look_at_from_position(on_.call(8.5, 2.4) + Vector3.UP * 2.6, o + Vector3(way.x, 0.2, way.y) * 1.2); f._throw(friends[1].peer, c + side * 1.0, func() -> void: pass)
 		if n == "under": var e := o + Vector3(way.x, 0, way.y) * -1.8; e.y = maxf(g - 1.3, w.terrain.height(e.x, e.z) + 0.3); cam.fov = 70; cam.look_at_from_position(e, o + Vector3(way.x, -0.4, way.y) * 1.5)
+		if n == "river":
+			if seine == null: continue
+			var u := Fish.span(w.terrain, seine.pos, seine.rot); var f3 := Vector3(Factory.DIRS[seine.rot].x, 0, Factory.DIRS[seine.rot].y); var at := Vector3(seine.center().x, g, seine.center().y); var r3 := f3.cross(Vector3.UP); cam.fov = 58
+			cam.look_at_from_position(at - f3 * 6.0 - r3 * 10.0 + Vector3.UP * 7.5, at + f3 * u.y * 0.4 + Vector3.UP * 0.3)
 		if n == "eyes": w.hud.visible = true; p.control = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.pos = on_.call(0.4, 0.5); p.yaw = atan2(way.x, way.y); p.body_yaw = p.yaw; p.pitch = -0.32
 		var t0 := t; while t - t0 < 0.45: stand.call(); await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, n]); print("SHOT fishing ", n, "  ", p.target.get("text", ""))
 		if n == "eyes": w.hud.visible = false; p.control = false; p.camera_owned = false; p.first_person = false; p._in = 0.0
 	get_tree().quit()
+## A net from bank to bank where the water is about 20 m wide, as near to `c` as there is such a place.
+func _seine(s: Sim, c: Vector2) -> Factory.B:
+	var best := []; var least := INF
+	for x in range(-60, 61): for y in range(-60, 61):
+		var t := Factory.tile(Vector3(c.x, 0, c.y)) + Vector2i(x, y); if (x + y) % 2: continue
+		for r in 4:
+			if s.fac.can_place("seine", t, r) != "": continue
+			var u := Fish.span(s.terrain, t, r); var v := absf(u.y - u.x - 18.0) + Vector2(x, y).length() * 0.05; if v < least: least = v; best = [t, r]
+	if best.is_empty(): return null
+	var b := s.fac.add("seine", best[0], best[1]); b.out = {fish = 12}; w.placed([b.id, "seine", b.pos, b.rot, b.hp, "", ""], false); return b
 ## `--shot glide`: you walk and look around, always the same way. Once as it is and once with --set-gen 1, 2 or 3, at --fixed-fps 60, and tests/between.py
 ## tells how near the made pictures come to the drawn ones. --fast: how quickly you look around. --own: from behind. --toggle: switched to and fro first.
 func _glide() -> void:

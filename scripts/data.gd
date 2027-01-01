@@ -101,6 +101,7 @@ const TOP := {
 	repair = 3.0,
 	rod = 6.4,
 	sandpump = 2.0,
+	seine = 2.0,
 	seller = 0.4,
 	shack = 2.7,
 	shaft = 0.5,
@@ -210,6 +211,9 @@ const FEAST := {cost = {bread = 2, wine = 1, honey = 1}, time = 600.0, more = 15
 ## place it falls it takes fish, haul: how many at most, line: how far one casts a line, away: how far from the cork one may walk, slack: metres the host allows on top. bite: seconds until one bites where all
 ## are there, pull: how long it holds on. run: m/s from which feet frighten them, hear: from how far. coin: the chance of a coin in the mouth of one taken with a line, worth: talents.
 const FISH := {full = 8, least = 0.4, back = 60.0, near = 4.5, net = 7.0, wide = 2.6, haul = 5, line = 17.0, away = 22.0, slack = 12.0, bite = Vector2(3.0, 8.0), pull = 1.1, run = 4.5, hear = 7.0, coin = 0.04, worth = 60.0}
+## A net from bank to bank. far: metres of water it crosses at most, least: at the least, full: how wide the water has to be for it to fill its fastest, apart: metres between two nets that do not take each other's
+## fish, before: how far from the water it may stand.
+const SEINE := {far = 40.0, least = 4.0, full = 14.0, apart = 30.0, before = 3.0}
 
 ## The flood, which ends a finished world. The ark: tiles it lies on, seats, reach: metres from its hull to climb aboard, draft: how deep it lies in the water. storeys: the goods of each.
 ## raft: places aboard without the first storey, most: with all of them.
@@ -244,6 +248,7 @@ const NOT_ALONE := [
 	"pillar",
 	"pot",
 	"rod",
+	"seine",
 	"shaft",
 	"sorter",
 	"splitter",
@@ -526,6 +531,7 @@ const RECIPES := {
 	wheat = {machine = "field", time = 30.0, input = {water = 2}, output = {wheat = 4}, tech = "fields"},
 	grape = {machine = "vineyard", time = 30.0, input = {water = 3}, output = {grape = 4}, tech = "vines"},
 	honey = {machine = "hive", time = 20.0, input = {}, output = {honey = 1}, tech = "vines"},
+	fish = {machine = "seine", time = 12.0, input = {}, output = {fish = 1}, tech = "seines"},
 	milk = {machine = "fold", time = 20.0, input = {wheat = 2, water = 2}, output = {milk = 2}, tech = "flocks"},
 	bread = {machine = "bakehouse", time = 4.0, input = {wheat = 2, water = 1}, output = {bread = 1}, tech = "fields"},
 	wine = {machine = "bakehouse", time = 8.0, input = {grape = 4}, output = {wine = 1}, tech = "vines"},
@@ -598,6 +604,7 @@ const BUILDINGS := {
 	vineyard = {name = "Vineyard", cat = "Farming", size = 3, hp = 160, power = 0, kind = "grower", cap = 48, cost = {plate = 16, gear = 2}, tech = "vines", desc = "6 grapes a minute on living land, 8 near beehives. Tend it by hand or lead a stream of water to it."},
 	hive = {name = "Beehives", cat = "Farming", size = 2, hp = 100, power = 0, kind = "grower", cap = 20, cost = {plate = 12}, tech = "vines", desc = "3 honey a minute on living land, if 4 fields, vineyards, olive groves or sunflowers blossom within 20 m."},
 	fold = {name = "Sheepfold", cat = "Farming", size = 4, hp = 200, power = 0, kind = "grower", cap = 24, cost = {plate = 40, gear = 4}, tech = "flocks", desc = "6 milk a minute on living land, from wheat and water. Tend it by hand or by stream."},
+	seine = {name = "River net", cat = "Farming", size = 2, hp = 150, power = 0, kind = "grower", cap = 40, place = "reach", cost = {plate = 20, wire = 20}, tech = "seines", desc = "5 fish a minute where the land lives. Its net reaches to the other bank, 40 m at most."},
 	bakehouse = {name = "House of bread", cat = "Farming", size = 3, hp = 250, power = -6, kind = "crafter", cost = {plate = 24, gear = 4}, tech = "fields", desc = "Bread, wine, honey cakes. Does not wither the land.", panel = "Does not wither the land."},
 	table = {name = "Feast table", cat = "Farming", size = 3, hp = 200, power = 0, kind = "table", cost = {plate = 20, gear = 2}, tech = "vines", desc = "A guest eats 2 bread, 1 wine, 1 honey and 2 fish, if any. For 10 minutes or more: swift feet, hard blows."},
 	harbour = {name = "Harbour", cat = "Trade", size = 4, hp = 900, power = 0, kind = "station", use = 8.0, safe = true, max = 1, place = "shore", cost = {plate = 120, gear = 20}, tech = "ships", prompt = "Open the harbour", desc = "Its front faces the water. Ships sail from here to the gardens of friends. Raiders leave it alone."},
@@ -692,6 +699,7 @@ const TECHS := {
 	groves = {name = "Olive groves", level = 4, cost = 16000, items = {water = 200, plate = 200}, desc = ""},
 	fields = {name = "Wheat and bread", level = 3, cost = 6000, items = {plate = 80, water = 100}, desc = "Grows on living land only."},
 	vines = {name = "Vines and bees", level = 4, cost = 18000, items = {plate = 150, bread = 80}, desc = ""},
+	seines = {name = "River nets", level = 4, cost = 12000, items = {wire = 150, plate = 120}, desc = "Nets from bank to bank that fill by themselves."},
 	flocks = {name = "Flocks", level = 5, cost = 36000, items = {bread = 150, honey = 80, steel = 60}, desc = ""},
 	motors = {name = "Motors", level = 5, cost = 30000, items = {steel = 150, wire = 400}, desc = ""},
 	fuel = {name = "Manna fuel", level = 5, cost = 34000, items = {residue = 600, water = 300}, desc = "Lights the burning bush."},

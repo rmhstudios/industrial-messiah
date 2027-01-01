@@ -117,6 +117,7 @@ const TOP := {
 	study = 2.9,
 	table = 0.9,
 	temple = 1.0,
+	tent = 2.2,
 	thumper = 2.0,
 	track = 0.12,
 	tunnel = 1.1,
@@ -429,6 +430,9 @@ const BELLS := {cost = {plate = 2}, most = 3, pin = 1.6, back = 0.3, hear = 40.0
 ## that frees them, horn: metres at which a ram's horn does, kneel: seconds its rider kneels for it. cough: m/s at which they fly out. seat, places: the first seat
 ## in there and how many. blow: seconds between blows on the wall. grace: seconds afterwards in which no serpent hurts them. slime: seconds it clings to them, drip: and drips from them. deep: metres under the ground at which a player's machine builds the belly.
 const JONAH := {time = 50.0, slow = 0.5, near = 90.0, harm = 80.0, horn = 60.0, kneel = 2.0, cough = 12.0, seat = 100, places = 8, blow = 0.5, grace = 4.0, slime = 20.0, drip = 12.0, deep = 14.0}
+## The tent in the field, see the part `tent`. All in metres. reach: from its side to whoever makes it theirs. rises: a serpent that comes up so near
+## flattens it, passes: so near does a rogue one that only goes by. raiders: a party that comes so near goes for it.
+const TENT := {reach = 6.0, rises = 16.0, passes = 7.0, raiders = 45.0}
 ## Whoever falls beside a friend. soon: seconds until they are up in their bed if nobody can come, and until a serpent lets go of everybody when all are swallowed, wait: if somebody can. bed, home: metres from a bed and from the
 ## cottage where they are called forth. kneel, here: seconds a friend kneels for that, and to raise them where they fell. reach: metres from the body, clear: no enemy
 ## may stand so near it. hp, hp_here, share: health they rise with, and what is left of the pack where they fell. linen: seconds they wear it. offer: seconds until waking
@@ -575,6 +579,7 @@ const BUILDINGS := {
 	door = {name = "Doorway", cat = "Base", size = 1, hp = 420, power = 0, kind = "shell", layer = 2, cost = {plate = 3}, desc = ""},
 	roof = {name = "Roof garden", cat = "Base", size = 1, hp = 400, power = 0, kind = "shell", layer = 1, cost = {plate = 1}, desc = "Falls once no wall holds it."},
 	bed = {name = "Bed", cat = "Base", size = 1, hp = 100, power = 0, kind = "bed", safe = true, indoor = true, cost = {plate = 8}, desc = "You wake here after a fall. Raiders leave it alone."},
+	tent = {name = "Tent", cat = "Base", size = 2, hp = 60, power = 0, kind = "tent", place = "solid", even = 1.2, one = true, cost = {plate = 6}, desc = "You wake here after a fall. The crew has one, and pitching it again moves it. Serpents and raiders tear it down."},
 	rack = {name = "Shelves", cat = "Base", size = 1, hp = 100, power = 0, kind = "rack", store = 300.0, reach = 6.0, safe = true, indoor = true, cost = {plate = 15}, desc = "+300 company storage for every item. Raiders leave it alone."},
 	mast = {name = "Trade mast", cat = "Base", size = 1, hp = 250, power = 0, kind = "mast", cost = {plate = 15}, desc = "Calls buyers and sellers. Without one nobody trades with you."},
 	study = {name = "Scriptorium", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 20, gear = 4}, prompt = "Research", desc = "All research happens here. Raiders leave it alone."},
@@ -953,6 +958,7 @@ const TABLET_NOT := [
 	"statue",
 	"stop",
 	"temple",
+	"tent",
 	"track",
 ]
 const WATER_SHARE := 0.075         ## of the open ground lies under water

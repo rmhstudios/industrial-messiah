@@ -524,7 +524,8 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	if b.kind == "belt" or type == "beacon": var o := at(pos); if o: keep = nat.belt_state(o.id); side = o.filter if o.kind == b.kind and o.rot == rot else ""; remove(o)
 	var product := 0
 	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water", "pot": "raw_spice"}[type]]; b.data.item = Data.KEYS[product]
-	nat.add(id, b.kind, pos.x, pos.y, rot, _nums(b, product))
+	var nums := _nums(b, product); if b.kind == "tent": nums[8] = 0.0   # no serpent is drawn to it
+	nat.add(id, b.kind, pos.x, pos.y, rot, nums)
 	if keep.x > 0.0: nat.put_belt(id, int(keep.x), keep.y)
 	all[id] = b; b.touched = _touched; b.worn = worn; _touched[id] = true; count[type] = count.get(type, 0) + 1
 	if b.kind == "hoist" and Data.below(pos.x * Data.TILE): vents[id] = b

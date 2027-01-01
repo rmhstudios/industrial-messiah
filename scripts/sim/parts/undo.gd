@@ -198,6 +198,7 @@ func _cannot(r: Dictionary) -> String:
 	var o := s.fac.at(r.pos) if Data.BUILDINGS[r.type].kind != "shell" else null
 	if o and not (r.type == "beacon" and o.type == "track"): return "Something is already here"
 	var why := s.fac.can_place(r.type, r.pos, r.rot); if why != "": return why
+	if Data.BUILDINGS[r.type].get("one", false) and s.fac.of(Data.BUILDINGS[r.type].kind): return "Pitched anew since"
 	if r.gift and s.gifts.get(r.type, 0) < 1: return "The gift of it is in use"
 	return "" if s.can_afford(r.gave) else POOR
 ## Puts it up again as it was, under its old number: what was told of it before holds of it again.

@@ -94,11 +94,18 @@ func _put(q: int, type: String, pos: Vector2i, rot: int, paid := false, tier := 
 	var d: Dictionary = Data.BUILDINGS[type]; var there: Factory.B = w.fac.at(pos)
 	if there and there.type == type and there.kind == "belt" and there.id < TEMP and there.rot != posmod(rot, 4): w.fac.set_rot(there, posmod(rot, 4)); _changed(there, q); return
 	var lamp: bool = type == "beacon" and there != null and there.type == "track" and there.id < TEMP   # it takes the place of a tile that the host knows
-	var free := _free(type); var cost: Dictionary = (w.feature("trowel").build_cost(type, tier) if tier > 1 else Data.tile_cost(type, pos, Data.scaled(Data.cost_in(type, w.covenant), w.mod("build_cost")), w.covenant)) if not paid and not free else {}; if not Data.knows(d, w.st.techs) and not free or d.kind != "shell" and there != null and not lamp or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(cost) != "": return   # replacing a belt is left to the host
+	var free := _free(type); var cost: Dictionary = (w.feature("trowel").build_cost(type, tier) if tier > 1 else Data.tile_cost(type, pos, Data.scaled(Data.cost_in(type, w.covenant), w.mod("build_cost")), w.covenant)) if not paid and not free else {}; if not Data.knows(d, w.st.techs) and not free or d.kind != "shell" and there != null and not lamp or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(w.outlay(type, cost)) != "": return   # replacing a belt is left to the host
+	var moved: Factory.B = null
+	if d.get("one", false): for o: Factory.B in w.fac.of(d.kind).duplicate(): moved = _moved(q, o)
 	if cost: _pay(q, cost)
-	_stand(q, [0, type, pos, posmod(rot, 4), float(d.hp)] + (Factory.mark(d.kind) if free else ["", ""]), there if lamp else null)
+	_stand(q, [0, type, pos, posmod(rot, 4), float(d.hp)] + (Factory.mark(d.kind) if free else ["", ""]), there if lamp else moved)
+	if d.kind == "tent": w.feature("tent").wake_here(q)
 	if tier > 1 and not free: w.feature("trowel")._fit(_next - 1, tier, false)
 	if set_up: var b: Factory.B = w.fac.all[_next - 1]; w.fac.set_up(b, set_up, w.can_make); w.builds.touch(b)
+## What the crew has one of is pitched elsewhere: the old one goes, and comes back if the host will not have it. Gives it, to be remembered by the new one.
+func _moved(q: int, o: Factory.B) -> Factory.B:
+	if o.id >= TEMP: _back(o.id); return null   # a guess itself: the host takes it down when it comes to it
+	_spend(q, w.back(Factory.worth(o, w.covenant)), 0.0, -1); w.gone(o.id, false); return o
 ## Whether there is a gift of it left, after those that you put up and the host has not counted yet.
 func _free(type: String) -> bool:
 	var n: int = w.st.gifts.get(type, 0); if n > 0: for id in _temps: var b: Factory.B = w.fac.all.get(id); n -= int(b != null and b.type == type and Factory.given(b))
@@ -132,4 +139,4 @@ func confirmed(d: Array) -> void: var k := _name(d[1], d[2], d[3]); if _undo.has
 ## The host has handled every request up to q, and st is its word on the stores. Add only what it cannot know yet.
 func caught_up(q: int) -> void:
 	for id in _temps.keys(): if _temps[id] <= q: _back(id)   # refused
-	w.feature("village").caught_up(q); w.feature("trowel").caught_up(q); w.feature("offering").caught_up(q); _spent = _spent.filter(func(s): return s[0] > q); for s in _spent: _take(s[1], s[2])
+	w.feature("village").caught_up(q); w.feature("tent").caught_up(q); w.feature("trowel").caught_up(q); w.feature("offering").caught_up(q); _spent = _spent.filter(func(s): return s[0] > q); for s in _spent: _take(s[1], s[2])

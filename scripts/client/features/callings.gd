@@ -42,6 +42,8 @@ func use(t: Dictionary) -> bool:
 # ---------------------------------------------------------------- the window
 func page() -> Array: return ["callings", "Calling"]
 func page_size() -> Vector2: return Vector2(1076, 684)
+## Whether you wake in that bed: not while you wake at the tent in the field, or nothing would lead back from it.
+func wakes(of: int) -> bool: return bed == of and not w.feature("tent").mine()
 ## What the line at the bottom says at your bed.
 func bed_text() -> String: return "Take up a calling" if mine[0] == "" else "Change your calling"
 ## Within reach of a bed, as the host asks: any will do.

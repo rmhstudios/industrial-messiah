@@ -165,7 +165,7 @@ The world goes on while a window or the menu is open, also when you play alone.
 | Being carried | Space, six times, to break free |
 | Lying in a stream | walk to stand up |
 | Swallowed by a serpent | left mouse strikes the wall |
-| Fallen, with a friend standing | E wakes you in your bed |
+| Fallen, with a friend standing | E wakes you in your bed, or at your tent |
 | Holding a frog | left mouse lets it go |
 | Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, Q lays it [as a plan](tablets.md#as-a-plan), O opens the tablets with *Take back*, a short press of the right mouse button or Esc ends |
 | In a game on the seventh day | hold E to leave |

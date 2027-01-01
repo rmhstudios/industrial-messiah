@@ -103,7 +103,7 @@ func _work(p: Sim.P, act: String, a: Array) -> void:
 		"deck_line": if a.size() > 1 and a[0] is String and a[1] is Array: for t in a[1].slice(0, V.pieces): if not (t is Array and t.size() > 1 and t[0] is Vector2i and t[1] is int and _put(p, a[0], t[0], t[1], true, a[2] if a.size() > 2 else 1)): break
 		"deck_raise": _raise(p, a)
 		"deck_remove": var b := _piece(p, a, V.arm); if b: _take(p, b.id)
-		"deck_bed": var b := _piece(p, a, V.hand); if b and b.kind == "bed": s.beds[p.name] = -b.id; s.toast("You will wake here", "good", p.peer); s.parts.years.slept(p)
+		"deck_bed": var b := _piece(p, a, V.hand); if b and b.kind == "bed": s.sleeps(p.name, -b.id); s.toast("You will wake here", "good", p.peer); s.parts.years.slept(p)
 		"deck_load": var b := _piece(p, a, V.hand); if b and b.kind == "crate": _load(p, b)
 ## Same price, knowledge and words as on the ground, see Sim._build. Gifts are for the ground.
 func _put(p: Sim.P, type: String, at: Vector2i, rot: int, quiet := false, tier: Variant = 1) -> bool:
@@ -114,7 +114,7 @@ func _put(p: Sim.P, type: String, at: Vector2i, rot: int, quiet := false, tier: 
 		if not quiet: s.toast(why, "bad", p.peer)
 		return quiet
 	var cost := Data.scaled(Tiers.price(type, tier, s.covenant), s.mod("build_cost")); if not s.can_afford(cost): s.toast("Not enough materials", "bad", p.peer); return false
-	s.pay(cost); var b := deck.put(type, at, rot, 0, tier); s.emit.call("dadd", [b.id, type, at, b.rot, p.peer, p.seq, b.tier], 0); if b.kind == "bed": s.beds[p.name] = -b.id
+	s.pay(cost); var b := deck.put(type, at, rot, 0, tier); s.emit.call("dadd", [b.id, type, at, b.rot, p.peer, p.seq, b.tier], 0); if b.kind == "bed": s.sleeps(p.name, -b.id)
 	_count(); s.happen("built", p.name, [type]); return true
 ## The trowel up there, as "raise" on the ground, see Trowel: the nearest first, as far as their arm reaches.
 func _raise(p: Sim.P, a: Array) -> void:
@@ -186,6 +186,7 @@ func heard(what: String, who: String, data: Array) -> void:
 func joined(p: Sim.P) -> void: _wake(p)
 ## Beside their bed, if they made one up there their own and it still stands.
 func _wake(p: Sim.P) -> void:
+	if s.parts.tent.wakes(p.name): return   # they have pitched a tent since
 	var b: Factory.B = deck.piece(-s.beds.get(p.name, 0)) if s.beds.get(p.name, 0) < 0 else null; var e := _hull(); if b == null or b.kind != "bed" or e == null: return   # a strange save may name anything
 	_put_up(p, e.id, _beside(b))
 ## On the next tile, where neither a wall nor anything else is in the way. Else on the bed.

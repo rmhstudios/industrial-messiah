@@ -39,11 +39,11 @@ Beds and shelves can only stand in a finished room.
 - A roof falls when no wall holds it any more.
 - Within 6 m of the middle of the cottage you also count as indoors.
 
-Press E on a bed to wake there from now on. At your bed you also change your [calling](callings.md). A bed you build is yours at once. When it says *Sleep here*, a [dream](trade.md#seven-fat-years-seven-lean) waits for you.
+Press E on a bed to wake there from now on. At your bed you also change your [calling](callings.md). A bed you build is yours at once. Far from home, pitch a [tent](tent.md). When it says *Sleep here*, a [dream](trade.md#seven-fat-years-seven-lean) waits for you.
 
 ## Dying and waking
 
-**Alone, or when everybody has fallen**, you wake after 8 seconds in your bed or beside the cottage, with full health. The pack is lost.
+**Alone, or when everybody has fallen**, you wake after 8 seconds before your tent, in your bed or beside the cottage, with full health. The pack is lost.
 
 **With a friend still standing** you lie where you fell for up to 120 seconds, with your pack.
 

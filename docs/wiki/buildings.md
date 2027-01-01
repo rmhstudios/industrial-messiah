@@ -126,6 +126,7 @@ Many buildings can be made better where they stand, see [Tiers](tiers.md). The t
 | Building | Needs |
 |---|---|
 | Cottage | Flat rock, within 123 m of your landing. One at a time |
+| [Tent](tent.md) | Flat rock, anywhere. The crew has one |
 | Mosaic floor, and with it every room | Flat rock, within 130 m of your landing |
 | Scriptorium, Ark, carpenter's shop, landing flower | Flat rock or a floor |
 | [Temple of Solomon](temple.md) | Rock that is almost level, 16 × 16 tiles. One in a garden, and it stays |
@@ -170,7 +171,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 
 - Raiders and serpents never harm beds, shelves, the scriptorium, the ark, the carpenter's shop or the landing flower. Your stores are safe as well.
 - The cottage cannot be destroyed. If raiders break it, it stands again with half its health, you lose 8 % of your talents, and the raid is lost.
-- What was in a broken machine or chest is gone. Rubble shows what stood there. Baskets and ram's horns leave none.
+- What was in a broken machine or chest is gone. Rubble shows what stood there. Baskets, ram's horns and tents leave none.
 - **Mend** with E beside damage or rubble. It puts right everything within 14 m that your stores can pay for. A [smith](callings.md) reaches further and pays less. Rebuilding costs half the price, mending the same share of the damage: a wall at 50 % costs a quarter. What a machine made and how it was set comes back with it, and a stream runs the way it ran last. The [damage report](raids.md#what-they-broke) on the map says where everything broken lies and what it costs.
 - A balm of Gilead mends by itself and for free, but does not raise rubble. [Servants of clay](servants.md) raise it for the same goods.
 
@@ -188,6 +189,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 | <img src="../../assets/icons/door.png" width="48" alt=""> | **Doorway** | 1×1 | 3 iron plate |  | 420 |  |  |
 | <img src="../../assets/icons/roof.png" width="48" alt=""> | **Roof garden** | 1×1 | 1 iron plate |  | 400 |  | Falls once no wall holds it. |
 | <img src="../../assets/icons/bed.png" width="48" alt=""> | **Bed** | 1×1 | 8 iron plate |  | 100 |  | You wake here after a fall. Raiders leave it alone. |
+| <img src="../../assets/icons/tent.png" width="48" alt=""> | **Tent** | 2×2 | 6 iron plate |  | 60 |  | You wake here after a fall. The crew has one, and pitching it again moves it. Serpents and raiders tear it down. |
 | <img src="../../assets/icons/rack.png" width="48" alt=""> | **Shelves** | 1×1 | 15 iron plate |  | 100 |  | +300 company storage for every item. Raiders leave it alone. |
 | <img src="../../assets/icons/mast.png" width="48" alt=""> | **Trade mast** | 1×1 | 15 iron plate |  | 250 |  | Calls buyers and sellers. Without one nobody trades with you. |
 | <img src="../../assets/icons/study.png" width="48" alt=""> | **Scriptorium** | 2×2 | 20 iron plate, 4 gearset |  | 400 |  | All research happens here. Raiders leave it alone. |

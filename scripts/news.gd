@@ -11,12 +11,8 @@ const ALL := [
 		["Choose what the map shows", "Every kind of building has its colour. Streams, tracks, defences, names and idle machines each have a switch."],
 		["Fish", "Research Nets and lines at rank 2. Shoals show as dark shapes under the water: throw a net from close by, cast a line further out and pull when one bites. More fish live where the land lives, and a feast with fish lasts longer."],
 		["One list of orders for many chariots", "In the window of a chariot, Copy orders takes those of another, once with Copy, or for good with Share."],
-		["Pick up and set down", "X, then Q. Click a building or drag a frame, and set it down elsewhere with its goods, tier and settings. R turns it, for nothing."],
-		["Switch off a single machine", "Rest, in its window. Rest more paints it onto a row. It takes no power, and a sign says who did it."],
-		["Take down a whole area", "Look from above with Tab, press X and drag a frame. It shows what goes and what comes back. Ctrl + Z puts all of it up again."],
 		["The wiki in the game", "F4 opens the page about what you look at, hold or have open. Search all pages, also without the internet. It is on the title screen too."],
 		["What stands still", "Idle, the last page of the stores: every machine and harvester that does nothing, by cause and the worst first. Show leads you there."],
-		["What you take down glows red", "With X in hand, before you click. A roof that would fall with its wall glows too."],
 	]],
 	["0.6.2", [
 		["The temple of Solomon", "Research it at rank 9. Seven stages want goods by stream, chariot, pack or pilgrim, and each gives the crew a lasting gift. You choose the order of the gifts."],

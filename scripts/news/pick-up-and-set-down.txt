@@ -1,0 +1,2 @@
+Pick up and set down
+X, then Q. Click a building or drag a frame, and set it down elsewhere with its goods, tier and settings. R turns it, for nothing.

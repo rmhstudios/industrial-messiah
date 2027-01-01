@@ -1089,10 +1089,12 @@ const WRATH := {works = 12.0, dig = 16.0, giant = 25.0, load = 0.5, loads = 60.0
 ## What a house thinks of the crew, -100 to 100, `Sim.rep`. levels: from which number on each begins. gift: what one adds, dearer: how much more the next one to that house costs,
 ## cool: seconds until that falls back by a step. rival: what is good for one takes this from its rival. calm: seconds without a deed against them that heal by `heal`, never above 0.
 ## pays: contracts of a friend and of an ally, of the usual. sworn: how full the measure has to be for a sworn enemy, rest: seconds between two of their raids, large: how much larger they are.
-## truce: seconds of peace after a captain has fallen. held: how much smaller a raid is for each stronghold taken from them. A share of these is spent in `Wrath`.
+## truce: seconds of peace after a captain has fallen. betray: breaking works or a stronghold of a friend or an ally costs this many times as much, by how it stood before.
+## fallen: where the fall of its captain puts a friend or an ally, and that brings no truce. held: how much smaller a raid is for each stronghold taken from them. A share of these is spent in `Wrath`.
 const BONDS := {levels = {sworn = -100.0, hostile = -60.0, neutral = -20.0, friend = 20.0, ally = 60.0}, names = {sworn = "Sworn enemy", hostile = "Hostile", neutral = "Neutral", friend = "Friend", ally = "Ally"},
 	works = -6.0, dig = -3.0, giant = -5.0, load = -1.0, loads = 300.0, charter = -8.0, wreck = -4.0, stronghold = -12.0, failed = -8.0, filled = 10.0, gift = 15.0, rival = -8.0, dearer = 2.0, cool = 3600.0, calm = 1200.0, heal = 2.0,
-	pays = {friend = 1.15, ally = 1.3}, sworn = 0.6, rest = 1200.0, large = 1.25, truce = 10800.0, held = 0.2}
+	pays = {friend = 1.15, ally = 1.3}, sworn = 0.6, rest = 1200.0, large = 1.25, truce = 10800.0, held = 0.2,
+	betray = {friend = 2.0, ally = 3.0}, fallen = {friend = -30.0, ally = -70.0}}
 ## How raiders fight, see native/src/foes.rs. firm: seconds in which a slow blow does not stagger again whom one has staggered.
 ## guard: quick blows in a row that make a raider raise theirs, up: seconds it stays up, open: seconds they are open after it. aside: metres they step from a slow blow they see coming,
 ## again: seconds until they can once more. ring: how many strike at one person at once, the others go round to the back at `round` metres.

@@ -190,6 +190,8 @@ class Crossing:
     def __init__(s, port, secret):
         s.port, s.secret = port, secret; s.main = s.bind(port); s.hosts, s.lines, s.passed, s.wrong, s.deaf = {}, {}, 0, 0, ''; threading.Thread(target=s.run, daemon=True).start()
     def bind(s, p): u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.bind(('127.0.0.1', p)); return u
+    def cut(s):   # every line there is passes nothing any more, for good. A new one works
+        for l in list(s.lines.values()): l.update(cut=True, ok=True)
     def run(s):
         while True:
             for u in select.select([s.main] + [l['u'] for l in s.lines.values()], [], [], 0.1)[0]:
@@ -211,12 +213,12 @@ class Crossing:
             elif k == 'G':
                 assert d['r'] == 'guest'; h = s.hosts.get(at)
                 if not h or 'ctl' not in h: u.sendto(b'RMHXw', a); return
-                l = s.lines.get(at + (d['u'],))
-                if l is None: n = s.bind(0); l = s.lines[at + (d['u'],)] = dict(u=n, port=n.getsockname()[1], w=d['w'], e=d['e'], h=None, g=None, bytes=0)
-                if l.get('guest') != a: l.update(guest=a, told=0, ok=False, last=0); s.tell(l)
+                l = s.lines.get(at + (d['u'], a))   # a line for each address somebody asks from, and the one before stays
+                if l is None: n = s.bind(0); l = s.lines[at + (d['u'], a)] = dict(u=n, port=n.getsockname()[1], w=d['w'], e=d['e'], h=None, g=None, bytes=0, guest=a, told=0, ok=False, last=0); s.tell(l)
                 u.sendto(b'RMHXg' + l['port'].to_bytes(2, 'big'), a)
             return
         l = next(x for x in s.lines.values() if x['u'] is u)
+        if l.get('cut'): return
         if rm:
             if b[4:5] == b'B': d = opened(b[5:].decode(), s.secret); l['h' if d['r'] == 'host' else 'g'] = a
             return
@@ -377,6 +379,13 @@ def blocked(s):
     s.crossing.deaf = 'H'; r = eve('enter', dict(code=w['code'])); s.ok('has no line to the server' in r.get('error', ''), f'only the host does not get through: {r}')
     s.crossing.deaf = ''; time.sleep(1.5); r = eve('enter', dict(code=w['code'])); s.ok(r.get('role') == 'guest', f'open again, and she is in: {r}'); eve('stands', 60000); s.together([adam, eve], 20, 'two in one garden')
 
+def cut(s):   # the line of a guest dies and the host goes on, as when the crossing is started anew
+    if os.environ.get('CROSSING'): return
+    adam, eve = s.crew('Adam', 'Eve'); w = s.play(adam, eve); s.places([adam, eve]); before = s.together([adam, eve], 10, 'built'); n = len(before[1]['gaps']); lines = len(s.crossing.lines); s.crossing.cut(); t = time.time()
+    # how long the world takes to build is the machine's affair, so that is not counted
+    q = s.till(lambda: (lambda q: q if len(q['gaps']) > n and q['plays'] else None)(eve('state')), 60, 'Eve is back'); t = time.time() - t; built = q['gaps'][-1] / 1000 if q else 0; s.ok(q and t - built <= 15, f'{t - built:.1f} s after the line died, and {built:.1f} s more to build the world'); time.sleep(1); after = s.together([adam, eve], 20, 'two again')
+    s.ok([g['part'] for g in after] == ['host', 'guest'] and after[1]['epoch'] == before[1]['epoch'] and sum(l[2] == 'hosts' for l in s.site.log) == 1 and len(s.crossing.lines) > lines, 'with the same host, on a new line'); s.same(before, after, 'back', pack=False)   # what a guest carried goes to the stores when their line dies, as ever
+
 def two(s):
     adam, eve = s.crew('Adam', 'Eve'); s.play(adam, eve); s.places([adam, eve]); s.together([adam, eve], 10, 'built'); n = len(s.site.puts); adam('save'); s.till(lambda: len(s.site.puts) > n, 15, 'saved'); adam.kill(signal.SIGSTOP); s.till(lambda: eve('state')['part'] == 'host', 60, 'the host stands still for long, Eve takes over'); s.together([eve], 20, 'she plays on')
     adam.kill(signal.SIGCONT); adam('save'); s.together([adam, eve], 40, 'he wakes up, is not the host any more and joins her'); s.ok(any(l[1] == 'adam' and l[-1] == 'refused' for l in s.site.log), 'the site took nothing from him'); s.ok(eve('state')['part'] == 'host', 'she still is')
@@ -415,7 +424,7 @@ def away(s):
     back = Game(s, 'Adam', 'Adam2'); s.till(lambda: len(s.site.puts) > n, 20, 'the next start brings it there'); s.till(lambda: not back('state')['debts'], 5, 'and that is all'); r = back.on('keep_copy', w['id']); s.ok(r.get('name') == 'Shared' and 'Shared' in back('saves'), f'a copy among his own: {r}'); r = back('enter', dict(id=w['id'])); back('stands', 60000); a = back('state'); s.ok(a['hash'] == q['hash'] and a['buildings'] == old['buildings'] + 2, 'with what was built last')
 
 if __name__ == '__main__':
-    port, names = int(sys.argv[1]), sys.argv[2:] or ['crew', 'crash', 'beats', 'heir', 'cloud', 'cloud_rough', 'cloud_shelf', 'line', 'blocked', 'two', 'away', 'ships']; top = tempfile.mkdtemp(); bad = 0; todo = list(enumerate(names)); lock = threading.Lock(); t0 = time.time()
+    port, names = int(sys.argv[1]), sys.argv[2:] or ['crew', 'crash', 'beats', 'heir', 'cloud', 'cloud_rough', 'cloud_shelf', 'line', 'cut', 'blocked', 'two', 'away', 'ships']; top = tempfile.mkdtemp(); bad = 0; todo = list(enumerate(names)); lock = threading.Lock(); t0 = time.time()
     def work():
         global bad
         while True:

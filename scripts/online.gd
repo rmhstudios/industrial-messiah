@@ -10,6 +10,7 @@ const BEAT := 10000         ## ms between two signs of life for the site. It wai
 const AGAIN := 2000         ## ms until the next one after one without an answer, which has used up 7000 by then. So two lost in a row still leave the world ours
 const QUIET := 8.0          ## seconds without a word from the host until we ask the site who runs the world now
 const LOST := 20000         ## ms for which we say that we have lost the host. If the site still hears him, it is only our line
+const QUICK := 5000         ## ms for the one new way that is tried to a silent host before that, see `_go_in`
 const HEARD := 14000        ## ms after which the site is sure whether it still hears a host
 const TAKE := 12000         ## ms the next host has to take over, and one more for every 16 bytes that have to get there first
 const PUT := 1500           ## ms the save on the site may hold up a change of hosts
@@ -164,18 +165,21 @@ func _ask_in(q: Dictionary, lost := 0) -> Dictionary:
 	if not j.get("world") is Dictionary or not j.world.get("id") is String or not j.world.get("owner") is Dictionary or not j.get("role") in ["host", "guest", "wait"]: return {error = Account.AWAY, code = "away"}
 	return j
 ## Until we are in, one way or the other. lost: the epoch whose host does not answer. dead: a line that may still come back, and then nothing has happened.
+## Often it is only our line that broke. So the first question goes without `lost`, and if he still hosts, one new line to him is tried at once.
 func _go_in(q: Dictionary, me: int, first: bool, lost := 0, dead := false) -> Dictionary:
-	var t0 := Time.get_ticks_msec(); var since := t0; var last := {}
+	var t0 := Time.get_ticks_msec(); var since := t0; var last := {}; var fresh := lost != 0   ## fresh: that first question is still to be answered
 	while true:
 		if Time.get_ticks_msec() - since > LOST and lost: lost = 0; since = 1 << 60   # he lives: the site hears him
-		var j := await _ask_in(q, lost); if me != _run: return {}
+		var j := await _ask_in(q, 0 if fresh else lost); if me != _run: return {}
 		if dead and _heard_again(): return {back = true}
 		var late := Time.get_ticks_msec() - t0 > (TRY if not first else 45000)
 		if j.has("error"):
+			if fresh and j.code == "full": fresh = false; continue   # only `lost` asks whether he is gone, and then there may be room
 			if not j.code in ["away", "too_many"] or late or first: return j
 			await Account.wait(1500); if me != _run: return {}
 			continue
 		q = {id = j.world.id}   # from here on we are a member
+		var quick: bool = fresh and j.role == "guest" and int(j.epoch) == lost; fresh = false
 		match j.role:
 			"wait":
 				if first and lost and Time.get_ticks_msec() - since > HEARD: return last   # the site hears him, so the way to him is what is missing
@@ -183,19 +187,38 @@ func _go_in(q: Dictionary, me: int, first: bool, lost := 0, dead := false) -> Di
 			"host": return await _run_it(j, me)
 			"guest":
 				if first: busy = "Looking for the way to %s" % j.world.name
-				var how := await _join(j, me, dead); if me != _run: return {}
+				var side := {}; if quick: side = {on = true, out = false, got = {}}; _ask_beside(q, lost, me, side)
+				var how := await _join(j, me, dead, side); if me != _run: return {}
 				if how == "": return {role = "guest", world = world}
 				if how == "back": return {back = true}
+				if how == "ours": return await _run_it(side.got, me)
+				if quick: since = Time.get_ticks_msec(); continue   # more than the way is wrong. On with `lost`, and `LOST` counts from here
 				last = {error = how, code = "no_way"}; if first and not how in NO_WAY.values(): last.code = "refused"; return last
 				if first and lost == 0: lost = int(j.epoch); since = Time.get_ticks_msec(); busy = how   # he may be gone, and then the world is ours in a few seconds
 		if late: return last
 		await Account.wait(clampi(int(j.get("retryMs", 1000)), 200, 2000)); if me != _run: return {}
 	return {}
 func _heard_again() -> bool: return Net.sim == null and Net.quiet >= 0.0 and Net.quiet < 1.5 and Net._linked()
-## "" when we are in, else why not.
-func _join(j: Dictionary, me: int, dead: bool) -> String:
-	if not CrossingLine.sane(j.get("crossing")): return CLOSED
-	var w := CrossingLine.Way.new(j.crossing); await Account.until(func(): return me != _run or w.poll() != "" or dead and _heard_again(), 20000)
+## While that line is tried the site is asked with `lost` as ever: if he has crashed, nobody waits for our try. side: {on, out: a question is under way,
+## got: an answer of another epoch, so the world is ours or another's already}.
+func _ask_beside(q: Dictionary, lost: int, me: int, side: Dictionary) -> void:
+	while side.on and me == _run:
+		side.out = true; var j := await _ask_in(q, lost); side.out = false
+		if int(j.get("epoch", lost)) != lost: side.got = j; return
+		await Account.wait(clampi(int(j.get("retryMs", 1000)), 200, 2000))
+## "" when we are in, "back" when the old line speaks again, "ours" when the world is ours meanwhile, "moved" when another has it, else why not.
+## side: see `_ask_beside`, for a short try.
+func _join(j: Dictionary, me: int, dead: bool, side := {}) -> String:
+	var w: CrossingLine.Way = null
+	if CrossingLine.sane(j.get("crossing")):
+		w = CrossingLine.Way.new(j.crossing, QUICK) if side else CrossingLine.Way.new(j.crossing)
+		await Account.until(func(): return me != _run or w.poll() != "" or dead and _heard_again() or side and not side.got.is_empty(), 20000)
+	if side:   # an answer that is under way may give us the world, and then it is ours whatever the line does
+		side.on = false; await Account.until(func(): return me != _run or not side.out, 11000)
+		if me == _run and side.got:
+			if w: w.stop(); if w.peer: w.peer.close()
+			return "ours" if side.got.role == "host" else "moved"
+	if w == null: return CLOSED
 	if me != _run or w.how == "": w.stop(); return "back" if me == _run and dead and _heard_again() else NO_WAY[w.far]
 	if w.peer == null: print("ONLINE no way, as far as: ", w.far); return NO_WAY[w.far]
 	_why = ""; _people = {}; _cover(""); _drop(); Net.my_name = _me.name; Net.who = ""; Net.take(w.peer, j.world.name, str(j.get("ticket", "")), self); _is_in(j); _set_part("way")

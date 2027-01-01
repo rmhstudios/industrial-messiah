@@ -53,15 +53,16 @@ class Way:
 	var peer: ENetMultiplayerPeer; var how := ""   ## how: "" while it is on its way, "line", or "none"
 	var far := "away"   ## how far we got: "away", the crossing never said a word, "host", it waits for the host to call, "line", it gave us one
 	var c := {}; var _t := Time.get_ticks_msec(); var _out: ENetMultiplayerPeer; var _due := 0
-	var name_: Name_; var u := PacketPeerUDP.new(); var _asked := 0; var _port := 0; var _said := 0; var _line := 0
-	func _init(crossing: Dictionary) -> void:
-		c = crossing; name_ = Name_.new(c.host); if u.bind(0, "0.0.0.0") != OK: _is(null, "none")
+	var name_: Name_; var u := PacketPeerUDP.new(); var _asked := 0; var _port := 0; var _said := 0; var _line := 0; var _most := 0
+	## patience: ms for all of it at most, for a try that somebody waits behind.
+	func _init(crossing: Dictionary, patience := ASK + LINE) -> void:
+		c = crossing; _most = patience; name_ = Name_.new(c.host); if u.bind(0, "0.0.0.0") != OK: _is(null, "none")
 		_port = u.get_local_port()
 	func poll() -> String:
 		if how != "": return how
 		var now := Time.get_ticks_msec(); if _out: return _is(_out, "line") if _here() else _is(null, "none") if now > _due else ""
 		if not name_.ready() or _line == 0:
-			if now - _t > ASK: return _is(null, "none")
+			if now - _t > mini(ASK, _most): return _is(null, "none")
 			if name_.ip == "": return ""
 		while _line == 0 and u.get_available_packet_count() > 0:
 			var b := u.get_packet(); if u.get_packet_ip() != name_.ip: continue
@@ -70,7 +71,7 @@ class Way:
 		if now < _asked: return ""
 		if _line == 0: _asked = now + 500; _tell(c.port, "G"); return ""
 		if _said < 3: _said += 1; _asked = now + 30; _tell(_line, "B"); return ""
-		u.close(); _due = now + LINE; _out = ENetMultiplayerPeer.new(); if _out.create_client(name_.ip, _line, 0, 0, 0, _port) != OK: return _is(null, "none")
+		u.close(); _due = mini(now + LINE, _t + _most); _out = ENetMultiplayerPeer.new(); if _out.create_client(name_.ip, _line, 0, 0, 0, _port) != OK: return _is(null, "none")
 		_out.host.compress(ENetConnection.COMPRESS_RANGE_CODER); return ""
 	func _tell(port: int, kind: String) -> void: u.set_dest_address(name_.ip, port); u.put_packet(CrossingLine.packet(kind, c.token))
 	func _here() -> bool:

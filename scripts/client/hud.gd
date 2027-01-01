@@ -416,8 +416,9 @@ func _draw_goal(c: Vector2) -> void:
 	var px := int(lerpf(15.0, 24.0, far)); _word(q + Vector2(12.0 * z + UI.font("body", 600).get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5, px * 0.3), say, px, UI.BONE)   # beside it: over it stands the plate, under it the stem
 ## Machines near you that stand still show what they lack.
 func _draw_stuck() -> void:
-	if win != null or w.stuck.is_empty() or w.playing(): return
-	for s in signs():
+	if win != null or w.playing(): return
+	if w.fac.rested: w.feature("switches").signs(overlay)
+	if w.stuck: for s in signs():
 		var q: Vector2 = s[0]; var a: float = s[1]; var why: int = s[2]; overlay.draw_circle(q, 15.0, Color(UI.BAD, a), true, -1, true); overlay.draw_circle(q, 13.0, Color(UI.PIT, 0.95 * a), true, -1, true)
 		if why > 0: UI.good(overlay, Data.KEYS[why], Rect2(q - Vector2(10, 10.5), Vector2(20, 20)), a)
 		elif why == -1:
@@ -907,8 +908,9 @@ func _machine(c: Control) -> void:
 		var g := UI.grid(9, 8); for k in Data.ITEMS: var bt := UI.button("", func(): w.guess.act("filter", [b.id, k]); b.filter = k; _rebuild(), b.filter == k); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); ch.size = Vector2(30, 30); bt.add_child(ch); g.add_child(bt)
 		v.add_child(g); if b.filter: v.add_child(UI.label(Data.ITEMS[b.filter].name, 14))
 		var r := UI.h(12); r.add_child(UI.label("Leaves in your stores", 14)); r.add_child(UI.gap()); var e := UI.typed(Factory.keeps(b), Data.PORT_MOST, _leaves.bind(b)); r.add_child(e); r.add_child(UI.tabs(Data.PORT_KEEP.map(func(n): return str(n)), Data.PORT_KEEP.find(Factory.keeps(b)), func(i: int): e.release_focus(); _leaves(Data.PORT_KEEP[i], b))); v.add_child(r)
-	_scroll(c, v, Vector2(568, minf(250.0, w.feature("flow").high(b) - 206.0))); var f := UI.h(10); f.add_child(UI.button("Rotate", func(): w.guess.act("rotate", [b.id]))); f.add_child(UI.gap()); if Factory.draws(b.type): f.add_child(w.feature("flow").power(b)); f.add_child(UI.gap())
-	f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [b.id]); close())); c.add_child(f)
+	var rows := minf(250.0, w.feature("flow").high(b) - 206.0); if rows > 200.0 and root.size.y < 600.0 and Switches.may(b): rows -= 40.0   # the row to rest it needs that on a small screen
+	_scroll(c, v, Vector2(568, rows)); var f := UI.h(10); f.add_child(UI.button("Rotate", func(): w.guess.act("rotate", [b.id]))); f.add_child(UI.gap()); if Factory.draws(b.type): f.add_child(w.feature("flow").power(b)); f.add_child(UI.gap())
+	w.feature("switches").window(c, b, self); f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [b.id]); close())); c.add_child(f)
 ## How much a port leaves in the stores. A field that closes with the window says so as well, and then there is nothing to draw again.
 func _leaves(n: int, b: Factory.B) -> void:
 	if w.fac.all.get(b.id) != b: return

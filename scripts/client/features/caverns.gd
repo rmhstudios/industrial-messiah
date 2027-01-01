@@ -84,7 +84,7 @@ func _shaft(at: Vector3) -> Factory.B:
 	return null
 ## Does a lamp burn near there, or daylight come down?
 func lit(at: Vector3) -> bool:
-	var p := Vector2(at.x, at.z); for b: Factory.B in w.fac.of("lampstand"): if b.center().distance_to(p) < D.lit and w.st.sat > 0.3: return true
+	var p := Vector2(at.x, at.z); for b: Factory.B in w.fac.of("lampstand"): if not w.fac.rested.has(b.id) and b.center().distance_to(p) < D.lit and w.st.sat > 0.3: return true
 	return w.fac.of("shaft").any(func(b): return Caverns.open(b) and Data.across(b.center()).distance_to(p) < D.lit)
 
 # ---------------------------------------------------------------- up and down
@@ -142,7 +142,7 @@ func map_side(v: VBoxContainer) -> void:
 func _exit_tree() -> void: if below: _go(false)
 func _share(c: Vector3) -> void:
 	var l := []
-	for b: Factory.B in w.fac.of("lampstand"): if Data.below(b.center().x) and w.st.sat > 0.3: l.append([w.terrain.at(b.center()) + Vector3.UP * 1.9, Color(1.0, 0.74, 0.42), 2.4])
+	for b: Factory.B in w.fac.of("lampstand"): if not w.fac.rested.has(b.id) and Data.below(b.center().x) and w.st.sat > 0.3: l.append([w.terrain.at(b.center()) + Vector3.UP * 1.9, Color(1.0, 0.74, 0.42), 2.4])
 	for b: Factory.B in w.fac.of("shaft"): if Caverns.open(b): l.append([w.terrain.at(Data.across(b.center())) + Vector3.UP * 2.7, Color(0.80, 0.90, 1.0), 2.0])
 	l.sort_custom(func(a, b): return a[0].distance_squared_to(c) < b[0].distance_squared_to(c))
 	for i in LAMPS: _lights[i].visible = i < l.size() and l[i][0].distance_to(c) < 70.0; if _lights[i].visible: _lights[i].position = l[i][0]; _lights[i].light_color = l[i][1]; _lights[i].light_energy = l[i][2]

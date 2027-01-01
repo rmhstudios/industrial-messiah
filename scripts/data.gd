@@ -904,6 +904,25 @@ const ALERT := {gap = 0.05, pins = 6}
 const SKY := {start = 34.0, pitch = -1.0, reach = 70.0, low = 2.0, high = 80.0, speed = 12.0, more = 0.5, fast = 2.5, sight = 260.0}
 const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, wait = 4, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0, shelf = 400}
 const CLEAR := {side = 48, pieces = 1024}   ## a frame around what is to come down: tiles across, and how many pieces go at once
+## Kinds of machines that can be switched off one by one.
+const RESTS := [
+	"barracks",
+	"burner",
+	"crafter",
+	"derrick",
+	"dock",
+	"harpoon",
+	"lamp",
+	"miner",
+	"pad",
+	"port",
+	"repair",
+	"rod",
+	"seller",
+	"solar",
+	"turret",
+	"wind",
+]
 ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
 const TABLET_NOT := [
 	"beacon",

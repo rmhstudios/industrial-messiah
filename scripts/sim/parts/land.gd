@@ -82,8 +82,8 @@ func second() -> void:
 ## Balms that have power, flat [x, z, reach]. Not `fac.sat`: that is 0.12 even where nothing gives power.
 func _balms() -> PackedFloat32Array:
 	if s.fac.gen <= s.fac.draw * 0.1: return PackedFloat32Array()
-	var l := s.fac.of("repair"); if l == _had: return _by
-	_had = l.duplicate(); _by = PackedFloat32Array(); for b: Factory.B in l: var c := b.center(); _by.append_array([c.x, c.y, b.def.range])   # asked with every tick, so only when one came or went
+	var l := s.fac.of("repair").filter(func(b): return not s.fac.rested.has(b.id)); if l == _had: return _by
+	_had = l; _by = PackedFloat32Array(); for b: Factory.B in l: var c := b.center(); _by.append_array([c.x, c.y, b.def.range])   # asked with every tick, so only when one came or went
 	return _by
 ## A balm reaches further than it did, see Trowel.
 func forget_balms() -> void: _had = []

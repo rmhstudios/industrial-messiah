@@ -540,6 +540,8 @@ Godot writes `user://logs/godot.log` and keeps the last five. Every line is on t
 - A server also says who joined and left and when it has saved. Names, no addresses.
 - Players send logs to us and put them where everybody can read them. So never write a key, a token, a password, a code to join by or what somebody has said in the chat.
 
+What a player can send of it is `Report` (`scripts/report.gd`), the page *Report* in the menu. `Report.plain` takes out the name of the user and every address. A running game holds a locked file in `user://running/` and takes it away when it ends, so the next start knows of one that broke off, however that came. Only in an exported build with a window.
+
 ## Updates
 
 A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/core.gd` swaps, `native/src/install.rs` has the locks and the renaming. `main.update` is null in the editor, in tests, under Steam (`SteamAppId`) and where there is no build for the system. The menu shows its `state`. A server does it only with `--update x`.

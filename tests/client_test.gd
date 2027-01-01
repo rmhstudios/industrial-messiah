@@ -92,6 +92,24 @@ func test_hints() -> void:
 	Pad.on = kept[0]; Pad.sony = kept[1]
 
 # ---------------------------------------------------------------- the game keeps itself up to date. With real files and a real build: tests/update.sh
+func test_report_names_nobody() -> void:
+	var t := "at C:\\Users\\Ada Byron\\AppData\\x.log and /home/ada/saves, /Users/ada.b/Library, calling 192.168.1.20:24545, or [2001:db8:0:1::7]. Driver 31.0.15.3623, 2027-01-01T21:00:42 UTC, 0.6.3"
+	var p := Report.plain(t); for w in ["Ada\\", "ada/", "ada.b", "192.168", "2001:db8"]: ok(not w in p, "%s is out: %s" % [w, p])
+	for w in ["AppData\\x.log", "/saves", "/Library", ":24545", "31.0.15.3623", "21:00:42", "0.6.3"]: ok(w in p, "%s stays: %s" % [w, p])
+	var me := OS.get_environment("USER"); OS.set_environment("USER", "ilyra.b"); ok(Report.plain("so Ilyra.B says, ilyraxb too") == "so USER says, ilyraxb too", "nor the name of the user: " + Report.plain("so Ilyra.B says, ilyraxb too")); OS.set_environment("USER", me)
+	ok("[...]" not in Report.text("no such line") and "preset = " in Report.text("no such line"), "without a log it still says what it can")
+func test_report_file() -> void:
+	var to := "user://report_test/"; var save := to + "Eden.sav"; DirAccess.make_dir_recursive_absolute(to); _put(save, "a garden")
+	for with in ["", save]:
+		var r := Report.pack("what happened", with, to); ok(not r.has("error"), str(r)); var z := ZIPReader.new(); ok(z.open(r.at) == OK and z.read_file("report.txt").get_string_from_utf8() == "what happened" and z.get_files().size() == (1 if with == "" else 2), "%s" % z.get_files())
+		if with != "": ok(z.read_file("Eden.sav").get_string_from_utf8() == "a garden", "the save as it is")
+		z.close(); DirAccess.remove_absolute(r.at)
+	DirAccess.remove_absolute(save); DirAccess.remove_absolute(to)
+## A game that ends says so. One that breaks off leaves its file behind, and only the next one tells of it.
+func test_broke_off() -> void:
+	var at := "user://running_test/"; Report.begin("one", at); ok(Report.broke.is_empty() and DirAccess.get_files_at(at).size() == 1, "nothing before the first")
+	ok(Report.left(at).is_empty() and DirAccess.get_files_at(at).size() == 1, "one that still runs is left alone"); Report.end(); ok(DirAccess.get_files_at(at).is_empty(), "it ended by itself")
+	_put(at + "77-1", "gone"); Report.begin("two", at); ok(Report.broke == {line = "gone"}, "that one broke off: %s" % Report.broke); Report.end(); Report.begin("three", at); ok(Report.broke.is_empty(), "told once"); Report.end(); DirAccess.remove_absolute(at)
 func test_note() -> void:
 	var l := Note.line("", "SERVER", "Ada\nERROR SAVE gone\u001b[2J"); ok(l.substr(8) == " SERVER Ada ERROR SAVE gone[2J" and l[2] == ":" and l[5] == ":", "one line stays one: " + l)
 	var t := 1000000; var f := func(ms: int, same := "x") -> String: return Note.rarely("WARN", "TEST", "gone", same, t + ms).substr(9)

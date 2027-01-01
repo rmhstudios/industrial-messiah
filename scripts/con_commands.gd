@@ -290,19 +290,17 @@ static func _open(line: String) -> bool: return con.hide(line) == line
 ## By itself, when something has changed.
 static func keep() -> void:
 	if Settings.temp or not _loaded: return
-	var t := config(); if t != _text and _put(file("config"), t): _text = t
+	var t := config(); if t == _text: return
+	if _put(file("config"), t): _text = t
+	else: _keep_in = 60.0   # a write that fails takes a while, not every second
 static func _save_as(args: PackedStringArray, _raw: String) -> void:
 	var n := " ".join(args) if args else "config"; var p := file(n)
 	if p == "": say("\"%s\" is no name for a file" % n.left(80), "warn")
 	elif Settings.temp and p == file("config"): say("Nothing is kept in this game", "warn")
 	elif _put(p, config()): say("Wrote %s" % p.get_file())
 	else: say("Couldn't write %s" % p.get_file(), "bad")
-## Beside it first, so that a full disk does not cost what was there.
-static func _put(p: String, t: String) -> bool:
-	var new := "%s.%d.new" % [p, OS.get_process_id()]   # two games on one machine do not write into each other's
-	DirAccess.make_dir_recursive_absolute(dir); var f := FileAccess.open(new, FileAccess.WRITE); if f == null: return false
-	var ok := f.store_string(t); f.flush(); ok = ok and f.get_error() == OK; f.close(); ok = ok and DirAccess.rename_absolute(new, p) == OK; if not ok: DirAccess.remove_absolute(new)
-	return ok
+## Beside it first, so that neither a full disk nor a power cut costs what was there.
+static func _put(p: String, t: String) -> bool: return Saves.put(p, t) == ""
 
 # ---------------------------------------------------------------- sessions
 static func _sessions() -> void:

@@ -4756,6 +4756,14 @@ func test_shelf() -> void:
 	while l.all().size() < Data.TABLET.shelf: l._list.append(l.all()[0])
 	ok(not l.put(t) and l.trouble == "your shelf is full", "full")
 	wipe_("user://test_shelf"); Shelf.dir = was
+## Saves.put, for the shelf, the key of the account, what the site has not got and the console's files.
+func test_small_files() -> void:
+	var at := "user://test_small/"; wipe_("user://test_small"); ok(Saves.put(at + "deep/a.txt", "one") == "" and Saves.put(at + "deep/a.txt", "two ☧") == "" and FileAccess.get_file_as_string(at + "deep/a.txt") == "two ☧", "written, and again")
+	ok(Array(DirAccess.get_files_at(at + "deep")) == ["a.txt"], "and nothing lies beside it: %s" % [DirAccess.get_files_at(at + "deep")]); ok(Saves.put(at + "deep/a.txt/b", "x") != "", "what cannot be written is said")
+	if OS.get_name() != "Windows": ok(Saves.put(at + "key.json", "secret", true) == "" and FileAccess.get_unix_permissions(at + "key.json") == FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER, "only its owner may read it: %o" % FileAccess.get_unix_permissions(at + "key.json"))
+	# what a killed game left on the shelf is no tablet
+	var was := Shelf.dir; Shelf.dir = at; put_(at + "Mill.txt.123.part", Pattern.to_text({name = "Mill", size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]})); var l := Shelf.new(); l.look(); l.settle(); ok(l.all().is_empty(), "not listed: %s" % [names_(l)])
+	wipe_("user://test_small"); Shelf.dir = was
 ## Who may erase one may rename it and carve it anew. The heads need not change for a new pattern, so it is said.
 func test_tablet_rename_redraw() -> void:
 	var q := crew_(["A", "B"]); var s: Sim = q[0]; var said: Array = q[1]; var t = s.parts.tablets; still(s, Vector2i(10, 10)); s.request(1, "carve", ["House", Rect2i(10, 10, 8, 8)]); var head: Array = t.heads(s.players[1])[0]; var body: PackedByteArray = t.list[0].body; said.clear()

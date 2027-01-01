@@ -48,9 +48,7 @@ func _store() -> void:
 	if _key.refresh == "":
 		if FileAccess.file_exists(FILE): DirAccess.remove_absolute(FILE)
 		return
-	var t := FILE + ".tmp"; var f := FileAccess.open(t, FileAccess.WRITE); if f == null: return
-	if OS.get_name() != "Windows": FileAccess.set_unix_permissions(t, FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER)   # before anything is in it
-	f.store_string(JSON.stringify(_key.merged({site = site, user = user}))); f.close(); DirAccess.rename_absolute(t, FILE)
+	Saves.put(FILE, JSON.stringify(_key.merged({site = site, user = user})), true)
 ## By the clock of the site, in unix seconds. Ours may be wrong, and tickets run out by the other one.
 func now() -> float: return Time.get_unix_time_from_system() + _skew
 func _clock(date: String) -> void:   # "Tue, 29 Dec 2026 10:00:00 GMT"

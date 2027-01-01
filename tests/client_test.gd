@@ -3398,7 +3398,11 @@ func test_tasks_seen() -> void:
 	var pad := Pad.on; Pad.on = true; Pad.changed.emit(); h.open("tasks"); f.ask(); await frames(3); var line: LineEdit = h.over.find_children("*", "LineEdit", true, false)[0]; line.text = "By hand"; buttons.call(h.over)["On the map"].pressed.emit(); await frames(8)
 	ok(Pad.at is Button and Pad.at.text == "Here in the middle" and h.chart.zoom > 1.0, "a controller has no pointer, so the middle of a closer map is it: %s" % Pad.at); var mid: Vector2 = h.chart.place(Vector2.ONE * Chart.SIDE * 0.5); Pad.at.pressed.emit(); await frames(4)
 	ok(h.tab == "tasks" and is_instance_valid(h.over) and h.over.find_children("*", "LineEdit", true, false)[0].text == "By hand", "back in the sheet"); buttons.call(h.over).Add.pressed.emit(); await frames(3); ok(f.rows.size() == 1 and f.rows[0][2].distance_to(mid) < 0.5, "there: %s" % [f.rows])
-	h.open("map"); await frames(3); f.pick({id = 0, text = "x", at = null}); await frames(3); h.pad_back(); await frames(3); ok(h.tab == "tasks" and not f.choosing() and is_instance_valid(h.over), "B goes back to the sheet"); Pad.on = pad; Pad.changed.emit(); leave(w)
+	h.open("map"); await frames(3); f.pick({id = 0, text = "x", at = null}); await frames(3); h.pad_back(); await frames(3); ok(h.tab == "tasks" and not f.choosing() and is_instance_valid(h.over), "B goes back to the sheet"); Pad.on = pad; Pad.changed.emit(); h.lift(); h.open("tasks"); await frames(2); var was := w.player.pos
+	for aside: int in [Data.CAVERN.aside, Data.CLOUD.aside]:
+		w.player.pos = was + Vector3(aside * Data.TILE, 0, 0); f.ask(); b = buttons.call(h.over); ok(b.has("No place") and not b.has("Here") and not b.has("On the map"), "no place in the caverns or the clouds: %s" % [b.keys()])
+		ok(absf(f.metres(mid) - Vector2(was.x, was.z).distance_to(mid)) < 0.1, "as far as over the ground: %.0f m" % f.metres(mid)); h.lift()
+	w.player.pos = was; leave(w)
 
 ## A guest sees what they do before the host has answered.
 func test_tasks_guess() -> void:

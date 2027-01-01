@@ -11,11 +11,11 @@ func sim() -> Sim:
 	return s
 func run(s: Sim, sec: float) -> void: for i in int(sec / Data.TICK): s.tick()
 func _init() -> void:
-	var t0 := Time.get_ticks_msec(); var only := Array(OS.get_cmdline_user_args()); var pool := ""; if only.size() == 2 and only[0] == "pool": pool = only[1]; only = []
+	var t0 := Time.get_ticks_msec(); var only := Array(OS.get_cmdline_user_args()); var pool := ""; preload("res://tests/tidy.gd").start(); if only.size() == 2 and only[0] == "pool": pool = only[1]; only = []
 	var all := get_method_list().map(func(m): return m.name).filter(func(m): return m.begins_with("test_") and (only.is_empty() or m in only)); all.sort_custom(func(a, b): return LONG.find(a) > LONG.find(b))
 	for m: String in all:
 		if pool and DirAccess.make_dir_absolute("%s/%s" % [pool, m]) != OK: continue   # another process has it, see tests/run.sh
-		var t := Time.get_ticks_msec(); call(m); print("DONE %s %d ms" % [m, Time.get_ticks_msec() - t])
+		var t := Time.get_ticks_msec(); call(m); print("DONE %s %d ms" % [m, Time.get_ticks_msec() - t]); preload("res://tests/tidy.gd").up()
 	print("%d checks, %d failed, %d ms" % [n, fails, Time.get_ticks_msec() - t0]); quit(1 if fails else 0)
 const LONG := ["test_belt_view", "test_autopilot", "test_wrecks", "test_worm_ride", "test_water"]   ## these first, the longest last here, so that no process is left alone with one
 
@@ -62,6 +62,55 @@ func test_clouds() -> void:
 	var q := Vector2(l[1].x, l[1].z); ok(Data.skyward(Data.skyward(q)) == q and Data.under_sun(q) == Data.skyward(q) and not Data.apart(Data.under_sun(q).x) and Data.loft(Data.loft(Factory.tile(s.terrain.at(q)))) == Factory.tile(s.terrain.at(q)), "straight up and down again")
 	p.pos = s.terrain.at(q); s._suits(); ok(not s.exposed(p) and p.inside and s.terrain.is_rock(q.x, q.y) and absf(p.pos.y - Data.CLOUD.floor) < 1.5, "no sun and no raiders up there")
 	var had := s.terrain.height(q.x, q.y); nat.dig_all(PackedInt32Array()); ok(s.terrain.height(q.x, q.y) == had, "digging below leaves them alone")
+## The first tile on solid rock near the middle that takes a ladder, under a cloud.
+func rung_(s: Sim) -> Vector2i:
+	for i in 1500: var t := Vector2i(8, 8) + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); if s.fac.can_place("jacob", t) == "": return t
+	return Vector2i.MAX
+func pot_place_(s: Sim) -> Array:
+	var r := []; for v in s.terrain.ores: if Data.above(v.pos.x): r.append(Factory.tile(Vector3(v.pos.x, 0, v.pos.y)) - Vector2i.ONE)
+	return r
+func test_ladder() -> void:
+	for seed_ in range(1, 9): var q := Sim.new(seed_, 0, 1); ok(rung_(q) != Vector2i.MAX, "garden %d: a ladder finds a place" % seed_)
+	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var t := rung_(s); s.techs.erase("ladder"); s.request(1, "build", ["jacob", t, 0]); ok(s.fac.at(t) == null, "not before it is learned"); s.techs.ladder = true; s.players[1].pos = s.terrain.at((Vector2(t) + Vector2(1.5, 1.5)) * 2.0 + Vector2(0, 6)); s.request(1, "build", ["jacob", t, 0]); var b := s.fac.at(t); ok(b != null and b.kind == "jacob", "raised"); if b == null: return
+	var o := Data.loft(t); ok(s.fac.can_place("lampstand", o) == "The ladder stands here" and s.fac.can_place("lampstand", o + Vector2i(4, 0)) in ["", "There is no cloud here"], "its head keeps its place")
+	ok(s.fac.can_place("jacob", Vector2i(300, 300)) == "No cloud hangs over this place", "only under a cloud: " + s.fac.can_place("jacob", Vector2i(300, 300)))
+	for k in ["port", "garage", "turret", "wall_none", "jacob"]: if Data.BUILDINGS.has(k): ok(s.fac.can_place(k, o + Vector2i(4, 0)) == "Not in the clouds", k + " has no place up there")
+	for k in ["pot", "rod"]: ok(s.fac.can_place(k, t + Vector2i(5, 0)) == "Only in the clouds", k + " only up there")
+	ok(s.fac.can_place("pot", o + Vector2i(4, 0)) in ["Needs a drift of manna", "There is no cloud here"], "a pot wants a drift")
+	var j: Dictionary = s.to_save(); var n := Sim.from_save(j); ok(n != null and n.fac.at(t) != null and n.fac.at(t).kind == "jacob", "it is still there in the morning")
+## A pot gathers, nobody hears it, no field gives anything for it, and it counts.
+func test_golden_pot() -> void:
+	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var l := pot_place_(s); ok(l.size() == Data.CLOUD.drifts and l.all(func(t): return s.fac.can_place("pot", t) == ""), "a place on every drift: %s" % [l.map(func(t): return s.fac.can_place("pot", t))])
+	var t: Vector2i = l[0]; var b := s.fac.add("pot", t, 0); ok(b.data.item == "raw_spice", "manna"); ok(s.fac.can_place("pot", t + Vector2i(2, 0)) in ["One pot gathers all of a drift", "Needs a drift of manna"], "one to a drift: " + s.fac.can_place("pot", t + Vector2i(2, 0)))
+	ok(Factory.kw(b.def, b.pos) == b.def.power * 0.5 and Factory.kw(b.def, Vector2i.ZERO) == b.def.power, "all is light"); var w: Dictionary = Data.BUILDINGS.turbine; ok(Factory.kw(w, t) == w.power * 2.0, "and the wind strong")
+	var there: Vector2i = l[1]; s.players[1].pos = s.terrain.at(b.center()); ok(Moving.fit(s.fac, [b], [[there, 0, ""]]).size() == 2 and Moving.fit(s.fac, [b], [[Vector2i(30, 30), 0, ""]]).is_empty(), "moved to another drift, but not to the garden"); s.fac.move([b], [[there, 0, ""]]); ok(s.fac.at(there) == b and b.data.item == "raw_spice" and s.fac.can_place("pot", t) == "", "it gathers there, and the first drift is free"); s.fac.move([b], [[t, 0, ""]]); ok([Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].any(func(q): return Moving.fit(s.fac, [b], [[t + q, 0, ""]]).size() == 2), "one step on its own drift")
+	for i in 2: s.fac.add("belt2", t + Vector2i(2 + i, 0), 0)
+	s.fac.add("crate", t + Vector2i(4, 0), 0)
+	for i in 4: s.fac.add("solar", Vector2i(20 + i * 3, 20), 0)
+	s.clock = 0.5; var had := s.spice.extracted; var held := s.spice.nat.amounts(); var made: int = 0; for i in 620: s.clock = 0.5; s.tick()
+	made = roundi(s.spice.extracted - had); ok(made > 250 and made < 330, "300 a minute: %d" % made); ok(s.stats.extracted == s.spice.extracted and s.spice.nat.amounts() == held, "for the rank, and out of no field"); ok(s.parts.clouds.D.may.all(func(k): return Data.BUILDINGS.has(k)), "all that may stand there is a building")
+## The plagues of the garden leave alone what stands in the clouds.
+func test_clouds_no_plagues() -> void:
+	var s := sim(); var o := pot_place_(s)[0] as Vector2i; for k in ["turbine", "solar", "windtrap"]: for b in s.fac.of(k).duplicate(): s.fac.remove(b)
+	s.fac.add("turbine", o + Vector2i(3, 3), 0); ok(s.parts.plagues._food().is_empty(), "no food for locusts"); var b := s.fac.add("turbine", Vector2i(30, 30), 0); ok(s.parts.plagues._food() == [b], "but down here")
+## What a stream carries over the edge lies below, and what nothing catches waits.
+func test_pouring() -> void:
+	var s := sim(); s.raid_t = 1e9; var nat: NativeTerrain = s.terrain.nat; var l := nat.islands(); var o := Factory.tile(Vector3(l[0].x, 0, l[0].z)); var e := o; while nat.cloud(e + Vector2i(1, 0)): e += Vector2i(1, 0)
+	for i in 6: ok(s.fac.can_place("belt1", e - Vector2i(i, 0)) == "", "a stream to the edge")
+	var last: Factory.B; for i in 6: var b := s.fac.add("belt1", e - Vector2i(i, 0), 0); if i == 0: last = b
+	s.fac.nat.put_belt(s.fac.at(e - Vector2i(5, 0)).id, Data.IDX.plate, 0.0); s.tick(); ok(s.fac.nat.pours(last.id) == -1, "nothing below"); for i in 200: s.tick()
+	ok(s.fac.nat.belt_state(last.id).x == Data.IDX.plate, "it waits at the edge"); var under := Data.loft(e + Vector2i(1, 0)); var c := s.fac.add("crate", under, 0); s.tick(); ok(s.fac.nat.pours(last.id) == c.id, "the crate below takes it"); for i in 60: s.tick()
+	ok(s.fac.nat.belt_state(last.id).x == 0 and c.inv.get("plate", 0) == 1, "and has it: %s" % c.inv)
+## Bolts go to the emptiest rod, and more of them come in a storm.
+func test_brazen_rods() -> void:
+	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var l := s.terrain.nat.islands(); var o := Factory.tile(Vector3(l[0].x, 0, l[0].z)); ok(s.fac.can_place("rod", o) == "", "on a cloud: " + s.fac.can_place("rod", o)); var rods := range(5).map(func(i): return s.fac.add("rod", o + Vector2i(i, 0), 0))
+	var mean := func(sec: int, storm: float) -> float:
+		var r := 0.0; for i in sec * 10: s.storm = storm; s.tick(); r += s.fac.gen
+		return r / (sec * 10)
+	var idle := sim().fac.gen; var fair: float = mean.call(240, 0.0) - idle; var wild: float = mean.call(120, 1.0) - idle; var one: float = Data.BUILDINGS.rod.power
+	ok(fair > one * 1.9 and fair < one * 3.1, "fair weather fills two and a half of them: %.0f kW" % fair); ok(wild > one * 4.4, "a storm all five: %.0f kW" % wild); ok(s.parts.clouds.hello(s.players[1]).full.size() == 5, "who comes sees them shine"); for b in rods: s.fac.hinder(b.id, "switch", 0.0)
+	s.tick(); ok(Switches.may(rods[0]) and absf(s.fac.gen - idle) < one * 0.1, "switched off they give nothing: %.0f kW" % (s.fac.gen - idle)); for b in rods: s.fac.remove(b)
+	s.tick(); ok(s.parts.clouds.hello(s.players[1]).is_empty(), "no rods, no bolts")
 ## Two ends, one building: it lifts what a stream brings it, a seam gives less than ore above, and nothing below harms land or calls serpents.
 func test_hoist() -> void:
 	var s := sim(); var q := below_(s); var p: Sim.P = q[1]; var o: Vector2i = q[2]; var cost: Dictionary = Data.BUILDINGS.hoist.cost; ok(s.fac.can_place("hoist", Vector2i(60, 60)) == "Nothing is dug below it" or not s.terrain.nat.solid(Data.other_end(Vector2i(60, 60))), "not over whole rock")
@@ -5136,16 +5185,20 @@ func test_multitude_save() -> void:
 	t.parts.land.fix(0.39); run(t, 1.1); ok(n.shrines.size() == 3, "they stay until it is worse"); t.parts.land.fix(0.34); run(t, 1.1); ok(n.shrines.is_empty() and n.lead == 0 and t.pilgrims() > 14, "seen no more, though the machines feel them"); t.parts.land.fix(0.39); run(t, 1.1); ok(n.shrines.is_empty(), "and come back only when it is better")
 ## The movements of the crowd: every clip runs in a circle, nobody sinks into the ground, and they walk as far as their feet do.
 func test_crowd_clips() -> void:
-	var t0 := Time.get_ticks_usec(); var b := NativeFigures.bake(); print("  baked in %.1f ms" % ((Time.get_ticks_usec() - t0) * 0.001)); ok(b.size() == 48 * 288 * 8, "48 x 288 half floats"); var v := PackedFloat32Array(); var fine := true
+	var t0 := Time.get_ticks_usec(); var b := NativeFigures.bake(); print("  baked in %.1f ms" % ((Time.get_ticks_usec() - t0) * 0.001)); ok(b.size() == 48 * 408 * 8, "48 x 408 half floats"); var v := PackedFloat32Array(); var fine := true
 	for i in b.size() / 2: v.append(b.decode_half(i * 2)); fine = fine and is_finite(v[i])
 	ok(fine, "every number is one"); ok(NativeFigures.paces().distance_to(NativeFigures.reckoned()) < 0.06, "a clip goes %s, reckoned with %s" % [NativeFigures.paces(), NativeFigures.reckoned()])
 	var at := func(c: int, k: int, j: int) -> Transform3D: var o := ((c * 24 + k) * 48 + j * 3) * 4; return Transform3D(Vector3(v[o], v[o + 4], v[o + 8]), Vector3(v[o + 1], v[o + 5], v[o + 9]), Vector3(v[o + 2], v[o + 6], v[o + 10]), Vector3(v[o + 3], v[o + 7], v[o + 11]))
-	for c in 12:
+	var lasts := NativeFigures.lasts(); ok(lasts.size() == Data.GESTURES.names.size() and Data.GESTURES.time.size() == lasts.size(), "a length for every sign")
+	for i in 5: ok(is_equal_approx(lasts[i], Data.GESTURES.time[i]) and lasts[i] <= 2.0, "%s takes %.1f s, and the crowd has 24 drawings for it" % [Data.GESTURES.names[i], lasts[i]])
+	for c in 17:
 		var bad := ""; var low := INF; var most := 0.0
 		for j in 16:
 			var step := func(a: int, d: int) -> float: var x: Transform3D = at.call(c, a, j); var y: Transform3D = at.call(c, d, j); return maxf(x.basis.x.distance_to(y.basis.x), maxf(x.basis.y.distance_to(y.basis.y), x.basis.z.distance_to(y.basis.z)))
 			var top := 0.0; for k in 23: top = maxf(top, step.call(k, k + 1))
-			most = maxf(most, top); if step.call(23, 0) > 2.0 * top + 0.004: bad += " %d (%.3f, else %.3f)" % [j, step.call(23, 0), top]
+			most = maxf(most, top); var once := c >= 12   # a sign is made once: it starts and ends standing, as the first one starts
+			if once: var d: Transform3D = at.call(c, 23, j); var e: Transform3D = at.call(12, 0, j); var f: Transform3D = at.call(c, 0, j); if maxf(d.basis.x.distance_to(e.basis.x), d.basis.y.distance_to(e.basis.y)) > 0.35 or maxf(f.basis.x.distance_to(e.basis.x), f.basis.y.distance_to(e.basis.y)) > 0.35: bad += " %d (not at rest)" % j
+			if not once and step.call(23, 0) > 2.0 * top + 0.004: bad += " %d (%.3f, else %.3f)" % [j, step.call(23, 0), top]
 		for k in 24: for q in [[14, Vector3(-0.1, 0, -0.15)], [15, Vector3(0.1, 0, -0.15)], [14, Vector3(-0.1, 0, 0.09)], [15, Vector3(0.1, 0, 0.09)], [0, Vector3(0, 0.92, 0.15)], [2, Vector3(0, 1.7, 0.13)]]: low = minf(low, (at.call(c, k, q[0]) * q[1]).y)
 		ok(bad == "", "clip %d jumps at its end, joints%s" % [c, bad]); ok(low > (-0.25 if c == 7 else -0.08), "clip %d sinks %.2f m" % [c, low]);
 		if c in [1, 2, 8]:   # a foot on the ground stays where it is, while the body goes as far as the crowd is reckoned with
@@ -7800,7 +7853,7 @@ func test_wings_formats() -> void:
 # ---------------------------------------------------------------- the ledger
 const LedgerPart := preload("res://scripts/sim/parts/ledger.gd")
 ## [made a minute, used a minute, the same over ten] of an item, as whoever has the page open is told.
-func booked(s: Sim, item: String) -> Array: return LedgerPart.decode(s.parts.ledger.nat.pack()).get(Data.IDX[item], [0.0, 0.0, 0.0, 0.0]).slice(0, 4)
+func booked(s: Sim, item: String) -> Array: return LedgerPart.decode(s.parts.ledger.nat.pack(0)).get(Data.IDX[item], [0.0, 0.0, 0.0, 0.0]).slice(0, 4)
 ## A miner on an iron vein, a stream, a fire and a stream into a temple. Its own power comes from that temple.
 func iron_line() -> Array:
 	var s := sim(); s.join(1, "A"); s.raid_t = 1e9; s.threat = -1e9; s.storm_t = 1e9; s.storage.ore_fe = 0; s.storage.plate = 0; var at := Vector2i.ZERO
@@ -7824,12 +7877,59 @@ func test_ledger_sources() -> void:
 	var s := sim(); s.join(1, "A"); s.raid_t = 1e9; s.threat = -1e9; run(s, 2.0); ok(booked(s, "raw_spice")[0] == 0.0, "nothing from nothing")
 	var g := s.fac.add("generator", Vector2i(12, 12), 0); var sell := s.fac.add("seller", Vector2i(18, 12), 0); s._count_buildings(); s.fac.nat.put_inv(g.id, Data.IDX.fuel, 3); s.fac.nat.put_inv(sell.id, Data.IDX.gear, 5)
 	var e := s.spawn("harvester", s.home()); e.hopper = 40.0; var had: int = s.storage.raw_spice; var talents := s.credits; run(s, 20.0); var n := s.time - 0.0
-	var t: Dictionary = LedgerPart.decode(s.parts.ledger.nat.pack()); var minute := func(i: int, k: int) -> float: return t[i][k] * minf(60.0, floorf(n - 0.05)) / 60.0
+	var t: Dictionary = LedgerPart.decode(s.parts.ledger.nat.pack(0)); var minute := func(i: int, k: int) -> float: return t[i][k] * minf(60.0, floorf(n - 0.05)) / 60.0
 	ok(absf(minute.call(Data.IDX.raw_spice, 0) - (s.storage.raw_spice - had)) < 2.5 and s.storage.raw_spice > had, "what a harvester brings is made: %.1f of %d" % [minute.call(Data.IDX.raw_spice, 0), s.storage.raw_spice - had])
 	ok(booked(s, "fuel")[1] > 0.0 and booked(s, "gear")[1] > 0.0, "burnt and sold is used: %s %s" % [booked(s, "fuel"), booked(s, "gear")])
-	var c: Array = t[Data.KEYS.size()]; ok(c[0] > 0.0 and s.credits > talents, "talents earned: %s" % [c]); s.credits -= 500.0; run(s, 2.0); ok(LedgerPart.decode(s.parts.ledger.nat.pack())[Data.KEYS.size()][1] > 0.0, "and spent")
+	var c: Array = t[Data.KEYS.size()]; ok(c[0] > 0.0 and s.credits > talents, "talents earned: %s" % [c]); s.credits -= 500.0; run(s, 2.0); ok(LedgerPart.decode(s.parts.ledger.nat.pack(0))[Data.KEYS.size()][1] > 0.0, "and spent")
 	ok(t[Data.KEYS.size() + 1][0] >= 160.0, "power, in kW: %s" % [t[Data.KEYS.size() + 1].slice(0, 4)])
 	var u := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); run(u, 3.0); ok(booked(u, "plate")[0] == 0.0, "what a save brings along is not made again")
+## What the ledger tells of an item over a span: [made, used] a minute.
+func spanned(s: Sim, item: String, span: int) -> Array: return LedgerPart.decode(s.parts.ledger.nat.pack(span)).get(Data.IDX[item], [0, 0, 0, 0, 0.0, 0.0]).slice(4, 6)
+## Counts `n` of an item as brought in, over `secs` seconds. The part alone, so that hours are quick.
+func count_(s: Sim, item: String, n: int, secs: int) -> void:
+	var L: Part = s.parts.ledger; L.tick(0.1)
+	for i in secs: L.got(item, n); L.second()
+func test_ledger_spans() -> void:
+	var s := sim(); count_(s, "plate", 2, 3600); count_(s, "plate", 0, 600)
+	var due := [0.0, 120.0 * 3000.0 / 3600.0, 120.0 * 3600.0 / 4200.0, 120.0 * 3600.0 / 4200.0]
+	for span in 4: var v := spanned(s, "plate", span); ok(absf(v[0] - due[span]) < 2.0 and v[1] == 0.0, "span %d: %s, due %.0f" % [span, v, due[span]])
+	var b: PackedByteArray = s.parts.ledger.nat.pack(2); ok(b[2] == 2 and LedgerPart.decode(b)[Data.KEYS.size() + 1].size() == 8, "it says which span"); ok(s.parts.ledger.nat.pack(9)[2] == 0 and s.parts.ledger.nat.pack(-1)[2] == 0, "anything else is ten minutes")
+	count_(s, "plate", 0, 36000); ok(spanned(s, "plate", 2)[0] == 0.0 and spanned(s, "plate", 3)[0] > 0.0, "the whole garden forgets nothing")
+	ok(not LedgerPart.decode(s.parts.ledger.nat.pack(2)).has(Data.IDX.plate) and LedgerPart.decode(s.parts.ledger.nat.pack(3)).has(Data.IDX.plate), "only rows with something in the span")
+func test_ledger_saved() -> void:
+	var s := sim(); s.join(1, "A"); count_(s, "plate", 3, 4000); count_(s, "gear", 1, 100); var L: Part = s.parts.ledger
+	var had := []; for span in 4: had.append([spanned(s, "plate", span), spanned(s, "gear", span), LedgerPart.decode(L.nat.pack(span))[Data.IDX.plate][6]])
+	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(d.parts.has("ledger"), "saved")
+	for way in [d, bytes_to_var(var_to_bytes(s.to_pass([1])))]:
+		var u := Sim.from_save(way.duplicate(true)); var U: Part = u.parts.ledger
+		ok(U.keep().n == d.parts.ledger.n, "and saved again before a tick")
+		run(u, 2.0)
+		for span in 4:
+			var p := spanned(u, "plate", span); var g := spanned(u, "gear", span); var line: PackedByteArray = LedgerPart.decode(U.nat.pack(span))[Data.IDX.plate][6]
+			ok(absf(p[0] - had[span][0][0]) < 3.0 and p[0] > 0.0 and absf(g[0] - had[span][1][0]) < 3.0 and line.size() >= had[span][2].size() - 1, "span %d is there: %s %s, was %s" % [span, p, g, had[span]])
+		ok(booked(u, "plate")[0] == 0.0, "the minute begins anew, and nothing is counted twice")
+	# a good that is known no more is left out, the others stay where they are
+	var other := PackedStringArray(Data.KEYS); other[Data.IDX.gear] = "no such thing"; var n := NativeLedger.new(); ok(n.load(L.nat.save(PackedStringArray(Data.KEYS)), other), "read by name")
+	var t: Dictionary = LedgerPart.decode(n.pack(3)); ok(t.has(Data.IDX.plate) and not t.has(Data.IDX.gear), "and the unknown one is dropped")
+	ok(sim().parts.ledger.keep().is_empty() and not sim().to_save().parts.has("ledger"), "nothing counted, nothing saved")
+## A ledger that cannot be read begins anew, and the world opens.
+func test_ledger_damaged() -> void:
+	var s := sim(); count_(s, "plate", 3, 100); var d: Dictionary = s.to_save(); var good: Dictionary = d.parts.ledger
+	var junk := PackedByteArray(); junk.resize(200); junk.fill(77); var cut: PackedByteArray = good.z.slice(0, good.z.size() / 2)
+	for bad in [{}, {n = good.n}, {z = good.z}, {n = "1", z = good.z}, {n = -5, z = good.z}, {n = 1 << 40, z = good.z}, {n = NAN, z = good.z}, {n = good.n, z = "x"}, {n = good.n, z = junk}, {n = 200, z = junk.compress(FileAccess.COMPRESSION_ZSTD)}, {n = good.n, z = PackedByteArray()}]:
+		var w: Dictionary = d.duplicate(true); w.parts.ledger = bad; var u := Sim.from_save(w); run(u, 2.0); ok(spanned(u, "plate", 3)[0] == 0.0, "begins anew: %s" % [bad.keys()])
+	var w: Dictionary = d.duplicate(true); w.parts.ledger = 7; var u := Sim.from_save(w); run(u, 2.0); ok(spanned(u, "plate", 3)[0] == 0.0, "nor a number")
+	ok(not NativeLedger.new().load(cut, PackedStringArray(Data.KEYS)), "cut off")
+## A late world: a hundred goods, every slot of every span full of uneven numbers.
+func test_ledger_saved_size() -> void:
+	var s := sim(); var L: Part = s.parts.ledger; L.tick(0.1); var rng := RandomNumberGenerator.new(); rng.seed = 4
+	var goods: Array = Data.ITEMS.keys().slice(0, 100)
+	for i in 72000:
+		if i % 7 == 0: for k in goods: L.got(k, rng.randi_range(0, 600))
+		L.second()
+	var t := Time.get_ticks_usec(); var d := L.keep(); var us := Time.get_ticks_usec() - t; var sent: int = L.nat.pack(3).size()
+	print("  tick ledger saved, %d goods, the most there are: %d bytes (%d unpacked) in %.1f ms, %d bytes told" % [goods.size(), d.z.size(), d.n, us / 1000.0, sent])
+	ok(d.z.size() < 60000 and us < 30000, "small and quick: %d bytes, %d us" % [d.z.size(), us])
 ## Told once a second, to those only who have the page open.
 func test_ledger_told() -> void:
 	var s := sim(); s.raid_t = 1e9; var got := {1: 0, 2: 0}; var other := []
@@ -7843,11 +7943,21 @@ func test_ledger_told() -> void:
 	run(s, 3.0); ok(got[1] >= 2 and got[2] == 0, "who leaves is dropped: %s" % [got])
 	run(s, 8.0); got[1] = 0; run(s, 5.0); ok(got[1] == 0 and s.parts.ledger.watching.is_empty(), "one who says nothing any more is dropped: %s" % [got])
 	s.request(1, "ledger", [true]); s.request(1, "ledger", [false]); got[1] = 0; run(s, 5.0); ok(got[1] == 0, "closed again, nothing"); s.request(1, "ledger", ["yes"]); ok(s.parts.ledger.watching.is_empty(), "only true opens")
+func test_ledger_two_watch() -> void:
+	var s := sim(); s.raid_t = 1e9; var got := {1: [], 2: [], 3: []}
+	s.emit = func(m, d, to = 0): if m == "ledger": got[to].append(d)
+	for i in 3: s.join(i + 1, "P%d" % i)
+	run(s, 3.0); s.request(1, "ledger", [true, 1]); s.request(2, "ledger", [true, 3]); s.request(3, "ledger", [true, 3]); ok(got[1].size() == 1 and got[1][0][2] == 1 and got[2][0][2] == 3, "each their own span, at once")
+	run(s, 2.5); ok(got[1].all(func(d): return d[2] == 1) and got[2].all(func(d): return d[2] == 3) and got[1].size() >= 3, "and so it goes on"); ok(is_same(got[2].back(), got[3].back()) or got[2].back() == got[3].back(), "packed alike for the same span")
+	run(s, 0.3); var had: int = got[1].size(); for i in 40: s.request(1, "ledger", [true, i % 4])
+	ok(got[1].size() <= had + 1, "who goes to and fro in one moment is answered once: %d" % (got[1].size() - had)); run(s, 1.1); ok(got[1].back()[2] == 3, "and then gets what was asked last")
+	had = got[1].size(); s.parts.ledger._sent[1] = s.time - 0.3; s.request(1, "ledger", [true, 2]); ok(got[1].size() == had + 1 and got[1].back()[2] == 2, "another span does not wait a second")
+	for bad in [7, -1, 1.5, "2", null, [2]]: run(s, 1.1); s.request(1, "ledger", [true, bad]); run(s, 1.1); ok(got[1].back()[2] == 0, "%s is ten minutes" % [bad])
 func test_ledger_cost() -> void:
 	var s := sim(); s.raid_t = 1e9; Stage.base(s); s._count_buildings(); run(s, 60.0); var L: Part = s.parts.ledger
 	var t := Time.get_ticks_usec(); for i in 1000: L.second()
-	var a := (Time.get_ticks_usec() - t) / 1000.0; t = Time.get_ticks_usec(); for i in 200: L.nat.pack()
-	var b := (Time.get_ticks_usec() - t) / 200.0; var size: int = L.nat.pack().size()
+	var a := (Time.get_ticks_usec() - t) / 1000.0; t = Time.get_ticks_usec(); for i in 200: L.nat.pack(3)
+	var b := (Time.get_ticks_usec() - t) / 200.0; var size: int = L.nat.pack(3).size()
 	print("  tick ledger, %d buildings: %.1f us a second to count, %.0f us to pack %d bytes" % [s.fac.all.size(), a, b, size]); ok(a < 200.0 and b < 3000.0 and size > 100, "next to nothing")
 # ---------------------------------------------------------------- take it back
 func undo_crew_() -> Array:   # [a sim, what it said, two who stand in the middle of the ground they build on]

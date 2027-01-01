@@ -134,15 +134,18 @@ The second page of your stores window: press I, then **Ledger**. It counts for t
 |---|---|
 | **Made** | Crafted, dug, pumped, and what harvesters and giants bring in from the fields. What you carry in by hand does not count |
 | **Used** | Taken by machines that craft, burnt as fuel, sold by sellers. Building, research and selling by hand do not count |
-| **Last minute**, **Last ten minutes** | A minute of each. Power shows the kW made and asked for right now |
+| **Last minute** | A minute of it. Power shows the kW made and asked for right now |
+| **10 min**, **1 h**, **10 h**, **All** | Choose how far back the second pair of columns and the line look: what was made and used a minute, on average. **All** is the whole garden. Power shows the mean kW |
 | **Stored** | What your stores hold |
-| The line | The last ten minutes, the newest at the right. Made is a whole line, used a broken one |
+| The line | The span you chose, the newest at the right. Made is a whole line, used a broken one |
 
 For talents, **Made** is what you earn and **Used** what you spend.
 
-- **A red point** marks a row that uses more than it makes. Those rows stand first.
+- **A red point** marks a row that used more than it made in the last ten minutes, whatever span you look at. Those rows stand first.
 - **Open a row** to see which machines make it, how many stand still and why. **Show** closes the window and marks the nearest of them, until you are there or a minute has passed.
-- The count begins anew when a world is opened. What the Behemoth builds on its back is not in it.
+- The count is saved with the world. Only **Last minute** begins anew when you open it. A new garden starts with an empty ledger.
+- In a world from an older version, **All** begins when you first open it with this one.
+- What the Behemoth builds on its back is not in it.
 
 ## Marks
 
@@ -191,8 +194,9 @@ There are no cables. All sources feed all machines. At the top right you read ho
 | Great sunflower | 45 | Full from about 8:30 to 15:30, nothing at night, 30 % in a storm. About 18 on average over a day |
 | Burning bush | 160 | 12 manna fuel a minute |
 | Pillar of fire | 900 | 6 pots of manna a minute |
+| Brazen rod | 1200 | In the [clouds](clouds.md), for 30 seconds after a bolt |
 
-The last two burn less when less power is asked for, down to 15 % of their fuel. Each holds 20 pieces of it.
+Bushes and pillars burn less when less power is asked for, down to 15 % of their fuel. Each holds 20 pieces of it.
 
 ## What makes machines faster
 

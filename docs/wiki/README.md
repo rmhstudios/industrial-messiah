@@ -46,6 +46,7 @@ flowchart LR
 | [Commandments](commandments.md) | Up to ten rules that your machines keep by themselves |
 | [Servants of clay](servants.md) | Small helpers who carry, build, raise and restock |
 | [Caverns](caverns.md) | Shafts, digging, sapphire and onyx, air, hoists |
+| [The clouds](clouds.md) | Jacob's ladder, drifts of manna, golden pots, lightning, the way home |
 
 ## Machines that move
 

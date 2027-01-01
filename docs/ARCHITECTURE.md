@@ -67,6 +67,8 @@ A keep is no building: `NativeKeep` (`native/src/keep.rs`) takes its walls from 
 
 A feature that is more than a number or a building brings its own rules, in a `Part` (`scripts/sim/part.gd`) and not in `sim.gd`. `Sim.PARTS` maps its name to its script, `scripts/sim/parts/NAME.gd`, and `Sim._init` makes one of each. A test adds its own with `Sim.add_part`.
 
+A world and its parts hold each other. When it is over, `Net.stop` lets go of it with `Sim.forget`, or it would stay in memory. Whatever else a part makes must not hold the world by itself: go through the part, or keep a `weakref`, as `CaptainWay` does. After each test `tests/tidy.gd` looks whether every world has gone.
+
 | Method | Called |
 |---|---|
 | `request(p, act, a)` | For an action `Sim.request` does not know. The first part that answers true keeps it. Check the arguments and whether `p` has fallen yourself |
@@ -381,12 +383,15 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 
 ## The clouds
 
-`native/src/clouds.rs` makes the islands out of the seed, `scripts/client/features/clouds.gd` has what one sees and how one gets home. Nothing about them is saved.
+`native/src/clouds.rs` makes the islands out of the seed, `scripts/client/features/clouds.gd` has what one sees and how one gets up and home, `scripts/sim/parts/clouds.gd` the bolts and what pots gather. Of all that only the buildings are saved.
 
 - **They lie beside the planet, like the caverns**, `Data.CLOUD.aside` tiles along x, which is the other way. `Data.above(x)` says whether a place is up there, `Data.skyward(p)` and `Data.loft(tile)` give what is straight above or below it. **Whoever asks "is this the garden?" asks `Data.apart(x)`**, which is true for both places. `Data.under_sun(p)` turns any place into the one of the garden that it belongs to.
 - **Every island can be walked or leapt to.** `clouds.rs` sets the gaps for a body that falls as slowly as `CLOUD.fall` says, and `test_gait_clouds` runs and leaps to every one of them. Whoever changes jumps, speed or gaps has to keep that test green.
 - **Over the edge is home.** A few metres below the islands the view turns white, and at `CLOUD.gone` the player's own machine sets the body high over the same place of the garden. Falling never hurts.
 - **Drifts of manna** are ore veins of `raw_spice` in `Terrain.ores`. Whoever goes over that list for the garden leaves out all that are `Data.apart`.
+- **The ladder is one building**, `jacob` (the model `ladder` is a rung of the Behemoth's). Its head is only drawn, but `Factory._cloudy` keeps its place free. That function has all that may stand up there or leads there, `Data.CLOUD.may` the list.
+- **A stream that ends over an edge** has the tile straight below for its next one, see `over` in `factory.rs`. `pours` says what catches it.
+- **What a machine takes or gives** depends on where it stands: `Factory.kw`. Nothing up there is prey, makes a noise or touches the land.
 - **Only one of the places is drawn**, as with the caverns, buildings included. Neither storm nor rain reaches up there.
 
 ## Golden tracks
@@ -413,7 +418,7 @@ The part `harbour` decides which goods go where, the feature shows it, and `scri
 
 **Nothing is sent per person.** `scripts/sim/parts/multitude.gd` decides how many pilgrims there are, whom they look up to and whose ten walk along, and tells that in one short message, `multi`. Every client works out the rest by itself (`native/src/crowd.rs`): where each of them stands and what they do follows from the seed, the time of the host less the seconds they stood still in a darkness, and the way of whoever they follow. Two machines agree to about a step.
 
-`scripts/client/features/multitude.gd` draws them in one call. What they see somebody do becomes one of twelve baked movements in `act_of`. Buildings in their way are looked up round one shrine a frame after something was built. A game of the seventh day clears its ground (`NativeCrowd.clear`), a race its way.
+`scripts/client/features/multitude.gd` draws them in one call. What they see somebody do becomes one of seventeen baked movements in `act_of`, the last five of them gestures (`Player.mime`), which are made once and not round and round. Buildings in their way are looked up round one shrine a frame after something was built. A game of the seventh day clears its ground (`NativeCrowd.clear`), a race its way.
 
 **In the flood** they follow nobody and do not sing, and no deed counts (`Sim.ending()`). The feature `flood` reckons on each client how high the water stands (`Factory.water`) and the crowd hears it (`NativeCrowd.flood`): when it is a metre below a shrine its people leave, those within 160 m of the ark with the first drop. First they go to the ark, and once their feet are wet there to the highest ground within 60 m of their shrine. Whoever stands in the water fades. When all that is follows from when the rain began and not from when a machine hears of the water, so whoever joins sees them on their way. Nobody eats then. The ten of a living shrine are a row of `cargo`, and so are those at the cottage. Over there they are `home`, live at the cottage and look up to nobody.
 
@@ -434,7 +439,7 @@ One building, `temple`, whose part `scripts/sim/parts/temple.gd` keeps how many 
 
 The part `arms` owns who has which weapon at what tier and what is set into it (`Arms.row(name)`), the shop's requests (`arm_make [weapon]`, `arm_raise [weapon]`, `arm_hold [first, second]`, `imbue_make [id]`, `imbue_set [weapon, place, id or ""]`) and every blow. Numbers: `Data.WEAPONS`, `ARM_TIERS`, `IMBUE`, `ARMS`.
 
-- **Pose:** one byte beside the pose, `Arms.byte(weapon, tier)`: number in bits 0 to 4, tier in bits 5 to 7, 0 for none. A second, `only`, is sent only while it is not 0 (1: the spear is set). A client appends both to `Net.send_state` as entries 13 and 14, everybody gets them as entries 15 and 16 of a people row. The host takes the tier from what they own.
+- **Pose:** one byte beside the pose, `Arms.byte(weapon, tier)`: number in bits 0 to 4, tier in bits 5 to 7, 0 for none. A second, `only`, is sent only while it is not 0 (1: the spear is set). A client appends both to `Net.send_state` as entries 13 and 14, everybody gets them as entries 15 and 16 of a people row. The host takes the tier from what they own. The numbers from `Figures.WAVE` on are no weapon's: a gesture (`Player.mime`, wheel in `features/gestures.gd`), taken from anybody, posed by `figures.rs` whatever they hold.
 - **A blow:** `attack [heavy, yaw, hits, turned, weapon, blow]`, blows 0 to 2 quick, 3 heavy, 4 what only that weapon can. Without the last two it is the sword.
 - **One rule for both:** `Arms.meet(e, weapon, blow, ctx, up, now)` answers "halo", "guard" or "" as `Sim.struck` does, which it calls. `Arms.met` is reach and arc, `Arms.hit` the harm before imbuements.
 - **State:** `{name: {own, hold, have}}` for everybody who is there, and under `Arms.LIT` and `Arms.EYE`, keys no name can be, what burns or is slowed (`id << 6 | bits`) and whom the hunter's eye marks.

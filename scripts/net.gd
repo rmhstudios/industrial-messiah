@@ -126,7 +126,7 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 	sim.emit = _emit; sim.archive = _archive; sim.desk = _desk; sim.parts.dev.rcon = rcon_word(); sim.save_name = o.name if keeper else saver.title(save_name) if save_name != "" and _saves() else save_name; sim.trust = true; sim.dedicated = dedicated; lock = String(o.get("lock", ""))
 	if open:
 		var e := open_up(port, upnp, o.get("peer"))
-		if e != "": sim = null; keeper = null; saver.release(); return e
+		if e != "": _let_go(sim); sim = null; keeper = null; saver.release(); return e
 		if keeper: host_label = o.name; party.id = o.party
 	else: multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	if _saves(): NativeEnd.listen()
@@ -207,6 +207,8 @@ func _goodbye(p: ENetMultiplayerPeer) -> void:
 	if p == null or p.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED: return
 	var q := p.get_peer(1); var end := Time.get_ticks_msec() + GOODBYE; q.peer_disconnect()
 	while q.is_active() and q.get_state() != ENetPacketPeer.STATE_DISCONNECTED and Time.get_ticks_msec() < end: p.poll(); OS.delay_msec(2)
+## A world that is over goes out of memory, once nobody is in the middle of it. Unless it goes on: the site gives us one that we had.
+func _let_go(old: Sim) -> void: if old: (func(): if sim != old: old.forget()).call_deferred()
 ## keep: false when it has just been saved. A world of the site is handed over or put away first, and that can take seconds.
 func stop(keep := true) -> void:
 	if keeper: var k := keeper; k.leave_now(); if keeper == k: keeper = null; keep = false
@@ -215,7 +217,7 @@ func stop(keep := true) -> void:
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release(); Terrain.drop_levelled()
 	Invite.enough = true; if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
-	_late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _me.clear(); ears.clear(); _flow.clear(); _ears_told = []; ready_peers.clear(); _door.clear(); _deaf.clear(); _since.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _box = PackedByteArray(); _boxed = []; _after = []; _still = false; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
+	_let_go(sim); _late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _me.clear(); ears.clear(); _flow.clear(); _ears_told = []; ready_peers.clear(); _door.clear(); _deaf.clear(); _since.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _box = PackedByteArray(); _boxed = []; _after = []; _still = false; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
@@ -345,7 +347,7 @@ func _apply_state(id: int, s: Array) -> void:
 	var turn := hull.yaw if hull and deck else 0.0; var new := deck != p.from and (deck == 0 or sim.time - p.left > Data.VILLAGE.late * Engine.time_scale); if new: p.from = deck   # up and off again before the first such word was here: it comes late and puts nobody up. A line is late by the clock on the wall, whatever `host_timescale` says
 	p.yaw = s[1] + turn; p.pitch = s[2]; p.anim = s[3]; p.look = s[11] + turn
 	p.run = f & 1; p.sneak = f & 2; p.block = f & 4; p.moving = f & 16; p.mine = f & 32
-	p.arm = sim.parts.arms.sane(p, s[13] if s.size() > 13 else 0); p.only = clampi(s[14], 0, 255) if p.arm and s.size() > 14 and s[14] is int else 0   # the weapon in hand
+	p.arm = sim.parts.arms.sane(p, s[13] if s.size() > 13 else 0); var o: int = s[14] if s.size() > 14 and s[14] is int else 0; p.only = o if o >= Figures.WAVE and o <= Figures.REST or p.arm and o > 0 and o < Figures.WAVE else 0   # the weapon in hand, and what only it does or a sign, which needs none
 	if f & 64 and p.dodge <= 0.0 and p.cd <= 0.0: p.dodge = 0.35
 	if new and deck and p.on == 0: sim.parts.village.board(p, hull, s[0])   # `deck_on` got lost and comes again, but here they are up there. Only the first such word: later ones may be from before they left
 	if deck and deck == p.on and p.seat == Sim.WALKS and p.dead <= 0.0: p.turn = turn; p.deck = s[0].limit_length(60.0); p.pos = sim.seat_pos(p); return   # an old one from before they climbed up, or after, is about something else

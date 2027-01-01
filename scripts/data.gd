@@ -84,6 +84,7 @@ const TOP := {
 	hive = 1.7,
 	hoist = 1.4,
 	hub = 7.0,
+	jacob = 0.66,
 	lampstand = 2.0,
 	law = 2.3,
 	mast = 7.0,
@@ -92,11 +93,13 @@ const TOP := {
 	pad = 0.25,
 	pillar = 2.7,
 	port = 1.5,
+	pot = 2.25,
 	potter = 4.2,
 	rack = 2.3,
 	reactor = 6.0,
 	refinery = 3.1,
 	repair = 3.0,
+	rod = 6.4,
 	sandpump = 2.0,
 	seller = 0.4,
 	shack = 2.7,
@@ -212,10 +215,13 @@ const NOT_ALONE := [
 	"harbour",
 	"hive",
 	"hoist",
+	"jacob",
 	"law",
 	"nest",
 	"pad",
 	"pillar",
+	"pot",
+	"rod",
 	"shaft",
 	"sorter",
 	"splitter",
@@ -367,6 +373,9 @@ const LENT := ["young", "lent"]   ## `sub` of the serpents and harvesters of a g
 const CARRY := {reach = 2.2, pace = 0.7, help = 0.85, kicks = 6, most = 8.0, rest = 6.0, longest = 96.0, forgive = 60.0, throw = Vector2(11, 6), silver = 20, again = 120.0, gone = 3.0, height = 60.0, fall = 2.5, tower = 6.0, blame = 120.0, spit = 5.0, stand = 0.5, dry = 2.0}
 ## A light where somebody points. life: seconds it stands, most: that many in `per` seconds, reach: metres, never more than one sees.
 const BECKON := {life = 8.0, most = 3, per = 10.0, reach = 300.0}
+## The wheel of signs, in its order, clockwise from the top. time: seconds each lasts, 0: until you move. The same as `LASTS` in figures.rs,
+## and no more than a clip of the crowd holds. reach: how far the mouse goes to choose, and how far it must have gone.
+const GESTURES := {names = ["Wave", "Nod", "Bow", "Cheer", "Beckon", "Sit"], time = [1.9, 1.4, 1.9, 1.8, 1.8, 0.0], reach = 100.0, least = 28.0}
 ## The jawbone of an ass. reach: metres. arc: the least cosine to where the striker looks. time, hit: seconds a swing takes, and until it meets anybody. out, up: m/s of a
 ## friend. rest: seconds until any jawbone strikes the same friend again. harm, throw: damage to a raider and metres they fly, heavy: a champion. wall:
 ## damage if something stands in their way. air: seconds they fly. answer: seconds a friend's machine has to say whether they parried.
@@ -537,6 +546,9 @@ const BUILDINGS := {
 	pillar = {name = "Pillar", cat = "Production", size = 1, hp = 300, power = 0, kind = "pillar", cost = {plate = 6}, tech = "steelwork", desc = "Holds up the rock within 7 m."},
 	tunnel = {name = "Burrow", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "tunnel", speed = 0.5, cost = {plate = 6, gear = 1}, tech = "sorting", desc = "Place two in a line, up to 6 tiles apart. Items pass underneath."},
 	hoist = {name = "Hoist", cat = "Logistics", size = 1, hp = 120, power = 0, kind = "hoist", speed = 0.5, cost = {steel = 6, gear = 6}, tech = "steelwork", desc = "Lifts what a stream brings it out of the caverns, 300 items a minute. Its upper end stands straight above."},
+	jacob = {name = "Jacob's ladder", cat = "Production", size = 3, hp = 900, power = 0, kind = "jacob", safe = true, cost = {frame = 100, brass = 400, core = 40}, tech = "ladder", place = "solid", desc = "The way up to the clouds. The way down is a leap over any edge."},
+	pot = {name = "Golden pot", cat = "Manna", size = 2, hp = 200, power = -20, kind = "miner", rate = 300.0, cost = {goldwork = 20, glass = 40, motor = 5}, tech = "ladder", desc = "Gathers 300 raw manna a minute from a drift in the clouds. No serpent hears it."},
+	rod = {name = "Brazen rod", cat = "Power", size = 1, hp = 150, power = 1200, kind = "rod", cost = {brass = 60, core = 4}, tech = "ladder", desc = "Catches lightning in the clouds: 1200 kW for 30 seconds a bolt. A bolt comes every 12 seconds, in a storm every 4."},
 	crate = {name = "Treasure chest", cat = "Logistics", size = 2, hp = 200, power = 0, kind = "crate", cap = 400, cost = {plate = 20}, desc = "Holds 400 items."},
 	port = {name = "Wellhouse", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "port", cost = {plate = 10, gear = 2}, desc = "Puts one chosen item from your stores onto streams."},
 	silo = {name = "Granary", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", store = 1500.0, cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
@@ -682,6 +694,7 @@ const TECHS := {
 	harvester3 = {name = "Mighty harvesters", level = 10, cost = 380000, items = {frame = 300, core = 40}, desc = "They dig twice as fast again. Enormous hoppers."},
 	elixir = {name = "Living water", level = 11, cost = 680000, items = {essence = 800, tooth = 60, core = 100}, desc = "Whoever drinks it sees rushing streams."},
 	reactor = {name = "Pillar of fire", level = 12, cost = 540000, items = {frame = 400, core = 120}, desc = "To give them light, by day and night."},
+	ladder = {name = "Jacob's ladder", level = 12, cost = 700000, items = {frame = 400, core = 150}, desc = "Behold the angels of God ascending and descending on it."},
 	deep_drill = {name = "Deep drilling", level = 13, cost = 1000000, items = {frame = 600, core = 250, essence = 600}, desc = "Spires work three times faster."},
 	behemoth = {name = "Behemoth", level = 11, cost = 600000, items = {frame = 350, motor = 300, core = 60}, desc = "Raw manna to refine, the rest sold. Slow, survives an old serpent. Up the stair at its tail you build on its back."},
 	leviathan = {name = "Leviathan", level = 14, cost = 1600000, items = {frame = 700, core = 300, motor = 400}, desc = "Refines as it digs, sells what stores cannot take. Wakes an old serpent: call the cherub, or lose it."},
@@ -866,6 +879,7 @@ const RESTS := [
 	"pad",
 	"port",
 	"repair",
+	"rod",
 	"seller",
 	"solar",
 	"turret",
@@ -883,6 +897,7 @@ const TABLET_NOT := [
 	"hatch",
 	"hoist",
 	"hub",
+	"jacob",
 	"pillar",
 	"room",
 	"shack",
@@ -909,7 +924,11 @@ static func across(p: Vector2) -> Vector2: return p - Vector2(CAVERN.aside * TIL
 static func other_end(t: Vector2i) -> Vector2i: return t - Vector2i(CAVERN.aside, 0) * (1 if below(t.x * TILE) else -1)
 ## The clouds Jacob's ladder leads to, see native/src/clouds.rs. aside: tiles they lie beside the planet, half: metres from their middle to the edge, floor: how high they are.
 ## fall: the pull of the ground up there. gone: metres under the edge at which whoever fell comes out of the sky over the garden, `high` metres over it. drifts: places where manna gathers, r: metres of one.
-const CLOUD := {aside = -1536, half = 128.0, floor = 160.0, fall = 8.0, gone = 26.0, high = 110.0, drifts = 8, r = 4.0}
+## may: what can be built up there. light: share of the power that machines there need, wind: how much more wind flowers give. bolt, storm: seconds between two bolts, by
+## fair weather and in a storm, charge: seconds a rod lives on one. near: metres from the ladder at which one can climb it.
+const CLOUD := {aside = -1536, half = 128.0, floor = 160.0, fall = 8.0, gone = 26.0, high = 110.0, drifts = 8, r = 4.0,
+	may = ["belt1", "belt2", "belt3", "splitter", "sorter", "tunnel", "crate", "pot", "rod", "smelter", "assembler", "refinery", "windtrap", "turbine", "solar", "lampstand", "wall"],
+	light = 0.5, wind = 2.0, bolt = 12.0, storm = 4.0, charge = 30.0, near = 1.6}
 static func above(x: float) -> bool: return x < -2048.0
 ## The place in the clouds over one of the garden, or the one in the garden below it.
 static func skyward(p: Vector2) -> Vector2: return p - Vector2(CLOUD.aside * TILE, 0) * (1.0 if above(p.x) else -1.0)
@@ -961,6 +980,7 @@ static func temple_cost(stage: int, crew: int, k := 1.0) -> Dictionary:
 	return r
 static func temple_says(gift: String) -> String: var g: Dictionary = TEMPLE.gifts[gift]; return g.say % roundi(absf(g.gain) * 100.0)
 const MARKET_RECOVERY := 540.0     ## seconds for a flooded price to recover by ~63 %
+const MARKET_BACK := 0.01          ## a price this near to the full one counts as back, see `World.price_back`
 ## Merchants camped in the garden from rank `level` on. `sample` of one item raises its price as if `lift` of its depth had not been sold, less the more
 ## people there are (their number to the power of `crowd`), and never above `high` of its value. They stand near to far metres from home, `apart` from where they were, on ground no more than `flat` uneven.
 const CARAVAN := {level = 2, sample = 20, high = 1.25, lift = 0.9, crowd = 0.85, reach = 7.0, near = 220.0, far = 600.0, apart = 250.0, room = 7.0, flat = 1.6}

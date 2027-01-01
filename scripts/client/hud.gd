@@ -300,7 +300,7 @@ func _hint() -> void:
 		t = "     ".join(k.map(func(q): return q[1]))
 	if t != "" and (p.build != "" or p.removing or f != null and f.id == "trowel"): t = w.feature("undo").hinted(t)
 	if f == null and p.hands() and not w.playing() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: tips.append(tip); t += ("     " if t else "") + tip
-	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("" if p.idle() else "     {dye} dye     {tablets} tablets     {trowel} trowel") + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
+	if Pad.held("more"): t = "{up} research     {right} market     {down} stores" + ("" if p.idle() else "     {gesture} gestures") + ("" if p.idle() else "     {dye} dye     {tablets} tablets     {trowel} trowel") + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
 	var more: bool = Pad.held("more"); hint.only = _keys_seen(t, sit, k, tips) if not (whole() or p.dead or more) else null
 	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = hint.shows() != "" and not (Pad.on and Pad.root())
 ## What of the keys is to be seen. A row for a situation shows for `SHOW` seconds when its keys change, then only what follows in a
@@ -667,7 +667,7 @@ func _rebuild(anim := false) -> void:
 		"machine": sz = Vector2(652, w.feature("flow").high(machine) if machine else 504.0); _machine(c)
 		"pause": sz = Vector2(560, _pause(c))
 		"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); e.glass = Likeness.new(); e.glass.in_ = w; root.add_child(e.glass); e.glass.fill(c, e.win, close); w.player.glass = e.glass
-		"crew": e.win.set_meta("back", "back"); sz = Vector2(720 if _owner() else 600, 170 + 52 * (w.st.players.size() - 1)); _crew(c)
+		"crew": e.win.set_meta("back", "back"); sz = Vector2(720 if _owner() else 600, (226 if Online.world else 170) + 52 * (w.st.players.size() - 1)); _crew(c)
 		"journal": e.win.set_meta("back", "back"); sz = Vector2(560, _journal(c))
 		"invite": e.win.set_meta("back", "back"); sz = Vector2(632, _invite(c))
 		"settings": e.win.set_meta("back", "done"); sz = Vector2(996, 684); settings_page(c, self, func(): open("pause"))
@@ -797,11 +797,12 @@ func _market(c: Control) -> void:
 	match market_tab:
 		0:
 			var ys: Feature = w.feature("years"); v.add_child(ys.card(live)); _rows(ys.first(Data.ITEMS.keys()), func(k):
-				var p := UI.card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); r.add_child(n); var mk := UI.label("", 13); mk.custom_minimum_size.x = 48; r.add_child(mk); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 82; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 86; r.add_child(pr); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(90, 12), UI.GOOD); r.add_child(g); r.add_child(UI.gap())
-				for q in [1, 50, 500]: r.add_child(UI.button(str(q), func(): w.guess.act("sell", [k, q]), false, 13))
-				var e := UI.typed(w.st.get("hoard", {}).get(k, 0), Data.HOARD_MOST, _hoard.bind(k)); e.tooltip_text = "\"All\" leaves this many"; var all := UI.button("All", func(): e.release_focus(); w.guess.act("sell", [k, 999999, true]), false, 13); r.add_child(all); r.add_child(UI.label("Keep", 13, UI.DIM)); r.add_child(e)
-				var also := UI.h(3); also.custom_minimum_size.x = 56; also.tooltip_text = "Also kept, for your goals"; also.add_child(UI.mark("goal", 14, UI.AMBER)); var more := UI.label("", 13, UI.AMBER); also.add_child(more); r.add_child(also)
-				live.append(func(): UI.retype(e, w.st.get("hoard", {}).get(k, 0)); var aim := w.for_goals(k); more.text = "+" + UI.short(aim); also.modulate.a = float(aim > 0); all.disabled = w.st.storage.get(k, 0) <= w.kept_back(k)); live.back().call()
+				var p := UI.card(10); var r := UI.h(8); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); r.add_child(n); var mk := UI.label("", 13); mk.custom_minimum_size.x = 46; r.add_child(mk); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 60; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 76; r.add_child(pr); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(90, 12), UI.GOOD); r.add_child(g); r.add_child(UI.gap())
+				var sells: Array = [1, 50, 500].map(func(q): return UI.priced(UI.button(str(q), func(): w.guess.act("sell", [k, q]), false, 13), 64)); for b: Button in sells: r.add_child(b)
+				var e := UI.typed(w.st.get("hoard", {}).get(k, 0), Data.HOARD_MOST, _hoard.bind(k)); e.tooltip_text = "\"All\" leaves this many"; var all := UI.priced(UI.button("All", func(): e.release_focus(); w.guess.act("sell", [k, 999999, true]), false, 13), 64); r.add_child(all); r.add_child(UI.label("Keep", 13, UI.DIM)); r.add_child(e)
+				var also := UI.h(3); also.custom_minimum_size.x = 50; also.tooltip_text = "Also kept, for your goals"; also.add_child(UI.mark("goal", 14, UI.AMBER)); var more := UI.label("", 13, UI.AMBER); also.add_child(more); r.add_child(also)
+				live.append(func(): UI.retype(e, w.st.get("hoard", {}).get(k, 0)); var aim := w.for_goals(k); more.text = "+" + UI.short(aim); also.modulate.a = float(aim > 0)); live.back().call()
+				var back := UI.label("", 13, UI.DIM); back.position.y = 12; g.add_child(back); live.append(func(): _sums(k, sells + [all], back)); live.back().call()
 				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); mk.text = ys.mark(k); mk.visible = mk.text != ""; mk.add_theme_color_override("font_color", ys.tone()); n.custom_minimum_size.x = 110.0 if mk.visible else 170.0; var now: float = w.st.price.get(k, w.value(k) * w.season(k)); pr.text = "◎ %.2f" % now; var full := now / w.value(k); g.value = minf(1.0, full); g.custom_minimum_size.x = 90.0 * clampf(full, 1.0, Data.CARAVAN.high); g.color = UI.GOOD.lerp(UI.BAD, clampf(1.0 - full, 0.0, 1.0)); p.visible = have > 0 or w.st.price.has(k)
 				f.call(); live.append(f); v.add_child(p))
 		1:
@@ -816,6 +817,13 @@ func _market(c: Control) -> void:
 		4:
 			v.add_child(UI.label("%d times what they sell for." % Data.BUY_MARKUP, 14, UI.DIM)); _rows(Data.BUYABLE, func(k): var p := UI.card(12); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); r.add_child(UI.label(Data.ITEMS[k].name, 16)); r.add_child(UI.gap()); v.add_child(p); r.add_child(UI.label("◎ %.1f each" % (Data.ITEMS[k].value * Data.BUY_MARKUP), 14, UI.DIM)); for n in [10, 50, 200]: r.add_child(UI.button("+%d" % n, func(): w.guess.act("buy", [k, n]), false, 13)))
 
+## Under each sell button what it would bring, under the price bar how long until the price is back. Written anew only when something it hangs on has changed.
+func _sums(k: String, sells: Array, back: Label) -> void:
+	var have: int = w.st.storage.get(k, 0); var key := [have, w.kept_back(k), w.price(k), w.depth(k)]; if back.get_meta("key", []) == key: return
+	back.set_meta("key", key); var counts := [mini(1, have), mini(50, have), mini(500, have), maxi(0, have - key[1])]
+	for i in 4:
+		var b: Button = sells[i]; var n: int = counts[i]; var got := w.sale(k, n); b.disabled = n <= 0; b.get_meta("sum").text = "" if n <= 0 else "◎ " + ("%.1f" % got if got < 100.0 else UI.short(got))
+	var t := w.price_back(k); back.text = "back in %d min" % ceili(t / 60.0) if t > 0.0 else ""
 ## How one house thinks of you, what changed that last, and what a gift to it costs now. Neutral is in the middle of the bar.
 const BOND := {sworn = UI.BAD, hostile = UI.BAD, neutral = UI.AMBER, friend = UI.GOOD, ally = UI.GOOD}
 func _house(i: int) -> Control:
@@ -901,7 +909,9 @@ func _rule(on: Variant, k: String) -> void: Net.send("rule", [k, on]); w.st.rule
 func _crew(c: Control) -> void:
 	_head(c, "Crew"); var more := [["Invite friends", open.bind("invite")]]; if _foot(): more.append(["Your likeness", open.bind("likeness")])
 	if w.chief() and Data.RULES: more.append(["World rules", open.bind("rules")])
-	c.add_child(_buttons(more, 15)); var l: Array = w.st.players.filter(func(p): return p[0] != w.my_id); var ids := l.map(func(p): return p[0])
+	if Online.world: more.append(["Download this world", _download])
+	for i in range(0, more.size(), 2 if Online.world else 3): c.add_child(_buttons(more.slice(i, i + (2 if Online.world else 3)), 15))
+	var l: Array = w.st.players.filter(func(p): return p[0] != w.my_id); var ids := l.map(func(p): return p[0])
 	for p in l:
 		var id: int = p[0]; var r := UI.h(14); r.custom_minimum_size.y = 40; r.add_child(UI.label(p[1], 16)); var z := UI.label("Voice off", 14, UI.DIM); r.add_child(z); r.add_child(UI.gap()); var b := UI.button("", func(): Voice.mute(id, not Voice.muted.has(id)); _live()); b.custom_minimum_size.x = 110; r.add_child(b); c.add_child(r)
 		if _owner():
@@ -910,6 +920,9 @@ func _crew(c: Control) -> void:
 		live.append(func(): z.visible = not id in Voice.ears; b.text = "Unmute" if Voice.muted.has(id) else "Mute")
 	var known := ids.map(Online.who)   # whose account it is may come a moment later
 	live.append(func(): var now: Array = w.st.players.filter(func(p): return p[0] != w.my_id).map(func(p): return p[0]); if now != ids or now.map(Online.who) != known: _rebuild.call_deferred())
+## The world as a file of one's own. Everybody who plays in it may have that, see `Online.download`.
+func _download() -> void: UI.files(root, FileDialog.FILE_MODE_SAVE_FILE, Saves.key(Online.world.get("name", "")), func(p): _download_to(p[0]))
+func _download_to(p: String) -> void: var a: Dictionary = await Online.download(Online.world.get("id", ""), p); if is_inside_tree(): toast(a.get("error", "World downloaded"), "bad" if a.has("error") else "good")
 func _live() -> void: if cur: for f in cur.live: f.call()
 
 ## The world we are in lives on the site and is ours.

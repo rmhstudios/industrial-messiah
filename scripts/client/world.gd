@@ -67,6 +67,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	idle = "res://scripts/client/features/idle.gd",
 	wonders = "res://scripts/client/features/wonders.gd",
 	tidings = "res://scripts/client/features/tidings.gd",   # before `pins`: it hears first who is followed
+	gestures = "res://scripts/client/features/gestures.gd",
 	captions = "res://scripts/client/features/captions.gd",
 	orders = "res://scripts/client/features/orders.gd",
 	pins = "res://scripts/client/features/pins.gd",
@@ -272,6 +273,16 @@ func ware_price(k: String) -> float: return (Data.harvester_price(ents.view.valu
 ## As Sim.kept_back: what the goals take of a good, and with it what somebody set.
 func for_goals(item: String) -> int: return st.get("goals", []).reduce(func(n, g): return n + int(goal_items(g).get(item, 0)), 0)
 func kept_back(item: String) -> int: return int(st.get("hoard", {}).get(item, 0)) + for_goals(item)
+## How deep the market is for a good, as Sim.depth.
+func depth(item: String) -> float: return float(Data.ITEMS[item].depth) * float(Data.CREWS[crew].cost) * (1.0 + Data.LEGEND_DEPTH * Data.legend(st.ext, st.reserve)) * Data.psalm(st.psalms, "plenty") * mod("market") * feature("years").deep(item)
+## The price of one piece now, as Sim.price.
+func price(item: String) -> float: return st.price.get(item, value(item) * season(item))
+## What `n` of a good would bring now, as Sim.market_sell pays for them.
+func sale(item: String, n: int) -> float: var d := depth(item); return price(item) * d * (1.0 - exp(-n / d))
+## Seconds until the price is the full one again, 0 if it is. It recovers all the time, on the day of rest too, and what is left of a sale below half a piece is forgotten, see Sim._second.
+func price_back(item: String) -> float:
+	var sold := log(value(item) * season(item) / price(item)); var near := maxf(Data.MARKET_BACK, 0.5 / depth(item))
+	return Data.MARKET_RECOVERY * log(sold / near) if sold > near else 0.0
 func tech_cost(id: String) -> float: return 0.0 if gratis else Data.tech_cost(id, crew) * mod("research")
 ## What everybody looks like, by peer. Your own comes from your settings, see Look.
 var looks := {}

@@ -76,7 +76,7 @@ The curse is drawn at random when the fruit ripens. Waiting does not change it. 
 - Abundance with Dust
 - Lightness with Sweat of thy face
 
-When Exile begins, whoever is in the air has 20 seconds to come down. After that the wings fold and you are put on the ground. This goes for the wheel of eyes and the cherub.
+When Exile begins, anyone in the air has 20 seconds to come down. After that the wings fold and you are put on the ground. This goes for the wheel of eyes and the cherub.
 
 Two reach further than the table says. Under *Sweat of thy face* you cannot dash or dive either. *Toil* also raises the price of tablets, chariots and what you build on the [Behemoth's deck](behemoth-village.md).
 

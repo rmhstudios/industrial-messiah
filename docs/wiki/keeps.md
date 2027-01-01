@@ -26,7 +26,7 @@ Every keep shows you who lives there: a scene when you first come to its gate, a
 ## Inside
 
 - A chamber wakes when you come in, or when you are heard at its door from 6 m. On tiptoe you are heard from 2 m only. No more than 40 enemies are awake anywhere, the rest wait their turn.
-- Whoever you flee from follows one chamber far.
+- Enemies you flee from follow you for one chamber.
 - The dead stay dead as long as any of you has been inside within the last 10 minutes, so you can fall, wake at home and come back. After that the keep fills again, keepers and all.
 
 ## The inner gate
@@ -40,7 +40,7 @@ Two keepers, each a champion with more health, stand in halls of their own. Each
 
 ## Og of Bashan
 
-The king in his bedchamber fights with the post of his bed. He is slow and does not leave his court. Every weapon strikes him. He takes 8 seconds to rise, and nothing harms him until he stands. With more of you in the court he has more health. He goes for whoever struck him last or stands nearest, and takes another after each row of blows.
+The king in his bedchamber fights with the post of his bed. He is slow and does not leave his court. Every weapon strikes him. He takes 8 seconds to rise, and nothing harms him until he stands. With more of you in the court he has more health. He goes for the player who struck him last or stands nearest, and takes another after each row of blows.
 
 | What he does | How you see it coming | How you meet it |
 |---|---|---|
@@ -76,10 +76,10 @@ The hunter keeps 12 to 18 m from you and leaps back when you come near, at most 
 | What he does | How you see it coming | How you meet it |
 |---|---|---|
 | The mark and three arrows | He raises his open hand, a drum beats and a red ring stands over one of you | Go behind a wall or a shield on wheels: the mark is gone. In the open, step aside, or parry: a parried arrow flies back and staggers him |
-| Rain, on whoever hides from the mark | He shoots straight up, and a ring lies on the ground and closes | Leave the ring, you have 2 seconds |
+| Rain, on a player who hides from the mark | He shoots straight up, and a ring lies on the ground and closes | Leave the ring, you have 2 seconds |
 | The long arrow | He kneels and draws | Step aside or get behind a wall or a shield. No guard and no parry holds it, and a shield breaks with it |
 | The bow as a staff, when you are near | He takes it in both hands | Guard the first, jump the second, guard the push. The push hurts more with a wall at your back |
-| The hunters, on whoever wears the mark | A hatch high in a wall of the court opens | Step away, guard, or have a shield between you and the hatch |
+| The hunters, on the player who wears the mark | A hatch high in a wall of the court opens | Step away, guard, or have a shield between you and the hatch |
 
 - **Strike now:** reach him right after a leap and his string is empty for 2 seconds. Then, and whenever he kneels, blows do 50% more damage.
 - **Shields on wheels:** walk against one to push it. It rolls with its broad side first. It stops the long arrow once and then breaks. He never steps to where a shield would come between you and him.
@@ -111,7 +111,7 @@ His house thinks 0 of you and keeps a truce for 3 hours: it sends nobody and thi
 
 If it was your friend, it is betrayal instead: the house turns hostile, at -30. If it was your ally, it becomes your sworn enemy, at -70. There is no truce.
 
-The altar in the court asks whether the keep shall fall or stand. Everybody has 60 seconds to answer. The most voices win, a tie goes to whoever struck him last, and if nobody answers it falls.
+The altar in the court asks whether the keep shall fall or stand. Everybody has 60 seconds to answer. The most voices win, in a tie the player who struck him last decides, and if nobody answers it falls.
 
 | It falls | It stands |
 |---|---|

@@ -571,8 +571,8 @@ func lift() -> bool:
 	over.queue_free(); over = null; Sfx.play("close"); return true
 const UP := {settings = "pause", journal = "pause", crew = "pause", invite = "crew", rules = "crew"}   ## where "back" leads from there
 func pad_back() -> void:
+	if _lens(): _lens().stop(); return
 	if is_instance_valid(last): _stay()
-	elif _lens(): _lens().stop()
 	elif lift(): return
 	elif win == null: lead(null)
 	elif UP.has(tab): open(UP[tab])

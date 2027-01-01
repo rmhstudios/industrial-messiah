@@ -4,7 +4,9 @@ extends Feature
 
 const Tablets := preload("res://scripts/client/features/tablets.gd")
 const Plans := preload("res://scripts/sim/parts/plans.gd")
-static var BLUE := Color(Tablets.FREE.darkened(0.45), 1.0); static var RED := Color(Tablets.RED.darkened(0.2), 1.6)   ## fainter than the tablet in your hand
+## Fainter than the tablet in your hand.
+static func open_light() -> Color: return Color(Tablets.can().darkened(0.45), 1.0)
+static func shut_light() -> Color: return Color(Tablets.taken().darkened(0.2), 1.6)
 const BUDGET := 1500                                                     ## µs a frame for pieces that are new in the light
 ## {id, name, by, at: corner, rows, open: row -> still to come, had, first, hold, shut: row -> no room, floors: tile -> one of its floors lies there,
 ## level: the height of its floor, seen: rows already hung, stale: the light is to be sent, gone: given up here, g: Ghosts, price: [type, tier] -> pieces}
@@ -55,7 +57,7 @@ func _hear(d: Array) -> void:
 	if _seen() != _drawn: _redraw()
 func _show(q: Dictionary, i: int) -> void:
 	var r: Array = q.rows[i]; var t: Vector2i = q.at + Vector2i(r[1], r[2]); var room := Pattern.layer(r[0]) >= 0; var on: bool = not q.floors.is_empty() if room else q.floors.has(Vector2i(r[1], r[2]))
-	q.g.put(i, (q.level if on else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, RED if q.shut.has(i) else BLUE)
+	q.g.put(i, (q.level if on else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, shut_light() if q.shut.has(i) else open_light())
 ## A large plan takes a few frames to hang. After that this has nothing to do.
 func step(_dt: float) -> void:
 	var t := 0
@@ -67,8 +69,9 @@ func step(_dt: float) -> void:
 				q.seen += 1
 			q.stale = true
 		if q.stale: q.stale = false; q.g.send()
+func _hues() -> void: for q: Dictionary in list: q.seen = 0
 func warm(stand: Node3D) -> void:
-	var g := Tablets.Ghosts.new(); g.setup({name = "", size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]}, w.feature("tablets").mat, w.builds); g.put(0, 0.0, RED); g.send(); stand.add_child(g)
+	var g := Tablets.Ghosts.new(); g.setup({name = "", size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]}, w.feature("tablets").mat, w.builds); g.put(0, 0.0, shut_light()); g.send(); stand.add_child(g)
 
 # ---------------------------------------------------------------- on the page of the tablets
 func shown() -> Array: return list.filter(func(q): return not q.gone)

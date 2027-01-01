@@ -13,6 +13,7 @@ var _line := {}                            ## yours: {i, cell, at, t, wait, bite
 var _nets := []; var _leaps := []          ## in the air: [node, from, to, seconds, what happens when it falls], [node, from, to, how high, seconds, of so many, splash]
 var _sea := 0.0; var _look := 0.0; var _tick := 0.0; var _next := 4.0; var _out := 0.0; var _t := 0.0
 var _mm: MultiMeshInstance3D; var _skin := ShaderMaterial.new(); var _cords: MultiMeshInstance3D; var _corks: MultiMeshInstance3D; var _spare_nets := []; var _spare_fish := []
+var _posts: MultiMeshInstance3D; var _webs: MultiMeshInstance3D; var _due := true; var _shares := {}   ## what stands of the nets from bank to bank, and how much of a full catch each gets
 
 func _ready() -> void:
 	_sea = w.garden.level; if _sea > -90.0: nat.setup(w.terrain.nat, _sea)
@@ -20,7 +21,8 @@ func _ready() -> void:
 	_skin.shader = load("res://shaders/fish.gdshader"); _skin.set_shader_parameter("sea", _sea); _mm = Mats.multi(Mats.model("fish")[0].mesh, ROOM); _mm.material_override = _skin; _mm.multimesh.visible_instance_count = 0
 	var cord := ShaderMaterial.new(); cord.shader = load("res://shaders/cord.gdshader"); cord.set_shader_parameter("col", Mats.SLOTS.cloth[1]); cord.set_shader_parameter("thick", 0.011); _cords = Mats.multi(load(World.FEATURES.cords)._tube(cord), 8); _cords.multimesh.visible_instance_count = 0
 	var ball := SphereMesh.new(); ball.radius = 0.075; ball.height = 0.13; ball.radial_segments = 12; ball.rings = 6; ball.material = Mats.slot("scarlet"); _corks = Mats.multi(ball, 8); _corks.multimesh.visible_instance_count = 0
-	for m: MultiMeshInstance3D in [_mm, _cords, _corks]: m.custom_aabb = all; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
+	var pole := CylinderMesh.new(); pole.top_radius = 0.055; pole.bottom_radius = 0.07; pole.height = 1.0; pole.radial_segments = 7; pole.rings = 1; pole.material = Mats.slot("twig"); _posts = Mats.multi(pole, 32); _webs = Mats.multi(_web(), 32); w.builds.changed.connect(_built)
+	for m: MultiMeshInstance3D in [_mm, _cords, _corks, _posts, _webs]: m.custom_aabb = all; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 	var net := _netting(); for i in 4: var n := MeshInstance3D.new(); n.mesh = net; n.visible = false; add_child(n); _spare_nets.append(n)
 	for i in 10: var n := Mats.node("fish"); n.visible = false; add_child(n); _spare_fish.append(n)
 ## A round throwing net, spread out, its middle a little higher than its hem.
@@ -32,7 +34,7 @@ static func _netting() -> ArrayMesh:
 	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/net.gdshader"); m.surface_set_material(0, mat); return m
 func warm(stand: Node3D) -> void:
 	for n: MeshInstance3D in [_spare_nets[0].duplicate()]: n.visible = true; n.scale = Vector3.ONE * 0.05; stand.add_child(n)
-	for m: MultiMeshInstance3D in [_mm, _cords, _corks]: var n := MeshInstance3D.new(); n.mesh = m.multimesh.mesh; n.material_override = m.material_override; n.scale = Vector3.ONE * 0.05; stand.add_child(n)
+	for m: MultiMeshInstance3D in [_mm, _cords, _corks, _posts, _webs]: var n := MeshInstance3D.new(); n.mesh = m.multimesh.mesh; n.material_override = m.material_override; n.scale = Vector3.ONE * 0.05; stand.add_child(n)
 
 # ---------------------------------------------------------------- what the host tells
 func hello(d: Dictionary) -> void: low = d.get("low", {}).duplicate(); state(d)
@@ -50,7 +52,7 @@ func on(m: String, d: Variant) -> bool:
 # ---------------------------------------------------------------- how many
 func knows() -> bool: return "fishing" in w.st.techs
 func _life(i: int) -> float: return w.feature("land").nat.at(nat.at(i))
-func many(i: int) -> int: return 0 if w.feature("plagues").here("blood") else Fish.stay(_life(i), low.get(nat.cell(i), 0.0))
+func many(i: int) -> int: return 0 if w.feature("plagues").here("blood") or w.terrain.frozen(nat.at(i)) else Fish.stay(_life(i), low.get(nat.cell(i), 0.0))
 func _count(i: int) -> void: nat.fill(i, many(i))
 func _on(p: Vector2) -> Vector3: return Vector3(p.x, _sea, p.y)
 func _room() -> int: return w.pack_max() - w.pack_load()
@@ -64,7 +66,7 @@ func _shoal(q: Vector2) -> int:
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if _line: return {use = "fish_pull", text = "Pull it in" if _line.bite > 0.0 else "Take in the line"}
 	if _sea < -90.0 or _out > 0.0 or o.y <= _sea or dir.y > -0.02 or not _able(): return {}
-	var hit := o + dir * ((o.y - _sea) / -dir.y); var q := Vector2(hit.x, hit.z); var far := q.distance_to(w.player.p2()); if far > F.line or not w.terrain.wet(q.x, q.y): return {}
+	var hit := o + dir * ((o.y - _sea) / -dir.y); var q := Vector2(hit.x, hit.z); var far := q.distance_to(w.player.p2()); if far > F.line or not w.terrain.open(q.x, q.y): return {}
 	var i := _shoal(q); if i < 0 or nat.away(i): return {}
 	var n := many(i); if n == 0: return {text = "No fish left here", late = true} if low.has(nat.cell(i)) else {}
 	if _room() <= 0: return {text = "Your pack is full", late = true}
@@ -134,6 +136,34 @@ func _strings() -> void:
 		var a: Vector3 = l[i][0]; var b: Vector3 = l[i][1]; var d := b - a; if d.length() < 0.05: d = Vector3(0.05, 0, 0)
 		_cords.multimesh.set_instance_transform(i, Transform3D(Basis(d, Vector3.UP, d.cross(Vector3.UP).normalized() if absf(d.x) + absf(d.z) > 0.01 else Vector3.RIGHT), a)); _cords.multimesh.set_instance_custom_data(i, Color(l[i][2] * d.length(), 0.0, 0.0, 0.0)); _corks.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, b))
 
+# ---------------------------------------------------------------- nets from bank to bank
+## Why it takes less than it could.
+func says(b: Factory.B) -> String:
+	if w.feature("plagues").here("blood"): return "the fish have died"
+	if Fish.iced(w.terrain, b): return "under ice"
+	if not _shares.has(b.id): _shares[b.id] = Fish.share(w.terrain, b, w.fac.of("seine"))
+	return "" if _shares[b.id] > 0.99 else "%d %% of a full catch: narrow water or other nets near" % roundi(_shares[b.id] * 100.0)
+func _built(b: Factory.B, _there: bool) -> void: if b.type == "seine": _shares.clear(); _due = true
+## Stakes across the water, and netting from one to the next.
+func _stake_out() -> void:
+	_due = false; var posts := []; var webs := []
+	for b: Factory.B in w.fac.of("seine"):
+		var q := Fish.span(w.terrain, b.pos, b.rot); if q.y == 0.0: continue
+		var d := Vector2(Factory.DIRS[b.rot]); var n := maxi(1, roundi((q.y - q.x) / 4.5)); var l := []
+		for i in n + 1: var p := b.center() + d * lerpf(q.x - 0.5, q.y + 0.4, float(i) / n) + d.orthogonal() * sin(i * 2.7 + b.id) * 0.18; l.append(Vector3(p.x, _sea + 0.86 + 0.07 * sin(i * 4.1), p.y)); posts.append(l[-1])
+		for i in n: webs.append([l[i], l[i + 1]])
+	for m: Array in [[_posts, posts.size()], [_webs, webs.size()]]: if m[0].multimesh.instance_count < m[1]: m[0].multimesh.instance_count = m[1] + 32
+	_posts.multimesh.visible_instance_count = posts.size(); _webs.multimesh.visible_instance_count = webs.size()
+	for i in posts.size(): var p: Vector3 = posts[i]; var deep := p.y + 0.12 - w.terrain.bed_height(p.x, p.z) + 0.4; _posts.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1, deep, 1)).rotated(Vector3.RIGHT, sin(i * 1.9) * 0.04), p + Vector3(0, 0.12 - deep * 0.5, 0)))
+	for i in webs.size(): var d: Vector3 = webs[i][1] - webs[i][0]; _webs.multimesh.set_instance_transform(i, Transform3D(Basis(d, Vector3.UP * 1.3, d.cross(Vector3.UP).normalized()), webs[i][0])); _webs.multimesh.set_instance_custom_data(i, Color(d.length(), 1.3, 0.0, 1.0))
+## One stretch of it, 1 by 1, hung up at two corners.
+static func _web() -> ArrayMesh:
+	var a := []; a.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var ix := PackedInt32Array(); var X := 10; var Y := 4
+	for y in Y + 1: for x in X + 1: var u := Vector2(float(x) / X, float(y) / Y); v.append(Vector3(u.x, -u.y - 0.16 * 4.0 * u.x * (1.0 - u.x) * (1.0 - u.y), 0.10 * sin(u.x * 9.0) * u.y)); n.append(Vector3.BACK); uv.append(u); uv2.append(Vector2(1.0 if y == 0 else 0.0, 0))
+	for y in Y: for x in X: var o := y * (X + 1) + x; ix.append_array([o, o + 1, o + X + 1, o + 1, o + X + 2, o + X + 1])
+	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_TEX_UV2] = uv2; a[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/net.gdshader"); m.surface_set_material(0, mat); return m
+
 # ---------------------------------------------------------------- each frame
 func _fly(q: Array) -> void:
 	var u: float = q[4] / q[5]; var at: Vector3 = q[1].lerp(q[2], u) + Vector3.UP * q[3] * 4.0 * u * (1.0 - u); var v: Vector3 = q[2] - q[1] + Vector3.UP * q[3] * 4.0 * (1.0 - 2.0 * u); var x := v.normalized(); var z := x.cross(Vector3.UP); z = z.normalized() if z.length() > 0.01 else Vector3.BACK
@@ -154,9 +184,9 @@ func step(dt: float) -> void:
 	for q: Array in _leaps.duplicate():
 		q[4] += dt; if q[4] < q[5]: _fly(q); continue
 		q[0].visible = false; _spare_fish.append(q[0]); _leaps.erase(q); if q[6]: w.fx.burst("splash", q[2]); Sfx.play("splash", q[2], 0.35)
-	_angle(dt); _strings()
+	_angle(dt); _strings(); if _due: _stake_out()
 ## One leaps out of the water somewhere near, so that whoever goes by sees where they are.
 func _play(eye: Vector2) -> void:
 	var l := Array(nat.near(eye, SEEN)).filter(func(i): return nat.count(i) > 1 and not nat.away(i)); if l.is_empty(): return
-	var i: int = l.pick_random(); var a := _on(nat.fish(i, randi() % nat.count(i))); var b := a + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 0.9; if not w.terrain.wet(b.x, b.z): return
+	var i: int = l.pick_random(); var a := _on(nat.fish(i, randi() % nat.count(i))); var b := a + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 0.9; if not w.terrain.open(b.x, b.z): return
 	w.fx.burst("drip", a); _jump(a, b, 0.7, 0.75, true)

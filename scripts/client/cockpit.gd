@@ -71,7 +71,8 @@ func _clouds(near: float) -> void: for k in ["soft", "thin", "smoke", "spice"]: 
 
 ## What the glasses should show and where the levers should stand.
 func _values(e: Dictionary, dt: float, push: Vector3) -> void:
-	var c: Dictionary = CABS[kind]; var st: float = p.helm.x; var th: float = p.helm.y; var up: float = p.helm.z; var air: bool = e.kind in Data.FLIES; var top: float = c.top if e.kind != "harvester" or Data.GIANTS.has(e.sub) or not p.dig else 9.5; var g: Dictionary = w.ents.view.get(int(e.hopper), {}) if e.kind == "airlifter" else {}
+	var c: Dictionary = CABS[kind]; var st: float = p.helm.x; var th: float = p.helm.y; var up: float = p.helm.z; var air: bool = e.kind in Data.FLIES; var top: float = c.top if e.kind != "harvester" or Data.GIANTS.has(e.sub) or not p.dig else 9.5; if e.kind == "harvester" and e.sub == "": top *= w.gift("drive")
+	var g: Dictionary = w.ents.view.get(int(e.hopper), {}) if e.kind == "airlifter" else {}
 	var by: Dictionary = g if g else e; var cap: float = (Data.GIANTS[by.sub] if Data.GIANTS.has(by.sub) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]).cap if by.kind == "harvester" else 1.0; var full: float = clampf(by.hopper / cap, 0.0, 1.0) if by.kind == "harvester" else 0.0; var nose: Vector2 = p.vpos + Vector2(-sin(p.vyaw), -cos(p.vyaw)) * (Data.GIANTS[e.sub].half.y - 6.0 if Data.GIANTS.has(e.sub) else 5.0)
 	var near := 0.0; for o in w.ents.view.values(): if o.kind == "worm" and not Brood.ours(o.sub) and o.state != "pen": near = maxf(near, 1.0 - o.pos.distance_to(p.vpos) / (520.0 if o.sub == "old" else 340.0))
 	var work := clampf(absf(th) * 0.45 + float(p.dig) * 0.35 + absf(p.vspd) / c.top * 0.15 + (up * 0.25 + 0.3 if air else 0.08) + (0.15 if g else 0.0), 0.0, 1.0); var high: float = hull_high(e)

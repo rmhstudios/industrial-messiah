@@ -3,7 +3,6 @@ extends Feature
 ## Taking down a whole area: from above, with the tool for taking down in hand, a frame is drawn around it. What goes glows, the plate at the frame says
 ## what comes back, and letting go does it. All of it is one deed for `undo`. A press that is not drawn takes down the one thing there, as ever.
 
-const RED := Color(1.0, 0.25, 0.12)
 var picks: Array = []                                  ## Factory.B that glow
 var _frame: AreaFrame; var _first := 0; var _key := 0  ## _first: id of what the button went down on
 var _above := false                                    ## they stand on the deck, which goes on and takes the glow along
@@ -11,7 +10,7 @@ var _mat := ShaderMaterial.new(); var _lit: Array[Node] = []
 
 func _ready() -> void:
 	process_priority = 95; _frame = AreaFrame.new(w, Data.CLEAR.side); _frame.process_priority = 95; add_child(_frame)   # after Between
-	_mat.shader = load("res://shaders/ghost.gdshader"); _mat.set_shader_parameter("col", RED); _mat.set_shader_parameter("body", 0.7)
+	_mat.shader = load("res://shaders/ghost.gdshader"); Hues.ghost(_mat, "stuck"); _mat.set_shader_parameter("body", 0.7)
 
 func busy() -> bool: var p := w.player; return p.removing and p.sky.on() and not p.decked()
 func hint() -> String: return "{hit} take down     {guard} let it stand" if _frame.drawn and not _one() else "{hit} take down, drag: an area     {remove} done"
@@ -49,7 +48,7 @@ func _point() -> void:
 	var key := hash([b.id, b.type, b.tier, b.pos, b.rot, b.data.get("xf"), above, w.fac.shell.size()]) if b else 0; if key == _key: return
 	_key = key; _above = above; picks = [] if b == null else [b] if above else Region.one(w.fac, b); _light()
 func _say() -> void:
-	_frame.show_as("Take down %d" % picks.size() if not _many() else "%d / %d" % [picks.size(), Data.CLEAR.pieces], RED if picks else UI.DIM, _many()); var sum := {}
+	_frame.show_as("Take down %d" % picks.size() if not _many() else "%d / %d" % [picks.size(), Data.CLEAR.pieces], Hues.pick("stuck") if picks else UI.DIM, _many()); var sum := {}
 	for b: Factory.B in picks: var c: Dictionary = w.back(Factory.worth(b, w.covenant)); for k in c: sum[k] = sum.get(k, 0) + c[k]
 	var m := _frame.more; for c in m.get_children(): m.remove_child(c); c.queue_free()
 	for k in sum: var q := UI.h(4); q.add_child(UI.Chip.make(k, 16)); q.add_child(UI.label("+" + UI.short(sum[k]), 14, UI.GOOD)); m.add_child(q)

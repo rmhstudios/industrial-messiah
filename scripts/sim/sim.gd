@@ -61,6 +61,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	scapegoat = "res://scripts/sim/parts/scapegoat.gd",
 	votes = "res://scripts/sim/parts/votes.gd",
 	chronicles = "res://scripts/sim/parts/chronicles.gd",
+	callings = "res://scripts/sim/parts/callings.gd",
 	tablets = "res://scripts/sim/parts/tablets.gd",
 	duel = "res://scripts/sim/parts/duel.gd",
 	bearer = "res://scripts/sim/parts/bearer.gd",
@@ -102,13 +103,17 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	serpent = "res://scripts/sim/parts/serpent.gd",
 	brood = "res://scripts/sim/parts/brood.gd",
 	trophies = "res://scripts/sim/parts/trophies.gd",
+	scrolls = "res://scripts/sim/parts/scrolls.gd",
 	captains = "res://scripts/sim/parts/captains.gd",
 	angels = "res://scripts/sim/parts/angels.gd",
 	tally = "res://scripts/sim/parts/tally.gd",
+	away = "res://scripts/sim/parts/away.gd",
 	wonders = "res://scripts/sim/parts/wonders.gd",
 	caverns = "res://scripts/sim/parts/caverns.gd",
+	clouds = "res://scripts/sim/parts/clouds.gd",
 	orders = "res://scripts/sim/parts/orders.gd",
 	pins = "res://scripts/sim/parts/pins.gd",
+	tasks = "res://scripts/sim/parts/tasks.gd",
 	recall = "res://scripts/sim/parts/recall.gd",
 	temple = "res://scripts/sim/parts/temple.gd",
 	years = "res://scripts/sim/parts/years.gd",
@@ -118,6 +123,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	alerts = "res://scripts/sim/parts/alerts.gd",
 	servants = "res://scripts/sim/parts/servants.gd",
 	prayer = "res://scripts/sim/parts/prayer.gd",
+	switches = "res://scripts/sim/parts/switches.gd",
 }
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
@@ -144,7 +150,9 @@ var due := false                   ## something is done that nobody wants to do 
 var hush := false                  ## nothing more is said to anybody by itself, see Net._process
 var heir: Sim                      ## the garden after this one, once it is there: Net.pass_on takes everybody over
 
+static var born = null   ## every world made since, while tests keep count of them, see tests/tidy.gd
 func _init(s := 1, crew_i := 0, planet_n := 1, covenant_ := "") -> void:
+	if born != null: born.append(weakref(self))
 	seed = s; crew = crew_i; planet = planet_n; covenant = covenant_; rng.seed = s
 	terrain = Terrain.clean(s); if terrain.nat.dug(): terrain.nat.dig_all(PackedInt32Array())   # another world on the same planet dug there
 	spice = SpiceField.new(terrain, reserve_total(), promise().get("fields", [])); fac = Factory.new(self)
@@ -219,10 +227,12 @@ func day() -> int: return days + 1
 ## Who decides about the world: the host, on a dedicated server whoever is there longest.
 func chief() -> P: return players.get(1, players.values()[0] if players else null)
 
+static func _to_nobody(_m, _d, _p = 0) -> void: pass   # a function made on the spot would hold the world it was made in
 ## Its parts and it hold each other. A world that was only opened to look at it lets go of them, or it would stay in memory for good.
+## So does every world that is over: about 10 MB each. What it told others with may hold it too.
 func forget() -> void:
 	for q: Part in parts.values(): q.s = null
-	parts.clear(); fac.sim = null
+	parts.clear(); _with.clear(); fac.sim = null; heir = null; emit = Sim._to_nobody; archive = Callable(); desk = Callable()
 
 func crew_def() -> Dictionary: return Data.CREWS[crew]
 func reserve_total() -> float: return Data.reserve(crew, planet, rules)
@@ -528,7 +538,8 @@ func request(peer: int, act: String, a: Array) -> void:
 		"line":
 			var no := ""; for t in (a[1] as Array).slice(0, 80): if no == "": no = fac.holder((Vector2(t[0]) + Vector2(0.5, 0.5)) * Data.TILE)
 			if no: toast(no, "bad", peer)   # once, not for every tile
-			for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true, false, a[2] if a.size() > 2 else 1, a.slice(3)): break
+			for t in (a[1] as Array).slice(0, 80):   # a third value: the stream goes under something there, by a burrow of that tier, see Dive
+				if not (_build(p, "tunnel", t[0], t[1], true, false, t[2]) if t.size() > 2 else _build(p, a[0], t[0], t[1], true, false, a[2] if a.size() > 2 else 1, a.slice(3))): break
 		"remove":
 			var b: Factory.B = fac.all.get(a[0]); var no: String = parts.undo.dismantle(p, b) if b else ""; if no != "": toast(no, "bad", peer)
 			elif b and b.type not in ["hub", "hatch"]: happen("removed", p.name, [b.type])
@@ -762,13 +773,13 @@ static func mend_cost(r: Array, covenant_ := "", kept_ := 1.0) -> Dictionary:
 	var tier: int = r[6] if r.size() > 6 else 1; return Factory.part(Data.scaled(Tiers.price(r[0], tier, covenant_) if tier > 1 else Data.tile_cost(r[0], r[1], Data.cost_in(r[0], covenant_), covenant_), kept_), Data.MEND)
 const HELD := "Others hold the ground it stood on"; const POOR := "Not enough materials"
 ## Pays for one of `ruins` and raises it as it was, or says why not. It gets its old number back: by that burrows know which of them belong together. One in whose place something else stands by now is forgotten.
-func raise_ruin(r: Array) -> String:
+func raise_ruin(r: Array, share := 1.0) -> String:
 	if fac.holder((Vector2(r[1]) + Vector2.ONE * int(Data.BUILDINGS[r[0]].get("size", 1)) * 0.5) * Data.TILE) != "": return HELD   # it waits until the ground is free again
 	var no := fac.can_place(r[0], r[1], r[2])
 	if no != "":
 		if Data.BUILDINGS[r[0]].get("layer", -1) != 1 and (r[0] != "beacon" or fac.at(r[1])): _clear_ruin(r[0], r[1], r[2])   # a roof may only be waiting for its wall, a lamp for its track
 		return no
-	var c := mend_cost(r, covenant, kept()); if not can_afford(c): return POOR
+	var c := mend_cost(r, covenant, kept() * share); if not can_afford(c): return POOR
 	pay(c); _clear_ruin(r[0], r[1], r[2]); var id: int = r[7] if r.size() > 7 else 0; var b := fac.add(r[0], r[1], r[2], 0 if fac.all.has(id) else id); if r[3] != "": fac.set_recipe(b, r[3])
 	if r[4] != "": fac.set_filter(b, r[4])
 	emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter], 0); if r.size() > 6 and r[6] > 1: parts.trowel.set_tier(b, r[6])
@@ -776,26 +787,26 @@ func raise_ruin(r: Array) -> String:
 	return ""
 static func hurt_cost(b: Factory.B, covenant_ := "", kept_ := 1.0) -> Dictionary: return Factory.part(Data.scaled(Factory.price(b, covenant_), kept_), Data.MEND * (1.0 - b.hp / b.maxhp))
 ## Mends one that stands and is damaged, or says why not.
-func mend_one(b: Factory.B) -> String:
-	var c := hurt_cost(b, covenant, kept()); if not can_afford(c): return POOR
+func mend_one(b: Factory.B, share := 1.0) -> String:
+	var c := hurt_cost(b, covenant, kept() * share); if not can_afford(c): return POOR
 	pay(c); b.hp = b.maxhp; _upd(b); return ""
 ## Puts right everything within reach that the stores can pay for: rebuilds what was broken, then mends what is damaged.
 func _mend(p: P) -> void:
-	var up := 0; var fixed := 0; var spent := {}; var short := false; var barred := false
+	var up := 0; var fixed := 0; var spent := {}; var short := false; var barred := false; var far: float = parts.callings.gift(p, "mend"); var share: float = parts.callings.gift(p, "thrift")
 	var order := func(r: Array) -> int: return {0: 0, 2: 1, 1: 2}.get(Data.BUILDINGS[r[0]].get("layer", -1), 4 if r[0] == "beacon" else 3)   # a lamp stands on track
-	var near := ruins.filter(func(r): return (r[5] as Vector2).distance_to(p.p2()) < Data.MEND_REACH); near.sort_custom(func(x, y): return order.call(x) < order.call(y))
+	var near := ruins.filter(func(r): return (r[5] as Vector2).distance_to(p.p2()) < far); near.sort_custom(func(x, y): return order.call(x) < order.call(y))
 	for r in near:
-		var c := mend_cost(r, covenant, kept())
-		match raise_ruin(r):
+		var c := mend_cost(r, covenant, kept() * share)
+		match raise_ruin(r, share):
 			"": up += 1; for k in c: spent[k] = spent.get(k, 0) + c[k]
 			HELD: barred = true
 			POOR: short = true
 	for b: Factory.B in fac.all.values():
-		if b.hp >= b.maxhp * 0.98 or b.center().distance_to(p.p2()) > Data.MEND_REACH: continue
-		var c := hurt_cost(b, covenant, kept()); if mend_one(b) != "": short = true; continue
+		if b.hp >= b.maxhp * 0.98 or b.center().distance_to(p.p2()) > far: continue
+		var c := hurt_cost(b, covenant, kept() * share); if mend_one(b, share) != "": short = true; continue
 		fixed += 1; for k in c: spent[k] = spent.get(k, 0) + c[k]
 	if up + fixed == 0: toast("Not enough materials to mend" if short else "Others hold the ground it stood on" if barred else "Nothing here needs mending", "bad" if short or barred else "info", p.peer); return
-	var t := []; if up: t.append("%d rebuilt" % up)
+	parts.callings.learn(p, "smith", up * 2.0 + fixed); var t := []; if up: t.append("%d rebuilt" % up)
 	if fixed: t.append("%d mended" % fixed)
 	var bill := []; for k in spent: if spent[k] > 0: bill.append("%d %s" % [spent[k], Data.ITEMS[k].name.to_lower()])
 	toast(", ".join(t) + (" for " + ", ".join(bill) if bill else ""), "good", p.peer)
@@ -811,8 +822,8 @@ func _research(p: P, id: String) -> void:
 	if techs.has(id) or not Data.TECHS.has(id) or level < Data.TECHS[id].level: return
 	if not _at(p, "study"): return
 	var it := tech_items(id)
-	if not can_afford(it, tech_cost(id)): toast("Not enough talents or materials", "bad", p.peer); return
-	pay(it, tech_cost(id)); techs[id] = true; _reached("tech", id)
+	var c: float = tech_cost(id) * parts.callings.gift(p, "learn"); if not can_afford(it, c): toast("Not enough talents or materials", "bad", p.peer); return
+	pay(it, c); techs[id] = true; _reached("tech", id)
 	toast("Learned " + Data.TECHS[id].name + (". Make it at a carpenter's shop" if Data.GEAR.has(id) else "") if players.size() < 2 else "%s learned %s" % [p.name, Data.TECHS[id].name], "good"); fx("research", Vector3.ZERO, id); happen("research", p.name, [id])
 
 func _psalm(p: P, id: String) -> void:
@@ -960,7 +971,7 @@ func _end_pranks() -> void: for p: P in players.values(): if p.on < 0 and p.seat
 ## Something swings at a player. Their own machine judges whether they dodged or blocked in time, by what they saw.
 func hurt_player(p: P, n: float, from: Vector2, melee := true, by := 0, reach := 0.0) -> void:
 	if p.dead > 0.0 or _safe(p) or parts.dev.god.has(p.peer): return
-	n *= parts.scapegoat.ward(p) * float(parts.prayer.ward(p)); if parts.dev.buddha.has(p.peer): n = minf(n, p.hp - 1.0); if n <= 0.0: return   # or their own machine would see them fall
+	n *= parts.scapegoat.ward(p) * float(parts.prayer.ward(p)) * parts.callings.gift(p, "ward"); if parts.dev.buddha.has(p.peer): n = minf(n, p.hp - 1.0); if n <= 0.0: return   # or their own machine would see them fall
 	if trust: emit.call("strike", [n, from, melee, by, reach, time], p.peer); return
 	if p.dodge > 0.0: return
 	var up := p.block and absf(angle_difference(p.yaw, atan2(-(from.x - p.pos.x), -(from.y - p.pos.z)))) < 1.3
@@ -1127,7 +1138,7 @@ func _haven(e: Ent, sure: bool) -> Factory.B:
 	var best: Factory.B = null; var bd := 1e18; var busy := {}; var room := false; var h := fac.home()
 	for o: Ent in ents.values(): if o.kind == "harvester" and o != e and o.state in ["home", "unload", "wait"]: busy[o.pad] = busy.get(o.pad, 0) + 1
 	for b: Factory.B in fac.of("pad"):
-		if sure and not _takes(b, e.hopper): continue
+		if sure and not _takes(b, e.hopper) or fac.rested.has(b.id): continue
 		room = room or fac.nat.out_of(b.id, 1) < b.def.cap
 		var d: float = b.center().distance_to(e.pos) + busy.get(b.id, 0) * 160.0 + (400.0 if fac.nat.out_of(b.id, 1) > b.def.cap * 0.8 else 0.0)
 		if d < bd: bd = d; best = b
@@ -1182,13 +1193,13 @@ func _harvester(e: Ent, dt: float) -> void:
 					var b := _haven(e, pad != null); e.cd = 5.0; e.state = "wait" if b == null else ("unload" if b == pad else "home"); if b: e.pad = b.id
 		if e.hopper >= h.cap and e.state in ["go", "dig"]: e.state = "home"
 	if e.dig and e.hopper < h.cap:
-		var n := extract(e.pos, minf(h.rate * Data.psalm(psalms, "harvest") * mod("digging") * mod("harvesters") * dt * spice.fat_at(e.pos), h.cap - e.hopper), 9.0); e.hopper += n
+		var n := extract(e.pos, minf(h.rate * Data.psalm(psalms, "harvest") * mod("digging") * mod("harvesters") * parts.callings.wheel(e, "dig") * dt * spice.fat_at(e.pos), h.cap - e.hopper), 9.0); e.hopper += n
 		if n > 0.0: e.t = 0.6; e.dug = e.pos; if e.driver and not e.auto and not e.wroth: parts.wrath.dug(e)
 		if e.hopper >= h.cap - 0.01 and e.driver: ach("full_hopper", e.driver)
 	e.t = maxf(0.0, e.t - dt)
 	if e.hopper > 0.0:
 		for b: Factory.B in fac.of("pad"):
-			if (own == null or b == own) and b.center().distance_to(e.pos) < 7.0:
+			if (own == null or b == own) and not fac.rested.has(b.id) and b.center().distance_to(e.pos) < 7.0:
 				var room: float = b.def.cap - fac.nat.out_of(b.id, 1); var n := minf(minf(e.hopper, dt * maxf(60.0, h.cap / 6.0)), room); b.acc += n; e.hopper -= n; if n > 0.0 and e.state == "unload": e.cd = 8.0
 				var w := int(b.acc); b.acc -= w; fac.nat.put_out(b.id, 1, w); parts.ledger.got("raw_spice", w); stats.unloaded = stats.get("unloaded", 0.0) + n
 		if own == null and fac.home() and e.pos.distance_to(home()) < 16.0:
@@ -1575,7 +1586,7 @@ func _bite(e: Ent) -> void:
 	for o: Ent in ents.values():
 		if o == e or o.sub in Data.LENT or o.lift > 0.0 or o.pos.distance_to(e.pos) > maxf(reach, 26.0 if Data.GIANTS.has(o.sub) else 0.0): continue
 		if o.kind == "harvester":
-			o.hp -= 380.0 * hard if e.sub == "" else (o.maxhp * Data.GIANTS[o.sub].bite * hard if Data.GIANTS.has(o.sub) else 9999.0); o.hopper *= 0.25 if o.sub == "" else 0.7
+			o.hp -= 380.0 * hard * parts.callings.wheel(o, "hull") if e.sub == "" else (o.maxhp * Data.GIANTS[o.sub].bite * hard if Data.GIANTS.has(o.sub) else 9999.0); o.hopper *= 0.25 if o.sub == "" else 0.7
 			if o.hp <= 0.0:
 				var d: P = players.get(o.driver); if d: _exit(d); if not parts.jonah.sweep(d, e): _maul(d, 60.0, e)
 				ents.erase(o.id); toast("A serpent cast down a harvester" if o.sub == "" else "The old serpent cast down the %s" % o.sub, "bad", 0, o.pos); ach("eaten" if o.sub == "" else "leviathan_eaten"); fx("eaten", terrain.at(o.pos))
@@ -1701,7 +1712,7 @@ func _second() -> void:
 	if guards_t <= 0.0:
 		guards_t = 20.0; var have := {}
 		for e: Ent in ents.values(): if e.kind == "guard": have[e.home] = have.get(e.home, 0) + 1
-		for b: Factory.B in fac.of("barracks"): if have.get(b.id, 0) + parts.watchmen.down(b.id) < b.def.guards: var g := spawn("guard", b.center() + Vector2(4.5, 0)); g.home = b.id; g.maxhp = 120.0 + level * 12.0; g.hp = g.maxhp
+		for b: Factory.B in fac.of("barracks"): if not fac.rested.has(b.id) and have.get(b.id, 0) + parts.watchmen.down(b.id) < b.def.guards: var g := spawn("guard", b.center() + Vector2(4.5, 0)); g.home = b.id; g.maxhp = 120.0 + level * 12.0; g.hp = g.maxhp
 	if fac.made.get("plate", 0) > 0: ach("first_plate")
 	_obj_look()
 	if credits >= 1000000.0: ach("million")
@@ -1750,21 +1761,21 @@ func active_ids() -> PackedInt32Array:
 
 func _towers() -> void:
 	for b: Factory.B in fac.struck.values(): if fac.all.has(b.id): _upd(b)
-	fac.struck.clear(); for k in 3: watch(fac.of("turret").filter(func(b): return Factory.group(b) == k), maxf(0.12, fac.nat.shares()[k]), func(b: Factory.B): return terrain.at(b.center()), func(b: Factory.B, to: Vector3): fx("tracer", terrain.at(b.center()) + Vector3.UP * 2.2, to), parts.writings.fed)
+	fac.struck.clear(); for k in 3: watch(fac.of("turret").filter(func(b): return Factory.group(b) == k and not fac.rested.has(b.id)), maxf(0.12, fac.nat.shares()[k]), func(b: Factory.B): return terrain.at(b.center()), func(b: Factory.B, to: Vector3): fx("tracer", terrain.at(b.center()) + Vector3.UP * 2.2, to), parts.writings.fed)
 	parts.writings.bows()
-	for b: Factory.B in fac.of("repair"): balm(b.center(), b.def.range, fac.fed(b))
+	for b: Factory.B in fac.of("repair"): if not fac.rested.has(b.id): balm(b.center(), b.def.range, fac.fed(b))
 ## Watching eyes, on the ground and on the back of the Behemoth, see Village: each strikes the nearest enemy it sees. power: how much of what they need they get,
 ## place: where one of them is, shot: called with it and what it strikes.
 ## fed: has this one been led glass? Those on the deck have no streams.
 func watch(eyes: Array, power: float, place: Callable, shot: Callable, fed := Callable()) -> void:
 	if eyes.is_empty(): return
 	var L := []; var at := PackedVector2Array(); for e: Ent in ents.values(): if on_foot(e) and e.sub != "works": L.append(e); at.append(e.pos)
-	var dps := power * (1.0 + level * 0.06) * Data.psalm(psalms, "shelter") * mod("strike"); var sight := mod("sight")
+	var dps := power * (1.0 + level * 0.06) * Data.psalm(psalms, "shelter") * mod("strike"); var sight := mod("sight"); var posts: Array = parts.callings.posts()
 	for b: Factory.B in eyes.duplicate():
 		if L.is_empty(): return
 		var c: Vector3 = place.call(b); var more: bool = fed.is_valid() and fed.call(b); var i := NativeFoes.nearest(at, Vector2(c.x, c.z), (b.def.range + (Data.SUPPLY.more if more else 0.0)) * sight); if i < 0: continue
 		if more: fac.nat.burn(b.id, 1.0)
-		var e: Ent = L[i]; shot.call(b, terrain.at(e.pos) + Vector3.UP * 1.2); hurt_enemy(e, b.def.dps * dps * (b.def.get("pierce", 0.5) if Data.ENEMIES[e.sub].shield else 1.0))
+		var e: Ent = L[i]; shot.call(b, terrain.at(e.pos) + Vector3.UP * 1.2); hurt_enemy(e, b.def.dps * dps * Callings.watched(Vector2(c.x, c.z), posts) * (b.def.get("pierce", 0.5) if Data.ENEMIES[e.sub].shield else 1.0))
 		if not ents.has(e.id): L.remove_at(i); at.remove_at(i)
 ## One balm for a second: the first worn piece in reach and every harvester but `not_`.
 func balm(c: Vector2, far: float, power: float, not_: Ent = null) -> void:
@@ -1773,7 +1784,8 @@ func balm(c: Vector2, far: float, power: float, not_: Ent = null) -> void:
 
 func _contracts_second() -> void:
 	for c in contracts.duplicate():
-		c.left -= mod("contracts")
+		var was: float = c.left; c.left -= mod("contracts")
+		if c.on and was > Data.CONTRACT_WARN and c.left <= Data.CONTRACT_WARN and c.left > 0.0: _warn(c)   # crossed just now, so not again after loading
 		if c.left <= 0.0: contracts.erase(c); deposit(c.item, c.get("got", 0)); if c.on: toast("%s is offended: contract failed%s" % [Data.HOUSES[c.house].name, ". What you delivered is back" if c.get("got", 0) else ""], "bad"); parts.wrath.failed(c.house)
 	contract_t -= mod("contracts")
 	if contract_t <= 0.0 and level >= 2:
@@ -1784,6 +1796,11 @@ func _contracts_second() -> void:
 		if opts.is_empty(): return
 		var it: String = opts[rng.randi() % opts.size()]; var n := int(clampf(fac.made[it] * 0.06 + 20.0, 20.0, float(Data.ITEMS[it].depth) * 0.5)); 
 		contracts.append({house = h, item = it, n = n, pay = snappedf(n * float(Data.ITEMS[it].value) * 1.6 * parts.wrath.pays(h), 1.0), left = 600.0, on = false}); toast("%s offers a contract" % Data.HOUSES[h].name)
+## An accepted contract is about to run out. What is missing is what the house still wants, unless the stores hold it all.
+func _warn(c: Dictionary) -> void:
+	var n: int = c.n - c.get("got", 0); var what: String = Data.ITEMS[c.item].name.to_lower(); var who: String = Data.HOUSES[c.house].name
+	var t := "deliver your %s to %s" % [what, who] if storage.get(c.item, 0) >= n else "%s still wants %d %s" % [who, n, what]
+	toast("%d minutes left: %s" % [roundi(Data.CONTRACT_WARN / 60.0), t], "bad")
 ## Which contract they mean: [place in the list, item, house]. The list may have moved up while the word was on its way. -1: it is gone.
 func _offer(a: Array) -> int:
 	var fits := func(i: int) -> bool: return a.size() < 3 or contracts[i].item == a[1] and contracts[i].house == a[2]
@@ -1848,7 +1865,9 @@ const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "ps
 ## 6 after 0.5.7: `dug` in the place of `amt`. Of the ground only what is missing from it, so a save takes a third of the room.
 ## 7 since 0.6.0: the nest is a new building, and two kinds of birds stand among the vehicles. An older version would take them for damage as well. One number for all of 0.6.0.
 ## 8 after 0.6.0: shafts, pillars and hoists, of which some stand in the caverns, the altar, the harbour, the potter's house, the temple of Solomon and the tables of stone are new buildings, and so are fields, vines, hives, folds, houses of bread and tables.
-const FORMAT := 8
+## 9 after 0.6.2: Jacob's ladder, golden pots and brazen rods, of which the last two stand in the clouds.
+## It has the golden pot of manna as well, which the treasury of the scrolls brings home.
+const FORMAT := 9
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## What else a save may say, and of what kind. A world that goes from hand to hand was written by somebody else's machine.
 const SHAPES := {psalms = TYPE_DICTIONARY, glut = TYPE_DICTIONARY, days = TYPE_INT, storming = TYPE_BOOL, great = TYPE_BOOL, raids_won = TYPE_INT, contracts = TYPE_ARRAY, rep = TYPE_ARRAY, finished = TYPE_BOOL, next_ent = TYPE_INT, ruins = TYPE_ARRAY, beds = TYPE_DICTIONARY, wrecks = TYPE_DICTIONARY, gifts = TYPE_DICTIONARY, gear = TYPE_DICTIONARY, pin = TYPE_ARRAY, goals = TYPE_ARRAY, hoard = TYPE_DICTIONARY, made = TYPE_DICTIONARY, parts = TYPE_DICTIONARY}

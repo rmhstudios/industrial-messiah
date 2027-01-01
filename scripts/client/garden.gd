@@ -23,6 +23,19 @@ const PATHS := 64
 const PIECES := 8        ## each is spread over so many frames
 var w: World; var nat := NativeGarden.new(); var water := MeshInstance3D.new(); var life_tex: ImageTexture; var level := -99.0
 var _f := {}; var _want: Array = []; var _at := Vector3.INF; var _t := 0.0; var _old := {}; var _land: NativeLand; var _piece := PIECES; var _staged := false; var _wet: ShaderMaterial; var _low := -99.0; var changes := 0
+## How fast a river carries whoever is in it, and how fast it looks: 1 as always. The spring sets it.
+var rush := 1.0: set = _rushes
+var _iced := 0.0
+func _rushes(k: float) -> void:
+	rush = k
+	if _wet: _wet.set_shader_parameter("rush", k)
+## How far the ice on still water is seen, 0 to 1, creeping in from the banks. Only the picture: what bears, `Terrain.freeze` says.
+func ice(k: float) -> void:
+	_iced = clampf(k, 0.0, 1.0); _icing()
+func _icing() -> void:
+	if _wet == null: return
+	_wet.set_shader_parameter("ice", _iced)
+	if _iced > 0.0: _wet.set_shader_parameter("land_t", _tall); _wet.set_shader_parameter("surface", level)   # its banks, to the metre
 var loose := NativeLeaves.new(); var _lm: MultiMeshInstance3D; var _count := -1; var _shook := 0; var _seen := false; var _spot := Vector3.INF
 var _beds := {}; var _spare: Array[MultiMeshInstance3D] = []; var _green: ShaderMaterial; var _tall: ImageTexture; var _room: ImageTexture; var _trod := 0.0; var _path := 0   ## grass: layer -> the square all of it is made of, squares not in use
 var trees := {}          ## fields of trees for the ray tracer: name -> {ver, xf = [[model, transform]]}
@@ -34,7 +47,7 @@ func setup(world: World) -> void:
 	for k in w.terrain.landmarks: var q: Vector2 = w.terrain.landmarks[k]; clear.append_array([q.x, q.y, 6.0])
 	nat.setup(w.terrain.nat, w.terrain.seed, clear, fields, Data.WATER_SHARE); _pool(); _built(); _opts(); w.terrain.relevelled.connect(_relaid); _keeps()
 func _pool() -> void:
-	level = nat.level; _low = -99.0; _grass(); var pm := PlaneMesh.new(); pm.size = Vector2(5000, 5000); water.mesh = pm; water.position.y = level; _wet = ShaderMaterial.new(); _wet.shader = load("res://shaders/river.gdshader"); _wet.set_shader_parameter("noise_t", Mats.tex("noise")); var fb := nat.flow_bytes(); if not fb.is_empty(): _wet.set_shader_parameter("flow_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RGB8, fb)))
+	level = nat.level; _low = -99.0; _grass(); var pm := PlaneMesh.new(); pm.size = Vector2(5000, 5000); water.mesh = pm; water.position.y = level; _wet = ShaderMaterial.new(); _wet.shader = load("res://shaders/river.gdshader"); _wet.set_shader_parameter("noise_t", Mats.tex("noise")); _wet.set_shader_parameter("rush", rush); _icing(); _flow()
 	water.material_override = _wet; water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not water.is_inside_tree(): add_child(water)
 	water.visible = level > -90.0; _paint()
@@ -44,12 +57,15 @@ var _stood := ""
 func _relaid(where := Rect2()) -> void:
 	_stood = ",".join(w.terrain.walls.keys()); var bare := PackedFloat32Array(); for k: KeepWalls in w.terrain.walls.values(): bare.append_array([k.mid.x, k.mid.y, Keeps.N * Keeps.TILE * 0.5]); where = where.merge(Rect2(k.mid, Vector2.ZERO).grow(Keeps.N * Keeps.TILE * 0.5)) if where.has_area() else Rect2(k.mid, Vector2.ZERO).grow(Keeps.N * Keeps.TILE * 0.5)
 	nat.relaid(bare); nat.room(w.tv.traffic, 0, 1); _rooms(); _tall.update(Image.create_from_data(1025, 1025, false, Image.FORMAT_RF, w.terrain.nat.heights_bytes()))
-	var fb := nat.flow_bytes(); if not fb.is_empty(): _wet.set_shader_parameter("flow_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RGB8, fb)))
+	_flow()
 	for k: Vector3i in _f:
 		var s := side(k.x) if GRASS.has(k.x) else float(LAYERS[k.x][0]); if where.has_area() and not where.grow(8.0).intersects(Rect2(k.y * s, k.z * s, s, s)): continue
 		if GRASS.has(k.x): _box(_f[k].nodes[0], k)
 		else: _old[k] = true
 	_at = Vector3.INF
+## Where the water runs, for its picture.
+func _flow() -> void:
+	var fb := nat.flow_bytes(); if not fb.is_empty(): _wet.set_shader_parameter("flow_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RGBA8, fb)))
 func _keeps() -> void: if not w.terrain.walls.is_empty() or _stood != "": _relaid()
 ## The flood: the water stands so high now. Nothing else calls this, so without a flood the river keeps the depth it was reckoned with.
 func lift(y: float) -> void:
@@ -176,7 +192,7 @@ func _wade(c: Vector3) -> PackedVector4Array:
 		var q := Vector3(e.pos.x, 0, e.pos.y); if Vector2(q.x - c.x, q.z - c.z).length() > 60.0: continue
 		a.append(Vector4(q.x, w.terrain.height(q.x, q.z), q.z, {harvester = 5.0, worm = 6.0}.get(e.kind, 0.75)))
 	for f: Feature in w.features.values(): for q in f.treads(c): if a.size() < FEET: a.append(q)
-	var n := a.size(); a.resize(FEET); for k in ["leaf", "petal", "petalwhite", "sun", "bloom"]: var m := Mats.slot(k); m.set_shader_parameter("push", a); m.set_shader_parameter("push_n", n)
+	var n := a.size(); a.resize(FEET); for k in ["leaf", "petal", "petalwhite", "pistil", "sun", "bloom"]: var m := Mats.slot(k); m.set_shader_parameter("push", a); m.set_shader_parameter("push_n", n)
 	_green.set_shader_parameter("push", a); _green.set_shader_parameter("push_n", n)
 	return a.slice(0, n)
 ## Trees lie down before the giants and rise behind them.

@@ -10,10 +10,12 @@ const MID := 10   ## sliders run from 0 to 20, the middle is the shape as modell
 const HAIRS := [["hair_waves", "Waves", 0.0, 1.60], ["hair_long", "Long", 0.0, 1.455], ["hair_bob", "Bob", 0.003, 1.62], ["hair_curls", "Curls", 0.015, 0.0], ["hair_crop", "Cropped", -0.008, 0.0], ["hair_knot", "Knot", -0.010, 0.0], ["hair_braid", "Plait", -0.009, 1.46], ["hair_locks", "Locks", 0.0, 1.62], ["hair_coils", "Coils", 0.030, 0.0], ["hair_tonsure", "Tonsure", -0.007, 0.0], ["", "Bare", -0.023, 0.0]]
 const BEARDS := [["beard_short", "Short"], ["beard_full", "Full"], ["beard_long", "Long"], ["beard_moustache", "Moustache"], ["beard_goatee", "Goatee"], ["", "Shadow"], ["", "Smooth"]]
 const ROBES := [["robe_scholar", "Scholar"], ["robe_plain", "Linen"], ["robe_sash", "Sash"], ["robe_stole", "Stole"], ["robe_coat", "Coat"], ["robe_shepherd", "Shepherd"]]
-const CROWNS := [["", "None"], ["crown_cord", "Cord"], ["crown_olive", "Olive"], ["crown_blossom", "Blossom"], ["crown_circlet", "Circlet"], ["crown_wrap", "Wrap"], ["crown_hood", "Hood"]]
+const CROWNS := [["", "None"], ["crown_cord", "Cord"], ["crown_olive", "Olive"], ["crown_blossom", "Blossom"], ["crown_circlet", "Circlet"], ["crown_wrap", "Wrap"], ["crown_hood", "Hood"], ["crown_pure", "Pure gold"]]   # Psalm 21:3
 const LIGHTS := [["light_cross", "Rays"], ["light_ring", "Ring"], ["light_twin", "Twin"], ["light_sun", "Sun"], ["light_stars", "Stars"], ["", "None"]]
 const CLOAKS := [["", "None"], ["cloak", "Cloak"]]
 const TRIMS := [["", "Plain"], ["", "Band"], ["", "Lines"], ["", "Key"], ["", "Waves"], ["", "Stars"], ["", "Leaves"]]
+## Choices that are earned: option -> {number: achievement it takes}. They stand at the end of their list, and `any` never picks one.
+const LOCKED := {CROWN: {7: "treasury"}}
 const PARTS := {HAIR: HAIRS, BEARD: BEARDS, ROBE: ROBES, CROWN: CROWNS, LIGHT: LIGHTS, CLOAK: CLOAKS}   ## in the order NativeFigures.dress wants them
 
 const SKINS := ["ea9f74", "eec3a8", "eeb08c", "dc9562", "c27c50", "9c5f42", "774736", "573329", "d9cbc8", "f0c879"]
@@ -60,7 +62,7 @@ static func broad(b: PackedByteArray) -> float: return 1.0 + (0.16 if b[BROAD] >
 static func any(seed: int) -> PackedByteArray:
 	var g := RandomNumberGenerator.new(); g.seed = hash(seed); var b := plain()
 	b[HAIR] = g.randi() % HAIRS.size(); b[SKIN] = g.randi() % 8; b[HAIRC] = g.randi() % 9 if g.randf() < 0.85 else 9 + g.randi() % 4; b[BEARD] = g.randi() % BEARDS.size() if g.randf() < 0.55 else 6; b[ROBE] = g.randi() % ROBES.size()
-	b[CROWN] = 0 if g.randf() < 0.45 else 1 + g.randi() % (CROWNS.size() - 1); b[LIGHT] = g.randi() % (LIGHTS.size() - 1); b[LIGHTC] = 0 if g.randf() < 0.5 else g.randi() % LIGHTCS.size(); b[CLOAK] = int(g.randf() < 0.25)
+	b[CROWN] = 0 if g.randf() < 0.45 else 1 + g.randi() % (CROWNS.size() - 1 - LOCKED[CROWN].size()); b[LIGHT] = g.randi() % (LIGHTS.size() - 1); b[LIGHTC] = 0 if g.randf() < 0.5 else g.randi() % LIGHTCS.size(); b[CLOAK] = int(g.randf() < 0.25)
 	var set_: Array = [[0, 3, 12, 9], [0, 4, 14, 10], [0, 5, 11, 12], [13, 2, 14, 10], [0, 8, 12, 12], [6, 1, 12, 14], [3, 0, 9, 9], [2, 0, 10, 10], [5, 0, 11, 11], [7, 13, 14, 9], [4, 0, 9, 9], [0, 1, 12, 9]][g.randi() % 12]
 	b[LINEN] = set_[0]; b[WOOL] = set_[1]; b[CORD] = set_[2]; b[TRIMC] = set_[3]; b[BANDC] = set_[1]; b[CLOAKC] = set_[1]; b[TRIM] = 0 if g.randf() < 0.35 else 1 + g.randi() % (TRIMS.size() - 1)
 	for i in range(TALL, DYE): b[i] = clampi(MID + int(g.randfn(0.0, 3.2)), 0, 20)

@@ -35,11 +35,9 @@ static func digit(e: InputEvent) -> int:
 
 ## How well a building fits what was typed, 0 best, -1 not at all.
 static func matches(type: String, text: String) -> int:
-	var t := text.strip_edges().to_lower(); var n: String = String(Data.BUILDINGS[type].name).to_lower(); if t == "": return -1
-	if n.begins_with(t): return 0
-	if n.contains(" " + t): return 1
-	if n.contains(t): return 2
-	var makes: Array = GIVES.get(type, []).duplicate(); for k in Data.recipes_for(type): makes.append_array(Data.RECIPES[k].output.keys())
+	var t := text.strip_edges().to_lower(); if t == "": return -1
+	var rank := Search.fits(Data.BUILDINGS[type].name, t); if rank >= 0: return rank
+	var makes: Array = GIVES.get(type, []).duplicate(); for k in Data.recipes_for(type): if not Data.RECIPES[k].has("lost"): makes.append_array(Data.RECIPES[k].output.keys())
 	return 3 if makes.any(func(i): return String(Data.ITEMS[i].name).to_lower().contains(t)) else -1
 ## All that fit among these, the best first, and what cannot be built yet after its equals.
 static func search(among: Array, text: String, may: Callable) -> Array:
@@ -53,7 +51,7 @@ var _slots := []; var _nums := []; var _say := UI.label("", 14, UI.DIM); var _no
 
 ## tab: the cards of the chosen kind, which make way. make: puts one card into a box and returns it.
 func _init(hud, tab: Control, among: Array, make: Callable) -> void:
-	h = hud; _tab = tab; _among = among; _make = make; _entry = hud._making; add_theme_constant_override("separation", 6); edit = UI.edit("", "Search", look, 236); add_child(edit); add_child(UI.gap()); _say.size_flags_vertical = Control.SIZE_SHRINK_CENTER; add_child(_say); add_child(UI.gap())
+	h = hud; _tab = tab; _among = among; _make = make; _entry = hud._making; add_theme_constant_override("separation", 6); edit = Search.field(look, h.close); add_child(edit); add_child(UI.gap()); _say.size_flags_vertical = Control.SIZE_SHRINK_CENTER; add_child(_say); add_child(UI.gap())
 	edit.gui_input.connect(_typed); edit.text_submitted.connect(func(_t): _enter()); _none.custom_minimum_size = Vector2(300, 176); _none.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; found.visible = false; _none.visible = false
 	for i in SLOTS:
 		var b := UI.button("", func(): h.take(at(i))); b.custom_minimum_size = Vector2(44, 44); var p := UI.icon("", 34); p.position = Vector2(7, 7); p.size = Vector2(34, 34); b.add_child(p); add_child(b); _slots.append(b); _marks(b, func(): return at(i)); _number(b).text = str(i + 1)
@@ -93,13 +91,7 @@ func press(i: int) -> void:
 	elif at(i) != "": h.take(at(i))
 
 # ---------------------------------------------------------------- searching
-func type() -> void: edit.grab_focus(); edit.edit()
-## The window was made anew under your hands: what you typed stays, and you go on typing.
-func said() -> Array: return [edit.text, edit.is_editing(), edit.caret_column]
-func go_on(q: Array) -> void:
-	if q[0] != "": edit.text = q[0]; look(q[0])
-	if q[1]: type(); edit.caret_column = q[2]
-func clear() -> void: edit.text = ""; look("")
+func type() -> void: Search.type_in(edit)
 func look(text: String) -> void:
 	var on := text.strip_edges() != ""; list = search(_among, text, h.may_here) if on else []; _tab.visible = not on; found.visible = on; _none.visible = on and list.is_empty()
 	var fresh := list.filter(func(k): return not _asked.has(k)); for k in fresh: _asked[k] = true
@@ -112,9 +104,6 @@ func _order() -> void:
 ## No name has a digit in it, so in the field they mean the same as outside.
 func _typed(e: InputEvent) -> void:
 	var i := digit(e); if i >= 0: edit.accept_event(); press(i)
-	elif e is InputEventKey and e.pressed and e.physical_keycode == KEY_ESCAPE:
-		edit.accept_event(); if edit.text != "": clear()
-		else: h.close()
 func _enter() -> void:
 	for k in list: if h.may_here(k): h.take(k); return
 	Sfx.play("bad", null, 0.5)

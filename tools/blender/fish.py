@@ -1,6 +1,6 @@
 """What swims in the rivers and lakes, and what one catches it with. Same use as eden.py: python tools/blender/fish.py [name ...]
 A fish looks along x. shaders/fish.gdshader bends it by its place along x, so `fish` is one part, 0.7 m long, its middle at 0."""
-import sys, os, math
+import sys, os, math, random
 sys.path.insert(0, os.path.dirname(__file__))
 import kit, bmesh
 from kit import Model
@@ -32,5 +32,30 @@ def draught(M):   # two of them, laid head to tail on the leaf, as they go down 
     _boat(M)
     for y, turn, up in ((-.13, 8, .02), (.14, 187, .03)):
         _fish(M, Matrix.Translation((0, y, .055+up)) @ Matrix.Rotation(math.radians(turn), 4, 'Z') @ Matrix.Rotation(math.radians(78), 4, 'X') @ Matrix.Diagonal((1.15, 1.15, 1.15, 1)), 'white', 'white', 'dark', 'dark', 12)
+@model
+def seine(M):
+    """A landing of planks before the water, front +y: a windlass that hauls the net in, the net hung up to dry behind it, and a basket for the catch."""
+    M.fine = .8; M.floor = .34; g = random.Random(5)
+    for i in range(9): y = -1.72+i*.43; M.box('bark', (g.uniform(-.03,.03), y, .16), (3.62+g.uniform(-.08,.06), .39, .10), bevel=.025, rot=(0,0,g.uniform(-.8,.8)))
+    for x in (-1.45, 0, 1.45): M.box('twig', (x, 0, -.30), (.20, 3.7, .47), bevel=.03)
+    for x, y in ((-1.7,1.72),(1.7,1.72),(-1.7,-1.72),(1.7,-1.72)): M.cyl('twig', (x,y,-.9), .115, 1.75, seg=10, bevel=.02); M.lathe('gild', (x,y,.80), [(.125,0),(.135,.05),(.05,.12),(.01,.13)], 12)
+    # the windlass
+    for s in (-1,1):
+        M.box('twig', (s*.78,1.18,.24), (.13,.42,.10), bevel=.02); [M.tube('twig', [(s*.78,1.18+k*.17,.28),(s*.78,1.18,.92)], .050, 7) for k in (-1,1)]
+        for a in range(4): q = a*pi/2+.4; M.tube('bark', [(s*.92,1.18,.92),(s*.92,1.18+cos(q)*.36,.92+sin(q)*.36)], .026, 6)
+    M.tube('bark', [(-.98,1.18,.92),(.98,1.18,.92)], .075, 10); M.lathe('wool', (-.46,1.18,.92), [(.08,0),(.17,.06),(.19,.30),(.18,.62),(.17,.86),(.08,.92)], 16, rot=(0,90,0)); M.tube('wool', [(.10,1.30,.98),(.05,1.75,.86),(0,2.02,.70)], .022, 6)
+    # the net that dries: a rod on two poles, folds of cloth that are thin as a net
+    for s in (-1,1): M.tube('twig', [(s*1.35,-1.35,.2),(s*1.32,-1.35,1.95)], .050, 8, .038)
+    M.tube('bark', [(-1.5,-1.35,1.90),(1.5,-1.35,1.90)], .036, 8)
+    for k in range(11): x = -1.20+k*.24; d = .95+.22*sin(k*1.9); M.tube('wool', [(x,-1.31,1.93),(x+.10,-1.27,1.93-d*.5),(x+.24,-1.31,1.93)], .013, 5); M.tube('wool', [(x,-1.38,1.93),(x+.05,-1.42,1.93-d),(x+.24,-1.38,1.93)], .013, 5); M.ball('sail' if k % 2 else 'white', (x+.05,-1.42,1.93-d), .050, seg=8)
+    for z in (.35,.62,.88): M.tube('wool', [(-1.20+j*.12,-1.40+.03*sin(j*2.1),1.93-z-.10*sin(j*1.3)) for j in range(21)], .010, 4)
+    # a tall basket, and a jar beside it
+    P = Vector((-.85,-.25,.26)); M.lathe('tawny', P, [(.50,0),(.60,.10),(.68,.34),(.70,.50),(.74,.55),(.68,.58),(.63,.50),(.56,.12),(.02,.08)], 26)
+    for z, r in ((.12,.615),(.26,.665),(.40,.700)): M.tube('gild', [P+Vector((cos(a)*r,sin(a)*r,z)) for a in [k/26*tau for k in range(27)]], .020, 5)
+    M.lathe('copper', (1.10,-.30,.26), [(.13,0),(.16,.03),(.25,.22),(.27,.36),(.21,.52),(.13,.60),(.17,.67),(.12,.67),(.10,.56),(.02,.55)], 20)
+    _fish(M, Matrix.Translation((.45,.10,.36)) @ Matrix.Rotation(.6, 4, 'Z') @ Matrix.Rotation(math.radians(84), 4, 'X'))
+    M.part('crop', (0,0,.34))
+    for k in range(9): a = k*2.4; r = .30*(k/9)**.5; _fish(M, Matrix.Translation(P-Vector((0,0,.34))+Vector((cos(a)*r,sin(a)*r,.30+.055*k))) @ Matrix.Rotation(a*1.7, 4, 'Z') @ Matrix.Rotation(math.radians(80 if k % 2 else 96), 4, 'X') @ Matrix.Diagonal((1.15,1.15,1.15,1)), seg=10)
+    M.cur = M.parts['body']
 if __name__ == '__main__':
     for n in (sys.argv[1:] or REG): M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)), flush=True)

@@ -134,10 +134,10 @@ func _even(g: Rect2i) -> bool:
 	var ter := s.terrain; var lo := INF; var hi := -INF; if maxi(absi(g.position.x), absi(g.position.y)) > EDGE: return false
 	for q: Vector2i in [g.position, g.end - Vector2i.ONE, Vector2i(g.position.x, g.end.y - 1), Vector2i(g.end.x - 1, g.position.y), g.get_center()]:   # most places fail here
 		var c := (Vector2(q) + Vector2(0.5, 0.5)) * Data.TILE; if not ter.is_rock(c.x, c.y): return false
-		var y := ter.height(c.x, c.y); lo = minf(lo, y); hi = maxf(hi, y); if hi - lo > SLOPE or y < ter.level: return false
+		var y := ter.bed_height(c.x, c.y); lo = minf(lo, y); hi = maxf(hi, y); if hi - lo > SLOPE or y < ter.level: return false
 	for y in range(g.position.y, g.end.y): for x in range(g.position.x, g.end.x):
 		var c := Vector2(x + 0.5, y + 0.5) * Data.TILE; if not ter.is_rock(c.x, c.y): return false
-		var hy := ter.height(c.x, c.y); lo = minf(lo, hy); hi = maxf(hi, hy); if hi - lo > SLOPE: return false
+		var hy := ter.bed_height(c.x, c.y); lo = minf(lo, hy); hi = maxf(hi, hy); if hi - lo > SLOPE: return false
 	return true
 const NEVER := 1e6; const STAYS := ["hub", "temple"]
 ## All tiles something stands on or somebody needs, as [x, y, width, height, ...].
@@ -152,6 +152,7 @@ func _obstacles() -> Array:
 	for p: Sim.P in s.players.values(): add.call(p.p2(), 1.5, 3.0)
 	for e: Sim.Ent in s.ents.values(): if e.kind in Data.DRIVEN or e.kind == "wreck": for q in [e.pos, e.to] if e.to != Vector2.ZERO else [e.pos]: add.call(q, Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else 8.0, NEVER if e.sub == "behemoth" and (q == e.pos or e.lift > 0.0) else 20.0)   # there may be a village on its back
 	for q: Vector2 in s.terrain.landmarks.values(): add.call(q, 8.0, 20.0)
+	if s.parts.has("scrolls"): for q: Array in s.parts.scrolls.held(): add.call(q[0], q[1], 20.0)
 	return l
 func _load(g: Rect2i, no: Array) -> float:
 	var r := Rect2(g); var n := 0.0; for q in no: if q[0].intersects(r): n += q[1]
@@ -159,7 +160,7 @@ func _load(g: Rect2i, no: Array) -> float:
 
 func _lay(c: Vector2, turn: float) -> void:
 	at = c; yaw = turn; var g := ground(); _clear(g); _floor = -INF
-	for y in range(g.position.y, g.end.y + 1): for x in range(g.position.x, g.end.x + 1): _floor = maxf(_floor, s.terrain.height(x * Data.TILE, y * Data.TILE))
+	for y in range(g.position.y, g.end.y + 1): for x in range(g.position.x, g.end.x + 1): _floor = maxf(_floor, s.terrain.bed_height(x * Data.TILE, y * Data.TILE))
 	var e := s.spawn("ark", at); e.yaw = yaw; e.y = _rides(); ark = e.id
 	for i in [WIDE - LONG, 0.0, LONG - WIDE]: _bare.append([at + (Vector2(i, 0) if yaw != 0.0 else Vector2(0, i)), WIDE, "The ark stands here"])
 	s.fac.keep_out.append_array(_bare); var there := _hatches()

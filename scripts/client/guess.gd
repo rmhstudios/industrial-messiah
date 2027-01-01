@@ -17,7 +17,10 @@ func act(a: String, d := []) -> void:
 	if a in ["build", "line", "remove", "raise", "clear"]: w.feature("undo").asked = q
 	match a:
 		"build": _put(q, d[0], d[1], d[2], false, d[3] if d.size() > 3 else 1, d.slice(4))
-		"line": for t in d[1]: _put(q, d[0], t[0], t[1], false, d[2] if d.size() > 2 else 1, d.slice(3))
+		"line":
+			for t in d[1]:
+				if t.size() > 2: _put(q, "tunnel", t[0], t[1], false, t[2])
+				else: _put(q, d[0], t[0], t[1], false, d[2] if d.size() > 2 else 1, d.slice(3))
 		"raise": w.feature("trowel").guess(q, d)
 		"offer": w.feature("offering").guess(q, d[0])
 		"clear": w.feature("undo").guess_clear(q, d[0])
@@ -37,8 +40,8 @@ func act(a: String, d := []) -> void:
 			for k in p.keys(): var n := mini(p[k], f.def.cap - Deck.filled(f.data.chest)); if n > 0: f.data.chest[k] = f.data.chest.get(k, 0) + n; p[k] -= n; if p[k] <= 0: p.erase(k)
 			w.my_stat()[3] = p; mine = q
 		"sell":
-			var n := mini(d[1], w.st.storage.get(d[0], 0) - (w.kept_back(d[0]) if d.size() > 2 and d[2] else 0)); var deep: float = float(Data.ITEMS[d[0]].depth) * float(Data.CREWS[w.crew].cost) * (1.0 + Data.LEGEND_DEPTH * Data.legend(w.st.ext, w.st.reserve)) * Data.psalm(w.st.psalms, "plenty") * w.mod("market") * w.feature("years").deep(d[0])
-			if n > 0: _spend(q, {d[0]: n}, -w.st.price.get(d[0], w.value(d[0]) * w.season(d[0])) * deep * (1.0 - exp(-n / deep)))
+			var n := mini(d[1], w.st.storage.get(d[0], 0) - (w.kept_back(d[0]) if d.size() > 2 and d[2] else 0))
+			if n > 0: _spend(q, {d[0]: n}, -w.sale(d[0], n))
 		"buy": var c: float = Data.ITEMS[d[0]].value * Data.BUY_MARKUP * d[1]; if w.st.credits >= c and w.st.storage.get(d[0], 0) + d[1] <= w.st.cap: _spend(q, {d[0]: -d[1]}, c)
 		"deposit":
 			var p: Dictionary = w.my_stat()[3]; var got := {}; var left := {}
@@ -49,7 +52,7 @@ func act(a: String, d := []) -> void:
 			var p: Dictionary = w.my_stat()[3].duplicate(); p[d[0]] = p.get(d[0], 0) - Data.CARAVAN.sample; if p[d[0]] <= 0: p.erase(d[0])
 			w.my_stat()[3] = p; mine = q
 		"tend":   # the harvest. What it eats out of your pack the host knows better
-			var n := mini(b.data.get("ripe", 0), w.pack_max() - w.pack_load()) if b else 0; if n > 0: var p: Dictionary = w.my_stat()[3].duplicate(); var k: String = Data.recipes_for(b.type)[0]; p[k] = p.get(k, 0) + n; w.my_stat()[3] = p; mine = q
+			var n := mini(b.data.get("ripe", 0), w.pack_max() - w.pack_load()) if b else 0; if n > 0: n += Farm.more(n, w.pack_max() - w.pack_load() - n, w.gift("glean")); var p: Dictionary = w.my_stat()[3].duplicate(); var k: String = Data.recipes_for(b.type)[0]; p[k] = p.get(k, 0) + n; w.my_stat()[3] = p; mine = q
 		"fish": if d[1] > 0: var p: Dictionary = w.my_stat()[3].duplicate(); p.fish = p.get("fish", 0) + d[1]; w.my_stat()[3] = p; mine = q
 		"feast": if w.cant_afford(Data.FEAST.cost) == "": _pay(q, Farm.meal(w.st.storage))
 		"wonder_offer": _pay(q, Wonders.price(d[0], float(Data.CREWS[w.crew].cost)))

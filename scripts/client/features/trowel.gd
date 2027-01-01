@@ -3,7 +3,6 @@ extends Feature
 ## the ghost of the build menu will have, and what the menus show of tiers. Everything you ask happens here at once, see `guess`.
 
 const NUMERAL := ["", "I", "II", "III", "IV"]
-const TRIM := Color(1.0, 0.78, 0.25); const NO := Color(1.0, 0.25, 0.12)   ## the light on what would be raised, and on what cannot
 
 static var chosen := {}            ## type -> the tier you last chose for building one, for as long as the game runs
 var out := false                   ## the trowel is in your hand
@@ -19,7 +18,7 @@ var _lit := {}; var _lit_key := -1; var _mats: Array[ShaderMaterial] = []
 var _card: PanelContainer; var _rows: VBoxContainer; var _card_key := 0
 
 func _ready() -> void:
-	for c: Array in [[TRIM, 0.25], [NO, 0.25], [TRIM, 0.7], [NO, 0.7]]: var m := ShaderMaterial.new(); m.shader = load("res://shaders/ghost.gdshader"); m.set_shader_parameter("col", c[0]); m.set_shader_parameter("body", c[1]); _mats.append(m)   # the last two: streams, on whose bright water light alone is lost
+	for c: Array in [["trim", 0.25], ["stuck", 0.25], ["trim", 0.7], ["stuck", 0.7]]: var m := ShaderMaterial.new(); m.shader = load("res://shaders/ghost.gdshader"); Hues.ghost(m, c[0]); m.set_shader_parameter("body", c[1]); _mats.append(m)   # the last two: streams, on whose bright water light alone is lost
 	_card = UI.tag(Vector4(18, 12, 18, 12)); _card.visible = false; _card.mouse_filter = Control.MOUSE_FILTER_IGNORE; _rows = UI.v(6); _card.add_child(_rows); w.hud.main.add_child(_card)
 
 # ---------------------------------------------------------------- what the part says
@@ -199,6 +198,11 @@ func build_cost(t: String, tier := 0) -> Dictionary:
 	if tier < 2: return w.build_cost(t)
 	return {} if w.gratis else Data.scaled(Tiers.price(t, tier, w.covenant), w.mod("build_cost"))
 func line_cost(t: String, path: Array) -> Dictionary:
+	var deep := path.filter(func(q): return q.size() > 2)   # where a stream goes under something
+	if deep:
+		var all := w.line_cost(t, path.filter(func(q): return q.size() < 3)); var ends: Dictionary = w.line_cost("tunnel", deep) if deep[0][2] < 2 else Data.scaled(build_cost("tunnel", deep[0][2]), deep.size())
+		for k in ends: all[k] = all.get(k, 0) + ends[k]
+		return all
 	if build_tier(t) < 2 and not w.player.decked(): return w.line_cost(t, path)
 	var c := build_cost(t); var r := {}; for k in c: r[k] = c[k] * path.size()
 	return r

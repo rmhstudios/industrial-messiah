@@ -31,7 +31,7 @@ Lead a stream into an eye, a great bow or a watchmen's tower and it does more. W
 
 ## Watching eyes
 
-Each eye strikes the nearest raider in range once a second. It reaches further than a dart gunner, who shoots from 22 m. Shrouded duelists and champions wear halos, so eyes do less against the [raids](houses-and-raids.md) of later ranks.
+Each eye strikes the nearest raider in range once a second. It strikes harder near a [watchman](callings.md). It reaches further than a dart gunner, who shoots from 22 m. Shrouded duelists and champions wear halos, so eyes do less against the [raids](houses-and-raids.md) of later ranks.
 
 ## Watchmen
 
@@ -76,7 +76,7 @@ A bulwark costs 8 plates and has 500 health, much more in a higher [tier](tiers.
 
 ## Mending
 
-- **By hand:** look at a damaged building or stand within 6 m of rubble, and press **E** for "Mend everything near". It does all within 14 m. Raising rubble costs half the price of the building, mending costs that half in proportion to the damage. Serpent baskets and ram's horns leave no rubble. The [damage report](raids.md#what-they-broke) lists all that is broken.
+- **By hand:** look at a damaged building or stand within 6 m of rubble, and press **E** for "Mend everything near". It does all within 14 m. A [smith](callings.md) reaches further, pays less and, in time, mends by standing near. Raising rubble costs half the price of the building, mending costs that half in proportion to the damage. Serpent baskets and ram's horns leave no rubble. The [damage report](raids.md#what-they-broke) lists all that is broken.
 - **Balm of Gilead:** free and by itself. It does not raise rubble and does not heal people.
 
 ## Lampstands

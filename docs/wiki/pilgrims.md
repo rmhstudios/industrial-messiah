@@ -58,7 +58,7 @@ Feeding and parrying count only within 60 m of a shrine.
 
 You are the one they follow once you have at least 10 and are at least 10 ahead of everybody else who is there.
 
-**Calling them.** Walk past within 30 m of a shrine and its ten come along, up to 50 in all. They follow for 12 minutes, then rest for 3. They kneel, lie down, jump, walk with broken steps and strike when you do.
+**Calling them.** Walk past within 30 m of a shrine and its ten come along, up to 50 in all. They follow for 12 minutes, then rest for 3. They kneel, lie down, jump, walk with broken steps and strike when you do. While they stand they also copy your [gestures](multiplayer.md#gestures).
 
 **What they carry.** With ten or more behind you, they take goods from your pack to the stores every 2 seconds, one piece for each pilgrim, up to 80 m further out than a store normally reaches. Five raw manna stay with you, and so does whatever you took out of a store. They carry nothing on the day of rest.
 

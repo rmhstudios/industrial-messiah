@@ -4,7 +4,8 @@ extends RefCounted
 ## Nobody's address leaves for another player, and nobody has to open a port. What it says and hears, byte by byte: docs/hosted-worlds.md in the repository of the site.
 
 const WORD := "RMHX"
-const MUTE := 10000; const LINE := 5000; const ASK := 6000   ## ms until a host takes the crossing for silent, until the host answers on the line, and until he has called the crossing and there is one
+const SILENT := 2000; const CALL := 5000   ## ms without a word from the other side until we say again who we are, for our address may have changed, and between two calls of a host
+const MUTE := 10000; const MUTED := 20000; const LINE := 5000; const ASK := 6000   ## ms until a host takes the crossing for silent, when it has never answered and later on, until the host answers on the line, and until he has called the crossing and there is one
 ## Tokens go as the letters they are.
 static func packet(kind: String, token := "", port := -1) -> PackedByteArray:
 	var b := (WORD + kind + token).to_ascii_buffer(); if port >= 0: b.append(port >> 8); b.append(port & 255)
@@ -28,21 +29,24 @@ class Name_:
 
 ## The host's end: keeps the crossing told where he is, and answers for every guest who comes by there. `poll` it every frame.
 class Host:
-	var c: Dictionary; var enet: ENetConnection; var name_: Name_; var u := PacketPeerUDP.new(); var known := false; var born := Time.get_ticks_msec(); var _next := 0; var lines := {}   ## lines: port -> [when it began, when we spoke last, how often]
+	var c: Dictionary; var enet: ENetConnection; var name_: Name_; var u := PacketPeerUDP.new(); var born := Time.get_ticks_msec(); var heard := 0; var _next := 0; var lines := {}   ## heard: when the crossing spoke last, 0 never. lines: port -> [when it began, when we spoke last, how often]
 	func _init(crossing: Dictionary, game: ENetConnection) -> void: c = crossing; enet = game; name_ = Name_.new(c.host); u.bind(0, "0.0.0.0")
-	func poll() -> void:
+	## A new pass from the site. The one before runs out some day.
+	func renew(crossing: Dictionary) -> void: var moved: bool = crossing.host != c.host; c = crossing; if moved: name_ = Name_.new(c.host); _next = 0
+	## silent: ports of the guests who have said nothing for SILENT. Whose address has changed is heard again as soon as the crossing knows.
+	func poll(silent := []) -> void:
 		if not name_.ready(): return
-		var now := Time.get_ticks_msec(); if now >= _next: _next = now + (5000 if known else 1000); _tell(CrossingLine.packet("H", c.token))
+		var now := Time.get_ticks_msec(); var well: bool = heard > 0 and now - heard < CALL + 1000 and silent.is_empty(); if now >= _next or not well and _next - now > 1000: _next = now + (CALL if well else 1000); _tell(CrossingLine.packet("H", c.token))
 		while u.get_available_packet_count() > 0:
 			var b := u.get_packet(); if u.get_packet_ip() != name_.ip or u.get_packet_port() != int(c.port): continue
 			var q := CrossingLine.read(b); if q.is_empty(): continue
-			known = true; if q.kind != "l": continue
+			heard = now; if q.kind != "l": continue
 			_tell(CrossingLine.packet("L", "", q.port)); lines[q.port] = [now, 0, 0]
 		for p: int in lines.keys():
 			var l: Array = lines[p]; if now - l[0] > 30000 and not _there(p): lines.erase(p); continue
-			if now - l[1] >= (60 if l[2] < 3 else 15000): l[1] = now; l[2] += 1; enet.socket_send(name_.ip, p, CrossingLine.packet("B", c.token))
-	## We have called for long enough, and the crossing has never answered: nobody finds the way to us.
-	func unheard() -> bool: return not known and Time.get_ticks_msec() - born > MUTE
+			if now - l[1] >= (60 if l[2] < 3 else 1000 if p in silent else 15000): l[1] = now; l[2] += 1; enet.socket_send(name_.ip, p, CrossingLine.packet("B", c.token))
+	## We have called for long enough, and the crossing does not answer: nobody finds the way to us.
+	func unheard() -> bool: return Time.get_ticks_msec() - (heard if heard else born) > (MUTED if heard else MUTE)
 	func _tell(b: PackedByteArray) -> void: u.set_dest_address(name_.ip, c.port); u.put_packet(b)
 	func _there(port: int) -> bool: return enet.get_peers().any(func(p: ENetPacketPeer): return p.is_active() and p.get_remote_port() == port)
 	func close() -> void: u.close()
@@ -73,6 +77,10 @@ class Way:
 		if _said < 3: _said += 1; _asked = now + 30; _tell(_line, "B"); return ""
 		u.close(); _due = mini(now + LINE, _t + _most); _out = ENetMultiplayerPeer.new(); if _out.create_client(name_.ip, _line, 0, 0, 0, _port) != OK: return _is(null, "none")
 		_out.host.compress(ENetConnection.COMPRESS_RANGE_CODER); return ""
+	## For a guest who is in and hears nothing: says again who we are, from the port the game goes on from, so that the crossing learns of a new address.
+	func again() -> void:
+		var now := Time.get_ticks_msec(); if now < _asked or peer == null or peer.host == null: return
+		_asked = now + 1000; peer.host.socket_send(name_.ip, _line, CrossingLine.packet("B", c.token))
 	func _tell(port: int, kind: String) -> void: u.set_dest_address(name_.ip, port); u.put_packet(CrossingLine.packet(kind, c.token))
 	func _here() -> bool:
 		if _out.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED: return false

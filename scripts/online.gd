@@ -19,7 +19,7 @@ var busy := "": set = _say  ## what is under way, for the player. "" for nothing
 var world := {}             ## the `World` we are in, as the site describes it
 var main: Node              ## scripts/client/main.gd, whose world we cover and wake
 var _part := ""             ## "", "way" on the way in, "guest", "host"
-var _epoch := 0; var _hold_key := ""; var _line: CrossingLine.Host; var _run := 0   ## _run: goes up with everything that ends what is under way
+var _epoch := 0; var _hold_key := ""; var _line: CrossingLine.Host; var _way: CrossingLine.Way; var _run := 0   ## _line: as host, _way: as guest. _run: goes up with everything that ends what is under way
 var _me := {}               ## the account we came in with. It counts until we leave, even if the site has signed us out meanwhile
 var _people := {}           ## peer -> user id of whoever is in, for the host
 var _seen := {}             ## where we stood and looked when the picture was covered
@@ -221,7 +221,7 @@ func _join(j: Dictionary, me: int, dead: bool, side := {}) -> String:
 	if w == null: return CLOSED
 	if me != _run or w.how == "": w.stop(); return "back" if me == _run and dead and _heard_again() else NO_WAY[w.far]
 	if w.peer == null: print("ONLINE no way, as far as: ", w.far); return NO_WAY[w.far]
-	_why = ""; _people = {}; _cover(""); _drop(); Net.my_name = _me.name; Net.who = ""; Net.take(w.peer, j.world.name, str(j.get("ticket", "")), self); _is_in(j); _set_part("way")
+	_why = ""; _people = {}; _cover(""); _drop(); _way = w; Net.my_name = _me.name; Net.who = ""; Net.take(w.peer, j.world.name, str(j.get("ticket", "")), self); _is_in(j); _set_part("way")
 	await Account.until(func(): return me != _run or _why != "" or Net.reached == Net.IN, 60000); if me != _run: return ""
 	if Net.reached != Net.IN: return _why if _why != "" else NO_WAY.line
 	print("ONLINE guest"); _set_part("guest"); return ""
@@ -273,6 +273,7 @@ func _keep(ep: int) -> void:
 		var r := await _beat(world.id, ep); if not is_host() or ep != _epoch or _leaving: return
 		if r.get("code") == "not_host": _dethroned(); return
 		var bad: Array = r.banned if r.get("banned") is Array else []; if _me.id in bad or r.get("code") == "banned": await leave(); Net.failed.emit(OUT); return
+		if _line and CrossingLine.sane(r.get("crossing")): _line.renew(r.crossing)
 		if not r.has("error"): _out(bad); if _debts().has(world.id) and not _sending: _send_up()
 		await Account.wait(_pause(r))
 const OUT := "The owner of this garden has shut you out"
@@ -354,14 +355,20 @@ func _quit() -> void: await leave(); get_tree().quit()
 func _end() -> void:
 	_run += 1; _leaving = 0; _held = false; _people = {}; _epoch = 0; _hold_key = ""; _asking = false; busy = ""; world = {}; _sim = null; _seen = {}
 	if _line: _line.close(); _line = null
+	_way = null
 	_set_part("")
 
 # ---------------------------------------------------------------- hosts change: those who stay
 var _sim: Sim; var _asking := false   ## _sim: the world that was given to us, not ours yet
 func _tick() -> void:
+	if _way and _part == "guest" and Net.sim == null and Net.quiet * 1000.0 > CrossingLine.SILENT: _way.again()
 	if _line == null: return
-	_line.poll(); if _line.unheard() and Net.sim and not Net.hold and _mute != _line: _mute = _line; print("ONLINE the crossing does not answer"); Net.sim.toast(UNHEARD, "bad", 1)
+	_line.poll(_silent()); if not _line.unheard(): _mute = null
+	elif Net.sim and not Net.hold and _mute != _line: _mute = _line; print("ONLINE the crossing does not answer"); Net.sim.toast(UNHEARD, "bad", 1)
 var _mute: CrossingLine.Host   ## the line of which we have said so, once
+func _silent() -> Array:
+	var p := Net.multiplayer.multiplayer_peer as ENetMultiplayerPeer; if Net.sim == null or Net.hold or p == null: return []
+	return Net.sim.players.values().filter(func(q: Sim.P): return Net.ms() - q.heard > CrossingLine.SILENT and Net.ready_peers.has(q.peer) and Net._alive(q.peer)).map(func(q: Sim.P): return p.get_peer(q.peer).get_remote_port())
 func _process(_dt: float) -> void:
 	_tick(); if _part == "guest" and not _asking and Net.quiet > QUIET: _run += 1; _again_in(_run, true)
 ## A word from the host about the change.

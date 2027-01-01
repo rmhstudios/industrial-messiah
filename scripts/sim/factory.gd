@@ -436,6 +436,7 @@ func _cloudy(type: String, pos: Vector2i, up: bool) -> String:
 	var c := (Vector2(pos) + Vector2(n, n) * 0.5) * Data.TILE; if sim.terrain.ore_at(c) != "raw_spice": return "Needs a drift of manna"
 	return "One pot gathers all of a drift" if of("pot").any(func(b): return not _apart.has(b.id) and b.center().distance_to(c) < Data.CLOUD.r * 2.0) else ""
 ## "" if the building may stand here, otherwise the reason shown to the player.
+const WHEEL := 4.2   ## metres from the middle of a mill to where its wheel has to find water
 func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 	var def: Dictionary = Data.BUILDINGS[type]
 	if def.kind == "shell": return can_shell(type, pos, rot)
@@ -482,6 +483,11 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		"mooring": return "Too far out" if lo < sim.terrain.level else Boats.bars(sim.terrain, pos, rot)
 		"reach": return "Too far out" if lo < sim.terrain.level else Fish.bars(sim.terrain, pos, rot)
 		"sand": if sand < n * n * 0.9 and not (horn_anywhere and type == "thumper"): return "Needs open ground"
+		"bank":
+			var way := Vector2(DIRS[(rot + 1) % 4]); var y := base_y(type, pos) - float(sim.terrain.level)
+			if y < 0.1: return "Too deep in the water"
+			for i in [-1.0, 0.0, 1.0]: var q: Vector2 = c + way * WHEEL + way.orthogonal() * i * 1.5; if sim.terrain.height(q.x, q.y) > sim.terrain.level - 0.25: return "The wheel has to reach the river. Turn it to the water"
+			if y > 2.2: return "Too high above the water"
 		"rail":
 			if sim.terrain.wet(c.x, c.y): return "Not in water"
 			var h: float = sim.terrain.bed_height(c.x, c.y); var low_ := INF; var high := -INF
@@ -577,7 +583,7 @@ func move(l: Array, to: Array) -> void:
 		if h[0]: hindered[b.id] = h[0]; nat.hinder(b.id, pace(b.id))
 
 ## How much life it takes out of the land around it. Below zero it gives.
-static func _air(b: B) -> float: return -float(Data.LAND.grove.by) if b.kind == "grove" else (float(Data.LAND.smoke) if b.def.power < 0 and not b.type in Data.LAND.clean else 0.0)
+static func _air(b: B) -> float: return -float(Data.LAND.grove.by) if b.type == "grove" else (float(Data.LAND.smoke) if b.def.power < 0 and not b.type in Data.LAND.clean else 0.0)
 var horn_anywhere := false             ## a ram's horn may stand on rock, as long as there are locusts to drive off
 var rested := {}                       ## id -> who switched it off, see the part `switches`
 var hindered := {}                     ## id -> {cause: factor}

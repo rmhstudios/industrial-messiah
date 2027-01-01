@@ -27,6 +27,7 @@ static var EXTRA := {
 	games = [KEY_Y, "r3", true],
 	undo = [KEY_MASK_CTRL | KEY_Z, "", false],
 	beckon = [KEY_5, "", false, "Look here"],
+	eat = [KEY_F6, "use", false, "Eat what you carry"],   # on a controller: kneel, then use
 	gesture = [KEY_9, "left", false, "Gestures"],   # held: a wheel of signs, see features/gestures.gd
 	angel = [KEY_7, "swap", false, "Choose your angel"],   # at a watchmen's tower
 	damage = [KEY_8, "", true, "Damage report"],

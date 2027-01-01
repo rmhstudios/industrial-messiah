@@ -118,6 +118,7 @@ Look at nothing in particular, and it opens where you last read. F4 again closes
 | N or the first side button of the mouse (hold) | talk |
 | K | tongue of angels |
 | 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
+| F6 | [eat what you carry](farming.md#food-to-carry), also at the wheel. Or kneel and press E |
 | 9 (hold) | [gestures](multiplayer.md#gestures): wave, bow, sit and more |
 | 7 | at a watchmen's tower: [choose your angel](angels.md) |
 | 8 | the [damage report](raids.md#what-they-broke) |

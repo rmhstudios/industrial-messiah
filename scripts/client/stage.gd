@@ -325,3 +325,19 @@ static func plague(s: Sim, kind: String) -> void:
 		"darkness": p.now.out.clear()
 		"blood": p.now.springs[0][2] = true
 	p._apply()
+## A mill on the bank that looks best for one: well fed, a house of bread and olives behind it. The mill.
+static func mill(s: Sim) -> Factory.B:
+	var best := INF; var at := Vector2i.ZERO; var turn := 0; var lv: float = s.terrain.level
+	for i in range(-90, 91): for j in range(-90, 91):
+		var c := Vector2(i, j) * 6.0; var h: float = s.terrain.height(c.x, c.y) - lv
+		if h < 0.4 or h > 1.6 or c.length() < 70.0: continue
+		for r in 4:
+			var d := Vector2(Factory.DIRS[(r + 1) % 4]); var o := d.orthogonal(); var off := c.length() * 0.004
+			for k in [[-6, 0], [-9, 8], [-8, -8], [-14, 2]]: var q: Vector2 = c + d * k[0] + o * k[1]; off += absf(s.terrain.height(q.x, q.y) - lv - 1.0)
+			for k in [[5, 0], [10, 0], [8, 8], [8, -8]]: var q: Vector2 = c + d * k[0] + o * k[1]; off += maxf(0.0, s.terrain.height(q.x, q.y) - lv + 0.8) * 2.0
+			var t := Factory.tile(Vector3(c.x, 0, c.y)); if off < best and s.fac.can_place("mill", t, r) == "": best = off; at = t; turn = r
+	var m := s.fac.add("mill", at, turn); m.inv = {raw_spice = 400}; var back: Vector2i = -Factory.DIRS[(turn + 1) % 4]; var side: Vector2i = Factory.DIRS[turn]
+	for q in [["bakehouse", back * 5 + side, turn], ["grove", back * 9 + side * 3, 0], ["grove", back * 5 - side * 4, 0], ["grove", back * 10 - side, 0]]:
+		var a: Vector2i = at + q[1]; if s.fac.can_place(q[0], a, q[2]) == "": s.fac.add(q[0], a, q[2])
+	for b: Factory.B in s.fac.of("bakehouse"): s.fac.set_recipe(b, "wafer"); b.inv = {flour = 90, honey = 40}
+	return m

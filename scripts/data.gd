@@ -89,6 +89,7 @@ const TOP := {
 	lampstand = 2.0,
 	law = 2.3,
 	mast = 7.0,
+	mill = 10.2,
 	miner = 2.2,
 	nest = 0.9,
 	pad = 0.25,
@@ -225,6 +226,14 @@ const BOAT := {name = "Fishing boat", say = "Two friends come along. Left alone,
 ## A net from bank to bank. far: metres of water it crosses at most, least: at the least, full: how wide the water has to be for it to fill its fastest, apart: metres between two nets that do not take each other's
 ## fish, before: how far from the water it may stand.
 const SEINE := {far = 40.0, least = 4.0, full = 14.0, apart = 30.0, before = 3.0}
+## Food of manna that somebody carries and eats on the way, see the part `provision`. most: how many of one kind, wait: seconds between two, soon: the same food is not offered again
+## while it does good for longer than this. FOODS: heal: health at once, time: seconds the rest lasts, pace: how fast they run, dig: how fast they dig, by hand and at the wheel.
+const PROVISION := {most = 5, wait = 0.8, soon = 60.0}
+const FOODS := {
+	manna_bread = {heal = 40.0, say = "Mends 40 health"},
+	wafer = {time = 600.0, pace = 1.1, say = "Run 10 % faster for 10 min"},
+	oilcake = {time = 600.0, dig = 1.1, say = "Dig 10 % faster for 10 min"},
+}
 
 ## The flood, which ends a finished world. The ark: tiles it lies on, seats, reach: metres from its hull to climb aboard, draft: how deep it lies in the water. storeys: the goods of each.
 ## raft: places aboard without the first storey, most: with all of them.
@@ -255,6 +264,7 @@ const NOT_ALONE := [
 	"jacob",
 	"jetty",
 	"law",
+	"mill",
 	"nest",
 	"pad",
 	"pillar",
@@ -515,6 +525,11 @@ const ITEMS := {
 	bread = {name = "Bread", value = 5.0, depth = 180.0, color = Color("d89a58"), stack = 100},
 	wine = {name = "Wine", value = 12.0, depth = 180.0, color = Color("b03a68"), stack = 100},
 	cake = {name = "Honey cake", value = 32.0, depth = 180.0, color = Color("f4b866"), stack = 100},
+	flour = {name = "Manna flour", value = 3.2, depth = 200.0, color = Color("fff3da"), stack = 200},
+	oil = {name = "Olive oil", value = 1.8, depth = 120.0, color = Color("c4c64a"), stack = 100},
+	manna_bread = {name = "Manna bread", value = 7.0, depth = 200.0, color = Color("ffe2ae"), stack = 100},
+	wafer = {name = "Honey wafer", value = 9.0, depth = 200.0, color = Color("ffcf70"), stack = 100},
+	oilcake = {name = "Oil cake", value = 6.8, depth = 200.0, color = Color("d9b04a"), stack = 100},
 	sapphire = {name = "Sapphire", value = 30.0, depth = 80.0, color = Color("2f5fe0"), stack = 100, hard = 0.2},   # hard: how much of the usual ore a miner or a hand gets out of a vein of it
 	onyx = {name = "Onyx", value = 42.0, depth = 60.0, color = Color("3a3350"), stack = 100, hard = 0.2},
 	fish = {name = "Fish", value = 5.0, depth = 200.0, color = Color("8fb4d8"), stack = 100},
@@ -564,6 +579,11 @@ const RECIPES := {
 	bread = {machine = "bakehouse", time = 4.0, input = {wheat = 2, water = 1}, output = {bread = 1}, tech = "fields"},
 	wine = {machine = "bakehouse", time = 8.0, input = {grape = 4}, output = {wine = 1}, tech = "vines"},
 	cake = {machine = "bakehouse", time = 10.0, input = {bread = 1, honey = 1, milk = 1}, output = {cake = 1}, tech = "flocks"},
+	flour = {machine = "mill", time = 3.0, input = {raw_spice = 3}, output = {flour = 2}, tech = "milling"},
+	oil = {machine = "grove", time = 30.0, input = {}, output = {oil = 1}, tech = "groves"},
+	manna_bread = {machine = "bakehouse", time = 6.0, input = {flour = 2}, output = {manna_bread = 1}, tech = "milling"},
+	wafer = {machine = "bakehouse", time = 10.0, input = {flour = 3, honey = 1}, output = {wafer = 2}, tech = "vines"},
+	oilcake = {machine = "bakehouse", time = 10.0, input = {flour = 3, oil = 1}, output = {oilcake = 2}, tech = "groves"},
 }
 ## What a writing costs where it is learned at the scriptorium, by its field: talents and goods, scaled to the crew as research is.
 const WRITING_PRICES := [{}, {cost = 9000, items = {plate = 200}}, {cost = 20000, items = {gear = 100}}, {cost = 42000, items = {steel = 150}}, {cost = 64000, items = {circuit = 150}},
@@ -626,7 +646,7 @@ const BUILDINGS := {
 	miner = {name = "Ore miner", cat = "Production", size = 2, hp = 200, power = -4, kind = "miner", rate = 60.0, cost = {plate = 12}, place = "ore", desc = "60 ore a minute. Place it on an ore vein."},
 	sandpump = {name = "Whelk pump", cat = "Production", size = 2, hp = 200, power = -4, kind = "miner", rate = 60.0, cost = {plate = 14, gear = 4}, tech = "glasswork", desc = "60 sand a minute, anywhere."},
 	windtrap = {name = "Dew lily", cat = "Production", size = 2, hp = 200, power = -3, kind = "miner", rate = 40.0, cost = {plate = 20, wire = 10}, tech = "windtraps", desc = "40 water a minute."},
-	grove = {name = "Olive grove", cat = "Production", size = 2, hp = 200, power = 0, kind = "grove", cost = {plate = 10, water = 40}, tech = "groves", desc = "Heals the land within 26 m."},
+	grove = {name = "Olive grove", cat = "Production", size = 2, hp = 200, power = 0, kind = "grower", cap = 20, cost = {plate = 10, water = 40}, tech = "groves", desc = "Heals the land within 26 m. 2 olive oil a minute on living land."},
 	smelter = {name = "Refiner's fire", cat = "Production", size = 2, hp = 250, power = -6, kind = "crafter", cost = {plate = 16}, desc = "Plates, wire, glass, steel.", panel = ""},
 	assembler = {name = "Craftsmen's hall", cat = "Production", size = 3, hp = 300, power = -10, kind = "crafter", cost = {plate = 30, wire = 10}, desc = "Gears, circuits, motors, pots of manna and more.", panel = ""},
 	refinery = {name = "Refinery", cat = "Production", size = 3, hp = 350, power = -14, kind = "crafter", cost = {plate = 40, gear = 10, wire = 20}, tech = "refining", desc = "Refined manna, fuel, serpent feed, essence, living water.", panel = ""},
@@ -636,6 +656,7 @@ const BUILDINGS := {
 	fold = {name = "Sheepfold", cat = "Farming", size = 4, hp = 200, power = 0, kind = "grower", cap = 24, cost = {plate = 40, gear = 4}, tech = "flocks", desc = "6 milk a minute on living land, from wheat and water. Tend it by hand or by stream."},
 	seine = {name = "River net", cat = "Farming", size = 2, hp = 150, power = 0, kind = "grower", cap = 40, place = "reach", cost = {plate = 20, wire = 20}, tech = "seines", desc = "5 fish a minute where the land lives. Its net reaches to the other bank, 40 m at most."},
 	bakehouse = {name = "House of bread", cat = "Farming", size = 3, hp = 250, power = -6, kind = "crafter", cost = {plate = 24, gear = 4}, tech = "fields", desc = "Bread, wine, honey cakes. Does not wither the land.", panel = "Does not wither the land."},
+	mill = {name = "Manna mill", cat = "Farming", size = 3, hp = 300, power = 0, kind = "crafter", cost = {plate = 40, gear = 12}, tech = "milling", place = "bank", desc = "40 manna flour a minute from raw manna. The river turns it, so it stands on a bank.", panel = "Turned by the river, day and night."},
 	table = {name = "Feast table", cat = "Farming", size = 3, hp = 200, power = 0, kind = "table", cost = {plate = 20, gear = 2}, tech = "vines", desc = "A guest eats 2 bread, 1 wine, 1 honey and 2 fish, if any. For 10 minutes or more: swift feet, hard blows."},
 	harbour = {name = "Harbour", cat = "Trade", size = 4, hp = 900, power = 0, kind = "station", use = 8.0, safe = true, max = 1, place = "shore", cost = {plate = 120, gear = 20}, tech = "ships", prompt = "Open the harbour", desc = "Its front faces the water. Ships sail from here to the gardens of friends. Raiders leave it alone."},
 	seller = {name = "Tower of Babel", cat = "Trade", size = 4, hp = 800, power = -15, kind = "seller", cost = {plate = 60, gear = 20, wire = 40}, tech = "orbital", desc = "Sells everything streams bring it, at the market price."},
@@ -728,6 +749,7 @@ const TECHS := {
 	autopilot = {name = "Harvester autopilot", level = 3, cost = 5000, items = {wire = 60, gear = 40}, desc = "Harvesters drive themselves, and run for the rock when a serpent comes."},
 	groves = {name = "Olive groves", level = 4, cost = 16000, items = {water = 200, plate = 200}, desc = ""},
 	fields = {name = "Wheat and bread", level = 3, cost = 6000, items = {plate = 80, water = 100}, desc = "Grows on living land only."},
+	milling = {name = "The manna mill", level = 3, cost = 5000, items = {plate = 60, gear = 20}, desc = "Manna bread is baked in the house of bread."},
 	vines = {name = "Vines and bees", level = 4, cost = 18000, items = {plate = 150, bread = 80}, desc = ""},
 	seines = {name = "River nets", level = 4, cost = 12000, items = {wire = 150, plate = 120}, desc = "Nets from bank to bank that fill by themselves."},
 	boat = {name = "Fishing boats", level = 5, cost = 20000, items = {steel = 80, wire = 200}, desc = "Fish of the deep bite only far from the banks. Build a jetty to buy a boat."},

@@ -191,7 +191,7 @@ func _smokes() -> int: return _sum(mach) - mach.keys().reduce(func(a, r): return
 ## Crops go by neither power nor faith nor haste. Whoever subdues the land has none of them, and no use for what they lead to.
 const PLOTS := 10   ## of each kind and person who counts, for the markets take no more
 func _green(r: String) -> bool: return Data.RECIPES.has(r) and Data.BUILDINGS[Data.RECIPES[r].machine].cat == "Farming"
-const FARMING := ["fields", "vines", "flocks", "fishing", "seines"]
+const FARMING := ["fields", "vines", "flocks", "milling", "fishing", "seines"]
 ## The year goes by the days, 24 minutes each: fields rest in winter and bring double in autumn, bushes eat more, see `Data.SEASONS`.
 func _year(key: String) -> float: return float(Data.SEASONS.rows[vow.get("season", Data.season_of(t / 24))].get(key, 1.0))
 func _kind(r: String) -> String: return Data.BUILDINGS[Data.RECIPES[r].machine].get("year", "")

@@ -88,6 +88,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	wrath = "res://scripts/sim/parts/wrath.gd",
 	farm = "res://scripts/sim/parts/farm.gd",
 	fish = "res://scripts/sim/parts/fish.gd",
+	provision = "res://scripts/sim/parts/provision.gd",
 	seasons = "res://scripts/sim/parts/seasons.gd",
 	trowel = "res://scripts/sim/parts/trowel.gd",
 	fertile = "res://scripts/sim/parts/fertile.gd",
@@ -581,7 +582,7 @@ func request(peer: int, act: String, a: Array) -> void:
 				var n := 0; var left := {}
 				for k in p.pack: var took := deposit(k, p.pack[k]); n += took; if p.pack[k] > took: left[k] = p.pack[k] - took
 				p.pack = left; if n == 0: toast("Your stores are full of what you carry", "bad", peer); return
-				parts.multitude.put(p); toast("Unloaded %d items" % n + ("" if left.is_empty() else ". No room for %d" % p.load()), "good", peer); _obj("deposit", 1)
+				parts.multitude.put(p); parts.provision.refill(p); toast("Unloaded %d items" % n + ("" if left.is_empty() else ". No room for %d" % p.load()), "good", peer); _obj("deposit", 1)
 		"withdraw":
 			if fac.store_near(p.p2()):
 				var n := mini(a[1], mini(storage.get(a[0], 0), pack_max(p) - p.load())); if n > 0: storage[a[0]] -= n; p.pack[a[0]] = p.pack.get(a[0], 0) + n; parts.multitude.took(p, a[0], n)
@@ -1132,7 +1133,7 @@ func _players(dt: float) -> void:
 				p.macc += Data.HAND_ORE * float(Data.ITEMS[ore].get("hard", 1.0)) * dt
 				if p.macc >= 1.0: p.macc -= 1.0; p.pack[ore] = p.pack.get(ore, 0) + 1; _obj("ore", 1); fx("chip", terrain.at(f))
 			elif sand:
-				var n := extract(f, Data.HAND_RATE * dt * spice.fat_at(f), 5.0); p.macc += n
+				var n := extract(f, Data.HAND_RATE * parts.provision.dig(p) * dt * spice.fat_at(f), 5.0); p.macc += n
 				if p.macc >= 1.0: p.macc -= 1.0; p.pack["raw_spice"] = p.pack.get("raw_spice", 0) + 1; _obj("sift", 1); ach("first_grain", p.peer)
 		if p.worm:
 			var w: Ent = ents.get(p.worm)
@@ -1209,7 +1210,7 @@ func _harvester(e: Ent, dt: float) -> void:
 					var b := _haven(e, pad != null); e.cd = 5.0; e.state = "wait" if b == null else ("unload" if b == pad else "home"); if b: e.pad = b.id
 		if e.hopper >= h.cap and e.state in ["go", "dig"]: e.state = "home"
 	if e.dig and e.hopper < h.cap:
-		var n := extract(e.pos, minf(h.rate * Data.psalm(psalms, "harvest") * mod("digging") * mod("harvesters") * parts.callings.wheel(e, "dig") * dt * spice.fat_at(e.pos), h.cap - e.hopper), 9.0); e.hopper += n
+		var n := extract(e.pos, minf(h.rate * Data.psalm(psalms, "harvest") * mod("digging") * mod("harvesters") * parts.callings.wheel(e, "dig") * parts.provision.driven(e) * dt * spice.fat_at(e.pos), h.cap - e.hopper), 9.0); e.hopper += n
 		if n > 0.0: e.t = 0.6; e.dug = e.pos; if e.driver and not e.auto and not e.wroth: parts.wrath.dug(e)
 		if e.hopper >= h.cap - 0.01 and e.driver: ach("full_hopper", e.driver)
 	e.t = maxf(0.0, e.t - dt)
@@ -1406,7 +1407,7 @@ func _giant(e: Ent, dt: float) -> void:
 		if full and e.state in ["go", "dig"]: e.state = "home"
 		if e.state == "home" and not rock and e.said <= 0.0 and e.queue <= 0.0: _call_lifter(e, _yard(d))
 	if e.dig and e.hopper < d.cap:
-		var per: float = Data.RECIPES.refined.input.raw_spice if d.refines else 1.0; var n := extract(e.pos, minf(d.rate * Data.psalm(psalms, "harvest") * mod("digging") * mod("harvesters") * dt * spice.fat_at(e.pos), (d.cap - e.hopper) * per), d.radius); e.hopper += n / per
+		var per: float = Data.RECIPES.refined.input.raw_spice if d.refines else 1.0; var n := extract(e.pos, minf(d.rate * Data.psalm(psalms, "harvest") * mod("digging") * mod("harvesters") * parts.provision.driven(e) * dt * spice.fat_at(e.pos), (d.cap - e.hopper) * per), d.radius); e.hopper += n / per
 		if n > 0.0: e.t = 0.6; e.quiet -= dt * mod("serpent_ears") * measure("serpents"); if not e.wroth: parts.wrath.dug(e)
 		if e.quiet <= 0.0 and not parts.brood.keeps_off(e.pos) and not parts.brood.ridden_near(e.pos, Data.BROOD.old): e.quiet = rng.randf_range(d.old[0], d.old[1]); spawn_worm(e.pos, false, false, "old", e.sub)
 	if rock and fac.home() and e.pos.distance_to(home()) < d.yard + 10.0:

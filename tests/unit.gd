@@ -4378,7 +4378,8 @@ func test_worlds_of_3() -> void:
 	ok(Sim.FORMAT > 3, "0.4.19 takes a 3 with buildings it does not know for damaged and opens an older copy, so ours is no 3")
 	for f: String in ["world_0.4.19", "world_0.4.19_latest"]:
 		var d: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes("res://tests/data/%s.bin" % f).decompress(1 << 22, FileAccess.COMPRESSION_ZSTD)); d.amt = PackedFloat32Array(); d.amt.resize(65536); d.amt.fill(1.0); ok(d.version == "0.4.19" and d.format == 3 and Sim.sound(d), "%s: a real save" % f)
-		var s := Sim.from_save(d); var e := s.to_save(); ok(e.goals == ([["tech"] + d.pin] if d.get("pin", []) else []), "%s: its goal is the first of the list: %s, %s" % [f, d.get("pin"), e.goals]); ok(e.format == Sim.FORMAT and Sim.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent", "amt", "pin", "rules"]: ok(e.has(k) and var_to_bytes(e[k]) == var_to_bytes(d[k]), "%s: %s as it was" % [f, k])
+		var s := Sim.from_save(d); for b: Array in d.buildings: if b[1] == "grove": b[5] = "oil"   # groves of old bear oil now
+		var e := s.to_save(); ok(e.goals == ([["tech"] + d.pin] if d.get("pin", []) else []), "%s: its goal is the first of the list: %s, %s" % [f, d.get("pin"), e.goals]); ok(e.format == Sim.FORMAT and Sim.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent", "amt", "pin", "rules"]: ok(e.has(k) and var_to_bytes(e[k]) == var_to_bytes(d[k]), "%s: %s as it was" % [f, k])
 		ok(d.rules.keys().all(func(k): return e.rules[k] == d.rules[k]) and Data.MEASURES.keys().all(func(k): return e.rules[k] == "usual"), "%s: its rules, and as hard as ever: %s" % [f, e.rules])
 		var c := s.fac.count; ok(d.buildings.size() == (92 if "latest" in f else 48) and c.crate == 1 and s.count_ents("harvester") == 1 and s.count_ents("thopter") == 1, "what stood there: %s" % c); ok(s.parts.tablets.list.size() == 1 and s.parts.tablets.list[0].name == "Mill", "the tablet")
 		if "latest" in f:
@@ -8930,6 +8931,39 @@ func test_contract_meant() -> void:
 	s.contracts = [c.call("plate", 5, true), c.call("gear", 7, true)]; for p in [1, 2]: s.request(p, "deliver", [0, "plate", 0])
 	ok(s.contracts.size() == 1 and s.contracts[0].item == "gear" and s.storage.gear == 1000 and s.storage.plate == 995, "both pressed it, and only that one is filled: %s" % [s.contracts])
 	s.contracts = [c.call("gear", 7, false)]; s.request(1, "accept", [0, "plate", 0]); ok(not s.contracts[0].on, "nor is another accepted"); s.request(1, "accept", [1, "gear", 0]); ok(s.contracts[0].on, "it moved up: still the one"); s.request(1, "deliver", [0]); ok(s.contracts.is_empty(), "without a name, as older games ask")
+
+## A bank for a mill: [tile, turn], the first there is within a few hundred metres.
+func bank(s: Sim) -> Array:
+	for r in range(8, 330, 3): for i in 48: var q := Vector2.from_angle(i * TAU / 48.0) * r; if absf(s.terrain.height(q.x, q.y) - s.terrain.level) < 2.0: var a := Factory.tile(Vector3(q.x, 0, q.y)); var fit := range(4).filter(func(t): return s.fac.can_place("mill", a, t) == ""); if fit.size() in [1, 2]: return [a, fit[0]]
+	return []
+func test_mill() -> void:
+	for seed_ in [1, 7, 99]:
+		var s := Sim.new(seed_); var q := bank(s); ok(not q.is_empty(), "a bank in garden %d" % seed_); if q.is_empty(): continue
+		var no := 0; for t in 4: no += int(s.fac.can_place("mill", q[0], t) != "")
+		ok(no >= 1, "not whichever way it is turned")
+		ok(s.fac.can_place("mill", Factory.tile(Vector3(60, 0, 0)), 0) != "" or s.terrain.wet(60 + Factory.WHEEL, 0), "nor anywhere")
+		var b := s.fac.add("mill", q[0], q[1]); ok(b.recipe == "flour" and Factory._air(b) == 0.0 and b.def.power == 0, "neither power nor smoke"); b.inv = {raw_spice = 30}; for i in 65: s.fac.tick(0.1)
+		ok(b.out.get("flour", 0) == 4, "it grinds without power: %s" % b.out)
+func test_oil() -> void:
+	var s := farm_sim([["grove", Vector2i(10, 10)]]); var b: Factory.B = s.fac.of("grove")[0]; var p: Sim.P = s.players[1]; grow(s, 62.0); ok(b.out.get("oil", 0) == 2, "olives bear oil: %s" % b.out); p.pack = {}
+	p.pos = s.terrain.at(b.center() + Vector2(3, 0)); s.request(1, "tend", [b.id]); ok(p.pack == {oil = 2} and b.out.is_empty(), "taken by hand: %s" % p.pack); ok(Factory._air(b) < 0.0, "and it heals as ever")
+	s.parts.land.fix(0.2); grow(s, 62.0); ok(b.out.is_empty(), "none on withered land"); var old := s.to_save(); ok(Sim.from_save(bytes_to_var(var_to_bytes(old))).fac.of("grove")[0].recipe == "oil", "kept")
+func test_provision() -> void:
+	var D := Data.PROVISION; var s := farm_sim([["hub", Vector2i(-2, -2)]]); var p: Sim.P = s.players[1]; var v: Provision = s.parts.provision; var said := []; s.emit = func(m, d, _to = 0): if m == "meal": said.append(d)
+	p.pos = s.terrain.at(Vector2(200, 0)); s.storage = {wafer = 20, oilcake = 3, manna_bread = 9}; s.request(1, "provide", ["wafer"]); ok(v.bag.is_empty(), "not from afar"); p.pos = s.terrain.at(s.home() + Vector2(6, 0)); ok(s.fac.store_near(p.p2()) != null, "at home")
+	for a in [[], [null], [4], ["plate"], ["x"], [["wafer"]]]: s.request(1, "provide", a)
+	ok(v.bag.is_empty() and v.good.is_empty(), "nonsense"); s.request(1, "eat", []); ok(said.is_empty(), "nothing there")
+	s.request(1, "provide", ["wafer"]); ok(v.bag.A == ["wafer", D.most] and s.storage.wafer == 15, "five"); s.request(1, "provide", ["wafer"]); ok(s.storage.wafer == 15, "and no more")
+	s.request(1, "provide", ["oilcake"]); ok(v.bag.A == ["oilcake", 3] and s.storage.wafer == 20 and s.storage.oilcake == 0, "the others go back"); s.request(1, "provide", [""]); ok(not v.bag.has("A") and s.storage.oilcake == 3, "all of it")
+	s.request(1, "provide", ["oilcake"]); s.request(1, "eat", []); ok(v.good.A == ["oilcake", 600.0] and v.dig(p) == 1.1 and said == [[1, "oilcake"]], "eaten"); s.time += 1.0; s.request(1, "eat", []); ok(v.bag.A[1] == 2, "not twice while it does good")
+	for i in 560: v.second()
+	s.request(1, "eat", []); ok(v.bag.A[1] == 1 and v.good.A[1] == 600.0, "but again when it is nearly over"); var e := s.spawn("harvester", Vector2(300, 0)); ok(v.driven(e) == 1.0, "nobody at the wheel"); e.driver = 1; ok(v.driven(e) == 1.1, "at the wheel too")
+	s.storage.oilcake = 9; p.pack = {plate = 1}; s.request(1, "deposit", []); ok(v.bag.A[1] == D.most and s.storage.oilcake == 5, "filled up on coming home: %s" % s.storage)
+	s.request(1, "provide", ["manna_bread"]); p.hp = Data.PLAYER_HP; s.time += 1.0; s.request(1, "eat", []); ok(v.bag.A[1] == D.most, "nobody hurt eats none"); p.hp = 30.0; s.request(1, "eat", []); ok(p.hp == 70.0 and v.good.A[0] == "oilcake", "it mends and takes nothing away"); s.request(1, "eat", []); ok(p.hp == 70.0, "one after the other")
+	p.dead = 3.0; s.time += 1.0; s.request(1, "eat", []); ok(v.bag.A[1] == 4, "not the dead"); p.dead = 0.0
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.provision.bag == v.bag and t.parts.provision.good == v.good, "kept"); for i in 600: v.second()
+	ok(v.good.is_empty() and v.dig(p) == 1.0, "then it is over")
+	v.take({bag = {"A": ["wafer", 1e9], "B": ["plate", 2], "C": "x", "D": ["wafer", NAN], 4: ["wafer", 1]}, good = {"A": ["manna_bread", 50.0], "B": ["wafer", INF], "C": ["wafer", 9e9]}}); ok(v.bag == {"A": ["wafer", D.most]} and v.good == {"C": ["wafer", 600.0]}, "nonsense in a save: %s %s" % [v.bag, v.good])
 
 ## Which water freezes comes from the seed alone, about half of it, and never half a lake.
 func test_ice_still() -> void:

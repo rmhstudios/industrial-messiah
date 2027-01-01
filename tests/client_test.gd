@@ -686,6 +686,16 @@ func test_farm() -> void:
 	# with the real rules
 	var o: Factory.B = s.fac.add("vineyard", at + Vector2i(-6, 0), 0); w.placed([o.id, "vineyard", o.pos, 0, 9.0, "", ""], false); o.out = {grape = 9}; s.players[1].pos = w.terrain.at(o.center()); s.players[1].pack = {}; p.pos = s.players[1].pos; s.parts.farm._n = 0; f.swift(s.parts.farm.swift(s.players[1])); var v: Factory.B = w.fac.all[o.id]; pack.call({}); t = f.offer(v); t.b = v
 	ok(t.get("text", "").begins_with("Harvest 9 grapes"), "what is ripe there: %s" % t); f.use(t); ok(s.players[1].pack == {grape = 9} and o.out.is_empty() and o.inv.get("water", 0) == 3 * Data.FARM.tend, "picked and watered: %s %s" % [s.players[1].pack, o.inv]); leave(w)
+## Food of manna: taken in the stores, eaten with a key, on your knees or at the wheel, and seen as long as it lasts.
+func test_food() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("provision"); var p := w.player; p.control = true; p.dead = false; p.set_physics_process(false); p.pos = w.terrain.at(s.home() + Vector2(6, 0)); s.players[1].pos = p.pos; var me: String = w.my_stat()[1]; var own: Provision = s.parts.provision
+	ok(f.tip() == "" and not f.command("eat") and f.aim(Vector3.ZERO, Vector3.FORWARD).is_empty(), "nothing at your belt"); var b: Button = f.button("wafer"); w.hud.live.back().call(); ok(b.text == "Carry 5" and b.tooltip_text != "", b.text)
+	b.pressed.emit(); ok(own.bag.get(me) == ["wafer", 5] and f.bag == ["wafer", 5] and w.st.storage.wafer == 195, "five at once: %s %s" % [f.bag, w.st.storage.wafer]); w.hud.live.back().call(); ok(b.text == "5 with you" and b.disabled, b.text)
+	var other: Button = f.button("manna_bread"); other.pressed.emit(); ok(f.bag == ["manna_bread", 5] and w.st.storage.wafer == 200, "the others are back: %s" % w.st.storage.wafer); ok(f.tip() == "", "nobody is hurt"); w.my_stat()[2] = 40.0; ok(f.tip() == "{eat} eat manna bread, 5 left", f.tip()); w.my_stat()[2] = 100.0
+	b.pressed.emit(); f._t += 5.0; ok(f.command("eat") and f.bag == ["wafer", 4] and own.good.get(me, [""])[0] == "wafer", "eaten: %s" % own.good); f.state(own.state()); ok(f.pace() == 1.1, "faster"); f._t += 5.0; f.state(own.state()); f.step(0.02); ok(f._gauge.visible and f._icon.wafer.visible and w.hud.keep_vitals and f.tip() == "", "it is seen, and nobody is asked to eat again")
+	ok(f.command("eat") and f.bag[1] == 4, "nor can they"); f.state({bag = {me: ["wafer", 4]}}); ok(f.good.is_empty() and f.pace() == 1.0, "over"); f.step(0.02); ok(not f._gauge.visible and not w.hud.keep_vitals, "and gone from the screen"); own.good = {}
+	Input.action_release("ui_accept"); var k := InputEventKey.new(); k.physical_keycode = KEY_ALT; k.pressed = true; Input.parse_input_event(k); Input.flush_buffered_events(); var t: Dictionary = f.aim(Vector3.ZERO, Vector3.FORWARD); ok(t.get("use", "") == "eat" and t.text == "Eat honey wafer, 4 left", "on their knees: %s" % t); s.time += 5.0; f._t += 5.0
+	ok(f.use(t) and f.bag[1] == 3 and own.bag[me][1] == 3, "and so"); ok(not f.use({use = "tend"}), "nothing else"); k = k.duplicate(); k.pressed = false; Input.parse_input_event(k); Input.flush_buffered_events(); ok(f.aim(Vector3.ZERO, Vector3.FORWARD).is_empty(), "standing"); w.hud.open("stores"); await frames(6); ok(w.hud.win != null, "the window opens"); w.hud.close(); leave(w)
 ## Fishing: what the use key offers at the water, a net that takes who swims under it, a line that waits for a bite, and feet that frighten.
 func test_fishing() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("fish"); var F := Data.FISH; var p := w.player; p.control = true; p.dead = false; s.techs.fishing = true; s.parts.land.fix(1.0); w.feature("land").nat.fill(s.parts.land.nat.bytes()); w.st.techs = s.techs.keys(); w.my_stat()[3] = {}; s.players[1].pack = {}
@@ -3230,7 +3240,7 @@ func test_keys_moved() -> void:
 	var was := Pad.on; Pad.on = false; var w := world(); await frames(3); var p := w.player; var h = w.hud
 	var free := [KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10]; for k in range(KEY_A, KEY_Z + 1): if not k in [KEY_W, KEY_B]: free.append(k)   # those two are to do nothing further down
 	for k in range(KEY_KP_0, KEY_KP_9 + 1): free.append(k)
-	free.append_array([KEY_COMMA, KEY_PERIOD, KEY_SLASH, KEY_SEMICOLON, KEY_APOSTROPHE, KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_BACKSLASH, KEY_MINUS, KEY_EQUAL, KEY_INSERT, KEY_DELETE, KEY_HOME, KEY_END, KEY_PAGEUP, KEY_PAGEDOWN, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT])
+	free.append_array([KEY_COMMA, KEY_PERIOD, KEY_SLASH, KEY_SEMICOLON, KEY_APOSTROPHE, KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_BACKSLASH, KEY_MINUS, KEY_EQUAL, KEY_INSERT, KEY_DELETE, KEY_HOME, KEY_END, KEY_PAGEUP, KEY_PAGEDOWN, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_KP_ADD, KEY_KP_SUBTRACT, KEY_KP_MULTIPLY, KEY_KP_DIVIDE, KEY_KP_PERIOD])
 	var given := {}; var n_ := 0; for a: String in Binds.all(): while free[n_] == Binds.first(a): n_ += 1
 	for a: String in Binds.all():
 		var c: int = free.pop_at(-2 if free[-1] == Binds.first(a) else -1); ok(Binds.fits(a, c), "%s may have %s" % [a, Binds.text(c)]); Binds.put(a, c); given[a] = c
@@ -3621,7 +3631,7 @@ func test_keys_page() -> void:
 	ok(Binds.code("build") == KEY_B and page.rows.build.note.visible and page.rows.build.swap.visible and page.rows.build.says.text == "M is Map already", "told: " + page.rows.build.says.text)
 	page.rows.build.swap.pressed.emit(); ok(Binds.code("build") == KEY_M and Binds.code("map") == KEY_B and key.call("map").text == "B" and page.rows.build.back.visible and not page.rows.build.note.visible, "swapped")
 	key.call("use").pressed.emit(); await tap_(KEY_ESCAPE); ok(page.waiting == "" and Binds.code("use") == KEY_E and h.win != null, "Escape gives up, and closes nothing")
-	key.call("use").pressed.emit(); await tap_(KEY_QUOTELEFT); ok(page.waiting == "use" and not Con.shown(), "the console's key is not to be had"); await tap_(KEY_F6); ok(Binds.code("use") == KEY_F6, "F6")
+	key.call("use").pressed.emit(); await tap_(KEY_QUOTELEFT); ok(page.waiting == "use" and not Con.shown(), "the console's key is not to be had"); await tap_(KEY_F8); ok(Binds.code("use") == KEY_F8, "F8")
 	key.call("sneak").pressed.emit(); key_(KEY_CTRL, true); await frames(1); ok(page.waiting == "sneak", "a modifier waits to be let go"); key_(KEY_CTRL, false); await frames(1); ok(page.rows.sneak.says.text == "CTRL is Dash already", "and is a key alone: " + page.rows.sneak.says.text)
 	page.rows.sneak.no.pressed.emit(); ok(not page.rows.sneak.note.visible and Binds.code("sneak") == KEY_C, "kept")
 	key.call("build").pressed.emit(); key_(KEY_CTRL, true); await frames(1); var e := InputEventKey.new(); e.physical_keycode = KEY_G; e.pressed = true; e.ctrl_pressed = true; Input.parse_input_event(e); await frames(2); key_(KEY_G, false); key_(KEY_CTRL, false); ok(Binds.name_of("build") == "CTRL+G", "two together: " + Binds.name_of("build"))
@@ -3634,7 +3644,7 @@ func test_keys_page() -> void:
 	h.open("settings"); await frames(3); page = h.win.find_children("*", "KeysPage", true, false)[0]; page.rows["foot/x"].key.pressed.emit(); await push.call(JOY_BUTTON_START); ok(page.waiting == "" and h.tab == "settings" and not Binds.pads.foot.has("x"), "Menu gives up")
 	Binds.pad_as_it_was(); h.close(); h.set_tab = 0; Pad.on = false; leave(w)
 	var m = load("res://scripts/client/menu.gd").new(); add_child(m); await frames(2); m.go("settings", false); m.hud_tools.set_tab = 6; m.redo_settings(); await frames(3)
-	page = m.panel.find_children("*", "KeysPage", true, false)[0]; page.rows.use.key.pressed.emit(); await tap_(KEY_F6); ok(Binds.code("use") == KEY_F6 and page.rows.use.key.text == "F6", "and in the title menu"); Binds.as_it_was(); m.hud_tools.set_tab = 0; m.free(); Pad.on = was
+	page = m.panel.find_children("*", "KeysPage", true, false)[0]; page.rows.use.key.pressed.emit(); await tap_(KEY_F8); ok(Binds.code("use") == KEY_F8 and page.rows.use.key.text == "F8", "and in the title menu"); Binds.as_it_was(); m.hud_tools.set_tab = 0; m.free(); Pad.on = was
 
 # ---------------------------------------------------------------- the commandments
 ## A late world with the tables beside you. -> [world, feature]

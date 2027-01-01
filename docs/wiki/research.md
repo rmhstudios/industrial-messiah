@@ -67,13 +67,14 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 2 | **Refining** | 1,500 | 60 iron plate, 40 copper wire | Refinery. Refined manna sells for far more than bread with ambitions. |
 | 2 | **Nets and lines** | 1,800 | 40 iron plate, 30 copper wire | Catch fish from the banks of rivers and lakes. |
 | 2 | **Granaries** | 3,000 | 120 iron plate | Granary |
-| 2 | **Tower of Babel** | 3,500 | 120 iron plate, 40 gearset | Tower of Babel. Automatic sales. |
 | 2 | **Tempered blade** | 3,500 | 80 iron plate | Carpenter's shop, Jawbone of an ass. +50 % sword damage. Each of you makes one at a carpenter's shop. |
+| 2 | **Tower of Babel** | 3,500 | 120 iron plate, 40 gearset | Tower of Babel. Automatic sales. |
 | 3 | **Glasswork** | 4,000 | 100 iron plate | Whelk pump, Glass. Whelk pumps and glass. |
-| 3 | **Dew lilies** | 4,500 | 80 iron plate, 60 copper wire | Dew lily. They drink the morning air. |
 | 3 | **Eyes and burrows** | 4,500 | 60 gearset, 100 iron plate | Discerning eye, Burrow. Untangle the spaghetti. |
+| 3 | **Dew lilies** | 4,500 | 80 iron plate, 60 copper wire | Dew lily. They drink the morning air. |
 | 3 | **Watching eyes** | 5,000 | 50 gearset, 60 copper wire | Watching eye. The four houses are coming. |
 | 3 | **Harvester autopilot** | 5,000 | 60 copper wire, 40 gearset | Harvesters drive themselves, and run for the rock when a serpent comes. |
+| 3 | **The manna mill** | 5,000 | 60 iron plate, 20 gearset | Manna mill, Manna flour, Manna bread. Manna bread is baked in the house of bread. |
 | 3 | **Wheat and bread** | 6,000 | 80 iron plate, 100 water | Wheat field, House of bread, Wheat, Bread. Grows on living land only. |
 | 3 | **Fast streams** | 6,500 | 80 gearset | Fast stream. 300 items a minute. |
 | 4 | **Pots of manna** | 12,000 | 150 refined manna, 200 iron plate | Pot of manna. Pots of manna: the export standard. |
@@ -81,8 +82,8 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 4 | **Fireforged steel** | 14,000 | 300 iron plate, 200 manna residue | Shaft, Pillar, Hoist, Fireforged steel, Brass fittings, Ephod. Residue has a use after all. |
 | 4 | **Ships of Tarshish** | 14,000 | 200 iron plate, 60 gearset | Harbour. A harbour, for trade with the gardens of friends. |
 | 4 | **The law** | 15,000 | 200 iron plate, 100 glass | Tables of stone. Two tables of stone, and up to ten rules that your machines keep. |
-| 4 | **Olive groves** | 16,000 | 200 water, 200 iron plate | Olive grove |
-| 4 | **Vines and bees** | 18,000 | 150 iron plate, 80 bread | Vineyard, Beehives, Feast table, Grapes, Honey, Wine |
+| 4 | **Olive groves** | 16,000 | 200 water, 200 iron plate | Olive grove, Olive oil, Oil cake |
+| 4 | **Vines and bees** | 18,000 | 150 iron plate, 80 bread | Vineyard, Beehives, Feast table, Grapes, Honey, Wine, Honey wafer |
 | 4 | **Electronics** | 18,000 | 300 copper wire, 150 glass | Circuit |
 | 5 | **Palm catapult** | 12,000 | 100 gearset | Palm catapult. Public transport. |
 | 5 | **Deeper veins** | 20,000 | 120 fireforged steel, 150 gearset | Miners, whelk pumps and dew lilies can be raised to II. |

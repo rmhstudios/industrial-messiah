@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/farm.gd scripts/client/features/farm.gd native/src/factory.rs Data.FARM Data.FEAST -->
+<!-- from: scripts/sim/parts/provision.gd scripts/client/features/provision.gd Data.PROVISION Data.FOODS scripts/sim/parts/farm.gd scripts/client/features/farm.gd native/src/factory.rs Data.FARM Data.FEAST -->
 # Farming and feasts
 
 Wheat, vines, bees and sheep grow only on [living land](land.md). You tend them by hand at first and by streams later. Bread, wine, honey and honey cakes sell well, and a shared feast makes you faster and stronger for a while.
@@ -13,11 +13,12 @@ Wheat, vines, bees and sheep grow only on [living land](land.md). You tend them 
 | Vineyard | 6 grapes, 8 near bees | 4½ water, 6 near bees | 48 |
 | Beehives | 3 honey | 4 blossoms within 20 m | 20 |
 | Sheepfold | 6 milk | 6 wheat, 6 water | 24 |
+| Olive grove | 2 olive oil | nothing | 20 |
 
 - **Land.** All of this holds where at least 65 % of the land lives. Below that everything grows slower, and at 45 % it stops. What has grown already is not lost.
 - **Seasons.** In [spring](seasons.md) fields, vineyards and beehives grow half as fast again, in autumn every harvest of a field or vineyard is doubled, and in winter all three rest. Sheepfolds go on all year. The numbers above are those of summer.
 - **Bees.** Fields, vineyards, [olive groves](land.md#olive-groves) and great sunflowers blossom. With fewer than four of them within 20 m of the hives you get a part of the honey, with none nothing. Bees serve every field and vineyard within 20 m.
-- **No power.** None of the four needs any, nor do they wither the land. [Pilgrims](pilgrims.md) and [psalms](research.md) make them no faster.
+- **No power.** None of the five needs any, nor do they wither the land. [Pilgrims](pilgrims.md) and [psalms](research.md) make them no faster.
 - Once one is full it stops until something is taken.
 
 Keep machines that draw power away from your fields, or put olive groves between them.
@@ -41,8 +42,36 @@ It bakes, presses and makes honey cakes, whichever you choose in its window. It 
 | Bread | 2 wheat, 1 water | 15 | 4 wheat fields |
 | Wine | 4 grapes | 7½ | 4 vineyards |
 | Honey cake | 1 bread, 1 honey, 1 milk | 6 | 2 beehives, 1 sheepfold, and bread |
+| Manna bread | 2 manna flour | 10 | half a mill |
+| 2 honey wafers | 3 manna flour, 1 honey | 12 | 2 beehives, half a mill |
+| 2 oil cakes | 3 manna flour, 1 olive oil | 12 | 3 olive groves, half a mill |
 
 Prices: [Items and recipes](items-and-recipes.md).
+
+## The manna mill
+
+![The mill on its bank, the river turning a wheel of petals](img/mill.jpg)
+
+It grinds 60 raw manna into 40 flour a minute. The river turns it, so it needs no power, and it does not wither the land. It has to stand on a river bank or a shore, no more than 2 m above the water, with its wheel over it: R turns it. Bring the manna by stream or by [chariot](chariots.md).
+
+Flour and food count for no [rank](manna-and-ranks.md): only raw manna does. They sell for a little more than what goes into them, but for less than the refined manna you could have made instead.
+
+## Food to carry
+
+In the stores press *Carry 5* beside a food. It hangs at your belt and takes no room in your pack. You carry one kind at a time: taking another puts the first back. When you unload at home it is filled up again.
+
+Press F6 to eat, on foot, in the saddle or at the wheel. On a controller kneel and press the use button.
+
+| | Does | For |
+|---|---|---|
+| Manna bread | Mends 40 health | at once |
+| Honey wafer | You run 10 % faster | 10 minutes |
+| Oil cake | You dig 10 % faster, by hand and in a harvester you drive | 10 minutes |
+
+- You never need to eat. Nobody goes hungry.
+- Wafer and oil cake take each other's place. Bread leaves both as they are, and a [feast](#a-feast) comes on top.
+- The game stops you from wasting one: bread while you are well, or the same food while it still lasts longer than a minute.
+- An amber ring beside your health shows the time left. It stands still on the [day of rest](seventh-day.md).
 
 ## A feast
 

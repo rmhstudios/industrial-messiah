@@ -191,6 +191,10 @@ def feast():
     import tempfile; from kit import Model; from farm import loaf
     M = Model('feast'); M.fine = .3; M.lathe('gild', (-.20,0,-.62), [(.02,0),(.27,0),(.26,.06),(.09,.13),(.075,.42),(.13,.50),(.30,.62),(.37,.84),(.38,1.08),(.32,1.08),(.30,.86),(.02,.80)], 40); M.lathe('scarlet', (-.20,0,-.62), [(.325,1.02),(.02,1.03)], 36)
     loaf(M, (.30,.34,-.62), .36, 12, long=1.15); d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/feast.glb')
+def food(n):
+    """What the house of bread bakes of manna, on its dish."""
+    import tempfile; from kit import Model; import foods
+    M = Model(n); M.fine = .3; foods.REG[{'manna_bread': 'bread', 'wafer': 'wafers', 'oilcake': 'cakes'}[n[5:]]](M); d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/' + n + '.glb')
 sin_ = lambda a: math.sin(math.radians(a)); cos_ = lambda a: math.cos(math.radians(a))
 for n in sys.argv[1:]:
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene
@@ -208,6 +212,7 @@ for n in sys.argv[1:]:
     elif n.startswith('gear_'): gear(n); s = bpy.context.scene
     elif n.startswith('curse_'): curse(n); s = bpy.context.scene
     elif n == 'blessing': blessing(n); s = bpy.context.scene
+    elif n.startswith('food_'): food(n); s = bpy.context.scene
     elif n.startswith('wonder_'): wonder(n); s = bpy.context.scene
     elif n in ('dove', 'eagle'): bird(n)
     else: bpy.ops.import_scene.gltf(filepath=IN + n + '.glb')

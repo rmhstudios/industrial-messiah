@@ -2863,6 +2863,7 @@ func test_trowel_told() -> void:
 	ok(keys.call(), "and in the window of what can be raised"); w.hud.close()
 	w.st.techs = {}; ok(w.feature("trowel").hand_hint() == "", "not before anything can be"); leave(w)
 # ---------------------------------------------------------------- the ledger
+const LedgerTrace := preload("res://scripts/client/features/ledger.gd")
 func test_ledger_page() -> void:
 	var w := world(true); await frames(3); var s: Sim = Net.sim; var p := w.player; var f = w.feature("ledger"); var part: Part = s.parts.ledger
 	p.pos = w.terrain.at(Vector2(81, 81)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos; s.storage.ore_fe = 600; s.threat = -1e9; await seconds(0.7)
@@ -2882,6 +2883,13 @@ func test_ledger_page() -> void:
 	ok(row.call(Data.IDX.plate) != null and row.call(f.power()) != null and row.call(f.talents()) != null and row.call(Data.IDX.ore_fe).get_meta("what") == "ledger%d" % Data.IDX.ore_fe, "a row for each, known to a controller")
 	row.call(Data.IDX.plate).pressed.emit(); await seconds(6.0); var says: Array = w.hud.win.find_children("*", "Label", true, false).map(func(q): return q.text)
 	ok(f.open_id == Data.IDX.plate and "2 × Refiner's fire" in says, "which machines: %s" % [says.filter(func(t): return "Refiner" in t)]); ok("1 stands still: needs iron ore" in says, "and why one stands: %s" % [says.filter(func(t): return "still" in t)])
+	# further back
+	ok(f.span == 0 and find.call("10 min") != null and find.call("Last ten minutes") == null, "ten minutes first"); var first: Array = f.order()
+	find.call("All").pressed.emit(); await seconds(1.5); ok(f.span == 3 and part.spans[1] == 3 and f.told_span == 3, "the whole garden: %s %s" % [part.spans, f.told_span]); ok(f.values(Data.IDX.ore_fe).size() == 4 and f.values(Data.IDX.ore_fe)[3] > 0.0 and f.values(f.power()).size() == 4, "its columns are filled: %s" % [f.values(Data.IDX.ore_fe)])
+	ok(f.order() == first and f.losing(Data.IDX.ore_fe), "no row moves"); var traces: Array = w.hud.win.find_children("*", "Control", true, false).filter(func(q): return q is LedgerTrace.Trace); ok(traces.size() > 0 and traces.all(func(q): return q.stretch) and traces.any(func(q): return q.made.size() > 0), "and the lines are of it")
+	var stale: PackedByteArray = part.nat.pack(1); f.on("ledger", stale); ok(f.told_span == 3, "an answer to another question is not shown")
+	f.span = 1; f.told_span = 3; ok(f.values(Data.IDX.ore_fe).size() == 2, "nothing under a span before the host has told of it"); f.span = 3
+	find.call("10 min").pressed.emit(); await seconds(0.5); ok(f.span == 0 and part.spans[1] == 0 and f.told_span == 0, "and back")
 	p.pos = w.terrain.at(Vector2(120, 110)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos; await frames(2); var show_: Button = null
 	for q: Button in w.hud.win.find_children("*", "Button", true, false): if q.text == "Show" and "needs iron ore" in str(q.get_meta("what")): show_ = q
 	show_.pressed.emit(); await frames(3); ok(w.hud.win == null and f.mark == idle.id and w.hud.goal() == [idle.center(), idle.def.name], "it leads to it: %s" % [w.hud.goal()]); ok(part.watching.is_empty(), "closed, nobody is told")

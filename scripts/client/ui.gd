@@ -227,7 +227,6 @@ static func clock(sec: float) -> String: var s := int(maxf(0.0, sec)); return "%
 static func appear(c: Control, from := Vector2(0, 14), t := 0.28) -> void:
 	c.modulate.a = 0.0; var p := c.position; c.position = p + from; var w := c.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); w.tween_property(c, "modulate:a", 1.0, t); w.tween_property(c, "position", p, t)
 
-## Item glyph drawn from primitives: heap, bar, drum or crystal in the item's own colour.
 ## The tiers of a thing: how high it stands, of how high it goes.
 static func pips(have: int, of: int) -> Pips: var p := Pips.new(); p.of = of; p.have = have; p.custom_minimum_size = Vector2(14.0 * of, 14); p.size = p.custom_minimum_size; p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; return p
 class Pips extends Control:
@@ -246,15 +245,9 @@ class Chip extends Control:
 	## The good whose picture the mouse points at, "" if there is none.
 	static func under(v: Viewport) -> String: var c := v.gui_get_hovered_control(); return c.item if c is Chip and not Pad.on else ""
 	func _draw() -> void: UI.good(self, item, Rect2(Vector2.ZERO, size))
-## A good as a small picture, in the form it has in the world: a crystal, a heap, bars or a drum. While something draws itself.
+## A good as a small picture, each in a shape of its own, see Goods. While something draws itself.
 static func good(on: CanvasItem, item: String, r: Rect2, a := 1.0) -> void:
-	var s := minf(r.size.x, r.size.y); var o := r.position + (r.size - Vector2(s, s)) * 0.5; var c := Color(Data.ITEMS[item].color, a); var hi := c.lightened(0.35); var lo := c.darkened(0.3); var P := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * s
-	match BuildView.SHAPES.get(item, 0):
-		1: on.draw_colored_polygon(PackedVector2Array([P.call(.04, .84), P.call(.30, .42), P.call(.50, .20), P.call(.74, .46), P.call(.96, .84)]), c); on.draw_colored_polygon(PackedVector2Array([P.call(.04, .84), P.call(.30, .42), P.call(.50, .20), P.call(.46, .84)]), hi)
-		2: for q in [[.10, .58], [.38, .30]]: on.draw_colored_polygon(PackedVector2Array([P.call(q[0], q[1] + .26), P.call(q[0] + .10, q[1]), P.call(q[0] + .44, q[1]), P.call(q[0] + .54, q[1] + .26)]), c if q[1] > .4 else hi)
-		3: on.draw_rect(Rect2(P.call(.24, .20), Vector2(.52, .64) * s), c); on.draw_rect(Rect2(P.call(.24, .20), Vector2(.18, .64) * s), hi); on.draw_rect(Rect2(P.call(.20, .14), Vector2(.60, .10) * s), lo)
-		4: on.draw_colored_polygon(PackedVector2Array([P.call(.04, .52), P.call(.24, .30), P.call(.48, .24), P.call(.72, .44), P.call(.96, .22), P.call(.90, .52), P.call(.96, .82), P.call(.72, .60), P.call(.48, .78), P.call(.24, .72)]), c); on.draw_colored_polygon(PackedVector2Array([P.call(.04, .52), P.call(.24, .30), P.call(.48, .24), P.call(.72, .44), P.call(.70, .52)]), lo); on.draw_circle(P.call(.21, .47), s * .045, hi)
-		_: on.draw_colored_polygon(PackedVector2Array([P.call(.50, .08), P.call(.90, .32), P.call(.90, .70), P.call(.50, .94), P.call(.10, .70), P.call(.10, .32)]), c); on.draw_colored_polygon(PackedVector2Array([P.call(.50, .08), P.call(.90, .32), P.call(.50, .54), P.call(.10, .32)]), hi); on.draw_colored_polygon(PackedVector2Array([P.call(.50, .54), P.call(.90, .32), P.call(.90, .70), P.call(.50, .94)]), lo)
+	var s := minf(r.size.x, r.size.y); Goods.draw(on, item, r.position + (r.size - Vector2(s, s)) * 0.5, s, a)
 ## Small signs in one line width, for a button or before a word. Each is an SVG path in a square of 24.
 const SIGNS := {
 	closer = "M12 5v14M5 12h14", farther = "M5 12h14", me = "M12 7a5 5 0 1 0 .01 0M12 2v5M12 17v5M2 12h5M17 12h5",

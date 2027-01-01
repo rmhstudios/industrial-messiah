@@ -4,6 +4,7 @@ const FILES := ["cockpit_test", "captains_view_test", "captain_agag_view_test", 
 const LONG := ["test_carry_ride", "test_chariots_seen", "test_streams_one", "test_streams_three", "test_streams_two", "test_streams_four", "test_streams_six", "test_burrow", "test_windows_late"]   ## these first
 ## More of the same, a line for each, so that two who add one do not conflict.
 const MORE := [
+	"goods_test",
 	"hues_test",
 	"lens_test",
 	"parley_client",

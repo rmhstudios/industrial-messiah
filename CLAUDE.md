@@ -64,6 +64,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/update.gd` | The game updates itself: asks GitHub, loads, unpacks. `scripts/core.gd` swaps at the next start. Read "Updates" in `docs/ARCHITECTURE.md` |
 | `scripts/sim/parts/harbour.gd`, `scripts/ships.gd` | Ships that trade goods with the gardens of friends, and who speaks of them with the site. Read "Ships between gardens" in `docs/NETWORKING.md` first. The site's side: `docs/harbours.md` in its repo |
 | `scripts/cloud.gd` | The player's own worlds on their account, so that they go on with them on any computer. Read "Worlds on the account" in `docs/NETWORKING.md` first |
+| `scripts/note.gd` | The log: one function for every line. Read "Logs and errors" below |
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
 | `native/src/gait.rs`, `Player._physics` | How feet, momentum and slopes make a speed: hops, slides, dashes, ramps, walls. Numbers in `Data.GAIT`, tests in `tests/gait_test.gd`. Read "Swift feet" in `docs/ARCHITECTURE.md` |
@@ -160,6 +161,17 @@ How it is written: what to do or know comes first. Second person, short sentence
 - **Whole sentences with gaps, never glued together,** and nothing is decided by what a text says: both make translation impossible.
 - `tools/lint_text.py` checks what can be checked, in every window and message.
 
+## Logs and errors
+
+Read "The log" in `docs/ARCHITECTURE.md` first.
+
+- **Every line goes through `Note`**: `Note.info("SERVER", "...")`, `warn` when the game goes on without something, `error` when somebody loses something or has to act. `tools/lint_note.py` finds a bare `print`. `push_error` is for a mistake in our own code, as it adds where it was made.
+- **Nothing fails in silence.** A file that cannot be written, a request without an answer, a value nobody expected: one line that says what was tried and why it did not work (`error_string`, the status, the step). What the player has to know they are told as well.
+- **A line says what happened, to what, and with which number**, so that somebody who was not there understands it. Not once a frame, and nothing that only says that all is well.
+- **No secrets and nobody's life in it:** no key, token, password, code to join by, chat, network address or folder with a user's name.
+- **Nothing is sent without being asked for.** Whatever leaves the computer for us is off until the player turns it on, shown to them beforehand, without a name, address, account or lasting id, and listed in the wiki.
+- **Tests read the log.** Search `tests/` before you reword a line.
+
 ## Branches
 
 - **A name says what the work is.** `claude/keybind-menu`, not `claude/magical-fermi-spve59`. If you were given a random name, make a branch with a real one before the first push. The same goes for the title of a thread.
@@ -209,6 +221,7 @@ How it is written: what to do or know comes first. Second person, short sentence
 ## Traps that have bitten us
 
 - `if a: x; if b: y` followed by `else:` on the next line: the `else` belongs to the *inner* `if`. It fails silently. `tools/lint_else.py` catches it.
+- An exported build does not report GDScript errors: a missing key or a call on null gives null and it goes on. Only the editor build, in which the tests run, says so and stops the function. So "no errors in the log of a release" proves nothing.
 - `:=` cannot infer a type from a Variant (dictionary values, `load()`). Write the type.
 - A lambda inside a call must fit on one line. Otherwise make a named function and `.bind()` it.
 - Rust `#[func]` names must not clash with `Object` methods (`set`, `get`, `free`), or the class will not load.

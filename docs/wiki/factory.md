@@ -146,7 +146,7 @@ All these numbers are for the first tier.
 
 The second page of your stores window: press I, then **Ledger**. It counts for the whole crew, for every good you have ever made, used or stored, and for talents and power.
 
-![The ledger: iron ore is used and not made, and the row of iron plates is open with the fires that make them](img/ledger.jpg)
+![The ledger: the row of iron plates is open with the fires that make them, one of them still for want of iron ore](img/ledger.jpg)
 
 | Column | |
 |---|---|

@@ -11,6 +11,7 @@ func _init(world: World) -> void:
 ## `want`: how hard it rains, `quick`: seconds from none to all. `far`: the camera is where no drop falls, but it is heard, as `rain_wood`.
 func step(dt: float, want: float, quick: float, far := false) -> void:
 	if want == 0.0 and now == 0.0 and not visible: return
+	if Data.above(w.cam_pos().x): stop(); return   # over the clouds
 	now = move_toward(now, want, dt / quick); w.sky.rain = now; w.sky.flash = 0.0; w.garden.wet(0.0 if far else now); visible = now > 0.0 and not far
 	if now == 0.0: Sfx.rain = Vector2.ZERO; return
 	var c := w.cam_pos(); global_position = c; var roof := w.fac.indoors(Vector2i(floori(c.x * 0.5), floori(c.z * 0.5))) and not w.fac.roof_at(Vector2(c.x, c.z), c.y); _dry = move_toward(_dry, 7.0 if roof else 0.0, dt * 20.0)

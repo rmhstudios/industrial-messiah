@@ -1,5 +1,6 @@
 //! Planet surface: 1025 x 1025 heights at 2 m. Same seed, same planet, on every machine.
 use crate::caverns::{self, Caverns};
+use crate::clouds::{self, Clouds};
 use crate::noise::{lerp, smooth, Noise};
 use godot::classes::mesh::ArrayType;
 use godot::prelude::*;
@@ -8,6 +9,8 @@ use rayon::prelude::*;
 pub const N: usize = 1025;
 pub const STEP: f32 = 2.0;
 pub const HALF: f32 = 1024.0;
+/// Behind the planet's heights lie those of the caverns, and here begin those of the clouds.
+const LOFT: usize = N * N + caverns::SIDE * caverns::SIDE;
 
 struct Erg { c: (f32, f32), r: f32, out: (f32, f32) }
 impl Erg { fn all(a: &PackedFloat32Array) -> Vec<Erg> { a.as_slice().chunks(5).map(|c| Erg { c: (c[0], c[1]), r: c[2], out: (c[3], c[4]) }).collect() } }
@@ -18,6 +21,7 @@ pub struct NativeTerrain {
     pub h: Vec<f32>,
     pub rock: Vec<u8>,
     pub deep: Caverns,
+    pub clouds: Clouds,
     ahead: Option<std::thread::JoinHandle<Land>>,
     base: Base<RefCounted>,
 }
@@ -26,7 +30,8 @@ type Land = (Vec<f32>, Vec<u8>);
 fn dist(ax: f32, ay: f32, b: (f32, f32)) -> f32 { ((ax - b.0).powi(2) + (ay - b.1).powi(2)).sqrt() }
 
 pub fn level(h: &[f32], x: f32, z: f32) -> f32 {
-    if caverns::below(x) { return caverns::level(&h[N * N..], x, z); }
+    if caverns::below(x) { return caverns::level(&h[N * N..], caverns::X0, x, z); }
+    if clouds::above(x) { return caverns::level(&h[LOFT..], clouds::X0, x, z); }
     let fx = ((x + HALF) / STEP).clamp(0.0, N as f32 - 1.001); let fz = ((z + HALF) / STEP).clamp(0.0, N as f32 - 1.001);
     let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * N + i;
     lerp(lerp(h[k], h[k + 1], a), lerp(h[k + N], h[k + N + 1], a), b)
@@ -34,7 +39,8 @@ pub fn level(h: &[f32], x: f32, z: f32) -> f32 {
 /// The same land drawn round: a surface without the edges the cells of 2 m have. (height, slope along x, slope along z), which belong together, so
 /// whoever is led along it by its slope stays on it.
 pub fn round(h: &[f32], x: f32, z: f32) -> (f32, f32, f32) {
-    if caverns::below(x) { return caverns::round(&h[N * N..], x, z); }
+    if caverns::below(x) { return caverns::round(&h[N * N..], caverns::X0, x, z); }
+    if clouds::above(x) { return caverns::round(&h[LOFT..], clouds::X0, x, z); }
     let part = |v: f32| { let f = ((v + HALF) / STEP).clamp(1.0, N as f32 - 2.0); let i = (f + 0.5) as usize; let i = i.min(N - 2); let t = f - i as f32; (i, [0.5 * (0.5 - t).powi(2), 0.75 - t * t, 0.5 * (0.5 + t).powi(2)], [(t - 0.5) / STEP, -2.0 * t / STEP, (t + 0.5) / STEP]) };
     let ((i, a, da), (j, b, db)) = (part(x), part(z)); let mut r = (0.0, 0.0, 0.0);
     for v in 0..3 { for u in 0..3 { let y = h[(j + v - 1) * N + i + u - 1]; r.0 += y * a[u] * b[v]; r.1 += y * da[u] * b[v]; r.2 += y * a[u] * db[v]; } } r
@@ -156,6 +162,7 @@ impl NativeTerrain {
         let made = self.ahead.take().and_then(|a| a.join().ok());
         (self.h, self.rock) = made.unwrap_or_else(|| { let e = Erg::all(&ergs); land(seed, plateau_r, plateau_h, outpost_r, &e, true) });
         self.deep = Caverns::new(seed); self.h.resize(N * N, 0.0); self.h.extend(&self.deep.floor);
+        self.clouds = Clouds::new(seed); self.h.extend(&self.clouds.h);
     }
     /// Begins that on a thread of its own, long before anybody needs it. `generate` with the same arguments then only fetches it. On one core: the
     /// figures and the grass share the others, and a frame must not wait for a mountain.
@@ -210,14 +217,14 @@ impl NativeTerrain {
     #[func]
     pub fn is_rock(&self, x: f32, z: f32) -> bool { self.rock_at(x, z) > 110 }
     pub fn rock_at(&self, x: f32, z: f32) -> u8 {
-        if caverns::below(x) { return 255; }
+        if caverns::below(x) || clouds::above(x) { return 255; }
         let i = ((x + HALF) / STEP + 0.5).clamp(0.0, N as f32 - 1.0) as usize; let j = ((z + HALF) / STEP + 0.5).clamp(0.0, N as f32 - 1.0) as usize; self.rock[j * N + i]
     }
     // ---- the caverns, see caverns.rs. Tiles are those of the factory
     /// How high the rock over a head is there. INF under the sky.
-    #[func] pub fn ceiling(&self, x: f32, z: f32) -> f32 { if caverns::below(x) { caverns::level(&self.deep.top, x, z) } else { f32::INFINITY } }
-    /// Where a body ends up that comes to p: inside the edge of the world, or out of the rock of the caverns.
-    #[func] fn hem(&self, p: Vector2, edge: f32) -> Vector2 { if caverns::below(p.x) { self.deep.hem(p) } else { Vector2::new(p.x.clamp(-edge, edge), p.y.clamp(-edge, edge)) } }
+    #[func] pub fn ceiling(&self, x: f32, z: f32) -> f32 { if caverns::below(x) { caverns::level(&self.deep.top, caverns::X0, x, z) } else { f32::INFINITY } }
+    /// Where a body ends up that comes to p: inside the edge of the world, out of the rock of the caverns, or within the square of the clouds, whose own edges one may leap over.
+    #[func] fn hem(&self, p: Vector2, edge: f32) -> Vector2 { if caverns::below(p.x) { self.deep.hem(p) } else if clouds::above(p.x) { clouds::hem(p) } else { Vector2::new(p.x.clamp(-edge, edge), p.y.clamp(-edge, edge)) } }
     /// Is that tile free of rock, by itself or because somebody dug it?
     #[func] fn hollow(&self, t: Vector2i) -> bool { self.deep.open((t.x, t.y)) }
     /// Can it be dug: rock, and not the rim that holds everything?
@@ -231,12 +238,20 @@ impl NativeTerrain {
     /// Takes the rock of a tile away, or puts it back where somebody dug.
     #[func] fn dig(&mut self, t: Vector2i, on: bool) { let k = self.deep.dig((t.x, t.y), on); for i in k { self.h[N * N + i] = self.deep.floor[i]; } }
     /// All that is dug, flat [x, y], in place of what was.
-    #[func] fn dig_all(&mut self, l: PackedInt32Array) { self.deep.dig_all(l.as_slice()); self.h.truncate(N * N); self.h.extend(&self.deep.floor); }
+    #[func] fn dig_all(&mut self, l: PackedInt32Array) { self.deep.dig_all(l.as_slice()); self.h.truncate(N * N); self.h.extend(&self.deep.floor); self.h.extend(&self.clouds.h); }
     #[func] fn dug(&self) -> PackedInt32Array { PackedInt32Array::from(self.deep.dug()) }
     /// Halls that were there before anybody came: x, metres to the wall, z.
     #[func] fn halls(&self) -> PackedVector3Array { PackedVector3Array::from(self.deep.halls.iter().map(|q| Vector3::new(q.0, q.2, q.1)).collect::<Vec<_>>()) }
     /// Floor and ceiling of a square of the caverns, as mesh arrays, or [] where there is only rock.
     #[func] fn cavern(&self, i: i64, j: i64) -> VarArray { self.deep.mesh(i as usize, j as usize).into_iter().map(|(v, n, c, ix)| arrays(v, n, c, &PackedInt32Array::from(ix).to_variant())).collect() }
+    // ---- the clouds, see clouds.rs
+    /// May something stand on that tile up there?
+    #[func] fn cloud(&self, t: Vector2i) -> bool { self.clouds.cloud((t.x, t.y)) }
+    /// The islands: x, radius, z. The one in the middle first.
+    #[func] fn islands(&self) -> PackedVector3Array { PackedVector3Array::from(self.clouds.isles.iter().map(|q| Vector3::new(q.0, q.2, q.1)).collect::<Vec<_>>()) }
+    /// A square of the clouds as mesh arrays, or [] where there is nothing to see.
+    #[func] fn cloud_mesh(&self, i: i64, j: i64) -> VarArray { self.clouds.mesh(i as usize, j as usize).into_iter().map(|(v, n, c, ix)| arrays(v, n, c, &PackedInt32Array::from(ix).to_variant())).collect() }
+    #[func] fn cloud_chart(&self) -> PackedFloat32Array { self.clouds.chart().as_slice().into() }
     #[func]
     fn peak(&self) -> Vector2 {
         let mut b = (-1e9f32, 0, 0);

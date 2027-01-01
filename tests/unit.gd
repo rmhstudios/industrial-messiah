@@ -4329,7 +4329,7 @@ func test_stations() -> void:
 	# raiders leave it alone, taking it down gives everything back, it works without power and more than one may stand
 	s.hurt_building(st, 1e9); ok(s.fac.all.has(st.id), "raiders and serpents cannot break it"); had = s.storage.plate; s.request(1, "remove", [st.id]); ok(s.storage.plate == had + Data.BUILDINGS.study.cost.plate, "full refund"); ok(s.fac.station("study", p.p2()) == null, "gone")
 	p.pos = s.terrain.at(Vector2(0, 8)); for q in [Vector2i(4, -1), Vector2i(8, -1)]: s.request(1, "build", ["study", q, 0])
-	ok(s.fac.count.study == 2 and s.fac.station("study", Vector2(18, -2)).pos.x == 8, "two of them, the closer one counts")
+	ok(s.fac.count.study == 2 and s.fac.station("study", Vector2(18, -2)).pos.x == 8, "two of them, the closer one counts"); ok(s.fac.station("airfield", p.p2()) == null, "the cottage is no landing flower"); var old := Sim.new(5); old.old_hub(); ok(old.fac.station("airfield", Vector2.ZERO).type == "hub" and old.fac.station("nest", Vector2.ZERO) == null, "an old hub stands in for some")
 	s.join(2, "Bo"); s.players[2].pos = s.terrain.at(Vector2(10, 4)); s.players[1].pos = s.terrain.at(Vector2(10, 4)); s.request(2, "research", ["orbital"]); ok(said[-1] == "Bo learned Tower of Babel", "a crew hears who it was: %s" % said[-1])
 	# an outpost far beyond the plateau
 	var far := Vector2i(9999, 0)

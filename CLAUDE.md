@@ -203,6 +203,7 @@ Read "The log" in `docs/ARCHITECTURE.md` first.
 - **About one thing.** Its name says what is broken when it is red. Two things are two rows.
 - **A failure leaves its logs.** CI keeps all that the games of a failed suite wrote for 7 days, as `logs-NAME` on the page of the run. `LOGS=FOLDER tests/all.sh NAME` does the same here. So a new suite puts its logs under `mktemp -d` and removes them only when it has passed.
 - **Red only if something is broken.** Nothing that hangs on luck or on the network. A check that fails without a fault in the game is mended at once. None is allowed to fail.
+- **Every night all of `main` is tested**, most suites three times, and the long ones that no merge waits for: `.github/workflows/nightly.yml`, at 10:00 UTC. It blocks nothing and writes what fails into one issue, *Nightly run: something fails on main*. Whoever sees it open mends that before anything else: a suite that fails once in three is broken, and one that only fails there has too few files in its row. Its page also says how long the builds of the day took.
 - **All of them are in `needs` of `ci-passed`** in `.github/workflows/build.yml`. What may be skipped, and the one reason for it, stands there. No other workflow holds up a merge.
 
 ## Releases

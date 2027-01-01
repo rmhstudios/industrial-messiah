@@ -103,14 +103,9 @@ func _staged(x: bool) -> void: temp = x; auto = auto and not x
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for k in DEFS: v[k] = DEFS[k][3]
-	var c := ConfigFile.new(); _good = _read(c, PATH)
-	_known = _good or _read(c, PATH + ".bak"); if _known:
-		for k in DEFS: var x = c.get_value("options", k, v[k]); if typeof(x) == typeof(v[k]) or (x is float and v[k] is int) or (x is int and v[k] is float): v[k] = x
-		preset = c.get_value("options", "preset", 3); achievements = c.get_value("me", "achievements", {})
-		for k in profile: profile[k] = c.get_value("me", k, profile[k])
-		for k in card: card[k] = c.get_value("card", k, card[k])
-		load(BINDS).read(c)
-		auto = c.get_value("options", "auto", preset == [3, 0, 1][clampi([RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, RenderingDevice.DEVICE_TYPE_CPU].find(RenderingServer.get_video_adapter_type()), -1, 1)])   # before 0.4.16 only this much was looked at. Whoever still has it never chose
+	var c := ConfigFile.new(); var old := ConfigFile.new(); var good := _read(c, PATH); var copy := _read(old, PATH + ".bak")
+	_known = good or copy; if _known: take(c if good else old, old)
+	else: _remember()
 	if v.swift and DisplayServer.get_name() != "headless" and NativeSwift.maker() == "": v.swift = false; no_swift = true; save()   # it was asked for and did not come: the driver has none, or the last start failed with it
 	if auto: _choose()
 	elif preset >= 0: use_preset(preset, false, false)   # what a preset means may have changed with the version
@@ -150,18 +145,106 @@ func updated() -> bool:
 func save() -> void: _save_in = 0.5
 func _write() -> void:
 	_save_in = -1.0; if temp: return
-	var c := ConfigFile.new(); for k in v: c.set_value("options", k, v[k])
-	c.set_value("options", "preset", preset); c.set_value("me", "achievements", achievements); for k in profile: c.set_value("me", k, profile[k])
-	c.set_value("options", "auto", auto); for k in card: c.set_value("card", k, card[k])
-	load(BINDS).write(c)
-	_disk.put(ProjectSettings.globalize_path(PATH), c.encode_to_text().to_utf8_buffer(), _good); _good = true
+	if _disk.finish() == "": _was = _sent   # what did not get onto the disk still counts as changed here. And nothing is read while it is being written
+	var d := ConfigFile.new(); var good := _read(d, PATH)
+	_disk.put(ProjectSettings.globalize_path(PATH), sync(d).encode_to_text().to_utf8_buffer(), good)
+## What to write, with the file as it is now. Of what another game has put there only what is gathered is taken into memory: a picture that
+## changes by itself in the middle of play would be worse.
+func sync(disk: ConfigFile) -> ConfigFile:
+	var c := merge(_now(), _was, disk)
+	achievements = c.get_value("me", "achievements"); for k in GROWN: profile[k] = c.get_value("me", k)
+	_sent = _copy(_now()); return c
 func _exit_tree() -> void:
 	_heavy(); if auto and not temp: _write()
 	if _save_in >= 0.0: _write()
 	_disk.finish()
 ## Achievements live here too, so it is written with the same care as a save and has a copy.
-var _disk := NativeSaves.new(); var _good := false
-static func _read(c: ConfigFile, p: String) -> bool: c.clear(); return FileAccess.file_exists(p) and c.load(p) == OK and c.has_section("me") and c.has_section("options")
+var _disk := NativeSaves.new()
+static func _read(c: ConfigFile, p: String) -> bool:
+	c.clear(); if FileAccess.file_exists(p) and c.load(p) == OK and _whole(c): return true
+	c.clear(); return false
+static func _whole(c: ConfigFile) -> bool: return c.has_section("me") and c.has_section("options")
+
+## What is in memory, as a file.
+func _now() -> ConfigFile:
+	var c := ConfigFile.new(); for k in v: c.set_value("options", k, v[k])
+	c.set_value("options", "preset", preset); c.set_value("me", "achievements", achievements); for k in profile: c.set_value("me", k, profile[k])
+	c.set_value("options", "auto", auto); for k in card: c.set_value("card", k, card[k])
+	load(BINDS).write(c); return c
+static func _copy(c: ConfigFile) -> ConfigFile: var r := ConfigFile.new(); r.parse(c.encode_to_text()); return r   # nothing in it is shared with the memory
+
+func _remember() -> void: _was = _copy(_now()); _sent = _was
+
+## Reading. Each value by itself: what is missing or of the wrong kind comes from the copy if that has it, else it is as the game comes.
+func take(c: ConfigFile, old: ConfigFile) -> void:
+	for k in DEFS: v[k] = _pick(c, old, "options", k, DEFS[k][3])
+	preset = clampi(_pick(c, old, "options", "preset", 3), -1, PRESETS.size() - 1)
+	var a: Dictionary = _pick(c, old, "me", "achievements", {}); achievements = {}; for k in a: if _word(k) and _word(a[k]): achievements[String(k)] = String(a[k])
+	for k in profile: profile[k] = _pick(c, old, "me", k, profile[k])
+	for k in card: card[k] = _pick(c, old, "card", k, card[k])
+	load(BINDS).read(c)
+	auto = _pick(c, old, "options", "auto", preset == [3, 0, 1][clampi([RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, RenderingDevice.DEVICE_TYPE_CPU].find(RenderingServer.get_video_adapter_type()), -1, 1)])   # before 0.4.16 only this much was looked at. Whoever still has it never chose
+	_remember()
+static func _word(x: Variant) -> bool: return x is String or x is StringName
+## Integers and numbers with a point are the same. Infinity and no-number are never right.
+static func _right(x: Variant, like: Variant) -> bool:
+	if x is float and not is_finite(x): return false
+	return typeof(x) == typeof(like) or (x is float and like is int) or (x is int and like is float)
+static func _pick(c: ConfigFile, old: ConfigFile, s: String, k: String, like: Variant) -> Variant:
+	for f: ConfigFile in [c, old]: if f.has_section_key(s, k) and _right(f.get_value(s, k), like): return f.get_value(s, k)
+	return like
+
+## Writing. Two games on one computer share the file, and neither may undo what the other did. `ours` is what this one has in memory, `was`
+## what it had when it last read or wrote, `disk` what the file says now. What has not changed here since goes as the disk says. Achievements
+## and what only ever grows are joined, so nothing that a player can take away may be among those. All keys together count as one value.
+const GROWN := ["scenes", "tips", "used"]
+const COUNTED := ["planets", "rides"]
+const KEYS := ["keys", "keys2", "pad"]   ## sections of Binds
+static func merge(ours: ConfigFile, was: ConfigFile, disk: ConfigFile) -> ConfigFile:
+	var r := _copy(ours); if not _whole(disk): return r   # missing or damaged: ours
+	for s: String in ["options", "me", "card"]:
+		for k: String in r.get_section_keys(s) if r.has_section(s) else PackedStringArray():
+			var o: Variant = r.get_value(s, k); var d: Variant = disk.get_value(s, k) if disk.has_section_key(s, k) else null
+			if not _right(d, o): continue
+			var b: Variant = was.get_value(s, k) if was.has_section_key(s, k) else null
+			r.set_value(s, k, _settle(k, o, b, d) if s == "me" else _newer(o, b, d))
+	if _keys(ours) == _keys(was):
+		for s: String in KEYS:
+			if r.has_section(s): r.erase_section(s)
+			for k: String in disk.get_section_keys(s) if disk.has_section(s) else PackedStringArray(): r.set_value(s, k, disk.get_value(s, k))
+	return r
+## What the player has gathered, by kind. `d` is of the right kind.
+static func _settle(k: String, o: Variant, b: Variant, d: Variant) -> Variant:
+	if k == "achievements": return _earned(o, d)
+	if k == "used": return _most(o, d)
+	if k in GROWN: return _joined(o, d)
+	if k in COUNTED and _right(b, o): return d + (o - b)   # both count
+	if k == "id" and Sim.hex_id(d) != "": return d   # the first one made stays, see `me`
+	return _newer(o, b, d)
+static func _keys(c: ConfigFile) -> Dictionary:
+	var r := {}; for s: String in KEYS: for k: String in c.get_section_keys(s) if c.has_section(s) else PackedStringArray(): r[s + "/" + k] = c.get_value(s, k)
+	return r
+static func _same(a: Variant, b: Variant) -> bool: return _right(b, a) and a == b
+## Changed here, ours. Else theirs. Tables entry by entry, and what one of the two has taken out stays out.
+static func _newer(o: Variant, b: Variant, d: Variant) -> Variant:
+	if not (o is Dictionary and d is Dictionary): return d if _same(o, b) else o
+	var had: Dictionary = b if b is Dictionary else {}; var r := {}
+	for k in o:
+		if d.has(k): r[k] = _newer(o[k], had.get(k), d[k])
+		elif not (had.has(k) and _same(o[k], had[k])): r[k] = o[k]
+	for k in d: if not (o.has(k) or had.has(k)): r[k] = d[k]
+	return r
+## All from both. Of two times the earlier one: they are written so that they sort as text.
+static func _earned(o: Dictionary, d: Dictionary) -> Dictionary:
+	var r := o.duplicate(); for k in d: if _word(k) and _word(d[k]) and (not r.has(k) or String(d[k]) < String(r[k])): r[String(k)] = String(d[k])
+	return r
+static func _joined(o: Array, d: Array) -> Array:
+	var r := o.duplicate(); for x in d: if not x in r: r.append(x)
+	return r
+static func _most(o: Dictionary, d: Dictionary) -> Dictionary:
+	var r := o.duplicate(); for k in d: if (d[k] is int or d[k] is float) and (not _right(r.get(k), 0) or d[k] > r[k]): r[k] = d[k]
+	return r
+var _was := ConfigFile.new(); var _sent := ConfigFile.new()   ## memory as it was when last read or written, and when last sent to the disk
 var _save_in := -1.0; var _apply_in := -1.0; var _mode := 0
 ## Dragging a slider calls this many times a second. Sound follows at once, graphics once the hand rests.
 func put(k: String, val) -> void:

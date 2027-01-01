@@ -7,7 +7,8 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
-	["next", [
+	["--help", [
+		["Scrolls in jars", "From rank 2 a riddle stands in the journal, under Scrolls. It leads to a sealed jar, the jar to the next, and the last to a lost treasury."],
 		["A shelf of your own tablets", "Keep tablets on your computer, in folders, and lay them in any garden: Tablets, O, Your shelf. You can rename and redraw tablets, too."],
 		["Choose what the map shows", "Every kind of building has its colour. Streams, tracks, defences, names and idle machines each have a switch."],
 		["Download an online world", "Everybody who plays in it can have it as a file: Crew in the pause menu, or Manage under Worlds. Import under Continue opens it as a world of your own."],

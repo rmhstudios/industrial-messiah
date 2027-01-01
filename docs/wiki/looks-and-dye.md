@@ -16,7 +16,7 @@ You choose what your pilgrim looks like, and you can dye the robe with any colou
 | Hair | 11 cuts, 13 colours, fullness, length |
 | Beard | 7 kinds, length. It takes the colour of the hair |
 | Raiment | 6 garments, pattern of the hem, cloak, 16 colours for each cloth |
-| Crown | what you wear on your head, and the shape and colour of the light around it |
+| Crown | what you wear on your head, and the shape and colour of the light around it. One crown is locked until you open a [lost treasury](scrolls.md) |
 
 - Drag to turn the figure, use the mouse wheel to come closer.
 - *Surprise me* picks everything. *Undo* or Ctrl + Z takes back up to 200 steps.

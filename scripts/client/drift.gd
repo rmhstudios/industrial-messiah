@@ -3,7 +3,6 @@ class_name Drift extends RefCounted
 ## by where they look. Needs only the factory, so it runs without a picture. `step` says how it goes on, `at` and the rest where they are.
 
 enum {RUN, OUT, SPIT, SOLD}
-const DEEP := 6    ## tiles a burrow spans
 const MOST := 12   ## tiles in one step: more than a second of the fastest stream
 
 var at := Vector2.ZERO; var dir := Vector2.ZERO; var speed := 0.0   ## speed: m/s along `dir`
@@ -76,8 +75,5 @@ func _shut(q: Factory.B, way: Vector2i) -> bool:
 	if q.kind not in ["belt", "tunnel"]: return false   # partings and eyes take from every side
 	return Factory.DIRS[q.rot] == -way or q.kind == "tunnel" and (_ends(q) or _mate(q, 1) == null)
 ## The nearest mouth ahead (1) or behind (-1) that opens the same way.
-func _mate(b: Factory.B, way: int) -> Factory.B:
-	for k in range(1, DEEP + 1): var q := _fac.at(b.pos + Factory.DIRS[b.rot] * k * way); if q and q.kind == "tunnel" and q.rot == b.rot: return q
-	return null
-## Does a burrow come up here? Several in one line pair off from the back.
-func _ends(b: Factory.B) -> bool: var q := _mate(b, -1); return q != null and not _ends(q)
+func _mate(b: Factory.B, way: int) -> Factory.B: return Factory.near_burrow(_fac, b.pos, b.rot, way)
+func _ends(b: Factory.B) -> bool: return Factory.comes_up(_fac, b)

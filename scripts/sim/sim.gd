@@ -103,9 +103,11 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	serpent = "res://scripts/sim/parts/serpent.gd",
 	brood = "res://scripts/sim/parts/brood.gd",
 	trophies = "res://scripts/sim/parts/trophies.gd",
+	scrolls = "res://scripts/sim/parts/scrolls.gd",
 	captains = "res://scripts/sim/parts/captains.gd",
 	angels = "res://scripts/sim/parts/angels.gd",
 	tally = "res://scripts/sim/parts/tally.gd",
+	away = "res://scripts/sim/parts/away.gd",
 	wonders = "res://scripts/sim/parts/wonders.gd",
 	caverns = "res://scripts/sim/parts/caverns.gd",
 	clouds = "res://scripts/sim/parts/clouds.gd",
@@ -537,7 +539,8 @@ func request(peer: int, act: String, a: Array) -> void:
 		"line":
 			var no := ""; for t in (a[1] as Array).slice(0, 80): if no == "": no = fac.holder((Vector2(t[0]) + Vector2(0.5, 0.5)) * Data.TILE)
 			if no: toast(no, "bad", peer)   # once, not for every tile
-			for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true, false, a[2] if a.size() > 2 else 1, a.slice(3)): break
+			for t in (a[1] as Array).slice(0, 80):   # a third value: the stream goes under something there, by a burrow of that tier, see Dive
+				if not (_build(p, "tunnel", t[0], t[1], true, false, t[2]) if t.size() > 2 else _build(p, a[0], t[0], t[1], true, false, a[2] if a.size() > 2 else 1, a.slice(3))): break
 		"remove":
 			var b: Factory.B = fac.all.get(a[0]); var no: String = parts.undo.dismantle(p, b) if b else ""; if no != "": toast(no, "bad", peer)
 			elif b and b.type not in ["hub", "hatch"]: happen("removed", p.name, [b.type])
@@ -1868,7 +1871,9 @@ const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "ps
 ## 6 after 0.5.7: `dug` in the place of `amt`. Of the ground only what is missing from it, so a save takes a third of the room.
 ## 7 since 0.6.0: the nest is a new building, and two kinds of birds stand among the vehicles. An older version would take them for damage as well. One number for all of 0.6.0.
 ## 8 after 0.6.0: shafts, pillars and hoists, of which some stand in the caverns, the altar, the harbour, the potter's house, the temple of Solomon and the tables of stone are new buildings, and so are fields, vines, hives, folds, houses of bread and tables.
-## 9 after 0.6.2: the tent in the field is a new building, and so are Jacob's ladder, golden pots and brazen rods, of which the last two stand in the clouds.
+## 9 after 0.6.2: Jacob's ladder, golden pots and brazen rods, of which the last two stand in the clouds.
+## It has the golden pot of manna as well, which the treasury of the scrolls brings home.
+## And the tent in the field.
 const FORMAT := 9
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## What else a save may say, and of what kind. A world that goes from hand to hand was written by somebody else's machine.

@@ -13,6 +13,7 @@ var w: World; var a := {}; var t := 0.0; var frames := 0; var cam: Camera3D
 const SHOTS := {
 	ice = [0.36, Vector3.ZERO, Vector3.ZERO, 55], follow = [0.36, Vector3.ZERO, Vector3.ZERO, 55], follow_far = [0.36, Vector3.ZERO, Vector3.ZERO, 55], vesper = [0.77, Vector3.ZERO, Vector3.ZERO, 55], baskets = [0.40, Vector3.ZERO, Vector3.ZERO, 55], wave = [0.36, Vector3.ZERO, Vector3.ZERO, 55], idle = [0.36, Vector3.ZERO, Vector3.ZERO, 55],
 	frogs = [0.36, Vector3(8.8, 1.7, 42.4), Vector3(4.0, 0.3, 33.5), 55], locusts = [0.36, Vector3(-28, 2.4, 71), Vector3(-43, 3.4, 54), 60], darkness = [0.36, Vector3(-3, 1.75, 40), Vector3(-3, 1.3, 25), 65], blood = [0.36, Vector3.ZERO, Vector3.ZERO, 60], lampstand = [0.36, Vector3(-0.6, 1.5, 28.6), Vector3(-3, 1.0, 25), 45],
+	dive = [0.36, Vector3.ZERO, Vector3.ZERO, 55],
 	reach = [0.36, Vector3.ZERO, Vector3.ZERO, 55],
 	flows = [0.36, Vector3.ZERO, Vector3.ZERO, 55], readout = [0.36, Vector3.ZERO, Vector3.ZERO, 55], swift = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], cords = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], chariots = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], hub = [0.36, Vector3(34, 13, 40), Vector3(-6, 5, -4), 60], factory = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], dressed = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], subdued = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], tablet = [0.33, Vector3(-60, 13, 10), Vector3(-41, 1, -21), 55], sand = [0.33, Vector3(60, 0, 235), Vector3(-40, 2, 300), 55], harvester = [0.68, Vector3(16, 0, 250), Vector3(-4, 3, 232), 42], figure = [0.70, Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), 40],
 	prints = [0.66, Vector3(30, 0, 240), Vector3(8, 0, 268), 60], worm = [0.70, Vector3(62, 0, 268), Vector3(0, 10, 235), 50], worm2 = [0.66, Vector3(14, 0, 186), Vector3(0, 13, 232), 58], dusk = [0.735, Vector3(90, 0, 60), Vector3(-10, 6, 0), 55], night = [0.93, Vector3(-50, 10, 30), Vector3(0, 6, -10), 60], leviathan = [0.33, Vector3.ZERO, Vector3.ZERO, 46], leviathan_side = [0.68, Vector3.ZERO, Vector3.ZERO, 50], leviathan_night = [0.80, Vector3.ZERO, Vector3.ZERO, 50], leviathan_up = [0.70, Vector3.ZERO, Vector3.ZERO, 52], leviathan_worm = [0.70, Vector3.ZERO, Vector3.ZERO, 55], behemoth = [0.33, Vector3.ZERO, Vector3.ZERO, 46], behemoth_side = [0.40, Vector3.ZERO, Vector3.ZERO, 50], behemoth_back = [0.36, Vector3.ZERO, Vector3.ZERO, 50], behemoth_up = [0.70, Vector3.ZERO, Vector3.ZERO, 52], thopter = [0.64, Vector3(20, 0, 16), Vector3(0, 0, 0), 50], fight = [0.70, Vector3(0, 0, 0), Vector3(0, 0, 0), 48], vista = [0.30, Vector3(250, 46, 330), Vector3(-200, -10, -200), 60]}
@@ -83,6 +84,8 @@ static func prepare(o: Dictionary) -> void:
 		for x in [-6, 5]: Stage.belt(s, "belt1", c + Vector2i(x, -4), c + Vector2i(x + 4, -4)); Stage.put(s, "tunnel", c + Vector2i(-1 if x < 0 else 4, -4))   # a burrow
 	if n in ["flows", "ui"]: Stage.flows(s, Vector2i((_flat(s) / Data.TILE).floor()))
 	if n == "reach": Stage.base(s); Stage.farm(s, REACH_FARM); Stage.put(s, "potter", Vector2i(16, 24)); Stage.put(s, "crate", Vector2i(20, 25)); Stage.put(s, "repair", Vector2i(8, 9))
+	if n == "dive": Stage.base(s); for i in 2: Stage.belt(s, "belt2", Vector2i(14 + i * 6, 40), Vector2i(14 + i * 6, 32))
+	if n == "dive": Stage.put(s, "smelter", Vector2i(24, 35))
 	if n == "readout": Stage.readout(s, Vector2i((_flat(s) / Data.TILE).floor()))
 	if n == "rest": Stage.base(s)
 	if n == "fishing": s.techs.merge(Data.TECHS); Stage.crew(s, 2)
@@ -147,6 +150,7 @@ func start() -> void:
 	if a.shot == "flows": _flows(); return
 	if a.shot == "readout": _readout(); return
 	if a.shot == "reach": _reach(); return
+	if a.shot == "dive": _dive(); return
 	if a.shot == "tower": _tower(); return
 	if a.shot == "smite": _smite(); return
 	if a.shot == "caverns": _caverns(); return
@@ -158,6 +162,7 @@ func start() -> void:
 	if a.shot in FEAST: _feast(); return
 	if a.shot in FLOOD: _flood(); return
 	if a.shot in TEMPLE: _temple(); return
+	if a.shot in SCROLL_SHOTS: _scrolls(); return
 	if a.shot in ["belly", "bulge"]: _jonah(); return
 	if a.shot == "linen": _linen(); return
 	if a.shot == "stream": _stream(); return
@@ -1115,6 +1120,13 @@ func _reach() -> void:
 		get_viewport().disable_3d = false; var till := t + 2.5; while t < till: cam.look_at_from_position(c + q[2], c + Vector3.UP * (0.0 if q[0] else 1.0)); RenderingServer.render_loop_enabled = t > till - 0.35; await get_tree().process_frame
 		RenderingServer.render_loop_enabled = true; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % k); print("SHOT %s %s %s" % [k, p.why, p.target.get("text", "")]); get_viewport().disable_3d = true
 	get_tree().quit()
+## `--shot dive`: a stream is drawn across two others and a machine, not let go of yet. `--row 60` draws it elsewhere
+func _dive() -> void:
+	var p := w.player; cam = p.cam; cam.fov = 58; w.hud.visible = o_hud(); p.camera_owned = false; p.control = true; var y := int(a.get("row", 36)); var at := func(x: int) -> Vector3: return w.terrain.at((Vector2(x, y) + Vector2.ONE * 0.5) * Data.TILE)
+	get_viewport().disable_3d = true; while t < float(a.get("after", 4.0)): await get_tree().process_frame
+	p.pos = at.call(19) + Vector3(0, 0, 12); p.set_build("belt2"); var from: Vector3 = at.call(27) + Vector3(-19, 15, 15); var step := func(x: int, n: int) -> void: for i in n: cam.look_at_from_position(from, at.call(x)); await get_tree().process_frame
+	await step.call(10, 4); p._press(); await step.call(27, 4); get_viewport().disable_3d = false; await step.call(27, 12)
+	p.cursor = at.call(27); await RenderingServer.frame_post_draw; print("SHOT dive %s %s %s" % [p.path, p.under, p.why]); get_viewport().get_texture().get_image().save_png(String(a.out)); get_tree().quit()
 ## `--shot readout`: the card about each machine of a small base as one looks at it, then with too little power, then by the pointer from above.
 func _readout() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; var c := Vector2i((_flat(s) / Data.TILE).floor()); var only := String(a.get("only", "")).split(",", false); w.hud.visible = true
@@ -1253,6 +1265,36 @@ func _temple() -> void:
 	await _friends(12.0 if a.shot == "temple_rising" else 3.0); cam.fov = row[5]; cam.look_at_from_position(eye, x * to); if a.shot == "temple_plans": w.my_stat()[3] = {gear = 20, plate = 12}; w.hud.visible = true; w.hud.open("temple")
 	await _friends(0.4, true); for k in int(a.get("frames", 1)): await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out if k == 0 else String(a.out).trim_suffix(".png") + "_%d.png" % k); await _friends(0.0, true)
 	print("SHOT ", a.shot, " stage ", f.stage, " shown ", snappedf(f._shown, 0.01), " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); get_tree().quit()
+## Scrolls in jars: `scrolls_jar` a sealed one beside an opened one, `scrolls_lake` one on the bed of a lake, `scrolls_treasury` the lost treasury, shut and then
+## open. `--clock 0.92` for the night, `--eye x,y,z,x,y,z` for another look, both from the place with its front towards -Z. What the host knows is made up here.
+const SCROLL_SHOTS := ["scrolls_jar", "scrolls_lake", "scrolls_treasury"]
+## Riddles as a crew late in the hunt has them, with long names.
+static func _scroll_word(open: bool, at: Array = [], done: Array = []) -> Dictionary:
+	var rows := [[Riddles.CLIFF, 0, 0, 7, Vector2.ZERO, ""], [Riddles.LAKE, 1, 3, 12, Vector2(0, -350), "Ilyra"], [Riddles.GRASS, 2, 6, 9, Vector2(420, 40), "Sabri of the long river"], [Riddles.KEEP, 0, 1, 23, Vector2(-60, 260), "Ada"], [Riddles.CAVERN, 0, 4, 4, Vector2(300, -500), "Tahn"]]
+	var d := {rows = rows, at = [Riddles.CAVERN, Vector2(300, -300), 0.0], opened = [[Riddles.CLIFF, Vector2(0, -350), 0.0], [Riddles.LAKE, Vector2(420, 40), 0.0], [Riddles.GRASS, Vector2(-60, 260), 0.0]], ring = [Vector2(280, -320)], open = false}
+	if open: rows.append([Riddles.TREASURY, 1, 2, 15, Vector2(300, -300), "Ada"]); d = {rows = rows, opened = d.opened + [[Riddles.TREASURY, Vector2(600, -200), 0.0]], open = true}
+	if at: d = {rows = rows.slice(0, 1), at = at, opened = done}
+	return d
+## The nearest place to p under `deep` metres of water.
+func _scroll_place(p: Vector2, deep: float) -> Vector2:
+	for i in 6000: var q := p + Vector2.from_angle(i * 2.4) * sqrt(i) * 4.0; if w.terrain.height(q.x, q.y) < w.terrain.level - deep: return q
+	return p
+func _scrolls() -> void:
+	done = true; var p := w.player; var s := Net.sim; s.parts.scrolls.second(); cam = p.cam; w.hud.visible = o_hud(); p.camera_owned = false; p.control = false; p.first_person = false; p._in = 0.0; var f := w.feature("scrolls")
+	var lake: bool = a.shot == "scrolls_lake"; var chest: bool = a.shot == "scrolls_treasury"; var rule: Array = [] if lake else s.parts.scrolls.place(Riddles.TREASURY if chest else Riddles.CLIFF, Vector2(40, 200), RandomNumberGenerator.new()); var c: Vector2 = _scroll_place(Vector2(40, 200), 3.5) if lake else rule[1]   # where the rules would put it
+	var kind := Riddles.TREASURY if chest else Riddles.LAKE if lake else Riddles.CLIFF; var yaw: float = rule[2] if chest else 0.0; var eye := Vector3(-8, 4.0, -15) if chest else Vector3(0.6, 1.3, -2.6) if lake else Vector3(1.0, 1.5, -3.0); var to := Vector3(0, 2.0, 0) if chest else Vector3(0.5, 0.45, 0)
+	var u := String(a.get("eye", "")).split_floats(","); if u.size() == 6: eye = Vector3(u[0], u[1], u[2]); to = Vector3(u[3], u[4], u[5])
+	var x := Transform3D(Basis(Vector3.UP, yaw), w.terrain.at(c)); eye = x * eye; to = x * to; eye.y = maxf(eye.y, w.terrain.height(eye.x, eye.z) + (0.5 if lake else 1.2)); if lake: eye.y = minf(eye.y, w.terrain.level - 0.6)
+	var by := c + (Vector2(9, -12).rotated(-yaw) if chest else Vector2(5, 9) if lake else Vector2(3, -2))   # near enough that it shines, out of the picture or at its back
+	p.pos = w.terrain.at(by); p.body_yaw = atan2(by.x - c.x, by.y - c.y); s.players[w.my_id].pos = p.pos; s.clock = float(a.get("clock", "0.40")); w.st.clock = s.clock; w.sky.clock = s.clock
+	var shots: Array = [["", false]]; if chest: shots.append(["_open", true])
+	for q: Array in shots:
+		var done: Array = [] if chest else [[kind, c + Vector2(1.3, 0.2), 0.3]]
+		f.take({rows = _scroll_word(false).rows, opened = [[kind, c, yaw]], open = true} if q[1] else _scroll_word(false, [kind, c, yaw], done))
+		if q[1]: f.there[c].roll = 0.0; f._stone(f.there[c], 0.0)
+		cam.fov = 55; cam.look_at_from_position(eye, to); w.tv.update(eye, 0.0); w.garden.update(eye, 0.0, true); await _friends(4.0); cam.look_at_from_position(eye, to); await _friends(0.4, true)
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "%s.png" % q[0]); print("SHOT %s%s at %s, draws %d" % [a.shot, q[0], c, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+	get_tree().quit()
 ## `--shot smite`: the jawbone through the real rules: a swing that meets a friend and a raider with a wall behind him, the same through your own
 ## eyes, one that is turned, and one that meets you. `--only swing,eyes,parry,fly` takes just those.
 func _caverns() -> void:
@@ -1853,11 +1895,12 @@ const PLAYED := [
 	"works",
 ]
 func tick(dt: float) -> void:
-	if a.shot in ["clear", "reach"]: t += dt; return
+	if a.shot in ["clear", "dive", "reach"]: t += dt; return
 	if a.shot in PLAYED + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + TEMPLE.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	if a.shot in ["farm", "fishing"]: t += dt; return
+	if a.shot in SCROLL_SHOTS: t += dt; return
 	if a.shot == "readout": t += dt; return
 	t += dt; frames += 1
 	if a.shot in ["sand"]: w.player.pos = w.terrain.at(Vector2(20 - t * 9.0, 262 + t * 3.0)); w.player.ground_speed = 6.0; w.player.body_yaw = 1.2
@@ -2096,8 +2139,12 @@ const UI_WINDOWS := {
 	harbour_new = 0,
 	harbour_none = 0,
 	writings = 0,
+	scrolls = 0,
+	scrolls_open = 0,
+	map_scrolls = 0,
 	damage = 0,
 	map_damage = 0,
+	away = 0,
 	refiner = 0,
 	crafter = 0,
 	port = 0,
@@ -2251,6 +2298,7 @@ func _ui() -> void:
 		if not q in ["spawn", "early"]: for k in ["build", "research", "market", "map", "stores", "dye", "overview", "tablets", "swap", "plant"]: Settings.profile.used[k] = Settings.LEARNT
 		w.feature("tasks")._take([] if q in ["spawn", "early", "tasks_none"] else todo.duplicate(true))
 		match q:
+			"scrolls", "scrolls_open", "map_scrolls": s.parts.scrolls.second(); w.feature("scrolls").take(_scroll_word(q == "scrolls_open")); h.open("map" if q == "map_scrolls" else "scrolls")
 			"workshop", "workshop_hidden", "workshop_gear":   # the armoury with the most there is to show, then with next to nothing
 				var all: bool = q != "workshop_hidden"; Armoury.page = int(q == "workshop_gear"); Armoury.pick = "gideon" if all else "abishai"; Armoury.mark = "lightning" if all else "bed"
 				s.parts.arms.rows[m[1]] = {own = {sword = [5, ["frost", "water"]], gideon = [3, ["lightning", ""]], fang = [2, ["", ""]]}, hold = ["gideon", "fang"], have = ["frost", "water", "lightning", "coal", "step"]} if all else {own = {sword = [1, ["", ""]]}, hold = ["sword", ""], have = []}
@@ -2271,6 +2319,7 @@ func _ui() -> void:
 				t.tell(); w.feature("harbour").state(t.state())
 			"tablets_none": w.feature("tablets").heads = []
 			"tablets_shelf", "tablets_shelf_none": _shelf_staged(q == "tablets_shelf_none")
+			"away": w.feature("away").rehearse(true); for x in h.toasts.get_children(): x.queue_free()
 			# `rest`: it began a while ago, so its great words are gone when a game is on
 			"games", "games_call": s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 247.0; w.feature("sabbath").rest = 247.0; s.join(2, "Ilyra"); w.feature("games").best = {m[1]: 47.3}
 			"game", "count", "seek": s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 247.0; w.feature("sabbath").rest = 247.0; s.join(2, "Ilyra")
@@ -2427,6 +2476,7 @@ func _ui() -> void:
 		if q == "reins": p.on = 0; p.seat = 0
 		if q in ["flood", "flood_raft", "covenant"]: var f := w.feature("flood"); f.now = Flood.NONE; f._id = 0; p.on = 0; f._vows = []; if q.begins_with("flood"): f.page_.rehearse(false)
 		if q in ["temple", "temple_done"]: w.feature("temple").page_.rehearse(false)
+		if q in ["scrolls", "scrolls_open", "map_scrolls"]: w.feature("scrolls").take({})
 		if q == "covenant": w._on("vote_end", [Flood.VOW, -2, []])
 		if q in ["chariots_full", "chariots_idle", "chariots_copy", "chariots_shared"]: w.feature("chariots")._asked = 0; w.feature("chariots")._copying = false
 		if q == "map_land": w.feature("land").light(false); Settings.v.map_turn = false

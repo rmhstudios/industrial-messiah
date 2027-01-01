@@ -84,6 +84,7 @@ flowchart LR
 | [Land](land.md) | Living and withered land, groves, thorns, water |
 | [Farming and feasts](farming.md) | Wheat, vines, bees, sheep, bread and wine, and what a feast gives |
 | [Fishing](fishing.md) | Finding shoals, the net and the line |
+| [Scrolls in jars](scrolls.md) | Riddles that lead from jar to jar, and to a lost treasury |
 | [Beasts](beasts.md) | Naming and taming |
 | [Pilgrims](pilgrims.md) | Shrines and what they give |
 | [Temple of Solomon](temple.md) | Seven stages, what they want, their gifts |
@@ -98,6 +99,7 @@ flowchart LR
 |---|---|
 | [Multiplayer](multiplayer.md) | Online worlds, codes and links, joining, voice, rules of the world, votes |
 | [Callings](callings.md) | Smith, shepherd, watchman, scribe, husbandman or pilot: what each one gives |
+| [While you were away](while-you-were-away.md) | What you are told when you come back |
 | [Pranks and rescue](pranks-and-rescue.md) | Carrying, throwing, bells, getting friends back |
 | [Scapegoat and chronicle](scapegoat-and-chronicle.md) | Who bears the blame, and what the garden remembers |
 | [Deeds](deeds.md) | All achievements |

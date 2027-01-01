@@ -199,6 +199,7 @@ A vote ends when everybody has answered or the time is up. Then you see for 6 se
 - Your gear and bed stay yours. Online your account tells who you are, elsewhere your computer and name.
 - If the host of a world on their own computer leaves, it ends for everybody. An online world [goes on](#when-the-host-leaves).
 - If a line breaks, the game notices after 20 to 40 seconds.
+- Come back after a while, and a page tells you [what happened without you](while-you-were-away.md).
 
 ## Dedicated server
 

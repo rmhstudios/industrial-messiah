@@ -669,7 +669,7 @@ func _rebuild(anim := false) -> void:
 		"machine": sz = Vector2(652, w.feature("flow").high(machine) if machine else 504.0); _machine(c)
 		"pause": sz = Vector2(560, _pause(c))
 		"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); e.glass = Likeness.new(); e.glass.in_ = w; root.add_child(e.glass); e.glass.fill(c, e.win, close); w.player.glass = e.glass
-		"crew": e.win.set_meta("back", "back"); sz = Vector2(720 if _owner() else 600, 170 + 52 * (w.st.players.size() - 1)); _crew(c)
+		"crew": e.win.set_meta("back", "back"); sz = Vector2(720 if _owner() else 600, (226 if Online.world else 170) + 52 * (w.st.players.size() - 1)); _crew(c)
 		"journal": e.win.set_meta("back", "back"); sz = Vector2(560, _journal(c))
 		"invite": e.win.set_meta("back", "back"); sz = Vector2(632, _invite(c))
 		"settings": e.win.set_meta("back", "done"); sz = Vector2(996, 684); settings_page(c, self, func(): open("pause"))
@@ -910,7 +910,9 @@ func _rule(on: Variant, k: String) -> void: Net.send("rule", [k, on]); w.st.rule
 func _crew(c: Control) -> void:
 	_head(c, "Crew"); var more := [["Invite friends", open.bind("invite")]]; if _foot(): more.append(["Your likeness", open.bind("likeness")])
 	if w.chief() and Data.RULES: more.append(["World rules", open.bind("rules")])
-	c.add_child(_buttons(more, 15)); var l: Array = w.st.players.filter(func(p): return p[0] != w.my_id); var ids := l.map(func(p): return p[0])
+	if Online.world: more.append(["Download this world", _download])
+	for i in range(0, more.size(), 2 if Online.world else 3): c.add_child(_buttons(more.slice(i, i + (2 if Online.world else 3)), 15))
+	var l: Array = w.st.players.filter(func(p): return p[0] != w.my_id); var ids := l.map(func(p): return p[0])
 	for p in l:
 		var id: int = p[0]; var r := UI.h(14); r.custom_minimum_size.y = 40; r.add_child(UI.label(p[1], 16)); var z := UI.label("Voice off", 14, UI.DIM); r.add_child(z); r.add_child(UI.gap()); var b := UI.button("", func(): Voice.mute(id, not Voice.muted.has(id)); _live()); b.custom_minimum_size.x = 110; r.add_child(b); c.add_child(r)
 		if _owner():
@@ -919,6 +921,9 @@ func _crew(c: Control) -> void:
 		live.append(func(): z.visible = not id in Voice.ears; b.text = "Unmute" if Voice.muted.has(id) else "Mute")
 	var known := ids.map(Online.who)   # whose account it is may come a moment later
 	live.append(func(): var now: Array = w.st.players.filter(func(p): return p[0] != w.my_id).map(func(p): return p[0]); if now != ids or now.map(Online.who) != known: _rebuild.call_deferred())
+## The world as a file of one's own. Everybody who plays in it may have that, see `Online.download`.
+func _download() -> void: UI.files(root, FileDialog.FILE_MODE_SAVE_FILE, Saves.key(Online.world.get("name", "")), func(p): _download_to(p[0]))
+func _download_to(p: String) -> void: var a: Dictionary = await Online.download(Online.world.get("id", ""), p); if is_inside_tree(): toast(a.get("error", "World downloaded"), "bad" if a.has("error") else "good")
 func _live() -> void: if cur: for f in cur.live: f.call()
 
 ## The world we are in lives on the site and is ours.

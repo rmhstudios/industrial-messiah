@@ -7,7 +7,7 @@ const MORE := [
 	"hues_test",
 ]
 func _initialize() -> void:
-	await process_frame; var conf := root.get_node("Settings"); conf.temp = true; var v: Dictionary = conf.v.duplicate(); var who: Dictionary = conf.profile.duplicate(true); var only := Array(OS.get_cmdline_user_args()); var pool := ""; if only.size() == 2 and only[0] == "pool": pool = only[1]; only = []
+	await process_frame; load("res://tests/tidy.gd").start(); var conf := root.get_node("Settings"); conf.temp = true; var v: Dictionary = conf.v.duplicate(); var who: Dictionary = conf.profile.duplicate(true); var only := Array(OS.get_cmdline_user_args()); var pool := ""; if only.size() == 2 and only[0] == "pool": pool = only[1]; only = []
 	load("res://scripts/client/terrain_view.gd").kept = {}   # nearly all of them stand on the same planet
 	var n := 0; var fails := 0; var all := []
 	for f: String in FILES + MORE: for m in load("res://tests/%s.gd" % f).get_script_method_list(): if m.name.begins_with("test_") and (only.is_empty() or m.name in only): all.append([f, m.name])
@@ -16,5 +16,5 @@ func _initialize() -> void:
 		if pool and DirAccess.make_dir_absolute("%s/%s" % [pool, m[1]]) != OK: continue   # another process has it, see tests/run.sh
 		var t: Node = load("res://tests/%s.gd" % m[0]).new(); root.add_child(t); var t0 := Time.get_ticks_msec(); await t.call(m[1]); print("DONE %s %d ms" % [m[1], Time.get_ticks_msec() - t0])
 		n += t.n; fails += t.fails; if t.n == 0: fails += 1; print("  FAIL %s checked nothing" % m[1])
-		t.free(); root.get_node("Net").stop(false); conf.v = v.duplicate(); conf.profile = who.duplicate(true); conf.temp = true; await process_frame   # each starts as in a new game
+		t.free(); root.get_node("Net").stop(false); conf.v = v.duplicate(); conf.profile = who.duplicate(true); conf.temp = true; await process_frame; load("res://tests/tidy.gd").up()   # each starts as in a new game
 	print("%d checks, %d failed" % [n, fails]); quit(1 if fails else 0)

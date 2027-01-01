@@ -67,6 +67,8 @@ A keep is no building: `NativeKeep` (`native/src/keep.rs`) takes its walls from 
 
 A feature that is more than a number or a building brings its own rules, in a `Part` (`scripts/sim/part.gd`) and not in `sim.gd`. `Sim.PARTS` maps its name to its script, `scripts/sim/parts/NAME.gd`, and `Sim._init` makes one of each. A test adds its own with `Sim.add_part`.
 
+A world and its parts hold each other. When it is over, `Net.stop` lets go of it with `Sim.forget`, or it would stay in memory. Whatever else a part makes must not hold the world by itself: go through the part, or keep a `weakref`, as `CaptainWay` does. After each test `tests/tidy.gd` looks whether every world has gone.
+
 | Method | Called |
 |---|---|
 | `request(p, act, a)` | For an action `Sim.request` does not know. The first part that answers true keeps it. Check the arguments and whether `p` has fallen yourself |

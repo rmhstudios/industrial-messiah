@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/hud.gd scripts/sim/parts/caravan.gd scripts/sim/parts/wrath.gd scripts/client/features/caravan.gd scripts/sim/parts/years.gd scripts/client/features/years.gd Data.CARAVAN Data.YEARS Data.MARKET_RECOVERY Data.ITEMS Data.BUYABLE Data.BUY_MARKUP Data.HOUSES Data.CREWS Data.HOARD_MOST -->
+<!-- from: scripts/sim/sim.gd scripts/client/hud.gd scripts/sim/parts/caravan.gd scripts/sim/parts/wrath.gd scripts/client/features/caravan.gd scripts/sim/parts/years.gd scripts/client/features/years.gd Data.CARAVAN Data.YEARS Data.MARKET_RECOVERY Data.MARKET_BACK Data.ITEMS Data.BUYABLE Data.BUY_MARKUP Data.HOUSES Data.CREWS Data.HOARD_MOST -->
 # Trade
 
 Talents pay for research, charters, vehicles and gifts. You get them for what you sell, and a price falls when you sell a lot of one thing. Several kinds of goods earn more than one. Talents also come from [contracts](#contracts), [fallen raiders](raids.md#winning) and the steps of the [guide](getting-started.md#the-guide).
@@ -17,17 +17,19 @@ Raise one trade mast and press P anywhere, or E at the mast: buying and selling 
 
 ## Prices
 
-![The market: each good with its stock, its price and a bar for how much of the full price is left](img/market.jpg)
+![The market: each good with its stock, its price, a bar for how much of the full price is left and, under a fallen one, how long until it is back. Each sell button says what it would bring](img/market.jpg)
 
 Every good has a price and a depth, listed under [Items](items-and-recipes.md#items). The bar in the market shows how much of the full price is left. Above the full price it grows longer.
 
 - **Falling.** Once you have sold as many as the depth, the price is down to 37 %. After twice as many it is at 14 %. It falls with every single piece, so selling in small lots brings no more than selling all at once.
-- **Recovering.** The market forgets 63 % of what you have sold every 9 minutes, all the time. Each good has its own price: selling plates does not hurt glass.
+- **Recovering.** The market forgets 63 % of what you have sold every 9 minutes, all the time. Each good has its own price: selling plates does not hurt glass. Under the bar of a fallen price stands how long until it is back to within 1 % of the full one, if you sell no more of it.
 - **Selling all the time.** A line that sells a ninth of the depth every minute settles at 37 % of the price, and that is the most one good can earn. A line that sells more earns less. At half that rate you keep 61 % of the price and still earn 82 % of the most.
 
 For one person that most is reached at 156 refined manna a minute, 122 pots of manna, 78 manna essence or 29 living water. Beyond it, make something else.
 
 **What makes the market deeper:** a [world that has grown](multiplayer.md#a-world-grows-with-its-crew) has twice the depth. Each verse of the [Psalm of Plenty](research.md#psalms) adds 5 %, the gift of [Discernment](forbidden-fruit.md) 1 %, every [step after the last rank](manna-and-ranks.md#after-the-last-rank) 3 %.
+
+Under each button stands what you would earn with it. With fewer in the stores than the button says, it is what those would bring, and under *All* it is what goes beyond what is kept. A button with nothing to sell is greyed out.
 
 ## What is not for sale
 

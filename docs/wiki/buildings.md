@@ -196,6 +196,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 | <img src="../../assets/icons/trophy_antlers.png" width="48" alt=""> | **The antlers of Nimrod** | 2×2 | free |  | 100 |  | Its hooks show the second weapon of whoever stands near. |
 | <img src="../../assets/icons/trophy_anvil.png" width="48" alt=""> | **The anvil of Tubal-cain** | 2×2 | free |  | 100 |  |  |
 | <img src="../../assets/icons/trophy_skin.png" width="48" alt=""> | **The skin of the crooked serpent** | 9×9 | free |  | 100 |  |  |
+| <img src="../../assets/icons/trophy_manna.png" width="48" alt=""> | **The golden pot of manna** | 1×1 | free |  | 100 |  |  |
 
 <!-- /data -->
 

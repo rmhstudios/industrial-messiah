@@ -48,6 +48,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	serpent = "res://scripts/client/features/serpent.gd",
 	brood = "res://scripts/client/features/brood.gd",
 	trophies = "res://scripts/client/features/trophies.gd",
+	scrolls = "res://scripts/client/features/scrolls.gd",
 	angels = "res://scripts/client/features/angels.gd",
 	captains = "res://scripts/client/features/captains.gd",
 	law = "res://scripts/client/features/law.gd",
@@ -525,6 +526,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"carryall": Sfx.play("thopter", p, 1.0)
 		"landed": garden.shake(p, 40.0, 0.7); fx.burst("blast", p); for i in 6: fx.burst("land", p + Vector3(cos(i * 1.05) * 9.0, 0.2, sin(i * 1.05) * 9.0)); shake(0.6 * (1.0 - clampf(cam_pos().distance_to(p) / 150.0, 0.0, 1.0))); Sfx.play("land", p); tv.scuff(p, 24.0, 0.6)
 		"banner": feature("strongholds").fell(x)
+		"scroll_jar", "treasury": feature("scrolls").burst(n, p)
 		"horn": Sfx.play("horn")
 		"research": Sfx.play("research")
 		"gear": Sfx.play("build", p); fx.burst("land", p)

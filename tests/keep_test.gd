@@ -396,7 +396,7 @@ func test_keep_bot() -> void:
 
 ## Each captain's keep gives up its writings when he first falls, also in a save from before, and the scriptorium teaches those of a keep that never stood.
 func test_keep_writings() -> void:
-	var s: Sim = kept_()[0]; var w: Writings = s.parts.writings; var of := func(f: int) -> Array: return Writings.ids().filter(func(k): return Data.RECIPES[k].field == f)
+	var s: Sim = kept_()[0]; var w: Writings = s.parts.writings; var of := func(f: int) -> Array: return Writings.ids().filter(func(k): return Data.RECIPES[k].get("field") == f)
 	w.second(); ok(Writings.ids().all(func(k): return not s.techs.has(k)), "none yet")
 	for i in Keeps.IDS.size():
 		s.parts.keep.list[i].given = true; w.second(); var want: Array = of.call(4 + i); ok(want.size() == [1, 1, 1, 2][i] and want.all(func(k): return s.techs.has(k)), "%s holds %s" % [Keeps.IDS[i], want])

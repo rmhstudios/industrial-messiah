@@ -186,6 +186,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `famine` | [both goods] | `who` is `""`. The lean years begin |
 | `shaft` | | A shaft into the caverns is through. `who` struck the last blow |
 | `cavein` | | Dug rock without a pillar came down |
+| `scroll` | how many jars are open | `who` opened a sealed jar |
+| `treasury` | | `who` opened the lost treasury |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
 | `temple` | [how many stages stand] | Another stage of the temple stands. `who` is `""` |
 | `commanded` | what it asks, in words | `who` carved a commandment, or gave one new words |
@@ -379,6 +381,10 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 - **What bars a cord** is land and water, never a building. What bars a rider is a building: they draw up their legs over a low one and let go before a high one or a wall.
 - **A post that breaks** remembers its cords (`fallen`) and has them back when it is mended. One that is taken down forgets them.
 - **Drawing.** One MultiMesh, one tube for each cord, bent by the shader. It is written when something was built or tied, never by the frame.
+
+## Scrolls in jars
+
+`scripts/sim/parts/scrolls.gd`, words in `scripts/sim/riddles.gd`, numbers in `Data.SCROLLS`. From a rank on, five jars lie hidden one after the other, then the treasury. The order of the kinds of place comes from the seed, but the host picks each place only when it becomes the next one, keeps it in the save and tells it (`scrolls`, the same as in `hello`), so no client has to work out where it is. `place` never fails: a kind of which there is no spot becomes open grass. Its `keep_out` rows are round, so the ark, which ignores rows like that, weighs them itself. A new garden begins a new chain. The relic goes along with the other trophies. The writing in the treasury (`lost` in `Data.RECIPES`) has no `field` and nobody else teaches it.
 
 ## The caverns
 

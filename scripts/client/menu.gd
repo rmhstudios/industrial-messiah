@@ -54,7 +54,7 @@ static func _licences() -> PackedStringArray:
 	t.append(parts); var all := Engine.get_license_info(); for k in all: t.append("%s\n\n%s" % [k, all[k]])
 	return t
 ## Where Back leads, when that is not the first page.
-const UP := {past = "continue", clash = "continue", off = "past", gone = "past", leave = "worlds", back = "stored", address = "worlds", found = "worlds", own = "worlds", knock = "worlds", stored = "own", drop = "own"}
+const UP := {past = "continue", clash = "continue", off = "past", gone = "past", leave = "own", back = "stored", address = "worlds", found = "worlds", own = "worlds", knock = "worlds", stored = "own", drop = "own"}
 func pad_back() -> void:
 	if page == "continue" and is_instance_valid(_mine) and _mine.cancel(): return
 	if page != "home": go(UP.get(page, "home"))
@@ -89,13 +89,13 @@ func go(p: String, anim := true) -> void:
 			"off":
 				sz.y = 280.0; _ask(c, "Remove from your account?", "past", "%s stays on this computer. Its saves on your account are deleted, so your other computers can no longer get it." % _cut(own.title), [UI.signed("off", "Remove from account", func(): _work(safe.take_off.bind(own), func(_a): own.state = "here"; go("continue", false)), true)])
 			"leave":
-				sz.y = 280.0; _ask(c, "Remove from your list?", "worlds", "%s is not deleted. It belongs to %s, and you can join again with its code." % [_cut(pick.get("name", "")), _cut(pick.get("owner", {}).get("name", "somebody else"))], [UI.signed("leave", "Remove from list", func(): _did(await there.forget(pick.id), "worlds"), true)])
+				sz.y = 280.0; _ask(c, "Remove from your list?", "own", "%s is not deleted. It belongs to %s, and you can join again with its code." % [_cut(pick.get("name", "")), _cut(pick.get("owner", {}).get("name", "somebody else"))], [UI.signed("leave", "Remove from list", func(): _did(await there.forget(pick.id), "worlds"), true)])
 			"back":
 				sz.y = 280.0; _ask(c, "Restore this save?", "stored", "%s goes back to how it was on %s, for everybody who plays there." % [_cut(pick.get("name", "")), _when(_older.get("createdAt"))], [UI.signed("restore", "Restore", func(): if _did(await there.restore(pick.id, _older.id), "own"): notice("Restored"), true)])
 			"worlds": sz = Vector2(760, 664) if me.state == "in" else Vector2(632, 520); _worlds(c)
 			"address": _top(c, "By address", "worlds"); _address(c, true)
 			"found": _found(c)
-			"own": sz.y = 470.0; _own(c)
+			"own": sz.y = 470.0 if pick.get("mine") else 220.0; _own(c)
 			"stored": sz = Vector2(700, 480); _top(c, "Earlier saves", "own"); _shelf = UI.v(6); _shelf.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.add_child(UI.scroll(_shelf, Vector2(620, 360))); _fetch()
 			"drop":
 				sz.y = 280.0; _ask(c, "Delete this world?", "own", "%s and all its saves are deleted for everybody who plays there. You cannot undo this." % _cut(pick.get("name", "")), [UI.signed("import", "Save a copy first", _copy), UI.signed("delete", "Delete", _drop, true)])
@@ -204,7 +204,7 @@ func _fill_shelf() -> void:
 func _world(w: Dictionary) -> Control:
 	var r := UI.h(12); r.custom_minimum_size.y = 42; r.add_child(_col(w.name, 220)); var k := Control.new(); k.custom_minimum_size.x = 18.0; k.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(UI.Lock.make() if w.get("locked") else k)
 	r.add_child(_col("" if w.get("mine") else w.owner.name, 0, 14, UI.DIM)); r.add_child(_col("%d of %d" % [w.players, w.maxPlayers] if w.get("running") else _when(w.get("lastPlayedAt")), 104, 14, UI.GOOD if w.get("running") else UI.DIM, true))
-	if tab == 0: var b := UI.button("Manage", _open.bind(w)) if w.get("mine") else UI.button("Remove", func(): pick = w; go("leave")); b.custom_minimum_size.x = 92.0; r.add_child(_named(b, w, "change" if w.get("mine") else "forget"))
+	if tab == 0: var b := UI.button("Manage", _open.bind(w)); b.custom_minimum_size.x = 92.0; r.add_child(_named(b, w, "change"))
 	r.add_child(_named(UI.button("Join", func(): _enter({id = w.id, name = w.name}), true), w, "join")); return r
 ## Something in a column of its own: as wide in every row, whatever stands in it. w = 0: what is left.
 func _col(t: Variant, w: float, size := 15, tone := UI.BONE, right := false) -> Label:
@@ -245,19 +245,26 @@ func _create() -> void:
 	if there.busy != "": return
 	var a: Dictionary = await there.create(made.name.strip_edges() if made.name.strip_edges() != "" else "Expedition", made.visibility, made.password, made.save); if _did(a): tab = 0; _enter({id = a.world.id, name = a.world.name})
 func _open(w: Dictionary) -> void: pick = w; made = {name = w.name, password = ""}; go("own")
-## What only the owner of a world can do.
+## One world: what everybody can do who has been in it, and what only its owner can.
 func _own(c: Control) -> void:
-	_top(c, _cut(pick.name), "worlds"); var k := UI.h(10); k.add_child(UI.label(pick.get("code", ""), 20, UI.BONE, "body", 600)); k.add_child(UI.button("Copy link", func(): DisplayServer.clipboard_set(there.link(pick.code)); notice("Link copied"), true)); k.add_child(UI.button("New code", func(): if _did(await there.change(pick.id, {newCode = true}), "own"): notice("The old code and its links no longer work"))); c.add_child(_row("Code", k))
+	_top(c, _cut(pick.name), "worlds"); var name_: Label = UI.band(c).get_child(1).get_child(0); name_.custom_minimum_size.x = minf(430.0, name_.get_minimum_size().x); name_.clip_text = true; name_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # others have chosen it, and it may be all W
+	var k := UI.h(10); k.add_child(UI.label(pick.get("code", ""), 20, UI.BONE, "body", 600)); k.add_child(UI.button("Copy link", func(): DisplayServer.clipboard_set(there.link(pick.code)); notice("Link copied"), true)); c.add_child(_row("Code", k)); var l := UI.h(10); var take := [UI.signed("download", "Download", _download), UI.signed("import", "Save a copy", _copy)]
+	if not pick.get("mine"):
+		c.add_child(UI.gap()); c.add_child(l); for b in take + [UI.gap(), UI.signed("leave", "Remove", go.bind("leave"))]: l.add_child(b)
+		return
+	k.add_child(UI.button("New code", func(): if _did(await there.change(pick.id, {newCode = true}), "own"): notice("The old code and its links no longer work")))
 	c.add_child(_row("Open to", UI.tabs(["Whoever has the code", "Everybody"], int(pick.visibility == "public"), func(i): _did(await there.change(pick.id, {visibility = ["unlisted", "public"][i]}), "own"))))
 	c.add_child(_row("Name", UI.edit(made.name, "", func(t): made.name = t, 300))); var e := _secret(made.password, func(t): made.password = t); var p := UI.h(10); if pick.get("locked"): e.placeholder_text = "Unchanged"; e.custom_minimum_size.x = 150; p.add_child(UI.button("Remove password", func(): _did(await there.change(pick.id, {password = null}), "own")))
 	p.add_child(e); c.add_child(_row("Password", p)); var b := UI.button("Save", _keep, true); var s := UI.h(10); s.add_child(UI.gap()); s.add_child(b); c.add_child(s); c.add_child(UI.gap())
-	var l := UI.h(10); c.add_child(l); l.add_child(UI.signed("restore", "Earlier saves", go.bind("stored"))); l.add_child(UI.signed("import", "Save a copy", _copy)); l.add_child(UI.gap()); l.add_child(UI.signed("delete", "Delete", go.bind("drop")))
+	c.add_child(l); for q in take + [UI.signed("restore", "Earlier saves", go.bind("stored")), UI.gap(), UI.signed("delete", "Delete", go.bind("drop"))]: l.add_child(q)
 func _keep() -> void:
 	var f := {}; var n: String = made.name.strip_edges(); if n != "" and n != pick.name: f.name = n
 	if made.password != "": f.password = made.password
 	if f and _did(await there.change(pick.id, f)): made.password = ""; go("own", false); notice("Saved")
 func _copy() -> void:
 	var a: Dictionary = await there.keep_copy(pick.id); if _did(a): notice("Saved under Continue as " + _cut(a.get("name", pick.name)))
+func _download() -> void: UI.files(root, FileDialog.FILE_MODE_SAVE_FILE, Saves.key(pick.name), func(p): _download_to(p[0]))
+func _download_to(p: String) -> void: if _did(await there.download(pick.id, p)): notice("Downloaded")
 func _drop() -> void: if _did(await there.remove(pick.id), "worlds"): notice("Deleted")
 func _stored(l: Array) -> void:
 	for k in _shelf.get_children(): _shelf.remove_child(k); k.queue_free()
@@ -409,14 +416,9 @@ func _rename() -> void: if Saves.called(_title) != own.title: _work(safe.rename.
 func _renamed(a: Dictionary) -> void:
 	for q in safe.rows(): if q.name == a.name and q.state != "there": own = q
 	go("past", false)
-## Files. The window of the system for it, or one of ours where there is none.
-func _files(mode: FileDialog.FileMode, called: String, f: Callable) -> void:
-	var d := FileDialog.new(); d.file_mode = mode; d.access = FileDialog.ACCESS_FILESYSTEM; d.use_native_dialog = true; d.filters = ["*.sav ; Industrial Messiah"]; d.current_dir = OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS); d.current_file = called
-	d.file_selected.connect(func(p): f.call(PackedStringArray([p]))); d.files_selected.connect(f); for q in [d.file_selected, d.files_selected, d.canceled]: q.connect(func(_p = null): d.queue_free())
-	root.add_child(d); d.popup_centered_ratio(0.7)
-func _export() -> void: _files(FileDialog.FILE_MODE_SAVE_FILE, Saves.key(own.title) + ".sav", func(p): _export_to(p[0]))
-func _export_to(p: String) -> void: _work(safe.export.bind(own, p if p.get_extension() == "sav" else p + ".sav"), func(_a): notice("Exported"))
-func _import() -> void: _files(FileDialog.FILE_MODE_OPEN_FILES, "", _take_in)
+func _export() -> void: UI.files(root, FileDialog.FILE_MODE_SAVE_FILE, Saves.key(own.title), func(p): _export_to(p[0]))
+func _export_to(p: String) -> void: _work(safe.export.bind(own, p), func(_a): notice("Exported"))
+func _import() -> void: UI.files(root, FileDialog.FILE_MODE_OPEN_FILES, "", _take_in)
 ## Also when they are dropped on the window.
 func _take_in(paths: PackedStringArray) -> void:
 	if page not in ["home", "continue"] or _landing: return

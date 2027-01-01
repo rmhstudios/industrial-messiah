@@ -80,6 +80,14 @@ func test_held_ride() -> void:
 	Net.sim = null; s.emit = func(_m, _d, _p = 0): pass
 	n3.free(); v.free(); p.free()
 
+## What the site has not got yet is known whenever the game is killed: the note is never there by halves, not even for a moment.
+func test_owed() -> void:
+	var o: Node = Online; var had := FileAccess.get_file_as_string(Online.DEBTS) if FileAccess.file_exists(Online.DEBTS) else ""; o._owe("w1", 3); ok(int(o._debts().w1.epoch) == 3, "noted")
+	var was := FileAccess.get_file_as_string(Online.DEBTS); var old := FileAccess.open(Online.DEBTS, FileAccess.READ) if OS.get_name() != "Windows" else null
+	o._owe("w2", 4); if old: ok(old.get_buffer(old.get_length()).get_string_from_utf8() == was, "the old note stays whole until the new one is"); old.close()
+	ok(o._debts().has("w1") and o._debts().has("w2") and not FileAccess.file_exists(Online.DEBTS + ".tmp"), "both, and nothing left beside it"); o._owe("w1", 0); o._owe("w2", 0); ok(not o._debts().has("w1") and not o._debts().has("w2"), "paid")
+	if had == "": DirAccess.remove_absolute(Online.DEBTS)
+
 ## Worlds that live on the site: codes, tickets, the crossing's packets, addresses. How it all plays together: tests/online.sh.
 func test_online_words() -> void:
 	for q in ["ABCD-EFGH", "abcd efgh", " abcdefgh ", "abcd - efgh", "https://rmhstudios.com/join/ABCD-EFGH", "https://rmhstudios.com/im/join/ABCD-EFGH", "https://rmhstudios.com/en/im/join/abcd-efgh?from=x", "Come in: https://rmhstudios.com/im/join/ABCD-EFGH!", "the code is ABCD-EFGH, hurry"]: ok(Online.code_in(q) == "ABCD-EFGH", "a code in '%s': %s" % [q, Online.code_in(q)])

@@ -24,7 +24,7 @@ static func frame(_con: Node, dt: float) -> void:
 	if con.get_tree().paused and not Net.dedicated: Engine.time_scale = 1.0   # the world stands and does not set it. Its windows go by the clock on the wall
 	_serve(); _sync(); if first != "" and _stands(): var l := first; first = ""; con.run(l)
 	_keep_in -= dt / maxf(Engine.time_scale, 0.01); if _keep_in > 0.0: return
-	_keep_in = 1.0; keep(); for v: Cvars.Var in c.vars.values(): if v.flags & Cvars.CHEAT and not v.flags & Cvars.SERVER and v.value != v.def: did(v.name)
+	_keep_in = 1.0; _landed(); keep(); for v: Cvars.Var in c.vars.values(): if v.flags & Cvars.CHEAT and not v.flags & Cvars.SERVER and v.value != v.def: did(v.name)
 static var _ear_in := 0.0
 static func _stands() -> bool:
 	if Net.dedicated: return Net.sim != null
@@ -310,10 +310,21 @@ static func _sessions() -> void:
 	c.add_cmd("load", _load, "Go on with an expedition.", 0, func(a): return Saves.list().map(func(s): return s.title) if a.size() == 1 else []); c.add_cmd("saves_list", func(_a, _r): _saves(), "List your expeditions.")
 	c.add_cmd("disconnect", func(_a, _r): _disconnect(), "Disconnect game from server."); c.add_cmd("killserver", func(_a, _r): _kill(), "Shutdown the server."); c.add_cmd("connect", _connect, "Connect to specified server.", 0, func(a): return [Settings.profile.last_ip] if a.size() == 1 and Settings.profile.last_ip != "" else [])
 	c.add_cmd("retry", func(_a, _r): _retry(), "Retry connection to last server."); c.add_cmd("ping", func(_a, _r): _ping(), "Display ping to server."); for n in ["quit", "exit"]: c.add_cmd(n, func(_a, _r): _quit(), "Exit the engine.")
+	c.add_cmd("benchmark", func(_a, _r): _bench(), "Measure how fast the game runs here: the same lap over the same base for everybody.")
 	c.add_cmd("version", func(_a, _r): say("Industrial Messiah %s   %s" % [Data.VERSION, Net.build()]), "Print version info string.")
 	c.add_cmd("pause", func(_a, _r): var w := world(); _pause("pause", not (w and w.hud.frozen)), "Toggle the server pause state. Only alone."); c.add_cmd("setpause", func(_a, _r): _pause("setpause", true), "Set the pause state of the server."); c.add_cmd("unpause", func(_a, _r): _pause("unpause", false), "Unpause the game.")
 	c.add_var("password", "", "Current server access password.", Cvars.PROTECTED, {read = func(): return Net.key, write = func(x): Net.key = x})
 	c.add_var("name", "", "Current user name. Counts from the next session on.", 0, {read = func(): return Settings.profile.name, write = func(x): Settings.profile.name = x.strip_edges().left(32); Settings.save()})
+## The lap runs in a game of its own beside this one, with your settings and window, so that nothing here changes. What it found comes back in a file. Nothing is sent.
+const LAP := "user://benchmark.txt"; static var _lap := 0
+static func _bench() -> void:
+	if world() or Net.dedicated or _main() == null or _main().menu == null: say("Only from the menu: a garden beside it would slow it down", "warn"); return
+	if _lap: say("It is running", "warn"); return
+	DirAccess.remove_absolute(LAP); _lap = maxi(0, OS.create_instance(["--", "--shot", "bench", "--report", LAP])); say("A second window flies over a base. Leave it in front until it closes" if _lap else "The system did not start it", "" if _lap else "bad")
+static func _landed() -> void:
+	if _lap == 0 or OS.is_process_running(_lap): return
+	_lap = 0; var t := FileAccess.get_file_as_string(LAP); if t == "": say("It was closed before the end", "warn"); return
+	DisplayServer.clipboard_set(t); say(t); say("It is in your clipboard")
 static func _main() -> Node: var s := con.get_tree().current_scene if con and con.is_inside_tree() else null; return s if s and "menu" in s else null
 ## Out of the world as the pause menu does it. False: it could not be saved, and nobody has said twice that this does not matter.
 static var _sure := false

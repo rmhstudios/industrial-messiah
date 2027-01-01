@@ -85,6 +85,7 @@ const TOP := {
 	hoist = 1.4,
 	hub = 7.0,
 	jacob = 0.66,
+	jetty = 0.5,
 	lampstand = 2.0,
 	law = 2.3,
 	mast = 7.0,
@@ -210,7 +211,16 @@ const FEAST := {cost = {bread = 2, wine = 1, honey = 1}, time = 600.0, more = 15
 ## back: seconds until one fish has come back, twice that where the land does not live. near: metres from where you look to the middle of a shoal, net: how far one throws a net, wide: how far around the
 ## place it falls it takes fish, haul: how many at most, line: how far one casts a line, away: how far from the cork one may walk, slack: metres the host allows on top. bite: seconds until one bites where all
 ## are there, pull: how long it holds on. run: m/s from which feet frighten them, hear: from how far. coin: the chance of a coin in the mouth of one taken with a line, worth: talents.
-const FISH := {full = 8, least = 0.4, back = 60.0, near = 4.5, net = 7.0, wide = 2.6, haul = 5, line = 17.0, away = 22.0, slack = 12.0, bite = Vector2(3.0, 8.0), pull = 1.1, run = 4.5, hear = 7.0, coin = 0.04, worth = 60.0}
+const FISH := {full = 8, least = 0.4, back = 60.0, near = 4.5, net = 7.0, wide = 2.6, haul = 5, line = 17.0, away = 22.0, slack = 12.0, bite = Vector2(3.0, 8.0), pull = 1.1, run = 4.5, hear = 7.0, coin = 0.04, worth = 60.0,
+	deep = {full = 3, back = 240.0, bite = Vector2(6.0, 14.0)},   ## the same for the shoals that only a boat reaches. They take no net
+	## The one great fish of a garden. It has to be tired out. tire: how much of its strength a second of pulling takes, help: so much more for each friend in the boat, calm: what comes back while nobody pulls.
+	## Of what a line bears a second of pulling takes pull, or tear while the fish runs, and slack gives it back. rests, runs: for how many seconds. drag: how hard it draws the boat, beside the oars.
+	## leap: seconds between two times that it leaps, heard: metres from which one sees it.
+	great = {full = 1, least = 1.0, back = 5400.0, bite = Vector2(8.0, 16.0), tire = 0.085, help = 0.5, calm = 0.02, pull = 0.14, tear = 0.75, slack = 0.5, rests = Vector2(2.4, 4.2), runs = Vector2(1.6, 3.0), drag = 0.45, leap = Vector2(40.0, 80.0), heard = 260.0}}
+## The fishing boat. top: m/s, draft: metres of water it needs, half: from its middle to its side and to its bow. home: seconds until one that nobody is near goes back to its jetty, near: metres that
+## count as near. off: metres from the edge of a jetty where it lies at most, room: metres between two that lie there. full: how many fish the crew has to land for a deed.
+const BOAT := {name = "Fishing boat", say = "Two friends come along. Left alone, it goes back to its jetty", cost = {plate = 20, wire = 30}, price = 1200.0, most = 6, hp = 160.0, top = 6.5, draft = 0.45, half = Vector2(0.8, 2.7),
+	home = 120.0, near = 60.0, off = 8.0, room = 6.0, full = 153}
 ## A net from bank to bank. far: metres of water it crosses at most, least: at the least, full: how wide the water has to be for it to fill its fastest, apart: metres between two nets that do not take each other's
 ## fish, before: how far from the water it may stand.
 const SEINE := {far = 40.0, least = 4.0, full = 14.0, apart = 30.0, before = 3.0}
@@ -242,6 +252,7 @@ const NOT_ALONE := [
 	"hive",
 	"hoist",
 	"jacob",
+	"jetty",
 	"law",
 	"nest",
 	"pad",
@@ -347,7 +358,7 @@ static func herd_nums() -> PackedFloat32Array:
 ## Seconds: how long to hold, how long a curse lasts. `most`: how often a gift can be had. Gifts add up, a curse multiplies what it names in `MODS`.
 ## `never`: pairs that would only undo each other. `hulls`: half the width and length of what may be parked where it would grow.
 const FRUIT := {away = 16.0, far = 90.0, room = 7.0, reach = 9.0, hold = 1.5, curse = 1200.0, most = 2,
-	hulls = {harvester = Vector2(3.5, 6.5), wreck = Vector2(3.5, 6.5), thopter = Vector2(6, 6), dove = Vector2(2.5, 3.5), eagle = Vector2(3.5, 5.5), airlifter = AIRLIFTER.half},
+	hulls = {harvester = Vector2(3.5, 6.5), wreck = Vector2(3.5, 6.5), thopter = Vector2(6, 6), dove = Vector2(2.5, 3.5), eagle = Vector2(3.5, 5.5), airlifter = AIRLIFTER.half, boat = Vector2(1.0, 3.0)},
 	gifts = {
 		fruitfulness = {name = "Fruitfulness", say = "Machines %d %% faster", key = "machines", gain = 0.03},
 		abundance = {name = "Abundance", say = "Harvesters and spires dig %d %% faster", key = "digging", gain = 0.02},
@@ -434,7 +445,7 @@ const DECK_MAY := ["panel", "window", "door", "roof", "bed", "rack", "crate", "l
 ## Metres up there: reach, arm: to what one builds or takes down, as their own machine and as the host sees it, touch, hand: the same to a bed, a chest, shelves or the mast.
 ## Metres the host allows: slack, climb: more than near and flank on a slow line, stairs, lag: from where they get onto the deck, on a good line and a slow one, leap: from its side where they get off.
 ## late: seconds after they got off in which a place on the deck does not count as getting on.
-const VILLAGE := {seats = {harvester = 3, thopter = 2, eagle = 1, airlifter = 3, worm = 4, leviathan = 6}, near = 5.0, high = 3.0, flank = 14.0, slow = 12.0, held_back = 9.0, whip = 0.8, whip_t = 2.0, off = 14.0, up = 7.0, rest = 3.0, below = 8.0, pieces = 60, loss = 0.5, unload = 20, mend = 10.0,
+const VILLAGE := {seats = {harvester = 3, boat = 2, thopter = 2, eagle = 1, airlifter = 3, worm = 4, leviathan = 6}, near = 5.0, high = 3.0, flank = 14.0, slow = 12.0, held_back = 9.0, whip = 0.8, whip_t = 2.0, off = 14.0, up = 7.0, rest = 3.0, below = 8.0, pieces = 60, loss = 0.5, unload = 20, mend = 10.0,
 	reach = 14.0, arm = 22.0, touch = 8.0, hand = 10.0, slack = 15.0, climb = 60.0, stairs = 12.0, lag = 25.0, leap = 40.0, late = 0.5}
 
 ## What a world counts for. Every one begins as the first, and becomes the second for good once somebody else has played in it for `FLOOD.played`, see
@@ -492,6 +503,8 @@ const ITEMS := {
 	sapphire = {name = "Sapphire", value = 30.0, depth = 80.0, color = Color("2f5fe0"), stack = 100, hard = 0.2},   # hard: how much of the usual ore a miner or a hand gets out of a vein of it
 	onyx = {name = "Onyx", value = 42.0, depth = 60.0, color = Color("3a3350"), stack = 100, hard = 0.2},
 	fish = {name = "Fish", value = 5.0, depth = 200.0, color = Color("8fb4d8"), stack = 100},
+	deepfish = {name = "Fish of the deep", value = 45.0, depth = 60.0, color = Color("d8a53a"), stack = 100},
+	greatfish = {name = "The great fish", value = 8000.0, depth = 4.0, color = Color("3f6f8f"), stack = 1},
 }
 
 ## time in seconds for one craft at speed 1.
@@ -570,6 +583,7 @@ const BUILDINGS := {
 	airfield = {name = "Landing flower", cat = "Base", size = 6, hp = 900, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 120, steel = 40, motor = 4}, tech = "thopter", also = ["behemoth", "leviathan"], prompt = "Open the landing flower", desc = "Buy wheels of eyes and giants here. Wheels land on the deck and the cherub stands beside it."},
 	law = {name = "Tables of stone", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, max = 1, safe = true, place = "solid", cost = {plate = 40, glass = 20}, tech = "law", prompt = "Read the commandments", desc = "Carve up to ten rules that your machines keep. Raiders leave them alone."},
 	nest = {name = "Nest", cat = "Base", size = 5, hp = 700, power = 0, kind = "station", use = 5.0, safe = true, place = "solid", cost = {plate = 80, steel = 20}, tech = "dove", also = ["eagle"], prompt = "Open the nest", desc = "Buy silver doves and great eagles here. A dove left alone flies back to it."},
+	jetty = {name = "Jetty", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, safe = true, place = "mooring", cost = {plate = 40, wire = 10}, tech = "boat", prompt = "Open the jetty", desc = "Buy fishing boats here. Its front faces the water. A boat left alone goes back to it."},
 	belt1 = {name = "Stream", cat = "Logistics", size = 1, hp = 40, power = 0, kind = "belt", speed = 0.2, cost = {plate = 1}, desc = "120 items a minute.", panel = "Where streams meet, one side can go first."},
 	belt2 = {name = "Fast stream", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "belt", speed = 0.5, cost = {plate = 1, gear = 1}, tech = "fast_belts", desc = "300 items a minute.", panel = "Where streams meet, one side can go first."},
 	belt3 = {name = "Rushing stream", cat = "Logistics", size = 1, hp = 90, power = 0, kind = "belt", speed = 1.0, cost = {steel = 1, motor = 1}, tech = "express_belts", desc = "600 items a minute.", panel = "Where streams meet, one side can go first."},
@@ -700,6 +714,7 @@ const TECHS := {
 	fields = {name = "Wheat and bread", level = 3, cost = 6000, items = {plate = 80, water = 100}, desc = "Grows on living land only."},
 	vines = {name = "Vines and bees", level = 4, cost = 18000, items = {plate = 150, bread = 80}, desc = ""},
 	seines = {name = "River nets", level = 4, cost = 12000, items = {wire = 150, plate = 120}, desc = "Nets from bank to bank that fill by themselves."},
+	boat = {name = "Fishing boats", level = 5, cost = 20000, items = {steel = 80, wire = 200}, desc = "Fish of the deep bite only far from the banks. Build a jetty to buy a boat."},
 	flocks = {name = "Flocks", level = 5, cost = 36000, items = {bread = 150, honey = 80, steel = 60}, desc = ""},
 	motors = {name = "Motors", level = 5, cost = 30000, items = {steel = 150, wire = 400}, desc = ""},
 	fuel = {name = "Manna fuel", level = 5, cost = 34000, items = {residue = 600, water = 300}, desc = "Lights the burning bush."},
@@ -840,7 +855,7 @@ const CLAWS := {reach = 7.0, soft = 3.0, harm = 5.0, seat = 1, grip = 0.22, hang
 ## Air that rises. wind: where it blows to, as the leaves have it. slope: how much of the wind a hillside turns upwards, most: m/s of that, over: metres above the ground where it ends.
 ## fires: m/s over what burns while it works, wide: metres round it, high: metres up. rest: how many times as fast breath comes back in it.
 const UPDRAFT := {wind = Vector2(0.86, 0.34), slope = 14.0, most = 6.0, over = 70.0, fires = {smelter = 2.5, refinery = 3.0, generator = 4.5, reactor = 7.0}, wide = 24.0, high = 120.0, rest = 2.0}
-const SOLD_AT := {harvester = "garage", thopter = "airfield", dove = "nest", eagle = "nest", behemoth = "airfield", leviathan = "airfield"}   ## which station sells it
+const SOLD_AT := {harvester = "garage", boat = "jetty", thopter = "airfield", dove = "nest", eagle = "nest", behemoth = "airfield", leviathan = "airfield"}   ## which station sells it
 const HOMES := {thopter = "airfield", eagle = "nest"}   ## flyers that can be sent home, and the station that is home to them, see the part `recall`. Another one is one more entry
 const HOMING := {here = 45.0, room = 9.0}   ## metres from the cottage at which one is home where no station stands, and between two that stand
 ## Pins on the map: how many the crew has and each player for themselves, letters in a name, and the signs to choose from, by their names in `UI.SIGNS`.
@@ -869,7 +884,7 @@ const GIANTS := {
 ## The one airlifter of a crew. wait: seconds until it hooks on, near: the same with a liftwing dock that has power. fly: metres a second.
 const AIRLIFTER := {wait = 20.0, near = 10.0, fly = 34.0, hook = 2.6, perch = 18.0, high = 28.5, reach = 16.0, half = Vector2(17, 20), yard = 150.0}   ## seconds to hook on, how high it stands on its arms and over a hull, how far off it may be to hook
 const FLIES := ["thopter", "airlifter", "dove", "eagle"]   ## vehicles whose height the pilot decides
-const DRIVEN := ["harvester", "thopter", "airlifter", "dove", "eagle"]   ## all that has a driver's seat, serpents and chariots aside
+const DRIVEN := ["harvester", "thopter", "airlifter", "dove", "eagle", "boat"]   ## all that has a driver's seat, serpents and chariots aside
 const FLEET_NOISE := 5.0   ## all vehicles together call worms no faster than one digging harvester, or a fleet would only feed them
 ## Seconds without feed until a pen warns and until its worm is out. empty: nobody has moved in yet.
 const PEN := {warn = 180.0, out = 420.0, empty = 1e5}
@@ -1156,6 +1171,9 @@ const ACHIEVEMENTS := {
 	ng_plus = {name = "Not My First Planet", desc = "Begin a second garden."},
 	fishing = {name = "I Go a Fishing", desc = "Take a fish out of the river."},
 	stater = {name = "The Tribute Money", desc = "Open the mouth of the right fish.", secret = true},
+	draught = {name = "And Yet the Net Was Not Broken", desc = "Land 153 fish by hand between you.", secret = true},
+	fishers = {name = "Fishers of Men", desc = "Take a friend out in a fishing boat."},
+	great_fish = {name = "Drawn Out with an Hook", desc = "Land the great fish."},
 	feast = {name = "My Cup Runneth Over", desc = "Keep a feast with a friend."},
 	eight = {name = "Full Crew", desc = "Play with 8 people at once."},
 	clock_30 = {name = "Shift Lead", desc = "Work the same garden for 30 hours."},
@@ -1241,6 +1259,7 @@ static func ware(k: String) -> Dictionary:
 	match k:
 		"harvester": return {name = "Manna harvester", cost = HARVESTER_COST, price = HARVESTER_PRICE}
 		"thopter": return {name = "Wheel of eyes", cost = THOPTER.cost, price = THOPTER.price}
+		"boat": return BOAT
 	return BIRDS[k] if BIRDS.has(k) else GIANTS[k]
 static func step(id: String) -> int:
 	for i in OBJECTIVES.size(): if OBJECTIVES[i].id == id: return i

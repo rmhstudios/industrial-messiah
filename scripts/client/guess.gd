@@ -53,7 +53,7 @@ func act(a: String, d := []) -> void:
 			w.my_stat()[3] = p; mine = q
 		"tend":   # the harvest. What it eats out of your pack the host knows better
 			var n := mini(b.data.get("ripe", 0), w.pack_max() - w.pack_load()) if b else 0; if n > 0: n += Farm.more(n, w.pack_max() - w.pack_load() - n, w.gift("glean")); var p: Dictionary = w.my_stat()[3].duplicate(); var k: String = Data.recipes_for(b.type)[0]; p[k] = p.get(k, 0) + n; w.my_stat()[3] = p; mine = q
-		"fish": if d[1] > 0: var p: Dictionary = w.my_stat()[3].duplicate(); p.fish = p.get("fish", 0) + d[1]; w.my_stat()[3] = p; mine = q
+		"fish": if d[1] > 0: var p: Dictionary = w.my_stat()[3].duplicate(); var k := Fish.kind(d[0]); p[k] = p.get(k, 0) + d[1]; w.my_stat()[3] = p; mine = q
 		"feast": if w.cant_afford(Data.FEAST.cost) == "": _pay(q, Farm.meal(w.st.storage))
 		"wonder_offer": _pay(q, Wonders.price(d[0], float(Data.CREWS[w.crew].cost)))
 		"ark_give": _spend(q, {d[0]: d[1]})

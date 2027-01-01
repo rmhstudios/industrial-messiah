@@ -123,7 +123,7 @@ A [calling](callings.md) lets each of you be good at something else.
 | Chat | **Enter** | View + A |
 
 - Voices are at full loudness up to 9 m and fade until 42 m. Beyond that you hear them faintly on the wind. Two in the same serpent hear each other at full loudness. If only one of you is inside one, or somebody sits at a wheel, the voice is half as loud and fades within 17 m.
-- A chat line has up to 160 letters.
+- A chat line has up to 160 letters. You can send ten at once, then one each second.
 - Up to 4 people are heard at once. A player who speaks shines.
 - With the **tongue of angels** the others hear your voice singing in a made-up language. Your words never leave your computer.
 - *Settings*, *Sound* has push to talk, open microphone and off, the choice of microphone and a way to hear yourself. Use headphones with an open microphone.

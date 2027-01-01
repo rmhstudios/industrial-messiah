@@ -248,6 +248,12 @@ At 256 kbit/s all 8 are in a full world as soon as on a wide line, nobody stands
 
 **Saves** belong to the host. See `docs/ARCHITECTURE.md`, "Saves".
 
+## How much a guest may ask
+
+`Allowance` counts for each guest what reaches `Net._req`: 60 requests a second and 600 at once, which is more than what a line held back for ten seconds. Words to everybody have 1 a second and 10 at once of their own, and no request is larger than 64 KiB. What is too much is not done, but `P.seq` goes up all the same, or the guesses of that guest would never settle. Whoever is 3000 requests over without a rest is sent away and reads why. Voices have a budget of their own, see `Talk.may`.
+
+Something new that a client sends by itself and often belongs into `send_state` or has to stay far below this.
+
 ## host_timescale
 
 The host runs more or fewer ticks a second, and everybody's `Engine.time_scale` follows the variable. The line, saving, the beacon and the waits at the door go by the clock on the wall: a password must not be guessed ten times quicker. A host that cannot keep up falls behind, so guests take the pace from the stamps that arrive (`World._keep_pace`). At 10 a guest gets up to 60 snapshots a second, more than a narrow line carries.

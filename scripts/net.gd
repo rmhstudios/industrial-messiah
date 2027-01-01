@@ -130,7 +130,7 @@ func _cut(p: ENetMultiplayerPeer, id: int) -> void: var q := p.get_peer(id); if 
 ## All that is kept about a line. What is new here has to be in here, in `stop`, and decided upon in `pass_on`.
 ## For the log of a server. No address in it: whoever has the log does not need to know where somebody lives.
 func _gone(id: int, how: String) -> void: if dedicated and ready_peers.has(id) and sim.players.has(id): Note.info("SERVER", "%s %s, %d here" % [sim.players[id].name, how, sim.players.size() - 1])
-func _lose(id: int) -> void: for d: Dictionary in [ready_peers, _me, _door, _flow, _deaf, _since, _stands, _load, _mute, ears]: d.erase(id)
+func _lose(id: int) -> void: for d: Dictionary in [ready_peers, _me, _door, _flow, _deaf, _since, _stands, _load, _asked, _mute, ears]: d.erase(id)
 
 ## o: {crew, planet, seed, rules} or {save = name}; open = accept other players. For a world that lives on the site: keeper, file = what its copy here is
 ## called, name, party, peer = the port that is open already, and sim if it has been played before.
@@ -286,7 +286,7 @@ func stop(keep := true) -> void:
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release(); Terrain.drop_levelled()
 	_close_port()
-	_claim = {}; _let_go(sim); _late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _afresh(); _save_t = 0.0; ears.clear(); _flow.clear(); ready_peers.clear(); _door.clear(); _deaf.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _mute.clear(); _box = PackedByteArray(); _boxed = []; _after = []; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
+	_claim = {}; _let_go(sim); _late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _afresh(); _save_t = 0.0; ears.clear(); _flow.clear(); _asked.clear(); ready_peers.clear(); _door.clear(); _deaf.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _mute.clear(); _box = PackedByteArray(); _boxed = []; _after = []; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
@@ -438,8 +438,16 @@ func send(act: String, args := []) -> int:
 	elif _linked(): _wire.lock(); _req.rpc_id(1, act, args); _wire.unlock()
 	return sent
 @rpc("any_peer", "reliable") func _req(act: String, args: Array) -> void:
-	if sim == null: return
-	var id := multiplayer.get_remote_sender_id(); if _deaf.has(id): _over(id, act, args); return
+	if sim: _asks(multiplayer.get_remote_sender_id(), act, args)
+var _asked := {}   ## see Allowance
+func _asks(id: int, act: String, args: Array) -> void:
+	var may := Allowance.ask(_asked, id, act, args, ms() * 0.001)
+	if may == Allowance.OUT: _eject(id, "Your game asked for too much at once"); return
+	if _deaf.has(id): _over(id, act, args); return
+	if may != Allowance.YES:   # not done, but counted: else the guesses of that guest would never settle
+		var p: Sim.P = sim.players.get(id); if p: p.seq += 1
+		if may == Allowance.QUIET: sim.toast("Wait a moment before you write again", "bad", id)
+		return
 	sim.request(id, act, args); _soon = _soon or act != "flow"
 ## s: [pos, yaw, pitch, anim, flags, vehicle pos, vehicle y, vehicle yaw, dig, time, id of the vehicle or worm being steered, where the eyes go,
 ## the Behemoth on whose deck they walk or 0, and if they like the weapon in hand (`Arms.byte`) and what only it is doing]. Up there place, yaw and eyes count from its hull: two machines never have it in quite the same place.

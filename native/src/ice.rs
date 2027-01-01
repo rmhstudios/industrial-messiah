@@ -49,7 +49,7 @@ impl Ice {
     }
     /// Is a corner of the cell of the ground round there in a still body?
     pub fn by(&self, x: f32, z: f32) -> bool {
-        if self.still.is_empty() || crate::caverns::below(x) { return false; }
+        if self.still.is_empty() || crate::caverns::below(x) || crate::clouds::above(x) { return false; }
         let fx = ((x + HALF) / STEP).clamp(0.0, N as f32 - 1.001); let fz = ((z + HALF) / STEP).clamp(0.0, N as f32 - 1.001); let k = fz as usize * N + fx as usize;
         self.still[k] || self.still[k + 1] || self.still[k + N] || self.still[k + N + 1]
     }

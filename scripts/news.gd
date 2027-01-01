@@ -1,9 +1,9 @@
 class_name News
 ## What each version brought, in the words of the player: what they see, not what was done to the code. The menu shows it once after an
 ## update and under "What's new". The newest comes first.
-## What players should hear of goes into the row "next", each on a line of its own and in its place by the alphabet: at the end every new one would be in the
-## way of the others. That row always stays on top, and a release does not touch it: when a game is built, tools/ci/news.py sorts what is in it into the versions
-## it came out with. What is in none yet is called "latest" in the pre-release.
+## What is new gets a file of its own in scripts/news/: its name on the first line, below it the text, if it needs one. A release touches none of them:
+## when a game is built, tools/ci/news.py puts them in here, sorted into the versions they came out with. What is in none yet is called "latest" in the pre-release.
+## The row "next" is from before there were files, and is sorted the same way. Nothing more goes into it. Once a release has all of it, it gets that number.
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
@@ -203,7 +203,9 @@ const ALL := [
 	]],
 ]
 
-## The rows as the menu shows them. In a game that is not built but run from the repository, "next" goes under the present number once that is out.
-static func rows(all: Array = ALL, version: String = Data.VERSION) -> Array:
-	var named := all.any(func(q): return q[0] == version)
-	return all.filter(func(q): return not q[1].is_empty()).map(func(q): return [version, q[1]] if q[0] == "next" and not named else q)
+## The rows as the menu shows them. A game that is not built but run from the repository reads scripts/news/ itself. Under "next", or the present number once that is out.
+static func rows(all: Array = ALL, version: String = Data.VERSION, dir := "res://scripts/news") -> Array:
+	var new := []; for f in DirAccess.get_files_at(dir) if DirAccess.dir_exists_absolute(dir) else PackedStringArray():
+		if f.ends_with(".txt"): var t := FileAccess.get_file_as_string(dir + "/" + f).strip_edges().split("\n"); new.append([t[0], " ".join(t.slice(1)).strip_edges()])
+	for q in all: if q[0] == "next": new.append_array(q[1])
+	var out := all.filter(func(q): return q[0] != "next"); return out if new.is_empty() else [["next" if out.any(func(q): return q[0] == version) else version, new]] + out

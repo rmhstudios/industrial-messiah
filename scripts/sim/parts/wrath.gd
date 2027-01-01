@@ -6,6 +6,7 @@ class_name Wrath extends Part
 
 const W := Data.WRATH; const B := Data.BONDS
 const OLD := 0.3                      ## what a point of wrath in a world from before takes from the relationship
+const CALLED := {sworn = "a sworn enemy", friend = "a friend", ally = "an ally"}   ## a level in a sentence, where its id will not do
 ## What moved a relationship, in words for players.
 const WHY := {works = "a works broken", dig = "a load dug by hand", giant = "a giant on its land", load = "loads of the autopilot", charter = "a charter on its land", wreck = "a lost harvester taken", stronghold = "a stronghold broken", failed = "a contract failed",
 	filled = "a contract filled", gift = "a gift", rival = "a favour to its rival", heal = "left in peace", captain = "its captain fell", told = "somebody said so"}
@@ -42,12 +43,20 @@ func hostile(house: int) -> bool: return truce[house] <= 0.0 and s.rep[house] < 
 func move(house: int, to: float, why: String, loud := true) -> void:
 	var was: float = s.rep[house]; to = clampf(to, B.levels.neutral if truce[house] > 0.0 else -100.0, B.levels.friend - 1.0 if friendly(rival(house)) else 100.0); if to == was: return
 	s.rep[house] = to; last[house] = [why, roundi(to - was)]; var k := bond(to)
-	if loud and k != bond(was): s.toast("%s is now %s: %s" % [Data.HOUSES[house].name, {sworn = "a sworn enemy", friend = "a friend", ally = "an ally"}.get(k, k), WHY[why]], "good" if to > was else "bad")
+	if loud and k != bond(was): s.toast("%s is now %s: %s" % [Data.HOUSES[house].name, CALLED.get(k, k), WHY[why]], "good" if to > was else "bad")
 ## Something done to a house, or for it. What is good for one is first of all bad for its rival.
 func deed(house: int, what: String) -> void:
 	var n: float = B[what]; if n < 0.0: quiet[house] = 0.0
 	else: move(rival(house), s.rep[rival(house)] + B.rival, "rival"); anger(rival(house), W.filled)
 	move(house, s.rep[house] + n, what)
+## Works or a stronghold of theirs are broken. Done to a friend or an ally it is betrayal: it costs more, and stirs them up all the same.
+func broke(house: int, what: String, at: Vector2) -> void:
+	var was: float = s.rep[house]; var times: float = B.betray.get(bond(was), 1.0); var betrayal := times > 1.0; quiet[house] = 0.0
+	move(house, was + B[what] * times, what, not betrayal); if betrayal: _betrayal(house, was)
+	anger(house, W[what], {what = what, at = at}, betrayal)
+## The one word about it, in place of that of a new level.
+func _betrayal(house: int, was: float) -> void:
+	var k := bond(s.rep[house]); s.toast("%s calls it betrayal (%d)" % [Data.HOUSES[house].name, roundi(s.rep[house] - was)] + ("" if k == bond(was) else " and is now " + CALLED.get(k, k)), "bad")
 ## What a gift costs whoever has that rank and size of crew. `step`: how many of the last ones that house still remembers.
 static func price_at(rank: int, mul: float, step: int) -> float: return snappedf(200.0 * pow(2.1, minf(rank, 12)) * mul, 10.0) * pow(B.dearer, step)
 func step_of(house: int) -> int: return ceili(dear[house] / B.cool)
@@ -59,11 +68,14 @@ func gift(p: Sim.P, house: int) -> void:
 func filled(house: int) -> void: deed(house, "filled")
 func failed(house: int) -> void: deed(house, "failed"); anger(house, W.failed)
 ## `Raids` and the keeps tell when they break one. As long as you hold it their raids are smaller.
-func stronghold(house: int, at: Vector2) -> void: held[house] += 1; deed(house, "stronghold"); anger(house, W.stronghold, {what = "stronghold", at = at})
+func stronghold(house: int, at: Vector2) -> void: held[house] += 1; broke(house, "stronghold", at)
 func regained(house: int) -> void: held[house] = maxi(0, held[house] - 1)
 ## The captain in the keep of that house has fallen. Whoever calls him back and fells him again while they keep the peace changes nothing about it.
+## A friend or an ally takes it for betrayal, and there is no peace.
 func captain(house: int) -> void:
 	if truce[house] > 0.0: return
+	var was: float = s.rep[house]
+	if B.fallen.has(bond(was)): quiet[house] = 0.0; move(house, B.fallen[bond(was)], "captain", false); _betrayal(house, was); anger(house, W.stronghold, {}, true); return
 	truce[house] = B.truce; full_of[house] = 0.0; grown[house] = 0.0; _ask[house] = {}; move(house, 0.0, "captain", false); s.toast("%s keepeth peace for %d hours: captain fell" % [Data.HOUSES[house].name, roundi(B.truce / 3600.0)], "good")
 ## What a contract with that house pays, of the usual.
 func pays(house: int) -> float: return B.pays.get(bond(s.rep[house]), 1.0)
@@ -94,9 +106,9 @@ func house_at(q: Vector2) -> int:
 func full() -> float: return W.raid * (1.0 + W.more * (maxi(1, s.players.size()) - 1))
 ## And for that house: a sworn enemy does not wait for all of it.
 func need(house: int) -> float: return full() * (B.sworn if bond(s.rep[house]) == "sworn" else 1.0)
-## A friend is not stirred up by anything, nor is a house that keeps the peace. Before rank 3 nobody raids, so it stops just short of that. Parties go on.
-func anger(house: int, n: float, ask := {}) -> void:
-	n *= s.mod("raids"); if n <= 0.0 or at_peace(house): return
+## A friend is not stirred up by anything but a betrayal, and a house that keeps the peace by nothing at all. Before rank 3 nobody raids, so it stops just short of that. Parties go on.
+func anger(house: int, n: float, ask := {}, betrayed := false) -> void:
+	n *= s.mod("raids"); if n <= 0.0 or truce[house] > 0.0 or friendly(house) and not betrayed: return
 	full_of[house] += n; grown[house] += n; if s.level < 3: full_of[house] = minf(full_of[house], full() - 1.0)
 	if ask: _ask[house] = ask
 func dug(e: Sim.Ent) -> void: var k := "giant" if Data.GIANTS.has(e.sub) else "dig"; var h := house_at(e.pos); e.wroth = true; deed(h, k); anger(h, W[k], {what = "dig", id = e.id})
@@ -251,6 +263,7 @@ func _party(id: int, b: Dictionary, dt: float) -> void:
 		var p := _crew(b.at); b.idle = 0.0 if p else b.idle + dt; if p and p.vehicle: b.after = p.vehicle
 		for e in L: e.goal = p.p2() if p else e.pos; e.reach = 1.5
 	else: b.idle += dt
+	if not h and b.state == "go": _camp(b, L)
 	if b.idle > W.linger or b.t > W.stay and not b.hold: b.state = "leave"; b.t = W.away; return
 	if b.state == "lie":
 		for e in L: e.goal = e.pos; e.reach = 1.0; if h and e.pos.distance_to(h.pos) < W.lie: b.state = "go"; b.t = 0.0
@@ -259,6 +272,12 @@ func _party(id: int, b: Dictionary, dt: float) -> void:
 			var hull: Vector2 = Data.GIANTS[h.sub].half if Data.GIANTS.has(h.sub) else Vector2.ZERO; var f := Vector2(-sin(h.yaw), -cos(h.yaw))
 			e.goal = h.pos + f * clampf((e.pos - h.pos).dot(f), 8.0 - hull.y, hull.y - 10.0) if hull else h.pos; e.reach = hull.x + 2.0 if hull else 5.0
 			if b.hold.is_empty() and Sim.on_foot(e) and e.state != "thrown" and Sim.gap("harvester", h.sub, h.pos, h.yaw, e.pos) < W.cast: _cast(id, b, h)
+
+## With no harvester to take, a tent in the field that they come near is what they go for: whoever stands before them they fight first, see native/src/foes.rs.
+func _camp(b: Dictionary, L: Array) -> void:
+	for t: Factory.B in s.fac.of("tent"):
+		if t.center().distance_to(b.at) > Data.TENT.raiders: continue
+		b.idle = 0.0; for e: Sim.Ent in L: e.reach = 0.0; e.tid = t.id
 
 # ---------------------------------------------------------------- chains
 ## It stands where it is and digs no more. Nobody hurts it.

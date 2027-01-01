@@ -38,7 +38,7 @@ func _risen(who: int, how: int) -> void:
 # ---------------------------------------------------------------- you have fallen
 ## Do you lie somewhere, or over a shoulder, and wait?
 func mine() -> bool: return w.player.dead and (bodies.has(w.my_id) or _woke < INF)
-func offer() -> Dictionary: return {use = "wake", by = id, text = "Wake in your bed"} if w.player.dead and bodies.has(w.my_id) and _woke == INF and _lain > L.offer else {}
+func offer() -> Dictionary: return {use = "wake", by = id, text = "Wake at the tent" if w.feature("tent").mine() and w.fac.of("tent") else "Wake in your bed"} if w.player.dead and bodies.has(w.my_id) and _woke == INF and _lain > L.offer else {}
 
 # ---------------------------------------------------------------- a friend has
 ## The body on your shoulder, or 0.

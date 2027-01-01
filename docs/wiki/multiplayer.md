@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.MEASURES Data.VOTE_SHOWN scripts/crossing_line.gd scripts/client/hud.gd -->
+<!-- from: scripts/client/features/gestures.gd Data.GESTURES native/src/figures.rs scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.MEASURES Data.VOTE_SHOWN scripts/crossing_line.gd scripts/client/hud.gd -->
 # Multiplayer
 
 Up to 8 players share one garden, one store and one purse. Anybody can come in at any time.
@@ -16,7 +16,7 @@ Choose *Worlds* in the title menu, then *Sign in with RMH Studios*. Your browser
 - **With a code or a link:** put it into *Code or link* and choose *Join*. A code looks like `KQ7M-2XHD`.
 - **From the list:** *Everybody's* shows worlds that are open to all, those with people in them first. *Yours* shows your own and those you have been in. A lock means that there is a password.
 
-Whoever has been in a world once needs neither code nor password again, until the owner changes the password. *Remove* takes a world off your list, and does not delete it.
+Whoever has been in a world once needs neither code nor password again, until the owner changes the password. *Manage*, *Remove* takes a world of somebody else off your list, and does not delete it.
 
 ## Start a world online
 
@@ -41,10 +41,20 @@ To put a world online that you are playing, open the pause menu, *Crew, Invite f
 - *Open to*, *Name* and *Password* can be changed. A new name or password counts once you choose *Save*. *Remove password* lets everybody in without one.
 - *New code* makes the old code and its links worthless. Whoever has been in stays welcome.
 - *Earlier saves* goes back to one of the last ten, while nobody is in the world.
-- *Save a copy* puts the world on your computer, under *Continue*.
 - *Delete* takes the world away for everybody, with its saves.
 
 In the game, *Crew* in the pause menu has two more buttons for the owner. *Send away* is there while your computer runs the world, and that player can come back. *Never again* shuts somebody out of this world for good.
+
+## Download a world
+
+Everybody who has been in an online world can have a copy of it, not only the owner:
+
+- **While you play:** the pause menu, *Crew*, *Download this world*. Choose where the file goes.
+- **From the title menu:** *Worlds*, *Yours*, *Manage*, then *Download* for a file, or *Save a copy* to have it under *Continue* at once.
+
+The host gets the world as it is at that moment. Everybody else gets its last save, at most a minute old. To play the file, choose *Continue*, *Import*, or drop it on the window there. It is then a world of your own, and nothing you do in it changes the online one. Come in under the same name as online to find your bed and gear.
+
+You get no copy once the owner has shut you out. After a new password, join once with it first.
 
 ## When the host leaves
 
@@ -98,6 +108,8 @@ Nobody has to forward a port for an online world, and no player ever learns the 
 
 A password has up to 60 characters. The password of an online world goes to RMH Studios over an encrypted line. The one of a server or of a world on your network is never sent, only a proof that you know it. What the games tell each other while you play is not encrypted.
 
+A [calling](callings.md) lets each of you be good at something else.
+
 ## Talking
 
 | What | Key | Controller |
@@ -113,6 +125,8 @@ A password has up to 60 characters. The password of an online world goes to RMH 
 - *Settings*, *Sound* has push to talk, open microphone and off, the choice of microphone and a way to hear yourself. Use headphones with an open microphone.
 - To mute somebody, open *Crew* in the pause menu. It lasts until you leave. *Voice off* there means that this person does not hear voices.
 
+Write down who does what under [Tasks](staying-alive.md#tasks).
+
 ## Look here
 
 Hold **5** (View + RB on a controller), look at what you mean and let go. A light stands there for 8 seconds in your colour, with your name and what it is. It shows on the map and the radar too.
@@ -125,6 +139,17 @@ Hold **5** (View + RB on a controller), look at what you mean and let go. A ligh
 - Your colour is that of your robe. If it has none, or somebody wears the same, you get another.
 - Fallen or swallowed you cannot point.
 - To cancel, open a window while you hold the key.
+
+## Gestures
+
+Hold **9** (View + D-pad left on a controller) for a wheel: **Wave**, **Nod**, **Bow**, **Cheer**, **Beckon** and **Sit**. Point at one with the mouse or the right stick and let go. A number from 1 to 6 picks at once.
+
+- Your hands go empty while you make it, then take back what they held.
+- You can wave, nod, cheer and beckon while you walk. Walking ends a bow and gets you up from sitting.
+- You stay sitting until you move or do something else. Everything else ends by itself.
+- You cannot gesture in deep water, in a vehicle or on a mount, while you carry somebody, or fallen. On the back of the Behemoth you can.
+- [Pilgrims](pilgrims.md) who follow you copy you while you stand still.
+- To cancel, let go with nothing picked, or press the right mouse button.
 
 ## The host
 
@@ -168,12 +193,13 @@ A vote ends when everybody has answered or the time is up. Then you see for 6 se
 
 ## Coming and going
 
-- Join and leave at any time. You arrive at your bed, or at the cottage if you have none.
+- Join and leave at any time. You arrive at your [tent](tent.md) if you wake there, else at your bed, or at the cottage if you have none.
 - A name has up to 20 letters. A second player of the same name gets a number behind it. Online you have the name of your account.
 - When you leave, your pack goes into the stores.
 - Your gear and bed stay yours. Online your account tells who you are, elsewhere your computer and name.
 - If the host of a world on their own computer leaves, it ends for everybody. An online world [goes on](#when-the-host-leaves).
 - If a line breaks, the game notices after 20 to 40 seconds.
+- Come back after a while, and a page tells you [what happened without you](while-you-were-away.md).
 
 ## Dedicated server
 

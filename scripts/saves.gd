@@ -131,6 +131,10 @@ static func open(n: String, copy := "") -> Dictionary:
 static func bytes(n: String) -> PackedByteArray:
 	for f: String in [file(n)] + copies(n).map(func(c): return c.file): if FileAccess.file_exists(f) and not NativeSaves.read(_os(f)).is_empty(): return FileAccess.get_file_as_bytes(f)
 	return PackedByteArray()
+## Such bytes as a file anywhere, to give away or to put aside. False if they are not there afterwards, every one of them.
+static func put_out(b: PackedByteArray, path: String) -> bool:
+	var f := FileAccess.open(path, FileAccess.WRITE) if not b.is_empty() else null; if f == null or not f.store_buffer(b): return false
+	f.close(); return FileAccess.get_file_as_bytes(path) == b
 ## Such bytes as a save of our own, in a file made from this name. Says which, or "". say: what it shall say of itself instead of what it says, {name, born}.
 static func keep(n: String, b: PackedByteArray, say := {}) -> String:
 	var r := NativeSaves.parts(b); if r.size() < 3: return ""

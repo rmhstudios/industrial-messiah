@@ -3,7 +3,7 @@ extends Node3D
 ## so he has joints of his own, one row of them. The node stays where the world is; `put` says where he stands.
 
 const WHO := {og = [1, "og_post", "Og of Bashan"], agag = [2, "agag_blade", "Agag"], nimrod = [3, "nimrod_bow", "Nimrod"], tubal = [4, "tubal_hammer", "Tubal-cain"]}   ## house of the tint, weapon, name
-const FAR := 45.0   ## metres at which the plainer models take over
+const FAR := 160.0  ## metres at which the plainer models take over
 var nat := NativeCaptain.new(); var c := 1.0; var img: Image; var tex: ImageTexture; var root := Transform3D.IDENTITY
 const TWIN := ["agag"]   ## those with a weapon in each hand
 var _body: Array[MultiMeshInstance3D] = []; var _weapon: Array[Node3D] = []; var _second: Array[Node3D] = []; var _far := false
@@ -34,7 +34,7 @@ func _hold(model: String, kit: Array, into: Array[Node3D]) -> void:
 		var w := Mats.node(model)
 		for mi: MeshInstance3D in w.find_children("*", "MeshInstance3D", true, false):
 			if mi.name.begins_with("hot"): mi.visible = false
-			for i in mi.mesh.get_surface_count(): if Mats.kind(mi.mesh.surface_get_material(i)) == "house": var h: ShaderMaterial = mi.mesh.surface_get_material(i).duplicate(); h.set_shader_parameter("tint", Data.HOUSES[kit[0] - 1].color); mi.set_surface_override_material(i, h)
+			for i in mi.mesh.get_surface_count(): if Mats.kind(mi.mesh.surface_get_material(i)) == "house": var h: ShaderMaterial = mi.mesh.surface_get_material(i).duplicate(); Hues.dye(h, kit[0] - 1); mi.set_surface_override_material(i, h)
 		add_child(w); into.append(w)
 func show_far(far: bool) -> void:
 	_far = far

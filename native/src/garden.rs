@@ -6,7 +6,7 @@ use crate::sand::NativeTraffic;
 use crate::terrain::{NativeTerrain, HALF, N, STEP};
 use godot::prelude::*;
 use rayon::prelude::*;
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 pub const W: usize = 256;
 pub const CELL: f32 = 8.0;
@@ -14,13 +14,13 @@ const TILES: usize = 1024; // 2 m, the ones buildings stand on
 
 /// What can stand somewhere. The order is that of `Garden.KIND`.
 #[derive(Clone, Copy, PartialEq)]
-enum K { Lily, White, Sun, Dot, Olive, Cypress, Pome, Dead, OliveFar, CypressFar, PomeFar }
-const KINDS: usize = 11;
+enum K { Lily, White, Sun, Olive, Cypress, Pome, Dead, OliveFar, CypressFar, PomeFar }
+const KINDS: usize = 10;
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeGarden {
-    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, open: Vec<bool>, trod: Vec<u8>, room: Vec<u8>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, bare: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
+    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, steps: FxHashMap<[i32; 3], (f32, i32)>, built: Vec<bool>, open: Vec<bool>, trod: Vec<u8>, room: Vec<u8>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, bare: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
     #[var] pub level: f32, // of the water now. A flood lifts it
     pub road: Option<(Vector2, Vector2, f32)>, // a dry one through the water, from bank to bank, and metres to either side of its middle. See features/wonders.gd
     pub shore: f32,        // where the river's own bank is: what grew above it still stands in the flood
@@ -40,23 +40,28 @@ pub fn sample(m: &[f32], x: f32, z: f32) -> f32 {
     (m[k] * (1.0 - a) + m[k + 1] * a) * (1.0 - b) + (m[k + W] * (1.0 - a) + m[k + W + 1] * a) * b
 }
 /// How high the water stands when this share of the land is to lie under it. Host and guests must agree on that.
-pub fn water_level(t: &NativeTerrain, water: f32) -> f32 {
-    if water <= 0.0 { return -999.0; } let mut hs: Vec<f32> = (0..N * N).step_by(7).filter(|&k| { let (x, z) = ((k % N) as f32 * STEP - HALF, (k / N) as f32 * STEP - HALF); x.abs() < 900.0 && z.abs() < 900.0 && t.rock[k] < 40 }).map(|k| t.h[k]).collect();
+pub fn water_level(t: &NativeTerrain, water: f32) -> f32 { level_of(&t.h, &t.rock, water) }
+pub fn level_of(h: &[f32], rock: &[u8], water: f32) -> f32 {
+    if water <= 0.0 { return -999.0; } let mut hs: Vec<f32> = (0..N * N).step_by(7).filter(|&k| { let (x, z) = ((k % N) as f32 * STEP - HALF, (k / N) as f32 * STEP - HALF); x.abs() < 900.0 && z.abs() < 900.0 && rock[k] < 40 }).map(|k| h[k]).collect();
     hs.sort_by(f32::total_cmp); hs[((hs.len() - 1) as f32 * water) as usize]
 }
-const RIVER: usize = 512; // texels of 4 m
+pub const RIVER: usize = 512; // texels of 4 m
+/// Which way the water runs and how deep it is, for every texel. It follows its banks: across the slope of the bed, and always more or less downstream.
+pub fn flow(ground: &[f32], level: f32, all_cores: bool) -> Vec<[f32; 3]> {
+    let height = |x: f32, z: f32| { let fx = ((x + HALF) / STEP).clamp(0.0, N as f32 - 1.001); let fz = ((z + HALF) / STEP).clamp(0.0, N as f32 - 1.001); let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * N + i; (ground[k] * (1.0 - a) + ground[k + 1] * a) * (1.0 - b) + (ground[k + N] * (1.0 - a) + ground[k + N + 1] * a) * b }; let size = 2.0 * HALF / RIVER as f32; let at = |i: usize| (i as f32 + 0.5) * size - HALF;
+    let raw = |k: usize| -> [f32; 3] {
+        let (x, z) = (at(k % RIVER), at(k / RIVER)); let deep = level - height(x, z); if deep < -3.0 { return [0.0, 0.0, 0.0]; }
+        // the way along which the bed changes least, seen from far enough to know both banks
+        let (mut a, mut b, mut c) = (0.0, 0.0, 0.0); for r in [6.0, 14.0] { for i in 0..8 { let q = i as f32 * std::f32::consts::FRAC_PI_4; let (s, o) = q.sin_cos(); let (px, pz) = (x + o * r, z + s * r); let g = Vector2::new(height(px + 2.0, pz) - height(px - 2.0, pz), height(px, pz + 2.0) - height(px, pz - 2.0)); a += g.x * g.x; b += g.x * g.y; c += g.y * g.y; } }
+        let turn = 0.5 * (2.0 * b).atan2(a - c) + std::f32::consts::FRAC_PI_2; let sure = (((a - c).powi(2) + 4.0 * b * b).sqrt() / (a + c + 0.02)).min(1.0); let d = Vector2::new(turn.cos(), turn.sin()); let down = Vector2::new(0.83, 0.56); let along = d.dot(down); let d = (d * along.signum() * sure * smooth(0.0, 0.25, along.abs()) + down * (0.25 * (1.0 - sure))).limit_length(Some(1.0)); [d.x, d.y, deep]
+    };
+    let raw: Vec<[f32; 3]> = if all_cores { (0..RIVER * RIVER).into_par_iter().map(raw).collect() } else { (0..RIVER * RIVER).map(raw).collect() };
+    let even = |k: usize| -> [f32; 3] { let (i, j) = ((k % RIVER) as i32, (k / RIVER) as i32); let (mut s, mut n) = (Vector2::ZERO, 0.001); for b in -2..=2 { for a in -2..=2 { let q = raw[((j + b).clamp(0, RIVER as i32 - 1) as usize) * RIVER + (i + a).clamp(0, RIVER as i32 - 1) as usize]; if q[2] > 0.0 { s += Vector2::new(q[0], q[1]); n += 1.0; } } } [s.x / n, s.y / n, raw[k][2]] };
+    if all_cores { (0..RIVER * RIVER).into_par_iter().map(even).collect() } else { (0..RIVER * RIVER).map(even).collect() }
+}
 impl NativeGarden {
-    /// Which way the water runs and how deep it is. It follows its banks: across the slope of the bed, and always more or less downstream.
     fn stream(&mut self) {
-        let Some(l) = &self.land else { return }; let t = l.bind(); let ground = &t.h; let height = |x: f32, z: f32| { let fx = ((x + HALF) / STEP).clamp(0.0, N as f32 - 1.001); let fz = ((z + HALF) / STEP).clamp(0.0, N as f32 - 1.001); let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * N + i; (ground[k] * (1.0 - a) + ground[k + 1] * a) * (1.0 - b) + (ground[k + N] * (1.0 - a) + ground[k + N + 1] * a) * b }; let level = self.level; let size = 2.0 * HALF / RIVER as f32; let at = |i: usize| (i as f32 + 0.5) * size - HALF;
-        if level < -900.0 { self.flow = vec![]; return; }
-        let raw: Vec<[f32; 3]> = (0..RIVER * RIVER).into_par_iter().map(|k| {
-            let (x, z) = (at(k % RIVER), at(k / RIVER)); let deep = level - height(x, z); if deep < -3.0 { return [0.0, 0.0, 0.0]; }
-            // the way along which the bed changes least, seen from far enough to know both banks
-            let (mut a, mut b, mut c) = (0.0, 0.0, 0.0); for r in [6.0, 14.0] { for i in 0..8 { let q = i as f32 * std::f32::consts::FRAC_PI_4; let (s, o) = q.sin_cos(); let (px, pz) = (x + o * r, z + s * r); let g = Vector2::new(height(px + 2.0, pz) - height(px - 2.0, pz), height(px, pz + 2.0) - height(px, pz - 2.0)); a += g.x * g.x; b += g.x * g.y; c += g.y * g.y; } }
-            let turn = 0.5 * (2.0 * b).atan2(a - c) + std::f32::consts::FRAC_PI_2; let sure = (((a - c).powi(2) + 4.0 * b * b).sqrt() / (a + c + 0.02)).min(1.0); let d = Vector2::new(turn.cos(), turn.sin()); let down = Vector2::new(0.83, 0.56); let along = d.dot(down); let d = (d * along.signum() * sure * smooth(0.0, 0.25, along.abs()) + down * (0.25 * (1.0 - sure))).limit_length(Some(1.0)); [d.x, d.y, deep]
-        }).collect();
-        self.flow = (0..RIVER * RIVER).into_par_iter().map(|k| { let (i, j) = ((k % RIVER) as i32, (k / RIVER) as i32); let (mut s, mut n) = (Vector2::ZERO, 0.001); for b in -2..=2 { for a in -2..=2 { let q = raw[((j + b).clamp(0, RIVER as i32 - 1) as usize) * RIVER + (i + a).clamp(0, RIVER as i32 - 1) as usize]; if q[2] > 0.0 { s += Vector2::new(q[0], q[1]); n += 1.0; } } } [s.x / n, s.y / n, raw[k][2]] }).collect();
+        let Some(l) = &self.land else { return }; self.flow = if self.level < -900.0 { vec![] } else { flow(&l.bind().h, self.level, true) };
     }
     /// Is that on the dry road?
     pub fn dry(&self, x: f32, z: f32) -> bool { self.road.is_some_and(|(a, b, wide)| { let d = b - a; let l = d.length().max(0.01); let p = Vector2::new(x, z) - a; let u = p.dot(d) / l; u >= 0.0 && u <= l && (p.x * d.y - p.y * d.x).abs() / l <= wide }) }
@@ -64,7 +69,7 @@ impl NativeGarden {
     pub fn current(&self, x: f32, z: f32) -> Vector2 { let i = ((x + HALF) / 4.0) as i32; let j = ((z + HALF) / 4.0) as i32; if self.flow.is_empty() || i < 0 || j < 0 || i >= RIVER as i32 || j >= RIVER as i32 { return Vector2::new(0.3, 0.2); } let f = self.flow[j as usize * RIVER + i as usize]; Vector2::new(f[0], f[1]) * 1.1 }
     fn free(&self, t: &NativeTerrain, x: f32, z: f32, flat: f32, room: f32, stone: bool) -> Option<f32> {
         if x.abs() > 960.0 || z.abs() > 960.0 || !stone && t.rock_at(x, z) > 60 { return None; }
-        let y = t.height(x, z); if y < self.shore + 0.18 { return None; } let up = t.normal(x, z).y; if up < flat || stone && up < 0.95 && t.rock_at(x, z) > 60 { return None; }
+        let y = t.bed(x, z); if y < self.shore + 0.18 { return None; } let up = t.bed_normal(x, z).y; if up < flat || stone && up < 0.95 && t.rock_at(x, z) > 60 { return None; }
         let r = (room / 2.0).ceil() as i32; let (i, j) = (((x + HALF) * 0.5) as i32, ((z + HALF) * 0.5) as i32);
         for b in j - r..=j + r { for a in i - r..=i + r { if a >= 0 && b >= 0 && a < TILES as i32 && b < TILES as i32 && self.built[(b * TILES as i32 + a) as usize] { return None; } } }
         if self.clear.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < (c.2 + room).powi(2)) { return None; }
@@ -90,7 +95,7 @@ impl NativeGarden {
     /// Only what lies around `mid` decides how high the water stands. For scenes that are staged in one place.
     #[func]
     fn pool(&mut self, mid: Vector2, reach: f32, water: f32) {
-        let Some(l) = &self.land else { return }; let t = l.bind(); let mut hs: Vec<f32> = (0..1600).map(|i| { let (a, r) = (i as f32 * 2.39996, (i as f32 / 1600.0).sqrt() * reach); t.height(mid.x + a.cos() * r, mid.y + a.sin() * r) }).collect(); hs.sort_by(f32::total_cmp); let y = if water <= 0.0 { -999.0 } else { hs[(1600.0 * water) as usize] }; drop(t); self.level = y; self.shore = y;
+        let Some(l) = &self.land else { return }; let t = l.bind(); let mut hs: Vec<f32> = (0..1600).map(|i| { let (a, r) = (i as f32 * 2.39996, (i as f32 / 1600.0).sqrt() * reach); t.bed(mid.x + a.cos() * r, mid.y + a.sin() * r) }).collect(); hs.sort_by(f32::total_cmp); let y = if water <= 0.0 { -999.0 } else { hs[(1600.0 * water) as usize] }; drop(t); self.level = y; self.shore = y;
     }
     /// The ground is another than it was, or walls came or went: flat [x, z, half a side] of the squares in which nothing grows. `room` looks at
     /// the whole land anew after this.
@@ -153,18 +158,34 @@ impl NativeGarden {
             } }
         }
         want.sort_by(|a, b| b.0.total_cmp(&a.0)); let all = |v: Vec<[i32; 3]>| Array::from_iter(v.into_iter().map(|k| Vector3i::new(k[0], k[1], k[2])));
-        let gone: Vec<_> = self.up.iter().filter(|k| !keep.contains(*k)).copied().collect(); for k in &gone { self.up.remove(k); }
+        let gone: Vec<_> = self.up.iter().filter(|k| !keep.contains(*k)).copied().collect(); for k in &gone { self.up.remove(k); self.steps.remove(k); }
         let mut r = VarArray::new(); r.push(&all(gone).to_variant()); r.push(&all(want.into_iter().map(|w| w.1).collect()).to_variant()); r
     }
-    #[func] fn planted(&mut self, k: Vector3i) { self.up.insert([k.x, k.y, k.z]); }
-    #[func] fn forget(&mut self) { self.up.clear(); }
+    #[func] fn planted(&mut self, k: Vector3i) { self.up.insert([k.x, k.y, k.z]); self.steps.remove(&[k.x, k.y, k.z]); }
+    #[func] fn forget(&mut self) { self.up.clear(); self.steps.clear(); }
+    /// Which mesh (see levels.rs) each planted field of trees is drawn with, seen from `c`: what changed, flat [layer, i, j, step]. layers: flat [side, metres from
+    /// `c` within which nothing of the layer shows], a side of 0 for those without. from: where each step begins. Never plainer than the nearest tree allows, and 3 m to spare, for a camera that moves on.
+    #[func]
+    fn step(&mut self, c: Vector3, layers: PackedFloat32Array, from: PackedFloat32Array) -> PackedInt32Array {
+        let mut r = vec![]; let Some(land) = &self.land else { return PackedInt32Array::new() }; let t = land.bind(); let q = layers.as_slice();
+        for k in &self.up {
+            let l = k[0] as usize * 2; if l + 1 >= q.len() || q[l] <= 0.0 { continue; } let s = q[l]; let (x, z) = (k[1] as f32 * s, k[2] as f32 * s);
+            let e = self.steps.entry(*k).or_insert_with(|| ((0..25).map(|i| t.bed(x + (i % 5) as f32 * 0.25 * s, z + (i / 5) as f32 * 0.25 * s)).fold(f32::MIN, f32::max) + s * 0.1, -1));
+            let d = Vector3::new((x - c.x).max(c.x - x - s).max(0.0), (c.y - e.0).max(0.0), (z - c.z).max(c.z - z - s).max(0.0)).length().max(q[l + 1]) - 3.0;
+            let step = from.as_slice().iter().rposition(|&f| d >= f).unwrap_or(0) as i32; if step != e.1 { e.1 = step; r.extend([k[0], k[1], k[2], step]); }
+        }
+        PackedInt32Array::from(r)
+    }
     /// Does the field (i, j) of this side lie on land that `follow` changed?
     #[func]
     fn touched(&self, i: i32, j: i32, side: f32) -> bool {
         let at = |v: f32| ((v + HALF) / 32.0).clamp(0.0, 63.0) as usize; let (x, z) = (i as f32 * side, j as f32 * side); (at(z)..=at(z + side - 0.1)).any(|b| (at(x)..=at(x + side - 0.1)).any(|a| self.hit[b * 64 + a]))
     }
-    /// 512 x 512 RGB8: where the water runs (0.5 is still) and how deep it is, 4 m at most.
-    #[func] fn flow_bytes(&mut self) -> PackedByteArray { self.stream(); PackedByteArray::from(self.flow.iter().flat_map(|f| [(f[0] * 0.5 + 0.5) * 255.0, (f[1] * 0.5 + 0.5) * 255.0, (f[2] / 4.0).clamp(0.0, 1.0) * 255.0]).map(|v| v as u8).collect::<Vec<_>>()) }
+    /// 512 x 512 RGBA8: where the water runs (0.5 is still), how deep it is, 4 m at most, and whether it would freeze, see ice.rs.
+    #[func] fn flow_bytes(&mut self) -> PackedByteArray {
+        self.stream(); let Some(l) = &self.land else { return PackedByteArray::new() }; let t = l.bind(); let still = &t.ice.texels;
+        PackedByteArray::from(self.flow.iter().enumerate().flat_map(|(k, f)| [((f[0] * 0.5 + 0.5) * 255.0) as u8, ((f[1] * 0.5 + 0.5) * 255.0) as u8, ((f[2] / 4.0).clamp(0.0, 1.0) * 255.0) as u8, still.get(k).copied().unwrap_or(0)]).collect::<Vec<_>>())
+    }
     /// 256 x 256 R8, for the ground and the water.
     #[func] fn map_bytes(&self) -> PackedByteArray { PackedByteArray::from(self.life.iter().map(|v| (v * 255.0) as u8).collect::<Vec<_>>()) }
     #[func] fn part(&mut self, a: Vector2, b: Vector2, wide: f32) { self.road = if wide > 0.0 { Some((a, b, wide)) } else { None }; }
@@ -183,7 +204,7 @@ impl NativeGarden {
             match layer {
                 3 => { let f = drift(x, z); let lush = self.fields.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < (c.2 * 1.05).powi(2)); let more = if lush { 1.8 } else { 1.0 };
                     let k = if f > 0.70 && pick < 0.30 * more { K::Lily } else if f < -0.72 && pick < 0.28 * more { K::White } else if f.abs() < 0.13 && pick < 0.13 * more { K::Sun } else if pick < 0.010 * more { K::Lily } else { continue };
-                    if walked(x, z) > 0.5 { continue; } let Some(y) = self.free(t, x, z, 0.80, 0.0, true) else { continue }; let s = (0.75 + 0.5 * size) * g; let q = Vector3::new(x, y - 0.03, z); put(&mut out[k as usize], mid, q, turn, s, tall); put(&mut out[K::Dot as usize], mid, q, turn, s * if k == K::Sun { 1.7 } else { 1.0 }, tall); }
+                    if walked(x, z) > 0.5 { continue; } let Some(y) = self.free(t, x, z, 0.80, 0.0, true) else { continue }; let s = (0.75 + 0.5 * size) * g; let q = Vector3::new(x, y - 0.03, z); put(&mut out[k as usize], mid, q, turn, s, tall); }
                 _ => { let wood = (x * 0.0093 + 1.3).sin() * (z * 0.0081 - 0.4).sin() + 0.55 * (x * 0.024 - z * 0.019).sin(); if pick > smooth(-0.25, 1.15, wood) * 0.62 + 0.022 { continue; }
                     if self.fields.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < (c.2 * 0.98).powi(2)) || walked(x, z) > 0.75 { continue; } let Some(y) = self.free(t, x, z, 0.84, 4.0, false) else { continue }; let y = y - 0.05;
                     let alive = sample(&self.life, x, z) > 0.30 + 0.35 * when; if !alive && size < 0.62 { continue; } let s = 0.70 + 0.62 * size; let q = Vector3::new(x, y, z); let sort = (wood * 3.1 + (x * 0.05).sin() + u * 1.4).rem_euclid(3.0) as i32;
@@ -204,6 +225,6 @@ impl NativeGarden {
     #[func]
     fn shore(&self, p: Vector2, reach: f32) -> Vector3 {
         let mut best = Vector3::new(p.x, p.y, 9999.0); if self.flow.is_empty() { return best; } let n = (reach / 4.0) as i32; let (i, j) = (((p.x + HALF) / 4.0) as i32, ((p.y + HALF) / 4.0) as i32);
-        for b in j - n..=j + n { for a in i - n..=i + n { if a < 0 || b < 0 || a >= RIVER as i32 || b >= RIVER as i32 || self.flow[b as usize * RIVER + a as usize][2] < 0.05 { continue; } let q = Vector2::new((a as f32 + 0.5) * 4.0 - HALF, (b as f32 + 0.5) * 4.0 - HALF); let d = q.distance_to(p); if d < best.z { best = Vector3::new(q.x, q.y, d); } } } best
+        for b in j - n..=j + n { for a in i - n..=i + n { if a < 0 || b < 0 || a >= RIVER as i32 || b >= RIVER as i32 || self.flow[b as usize * RIVER + a as usize][2] < 0.05 { continue; } let q = Vector2::new((a as f32 + 0.5) * 4.0 - HALF, (b as f32 + 0.5) * 4.0 - HALF); if self.land.as_ref().is_some_and(|l| l.bind().frozen(q.x, q.y)) { continue; } /* ice does not babble */ let d = q.distance_to(p); if d < best.z { best = Vector3::new(q.x, q.y, d); } } } best
     }
 }

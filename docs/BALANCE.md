@@ -141,6 +141,21 @@ Nobody should have to stand guard. `tests/defence.sh` raids a base that nobody i
 
 At 52 the whole base is gone. Two turrets are enough for the first raids, more turrets carry the middle of the game, and guards beside them make the end safe. Fighting yourself is quicker and pays, but is never needed.
 
+## Callings
+
+`callings=1` gives everybody in the bot's crew a calling from the first minute. Without the option → with it, hours to the last rank:
+
+| Crew | plain | `sabbath=1` | `land=dress` | mean |
+|---|--:|--:|--:|--:|
+| alone, a pilot | 46.9 → 43.5 h | 48.4 → 46.3 h | 42.8 → 44.2 h | 46.0 → 44.7 h, -2.9 % |
+| two: pilot, scribe | 55.5 → 55.3 h | 52.5 → 53.9 h | 49.5 → 50.3 h | 52.5 → 53.2 h, +1.2 % |
+| four: pilot, scribe, smith, husbandman | 48.4 → 45.2 h | 47.5 → 45.9 h | 45.2 → 43.7 h | 47.0 → 44.9 h, -4.4 % |
+| eight: two of each | 39.0 → 37.1 h | 36.2 → 35.5 h | 36.1 → 35.6 h | 37.1 → 36.1 h, -2.9 % |
+
+By the mean of the three, a campaign ends between 4 % sooner and 1 % later. Single rows move by up to 7 %, which is less than a run of the bot moves by when anything new can be learned, so read the mean only.
+
+The model knows two gifts of eighteen: a pilot's harvester digs a fifth faster, and a scribe's research costs a tenth less talents. Steps come after as long as `Data.CALLING` says at a quarter of the fastest pace: II after 80 minutes, III after 5.3 hours. It leaves out every other gift (mending, serpents, fights, laying and taking back tablets, tending and feasts, a faster and tougher harvester), who learns faster or slower than that, anybody changing their calling, and a pilot who goes on driving after the autopilot: from then on the bot's harvesters drive by themselves, and no gift of a pilot counts.
+
 ## Fertile land
 
 Fertility (`Data.FERTILE`) changes how fast a field's manna is dug, not how much there is. The balance bot takes each field's share of manna on Rich ground from the world of seed 1, digs that first and the rest after it.

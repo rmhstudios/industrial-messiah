@@ -32,7 +32,7 @@ func bring(kind: String, at: Vector2, n: int) -> int: _open(); return herd.spawn
 
 # ---------------------------------------------------------------- names
 ## What somebody typed, as it may stand in a prompt, in the chronicle and on the map. "" when nothing is left.
-static func clean(t: String) -> String:
+static func clean(t: String, most := LETTERS) -> String:
 	var r := ""
 	for c in t.left(400):
 		var u := c.unicode_at(0)
@@ -40,7 +40,7 @@ static func clean(t: String) -> String:
 		elif u in [0xAD, 0x34F, 0x61C, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2800, 0x3164, 0xFFA0] or u >= 0x180B and u <= 0x180F or u >= 0xFE00 and u <= 0xFE0F or u >= 0xFFF0 and u <= 0xFFFB or u >= 0x1D173 and u <= 0x1D17A or u >= 0xE0000: continue   # these take no room, or all of it
 		r += c
 	r = _is("\\[[^\\[\\]]*\\]|<[^<>]*>").sub(Pattern.seen(r), "", true); for c in "[]<>{}": r = r.replace(c, "")
-	return _is("(\\p{M}{2})\\p{M}+").sub(" ".join(r.split(" ", false)), "$1", true).left(LETTERS).strip_edges()   # more marks than two on a letter reach into the lines above
+	return _is("(\\p{M}{2})\\p{M}+").sub(" ".join(r.split(" ", false)), "$1", true).left(most).strip_edges()   # more marks than two on a letter reach into the lines above
 static var _res := {}
 static func _is(what: String) -> RegEx:
 	if not _res.has(what): _res[what] = RegEx.create_from_string(what)

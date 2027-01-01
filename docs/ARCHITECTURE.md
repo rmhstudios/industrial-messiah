@@ -67,6 +67,8 @@ A keep is no building: `NativeKeep` (`native/src/keep.rs`) takes its walls from 
 
 A feature that is more than a number or a building brings its own rules, in a `Part` (`scripts/sim/part.gd`) and not in `sim.gd`. `Sim.PARTS` maps its name to its script, `scripts/sim/parts/NAME.gd`, and `Sim._init` makes one of each. A test adds its own with `Sim.add_part`.
 
+A world and its parts hold each other. When it is over, `Net.stop` lets go of it with `Sim.forget`, or it would stay in memory. Whatever else a part makes must not hold the world by itself: go through the part, or keep a `weakref`, as `CaptainWay` does. After each test `tests/tidy.gd` looks whether every world has gone.
+
 | Method | Called |
 |---|---|
 | `request(p, act, a)` | For an action `Sim.request` does not know. The first part that answers true keeps it. Check the arguments and whether `p` has fallen yourself |
@@ -87,6 +89,8 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `follow(old)` | In the new world, for every part: what goes over without a place aboard. `old` is the same part of the world they leave |
 | `keep()`, `take(d)` | What is saved, and back. Empty is left out. `take` comes last when a world is opened, so the rest of it already stands |
 | `luggage(p)`, `unpack(p, d)` | What somebody has in this part that goes along when another machine takes over, see `Passing`. `unpack` gets it from a strange machine, so check it |
+
+**Gifts of a calling** (part `callings`) are asked where the number is used: `s.parts.callings.gift(p, what)` in a rule, `w.feature("callings").gift(what)` or `w.gift(what)` on the client. It gives the gift's number to who has it and what everybody else has to all others, so a rule needs no `if`. A new gift is a row `[its number, the usual one, its words]` in `Data.GIFTS`, its name at its step in one of `Data.CALLINGS`, the call where the number counts, on both sides if the player's machine shows or judges it, and a test in `tests/callings_test.gd`.
 
 **Fertile land** is a grid beside the manna's, made by `native/src/fertile.rs` from the seed and `Data.FERTILE` alone, so host and clients build the same one and it is neither saved nor sent. Only which fields are held travels, as the part's `state()`. `SpiceField.fat_at` is what digging yields, `rich_soil` what the ground is by nature.
 
@@ -129,7 +133,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 
 In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are there and may show things, but are never asked for a target, a key or a window and get no input. Hang controls on `w.hud`, which is hidden there.
 
-**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but four: a disaster makes the scapegoat ask the crew, what somebody did decides whom the pilgrims follow, so also whose goods they carry (`points` in `Data.MULTITUDE`), `swung` counts as a blow at the locusts, and the part `village` hears that the Behemoth is lost and that somebody woke in a bed on its back.
+**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but five: a disaster makes the scapegoat ask the crew, what somebody did decides whom the pilgrims follow, so also whose goods they carry (`points` in `Data.MULTITUDE`), `swung` counts as a blow at the locusts, the part `village` hears that the Behemoth is lost and that somebody woke in a bed on its back, and the part `callings` learns from what somebody did (`Data.CALLINGS.*.hears`, `Data.CALLING.teach`). What the part `away` tells those who were gone is made of happenings and of nothing else: what they should hear of needs its line there.
 
 | What | `data` | When |
 |---|---|---|
@@ -173,6 +177,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
 | `named` | kind, name | `who` was the first to name that kind of beast. Not told when the host puts a name right: then `Beasts` tells the chronicle, which rewrites its lines (`Chronicles.renamed`) |
 | `rested` | | The crew rested to the end |
+| `season` | [spring, summer, autumn or winter] | The year turned. `who` is `""` |
 | `flood` | | The first drop falls. `who` called for it at the table |
 | `game` | race, derby, hide or contest | `who` has won it. One for each winner |
 | `swallowed` | | A serpent swallowed them whole |
@@ -184,6 +189,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `famine` | [both goods] | `who` is `""`. The lean years begin |
 | `shaft` | | A shaft into the caverns is through. `who` struck the last blow |
 | `cavein` | | Dug rock without a pillar came down |
+| `scroll` | how many jars are open | `who` opened a sealed jar |
+| `treasury` | | `who` opened the lost treasury |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
 | `temple` | [how many stages stand] | Another stage of the temple stands. `who` is `""` |
 | `commanded` | what it asks, in words | `who` carved a commandment, or gave one new words |
@@ -330,6 +337,14 @@ The part `flood` ends a finished world and makes the next one. At the table by t
 - Everything in the hold follows from `phase` and `t` alone (`Hold.show_at`), so whoever joins there sees the same dove in the same place. From the moment the door falls to, `hud.still` leaves only chat, notices, the vote and the pause menu on screen, and `Player.shut` takes every key that would do something or get up. The host refuses `leave_seat` as well (`Flood.keeps`). Whoever joins now is seated by `held` a second later.
 - At the end the light fills the picture before the crossing takes its last one, so its cover begins in the same white.
 
+## Ice
+
+Still water freezes. `native/src/ice.rs` says which: the water lies in many separate bodies (heights under `Terrain.level` that touch, corners too), and a body whose mean run is below `STILL` freezes whole, so there is no edge in the middle of a lake. It is reckoned with the land, on the same thread, from the seed alone, before any keep levels its ground: host, guests and a loaded save agree without a message.
+
+`Terrain.freeze(on)` only flips a switch. While it is on, `height`, `normal`, `face`, `wall` and `raycast` answer with max(land, level) on still water, so everything that walks does so on ice by the rule it has. `bed_height` (`bed` in Rust) is the land itself. **Ask `bed_height` for anything that is built or made from the land**, or that must come out the same in winter: heights of buildings, where a camp or a spring is looked for, meshes, plants. `wet` is "water there, under ice or not", `open` is water one can get into. Nobody builds where `frozen` is true.
+
+The picture is separate: the water's sheet is the surface of the ice, `Garden.ice(k)` paints it from the banks inwards, with the still mask in the alpha of `flow_t`. `NativeWater` works its cells out anew after a freeze or thaw and finds them dry. Somebody under the ice as it forms is lifted onto it by their own machine (`Player._surface_up`); after a thaw they simply fall in. Whoever freezes takes care that there is no ice in the flood.
+
 ## Swift feet
 
 How a body on foot moves, in three layers. Design and reasons: `docs/superpowers/specs/2026-12-30-20-movement-design.md`. Every number: `Data.GAIT`.
@@ -342,7 +357,7 @@ How a body on foot moves, in three layers. Design and reasons: `docs/superpowers
 
 **Deep water** is another mode of the same body, `SWIM`. `Player._swim` decides by `water()`, the height of all open water, less the ground (`Flood.swims`), and asks `NativeGait.swim` for the velocity with a wish that may point up and down and the metres from the feet to the surface. `_go` finds the contacts as on land, but its floor is `_bed`, along which one glides. A fall changes over in the middle of a picture, and who leaves the water flies for the rest of theirs. `_loose()` says who may go under: nobody in the flood, and nobody who is `heavy()`. `dives()` says the same of those who have their keys, which no window does. Every entry costs speed: no leap before `Data.SWIM.stay`, and `want()` waits for it. For raiders whoever swims is out of reach (`Sim._out_of_reach`). The camera is never less than `Data.SWIM.eye` from the surface (`_beside_top`). Numbers: `Data.SWIM`, tests: `test_swim_*`, design: `docs/superpowers/specs/2026-12-30-21-swimming-design.md`.
 
-**Hand over hand** is one more, `CLIMB`, and `clings()` says so. `Player._grips` decides when the hands take hold: of rock by walking into it (`climb_from`, only where it is really high), of what is built by a leap with the key held. `_climb` feels for the wall in every piece (`_beside_wall(false, true)`, which asks `NativeSolid.hold`: narrower than what one runs along, and past joints), asks `NativeGait.climb` for the velocity and lets `_go` find the contacts. A step that would leave the hands empty is taken back, except where rock gets so flat that feet stand on it. Under a ledge the body leans out (`_out_by`) to get past. The end at the top is an ordinary `_vault`. Whoever is `heavy()` does not climb and walks up cliffs as before, so no place is out of anybody's reach. Without breath one falls only off what is built, for the same reason. The pose is the one of the ladder.
+**Hand over hand** is one more, `CLIMB`, and `clings()` says so. `Player._grips` decides when the hands take hold: of rock by walking into it (`climb_from`, only where it is really high), of what is built by a leap with the key held. `_climb` feels for the wall in every piece (`_beside_wall(false, true)`, which asks `NativeSolid.hold`: narrower than what one runs along, and past joints), asks `NativeGait.climb` for the velocity and lets `_go` find the contacts. A step that would leave the hands empty is taken back, except where rock gets so flat that feet stand on it. Under a ledge the body leans out (`_out_by`) to get past. The end at the top is an ordinary `_vault`. Whoever is `heavy()` does not climb and walks up cliffs as before, so no place is out of anybody's reach. Without breath one falls only off what is built, for the same reason. The pose is the one of the ladder. On the way down it lets go where the feet touch rock that `climb_to` no longer calls a wall, for one cannot stand there, and the hands would hold on to the last of the wall for good.
 
 A pose is a number of five bits (`anim & 31`), and all 32 are taken. The next one needs another bit in the state message.
 
@@ -370,6 +385,10 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 - **A post that breaks** remembers its cords (`fallen`) and has them back when it is mended. One that is taken down forgets them.
 - **Drawing.** One MultiMesh, one tube for each cord, bent by the shader. It is written when something was built or tied, never by the frame.
 
+## Scrolls in jars
+
+`scripts/sim/parts/scrolls.gd`, words in `scripts/sim/riddles.gd`, numbers in `Data.SCROLLS`. From a rank on, five jars lie hidden one after the other, then the treasury. The order of the kinds of place comes from the seed, but the host picks each place only when it becomes the next one, keeps it in the save and tells it (`scrolls`, the same as in `hello`), so no client has to work out where it is. `place` never fails: a kind of which there is no spot becomes open grass. Its `keep_out` rows are round, so the ark, which ignores rows like that, weighs them itself. A new garden begins a new chain. The relic goes along with the other trophies. The writing in the treasury (`lost` in `Data.RECIPES`) has no `field` and nobody else teaches it.
+
 ## The caverns
 
 `native/src/caverns.rs` makes the rock, `scripts/sim/parts/caverns.gd` has the rules, `scripts/client/features/caverns.gd` what one sees and does.
@@ -383,12 +402,15 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 
 ## The clouds
 
-`native/src/clouds.rs` makes the islands out of the seed, `scripts/client/features/clouds.gd` has what one sees and how one gets home. Nothing about them is saved.
+`native/src/clouds.rs` makes the islands out of the seed, `scripts/client/features/clouds.gd` has what one sees and how one gets up and home, `scripts/sim/parts/clouds.gd` the bolts and what pots gather. Of all that only the buildings are saved.
 
 - **They lie beside the planet, like the caverns**, `Data.CLOUD.aside` tiles along x, which is the other way. `Data.above(x)` says whether a place is up there, `Data.skyward(p)` and `Data.loft(tile)` give what is straight above or below it. **Whoever asks "is this the garden?" asks `Data.apart(x)`**, which is true for both places. `Data.under_sun(p)` turns any place into the one of the garden that it belongs to.
 - **Every island can be walked or leapt to.** `clouds.rs` sets the gaps for a body that falls as slowly as `CLOUD.fall` says, and `test_gait_clouds` runs and leaps to every one of them. Whoever changes jumps, speed or gaps has to keep that test green.
 - **Over the edge is home.** A few metres below the islands the view turns white, and at `CLOUD.gone` the player's own machine sets the body high over the same place of the garden. Falling never hurts.
 - **Drifts of manna** are ore veins of `raw_spice` in `Terrain.ores`. Whoever goes over that list for the garden leaves out all that are `Data.apart`.
+- **The ladder is one building**, `jacob` (the model `ladder` is a rung of the Behemoth's). Its head is only drawn, but `Factory._cloudy` keeps its place free. That function has all that may stand up there or leads there, `Data.CLOUD.may` the list.
+- **A stream that ends over an edge** has the tile straight below for its next one, see `over` in `factory.rs`. `pours` says what catches it.
+- **What a machine takes or gives** depends on where it stands: `Factory.kw`. Nothing up there is prey, makes a noise or touches the land.
 - **Only one of the places is drawn**, as with the caverns, buildings included. Neither storm nor rain reaches up there.
 
 ## Golden tracks
@@ -415,7 +437,7 @@ The part `harbour` decides which goods go where, the feature shows it, and `scri
 
 **Nothing is sent per person.** `scripts/sim/parts/multitude.gd` decides how many pilgrims there are, whom they look up to and whose ten walk along, and tells that in one short message, `multi`. Every client works out the rest by itself (`native/src/crowd.rs`): where each of them stands and what they do follows from the seed, the time of the host less the seconds they stood still in a darkness, and the way of whoever they follow. Two machines agree to about a step.
 
-`scripts/client/features/multitude.gd` draws them in one call. What they see somebody do becomes one of twelve baked movements in `act_of`. Buildings in their way are looked up round one shrine a frame after something was built. A game of the seventh day clears its ground (`NativeCrowd.clear`), a race its way.
+`scripts/client/features/multitude.gd` draws them in one call. What they see somebody do becomes one of seventeen baked movements in `act_of`, the last five of them gestures (`Player.mime`), which are made once and not round and round. Buildings in their way are looked up round one shrine a frame after something was built. A game of the seventh day clears its ground (`NativeCrowd.clear`), a race its way.
 
 **In the flood** they follow nobody and do not sing, and no deed counts (`Sim.ending()`). The feature `flood` reckons on each client how high the water stands (`Factory.water`) and the crowd hears it (`NativeCrowd.flood`): when it is a metre below a shrine its people leave, those within 160 m of the ark with the first drop. First they go to the ark, and once their feet are wet there to the highest ground within 60 m of their shrine. Whoever stands in the water fades. When all that is follows from when the rain began and not from when a machine hears of the water, so whoever joins sees them on their way. Nobody eats then. The ten of a living shrine are a row of `cargo`, and so are those at the cottage. Over there they are `home`, live at the cottage and look up to nobody.
 
@@ -436,7 +458,7 @@ One building, `temple`, whose part `scripts/sim/parts/temple.gd` keeps how many 
 
 The part `arms` owns who has which weapon at what tier and what is set into it (`Arms.row(name)`), the shop's requests (`arm_make [weapon]`, `arm_raise [weapon]`, `arm_hold [first, second]`, `imbue_make [id]`, `imbue_set [weapon, place, id or ""]`) and every blow. Numbers: `Data.WEAPONS`, `ARM_TIERS`, `IMBUE`, `ARMS`.
 
-- **Pose:** one byte beside the pose, `Arms.byte(weapon, tier)`: number in bits 0 to 4, tier in bits 5 to 7, 0 for none. A second, `only`, is sent only while it is not 0 (1: the spear is set). A client appends both to `Net.send_state` as entries 13 and 14, everybody gets them as entries 15 and 16 of a people row. The host takes the tier from what they own.
+- **Pose:** one byte beside the pose, `Arms.byte(weapon, tier)`: number in bits 0 to 4, tier in bits 5 to 7, 0 for none. A second, `only`, is sent only while it is not 0 (1: the spear is set). A client appends both to `Net.send_state` as entries 13 and 14, everybody gets them as entries 15 and 16 of a people row. The host takes the tier from what they own. The numbers from `Figures.WAVE` on are no weapon's: a gesture (`Player.mime`, wheel in `features/gestures.gd`), taken from anybody, posed by `figures.rs` whatever they hold.
 - **A blow:** `attack [heavy, yaw, hits, turned, weapon, blow]`, blows 0 to 2 quick, 3 heavy, 4 what only that weapon can. Without the last two it is the sword.
 - **One rule for both:** `Arms.meet(e, weapon, blow, ctx, up, now)` answers "halo", "guard" or "" as `Sim.struck` does, which it calls. `Arms.met` is reach and arc, `Arms.hit` the harm before imbuements.
 - **State:** `{name: {own, hold, have}}` for everybody who is there, and under `Arms.LIT` and `Arms.EYE`, keys no name can be, what burns or is slowed (`id << 6 | bits`) and whom the hunter's eye marks.
@@ -472,9 +494,13 @@ Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each
 
 **Size.** A new world is about 1 KB, 2,247 buildings on a whole planet 14 KB, and 22 KB with 1,240 places dug. Until format 5 it was 27 and 40 KB: every save had the spice of all 65,536 places in it. Since 6 it has only those where some is gone (`dug`), as the ground follows from the seed. Think of that before you save an array of the whole map.
 
+**The shelf** (`scripts/client/shelf.gd`) is tablets of the player's own, outside every world: `user://tablets/`, one text file each as `Pattern.to_text` writes it, a folder being a directory one level deep. It is read once on a thread, from then on all of it is in memory, and writes are single ones on the main thread, under a name on the side first. A file that does not read as a tablet is never changed or deleted. The host knows nothing of it: "Carve here" is a `tablet_paste`.
+
 What a part saves needs no new format: `Sim.FORMAT` stays, `keep` returns a dictionary, and `take` bears a missing or strange key by leaving its default. What was saved by a part this version does not have is kept and saved again.
 
 A new building needs one, also when a part brings it, but only one for each version that is published. Without it the last save that the older game can open is not kept on purpose. And 0.4.19 takes a save of its own format with a building it does not know for damaged, and goes on with an older copy.
+
+A building that the crew has only one of and that is moved by building it again (the tent): `one = true` in its row, see `Sim.outlay` and `Guess._moved`.
 
 Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves in `Sim.from_save`, teach `Sim.sound` what must be there, add a test beside `test_old_save`. `tests/saves.sh` kills a real server in the middle of writing, fills its disk and takes its files away.
 

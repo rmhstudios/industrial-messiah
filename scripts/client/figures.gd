@@ -5,11 +5,12 @@ extends Node3D
 
 const ROWS := 128; const WIDTH := 55   ## texels of a figure: 16 joints, what it holds, two hands
 enum { IDLE = 0, SNEAK = 3, LIGHT, HEAVY, BLOCK, DODGE, MINE, STAGGER, WIND, DEAD, RIDE, FALL, SIT, KNEEL, AIM, PLACE, USE, CARRY, CARRIED, TUMBLE, FLOAT, SMITE, POUND, CLIMB, SWIM, SLIDE, WALL_L, WALL_R, VAULT, HANG }
+const WAVE := 16; const NOD := 17; const BOW := 18; const CHEER := 19; const CALL := 20; const REST := 21   ## signs, in the byte of what only a weapon can, see `Data.GESTURES`
 enum { LAMP = 3, PICK, STAKE, JAWBONE, TABLETS, ARMFUL }   ## what hands can hold besides nothing, a blade (1) and a pan (2). ARMFUL: both arms out, a feature draws what is on them
 const KIND := {worker = 0, raider = 1, duelist = 1, gunner = 1, saboteur = 1, guard = 0, champion = 2, chief0 = 2, chief1 = 2, chief2 = 2, chief3 = 2}
-## Metres a body may differ from its full shape: close by, further off, far away, and the one that only casts shadows. See NativeFigures.watch.
-const PLAIN := [0.0, 0.016, 0.06, 0.09]
-const NEAR := 4.5; const MID := 15.0   ## metres up to which the first two are drawn, at model detail 1 and a normal lens
+## Metres a body may differ from its full shape, from close by to far away, and last the one that only casts shadows. See NativeFigures.watch.
+const PLAIN := [0.0, 0.006, 0.016, 0.03, 0.06, 0.09]
+const UNTIL := [3.0, 8.0, 16.0, 32.0]   ## metres up to which each is drawn, at model detail 1 and a normal lens: where it is a pixel and a half off at 1080p
 var nat := NativeFigures.new(); var rids: Array[RID] = []; var img: Image; var arc := MeshInstance3D.new()
 
 func _ready() -> void:
@@ -21,11 +22,11 @@ func _ready() -> void:
 	_armoury()
 	nat.usual(_parts(Look.plain(), PackedInt32Array(), true)); _part(Look.ROBE, LEAVES, true); for i: int in [Look.ROBE, Look.CROWN]: _part(i, LINEN[i], true)
 	var am := ShaderMaterial.new(); am.shader = load("res://shaders/arc.gdshader"); am.set_shader_parameter("noise_t", Mats.tex("noise")); arc.mesh = ArrayMesh.new(); arc.material_override = am; arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; arc.extra_cull_margin = 4.0; add_child(arc)
-## Four meshes, one for each of PLAIN, that everybody shares who wears this.
+## A mesh for each of PLAIN, that everybody shares who wears this.
 func _model(n: String, part := 0, hang := 0.0) -> void:
 	var full: ArrayMesh = Mats.model(n, true, part, hang)[0].mesh
 	for off: float in PLAIN:
-		var m := Mats.multi(Mats.plainer(full, off) if off > 0.0 else full, ROWS); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if off == PLAIN[3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(m); rids.append(m.multimesh.get_rid())
+		var m := Mats.multi(Mats.plainer(full, off) if off > 0.0 else full, ROWS); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if off == PLAIN[-1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(m); rids.append(m.multimesh.get_rid())
 
 # ---- what they strike with. One MultiMesh for each kind of weapon, set into the hand or onto the back by NativeFigures, the tier hidden or shown per corner
 const ARMS := ["sword", "gideon", "abishai", "breaker", "fang"]   ## in the order of their numbers, see Data.WEAPONS
@@ -146,7 +147,7 @@ static func lens(c: Camera3D) -> Vector2:
 	if c == null: return Vector2(1.0, 1.0)
 	var h := tan(deg_to_rad(c.fov) * 0.5); var v := c.get_viewport().get_visible_rect().size; return Vector2(h * sqrt(1.0 + pow(v.x / maxf(v.y, 1.0), 2.0)) * 1.2, float(Settings.v.lod) * 0.7 / h)
 static var _drawn_by := 0
-var close := 0.0   ## up to here everybody is drawn in full, whatever NEAR says: your own body from behind
+var close := 0.0   ## up to here everybody is drawn in full, whatever UNTIL says: your own body from behind
 var turned := 0.0   ## where from the wind blows, in radians from where it always does: before a storm and in it, see World.omen
 var gust := 0.0   ## wind on cloth without sand in the air, for the trailer
 ## dt: how far the movements go on. real: seconds that passed for whoever watches, which sets when a pose is drawn anew.
@@ -156,7 +157,7 @@ func update(dt: float, cam: Vector3, storm := 0.0, real := -1.0) -> void:
 	Probe.go(); nat.draw(real if real >= 0.0 else dt, 12.0 if Settings.v.drawn else 0.0)
 	nat.blow(Vector3(0.86, 0.0, 0.51).rotated(Vector3.UP, turned) * lerpf(2.2, 15.0, maxf(storm, gust)))   # the way the sand streams, see sand.gdshader
 	var c := get_viewport().get_camera_3d()
-	if c: var l := lens(c); var full := maxf(NEAR * l.y, minf(close, 14.0)); nat.watch(-c.global_basis.z, l.x, full, maxf(MID * l.y, full))
+	if c: var l := lens(c); var full := minf(close, 14.0); nat.watch(-c.global_basis.z, l.x, PackedFloat32Array(UNTIL.map(func(m: float) -> float: return maxf(m * l.y, full))))
 	Probe.lap("f draw"); var jb: PackedByteArray = nat.update(dt, cam, Settings.v.crowd, rids, ROWS); Probe.lap("f update"); Mats.joints.update(Image.create_from_data(WIDTH, ROWS, false, Image.FORMAT_RGBAF, jb)); Probe.lap("f joints")
 	Mats.capes.update(Image.create_from_data(357, 25, false, Image.FORMAT_RGBAF, nat.capes()))
 	Probe.lap("f capes"); var a: Array = nat.arcs(); var am: ArrayMesh = arc.mesh; if am.get_surface_count(): am.clear_surfaces()

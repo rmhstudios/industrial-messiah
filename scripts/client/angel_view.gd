@@ -31,7 +31,7 @@ func _init(one_ := "og", free_ := true) -> void:
 func _make(model: String) -> Node3D:
 	var r := Mats.node("captains/" + model)
 	for mi: MeshInstance3D in r.find_children("*", "MeshInstance3D", true, false):
-		for i in mi.mesh.get_surface_count(): if Mats.kind(mi.mesh.surface_get_material(i)) == "house": var h: ShaderMaterial = mi.mesh.surface_get_material(i).duplicate(); h.set_shader_parameter("tint", Data.HOUSES[house - 1].color); mi.set_surface_override_material(i, h)
+		for i in mi.mesh.get_surface_count(): if Mats.kind(mi.mesh.surface_get_material(i)) == "house": var h: ShaderMaterial = mi.mesh.surface_get_material(i).duplicate(); Hues.dye(h, house - 1); mi.set_surface_override_material(i, h)
 	add_child(r); return r
 func _wear(model: String, joint: int, at: Vector3, turn := Vector3.ZERO) -> void: _worn.append([_make(model), joint, at, turn])
 func _thing(model: String, at: Vector3, turn: Vector3, size := Vector3.ONE) -> void: _things[model] = [_make(model), at, turn, size]

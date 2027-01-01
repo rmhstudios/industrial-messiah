@@ -129,7 +129,7 @@ func _here() -> bool: return w.hud.off("harbour") == 0.0
 ## Goods in a row, each with its name under the mouse. "nothing" for none.
 static func _row(goods: Dictionary, short_of := {}) -> Control:
 	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 12); f.add_theme_constant_override("v_separation", 4); f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for k: String in goods: var h := UI.h(4); h.add_child(UI.Chip.make(k, 20)); h.add_child(UI.label(UI.short(goods[k]), 14, UI.BAD if k in short_of else UI.BONE)); h.tooltip_text = Data.ITEMS[k].name; f.add_child(h)
+	for k: String in goods: var h := UI.h(4); h.add_child(UI.Chip.make(k, 20)); h.add_child(UI.label(Hues.lack(UI.short(goods[k]), k in short_of), 14, UI.BAD if k in short_of else UI.BONE)); h.tooltip_text = Data.ITEMS[k].name; f.add_child(h)
 	if goods.is_empty(): f.add_child(UI.label("nothing", 14, UI.DIM))
 	return f
 

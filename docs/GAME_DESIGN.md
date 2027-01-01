@@ -212,7 +212,7 @@ Nothing in a game is anybody's own, so nothing can be lost in one. Whoever joins
 
 | Covenant | What it changes |
 |---|---|
-| Long summer | Days three times as long, nights as before, no storms |
+| Long summer | Always summer. Days three times as long, nights as before, no storms |
 | The narrow way | Streams cost double, golden tracks and chariots half |
 | Giants in the earth | Old serpents roam from the first day, their scales bring double |
 | The full ear | Fields twice as rich and half as many |

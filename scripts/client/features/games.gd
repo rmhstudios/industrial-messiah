@@ -39,7 +39,7 @@ func _bearer(k: int) -> int:
 func _banner_at(k: int) -> Vector2:
 	var c := _bearer(k); if c == w.my_id and c: return w.player.p2()
 	var a: Dictionary = w.ents.people.get(c, {}); return Vector2(a.at.x, a.at.z) if c and a.has("at") else now.bases[k]
-func _house(k: int) -> Color: return (Data.HOUSES[now.houses[k]].color as Color).lightened(0.35)
+func _house(k: int) -> Color: return Hues.house(now.houses[k]).lightened(0.35)
 ## Everybody waits for the start, except those who look for a place to hide.
 func still() -> bool: return now.get("phase", "") == "set" and now.id != "hide" and playing()
 ## They hide, and it is not yourself: nothing may tell where they are.
@@ -214,12 +214,16 @@ func _garden(dt: float) -> void:
 		return
 	var r := _wide(); if absf(r - _r) > 1.0 and _walk >= 1.0: _from = _r; _r = r; _walk = 0.0
 	if _walk < 1.0: _walk = minf(1.0, _walk + dt * 1.8); _stand(_walk)
+## A banner of the contest on a map, larger while it has to show a pattern.
+func _contest_mark(c: Control, q: Vector2, k: int) -> void:
+	if not Hues.signs: c.draw_circle(q, 5.5, UI.INK, true, -1, true); c.draw_circle(q, 4.0, _house(k), true, -1, true); return
+	c.draw_rect(Rect2(q - Vector2(7, 7), Vector2(14, 14)), UI.INK); Hues.fill(c, Hues.square(q, 5.5), now.houses[k], _house(k))
 ## On the radar and on the large map. `at` says where a place lies there, or INF when it does not.
 func map(c: Control, at: Callable) -> void:
 	if not now.get("phase", "") in ["set", "run"]: return
 	for i in _at.size(): var q: Vector2 = at.call(_at[i]); if q.is_finite(): var on_: bool = i == _next; c.draw_circle(q, 5.5 if on_ else 4.0, UI.INK, true, -1, true); c.draw_arc(q, 4.0 if on_ else 2.8, 0, TAU, 20, UI.SPICE if on_ or i > _next else UI.DIM, 2.0, true)
 	if now.id == "contest":
-		for k in 2: var q: Vector2 = at.call(_banner_at(k)); if q.is_finite(): c.draw_circle(q, 5.5, UI.INK, true, -1, true); c.draw_circle(q, 4.0, _house(k), true, -1, true)
+		for k in 2: var q: Vector2 = at.call(_banner_at(k)); if q.is_finite(): _contest_mark(c, q, k)
 		return
 	if now.id == "race": return
 	var last := Vector2.INF

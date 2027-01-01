@@ -517,6 +517,7 @@ func wing_driver() -> bool:
 func net() -> bool:
 	var herd := [0, 0]; Net.swift.connect(func(id: String, b: PackedByteArray): herd[0] += int(id == "beasts"); herd[1] = maxi(herd[1], b.size()))
 	Net.message.connect(func(m: String, d: Variant): if m == "chat" and d[1] == "looked": _looked[d[0]] = true)
+	Net.message.connect(func(m: String, d: Variant): if m == "chat" and d[1] == "carried": _carry[d[0]] = true)
 	var me := w.my_id; seed(me); await wait(1.5); var p := w.player; var ang := (String(Net.my_name).to_int() - 1) * TAU / 8.0; await walk(Vector2.from_angle(ang) * 46.0, 3.0, 14.0); await until(func(): return t > 17.0, 20.0); var base := Vector2i(floori(p.pos.x * 0.5) - 3, floori(p.pos.z * 0.5) + 2)
 	Net.send("chat", ["hello from %d" % me]); for i in 6: w.guess.act("build", ["belt1", base + Vector2i(i, 0), 0])
 	w.guess.act("remove", [w.fac.at(base + Vector2i(5, 0)).id if w.fac.at(base + Vector2i(5, 0)) else 0]); await wait(1.5)   # taken back before the host has even heard of it
@@ -545,28 +546,36 @@ func _fallen(num: int) -> void:
 	var id := 0; for q in w.st.players: if q[1] == "Bot3": id = q[0]
 	step("a body", await until(func(): return f.bodies.has(id), 30.0)); var there := func() -> Vector3: return w.ents.people[id].pos
 	await walk(Vector2(there.call().x, there.call().z), 2.0, 40.0); p.weapon = 0; var e := t + 15.0
+	var since := t
 	while t < e and w.ents.load_() != id:
+		if t - since > 2.0: await _around(there.call()); since = t
 		var d: Vector3 = there.call() - p.pos; p.yaw = atan2(-d.x, -d.z); p.pitch = -0.5; key(KEY_W, d.length() > 1.6); await get_tree().process_frame
 		if p.target.get("use", "") == "bear" and p.target.id == id: key(KEY_W, false); await tap(KEY_E); await wait(0.6)   # longer than a guess lasts: the host agrees
 	key(KEY_W, false); bore = w.ents.load_() == id; p.yaw += PI * 0.5; key(KEY_W, true); await wait(4.0); key(KEY_W, false); bore = bore and w.ents.load_() == id; await tap(KEY_E); step("borne and set down", bore and await until(func(): return w.ents.load_() == 0, 3.0))
 var bore := false
+## From where you stand somebody else is nearer, or a machine behind them is what you point at: a few steps to the side, and look again from there.
+func _around(at: Vector3) -> void: var p := w.player; var d := at - p.pos; p.yaw = atan2(-d.x, -d.z) + 1.3; key(KEY_W, true); await wait(0.5); key(KEY_W, false)
 
 ## Every second bot lifts the one before it and throws them after 2 s. The last one leaves the game with its friend on the shoulder. Then
 ## nobody may hang on somebody who is gone, and all can walk. Only once everybody has compared the worlds: from then on somebody is missing.
-var _looked := {}
+var _looked := {}; var _carry := {}
 func _carried(r: Dictionary) -> void:
 	var p := w.player; var n: int = w.st.players.size(); var num := String(Net.my_name).to_int(); var ids := {}; for q in w.st.players: ids[String(q[1]).to_int()] = q[0]
 	Net.send("chat", ["looked"]); await until(func(): return _looked.size() >= n, 40.0); p.weapon = 0; r.lifts = num % 2 == 0; r.bore = bore
 	if p.dead: await tap(KEY_E); step("Bot3 up", await until(func(): return not p.dead, 10.0))
+	if num == 6: await wait(32.0)
 	if r.lifts:
 		var id: int = ids.get(num - 1, 0); var there := func() -> Vector3: return w.ents.people[id].pos if w.ents.people.has(id) else p.pos
-		await until(func(): return not w.ents.people.get(id, {}).get("dead", false), 15.0); await walk(Vector2(there.call().x, there.call().z), 2.0, 20.0); var e := t + 15.0
+		await until(func(): return not w.ents.people.get(id, {}).get("dead", false), 15.0); await walk(Vector2(there.call().x, there.call().z), 2.0, 20.0); var e := t + 25.0
+		var since := t
 		while t < e and w.ents.load_() != id:
+			if t - since > 2.0: await _around(there.call()); since = t
 			var d: Vector3 = there.call() - p.pos; p.yaw = atan2(-d.x, -d.z); p.pitch = -0.15; key(KEY_W, d.length() > 1.6); await get_tree().process_frame
 			if p.target.get("use", "") == "lift" and p.target.id == id: key(KEY_W, false); await tap(KEY_E); await wait(0.6)   # longer than a guess lasts: the host agrees
 		key(KEY_W, false); r.lifted = w.ents.load_() == id
-		if num == n: r.left = r.lifted; return
-		await wait(1.4); mouse(true); mouse(false)
+		if num == n: r.left = r.lifted; Net.send("chat", ["carried"]); await wait(0.5); return   # said before they are gone
+		await wait(1.4); mouse(true); mouse(false); Net.send("chat", ["carried"])
+	await until(func(): return _carry.size() >= n / 2, 60.0)   # a friend stands still until whoever has the longest way was there
 	if n % 2 == 0: await until(func(): return not w.ents.people.has(ids.get(n, 0)), 45.0)
 	await wait(3.0)
 	r.attached = w.ents.people.values().filter(func(q): return q.on < 0 and not w.ents.people.has(-q.on)).size(); r.moved = 0.0

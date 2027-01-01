@@ -31,7 +31,7 @@ func _waters(dt: float, r: Dictionary) -> void:
 	_mat.set_shader_parameter("open", open); _mat.set_shader_parameter("rise", smoothstep(0.0, 0.8, k)); _part(open)
 	var l: float = _ends[0].distance_to(_ends[1]); _spill += dt * l * 0.9
 	while _spill > 1.0:   # it splashes along the whole way
-		_spill -= 1.0; var s := -1.0 if randf() < 0.5 else 1.0; var q := _heap.transform * Vector3(s * open, 0.0, randf() * l); if w.terrain.wet(q.x, q.z): w.fx.burst("splash" if randf() < 0.4 else "spray", q + Vector3.UP * randf_range(0.0, 0.9))
+		_spill -= 1.0; var s := -1.0 if randf() < 0.5 else 1.0; var q := _heap.transform * Vector3(s * open, 0.0, randf() * l); if w.terrain.open(q.x, q.z): w.fx.burst("splash" if randf() < 0.4 else "spray", q + Vector3.UP * randf_range(0.0, 0.9))
 	if not r and was == wide: Sfx.play("splash", _heap.transform * Vector3(0, 0, l * 0.5), 1.0, 0.6); w.player.trauma = maxf(w.player.trauma, 0.5 * smoothstep(60.0, 10.0, w.player.pos.distance_to(_heap.transform * Vector3(0, 0, l * 0.5))))
 	if open == 0.0: _ends = []; _heap.visible = false
 ## The road is as wide as it is seen: for feet, for the eye under water, for the river's picture and for what swims in it.

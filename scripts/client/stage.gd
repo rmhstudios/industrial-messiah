@@ -83,6 +83,13 @@ static func stations(s: Sim, busy := true) -> void:
 			var b := s.fac.add(q[0], t, q[2]); b.timer = 1e9 if busy else 0.0; break
 	s._count_buildings()
 ## Rules on the tables of stone, some of which apply.
+## You at step II as a husbandman with some of a smith, and three others of whom two are smiths.
+static func callings(s: Sim) -> void:
+	var c: Callings = s.parts.callings; var names := ["Ilyra", "Tahn", "Sabri"]
+	for i in 3: if not s.players.has(2 + i): var q := s.join(2 + i, names[i]); q.guise = Look.any([8, 3, 5][i]); q.fair = true
+	var of := [["husbandman", {husbandman = 190.0, smith = 45.0}], ["smith", {smith = 320.0}], ["smith", {smith = 110.0}], ["watchman", {watchman = 30.0}]]
+	for i in 4: c.folk[Pins.key(s.players[1 + i])] = {now = of[i][0], had = of[i][1]}
+	c._tell(s.players[1]); c._tell_all()
 static func laws(s: Sim, n := 4) -> void:
 	var l: Law = s.parts.law; var all := [["over", "plate", 100, "make", "plate"], ["power", "", 0, "rest", "assembler"], ["under", "raw_spice", 120, "give", "raw_spice"], ["raid", "", 0, "rest", "smelter"], ["night", "", 0, "rest", "sandpump"], ["over", "canned", 1000000, "make", "canned"], ["under", "ore_cu", 500, "make", "wire"], ["over", "frame", 40, "give", "steel"], ["night", "", 0, "rest", "seller"], ["over", "tooth", 12500, "rest", "assembler"]]
 	l.take({laws = range(n).map(func(i): return [i + 1, all[i], ["Ada", "Tahn", "Ilyra"][i % 3]])}); l.second()

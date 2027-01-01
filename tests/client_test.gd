@@ -287,6 +287,11 @@ func test_menu_pages() -> void:
 		m.go(p, false); await frames(2); ok(m.page == p, p); ok(Pad._targets(m.panel).size() > 0, p + " can be used with a controller"); m.pad_back(); await frames(2); ok(m.page == "home", p + " goes back")
 	m.notice("No answer from 1.2.3.4:24545"); ok(m.note.text != "", "says what went wrong"); m.free()
 ## What is new comes up once after an update, and never for somebody who has just begun.
+## Each way back to the menu once left the parts of a HUD behind that never was on the screen.
+func test_menu_leaves_nothing() -> void:
+	var M: GDScript = load("res://scripts/client/menu.gd"); var left := []
+	for i in 3: var m: Node = M.new(); add_child(m); m.go("settings", false); await frames(3); m.free(); await frames(3); left.append(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)))
+	ok(left[2] == left[0], "nothing is left of a menu: %s" % [left])
 func test_news() -> void:
 	for q in News.rows(): ok(q[1].size() > 0 and q[1].all(func(x): return x.size() == 2 and x[0] != ""), q[0])
 	const D := "user://some_news"; DirAccess.make_dir_recursive_absolute(D); var put := func(n: String, s: String): var f := FileAccess.open(D + "/" + n, FileAccess.WRITE); f.store_string(s); f.close()

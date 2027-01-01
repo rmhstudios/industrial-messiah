@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://snhd8qfdd3p2"
-path="res://.godot/imported/bloomfar.glb-ff8cc5f8b84ebfe489a1d7e9440b35d6.scn"
+uid="uid://c4bqtkcjaq4h3"
+path="res://.godot/imported/seine.glb-a7e8239f642b3e710ea272dd72c3fc24.scn"
 
 [deps]
 
-source_file="res://assets/models/bloomfar.glb"
-dest_files=["res://.godot/imported/bloomfar.glb-ff8cc5f8b84ebfe489a1d7e9440b35d6.scn"]
+source_file="res://assets/models/seine.glb"
+dest_files=["res://.godot/imported/seine.glb-a7e8239f642b3e710ea272dd72c3fc24.scn"]
 
 [params]
 
@@ -36,7 +36,7 @@ animation/fps=30
 animation/trimming=false
 animation/remove_immutable_tracks=true
 animation/import_rest_as_RESET=false
-import_script/path="res://scripts/plain_import.gd"
+import_script/path=""
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""

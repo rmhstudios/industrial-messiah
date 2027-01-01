@@ -10,10 +10,13 @@ uniform sampler2D life_t : filter_linear, repeat_disable, hint_default_white; un
 uniform float level = -999.0;   // of the water
 uniform float thin = 1.0;       // share of the tufts that are there
 global uniform float storm; global uniform vec3 middle;   // of the thick grass: your eyes, or you when you are seen from behind
-instance uniform vec4 span = vec4(0.0, 0.0, 9000.0, 9999.0);   // metres: grows in between the first two, shrinks away between the last two
+instance uniform vec4 span = vec4(0.0, 0.0, 9000.0, 9999.0);   // metres, see `shown`
 instance uniform vec2 cell = vec2(1.0, 0.62);                  // side of a cell, size of a tuft
 uniform vec4 push[12]; uniform int push_n = 0;   // who wades through: x, y, z, reach
 varying float high; varying float pale;
+#include "res://shaders/season.gdshaderinc"
+#include "res://shaders/levels.gdshaderinc"
+varying flat float dusted;
 uvec3 dice(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
 #include "res://shaders/land.gdshaderinc"
 float tall(vec2 p) { return height_of(tall_t, p); }
@@ -21,11 +24,12 @@ const int PART = 256; const int ROW = int(LAND) / 2 / PART;   // PART in native/
 float room_at(vec2 p) { ivec2 i = ivec2((p + LAND * 0.5) * 0.5), c = i / PART; return texelFetch(room_t, ivec3(i - c * PART, c.y * ROW + c.x), 0).r; }
 void vertex() {
 	vec3 mid = MODEL_MATRIX[3].xyz, v = VERTEX - mid; uvec3 key = uvec3(ivec3(ivec2(round(mid.xz * 16.0)) + 65536, int(cell.x * 100.0))); vec3 a = vec3(dice(key) >> 8u) / 16777215.0, b = vec3(dice(key + 7919u) >> 8u) / 16777215.0;
-	vec2 at = mid.xz + (a.xy - 0.5) * cell.x; float far = distance(at, middle.xz), size = (span.y > 0.0 ? smoothstep(span.x, span.y, far) : 1.0) * (1.0 - smoothstep(span.z, span.w, far));
-	float room = a.z < thin && max(abs(at.x), abs(at.y)) < LAND * 0.5 - 64.0 ? room_at(at) : 0.0, grown = room * smoothstep(0.0, 0.22, alive(life_t, at) - 0.30 - 0.45 * b.x);
+	vec2 at = mid.xz + (a.xy - 0.5) * cell.x; float far = distance(at, middle.xz), size = shown(span, far, fract(b.y * 7.31)); v = thinned(v, CUSTOM0, far, 0.25, -1.0);
+	float winter = year_at(at.x).w; dusted = step(0.5, fract(b.x * 11.0));
+	float room = a.z < thin * (1.0 - 0.45 * winter) && max(abs(at.x), abs(at.y)) < LAND * 0.5 - 64.0 ? room_at(at) : 0.0, grown = room * smoothstep(0.0, 0.22, alive(life_t, at) - 0.30 - 0.45 * b.x);
 	high = v.y; pale = 0.0; vec3 root = vec3(at.x, mid.y, at.y);
 	if (grown * step(0.001, size) < 0.12) { VERTEX = root; } else {
-		root.y = tall(at) - 0.03; vec2 q = at * vec2(1.7) + vec2(40.0, 0.0); float bed = clamp(0.75 + 0.35 * (sin(q.x * 0.11) * sin(q.y * 0.13 + 1.0) + sin(q.x * 0.031 + q.y * 0.027)), 0.55, 1.15), s = (0.62 + 0.42 * b.y) * grown * bed * cell.y;
+		root.y = tall(at) - 0.03; vec2 q = at * vec2(1.7) + vec2(40.0, 0.0); float bed = clamp(0.75 + 0.35 * (sin(q.x * 0.11) * sin(q.y * 0.13 + 1.0) + sin(q.x * 0.031 + q.y * 0.027)), 0.55, 1.15), s = (0.62 + 0.42 * b.y) * grown * bed * cell.y * (1.0 - 0.35 * winter);
 		if (root.y < level + 0.15) { s = 0.0; }
 		float t = b.z * 6.2832, h = max(v.y, 0.0), g = textureLod(noise_t, at * 0.006 - TIME * vec2(0.030, 0.012), 0.0).r; pale = (textureLod(noise_t, at * 0.02, 0.0).g - 0.5) * 0.8;
 		v = vec3(v.x * cos(t) + v.z * sin(t), v.y * (0.8 + 0.4 * fract(a.x * 7.0 + b.x * 5.0)), v.z * cos(t) - v.x * sin(t));
@@ -37,6 +41,7 @@ void vertex() {
 }
 void fragment() {
 	vec3 c = mix(tint.rgb, tint2.rgb, clamp(high * 1.1 + pale, 0.0, 1.0)) * mix(vec3(0.50, 0.66, 0.80), vec3(1.0), smoothstep(0.0, 0.45, high));
+	vec4 year = year_at(0.0); if (seasonal(year)) { c = green_year(c, year, high, pale + 0.5); c = mix(c, SNOW, year.w * dusted * smoothstep(0.2, 0.5, high)); }   // the grass grows nowhere near the caverns
 	ALBEDO = c * mix(1.0, COLOR.r, 0.2); SPECULAR = 0.2; ROUGHNESS = 1.0; BACKLIGHT = c * through;   // rough 1.0 tells the ink what this is
 	NORMAL = mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0);   // lit as the ground it stands on
 }

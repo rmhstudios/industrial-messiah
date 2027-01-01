@@ -82,8 +82,8 @@ func second() -> void:
 ## Balms that have power, flat [x, z, reach]. Not `fac.sat`: that is 0.12 even where nothing gives power.
 func _balms() -> PackedFloat32Array:
 	if s.fac.gen <= s.fac.draw * 0.1: return PackedFloat32Array()
-	var l := s.fac.of("repair"); if l == _had: return _by
-	_had = l.duplicate(); _by = PackedFloat32Array(); for b: Factory.B in l: var c := b.center(); _by.append_array([c.x, c.y, b.def.range])   # asked with every tick, so only when one came or went
+	var l := s.fac.of("repair").filter(func(b): return not s.fac.rested.has(b.id)); if l == _had: return _by
+	_had = l; _by = PackedFloat32Array(); for b: Factory.B in l: var c := b.center(); _by.append_array([c.x, c.y, b.def.range])   # asked with every tick, so only when one came or went
 	return _by
 ## A balm reaches further than it did, see Trowel.
 func forget_balms() -> void: _had = []
@@ -100,7 +100,9 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "thorns": return false
 	if p.dead > 0.0 or p.vehicle or p.worm or p.on or a.is_empty() or not a[0] is Array: return true
 	var hit := []; for id in (a[0] as Array).slice(0, 16): if hit.size() < D.thorn.blow and not id in hit and thorns.has(id) and _stream(id) and s.fac.all[id].center().distance_to(p.p2()) <= D.thorn.far: hit.append(id)
-	clear(hit); return true
+	clear(hit); var none := PackedInt32Array(); for id in (a[0] as Array).slice(0, 16): if id is int and not thorns.has(id) and not id in hit: none.append(id)
+	if none: s.emit.call("thorns", [PackedInt32Array(), none], p.peer)   # they saw one that is not there: else it would be back for them after every blow
+	return true
 
 # ---------------------------------------------------------------- who joins, and saves
 func hello(_p: Sim.P) -> Dictionary: _open(); return _all(nat.told().compress(FileAccess.COMPRESSION_ZSTD))

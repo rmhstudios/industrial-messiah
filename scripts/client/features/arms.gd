@@ -23,10 +23,10 @@ func tier(id: int, weapon: String) -> int: return row(id).get("own", {}).get(wea
 func imbues(id: int, weapon: String) -> Array: return ImbueFx.acting(weapon, row(id).get("own", {}).get(weapon, [1, []]))
 ## The byte that goes with the pose while this place is in the hand.
 func byte(id: int, place: int) -> int: var n := held(id, place); n = n if n else held(id, 0); return Arms.byte(n, tier(id, n))
-## Arms a figure for this frame. arm: the byte of what is in the hand, 0 for none: then the first weapon hangs on their back. only: what only it can, while it lasts.
+## Arms a figure for this frame. arm: the byte of what is in the hand, 0 for none: then the first weapon hangs on their back. only: what only it can, while it lasts, or a sign, which needs no weapon.
 func bear(fig: int, id: int, arm: int, only: int) -> void:
 	var b := arm if arm else byte(id, 0); var n := Arms.named(b & 31)
-	w.figs.nat.bear(fig, b & 31, b >> 5); w.figs.nat.only(fig, only if arm else 0)
+	w.figs.nat.bear(fig, b & 31, b >> 5); w.figs.nat.only(fig, only if arm or only >= Figures.WAVE else 0)
 	var acts := imbues(id, n) if n != "" else []; var set_ := fx.pair(acts); fx.hold(id, fig, acts if arm else []); w.figs.nat.imbue(fig, set_.x, set_.y, 1.0)
 ## The key of the weapon, see Pad.EXTRA.
 func command(a: String) -> bool:

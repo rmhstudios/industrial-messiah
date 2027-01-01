@@ -5,6 +5,8 @@ render_mode cull_back;
 uniform sampler2D noise_t : filter_linear_mipmap_anisotropic, repeat_enable;
 #include "res://shaders/strokes.gdshaderinc"
 #include "res://shaders/land.gdshaderinc"
+#include "res://shaders/season.gdshaderinc"
+uniform float snow_level = -999.0;   // of the water: no snow below it
 uniform sampler2D sand_t : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sand_n : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D ripple_t : filter_linear_mipmap_anisotropic, repeat_enable;   // slope along and across the wind, height
@@ -158,6 +160,7 @@ void meadow(float gd, vec2 p, float dist, float cav, vec4 m1, vec4 m2, vec4 m3, 
 	if (gd <= 0.0) { return; }
 	vec3 a = texture(grass_c, p / 2.6).rgb, b = texture(moss_c, p / 7.3 + 0.2).rgb, far_c = texture(grass_c, p / 23.0).rgb; float l = dot(mix(mix(a, b, smoothstep(0.45, 0.6, m2.b)), far_c, 0.35), vec3(0.3, 0.6, 0.1)); float up = smoothstep(0.35, -0.25, cav);
 	vec3 dark = vec3(0.034, 0.140, 0.074), mid = vec3(0.058, 0.205, 0.082), lit_c = vec3(0.165, 0.285, 0.092); float t = clamp(l * 2.6 * (0.6 + m2.r * 0.8) + (m1.g - 0.5) * 0.7 + up * 0.15, 0.0, 1.0); vec3 k = mix(mix(dark, mid, smoothstep(0.0, 0.5, t)), lit_c, smoothstep(0.5, 1.0, t));
+	vec4 year = year_at(p.x); if (seasonal(year)) { k = green_year(k / 0.55, year, t * 0.55, m2.r * 0.6 + m3.g * 0.4) * 0.55; }
 	k *= 0.78 - walked * 0.20;
 	float edge = smoothstep(0.02, 0.22, gd - (m3.g - 0.3) * 0.5), burnt = smoothstep(0.75, 0.30, gd); k = mix(k, vec3(0.78, 0.66, 0.34), burnt * 0.85); c = mix(c, k, edge); vec2 gn = (texture(grass_n, p / 2.6).rg - 0.5) * 2.0 * smoothstep(60.0, 10.0, dist); g = mix(g, vec3(gn.x, 0.0, gn.y) * 0.22, edge); ro = mix(ro, 0.88, edge);
 	
@@ -197,8 +200,19 @@ void fragment() {
 	vec3 turf = c; float tr = ro; float sp = spice(rich * smoothstep(0.15, 0.85, gd), q, m3, trough, grain, c, ro); glint = glitter(p, dist, sp); glint.w *= sp * 0.4 * (1.0 - pan);
 	if (gd > 0.0) { float dew = smoothstep(0.57, 0.62, texture(noise_t, p * 0.055).r * 0.62 + texture(noise_t, p * 0.42).g * 0.42); c = mix(c, turf, gd * (1.0 - dew)); ro = mix(ro, tr, gd * (1.0 - dew)); }   // manna lies in the grass like dew
 	if (rk > 0.01) { glint.w *= 1.0 - stone(p, dist, rk, max(gr.w, 0.0) * 16.0, m1, m2, m3, base, n, g, c, ro); }
-	if (rk > 0.01 && gd > 0.0) { float ivy = smoothstep(0.55, 0.85, n.y + (m2.g - 0.5) * 0.7) * 0.75 + smoothstep(0.60, 0.72, m2.r * 0.6 + m3.b * 0.4) * 0.5; vec3 mo = texture(moss_c, p / 5.0).rgb; c = mix(c, mix(vec3(0.10, 0.34, 0.20), vec3(0.34, 0.56, 0.24), dot(mo, vec3(1.6))), clamp(ivy, 0.0, 0.9) * gd * smoothstep(0.1, 0.5, rk));
+	if (rk > 0.01 && gd > 0.0) { float ivy = smoothstep(0.55, 0.85, n.y + (m2.g - 0.5) * 0.7) * 0.75 + smoothstep(0.60, 0.72, m2.r * 0.6 + m3.b * 0.4) * 0.5; vec3 mo = texture(moss_c, p / 5.0).rgb; vec3 leaf_ = mix(vec3(0.10, 0.34, 0.20), vec3(0.34, 0.56, 0.24), dot(mo, vec3(1.6))); vec4 now = year_at(p.x); if (seasonal(now)) { leaf_ = green_year(leaf_, now, 0.35, m3.g); }
+		c = mix(c, leaf_, clamp(ivy, 0.0, 0.9) * gd * smoothstep(0.1, 0.5, rk));
 		c = mix(c, turf, smoothstep(0.86, 0.96, n.y) * gd * 0.94); }   // on top of a flat stone it is the same meadow
+	// ---- snow: on all that is flat enough to hold it, torn into patches, thin where people walk and where manna lies
+	float winter = year_at(p.x).w;
+	if (winter > 0.0) {
+		float lie = m2.r * 0.45 + m3.g * 0.30 + texture(noise_t, p * 0.47).r * 0.25, flat_ = rk > 0.01 ? normalize(n + g).y : n.y;
+		float cover = smoothstep(0.36, 0.43, lie + (winter - 1.0) * 0.8 + 0.02 - (1.0 - gd) * 0.035 - disturbed * 0.12) * smoothstep(rk > 0.01 ? 0.66 : 0.45, rk > 0.01 ? 0.86 : 0.75, flat_ + (m3.g - 0.5) * 0.25) * smoothstep(snow_level, snow_level + 0.35, wp.y + (m3.g - 0.5) * 0.3);
+		cover *= (1.0 - 0.92 * sp) * (1.0 - 0.45 * disturbed) * mix(0.88, 1.0, gd) * winter;
+		vec3 snow = mix(SNOW, SNOW_SHADE, clamp(smoothstep(-0.1, 0.9, cav) * 0.45 + smoothstep(0.55, 0.30, m2.g) * 0.35 + smoothstep(0.50, 0.38, lie) * 0.4, 0.0, 1.0)); snow = mix(snow, vec3(0.86, 0.72, 0.80), smoothstep(0.55, 0.75, m1.g) * 0.35);
+		snow *= mix(vec3(1.0), vec3(0.40, 0.52, 0.80), clamp(-def * 3.6, 0.0, 0.8)) * (1.0 + clamp(def * 1.6, 0.0, 0.1));   // a print in it is blue
+		c = mix(c, snow, cover); g = mix(g, g * 0.30 - vec3(dg.x, 0.0, dg.y) * 1.1, cover); ro = mix(ro, 0.93, cover); glint.w *= 1.0 - cover * (1.0 - sp);
+	}
 	// ---- light and air
 	vec2 su = sun_on(p, dist); lit = su.x; c = mix(c, sand_color.rgb, storm * 0.25); float dust = low_dust(CAMERA_POSITION_WORLD.y, dist); glint.w *= 1.0 - dust;
 	if (strokes > 0.0) { vec3 rise; c = painted(c, wp, dFdx(wp), dFdy(wp), side, dist / abs(PROJECTION_MATRIX[1][1]), 0.7, rise); g += rise * (1.0 - smoothstep(60.0, 260.0, dist)); }

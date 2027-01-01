@@ -2,7 +2,7 @@ extends Feature
 ## What is seen of the manna works: the wheel and what stands round it, what makes it that house's, what is left of one that was broken, and its smoke.
 ## Where each stands comes from `Diggings.places`, whether and how from the host. The rules are in scripts/sim/parts/diggings.gd.
 
-const FAR := 90.0    ## metres from which the plain shapes show
+const FAR := 280.0   ## metres from which the plain shapes show
 const TURN := 0.35   ## radians a second the wheel goes round
 const FOOT := Vector2(14.6, 11.6); const SINK := 0.4   ## metres of the stone footing under a works, and how far it goes into the lowest ground there
 var at := {}         ## field -> [broken, percent of its health], of those that stand or lie broken
@@ -56,11 +56,10 @@ func _both(n: String, house: int) -> Node3D:
 	for far: bool in [false, true] if both else [false]:
 		var node := Mats.node("diggings/" + n + ("_far" if far else "")); r.add_child(node)
 		for m: MeshInstance3D in node.get_children():
-			if far: m.visibility_range_begin = FAR
-			else: m.visibility_range_end = FAR
+			Levels.between(m, FAR if far else 0.0, 0.0 if far else FAR)
 			for i in m.mesh.get_surface_count():
 				var mat := m.mesh.surface_get_material(i); if Mats.kind(mat) != "house": continue
-				if not _dyed.has(house): _dyed[house] = mat.duplicate(); _dyed[house].set_shader_parameter("tint", (Data.HOUSES[house].color as Color).lightened(0.12))
+				if not _dyed.has(house): _dyed[house] = mat.duplicate(); Hues.dye(_dyed[house], house, 0.12)
 				m.set_surface_override_material(i, _dyed[house])
 	return r
 
@@ -79,7 +78,7 @@ func state(d: Dictionary) -> void:
 func step(dt: float) -> void:
 	_a = fposmod(_a + dt * TURN, TAU); var cam := w.cam_pos()
 	for f: int in at:
-		var e: Dictionary = works[f]; if at[f][0] or e.wheel.is_empty() or e.root.position.distance_to(cam) > FAR + 10.0: continue
+		var e: Dictionary = works[f]; if at[f][0] or e.wheel.is_empty() or e.root.position.distance_to(cam) > Levels.plain(FAR) + 10.0: continue
 		var c: Vector3 = e.wheel[2]; e.wheel[0].transform = e.wheel[1] * Transform3D(Basis(e.wheel[3], _a), c - Basis(e.wheel[3], _a) * c)
 ## One walks round a whole one, and over what is left of a broken one.
 func round(p: Vector2, r: float) -> Vector2:

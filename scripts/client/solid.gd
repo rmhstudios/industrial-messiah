@@ -5,7 +5,7 @@ extends RefCounted
 
 const STEP := 0.55; const TALL := 1.7; const HOP := 1.05; const NEAR := 0.32   ## metres: what one steps up, a body, what one gets onto with an easy jump, so that nobody has to search for the one spot in a basket where a good one leads out, how far ahead walls stop it
 const LEAF := 0.04   ## of what is in `Data.SOFT.thin`: a piece with less flesh under its skin, in metres, is a leaf and not a stalk
-const NONE := ["belt", "track", "cord", "shell", "kit"]   ## kinds one walks over, posts, round which the feature `cords` leads, so that whoever rides past them never meets one, and the pieces of rooms, which Factory.wall and Factory.deck know
+const NONE := ["belt", "track", "cord", "shell", "kit", "tent"]   ## kinds one walks over, the tent, whose cloth gives way, so that nobody is ever caught in it, posts, round which the feature `cords` leads, so that whoever rides past them never meets one, and the pieces of rooms, which Factory.wall and Factory.deck know
 
 # ---------------------------------------------------------------- the shapes
 static var _all: NativeSolid; static var _left := []

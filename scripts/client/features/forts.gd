@@ -3,7 +3,7 @@ extends Feature
 ## pulled down when its banner is cut. What stands where is `Forts.stands`, whether it stands the row of the strongholds part. The banner itself is
 ## drawn by features/strongholds.gd. Everything stands on the height of the rock at the middle, so that walls stay level.
 
-const NEAR := 110.0      ## metres from the middle: nearer, the whole shapes, further the plain ones
+const NEAR := 320.0      ## metres from the middle: nearer, the whole shapes, further the plain ones. See Levels.between
 const HIDE := 4.0        ## further than this through the fog, in thicknesses of it, nothing is seen
 const FALL := 4.0        ## seconds in which a fortress comes down
 const TOLD := 220.0      ## from nearer than this one sees it come down. Who comes later finds bare ground
@@ -34,7 +34,7 @@ func _build(field: int) -> void:
 	for n: String in kinds:
 		var short := n.get_slice("_", 1) if n.begins_with("forts/") else n
 		if short in LIT: var top := _flame(n); for x: Transform3D in kinds[n]: f.lamps.append(at + x * top)
-	f.near = _bake(kinds, house, false); f.far = _bake(kinds, house, true); _place(f.near, at, 0.0, NEAR); _place(f.far, at, NEAR, 2000.0)
+	f.near = _bake(kinds, house, false); f.far = _bake(kinds, house, true); _place(f.near, at, 0.0, NEAR); _place(f.far, at, NEAR, 0.0)
 	f.pieces = _fall(kinds, house, at, f.fall); _solid(f, kinds)
 	forts[field] = f
 ## Where the light of a lamp or a fire is in its model: the middle of what glows.
@@ -48,7 +48,7 @@ func _flame(n: String) -> Vector3:
 ## The material of a surface, the cloth of the house in its colour.
 func _cloth(m: Material, house: int) -> Material:
 	if Mats.kind(m) != "house": return m
-	if not _dyed.has(house): _dyed[house] = m.duplicate(); _dyed[house].set_shader_parameter("tint", (Data.HOUSES[house].color as Color).lightened(0.12))
+	if not _dyed.has(house): _dyed[house] = m.duplicate(); Hues.dye(_dyed[house], house, 0.12)
 	return _dyed[house]
 ## The whole fortress as one mesh for each material, so that it costs a dozen draws and not one for each kind of piece.
 func _bake(kinds: Dictionary, house: int, far: bool) -> Array:
@@ -66,7 +66,7 @@ func _bake(kinds: Dictionary, house: int, far: bool) -> Array:
 	return r
 ## All of one fortress is as far from the eye as its middle: the same box for every part, and no gap where one shape gives way to the other.
 func _place(nodes: Array, at: Vector3, from: float, to: float) -> void:
-	for n: MeshInstance3D in nodes: n.position = at; n.custom_aabb = AABB(Vector3(-36, -4, -36), Vector3(72, 40, 72)); n.visibility_range_begin = from; n.visibility_range_end = to
+	for n: MeshInstance3D in nodes: n.position = at; n.custom_aabb = AABB(Vector3(-36, -4, -36), Vector3(72, 40, 72)); Levels.between(n, from, to)
 ## For the fall every piece stands by itself: a MultiMesh for each mesh of a kind, hidden until then. -> [{x, top, mid, delay, lean, mms, i}]
 func _fall(kinds: Dictionary, house: int, at: Vector3, nodes: Array) -> Array:
 	var r := []

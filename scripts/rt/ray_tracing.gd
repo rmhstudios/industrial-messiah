@@ -13,10 +13,15 @@ func _opts() -> void:
 	on = Settings.v.rt > 0 and RT.supported(); RenderingServer.global_shader_parameter_set("rays", float(on)); if on and fx == null: _build()
 	if w.player.cam: w.player.cam.compositor = comp if on else null
 	if fx: fx.level = Settings.v.rt; fx.half = Settings.v.rays == 0 and fx.level < 7; fx.reset = true; _key = []
+## What light bounces off the ground takes its colour: white in winter, tawny in autumn.
+var _ground := Color("c6cbb6"); var _year := Vector4.ZERO
+func season(weights: Vector4) -> void:
+	if weights.distance_to(_year) < 0.02 and weights != Vector4.ZERO: return
+	_year = weights; _ground = Color("c6cbb6").lerp(Color("cdb083"), weights.z).lerp(Color("eef1fb"), weights.w); if fx: fx.ground(_ground.srgb_to_linear())
 func _exit_tree() -> void: if fx: RenderingServer.call_on_render_thread(fx.release)
 
 func _build() -> void:
-	fx = RTEffect.new(); comp = Compositor.new(); comp.compositor_effects = [fx]; var t: Array = w.terrain.nat.rt_mesh(2); var sand := Color("c6cbb6").srgb_to_linear(); var rock := Color("a08fae").srgb_to_linear()
+	fx = RTEffect.new(); comp = Compositor.new(); comp.compositor_effects = [fx]; var t: Array = w.terrain.nat.rt_mesh(2); var sand := _ground.srgb_to_linear(); var rock := Color("a08fae").srgb_to_linear()
 	fx.add_mesh("terrain", [[t[0], t[1], t[2], sand, 1.0, Color.BLACK, 0.0, 1]]); fx.mats.append([rock, 1.0, Color.BLACK, 0.0, 1, 0, 0]); fx.add_mesh("person/", [_person()])
 	var moving := func(m: ShaderMaterial, kind: int) -> bool: var form = m.get_shader_parameter("form"); return not kind in STILL or (form != null and int(form) in [1, 2, 3])
 	for f in ResourceLoader.list_directory("res://assets/models"):
@@ -88,7 +93,7 @@ func _statics(c: Vector3) -> Array:
 		_sent[k] = b.ver; var L := []; for p in Mats.model(n[2]): for m: String in _split.get(n[2] + "/" + p.name, []): for i in b.xf.size(): var high := w.builds.stands(b.ids[i], n[2] + "/" + p.name); if high > 0.0: L.append([m, b.xf[i] * p.xf.scaled_local(Vector3(1.0, high, 1.0))])
 		out[k] = L
 	for k: String in w.garden.trees:   # fields of trees, see Garden
-		var b: Dictionary = w.garden.trees[k]; var n := k.trim_prefix("t").split(","); var d := ((Vector2(n[0].to_int(), n[1].to_int()) + Vector2(0.5, 0.5)) * 64.0).distance_to(c2) - 45.0; if d > NEAR_TREE: continue
+		var b: Dictionary = w.garden.trees[k]; var n := k.trim_prefix("t").split(","); var d := ((Vector2(n[0].to_int(), n[1].to_int()) + Vector2(0.5, 0.5)) * Garden.LAYERS[4][0]).distance_to(c2) - 26.0; if d > NEAR_TREE: continue
 		near.append([d + 20.0, k]); if _sent.get(k) == b.ver: continue
 		_sent[k] = b.ver; var L := []; for x in b.xf: for p in Mats.model(x[0]): L.append([x[0] + "/" + p.name, x[1] * p.xf])
 		out[k] = L

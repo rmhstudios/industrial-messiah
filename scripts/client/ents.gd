@@ -105,7 +105,7 @@ func cut(heavy: bool, yaw: float, weapon := "sword", blow := -1) -> Array:
 	if blow < 0: blow = 3 if heavy else 0
 	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []; turned = []
 	var arms: Feature = w.feature("arms"); var tier: int = arms.tier(w.my_id, weapon); var num: int = Data.WEAPONS[weapon].num
-	var low: float = w.player.pos.y - Data.VILLAGE.below; var dmg: float = Arms.hit(weapon, tier, blow) * w.feature("scapegoat").might() * w.feature("farm").might()
+	var low: float = w.player.pos.y - Data.VILLAGE.below; var dmg: float = Arms.hit(weapon, tier, blow) * w.feature("scapegoat").might() * w.feature("farm").might() * w.gift("might")
 	var ctx := {from = o, run = w.player.ground_speed > 4.0, parried = now - w.player.parried_at <= Data.ARMS.after, imbues = arms.imbues(w.my_id, weapon)}
 	for e in view.values():
 		var d: Vector2 = e.pos - o; var girth: float = Data.ENEMIES[e.sub].get("girth", 0.0) if e.kind == "enemy" else 0.0; var far := d.length() - girth
@@ -182,6 +182,7 @@ func _make(a: Array) -> Dictionary:
 		"airlifter": e.node = _build("airlifter"); e.dock = 0.0; e.let = 0.0; e.last = ""
 		"thopter": e.node = Mats.node("thopter"); add_child(e.node); e.dust = w.fx.emitter("soft", 50, w.fx.proc(1.8, 1.4, Vector2(3, 8), Vector3(0, 0.1, 0), 88.0, Vector3(2, 0.1, 2), Vector3.ZERO, 2.4), 1.8); add_child(e.dust); e.dust.emitting = false
 		"dove", "eagle": e.node = Mats.node(e.kind); add_child(e.node); e.dust = w.fx.emitter("soft", 40, w.fx.proc(1.6, 1.1, Vector2(2, 7), Vector3(0, 0.1, 0), 88.0, Vector3(1.6, 0.1, 1.6), Vector3.ZERO, 2.4), 1.6); add_child(e.dust); e.dust.emitting = false
+		"boat": e.node = Mats.node("boat"); add_child(e.node)
 		"worm":
 			e.node = Node3D.new() if e.sub == "crooked" else Mats.node("serpent_head"); add_child(e.node); if e.sub == "crooked": worms.apart(e.id)   # the feature `brood` draws it over the same bones
 			e.dust = w.fx.emitter("soil", 70, w.fx.proc(2.2, 1.9, Vector2(1.5, 5), Vector3.UP, 72.0, Vector3(5, 0.4, 5), Vector3(0.5, -3.0, 0.3), 2.0, 0.8), 2.2); e.dust.visibility_aabb = AABB(Vector3(-90, -10, -90), Vector3(180, 60, 180)); add_child(e.dust)
@@ -307,6 +308,7 @@ func update(dt: float) -> void:
 ## What you drive is drawn after you have moved it and before the camera looks. A frame late, it would tremble in front of it at an uneven frame rate.
 ## The word beside one that waits for somebody.
 static func offer(e: Dictionary) -> String:
+	if e.kind == "boat": return "Row the boat"
 	if Data.BIRDS.has(e.kind): return "Fly " + Data.BIRDS[e.kind].name.to_lower()
 	return "Fly wheel of eyes" if e.kind == "thopter" else "Fly the cherub" if e.kind == "airlifter" else ("Drive %s" % e.sub if e.sub else "Drive harvester")
 var _late := {}; var _night := 0.0; var _stamps := false; var _rum := Vector4.ZERO
@@ -336,6 +338,7 @@ func _one(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
 		"thopter": _up_thopter(e, dt)
 		"airlifter": _up_airlifter(e, dt, night)
 		"dove", "eagle": _up_bird(e, dt)
+		"boat": w.feature("boats").draw(e, dt)
 		"worm": _up_worm(e, dt, stamping)
 		_: _up_fighter(e, dt, stamping)
 func _up_harvester(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
@@ -633,12 +636,13 @@ func set_down() -> void:
 const SEATS := {
 	harvester = [Transform3D(Basis.IDENTITY, Vector3(0, 5.2, -0.3)), Transform3D(Basis.IDENTITY, Vector3(-1.0, 5.25, 1.6)), Transform3D(Basis.IDENTITY, Vector3(1.0, 5.25, 1.6))],
 	eagle = [Flyer.BACK],
+	boat = [Transform3D(Basis.IDENTITY, Vector3(0, 0.10, -1.45)), Transform3D(Basis.IDENTITY, Vector3(0, 0.10, 1.55))],
 	thopter = [Transform3D(Basis.IDENTITY, Vector3(-0.75, 0.50, -1.2)), Transform3D(Basis.IDENTITY, Vector3(0.75, 0.50, -1.2))],
 	airlifter = [Transform3D(Basis.IDENTITY, Vector3(0, 5.8, 6.0)), Transform3D(Basis.IDENTITY, Vector3(0, 5.6, 8.4)), Transform3D(Basis.IDENTITY, Vector3(0, 5.3, 10.8))],   # it is drawn a quarter larger than its model, see Lifter.HOLD
 	leviathan = [Transform3D(Basis.IDENTITY, Vector3(-1.3, 14.95, 1.5)), Transform3D(Basis.IDENTITY, Vector3(1.3, 14.95, 1.5)), Transform3D(Basis.IDENTITY, Vector3(-1.3, 14.95, 5.0)), Transform3D(Basis.IDENTITY, Vector3(1.3, 14.95, 5.0)), Transform3D(Basis.IDENTITY, Vector3(-1.3, 14.95, 8.5)), Transform3D(Basis.IDENTITY, Vector3(1.3, 14.95, 8.5))],
 }
 const RING := 3   ## the ring of a serpent where the first one behind its rider sits, the next one ring further back. Its own places lie on its back, see NativeWorms.back
-const POSES := {thopter = Figures.SIT, eagle = Figures.SIT, airlifter = Figures.KNEEL, worm = Figures.RIDE, ark = Figures.SIT}   ## how one sits there while the hands do nothing. Else one stands
+const POSES := {boat = Figures.SIT, thopter = Figures.SIT, eagle = Figures.SIT, airlifter = Figures.KNEEL, worm = Figures.RIDE, ark = Figures.SIT}   ## how one sits there while the hands do nothing. Else one stands
 const SHOULDER := Vector3(-0.20, 0.45, 0.04)   ## the left one, from the joint of the chest
 const ASIDE := Vector3(-0.28, 0.16, -0.42)     ## through your own eyes: out, up and ahead, so that a hip and a knee stand at the edge of the picture. Where they really are you could not see them
 ## Where somebody is who is held: on a friend's shoulder, looking back, or on a seat. A place nobody has made yet is above the middle,
@@ -671,12 +675,13 @@ var over := {}   ## peer -> [pos, yaw, look, action] to draw instead of what the
 func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	var me: bool = id == w.my_id; var pl = w.player
 	if me and not pl.puppet: p.vehicle = pl.vehicle; p.worm = pl.worm; p.dead = pl.dead; p.on = pl.on; p.seat = pl.seat
-	if me: p.pos = pl.pos; p.yaw = pl.body_yaw; p.pitch = pl.pitch; p.look = pl.yaw if not pl.puppet else pl.body_yaw; p.anim = pl.anim; p.spd = minf(pl.ground_speed, 14.0); p.vel = pl.vel
+	if me: p.pos = pl.pos; p.yaw = pl.body_yaw; p.pitch = pl.pitch; p.look = pl.yaw if not pl.puppet else pl.body_yaw; p.anim = pl.anim; p.spd = minf(pl.ground_speed, 14.0); p.vel = pl.vel; p.only = pl.pose_only()
 	elif p.frame: _walker(p, dt)
 	else:
 		var o: Vector3 = p.pos; var tr: Vector4 = (p.track as NativeTrack).play(dt); p.pos = Vector3(tr.x, tr.y, tr.z); p.yaw = tr.w; p.spd = lerpf(p.spd, minf(Vector2(p.pos.x - o.x, p.pos.z - o.z).length() / maxf(dt, 0.001), 14.0), 1.0 - exp(-dt * 8.0))
 	var at: Vector3 = p.pos; var an: int = p.anim & 31; var wp: int = p.anim >> 5; var hide: bool = p.vehicle != 0
 	if hide and Data.BIRDS.has(view.get(p.vehicle, {}).get("kind", "")) and not (me and pl.cab.on): hide = false; at = view[p.vehicle].node.transform * (Flyer.BIRDS[view[p.vehicle].kind].pilot as Transform3D).origin; p.yaw = view[p.vehicle].yaw; p.spd = 0.0; an = Figures.SIT; wp = 0   # no cabin: whoever flies a bird is seen on it
+	if hide and view.get(p.vehicle, {}).get("kind", "") == "boat": hide = false; at = view[p.vehicle].node.transform * Vector3(0, 0.10, 0.1); p.yaw = view[p.vehicle].yaw; p.spd = 0.0; an = Figures.SIT; wp = 0
 	if p.worm and p.get("sat", 0) != p.worm and not me and view.has(p.worm): mount(view[p.worm], p.get("at", p.pos))
 	p.sat = p.worm
 	if p.worm and view.has(p.worm): var e: Dictionary = view[p.worm]; at = seat(e); p.yaw = e.yaw; an = Figures.RIDE; wp = 0; p.spd = 0.0
@@ -696,7 +701,7 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	if frame(p.on, p.seat) or p.has("hull"): _borne(p)
 	if not me: _heard(p, an, wp, at)
 	var arms: Feature = w.feature("arms")
-	if arms: arms.bear(p.fig, id, (pl.arm() if me else p.get("arm", 0)) if wp == 1 else 0, pl.only if me else p.get("only", 0))
+	if arms: arms.bear(p.fig, id, (pl.arm() if me else p.get("arm", 0)) if wp == 1 else 0, p.get("only", 0))
 	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.0, 0.0)
 	if an == Figures.SWIM: w.figs.nat.meet(p.fig, maxf(pl.water(at) - at.y, 0.0))   # on top or below: a body in a river goes downhill without diving
 	elif an in [Figures.WALL_L, Figures.WALL_R] and not hide: w.figs.nat.meet(p.fig, pl._gap if me and pl.gait.mode() == NativeGait.WALL else _wall_by(at, p.yaw, an == Figures.WALL_L))
@@ -708,7 +713,11 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 ## What a friend's weapon sounds like: when it comes to hand and when it moves. Your own you hear from `Player` without waiting.
 func _heard(p: Dictionary, an: int, wp: int, at: Vector3) -> void:
 	var n := Arms.named(p.get("arm", 0) & 31) if wp == 1 else ""; var doing: int = an if an in [Figures.LIGHT, Figures.HEAVY] else 0
-	if p.get("only", 0): doing = -p.only
+	var shown: int = p.get("only", 0)
+	if shown >= Figures.WAVE:   # a sleeve is heard with every sign
+		if shown != p.get("signed", 0) and an == Figures.IDLE: Sfx.play("cloth", at)
+	elif shown: doing = -shown
+	p.signed = shown
 	if n and n != p.get("held", n): Sfx.play(n + "_draw", at)
 	if n: p.held = n
 	if n and doing and doing != p.get("did", 0): Sfx.play(n + ("_draw" if doing == -Arms.SPEAR_SET else "_swing"), at, 1.0, 0.85 if doing == Figures.HEAVY else 1.0)
@@ -729,7 +738,7 @@ func _wall_by(at: Vector3, yaw: float, left: bool) -> float:
 func middle(p: Dictionary) -> Vector3: return p.at + Vector3.UP * (0.08 if lies(p) else 0.42 if low(p) else 0.98)
 func face(p: Dictionary) -> Vector3: return p.at + (w.figs.nat.neck(p.fig) if lies(p) or low(p) else Vector3.UP * 1.64)
 static func lies(p: Dictionary) -> bool: return p.get("act", 0) in [Figures.CARRIED, Figures.FLOAT]
-static func low(p: Dictionary) -> bool: return p.get("act", 0) == Figures.SLIDE
+static func low(p: Dictionary) -> bool: return p.get("act", 0) == Figures.SLIDE or p.get("act", 0) == Figures.IDLE and p.get("only", 0) == Figures.REST
 func seat(e: Dictionary) -> Vector3: return e.hand if e.has("hand") else _hold(e)
 func _hold(e: Dictionary) -> Vector3:
 	var at: Vector3 = worms.seat(e.id) if worms.known(e.id) else w.terrain.at(e.pos) + Vector3.UP * WR; var k: float = e.get("perch", 1.0); if k >= 1.0: return at

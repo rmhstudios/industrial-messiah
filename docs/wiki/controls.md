@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/wiki.gd scripts/client/wiki_view.gd scripts/wiki.gd -->
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/lens.gd scripts/client/features/wiki.gd scripts/client/wiki_view.gd scripts/wiki.gd -->
 # Controls
 
 Every key and every controller button, by situation, as the game comes. Hints on screen follow the device you used last, and your own keys.
@@ -66,6 +66,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | Right mouse (short press) | done with the building or tablet in your hands |
 | Left mouse | place, take down, or open the machine you point at |
 | X, then drag with the left mouse | [take down a whole area](buildings.md#take-down-an-area) |
+| X, then Q | [pick up](buildings.md#pick-up-and-set-down) one building or a whole area and set it down elsewhere |
 | B, X, O, E and the other keys | as on foot |
 
 - You can fly 70 m from your body and build within 60 m of it. Walk on to get further.
@@ -80,7 +81,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | T | research | J | deeds, and beasts from there |
 | P | market | O | [tablets](tablets.md) |
 | I | stores | Y | games, on the [seventh day](seventh-day.md) |
-| F2 | [recipes](items-and-recipes.md#the-book-of-recipes). Over the picture of a good: that good | / | [search the build menu](buildings.md#search-and-favourites) |
+| F2 | [recipes](items-and-recipes.md#the-book-of-recipes). Over the picture of a good: that good | / | [search](buildings.md#search-and-favourites) the window that is open. Else the build menu |
 | Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
 | F3 | news | F4 | [this wiki](#the-wiki-in-the-game), on what you look at |
 
@@ -117,8 +118,10 @@ Look at nothing in particular, and it opens where you last read. F4 again closes
 | N or the first side button of the mouse (hold) | talk |
 | K | tongue of angels |
 | 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
+| 9 (hold) | [gestures](multiplayer.md#gestures): wave, bow, sit and more |
 | 7 | at a watchmen's tower: [choose your angel](angels.md) |
 | 8 | the [damage report](raids.md#what-they-broke) |
+| F9 | the [camera for pictures](camera.md). Controller: *Journal*, *Camera* |
 | U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
 | 1 to 9 | answer a question put to the crew |
 | F1 | what matters now, everything, nothing. See [The screen](getting-started.md#the-screen) |
@@ -152,6 +155,7 @@ The world goes on while a window or the menu is open, also when you play alone.
 | Silver dove, great eagle | mouse steers, Space beats the wings, W beats lightly, S slows down, A D turn harder, Ctrl stoops | left mouse seizes and lets go (eagle), E get off |
 | Cherub | as the wheel of eyes | E hooks the giant below, sets it down, or gets out close to the ground |
 | Serpent | mouse steers, S holds it back | E leap off, Alt (hold) make it cough up a friend |
+| Fishing boat | W S A D | left mouse throws the net, casts and pulls in the line, E get out |
 | Chariot | W S go, stop, turn round. A D choose the way at a parting | F orders, E get out |
 
 ### With friends and tablets
@@ -162,7 +166,7 @@ The world goes on while a window or the menu is open, also when you play alone.
 | Being carried | Space, six times, to break free |
 | Lying in a stream | walk to stand up |
 | Swallowed by a serpent | left mouse strikes the wall |
-| Fallen, with a friend standing | E wakes you in your bed |
+| Fallen, with a friend standing | E wakes you in your bed, or at your tent |
 | Holding a frog | left mouse lets it go |
 | Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, Q lays it [as a plan](tablets.md#as-a-plan), O opens the tablets with *Take back*, a short press of the right mouse button or Esc ends |
 | In a game on the seventh day | hold E to leave |
@@ -198,7 +202,7 @@ Tapped alone, View opens the map. Held, it also shows everything on the [screen]
 | D-pad up | research | LB | ram's horn |
 | D-pad right | market | RB (hold) | [look here](multiplayer.md#look-here) |
 | D-pad down | stores | LT | cherub |
-| D-pad left | deeds | RT (hold) | talk |
+| D-pad left (hold) | [gestures](multiplayer.md#gestures) | RT (hold) | talk |
 | A | write to the crew | Left stick press | tablets |
 | B | tongue of angels, or answer a question | Right stick press | games |
 | X (hold) | dye your robe | Y | as F1: everything on screen, then nothing |
@@ -216,7 +220,7 @@ With a building that has [tiers](tiers.md) in hand, D-pad right chooses the tier
 
 While a tablet's plan hangs, LT mirrors it, D-pad right lays it [as a plan](tablets.md#as-a-plan) and only B ends it. With just the stone in your hands, RT lays it, LT puts it down and X gives it to a friend.
 
-When taking down, A or RT removes and B or LT ends. There and with the trowel, X [takes one like](buildings.md#take-one-like-it) what you point at.
+When taking down, A or RT removes, Y changes to [picking up](buildings.md#pick-up-and-set-down) and B or LT ends. What you picked up X and Y turn and LT mirrors, A sets it down and B leaves it where it was. There and with the trowel, X [takes one like](buildings.md#take-one-like-it) what you point at.
 
 While building, taking down or with the trowel, RB [takes back](buildings.md#taking-back) your last deed.
 
@@ -228,6 +232,7 @@ While building, taking down or with the trowel, RB [takes back](buildings.md#tak
 | Wheel of eyes, cherub | left stick, RT up, LT down, right stick steers | X land, hook, get out |
 | Silver dove, great eagle | right stick steers, RT beats the wings, LT stoops. Left stick: ahead beats lightly, back slows down, sideways turns harder | A seizes and lets go (eagle), X get off |
 | Serpent | either stick steers. Pull the left one back to hold it back | X leap off |
+| Fishing boat | left stick | A throws the net, casts and pulls in the line, X get out |
 | Chariot | left stick | Y orders, X get out |
 
 ### In windows

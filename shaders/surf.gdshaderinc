@@ -17,6 +17,8 @@ uniform vec3 wear_tint : source_color = vec3(0.55);
 uniform float wear_metal = 0.6;
 uniform float wear_rough = 0.35;
 uniform float through = 0.0;    // daylight through a sail
+uniform int blazon = 0;        // whose cloth it is, house number + 1, see Hues. 0 nobody's
+global uniform float signs;
 uniform float settle = 1.0;     // sand that drifts up against the foot of things
 uniform float grime = 0.0;      // rust and oil running down steep faces, a dirty lower hull, blotches. For big machines
 uniform float flake = 0.0;      // old paint: chips through primer to rust, faded patches, scratches. For hulls people stand next to
@@ -117,6 +119,7 @@ vec3 hem(vec3 c, vec2 uv, vec4 e) {
 	}
 	return mix(c, e.rgb, mix(m, 0.5 * smoothstep(0.5 + s, 0.5, abs(y - 0.5)), smoothstep(0.15, 0.5, s)) * 0.92);
 }
+global uniform vec3 house1; global uniform vec3 house2; global uniform vec3 house3; global uniform vec3 house4;   // the four houses, in the colours that are chosen
 const vec3 HOUSE[6] = vec3[](vec3(.60,.24,.05), vec3(.20,.012,.012), vec3(.02,.07,.24), vec3(.42,.27,.03), vec3(.03,.12,.03), vec3(.40,.36,.30));
 #endif
 
@@ -351,6 +354,14 @@ void vertex() {
 #endif
 }
 
+// The pattern of a house on its cloth: 1 level stripes, 2 upright ones, 3 chequers, 4 spots, each so many metres from one to the next. It lies on the cloth as it was
+// made, so it waves along. Too far away to be told apart it evens out.
+vec3 blazoned(vec3 c, int k, vec3 p, vec3 n, float wide) {
+	vec2 q = (abs(n.y) > 0.8 ? p.xz : vec2(abs(n.x) > abs(n.z) ? p.z : p.x, p.y)) / wide, w = fwidth(q) * 6.2832 + 0.001, s = sin(q * 6.2832); float m;
+	if (k == 1) { m = s.y / w.y; } else if (k == 2) { m = s.x / w.x; } else if (k == 3) { m = s.x * s.y / max(w.x, w.y); } else { float d = length(fract(q) - 0.5); m = (0.33 - d) / (fwidth(d) + 0.001); }
+	m = mix(clamp(m + 0.5, 0.0, 1.0), 0.35, smoothstep(2.0, 4.0, max(w.x, w.y)));
+	return mix(c, dot(c, vec3(0.21, 0.72, 0.07)) > 0.1 ? c * 0.12 : vec3(0.80, 0.74, 0.60), m * 0.92);
+}
 #ifndef FIGURE
 // The water of a stream at L metres down its line. -> strokes of light and the arrows, dark strokes, petals, how the bank frays.
 // Two layers of strokes at two paces, longer the faster it runs. The arrows are bow waves, each a little different, that ride along: they show the way.
@@ -389,6 +400,7 @@ void fragment() {
 #else
 	vec3 c = tint;
 #endif
+	if (blazon > 0 && signs > 0.0) { c = blazoned(c, blazon, op, n, 0.6); }
 	float ro = rough;
 #ifdef FIGURE
 	float spun = 0.0;
@@ -403,7 +415,7 @@ void fragment() {
 	vec2 mu = (op.xz + op.y * vec2(0.61, 0.83)) * 0.052 + shift.xy; vec4 mc = textureGrad(noise_t, mu, dFdx(mu), dFdy(mu)); c *= 1.0 + (mc.r - 0.5) * 0.42 * macro; ro += (mc.g - 0.5) * 0.16 * macro;
 #endif
 #ifdef FIGURE
-	if (house_slot) { c = HOUSE[int(who.y + 0.5)]; }
+	if (house_slot) { int h = int(who.y + 0.5); c = h == 1 ? house1 : h == 2 ? house2 : h == 3 ? house3 : h == 4 ? house4 : HOUSE[h]; if (signs > 0.0 && h >= 1 && h <= 4) { c = blazoned(c, h, op, n, 0.22); } }
 #endif
 	if (seams > 0.0) {
 		// distances are measured along the surface, so a joint keeps its width on round things and vanishes where it would run flat along them

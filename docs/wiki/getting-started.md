@@ -88,7 +88,7 @@ Within about 42 m a machine that has stopped shows a mark with a red ring:
 | ? | Nothing is chosen yet. Press E on it |
 | … | A wellhouse holds back the last of an item in your stores |
 
-A damaged building shows its mending price when you stand beside it. One press mends everything damaged within 14 m, and rebuilds ruins there, for up to half the building price.
+A damaged building shows its mending price when you stand beside it. One press mends everything damaged within 14 m, and rebuilds ruins there, for up to half the building price. A [calling](callings.md) can change this.
 
 ## The screen
 

@@ -37,7 +37,7 @@ static func places(ter: Terrain) -> Array:
 static func _rough(ter: Terrain, c: Vector2, most: float) -> float:
 	var lo := INF; var hi := -INF; var bad := 0.0
 	for k in 17:
-		var p: Vector2 = c + Vector2.from_angle(k * TAU / 8.0) * (D.level if k < 8 else D.level * 0.5 if k < 16 else 0.0); var y := ter.height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y)
+		var p: Vector2 = c + Vector2.from_angle(k * TAU / 8.0) * (D.level if k < 8 else D.level * 0.5 if k < 16 else 0.0); var y := ter.bed_height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y)
 		if not ter.is_rock(p.x, p.y) or ter.wet(p.x, p.y): bad += 3.0
 		if bad + hi - lo >= most: break
 	return bad + hi - lo
@@ -45,7 +45,7 @@ static func _rough(ter: Terrain, c: Vector2, most: float) -> float:
 static func uneven(ter: Terrain, at: Vector2) -> Array:
 	var lo := INF; var hi := -INF; var off := 0
 	for k in 17:
-		var p: Vector2 = at + Vector2.from_angle(k * TAU / 8.0) * (D.level if k < 8 else D.level * 0.5 if k < 16 else 0.0); var y := ter.height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y); off += int(not ter.is_rock(p.x, p.y) or ter.wet(p.x, p.y))
+		var p: Vector2 = at + Vector2.from_angle(k * TAU / 8.0) * (D.level if k < 8 else D.level * 0.5 if k < 16 else 0.0); var y := ter.bed_height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y); off += int(not ter.is_rock(p.x, p.y) or ter.wet(p.x, p.y))
 	return [hi - lo, off]
 
 # ---------------------------------------------------------------- asked by others
@@ -171,7 +171,7 @@ func broke(e: Sim.Ent, peer: int) -> void:
 		var p: Sim.P = s.players.get(peer); var who: String = p.name if p else ""; var of: String = Data.HOUSES[house].name
 		s.refund(got); var what := ", ".join(got.keys().map(func(k): return "%s %s" % [Data.fmt(got[k]), Data.ITEMS[k].name.to_lower()]))
 		s.toast(("%s broke the manna works of the %s" % [who, of] if who else "The manna works of the %s are broken" % of) + (": " + what if what else ""), "good")
-		s.fx("works_broken", s.terrain.at(w.q.at), w.q.field); s.parts.wrath.deed(house, "works"); s.parts.wrath.anger(house, Data.WRATH.works, {what = "works", at = w.q.at}); s.happen("works", who, [house])
+		s.fx("works_broken", s.terrain.at(w.q.at), w.q.field); s.parts.wrath.broke(house, "works", w.q.at); s.happen("works", who, [house])
 		return
 
 # ---------------------------------------------------------------- told and kept

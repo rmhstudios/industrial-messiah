@@ -44,6 +44,7 @@ The two [giants](giants-and-flight.md) dig as well.
 - The digging speeds above are those where Good ground begins. On Rich [ground](manna-and-ranks.md#fertile-ground) it takes about one and a half times as much a minute, on Stony ground less than three quarters.
 - It needs no fuel. Buildings stop it, but not streams, golden tracks and harvester pads.
 - Up to three friends can [ride along](giants-and-flight.md#taking-friends-along).
+- A [pilot](callings.md) drives and digs faster.
 - It has 600 health. Only a [balm of Gilead](defence.md) mends it, 10 health a second within 24 m.
 - In the [flood](flood.md) it stops in water deeper than 1.5 m.
 - *Hopper full* over a parked one says that its hold is full.
@@ -76,7 +77,7 @@ Research it at rank 3. At the wheel, F hands the harvester over and you get out.
 
 - **Open fields:** switch a field off, and no autopilot digs there or crosses it digging, not even one that has it as its own. A giant's cherub turns away from it too.
 - **Field:** the harvester digs only there. *Any field* lets it choose by itself.
-- **Pad:** the harvester unloads only there, not even at the cottage, and waits when the pad is full. *Any pad* lets it choose. With two pads or more, the large map shows their numbers.
+- **Pad:** the harvester unloads only there, not even at the cottage, and waits when the pad is full. While somebody has [switched that pad off](factory.md#rest-a-machine), it goes to any other. *Any pad* lets it choose. With two pads or more, the large map shows their numbers.
 - Giants take a field but no pad. If none of their fields is open, they stay at home.
 
 - **Autopilot:** the switch sends a harvester off or stops it where it is, from any distance. It is pale while somebody else is at the wheel. At your own wheel it hands the harvester over, as F does.
@@ -97,7 +98,7 @@ Anybody in the crew can give orders. They hold at once, are kept while somebody 
 A harvester on open ground is loud. One that digs calls a [serpent](serpents.md) in about 4 minutes, on Rich ground in about 2.5. All vehicles together count as no more than that, so ten harvesters call serpents no faster than one.
 
 - A serpent swims at 15 to 20 m/s, so you cannot outrun it. Leave for the rock as soon as the warning comes.
-- One bite takes 380 of its 600 health and three quarters of the manna in its hold. A second bite destroys it.
+- One bite takes 380 of its 600 health and three quarters of the manna in its hold. A second bite destroys it. A [pilot](callings.md) can learn to take less.
 - The driver of a destroyed harvester loses 60 health, or is swallowed if a friend is near enough to help. Friends who ride along are not hurt.
 
 ## Chains

@@ -67,9 +67,10 @@ func step(dt: float) -> void:
 	_look(); _lay()
 var _next := ""
 func _begin(q: Array) -> void:
-	_key = q[0]; _open = 0.0; _at = Vector2.INF; _skip = q[4]; _ring.visible = true; _lit.visible = true
-	if _of != q[1]: _of = q[1]; _again()
-	elif _slot.has(_skip): _hide(_skip)
+	_key = q[0]; _open = 0.0; _at = Vector2.INF; var was := _skip; _skip = q[4]; _ring.visible = true; _lit.visible = true
+	if _of != q[1]: _of = q[1]; _again(); return
+	if was: _todo.append(was)   # the one you looked at before is one of the others now
+	if _slot.has(_skip): _hide(_skip)
 func _end() -> void:
 	if _of == "": return
 	_of = ""; _key = ""; _at = Vector2.INF; _laid = Vector3.INF; _ring.visible = false; _lit.visible = false; _todo.clear(); _slot.clear(); _n = 0; _lit.multimesh.visible_instance_count = 0

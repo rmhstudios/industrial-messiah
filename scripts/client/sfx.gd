@@ -65,7 +65,7 @@ func leave() -> void: inner = 0.0; sink(0.0); still("rumble"); rain = Vector2.ZE
 
 func scene(w: World, dt: float) -> void:
 	_t += dt; if muted or _t < 0.1: return
-	_t = 0.0; var c := w.cam_pos(); var alt := c.y - w.terrain.height(c.x, c.z); var out := 0.1 if w.player.within or Data.below(c.x) else 1.0 - 0.85 * sunk; _amb("wind", (0.16 + clampf(alt * 0.006, 0, 0.3) + absf(w.player.vspd) * 0.004) * out); _amb("storm", w.sky.storm * 0.8 * out); _amb("belly", 0.7 * inner); _amb("birds", 0.30 * w.birdsong() * out * float(not Data.below(c.x)) * (1.0 - inner) * clampf(1.0 - alt / 60.0, 0.0, 1.0))
+	_t = 0.0; var c := w.cam_pos(); var alt := c.y - w.terrain.height(c.x, c.z); var out := 0.1 if w.player.within or Data.below(c.x) else 1.0 - 0.85 * sunk; _amb("wind", (0.16 + clampf(alt * 0.006, 0, 0.3) + absf(w.player.vspd) * 0.004) * out); _amb("storm", w.sky.storm * 0.8 * out); _amb("belly", 0.7 * inner); _amb("birds", 0.30 * w.birdsong() * out * float(not Data.apart(c.x)) * (1.0 - inner) * clampf(1.0 - alt / 60.0, 0.0, 1.0))
 	for i in 2: var n: String = ["rain", "rain_wood"][i]; if bank.has(n) and (rain[i] > 0.0 or amb.has(n)): _amb(n, rain[i])   # out in it, and under planks
 	if sunk > 0.0 or amb.has("rumble"): _amb("rumble", 0.45 * sunk); if sunk == 0.0 and amb.rumble.volume_db < -45.0: still("rumble")   # the weight of the water
 	var near := {}; var danger := 0; var beast := false

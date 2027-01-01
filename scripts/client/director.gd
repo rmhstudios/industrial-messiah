@@ -2272,6 +2272,7 @@ const UI_WINDOWS := {
 	wiki_found = 0,
 	research = 0,
 	market = 0,
+	market_none = 0,
 	famine = 0,
 	fleet = 1,
 	contracts = 2,
@@ -2413,8 +2414,11 @@ const UI_OF := {
 	parley_ask = "parley",
 	parley_offer = "parley",
 	parley_war = "parley",
+	map_scrolls = "map",
+	market_none = "market",
 	recipes_long = "recipes",
 	recipes_spoil = "recipes",
+	scrolls_open = "scrolls",
 	set0 = "settings",
 	set1 = "settings",
 	set2 = "settings",
@@ -2544,6 +2548,7 @@ func _ui() -> void:
 				if q == "harbour_none": t.known = {}; t.trouble = "sign_in"; t.lying = {}; t.yard = {}
 				t.tell(); w.feature("harbour").state(t.state())
 			"tablets_none": w.feature("tablets").heads = []
+			"market_none": s.storage.clear(); s.glut.clear(); w.st = s.slow_state()
 			"tablets_shelf", "tablets_shelf_none": _shelf_staged(q == "tablets_shelf_none")
 			"away": w.feature("away").rehearse(true); for x in h.toasts.get_children(): x.queue_free()
 			# `rest`: it began a while ago, so its great words are gone when a game is on
@@ -2698,6 +2703,7 @@ func _ui() -> void:
 		await get_tree().create_timer(secs).timeout; if q == "early": await get_tree().create_timer(0.5).timeout   # the goal card is still sliding in
 		if q.begins_with("parley"): for x in h.toasts.get_children(): x.free()   # the window is wide: what others say meanwhile is not what is looked at here
 		w.feature("votes").step(0.0); w.feature("damage").step(0.0); for l in [] if a.has("reach") else _misfits(h, h.over if is_instance_valid(h.over) else h.root) if not q.begins_with("console") else _misfits(h, Con.view.root): print("UI %s: %s" % [q, l])
+		if UI_WINDOWS.has(q) and h.win and _blank(h.win): print("UI %s: a window without any letters" % q)
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		if a.has("reach") and h.win: await _dpad(q)
 		if q.begins_with("console"): Con.close(); Con.wipe(); Con.place = Rect2(); p.control = false
@@ -2795,6 +2801,12 @@ func _misfits(h, at: Control = h.root) -> Array:
 			elif (o[1] as Rect2).grow(-1.5).intersects(r.grow(-1.5)) and not (o[0] as Node).is_ancestor_of(l) and not l.is_ancestor_of(o[0]): out.append("over each other: %s and %s" % [_says(o[0]), _says(l)])
 		seen.append([l, r])
 	return out
+## Nothing to read below its band: a page that failed to fill, or an empty list without a word.
+func _blank(win: Control) -> bool:
+	return not (win.find_children("*", "Label", true, false) + win.find_children("*", "Button", true, false)).any(func(c): return c.text != "" and c.is_visible_in_tree() and not _banded(c, win))
+static func _banded(c: Node, win: Node) -> bool:
+	while c != win and not c.is_in_group("bands"): c = c.get_parent()
+	return c != win
 func _says(c: Node) -> String:
 	if c.get("text"): return "\"%s\"" % String(c.text).left(40)
 	for l in c.find_children("*", "Label", true, false): if l.text != "" and l.visible: return "\"%s\"" % String(l.text).left(40)

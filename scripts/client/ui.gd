@@ -94,6 +94,15 @@ static func faces(b: Button, on := false, cut := 9.0) -> void:
 ## Rows of a list without gaps, which has no room for a line round each. on: chosen by the keys.
 static func row(b: Button, on := false) -> void:
 	for q in [["normal", WARM if on else Color.TRANSPARENT], ["hover", Color("ffdf9c") if on else WARM], ["pressed", Color("ffe2a8")]]: b.add_theme_stylebox_override(q[0], box(q[1], 4, Vector2(14, 2), "flat", SPICE if on else Color.TRANSPARENT))
+## A heading or a row that opens and shuts what is below it, with a point that says which: down for open, aside for shut.
+static func fold(t: Control, open: bool, f: Callable, what: String) -> Button:
+	var b := Button.new(); b.custom_minimum_size.y = 34; b.focus_mode = Control.FOCUS_NONE; row(b); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; b.set_meta("what", what); b.pressed.connect(func(): Sfx.play("click"); f.call())
+	var r := h(8); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 10; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(r); var s := Fold.new(); s.open = open; r.add_child(s); b.set_meta("sign", s); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(t); return b
+class Fold extends Control:
+	var open := true:
+		set(x): open = x; queue_redraw()
+	func _init() -> void: custom_minimum_size = Vector2(14, 14); size_flags_vertical = Control.SIZE_SHRINK_CENTER; mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void: draw_colored_polygon(PackedVector2Array([Vector2(1, 3), Vector2(13, 3), Vector2(7, 12)] if open else [Vector2(3, 1), Vector2(12, 7), Vector2(3, 13)]), UI.BONE)
 static func button(t: String, f: Callable, primary := false, size := 14, pad := Vector2(14, 8)) -> Button:
 	var b := Button.new(); b.text = t; b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_override("font", font("body", 600, 1)); b.add_theme_font_size_override("font_size", size); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var c := SPICE if primary else INK; var ink := BONE; for q in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]: b.add_theme_color_override(q, ink)

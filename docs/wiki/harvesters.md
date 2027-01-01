@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd native/src/spice.rs Data.FERTILE Data.HARVESTER Data.HARVESTER_COST Data.HARVESTER_PRICE Data.HARVESTER_GROWTH Data.WRECKS Data.TOW Data.FLEET_NOISE Data.GIANTS Data.THOPTER Data.AIRLIFTER Data.WRATH scripts/sim/parts/wrath.gd scripts/sim/parts/orders.gd scripts/client/hud.gd -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd native/src/spice.rs Data.FERTILE Data.HARVESTER Data.HARVESTER_COST Data.HARVESTER_PRICE Data.HARVESTER_GROWTH Data.WRECKS Data.TOW Data.FLEET_NOISE Data.GIANTS Data.THOPTER Data.AIRLIFTER Data.WRATH scripts/sim/parts/wrath.gd scripts/sim/parts/orders.gd scripts/client/hud.gd scripts/client/windows/fleet.gd scripts/client/windows/wares.gd -->
 # Harvesters
 
 A harvester digs far more manna than you can with your hands. It also calls serpents, so somebody has to keep an eye on it.

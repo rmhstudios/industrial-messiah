@@ -145,8 +145,8 @@ func opening() -> bool:
 	ok = step("place smelter", await place("smelter", out_t + Vector2i(6, -1), 0)) and ok; ok = step("place turbine", await place("turbine", out_t + Vector2i(0, 4), 0)) and ok; ok = step("second turbine", await place("turbine", out_t + Vector2i(4, 4), 0)) and ok
 	done = await until(func(): return s.fac.made.get("plate", 0) >= 3, 120.0); ok = step("factory smelted %d plates" % s.fac.made.get("plate", 0), done) and ok; ok = step("client belt view matches server (%d)" % w.fac.belts, w.fac.belts == s.fac.belts) and ok
 	for win in [[KEY_B, "build"], [KEY_T, "research"], [KEY_M, "map"], [KEY_I, "stores"], [KEY_J, "deeds"]]: await tap(win[0]); await wait(0.7); ok = step("window " + win[1], w.hud.win != null and w.hud.tab == win[1]) and ok; await tap(KEY_ESCAPE)
-	for i in 5: w.hud.market_tab = i; w.hud.open("market"); await wait(0.6)
-	w.hud.close(); for i in 5: w.hud.set_tab = i; w.hud.open("settings"); await wait(0.2)
+	for i in 5: w.hud.pages.market.tab = i; w.hud.open("market"); await wait(0.6)
+	w.hud.close(); for i in 5: w.hud.pages.settings.tab = i; w.hud.open("settings"); await wait(0.2)
 	w.hud.close(); w.hud.open_machine(w.fac.at(out_t + Vector2i(6, -1))); await wait(0.6); ok = step("machine window", w.hud.win != null) and ok; w.hud.close()
 	# a room: walls stop you, the doorway does not, a bunk goes in and what breaks can be mended
 	await walk(Vector2(-10, -20), 3.0); var rt := Vector2i(-7, -16); p.set_build("room"); p.rot = 1; await look(w.terrain.at((Vector2(rt) + Vector2(1.5, 1.5)) * 2.0)); mouse(true); await wait(0.1); mouse(false); await wait(0.5); p.set_build(""); ok = step("place a whole room: %d pieces" % w.fac.shell.size(), w.fac.shell.size() == 30) and ok
@@ -421,7 +421,7 @@ func _big() -> Dictionary:
 func _board() -> bool:
 	var s := Net.sim; var ok := true; var p := w.player; await wait(1.0); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.level = 14; s.techs[big] = true; s.credits = 1e6; ok = step("pitch the shack", await place("shack", Vector2i(-2, -2))) and ok
 	for k in Data.GIANTS[big].cost: s.storage[k] = 100
-	await wait(0.6); w.hud.market_tab = 2; w.hud.open("market"); await wait(0.4); w.hud.close(); await field(); await tap(KEY_E); await wait(0.4); ok = step("the airfield has a window", w.hud.win != null and w.hud.tab == "airfield") and ok; w.hud.close(); Net.send(big); ok = step("bought", await until(func(): return s.giant(big) != null and not _big().is_empty(), 3.0)) and ok
+	await wait(0.6); w.hud.pages.market.tab = 2; w.hud.open("market"); await wait(0.4); w.hud.close(); await field(); await tap(KEY_E); await wait(0.4); ok = step("the airfield has a window", w.hud.win != null and w.hud.tab == "airfield") and ok; w.hud.close(); Net.send(big); ok = step("bought", await until(func(): return s.giant(big) != null and not _big().is_empty(), 3.0)) and ok
 	var e := s.giant(big); if e == null: return false
 	ok = step("lands %.0f m from the shack" % e.to.distance_to(s.home()), await until(func(): return e.lift <= 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y), 40.0)) and ok; await wait(1.5)
 	var side := Vector2(cos(e.yaw), -sin(e.yaw)); if side.dot(p.p2() - e.pos) < 0.0: side = -side

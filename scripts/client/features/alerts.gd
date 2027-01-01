@@ -68,7 +68,7 @@ static func _say(n: int) -> String: return str(n) if n > 0 else ""
 func _field(k: String, i: int) -> LineEdit:
 	var e := UI.edit(_say(limits.get(k, [-1, -1])[i]), "", func(_t): pass, FIELD); e.custom_minimum_size.y = 32; e.max_length = 9; e.alignment = HORIZONTAL_ALIGNMENT_RIGHT; e.set_meta("what", "%s%d" % [k, i]); return e
 static func _head(t: String, wide: float) -> Label: var l := UI.label(t, 13, UI.DIM); l.custom_minimum_size.x = wide; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; return l
-## Fills the window under its title, see `HUD._stores`.
+## Fills the window under its title, see windows/stores.gd.
 func sheet(c: Control, se: Search) -> void:
 	var top := UI.h(12); var room := Control.new(); room.custom_minimum_size.x = 10 + 24 + 12 + NAME; top.add_child(room)
 	for q in [["Stored", STORED], ["Low", FIELD], ["High", FIELD], ["On screen", 76.0]]: top.add_child(_head(q[0], q[1]))

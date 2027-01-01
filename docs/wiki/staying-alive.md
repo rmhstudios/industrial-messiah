@@ -105,7 +105,7 @@ The switches are yours alone, and you keep them from world to world.
 
 ![The map with the plate of a pin: its name and eight signs](img/pins.jpg)
 
-Press the ground on the map, without pulling it, to set a pin there, with a sign and a name of up to 24 letters. Press a pin to change it, follow it or remove it. *Pins* on the map lists them all, and *Pin this place* there sets one where you stand.
+Press the ground on the map, without pulling it, to set a pin there, with a sign and a name of up to 24 letters. Press a pin to change it, follow it or remove it. *Pins* on the map lists them all, and *Pin this place* there sets one where you stand. Pins are for the garden, so there are none to set in the caverns or the clouds.
 
 - *Crew* shows it to everybody, and anybody may change or remove it. *Only me* shows it to nobody else. Alone there is no such choice, and your pins are the crew's when friends join.
 - *Follow* puts its mark on the compass. It ends when you are within 10 m.

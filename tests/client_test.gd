@@ -3086,6 +3086,8 @@ func test_reach() -> void:
 	p.set_build(""); await seconds(0.5); ok(f._of == "" and not f._ring.visible and f._slot.is_empty(), "put away")
 	var pot: Factory.B = put.call("potter", Vector2i(41, 36)); var chest: Factory.B = put.call("crate", Vector2i(48, 36)); await aim.call(spot_(w, pot)); await seconds(0.6); ok(f._of == "potter" and f._laid.z == Data.CLAY.reach and lit.call(chest) and not lit.call(near) and not f._slot.has(pot.id), "one that stands, when you look at it: %s" % f._of)
 	for b: Factory.B in w.fac.all.values(): if f._slot.has(b.id) and b.type == "crate": ok(lit.call(b) == Servants.reaches(pot, b.center()), "as its servants have it")
+	var one: Factory.B = put.call("turret", Vector2i(39, 40)); var two: Factory.B = put.call("turret", Vector2i(42, 40)); await aim.call(spot_(w, one)); await seconds(0.5); ok(f._key == "#%d" % one.id and lit.call(two) and not f._slot.has(one.id), "an eye: %s" % f._key)
+	await aim.call(spot_(w, two)); await seconds(0.16); ok(f._key == "#%d" % two.id and lit.call(one) and not f._slot.has(two.id), "straight on to the next: the first is one of the others now")
 	var room: int = f._lit.multimesh.instance_count; for i in 300: put.call("crate", Vector2i(100 + i % 20 * 2, 100 + i / 20 * 2))
 	await frames(12); ok(f._lit.multimesh.instance_count > room and lit.call(chest) and f._slot.size() >= 301, "room for more: %d" % f._slot.size())
 	await aim.call(ground + Vector3.UP * 30.0); await seconds(0.5); ok(f._of == "", "you look away"); leave(w)
@@ -3391,7 +3393,10 @@ func test_pins_seen() -> void:
 	f.put(id_, Vector2(50, 60), "", "drop", false); ok(h.goal() == [Vector2(50, 60), "Water"], "it moves along, and a sign has a word"); Net.sim.request(1, "pin_drop", [id_]); await frames(2); ok(f.follow == 0 and f.rows.is_empty(), "gone with the pin")
 	f.put(0, Vector2(300, 0), "Far", "flag", false); h.open("pins"); await frames(4); b = buttons.call(h.win); ok(b.has("Pin this place") and b.has("Follow") and b.has("Remove"), "the page: %s" % [b.keys()]); b.Follow.pressed.emit(); await frames(3); b = buttons.call(h.win); ok(b.has("Stop following"), "says what you follow")
 	b["Pin this place"].pressed.emit(); await frames(2); var win: Control = h.win; f.put(0, Vector2(310, 0), "New", "flag", false); await frames(3); ok(h.win == win and is_instance_valid(h.over), "nothing is pulled from under the plate"); h.lift(); await frames(4); ok(h.win.find_children("*", "Label", true, false).any(func(l): return l.text == "New"), "but afterwards it is there")
-	h.close(); w.player.pos = w.terrain.at(Vector2(295, 0)); f.step(0.1); ok(f.follow == 0, "there"); leave(w)
+	h.lift(); h.close(); for to: Vector2 in [Data.across(Vector2(200, 0)), Data.skyward(Vector2(200, 0))]:
+		w.player.pos = Vector3(to.x, 0, to.y); var g: Array = h.goal(); ok(g.size() == 2 and g[0].distance_to(w.player.p2() + Vector2(100, 0)) < 0.1 and g[1] == "Far", "from below and from above it leads as far as over the ground: %s from %s" % [g, to])
+		h.open("pins"); w.player.pos = Vector3(to.x, 0, to.y); h._rebuild(); b = buttons.call(h.win); ok(not b.has("Pin this place") and h.win.find_children("*", "Label", true, false).any(func(l): return l.text == "100 m"), "none is set there, and the page says how far: %s" % [b.keys()]); h.close()
+	w.player.pos = w.terrain.at(Vector2(295, 0)); f.step(0.1); ok(f.follow == 0, "there"); leave(w)
 
 ## The same map shows the caverns, which lie far beside the garden.
 func test_chart_below() -> void:
@@ -3488,7 +3493,7 @@ func test_tasks_seen() -> void:
 	h.open("map"); await frames(3); f.pick({id = 0, text = "x", at = null}); await frames(3); h.pad_back(); await frames(3); ok(h.tab == "tasks" and not f.choosing() and is_instance_valid(h.over), "B goes back to the sheet"); Pad.on = pad; Pad.changed.emit(); h.lift(); h.open("tasks"); await frames(2); var was := w.player.pos
 	for aside: int in [Data.CAVERN.aside, Data.CLOUD.aside]:
 		w.player.pos = was + Vector3(aside * Data.TILE, 0, 0); f.ask(); b = buttons.call(h.over); ok(b.has("No place") and not b.has("Here") and not b.has("On the map"), "no place in the caverns or the clouds: %s" % [b.keys()])
-		ok(absf(f.metres(mid) - Vector2(was.x, was.z).distance_to(mid)) < 0.1, "as far as over the ground: %.0f m" % f.metres(mid)); h.lift()
+		ok(absf(w.metres(mid) - Vector2(was.x, was.z).distance_to(mid)) < 0.1, "as far as over the ground: %.0f m" % w.metres(mid)); h.lift()
 	w.player.pos = was; leave(w)
 
 ## A guest sees what they do before the host has answered.

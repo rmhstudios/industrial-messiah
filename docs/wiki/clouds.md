@@ -21,7 +21,7 @@ Leap over any edge. You fall through white and come out of the sky over the same
 
 You are light: you fall slowly and leap about twice as far. Every island can be reached at a run with a leap, some hang together by a neck of cloud. The flanks of the islands give your hands no hold.
 
-Radar and map show the islands and the drifts while you are up there.
+Radar and map show the islands and the drifts while you are up there. A mark that leads to a place in the garden shows where that lies below you.
 
 ## Drifts of manna
 

@@ -255,9 +255,9 @@ func state() -> Dictionary:
 	if not awake(): return {tamed = true} if tamed else {}
 	return {a = _message(), hp = share, open = open_t > 0.0, pinned = pinned_t > 0.0, missing = lacks, coals = coals}
 func hello(_p: Sim.P) -> Dictionary: return state()
-## A fight is not saved, only that the seal is owed: so a save or another host gives it back.
 func renamed(from: String, to: String, shared: bool) -> void:
 	if not shared: Part.pass_on(fought, from, to, func(a, _b): return a)
+## A fight is not saved, only that the seal is owed: so a save or another host gives it back.
 func keep() -> Dictionary:
 	if tamed: return {tamed = true}
 	if act == "lay": return {bowed = [gone, to], fought = fought.keys()}

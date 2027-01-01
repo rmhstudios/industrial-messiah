@@ -982,6 +982,18 @@ func test_trust() -> void:
 	var w := s.spawn_worm(Data.erg_center(0)); w.sub = "brood"; w.state = "circle"; w.t = 0.0; p.pos = s.terrain.at(w.pos); s.request(1, "mount", [w.id]); var at := w.pos; run(s, 1); ok(p.worm == w.id and w.pos == at, "a ridden serpent waits for its rider"); got.clear(); s.request(1, "dismount", []); ok(got[0] == ["ride", [0, w.id], 1], "lets go")
 	var b := s.fac.add("belt1", Vector2i(20, 20), 0); got.clear(); s.request(1, "rotate", [b.id]); ok(got[0][1][5] == 1 and got[0][1][6] == p.seq, "changes name who asked")
 
+## What no game can mean never reaches the rules: it would stay in the world, and in its save.
+func test_impossible_numbers() -> void:
+	var s := sim(); s.trust = true; var p := s.join(1, "A"); s.join(2, "B"); var h := s.spawn("harvester", Vector2(60, 0)); p.pos = s.terrain.at(h.pos); s.request(1, "enter", [h.id]); var n := p.seq
+	for a in [[Vector2(NAN, 0), 0.0, 1.0], [Vector2(66, 0), NAN, 1.0], [Vector2(66, 0), 0.0, INF], [Vector2(1e30, 0), 0.0, 1.0], [Vector2(66, 0), 0.0, 1.0, {x = [NAN]}]]: s.request(1, "exit", a); ok(p.vehicle == h.id and h.pos == Vector2(60, 0), "refused: %s" % [a])
+	ok(p.seq == n + 5, "but counted, or their game waits for the answer"); s.request(1, "exit", [Vector2(66, 0), 0.5, 1.0]); ok(p.vehicle == 0 and h.pos == Vector2(66, 0), "a good word still counts")
+	var k: String = Data.BUYABLE[0]; var had: Variant = s.storage.get(k, 0); s.credits = 1e6; s.fac.add("hub", Vector2i.ZERO, 0) if s.fac.of("hub").is_empty() else null; for q in [0.5, -1, NAN, "x", null]: s.request(1, "buy", [k, q])
+	s.request(1, "buy", [k]); ok(typeof(s.storage.get(k, 0)) == TYPE_INT and s.storage.get(k, 0) == had, "nobody buys half of one: %s" % s.storage.get(k, 0)); s.request(1, "buy", [k, 2]); ok(s.storage[k] == had + 2, "but two of it")
+	for v in [NAN, -INF, Vector2(0, INF), Vector3(0, 5000, 0), PackedFloat32Array([0, NAN]), PackedVector2Array([Vector2(NAN, 0)]), {NAN: 1}, [[[INF]]], Callable(), RID(), Color.RED]: ok(not Wire.sane(v), "not %s" % v)
+	for v in [0, 1.5, "", &"a", null, true, Vector2(3300, -3300), Vector3(0, 200, 0), Vector2i(-1600, 9), Rect2i(0, 0, 9, 9), [1, [Vector2.ONE]], {a = 1}, PackedInt32Array([1]), PackedByteArray([1])]: ok(Wire.sane(v), "%s is fine" % [v])
+	var good := [Vector3.ONE, 0.0, 0.0, 0, 0, Vector2.ONE, 0.0, 0.0, false, 1.0, 0, 0.0, 0, 0, 0]; ok(Wire.stands(good), "somebody walks"); ok(not Wire.stands(good.slice(0, 11)), "half a word is none")
+	for i in good.size(): for v in [NAN, INF, "x", Vector3(1e30, 0, 0)]: if i < 8 or i in Wire.NUMBERS: var bad := good.duplicate(); bad[i] = v; ok(not Wire.stands(bad), "%d is not %s" % [i, v])
+
 ## Every byte of a row is 2 kbit/s for each guest of a full crew, and 8 guests on 256 kbit/s each have to fit with a late world around them.
 func test_wire_slim() -> void:
 	var s := sim(); for i in 8: var p := s.join(1000000000 + i, "P%d" % i); p.pos = Vector3(-1200.123 + i, 38.5, 933.77); p.yaw = -3.0; p.look = 3.1; p.pitch = 1.5 - i * 0.4; p.stamp = 36000.3 + i
@@ -7981,8 +7993,8 @@ func test_seize_way() -> void:
 		var o := foe(s, c); e.pos = c; fetch(s, e, o.id, high); s.request(1, "loose", a); var t := 0.0
 		while o.state == "seized" and t < 20.0: s.tick(); t += Data.TICK
 		s.ents.erase(o.id); return o
-	var o: Sim.Ent = go.call(c, 20.0, [Vector3(20, 0, 0)]); ok(absf(o.pos.x - c.x - 20.0 * 1.4) < 5.0 and absf(o.pos.y - c.y) < 0.1, "it flies on: %s" % [o.pos - c]); o = go.call(c, 20.0, [Vector3(1e9, 1e9, 0)]); ok(o.pos.x - c.x < Data.BIRDS.eagle.stoop * 2.5 and o.state == "stagger", "not faster than an eagle: %.0f m" % (o.pos.x - c.x))
-	for junk in [[], [null], ["x"], [Vector3(NAN, 0, 0)], [Vector3(0, INF, 0)], [Vector2.ONE], [7]]: o = go.call(c, 10.0, junk); ok(o.state == "stagger" and o.pos.distance_to(c) < 80.0 and s.parts.wings.claws.is_empty(), "nonsense lets go all the same: %s" % [junk])
+	var o: Sim.Ent = go.call(c, 20.0, [Vector3(20, 0, 0)]); ok(absf(o.pos.x - c.x - 20.0 * 1.4) < 5.0 and absf(o.pos.y - c.y) < 0.1, "it flies on: %s" % [o.pos - c]); o = go.call(c, 20.0, [Vector3(3e3, 3e3, 0)]); ok(o.pos.x - c.x < Data.BIRDS.eagle.stoop * 2.5 and o.state == "stagger", "not faster than an eagle: %.0f m" % (o.pos.x - c.x))
+	for junk in [[], [null], ["x"], [Vector2.ONE], [7]]: o = go.call(c, 10.0, junk); ok(o.state == "stagger" and o.pos.distance_to(c) < 80.0 and s.parts.wings.claws.is_empty(), "nonsense lets go all the same: %s" % [junk])
 	var p := foe(s, c); fetch(s, e, p.id, 30.0); for i in 6: e.pos += Vector2(0, 3); s.tick()
 	s.request(1, "exit", []); ok(absf(s.parts.wings._falls[p.id].v.z - 30.0) < 0.1, "left alone it has the speed the host has seen: %s" % [s.parts.wings._falls[p.id].v]); run(s, 3.0); s.ents.erase(p.id); run(s, 40.0); s.players[1].pos = s.terrain.at(e.pos); s.request(1, "enter", [e.id]); ok(e.driver == 1, "on it again: %s, %.1f up, %s" % [e.state, e.y - s.terrain.height(e.pos.x, e.pos.y), s.players[1].on])
 	# onto a machine, against its side, and through a roof

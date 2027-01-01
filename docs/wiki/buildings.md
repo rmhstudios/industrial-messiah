@@ -35,9 +35,11 @@ They are kept with your settings on this computer and hold in every world. One y
 | [Take back](#taking-back) your last deed | Ctrl + Z |
 | Stop | Right mouse |
 
-A tile is 2 by 2 metres. The picture in your hand is blue where the building may stand and red where it may not ([other colours or stripes](settings.md#colours-you-can-tell-apart)), and beside it you read why. A stream that meets something in its way is not laid at all. Any other red line is still built where it can be, without the tiles that are blocked.
+A tile is 2 by 2 metres. The picture in your hand is blue where the building may stand and red where it may not, and beside it you read why. A stream that meets something in its way is not laid at all. Any other red line is still built where it can be, without the tiles that are blocked.
 
 **Taking down** also brings back the goods inside, what a machine was just working on what lay on a stream, and all that its tiers cost. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
+
+If you cannot tell blue from red well, choose [other colours or stripes](settings.md#colours-you-can-tell-apart).
 
 Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.md) makes them half as high again while it lasts, and what it adds does not come back.
 

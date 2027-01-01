@@ -179,9 +179,9 @@ func _card_now() -> void:
 		_step = o; _done_t = 0.0; _why_t = WHY
 	if _done_t > 0.0: return
 	obj_text.add_theme_color_override("font_color", UI.BONE); obj_bar.color = UI.SPICE; obj_text.text = _tight(Pad.say(d.text)) + ("  %d\u00a0/\u00a0%d" % [w.obj[1], d.goal] if d.goal > 1 else ""); obj_why.text = _tight(Pad.say(d.why))
-	var lack := _lack(o); var owes := _owes(o); var makes: String = "%%s a %s and opens the next research." % Data.PROPHECIES[Data.step_rank(o)].title if lack > 0.0 or owes else ""
-	if lack > 0.0: obj_text.text = "Take %s more manna from the garden" % Data.fmt(ceilf(lack)); obj_why.text = makes % ("With the offering that makes you" if owes else "That makes you")
-	elif owes: obj_text.text = "Make what the offering asks for" if w.feature("offering").can().is_empty() else "Give the offering at the scriptorium"; obj_why.text = makes % "That makes you"
+	var lack := _lack(o); var owes := _owes(o); var makes: String = "%%s: %s. It opens the next research." % Data.PROPHECIES[Data.step_rank(o)].title if lack > 0.0 or owes else ""
+	if lack > 0.0: obj_text.text = "Take %s more manna from the garden" % Data.fmt(ceilf(lack)); obj_why.text = makes % ("Next rank, with an offering" if owes else "Next rank")
+	elif owes: obj_text.text = "Make what the offering asks for" if w.feature("offering").can().is_empty() else "Give the offering at the scriptorium"; obj_why.text = makes % "Next rank"
 	_unfold()
 	obj_bar.value = w.feature("offering").share() if owes and lack <= 0.0 else clampf(w.obj[1] / float(d.goal) if d.id != "messiah" and lack <= 0.0 else w.st.ext / maxf(w.st.ext + lack, w.st.reserve if d.id == "messiah" else 1.0), 0, 1); obj_bar.visible = d.goal > 1 or lack > 0.0 or owes or d.id == "messiah"; obj_card.reset_size.call_deferred()
 var _done_t := 0.0; const WHY := 12.0
@@ -292,7 +292,7 @@ func _hint() -> void:
 	elif p.removing: t = "{hit} take down     %s{remove} done" % ("" if p.decked() else "{swap} pick up     ")
 	elif p.sky.on(): t = "%s     {build} build     {remove} take down     {overview} back" % ("{ls} fly     {jump} up     {sneak} down" if Pad.on else "{walk} fly     {jump} up     {descend} down     hold {tilt} look around")
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
-	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
+	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nRests for another " + UI.clock(w.feature("sabbath").rest)
 	elif p.vehicle and w.feature("wrath").holds(p.vehicle): var left: float = w.feature("wrath").left(p.vehicle); t = "{use} get out" + ("\nChains " + UI.clock(left) if left < INF else "")
 	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     %s%s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{auto} autopilot     " if w.st.techs.has("autopilot") else "", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land")
 	elif p.worm: t = RIDING
@@ -936,7 +936,7 @@ func _foot() -> bool: return not w.player.dead and not w.player.only_eyes() and 
 func _pause(c: Control) -> float:
 	_head(c, "Paused" if frozen else "Menu")
 	for q in [["Return", close], ["Journal", open.bind("journal")], ["Crew", open.bind("crew")], ["Settings", open.bind("settings")]]: var b := UI.button(q[0], q[1], q[0] == "Return", 17); b.custom_minimum_size.y = 48; c.add_child(b)
-	c.add_child(UI.gap()); c.add_child(_buttons(([["Save now", Net.save.bind(true)]] if Net.sim else []) + [["Leave planet", _go.bind(false)], ["Quit to desktop", _go.bind(true)]], 14, 40)); return 392.0
+	c.add_child(UI.gap()); c.add_child(_buttons(([["Save now", Net.save.bind(true)]] if Net.sim else []) + [["Leave world", _go.bind(false)], ["Quit to desktop", _go.bind(true)]], 14, 40)); return 392.0
 ## A row of buttons of one size: [text, what it does].
 static func _buttons(l: Array, size := 16, tall := 44) -> HBoxContainer:
 	var r := UI.h(12); for q in l: var b := UI.button(q[0], q[1], false, size); b.custom_minimum_size.y = tall; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(b)

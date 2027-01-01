@@ -369,16 +369,16 @@ func _use() -> void:
 		if g: Net.send("hook", [g.id]); return
 		if vy - maxf(w.terrain.height(vpos.x, vpos.y), water(Vector3(vpos.x, 0, vpos.y))) > 2.0: return   # it is a long way down
 	if vehicle:
-		Net.send("exit", [vpos, vy, vyaw]); if vehicle: enter(0, vpos, vyaw)   # the host of this very machine has put you out already
+		_steer("exit", [vpos, vy, vyaw]); if vehicle: enter(0, vpos, vyaw)   # the host of this very machine has put you out already
 		return
-	if worm: Net.send("dismount"); ride(0); return
+	if worm: _steer("dismount"); ride(0); return
 	if not stands():
 		if aboard(): climb("leave_seat", [], 0, 0, _off())
 		return
 	if target.get("use", "") in ["deposit", "hub", "panel", "station", "thump", "tow"]: gesture(Figures.USE)
 	match target.get("use", ""):
-		"enter": var e: Dictionary = w.ents.view[target.id]; enter(e.id, e.pos, e.yaw); Net.send("enter", [e.id])
-		"mount": var id: int = target.id; ride(id); Net.send("mount", [id])
+		"enter": var e: Dictionary = w.ents.view[target.id]; enter(e.id, e.pos, e.yaw); _steer("enter", [e.id])
+		"mount": var id: int = target.id; ride(id); _steer("mount", [id])
 		"deposit": w.guess.act("deposit"); Sfx.play("drop", pos)
 		"hub": w.hud.open("market")
 		"panel": w.hud.open_machine(target.b)
@@ -835,6 +835,18 @@ func told(d: Array) -> void:
 	if d[3] < _asked: return
 	be_held(d[0], d[1], pos if d[0] == 0 and not dead and (sat and aboard() or decked()) and pos.distance_to(d[2]) < NEAR else d[2]); sat = on != 0   # the host knows only about where your seat was, so you let go right there. The dead do not fall: they lie where it says
 const NEAR := 40.0
+## The same for the wheel and the back of a serpent. What the host says mostly confirms what you did yourself, else it puts you in or throws you out. An
+## answer to something you have done differently since would do that too. A last word more than usual: a game seats you, whatever you are in the middle of.
+var _steered := 0
+func _steer(act: String, args := []) -> void: _steered = Net.sent + 1; Net.send(act, args)
+func driven(d: Array) -> void:
+	if d[4] < _steered and d.size() < 6: return
+	if d[0] and vehicle != d[0]: enter(d[0], d[1], d[2])
+	elif d[0] == 0 and vehicle == d[3]: enter(0, d[1], d[2])
+func ridden(d: Array) -> void:
+	if d[2] < _steered and d.size() < 4: return
+	if d[0] and worm != d[0]: ride(d[0])
+	elif d[0] == 0 and worm == d[1]: ride(0)
 ## The host puts you there whatever you are in the middle of: a game begins or is over.
 func _put(at: Vector3) -> void:
 	_asked = 0; if vehicle: enter(0, vpos, vyaw)

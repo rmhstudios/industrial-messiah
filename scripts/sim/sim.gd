@@ -624,10 +624,10 @@ func request(peer: int, act: String, a: Array) -> void:
 			var folded: bool = e != null and e.kind in Data.FLIES and mod("flight") <= 0.0; if folded: toast("Nobody can fly now", "bad", peer)
 			var busy: Ent = lifted() if e and e.kind == "airlifter" and not folded else null; if busy: toast("The cherub is busy with the %s" % busy.sub, "bad", peer)
 			if e and e.kind in Data.DRIVEN and e.sub not in Data.LENT and not folded and busy == null and e.state not in ["out", "land"] and (e.state != "away" or e.kind == "harvester") and e.driver == 0 and p.vehicle == 0 and p.on == 0 and e.pos.distance_to(p.p2()) < (40.0 if trust else 11.0) + (20.0 if Data.GIANTS.has(e.sub) or e.kind == "airlifter" else 0.0):
-				holder_gone(-peer); e.driver = peer; e.auto = false; p.vehicle = e.id; p.steer = Vector3(e.pos.x, e.y, e.pos.y); p.steer_yaw = e.yaw; emit.call("drive", [e.id, e.pos, e.yaw, e.id], peer)
+				holder_gone(-peer); e.driver = peer; e.auto = false; p.vehicle = e.id; p.steer = Vector3(e.pos.x, e.y, e.pos.y); p.steer_yaw = e.yaw; emit.call("drive", [e.id, e.pos, e.yaw, e.id, p.seq], peer)
 				if e.kind == "harvester": ach("first_harvester", peer); stats.drove = 1
 				elif e.kind == "thopter": ach("thopter", peer)
-			else: emit.call("drive", [0, Vector2.ZERO, 0.0, a[0]], peer)
+			else: emit.call("drive", [0, Vector2.ZERO, 0.0, a[0], p.seq], peer)
 		"exit":
 			var e: Ent = ents.get(p.vehicle); if trust and e and e.driver == peer and e.lift <= 0.0 and a.size() > 2: e.pos = (a[0] as Vector2).limit_length(1300.0); e.y = clampf(a[1], -Wire.FAR, Wire.FAR); e.yaw = a[2]
 			_exit(p)
@@ -650,8 +650,8 @@ func request(peer: int, act: String, a: Array) -> void:
 		"mount":   # no serpent of the grass carries anybody, see Brood
 			for e: Ent in ents.values():
 				if e.kind == "worm" and (Brood.ours(e.sub) or e.sub == "young") and parts.brood.answers(p, e) and e.state in ["circle", "ride"] and has_gear(p, "hooks") and e.driver == 0 and p.on == 0 and held_by(-peer).is_empty() and e.pos.distance_to(p.p2()) < (60.0 if trust else 24.0) * Brood.girth(e.sub) and (a.is_empty() or a[0] == e.id):
-					e.driver = peer; e.state = "ride"; e.t = 0.0; p.worm = e.id; p.vehicle = 0; p.steer = Vector3(e.pos.x, 0.0, e.pos.y); p.steer_yaw = e.yaw; emit.call("ride", [e.id, e.id], peer); ach("worm_ride", peer); stats.rides = stats.get("rides", 0) + 1; happen("worm_ridden", p.name); break
-			if p.worm == 0 and a.size() > 0: emit.call("ride", [0, a[0]], peer)
+					e.driver = peer; e.state = "ride"; e.t = 0.0; p.worm = e.id; p.vehicle = 0; p.steer = Vector3(e.pos.x, 0.0, e.pos.y); p.steer_yaw = e.yaw; emit.call("ride", [e.id, e.id, p.seq], peer); ach("worm_ride", peer); stats.rides = stats.get("rides", 0) + 1; happen("worm_ridden", p.name); break
+			if p.worm == 0 and a.size() > 0: emit.call("ride", [0, a[0], p.seq], peer)
 		"dismount": _dismount(p)
 		"leave_seat": if p.on > 0 and not in_belly(p) and not parts.flood.keeps(p): let_go(p)
 		"seated": _held(p)
@@ -937,10 +937,10 @@ func _exit(p: P) -> void:
 	_dismount(p); var e: Ent = ents.get(p.vehicle)
 	if e: e.driver = 0; e.dig = false; if e.kind == "harvester": e.state = "idle"
 	if e and Data.BIRDS.has(e.kind): parts.wings.open(e, p.peer); if aloft(e): come_down(e)   # it cannot hang in the air as the wheel does
-	if p.vehicle: var id := p.vehicle; p.vehicle = 0; emit.call("drive", [0, Vector2.ZERO, 0.0, id], p.peer)
+	if p.vehicle: var id := p.vehicle; p.vehicle = 0; emit.call("drive", [0, Vector2.ZERO, 0.0, id, p.seq], p.peer)
 func _dismount(p: P) -> void:
 	var w: Ent = ents.get(p.worm); if w: w.driver = 0; w.state = "leave"; w.t = 0.0
-	if p.worm: var id := p.worm; p.worm = 0; emit.call("ride", [0, id], p.peer)
+	if p.worm: var id := p.worm; p.worm = 0; emit.call("ride", [0, id, p.seq], p.peer)
 
 # ---------------------------------------------------------------- held and seated
 ## A friend who carries, a seat, a belly: something else gives a person their place. On a friend, HELPED is being carried home,

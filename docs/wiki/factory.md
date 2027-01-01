@@ -99,6 +99,8 @@ Miners, fires, halls, refineries, stores, flowers and more have higher [tiers](t
 
 ## Stores
 
+*Search* above the list, or /, narrows *Stores* and [*Marks*](#marks) to the goods whose names fit.
+
 Your stores are one, wherever you are. The limit counts for each item by itself.
 
 | | Room for each item |

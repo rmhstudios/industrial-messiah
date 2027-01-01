@@ -80,7 +80,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | T | research | J | deeds, and beasts from there |
 | P | market | O | [tablets](tablets.md) |
 | I | stores | Y | games, on the [seventh day](seventh-day.md) |
-| F2 | [recipes](items-and-recipes.md#the-book-of-recipes). Over the picture of a good: that good | / | [search the build menu](buildings.md#search-and-favourites) |
+| F2 | [recipes](items-and-recipes.md#the-book-of-recipes). Over the picture of a good: that good | / | [search](buildings.md#search-and-favourites) the window that is open. Else the build menu |
 | Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
 | F3 | news | F4 | [this wiki](#the-wiki-in-the-game), on what you look at |
 

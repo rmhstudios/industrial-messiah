@@ -16,7 +16,7 @@ Choose *Worlds* in the title menu, then *Sign in with RMH Studios*. Your browser
 - **With a code or a link:** put it into *Code or link* and choose *Join*. A code looks like `KQ7M-2XHD`.
 - **From the list:** *Everybody's* shows worlds that are open to all, those with people in them first. *Yours* shows your own and those you have been in. A lock means that there is a password.
 
-Whoever has been in a world once needs neither code nor password again, until the owner changes the password. *Remove* takes a world off your list, and does not delete it.
+Whoever has been in a world once needs neither code nor password again, until the owner changes the password. *Manage*, *Remove* takes a world of somebody else off your list, and does not delete it.
 
 ## Start a world online
 
@@ -41,10 +41,20 @@ To put a world online that you are playing, open the pause menu, *Crew, Invite f
 - *Open to*, *Name* and *Password* can be changed. A new name or password counts once you choose *Save*. *Remove password* lets everybody in without one.
 - *New code* makes the old code and its links worthless. Whoever has been in stays welcome.
 - *Earlier saves* goes back to one of the last ten, while nobody is in the world.
-- *Save a copy* puts the world on your computer, under *Continue*.
 - *Delete* takes the world away for everybody, with its saves.
 
 In the game, *Crew* in the pause menu has two more buttons for the owner. *Send away* is there while your computer runs the world, and that player can come back. *Never again* shuts somebody out of this world for good.
+
+## Download a world
+
+Everybody who has been in an online world can have a copy of it, not only the owner:
+
+- **While you play:** the pause menu, *Crew*, *Download this world*. Choose where the file goes.
+- **From the title menu:** *Worlds*, *Yours*, *Manage*, then *Download* for a file, or *Save a copy* to have it under *Continue* at once.
+
+The host gets the world as it is at that moment. Everybody else gets its last save, at most a minute old. To play the file, choose *Continue*, *Import*, or drop it on the window there. It is then a world of your own, and nothing you do in it changes the online one. Come in under the same name as online to find your bed and gear.
+
+You get no copy once the owner has shut you out. After a new password, join once with it first.
 
 ## When the host leaves
 
@@ -97,6 +107,8 @@ Nobody has to forward a port for an online world, and no player ever learns the 
 ## Passwords
 
 A password has up to 60 characters. The password of an online world goes to RMH Studios over an encrypted line. The one of a server or of a world on your network is never sent, only a proof that you know it. What the games tell each other while you play is not encrypted.
+
+A [calling](callings.md) lets each of you be good at something else.
 
 ## Talking
 

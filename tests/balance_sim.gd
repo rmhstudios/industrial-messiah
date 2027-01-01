@@ -10,6 +10,9 @@ extends SceneTree
 ## tiers=0: nobody raises anything with the trowel and nobody buys one of the eleven lessons for it, to compare with. tiers=2, tiers=3: up to II, up to III.
 ## grow=10: one person alone until this hour, then with a second, or with=4 for four in all, and the world becomes one for a group, see `Sim.grow`.
 ## temple=3: they raise the temple of Solomon as soon as they know how, with the gifts in the third order. gifts=1 with it: the same, but nobody pays or carries anything.
+## callings=1: everybody has a calling from the first minute, spread as a sensible crew would: alone a pilot, with two a scribe as well, with four a smith and a
+## husbandman too, with eight two of each. Of their gifts only two are things this model knows: a pilot's harvester digs faster (before the autopilot, then
+## nobody drives), and a scribe's research costs less. Steps come after as long as `Data.CALLING` says at a quarter of the fastest pace.
 ## It is a model, not a playtest: it knows build times, travel, breaks for raids and imperfect play.
 
 const PLACE_MIN := 1.1       ## minutes of one person's time per machine incl. belts, power, walking
@@ -20,6 +23,12 @@ var crew := 0; var n := 1.0; var cm := 1.0
 var st := {}; var credits := 0.0; var glut := {}; var techs := {}; var psalms := {}; var level := 0; var claims := []; var left := []
 var mach := {}; var harv := 0; var big := {}; var gift := {}; var idle := false; var derr := 0; var gen := {}; var silos := 0; var shrines := 0; var labour := 0.0; var t := 0; var ext := 0.0; var reserve := 0.0
 var log := []; var verbose := false; var rank_t := {}; var earned := 0.0; var made := {}; var last_buy := 0; var worst_gap := 0; var gap_at := ""; var early := 0; var early_at := ""   ## early: the longest wait in the first EARLY hours, when people decide whether to stay
+
+## callings=1, see above. BUSY: the share of `Data.CALLING.pace` at which somebody learns their calling through an evening.
+const SPREAD := ["pilot", "scribe", "smith", "husbandman"]; const BUSY := 0.25
+var callings := false
+func _have(k: String) -> int: return range(int(n)).filter(func(i): return SPREAD[i % SPREAD.size()] == k).size() if callings else 0
+func _gift(k: String, what: String) -> float: return Callings.worth(k if _have(k) > 0 else "", t * Data.CALLING.pace * BUSY, what)
 
 ## Better ones of the same (scripts/tiers.gd). `tiers`: of each thing how many stand at II and higher, the rest are I. One drags the trowel over many,
 ## so one raised takes about a tenth of the time of one placed.
@@ -226,14 +235,14 @@ func _init() -> void:
 	st = {plate = 100.0 - Data.BUILDINGS.mast.cost.plate - Data.BUILDINGS.study.cost.plate, gear = 10.0 - Data.BUILDINGS.study.cost.gear}; for e in share: claims.append(claims.is_empty()); left.append(reserve * e)
 	credits = c.get("gold", 0.0); storms = c.get("storms", 0.0) > 0.0
 	for k in Data.GIANTS: gift[k] = c.get(k, INF) * 60.0   # leviathan=26: what if it is bought at 26 h? The bot itself is short of frames for it
-	top = int(c.get("tiers", 4.0)); plagues = c.get("plagues", 1.0) > 0.0; caravan = c.get("caravan", 1.0) > 0.0; years = int(c.get("years", 1.0)); deaf = c.has("deaf"); _luck.seed = hash([years, int(n)]); _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); ships = c.get("ships", 0.0); bless = c.get("bless", Data.SABBATH.bless); houses = int(c.get("houses", 0.0)); raising = top > 1; fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle"); ass = c.has("ass"); temple = int(c.get("temple", 0.0)); given_only = c.has("gifts"); wonders = c.has("wonders")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
+	top = int(c.get("tiers", 4.0)); plagues = c.get("plagues", 1.0) > 0.0; caravan = c.get("caravan", 1.0) > 0.0; years = int(c.get("years", 1.0)); deaf = c.has("deaf"); _luck.seed = hash([years, int(n)]); _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); ships = c.get("ships", 0.0); bless = c.get("bless", Data.SABBATH.bless); houses = int(c.get("houses", 0.0)); raising = top > 1; fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle"); callings = c.has("callings"); ass = c.has("ass"); temple = int(c.get("temple", 0.0)); given_only = c.has("gifts"); wonders = c.has("wonders")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
 	graces = Data.TEMPLE.gifts.keys(); var dice := RandomNumberGenerator.new(); dice.seed = temple; for i in range(graces.size() - 1, 0, -1): var j := dice.randi() % (i + 1); var g: String = graces[i]; graces[i] = graces[j]; graces[j] = g
 	while level + 1 < Data.PROPHECIES.size() and t < 60 * 150:
 		if c.has("grow") and crew == 0 and t >= int(c.grow * 60.0): _grow(c.get("with", 2.0))
 		_minute(); t += 1
 	var h := t / 60.0
 	if c.has("grow"): c.name += ", grown after %d h with %d" % [c.grow, c.get("with", 2.0)]
-	print("%s%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s), in the first %d h %d min (%s)" % [c.name, (" with fruit" if fruit else "") + (" resting" if sabbath else "") + (" with ships" if ships > 0.0 else "") + (" with wonders" if wonders else ""), h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at, EARLY, early, early_at])
+	print("%s%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s), in the first %d h %d min (%s)" % [c.name, (" with fruit" if fruit else "") + (" resting" if sabbath else "") + (" with ships" if ships > 0.0 else "") + (" with wonders" if wonders else "") + (" with callings" if callings else ""), h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at, EARLY, early, early_at])
 	var up := {}; var own := 0; var high := 0   ## own: miners, fires and halls. The refineries that stack up at the end are the rest
 	for k in mach:
 		var r := 0
@@ -336,6 +345,7 @@ func _land_up() -> void:
 func rate() -> float:
 	var hv: Dictionary = Data.HARVESTER[2 if techs.has("harvester3") else (1 if techs.has("harvester2") else 0)]
 	var run: float = harv if techs.has("autopilot") else minf(harv, n) * 0.5 * 0.75 / 0.5   # driving is hands-on, but wastes no time
+	if not techs.has("autopilot") and harv > 0: run *= 1.0 + (_gift("pilot", "dig") - 1.0) * minf(_have("pilot"), minf(harv, n)) / minf(harv, n)   # those that a pilot drives
 	var duty := 0.5 * (1.0 if techs.has("carryall") else 0.85)
 	var hand := Data.HAND_RATE * 60.0 * n * ((0.55 if harv == 0 else 0.05) if ass else (0.45 if harv == 0 else 0.04))   # what is left of it after walking home. 60 more in the pack are half as many ways
 	return hand + Data.psalm(psalms, "harvest") * f_("digging") * (run * (HUNTED if vow.has("roam") else 1.0) * hv.rate * 60.0 * duty * f_("harvesters") + derr * 36.0 * (3.0 if techs.has("deep_drill") else 1.0) * 0.9 * minf(1.0, sat))
@@ -439,7 +449,7 @@ func _goals() -> void:
 	for id in ids:
 		var it := {}
 		for k in Data.TECHS[id].items: it[k] = ceil(Data.TECHS[id].items[k] * lerpf(1.0, cm, 0.6))
-		var c: float = Data.TECHS[id].cost * cm * f_("research"); if afford(it, c): pay(it, c); techs[id] = true; unlock("tech " + id); return
+		var c: float = Data.TECHS[id].cost * cm * f_("research") * _gift("scribe", "learn"); if afford(it, c): pay(it, c); techs[id] = true; unlock("tech " + id); return
 		if keep.is_empty(): keep = it; keep_money = c
 		else: for k in it: if not keep.has(k): keep[k] = it[k]
 func _weight(id: String) -> float: return Data.TECHS[id].cost * (0.4 if id in ["harvester2", "harvester3", "deep_drill"] else 1.0) * (1.6 if id in ["blade2", "blade3", "catapult", "hooks", "thopter", "dove", "eagle", "shield", "barracks", "repair", "harpoons"] else 1.0)   # manna is what the ranks ask for, so what digs more is bought early

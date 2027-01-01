@@ -66,7 +66,7 @@ Jump at anything between 0.55 and 2.4 m high and you climb onto it, with the spe
 
 What is higher than that you climb hand over hand.
 
-- **A cliff:** walk into it with W and your hands take hold. The rock of the [caverns](caverns.md) gives no hold.
+- **A cliff:** walk into it with W and your hands take hold. The rock of the [caverns](caverns.md) and the flanks of the [clouds](clouds.md) give no hold.
 - **A wall or a building:** jump at it and hold **Space** towards it. You need half a charge of [stamina](#stamina). Once you hang there you can let go of Space. To hop again at the top, press it anew.
 
 | Key | On the wall |

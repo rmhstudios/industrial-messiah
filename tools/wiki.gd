@@ -5,7 +5,7 @@ extends SceneTree
 const DIR := "res://docs/wiki/"
 const PLAYED := [0, 1]   ## rows of Data.CREWS there are, see `Sim.grow`. The others are only in old saves
 var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, offering = _offering, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
-	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, gifts = _gifts, curses = _curses, covenants = _covenants, seasons = _seasons, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, temple = _temple, blessings = _blessings, ashore = _ashore, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works, wonders = _wonders}
+	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, gifts = _gifts, curses = _curses, covenants = _covenants, seasons = _seasons, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, temple = _temple, blessings = _blessings, ashore = _ashore, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works, wonders = _wonders, callings = _callings}
 
 func _init() -> void: call_deferred("go")
 func go() -> void:
@@ -29,6 +29,9 @@ func go() -> void:
 	if not bad: print("wiki tables ok (%d)" % made.size())
 	quit(1 if bad else 0)
 
+func _callings() -> Array:
+	return _table(["", "Calling", "Grows with", "I", "II", "III"], Data.CALLINGS.keys().map(func(k):
+		var d: Dictionary = Data.CALLINGS[k]; return [_pic(d.icon), "**%s**" % d.name, d.by] + d.gifts.map(Callings.says)))
 ## Rows of cells to lines of Markdown. A head that starts with > is a column of numbers.
 func _table(head: Array, rows: Array) -> Array:
 	var r := ["", "| %s |" % " | ".join(head.map(func(h): return h.trim_prefix(">"))), "|%s|" % "|".join(head.map(func(h): return "--:" if h.begins_with(">") else "---"))]

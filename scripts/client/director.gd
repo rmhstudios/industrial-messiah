@@ -58,6 +58,7 @@ static func prepare(o: Dictionary) -> void:
 	if n in ["frogs", "locusts", "darkness", "blood", "lampstand"]: Stage.plague(s, n if n != "lampstand" else "")
 	if n in STATION: _stations(s, n)
 	if n == "depths": Stage.base(s); Stage.crew(s, 4)
+	if n == "callings": Stage.callings(s)
 	if n in CRANE: _crane(s, n, o.get("giant", "leviathan"))
 	if n == "drive": var e := s.spawn("harvester", _flat(s), o.get("giant", "leviathan")); e.maxhp = 9e9; e.hp = 9e9; e.quiet = 1e9; e.yaw = 0.5; e.auto = true; e.state = "go"; e.target = e.pos + Vector2(-sin(0.5), -cos(0.5)) * 400.0
 	var big: String = n.get_slice("_", 0); if Data.GIANTS.has(big): var e := s.spawn("harvester", _flat(s), big); e.maxhp = 9e9; e.hp = 9e9; e.driver = 99; e.dig = not n.ends_with("_up"); e.quiet = 1e9; e.yaw = 0.5
@@ -186,6 +187,7 @@ func start() -> void:
 		"shack": p.pos = w.terrain.at(Vector2(1.5, 7.5)); p.body_yaw = 0.3
 		"home": p.pos = w.terrain.at(Vector2(3, 15)); p.body_yaw = -0.5
 		"inside": p.pos = w.terrain.at(Vector2(9, 5)); p.pos.y = w.fac.deck(Vector3(9, p.pos.y + 1.0, 5)); p.body_yaw = 2.2
+		"callings": p.pos = w.terrain.at(Vector2(3, 15)); p.body_yaw = -0.5; w.hud.visible = true; w.hud.open("callings")
 		"figure": p.pos = w.terrain.at(Vector2(0, 160)); p.body_yaw = 0.6; p.weapon = 1; p.anim = 1 << 5
 		"tablet": p.pos = w.terrain.at(Vector2(-44, -16)); p.body_yaw = -0.6; _tablet().hang(1); if a.has("mirror"): w.feature("tablets").command("mirror")
 		"plan": _half_built()
@@ -1267,7 +1269,7 @@ func _caverns() -> void:
 	if only.is_empty() or "over" in only: w.hud.visible = true; p.overview = true; await rest.call(2.5); await snap.call("over")
 	set_script_done()
 
-## `--shot clouds`: the islands Jacob's ladder leads to. `--only far,eyes,edge,neck,drift,map,evening,night` takes just those.
+## `--shot clouds`: the islands Jacob's ladder leads to. `--only far,eyes,edge,neck,drift,map,evening,night,foot,tall,head,works,bolt,garden` takes just those.
 func _clouds_shot() -> void:
 	var p := w.player; cam = p.cam; var only := String(a.get("only", "")).split(",", false); var out := String(a.out).trim_suffix(".png"); var D := Data.CLOUD
 	var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_%s.png" % n); print("SHOT clouds ", n)
@@ -1286,6 +1288,22 @@ func _clouds_shot() -> void:
 		var d := (m - far).normalized(); var v := far - d * 3.0; stand.call(v + d * 3.0); p.body_yaw = atan2(-d.x, -d.y)
 		look.call(at.call(v - d * 4.0, 5.0), at.call(m, -6.0))
 	clock.call(float(a.get("clock", "0.45")))
+	var s: Sim = Net.sim; s.techs.ladder = true; var b: Factory.B; for i in 1500: if b == null: var q := Vector2i(8, 8) + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); if s.fac.can_place("jacob", q) == "": b = s.fac.add("jacob", q, 1); s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""], 0)
+	var put := func(type: String, q: Vector2i, rot := 0) -> Factory.B:
+		if s.fac.can_place(type, q) != "": return null
+		var n := s.fac.add(type, q, rot); s.emit.call("badd", [n.id, n.type, n.pos, n.rot, n.hp, "", ""], 0); return n
+	var dt := Factory.tile(Vector3(drift.x, 0, drift.y)) - Vector2i.ONE; put.call("pot", dt); for i in 6: put.call("belt2", dt + Vector2i(2 + i, 0))
+	var rods := []; for i in 3: var r: Factory.B = put.call("rod", dt + Vector2i(i * 2 - 1, -4 - i % 2)); if r: rods.append(r)
+	put.call("turbine", dt + Vector2i(-4, -1)); put.call("smelter", dt + Vector2i(3, 3)); await rest.call(1.0)
+	var foot := w.terrain.at(b.center()); var front := Vector3(0, 0, 1); var up := Data.skyward(b.center())
+	if want.call("foot"): p.hop(foot + front * 5.0 + Vector3(1.5, 0, 0)); p.body_yaw = 0.0; look.call(foot + front * 11.0 + Vector3(-5.0, 2.4, 0), foot + Vector3.UP * 5.0); await rest.call(2.0); await snap.call("foot")
+	if want.call("tall"): p.hop(foot + front * 5.0); look.call(foot + front * 40.0 + Vector3(-26.0, 9.0, 0), foot + Vector3.UP * 27.0); await rest.call(2.0); await snap.call("tall")
+	if want.call("garden"): p.hop(foot + front * 5.0); w.hud.visible = true; w.hud.open("map"); await rest.call(0.6); await snap.call("garden"); w.hud.close(); w.hud.visible = false
+	if want.call("head"): var h := w.terrain.at(up); p.hop(h + front * 3.0 + Vector3(1.4, 0, 0)); p.body_yaw = PI; look.call(h + front * 7.5 + Vector3(-3.5, 2.6, 0), h + Vector3.UP * 1.2); await rest.call(1.5); await snap.call("head")
+	for q in ["works", "bolt"]: if want.call(q):
+		stand.call(drift + Vector2(3.0, 5.0)); p.body_yaw = 0.3; look.call(at.call(drift + Vector2(7.0, 13.0), 5.0), at.call(drift + Vector2(0, -4.0), 2.0)); await rest.call(1.5)
+		if q == "bolt": for r in rods: w._on("bolt", [r.id])
+		await rest.call(0.18 if q == "bolt" else 0.3); await snap.call(q)
 	if want.call("far"): far_shot.call(); await rest.call(2.0); await snap.call("far")
 	if want.call("edge"):
 		var d := (far - m).normalized(); var v := m + d * (MID - 5.0); stand.call(v); look.call(at.call(v - d * 1.0, 4.5), at.call(v + d * 14.0, -12.0)); await rest.call(1.5); await snap.call("edge")
@@ -2095,6 +2113,7 @@ const UI_WINDOWS := {
 	tidings = 0,
 	chronicles = 0,
 	beasts = 0,
+	callings = 0,
 	flood = 0,
 	flood_raft = 0,
 	temple = 0,
@@ -2347,6 +2366,9 @@ func _ui() -> void:
 			elif q.begins_with("wiki"):
 				WikiView.here = {wiki = ["factory", "from-ore-to-living-water", ""], wiki_table = Wiki.about("building", "catapult"), wiki_found = ["movement", "", ""]}[q]; h.open("wiki"); if q == "wiki_found": var v: WikiView = w.feature("wiki").view; v._find.text = "hold space"; v._look("hold space"); v._first()
 			elif q == "chronicles": tale(q); h.open(q)
+			elif q == "callings":   # at its widest: seven others of one calling with long names, and away from every bed
+				var f := w.feature("callings"); var were: Array = w.st.players; w.st.players = [m] + range(2, 9).map(func(k): return [k, "W".repeat(24), 100.0, {}, 0.0, 0.0, 100.0, 0]); f.mine = ["scribe", {scribe = 100.0, smith = 400.0, pilot = 90.0}, 0.0]; f.crew = {}; for k in range(2, 9): f.crew[k] = ["shepherd", 3]
+				h.open(q); w.st.players = were
 			elif q == "tidings":
 				Tidings.lines.clear(); for n in [["Contract delivered. House of Pison pays ◎ 3,900", "good"], ["SERPENT", "worm", Vector2(140, -60)], ["%s approaches. \"%s\"" % [Data.HOUSES[0].name, Data.HOUSES[0].motto], "raid", Vector2(0, 215)], ["The wind turns. A whirlwind comes in a minute", "worm"], ["Not enough water in your stores", "bad"], ["Research complete: %s" % Data.TECHS.values()[3].name, "good"], ["%s   %s" % ["W".repeat(24), "the serpent took the harvester by the river, bring plates and a cable " + "M".repeat(60)], "chat"], ["A raven cries out. A serpent is under you", "bad"]]: w.feature(q).callv("put", n)
 				for n in 3: w.feature(q).put("Not enough iron plate", "bad")

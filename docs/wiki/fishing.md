@@ -35,7 +35,7 @@ One in 25 fish taken with a line has a coin in its mouth, worth 60 talents.
 ## What stops it
 
 - While the [waters are blood](plagues.md) there are no fish.
-- In [winter](seasons.md#winter) ponds lie under ice, and nobody fishes there. Rivers stay open.
+- In [winter](seasons.md#winter) still water lies under ice and gives no fish, whatever you fish with. Running rivers stay open.
 - With a full pack you cannot fish.
 
 [All pages](README.md) · [Farming and feasts](farming.md) · [Living and withered land](land.md) · [Trade](trade.md)

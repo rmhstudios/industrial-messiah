@@ -24,7 +24,7 @@ Keep machines that draw power away from your fields, or put olive groves between
 
 ## By hand
 
-Walk up to a field and press E. What is ripe goes into your pack, as much as you can carry, and the field gets water for 16 harvests, about 8 minutes. The water costs nothing. A sheepfold also takes its wheat, from your pack first and then from your stores.
+Walk up to a field and press E. What is ripe goes into your pack, as much as you can carry, and the field gets water for 16 harvests, about 8 minutes. The water costs nothing. A [husbandman](callings.md) tends from further and gathers more. A sheepfold also takes its wheat, from your pack first and then from your stores.
 
 When you look at one you see how much is ripe and what it lacks.
 
@@ -53,7 +53,7 @@ Press E at a feast table. You eat 2 bread, 1 wine and 1 honey out of your stores
 - you run 8 % faster,
 - your sword strikes 15 % harder.
 
-Whoever eats at the same table within 60 seconds of the last guest joins the same feast. Each further guest gives everybody at the table 2½ minutes more: 12½ minutes for two, 27½ for eight. Once somebody at the table had fish, it is 5 minutes more for everybody there. Eating again later starts anew at 10 minutes and never shortens what you have.
+Whoever eats at the same table within 60 seconds of the last guest joins the same feast. Each further guest gives everybody at the table 2½ minutes more: 12½ minutes for two, 27½ for eight. Once somebody at the table had fish, it is 5 minutes more for everybody there. Eating again later starts anew at 10 minutes and never shortens what you have. A [husbandman](callings.md) at the table can make it last longer.
 
 A green ring beside your health shows the time left. It stands still on the [day of rest](seventh-day.md).
 

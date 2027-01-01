@@ -89,12 +89,14 @@ A friend who lies in a stream can be sold here as well, see [Pranks and rescue](
 
 ## Contracts
 
-![The market, page Contracts: two contracts above. Below, for each of the four houses, a bar that shows how it thinks of you, its rival, what changed that last and the price of a gift](img/contracts.jpg)
+![The market, page Contracts: two contracts above, the accepted one with *Unpin* and *Deliver*. Below, for each of the four houses, a bar that shows how it thinks of you, its rival, what changed that last and the price of a gift](img/contracts.jpg)
 
 From rank 2 on a house sends an offer every 5 to 9 minutes, up to three at a time. You find them in the market under *Contracts*.
 
 1. **Accept** within 10 minutes. An offer that you let pass costs nothing.
 2. **Deliver** within 20 minutes, from anywhere. It takes what lies in your stores, as often as you like, until the order is full. Then the house pays.
+
+An accepted contract shows below your [goals](research.md#goals), on everybody's screen: what lies in your stores of what is still wanted, and the time left. It turns green when all of it is there. 5 minutes before the end the time turns red and you are told. *Unpin* takes a contract off your own screen until you *Pin* it again or leave the world. With a large interface on a small screen it shows only while the guide is off.
 
 - A contract pays 1.6 times the full price of the goods, 15 % more from a friend and 30 % more from an ally. It does not lower the market price. For a flooded good that is much more than the market gives.
 - Each house asks for goods from [its own list](houses-and-raids.md#the-four-houses) of which you have made more than 30. If there are none, it asks for plates or gearsets.

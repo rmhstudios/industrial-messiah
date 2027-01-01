@@ -1001,6 +1001,8 @@ const YEARS := {level = 3, first = Vector2(900, 1800), rest = Vector2(5400, 7800
 const SHIPS := {hold = 8, ashore = 20.0, grows = 1.45, heap = 30.0, out = 12, friends = 16}
 static func ashore(level: int, crew: int) -> float: return SHIPS.ashore * pow(SHIPS.grows, level) * float(CREWS[crew].cost)
 
+const CONTRACT_WARN := 300.0       ## seconds before an accepted contract runs out: the crew is told, and its clock turns red
+
 ## Original great houses. comp = raid mix weights.
 const HOUSES := [
 	{name = "House of Hiddekel", color = Color("8f1d1d"), motto = "Thou art weighed, and found wanting.", wants = ["refined", "canned", "steel", "bread"], comp = {raider = 6, gunner = 1, champion = 2}},

@@ -4401,6 +4401,16 @@ func test_contract_parts() -> void:
 	s.request(1, "deliver", [0, "plate", 1]); ok(s.storage.plate == 0 and s.contracts[0].got == 30 and s.credits == 0.0 and s.rep[1] == 0.0, "a part, and no pay yet"); s = reopened(s); s.join(1, "Ada"); ok(s.contracts[0].got == 30, "saved")
 	s.request(1, "deliver", [0, "plate", 1]); ok(s.contracts[0].got == 30, "nothing to give"); s.storage.plate = 100; s.request(1, "deliver", [0, "plate", 1]); ok(s.storage.plate == 80 and s.contracts.is_empty() and s.credits == 400.0 and s.rep[1] == 10.0, "the rest, and paid once")
 	s.contracts = [{house = 1, item = "wire", n = 50, pay = 400.0, left = 0.5, on = true, got = 20}]; s.storage.wire = 0; s._contracts_second(); ok(s.contracts.is_empty() and s.storage.wire == 20 and s.credits == 400.0 and s.rep[1] == 2.0, "too late: the goods come back, the house is offended")
+## An accepted contract is spoken of once, when its clock crosses the last 5 minutes: not an offer, not on the day of rest, not again after loading.
+func test_contract_warn() -> void:
+	var s := base_sim(); s.contract_t = 1e9; s.storage = {plate = 10}; var said := []; var hear := func(m, d, _to = 0): if m == "toast": said.append(d[0])
+	var at := func(s: Sim, on: bool, left: float) -> void: s.contracts = [{house = 1, item = "plate", n = 50, pay = 400.0, left = left, on = on, got = 10}]; said.clear()
+	s.emit = hear; at.call(s, true, Data.CONTRACT_WARN + 2.0); s._contracts_second(); ok(said.is_empty(), "not yet: %s" % [said])
+	s._contracts_second(); ok(said == ["5 minutes left: %s still wants 40 iron plate" % Data.HOUSES[1].name], "told: %s" % [said]); s._contracts_second(); ok(said.size() == 1, "once")
+	s = reopened(s); s.emit = hear; said.clear(); s.contract_t = 1e9; s._contracts_second(); ok(said.is_empty(), "not again after loading: %s" % [said])
+	s.storage.plate = 40; at.call(s, true, Data.CONTRACT_WARN + 0.5); s._contracts_second(); ok(said == ["5 minutes left: deliver your iron plate to %s" % Data.HOUSES[1].name], "all is there: %s" % [said])
+	at.call(s, false, Data.CONTRACT_WARN + 0.5); s._contracts_second(); ok(said.is_empty(), "an offer nobody took")
+	at.call(s, true, Data.CONTRACT_WARN + 0.5); s.parts.sabbath.begin(); s.mods_changed(); s._contracts_second(); ok(said.is_empty() and s.contracts[0].left == Data.CONTRACT_WARN + 0.5, "time stands still on the day of rest: %s" % [said])
 ## Any number may be typed for what a port leaves.
 func test_port_any() -> void:
 	var s := base_sim(); var b := s.fac.add("port", Vector2i(30, 30), 0); s.request(1, "recipe", [b.id, "345"]); ok(Factory.keeps(b) == 345 and Factory.keeps(reopened(s).fac.all[b.id]) == 345, "345, saved too")

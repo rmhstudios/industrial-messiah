@@ -59,6 +59,15 @@ func draw(c: Control) -> void:
 func _sell(list: Control, search: Search) -> void:
 	var years: Feature = w.feature("years")
 	list.add_child(years.card(hud.live))
+	var bare := UI.label("What your machines make is sold here.", 15, UI.DIM)
+	list.add_child(bare)
+	hud.live.append(
+			func():
+				bare.visible = not Data.ITEMS.keys().any(
+						func(k): return w.st.storage.get(k, 0) > 0 or w.st.price.has(k)
+				)
+	)
+	hud.live.back().call()
 	hud._rows(years.first(Data.ITEMS.keys()), func(item): _good(list, search, years, item))
 
 

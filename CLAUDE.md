@@ -81,6 +81,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `tools/blender/models.py`, `eden.py`, `people.py`, `wear.py` | All models as code: buildings, creatures and plants, people, what people wear. `tools/audio/synth.py` sound effects, `tools/audio/music.py` the music, `tools/art/` textures |
 | `tests/crew/`, `tests/data/` | Scenes for two real clients, and worlds as older versions left them |
 | `docs/` | Read the one for the area you touch. `docs/ARCHITECTURE.md` first |
+| `docs/TEXT.md` | How words on screen are written, and which word we use for what |
 | `docs/wiki/` | The wiki for players, one page for each part of the game. Read "The wiki" below |
 
 ## Names in code and names on screen
@@ -149,6 +150,15 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 The [wiki on GitHub](https://github.com/rmhstudios/industrial-messiah/wiki) is a copy: `.github/workflows/wiki.yml` writes it anew from `docs/wiki` after every merge that touches a page. Never edit it over there, the next copy writes over it.
 
 How it is written: what to do or know comes first. Second person, short sentences, words as they stand on screen, tables for what one looks up. Every sentence is of use to a player: no history, no code, no praise. What the game keeps secret goes under `<details>` with a warning.
+
+## Text
+
+`docs/TEXT.md` says how words on screen are written, with one word for each thing. Read it before you write or change any.
+
+- **Plain English for what a player has to understand or act on.** King James wording belongs in the chronicle, riddles, dreams, mottos, commandments, and the names of ranks and deeds.
+- **Warnings and errors say what to do.** Too little of a good says of which, and how much.
+- **Whole sentences with gaps, never glued together,** and nothing is decided by what a text says: both make translation impossible.
+- `tools/lint_text.py` checks what can be checked, in every window and message.
 
 ## Branches
 

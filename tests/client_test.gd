@@ -520,6 +520,18 @@ func test_messages() -> void:
 	leave(w)
 
 # ---------------------------------------------------------------- the world
+## A building is drawn into the shadows once for each way it moves and not once for each of its materials, and nothing of it is missing there.
+func test_one_shadow() -> void:
+	var drawn := 0; var dark := 0; var types := Data.BUILDINGS.keys().filter(func(k: String) -> bool: return k != "temple" and ResourceLoader.exists("res://assets/models/%s.glb" % k)); var of := func(m: ShaderMaterial) -> Array: return [m.shader, m.get_shader_parameter("anim"), m.get_shader_parameter("sway")]
+	for t: String in types + Array(ResourceLoader.list_directory("res://assets/models")).filter(func(f: String) -> bool: return f.begins_with("trim_")).map(func(f: String) -> String: return f.get_basename()):
+		for p: Dictionary in Mats.model(t):
+			var ways := []; var n := 0; var box := AABB(); var mesh: Mesh = p.mesh
+			for i in mesh.get_surface_count(): var m: ShaderMaterial = mesh.surface_get_material(i); if not "shadows_disabled" in m.shader.code: n += 1; if not of.call(m) in ways: ways.append(of.call(m))
+			drawn += n; if p.name == "cloud": continue
+			dark += p.shade.get_surface_count() if p.has("shade") else n; if not p.has("shade"): ok(n < 2, "%s/%s: set tools/shade_import.gd in its .import file" % [t, p.name]); continue
+			var has := []; for i in p.shade.get_surface_count(): has.append(of.call(p.shade.surface_get_material(i)))
+			ok(ways.all(func(x: Array) -> bool: return x in has) and has.all(func(x: Array) -> bool: return x in ways), "%s/%s: its shadow moves as it does" % [t, p.name]); box = p.shade.get_aabb(); ok(box.grow(0.02).encloses(mesh.get_aabb()) or n < mesh.get_surface_count(), "%s/%s: and is as large, %s not %s" % [t, p.name, box, mesh.get_aabb()])
+	ok(dark * 3 < drawn, "%d surfaces in the shadows instead of %d" % [dark, drawn])
 ## All that can be built stands, turns and goes again, and leaves nothing behind.
 func test_buildings_seen() -> void:
 	var w := world(true); await frames(2); var before := w.fac.all.size(); var id := 1 << 20; var at := Vector2i(60, 60); var ids := []

@@ -245,7 +245,7 @@ const SEASONS := {days = 3, glide = 60.0, rows = {
 	spring = {name = "Spring", grow = 1.5, rush = 1.6, say = "Fields, vineyards and beehives grow half as fast again, and rivers carry you faster"},
 	summer = {name = "Summer", sun = 1.25, say = "Great sunflowers give a quarter more"},
 	autumn = {name = "Autumn", harvest = 2.0, say = "Every harvest of a field or vineyard is doubled"},
-	winter = {name = "Winter", grow = 0.0, fuel = 1.5, say = "Fields, vineyards and beehives rest, burning bushes eat half as much fuel again, and still water bears"}}}
+	winter = {name = "Winter", grow = 0.0, fuel = 1.5, say = "Fields, vineyards and beehives rest, burning bushes eat half as much fuel again, and you can walk on frozen ponds"}}}
 const YEARLY := ["", "crop", "hive", "bush"]   ## `year` in the row of a building: what the year does to it, see `yearly` in native/src/factory.rs
 ## Which season a day is in. Days are counted from 0, see `Sim.days`.
 static func season_of(day: int) -> String: return SEASONS.rows.keys()[posmod(floori(day / float(SEASONS.days)), SEASONS.rows.size())]

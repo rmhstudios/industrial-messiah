@@ -10,13 +10,15 @@ A season lasts 3 garden days, about 72 minutes, and a year has four. A garden be
 | **Spring** | Fields, vineyards and beehives grow half as fast again, and rivers carry you faster |
 | **Summer** | Great sunflowers give a quarter more |
 | **Autumn** | Every harvest of a field or vineyard is doubled |
-| **Winter** | Fields, vineyards and beehives rest, burning bushes eat half as much fuel again, and still water bears |
+| **Winter** | Fields, vineyards and beehives rest, burning bushes eat half as much fuel again, and you can walk on frozen ponds |
 
 <!-- /data -->
 
 The clock under the compass names the season. **Seasons** in the Journal says what each does and how many days this one has left.
 
 ## Winter
+
+![Winter: snow on the ground and the trees, and a pilgrim standing on a frozen pond](img/seasons.jpg)
 
 - [Wheat fields, vineyards and beehives](farming.md) rest. A field that rests says *rests in winter*. What had grown is kept, and what is ripe you can still take.
 - Sheepfolds go on, but they eat wheat, so lay some up in autumn.

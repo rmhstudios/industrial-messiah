@@ -150,7 +150,7 @@ class Word extends Button:
 		add_theme_color_override("font_outline_color", Color(UI.INK, 0.92)); add_theme_constant_override("outline_size", int(big * 0.34)); var no := StyleBoxEmpty.new(); no.content_margin_left = big * 0.9; no.content_margin_right = big * 0.9
 		for q in ["normal", "hover", "pressed", "disabled", "focus"]: add_theme_stylebox_override(q, no)
 	func _process(dt: float) -> void:
-		var to := 1.0 if is_hovered() or Pad.on and Pad.at == self else 0.0; if k == to: return
+		var to := 1.0 if is_hovered() or Pad.lit() and Pad.at == self else 0.0; if k == to: return
 		k = move_toward(k, to, dt * 6.0); queue_redraw()
 	func _draw() -> void:
 		if k <= 0.0: return
@@ -326,7 +326,7 @@ func _list_worlds() -> void:
 	for s: Dictionary in seen: _own_world(s)
 	if seen.is_empty(): _mine.fixed = true; _mine.put(UI.label("No world yet" if all.is_empty() else "No world with that name", 15, UI.DIM), null)
 func _own_world(s: Dictionary) -> void:
-	var r := UI.h(14); r.custom_minimum_size.y = 84; r.set_meta("tag", _tag(s)); var g := UI.signed("grip", "Move", func(): pass, false, true); g.mouse_filter = Control.MOUSE_FILTER_IGNORE; g.modulate.a = 0.0 if _mine.fixed else 0.55; g.visible = not _mine.fixed or not Pad.on; for q in ["normal", "hover", "pressed"]: g.add_theme_stylebox_override(q, UI.clear_box(Vector2(3, 8)))
+	var r := UI.h(14); r.custom_minimum_size.y = 84; r.set_meta("tag", _tag(s)); var g := UI.signed("grip", "Move", func(): pass, false, true); g.mouse_filter = Control.MOUSE_FILTER_IGNORE; g.modulate.a = 0.0 if _mine.fixed else 0.55; g.visible = not _mine.fixed or not Pad.lit(); for q in ["normal", "hover", "pressed"]: g.add_theme_stylebox_override(q, UI.clear_box(Vector2(3, 8)))
 	r.add_child(_named(g, s, "move")); r.add_child(_picture(s, Vector2(128, 72)))
 	var t := UI.v(2); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.alignment = BoxContainer.ALIGNMENT_CENTER; t.add_child(_col(s.title, 0, 17)); t.add_child(_col(_short(s.get("sum", {})), 0, 14, UI.DIM)); r.add_child(t)
 	var p := UI.v(2); p.custom_minimum_size.x = 124.0; p.alignment = BoxContainer.ALIGNMENT_CENTER; p.add_child(_col(UI.clock(s.time) + " played" if s.time >= 0.0 else "", 124, 14)); p.add_child(_col(Saves.when(s.at).capitalize() if s.at > 0 else "", 124, 14, UI.DIM)); r.add_child(p)

@@ -1,8 +1,8 @@
 extends Node
 ## Game controllers. Knows whether a controller or keyboard and mouse were used last, turns buttons into named actions and
 ## moves a highlight through menus. Whoever is on screen (hud.gd or menu.gd) sets itself as `host` and answers `pad_*`.
-## Keyboard and mouse never pass through here, apart from being noticed. Controls keep their focus_mode, so the engine's
-## own focus, and with it what Space, Enter and the arrow keys do, stays as it is.
+## While a window is open, keys move the same highlight, see `keys`. Nothing else of keyboard and mouse passes through
+## here, apart from being noticed. Controls keep their focus_mode, so the engine's own focus is only ever in a text field.
 
 signal changed   ## other device or other labels: redraw every hint
 const BUTTONS := {JOY_BUTTON_A: "a", JOY_BUTTON_B: "b", JOY_BUTTON_X: "x", JOY_BUTTON_Y: "y", JOY_BUTTON_BACK: "back", JOY_BUTTON_TOUCHPAD: "back", JOY_BUTTON_START: "start", JOY_BUTTON_LEFT_STICK: "l3", JOY_BUTTON_RIGHT_STICK: "r3", JOY_BUTTON_LEFT_SHOULDER: "lb", JOY_BUTTON_RIGHT_SHOULDER: "rb", JOY_BUTTON_DPAD_UP: "up", JOY_BUTTON_DPAD_DOWN: "down", JOY_BUTTON_DPAD_LEFT: "left", JOY_BUTTON_DPAD_RIGHT: "right"}
@@ -42,8 +42,15 @@ static func under(b: String) -> String:
 static func key_of(a: String) -> String: return Binds.hint(a)
 const WORDS := {xbox = {a = "A", b = "B", x = "X", y = "Y", lb = "LB", rb = "RB", lt = "LT", rt = "RT", l3 = "LS", r3 = "RS", back = "View", start = "Menu", up = "D-pad up", down = "D-pad down", left = "D-pad left", right = "D-pad right"}, sony = {a = "Cross", b = "Circle", x = "Square", y = "Triangle", lb = "L1", rb = "R1", lt = "L2", rt = "R2", l3 = "L3", r3 = "R3", back = "Create", start = "Options", up = "D-pad up", down = "D-pad down", left = "D-pad left", right = "D-pad right"}}
 const SIDES := {up = Vector2.UP, down = Vector2.DOWN, left = Vector2.LEFT, right = Vector2.RIGHT}
+const ARROWS := {KEY_UP: "up", KEY_DOWN: "down", KEY_LEFT: "left", KEY_RIGHT: "right"}
+const PRESSES := [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
+const SCROLLS := [KEY_PAGEUP, KEY_PAGEDOWN, KEY_HOME, KEY_END]
+## What of the keys works while a window is open, besides the rows of `EXTRA` that open one, and what moves the map while that is the window.
+const IN_WINDOWS := ["bare", "build", "chat", "deeds", "find", "map", "market", "picture", "recipes", "research", "stores", "tidings", "tongue"]
+const ON_MAP := ["back", "forward", "left", "map_in", "map_out", "map_turn", "right"]
 
 var grab := Callable()   ## the next button goes there and nowhere else
+var keys := false        ## the keys have the highlight. Not a controller: `on` stays false, hints show keys and the pointer stays
 var on := false; var sony := false; var host: Node; var dev := 0; var view: PadView; var at: Control   ## at: the highlighted control
 var _ax := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var _rest := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var _down := {}; var _pulled := {}; var _more := false; var _free := true; var _still := 0.0; var _nudge := 0.0; var _boost := 0.0
 var _root := 0; var _slot := ""; var _path: Array = []; var _what := ""; var _rect := Rect2(); var _where := {}; var _fresh := false; var _side := ""; var _next := 0.0; var _reps := 0; var _hum := 0.0; var _hum_t := 0.0; var _busy := 0.0
@@ -54,6 +61,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; view = PadView.new(); add_child(view); Input.joy_connection_changed.connect(_plug); Settings.labels.connect(relabel); relabel()
 
 # ---------------------------------------------------------------- which device
+func lit() -> bool: return on or keys   ## there is a highlight
 func _input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton:
 		var b: String = BUTTONS.get(e.button_index, ""); if b == "": return
@@ -61,8 +69,12 @@ func _input(e: InputEvent) -> void:
 		if e.device == dev: _button(b, e.pressed)
 		get_viewport().set_input_as_handled()
 	elif e is InputEventJoypadMotion: _axis(e); get_viewport().set_input_as_handled()
-	elif on and (e is InputEventKey or e is InputEventMouseButton) and e.pressed: _switch(false)
-	elif on and e is InputEventMouseMotion and _still <= 0.0: _nudge += e.relative.length(); if _nudge > 24.0: _switch(false)
+	elif e is InputEventKey:
+		if on and e.pressed: _switch(false)
+		if e.pressed and _key(e): get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton and e.pressed:
+		_keys(false); if on: _switch(false)
+	elif lit() and e is InputEventMouseMotion and _still <= 0.0: _nudge += e.relative.length(); if _nudge > 24.0: _keys(false); _switch(false)
 func _from(d: int) -> void: if d != dev: dev = d; _ax.fill(0.0); _rest.fill(0.0); _pulled.clear(); let_go(); relabel()
 ## A worn stick reports small movements all the time, and may rest off centre. Neither may take over from the keyboard:
 ## only a deliberate push does, measured from where the stick was when the keyboard took over.
@@ -76,7 +88,8 @@ func _axis(e: InputEventJoypadMotion) -> void:
 	if not was and e.axis_value > 0.35: _pulled[b] = true; _button(b, true)
 	elif was and e.axis_value < 0.2: _pulled[b] = false; _button(b, false)
 func _switch(x: bool) -> void:
-	_nudge = 0.0; if on == x: return
+	_nudge = 0.0; if x: keys = false
+	if on == x: return
 	on = x; let_go(); _side = ""; if not on: _rest = _ax.duplicate(); view.shut(true)
 	else: get_viewport().gui_release_focus(); for q in get_tree().root.get_embedded_subwindows(): if q is Popup: q.hide()
 	_cursor(); changed.emit()
@@ -150,6 +163,49 @@ func say(t: String) -> String:
 	for a in Binds.hints(): if t.contains("{" + a + "}"): t = t.replace("{%s}" % a, " + ".join(find(a).map(func(b): return WORDS.sony[b] if sony else WORDS.xbox[b])) if on else ("LEFT MOUSE" if a == "hit" and Binds.code(a) == MOUSE_BUTTON_LEFT else key_of(a)))
 	return t
 
+# ---------------------------------------------------------------- the keys in menus
+func _keys(x: bool) -> void:
+	_nudge = 0.0; if keys == x: return
+	keys = x; if x: _track(); view.jump(); view.told()
+## Is this key the window's own already? Then it keeps it. Tab gets to the controls of a map that the arrows move.
+func _theirs(r: Control, e: InputEventKey) -> bool:
+	if not host.has_method("pad_do"): return false   # the title menu knows no keys of the game
+	var a := Binds.action(e); if a == "chat" and e.physical_keycode in PRESSES: a = ""   # with a highlight, Enter presses it
+	if a in IN_WINDOWS or EXTRA.has(a) and EXTRA[a][2]: return true
+	return r.has_meta("pan") and ON_MAP.any(func(q): return Binds.codes(q).any(func(c): return c & KEY_CODE_MASK == e.physical_keycode))
+## A key that is pressed. True if it was for the highlight. With no window open none is: arrows may walk.
+func _key(e: InputEventKey) -> bool:
+	var r := root(); if r == null or r == view.board or Binds.grabbing or Con.shown() or get_tree().root.get_embedded_subwindows().any(func(q): return q is Popup and q.visible): return false
+	var k := e.physical_keycode; var f := get_viewport().gui_get_focus_owner()
+	if f is LineEdit and f.is_editing() or f is TextEdit:   # it belongs to the field, but for the two that leave it
+		if not r.is_ancestor_of(f): return false
+		if k == KEY_ESCAPE: f.release_focus.call_deferred()   # the field has its own say first
+		if k != KEY_TAB: return false
+		f.release_focus(); if not keys: _keys(true); _focus(f)
+	if e.alt_pressed or e.meta_pressed or _theirs(r, e): return false
+	if e.ctrl_pressed:
+		if k != KEY_TAB or tabs() == null: return false
+		_keys(true); _tab(-1 if e.shift_pressed else 1); return true
+	if k in SCROLLS:
+		if not rolls(): return false
+		var sc := _list(); var far := sc.size.y * 0.9 if k == KEY_PAGEDOWN or k == KEY_PAGEUP else 1e6
+		_roll(Vector2(0, -far if k == KEY_PAGEUP or k == KEY_HOME else far)); return true
+	if k in PRESSES:
+		if not keys: return false
+		if e.echo or not is_instance_valid(at): return true
+		if e.shift_pressed and at.has_meta("also"): view.pulse(); at.get_meta("also").pressed.emit()   # the small button on a large one, X on a controller
+		else: _press()
+		return true
+	if k != KEY_TAB and not ARROWS.has(k): return false
+	if not keys: _keys(true)
+	elif k == KEY_TAB: _step(-1 if e.shift_pressed else 1)
+	else: _reps = _reps + 1 if e.echo else 0; _go(ARROWS[k])
+	return true
+## To the next or the one before in reading order, round and round.
+func _step(d: int) -> void:
+	var r := root(); var l := _targets(r); var i := l.find(at); if l.is_empty(): return
+	_focus(l[posmod(i + d, l.size())] if i >= 0 else _first(r)); Sfx.play("click", null, 0.3)
+
 # ---------------------------------------------------------------- menus
 ## The window to move through, or null while playing.
 func root() -> Control:
@@ -160,7 +216,10 @@ func _process(dt: float) -> void:
 	_still = maxf(0.0, _still - dt); _nudge = maxf(0.0, _nudge - dt * 60.0); _busy -= dt; _hum_t += dt
 	if _hum_t > 0.1: _hum_t = 0.0; if on and _hum > 0.02 and _busy <= 0.0: Input.start_joy_vibration(dev, minf(1.0, _hum * 0.7) * Settings.v.pad_buzz, minf(1.0, _hum * 0.45) * Settings.v.pad_buzz, 0.16)
 	if _hum_t == 0.0: _hum = 0.0
-	view.block.visible = on and root() != null; if not on: return
+	view.block.visible = on and root() != null
+	if keys and (root() == null or Con.shown()): _keys(false)
+	elif keys: _track()
+	if not on: return
 	_track(); var r := root(); if r == null: return
 	var ls := zone(Vector2(_ax[0], _ax[1]), 0.3); var rs := zone(Vector2(_ax[2], _ax[3]), 0.2); var pan = r.get_meta("pan") if r.has_meta("pan") else null
 	if pan: pan.call(ls, rs.y, dt)
@@ -279,7 +338,8 @@ func _menu(b: String) -> void:
 func _press() -> void:
 	if not is_instance_valid(at) or not at.is_visible_in_tree(): return
 	view.pulse()
-	if at is LineEdit: type(at, at.get_meta("done", Callable()))   # what Start does with it, where something waits for it
+	if at is LineEdit and on: type(at, at.get_meta("done", Callable()))   # what Start does with it, where something waits for it
+	elif at is LineEdit: at.grab_focus(); at.edit(); at.caret_column = at.text.length()
 	elif at is UI.Switch: at.flip()
 	elif at is Slider: pass
 	elif at.disabled: Sfx.play("bad", null, 0.5)

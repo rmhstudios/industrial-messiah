@@ -78,7 +78,7 @@ func step(_dt: float) -> void:
 func choosing() -> bool: return not _pick.is_empty()
 func pick(d: Dictionary) -> void:
 	w.hud.lift(); w.hud.open("map"); _pick = d
-	if Pad.on: w.hud.chart.closer(3.0); w.hud.chart.find(d.at if d.at is Vector2 else w.player.p2())   # there is no pointer: the middle of the map is it, so it has to move
+	if Pad.lit(): w.hud.chart.closer(3.0); w.hud.chart.find(d.at if d.at is Vector2 else w.player.p2())   # there is no pointer: the middle of the map is it, so it has to move
 	w.hud._redraw_map()
 func touched(at: Vector2) -> bool:
 	if _pick.is_empty(): return false
@@ -94,7 +94,7 @@ func _lay_bar() -> void:
 	if is_instance_valid(_bar) or not is_instance_valid(_map) or not _map.is_inside_tree(): return
 	var tag := UI.tag(Vector4(14, 7, 14, 8)); _bar = tag; var r := UI.h(12); tag.add_child(r); var l := UI.label("Press where the task is", 14, UI.BONE, "body", 600); r.add_child(l)
 	var mid: Button
-	if Pad.on: l.text = "Where is the task?"; mid = UI.button("Here in the middle", func(): touched(w.hud.chart.place(Vector2.ONE * Chart.SIDE * 0.5)), true, 13); r.add_child(mid)
+	if Pad.lit(): l.text = "Where is the task?"; mid = UI.button("Here in the middle", func(): touched(w.hud.chart.place(Vector2.ONE * Chart.SIDE * 0.5)), true, 13); r.add_child(mid)
 	r.add_child(UI.button("Cancel", unpick, false, 13)); _map.add_child(tag); tag.position = Vector2(10, 10); _point = mid
 
 # ---------------------------------------------------------------- on the map
@@ -109,7 +109,7 @@ func map(c: Control, at: Callable) -> void:
 		if q[5]: c.draw_polyline(PackedVector2Array([o + Vector2(-0.3, 0.0) * SIDE * z, o + Vector2(-0.08, 0.22) * SIDE * z, o + Vector2(0.3, -0.2) * SIDE * z]), UI.INK, 1.6 * z, true)
 		else: c.draw_rect(box.grow(-2.2 * z), UI.INK)
 		if large: w.hud._name(c, o + Vector2(0, 14), _clip(q[1]), 11, UI.AMBER if q[5] else UI.BONE)
-	if large and _pick and Pad.on:
+	if large and _pick and Pad.lit():
 		var m := Vector2.ONE * Chart.SIDE * 0.5; for k in [[4.0, UI.INK], [1.8, UI.BONE]]: c.draw_line(m - Vector2(12, 0), m + Vector2(12, 0), k[1], k[0]); c.draw_line(m - Vector2(0, 12), m + Vector2(0, 12), k[1], k[0])
 func spots() -> Array:
 	return rows.filter(func(q): return q[0] > 0 and q[2] != null and q[6] == 0.0).map(func(q): return [q[2], _clip(q[1]), peek.bind(q[0])])

@@ -126,7 +126,7 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 	sim.emit = _emit; sim.archive = _archive; sim.desk = _desk; sim.parts.dev.rcon = rcon_word(); sim.save_name = o.name if keeper else saver.title(save_name) if save_name != "" and _saves() else save_name; sim.trust = true; sim.dedicated = dedicated; lock = String(o.get("lock", ""))
 	if open:
 		var e := open_up(port, upnp, o.get("peer"))
-		if e != "": sim = null; keeper = null; saver.release(); return e
+		if e != "": _let_go(sim); sim = null; keeper = null; saver.release(); return e
 		if keeper: host_label = o.name; party.id = o.party
 	else: multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	if _saves(): NativeEnd.listen()
@@ -207,7 +207,12 @@ func _goodbye(p: ENetMultiplayerPeer) -> void:
 	if p == null or p.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED: return
 	var q := p.get_peer(1); var end := Time.get_ticks_msec() + GOODBYE; q.peer_disconnect()
 	while q.is_active() and q.get_state() != ENetPacketPeer.STATE_DISCONNECTED and Time.get_ticks_msec() < end: p.poll(); OS.delay_msec(2)
+## A world that is over goes out of memory, once nobody is in the middle of it. Unless it goes on: the site gives us one that we had.
+func _let_go(old: Sim) -> void: if old: (func(): if sim != old: old.forget()).call_deferred()
 ## keep: false when it has just been saved. A world of the site is handed over or put away first, and that can take seconds.
+## The next world is told from its start: no clock runs on from the one before, and nothing counts as told already.
+func _afresh() -> void:
+	_me.clear(); _stuck = 0; _ears_told = []; _acc = 0.0; _nth = 0; _te = 0.0; _tb = 0.0; _ts = 0.0; _tsp = 0.0; _ta = 0.0; _tm = 0.1; _soon = false; _still = false; _since.clear()   # `_tm`: what you carry is told at once
 func stop(keep := true) -> void:
 	if keeper: var k := keeper; k.leave_now(); if keeper == k: keeper = null; keep = false
 	ticket = ""
@@ -215,7 +220,7 @@ func stop(keep := true) -> void:
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release(); Terrain.drop_levelled()
 	Invite.enough = true; if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
-	_late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _me.clear(); ears.clear(); _flow.clear(); _ears_told = []; ready_peers.clear(); _door.clear(); _deaf.clear(); _since.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _box = PackedByteArray(); _boxed = []; _after = []; _still = false; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
+	_let_go(sim); _late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _afresh(); _save_t = 0.0; ears.clear(); _flow.clear(); ready_peers.clear(); _door.clear(); _deaf.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _box = PackedByteArray(); _boxed = []; _after = []; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
@@ -252,7 +257,7 @@ func _said(r: int) -> void:
 
 ## Raise it by hand when a message changes, comes or goes and `Sim.PARTS` stays the same. Several builds can carry one version number, and two that
 ## speak differently must not play together: the older one would miss buildings without a word.
-const WIRE := 11
+const WIRE := 12
 ## Godot numbers the functions behind `@rpc` by the alphabet, and only the number is sent. So a new one needs a name that sorts behind `_voice`: in front
 ## of `_hello` or `_msg` it moves their numbers, and an older game and this one can no longer tell each other why they do not fit. The guest would wait for
 ## ever. Nor may any of the older ones go or be renamed. See `test_calls`.
@@ -309,7 +314,7 @@ func pass_on(next: Sim) -> void:
 	var old := sim; next.trust = true; next.dedicated = dedicated; next.archive = _archive; next.desk = _desk; next.save_name = old.save_name
 	for p: Sim.P in old.players.values(): next.join(p.peer, p.name, "", p)
 	next.emit = _emit; old.emit = func(_m, _d, _p = 0): pass
-	sim = next; _me.clear(); _stuck = 0; _ears_told = []; _acc = 0.0; _nth = 0; _te = 0.0; _tb = 0.0; _ts = 0.0; _tsp = 0.0; _ta = 0.0; _tm = 0.0; _soon = false; _still = false; _since.clear()
+	sim = next; _afresh()
 	for id: int in ready_peers: if id != 1 or dedicated: _deaf[id] = true; _greet(id, true)
 	if dedicated: print("SERVER goes over into garden %d, seed %d" % [sim.planet, sim.seed])
 	save(); if ready_peers.has(1) and not dedicated: _greet(1, true)   # ours last: it builds a whole world
@@ -345,7 +350,7 @@ func _apply_state(id: int, s: Array) -> void:
 	var turn := hull.yaw if hull and deck else 0.0; var new := deck != p.from and (deck == 0 or sim.time - p.left > Data.VILLAGE.late * Engine.time_scale); if new: p.from = deck   # up and off again before the first such word was here: it comes late and puts nobody up. A line is late by the clock on the wall, whatever `host_timescale` says
 	p.yaw = s[1] + turn; p.pitch = s[2]; p.anim = s[3]; p.look = s[11] + turn
 	p.run = f & 1; p.sneak = f & 2; p.block = f & 4; p.moving = f & 16; p.mine = f & 32
-	p.arm = sim.parts.arms.sane(p, s[13] if s.size() > 13 else 0); p.only = clampi(s[14], 0, 255) if p.arm and s.size() > 14 and s[14] is int else 0   # the weapon in hand
+	p.arm = sim.parts.arms.sane(p, s[13] if s.size() > 13 else 0); var o: int = s[14] if s.size() > 14 and s[14] is int else 0; p.only = o if o >= Figures.WAVE and o <= Figures.REST or p.arm and o > 0 and o < Figures.WAVE else 0   # the weapon in hand, and what only it does or a sign, which needs none
 	if f & 64 and p.dodge <= 0.0 and p.cd <= 0.0: p.dodge = 0.35
 	if new and deck and p.on == 0: sim.parts.village.board(p, hull, s[0])   # `deck_on` got lost and comes again, but here they are up there. Only the first such word: later ones may be from before they left
 	if deck and deck == p.on and p.seat == Sim.WALKS and p.dead <= 0.0: p.turn = turn; p.deck = s[0].limit_length(60.0); p.pos = sim.seat_pos(p); return   # an old one from before they climbed up, or after, is about something else
@@ -354,7 +359,7 @@ func _apply_state(id: int, s: Array) -> void:
 		var m: Sim.Ent = sim.ents.get(p.worm); if sim.trust and m and m.driver == id and s[10] == m.id: var to := (s[5] as Vector2).limit_length(1300.0); m.dist += m.pos.distance_to(to); m.pos = to; m.yaw = s[7]
 		return
 	p.pos = s[0]; var e: Sim.Ent = sim.ents.get(p.vehicle)
-	if e and e.driver == id and e.lift <= 0.0 and s[10] == e.id: e.pos = (s[5] as Vector2).limit_length(1300.0); e.y = s[6]; e.yaw = s[7]; e.dig = s[8] and e.kind == "harvester"; p.pos = Vector3(e.pos.x, e.y if e.kind in Data.FLIES else sim.terrain.height(e.pos.x, e.pos.y), e.pos.y)
+	if e and e.driver == id and e.lift <= 0.0 and s[10] == e.id: e.pos = (s[5] as Vector2).limit_length(1300.0); e.y = s[6]; e.yaw = s[7]; e.dig = s[8] and e.kind == "harvester"; p.pos = Vector3(e.pos.x, e.y if e.kind in Data.FLIES or e.kind == "boat" else sim.terrain.height(e.pos.x, e.pos.y), e.pos.y)
 
 # ---------------------------------------------------------------- voices
 ## The host passes packets on, see "Voices" in docs/NETWORKING.md. It never opens one and trusts none: size and kind are

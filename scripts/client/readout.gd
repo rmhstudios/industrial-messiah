@@ -70,7 +70,7 @@ func _fill(w: World, b: Factory.B) -> bool:
 		_say(_power, ("Power %s of %s kW" % [_kw(-g[2] * g[3]), _kw(-g[2])] if short else "Power %s kW" % _kw(-g[2])) if takes else "Gives %s kW" % _kw(g[2]), UI.BAD if short else UI.BONE)
 	_fuel.visible = has and b.kind == "burner"
 	if _fuel.visible: _say(_fuel, "Fuel for %s" % UI.clock(g[6]))
-	_slow.visible = has and g[5] < 0.999 and b.kind != "grower" and w.feature("law").rests(b) == ""   # a commandment and what a field lacks are said behind the name already
+	_slow.visible = has and g[5] < 0.999 and b.kind != "grower" and w.feature("law").rests(b) == "" and not w.fac.rested.has(b.id)   # who switched it off, a commandment and what a field lacks are said behind the name already
 	if _slow.visible: _say(_slow, "Held still" if g[5] <= 0.0 else "Slowed to %d %%" % roundi(g[5] * 100.0), UI.AMBER)
 	return [_make, _held, _power, _fuel, _slow].any(func(c): return c.visible)
 
@@ -100,7 +100,7 @@ func _row(r: HBoxContainer, goods: Array, nums: Array, tail := "", bad: Array = 
 		if l[i] == null: continue
 		var n: Label = l[i]; var k: String = goods[i]
 		n.visible = nums[i] != ""
-		_say(n, nums[i], UI.BAD if i in bad else UI.BONE)
+		_say(n, Hues.lack(nums[i], i in bad), UI.BAD if i in bad else UI.BONE)
 	var t: Label = l.back(); t.visible = tail != ""; _say(t, tail)
 
 ## Under the prompt, whole on the screen. Where it would lie on what your body holds or fall off, above the crosshair or pointer.

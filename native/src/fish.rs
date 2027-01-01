@@ -9,6 +9,13 @@ const EDGE: f32 = 960.0;           // metres from the middle beyond which nobody
 const APART: f32 = 18.0;           // metres between two shoals
 const SHALLOW: f32 = 0.9;          // metres of water a fish needs
 pub const MOST: i32 = 8;           // fish one can see of a shoal
+/// Shoals of the deep are told of by their square and so much more, which is above every square.
+const DEEP: i32 = 4096;
+/// And the great one is told of by its square and this. There is one in every garden with deep water, where it is deepest.
+const GREAT: i32 = 8192;
+const LOW: f32 = 4.0;              // metres of water they need
+const OUT: f32 = 18.0;             // metres from any bank, further than a line goes
+const WIDE: f32 = 40.0;            // metres between two of them
 const FLED: (f32, f32) = (6.0, 8.5); // seconds after which they come back, and are back
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -24,7 +31,7 @@ fn shores(h: &[f32], sea: f32) -> Vec<f32> {
         if i + 1 < N { m = m.min(d[k + 1] + STEP); } if j + 1 < N { m = m.min(d[k + N] + STEP); if i + 1 < N { m = m.min(d[k + N + 1] + far); } if i > 0 { m = m.min(d[k + N - 1] + far); } } d[k] = m; } }
     d
 }
-/// In every square with enough water one shoal: where it is about two metres deep, some of them close to the bank and some further out.
+/// In every square with enough water one shoal: where it is about two metres deep, some of them close to the bank and some further out. After them those of the deep.
 fn survey(h: &[f32], sea: f32) -> Vec<Shoal> {
     let d = shores(h, sea); let side = N / CELL; let mut r: Vec<Shoal> = vec![];
     for cj in 0..side { for ci in 0..side {
@@ -36,12 +43,25 @@ fn survey(h: &[f32], sea: f32) -> Vec<Shoal> {
         } }
         if let Some(b) = best { r.push(b.1); }
     } }
+    let few = r.len();
+    for cj in 0..side { for ci in 0..side {
+        let mut best: Option<Shoal> = None;
+        for j in cj * CELL..(cj + 1) * CELL { for i in ci * CELL..(ci + 1) * CELL {
+            let k = j * N + i; let depth = sea - h[k]; if depth < LOW || d[k] < OUT || best.is_some_and(|b| b.depth >= depth) { continue; } let at = Vector2::new(i as f32 * STEP - HALF, j as f32 * STEP - HALF); if at.x.abs() > EDGE || at.y.abs() > EDGE { continue; }
+            if r[few..].iter().any(|s| s.at.distance_squared_to(at) < WIDE * WIDE) { continue; }
+            let cell = (cj * side + ci) as i32; best = Some(Shoal { cell: cell + DEEP, at, depth, shore: d[k], own: hash(cell as u32 + 99), n: 0, fled: 99.0 });
+        } }
+        if let Some(b) = best { r.push(b); }
+    } }
+    // the first of the deepest, so that every machine finds the same one
+    let mut top: Option<usize> = None; for i in few..r.len() { if top.is_none_or(|t| r[i].depth > r[t].depth) { top = Some(i); } }
+    if let Some(i) = top { let mut g = r.remove(i); g.cell += GREAT - DEEP; r.push(g); }
     r
 }
 impl Shoal {
     /// Where fish `k` is after t seconds, from the middle of its shoal. All of them go round together, each a little by itself, and whoever was frightened is off to the side.
     fn swims(&self, k: i32, t: f32, fled: f32) -> Vector2 {
-        let own = self.own * 40.0; let q = k as f32; let room = (self.shore - 1.6).clamp(0.6, 3.0); let a = t * 0.16 + own; let off = smooth(0.0, 0.5, fled) * (1.0 - smooth(FLED.0, FLED.1, fled)) * room * 2.0; let b = q * 2.4 + own;
+        let own = self.own * 40.0; let q = k as f32; let room = (self.shore - 1.6).clamp(0.6, if self.cell >= GREAT { 8.0 } else { 3.0 }); let a = t * 0.16 + own; let off = smooth(0.0, 0.5, fled) * (1.0 - smooth(FLED.0, FLED.1, fled)) * room * 2.0; let b = q * 2.4 + own;
         Vector2::new(a.cos() * 0.5 + (t * 0.31 + q * 2.4 + own).sin() * 0.45, a.sin() * 0.5 + (t * 0.27 + q * 1.7).cos() * 0.45) * room + Vector2::new(b.cos(), b.sin()) * off
     }
     fn seen(&self) -> f32 { 1.0 - smooth(0.05, 0.5, self.fled) * (1.0 - smooth(FLED.0, FLED.1, self.fled)) }
@@ -59,6 +79,10 @@ impl NativeFish {
     #[func] fn at(&self, i: i64) -> Vector2 { self.v[i as usize].at }
     /// Its place in the list, or -1.
     #[func] fn find(&self, cell: i64) -> i64 { self.v.binary_search_by_key(&(cell as i32), |s| s.cell).map_or(-1, |i| i as i64) }
+    /// Is it one of the deep, that only a boat reaches?
+    #[func] fn deep(cell: i64) -> bool { cell >= DEEP as i64 }
+    /// Is it the one great fish?
+    #[func] fn great(cell: i64) -> bool { cell >= GREAT as i64 }
     /// Metres of water, and to the bank.
     #[func] fn lies(&self, i: i64) -> Vector2 { let s = &self.v[i as usize]; Vector2::new(s.depth, s.shore) }
     /// All within r metres, by their places in the list.
@@ -83,7 +107,7 @@ impl NativeFish {
             for k in 0..s.n {
                 if b.len() / 16 >= most as usize { break; }
                 let p = s.at + s.swims(k, self.t, s.fled); let v = (p - s.at - s.swims(k, self.t - 0.05, (s.fled - 0.05).max(0.0))) / 0.05; let q = v.length(); let f = if q > 1e-3 { v / q } else { Vector2::RIGHT };
-                let deep = self.sea - level(&land.h, p.x, p.y); if deep < 0.25 { continue; } let own = hash(s.cell as u32 * 8 + k as u32); let z = 0.8 + 0.45 * own; let down = (deep * (0.25 + 0.45 * own)).min(deep - 0.15);
+                let deep = self.sea - level(&land.h, p.x, p.y); if deep < 0.25 { continue; } let own = hash(s.cell as u32 * 8 + k as u32); let big = s.cell >= DEEP; let z = (0.8 + 0.45 * own) * if s.cell >= GREAT { 7.5 } else if big { 1.9 } else { 1.0 }; let down = if s.cell >= GREAT { 1.1 } else if big { 0.5 + own } else { (deep * (0.25 + 0.45 * own)).min(deep - 0.15) };
                 // the fish looks along x, its back is up
                 b.extend_from_slice(&[f.x * z, 0.0, -f.y * z, p.x, 0.0, z, 0.0, self.sea - down, f.y * z, 0.0, f.x * z, p.y, own, q, seen, down]);
             }
@@ -98,7 +122,8 @@ mod tests {
     /// A lake of 60 m across in flat land, five metres deep in the middle.
     fn lake() -> Vec<f32> { (0..N * N).map(|k| { let (x, z) = ((k % N) as f32 * STEP - HALF, (k / N) as f32 * STEP - HALF); let d = ((x - 100.0).powi(2) + (z - 40.0).powi(2)).sqrt(); if d < 30.0 { 5.0 - (30.0 - d) / 6.0 } else { 8.0 } }).collect() }
     #[test] fn stand_in_water_and_apart() {
-        let v = survey(&lake(), 5.0); assert!(v.len() >= 2, "{}", v.len());
+        let mut v = survey(&lake(), 5.0); assert!(v.len() >= 2, "{}", v.len()); assert!(v.windows(2).all(|w| w[0].cell < w[1].cell));
+        let deep: Vec<_> = v.iter().filter(|s| s.cell >= DEEP).copied().collect(); assert!(deep.iter().filter(|s| s.cell >= GREAT).count() == 1 && deep.iter().all(|s| s.depth <= deep.last().unwrap().depth) && deep.iter().all(|s| s.depth >= LOW && s.shore >= OUT), "{deep:?}"); v.retain(|s| s.cell < DEEP);
         for (i, s) in v.iter().enumerate() { assert!(s.depth >= SHALLOW && s.shore >= 3.0 && s.at.distance_to(Vector2::new(100.0, 40.0)) < 30.0, "{s:?}"); assert!(v[..i].iter().all(|o| o.cell < s.cell && o.at.distance_to(s.at) >= APART), "{s:?}"); }
         assert!(survey(&vec![8.0; N * N], 5.0).is_empty() && survey(&lake(), -999.0).is_empty());
     }

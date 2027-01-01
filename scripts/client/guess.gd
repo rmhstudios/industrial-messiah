@@ -14,13 +14,17 @@ func act(a: String, d := []) -> void:
 	if a == "remove" and int(d[0]) >= TEMP: _cancel(w.fac.all.get(d[0])); return   # not confirmed yet: remove it once it is
 	var b: Factory.B = w.fac.all.get(d[0]) if a in ["remove", "rotate", "recipe", "filter", "tend"] else null; if b and b.id >= TEMP: return
 	var q := Net.send(a, d); if Net.sim: return
-	if a in ["build", "line", "remove", "raise", "clear"]: w.feature("undo").asked = q
+	if a in ["build", "line", "remove", "raise", "clear", "move"]: w.feature("undo").asked = q
 	match a:
 		"build": _put(q, d[0], d[1], d[2], false, d[3] if d.size() > 3 else 1, d.slice(4))
-		"line": for t in d[1]: _put(q, d[0], t[0], t[1], false, d[2] if d.size() > 2 else 1, d.slice(3))
+		"line":
+			for t in d[1]:
+				if t.size() > 2: _put(q, "tunnel", t[0], t[1], false, t[2])
+				else: _put(q, d[0], t[0], t[1], false, d[2] if d.size() > 2 else 1, d.slice(3))
 		"raise": w.feature("trowel").guess(q, d)
 		"offer": w.feature("offering").guess(q, d[0])
 		"clear": w.feature("undo").guess_clear(q, d[0])
+		"move": w.feature("moving").guess(q, d)
 		"undo": w.feature("undo").guess(q)
 		"remove": if b and b.type not in ["hub", "hatch"] and w.fac.held(b) == "" and not (b.type == "track" and w.fac.rails.over(b.pos.x, b.pos.y)): _spend(q, w.back(Factory.worth(b, w.covenant)), 0.0, -1); _gone(q, b)
 		"rotate": if b and Factory.turns(b): w.fac.set_rot(b, (b.rot + 1) % 4); _changed(b, q)
@@ -37,8 +41,8 @@ func act(a: String, d := []) -> void:
 			for k in p.keys(): var n := mini(p[k], f.def.cap - Deck.filled(f.data.chest)); if n > 0: f.data.chest[k] = f.data.chest.get(k, 0) + n; p[k] -= n; if p[k] <= 0: p.erase(k)
 			w.my_stat()[3] = p; mine = q
 		"sell":
-			var n := mini(d[1], w.st.storage.get(d[0], 0) - (w.kept_back(d[0]) if d.size() > 2 and d[2] else 0)); var deep: float = float(Data.ITEMS[d[0]].depth) * float(Data.CREWS[w.crew].cost) * (1.0 + Data.LEGEND_DEPTH * Data.legend(w.st.ext, w.st.reserve)) * Data.psalm(w.st.psalms, "plenty") * w.mod("market") * w.feature("years").deep(d[0])
-			if n > 0: _spend(q, {d[0]: n}, -w.st.price.get(d[0], w.value(d[0]) * w.season(d[0])) * deep * (1.0 - exp(-n / deep)))
+			var n := mini(d[1], w.st.storage.get(d[0], 0) - (w.kept_back(d[0]) if d.size() > 2 and d[2] else 0))
+			if n > 0: _spend(q, {d[0]: n}, -w.sale(d[0], n))
 		"buy": var c: float = Data.ITEMS[d[0]].value * Data.BUY_MARKUP * d[1]; if w.st.credits >= c and w.st.storage.get(d[0], 0) + d[1] <= w.st.cap: _spend(q, {d[0]: -d[1]}, c)
 		"deposit":
 			var p: Dictionary = w.my_stat()[3]; var got := {}; var left := {}
@@ -49,8 +53,8 @@ func act(a: String, d := []) -> void:
 			var p: Dictionary = w.my_stat()[3].duplicate(); p[d[0]] = p.get(d[0], 0) - Data.CARAVAN.sample; if p[d[0]] <= 0: p.erase(d[0])
 			w.my_stat()[3] = p; mine = q
 		"tend":   # the harvest. What it eats out of your pack the host knows better
-			var n := mini(b.data.get("ripe", 0), w.pack_max() - w.pack_load()) if b else 0; if n > 0: var p: Dictionary = w.my_stat()[3].duplicate(); var k: String = Data.recipes_for(b.type)[0]; p[k] = p.get(k, 0) + n; w.my_stat()[3] = p; mine = q
-		"fish": if d[1] > 0: var p: Dictionary = w.my_stat()[3].duplicate(); p.fish = p.get("fish", 0) + d[1]; w.my_stat()[3] = p; mine = q
+			var n := mini(b.data.get("ripe", 0), w.pack_max() - w.pack_load()) if b else 0; if n > 0: n += Farm.more(n, w.pack_max() - w.pack_load() - n, w.gift("glean")); var p: Dictionary = w.my_stat()[3].duplicate(); var k: String = Data.recipes_for(b.type)[0]; p[k] = p.get(k, 0) + n; w.my_stat()[3] = p; mine = q
+		"fish": if d[1] > 0: var p: Dictionary = w.my_stat()[3].duplicate(); var k := Fish.kind(d[0]); p[k] = p.get(k, 0) + d[1]; w.my_stat()[3] = p; mine = q
 		"feast": if w.cant_afford(Data.FEAST.cost) == "": _pay(q, Farm.meal(w.st.storage))
 		"provide": w.feature("provision").guess(q, d[0])
 		"wonder_offer": _pay(q, Wonders.price(d[0], float(Data.CREWS[w.crew].cost)))
@@ -92,11 +96,18 @@ func _put(q: int, type: String, pos: Vector2i, rot: int, paid := false, tier := 
 	var d: Dictionary = Data.BUILDINGS[type]; var there: Factory.B = w.fac.at(pos)
 	if there and there.type == type and there.kind == "belt" and there.id < TEMP and there.rot != posmod(rot, 4): w.fac.set_rot(there, posmod(rot, 4)); _changed(there, q); return
 	var lamp: bool = type == "beacon" and there != null and there.type == "track" and there.id < TEMP   # it takes the place of a tile that the host knows
-	var free := _free(type); var cost: Dictionary = (w.feature("trowel").build_cost(type, tier) if tier > 1 else Data.tile_cost(type, pos, Data.scaled(Data.cost_in(type, w.covenant), w.mod("build_cost")), w.covenant)) if not paid and not free else {}; if not Data.knows(d, w.st.techs) and not free or d.kind != "shell" and there != null and not lamp or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(cost) != "": return   # replacing a belt is left to the host
+	var free := _free(type); var cost: Dictionary = (w.feature("trowel").build_cost(type, tier) if tier > 1 else Data.tile_cost(type, pos, Data.scaled(Data.cost_in(type, w.covenant), w.mod("build_cost")), w.covenant)) if not paid and not free else {}; if not Data.knows(d, w.st.techs) and not free or d.kind != "shell" and there != null and not lamp or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(w.outlay(type, cost)) != "": return   # replacing a belt is left to the host
+	var moved: Factory.B = null
+	if d.get("one", false): for o: Factory.B in w.fac.of(d.kind).duplicate(): moved = _moved(q, o)
 	if cost: _pay(q, cost)
-	_stand(q, [0, type, pos, posmod(rot, 4), float(d.hp)] + (Factory.mark(d.kind) if free else ["", ""]), there if lamp else null)
+	_stand(q, [0, type, pos, posmod(rot, 4), float(d.hp)] + (Factory.mark(d.kind) if free else ["", ""]), there if lamp else moved)
+	if d.kind == "tent": w.feature("tent").wake_here(q)
 	if tier > 1 and not free: w.feature("trowel")._fit(_next - 1, tier, false)
 	if set_up: var b: Factory.B = w.fac.all[_next - 1]; w.fac.set_up(b, set_up, w.can_make); w.builds.touch(b)
+## What the crew has one of is pitched elsewhere: the old one goes, and comes back if the host will not have it. Gives it, to be remembered by the new one.
+func _moved(q: int, o: Factory.B) -> Factory.B:
+	if o.id >= TEMP: _back(o.id); return null   # a guess itself: the host takes it down when it comes to it
+	_spend(q, w.back(Factory.worth(o, w.covenant)), 0.0, -1); w.gone(o.id, false); return o
 ## Whether there is a gift of it left, after those that you put up and the host has not counted yet.
 func _free(type: String) -> bool:
 	var n: int = w.st.gifts.get(type, 0); if n > 0: for id in _temps: var b: Factory.B = w.fac.all.get(id); n -= int(b != null and b.type == type and Factory.given(b))
@@ -130,4 +141,4 @@ func confirmed(d: Array) -> void: var k := _name(d[1], d[2], d[3]); if _undo.has
 ## The host has handled every request up to q, and st is its word on the stores. Add only what it cannot know yet.
 func caught_up(q: int) -> void:
 	for id in _temps.keys(): if _temps[id] <= q: _back(id)   # refused
-	w.feature("village").caught_up(q); w.feature("trowel").caught_up(q); w.feature("offering").caught_up(q); _spent = _spent.filter(func(s): return s[0] > q); for s in _spent: _take(s[1], s[2])
+	w.feature("village").caught_up(q); w.feature("tent").caught_up(q); w.feature("trowel").caught_up(q); w.feature("offering").caught_up(q); _spent = _spent.filter(func(s): return s[0] > q); for s in _spent: _take(s[1], s[2])

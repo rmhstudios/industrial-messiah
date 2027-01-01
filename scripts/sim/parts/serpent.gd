@@ -229,7 +229,7 @@ func struck(p: Sim.P, weapon: String, blow: int, part: String, dashed: bool) -> 
 		if s.time < _shy.get(p.name, -1e9): return false
 		_shy[p.name] = s.time + D.shy
 	var on_head := part == "head"
-	var n := Arms.hit(weapon, maxi(1, s.parts.arms.tier(p.name, weapon)), blow) * float(s.parts.scapegoat.might(p)) * float(s.parts.farm.might(p)) * (2.0 if step else 1.0)
+	var n := Arms.hit(weapon, maxi(1, s.parts.arms.tier(p.name, weapon)), blow) * float(s.parts.scapegoat.might(p)) * float(s.parts.farm.might(p)) * float(s.parts.callings.gift(p, "might")) * (2.0 if step else 1.0)
 	n *= (1.0 if on_head else D.body) * (1.0 if open_t > 0.0 or on_head and lies(act, since) else D.rung)
 	share -= n / max_hp()
 	if share <= 0.0: _bow()

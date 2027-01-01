@@ -6,8 +6,9 @@ signal changed
 signal sound   ## only volumes changed, or whether anybody is looking
 signal labels   ## other names for controller buttons, or other keys
 signal fair   ## in or out of pranks
+signal hues   ## other colours, or patterns on or off, see Hues
 const PATH := "user://settings.cfg"
-const BINDS := "res://scripts/client/keys.gd"   ## by its path: it needs Pad, which is not there yet when this is read by itself
+const HUES := "res://scripts/client/hues.gd"; const BINDS := "res://scripts/client/keys.gd"   ## by their paths: they need Pad, which is not there yet when this is read by itself
 const PRESETS := ["Potato", "Low", "Medium", "High", "Ultra"]
 enum Paint {OFF, SCREEN, WORLD}   ## values of `dabs`
 ## key: [label, group, kind, default, options or range, preset values, help]
@@ -74,6 +75,8 @@ const DEFS := {
 	tempo = ["Slow blows", "Game", "bool", true, [], [], "Time catches its breath when a sword lands."],
 	drawn = ["Drawn movement", "Game", "bool", false, [], [], "Poses change 12 times a second, like in a painted film. Off: as often as the picture."],   # called `twos` and on up to 0.6.1: people took it for a low frame rate. Under a new name it is off for everybody once
 	ui = ["Interface size", "Game", "range", 1.0, [0.7, 1.6, 0.01], [], ""],
+	hues = ["Colours", "Game", "opt", 0, ["Usual", "Red-blind", "Green-blind", "Blue-blind"], [], ""],
+	signs = ["Patterns", "Game", "bool", false, [], [], "On house cloth, signal lamps, the maps and what cannot be built, so that colour never speaks alone."],
 	stats = ["Show performance", "Game", "bool", false, [], [], ""],
 	console = ["Developer console", "Game", "bool", true, [], [], "The key left of 1 opens it."],
 	master = ["Master volume", "Sound", "range", 0.8, [0.0, 1.0, 0.01], [], ""],
@@ -167,6 +170,7 @@ func put(k: String, val) -> void:
 	elif k == "ui": _apply_in = 0.45
 	elif k == "pad_face": labels.emit()
 	elif k == "pranked": fair.emit()
+	elif k in ["hues", "signs"]: load(HUES).put(v.hues, v.signs, get_tree().root); hues.emit()
 	elif not DEFS[k][1] in ["Game", "Controls"]: rests = false; _apply_in = 0.12 if DEFS[k][2] == "range" else 0.0
 func use_preset(i: int, doit := true, by_hand := true) -> void:
 	preset = i; auto = auto and not by_hand; rests = false
@@ -174,6 +178,7 @@ func use_preset(i: int, doit := true, by_hand := true) -> void:
 	if doit: apply(); save()
 
 func apply() -> void:
+	load(HUES).put(v.hues, v.signs, get_tree().root)
 	if DisplayServer.get_name() == "headless": changed.emit(); return
 	_step = first_step(v.scale) if auto else 0; _wait = 4.0; view(get_viewport()); if scene: view(scene)
 	RenderingServer.directional_shadow_atlas_set_size([256, 1024, 2048, 4096, 8192][v.shadow], v.shadow < 4)
@@ -204,7 +209,7 @@ func view(vp: Viewport) -> void:
 	vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][smooth] if smooth < 3 else Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.use_taa = smooth == 3 and up != 2 and up != 4
 	vp.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_4X][smooth - 4] if smooth > 3 and not (v.rt > 0 and RT.supported()) else Viewport.MSAA_DISABLED
-	vp.mesh_lod_threshold = 1.5 / maxf(0.1, v.lod)
+	vp.mesh_lod_threshold = 1.5 / (v.lod if v.lod > 1.0 else sqrt(maxf(0.1, v.lod)))   # pixels. Low settings get fewer corners, but none that is seen to jump
 func part(s: float) -> float: return fit(s, (scene if scene else get_viewport()).size.x, shown) if v.upscaler in [2, 3, 4] else s
 ## The engine shifts the picture by a part of a pixel from frame to frame, in a round as long as the render scale asks for. Drawing every second frame
 ## would only ever meet half of the round, and edges would shimmer. So the next smaller scale is taken whose round does not divide like that.

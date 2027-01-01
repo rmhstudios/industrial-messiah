@@ -5,7 +5,7 @@ extends Feature
 
 const H := Data.HELD
 const MODELS := ["shard", "shroud", "quill", "ember", "seal"]   ## of spoils, by their number in `Strongholds.LEFT`
-const FAR_FROM := 95.0   ## metres at which the plainer model takes over
+const FAR_FROM := 280.0  ## metres at which the plainer model takes over
 const PLAIN := ["banner", "tent_big", "tent_small", "stakes"]   ## those that have one
 const QUIET := 17.0; const ROUSED := 6.0   ## a raider so near a banner who stands about has seen nobody, unless one of them stirred in the last seconds
 const FALL := 1.6   ## seconds in which a camp comes down
@@ -70,7 +70,7 @@ func _make(on: Node3D, n: String, house: int) -> Array:
 	for lod in (2 if far else 1):
 		for p: Dictionary in Mats.model("camps/" + n + ("_far" if lod else "")):
 			var m := Mats.multi(_dyed(n, p, house, lod), 1, false); var i: MultiMeshInstance3D = m
-			i.visibility_range_begin = FAR_FROM if lod else 0.0; i.visibility_range_end = 0.0 if lod or (not far and n != "banner_cut") else FAR_FROM if far else 600.0
+			Levels.between(i, FAR_FROM if lod else 0.0, 0.0 if lod or (not far and n != "banner_cut") else FAR_FROM if far else 600.0)
 			on.add_child(m); r.append([m, p.xf])
 	return r
 func _dyed(n: String, p: Dictionary, house: int, lod: int) -> Mesh:
@@ -80,7 +80,7 @@ func _dyed(n: String, p: Dictionary, house: int, lod: int) -> Mesh:
 		var slot := Mats.kind(mesh.surface_get_material(i)); if slot != "house" and not anim: continue
 		var mk := "%s/%d/%d" % [slot, house, anim]
 		if not _cloth.has(mk):
-			var mat := Mats.slot(slot, anim); if slot == "house": mat = mat.duplicate(); mat.set_shader_parameter("tint", (Data.HOUSES[house].color as Color).lightened(0.12))
+			var mat := Mats.slot(slot, anim); if slot == "house": mat = mat.duplicate(); Hues.dye(mat, house, 0.12)
 			_cloth[mk] = mat
 		mesh.surface_set_material(i, _cloth[mk])
 	_cloth[key] = mesh; return mesh
@@ -229,9 +229,10 @@ func nearest(kind: int) -> Array:
 func map(on: Control, to: Callable) -> void:
 	for c: Dictionary in camps.values():
 		var q: Vector2 = to.call(Vector2(c.at.x, c.at.z)); if not q.is_finite(): continue
-		var col: Color = UI.GOOD if c.broken else (Data.HOUSES[c.house].color as Color).lightened(0.12); var top := q + Vector2(0, -15)
-		var flag := PackedVector2Array([top, top + Vector2(11, 0), top + Vector2(8, 4), top + Vector2(11, 8), top + Vector2(0, 8)])
-		on.draw_line(q, top, Color(UI.INK, 0.9), 5.0, true); on.draw_polyline(PackedVector2Array([flag[0], flag[1], flag[2], flag[3], flag[4], flag[0]]), Color(UI.INK, 0.9), 4.0, true); on.draw_line(q, top, UI.BONE, 1.8, true); on.draw_colored_polygon(flag, col)
+		var col: Color = UI.GOOD if c.broken else Hues.house(c.house).lightened(0.12); var s := 1.45 if Hues.signs else 1.0; var top := q + Vector2(0, -15) * s
+		var flag := PackedVector2Array([top, top + Vector2(11, 0) * s, top + Vector2(8, 4) * s, top + Vector2(11, 8) * s, top + Vector2(0, 8) * s])
+		on.draw_line(q, top, Color(UI.INK, 0.9), 5.0, true); on.draw_polyline(PackedVector2Array([flag[0], flag[1], flag[2], flag[3], flag[4], flag[0]]), Color(UI.INK, 0.9), 4.0, true); on.draw_line(q, top, UI.BONE, 1.8, true); if c.broken: on.draw_colored_polygon(flag, col)
+		else: Hues.fill(on, flag, c.house, col)
 func on_map(m: Control, to_map: Callable, _k: float) -> void:
 	for id: int in camps:
 		var c: Dictionary = camps[id]
@@ -242,7 +243,7 @@ func warm(stand: Node3D) -> void:
 	for h in 4:
 		var n := Node3D.new(); stand.add_child(n)
 		for m in ["banner", "banner_cut", "campfire", "tent_small", "bales", "stakes"]:
-			for i: Array in _make(n, m, h): i[0].multimesh.visible_instance_count = 1; i[0].multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(k), Vector3.ZERO)); i[0].visibility_range_begin = 0.0; i[0].visibility_range_end = 0.0
+			for i: Array in _make(n, m, h): i[0].multimesh.visible_instance_count = 1; i[0].multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(k), Vector3.ZERO)); Levels.between(i[0], 0.0, 0.0)
 	for i in MODELS.size():
 		var s := Mats.node("camps/" + MODELS[i]); s.scale = k; stand.add_child(s); var g := MeshInstance3D.new(); g.mesh = _glow[i].mesh; g.scale = k; stand.add_child(g)
 	var f := w.fx.emitter("spice", 4, w.fx.proc(0.5, 0.1, Vector2(0.2, 0.4), Vector3.UP, 10.0, Vector3.ONE * 0.02, Vector3.ZERO, 1.0), 0.5); f.material_override = _flame(); stand.add_child(f); _the_ring()

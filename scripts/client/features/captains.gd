@@ -102,7 +102,7 @@ func step(dt: float) -> void:
 		c.far += moved; c.going = move_toward(c.going, 1.0 if moved / maxf(dt, 1e-3) > 0.25 else 0.0, dt * 4.0)
 		if c.act == "sit" and c.going > 0.5 and not c.hold: c.act = "walk"
 		if not c.hold: c.yaw = lerp_angle(c.yaw, float(e.yaw) if over and not e.is_empty() else float(c.aim), 1.0 - exp(-dt * 8.0))
-		var far: bool = w.cam_pos().distance_to(c.at) > View.FAR
+		var far: bool = w.cam_pos().distance_to(c.at) > Levels.plain(View.FAR)
 		if far != c.view._far: c.view.show_far(far)
 		var t0: float = was_t
 		c.view.put(c.at, c.yaw, "walk" if over else c.act, c.t, c.len, c.hits, c.far, c.going, dt, c.again); c.again = false

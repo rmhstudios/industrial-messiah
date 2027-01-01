@@ -27,6 +27,19 @@ def lampstand():
     bpy.context.view_layer.update()
     for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
         b = bmesh.new(); b.from_mesh(o.data); b.transform(o.matrix_world); o.matrix_world = Matrix(); bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=(0,0,-.03), plane_no=(0,0,1), clear_inner=True); b.to_mesh(o.data); b.free()
+def jacob():
+    """The foot of Jacob's ladder, on the top step of its dais: the whole of it would be a stroke. Not the Behemoth's rung, which the model `ladder` is."""
+    import bmesh
+    bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + 'jacob.glb'); bpy.data.objects.remove(bpy.data.objects['rise']); bpy.context.view_layer.update()
+    for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
+        b = bmesh.new(); b.from_mesh(o.data); b.transform(o.matrix_world); o.matrix_world = Matrix(); bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=(0,0,6.3), plane_no=(0,0,1), clear_outer=True)
+        bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.z < .75 and math.hypot(v.co.x, v.co.y) > 2.1], context='VERTS'); b.to_mesh(o.data); b.free()
+def rod():
+    """With a length of its stem left out and the rest a little stouter, or it would be a hair."""
+    bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + 'rod.glb'); bpy.context.view_layer.update()
+    for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
+        M = o.matrix_world.copy(); o.parent = None; o.data.transform(M); o.matrix_world = Matrix()
+        for v in o.data.vertices: z = v.co.z; v.co.z = z if z < 1.6 else 1.6 + (z-1.6)*.28 if z < 5.3 else z - 2.66; v.co.x *= 1.25; v.co.y *= 1.25
 def law():
     """Without the court they stand in, which would leave little room for them, and with the writing that the game puts on them."""
     import bmesh; from kit import mat
@@ -189,6 +202,8 @@ for n in sys.argv[1:]:
     elif n == 'chariot': chariot()
     elif n == 'lampstand': lampstand()
     elif n == 'law': law()
+    elif n == 'jacob': jacob()
+    elif n == 'rod': rod()
     elif n == 'cord': cord(); s = bpy.context.scene
     elif n == 'feast': feast(); s = bpy.context.scene
     elif n == 'seller': seller()
@@ -218,7 +233,7 @@ for n in sys.argv[1:]:
         for k in [k for k in (m.node_tree.links if m.node_tree else []) if k.to_socket.name == 'Base Color']: b = k.to_socket; m.node_tree.links.remove(k); b.default_value = (*COL.get(m.name.split('.')[0], (.5, .45, .4)), 1)
     P = [o.matrix_world @ Vector(c) for o in s.objects if o.type == 'MESH' for c in o.bound_box]; lo = Vector(map(min, *P)); hi = Vector(map(max, *P)); lo.z = max(lo.z, -.9 if n.startswith(('gear_', 'curse_', 'blessing', 'wonder_', 'feast')) else -.15); c = (lo + hi)/2
     cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(cam); s.camera = cam; cam.data.type = 'ORTHO'; d = Vector((.42, 1, .16) if n == 'thopter' else (1, .62, .34) if n in ('dove', 'eagle') else (.48, 1, .30) if n == 'law' else (.30, 1, .22) if n == 'lampstand' else (.22, 1, .20) if n.startswith(('curse_', 'blessing', 'wonder_', 'feast')) else (1, .90, .34) if n.startswith('beast_') else (.75, 1, .62)).normalized(); cam.location = c + d*90; cam.data.clip_end = 300; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = (hi - lo).length*(1.02 if max(hi - lo) < 5 else .86)   # an eye looks at you
-    if n in ('old', 'thopter', 'lampstand', 'law', 'blessing', 'dove', 'eagle', 'cord', 'feast') or n.startswith(('curse_', 'beast_', 'food_wonder_')):   # long and thin: frame what is seen, not the box around it
+    if n in ('old', 'thopter', 'lampstand', 'law', 'blessing', 'dove', 'eagle', 'cord', 'feast', 'jacob', 'pot', 'rod') or n.startswith(('curse_', 'beast_', 'wonder_')):   # long and thin: frame what is seen, not the box around it
         bpy.context.view_layer.update(); I = cam.matrix_world.inverted(); V = [I @ (o.matrix_world @ v.co) for o in s.objects if o.type == 'MESH' for v in o.data.vertices]; a, b = [min(v[k] for v in V) for k in (0, 1)], [max(v[k] for v in V) for k in (0, 1)]; cam.data.ortho_scale = max(b[0]-a[0], b[1]-a[1])*1.04; cam.location = cam.matrix_world @ Vector(((a[0]+b[0])/2, (a[1]+b[1])/2, 0)); s.view_settings.exposure = 1.3 if n == 'old' else 0.
     for a, e, col in ((-60, 2.6, (1, .95, .86)), (110, .8, (.55, .7, 1))):
         l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'SUN')); s.collection.objects.link(l); l.data.energy = e; l.data.color = col; l.rotation_euler = (math.radians(52), 0, math.radians(180 + a))

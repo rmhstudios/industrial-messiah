@@ -3,7 +3,8 @@ extends RefCounted
 ## Design system. A page of a picture book: cream paper with a thin plum line around it, round corners, a pastel band with
 ## the title in old book letters, coral for the one thing that matters. Soft motion. Everything visual comes from here.
 
-const INK := Color("fffaf0"); const BONE := Color("3a2349"); const DIM := Color("6d5884"); const FAINT := Color(0.23, 0.14, 0.29, 0.16); const SPICE := Color("ff8371"); const EYES := Color("3f93e6"); const GOOD := Color("1b7a50"); const BAD := Color("c92a50")
+const INK := Color("fffaf0"); const BONE := Color("3a2349"); const DIM := Color("6d5884"); const FAINT := Color(0.23, 0.14, 0.29, 0.16); const SPICE := Color("ff8371"); const EYES := Color("3f93e6")
+static var GOOD := Color("1b7a50"); static var BAD := Color("c92a50")   ## enough and too little, in the set of colours that is chosen, see Hues
 const AMBER := Color("b4431f"); const WATER := Color("5cc2e6"); const IRON := Color("fff6e4"); const PIT := Color("efe4f4"); const COPPER := Color("c5b0ec"); const STONE := Color("ffe3b4")
 const GROWN := Color("6ba98d"); const STRAW := Color("ffe3b4")   ## living and withered land on the map. The second is hatched, so that nobody has to tell red from green
 const SOILS := [BONE, AMBER, SPICE, STONE]   ## the grades of `Data.FERTILE` on the map, the poorest first: dark to light, so that nobody has to tell the hues apart
@@ -78,10 +79,10 @@ class Cast extends StyleBox:
 		return [ix, v, c]
 static var _box := {}
 ## kind: up has a firm line, down a faint one like a field to fill in, flat has none. The same request gives the same box.
-static func box(bg: Color, cut := 6.0, pad := Vector2(14, 8), kind := "up", bar := Color.TRANSPARENT, inset := Vector2.ZERO) -> StyleBox:
-	var key := [bg, cut, pad, kind, bar, inset]; if _box.has(key): return _box[key]
+static func box(bg: Color, cut := 6.0, pad := Vector2(14, 8), kind := "up", bar := Color.TRANSPARENT, inset := Vector2.ZERO, below := 0.0) -> StyleBox:
+	var key := [bg, cut, pad, kind, bar, inset, below]; if _box.has(key): return _box[key]
 	var s := Cast.new(); s.cut = cut; s.bar = bar; s.inset = inset; s.top = bg.lightened(0.35) if kind == "up" else bg; s.low = bg; s.edge = Color(BONE, {up = 0.85, down = 0.30, flat = 0.0}[kind] * bg.a); s.rim = 0.01 if kind == "flat" else (1.4 if kind == "up" else 0.8)
-	s.content_margin_left = pad.x; s.content_margin_right = pad.x; s.content_margin_top = pad.y; s.content_margin_bottom = pad.y; _box[key] = s; return s
+	s.content_margin_left = pad.x; s.content_margin_right = pad.x; s.content_margin_top = pad.y; s.content_margin_bottom = pad.y + below; _box[key] = s; return s
 static func clear_box(pad := Vector2(14, 8)) -> StyleBox: var s := StyleBoxEmpty.new(); s.content_margin_left = pad.x; s.content_margin_right = pad.x; s.content_margin_top = pad.y; s.content_margin_bottom = pad.y; return s
 ## A plate inside a window. on: chosen or marked by the guide.
 static func card(pad := 14.0, on := false) -> PanelContainer: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", box(WARM if on else IRON, 9, Vector2(pad + 2, pad), "up", SPICE if on else Color.TRANSPARENT)); return p
@@ -98,6 +99,10 @@ static func button(t: String, f: Callable, primary := false, size := 14, pad := 
 	var c := SPICE if primary else INK; var ink := BONE; for q in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]: b.add_theme_color_override(q, ink)
 	b.add_theme_color_override("font_disabled_color", Color(DIM, 0.5)); b.add_theme_stylebox_override("normal", box(c, 6, pad)); b.add_theme_stylebox_override("hover", box(c.lightened(0.22) if primary else Color("ffe9bd"), 6, pad)); b.add_theme_stylebox_override("pressed", box(c.darkened(0.10) if primary else Color("ffd98f"), 6, pad)); b.add_theme_stylebox_override("disabled", box(OFF, 6, pad, "down"))
 	b.pressed.connect(func(): Sfx.play("click"); f.call()); return b
+## A button with what it brings under its word, smaller and dimmer: `b.get_meta("sum").text`.
+static func priced(b: Button, wide: float) -> Button:
+	for q in [["normal", INK, "up"], ["hover", Color("ffe9bd"), "up"], ["pressed", Color("ffd98f"), "up"], ["disabled", OFF, "down"]]: b.add_theme_stylebox_override(q[0], box(q[1], 6, Vector2(4, 2), q[2], Color.TRANSPARENT, Vector2.ZERO, 16.0))
+	var l := label("", 13, DIM); l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); l.offset_top = -19.0; l.offset_bottom = -2.0; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_child(l); b.set_meta("sum", l); b.custom_minimum_size.x = wide; return b
 ## What the engine draws by itself: notes at the mouse pointer.
 static var _th: Theme
 ## Without a plate of its own: for a sign that lies on something larger.
@@ -126,7 +131,7 @@ static func outline(c: Control) -> Control: var m := ShaderMaterial.new(); m.sha
 static func edit(t: String, hint: String, f: Callable, w := 260.0) -> LineEdit:
 	var e := LineEdit.new(); e.text = t; e.placeholder_text = hint; e.custom_minimum_size = Vector2(w, 38); e.add_theme_font_override("font", font()); e.add_theme_font_size_override("font_size", 15); e.add_theme_color_override("font_color", BONE); e.add_theme_color_override("font_placeholder_color", Color(DIM, 0.6)); e.add_theme_stylebox_override("normal", box(SUNK, 6, Vector2(12, 6), "down")); e.add_theme_stylebox_override("focus", box(Color("fffdf8"), 6, Vector2(12, 6), "down")); e.add_theme_color_override("caret_color", AMBER); e.add_theme_color_override("selection_color", Color(SPICE, 0.45)); e.text_changed.connect(f); return e
 ## Rows that can be marked and copied, with figures and columns under each other, to stand in `lit`. SAYS: its tones, all of them readable on SUNK, which EYES is not.
-const SAYS := {"": BONE, "echo": DIM, "warn": AMBER, "bad": BAD, "good": GOOD, "dev": DIM}
+static var SAYS := {"": BONE, "echo": DIM, "warn": AMBER, "bad": BAD, "good": GOOD, "dev": DIM}
 static func journal(size := 14) -> RichTextLabel:
 	var r := RichTextLabel.new(); r.selection_enabled = true; r.context_menu_enabled = false; r.deselect_on_focus_loss_enabled = false; r.scroll_following = true; r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; r.size_flags_vertical = Control.SIZE_EXPAND_FILL; r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.tab_stops = PackedFloat32Array([180, 144, 140, 100, 100, 100, 100, 100, 100, 100, 100, 100])   # how wide each column is, not where it stands: a name, a value, what it is
 	r.add_theme_font_override("normal_font", font("num", 500)); r.add_theme_font_size_override("normal_font_size", size); r.add_theme_color_override("default_color", BONE); r.add_theme_color_override("selection_color", MARK); r.add_theme_constant_override("line_separation", 0)
@@ -206,8 +211,8 @@ static func tabs(names: Array, i: int, f: Callable, size := 13, low := false) ->
 	p.set_meta("i", i); p.add_to_group("tabs"); return p
 static func cost(items: Dictionary, have: Dictionary, solars := 0.0, credits := 0.0) -> HBoxContainer:
 	var r := h(10)
-	if solars > 0.0: r.add_child(label("◎ " + short(solars), 14, BONE if credits >= solars else BAD))
-	for k in items: var q := h(4); q.add_child(Chip.make(k, 14)); q.add_child(label(short(items[k]), 14, BONE if have.get(k, 0) >= items[k] else BAD)); q.tooltip_text = Data.ITEMS[k].name; r.add_child(q)
+	if solars > 0.0: r.add_child(label(Hues.lack("◎ " + short(solars), credits < solars), 14, BONE if credits >= solars else BAD))
+	for k in items: var q := h(4); q.add_child(Chip.make(k, 14)); q.add_child(label(Hues.lack(short(items[k]), have.get(k, 0) < items[k]), 14, BONE if have.get(k, 0) >= items[k] else BAD)); q.tooltip_text = Data.ITEMS[k].name; r.add_child(q)
 	return r
 static func short(n: float) -> String:
 	if absf(n) >= 1e6: return "%.2fM" % (n / 1e6)
@@ -252,7 +257,7 @@ const SIGNS := {
 	goal = "M6 21V4h12l-3 4 3 4H6", delete = "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", dots = "M5 12v.01M12 12v.01M19 12v.01", grip = "M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01",
 	check = "M5 12.5l4.5 4.5L19 7", saved = CLOUD + "M9 13.5l2 2 4-4", upload = CLOUD + "M12 16v-5M9.8 13l2.2-2.2 2.2 2.2", download = CLOUD + "M12 11v5M9.8 14l2.2 2.2 2.2-2.2", off = CLOUD + "M4 4l16 17", cloud = CLOUD,
 	computer = "M3 4h18v12H3zM8 20h8M12 16v4", choose = "M12 4L2.5 20h19zM12 10v5M12 17.6v.01", restore = "M4 5v5h5M4.5 10A8 8 0 1 1 4 13.5M12 8.5V13l3 2", leave = "M10 4H4v16h6M15 8l4 4-4 4M19 12H9",
-	flag = "M6 21V4M6 4.5h13l-3.5 4.5 3.5 4.5H6", star = "M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2-5.6-3.2-5.6 3.2 1.3-6.2L3 9.5l6.3-.7z", warn = "M12 4v10M12 19.5v.01", home = "M3 11.5L12 4l9 7.5M6 10v10h12V10",
+	task = "M5 5h14v14H5z", flag = "M6 21V4M6 4.5h13l-3.5 4.5 3.5 4.5H6", star = "M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2-5.6-3.2-5.6 3.2 1.3-6.2L3 9.5l6.3-.7z", warn = "M12 4v10M12 19.5v.01", home = "M3 11.5L12 4l9 7.5M6 10v10h12V10",
 	dig = "M5 20L15 9M8 5c5-1.5 9 2.5 10.5 8", fight = "M5 4l13 13M19 4L6 17M4 15l5 5M20 15l-5 5", drop = "M12 3c4 5 6.5 8 6.5 11.500a6.5 6.5 0 0 1-13 0C5.5 11 8 8 12 3z", eye = "M2.5 12C6 6.5 18 6.5 21.5 12 18 17.5 6 17.5 2.5 12zM12 12v.01"}   ## the last eight stand on pins, see `Data.PINS`
 const CLOUD := "M7 19a4.7 4.7 0 0 1-.4-9.4A6 6 0 0 1 18.2 10a4.5 4.5 0 0 1-.7 9z"
 static var _signs := {}
@@ -262,6 +267,11 @@ static func sign_(n: String) -> Texture2D:
 static func mark(n: String, s := 17.0, c := DIM) -> TextureRect:
 	var r := TextureRect.new(); r.texture = sign_(n); r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; r.custom_minimum_size = Vector2(s, s); r.modulate = c; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; return r
 ## A button with a sign before its word, or with the sign alone. Then `t` is what a hand that rests on it reads.
+## Files. The window of the system for it, or one of ours where there is none. f: gets the paths. A save always ends in .sav.
+static func files(root: Node, mode: FileDialog.FileMode, called: String, f: Callable) -> void:
+	var saves := mode == FileDialog.FILE_MODE_SAVE_FILE; var d := FileDialog.new(); d.file_mode = mode; d.access = FileDialog.ACCESS_FILESYSTEM; d.use_native_dialog = true; d.filters = ["*.sav ; Industrial Messiah"]; d.current_dir = OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS); d.current_file = called + ".sav" if saves else called
+	d.file_selected.connect(func(p): f.call(PackedStringArray([p if not saves or p.get_extension() == "sav" else p + ".sav"]))); d.files_selected.connect(f); for q in [d.file_selected, d.files_selected, d.canceled]: q.connect(func(_p = null): d.queue_free())
+	root.add_child(d); d.popup_centered_ratio(0.7)
 static func signed(n: String, t: String, f: Callable, primary := false, alone := false) -> Button:
 	var b := button("" if alone else t, f, primary); b.icon = sign_(n); b.add_theme_constant_override("icon_max_width", 16); b.add_theme_constant_override("h_separation", 7); b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for q in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color"]: b.add_theme_color_override(q, BONE)
@@ -278,11 +288,11 @@ class Sprig extends Control:
 	var alive := true
 	static func make(a: bool, s := 18.0) -> Sprig: var g := Sprig.new(); g.alive = a; g.custom_minimum_size = Vector2(s, s); g.size_flags_vertical = Control.SIZE_SHRINK_CENTER; g.mouse_filter = Control.MOUSE_FILTER_IGNORE; return g
 	func _draw() -> void:
-		var s := minf(size.x, size.y); var o := (size - Vector2(s, s)) * 0.5; var c := GOOD if alive else RUST; var P := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * s
+		var s := minf(size.x, size.y); var o := (size - Vector2(s, s)) * 0.5; var c: Color = UI.GOOD if alive else RUST; var P := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * s
 		if alive:
 			var l := PackedVector2Array(); for i in 13: var t := i / 12.0; l.append(P.call(0.20 + 0.76 * t - 0.30 * sin(t * PI), 0.82 - 0.76 * t - 0.24 * sin(t * PI)))
 			for i in range(11, 0, -1): var t := i / 12.0; l.append(P.call(0.20 + 0.76 * t + 0.20 * sin(t * PI), 0.82 - 0.76 * t + 0.32 * sin(t * PI)))
-			draw_colored_polygon(l, c); draw_line(P.call(0.03, 0.98), P.call(0.24, 0.78), c, s * 0.09, true); draw_line(P.call(0.24, 0.78), P.call(0.74, 0.28), GOOD.lightened(0.55), s * 0.06, true)
+			draw_colored_polygon(l, c); draw_line(P.call(0.03, 0.98), P.call(0.24, 0.78), c, s * 0.09, true); draw_line(P.call(0.24, 0.78), P.call(0.74, 0.28), UI.GOOD.lightened(0.55), s * 0.06, true)
 		else:
 			var l := PackedVector2Array(); for i in 9: var t := i / 8.0; l.append(P.call(0.06 + 0.86 * t, 0.86 - 0.52 * t - 0.16 * sin(t * PI)))
 			draw_polyline(l, c, s * 0.11, true); for q in [[2, 0.02, -0.40], [4, 0.26, 0.26], [6, -0.12, -0.34]]: var a: Vector2 = l[q[0]]; var d: Vector2 = (l[q[0] + 1] - l[q[0] - 1]).normalized() * s * 0.10; draw_colored_polygon(PackedVector2Array([a - d, a + Vector2(q[1], q[2]) * s, a + d]), c)
@@ -321,7 +331,7 @@ class Gauge extends Control:
 	func _process(dt: float) -> void: if absf(shown - value) > 0.001: shown = lerpf(shown, value, 1.0 - exp(-dt * 7.0)); m.set_shader_parameter("value", shown)
 
 ## One button of a controller, drawn. `b` is its name in Pad.BUTTONS, or lt, rt, ls, rs. `at` is the middle of its left side.
-const FACE := {a = GOOD, b = BAD, x = EYES, y = Color("d99a1c")}; const CAPS := {xbox = {lb = "LB", rb = "RB", lt = "LT", rt = "RT"}, sony = {lb = "L1", rb = "R1", lt = "L2", rt = "R2"}}
+const FACE := {a = Color("1b7a50"), b = Color("c92a50"), x = EYES, y = Color("d99a1c")}; const CAPS := {xbox = {lb = "LB", rb = "RB", lt = "LT", rt = "RT"}, sony = {lb = "L1", rb = "R1", lt = "L2", rt = "R2"}}
 static func glyph_w(b: String, h_: float) -> float: return h_ * (1.55 if b in CAPS.xbox else (1.3 if b in ["back", "start"] else 1.0))
 static func glyph(c: CanvasItem, b: String, at: Vector2, h_: float) -> void:
 	var W := glyph_w(b, h_); var m := at + Vector2(W * 0.5, 0); var r := h_ * 0.5; var t := maxf(1.4, h_ * 0.085); var ink := Color(INK, 0.92); var word := ""; var col := BONE
@@ -330,10 +340,10 @@ static func glyph(c: CanvasItem, b: String, at: Vector2, h_: float) -> void:
 			c.draw_circle(m, r, ink, true, -1, true); c.draw_arc(m, r - t * 0.5, 0, TAU, 32, Color(FACE[b], 0.55), t * 0.7, true); col = FACE[b]; var q := r * 0.44
 			if not Pad.sony: word = b.to_upper()
 			elif b == "a": c.draw_line(m - Vector2(q, q), m + Vector2(q, q), EYES, t, true); c.draw_line(m + Vector2(-q, q), m + Vector2(q, -q), EYES, t, true)
-			elif b == "b": c.draw_arc(m, q * 1.15, 0, TAU, 24, BAD, t, true)
+			elif b == "b": c.draw_arc(m, q * 1.15, 0, TAU, 24, FACE.b, t, true)
 			elif b == "x": c.draw_rect(Rect2(m - Vector2(q, q), Vector2(q, q) * 2.0), Color("c96aa8"), false, t, true)
-			else: c.draw_polyline(PackedVector2Array([m + Vector2(0, -q * 1.25), m + Vector2(q * 1.2, q * 0.8), m + Vector2(-q * 1.2, q * 0.8), m + Vector2(0, -q * 1.25)]), GOOD, t, true)
-			if Pad.sony: c.draw_arc(m, r - t * 0.5, 0, TAU, 32, Color("c96aa8") if b == "x" else (EYES if b == "a" else (GOOD if b == "y" else BAD)), t * 0.7, true)
+			else: c.draw_polyline(PackedVector2Array([m + Vector2(0, -q * 1.25), m + Vector2(q * 1.2, q * 0.8), m + Vector2(-q * 1.2, q * 0.8), m + Vector2(0, -q * 1.25)]), FACE.a, t, true)
+			if Pad.sony: c.draw_arc(m, r - t * 0.5, 0, TAU, 32, Color("c96aa8") if b == "x" else (EYES if b == "a" else (FACE.a if b == "y" else FACE.b)), t * 0.7, true)
 		"lb", "rb", "lt", "rt": c.draw_style_box(box(STONE.lightened(0.12), h_ * (0.18 if b.ends_with("b") else 0.34), Vector2.ZERO), Rect2(at - Vector2(0, r * 0.86), Vector2(W, h_ * 0.86))); word = CAPS["sony" if Pad.sony else "xbox"][b]
 		"ls", "rs", "l3", "r3": c.draw_circle(m, r, ink, true, -1, true); c.draw_arc(m, r - t * 0.5, 0, TAU, 32, BONE, t, true); word = b[0].to_upper(); if b[1] == "3": c.draw_circle(m + Vector2(0, r * 0.98), t * 1.4, SPICE, true, -1, true)
 		"up", "down", "left", "right", "sides":

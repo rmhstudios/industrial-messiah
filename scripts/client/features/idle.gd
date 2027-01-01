@@ -22,9 +22,9 @@ func _put(why: String, bad: int, type: String, name_: String, id: int, good := "
 	why = why.left(1).to_upper() + why.substr(1); var c: Dictionary = causes.get_or_add(why, {bad = bad, good = good, kinds = {}, n = 0})
 	c.bad = mini(c.bad, bad); c.n += 1; c.kinds.get_or_add(type, [name_, []])[1].append(id)
 func look() -> void:
-	causes = {}; var law := w.feature("law")
+	causes = {}; var law := w.feature("law"); var off := w.feature("switches")
 	for b: Factory.B in w.fac.machines:
-		var rest: String = law.rests(b) if law.on_ else ""
+		var rest: String = off.rests(b); if rest == "" and law.on_: rest = law.rests(b)
 		if rest: _put(rest, REST, b.type, b.def.name, b.id)
 		elif w.stuck.has(b.id):
 			var why: int = w.stuck[b.id]; var bad := FULL if why in [-1, -4] else LACK if why < 0 else DANGER if b.type == "worm_pen" else POWER if b.kind == "burner" else LACK

@@ -110,7 +110,7 @@ static func _hall(o: Dictionary, x: Array) -> void:
 const CELL := 12.0        ## metres a side of the squares a keep is cut into, so that what is behind you is not drawn
 const RARE := 10          ## a model with no more pieces than this is not cut: a draw for each square would cost more than it saves
 const FLAT: Array[String] = ["floor", "shaft", "post", "bones", "rubble", "hanging", "shield", "chain", "slime", "brink", "drop", "line", "swag"]   ## what lies or hangs so close that its shadow is not worth a draw
-const INNER := 48.0       ## metres to a square beyond which what lies under its roofs is left out
+const INNER := 110.0     ## metres to a square beyond which what lies under its roofs is left out
 const MOVES: Array[String] = ["bar", "leaf", "grate", "bonds", "bonds_broken", "casket", "veil", "veil_cut", "veil_burnt", "hammer", "bellows_skin", "wheel", "shutter", "mantlet", "fire"]   ## kinds that do not stand still
 const PACE := {bar = 1.8, leaf = 0.55, grate = 0.8, bonds = 8.0, lid = 1.4, shutter = 2.2, fall = 0.3}   ## how much of each way is gone in a second
 const BEAT := {hammer = 3.2, breath = 4.4}   ## seconds of one round of a hammer and of the fire under the gratings, on `NativeEnts.beat`, the clock everybody shares
@@ -139,7 +139,7 @@ static func parts(model: String, house_: int) -> Array:
 		for i in mesh.get_surface_count():
 			if Mats.kind(mesh.surface_get_material(i)) != "house": continue
 			if mesh == q.mesh: mesh = q.mesh.duplicate()
-			var m: ShaderMaterial = q.mesh.surface_get_material(i).duplicate(); m.set_shader_parameter("tint", Data.HOUSES[house_].color); mesh.surface_set_material(i, m)
+			var m: ShaderMaterial = q.mesh.surface_get_material(i).duplicate(); Hues.dye(m, house_); mesh.surface_set_material(i, m)
 		o.append({name = q.name, mesh = mesh, xf = q.xf})
 	_meshes[key] = o; return o
 static func _there(model: String) -> bool: return ResourceLoader.exists("res://assets/models/%s.glb" % model)
@@ -239,7 +239,7 @@ func build(ter: Terrain, keep: String) -> void:
 		for q: Dictionary in parts(n, house): var i := _multi(near, q.mesh, L[n].map(func(t): return t * q.xf), k != "fire"); _mm[k].append([i.multimesh, q]); _rest.append([i, _late(i, L[n][0].origin)])
 	for q: Array in P.still:
 		var i := MultiMeshInstance3D.new(); i.multimesh = q[0]; near.add_child(i); if not q[1]: i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if q[2]: i.visibility_range_end = INNER; i.visibility_range_end_margin = 6.0
+		if q[2]: Levels.between(i, 0.0, INNER); i.visibility_range_end_margin = 6.0
 		if q[3] >= 0.0: _rest.append([i, q[3]])
 	for q: Array in P.away:
 		var i := MultiMeshInstance3D.new(); i.multimesh = q[0]; far.add_child(i); i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if q[1] >= 0.0: _rest.append([i, q[1]])

@@ -44,7 +44,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Ctrl | dash, also in the air. Dashes and second jumps share three charges of stamina, each comes back | F | autopilot in a harvester, orders at the reins of a chariot |
 | N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3, 4 or Q | sword, tool, hands, jawbone | V, Tab | first or third person, overview |
-| 6 | what only your weapon can | F4 | the wiki, on what you look at |
+| 6 | what only your weapon can | 9 (hold) | gestures: wave, nod, bow, cheer, beckon, sit |
+| F4 | the wiki, on what you look at | F9 | camera for pictures |
 | H | plant a ram's horn | L | call the cherub for a giant harvester |
 | 1 to 9 | answer a question to the crew | C | kneel. Held on a running stream: lie down in it. Held beside somebody fallen: raise them. Held on a serpent that swallowed a friend: make it cough. Held beside a beast that has a name: tame it |
 | U | hold over a colour, let go: your robe takes it | Y | games, on the seventh day |
@@ -82,6 +83,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **Every seventh day the crew may rest.** At dawn everybody is asked. If more say yes than no, harvesters and machines stand still for five minutes, and serpents, raids and contracts wait too. Press Y for three games: a race on young serpents through eight gates, a derby of harvesters in a ring that shrinks, and hide and seek. Hold E to leave one. Whoever wins wears a wreath until the next seventh day, and a crew that rested to the end has machines that run 8 % faster as long.
 
+**A camera for pictures.** Press F9, or pick *Camera* in the journal: the view flies free of your body, with your choice of hour, lens, focus and blur. Alone, the world waits meanwhile.
+
 **The garden keeps a chronicle.** At dusk it is read aloud who did what that day, and *Chronicles* in the journal has the last 60 days of it. Great moments are painted there as pages. *Keep* writes one as a picture of 1600 by 2000, and the window says where it is.
 
 **It can end, if all of you want it to.** After the last rank a stone table by the great tree offers a flood, an ark with eight places, and another garden with a rule of its own.
@@ -115,7 +118,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Start (Options) | menu | menu | menu | menu |
 | View (Create) | map | map | map | map |
 
-While dismantling, RT or A takes a building away and B ends it. LT mirrors a tablet before you lay it. On a silver dove or great eagle the right stick steers, RT beats the wings, LT stoops, the left stick beats lightly or slows down, and A seizes with the claws of the eagle. On a serpent, either stick steers and X lets go, and RB with the left stick pressed kneels. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB to point something out to the others for as long as you hold it, LT to call the cherub, RT to talk for as long as you hold it, B for the tongue of angels or to answer a question to the crew, X to dye your robe, also held, the left stick pressed for the tablets, the right stick for the games of the seventh day.
+While dismantling, RT or A takes a building away and B ends it. LT mirrors a tablet before you lay it. On a silver dove or great eagle the right stick steers, RT beats the wings, LT stoops, the left stick beats lightly or slows down, and A seizes with the claws of the eagle. On a serpent, either stick steers and X lets go, and RB with the left stick pressed kneels. Hold View for more: D-pad for research (up), market (right) and stores (down), D-pad left held for gestures, A to chat, Y to hide the interface, RB to point something out to the others for as long as you hold it, LT to call the cherub, RT to talk for as long as you hold it, B for the tongue of angels or to answer a question to the crew, X to dye your robe, also held, the left stick pressed for the tablets, the right stick for the games of the seventh day.
 
 | In windows | |
 |---|---|

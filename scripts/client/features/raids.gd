@@ -76,6 +76,6 @@ class Many extends Node3D:
 			if q[0] == "house": mat = mat.duplicate(); dyed.append(mat)
 			mesh.surface_set_material(0, mat); var m := Mats.multi(mesh, cap, false); m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(m); mm.append([m.multimesh, q[3]])
 	func show_(l: Array, of: int) -> void:
-		if l and of != house: house = of; for m: ShaderMaterial in dyed: m.set_shader_parameter("tint", (Data.HOUSES[of].color as Color).lightened(0.12))
+		if l and of != house: house = of; for m: ShaderMaterial in dyed: Hues.dye(m, of, 0.12)
 		if n == 0 and l.is_empty(): return
 		n = mini(l.size(), mm[0][0].instance_count); for q: Array in mm: q[0].visible_instance_count = n; for i in n: q[0].set_instance_transform(i, l[i] * (q[1] as Transform3D))

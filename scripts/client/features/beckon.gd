@@ -117,6 +117,7 @@ func _things() -> Array:
 func _size(e: Dictionary) -> Vector2:
 	if Data.GIANTS.has(e.sub): return Vector2(18.0, Data.GIANTS[e.sub].half.x)
 	if Data.BIRDS.has(e.kind): return Vector2(2.0, 1.5)
+	if e.kind == "boat": return Vector2(1.2, 1.4)
 	return {worm = Vector2(5.0, 4.0), enemy = Vector2(1.9, 0.6), guard = Vector2(1.9, 0.6), harvester = Vector2(4.0, 3.0), thopter = Vector2(2.5, 2.5), airlifter = Vector2(9.0, 8.0), ark = Vector2(8.0, 7.0), wreck = Vector2(3.0, 3.0)}.get(e.kind, Vector2(2.0, 1.5))
 func _feet(e: Dictionary) -> Vector3:
 	if e.get("node") and is_instance_valid(e.node): return e.node.global_position
@@ -154,6 +155,7 @@ func words(what: int, id_: int) -> String:
 			if e.kind == "worm": return "The old serpent" if e.sub == "old" else "The crooked serpent" if e.sub == "crooked" else "Serpent of the brood" if e.sub == "brood" else "Serpent"
 			if Data.GIANTS.has(e.sub): return Data.GIANTS[e.sub].name
 			if Data.BIRDS.has(e.kind): return Data.BIRDS[e.kind].name
+			if e.kind == "boat": return Data.BOAT.name
 			return {harvester = "Harvester", thopter = "Wheel of eyes", airlifter = "Cherub", guard = "Watchman", wreck = "Lost harvester", chariot = "Chariot", ark = "Gopher ark"}.get(e.kind, "Here")
 		PART.FRIEND: return String(w.stat(id_)[1])
 		PART.BEAST:

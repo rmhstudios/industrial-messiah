@@ -27,6 +27,7 @@ flowchart LR
 | [Staying alive](staying-alive.md) | Health, storms, rooms, falling and waking |
 | [Tent](tent.md) | Waking far from home, and what tears a tent down |
 | [Looks and dye](looks-and-dye.md) | Choosing your likeness, dyeing your robe |
+| [Camera for pictures](camera.md) | A free view with your choice of hour, lens and focus |
 | [Settings](settings.md) | Options, saves, updates, what your machine needs |
 | [Console](console.md) | Commands, cheats, keys of your own |
 

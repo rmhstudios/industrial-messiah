@@ -354,8 +354,8 @@ static func proper(type: String, filter: String) -> String:
 ## Left for right: a side that comes first changes over.
 static func flipped(type: String, filter: String) -> String: return str(posmod(-int(filter), 4)) if Data.BUILDINGS[type].kind in ["splitter", "belt"] and filter in _SIDES else filter
 ## How much of the power it needs it gets, 1.0: all of it. Never less than 0.12, `share` says how much there really is.
-func fed(b: B) -> float: return maxf(0.12, share(b))
-func share(b: B) -> float: return nat.shares()[group(b)]
+func fed(b: B) -> float: return 0.0 if rested.has(b.id) else maxf(0.12, share(b))
+func share(b: B) -> float: return 0.0 if rested.has(b.id) else nat.shares()[group(b)]
 ## Whether one of a type has enough to do its work.
 func lit(type: String) -> bool: return of(type).any(func(b): return fed(b) > 0.3)
 static func mark(kind: String) -> Array: return ["", GIFT] if kind in ["crafter", "grower"] else [GIFT, ""]
@@ -496,7 +496,7 @@ static func kw(def: Dictionary, pos: Vector2i) -> float: return float(def.power)
 func _nums(b: B, product: int) -> PackedFloat32Array:
 	var deep := Data.apart(b.pos.x * Data.TILE); var out_: bool = b.def.get("safe", false) or deep
 	return PackedFloat32Array([b.size, b.def.get("speed", 0.0), kw(b.def, b.pos), b.def.get("rate", b.def.get("burn_rate", 0.0)) * float(Data.ITEMS[Data.KEYS[product]].get("hard", 1.0) if product else 1.0), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0),
-		0.0 if b.kind == "wall" or out_ else (0.6 if b.kind in ["turret", "pad", "seller", "barracks"] or b.type in ["refinery", "worm_pen"] else 1.0), 0.0 if b.kind in ["hub", "tent"] or out_ else (0.4 if b.type in ["worm_pen", "derrick", "pad"] else 1.0), float(out_), 0.0 if deep else _air(b), float(b.tier > 1)])
+		0.0 if b.kind == "wall" or out_ else (0.6 if b.kind in ["turret", "pad", "seller", "barracks"] or b.type in ["refinery", "worm_pen"] else 1.0), 0.0 if b.kind == "hub" or out_ else (0.4 if b.type in ["worm_pen", "derrick", "pad"] else 1.0), float(out_), 0.0 if deep else _air(b), float(b.tier > 1)])
 var raised := {}                       ## id -> tier, of all that are not the first. A stream has its tier in its type
 ## Another tier of the same thing, in place: what is in it, on it and set stays, and so does how worn it is. `to` as in Tiers.at. hp: false while a world is
 ## opened, where the health of it is already known.
@@ -523,7 +523,8 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	if b.kind == "belt" or type == "beacon": var o := at(pos); if o: keep = nat.belt_state(o.id); side = o.filter if o.kind == b.kind and o.rot == rot else ""; remove(o)
 	var product := 0
 	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water", "pot": "raw_spice"}[type]]; b.data.item = Data.KEYS[product]
-	nat.add(id, b.kind, pos.x, pos.y, rot, _nums(b, product))
+	var nums := _nums(b, product); if b.kind == "tent": nums[8] = 0.0   # no serpent is drawn to it
+	nat.add(id, b.kind, pos.x, pos.y, rot, nums)
 	if keep.x > 0.0: nat.put_belt(id, int(keep.x), keep.y)
 	all[id] = b; b.touched = _touched; b.worn = worn; _touched[id] = true; count[type] = count.get(type, 0) + 1
 	if b.kind == "hoist" and Data.below(pos.x * Data.TILE): vents[id] = b
@@ -545,6 +546,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 ## How much life it takes out of the land around it. Below zero it gives.
 static func _air(b: B) -> float: return -float(Data.LAND.grove.by) if b.kind == "grove" else (float(Data.LAND.smoke) if b.def.power < 0 and not b.type in Data.LAND.clean else 0.0)
 var horn_anywhere := false             ## a ram's horn may stand on rock, as long as there are locusts to drive off
+var rested := {}                       ## id -> who switched it off, see the part `switches`
 var hindered := {}                     ## id -> {cause: factor}
 ## Something slows a stream or a machine, 0: it stands, 1: it does not any more. The worst of all causes counts. Gone with the building, not saved: whoever slows it says so again.
 func hinder(id: int, by: String, factor: float) -> void:

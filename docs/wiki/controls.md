@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/wiki.gd scripts/client/wiki_view.gd scripts/wiki.gd -->
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/lens.gd scripts/client/features/wiki.gd scripts/client/wiki_view.gd scripts/wiki.gd -->
 # Controls
 
 Every key and every controller button, by situation, as the game comes. Hints on screen follow the device you used last, and your own keys.
@@ -80,7 +80,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | T | research | J | deeds, and beasts from there |
 | P | market | O | [tablets](tablets.md) |
 | I | stores | Y | games, on the [seventh day](seventh-day.md) |
-| F2 | [recipes](items-and-recipes.md#the-book-of-recipes). Over the picture of a good: that good | / | [search the build menu](buildings.md#search-and-favourites) |
+| F2 | [recipes](items-and-recipes.md#the-book-of-recipes). Over the picture of a good: that good | / | [search](buildings.md#search-and-favourites) the window that is open. Else the build menu |
 | Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
 | F3 | news | F4 | [this wiki](#the-wiki-in-the-game), on what you look at |
 
@@ -120,6 +120,7 @@ Look at nothing in particular, and it opens where you last read. F4 again closes
 | 9 (hold) | [gestures](multiplayer.md#gestures): wave, bow, sit and more |
 | 7 | at a watchmen's tower: [choose your angel](angels.md) |
 | 8 | the [damage report](raids.md#what-they-broke) |
+| F9 | the [camera for pictures](camera.md). Controller: *Journal*, *Camera* |
 | U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
 | 1 to 9 | answer a question put to the crew |
 | F1 | what matters now, everything, nothing. See [The screen](getting-started.md#the-screen) |

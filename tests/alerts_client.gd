@@ -15,7 +15,7 @@ func world() -> World:
 	for k in ["plate", "gear", "wire", "ore_fe", "sand", "glass"]: s.storage[k] = 400
 	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); return w
 func leave(w: World) -> void: Net.stop(false); w.free()
-func rows(w: World) -> Array: return w.hud.win.find_children("*", "LineEdit", true, false)
+func rows(w: World) -> Array: return w.hud.win.find_children("*", "LineEdit", true, false).filter(func(e): return e.has_meta("done"))
 func named(w: World, what: String) -> Control:
 	for q: Control in w.hud.win.find_children("*", "Control", true, false): if q.get_meta("what", "") == what: return q
 	return null

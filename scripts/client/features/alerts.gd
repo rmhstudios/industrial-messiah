@@ -69,12 +69,12 @@ func _field(k: String, i: int) -> LineEdit:
 	var e := UI.edit(_say(limits.get(k, [-1, -1])[i]), "", func(_t): pass, FIELD); e.custom_minimum_size.y = 32; e.max_length = 9; e.alignment = HORIZONTAL_ALIGNMENT_RIGHT; e.set_meta("what", "%s%d" % [k, i]); return e
 static func _head(t: String, wide: float) -> Label: var l := UI.label(t, 13, UI.DIM); l.custom_minimum_size.x = wide; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; return l
 ## Fills the window under its title, see `HUD._stores`.
-func sheet(c: Control) -> void:
+func sheet(c: Control, se: Search) -> void:
 	var top := UI.h(12); var room := Control.new(); room.custom_minimum_size.x = 10 + 24 + 12 + NAME; top.add_child(room)
 	for q in [["Stored", STORED], ["Low", FIELD], ["High", FIELD], ["On screen", 76.0]]: top.add_child(_head(q[0], q[1]))
-	c.add_child(top); var list := UI.v(4); w.hud._scroll(c, list, WIDE); var l := listed()
+	c.add_child(top); var list := UI.v(4); w.hud._scroll(c, list, WIDE - Vector2(0, 50)); se.scroll = w.hud.scroller; list.add_child(se.none); se.group(list, null, false); var l := listed()
 	if l.is_empty(): list.add_child(UI.label("Nothing in the stores yet", 15, UI.DIM))
-	w.hud._rows(l, func(k: String): list.add_child(_row(k)))
+	w.hud._rows(l, func(k: String): var p := _row(k); Search.mark(p, [Data.ITEMS[k].name]); list.add_child(p); se.sift())
 func _row(k: String) -> PanelContainer:
 	var p := UI.card(8); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 24))
 	var name_ := UI.label(Data.ITEMS[k].name, 15); name_.custom_minimum_size.x = NAME; name_.clip_text = true; name_.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(name_)

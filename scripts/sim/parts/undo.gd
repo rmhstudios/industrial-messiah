@@ -66,6 +66,8 @@ func clear(p: Sim.P, ids: Array) -> void:
 	for r in recs: if r.type == "beacon": gone.append(r.id)
 	if no: s.toast(no[0] + (". %d more stay too" % (no.size() - 1) if no.size() > 1 else ""), "bad", p.peer)
 	s.emit.call("cleared", [p.seq, gone], p.peer)
+## Whether a deed could bring back the building of that number.
+func knows(id_: int) -> bool: return deeds.values().any(func(l): return l.any(func(d): return d.kind == "removed" and d.recs.any(func(r): return r.id == id_)))
 ## All that it takes to put one up again as it stands now, and what taking it down gives for it.
 func _snap(b: Factory.B) -> Dictionary:
 	var shell := b.kind == "shell"

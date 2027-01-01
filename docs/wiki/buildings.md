@@ -9,6 +9,8 @@ Press B to build. Everything is paid from your [stores](factory.md#stores), wher
 
 **Search.** Press / anywhere, or click the field, and type. It looks through all tabs, by the name of a building or of a good its machine makes: *gear* finds the craftsmen's hall. Enter takes the first one you can build, Esc empties the field.
 
+The same field is in [research](research.md), in [stores](factory.md#stores) and [marks](factory.md#marks), and in the market under [*Sell* and *Buy parts*](trade.md). There / goes into it, it narrows what the page shows, and Esc empties it first and closes the window the second time. On a controller press A on the field and pick the letters.
+
 **Favourites.** Nine buildings have a place on the keys 1 to 9.
 
 | | Mouse and keyboard | Controller |
@@ -31,6 +33,7 @@ They are kept with your settings on this computer and hold in every world. One y
 | Rotate what stands | E, *Rotate*, on machines with a window: those where you choose something. Take others down and place them anew |
 | Take down | X, then left mouse. What will go glows red. Or *Dismantle* in the machine's window |
 | Take down a [whole area](#take-down-an-area) | Tab, then X, and drag a frame |
+| [Switch off](factory.md#rest-a-machine) one machine | *Rest* in its window |
 | Raise to a higher [tier](tiers.md) | Shift + X for the trowel. Q while building |
 | [Take back](#taking-back) your last deed | Ctrl + Z |
 | Stop | Right mouse |

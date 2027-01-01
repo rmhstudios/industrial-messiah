@@ -642,6 +642,7 @@ func _climb(dt: float, wd: Vector3) -> float:
 		vel = gait.climb(h, vel, out, side + (Vector3.UP - out * out.y).normalized() * into, held("run"), rock)
 		if not clings(): w.hud.gasps(); return h * i
 		_go(gait.way() - _wall * clampf((_gap - _out_by) * minf(h * 14.0, 1.0), -3.0 * h, 3.0 * h), h)
+		if rock and into < 0.0 and pos.y - _low_ < 0.05 and (w.terrain.nat.face(pos.x, pos.z) as Vector4).y > Data.GAIT.climb_to: gait.let_go(); return h * (i + 1)   # the steep foot of a cliff: too steep to stand on, but no wall any more, and the hands would hold one above it for good
 		var stuck: bool = into > 0.3 and pos.y - was.y < gait.way().y * 0.3; _out_by = move_toward(_out_by, 0.95 if stuck else 0.45, h * (2.0 if stuck else 0.6))
 		if grounded:
 			if into <= 0.0: return h * (i + 1)

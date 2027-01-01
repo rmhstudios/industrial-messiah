@@ -209,7 +209,7 @@ func view(vp: Viewport) -> void:
 	vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][smooth] if smooth < 3 else Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.use_taa = smooth == 3 and up != 2 and up != 4
 	vp.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_4X][smooth - 4] if smooth > 3 and not (v.rt > 0 and RT.supported()) else Viewport.MSAA_DISABLED
-	vp.mesh_lod_threshold = 1.5 / maxf(0.1, v.lod)
+	vp.mesh_lod_threshold = 1.5 / (v.lod if v.lod > 1.0 else sqrt(maxf(0.1, v.lod)))   # pixels. Low settings get fewer corners, but none that is seen to jump
 func part(s: float) -> float: return fit(s, (scene if scene else get_viewport()).size.x, shown) if v.upscaler in [2, 3, 4] else s
 ## The engine shifts the picture by a part of a pixel from frame to frame, in a round as long as the render scale asks for. Drawing every second frame
 ## would only ever meet half of the round, and edges would shimmer. So the next smaller scale is taken whose round does not divide like that.

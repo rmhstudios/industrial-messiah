@@ -125,6 +125,7 @@ func start() -> void:
 	if a.shot == "ice": _ice(); return
 	if a.shot == "clear": _clear(); return
 	if a.shot in ["grove", "river"]: _grove(); return
+	if a.shot == "levels": _levels(); return
 	if a.shot == "glide": _glide(); return
 	if a.shot == "seasons": _seasons(); return
 	if a.shot == "farm": _farm(); return
@@ -1689,6 +1690,23 @@ func _grove() -> void:
 		await RenderingServer.frame_post_draw
 		if k % every == 0: get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%02d.png" % i); i += 1
 	print("SHOT grove"); get_tree().quit()
+## `--shot levels`: one tree after the other from far to near, always as large in the picture, to see what is left out at which distance. `--trees olive,cypress`,
+## `--dists 300,90,20`, `--wide` keeps the lens as it is, so that they come nearer as they do for a player.
+func _levels() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = false; cam = p.cam; var s := Net.sim; s.clock = 0.40; w.sky.clock = 0.40; w.sky._last = -1.0; var g := w.garden; var out := String(a.out).trim_suffix(".png")
+	p.pos = w.terrain.at(Vector2(68, 48)); g.update(p.pos, 0.0, true); var at := {}; var from := p.pos
+	for f in g.trees.values(): for x in f.xf: if x[1].origin.distance_to(from) < (at[x[0]] as Vector3).distance_to(from) if at.has(x[0]) else true: at[x[0]] = x[1].origin
+	for n: String in String(a.get("trees", "olive,cypress,pomegranate")).split(","):
+		if not at.has(n): print("SHOT levels: no ", n); continue
+		for q in String(a.get("dists", "300,150,90,60,48,30")).split(","):
+			var d := float(q); var t: Vector3 = at[n]; var best := Vector3.INF
+			for i in 24:   # from where nothing stands between
+				var e := t + Vector3(d, 0, 0).rotated(Vector3.UP, i * TAU / 24.0); e.y = maxf(w.terrain.height(e.x, e.z), g.level) + float(a.get("high", 7.0)); if not best.is_finite() or e.y > best.y + 0.5: best = e
+			cam.fov = 62.0 if a.has("wide") else rad_to_deg(2.0 * atan(8.0 / d)); w.tv.update(best, 0.0)
+			for i in 8: cam.look_at_from_position(best, t + Vector3.UP * 4.5); p.pos = best; g.update(w.middle(), 0.0, true); RenderingServer.render_loop_enabled = i > 4; await get_tree().process_frame
+			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%s_%03d.png" % [out, n, int(d)]); print("SHOT levels %s %d m, %d thousand triangles, %d draws" % [n, int(d), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+			if a.has("census"): await _census(); return
+	get_tree().quit()
 ## `--shot seasons`: the same two views, the hub and a shore under rock, in each time of the year. `--only winter,none` takes some, `none` is the
 ## garden without one, and `night` adds a winter night. `--eye x,y,z,x,y,z` another first view.
 func _seasons() -> void:
@@ -1984,6 +2002,7 @@ const PLAYED := [
 	"ice",
 	"leaf",
 	"lens",
+	"levels",
 	"linen",
 	"naming",
 	"people",

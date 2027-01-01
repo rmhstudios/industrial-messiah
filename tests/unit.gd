@@ -3890,12 +3890,16 @@ func test_grass_map() -> void:
 	for i in 64: g.room(paths, i, 64)
 	ok(at.call(g.room_bytes(), 21.0, 21.0) < 60, "and thins out where many walk, %d" % at.call(g.room_bytes(), 21.0, 21.0))
 func test_ground_detail() -> void:
-	var n := NativeChunks.new(); var tall := PackedFloat32Array(); tall.resize(256); tall[0] = 60.0; n.setup(tall, 16); var at := Vector3(-960, 0, -960); var shape := {}
+	var n := NativeChunks.new(); var from := PackedFloat32Array([180.0, 520.0, 1240.0]); for i in 255: from.append_array([90.0, 260.0, 620.0])
+	n.setup(from, 16); var at := Vector3(-960, 0, -960); var shape := {}
 	var take := func(cam: Vector3) -> int:
 		var a: PackedInt32Array = n.look(cam, 1.0, 900.0); for i in range(0, a.size(), 3): shape[a[i]] = [a[i + 1], a[i + 2]]
 		return a.size() / 3
 	ok(take.call(at) == 256 and shape[0] == [0, 1] and shape[255] == [3, 0], "all of them are chosen at first: near ones whole, far ones plain and out of sight"); ok(take.call(at) == 0, "standing still changes nothing")
 	take.call(at + Vector3(300, 0, 0)); ok(shape[0][0] == 1 and shape[16 * 2 + 5][0] == 2, "further away they get plainer"); take.call(at + Vector3(220, 0, 0)); ok(shape[0][0] == 0 and shape[4 * 16][0] == 2, "a cliff keeps its outline longer than flat land, %s %s" % [shape[0], shape[64]])
+	var r := Terrain.of(7).nat.relief(PackedInt32Array(range(256).reduce(func(l: Array, i: int) -> Array: l.append_array([i % 16 * 64, i / 16 * 64]); return l, [])), 64); var least := [1e9, 1e9, 1e9]; var most := 0.0
+	for i in r.size(): least[i % 3] = minf(least[i % 3], r[i]); if i % 3 == 0: most = maxf(most, r[i])
+	ok(r.size() == 768 and least == [90.0, 260.0, 620.0] and most > 400.0 and most < 3000.0, "nothing is plain too near, and cliffs are whole for long: %s, %.0f m" % [least, most])
 func test_water() -> void:
 	var land := Terrain.of(7); var g := NativeGarden.new(); g.setup(land.nat, 7, PackedFloat32Array(), PackedFloat32Array(), 0.075); g.flow_bytes(); var v := NativeBeltView.new(); v.setup(PackedInt32Array([0]), PackedColorArray([Color.WHITE]), 1)
 	var o := Vector3(401, 60, 401); for i in range(-9, 10): v.place(i + 20, PackedFloat32Array([o.x + i * 2.0, o.y, o.z, -1, 0, 0, 1, 0, 0, 2.0, 0.0]))

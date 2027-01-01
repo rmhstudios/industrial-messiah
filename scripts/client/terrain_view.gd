@@ -53,7 +53,7 @@ func _whole() -> void:
 	var gi := Image.create_from_data(1024, 1024, false, Image.FORMAT_RGBAH, t.nat.ground(t.seed)); gi.generate_mipmaps(); mat.set_shader_parameter("ground_t", ImageTexture.create_from_image(gi))
 	mat.set_shader_parameter("sunlit_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RG8, t.nat.sunlit())))
 	var at := PackedInt32Array(); for j in SIDE: for i in SIDE: at.append_array([i * CHUNK, j * CHUNK])
-	near.setup(t.nat.relief(at, CHUNK), SIDE)   # how far off a chunk may be plain goes by how rough it is
+	near.setup(t.nat.relief(at, CHUNK), SIDE)   # how far off a chunk may be plain goes by how much would be seen of it
 var _lifted: Array = []   ## [MultiMesh, [[instance, x, z, above the ground], ...]] of what lies where the ground is about to change
 func _measure(where: Rect2) -> void:
 	_lifted.clear()
@@ -65,7 +65,8 @@ func _measure(where: Rect2) -> void:
 		if found: _lifted.append([mm, found])
 
 ## Stones, dry scrub, bones, and the sand that blows off crests. [model, seen from how far, setting that thins it out]
-const LYING := [["stones", 150.0, "scatter"], ["scrub", 240.0, "scatter"], ["ribs", 800.0, ""], ["", 420.0, "particles"]]
+const PEBBLE := 260.0   ## metres from which a stone of size 1 is left out, a larger one further off. They come in the order of their size
+const LYING := [["stones", 700.0, "scatter"], ["scrub", 240.0, "scatter"], ["ribs", 800.0, ""], ["", 420.0, "particles"]]
 var lying: Array = []; var spray := ShaderMaterial.new()
 func _scatter() -> void:
 	var keep := PackedFloat32Array([0, 0, Data.PLATEAU_R + 40.0]); for i in Data.ERGS.size(): var c := Data.erg_center(i); keep.append_array([c.x, c.y, float(Data.ERGS[i].r), t.outposts[i].x, t.outposts[i].y, Terrain.OUTPOST_R + 25.0])
@@ -73,6 +74,7 @@ func _scatter() -> void:
 	for q in t.nat.scatter(t.seed, keep):
 		if q[0] in [1, 3] or q[0] == 2 and q[1].distance_to(Data.erg_center(5)) > 330.0: continue   # nothing dry in a garden, but for the Valley of Dry Bones
 		var k: Array = LYING[q[0]]; var n: int = q[2].size() / 16; var m := Mats.multi(sheet if k[0] == "" else Mats.model(k[0])[0].mesh, n); m.multimesh.buffer = q[2]; m.position = Vector3(q[1].x, 0, q[1].y); m.visibility_range_end = k[1]; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if q[0] in [0, 3] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON; add_child(m); lying.append([m.multimesh, n, k[2], q[0], m.position])
+		if q[0] == 0: _sizes[m.multimesh] = PackedFloat32Array(range(n).map(func(i: int) -> float: return -Vector3(q[2][i * 16], q[2][i * 16 + 4], q[2][i * 16 + 8]).length()))
 ## A sheet that leaves the crest and sinks, and three fins along the wind, so that there is something to see from the side.
 func spray_mesh() -> ArrayMesh:
 	var s := SurfaceTool.new(); s.begin(Mesh.PRIMITIVE_TRIANGLES); var rise := func(u: float) -> float: return 0.9 * sin(minf(u * 1.9, 1.0) * PI * 0.5) - 1.5 * u * u
@@ -89,9 +91,16 @@ func set_spice(s: SpiceField) -> void:
 	if spice_tex: spice_tex.update(im)
 	else: spice_tex = ImageTexture.create_from_image(im); mat.set_shader_parameter("spice_t", spice_tex)
 
+var _strewn := Vector3.INF; var _reach := 0.0; var _sizes := {}   ## where the eye was when stones were last counted; field of stones -> their sizes below zero, rising
+func _stones(cam: Vector3) -> void:
+	for l in lying:
+		if l[3] != 0: continue
+		var d := (Vector2(absf(cam.x - l[4].x), absf(cam.z - l[4].z)) - Vector2.ONE * 64.0).max(Vector2.ZERO).length(); var most := ceili(l[1] * clampf(Settings.v.scatter, 0.0, 1.0))
+		l[0].visible_instance_count = mini(most, _sizes[l[0]].bsearch(-d / (PEBBLE * Levels.now), false))
 func _opts() -> void:
 	mat.set_shader_parameter("shadow_far", 1e6 if Settings.v.rt > 0 and RT.supported() else (Settings.v.shadow_dist if Settings.v.shadow > 0 else 0.0))
 	for l in lying: l[0].visible_instance_count = int(ceilf(l[1] * clampf(Settings.v[l[2]], 0.0, 1.0))) if l[2] != "" else l[1]
+	_strewn = Vector3.INF
 	var q: int = Settings.v.sand; var n: int = [0, 768, 1536][q]; mat.set_shader_parameter("detail_on", q > 0)
 	if n == _n: return   # other options changed, keep the prints
 	_n = n; if n > 0: sand.setup(n, 0.125 if q == 1 else 0.083); deform_tex = _layers(sand.layers(), NativeSand.TILE, 128); mat.set_shader_parameter("deform_t", deform_tex); mat.set_shader_parameter("deform_side", sqrt(sand.layers())); mat.set_shader_parameter("deform_range", RANGE)
@@ -107,8 +116,9 @@ func scuff(p: Vector3, r: float, k := 0.5) -> void:
 	if not t.is_rock(p.x, p.z): traffic.scuff(p.x, p.z, r, k)
 
 func update(cam: Vector3, dt: float) -> void:
+	if cam.distance_squared_to(_strewn) > 9.0 or _reach != Levels.now: _strewn = cam; _reach = Levels.now; _stones(cam)
 	mat.set_shader_parameter("day", (clock - 0.25) * 2.0 if clock > 0.25 and clock < 0.75 else -1.0)
-	var turn: PackedInt32Array = near.look(cam, Settings.v.terrain, Settings.v.view + 100.0)   # only what changed: which chunk, how plain, and whether it is seen at all
+	var turn: PackedInt32Array = near.look(cam, Settings.v.terrain * Levels.lens, Settings.v.view + 100.0)   # only what changed: which chunk, how plain, and whether it is seen at all
 	for i in range(0, turn.size(), 3): var c: Array = chunks[turn[i]]; c[0].mesh = c[1][turn[i + 1]]; c[0].visible = turn[i + 2] > 0
 	if _n > 0:
 		sand.recenter(cam.x, cam.z); mat.set_shader_parameter("deform_win", sand.window())

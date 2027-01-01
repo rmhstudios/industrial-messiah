@@ -336,7 +336,7 @@ func test_windows() -> void: await _windows(false)
 func test_windows_late() -> void: await _windows(true)
 func _windows(late: bool) -> void:
 	var w := world(late); await frames(3); var h = w.hud; var here := h.root.get_child_count() as int
-	for t: String in h.ORDER + ["garage", "airfield", "nest", "workshop", "pause", "journal", "crew", "invite", "settings", "rules"] + w.features.keys().filter(func(f): return not w.features[f].page().is_empty()):
+	for t: String in h.ORDER + ["garage", "airfield", "nest", "workshop", "pause", "journal", "crew", "invite", "settings", "rules"] + w.features.keys().filter(func(f): return w.features[f].page().size() == 2):
 		h.open(t); if t == "market" and not late: ok(h.win == null, "no market without a mast"); continue
 		for i in 90: if h.nxt or h.cur.get("jobs", []): await get_tree().process_frame
 		ok(is_instance_valid(h.win) and h.tab == t, t + " opens"); if not is_instance_valid(h.win): continue
@@ -3225,7 +3225,7 @@ func test_keys_second() -> void:
 	key.pressed = true; key.echo = true; p._unhandled_input(key); ok(not p.lmb, "an echo never counts"); key.echo = false
 	key_(KEY_F7, true); await frames(2); p.control = false; await frames(2); key_(KEY_F7, false); await frames(2); p.control = true; p.lmb = false; mouse.pressed = true; p._unhandled_input(mouse); ok(p.lmb, "what a window swallowed is forgotten"); mouse.pressed = false; p._unhandled_input(mouse); ok(not p.lmb, "and no more")
 	# the console presses the first key, whatever that is
-	Binds.put("hit", KEY_F9); Con.run("+attack"); await frames(4); ok(p.lmb and Input.is_physical_key_pressed(KEY_F9), "+attack follows the key"); Con.run("-attack"); await frames(4); ok(not p.lmb and not Input.is_physical_key_pressed(KEY_F9), "and lets go"); Binds.as_it_was()
+	Binds.put("hit", KEY_F10); Con.run("+attack"); await frames(4); ok(p.lmb and Input.is_physical_key_pressed(KEY_F10), "+attack follows the key"); Con.run("-attack"); await frames(4); ok(not p.lmb and not Input.is_physical_key_pressed(KEY_F10), "and lets go"); Binds.as_it_was()
 	# the wheel moves to another action
 	ok(Binds.clash("map", MOUSE_BUTTON_WHEEL_UP) == "closer" and Binds.can_swap("map", MOUSE_BUTTON_WHEEL_UP), "the wheel is the camera's"); Binds.swap("map", MOUSE_BUTTON_WHEEL_UP); ok(Binds.code("closer") == KEY_M and Binds.code("map") == MOUSE_BUTTON_WHEEL_UP, "they change places")
 	var far := p.dist; var turn := InputEventMouseButton.new(); turn.button_index = MOUSE_BUTTON_WHEEL_UP; turn.pressed = true; p._unhandled_input(turn); h._unhandled_input(turn); ok(p.dist == far and h.win != null and h.tab == "map", "and the wheel opens the map"); h.close(); await frames(3)
@@ -3238,7 +3238,7 @@ func test_keys_two() -> void:
 	Binds.put("jump", KEY_SPACE, 1); ok(Binds.codes("jump") == [KEY_SPACE], "the first is never empty")
 	ok(not Binds.can_swap("build", KEY_M, 1), "map has nothing else"); Binds.put("map", KEY_F8, 1)
 	ok(Binds.can_swap("build", KEY_M, 1), "it has now"); Binds.swap("build", KEY_M, 1); ok(Binds.codes("build") == [KEY_B, KEY_M] and Binds.codes("map") == [KEY_F8], "taken, and the second moves up: %s %s" % [Binds.codes("build"), Binds.codes("map")])
-	Binds.put("map", KEY_F9, 1); Binds.put("research", 0, 1); ok(Binds.can_swap("research", KEY_F9, 1), "a second can be taken"); Binds.swap("research", KEY_F9, 1); ok(Binds.codes("map") == [KEY_F8] and Binds.codes("research") == [KEY_T, KEY_F9], "and is gone there")
+	Binds.put("map", KEY_F10, 1); Binds.put("research", 0, 1); ok(Binds.can_swap("research", KEY_F10, 1), "a second can be taken"); Binds.swap("research", KEY_F10, 1); ok(Binds.codes("map") == [KEY_F8] and Binds.codes("research") == [KEY_T, KEY_F10], "and is gone there")
 	Binds.as_it_was(); Binds.put("use", KEY_F8, 1); Binds.swap("use", KEY_Q, 1); ok(Binds.codes("use") == [KEY_E, KEY_Q] and Binds.codes("swap") == [KEY_F8], "what was there goes back: %s %s" % [Binds.codes("use"), Binds.codes("swap")])
 	Binds.as_it_was(); Binds.put("build", KEY_F8, 1); ok(Binds.clash("use", KEY_F8) == "build" and Binds.can_swap("use", KEY_F8), "somebody's second counts"); Binds.swap("use", KEY_F8); ok(Binds.codes("build") == [KEY_B, KEY_E] and Binds.codes("use") == [KEY_F8], "%s %s" % [Binds.codes("build"), Binds.codes("use")])
 	Binds.as_it_was(); ok(not Binds.can_swap("hit", KEY_M), "a window cannot have the button, so strike cannot take its key"); Binds.put("map", KEY_F8, 1); ok(not Binds.can_swap("hit", KEY_M), "nor with a second one"); ok(Binds.can_swap("jump", MOUSE_BUTTON_MIDDLE) and not Binds.can_swap("jump", MOUSE_BUTTON_MIDDLE, 1), "copy can go by space, but not by nothing")

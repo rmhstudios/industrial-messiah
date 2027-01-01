@@ -88,8 +88,10 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	clear = "res://scripts/client/features/clear.gd",
 	alerts = "res://scripts/client/features/alerts.gd",
 	wiki = "res://scripts/client/features/wiki.gd",
+	lens = "res://scripts/client/features/lens.gd",   # last: while it is on, it hears every key before the others
 }
 var features := {}     ## id -> Feature
+var hour := -1.0   ## the hour a picture is taken at, on your screen alone, see features/lens.gd. -1: the world's
 var cine: Scene        ## plays the entrance scenes
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
@@ -581,6 +583,7 @@ func _process(dt: float) -> void:
 	var alone := Net.sim != null and not Net.online; if not director or director.get("a") and director.a.get("shot", "") == "duel": Engine.time_scale = (speed if Net.sim else _keep_pace(real)) * (k if alone else 1.0)
 	slow = 1.0 if alone else k; _pm.set_shader_parameter("rush", tempo.heat()); strides = clampi(ceili(dt / Player.STEP), 1, 4) if speed > 1.0 else 1
 	sky.clock = fmod(sky.clock + Data.day_step(sky.clock, dt, mod("day")), 1.0); var target: float = st.clock; var off := angle_difference(sky.clock * TAU, target * TAU) / TAU; sky.clock = target if absf(off) > 0.02 else fposmod(sky.clock + off * (1.0 - exp(-dt * 0.6)), 1.0)
+	if hour >= 0.0: sky.clock = hour
 	omen = move_toward(omen, float(st.get("omen", 0) > 0 or st.storm > 0.0), dt * 0.2); figs.turned = -2.4 * smoothstep(0.0, 1.0, omen)
 	sky.storm = lerpf(sky.storm, 0.0 if Data.above(cam_pos().x) else maxf(st.storm, HERALD * omen), dt * 0.5); sky.update(); tv.storm = sky.storm; tv.clock = sky.clock
 	Probe.lap("sky"); if director: director.tick(dt)

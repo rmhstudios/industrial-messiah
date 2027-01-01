@@ -1,0 +1,2 @@
+Online worlds are not forgotten after a crash
+If the game was killed while it noted that a save still had to go online, it could forget to send it. Now it always sends it at the next start.

@@ -64,7 +64,7 @@ func pace() -> void:
 	r.t -= 1.0; r.n = men().size()
 	if r.state == "warn" and r.t <= 0.0: _come()
 	elif r.state != "warn":
-		if r.state == "fight" and r.get("dark", false) and _day(): r.state = "leave"; r.t = R.leave; r.more = false; s.toast("The day breaketh, and they flee", "good")
+		if r.state == "fight" and r.get("dark", false) and _day(): r.state = "leave"; r.t = R.leave; r.more = false; s.toast("Day breaks, and they flee", "good")
 		if r.get("more", false) and (r.n == 0 or r.t <= LAST - Data.WRATH.wave): r.more = false; w.wave(); _fit(0); _ways(); r.n = men().size()
 		if r.state == "fight" and not r.has("helped") and r.t <= LAST - R.ally: _call()
 		if r.n == 0: end(true)
@@ -89,7 +89,7 @@ func price(house := 2) -> float: return snappedf(s.parts.wrath.price(house) * ma
 ## Is anybody there to be asked? The first who pays settles it.
 func _ask() -> bool:
 	if s.players.is_empty(): return false
-	var r := s.raid; r.price = price(r.house); r.t = R.toll + R.warn; if not s.parts.votes.ask(KEY, "The %s asketh %s talents" % [Data.HOUSES[r.house].name, Data.fmt(r.price)], ["Pay", "Let them come"], s.players.keys(), R.toll, _answered, 1, 0, 0, _pay): r.erase("price"); r.t = R.warn; return false
+	var r := s.raid; r.price = price(r.house); r.t = R.toll + R.warn; if not s.parts.votes.ask(KEY, "The %s demands %s talents" % [Data.HOUSES[r.house].name, Data.fmt(r.price)], ["Pay", "Let them come"], s.players.keys(), R.toll, _answered, 1, 0, 0, _pay): r.erase("price"); r.t = R.warn; return false
 	_purse(); return true
 func _pay(peer: int) -> bool:
 	var r := s.raid; if not r.has("price") or s.credits < r.price: s.toast("Not enough talents", "bad", peer); return false
@@ -98,7 +98,7 @@ func _pay(peer: int) -> bool:
 func _purse() -> void: var v: Vote = s.parts.votes.of(KEY); if v and v == s.parts.votes.now(): v.bar(0, s.credits < s.raid.price)
 func _answered(i: int, v: Vote) -> void:
 	var r := s.raid; if not r.has("price"): return
-	if i == 0: var h: int = r.house; s.raid = {}; s.toast("The %s taketh its toll and goeth its way" % Data.HOUSES[h].name, "good"); s.happen("toll", v.names.get(v.settled, ""), [h])
+	if i == 0: var h: int = r.house; s.raid = {}; s.toast("The %s takes its toll and leaves" % Data.HOUSES[h].name, "good"); s.happen("toll", v.names.get(v.settled, ""), [h])
 	else: _refuse()
 func _refuse() -> void: s.raid.erase("price"); s.raid.t = minf(s.raid.t, R.warn); _announce()
 ## Once a second while they wait for an answer. False: they are gone.
@@ -163,7 +163,7 @@ func tick(dt: float) -> void:
 	var r := s.raid; if r.get("band", 0) == 0: return
 	if r.get("chief", 0) and not s.ents.has(r.chief):
 		r.chief = 0; r.fallen = true; var l := men(); for e: Sim.Ent in l: e.heart = 0.0
-		if l: s.toast("%s is fallen, and their hearts melt" % Data.ENEMIES["chief%d" % r.house].name, "good")   # Josh 2:11
+		if l: s.toast("%s has fallen. The others lose heart" % Data.ENEMIES["chief%d" % r.house].name, "good")   # Josh 2:11
 	if r.state == "leave": for e: Sim.Ent in men().filter(Sim.on_foot): _lead(e, e.pos + (e.pos - s.home()).normalized() * 9.0, 6.0, dt)
 	if r.get("style", "") == "shoot": _roll(dt)
 ## Goes there, whatever native/src/foes.rs has made of it.
@@ -190,7 +190,7 @@ func _call() -> void:
 	var r := s.raid; var h: int = s.parts.wrath.ally_for(r.house); r.helped = h; var n: int = mini(clampi(R.allies.x + (s.level - 3) / 5, R.allies.x, R.allies.y), Data.WRATH.awake - awake()); if h < 0 or n < 1: return
 	var from := _ground(s.home() + Vector2.from_angle(r.ang + PI) * 30.0, r.ang + PI)
 	for i in n: var e := s.spawn("guard", from + Vector2(i * 2.0 - n, 0)); e.house = h; e.band = r.band; e.maxhp = 160.0 + s.level * 16.0; e.hp = e.maxhp; e.state = "walk"; e.post = from + from.direction_to(s.home()) * -90.0
-	s.toast("The %s standeth with thee" % Data.HOUSES[h].name, "good")
+	s.toast("The %s fights beside you" % Data.HOUSES[h].name, "good")
 ## A fighter of a house that is your ally, 10 times a second. `Sim._guard` calls it for a guard with a band.
 func ally(e: Sim.Ent, dt: float) -> void:
 	var r := s.raid

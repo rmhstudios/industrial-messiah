@@ -187,7 +187,7 @@ const CALLINGS := {
 	shepherd = {name = "Shepherd", icon = "gear_hooks", by = "Calming and riding serpents, naming beasts, feeding pilgrims", gifts = ["calm", "lull", "scales"], hears = ["worm_ridden", "serpent_tamed", "named", "fed"]},
 	watchman = {name = "Watchman", icon = "turret", by = "Felling raiders, parrying, winning raids", gifts = ["might", "eyes", "ward"], hears = ["felled", "parry", "captain", "stronghold"]},
 	scribe = {name = "Scribe", icon = "study", by = "Laying tablets, research, carving commandments", gifts = ["lay", "back", "learn"], hears = ["research", "commanded"]},
-	husbandman = {name = "Husbandman", icon = "field", by = "Tending what grows, and feasts", gifts = ["tend", "glean", "feast"], hears = ["feast"]},
+	husbandman = {name = "Farmer", icon = "field", by = "Tending what grows, and feasts", gifts = ["tend", "glean", "feast"], hears = ["feast"]},
 	pilot = {name = "Pilot", icon = "harvester", by = "Driving, digging and flying", gifts = ["drive", "dig", "hull"]},
 }
 ## What a gift is: [its number, what everybody else has, its words].
@@ -582,7 +582,7 @@ const SUPPLY := {more = 6.0, harm = 1.5, again = 5, full = 10, high = {turret = 
 ## kind drives behaviour in sim/factory.gd. power > 0 generates, < 0 draws (kW).
 const BUILDINGS := {
 	hub = {name = "Garden temple", cat = "", size = 6, hp = 5000, power = 40, kind = "hub", store = 1500.0, reach = 22.0, cost = {}, desc = "Everything delivered here goes into shared company storage."},
-	shack = {name = "Cottage", cat = "Base", size = 3, hp = 2000, power = 40, kind = "hub", store = 400.0, reach = 13.0, max = 1, place = "rock", cost = {}, desc = "Your stores, a bed and a barrel of dew. Take it down and pitch it elsewhere at any time."},
+	shack = {name = "Cottage", cat = "Base", size = 3, hp = 2000, power = 40, kind = "hub", store = 400.0, reach = 13.0, max = 1, place = "rock", cost = {}, desc = "Your stores and a bed. Take it down and pitch it elsewhere at any time."},
 	room = {name = "Whole room", cat = "Base", size = 3, hp = 1, power = 0, kind = "kit", cost = {plate = 43}, desc = "Every piece for 6 by 6 metres. Put one beside another and they share a wall."},
 	floor = {name = "Mosaic floor", cat = "Base", size = 1, hp = 400, power = 0, kind = "shell", layer = 0, cost = {plate = 1}, desc = "Machines may stand on it."},
 	panel = {name = "Wall", cat = "Base", size = 1, hp = 420, power = 0, kind = "shell", layer = 2, cost = {plate = 2}, desc = ""},
@@ -1122,7 +1122,7 @@ static func title(rank: int, taken: float, reserve: float) -> String: var n := l
 const WRATH := {works = 12.0, dig = 16.0, giant = 25.0, load = 0.5, loads = 60.0, charter = 30.0, wreck = 15.0, stronghold = 20.0, filled = 10.0, failed = 15.0, gift = 25.0, friend = 0.5,
 	step = 16.0, rest = 300.0, least = 2.0, size = 0.35, crew = 0.55, near = 150.0, delay = Vector2(20, 40), off = 120.0, lie = 30.0, cast = 3.5, hold = 180.0, linger = 30.0, stay = 240.0, away = 40.0, flee = 40.0, pay = 0.2,
 	raid = 130.0, more = 0.35, raid_rest = 1800.0, first = 240.0, warn = 60.0, wave = 40.0, wave_size = 0.35, home = 120.0, fair = 3600.0, awake = 40, never = 1e6,
-	say = {dig = "The %s saw thy %s dig", load = "The %s hath numbered thy loads", charter = "The %s hath heard of thy charter", wreck = "The %s lieth in wait for what thou drawest", stronghold = "The %s cometh for its own", works = "The %s cometh for its works"}}
+	say = {dig = "The %s saw your %s dig", load = "The %s has counted your loads", charter = "The %s has heard of your charter", wreck = "The %s lies in wait for what you tow", stronghold = "The %s comes to avenge its stronghold", works = "The %s comes for its manna works"}}
 ## What a house thinks of the crew, -100 to 100, `Sim.rep`. levels: from which number on each begins. gift: what one adds, dearer: how much more the next one to that house costs,
 ## cool: seconds until that falls back by a step. rival: what is good for one takes this from its rival. calm: seconds without a deed against them that heal by `heal`, never above 0.
 ## pays: contracts of a friend and of an ally, of the usual. sworn: how full the measure has to be for a sworn enemy, rest: seconds between two of their raids, large: how much larger they are.
@@ -1189,8 +1189,8 @@ const ACHIEVEMENTS := {
 	half = {name = "Glass Half Empty", desc = "Take half of what the garden held when you landed."},
 	statue = {name = "Humble", desc = "Build the Colossus."},
 	solomon = {name = "Exceeding Magnifical", desc = "Finish the temple of Solomon."},
-	messiah = {name = "Keeper of Eden", desc = "Take as much as the garden held when you landed."},
-	ng_plus = {name = "Not My First Planet", desc = "Begin a second garden."},
+	messiah = {name = "The Whole Garden", desc = "Take as much as the garden held when you landed."},
+	ng_plus = {name = "Not My First Garden", desc = "Begin a second garden."},
 	fishing = {name = "I Go a Fishing", desc = "Take a fish out of the river."},
 	stater = {name = "The Tribute Money", desc = "Open the mouth of the right fish.", secret = true},
 	draught = {name = "And Yet the Net Was Not Broken", desc = "Land 153 fish by hand between you.", secret = true},

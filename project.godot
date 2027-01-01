@@ -49,6 +49,9 @@ theme/default_font_multichannel_signed_distance_field=true
 
 [importer_defaults]
 
+scene={
+"meshes/create_shadow_meshes": false
+}
 texture={
 "compress/mode": 2,
 "mipmaps/generate": true

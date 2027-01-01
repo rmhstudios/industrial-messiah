@@ -191,11 +191,11 @@ func _fresh() -> void:
 	share = 1.0; crew = 1; open_t = 0.0; pinned_t = 0.0; coals.clear(); fought.clear(); lacks = D.gifts.duplicate(); _empty = 0.0; _dive = D.dive; _legs = 0; _acts.clear(); _shy.clear(); _debt.clear(); _coal_t = 0.0
 ## Whole again, as though nobody had come.
 func lie_down() -> void:
-	_fresh(); _do(""); s.toast("The crooked serpent lieth down again", "info")
+	_fresh(); _do(""); s.toast("The crooked serpent lies down again", "info")
 func _bow() -> void:
 	share = 0.0; coals.clear(); open_t = 0.0; pinned_t = 0.0
 	var at := _within(head(middle(), act, gone, to, ring, since), D.ring - 10.0)
-	s.refund(D.spoil); _do("lay", at); s.toast("The crooked serpent boweth its head", "good")
+	s.refund(D.spoil); _do("lay", at); s.toast("The crooked serpent bows its head", "good")
 ## Somebody with a crook has held on by its head: it is theirs, and of all who fought.
 func tame(p: Sim.P) -> bool:
 	if act != "lay" or tamed or not s.has_gear(p, "hooks") or not _on_foot(p, to, D.reach): return false

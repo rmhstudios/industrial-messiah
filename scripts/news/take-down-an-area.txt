@@ -1,2 +1,0 @@
-Take down a whole area
-Look from above with Tab, press X and drag a frame. It shows what goes and what comes back. Ctrl + Z puts all of it up again.

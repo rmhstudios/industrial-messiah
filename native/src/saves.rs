@@ -50,19 +50,41 @@ fn patiently<T>(mut f: impl FnMut() -> io::Result<T>) -> io::Result<T> {
 fn beside(p: &Path, end: &str) -> PathBuf { let mut s = p.as_os_str().to_owned(); s.push(end); s.into() }
 /// Afterwards the bytes are on the disk under a second name, and proven to be readable.
 fn lay_down(to: &Path, data: &[u8]) -> io::Result<PathBuf> {
-    if let Some(d) = to.parent() { fs::create_dir_all(d)?; }
     let tmp = beside(to, ".tmp");
+    lay(&tmp, data, false)?; Ok(tmp)
+}
+/// The same under a given name. secret: on unix only its owner may read it, from before anything is in it, whatever lay there before.
+fn lay(tmp: &Path, data: &[u8], secret: bool) -> io::Result<()> {
+    if let Some(d) = tmp.parent() { fs::create_dir_all(d)?; }
     let r = (|| {
-        let mut f = File::create(&tmp)?; f.write_all(data)?; f.sync_all()?; drop(f);
-        if fs::read(&tmp)? == data { Ok(()) } else { Err(io::Error::other("the disk returned something else than was written")) }
+        let _ = fs::remove_file(tmp); // it would keep its rights
+        let mut o = File::options(); o.write(true).create_new(true);
+        #[cfg(unix)] if secret { std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600); }
+        #[cfg(not(unix))] let _ = secret;
+        let mut f = o.open(tmp)?; f.write_all(data)?; f.sync_all()?; drop(f);
+        if fs::read(tmp)? == data { Ok(()) } else { Err(io::Error::other("the disk returned something else than was written")) }
     })();
-    if let Err(e) = r { let _ = fs::remove_file(&tmp); return Err(e); }
-    Ok(tmp)
+    if r.is_err() { let _ = fs::remove_file(tmp); }
+    r
 }
 fn swap(tmp: &Path, to: &Path) -> io::Result<()> {
     patiently(|| fs::rename(tmp, to))?;
     #[cfg(unix)] if let Some(d) = to.parent() { let _ = File::open(d).and_then(|f| f.sync_all()); }
     Ok(())
+}
+/// Older than this, and the game that was writing it is gone.
+const LEFT: Duration = Duration::from_secs(60);
+/// A small file, written at once. Beside it goes NAME.PID.part, so that two games never write into each other's. What a killed game left goes once it is old.
+fn small(to: &Path, data: &[u8], secret: bool) -> io::Result<()> {
+    if let (Some(d), Some(n)) = (to.parent(), to.file_name().and_then(|n| n.to_str())) {
+        for e in fs::read_dir(d).into_iter().flatten().flatten() {
+            let left = e.file_name().to_str().and_then(|f| f.strip_prefix(n)?.strip_prefix('.')?.strip_suffix(".part")).is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+            if left && e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age > LEFT) { let _ = fs::remove_file(e.path()); }
+        }
+    }
+    let tmp = beside(to, &format!(".{}.part", std::process::id()));
+    lay(&tmp, data, secret)?;
+    swap(&tmp, to).inspect_err(|_| { let _ = fs::remove_file(&tmp); })
 }
 /// A second name costs no space and cannot fail half way. Where a disk cannot do that, a copy.
 fn twin(from: &Path, to: &Path) -> io::Result<()> { if to.exists() { return Ok(()); } fs::hard_link(from, to).or_else(|_| swap(&lay_down(to, &fs::read(from)?)?, to)) }
@@ -118,6 +140,8 @@ fn commit(file: &Path, dir: &Path, data: &[u8], gap: u64) -> io::Result<()> {
 struct NativeSaves { job: Option<JoinHandle<io::Result<()>>>, lock: Option<File> }
 
 fn path(s: &GString) -> PathBuf { PathBuf::from(s.to_string()) }
+/// For a player: the reason without the number of the system.
+fn said(e: &str) -> GString { GString::from(e.split(" (os error").next().unwrap_or("")) }
 
 #[godot_api]
 impl NativeSaves {
@@ -139,8 +163,10 @@ impl NativeSaves {
     /// Waits for the end. Empty when all is well, else what went wrong.
     #[func] fn finish(&mut self) -> GString {
         let e = match self.job.take().map(|j| j.join()) { Some(Ok(Err(e))) => e.to_string(), Some(Err(_)) => "the writer stopped".into(), _ => String::new() };
-        GString::from(e.split(" (os error").next().unwrap_or(""))
+        said(&e)
     }
+    /// For a small file that is written now and waited for, see `small`. Empty when all is well, else what went wrong.
+    #[func] fn put_small(file: GString, data: PackedByteArray, secret: bool) -> GString { said(&small(&path(&file), data.as_slice(), secret).err().map_or(String::new(), |e| e.to_string())) }
     /// [size unpacked, meta, body], or [] when the file is missing or damaged.
     #[func] fn read(file: GString) -> VarArray {
         let Ok(b) = fs::read(path(&file)) else { return VarArray::new() };
@@ -248,6 +274,30 @@ mod tests {
         let d = std::env::temp_dir().join(format!("messiah-held-{}", std::process::id())); let _ = fs::remove_dir_all(&d); let f = d.join("w.sav"); fs::create_dir_all(&d).unwrap(); let t = std::time::SystemTime::now();
         for n in [1u8, 2, 1, 2, 3] { fs::write(&f, pack(1, b"m", &[n])).unwrap(); File::options().write(true).open(&f).unwrap().set_modified(t).unwrap(); hold(&f, &d.join("w"), "-first").unwrap(); fs::remove_file(&f).unwrap(); }
         let mut held: Vec<_> = shelf(&d.join("w")).iter().map(|x| fs::read(&x.2).unwrap().pop().unwrap()).collect(); held.sort(); assert_eq!(held, [1, 2, 3]);
+        fs::remove_dir_all(&d).unwrap();
+    }
+    #[test] fn small_files_leave_nothing_behind() {
+        let d = std::env::temp_dir().join(format!("messiah-small-{}", std::process::id())); let _ = fs::remove_dir_all(&d); let f = d.join("new").join("a.txt");
+        let names = || { let mut n: Vec<_> = fs::read_dir(d.join("new")).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect(); n.sort(); n };
+        small(&f, b"one", false).unwrap(); small(&f, b"two", false).unwrap(); assert_eq!(fs::read(&f).unwrap(), b"two"); assert_eq!(names(), ["a.txt"]);
+        let mine = format!("a.txt.{}.part", std::process::id());
+        for n in ["a.txt.1.part", "a.txt.2.part", "a.txt.part", "a.txt.x.part", "b.txt.1.part", &mine] { fs::write(d.join("new").join(n), b"half").unwrap(); }
+        let then = std::time::SystemTime::now() - LEFT * 2;
+        for n in ["a.txt.1.part", "a.txt.part", "a.txt.x.part", "b.txt.1.part"] { File::options().write(true).open(d.join("new").join(n)).unwrap().set_modified(then).unwrap(); }
+        small(&f, b"three", false).unwrap(); assert_eq!(fs::read(&f).unwrap(), b"three");
+        assert_eq!(names(), ["a.txt", "a.txt.2.part", "a.txt.part", "a.txt.x.part", "b.txt.1.part"], "the old one of a killed game goes, a fresh one may be another game's");
+        fs::create_dir_all(d.join("new").join("c")).unwrap(); assert!(small(&d.join("new").join("c"), b"x", false).is_err()); assert!(!names().iter().any(|n| n.starts_with("c.")), "nor when it cannot be written");
+        fs::remove_dir_all(&d).unwrap();
+    }
+    #[cfg(unix)]
+    #[test] fn a_secret_is_only_its_owners() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("messiah-secret-{}", std::process::id())); let _ = fs::remove_dir_all(&d); fs::create_dir_all(&d).unwrap(); let f = d.join("key.json");
+        let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        let tmp = beside(&f, &format!(".{}.part", std::process::id()));
+        for p in [&f, &tmp] { fs::write(p, b"wide").unwrap(); fs::set_permissions(p, fs::Permissions::from_mode(0o666)).unwrap(); }
+        lay(&tmp, b"key", true).unwrap(); assert_eq!(mode(&tmp), 0o600, "before it has its name, also over a leftover");
+        fs::set_permissions(&tmp, fs::Permissions::from_mode(0o666)).unwrap(); small(&f, b"key", true).unwrap(); assert_eq!((mode(&f), fs::read(&f).unwrap()), (0o600, b"key".to_vec()));
         fs::remove_dir_all(&d).unwrap();
     }
     #[test] fn any_flipped_bit_is_noticed() {

@@ -80,7 +80,7 @@ func clipped_(v: String, s: Sim, t: Sim) -> void:
 	ok(cells <= 40 and lost < 18000.0, "%s opened again: %d cells hold %.0f less manna" % [v, cells, lost])
 
 ## w: as the file has it. e: as today's game would save what it made of it. All that an older version saved is still there and the same, but for
-## what is translated on purpose, see Sim.from_save.
+## what is translated on purpose, see Older.
 func kept_(v: String, w: Dictionary, e: Dictionary, s: Sim) -> void:
 	var want: Dictionary = plain_(w)
 	# buildings: every one, with all that was saved of it

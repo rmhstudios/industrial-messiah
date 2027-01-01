@@ -89,7 +89,7 @@ func test_raid_ambush() -> void:
 	ok(band_(s).all(func(e): return e.pos.distance_to(s.players[1].p2()) < 50.0 and e.pos.distance_to(s.players[1].p2()) > 20.0), "around the one they hunt")
 	# they flee at dawn
 	for e in band_(s): e.maxhp = 1e9; e.hp = 1e9
-	s.clock = 0.2495; s.players[1].dead = 1e9; run(s, 3.0); ok(s.raid.state == "leave" and told_(said, "toast").any(func(x): return "day breaketh" in x[1][0]), "the day breaks"); var at: Array = band_(s).map(func(e): return e.pos.length()); run(s, 10.0); var now_: Array = band_(s).map(func(e): return e.pos.length()); ok(now_.min() > at.min() + 30.0, "they run: %.0f, then %.0f m" % [at.min(), now_.min()]); run(s, 11.0); ok(s.raid.is_empty() and s.count_ents("enemy") == 0 and s.raids_won == 1, "and are gone")
+	s.clock = 0.2495; s.players[1].dead = 1e9; run(s, 3.0); ok(s.raid.state == "leave" and told_(said, "toast").any(func(x): return "Day breaks" in x[1][0]), "the day breaks"); var at: Array = band_(s).map(func(e): return e.pos.length()); run(s, 10.0); var now_: Array = band_(s).map(func(e): return e.pos.length()); ok(now_.min() > at.min() + 30.0, "they run: %.0f, then %.0f m" % [at.min(), now_.min()]); run(s, 11.0); ok(s.raid.is_empty() and s.count_ents("enemy") == 0 and s.raids_won == 1, "and are gone")
 	# days that do not end
 	s = calm_(1, 6)[0]; s.clock = 0.4; s.rep[1] = -40.0; s.parts.wrath.full_of[1] = 1000.0; s.raid_t = 0.0; s.parts.wrath.party_t = 1e9; var late := 0.0; while s.raid.is_empty() and late < 2000.0: s.clock = 0.4; run(s, 1.0); hold_(s); late += 1.0
 	ok(late > 1250.0 and late < 1270.0, "after %.0f s they come by day" % late); fight_(s); s.clock = 0.4; run(s, 30.0); hold_(s); ok(s.raid.state == "fight", "and then no dawn sends them away")
@@ -111,7 +111,7 @@ func test_raid_hunted() -> void:
 func test_raid_leader() -> void:
 	for house in 4:
 		var q := siege_(house, 1, 9); var s: Sim = q[0]; if house == 2: s.raid.t = 42.0; run(s, 1.1)
-		fight_(s); ok(band_(s).all(func(e): return e.heart == 1.0), "whole"); s.hurt_enemy(s.ents[s.raid.chief], 1e9); run(s, 0.2); ok(band_(s).size() > 0 and band_(s).filter(func(e): return not Raids.thing(e)).all(func(e): return e.heart == 0.0), "house %d: they lose heart" % house); ok(told_(q[1], "toast").filter(func(x): return "hearts melt" in x[1][0]).size() == 1, "said once"); run(s, 1.0); ok(s.raid.state == "fight", "and fight on")
+		fight_(s); ok(band_(s).all(func(e): return e.heart == 1.0), "whole"); s.hurt_enemy(s.ents[s.raid.chief], 1e9); run(s, 0.2); ok(band_(s).size() > 0 and band_(s).filter(func(e): return not Raids.thing(e)).all(func(e): return e.heart == 0.0), "house %d: they lose heart" % house); ok(told_(q[1], "toast").filter(func(x): return "lose heart" in x[1][0]).size() == 1, "said once"); run(s, 1.0); ok(s.raid.state == "fight", "and fight on")
 	var low := siege_(0, 1, 4)[0] as Sim; fight_(low); ok(not low.raid.has("chief") and band_(low).size() > 0, "none before rank 5")
 	for h in 4: var d: Dictionary = Data.ENEMIES["chief%d" % h]; ok(d.lead and d.hp >= Data.ENEMIES.champion.hp, "%s is no weakling" % d.name)
 func test_raid_allies() -> void:
@@ -119,7 +119,7 @@ func test_raid_allies() -> void:
 	for e in band_(s): e.maxhp = 1e5; e.hp = 1e5
 	for i in 180: s.tick(); hold_(s)
 	ok(guards.call().is_empty(), "not at once"); for i in 40: s.tick(); hold_(s)
-	var l: Array = guards.call(); ok(l.size() == 4 and l.all(func(e): return e.house == 2 and e.home == 0 and e.band == s.raid.band), "%d of the Pison" % l.size()); ok(told_(q[1], "toast").any(func(x): return x[1][0] == "The House of Pison standeth with thee"), "said")
+	var l: Array = guards.call(); ok(l.size() == 4 and l.all(func(e): return e.house == 2 and e.home == 0 and e.band == s.raid.band), "%d of the Pison" % l.size()); ok(told_(q[1], "toast").any(func(x): return x[1][0] == "The House of Pison fights beside you"), "said")
 	for i in 900: s.tick(); hold_(s); for e in guards.call(): e.hp = e.maxhp
 	ok(guards.call().size() == 4 and band_(s).any(func(e): return e.hp < e.maxhp), "they strike"); for e in band_(s): s.hurt_enemy(e, 1e9)
 	run(s, 1.1); ok(s.raid.is_empty() and guards.call().size() == 4, "won, and they are still there"); run(s, 65.0); ok(guards.call().is_empty() and s.parts.raids._off.is_empty(), "then they go")

@@ -65,7 +65,7 @@ You have time: they walk slower than any others. Meet the front from the side or
 
 ### Pison: the toll
 
-The house asks everybody for talents: half as much again as a gift to a house costs. You have 60 seconds.
+The house asks everybody for talents: 50% more than a gift to a house costs. You have 60 seconds.
 
 - The first of you who pays settles it for all, and they go home. The house likes you neither more nor less for it.
 - "Let them come", or no answer, sends the archers 45 seconds later.

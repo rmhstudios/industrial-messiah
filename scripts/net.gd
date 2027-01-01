@@ -343,7 +343,7 @@ func send_state(s: Array) -> void:
 	elif _linked(): _state.rpc_id(1, s)
 @rpc("any_peer", "unreliable_ordered", "call_remote", 3) func _state(s: Array) -> void: if sim: _apply_state(multiplayer.get_remote_sender_id(), s)
 func _apply_state(id: int, s: Array) -> void:
-	var p: Sim.P = sim.players.get(id); if p == null or s.size() < 12 or not s[5] is Vector2 or not (s[5] as Vector2).is_finite() or not s[0] is Vector3 or not (s[0] as Vector3).is_finite() or _deaf.has(id) or s[9] <= _since.get(id, -1.0): return
+	var p: Sim.P = sim.players.get(id); if p == null or not Wire.stands(s) or _deaf.has(id) or s[9] <= _since.get(id, -1.0): return
 	p.heard = ms(); _stands[id] = true
 	var f: int = s[4]; p.stamp = s[9]; if s[10] == (p.vehicle if p.vehicle else p.worm): p.steer = Vector3(s[5].x, s[6], s[5].y); p.steer_yaw = s[7]   # sent before they climbed in, it is about something else
 	var deck: int = maxi(0, s[12]) if s.size() > 12 and s[12] is int else 0; var hull: Sim.Ent = sim.ents.get(deck); if hull and hull.sub != "behemoth": deck = 0
@@ -401,7 +401,7 @@ func _emit(msg: String, data: Variant, peer := 0) -> void:
 		elif n > BIG: _zip.rpc_id(id, b, n)
 		else: _msg.rpc_id(id, msg, data)
 ## Everything larger goes compressed: a world to a sixth.
-const BIG := 400; const HUGE := 1 << 26   ## bytes
+const BIG := 400; const HUGE := 1 << 26; const STREAMS := 1 << 21   ## bytes. The last: two for each tile of a garden that is nothing but streams
 @rpc("authority", "reliable") func _zip(b: PackedByteArray, n: int) -> void:
 	if n < 0 or n > HUGE: return
 	var a: Variant = bytes_to_var(b.decompress(n, FileAccess.COMPRESSION_ZSTD)); if a is Array and a.size() == 2 and a[0] is String: _msg(a[0], a[1])
@@ -456,7 +456,7 @@ static func _fits(welcome: Dictionary) -> bool: var k: Array = welcome.get("part
 	_word(); if hold: return
 	var a := Wire.unpack_ents(b); ents.emit(a[0], a[1], a[2], a[3])
 @rpc("authority", "unreliable_ordered", "call_remote", 4) func _folk(b: PackedByteArray) -> void: _word(); if not hold: people.emit(Wire.unpack_people(b))
-@rpc("authority", "unreliable_ordered", "call_remote", 2) func _belts(b: PackedByteArray, n: int) -> void: if not hold: belts.emit(b.decompress(n, FileAccess.COMPRESSION_ZSTD))
+@rpc("authority", "unreliable_ordered", "call_remote", 2) func _belts(b: PackedByteArray, n: int) -> void: if not hold and n > 0 and n <= STREAMS: belts.emit(b.decompress(n, FileAccess.COMPRESSION_ZSTD))   # that much room is made before the first byte is read, whatever it says
 @rpc("authority", "unreliable_ordered", "call_remote", 6) func _swift(id: String, b: PackedByteArray) -> void: if not hold: swift.emit(id, b)
 func _alive(id: int) -> bool:   # several can leave in the same instant, then some are gone before we hear of it
 	var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer; if p == null or not multiplayer.get_peers().has(id): return false

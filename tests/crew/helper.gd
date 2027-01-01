@@ -39,7 +39,7 @@ func host(b) -> void:
 
 func guest(b) -> void:
 	var p: Player = b.w.player; var me: int = b.w.my_id; var f := _f(b); var at := _lawn(b, 60.0); _listen(b); p.weapon = 0; await b.wait_mark("ass"); _put(b, at - Vector2(9, 0)); await b.until(func(): return _wild(b, "ass") != [] and f.called("ass") == "Bill", 3, "an ass called Bill")
-	await _win(b, "ass", func(): b.mark("kneels")); await b.until(func(): return _count("Bill follows you. It carries 60 for you") == 1, 2, "what it is good for"); await b.until(func(): return b.w.pack_max() == 180 and b.w.pack_load() == 150, 3, "a load nobody carries alone")
+	await _win(b, "ass", func(): b.mark("kneels")); await b.until(func(): return _count("Bill follows you. It carries 60 for you.") == 1, 2, "what it is good for"); await b.until(func(): return b.w.pack_max() == 180 and b.w.pack_load() == 150, 3, "a load nobody carries alone")
 	# 2. on the cart
 	await b.wait_mark("bought", 20); await b.until(func(): return _rail._id(b) != 0 and b.w.ents.view.has(_rail._id(b)) and _rail._speed(b) == 0.0, 5, "the chariot"); await b.wait(0.7); var id: int = _rail._id(b); var cart: Vector3 = b.w.feature("chariots")._car(id, 1).origin; _put(b, Vector2(cart.x, cart.z + 2.6)); await _comes(b, me, 12.0)
 	await b.look_at(cart + Vector3.UP * 0.8); b.ok(p.target.get("text", "") == "Climb on", "a word at the cart: %s" % [p.target.get("text", "")]); await b.press(KEY_E); b.ok(p.on == id, "on the bench"); await b.wait(0.7); var from: Vector3 = _at(b, me); var most := [0.0]; b.mark("seated")

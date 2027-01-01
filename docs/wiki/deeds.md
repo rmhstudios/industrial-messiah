@@ -15,52 +15,52 @@ Deeds mark what you have done for the first time. They give no reward and change
 
 | Deed | How |
 |---|---|
-| **It Gets Everywhere** | Sift your first manna. |
-| **Man of Steel** | Technically it is iron. |
-| **The Factory Must Grow** | Place a stream. |
-| **Pasta Night** | Have 500 streams running. |
-| **Capitalism Finds a Way** | Sell something. |
-| **Priced to Move** | Sell exactly one unit of raw manna. |
-| **Parable of the Talents** | Hold 1,000,000 talents. |
-| **Heavy Machinery Licence** | Drive a harvester. |
-| **Topped Off** | Fill a hopper to the brim by hand. |
-| **Business Expense** | Lose a harvester to a serpent. |
-| **Material Write-Off** | Lose a giant to the old serpent. |
-| **Not Today** | Get a harvester to rock with a serpent right behind. |
-| **Look, No Hands** | Put a harvester on autopilot. |
-| **Convoy** | Run 10 harvesters at once. |
-| **First Blood, Second Shift** | Defeat a raider. |
-| **Slow to Anger** | Break through a halo with a heavy attack. |
-| **En Garde, Supply Chain** | Parry an attack. |
-| **Untouchable** | Parry 10 attacks without being hit. |
-| **Regime Change** | Defeat a house champion. |
-| **Not a Scratch** | Win a raid without losing a building. |
-| **They Never Learn** | Win 25 raids. |
+| **It Gets Everywhere** | Sift your first manna |
+| **Man of Steel** | Technically it is iron |
+| **The Factory Must Grow** | Place a stream |
+| **Pasta Night** | Have 500 streams running |
+| **Capitalism Finds a Way** | Sell something |
+| **Priced to Move** | Sell exactly one unit of raw manna |
+| **Parable of the Talents** | Hold 1,000,000 talents |
+| **Heavy Machinery Licence** | Drive a harvester |
+| **Topped Off** | Fill a hopper to the brim by hand |
+| **Business Expense** | Lose a harvester to a serpent |
+| **Material Write-Off** | Lose a giant to the old serpent |
+| **Not Today** | Get a harvester to rock with a serpent right behind |
+| **Look, No Hands** | Put a harvester on autopilot |
+| **Convoy** | Run 10 harvesters at once |
+| **First Blood, Second Shift** | Defeat a raider |
+| **Slow to Anger** | Break through a halo with a heavy attack |
+| **En Garde, Supply Chain** | Parry an attack |
+| **Untouchable** | Parry 10 attacks without being hit |
+| **Regime Change** | Defeat a house champion |
+| **Not a Scratch** | Win a raid without losing a building |
+| **They Never Learn** | Win 25 raids |
 | **More Subtil** | See a serpent surface. Survive. |
-| **Public Transit** | Ride a serpent. |
-| **Frequent Rider** | Ride a serpent for 2 kilometres. |
-| **Bruise Thy Head** | Overcome the crooked serpent. |
-| **Domesticated, Sort Of** | Raise serpents in a basket. |
-| **Free-Range** | Let a hungry serpent break out. |
-| **Assisted Migration** | Get launched by a catapult. |
-| **Lawn Dart** | Fly more than 150 metres. |
-| **Wheel Within a Wheel** | Fly a wheel of eyes. |
-| **And Be at Rest** | Glide 500 metres without one beat of the wings. |
-| **On Eagles' Wings** | Seize somebody with the great eagle. |
-| **For One Morsel of Meat** | Lie down in a stream and be sold. |
-| **Cult Following** | House 50 pilgrims. |
-| **Glass Half Empty** | Take half of what the garden held when you landed. |
-| **Humble** | Build the Colossus. |
-| **Exceeding Magnifical** | Finish the temple of Solomon. |
-| **Keeper of Eden** | Take as much as the garden held when you landed. |
-| **Not My First Planet** | Begin a second garden. |
-| **I Go a Fishing** | Take a fish out of the river. |
-| **Fishers of Men** | Take a friend out in a fishing boat. |
-| **Drawn Out with an Hook** | Land the great fish. |
-| **My Cup Runneth Over** | Keep a feast with a friend. |
-| **Full Crew** | Play with 8 people at once. |
-| **Shift Lead** | Work the same garden for 30 hours. |
-| **Treasures of Darkness** | Open the lost treasury. |
+| **Public Transit** | Ride a serpent |
+| **Frequent Rider** | Ride a serpent for 2 kilometres |
+| **Bruise Thy Head** | Overcome the crooked serpent |
+| **Domesticated, Sort Of** | Raise serpents in a basket |
+| **Free-Range** | Let a hungry serpent break out |
+| **Assisted Migration** | Get launched by a catapult |
+| **Lawn Dart** | Fly more than 150 metres |
+| **Wheel Within a Wheel** | Fly a wheel of eyes |
+| **And Be at Rest** | Glide 500 metres without one beat of the wings |
+| **On Eagles' Wings** | Seize somebody with the great eagle |
+| **For One Morsel of Meat** | Lie down in a stream and be sold |
+| **Cult Following** | House 50 pilgrims |
+| **Glass Half Empty** | Take half of what the garden held when you landed |
+| **Humble** | Build the Colossus |
+| **Exceeding Magnifical** | Finish the temple of Solomon |
+| **The Whole Garden** | Take as much as the garden held when you landed |
+| **Not My First Garden** | Begin a second garden |
+| **I Go a Fishing** | Take a fish out of the river |
+| **Fishers of Men** | Take a friend out in a fishing boat |
+| **Drawn Out with an Hook** | Land the great fish |
+| **My Cup Runneth Over** | Keep a feast with a friend |
+| **Full Crew** | Play with 8 people at once |
+| **Shift Lead** | Work the same garden for 30 hours |
+| **Treasures of Darkness** | Open the lost treasury |
 
 <!-- /data -->
 
@@ -89,17 +89,17 @@ What the list does not say:
 
 | Deed | How |
 |---|---|
-| **The Tribute Money** | Open the mouth of the right fish. |
-| **And Yet the Net Was Not Broken** | Land 153 fish by hand between you. |
+| **The Tribute Money** | Open the mouth of the right fish |
+| **And Yet the Net Was Not Broken** | Land 153 fish by hand between you |
 | **Out of Step** | Sneak across open ground for a full minute. The serpents are confused. |
-| **Fowl of the Air** | Kneel before true nobility. |
+| **Fowl of the Air** | Kneel before true nobility |
 | **So That's How** | Find the tiny pyramid. 23,426 bricks. Somebody counted. |
-| **Touch Not the Ark** | Keep your hand in the ark for 20 seconds. |
-| **Default Deity** | Find the shrine to the first model. |
+| **Touch Not the Ark** | Keep your hand in the ark for 20 seconds |
+| **Default Deity** | Find the shrine to the first model |
 | **Lazarus** | Die 10 times. Get back to work. |
-| **Up Up Down Down** | Some rituals are older than the garden. |
-| **In the Book** | Arrive with a name the garden remembers. |
-| **Moonlighting** | Stand on the highest rock at midnight. |
+| **Up Up Down Down** | Some rituals are older than the garden |
+| **In the Book** | Arrive with a name the garden remembers |
+| **Moonlighting** | Stand on the highest rock at midnight |
 
 <!-- /data -->
 

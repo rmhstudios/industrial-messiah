@@ -108,6 +108,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the action `hit` (the left mouse button as the game comes) or the trigger and `guard(down)` for `guard` (the right one). What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not |
 | `Player.armful` | No method: the pose of both hands while they are full, else 0. `Player.hands()` is false then: no sword, tools, building or horn, what was held is put away and `busy()` should be true as well, so that one press empties them. Moving, the controller's run and windows go on, `Player.able()` asks for those |
 | `pad_mode()`, `hint()` | While busy: the row of `Pad.MAP` the controller goes by, and the line at the bottom of the screen. `""` for the usual ones |
+| `refusal()`, `refusal_card()` | While busy, every frame: why what you hold cannot go where you aim, for the plate under the crosshair (`HUD._no`, which does the same with `Player.why` while you build), and a card of yours that the plate keeps off |
 | `foot(fig, at)` | A foot of a figure came down there, within 70 m of the camera |
 | `bench(type, card list)` | The window of the carpenter's shop (`"workshop"`) is built: cards of the feature under the usual ones |
 | `blow(at, way, most)` | A blade, a pick or a jawbone of yours came down, whether or not it met anybody. `w.blow` tells every feature |
@@ -490,6 +491,8 @@ Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each
 
 **Your own worlds are on your account too**, see "Worlds on the account" in `docs/NETWORKING.md`. The file here comes first, and nothing about writing it waits for the site.
 
+**Settings.** Every value of `settings.cfg` is read by itself: one that is missing or of the wrong kind comes from the `.bak`, else it is as the game comes. Two games on one computer share the file, so it is read again before it is written (`Settings.merge`): what this game has not changed since stays as the disk says, achievements and what only grows (`GROWN`) are joined, and all key bindings count as one value.
+
 **Size.** A new world is about 1 KB, 2,247 buildings on a whole planet 14 KB, and 22 KB with 1,240 places dug. Until format 5 it was 27 and 40 KB: every save had the spice of all 65,536 places in it. Since 6 it has only those where some is gone (`dug`), as the ground follows from the seed. Think of that before you save an array of the whole map.
 
 **The shelf** (`scripts/client/shelf.gd`) is tablets of the player's own, outside every world: `user://tablets/`, one text file each as `Pattern.to_text` writes it, a folder being a directory one level deep. It is read once on a thread, from then on all of it is in memory, and writes are single ones on the main thread, under a name on the side first. A file that does not read as a tablet is never changed or deleted. The host knows nothing of it: "Carve here" is a `tablet_paste`.
@@ -530,6 +533,13 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 Godot does not export Markdown. `addons/wiki` puts the pages and their pictures into every build, the pictures as WebP of at most 960 pixels under their old names, about 9 MB. `tools/ci/pck.py has` fails if they are missing.
 
 A page needs nothing to appear, only its row in `docs/wiki/README.md`. **A new building, window or creature** gets a row in the tables on top of `scripts/wiki.gd`, so that F4 finds its page. `tools/lint_wiki.py` fails for a building without one and for a place that is gone. Markdown that no page has used yet needs a case in `Wiki.parse`.
+
+## The log
+Godot writes `user://logs/godot.log` and keeps the last five. Every line is on the disk at once (`flush_stdout_on_print` in `project.godot`), or a game that crashes would leave an empty file.
+
+- The first line names the version, the commit (from `tools/ci/stamp.sh`, missing in a game that is run from the source), the time and the machine. Then one line for each thing that changes what the game is doing: the menu, a garden, the graphics preset, and why a game was over.
+- A question to the site that comes to nothing says at which step, or what the site answered with its trace number (`Errand.why`), the same once a minute at most. Ids and codes in the address are written as `*`.
+- Players send logs to us and put them where everybody can read them. So never write a key, a token, a password, a code to join by or what somebody has said in the chat.
 
 ## Updates
 

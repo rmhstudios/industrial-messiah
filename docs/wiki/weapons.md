@@ -98,17 +98,17 @@ Made once at a carpenter's shop out of what [fallen enemies leave](held-ground.m
 | Imbuement | What it does | Made of |
 |---|---|---|
 | **Coal from the altar** | Burns on for 4 s, past any halo | 12 live ember, 10 broken blade, 1 seal of wrath |
-| **Hoary frost** | Each blow slows by 8 %, up to 40 % | 12 shroud, 10 broken blade, 1 seal of wrath |
-| **Lightning** | Every fourth blow leaps to two more within 6 m | 12 black quill, 10 broken blade, 1 seal of wrath |
-| **Living water** | Whoever you fell gives you 8 health | 10 shroud, 10 live ember, 1 seal of wrath |
-| **Bees and honey** | The third blow upon the same one stops them striking for 2 s | 10 black quill, 10 shroud, 2 seal of wrath |
+| **Hoary frost** | Each blow slows by 8%, up to 40% | 12 shroud, 10 broken blade, 1 seal of wrath |
+| **Lightning** | Every fourth blow leaps to two more enemies within 6 m | 12 black quill, 10 broken blade, 1 seal of wrath |
+| **Living water** | Each enemy you defeat restores 8 health | 10 shroud, 10 live ember, 1 seal of wrath |
+| **Bees and honey** | The third blow on the same enemy stops them striking for 2 s | 10 black quill, 10 shroud, 2 seal of wrath |
 | **Almond blossom** | A parry heals you and friends within 5 m by 6 | 30 broken blade, 2 seal of wrath |
-| **Serpent gall** | Whoever is struck deals a quarter less for 5 s | 20 serpent gall, 10 live ember, 1 seal of wrath |
+| **Serpent gall** | Enemies you strike deal a quarter less damage for 5 s | 20 serpent gall, 10 live ember, 1 seal of wrath |
 | **The stars in their courses** | A heavy blow puts a halo out | 15 black quill, 15 live ember, 3 seal of wrath |
 | **The iron bed** | A heavy blow sends a wave ahead | cannot be made |
 | **The delicate step** | The first blow after a dash strikes twice and cannot be guarded | cannot be made |
-| **The hunter's eye** | Each blow on the same one does more. You see them through walls | cannot be made |
-| **The first furnace** | Whom you fell bursts into fire that catches the next | cannot be made |
+| **The hunter's eye** | Each blow on the same enemy does more. You see them through walls. | cannot be made |
+| **The first furnace** | Enemies you defeat burst into fire that spreads to the next | cannot be made |
 
 <!-- /data -->
 

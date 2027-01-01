@@ -62,6 +62,8 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 | `field` `vineyard` | six ridges of wheat in a frame of loose stones with a runnel of water before them; three rows of vines on wires between posts of marble, grapes under the leaves and in baskets. The part `crop` is as high as it has grown | Wheat field, Vineyard |
 | `hive` `fold` | three hives of coiled straw on a bench of marble among lavender, honey running over a lip of gold into a jar, and the part `bees`, big enough to be counted from 10 m; a yard of dry stone, its gate ajar, a roof of straw and five sheep | Beehives, Sheepfold |
 | `bakehouse` | a white room under a dome of coral, an oven like a beehive whose fire sinks without work, and a press whose beam goes round over the grapes | House of bread |
+| `jacob` `ladder_head` | a dais of three round steps and on it a ladder of pale wood, marble and gold, 60 m up into the light (Genesis 28:12), with lights going up and down it; its upper end between two posts under an arch of lilies. The model `ladder` is the Behemoth's | Jacob's ladder |
+| `pot` `rod` | a round pot of gold with a wide mouth (Hebrews 9:4); a rod of twisted brass, three horns curled about a crystal that shines after a bolt (Numbers 21:9) | Golden pot, Brazen rod |
 | `table` | linen on marble for eight, cushions, candles at the corners, a fig tree at each end (Psalm 23:5). All that is eaten is the part `dishes`, there only while a feast lasts | Feast table |
 | `grove` `thorn` | three young olives in a ring of loose stones, with a water jar and the straw hive of the bees; briars with pale spikes and thistles from bank to bank (Genesis 3:18) | Olive grove, Thorns |
 | `law` | two round-headed tables of marble with a gilt rim, as tall as a man, on a step in a small paved court. Beside them the pot of manna, the rod that budded (Hebrews 9:4) and an old olive. The game writes on their fronts, so these stay bare between 0.45 and 1.95 m | Tables of stone |
@@ -190,6 +192,10 @@ The heights are rules: saves, physics and the network depend on them. Everything
 - **The factory costs paradise.** Grass and flowers go where you build and dig.
 
 `tools/shot.sh OUT 1280x720 farm` shows fields, vines, hives and a feast from near and far, `EXTRA="--only table,bees"` some of it. `tools/shot.sh OUT 960x540 along village village_in village_night village_up` shows friends on everything they ride and a village on the tortoise. `tools/shot.sh OUT 1600x900 grove river` shows wind and water, `bow` with `EXTRA="--what behemoth"` a giant in the wood.
+
+## Seasons
+
+Winter is a feast for the eye, never grey: snow is blue in the shade with a rose in it, broken into painted patches, and pale straw pokes through. In autumn every tree has its own gold, amber or wine red and some stay green. Cypresses are evergreen and the golden crown knows no time. Manna stays readable in every season.
 
 ## Moving water
 

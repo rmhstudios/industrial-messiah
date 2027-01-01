@@ -35,7 +35,10 @@ func place(e: Dictionary) -> int:
 	return -1
 func use(t: Dictionary) -> bool:
 	match t.get("use", ""):
-		"deck_bed": Net.send("deck_bed", [t.b.id]); return true
+		"deck_bed":
+			var c: Feature = w.feature("callings"); if c: c.bed = -t.b.id
+			Net.send("deck_bed", [t.b.id]); return true
+		"calling": w.hud.open("callings"); return true
 		"deck_load": w.guess.act("deck_load", [t.b.id]); Sfx.play("drop", w.player.pos); return true
 		"deck_market": w.hud.open("market"); return true
 		"deck_stores": w.hud.open("stores"); return true
@@ -372,6 +375,7 @@ func pointed(far := V.reach) -> Factory.B:
 const DO := {bed = ["deck_bed", "Make this bed yours"], mast = ["deck_market", "Open the market"]}
 func _offer() -> Dictionary:
 	var b := pointed(V.touch); if b == null: return {}
+	var c: Feature = w.feature("callings"); if c and b.kind == "bed" and c.bed == -b.id and not w.feature("years").sleep: return {use = "calling", b = b, text = c.bed_text()}
 	if DO.has(b.kind): return {use = DO[b.kind][0], b = b, text = "Sleep here" if b.kind == "bed" and w.feature("years").sleep else DO[b.kind][1]}
 	if b.kind == "crate" and w.pack_load() > 0 and Deck.filled(b.data.chest) < b.def.cap: return {use = "deck_load", b = b, text = "Unload pack"}
 	if b.kind == "rack" and w.fac.extra.store > 0.0: return {use = "deck_stores", b = b, text = "Open the stores"}

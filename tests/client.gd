@@ -1,9 +1,9 @@
 extends SceneTree
 ## godot --headless --path . -s tests/client.gd [-- test_name ...]   Unit tests that need the settings and the network, which come up only after unit.gd has run: every test_* in the files below.
-const FILES := ["cockpit_test", "captains_view_test", "captain_agag_view_test", "captain_nimrod_view_test", "captain_tubal_view_test", "angels_view_test", "keep_walls_test", "armoury_test", "imbue_test", "client_test", "fights_client", "raids_client", "servants_client", "diggings_client", "forts_client", "gait_test", "depths_test", "scene_test", "serpent_view_test", "plans_client", "alerts_client", "damage_client"]
+const FILES := ["cockpit_test", "captains_view_test", "captain_agag_view_test", "captain_nimrod_view_test", "captain_tubal_view_test", "angels_view_test", "keep_walls_test", "armoury_test", "imbue_test", "client_test", "fights_client", "raids_client", "servants_client", "diggings_client", "forts_client", "gait_test", "depths_test", "scene_test", "serpent_view_test", "plans_client", "alerts_client", "damage_client", "callings_client"]
 const LONG := ["test_carry_ride", "test_chariots_seen", "test_streams_one", "test_streams_three", "test_streams_two", "test_streams_four", "test_streams_six", "test_burrow", "test_windows_late"]   ## these first
 func _initialize() -> void:
-	await process_frame; var conf := root.get_node("Settings"); conf.temp = true; var v: Dictionary = conf.v.duplicate(); var who: Dictionary = conf.profile.duplicate(true); var only := Array(OS.get_cmdline_user_args()); var pool := ""; if only.size() == 2 and only[0] == "pool": pool = only[1]; only = []
+	await process_frame; load("res://tests/tidy.gd").start(); var conf := root.get_node("Settings"); conf.temp = true; var v: Dictionary = conf.v.duplicate(); var who: Dictionary = conf.profile.duplicate(true); var only := Array(OS.get_cmdline_user_args()); var pool := ""; if only.size() == 2 and only[0] == "pool": pool = only[1]; only = []
 	load("res://scripts/client/terrain_view.gd").kept = {}   # nearly all of them stand on the same planet
 	var n := 0; var fails := 0; var all := []
 	for f: String in FILES: for m in load("res://tests/%s.gd" % f).get_script_method_list(): if m.name.begins_with("test_") and (only.is_empty() or m.name in only): all.append([f, m.name])
@@ -12,5 +12,5 @@ func _initialize() -> void:
 		if pool and DirAccess.make_dir_absolute("%s/%s" % [pool, m[1]]) != OK: continue   # another process has it, see tests/run.sh
 		var t: Node = load("res://tests/%s.gd" % m[0]).new(); root.add_child(t); var t0 := Time.get_ticks_msec(); await t.call(m[1]); print("DONE %s %d ms" % [m[1], Time.get_ticks_msec() - t0])
 		n += t.n; fails += t.fails; if t.n == 0: fails += 1; print("  FAIL %s checked nothing" % m[1])
-		t.free(); root.get_node("Net").stop(false); conf.v = v.duplicate(); conf.profile = who.duplicate(true); conf.temp = true; await process_frame   # each starts as in a new game
+		t.free(); root.get_node("Net").stop(false); conf.v = v.duplicate(); conf.profile = who.duplicate(true); conf.temp = true; await process_frame; load("res://tests/tidy.gd").up()   # each starts as in a new game
 	print("%d checks, %d failed" % [n, fails]); quit(1 if fails else 0)

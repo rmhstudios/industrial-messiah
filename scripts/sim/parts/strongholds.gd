@@ -34,7 +34,7 @@ static var _known := {}
 ## [{id, kind, field, house, at, vein}]. at: where the banner stands. Squatters wear the colours of a house and answer to none.
 static func places(ter: Terrain) -> Array:
 	if _known.has(ter.seed): return _known[ter.seed]
-	var l := []; var tops := ter.ores.filter(func(o): return not Data.below(o.pos.x)); var veins := tops.slice(0, tops.size() - 2 * (ter.outposts.size() - 1)); var free := {}
+	var l := []; var tops := ter.ores.filter(func(o): return not Data.apart(o.pos.x)); var veins := tops.slice(0, tops.size() - 2 * (ter.outposts.size() - 1)); var free := {}
 	for k in H.free: var of := veins.filter(func(o): return o.item == k); of.sort_custom(func(a, b): return a.pos.length() < b.pos.length()); for o in of.slice(0, H.free[k]): free[o.pos] = true
 	veins = veins.filter(func(o): return not free.has(o.pos)); veins.sort_custom(func(a, b): return a.pos.length() < b.pos.length())
 	for i in veins.size(): l.append({id = i, kind = SQUATTERS, field = 0, house = i % 4, at = _beside(ter, veins[i].pos, free.keys()), vein = veins[i].pos})

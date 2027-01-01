@@ -16,9 +16,9 @@ const WHILE: f32 = 100.0; // ticks over which the flow of a stream is told
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
-enum Kind { Belt, Splitter, Sorter, Tunnel, Hoist, Hub, Crate, Port, Pad, Derrick, Miner, Crafter, Grower, Seller, Wind, Solar, Burner, Supplied, Rail, Stop, Temple, Other }
+enum Kind { Belt, Splitter, Sorter, Tunnel, Hoist, Hub, Crate, Port, Pad, Derrick, Miner, Crafter, Grower, Seller, Wind, Solar, Burner, Supplied, Rail, Stop, Temple, Rod, Other }
 impl Kind {
-    fn parse(s: &str) -> Kind { use Kind::*; match s { "belt" => Belt, "splitter" => Splitter, "sorter" => Sorter, "tunnel" => Tunnel, "hoist" => Hoist, "hub" => Hub, "crate" => Crate, "port" => Port, "pad" => Pad, "derrick" => Derrick, "miner" => Miner, "crafter" => Crafter, "grower" => Grower, "seller" => Seller, "wind" => Wind, "solar" => Solar, "burner" => Burner, "turret" | "harpoon" | "barracks" | "potter" => Supplied, "track" => Rail, "stop" => Stop, "temple" => Temple, _ => Other } }
+    fn parse(s: &str) -> Kind { use Kind::*; match s { "belt" => Belt, "splitter" => Splitter, "sorter" => Sorter, "tunnel" => Tunnel, "hoist" => Hoist, "hub" => Hub, "crate" => Crate, "port" => Port, "pad" => Pad, "derrick" => Derrick, "miner" => Miner, "crafter" => Crafter, "grower" => Grower, "seller" => Seller, "wind" => Wind, "solar" => Solar, "burner" => Burner, "turret" | "harpoon" | "barracks" | "potter" => Supplied, "track" => Rail, "stop" => Stop, "temple" => Temple, "rod" => Rod, _ => Other } }
     fn belt(self) -> bool { (self as u8) < 5 }
     /// Two of them with nothing between that anybody sees: a burrow goes along the ground, a hoist up out of the caverns.
     fn pair(self) -> bool { matches!(self, Kind::Tunnel | Kind::Hoist) }
@@ -28,6 +28,12 @@ impl Kind {
 
 /// A tile of the caverns, see caverns.rs.
 fn deep(x: i32) -> bool { crate::caverns::below(x as f32 * 2.0) }
+/// A tile of the clouds, see clouds.rs.
+fn aloft(x: i32) -> bool { crate::clouds::above(x as f32 * 2.0) }
+/// Out of the garden.
+fn apart(x: i32) -> bool { deep(x) || aloft(x) }
+/// The tile in the garden onto which what goes from tile `at` to tile `next` falls: it is up there and `next` is no cloud. `sky` is empty until the factory knows the clouds, then nothing falls.
+fn drop_of(sky: &[bool], at: (i32, i32), next: (i32, i32)) -> Option<(i32, i32)> { (aloft(at.0) && !sky.is_empty() && !crate::clouds::tile(next).is_some_and(|k| sky[k])).then_some((next.0 - crate::clouds::ASIDE, next.1)) }
 
 struct Recipe { time: f32, input: Vec<(u8, i32)>, output: Vec<(u8, i32)> }
 
@@ -45,6 +51,8 @@ struct Mach {
     raised: bool,
 }
 impl Mach { fn go(&self) -> f32 { self.pace * self.hinder } fn stands(&self) -> bool { self.hinder == 0.0 }
+    /// A rod gives its power while the charge of a bolt lasts. Says how much.
+    fn discharge(&mut self, dt: f32) -> f32 { self.active = self.timer > 0.0; self.kw = 0.0; if self.active { self.timer -= dt; self.kw = self.power * self.hinder; } self.kw }
     /// The mean moves towards this instant: exact from the first tick on, later over the last 200.
     fn count(&mut self) { self.ticks += 1.0; self.mean += (self.now - self.mean) * (1.0 / self.ticks).max(1.0 / 200.0); }
     /// One more for the temple, if it still wants any. So nothing that comes by stream is ever too much.
@@ -104,7 +112,7 @@ pub struct NativeFactory {
     b: Vec<Bld>, id_of: Vec<i64>, entry: Vec<bool>, rrs: Vec<u8>, slot_of: FxHashMap<i64, u32>, mach_of: Vec<u32>, free: Vec<u32>, live: Vec<bool>, slow: Vec<f32>, first: Vec<u8>, pick: Vec<Pick>, meter: Vec<Meter>, now: u32,
     m: Vec<Mach>, tiles: FxHashMap<(i32, i32), u32>, order: Vec<u32>, topo: bool, recipes: Vec<Recipe>, items: usize,
     walls: FxHashMap<(i32, i32, bool), Wall>, wall_of: FxHashMap<i64, (i32, i32, bool)>, rooms: Rooms, groves: Vec<(f32, f32)>, blocks: Blocks,
-    dearer: f32, skill: f32, storage: Vec<i32>, no: Vec<bool>, cap: i32, made: Vec<i64>, sold: Vec<i32>, share: [f32; 3], spice: Option<Gd<NativeSpice>>, used: Vec<i64>, pumped: i64,
+    sky: Vec<bool>, under: Vec<bool>, skimmed: i64, dearer: f32, skill: f32, storage: Vec<i32>, no: Vec<bool>, cap: i32, made: Vec<i64>, sold: Vec<i32>, share: [f32; 3], spice: Option<Gd<NativeSpice>>, used: Vec<i64>, pumped: i64,
     #[var] version: i64, #[var] gen_kw: f32, #[var] draw_kw: f32, #[var] sat: f32, #[var] raw_item: i64, #[var] wet_item: i64, #[var] auto_sold: i64,
     base: Base<RefCounted>,
 }
@@ -144,8 +152,15 @@ impl NativeFactory {
         [edge(t, (u.0, t.1)), edge((u.0, t.1), u)].into_iter().flatten().find(|w| y <= w.level + ROOM_H && y >= w.level - 2.0).map(|w| w.id)
     }
     /// Everything that changes the land around it: [x, z, reach, strength]. Below zero it heals.
-    pub fn air(&self) -> impl Iterator<Item = (f32, f32, f32, f32)> + '_ { self.m.iter().filter(|m| m.air != 0.0).map(|m| { let (x, z) = self.mid(m); (x, z, 10.0 + m.size as f32 * 5.0, m.air) }) }
+    pub fn air(&self) -> impl Iterator<Item = (f32, f32, f32, f32)> + '_ { self.m.iter().filter(|m| m.air != 0.0 && !aloft(self.b[m.slot as usize].x)).map(|m| { let (x, z) = self.mid(m); (x, z, 10.0 + m.size as f32 * 5.0, m.air) }) }
     fn mid(&self, m: &Mach) -> (f32, f32) { let b = &self.b[m.slot as usize]; ((b.x * 2 + m.size) as f32, (b.y * 2 + m.size) as f32) }
+    /// Where the stream in slot i pours to, if it ends over an edge of the clouds: the tile straight below.
+    fn over(&self, i: usize) -> Option<(i32, i32)> {
+        let b = &self.b[i]; if !matches!(b.kind, Kind::Belt | Kind::Sorter) && !(b.kind.pair() && !self.entry[i]) { return None; }
+        let d = DIRS[b.rot as usize]; let next = (b.x + d.0, b.y + d.1); if self.at(next.0, next.1) != NONE { return None; } drop_of(&self.sky, (b.x, b.y), next)
+    }
+    /// Whether what goes from `from` to `to` falls out of the clouds.
+    fn falls(&self, from: u32, to: u32) -> bool { from != NONE && to != NONE && aloft(self.b[from as usize].x) && !aloft(self.b[to as usize].x) }
     fn rebuild(&mut self) {
         self.topo = false; self.version += 1; self.order.clear(); self.groves = self.m.iter().filter(|m| m.air < 0.0).map(|m| self.mid(m)).collect(); let mut k = std::mem::take(&mut self.blocks); k.fill(self.sides()); self.blocks = k;
         let mut ids: Vec<u32> = (0..self.b.len() as u32).filter(|&s| self.live[s as usize]).collect(); ids.sort_by_key(|&s| self.id_of[s as usize]);
@@ -156,9 +171,12 @@ impl NativeFactory {
                 for k in 1..7 { let o = self.at(b.x + d.0 * k, b.y + d.1 * k);
                     if o != NONE && self.b[o as usize].kind == Kind::Tunnel && self.b[o as usize].rot == b.rot && self.b[o as usize].link == NONE { self.b[s as usize].link = o; self.entry[s as usize] = true; self.b[o as usize].link = s; break; } }
             }
-            if b.kind == Kind::Hoist { let o = self.at(b.x - crate::caverns::ASIDE, b.y); if o != NONE && self.b[o as usize].kind == Kind::Hoist { self.b[s as usize].link = o; self.entry[s as usize] = true; self.b[o as usize].link = s; } }
+            if b.kind == Kind::Hoist && deep(b.x) { let o = self.at(b.x - crate::caverns::ASIDE, b.y); if o != NONE && self.b[o as usize].kind == Kind::Hoist { self.b[s as usize].link = o; self.entry[s as usize] = true; self.b[o as usize].link = s; } }
             if b.kind.belt() { self.b[s as usize].next = self.at(b.x + d.0, b.y + d.1); }
         }
+        // Over an edge: what stands straight below is the next one. Not before all burrows are paired, for only their far ends pour.
+        self.under.clear(); self.under.resize(self.b.len(), false);
+        for &s in &ids { if let Some(t) = self.over(s as usize) { let o = self.at(t.0, t.1); self.b[s as usize].next = o; if o != NONE { self.under[o as usize] = true; } } }
         for mi in 0..self.m.len() {
             let (s, n) = (self.m[mi].slot as usize, self.m[mi].size); let (x, y) = (self.b[s].x, self.b[s].y); let mut outs = vec![]; let only = (self.b[s].kind == Kind::Stop).then(|| (self.b[s].rot + 1) % 4);
             for k in 0..n { for (dx, dy, r) in [(n, k, 0u8), (k, n, 1), (-1, k, 2), (k, -1, 3)] {
@@ -186,6 +204,8 @@ impl NativeFactory {
                 Kind::Tunnel | Kind::Hoist => if b.link != NONE && !self.entry[i] && from != b.link { return false; },
                 _ => {}
             }
+            // What falls in counts as come from behind: else a splitter would know of no side that it came from.
+            let from = if self.falls(from, s) { self.beside(i, self.b[i].rot + 2) } else { from };
             let b = &mut self.b[i]; b.item = item; b.prog = 0.0; b.from = from; self.meter[i].came = self.now; return true;
         }
         if k == Kind::Rail || k == Kind::Stop && (from == NONE || !self.left_of(i, from as usize) || ![0, item].contains(&self.b[i].filter)) { return false; }
@@ -227,6 +247,7 @@ impl NativeFactory {
     /// How many bring goods onto this conveyor, and the one conveyor that does, if it is only one.
     fn feeders(&self, s: u32) -> (usize, u32) {
         let i = s as usize; let (mut n, mut one) = (0, NONE); if self.b[i].kind.pair() && !self.entry[i] && self.b[i].link != NONE { return (1, self.b[i].link); }
+        if self.under.get(i) == Some(&true) { n += 1; }
         for d in 0..4 {
             let f = self.beside(i, d); if f == NONE || self.b[i].next == f { continue; } let q = &self.b[f as usize];
             let gives = match q.kind { Kind::Belt | Kind::Tunnel | Kind::Hoist => q.next == s && !self.entry[f as usize], Kind::Splitter => true, Kind::Sorter => q.rot != d, _ => { let m = self.mach_of[f as usize]; m != NONE && self.m[m as usize].outs.contains(&s) } };
@@ -238,7 +259,7 @@ impl NativeFactory {
     fn stretch(&self, s: u32) -> Vec<u32> {
         let plain = |s: u32| matches!(self.b[s as usize].kind, Kind::Belt | Kind::Tunnel | Kind::Hoist); let mut v = vec![s]; if !plain(s) { return v; }
         let mut c = s; while v.len() < 24 { c = self.feeders(c).1; if c == NONE || !plain(c) || v.contains(&c) { break; } v.push(c); }
-        let mut c = s; while v.len() < 48 { let i = c as usize; c = if self.entry[i] { self.b[i].link } else { self.b[i].next }; if c == NONE || !plain(c) || v.contains(&c) || self.feeders(c).0 != 1 { break; } v.push(c); } v
+        let mut c = s; while v.len() < 48 { let i = c as usize; c = if self.entry[i] { self.b[i].link } else { self.b[i].next }; if c == NONE || self.falls(i as u32, c) || !plain(c) || v.contains(&c) || self.feeders(c).0 != 1 { break; } v.push(c); } v
     }
     /// Whether a conveyor lies on the left of a stop that looks at its track.
     fn left_of(&self, stop: usize, belt: usize) -> bool {
@@ -283,6 +304,7 @@ impl NativeFactory {
             if m.stands() { m.active = false; m.kw = 0.0; continue; }
             match self.b[m.slot as usize].kind {
                 Kind::Wind => { m.kw = m.power * (1.0 + storm * 0.8) * m.go(); g += m.kw; } Kind::Solar => { m.kw = m.power * sun * m.hinder; g += m.kw; }
+                Kind::Rod => g += m.discharge(dt),
                 Kind::Burner => { if m.timer <= 0.0 && m.inv[m.burn as usize] > 0 { m.inv[m.burn as usize] -= 1; self.used[m.burn as usize] += 1; m.timer = 60.0 / m.rate; } m.active = m.timer > 0.0; m.kw = 0.0; if m.active { m.timer -= dt * m.load.clamp(0.15, 1.0); m.kw = m.power * m.hinder; g += m.kw; } }
                 k => { m.kw = m.power.max(0.0); if m.power > 0.0 { g += m.power } else if m.power < 0.0 { let ask = m.power * if m.active || matches!(k, Kind::Other | Kind::Supplied) { 1.0 } else { 0.2 }; need[m.group as usize] -= ask; m.kw = ask * (1.0 + self.dearer); } }
             }
@@ -369,8 +391,20 @@ impl NativeFactory {
     #[func] fn hinder(&mut self, id: i64, factor: f32) { let f = factor.clamp(0.0, 1.0); if let Some(m) = self.mach(id) { self.m[m].hinder = f; } else if let Some(&s) = self.slot_of.get(&id) { self.slow[s as usize] = f; } }
     /// No crafter begins anything that takes this item. What it holds of it stays, and what is under way gets done.
     #[func] fn forbid(&mut self, item: i64, on: bool) { if let Some(v) = self.no.get_mut(item.max(0) as usize) { *v = on; } }
-    /// Streams with something on them, but for those in the caverns.
-    #[func] fn laden(&self) -> PackedInt32Array { PackedInt32Array::from((0..self.b.len()).filter(|&i| self.live[i] && self.b[i].kind == Kind::Belt && self.b[i].item != 0 && !deep(self.b[i].x)).map(|i| self.id_of[i] as i32).collect::<Vec<_>>()) }
+    /// Takes the cloud tiles from the land, so that streams up there know where the edges are. Nothing pours before.
+    #[func] fn clouds(&mut self, land: Gd<NativeTerrain>) { self.sky = land.bind().clouds.tiles(); self.topo = true; }
+    /// 0: that stream does not end over an edge. -1: it does, and nothing below takes anything. Else the id of what lies below.
+    #[func] fn pours(&self, id: i64) -> i64 {
+        let Some(&s) = self.slot_of.get(&id) else { return 0 }; let Some(t) = self.over(s as usize) else { return 0 }; let o = self.at(t.0, t.1); if o == NONE { return -1; }
+        let i = o as usize; let takes = match self.b[i].kind { Kind::Tunnel | Kind::Hoist => self.b[i].link == NONE || self.entry[i], k => k.belt() || matches!(k, Kind::Hub | Kind::Crate | Kind::Seller | Kind::Crafter | Kind::Grower | Kind::Temple | Kind::Burner | Kind::Supplied) };
+        if takes { self.id_of[i] } else { -1 }
+    }
+    /// A bolt fills a rod for so long.
+    #[func] fn strike(&mut self, id: i64, seconds: f32) { if let Some(m) = self.mach(id) { if self.b[self.m[m].slot as usize].kind == Kind::Rod { self.m[m].timer = self.m[m].timer.max(seconds); } } }
+    /// Raw manna that was gathered by hand of no harvester since somebody last asked: what golden pots make.
+    #[func] fn take_skimmed(&mut self) -> i64 { std::mem::take(&mut self.skimmed) }
+    /// Streams with something on them, but for those in the caverns and the clouds.
+    #[func] fn laden(&self) -> PackedInt32Array { PackedInt32Array::from((0..self.b.len()).filter(|&i| self.live[i] && self.b[i].kind == Kind::Belt && self.b[i].item != 0 && !apart(self.b[i].x)).map(|i| self.id_of[i] as i32).collect::<Vec<_>>()) }
     /// The stream nearest to a place that is none of `but`, 0: there is none.
     #[func] fn stream_by(&self, x: f32, z: f32, but: PackedInt32Array) -> i64 {
         let far = |i: usize| ((self.b[i].x * 2 + 1) as f32 - x).powi(2) + ((self.b[i].y * 2 + 1) as f32 - z).powi(2); let but = but.as_slice();
@@ -392,7 +426,7 @@ impl NativeFactory {
     fn dry_streams(&mut self, land: Gd<NativeLand>, below: f32, part: i64, of: i64) -> PackedInt32Array {
         if self.topo { self.rebuild(); } let l = land.bind(); let r = l.reach().powi(2); let (n, of) = (self.b.len(), of.max(1) as usize); let part = (part.max(0) as usize).min(of - 1); let mut v = vec![];
         for i in n * part / of..n * (part + 1) / of {
-            let b = &self.b[i]; if !self.live[i] || b.kind != Kind::Belt || deep(b.x) { continue; } let (x, z) = ((b.x * 2 + 1) as f32, (b.y * 2 + 1) as f32);
+            let b = &self.b[i]; if !self.live[i] || b.kind != Kind::Belt || apart(b.x) { continue; } let (x, z) = ((b.x * 2 + 1) as f32, (b.y * 2 + 1) as f32);
             if l.life_at(x, z) < below && !self.groves.iter().any(|g| (g.0 - x).powi(2) + (g.1 - z).powi(2) <= r) && !self.rooms.indoors(b.x, b.y) { v.push(self.id_of[i] as i32); }
         }
         PackedInt32Array::from(v)
@@ -529,7 +563,7 @@ impl NativeFactory {
                     let p = self.m[mi].product; let m = &mut self.m[mi]; m.active = !m.outs.is_empty() && m.out[p as usize] < 5;
                     if m.active { m.acc += m.rate / 60.0 * dt * k * m.go(); }
                     let all = m.rate * fast; m.best = all * m.pace.max(1.0); m.now = if m.active { all * sat * m.go() } else { 0.0 };
-                    while m.acc >= 1.0 { m.acc -= 1.0; m.out[p as usize] += 1; self.made[p as usize] += 1; }
+                    while m.acc >= 1.0 { m.acc -= 1.0; m.out[p as usize] += 1; self.made[p as usize] += 1; if p as usize == raw { self.skimmed += 1; } }
                     self.flush(mi, p);
                 }
                 Kind::Derrick => {
@@ -601,7 +635,19 @@ mod tests {
         let mut d = full(); assert!(d.begin(&dry, &no, 0.1) && d.busy); assert_eq!(d.inv, [0, 10, 8, 0]);
         no[WATER as usize] = false; assert!(m.begin(&wet, &no, 0.1)); assert_eq!(m.inv, [0, 9, 8, 0]);
         let mut f = full(); f.out[OUT] = 4; assert!(!f.begin(&dry, &no, 0.1)); assert_eq!(f.idle, 0.0, "no room is not hunger");
-    }    #[test] fn temple_takes_what_it_wants() {
+    }    #[test] fn streams_fall_only_over_edges_of_the_clouds() {
+        let c = crate::clouds::Clouds::new(7); let sky = c.tiles(); let a = crate::clouds::ASIDE; assert!(c.cloud((a, 0)));
+        assert_eq!(drop_of(&sky, (a, 0), (a + 1, 0)), None, "on cloud it waits"); let e = (a..a + 64).find(|&x| !c.cloud((x, 0))).unwrap();
+        assert_eq!(drop_of(&sky, (e - 1, 0), (e, 0)), Some((e - a, 0))); assert_eq!(drop_of(&sky, (a - 64, 3), (a - 65, 3)), Some((-65, 3)), "past the square too");
+        assert_eq!(drop_of(&[], (e - 1, 0), (e, 0)), None); assert_eq!(drop_of(&sky, (5, 0), (6, 0)), None); assert_eq!(drop_of(&sky, (-a, 0), (1 - a, 0)), None);
+        assert!(apart(a) && apart(-a) && !apart(512) && !apart(-512));
+    }
+    #[test] fn a_rod_gives_while_its_charge_lasts() {
+        let mut m = Mach { power: 40.0, hinder: 0.5, ..Default::default() }; assert_eq!(m.discharge(1.0), 0.0); assert!(!m.active);
+        m.timer = 1.5; assert_eq!((m.discharge(1.0), m.discharge(1.0), m.discharge(1.0)), (20.0, 20.0, 0.0)); assert!(!m.active && m.kw == 0.0);
+        assert!(Kind::parse("rod") == Kind::Rod && !Kind::Rod.bare());
+    }
+    #[test] fn temple_takes_what_it_wants() {
         let mut m = Mach { inv: vec![0; 4], ..Default::default() }; assert!(!m.brought(1), "nothing was asked for"); m.want = vec![0, 2, 0, -3];
         assert!(m.brought(1) && m.brought(1) && !m.brought(1) && !m.brought(2) && !m.brought(3) && !m.brought(99)); assert_eq!((m.inv, m.total, m.want), (vec![0, 2, 0, 0], 2, vec![0, 0, 0, -3]));
     }

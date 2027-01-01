@@ -884,6 +884,16 @@ static func below(x: float) -> bool: return x > 2048.0
 ## Straight up from there, or straight down.
 static func across(p: Vector2) -> Vector2: return p - Vector2(CAVERN.aside * TILE, 0) * (1.0 if below(p.x) else -1.0)
 static func other_end(t: Vector2i) -> Vector2i: return t - Vector2i(CAVERN.aside, 0) * (1 if below(t.x * TILE) else -1)
+## The clouds Jacob's ladder leads to, see native/src/clouds.rs. aside: tiles they lie beside the planet, half: metres from their middle to the edge, floor: how high they are.
+## fall: the pull of the ground up there. gone: metres under the edge at which whoever fell comes out of the sky over the garden, `high` metres over it. drifts: places where manna gathers, r: metres of one.
+const CLOUD := {aside = -1536, half = 128.0, floor = 160.0, fall = 8.0, gone = 26.0, high = 110.0, drifts = 8, r = 4.0}
+static func above(x: float) -> bool: return x < -2048.0
+## The place in the clouds over one of the garden, or the one in the garden below it.
+static func skyward(p: Vector2) -> Vector2: return p - Vector2(CLOUD.aside * TILE, 0) * (1.0 if above(p.x) else -1.0)
+static func loft(t: Vector2i) -> Vector2i: return t - Vector2i(CLOUD.aside, 0) * (1 if above(t.x * TILE) else -1)
+## In the caverns or in the clouds, so not in the garden. `under_sun`: the place in the garden that belongs to it.
+static func apart(x: float) -> bool: return below(x) or above(x)
+static func under_sun(p: Vector2) -> Vector2: return across(p) if below(p.x) else skyward(p) if above(p.x) else p
 ## The scarlet cord. hook: metres from the foot of a post to where its cords hang. reach, least: of one cord, most: cords to a post. sag: how far the middle hangs down, share of its
 ## length. clear: metres it keeps from the ground. near: from the hand to a post, slack: what a slow line allows the host. hang: from the feet of whoever rides to the cord. grab: from their chest to where they take hold.
 ## speed, slow: m/s along it and at least uphill, for whoever came slower. pull, wear: how quickly they are that fast, and lose what they have more. turn, brake: degrees to the next cord at a post at most, m/s² of

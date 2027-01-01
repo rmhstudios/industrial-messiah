@@ -12,7 +12,7 @@ func on(m: String, d: Variant) -> bool:
 	if m != "undo": return false
 	_seen = d[0]; deeds = d[1].duplicate()
 	if d[2] != null:
-		for q in _out: if q == d[0]: _restore(q, d[2])
+		for q in _out: if q == d[0]: _restore(q, d[2]); w.feature("moving").refused(q)
 	_out = _out.filter(func(q): return q > d[0]); for i in _out.size(): deeds.pop_back()
 	return true
 func command(a: String) -> bool:
@@ -28,6 +28,7 @@ func _fresh() -> bool: return asked <= maxi(_seen, w.my_stat()[7]) and w.feature
 func guess(q: int) -> void:
 	_out.append(q); if not _fresh() or deeds.is_empty(): return
 	var d: Array = deeds.pop_back(); var at := w.player.p2()
+	if d[0] == "moved": if d[1]: w.feature("moving").put(q, d[1]); return
 	if d[0] == "tablet": w.feature("tablets")._back = 0.0; return
 	if d[1].any(func(id): var o: Factory.B = w.fac.all.get(id); return o != null and o.center().distance_to(at) > d[2] + Undo.SLACK): return
 	var rows := []; var ids: Array = d[1].duplicate(); ids.reverse()

@@ -16,9 +16,9 @@ static func inside(fac: Factory, rect: Rect2i, below := 1 << 62) -> Array:
 static func order(l: Array) -> Array:
 	var by := [[], [], [], []]; for b: Factory.B in l: by[{-1: 0, 1: 1, 2: 2, 0: 3}[Pattern.layer(b.type)]].append(b)
 	return by[0] + by[1] + by[2] + by[3]
-## What of it comes down, in that order: not what is farther than `far` from `from`, not what nobody takes down, nor a floor that still carries something, but also roofs beside it which only rested on its walls.
-static func clear(fac: Factory, rect: Rect2i, from: Vector2, far: float, below := 1 << 62) -> Array:
-	var l := inside(fac, rect, below).filter(func(b: Factory.B): return b.type not in ["hub", "hatch"] and b.center().distance_to(from) <= far and not b.data.get("stays", false) and not (b.type == "track" and fac.rails.over(b.pos.x, b.pos.y)))
+## What of it comes down, in that order: not what is farther than `far` from `from`, not what nobody takes down, nor a floor that still carries something, but also roofs beside it which only rested on its walls. may: what else has to be true of each.
+static func clear(fac: Factory, rect: Rect2i, from: Vector2, far: float, below := 1 << 62, may := Callable()) -> Array:
+	var l := inside(fac, rect, below).filter(func(b: Factory.B): return (not may.is_valid() or may.call(b)) and b.type not in ["hub", "hatch"] and b.center().distance_to(from) <= far and not b.data.get("stays", false) and not (b.type == "track" and fac.rails.over(b.pos.x, b.pos.y)))
 	if fac.shell.is_empty(): return l
 	var go := {}; for b in l: go[b] = true
 	for r in _falling(fac, l): if r.id < below and not go.has(r): go[r] = true; l.append(r)

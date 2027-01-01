@@ -84,6 +84,7 @@ const TOP := {
 	hive = 1.7,
 	hoist = 1.4,
 	hub = 7.0,
+	jacob = 0.66,
 	lampstand = 2.0,
 	law = 2.3,
 	mast = 7.0,
@@ -92,11 +93,13 @@ const TOP := {
 	pad = 0.25,
 	pillar = 2.7,
 	port = 1.5,
+	pot = 2.25,
 	potter = 4.2,
 	rack = 2.3,
 	reactor = 6.0,
 	refinery = 3.1,
 	repair = 3.0,
+	rod = 6.4,
 	sandpump = 2.0,
 	seller = 0.4,
 	shack = 2.7,
@@ -175,6 +178,28 @@ const LAND := {alive = 0.65, neither = 0.45, dry = 0.25, more = 0.06, fast = 0.1
 ## the host believes it. bees: metres from hive to blossom, full: how many blossoms a hive needs to work its fastest, alone: how fast a field or a vineyard grows without a hive, flowers: what blossoms.
 ## near: metres within which players are told what is ripe, every: ticks between two such words.
 const FARM := {tend = 16, reach = 4.0, slack = 12.0, bees = 20.0, full = 4, alone = 0.75, flowers = ["field", "vineyard", "grove", "solar"], near = 90.0, every = 5}
+## Callings, see the part `callings`. Each: name, icon, by: what it grows with, gifts: what is opened at each of the three steps, hears: what happens (`Sim.happen`) that teaches it.
+const CALLINGS := {
+	smith = {name = "Smith", icon = "repair", by = "Building, raising and mending", gifts = ["mend", "thrift", "forge"]},
+	shepherd = {name = "Shepherd", icon = "gear_hooks", by = "Calming and riding serpents, naming beasts, feeding pilgrims", gifts = ["calm", "lull", "scales"], hears = ["worm_ridden", "serpent_tamed", "named", "fed"]},
+	watchman = {name = "Watchman", icon = "turret", by = "Felling raiders, parrying, winning raids", gifts = ["might", "eyes", "ward"], hears = ["felled", "parry", "captain", "stronghold"]},
+	scribe = {name = "Scribe", icon = "study", by = "Laying tablets, research, carving commandments", gifts = ["lay", "back", "learn"], hears = ["research", "commanded"]},
+	husbandman = {name = "Husbandman", icon = "field", by = "Tending what grows, and feasts", gifts = ["tend", "glean", "feast"], hears = ["feast"]},
+	pilot = {name = "Pilot", icon = "harvester", by = "Driving, digging and flying", gifts = ["drive", "dig", "hull"]},
+}
+## What a gift is: [its number, what everybody else has, its words].
+const GIFTS := {
+	mend = [28.0, MEND_REACH, "Mend everything within %d m"], thrift = [0.5, 1.0, "Mending costs half"], forge = [20.0, 0.0, "What is worn within %d m of you mends by itself"],
+	calm = [60.0, 0.0, "Calm a serpent within %d m"], lull = [120.0, 300.0, "Calm the next one after %d s"], scales = [2.0, 0.0, "Each you calm leaves %d serpent scales"],
+	might = [1.1, 1.0, "Strike a tenth harder"], eyes = [1.25, 1.0, "Watching eyes within 30 m of you strike a quarter harder"], ward = [0.8, 1.0, "Blows take a fifth less from you"],
+	lay = [330.0, TABLET.reach, "Lay tablets from %d m"], back = [120.0, TABLET.back, "Take back a tablet for %d s"], learn = [0.9, 1.0, "What you research costs a tenth less talents"],
+	tend = [8.0, FARM.reach, "Tend from %d m"], glean = [0.25, 0.0, "A harvest by hand gives a quarter more"], feast = [1.5, 1.0, "A feast with you at the table lasts half as long again"],
+	drive = [1.2, 1.0, "Your harvester drives a fifth faster"], dig = [1.2, 1.0, "It digs a fifth faster while you drive it"], hull = [0.5, 1.0, "A serpent's bite takes half as much of it"],
+}
+## steps: what has to be learned for each step. pace: how much can be learned in a minute, bank: how much of that is saved up. bed: metres from one to change. post: metres round a
+## watchman. metres: driven for one point, digs: points a second for digging. hint: seconds until somebody without a calling hears of them. most: people remembered. teach: points for what happens.
+const CALLING := {steps = [0.0, 80.0, 320.0], pace = 4.0, bank = 12.0, bed = 8.0, post = 30.0, metres = 150.0, digs = 0.04, hint = 30, most = 512,
+	teach = {built = 1.0, raised = 0.3, worm_ridden = 5.0, serpent_tamed = 40.0, named = 4.0, fed = 3.0, felled = 1.5, parry = 0.5, captain = 12.0, stronghold = 12.0, raid_won = 10.0, research = 8.0, commanded = 4.0, feast = 6.0}}
 ## A feast. cost: what each guest eats, out of the stores. time: seconds it does them good, more: for every further guest, together: seconds after the last one sat down in which
 ## another still joins the same feast. pace: how fast they run, might: how hard they strike.
 const FEAST := {cost = {bread = 2, wine = 1, honey = 1}, time = 600.0, more = 150.0, together = 60.0, pace = 1.08, might = 1.15,
@@ -212,10 +237,13 @@ const NOT_ALONE := [
 	"harbour",
 	"hive",
 	"hoist",
+	"jacob",
 	"law",
 	"nest",
 	"pad",
 	"pillar",
+	"pot",
+	"rod",
 	"shaft",
 	"sorter",
 	"splitter",
@@ -540,6 +568,9 @@ const BUILDINGS := {
 	pillar = {name = "Pillar", cat = "Production", size = 1, hp = 300, power = 0, kind = "pillar", cost = {plate = 6}, tech = "steelwork", desc = "Holds up the rock within 7 m."},
 	tunnel = {name = "Burrow", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "tunnel", speed = 0.5, cost = {plate = 6, gear = 1}, tech = "sorting", desc = "Place two in a line, up to 6 tiles apart. Items pass underneath."},
 	hoist = {name = "Hoist", cat = "Logistics", size = 1, hp = 120, power = 0, kind = "hoist", speed = 0.5, cost = {steel = 6, gear = 6}, tech = "steelwork", desc = "Lifts what a stream brings it out of the caverns, 300 items a minute. Its upper end stands straight above."},
+	jacob = {name = "Jacob's ladder", cat = "Production", size = 3, hp = 900, power = 0, kind = "jacob", safe = true, cost = {frame = 100, brass = 400, core = 40}, tech = "ladder", place = "solid", desc = "The way up to the clouds. The way down is a leap over any edge."},
+	pot = {name = "Golden pot", cat = "Manna", size = 2, hp = 200, power = -20, kind = "miner", rate = 300.0, cost = {goldwork = 20, glass = 40, motor = 5}, tech = "ladder", desc = "Gathers 300 raw manna a minute from a drift in the clouds. No serpent hears it."},
+	rod = {name = "Brazen rod", cat = "Power", size = 1, hp = 150, power = 1200, kind = "rod", cost = {brass = 60, core = 4}, tech = "ladder", desc = "Catches lightning in the clouds: 1200 kW for 30 seconds a bolt. A bolt comes every 12 seconds, in a storm every 4."},
 	crate = {name = "Treasure chest", cat = "Logistics", size = 2, hp = 200, power = 0, kind = "crate", cap = 400, cost = {plate = 20}, desc = "Holds 400 items."},
 	port = {name = "Wellhouse", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "port", cost = {plate = 10, gear = 2}, desc = "Puts one chosen item from your stores onto streams."},
 	silo = {name = "Granary", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", store = 1500.0, cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
@@ -685,6 +716,7 @@ const TECHS := {
 	harvester3 = {name = "Mighty harvesters", level = 10, cost = 380000, items = {frame = 300, core = 40}, desc = "They dig twice as fast again. Enormous hoppers."},
 	elixir = {name = "Living water", level = 11, cost = 680000, items = {essence = 800, tooth = 60, core = 100}, desc = "Whoever drinks it sees rushing streams."},
 	reactor = {name = "Pillar of fire", level = 12, cost = 540000, items = {frame = 400, core = 120}, desc = "To give them light, by day and night."},
+	ladder = {name = "Jacob's ladder", level = 12, cost = 700000, items = {frame = 400, core = 150}, desc = "Behold the angels of God ascending and descending on it."},
 	deep_drill = {name = "Deep drilling", level = 13, cost = 1000000, items = {frame = 600, core = 250, essence = 600}, desc = "Spires work three times faster."},
 	behemoth = {name = "Behemoth", level = 11, cost = 600000, items = {frame = 350, motor = 300, core = 60}, desc = "Raw manna to refine, the rest sold. Slow, survives an old serpent. Up the stair at its tail you build on its back."},
 	leviathan = {name = "Leviathan", level = 14, cost = 1600000, items = {frame = 700, core = 300, motor = 400}, desc = "Refines as it digs, sells what stores cannot take. Wakes an old serpent: call the cherub, or lose it."},
@@ -863,6 +895,7 @@ const TABLET_NOT := [
 	"hatch",
 	"hoist",
 	"hub",
+	"jacob",
 	"pillar",
 	"room",
 	"shack",
@@ -889,7 +922,11 @@ static func across(p: Vector2) -> Vector2: return p - Vector2(CAVERN.aside * TIL
 static func other_end(t: Vector2i) -> Vector2i: return t - Vector2i(CAVERN.aside, 0) * (1 if below(t.x * TILE) else -1)
 ## The clouds Jacob's ladder leads to, see native/src/clouds.rs. aside: tiles they lie beside the planet, half: metres from their middle to the edge, floor: how high they are.
 ## fall: the pull of the ground up there. gone: metres under the edge at which whoever fell comes out of the sky over the garden, `high` metres over it. drifts: places where manna gathers, r: metres of one.
-const CLOUD := {aside = -1536, half = 128.0, floor = 160.0, fall = 8.0, gone = 26.0, high = 110.0, drifts = 8, r = 4.0}
+## may: what can be built up there. light: share of the power that machines there need, wind: how much more wind flowers give. bolt, storm: seconds between two bolts, by
+## fair weather and in a storm, charge: seconds a rod lives on one. near: metres from the ladder at which one can climb it.
+const CLOUD := {aside = -1536, half = 128.0, floor = 160.0, fall = 8.0, gone = 26.0, high = 110.0, drifts = 8, r = 4.0,
+	may = ["belt1", "belt2", "belt3", "splitter", "sorter", "tunnel", "crate", "pot", "rod", "smelter", "assembler", "refinery", "windtrap", "turbine", "solar", "lampstand", "wall"],
+	light = 0.5, wind = 2.0, bolt = 12.0, storm = 4.0, charge = 30.0, near = 1.6}
 static func above(x: float) -> bool: return x < -2048.0
 ## The place in the clouds over one of the garden, or the one in the garden below it.
 static func skyward(p: Vector2) -> Vector2: return p - Vector2(CLOUD.aside * TILE, 0) * (1.0 if above(p.x) else -1.0)

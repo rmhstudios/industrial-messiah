@@ -90,6 +90,8 @@ A world and its parts hold each other. When it is over, `Net.stop` lets go of it
 | `keep()`, `take(d)` | What is saved, and back. Empty is left out. `take` comes last when a world is opened, so the rest of it already stands |
 | `luggage(p)`, `unpack(p, d)` | What somebody has in this part that goes along when another machine takes over, see `Passing`. `unpack` gets it from a strange machine, so check it |
 
+**Gifts of a calling** (part `callings`) are asked where the number is used: `s.parts.callings.gift(p, what)` in a rule, `w.feature("callings").gift(what)` or `w.gift(what)` on the client. It gives the gift's number to who has it and what everybody else has to all others, so a rule needs no `if`. A new gift is a row `[its number, the usual one, its words]` in `Data.GIFTS`, its name at its step in one of `Data.CALLINGS`, the call where the number counts, on both sides if the player's machine shows or judges it, and a test in `tests/callings_test.gd`.
+
 **Fertile land** is a grid beside the manna's, made by `native/src/fertile.rs` from the seed and `Data.FERTILE` alone, so host and clients build the same one and it is neither saved nor sent. Only which fields are held travels, as the part's `state()`. `SpiceField.fat_at` is what digging yields, `rich_soil` what the ground is by nature.
 
 What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `Node3D`. `World.FEATURES` maps the same name to `scripts/client/features/NAME.gd`. Earlier rows are asked first. A test adds its own with `World.add_feature`, `World.feature(id)` finds one.
@@ -131,7 +133,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 
 In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are there and may show things, but are never asked for a target, a key or a window and get no input. Hang controls on `w.hud`, which is hidden there.
 
-**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but four: a disaster makes the scapegoat ask the crew, what somebody did decides whom the pilgrims follow, so also whose goods they carry (`points` in `Data.MULTITUDE`), `swung` counts as a blow at the locusts, and the part `village` hears that the Behemoth is lost and that somebody woke in a bed on its back.
+**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but five: a disaster makes the scapegoat ask the crew, what somebody did decides whom the pilgrims follow, so also whose goods they carry (`points` in `Data.MULTITUDE`), `swung` counts as a blow at the locusts, the part `village` hears that the Behemoth is lost and that somebody woke in a bed on its back, and the part `callings` learns from what somebody did (`Data.CALLINGS.*.hears`, `Data.CALLING.teach`).
 
 | What | `data` | When |
 |---|---|---|
@@ -383,12 +385,15 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 
 ## The clouds
 
-`native/src/clouds.rs` makes the islands out of the seed, `scripts/client/features/clouds.gd` has what one sees and how one gets home. Nothing about them is saved.
+`native/src/clouds.rs` makes the islands out of the seed, `scripts/client/features/clouds.gd` has what one sees and how one gets up and home, `scripts/sim/parts/clouds.gd` the bolts and what pots gather. Of all that only the buildings are saved.
 
 - **They lie beside the planet, like the caverns**, `Data.CLOUD.aside` tiles along x, which is the other way. `Data.above(x)` says whether a place is up there, `Data.skyward(p)` and `Data.loft(tile)` give what is straight above or below it. **Whoever asks "is this the garden?" asks `Data.apart(x)`**, which is true for both places. `Data.under_sun(p)` turns any place into the one of the garden that it belongs to.
 - **Every island can be walked or leapt to.** `clouds.rs` sets the gaps for a body that falls as slowly as `CLOUD.fall` says, and `test_gait_clouds` runs and leaps to every one of them. Whoever changes jumps, speed or gaps has to keep that test green.
 - **Over the edge is home.** A few metres below the islands the view turns white, and at `CLOUD.gone` the player's own machine sets the body high over the same place of the garden. Falling never hurts.
 - **Drifts of manna** are ore veins of `raw_spice` in `Terrain.ores`. Whoever goes over that list for the garden leaves out all that are `Data.apart`.
+- **The ladder is one building**, `jacob` (the model `ladder` is a rung of the Behemoth's). Its head is only drawn, but `Factory._cloudy` keeps its place free. That function has all that may stand up there or leads there, `Data.CLOUD.may` the list.
+- **A stream that ends over an edge** has the tile straight below for its next one, see `over` in `factory.rs`. `pours` says what catches it.
+- **What a machine takes or gives** depends on where it stands: `Factory.kw`. Nothing up there is prey, makes a noise or touches the land.
 - **Only one of the places is drawn**, as with the caverns, buildings included. Neither storm nor rain reaches up there.
 
 ## Golden tracks

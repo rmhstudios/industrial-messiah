@@ -165,6 +165,10 @@ sunk={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+season={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 gears={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0.42)

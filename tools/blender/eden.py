@@ -1183,6 +1183,124 @@ def hoist(M):
     for s in (-1,1): M.box('bark', (s*.78,0,.18), (.15,.24,1.10), taper=(1,.8), bevel=.02); M.lathe('gild', (s*.78,0,1.22), [(.13,-.06),(.14,.0),(.10,.08),(.02,.11)], 12)
     M.tube('bark', [(-.80,0,1.14),(.80,0,1.14)], .055, 9); flywheel(M, (0,0,1.14), .20, .10, 'gild', 5); [M.tube('cloth2', [(0,y,1.14),(0,y,.2)], .02, 5) for y in (-.20,.20)]
     M.lathe('leather', (0,-.20,.26), [(.02,0),(.14,.01),(.18,.28),(.15,.28),(.02,.05)], 14); ring_(M, 'gild', (0,-.20,.52), (0,0,1), .18, .018, 18, 5)
+def _rail(s, z): return Vector((s*(1.20-.48*z/60), .55-1.45*z/60, z))   # where a rail of Jacob's ladder is at this height
+def _lampwings(M, p, s, k=1.):
+    """A small winged light: what one sees of the angels of God on it."""
+    p = Vector(p); M.lathe('gild', p+Vector((0,0,-.20*k)), [(.02,0),(.12*k,.10*k),(.02,.10*k)], 8); M.ball('glow', p, .12*k, seg=8)
+    for t in (-1,1): petal(M, 'white', p+Vector((t*.09*k,0,0)), (t,0,.55), (0,1,0), .55*k, .26*k, .1, -.45, .35, 3, 2, .015)
+def _jacob(M, z0, z1, rng, lamps=True):
+    """Rails, rungs and vines from z0 to z1. Above 40 m it is lighter work: rods of gold for slabs of marble, and the vines thin out."""
+    for s in (-1,1):
+        K = [_rail(s, z0+(z1-z0)*i/max(2, round((z1-z0)/4))) for i in range(max(2, round((z1-z0)/4))+1)]
+        r = lambda p: .19 if p.z < 40 else .19-.08*(p.z-40)/20
+        M.tube('barkwhite', K, r(K[0]), 9, r(K[-1]))
+    z = 1.45; n = 0
+    while z < 59.6:
+        n += 1; a, b = _rail(-1, z), _rail(1, z); c = (a+b)/2; w = b.x-a.x
+        if z0 <= z < z1:
+            if z < 40: M.box('marble', c+Vector((0,0,-.07)), (w, .36, .14), bevel=.03 if z < 8 else 0); M.box('gild', c+Vector((0,.185,-.035)), (w-.36, .025, .07), bevel=0)
+            else: M.tube('gild', [a, b], .065, 7)
+            for s, q in ((-1,a),(1,b)):
+                M.cyl('gild', q+Vector((0,0,-.10 if z < 40 else -.06)), .23 if z < 40 else .16, .20 if z < 40 else .11, seg=8, bevel=0)
+                if lamps and n % 5 == 0: o = q+Vector((s*.34,0,.30)); M.tube('gild', [q, q+Vector((s*.28,0,.02)), o+Vector((0,0,-.18))], .03, 5); _lampwings(M, o, s, 1.15)
+        z += .85 if z < 40 else 1.3
+    for s in (-1,1):   # a vine winds about each rail, with white flowers
+        top = min(z1, 48.); P = []; L = []; t = max(z0, .6)
+        while t < top: a = t*2.1+s; P.append(_rail(s, t)+Vector((cos(a)*.23, sin(a)*.23, 0))); t += .42
+        if len(P) > 2: M.tube('stem', P, .045, 4)
+        for i, p in enumerate(P):
+            thin = 1-max(0, p.z-22)/30; o = Vector((p.x-_rail(s, p.z).x, p.y-_rail(s, p.z).y, 0)).normalized()
+            for _ in range(5):
+                if rng.random() < thin: L.append((p, o+Vector((rng.gauss(0,.8), rng.gauss(0,.8), rng.gauss(0,.6))), .28+.18*rng.random(), .20, rng.random()*tau))
+            if i % 5 == 1 and rng.random() < thin+.2:
+                c = p+o*.11; x = side(o); y = o.cross(x)
+                leaves(M, 'petalwhite', [(c, x*cos(a)+y*sin(a)+o*.35, .23, .18, 0) for a in [k*tau/5+i for k in range(5)]])
+                M.ball('gild', c+o*.04, .048, seg=6)
+        if L: leaves(M, 'bough', L)
+@model
+def jacob(M):
+    """Genesis 28:12: a ladder set up on the earth, and the top of it reached to heaven. A dais of three steps, 60 m of pale wood, marble and gold. What is above 8 m is the part `rise`."""
+    M.fine = 2.2; M.floor = .4; rng = random.Random(28)
+    for r, z, h in ((2.95,-.5,.72),(2.50,.22,.22),(2.05,.44,.22)):
+        M.lathe('marble', (0,0,z), [(r,0),(r,h-.05),(r-.05,h),(.02,h)], 40); ring_(M, 'gild', (0,0,z+h+.004), (0,0,1), r-.17, .032, 40, 5)
+    for k in range(16): a = k*tau/16+pi/16; M.tube('gild', [(cos(a)*r, sin(a)*r, .665) for r in (1.62,1.82)], .03, 5)
+    for s in (-1,1):   # the feet of the rails in cups of lilies, and a post of marble with a light on either side of the way up
+        f = _rail(s, .66); M.lathe('gild', f+Vector((0,0,-.02)), [(.40,0),(.40,.08),(.26,.14),(.24,.34),(.19,.40)], 20)
+        for k in range(8): a = k*tau/8; petal(M, 'white', f+Vector((cos(a)*.24, sin(a)*.24, .03)), (cos(a), sin(a), .75), (-cos(a), -sin(a), .8), .52, .24, .25, .5, .3, 4, 2, .02)
+        column(M, s*1.72, .72, .64, 1.25, .12); _lampwings(M, (s*1.72,.72,2.20), s, 1.1)
+    _jacob(M, .60, 8.0, rng); M.part('rise', (0,0,0)); _jacob(M, 8.0, 60.0, rng)
+    for s in (-1,1): p = _rail(s, 60.0); M.ball('gild', p+Vector((0,0,.10)), .17, seg=12); _lampwings(M, p+Vector((0,0,.48)), s, 1.0)
+@model
+def ladder_head(M):
+    """The top of it, which reached to heaven: the last rungs come up out of the cloud between two posts of marble under an arch of lilies. One steps off to the front."""
+    M.fine = .7; M.floor = .45; rng = random.Random(12); y = -.62
+    bm = bmesh.new(); A = [pi*i/20 for i in range(21)]; R = []
+    for r, z in ((1.32,-.45),(1.32,-.02),(1.26,.04),(.02,.04)): R.append([bm.verts.new((r*cos(a), y+.20+r*sin(a)*.98, z)) for a in A])
+    for a, b in zip(R, R[1:]): [bm.faces.new((a[i], a[i+1], b[i+1], b[i])) for i in range(20)]
+    bm.faces.new([q[0] for q in R]); bm.faces.new([q[-1] for q in R][::-1]); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.001); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, 'marble', bm, smooth=False)
+    M.tube('gild', [(1.10*cos(a), y+.20+1.08*sin(a), .048) for a in A], .03, 6)
+    for s in (-1,1):
+        x = s*.66; M.tube('barkwhite', [(x*1.04, y+.04, -1.3), (x, y-.02, .6), (x*.96, y-.06, 2.0)], .11, 10, .085)
+        C = [Vector((x*.96, y-.06, 2.0))]+[Vector((x*.96+s*(.17-.17*cos(a)), y-.06, 2.0+.17*sin(a))) for a in [pi*i/8 for i in range(1,11)]]; M.tube('gild', C, .07, 8, .035); M.ball('gild', C[-1], .065, seg=8)
+        for z in (-.5,.45,1.55): M.lathe('gild', (x, y+.04-.04*z, z), [(.10,0),(.14,.03),(.14,.11),(.10,.14)], 10)
+        column(M, s*1.38, y, -.45, 3.45, .11); _lampwings(M, (s*1.38, y+.30, 2.25), s, .85); M.tube('gild', [(s*1.38, y, 2.02), (s*1.38, y+.30, 2.05)], .025, 5)
+    for z in (-.75,-.2,.35,.9,1.45): M.box('marble', (0, y+.02-.03*z, z), (1.32,.28,.11), bevel=.025); M.box('gild', (0, y+.165-.03*z, z+.025), (1.02,.02,.055), bevel=0)
+    top = lambda a, r=1.38: Vector((r*cos(a), y, 3.0+r*sin(a)*.95))
+    for r, t in ((1.38,.065),(1.16,.035)): M.tube('gild', [top(pi*i/24, r) for i in range(25)], t, 8)
+    for i in range(9):   # lily work between and over the two bows
+        a = pi*(i+.5)/9; o = Vector((cos(a), 0, sin(a))); c = top(a, 1.27); M.tube('gild', [top(a,1.16), top(a,1.38)], .025, 5)
+        for t in (-1,0,1): d = Quaternion((0,1,0), -t*.55) @ o; petal(M, 'white', top(a, 1.40), d, (0,1,0), .40 if t == 0 else .32, .17, .2, .25 if t else 0, .45, 4, 2, .018)
+        M.ball('sun', top(a, 1.50)+Vector((0,.04,0)), .045, seg=8)
+    p = top(pi/2, 1.38)+Vector((0,0,.52)); M.tube('gild', [top(pi/2), p], .03, 6); _lampwings(M, p, 1, 1.0)
+    L = []
+    for s in (-1,1):   # the vine has come all the way up
+        P = [Vector((s*1.38+cos(t*4.2)*.16, y+sin(t*4.2)*.16, t)) for t in [-.4+i*.17 for i in range(21)]]; M.tube('stem', P, .025, 4)
+        for i, q in enumerate(P):
+            for _ in range(2): L.append((q, Vector((rng.gauss(0,1), rng.gauss(0,1), rng.gauss(0,.7))), .15+.1*rng.random(), .11, rng.random()*tau))
+            if i % 5 == 2:
+                o = Vector((q.x-s*1.38, q.y-y, 0)).normalized(); c = q+o*.07; x = side(o); v = o.cross(x); leaves(M, 'petalwhite', [(c, x*cos(a)+v*sin(a)+o*.4, .12, .09, 0) for a in [k*tau/5 for k in range(5)]]); M.ball('gild', c+o*.03, .025, seg=6)
+    leaves(M, 'bough', L)
+@model
+def pot(M):
+    """Hebrews 9:4: the golden pot that had manna. Wide in the belly, handles like boughs of almond, and four petals of lily about its foot that gather from the cloud."""
+    M.fine = .9; M.floor = .4; rng = random.Random(94)
+    M.lathe('marble', (0,0,-.45), [(1.05,0),(1.05,.55),(.98,.60),(.66,.62),(.60,.72),(.46,.82),(.02,.82)], 40); ring_(M, 'gild', (0,0,.155), (0,0,1), .86, .035, 40, 6)
+    M.lathe('gild', (0,0,.36), [(.50,0),(.54,.08),(.44,.16),(.56,.26),(.90,.44),(1.10,.70),(1.14,.96),(1.04,1.22),(.82,1.42),(.70,1.54),(.70,1.66),(.80,1.78)], 48)
+    M.lathe('gild', (0,0,2.10), [(.78,0),(.92,.08),(.99,.16),(.94,.18),(.84,.10),(.72,.02),(.66,-.14),(.02,-.16)], 72, lobes=12, depth=.055)   # the open mouth, scalloped
+    for z, r in ((1.06,1.135),(1.60,.77),(1.84,.66)): ring_(M, 'marble' if z < 1.2 else 'gild', (0,0,z), (0,0,1), r+.003, .032, 40, 6)
+    for i in range(12): a = i*tau/12+pi/12; o = Vector((cos(a), sin(a), 0)); petal(M, 'marble', o*.62+Vector((0,0,.60)), o*.75+Vector((0,0,.55)), o-Vector((0,0,.7)), .62, .32, .22, -.35, .4, 5, 3, .025)
+    for s in (-1,1):   # handles
+        P = spline([(s*1.08,0,1.30),(s*1.40,0,1.45),(s*1.52,0,1.82),(s*1.32,0,2.12),(s*.92,0,2.20)], 5); limb(M, 'bark', P, .11, .065, 10, .22, s*3.)
+        limb(M, 'bark', spline([P[10], P[10]+Vector((s*.14,.06,.20)), P[10]+Vector((s*.12,.10,.40))], 3), .055, .02, 6, .2, 1.)
+        L = []
+        for i, o in ((5,(s,.5,.2)),(9,(s,-.6,.3)),(12,(s*.6,.7,.6)),(15,(s*.3,-.6,1)),(10,(s*.5,.35,1.4)),(19,(0,.8,.7))):
+            o = Vector(o).normalized(); c = P[min(i, len(P)-1)]+o*.12; x = side(o); v = o.cross(x)
+            if i == 10: c = P[10]+Vector((s*.12,.10,.43))
+            leaves(M, 'petalwhite' if i % 2 else 'blossom', [(c, x*cos(a)+v*sin(a)+o*.45, .18, .14, 0) for a in [k*tau/5+i for k in range(5)]])
+            M.ball('sun', c+o*.05, .042, seg=6); L += [(c, x*cos(a)+v*sin(a), .28, .13, rng.random()*tau) for a in (1.0+i, 3.4+i)]
+        leaves(M, 'bough', L)
+    M.lathe('white', (0,0,1.96), [(.80,0),(.70,.14),(.50,.28),(.28,.38),(.02,.43)], 28, wild=.04, grain=5.)
+    for i in range(96):   # small as the hoar frost
+        a = i*2.39996; q = math.sqrt((i+.5)/96); M.ball('white', (cos(a)*q*.77, sin(a)*q*.77, 1.99+.45*(1-q**1.6)+rng.uniform(-.02,.03)), rng.uniform(.055,.092), (1,1,.6), 6, (rng.uniform(-30,30), rng.uniform(-30,30), 0))
+    for k in range(4):
+        a = k*pi/2+pi/4; o = Vector((cos(a), sin(a), 0)); x = side(o); at = o*.82+Vector((0,0,.10))
+        petal(M, 'white', at, o+Vector((0,0,.06)), (0,0,1), .95, .86, .34, -.30, .5, 7, 4, .04)
+        M.tube('gild', [at+Vector((0,0,.05)), at+o*.35+Vector((0,0,.06)), at+o*.70+Vector((0,0,.10))], .028, 6, .012); M.lathe('gild', at+Vector((0,0,-.14)), [(.13,0),(.08,.06),(.06,.14),(.10,.17),(.02,.19)], 10)
+        for i in range(8): p = at+o*rng.uniform(.18,.62)+x*rng.uniform(-.17,.17); M.ball('white', p+Vector((0,0,.075)), rng.uniform(.045,.075), (1,1,.6), 6)
+@model
+def rod(M):
+    """A brazen rod twisted like a rope, three horns curled about a crystal. Numbers 21:9. The light in the crystal is the part `lamp`: it shines when the rod is charged."""
+    M.fine = .9; M.floor = .4
+    for r, z, h in ((.84,-.45,.62),(.64,.17,.20),(.46,.37,.20)): M.lathe('marble', (0,0,z), [(r,0),(r,h-.04),(r-.04,h),(.02,h)], 20); ring_(M, 'gild', (0,0,z+h+.003), (0,0,1), r-.09, .022, 28, 5)
+    M.lathe('copper', (0,0,.57), [(.30,0),(.31,.08),(.20,.18),(.17,.42),(.12,.50)], 24, lobes=8, depth=.08)
+    for j in range(3): M.tube('copper', [(.072*cos(a), .072*sin(a), z) for z, a in [(.85+i*.115, i*.115*4.6+j*tau/3) for i in range(41)]], .078, 7)
+    for z, k in ((1.02,1.2),(2.30,1.),(3.55,1.),(4.80,1.),(5.45,1.25)): M.lathe('gild', (0,0,z), [(.13*k,-.09),(.19*k,-.05),(.20*k,0),(.19*k,.05),(.13*k,.09)], 16)
+    M.lathe('gild', (0,0,5.52), [(.12,0),(.17,.10),(.30,.18),(.27,.22),(.02,.20)], 24, lobes=9, depth=.07); c = Vector((0,0,6.02)); M.ball('glass', c, .27, seg=16)
+    for j in range(3):
+        a = j*tau/3+pi/2; o = Vector((cos(a), sin(a), 0))
+        P = spline([o*r+Vector((0,0,z)) for r, z in ((.14,5.62),(.38,5.72),(.52,6.00),(.45,6.34),(.26,6.47),(.15,6.35),(.21,6.24),(.29,6.29))], 5); M.tube('copper', P, .10, 9, .022)
+        M.ball('gild', P[-1], .040, seg=8); [ring_(M, 'gild', P[i], P[i+1]-P[i-1], .098-.07*i/len(P), .020, 12, 4) for i in (7,13)]
+    M.part('lamp', tuple(c)); M.ball('glowblue', c, .29, seg=16); gleam(M, c, .55, 16)
 @model
 def wall(M):
     M.box('marble', (0,0,-.8), (1.98,1.98,3.3), taper=(1,.52), bevel=.06); M.box('copper', (0,0,2.46), (1.98,1.26,.20), bevel=.05); M.box('marble', (0,0,2.64), (1.98,.80,.24), taper=(1,.6), bevel=.05); G = [Vector((-.99+1.98*k/10, .74, 1.92-.42*sin(k/10*pi))) for k in range(11)]; M.tube('stem', G, .075, 6)   # a garland that goes on from one piece to the next

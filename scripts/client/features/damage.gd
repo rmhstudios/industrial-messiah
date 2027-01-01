@@ -43,12 +43,12 @@ func _drop(k: Array) -> void:
 	var c := _cell(rows[k][5]); _cells[c].erase(k); if _cells[c].is_empty(): _cells.erase(c)
 	rows.erase(k)
 static func _cell(p: Vector2) -> Vector2i: return Vector2i((p / CELL).floor())
-## Is rubble within NEAR of p? Asked every frame.
-func near(p: Vector2) -> bool:
-	var c := _cell(p)
-	for y in range(-1, 2):
-		for x in range(-1, 2):
-			for k: Array in _cells.get(c + Vector2i(x, y), []): if (rows[k][5] as Vector2).distance_squared_to(p) < NEAR * NEAR: return true
+## Is rubble within `far` of p? Asked every frame.
+func near(p: Vector2, far := NEAR) -> bool:
+	var c := _cell(p); var n := ceili(far / CELL)
+	for y in range(-n, n + 1):
+		for x in range(-n, n + 1):
+			for k: Array in _cells.get(c + Vector2i(x, y), []): if (rows[k][5] as Vector2).distance_squared_to(p) < far * far: return true
 	return false
 
 # ---------------------------------------------------------------- the rubble
@@ -76,8 +76,8 @@ static func _add(to: Dictionary, c: Dictionary) -> void: for k in c: to[k] = to.
 ## One entry for each kind, the dearest first: {type, rubble, n, cost, ids: keys of rubble or ids of buildings, at: their places}.
 func groups() -> Array:
 	if _low_of != [_ver, w.covenant, w.kept()]:   # thousands of rows are priced only when they change
-		_low = {}; _low_of = [_ver, w.covenant, w.kept()]; for k: Array in rows: var r: Array = rows[k]; _into(_low, r[0], true, k, r[5], Sim.mend_cost(r, w.covenant, w.kept()))
-	var by := {}; for b: Factory.B in w.fac.all.values(): if hurt(b): _into(by, b.type, false, b.id, b.center(), Sim.hurt_cost(b, w.covenant, w.kept()))
+		_low = {}; _low_of = [_ver, w.covenant, w.kept() * w.gift("thrift")]; for k: Array in rows: var r: Array = rows[k]; _into(_low, r[0], true, k, r[5], Sim.mend_cost(r, w.covenant, w.kept() * w.gift("thrift")))
+	var by := {}; for b: Factory.B in w.fac.all.values(): if hurt(b): _into(by, b.type, false, b.id, b.center(), Sim.hurt_cost(b, w.covenant, w.kept() * w.gift("thrift")))
 	var l := _low.values() + by.values(); l.sort_custom(func(a, b): return worth(a.cost) > worth(b.cost) if a.rubble == b.rubble else a.rubble); return l
 static func _into(by: Dictionary, type: String, rubble: bool, id: Variant, at: Vector2, c: Dictionary) -> void:
 	var g: Dictionary = by.get_or_add(type, {type = type, rubble = rubble, n = 0, cost = {}, ids = [], at = PackedVector2Array()})

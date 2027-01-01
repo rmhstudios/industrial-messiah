@@ -1,6 +1,6 @@
 extends SceneTree
 ## godot --headless --path . -s tests/client.gd [-- test_name ...]   Unit tests that need the settings and the network, which come up only after unit.gd has run: every test_* in the files below.
-const FILES := ["cockpit_test", "captains_view_test", "captain_agag_view_test", "captain_nimrod_view_test", "captain_tubal_view_test", "angels_view_test", "keep_walls_test", "armoury_test", "imbue_test", "client_test", "fights_client", "raids_client", "servants_client", "diggings_client", "forts_client", "gait_test", "depths_test", "scene_test", "serpent_view_test", "plans_client", "alerts_client", "damage_client"]
+const FILES := ["cockpit_test", "captains_view_test", "captain_agag_view_test", "captain_nimrod_view_test", "captain_tubal_view_test", "angels_view_test", "keep_walls_test", "armoury_test", "imbue_test", "client_test", "fights_client", "raids_client", "servants_client", "diggings_client", "forts_client", "gait_test", "depths_test", "scene_test", "serpent_view_test", "plans_client", "alerts_client", "damage_client", "callings_client"]
 const LONG := ["test_carry_ride", "test_chariots_seen", "test_streams_one", "test_streams_three", "test_streams_two", "test_streams_four", "test_streams_six", "test_burrow", "test_windows_late"]   ## these first
 ## More of the same, a line for each, so that two who add one do not conflict.
 const MORE := [

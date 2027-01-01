@@ -15,6 +15,7 @@ These are the speeds where Good [ground](#fertile-ground) begins. Rich ground is
 | Manna spire | 36 | Works by itself, on a field you have the charter for |
 | [Harvester](harvesters.md) | 192 and more | Autopilot comes with research |
 | [Behemoth and Leviathan](giants-and-flight.md) | 4,800 and 3,600 | From rank 11 and 14 |
+| Golden pot | 300 | From rank 12, by itself on a drift in the [clouds](clouds.md), of which there are 8 |
 
 The load of a lost harvester that you tow home counts as well. Harvesters, spires and your own steps on open ground draw [serpents](serpents.md).
 
@@ -98,7 +99,7 @@ Ranks go by share of what the garden held when you landed, so larger crews need 
 | 9 | **Voice in the Wilderness** | 427,500 | 855,000 | pilgrim shrines, temple of solomon, servants of clay, rushing streams, flaming sword, shed scales, great eagle, deepest veins, not consumed |
 | 10 | **Prophet of Throughput** | 676,800 | 1,353,600 | charter for the Valley of Dry Bones, logic cores, mighty harvesters, skilful works |
 | 11 | **Divider of Waters** | 1,089,000 | 2,178,000 | charter for the Field of Blood, living water, behemoth, boughs over the wall, watch in the night, Psalm of Skill |
-| 12 | **Rider of the Whirlwind** | 1,710,000 | 3,420,000 | pillar of fire |
+| 12 | **Rider of the Whirlwind** | 1,710,000 | 3,420,000 | pillar of fire, jacob's ladder |
 | 13 | **The Awaited** | 2,610,000 | 5,220,000 | charter for the Land of Nod, deep drilling, light of the camp, perfect works |
 | 14 | **Shadow of the Messiah** | 3,960,000 | 7,920,000 | leviathan, the colossus |
 | 15 | **The Last Harvest** | 6,120,000 | 12,240,000 |  |

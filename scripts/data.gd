@@ -2,7 +2,7 @@ class_name Data
 extends RefCounted
 ## Every number that shapes the game lives here.
 
-const VERSION := "0.6.2"
+const VERSION := "0.6.3"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm

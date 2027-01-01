@@ -194,7 +194,9 @@ func _tight(t: String) -> String: var i := t.rfind(" "); return t if i < 0 else 
 var vitals := UI.h(12); var keep_vitals := false   ## the row of gauges on the sill, and true: there is something on it although no gauge asks for it
 ## What the marker points at: [place, what it is called], or nothing. _led: a feature said so.
 var _led := false
-func goal() -> Array:
+## Who is in the caverns or the clouds is led along under or over the way to a place in the garden, and the other way round.
+func goal() -> Array: var g := _goal(); return g if g.is_empty() or _level(g[0]) == g[0] else [_level(g[0])] + g.slice(1)
+func _goal() -> Array:
 	if w.playing(): return w.feature("games").goal()
 	_led = false; for f: Feature in w.features.values(): var g := f.goal(); if g: _led = true; return g
 	if way != "": if off(way) > 0.0: return _where(way)

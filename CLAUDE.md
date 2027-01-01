@@ -6,7 +6,7 @@ The industrialization of paradise: an automation sandbox in a painted Garden of 
 
 ```bash
 tools/build_native.sh          # build the Rust core. Needed once after cloning and after any change in native/src
-tools/ci/mac_core.sh          # link it for the Mac as CI does, 2 to 3 minutes. Before pushing new Rust maths: an "undefined symbol" goes into tools/ci/mac_symbols.txt
+tools/ci/mac_core.sh          # link it for the Mac as CI does, 2 to 3 minutes. Before pushing Rust with new maths or new calls to the system (files, processes): an "undefined symbol" goes into tools/ci/mac_symbols.txt
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
 tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 30 s
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
@@ -163,7 +163,7 @@ How it is written: what to do or know comes first. Second person, short sentence
 - **No branch that gathers features.** No release branch, no branch for the next version, no pull request into another feature's branch. Everything goes into `main` by itself. Work that needs another pull request waits until that one is in, or is cut so that it does not.
 - **Open it only when you are certain that CI will be green.** Its run is a formality: it confirms what you already know. Never open one, a draft neither, to find out what CI says. The same holds for every later push. You are certain once all of this is true:
   - `tests/all.sh --mine` passed, whole, on the very commit you push. It runs those tests that CI will run for your branch, and none twice that passed with the same files. Some tests picked by hand, or a full run from before your last edit or merge, are not enough.
-  - What it cannot run is looked after as well. New Rust maths: `tools/ci/mac_core.sh`. Export, packing or the updater: an export with `tools/export.sh`, and `tests/update.sh` on it. For what only a real Windows or Mac can show, say in the pull request what it is and why you expect it to pass.
+  - What it cannot run is looked after as well. Rust with new maths or new calls to the system: `tools/ci/mac_core.sh`. Export, packing or the updater: an export with `tools/export.sh`, and `tests/update.sh` on it. For what only a real Windows or Mac can show, say in the pull request what it is and why you expect it to pass.
   - No failure is explained away. "Only on this machine", "only when it is busy" and "`main` has it too" are red in CI as well. If `main` has it, mend that first, in a pull request of its own. If luck decides, mend the test. If your machine cannot run it, mend the machine.
 - **Red all the same?** Then something was missed. Read the log, get the same failure on your machine, mend it, and be certain again before you push. No push to try something out, no second run in the hope of better luck. If `--mine` could not have found it, mend that too: the row in `tests/all.sh`, or the list above.
 - **`ci-passed` decides.** It is green only once every check in CI is. Nothing is merged without it, and no other check has to be read.

@@ -21,6 +21,7 @@ var halt := false   ## Time stands still. Only alone: while the menu is open, se
 ## Set while we are in a world that lives on the site, or on the way into one: Online. It decides then who comes in, what becomes of a dead line and what
 ## happens before we leave. `ticket`: what a guest shows the host of such a world.
 var keeper: Node = null; var ticket := ""
+var returning: Node = null   ## Returning: calls again when the line of a guest breaks in any other game. null for a bare `Net` and a server
 var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status := ""; var host_label := ""
 
 func _ready() -> void:
@@ -31,7 +32,8 @@ func _ready() -> void:
 	multiplayer.connection_failed.connect(func(): _fail(NOBODY % _joined, true))
 	multiplayer.server_disconnected.connect(func(): _fail(_why_over(), true))
 ## It is over. dead: nobody has said so, the line is gone.
-func _fail(why: String, dead := false) -> void: if keeper == null or not keeper.fell(why, dead): stop(); failed.emit(why)
+func _fail(why: String, dead := false) -> void:
+	var by := keeper if keeper else returning; if by == null or not by.fell(why, dead): stop(); failed.emit(why)
 
 ## Whoever stands still for a while (a window that is dragged, a slow disk) is not gone. By itself ENet gives up after 5 s on a good
 ## line, and does not say so to the one it gives up. PATIENCE, LONGEST: ms without a sign of life.
@@ -42,7 +44,8 @@ const PATIENCE := 20000; const LONGEST := 30000
 var _heard := 0; var _frame := 0; var _woke := 0; var _stood := 0   ## ms on the clock: the last word from the host, our last frame, and when we last went on after we had stood still for `_stood` ms
 func _why_over() -> String:
 	_look_back(); if _stood > 0: return "Your game stood still for %d seconds. The line to the host was lost" % roundi(_stood * 0.001)
-	return "The line to the host was lost" if _frame - _heard >= PATIENCE - 1000 else "The host closed the session"
+	return LOST if _frame - _heard >= PATIENCE - 1000 else OVER
+const LOST := "The line to the host was lost"; const OVER := "The host closed the session"
 func _look_back() -> void:
 	var now := ms(); if now - _frame >= PATIENCE - 1000: _stood = now - _frame; _woke = now
 	_frame = now
@@ -96,7 +99,7 @@ func way_in() -> String:
 	return "Connected. Waiting for the world" if _boxed.is_empty() else "Connected. The world is on its way, %d%%" % (100 * _box.size() / maxi(1, _boxed[0]))
 func _patience() -> void:
 	var t := ms() - _heard; if not (reached == CALLING and t > CALL or reached == GREETED and t > GREET): return
-	_fail((NOBODY if reached == CALLING else DUMB) % _joined)
+	_fail((NOBODY if reached == CALLING else DUMB) % _joined, true)
 
 ## The clock by which a line is silent, a call has been long enough and a voice has had its share. A test that runs on a time of its own sets `clock`
 ## to it, see tests/crew_pair.gd. Else it is the wall. Only how long we block the game to say goodbye always goes by the wall.
@@ -197,9 +200,13 @@ func join(ip: String, port := PORT) -> String:
 	stop(); var to := Invite.parse(ip, port); if to.is_empty(): return "That address does not look right"
 	ip = to[0]; port = to[1]; _joined = Invite.written(ip, port)
 	if not ip.is_valid_ip_address(): var four := IP.resolve_hostname(ip, IP.TYPE_IPV4); if four != "": ip = four   # a home with both kinds of address forwards its port for this one
-	var p := ENetMultiplayerPeer.new(); if p.create_client(ip, port) != OK: return "That address does not look right"
-	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; reached = CALLING; _frame = ms(); _heard = _frame; _stood = 0; NativeEnd.listen(); return ""   # told to end, a guest too says goodbye first, see _process
-## Goes on with a line that stands already, see CrossingLine.Way. called: what the player reads in place of an address.
+	_to = [ip, port]; var p := call_again(); if p == null: return "That address does not look right"
+	multiplayer.multiplayer_peer = p; online = true; reached = CALLING; _frame = ms(); _heard = _frame; _stood = 0; NativeEnd.listen(); return ""   # told to end, a guest too says goodbye first, see _process
+var _to := []   ## the number and port behind `_joined`: nobody waits for a name to be looked up twice
+func call_again() -> ENetMultiplayerPeer:
+	var p := ENetMultiplayerPeer.new(); if _to.is_empty() or p.create_client(_to[0], _to[1]) != OK: return null
+	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); return p
+## Goes on with a line that stands already, see CrossingLine.Way and Returning. called: what the player reads in place of an address.
 func take(p: ENetMultiplayerPeer, called: String, pass_: String, by: Node) -> void:
 	stop(); keeper = by; ticket = pass_; _joined = called; multiplayer.multiplayer_peer = p; online = true; reached = CALLING; _frame = ms(); _heard = _frame; _stood = 0; NativeEnd.listen(); p.peer_connected.emit(1)   # it was said before anybody listened
 ## A guest says that it leaves and waits until the host has heard it, for half a second at most. `close` alone says it once, and when that

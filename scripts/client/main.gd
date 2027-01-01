@@ -4,6 +4,7 @@ extends Node
 
 var world: World; var menu; var args := {}
 var ahead: Ahead   ## reads files while the menu is up
+var returning: Returning   ## null on a server
 var update: Update   ## null where the game does not keep itself up to date
 var scene: World   ## only for `--at`
 
@@ -30,6 +31,7 @@ func _ready() -> void:
 		if e == "": update = Update.make(args); if update: add_child(update)
 		if e == "" and args.has("savestorm"): Saves.gap = 0; get_tree().process_frame.connect(func(): if not Net.saver.writing(): Net.save())   # tests/saves.sh
 		return
+	returning = Returning.new(); returning.main = self; add_child(returning)
 	if args.has("preset"): Settings.temp = true; Settings.use_preset(int(args.preset))
 	for k in Settings.DEFS: if args.has("set-" + k): Settings.temp = true; Settings.v[k] = str_to_var(args["set-" + k]); Settings.apply()
 	if args.has("pad"): Pad.relabel(); Pad._switch(true)   # pictures as with a controller. --pad letters also opens the letters
@@ -92,7 +94,7 @@ func _on(m: String, d: Variant) -> void:
 	if scene: scene.free(); scene = null
 	if Net.title: _title(d); return
 	if menu: _begin(d); return
-	if d.get("over", false) or Net.keeper and world: _cross(d, clock); return   # into the next garden, or another machine runs this one now
+	if d.get("over", false) or world and (Net.keeper or returning and returning.on): _cross(d, clock); return   # into the next garden, or another machine runs this one now
 	Settings.calm = false
 	if world: world.queue_free()
 	var film = load("res://tools/trailer/shots.gd").new() if args.has("trailer") else null; if film: film.a = args; film.prepare(Net.sim)
@@ -120,6 +122,7 @@ func _begin(d: Dictionary) -> void:
 func _raise(d: Dictionary, clock: float) -> void:
 	if next: next.free()   # whoever waits for that one is never woken
 	next = World.new(); next.name = "World"; next.player.clock = clock; add_child(next); await next.up(d); world = next; next = null; if Net.keeper: Net.keeper.back(world)
+	if returning: returning.done(world)
 	get_viewport().disable_3d = false; Net.hold = false
 ## From one garden into the next, see Net.pass_on. The old one goes at once: it would still draw, sound and send. Whoever came so late that they
 ## have not even seen that one keeps their loading picture.
@@ -130,6 +133,7 @@ func _cross(d: Dictionary, clock: float) -> void:
 	_bot()
 var next: World   ## not up yet
 func _failed(t: String) -> void:
+	if returning: returning.done()
 	_coming += 1; if next: next.queue_free(); next = null
 	Loading.done(); Crossing.done(); Voice.over = false   # the world they waited for may be gone before it was all shown
 	if world: world.queue_free(); world = null

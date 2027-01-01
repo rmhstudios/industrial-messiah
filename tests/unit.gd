@@ -54,6 +54,14 @@ func test_caverns() -> void:
 	p.pos = s.terrain.at(Caverns_mid(o) + Vector2(C.air + 9.0, 0)); p.hp = 50.0; s.gear = {}; c._breathe(p); var hurt: float = p.hp; s.gear = {A = ["ephod"]}; c._breathe(p); ok(hurt < 50.0 and p.hp == hurt, "far from the shaft the air is bad, but not with an ephod")
 	p.pos = s.terrain.at(Vector2(0, 24)); ok(s.take_down(b) == "", "empty, it can be taken down"); Sim.new(5); ok(nat.dug().is_empty(), "another world on the same planet begins whole")
 func Caverns_mid(t: Vector2i) -> Vector2: return (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE
+## The clouds: islands apart from each other, another set for each garden, manna on them, and nothing of the garden reaches who is there.
+func test_clouds() -> void:
+	var s := sim(); s.join(1, "A"); var p: Sim.P = s.players[1]; var nat: NativeTerrain = s.terrain.nat; var l := nat.islands(); ok(l.size() >= 7 and Vector2(l[0].x - Data.CLOUD.aside * Data.TILE, l[0].z).length() < 6.0, "%d islands, the large one over the landing" % l.size())
+	for seed_ in range(1, 12):
+		var n := Terrain.new(seed_); var d := n.ores.filter(func(v): return Data.above(v.pos.x)); ok(d.size() == Data.CLOUD.drifts and d.all(func(v): return v.item == "raw_spice" and range(4).all(func(k): return n.nat.cloud(Vector2i((v.pos * 0.5).floor()) - Vector2i(k % 2, k / 2)))), "garden %d: every drift lies on cloud" % seed_)
+	var q := Vector2(l[1].x, l[1].z); ok(Data.skyward(Data.skyward(q)) == q and Data.under_sun(q) == Data.skyward(q) and not Data.apart(Data.under_sun(q).x) and Data.loft(Data.loft(Factory.tile(s.terrain.at(q)))) == Factory.tile(s.terrain.at(q)), "straight up and down again")
+	p.pos = s.terrain.at(q); s._suits(); ok(not s.exposed(p) and p.inside and s.terrain.is_rock(q.x, q.y) and absf(p.pos.y - Data.CLOUD.floor) < 1.5, "no sun and no raiders up there")
+	var had := s.terrain.height(q.x, q.y); nat.dig_all(PackedInt32Array()); ok(s.terrain.height(q.x, q.y) == had, "digging below leaves them alone")
 ## Two ends, one building: it lifts what a stream brings it, a seam gives less than ore above, and nothing below harms land or calls serpents.
 func test_hoist() -> void:
 	var s := sim(); var q := below_(s); var p: Sim.P = q[1]; var o: Vector2i = q[2]; var cost: Dictionary = Data.BUILDINGS.hoist.cost; ok(s.fac.can_place("hoist", Vector2i(60, 60)) == "Nothing is dug below it" or not s.terrain.nat.solid(Data.other_end(Vector2i(60, 60))), "not over whole rock")

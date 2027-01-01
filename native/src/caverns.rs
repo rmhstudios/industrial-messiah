@@ -5,8 +5,8 @@ use crate::noise::{lerp, smooth, Noise};
 use godot::prelude::*;
 
 pub const ASIDE: i32 = 1536;           // tiles, Data.DEEP.aside
-const TILES: i32 = 128; const SIDE: usize = TILES as usize * 2 + 1; // the square of tiles that has any, and points to a side, one metre apart
-const X0: f32 = (ASIDE - TILES / 2) as f32 * 2.0; const Z0: f32 = -(TILES as f32);
+const TILES: i32 = 128; pub const SIDE: usize = TILES as usize * 2 + 1; // the square of tiles that has any, and points to a side, one metre apart
+pub const X0: f32 = (ASIDE - TILES / 2) as f32 * 2.0; const Z0: f32 = -(TILES as f32);
 const RIM: i32 = 3;                    // tiles at the edge that nobody digs
 const FLOOR: f32 = 120.0;              // so high that no water of the planet, nor the flood, counts for who is there
 const HALL: f32 = 6.5; const DUG: f32 = 3.4; // metres to the ceiling
@@ -19,21 +19,22 @@ const PART: usize = 32;                // metres to a side of a piece of the mes
 /// eyes may well look or fly over, and the first rock of the caverns at 2944 m.
 pub const FROM: f32 = 2560.0;
 pub fn below(x: f32) -> bool { x > FROM }
-fn cell(x: f32, z: f32, lo: f32, hi: f32) -> (f32, f32) { ((x - X0).clamp(lo, SIDE as f32 - hi), (z - Z0).clamp(lo, SIDE as f32 - hi)) }
-pub fn level(h: &[f32], x: f32, z: f32) -> f32 {
-    let (fx, fz) = cell(x, z, 0.0, 1.001); let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * SIDE + i;
+/// Where a place lies in a square of SIDE points that begins at x0: the clouds have one too, see clouds.rs.
+fn cell(x0: f32, x: f32, z: f32, lo: f32, hi: f32) -> (f32, f32) { ((x - x0).clamp(lo, SIDE as f32 - hi), (z - Z0).clamp(lo, SIDE as f32 - hi)) }
+pub fn level(h: &[f32], x0: f32, x: f32, z: f32) -> f32 {
+    let (fx, fz) = cell(x0, x, z, 0.0, 1.001); let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * SIDE + i;
     lerp(lerp(h[k], h[k + 1], a), lerp(h[k + SIDE], h[k + SIDE + 1], a), b)
 }
 /// As `terrain::round`, for points one metre apart.
-pub fn round(h: &[f32], x: f32, z: f32) -> (f32, f32, f32) {
-    let (fx, fz) = cell(x, z, 1.0, 2.0);
+pub fn round(h: &[f32], x0: f32, x: f32, z: f32) -> (f32, f32, f32) {
+    let (fx, fz) = cell(x0, x, z, 1.0, 2.0);
     let part = |f: f32| { let i = ((f + 0.5) as usize).min(SIDE - 2); let t = f - i as f32; (i, [0.5 * (0.5 - t).powi(2), 0.75 - t * t, 0.5 * (0.5 + t).powi(2)], [t - 0.5, -2.0 * t, t + 0.5]) };
     let ((i, a, da), (j, b, db)) = (part(fx), part(fz)); let mut r = (0.0, 0.0, 0.0);
     for v in 0..3 { for u in 0..3 { let y = h[(j + v - 1) * SIDE + i + u - 1]; r.0 += y * a[u] * b[v]; r.1 += y * da[u] * b[v]; r.2 += y * a[u] * db[v]; } } r
 }
 
-struct Roll(u32);
-impl Roll { fn next(&mut self) -> f32 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 17; self.0 ^= self.0 << 5; (self.0 >> 8) as f32 / 16_777_216.0 } fn to(&mut self, a: f32, b: f32) -> f32 { a + (b - a) * self.next() } }
+pub struct Roll(pub u32);
+impl Roll { pub fn next(&mut self) -> f32 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 17; self.0 ^= self.0 << 5; (self.0 >> 8) as f32 / 16_777_216.0 } pub fn to(&mut self, a: f32, b: f32) -> f32 { a + (b - a) * self.next() } }
 
 pub type Part = (Vec<Vector3>, Vec<Vector3>, Vec<Color>, Vec<i32>);
 #[derive(Default)]
@@ -90,7 +91,7 @@ impl Caverns {
     /// Where somebody ends up who comes to p: out of the rock, sliding along it.
     pub fn hem(&self, p: Vector2) -> Vector2 {
         let mut q: Vector2 = p; let mut best = (f32::MAX, p); for _ in 0..12 {
-            let (fx, fz) = cell(q.x, q.y, 0.0, 1.001); let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * SIDE + i; let g: &[f32] = &self.gap; let (c, d, e, f) = (g[k], g[k + 1], g[k + SIDE], g[k + SIDE + 1]);
+            let (fx, fz) = cell(X0, q.x, q.y, 0.0, 1.001); let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * SIDE + i; let g: &[f32] = &self.gap; let (c, d, e, f) = (g[k], g[k + 1], g[k + SIDE], g[k + SIDE + 1]);
             let deep = ROOM - lerp(lerp(c, d, a), lerp(e, f, a), b); if deep < best.0 { best = (deep, q); } if deep <= 0.001 { break; }
             let way = Vector2::new(lerp(d - c, f - e, b), lerp(e - c, f - d, a)); let steep: f32 = way.length_squared(); if steep < 1e-4 { break; } q += way * (deep / steep).min(0.25 / steep.sqrt());
         } best.1
@@ -139,13 +140,13 @@ mod tests {
     use super::*;
     #[test] fn dug_tiles_are_level_and_come_back() {
         for seed in 1..30 { let mut c = Caverns::new(seed); assert!(c.halls.len() >= 6, "{seed}: {}", c.halls.len()); let before = (c.floor.clone(), c.top.clone());
-            let t = (ASIDE..ASIDE + 50).map(|x| (x, 7)).find(|&t| c.free[(t.1 + TILES / 2) as usize * 2 * SIDE + SIDE + ((t.0 - ASIDE + TILES / 2) * 2 + 1) as usize] < -1.5).unwrap(); let mid = ((t.0 * 2 + 1) as f32, 15.0); assert!(level(&c.top, mid.0, mid.1) < level(&c.floor, mid.0, mid.1) + 1.7);
-            c.dig(t, true); assert!(c.open(t)); assert!(level(&c.top, mid.0, mid.1) > level(&c.floor, mid.0, mid.1) + 2.2); let l = c.dug(); assert_eq!(l, vec![t.0, t.1]);
+            let t = (ASIDE..ASIDE + 50).map(|x| (x, 7)).find(|&t| c.free[(t.1 + TILES / 2) as usize * 2 * SIDE + SIDE + ((t.0 - ASIDE + TILES / 2) * 2 + 1) as usize] < -1.5).unwrap(); let mid = ((t.0 * 2 + 1) as f32, 15.0); assert!(level(&c.top, X0, mid.0, mid.1) < level(&c.floor, X0, mid.0, mid.1) + 1.7);
+            c.dig(t, true); assert!(c.open(t)); assert!(level(&c.top, X0, mid.0, mid.1) > level(&c.floor, X0, mid.0, mid.1) + 2.2); let l = c.dug(); assert_eq!(l, vec![t.0, t.1]);
             let mut o = Caverns::new(seed); o.dig_all(&l); assert!(o.floor == c.floor && o.top == c.top); c.dig(t, false); assert!(c.floor == before.0 && c.top == before.1); }
     }
     #[test] fn nobody_gets_into_the_rock() {
         for seed in 1..12 { let mut c = Caverns::new(seed); let h = c.halls[0]; let mut t = ((h.0 / 2.0) as i32, (h.1 / 2.0).floor() as i32); for _ in 0..30 { t.0 += 1; c.dig(t, true); }
-            for i in 0..16 { let a = i as f32 * 0.3927; let mut p = Vector2::new(h.0, h.1); for _ in 0..1500 { p = c.hem(p + Vector2::new(a.cos(), a.sin()) * 0.08); let head = level(&c.top, p.x, p.y) - level(&c.floor, p.x, p.y); assert!(head > 1.75, "{seed} {a} {p:?} {head}"); } }
+            for i in 0..16 { let a = i as f32 * 0.3927; let mut p = Vector2::new(h.0, h.1); for _ in 0..1500 { p = c.hem(p + Vector2::new(a.cos(), a.sin()) * 0.08); let head = level(&c.top, X0, p.x, p.y) - level(&c.floor, X0, p.x, p.y); assert!(head > 1.75, "{seed} {a} {p:?} {head}"); } }
             let mut p = Vector2::new(h.0, t.1 as f32 * 2.0 + 1.0); for _ in 0..2000 { p = c.hem(p + Vector2::new(0.05, 0.0)); } let end = t.0.min(ASIDE + TILES / 2 - RIM - 1); assert!(p.x > end as f32 * 2.0 - 1.0, "{seed}: a dug way is walked to its end, {} of {}", p.x, t.0 * 2); }
     }
 }

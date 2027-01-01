@@ -55,6 +55,14 @@ func test_caverns() -> void:
 	p.pos = s.terrain.at(Caverns_mid(o) + Vector2(C.air + 9.0, 0)); p.hp = 50.0; s.gear = {}; c._breathe(p); var hurt: float = p.hp; s.gear = {A = ["ephod"]}; c._breathe(p); ok(hurt < 50.0 and p.hp == hurt, "far from the shaft the air is bad, but not with an ephod")
 	p.pos = s.terrain.at(Vector2(0, 24)); ok(s.take_down(b) == "", "empty, it can be taken down"); Sim.new(5); ok(nat.dug().is_empty(), "another world on the same planet begins whole")
 func Caverns_mid(t: Vector2i) -> Vector2: return (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE
+## The clouds: islands apart from each other, another set for each garden, manna on them, and nothing of the garden reaches who is there.
+func test_clouds() -> void:
+	var s := sim(); s.join(1, "A"); var p: Sim.P = s.players[1]; var nat: NativeTerrain = s.terrain.nat; var l := nat.islands(); ok(l.size() >= 7 and Vector2(l[0].x - Data.CLOUD.aside * Data.TILE, l[0].z).length() < 6.0, "%d islands, the large one over the landing" % l.size())
+	for seed_ in range(1, 12):
+		var n := Terrain.new(seed_); var d := n.ores.filter(func(v): return Data.above(v.pos.x)); ok(d.size() == Data.CLOUD.drifts and d.all(func(v): return v.item == "raw_spice" and range(4).all(func(k): return n.nat.cloud(Vector2i((v.pos * 0.5).floor()) - Vector2i(k % 2, k / 2)))), "garden %d: every drift lies on cloud" % seed_)
+	var q := Vector2(l[1].x, l[1].z); ok(Data.skyward(Data.skyward(q)) == q and Data.under_sun(q) == Data.skyward(q) and not Data.apart(Data.under_sun(q).x) and Data.loft(Data.loft(Factory.tile(s.terrain.at(q)))) == Factory.tile(s.terrain.at(q)), "straight up and down again")
+	p.pos = s.terrain.at(q); s._suits(); ok(not s.exposed(p) and p.inside and s.terrain.is_rock(q.x, q.y) and absf(p.pos.y - Data.CLOUD.floor) < 1.5, "no sun and no raiders up there")
+	var had := s.terrain.height(q.x, q.y); nat.dig_all(PackedInt32Array()); ok(s.terrain.height(q.x, q.y) == had, "digging below leaves them alone")
 ## Two ends, one building: it lifts what a stream brings it, a seam gives less than ore above, and nothing below harms land or calls serpents.
 func test_hoist() -> void:
 	var s := sim(); var q := below_(s); var p: Sim.P = q[1]; var o: Vector2i = q[2]; var cost: Dictionary = Data.BUILDINGS.hoist.cost; ok(s.fac.can_place("hoist", Vector2i(60, 60)) == "Nothing is dug below it" or not s.terrain.nat.solid(Data.other_end(Vector2i(60, 60))), "not over whole rock")
@@ -433,7 +441,7 @@ func test_settled_square() -> void:
 	for q in [[1, -1.252355218, 243469880, 1063043176, 714983778, 1979557796], [5, -1.492305160, 2465616552, 3522225892, 2806303173, 4290525322], [7, -1.625736356, 4282910014, 157090492, 2529641640, 3623798073], [90210, -1.756539106, 3278276023, 203277076, 3132007783, 785843652]]:
 		var g := Terrain.new(q[0]); var h := PackedFloat32Array(); var r := PackedByteArray()
 		for j in range(-880, 881, 2): for i in range(-880, 881, 2): h.append(g.height(i, j)); r.append(int(g.is_rock(i, j)))
-		ok(absf(g.level - q[1]) < 1e-6, "seed %d: the water stands at %.6f" % [q[0], g.level]); ok(hash(h.to_byte_array()) == q[2], "seed %d: every height" % q[0]); ok(hash(r) == q[3], "seed %d: every rock" % q[0]); ok(hash([g.ores.filter(func(o): return not Data.below(o.pos.x)), g.deeps, g.wrecks, g.landmarks, g.outposts]) == q[4], "seed %d: what is found there" % q[0])
+		ok(absf(g.level - q[1]) < 1e-6, "seed %d: the water stands at %.6f" % [q[0], g.level]); ok(hash(h.to_byte_array()) == q[2], "seed %d: every height" % q[0]); ok(hash(r) == q[3], "seed %d: every rock" % q[0]); ok(hash([g.ores.filter(func(o): return not Data.apart(o.pos.x)), g.deeps, g.wrecks, g.landmarks, g.outposts]) == q[4], "seed %d: what is found there" % q[0])
 		var f := NativeFish.new(); f.setup(g.nat, g.level); ok(hash(range(f.len()).filter(func(i: int): return maxf(absf(f.at(i).x), absf(f.at(i).y)) < 880.0).map(func(i: int): return [f.cell(i), f.at(i), f.lies(i)])) == q[5], "seed %d: every shoal, by its number" % q[0]); ok(range(f.len()).all(func(i: int): return maxf(absf(f.at(i).x), absf(f.at(i).y)) <= 960.0), "and none out in the sea")
 	var t := Terrain.of(7); var up := 0; var wild := 0
 	var odd := 0; for x in range(-2060, 2061, 2): for z in [-2048, -2047, -1024, 0, 7, 2048]: odd += int(not is_finite(t.height(x, z)) or not t.nat.face(x, z).is_finite() or absf(t.height(x, z) - t.height(x + 0.01, z)) > 0.4)
@@ -442,6 +450,14 @@ func test_settled_square() -> void:
 	ok(hash(between) == 4260187691, "nor does anybody stand a hair higher or lower between those points")
 	for i in 400: var a := i * TAU / 400.0; var e := Vector2.from_angle(a); e *= 1.0 / maxf(absf(e.x), absf(e.y)); up += int(t.height(e.x * 2040.0, e.y * 2040.0) > 25.0); wild += int(not t.is_rock(e.x * 960.0, e.y * 960.0))
 	ok(up > 150, "cliffs shut the land in in the south and east, %d of 400" % up); ok(wild > 250, "and none stand any more where they stood before, %d of 400 are open" % wild)
+## The same in the west, where the great sea ends and the clouds begin: who swims or sails at the rim is not in the sky.
+func test_rim_is_not_above() -> void:
+	var t := Terrain.new(7); var n := t.nat; var rim := Data.WORLD * 0.5; var last: float = Data.CLOUD.aside * Data.TILE + Data.CLOUD.half; var odd := 0
+	ok(Data.CAVERN.from - rim >= 400.0 and -Data.CAVERN.from - last >= 300.0, "far from both")
+	for x: float in [-rim + 24.0, -rim, -rim - 1.0, -rim - 300.0, -Data.CAVERN.from]: for z in range(-2040, 2041, 40): odd += int(Data.above(x) or Data.apart(x) or absf(t.height(x, z) - t.height(maxf(x, -rim + 0.01), z)) > 0.05 or n.hem(Vector2(x, z), 2024.0).x != maxf(x, -2024.0))
+	ok(odd == 0, "at the rim and past it the sea goes on as it is at the rim: %d" % odd); var l := n.islands(); ok(l.size() > 1, "islands")
+	for q in l: ok(Data.above(q.x) and n.cloud(Factory.tile(Vector3(q.x, 0, q.z))) and not Data.above(Data.skyward(Vector2(q.x, q.z)).x), "an island is above: %s" % q)
+	var c: NativeTerrain = n.untouched(); ok(l == c.islands() and range(l.size()).all(func(i: int) -> bool: return c.height(l[i].x, l[i].z) == n.height(l[i].x, l[i].z) and c.height(l[i].x, l[i].z) > Data.CLOUD.floor - 20.0), "and so they are in the copy that joining makes")
 ## The caverns lie on beyond the east rim. Whoever walks, flies, swims or is thrown there is still under the sky, and the caverns stay what they are, whatever is done to the land.
 func test_rim_is_not_below() -> void:
 	var C := Data.CAVERN; var t := Terrain.new(7); var n := t.nat; var first: float = C.aside * Data.TILE - C.half; var rim := Data.WORLD * 0.5

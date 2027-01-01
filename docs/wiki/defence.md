@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/raids.gd scripts/sim/sim.gd scripts/sim/factory.gd native/src/factory.rs native/src/foes.rs docs/BALANCE.md Data.BUILDINGS Data.SUPPLY scripts/tiers.gd scripts/sim/parts/writings.gd scripts/sim/parts/watchmen.gd Data.WATCH -->
+<!-- from: scripts/sim/parts/raids.gd scripts/sim/sim.gd scripts/sim/factory.gd native/src/factory.rs native/src/foes.rs docs/BALANCE.md Data.BUILDINGS Data.SUPPLY scripts/tiers.gd scripts/sim/parts/writings.gd scripts/sim/parts/watchmen.gd Data.WATCH scripts/client/features/reach.gd -->
 # Defence
 
 Defences protect your base while you are out in the fields. Raiders and serpents each need their own answer, because no building can hurt both.
@@ -12,7 +12,7 @@ Defences protect your base while you are out in the fields. Raiders and serpents
 | Great bow | 8 | 70 m | Serpents | 45 damage a second | 15 kW |
 | Balm of Gilead | 7 | 24 m | Wear | Each second mends 12 health on one building, 10 on every harvester and giant in reach | 8 kW |
 
-The table shows the first [tier](tiers.md). Higher tiers see further, strike harder or reach wider. For eyes and great bows the third tier is a [choice](tiers.md#eyes-and-great-bows) of far or fierce. A watchmen's tower gets more watchmen and a bulwark more health. What they cost is in [Buildings](buildings.md). When power runs short, eyes, bows and balms weaken with it. They are [first in line](factory.md#power) for it, so the rest of the factory slows down before they do. On the back of the [Behemoth](behemoth-village.md) eyes and balms need none.
+The table shows the first [tier](tiers.md). Higher tiers see further, strike harder or reach wider. For eyes and great bows the third tier is a [choice](tiers.md#eyes-and-great-bows) of far or fierce. A watchmen's tower gets more watchmen and a bulwark more health. What they cost is in [Buildings](buildings.md). While you place an eye, a bow or a balm, a [ring on the ground](buildings.md#how-far-it-reaches) shows its range. When power runs short, eyes, bows and balms weaken with it. They are [first in line](factory.md#power) for it, so the rest of the factory slows down before they do. On the back of the [Behemoth](behemoth-village.md) eyes and balms need none.
 
 ## Supplying them
 

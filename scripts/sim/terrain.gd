@@ -70,7 +70,7 @@ func _init(s := 1, from: Terrain = null) -> void:
 	seed = s; for i in Data.ERGS.size(): outposts.append(_outpost(i))
 	if _soon and _soon[0] == s: nat = _soon[1]; _soon = []
 	nat.generate.callv(_plan(s))
-	_place_ores(); _place_seams()
+	_place_ores(); _place_seams(); _place_drifts()
 	landmarks = {
 		peak = nat.peak(), duck = outposts[4] + Vector2(40, 9), pyramid = Data.erg_center(3) + Vector2.from_angle(1.9) * 172.0,
 		box = outposts[2] + Vector2(-24, 14), monkey = Data.erg_center(5) + Vector2.from_angle(4.4) * 196.0,
@@ -143,6 +143,18 @@ func _place_seams() -> void:
 			var apart := INF; for o in ores: apart = minf(apart, o.pos.distance_to(q))
 			var v := free + minf(apart, 14.0); if v > most: most = v; best = q
 		ores.append({item = ["sapphire", "onyx"][i % 2], pos = best, r = 5.0}); i += 1
+
+## Drifts of manna in the clouds: two on the large island, one on each of the others, and more on them where there are few.
+func _place_drifts() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = seed * 17 + 3; var l := nat.islands(); var order := range(l.size()); order.insert(1, 0)
+	for i in Data.CLOUD.drifts:
+		var h: Vector3 = l[order[i % order.size()]]; var best := Vector2.INF; var most := -INF
+		for k in 24:
+			var q := (Vector2(h.x, h.z) + Vector2.from_angle(r.randf() * TAU) * h.y * r.randf_range(0.35, 0.65)).snapped(Vector2(2, 2)); var free := 0
+			for a in 16: free += int(nat.cloud(Vector2i(floori(q.x * 0.5) - 2 + a % 4, floori(q.y * 0.5) - 2 + a / 4)))
+			var apart := INF; for o in ores: apart = minf(apart, o.pos.distance_to(q))
+			var v := free * 2 + minf(apart, 16.0); if v > most: most = v; best = q
+		ores.append({item = "raw_spice", pos = best, r = Data.CLOUD.r})
 
 func ore_at(p: Vector2) -> String:
 	for o in ores:

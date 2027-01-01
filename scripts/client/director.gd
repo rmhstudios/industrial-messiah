@@ -1214,7 +1214,6 @@ func _temple() -> void:
 ## Scrolls in jars: `scrolls_jar` a sealed one beside an opened one, `scrolls_lake` one on the bed of a lake, `scrolls_treasury` the lost treasury, shut and then
 ## open. `--clock 0.92` for the night, `--eye x,y,z,x,y,z` for another look, both from the place with its front towards -Z. What the host knows is made up here.
 const SCROLL_SHOTS := ["scrolls_jar", "scrolls_lake", "scrolls_treasury"]
-const UI_SCROLLS := ["scrolls", "scrolls_open", "map_scrolls"]   ## the page with the riddles, and their marks on the map
 ## Riddles as a crew late in the hunt has them, with long names.
 static func _scroll_word(open: bool, at: Array = [], done: Array = []) -> Dictionary:
 	var rows := [[Riddles.CLIFF, 0, 0, 7, Vector2.ZERO, ""], [Riddles.LAKE, 1, 3, 12, Vector2(0, -350), "Ilyra"], [Riddles.GRASS, 2, 6, 9, Vector2(420, 40), "Sabri of the long river"], [Riddles.KEEP, 0, 1, 23, Vector2(-60, 260), "Ada"], [Riddles.CAVERN, 0, 4, 4, Vector2(300, -500), "Tahn"]]
@@ -2057,6 +2056,9 @@ const UI_WINDOWS := {
 	harbour_new = 0,
 	harbour_none = 0,
 	writings = 0,
+	scrolls = 0,
+	scrolls_open = 0,
+	map_scrolls = 0,
 	damage = 0,
 	map_damage = 0,
 	refiner = 0,
@@ -2198,7 +2200,7 @@ func _ui() -> void:
 	if not a.has("bg") and DisplayServer.get_name() != "headless": pic.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
 	get_viewport().disable_3d = true; h.visible = true; w.set_process(false); s.contracts = [{house = 0, item = "refined", n = 120, pay = 2600.0, left = 1500.0, on = false}, {house = 2, item = "canned", n = 40, pay = 3900.0, left = 700.0, on = true, got = 14}]; s.goals = [["buy", "behemoth", "Ilyra"], ["build", "reactor", "Sabri of the long river"], ["tech", "blade3", "Ada"], ["build", "turret", "Ada"]]; s.hoard = {plate = 300, gear = 80}; s.rep = [64.0, -72.0, -12.0, 0.0]; var wr: Wrath = s.parts.wrath; wr.last = [["filled", 10], ["stronghold", -12], ["rival", int(Data.BONDS.rival)], ["captain", 38]]; wr.truce[3] = 10740.0; wr.dear[0] = 7200.0
 	var eye := cam.global_transform
-	for q in UI_VIEWS + UI_WINDOWS.keys() + UI_SCROLLS:
+	for q in UI_VIEWS + UI_WINDOWS.keys():
 		if a.has("only") and not q in String(a.only).split(",") or q == "rules" and Data.RULES.is_empty(): continue
 		Stage.rich(s); s.objective = Data.OBJECTIVES.size() - 2; Settings.profile.tips = h.GAUGES.keys(); s.spice.nat.extracted = s.spice.reserve * 0.062; s.fac.gen = 640.0; s.fac.draw = 512.0; s.fac.sat = 1.0; s.threat = 38.0; s.raid = {}; var m := w.my_stat(); m[2] = 100.0; m[3] = {raw_spice = 26}; m[5] = 60.0; m[6] = 74.0; m[4] = 0.0; p.weapon = 0; p.build = ""; p.target = {}; p.vehicle = 0; p.dead = false; h.machine = null; w.feature("gestures")._shut(); var secs := 0.7; Online.world = {id = "ui", name = "The Long River", code = "KQ7M-2XHD", mine = true, locked = true} if q.ends_with("_online") else {}; Online._people = {2: "a", 3: "b", 4: "c"}; Account.state = "in" if q == "invite_in" else "out"
 		Settings.v.hud = int(q == "full"); Settings.profile.used = {}; h._sit = ""; h._why_t = 0.0   # somebody who knows the keys and the step he is at
@@ -2374,7 +2376,7 @@ func _ui() -> void:
 		if q == "reins": p.on = 0; p.seat = 0
 		if q in ["flood", "flood_raft", "covenant"]: var f := w.feature("flood"); f.now = Flood.NONE; f._id = 0; p.on = 0; f._vows = []; if q.begins_with("flood"): f.page_.rehearse(false)
 		if q in ["temple", "temple_done"]: w.feature("temple").page_.rehearse(false)
-		if q in UI_SCROLLS: w.feature("scrolls").take({})
+		if q in ["scrolls", "scrolls_open", "map_scrolls"]: w.feature("scrolls").take({})
 		if q == "covenant": w._on("vote_end", [Flood.VOW, -2, []])
 		if q in ["chariots_full", "chariots_idle", "chariots_copy", "chariots_shared"]: w.feature("chariots")._asked = 0; w.feature("chariots")._copying = false
 		if q == "map_land": w.feature("land").light(false); Settings.v.map_turn = false

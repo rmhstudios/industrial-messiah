@@ -4,9 +4,9 @@
 
 The industrialization of paradise, for 1 to 8 players. Gather manna by hand, then drive a harvester, then build the factory that does it for you. Lay golden tracks and send chariots of fire along them. Earn the serpents' trust or fight them. Hold off four great houses, and a plague now and then. The land lives or withers with what you do to it, and the beasts have no names until you give them some. Carry your friends, blame them, raise them from the dead. Build shrines, and pilgrims come who may follow you, copy you and sing at dusk. Become the one they were waiting for. The factory can grow for as long as you like, or you let it rain and begin another garden.
 
-[![Goods float down a stream between the workshops](media/streams.jpg)](../../releases/download/v0.4.15/trailer.mp4)
+[![Goods float down a stream between the workshops](media/streams.jpg)](../../releases/download/v0.6.0/trailer.mp4)
 
-**[Watch the trailer](../../releases/download/v0.4.15/trailer.mp4)**, 90 seconds.
+**[Watch the trailer](../../releases/download/v0.6.0/trailer.mp4)**, 90 seconds.
 
 | | |
 |---|---|

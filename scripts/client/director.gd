@@ -1693,7 +1693,7 @@ func _farm() -> void:
 		else: cam.fov = views[n][2]; var e: Vector3 = o + views[n][0]; e.y = maxf(e.y, w.terrain.height(e.x, e.z) + 1.4); cam.look_at_from_position(e, o + views[n][1])
 		put.call(); mow.call(); await _friends(1.2); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out if n == "all" else out + "_%s.png" % n); print("SHOT farm ", n, "  ", p.target.get("text", ""))
 	get_tree().quit()
-## `--shot fishing`: friends at a bank, one with a line out, one throwing a net, `eyes`: the same bank as you see it, `under`: from below. --only bank,eyes,under
+## `--shot fishing`: friends at a bank, one with a line out, one throwing a net, `eyes`: the same bank as you see it, `under`: from below. `river`: a net from bank to bank, `boat`, `great`, `jetty`. --only bank,eyes
 func _fishing() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; w.hud.visible = false; p.control = false; p.camera_owned = false; p.first_person = false; p._in = 0.0; var f: Feature = w.feature("fish"); var out := String(a.out).trim_suffix(".png"); s.techs.fishing = true; s.parts.land.fix(1.0); w.feature("land").nat.fill(s.parts.land.nat.bytes())
 	var best := 0; var most := -INF; for i in f.nat.len(): var q: Vector2 = f.nat.at(i); var v: float = -absf(f.nat.lies(i).y - 5.5) - q.length() * 0.004; if v > most and q.length() > 90.0: most = v; best = i
@@ -1704,14 +1704,19 @@ func _fishing() -> void:
 	var side := way.orthogonal(); var on_ := func(x: float, y: float) -> Vector3: return w.terrain.at(c + way * (near + y) + side * x)
 	s.clock = float(a.get("clock", "0.40")); w.st.clock = s.clock; w.sky.clock = s.clock; w.sky._last = -1.0; var friends: Array = [2, 3].map(func(i): return s.players[i]); for q in friends: w.looks[q.peer] = q.guise; w.ents.dress(q.peer)
 	var o := Vector3(c.x, g, c.y); var stand := func() -> void:
+		if friends[0].on: for q: Sim.P in friends: q.anim = Figures.SIT; q.stamp = s.time   # they are in a boat
+		if friends[0].on: return
 		for i in 2: var q: Sim.P = friends[i]; q.pos = on_.call([-1.6, 2.4][i], 0.7); var d := o - q.pos; q.yaw = atan2(-d.x, -d.z); q.anim = 0; q.stamp = s.time
 		f.lines = {friends[0].peer: [f.nat.cell(best), c + side * -1.5]}
 	p.pos = on_.call(6.0, 9.0); w.tv.update(o, 0.0); w.garden.update(o, 0.0, true); stand.call(); await _friends(2.0)
 	var seine := _seine(s, c)
-	for n: String in ["bank", "under", "eyes", "river"]:
+	for n: String in ["bank", "under", "eyes", "river", "boat", "great", "jetty"]:
 		if a.has("only") and not n in String(a.only).split(","): continue
 		if n == "bank": cam.fov = 58; cam.look_at_from_position(on_.call(8.5, 2.4) + Vector3.UP * 2.6, o + Vector3(way.x, 0.2, way.y) * 1.2); f._throw(friends[1].peer, c + side * 1.0, func() -> void: pass)
 		if n == "under": var e := o + Vector3(way.x, 0, way.y) * -1.8; e.y = maxf(g - 1.3, w.terrain.height(e.x, e.z) + 0.3); cam.fov = 70; cam.look_at_from_position(e, o + Vector3(way.x, -0.4, way.y) * 1.5)
+		if n == "boat" and not await _rowed(s, friends, f.nat): continue
+		if n == "great" and not await _rowed(s, friends, f.nat, true): continue
+		if n == "jetty" and not await _jetty(s, c): continue
 		if n == "river":
 			if seine == null: continue
 			var u := Fish.span(w.terrain, seine.pos, seine.rot); var f3 := Vector3(Factory.DIRS[seine.rot].x, 0, Factory.DIRS[seine.rot].y); var at := Vector3(seine.center().x, g, seine.center().y); var r3 := f3.cross(Vector3.UP); cam.fov = 58
@@ -1721,6 +1726,25 @@ func _fishing() -> void:
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, n]); print("SHOT fishing ", n, "  ", p.target.get("text", ""))
 		if n == "eyes": w.hud.visible = false; p.control = false; p.camera_owned = false; p.first_person = false; p._in = 0.0
 	get_tree().quit()
+## Two friends in a boat in the deep, one of them with a line out. `great`: beside the great fish, as it leaps.
+func _rowed(s: Sim, friends: Array, nat: NativeFish, great := false) -> bool:
+	for i in nat.len():
+		if not (NativeFish.great(nat.cell(i)) if great else NativeFish.deep(nat.cell(i))): continue
+		var q: Vector2 = nat.at(i); var e := s.spawn("boat", q + Vector2(5.0, 1.0)); e.maxhp = 100; e.hp = 100; e.state = "idle"; e.y = s.terrain.level; e.yaw = 0.7; e.driver = friends[1].peer; friends[1].vehicle = e.id; friends[1].steer = Vector3(e.pos.x, e.y, e.pos.y); friends[1].steer_yaw = e.yaw; friends[1].pos = Vector3(e.pos.x, e.y, e.pos.y); s.hold(friends[0], e.id, 1)
+		w.feature("fish").lines = {friends[0].peer: [nat.cell(i), q]}; var o := Vector3(e.pos.x, e.y, e.pos.y); w.tv.update(o, 0.0); w.garden.update(o, 0.0, true); await _friends(1.0); cam.fov = 52; for q_: Sim.P in friends: q_.anim = Figures.SIT
+		cam.look_at_from_position(o + Vector3(5.4, 2.4, -2.6), o + Vector3(-0.8, 0.4, -0.2))
+		if great: var g: Feature = w.feature("fish"); cam.fov = 60; cam.look_at_from_position(o + Vector3(4.6, 3.0, 6.0), Vector3(q.x, o.y + 0.8, q.y)); g._breach = 0.0; var t0 := t; while t - t0 < 0.35: await get_tree().process_frame
+		return true
+	return false
+## A jetty with a boat before it.
+func _jetty(s: Sim, c: Vector2) -> bool:
+	for k in 4000:
+		var t := Factory.tile(Vector3(c.x, 0, c.y)) + Vector2i(Vector2.from_angle(k * 2.4) * sqrt(k) * 0.6)
+		for r in 4:
+			if s.fac.can_place("jetty", t, r) != "": continue
+			var b := s.fac.add("jetty", t, r); w.placed([b.id, "jetty", t, r, b.hp, "", ""], false); var at := Boats.slip(s.terrain, t, r); var e := s.spawn("boat", at); e.maxhp = 100; e.hp = 100; e.state = "idle"; e.y = s.terrain.level; e.yaw = Boats._along(b)
+			var o := Vector3(b.center().x, e.y, b.center().y); var d := Vector3(Factory.DIRS[r].x, 0, Factory.DIRS[r].y); w.tv.update(o, 0.0); w.garden.update(o, 0.0, true); await _friends(1.0); cam.fov = 52; cam.look_at_from_position(o + d * 3.0 + d.cross(Vector3.UP) * 11.5 + Vector3.UP * 5.2, o + d * 3.2 + Vector3.UP * 0.4); return true
+	return false
 ## A net from bank to bank where the water is about 20 m wide, as near to `c` as there is such a place.
 func _seine(s: Sim, c: Vector2) -> Factory.B:
 	var best := []; var least := INF

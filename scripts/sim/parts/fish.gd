@@ -12,15 +12,23 @@ func shoals() -> NativeFish:
 	if not _open: _open = true; nat.setup(s.terrain.nat, s.terrain.level)
 	return nat
 ## How many fish have room where the land lives so much.
-static func room(life: float) -> int: return roundi(F.full * (F.least + (1.0 - F.least) * NativeLand.green(life) - F.least * NativeLand.dry(life)))
-static func stay(life: float, missing: float) -> int: return maxi(0, floori(room(life) - missing + 0.001))
+static func room(life: float, of: Dictionary = F) -> int: var k: float = of.get("least", F.least); return roundi(of.full * (k + (1.0 - k) * NativeLand.green(life) - k * NativeLand.dry(life)))
+static func stay(life: float, missing: float, of: Dictionary = F) -> int: return maxi(0, floori(room(life, of) - missing + 0.001))
+## The numbers of those in that shoal, and what they are as goods.
+static func sort(cell: int) -> Dictionary: return F.great if NativeFish.great(cell) else F.deep if NativeFish.deep(cell) else F
+static func kind(cell: int) -> String: return "greatfish" if NativeFish.great(cell) else "deepfish" if NativeFish.deep(cell) else "fish"
+## A moment with the great fish on the line. `f`: {force, strain: 0..1, runs: whether it does, left: seconds until that changes}. Returns 1 once it gives in, -1 when the line breaks, else 0.
+static func tug(f: Dictionary, pulls: bool, friends: int, dt: float) -> int:
+	var G := F.great; f.left -= dt; if f.left <= 0.0: f.runs = not f.runs; var r: Vector2 = G.runs if f.runs else G.rests; f.left = randf_range(r.x, r.y)
+	f.force = clampf(f.force + (G.calm if not pulls else -G.tire * (1.0 + G.help * friends)) * dt, 0.0, 1.0); f.strain = maxf(0.0, f.strain + ((G.tear if f.runs else G.pull) if pulls else -G.slack) * dt)
+	return 1 if f.force <= 0.0 else -1 if f.strain >= 1.0 else 0
 ## How many come back in a second.
-static func back(life: float) -> float: return (0.5 + 0.5 * NativeLand.green(life)) / F.back
+static func back(life: float, of: Dictionary = F) -> float: return (0.5 + 0.5 * NativeLand.green(life)) / of.back
 ## One second for all of them. The client reckons the same, so nobody has to be told.
 static func heal(low_: Dictionary, life: Callable, dt: float) -> void:
-	for c: int in low_.keys(): low_[c] -= back(life.call(c)) * dt; if low_[c] <= 0.0: low_.erase(c)
+	for c: int in low_.keys(): low_[c] -= back(life.call(c), sort(c)) * dt; if low_[c] <= 0.0: low_.erase(c)
 func life(cell: int) -> float: var i := shoals().find(cell); return s.parts.land.at(nat.at(i)) if i >= 0 else 0.0
-func many(cell: int) -> int: return stay(life(cell), low.get(cell, 0.0)) if shoals().find(cell) >= 0 else 0
+func many(cell: int) -> int: return stay(life(cell), low.get(cell, 0.0), sort(cell)) if shoals().find(cell) >= 0 else 0
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
@@ -32,13 +40,16 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		_: return false
 	return true
 func _may(p: Sim.P, cell: int) -> bool:
-	if not s.techs.has("fishing") or s.ending() or s.parts.plagues._is("blood") or p.dead > 0.0 or p.on != 0 or not s.afoot(p): return false
+	if not s.techs.has("fishing") or s.ending() or s.parts.plagues._is("blood") or p.dead > 0.0 or not (p.on == 0 and s.afoot(p) or Boats.aboard(s, p)): return false
 	var i := shoals().find(cell); return i >= 0 and not s.terrain.frozen(nat.at(i)) and nat.at(i).distance_to(p.p2()) < F.away + F.near + (F.slack if s.trust else 0.0)
 func _catch(p: Sim.P, cell: int, n: int, at: Vector2, line: bool) -> void:
+	var k := kind(cell); if k != "fish" and not line: return
 	n = mini(clampi(n, 0, 1 if line else F.haul), mini(many(cell), s.pack_max(p) - p.load())); var coin: bool = line and n > 0 and randf() < F.coin
 	if n > 0:
-		p.pack.fish = p.pack.get("fish", 0) + n; low[cell] = low.get(cell, 0.0) + n; s.ach("fishing", p.peer)
-		if coin: s.credits += F.worth; s.stats.earned = s.stats.get("earned", 0.0) + F.worth; s.ach("stater", p.peer); s.happen("stater", p.name); s.toast("A coin in its mouth: +%d talents" % F.worth, "good", p.peer)
+		p.pack[k] = p.pack.get(k, 0) + n; low[cell] = low.get(cell, 0.0) + n; s.ach("fishing", p.peer); s.stats.fished = s.stats.get("fished", 0) + n
+		if s.stats.fished >= Data.BOAT.full: for q: Sim.P in s.players.values(): s.ach("draught", q.peer)
+		if k == "greatfish": s.ach("great_fish", p.peer); s.happen("great_fish", p.name); s.toast("%s has landed the great fish" % p.name, "good")
+		elif coin: s.credits += F.worth; s.stats.earned = s.stats.get("earned", 0.0) + F.worth; s.ach("stater", p.peer); s.happen("stater", p.name); s.toast("A coin in its mouth: +%d talents" % F.worth, "good", p.peer)
 	s.emit.call("fish", [p.peer, cell, n, at, line, low.get(cell, 0.0)], 0)
 # ---------------------------------------------------------------- nets from bank to bank
 ## Where the water before it begins and where it ends, in metres from the middle of the building. ZERO without water, x alone without another bank.

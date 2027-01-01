@@ -84,6 +84,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	dev = "res://scripts/sim/parts/dev.gd",
 	caravan = "res://scripts/sim/parts/caravan.gd",
 	harbour = "res://scripts/sim/parts/harbour.gd",
+	boats = "res://scripts/sim/parts/boats.gd",
 	wrath = "res://scripts/sim/parts/wrath.gd",
 	farm = "res://scripts/sim/parts/farm.gd",
 	fish = "res://scripts/sim/parts/fish.gd",
@@ -943,7 +944,7 @@ func seat_pos(p: P) -> Vector3:
 	if e.kind == "worm" and p.seat < BELLY: var q := Village.ring3(e, p.seat); return Vector3(q.x, terrain.height(q.x, q.y) + 8.0 * Brood.girth(e.sub), q.y)
 	if p.seat == WALKS: return parts.village.hull(e) * p.deck
 	if e.kind == "eagle" and p.seat == Data.CLAWS.seat: return parts.wings.hangs(e)
-	return Vector3(e.pos.x, (e.y if e.kind in Data.FLIES or e.kind == "ark" else parts.village.hull(e).origin.y if e.lift > 0.0 else terrain.height(e.pos.x, e.pos.y)) + 1.5, e.pos.y)
+	return Vector3(e.pos.x, (e.y if e.kind in Data.FLIES or e.kind in ["ark", "boat"] else parts.village.hull(e).origin.y if e.lift > 0.0 else terrain.height(e.pos.x, e.pos.y)) + 1.5, e.pos.y)
 ## Beside a vehicle that is still there, behind a friend, else right below. Not inside a building.
 func _footing(p: P) -> Vector3:
 	var at := seat_pos(p); var e: Ent = ents.get(p.on if p.on else p.vehicle); if e: at = (at if p.seat < WALKS else terrain.at(e.pos)) + _aside(e, 2.0)

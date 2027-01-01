@@ -155,6 +155,7 @@ The world goes on while a window or the menu is open, also when you play alone.
 | Silver dove, great eagle | mouse steers, Space beats the wings, W beats lightly, S slows down, A D turn harder, Ctrl stoops | left mouse seizes and lets go (eagle), E get off |
 | Cherub | as the wheel of eyes | E hooks the giant below, sets it down, or gets out close to the ground |
 | Serpent | mouse steers, S holds it back | E leap off, Alt (hold) make it cough up a friend |
+| Fishing boat | W S A D | left mouse throws the net, casts and pulls in the line, E get out |
 | Chariot | W S go, stop, turn round. A D choose the way at a parting | F orders, E get out |
 
 ### With friends and tablets
@@ -231,6 +232,7 @@ While building, taking down or with the trowel, RB [takes back](buildings.md#tak
 | Wheel of eyes, cherub | left stick, RT up, LT down, right stick steers | X land, hook, get out |
 | Silver dove, great eagle | right stick steers, RT beats the wings, LT stoops. Left stick: ahead beats lightly, back slows down, sideways turns harder | A seizes and lets go (eagle), X get off |
 | Serpent | either stick steers. Pull the left one back to hold it back | X leap off |
+| Fishing boat | left stick | A throws the net, casts and pulls in the line, X get out |
 | Chariot | left stick | Y orders, X get out |
 
 ### In windows

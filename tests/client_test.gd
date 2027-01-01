@@ -306,6 +306,14 @@ func test_figures_again() -> void:
 	var b := Figures.new(); add_child(b); var i := b.nat.spawn(0, 1.0); b.nat.put(i, Vector3.ZERO, 0.0, 0.0, 0, 0.0, 0.0, Figures.LAMP, 0.0, 0.0); for k in 60: b.update(0.016, Vector3.ZERO)
 	for q in [["joints", Mats.joints], ["capes", Mats.capes]]: ok(m.get_shader_parameter(q[0]) == q[1] and d.get_shader_parameter(q[0]) == q[1], "%s: the one that is written to" % q[0])
 	ok(d.get_shader_parameter("guise") == Mats.guise, "and the colours"); ok(Mats.slot("cloth", 0, true) == m, "with the materials of before"); b.free()
+## What nobody wears or holds near by is not handed to the graphics card, which would draw it for nothing, and what somebody has on is there at once.
+func test_figures_only_worn() -> void:
+	var f := Figures.new(); add_child(f); var all: Array = f._worn + f._racks; var seen := func() -> Array: return range(all.size()).filter(func(k: int) -> bool: return all[k].visible)
+	f.update(0.016, Vector3.ZERO); ok(seen.call() == [], "nobody is there: %s" % [seen.call()])
+	var i := f.nat.spawn(0, 1.0); f.nat.bear(i, 1, 1); var at := func(z: float) -> Array: f.nat.put(i, Vector3(0, 0, z), 0.0, 0.0, 0, 0.0, 0.0, 1, 0.0, 0.0); f.update(0.016, Vector3.ZERO); return seen.call()
+	f.nat.watch(Vector3.BACK, 0.8, PackedFloat32Array(Figures.UNTIL)); 	var near: Array = at.call(0.0); ok(near.size() > 2 and near.size() < all.size() / 2 and near.any(func(k: int) -> bool: return k >= f._worn.size()), "one with a sword: %s of %d" % [near, all.size()])
+	var far: Array = at.call(40.0); ok(far.size() > 2 and far != near, "other shapes further off: %s" % [far]); ok(at.call(0.0) == near, "and back")
+	f.nat.release(i); f.update(0.016, Vector3.ZERO); ok(seen.call() == [], "gone: %s" % [seen.call()]); f.free()
 ## From behind the garden is as thick around you as through your own eyes, and to look from one to the other plants nothing anew.
 func test_view_behind() -> void:
 	var w := world(false); var p := w.player; await frames(3); p.puppet = false; p.control = true; p.camera_owned = true; p.pos = w.terrain.at(Vector2(60, 90)); p.dist = 12.0; p.first_person = true; p._in = 1.0; await frames(3)

@@ -212,7 +212,7 @@ func _let_go(old: Sim) -> void: if old: (func(): if sim != old: old.forget()).ca
 ## keep: false when it has just been saved. A world of the site is handed over or put away first, and that can take seconds.
 ## The next world is told from its start: no clock runs on from the one before, and nothing counts as told already.
 func _afresh() -> void:
-	_me.clear(); _stuck = 0; _ears_told = []; _acc = 0.0; _nth = 0; _te = 0.0; _tb = 0.0; _ts = 0.0; _tsp = 0.0; _ta = 0.0; _tm = 0.0; _soon = false; _still = false; _since.clear()
+	_me.clear(); _stuck = 0; _ears_told = []; _acc = 0.0; _nth = 0; _te = 0.0; _tb = 0.0; _ts = 0.0; _tsp = 0.0; _ta = 0.0; _tm = 0.1; _soon = false; _still = false; _since.clear()   # `_tm`: what you carry is told at once
 func stop(keep := true) -> void:
 	if keeper: var k := keeper; k.leave_now(); if keeper == k: keeper = null; keep = false
 	ticket = ""

@@ -98,7 +98,7 @@ const DREAMS := {
 static func dream(goods: Array, signs: Array) -> String:
 	var l := []; for i in mini(goods.size(), signs.size()): if DREAMS.has(goods[i]): l.append(DREAMS[goods[i]][signs[i] % DREAMS[goods[i]].size()])
 	return "Behold, there stood by the river %s. And seven lean kine came up out of the river, and did eat them up." % "; and ".join(l)
-const QUIET := ["rose", "ripe", "swung", "felled", "fed", "raised"]   ## never told, not even counted
+const QUIET := ["rose", "ripe", "swung", "felled", "fed", "raised", "undone"]   ## never told, not even counted
 const GREAT := ["rank", "raid_won", "worm_slain", "serpent_tamed", "worm_ridden", "ate", "friend_sold", "named", "flood", "temple", "captain", "treasury"]   ## each makes a page the moment it happens
 const _FIRST := ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth"]
 const _TENS := ["", "", "twent", "thirt", "fort", "fift", "sixt", "sevent", "eight", "ninet"]

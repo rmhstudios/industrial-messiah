@@ -6,7 +6,7 @@ use crate::sand::NativeTraffic;
 use crate::terrain::{NativeTerrain, HALF, N, STEP};
 use godot::prelude::*;
 use rayon::prelude::*;
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 pub const W: usize = 256;
 pub const CELL: f32 = 8.0;
@@ -20,7 +20,7 @@ const KINDS: usize = 11;
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeGarden {
-    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, open: Vec<bool>, trod: Vec<u8>, room: Vec<u8>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, bare: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
+    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, steps: FxHashMap<[i32; 3], (f32, i32)>, built: Vec<bool>, open: Vec<bool>, trod: Vec<u8>, room: Vec<u8>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, bare: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
     #[var] pub level: f32, // of the water now. A flood lifts it
     pub road: Option<(Vector2, Vector2, f32)>, // a dry one through the water, from bank to bank, and metres to either side of its middle. See features/wonders.gd
     pub shore: f32,        // where the river's own bank is: what grew above it still stands in the flood
@@ -158,11 +158,24 @@ impl NativeGarden {
             } }
         }
         want.sort_by(|a, b| b.0.total_cmp(&a.0)); let all = |v: Vec<[i32; 3]>| Array::from_iter(v.into_iter().map(|k| Vector3i::new(k[0], k[1], k[2])));
-        let gone: Vec<_> = self.up.iter().filter(|k| !keep.contains(*k)).copied().collect(); for k in &gone { self.up.remove(k); }
+        let gone: Vec<_> = self.up.iter().filter(|k| !keep.contains(*k)).copied().collect(); for k in &gone { self.up.remove(k); self.steps.remove(k); }
         let mut r = VarArray::new(); r.push(&all(gone).to_variant()); r.push(&all(want.into_iter().map(|w| w.1).collect()).to_variant()); r
     }
-    #[func] fn planted(&mut self, k: Vector3i) { self.up.insert([k.x, k.y, k.z]); }
-    #[func] fn forget(&mut self) { self.up.clear(); }
+    #[func] fn planted(&mut self, k: Vector3i) { self.up.insert([k.x, k.y, k.z]); self.steps.remove(&[k.x, k.y, k.z]); }
+    #[func] fn forget(&mut self) { self.up.clear(); self.steps.clear(); }
+    /// Which mesh (see levels.rs) each planted field of trees is drawn with, seen from `c`: what changed, flat [layer, i, j, step]. layers: flat [side, metres from
+    /// `c` within which nothing of the layer shows], a side of 0 for those without. from: where each step begins. Never plainer than the nearest tree allows, and 3 m to spare, for a camera that moves on.
+    #[func]
+    fn step(&mut self, c: Vector3, layers: PackedFloat32Array, from: PackedFloat32Array) -> PackedInt32Array {
+        let mut r = vec![]; let Some(land) = &self.land else { return PackedInt32Array::new() }; let t = land.bind(); let q = layers.as_slice();
+        for k in &self.up {
+            let l = k[0] as usize * 2; if l + 1 >= q.len() || q[l] <= 0.0 { continue; } let s = q[l]; let (x, z) = (k[1] as f32 * s, k[2] as f32 * s);
+            let e = self.steps.entry(*k).or_insert_with(|| ((0..25).map(|i| t.bed(x + (i % 5) as f32 * 0.25 * s, z + (i / 5) as f32 * 0.25 * s)).fold(f32::MIN, f32::max) + s * 0.1, -1));
+            let d = Vector3::new((x - c.x).max(c.x - x - s).max(0.0), (c.y - e.0).max(0.0), (z - c.z).max(c.z - z - s).max(0.0)).length().max(q[l + 1]) - 3.0;
+            let step = from.as_slice().iter().rposition(|&f| d >= f).unwrap_or(0) as i32; if step != e.1 { e.1 = step; r.extend([k[0], k[1], k[2], step]); }
+        }
+        PackedInt32Array::from(r)
+    }
     /// Does the field (i, j) of this side lie on land that `follow` changed?
     #[func]
     fn touched(&self, i: i32, j: i32, side: f32) -> bool {

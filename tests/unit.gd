@@ -2967,6 +2967,15 @@ func test_new_name() -> void:
 	# back and forth, saved and opened in between
 	s.leave(1); s = Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); p = s.join(1, "Ada", NAMED_A)
 	ok(p.name == "Ada" and s.gear == {Ada = ["shield"]} and s.parts.arms.row("Ada") == before and s.parts.beasts.tame == {Ada = "fox"} and s.beds.keys() == ["Ada"] and s.parts.brood.folk == {Ada = "Coil"} and s.parts.watchmen.with.keys() == ["Ada"], "all of it back: %s %s" % [s.gear, s.parts.beasts.tame])
+## Who was in a world from before there was a word for each is found by name, once, and keeps all there is of them.
+func test_claimed_by_name() -> void:
+	var s := sim(); s.salt = "00000000000000ff"; var old := s.folk_key("00000000000000aa"); s.join(1, "Asher", "00000000000000aa"); s.join(2, "Eve", "00000000000000bb"); var eve := s.folk_key("00000000000000bb"); s.stays[old] = [500.0, 1.0]; s.leave(1)
+	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.erase("kin"); var t := Sim.from_save(d); var A := "1111111111111111"; var E := "2222222222222222"; var X := "3333333333333333"
+	t.claim(A, " asher "); ok(t.folk_key(A) == old and t.join(3, "asher", A).id == old and t.stays[old][0] >= 500.0, "found by name"); t.claim(X, "Asher"); ok(t.folk_key(X) != old, "but only once"); t.join(4, "Asher", X); ok(t.players[4].name == "Asher 2" and t.folk.size() == 3, "the next one is somebody else")
+	t.claim(E, "Nobody", eve); ok(t.folk_key(E) == eve, "or by what they were called, if that is known"); t.leave(4); var u := Sim.from_save(bytes_to_var(var_to_bytes(t.to_save()))); ok(u.kin == t.kin and u.kin.size() == 3 and u.folk_key(A) == old and u.mark() == t.mark(), "saved: %s" % [u.kin])
+	u.gear = {"Asher": ["hooks"]}; ok(u.join(5, "Bea", A).id == old and u.gear == {"Bea": ["hooks"]}, "and another name takes their things along: %s" % [u.gear])
+	s.claim(E, "Eve"); ok(s.folk_key(E) != eve, "nobody takes the place of one who is here")
+	for x in [5, {5: 5}, {A: "zz"}, {A: X}, {A: old, E: old}]: d.kin = x; var v := Sim.from_save(d.duplicate(true)); ok(v.kin.size() == int(x is Dictionary and x.get(A) == old), "strange: %s" % [x])
 ## Another goes by the old name, or by the new one.
 func test_new_name_shared() -> void:
 	for here: bool in [false, true]:   # the other one is another machine that is away, or one without an id that is here now

@@ -286,7 +286,7 @@ func stop(keep := true) -> void:
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release(); Terrain.drop_levelled()
 	_close_port()
-	_claim = {}; _let_go(sim); _late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _afresh(); _save_t = 0.0; ears.clear(); _flow.clear(); _asked.clear(); ready_peers.clear(); _door.clear(); _deaf.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _mute.clear(); _box = PackedByteArray(); _boxed = []; _after = []; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
+	_claim = {}; _let_go(sim); _late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _afresh(); _save_t = 0.0; ears.clear(); _flow.clear(); _asked.clear(); ready_peers.clear(); _door.clear(); _deaf.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _at_work.clear(); _load.clear(); _mute.clear(); _box = PackedByteArray(); _boxed = []; _after = []; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
@@ -542,13 +542,28 @@ func _next(id: int) -> void:
 	for q in l: if _linked(): _msg(q[0], q[1])
 ## The state of the world: all of it once after somebody came, then only what has changed since the last time, as `since`. It comes in order and
 ## nothing gets lost, so both sides know what the last one was. A guest puts it together again: beyond `_msg` everybody only ever sees a whole `state`.
-var _told := {}; var _whole := {}; var _busy := PackedInt32Array()   ## what everybody was told, what we were told, which machines were at work
+var _told := {}; var _whole := {}; var _busy := PackedInt32Array(); var _at_work := {}   ## what everybody was told, what we were told, which machines were at work, and which we were told of
 func _tell_state() -> void:
 	var now := sim.slow_state(); if not dedicated and ready_peers.has(1): _hand("state", now)
 	if ready_peers.size() <= (0 if dedicated else 1): return
+	now = now.merged({players = _by_peer(now.players)}, true)   # by themselves, so that one who changes does not bring everybody along
 	var here := 0 if dedicated else -1; if _told.is_empty(): _emit("state", now, here)
 	else: _emit("since", Wire.diff(_told, now), here)
 	_told = now.duplicate(true)
+static func _by_peer(rows: Array) -> Dictionary:
+	var r := {}; for a: Array in rows: r[a[0]] = a
+	return r
+## Which machines begin to work and which stop. All of them, once somebody is new.
+func _tell_busy() -> void:
+	var now := sim.active_ids(); if now == _busy: return
+	if not dedicated and ready_peers.has(1): _hand("active", now)
+	if ready_peers.size() > (0 if dedicated else 1):
+		var is_ := {}; for i in now: is_[i] = true
+		var was := {}; for i in _busy: was[i] = true
+		var on := PackedInt32Array(); for i in now: if not was.has(i): on.append(i)
+		var off := PackedInt32Array(); for i in _busy: if not is_.has(i): off.append(i)
+		_emit("working", [on, off], 0 if dedicated else -1)
+	_busy = now
 ## A host from before `build` lets everybody in who has its number. It greets with other parts than ours.
 static func _fits(welcome: Dictionary) -> bool: var k: Array = welcome.get("parts", {}).keys(); return k.size() == Sim.PARTS.size() and Sim.PARTS.has_all(k)
 @rpc("authority", "reliable") func _msg(msg: String, data: Variant) -> void:
@@ -559,7 +574,12 @@ static func _fits(welcome: Dictionary) -> bool: var k: Array = welcome.get("part
 		party = data; if party.at.is_empty() and keeper == null and not _joined.begins_with("127."): party.at = [_joined]
 	if msg == "since": Wire.patch(_whole, data); msg = "state"; data = _whole
 	elif msg == "state": _whole = data
-	if msg == "state": quiet = 0.0; data = _whole.duplicate(true)   # what we do ourselves is shown in it at once, see Guess
+	elif msg == "working":
+		if -1 in data[1]: _at_work.clear()   # all of them anew
+		for i in data[1]: _at_work.erase(i)
+		for i in data[0]: _at_work[i] = true
+		msg = "active"; data = PackedInt32Array(_at_work.keys())
+	if msg == "state": quiet = 0.0; data = _whole.duplicate(true); data.players = data.players.values()   # what we do ourselves is shown in it at once, see Guess
 	if msg == "welcome" and not _fits(data): _fail(OTHER); return
 	if msg == "welcome" and who != "" and _claim.has("from") and Sim.hex_id(data.get("know")) != "": Settings.met(_claim.mark, _claim.from, data.know, _joined); _claim = {}
 	if msg in ["passing", "yours", "go", "moved", "folk"]:
@@ -623,7 +643,7 @@ func _process(dt: float) -> void:
 	if _ts >= 0.5 or (_soon and _ts >= 0.08): _ts = 0.0; _soon = false; _tell_state(); Probe.lap("state")
 	if _ta >= 0.5:
 		_ta = 0.0; var l := ears.keys(); if online and l != _ears_told: _ears_told = l; _emit("ears", l)
-		var busy := sim.active_ids(); if busy != _busy: _busy = busy; _emit("active", busy)
+		_tell_busy()
 		var no := sim.fac.nat.stuck(); var h := hash([no, ready_peers.size()]); if h != _stuck: _stuck = h; _emit("stuck", no)
 		Probe.lap("active")
 	if _tsp >= 1.0:

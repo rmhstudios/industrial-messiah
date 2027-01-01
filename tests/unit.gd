@@ -1071,6 +1071,10 @@ func test_allowance() -> void:
 	for k in 30: n[Allowance.ask(asked, 5, "chat", ["a"], 400.0)] += 1
 	ok(n == [10, 19, 1, 0], "ten words at once, and told once that it is enough: %s" % [n]); ok(Allowance.ask(asked, 5, "build", [], 400.0) == Allowance.YES, "whoever talks too much can still build"); ok(Allowance.ask(asked, 5, "chat", ["a"], 402.0) == Allowance.YES, "and talk again")
 	ok(Allowance.ask(asked, 6, "tablet_paste", ["a".repeat(Data.TABLET.text)], 400.0) == Allowance.YES and Allowance.ask(asked, 6, "chat", ["a".repeat(70000)], 400.0) == Allowance.NO, "a whole tablet fits, a book does not")
+func test_deed_once() -> void:
+	var s := sim(); var got := []; s.emit = func(m, d, p = 0): if m == "ach": got.append([d, p])
+	s.join(1, "A"); s.join(2, "B"); s.credits = 2e6; run(s, 5.0); ok(got.count(["million", 1]) == 1 and got.count(["million", 2]) == 1, "each of them once: %s" % [got]); got.clear()
+	s.join(3, "C"); run(s, 3.0); ok(got.filter(func(q): return q[0] == "million") == [["million", 3]], "and whoever comes later: %s" % [got])
 ## What no game can mean never reaches the rules: it would stay in the world, and in its save.
 func test_impossible_numbers() -> void:
 	var s := sim(); s.trust = true; var p := s.join(1, "A"); s.join(2, "B"); var h := s.spawn("harvester", Vector2(60, 0)); p.pos = s.terrain.at(h.pos); s.request(1, "enter", [h.id]); var n := p.seq

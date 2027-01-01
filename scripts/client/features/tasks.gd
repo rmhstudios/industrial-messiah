@@ -136,10 +136,12 @@ func _write(d: Dictionary) -> void:
 	r.add_child(UI.button("Save" if d.id else "Add", done, true)); e.text_submitted.connect(func(_t): done.call())
 	e.gui_input.connect(func(x: InputEvent): if x is InputEventKey and x.pressed and x.physical_keycode == KEY_ESCAPE: e.accept_event(); w.hud.lift())
 	w.hud.over.set_meta("slot", "task"); if not Pad.on: e.grab_focus(); e.caret_column = e.text.length()
-## The place: none, where you stand, or one on the map. Below there is no map of the garden to choose on.
+## How far it is over the ground, also from the caverns and the clouds.
+func metres(at: Vector2) -> float: return Data.under_sun(w.player.p2()).distance_to(at)
+## The place: none, where you stand, or one on the map. In the caverns and in the clouds there is no map of the garden to choose on.
 func _where(h: Control, d: Dictionary, e: LineEdit) -> void:
 	for z in h.get_children(): h.remove_child(z); z.queue_free()
-	var deep := Data.below(w.player.p2().x); var at: Variant = d.at
+	var deep := Data.apart(w.player.p2().x); var at: Variant = d.at
 	var names := ["No place"] if deep else ["No place", "Here", "On the map"]; if deep and at != null: names.append("On the map")
 	var here: bool = d.get("here", false); var now := 0 if at == null else names.find("Here" if here else "On the map")
 	h.add_child(UI.tabs(names, now, func(k):
@@ -148,7 +150,7 @@ func _where(h: Control, d: Dictionary, e: LineEdit) -> void:
 		elif d.here: d.at = w.player.p2()
 		elif not deep: d.text = e.text; pick(d); return
 		_where(h, d, e)))
-	if at != null and not here: h.add_child(UI.label("%d m" % w.player.p2().distance_to(at), 14, UI.DIM))
+	if at != null and not here: h.add_child(UI.label("%d m" % metres(at), 14, UI.DIM))
 
 # ---------------------------------------------------------------- the page
 func page() -> Array: return [id, "Tasks"]
@@ -168,7 +170,7 @@ func _line(q: Array) -> Control:
 	var t := UI.wrap(UI.label(q[1], 16, UI.DIM if done else UI.BONE), 300.0); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(t)
 	var who: Array = ([q[7]] if done else q[4]) if _named() else []; var n := UI.label(", ".join(who), 14, UI.DIM); n.custom_minimum_size.x = 140; n.clip_text = true; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; r.add_child(n)
 	var far := UI.label("", 14, UI.DIM); far.custom_minimum_size.x = 52; far.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; r.add_child(far)
-	if q[2] != null: hud.live.append(func(): far.text = "%d m" % w.player.p2().distance_to(q[2])); hud.live.back().call()
+	if q[2] != null: hud.live.append(func(): far.text = "%d m" % metres(q[2])); hud.live.back().call()
 	if q[0] < 0: return p   # the host has not given it its number yet
 	if done: p.modulate.a = 0.7
 	else:

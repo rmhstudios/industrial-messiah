@@ -909,6 +909,7 @@ const RESTS := [
 	"pad",
 	"port",
 	"repair",
+	"rod",
 	"seller",
 	"solar",
 	"turret",

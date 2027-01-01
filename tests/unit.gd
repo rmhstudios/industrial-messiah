@@ -107,7 +107,8 @@ func test_brazen_rods() -> void:
 		var r := 0.0; for i in sec * 10: s.storm = storm; s.tick(); r += s.fac.gen
 		return r / (sec * 10)
 	var idle := sim().fac.gen; var fair: float = mean.call(240, 0.0) - idle; var wild: float = mean.call(120, 1.0) - idle; var one: float = Data.BUILDINGS.rod.power
-	ok(fair > one * 1.9 and fair < one * 3.1, "fair weather fills two and a half of them: %.0f kW" % fair); ok(wild > one * 4.4, "a storm all five: %.0f kW" % wild); ok(s.parts.clouds.hello(s.players[1]).full.size() == 5, "who comes sees them shine"); for b in rods: s.fac.remove(b)
+	ok(fair > one * 1.9 and fair < one * 3.1, "fair weather fills two and a half of them: %.0f kW" % fair); ok(wild > one * 4.4, "a storm all five: %.0f kW" % wild); ok(s.parts.clouds.hello(s.players[1]).full.size() == 5, "who comes sees them shine"); for b in rods: s.fac.hinder(b.id, "switch", 0.0)
+	s.tick(); ok(Switches.may(rods[0]) and absf(s.fac.gen - idle) < one * 0.1, "switched off they give nothing: %.0f kW" % (s.fac.gen - idle)); for b in rods: s.fac.remove(b)
 	s.tick(); ok(s.parts.clouds.hello(s.players[1]).is_empty(), "no rods, no bolts")
 ## Two ends, one building: it lifts what a stream brings it, a seam gives less than ore above, and nothing below harms land or calls serpents.
 func test_hoist() -> void:

@@ -122,7 +122,8 @@ func _begin(d: Dictionary) -> void:
 ## clock: of the player, which goes on from world to world, see Net._since.
 func _raise(d: Dictionary, clock: float) -> void:
 	if next: next.free()   # whoever waits for that one is never woken
-	next = World.new(); next.name = "World"; next.player.clock = clock; add_child(next); await next.up(d); world = next; next = null; if Net.keeper: Net.keeper.back(world)
+	next = World.new(); next.name = "World"; next.player.clock = clock; add_child(next); await next.up(d); world = next; next = null; if DisplayServer.get_name() != "headless": world.add_child(Smooth.new())
+	if Net.keeper: Net.keeper.back(world)
 	get_viewport().disable_3d = false; Net.hold = false
 ## From one garden into the next, see Net.pass_on. The old one goes at once: it would still draw, sound and send. Whoever came so late that they
 ## have not even seen that one keeps their loading picture.
@@ -133,10 +134,10 @@ func _cross(d: Dictionary, clock: float) -> void:
 	_bot()
 var next: World   ## not up yet
 func _failed(t: String) -> void:
+	if t != "": Note.info("GAME", "over: " + t)
 	_coming += 1; if next: next.queue_free(); next = null
 	Loading.done(); Crossing.done(); Voice.over = false   # the world they waited for may be gone before it was all shown
 	if world: world.queue_free(); world = null
 	Pad.mouse(true)
 	if menu == null: _menu()
-	if t != "": Note.info("GAME", "over: " + t)
 	if menu: menu.notice(t)

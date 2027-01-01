@@ -110,6 +110,12 @@ func test_broke_off() -> void:
 	var at := "user://running_test/"; Report.begin("one", at); ok(Report.broke.is_empty() and DirAccess.get_files_at(at).size() == 1, "nothing before the first")
 	ok(Report.left(at).is_empty() and DirAccess.get_files_at(at).size() == 1, "one that still runs is left alone"); Report.end(); ok(DirAccess.get_files_at(at).is_empty(), "it ended by itself")
 	_put(at + "77-1", "gone"); Report.begin("two", at); ok(Report.broke == {line = "gone"}, "that one broke off: %s" % Report.broke); Report.end(); Report.begin("three", at); ok(Report.broke.is_empty(), "told once"); Report.end(); DirAccess.remove_absolute(at)
+func test_how_smooth() -> void:
+	var p := Smooth.new(); for i in 900: p.count(16.6)
+	ok(p.line() == "", "fifteen seconds say nothing: " + p.line()); for i in 980: p.count(16.6)
+	for i in 20: p.count(40.0)
+	for i in 2: p.count(900.0)
+	ok(p.line().begins_with("ran 33 s at ") and p.line().ends_with("the slowest 1 in 100 at 25, 2 pictures took over 50 ms"), p.line()); p.tell(); ok(p.line() == "", "then from the start"); p.free()
 func test_note() -> void:
 	var l := Note.line("", "SERVER", "Ada\nERROR SAVE gone\u001b[2J"); ok(l.substr(8) == " SERVER Ada ERROR SAVE gone[2J" and l[2] == ":" and l[5] == ":", "one line stays one: " + l)
 	var t := 1000000; var f := func(ms: int, same := "x") -> String: return Note.rarely("WARN", "TEST", "gone", same, t + ms).substr(9)

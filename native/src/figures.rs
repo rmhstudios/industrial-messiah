@@ -803,7 +803,7 @@ pub fn bake() -> (Vec<[[Transform3D; J]; POSES]>, [f32; 3]) {
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
-pub struct NativeFigures { f: Vec<Fig>, bufs: Vec<Vec<f32>>, live: Vec<bool>, parts: Vec<u8>, usual: [u8; WORN], view: (Vector3, f32, [f32; LEVELS - 2]), tex: Vec<f32>, rows: usize, born: u32, land: Option<Gd<NativeTerrain>>, steps: Vec<f32>, capes: Vec<Option<Box<Cape>>>, sheet: Vec<f32>, wind: Vector3, clock: f32, drawn: bool, arms: Vec<Rid>, racks: Vec<Vec<f32>>, hung: Vec<bool>, base: Base<RefCounted> }
+pub struct NativeFigures { f: Vec<Fig>, bufs: Vec<Vec<f32>>, live: Vec<bool>, turned: Vec<i32>, parts: Vec<u8>, usual: [u8; WORN], view: (Vector3, f32, [f32; LEVELS - 2]), tex: Vec<f32>, rows: usize, born: u32, land: Option<Gd<NativeTerrain>>, steps: Vec<f32>, capes: Vec<Option<Box<Cape>>>, sheet: Vec<f32>, wind: Vector3, clock: f32, drawn: bool, arms: Vec<Rid>, racks: Vec<Vec<f32>>, hung: Vec<bool>, base: Base<RefCounted> }
 
 #[godot_api]
 impl NativeFigures {
@@ -946,6 +946,9 @@ impl NativeFigures {
     /// Who is drawn how. ahead: where the camera looks, wide: tangent of half its view, corners included. to: metres up to which
     /// each of the meshes is drawn, the finest first, the last but one from there on. The very last only casts shadows.
     #[func] fn watch(&mut self, ahead: Vector3, wide: f32, to: PackedFloat32Array) { self.view = (ahead, wide, std::array::from_fn(|k| to.get(k).map_or(0.0, |m| m * m))); }
+    /// Which meshes somebody wears since the last time this was asked and nobody did before, or the other way round: the numbers as in `update`, or -1 - the number in
+    /// `armoury`. Each name turns one from shown to hidden and back. Godot draws an empty MultiMesh all the same, once for each surface and each shadow.
+    #[func] fn turned(&mut self) -> PackedInt32Array { PackedInt32Array::from(std::mem::take(&mut self.turned)) }
     /// Animate everyone near the camera, upload instance buffers, and return the joint texture data.
     #[func]
     fn update(&mut self, dt: f32, cam: Vector3, radius: f32, meshes: Array<Rid>, capacity: i64) -> PackedByteArray {
@@ -992,11 +995,11 @@ impl NativeFigures {
         for w in work { self.capes[w.0] = Some(w.4); }
         let mut rs = RenderingServer::singleton();
         for (k, b) in self.bufs.iter_mut().enumerate() {
-            let c = (b.len() / 16) as i32; if k >= meshes.len() || (c == 0 && !self.live[k]) { continue; } self.live[k] = c > 0; let id = meshes.at(k); rs.multimesh_set_visible_instances(id, c);
+            let c = (b.len() / 16) as i32; if k >= meshes.len() || (c == 0 && !self.live[k]) { continue; } if self.live[k] != (c > 0) { self.turned.push(k as i32); } self.live[k] = c > 0; let id = meshes.at(k); rs.multimesh_set_visible_instances(id, c);
             if c > 0 { b.resize(cap * 16, 0.0); rs.multimesh_set_buffer(id, &PackedFloat32Array::from(b.as_slice())); }
         }
         for (k, b) in self.racks.iter_mut().enumerate() {
-            let c = (b.len() / 16) as i32; if c == 0 && !self.hung[k] { continue; } self.hung[k] = c > 0; let id = self.arms[k]; rs.multimesh_set_visible_instances(id, c);
+            let c = (b.len() / 16) as i32; if c == 0 && !self.hung[k] { continue; } if self.hung[k] != (c > 0) { self.turned.push(-1 - k as i32); } self.hung[k] = c > 0; let id = self.arms[k]; rs.multimesh_set_visible_instances(id, c);
             if c > 0 { b.resize(cap * 16, 0.0); rs.multimesh_set_buffer(id, &PackedFloat32Array::from(b.as_slice())); }
         }
         let bytes: Vec<u8> = self.tex.iter().flat_map(|v| v.to_le_bytes()).collect(); PackedByteArray::from(bytes)

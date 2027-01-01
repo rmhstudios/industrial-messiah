@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/hud.gd Data.TECHS Data.PSALMS Data.PSALM_GROWTH Data.GEAR Data.CREWS Data.GOALS -->
+<!-- from: scripts/sim/sim.gd scripts/client/hud.gd Data.TECHS Data.PSALMS Data.PSALM_GROWTH Data.GEAR Data.CREWS Data.GOALS Data.CONTRACT_WARN -->
 # Research
 
 Research opens buildings, recipes, vehicles, gear and higher [tiers](tiers.md) for the whole crew. It is bought with talents and goods and takes no time. A [scribe](callings.md) who learns it can pay fewer talents.
@@ -39,6 +39,7 @@ A goal stands on everybody's screen with what is still missing for it. The crew 
 - You can set a goal before you have the rank or the research for it. The card then says what comes first.
 - What all goals take stays in your stores when you sell with [*All*](trade.md#what-is-not-for-sale).
 - With a large interface on a small screen the goals show only in the research window while the guide is up.
+- [Contracts](trade.md#contracts) that the crew has accepted show below the goals.
 
 ## Crews pay more
 
@@ -69,12 +70,13 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 3 | **Wheat and bread** | 6,000 | 80 iron plate, 100 water | Wheat field, House of bread, Wheat, Bread. Grows on living land only. |
 | 3 | **Fast streams** | 6,500 | 80 gearset | Fast stream. 300 items a minute. |
 | 4 | **Pots of manna** | 12,000 | 150 refined manna, 200 iron plate | Pot of manna. Pots of manna: the export standard. |
+| 4 | **River nets** | 12,000 | 150 copper wire, 120 iron plate | River net, Fish. Nets from bank to bank that fill by themselves. |
 | 4 | **Fireforged steel** | 14,000 | 300 iron plate, 200 manna residue | Shaft, Pillar, Hoist, Fireforged steel, Brass fittings, Ephod. Residue has a use after all. |
 | 4 | **Ships of Tarshish** | 14,000 | 200 iron plate, 60 gearset | Harbour. A harbour, for trade with the gardens of friends. |
 | 4 | **The law** | 15,000 | 200 iron plate, 100 glass | Tables of stone. Two tables of stone, and up to ten rules that your machines keep. |
 | 4 | **Olive groves** | 16,000 | 200 water, 200 iron plate | Olive grove |
-| 4 | **Electronics** | 18,000 | 300 copper wire, 150 glass | Circuit |
 | 4 | **Vines and bees** | 18,000 | 150 iron plate, 80 bread | Vineyard, Beehives, Feast table, Grapes, Honey, Wine |
+| 4 | **Electronics** | 18,000 | 300 copper wire, 150 glass | Circuit |
 | 5 | **Palm catapult** | 12,000 | 100 gearset | Palm catapult. Public transport. |
 | 5 | **Deeper veins** | 20,000 | 120 fireforged steel, 150 gearset | Miners, whelk pumps and dew lilies can be raised to II. |
 | 5 | **Silver dove** | 22,000 | 120 fireforged steel, 300 copper wire | Nest. Oh that I had wings. Build a nest to buy one. |

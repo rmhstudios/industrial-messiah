@@ -10,6 +10,8 @@ Cream paper `#fffaf0`, plum ink `#3a2349`, coral `#ff8371`, gold, lilac, leaf gr
 - **Things must stand out.** Neighbours differ in lightness first, then in hue. Grass steps back behind what stands on it.
 - **Red with black means wrath**, nothing else.
 
+**Colour that tells things apart** (can or cannot, free or held, which house, enough or too little) is never written down where it is used: it comes from `Hues` (`scripts/client/hues.gd`), which holds the usual set and those for colour-blind eyes. Cloth of a house is dyed with `Hues.dye` and a ghost lit with `Hues.ghost`, so that both follow the setting. Whatever colour alone would say gets a pattern, shape or sign while *Patterns* is on (`Hues.fill`, `ring`, `pip`, `lack`).
+
 ## Form
 
 - Read the shape as a black cut-out first. Detail comes last

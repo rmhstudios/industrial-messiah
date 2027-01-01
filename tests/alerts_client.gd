@@ -135,7 +135,7 @@ func test_idle_page() -> void:
 # ---------------------------------------------------------------- what the large map shows
 func test_map_layers() -> void:
 	var had: Array = Settings.profile.hidden.duplicate(); Settings.profile.hidden = ["idle"]; var w := world(); await frames(3); var f = w.feature("layers"); var L: GDScript = f.get_script(); var hud = w.hud
-	var rows_: Array = L.ROWS.map(func(q): return q[0]); ok(Data.BUILDINGS.keys().all(func(t): return L.layer(t) in rows_ and L.PLOT.has(L.layer(t))), "a colour for every building")
+	var rows_: Array = L.ROWS.map(func(q): return q[0]); ok(Data.BUILDINGS.keys().all(func(t): return L.layer(t) in rows_ and Hues.SETS.all(func(q): return q.plot.has(L.layer(t)))), "a colour for every building")
 	ok(["belt1", "sorter", "tunnel", "track", "stop", "smelter", "turbine", "wall", "field", "crate"].map(L.layer) == ["stream", "stream", "stream", "track", "track", "make", "power", "guard", "farm", "rest"], "the right one")
 	w.placed([9001, "smelter", Vector2i(36, 36), 0, 100.0, "", ""], false); w.stuck = {9001: Data.IDX.ore_fe}; var b: Factory.B = w.fac.all[9001]
 	hud.open("map"); await frames(3); ok(f.shows("stream") and not f.shows("idle") and f.spots().is_empty(), "idle ones are not shown at first")

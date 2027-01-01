@@ -24,7 +24,7 @@ func step(dt: float) -> void:
 	_shown = l; card.visible = not l.is_empty()
 	for i in _slots.size():
 		var q: Array = _slots[i]; q[0].visible = i < l.size(); if not q[0].visible: continue
-		q[1].item = l[i][0]; q[1].queue_redraw(); q[2].text = l[i][1]; q[2].add_theme_color_override("font_color", UI.BAD if l[i][2] < 0 else UI.GOOD if l[i][2] > 0 else UI.BONE)
+		q[1].item = l[i][0]; q[1].queue_redraw(); q[2].text = Hues.stands(l[i][1], l[i][2]); q[2].add_theme_color_override("font_color", UI.BAD if l[i][2] < 0 else UI.GOOD if l[i][2] > 0 else UI.BONE)
 	card.reset_size()
 ## -1 under the low mark, 1 at the high one, as the host judges it: full stores are full, however high the mark.
 func stands(k: String, n: float) -> int:
@@ -89,7 +89,7 @@ func _row(k: String) -> PanelContainer:
 		if not pin(k, x): w.hud.toast("No more than %d goods on the screen" % Data.ALERT.pins, "bad"); sw.flip.call_deferred()
 	r.add_child(note)
 	var f := func() -> void:
-		var n: float = w.st.storage.get(k, 0); var at := stands(k, n); stored.text = UI.short(n); stored.add_theme_color_override("font_color", UI.BAD if at < 0 else UI.GOOD if at > 0 else UI.BONE)
+		var n: float = w.st.storage.get(k, 0); var at := stands(k, n); stored.text = Hues.stands(UI.short(n), at); stored.add_theme_color_override("font_color", UI.BAD if at < 0 else UI.GOOD if at > 0 else UI.BONE)
 		if note.text != "": return
 		var m: Array = limits.get(k, [-1, -1])
 		for i in 2: var e: LineEdit = [low, high][i]; if not e.has_focus() and not (Pad.view.board.visible and Pad.view.edit == e): e.text = _say(m[i])

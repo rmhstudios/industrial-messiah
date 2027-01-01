@@ -1,5 +1,5 @@
 class_name Callings extends Part
-## What everybody is best at: smith, shepherd, watchman, scribe, husbandman or pilot. One calling at a time, it grows with what they do, and what was learned
+## What everybody is best at: smith, shepherd, watchman, scribe, farmer or pilot. One calling at a time, it grows with what they do, and what was learned
 ## stays when they take up another one at a bed. The numbers and words are `Data.CALLINGS`, `Data.GIFTS` and `Data.CALLING`.
 
 const C := Data.CALLING

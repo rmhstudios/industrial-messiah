@@ -124,7 +124,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 
 ## Rules
 
-1. **Rules live in `Sim`, clients only ask.** Add an action to `Sim.request`, tell clients with `emit`. Shared state changes only there.
+1. **Rules live in `Sim`, clients only ask.** Add an action to `Sim.request`, tell clients with `emit`. Shared state changes only there. `sim` never names anything of the client, which `tools/lint_layers.py` checks. That every request the client sends is looked for in `sim` or `net.gd`, and every message of the rules in the client, `tools/lint_names.py` checks: both are plain strings, and a mistyped one does nothing.
 2. **Nothing a player does waits for the line.** Co-op, so the client is trusted: it moves, hits, dodges, drives and rides by itself, and `Guess` shows the result of requests at once. Others' movement goes through `NativeTrack`. See `docs/NETWORKING.md`.
 3. **Numbers go in `data.gd`.**
 4. **What runs every frame or over many things is Rust or a shader.** Physics, cloth, animation, worms, belts, sand. GDScript is for rules, menus and glue, where Rust gains nothing. Measure with `tests/frames.sh` before and after a move. See `docs/PERFORMANCE.md`.

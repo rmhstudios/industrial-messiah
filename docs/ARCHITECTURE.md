@@ -61,7 +61,7 @@ Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per
 
 ### The walls of a keep
 
-A keep is no building: `NativeKeep` (`native/src/keep.rs`) takes its walls from the letters of its map and everything else as blocks that can be switched and moved. `KeepWalls` (`scripts/client/keep_walls.gd`) puts it into the world and is what both sides ask; it leans on nothing of the client. `Terrain.level_keep(id)` makes the ground flat and raises the walls, `KeepWalls.fall` and `raise` take them down and up. Its static functions are the hooks: each does nothing where no keep stands. Raiders there see and walk by it, see `native/src/foes.rs`.
+A keep is no building: `NativeKeep` (`native/src/keep.rs`) takes its walls from the letters of its map and everything else as blocks that can be switched and moved. `KeepWalls` (`scripts/sim/keep_walls.gd`) puts it into the world and is what both sides ask; it leans on nothing of the client. `Terrain.level_keep(id)` makes the ground flat and raises the walls, `KeepWalls.fall` and `raise` take them down and up. Its static functions are the hooks: each does nothing where no keep stands. Raiders there see and walk by it, see `native/src/foes.rs`.
 
 ## Parts and features
 

@@ -430,6 +430,8 @@ const BECKON := {life = 8.0, most = 3, per = 10.0, reach = 300.0}
 ## The wheel of signs, in its order, clockwise from the top. time: seconds each lasts, 0: until you move. The same as `LASTS` in figures.rs,
 ## and no more than a clip of the crowd holds. reach: how far the mouse goes to choose, and how far it must have gone.
 const GESTURES := {names = ["Wave", "Nod", "Bow", "Cheer", "Beckon", "Sit"], time = [1.9, 1.4, 1.9, 1.8, 1.8, 0.0], reach = 100.0, least = 28.0}
+## The byte of each sign, in the order of `GESTURES.names`, in the place of what only a weapon can do. Here, for the host checks it. The same as in figures.rs.
+const SIGN := {WAVE = 16, NOD = 17, BOW = 18, CHEER = 19, CALL = 20, REST = 21}
 ## The jawbone of an ass. reach: metres. arc: the least cosine to where the striker looks. time, hit: seconds a swing takes, and until it meets anybody. out, up: m/s of a
 ## friend. rest: seconds until any jawbone strikes the same friend again. harm, throw: damage to a raider and metres they fly, heavy: a champion. wall:
 ## damage if something stands in their way. air: seconds they fly. answer: seconds a friend's machine has to say whether they parried.

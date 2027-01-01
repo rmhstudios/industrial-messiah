@@ -252,7 +252,7 @@ use godot::prelude::*;
 fn p3(v: Vector3) -> P3 { [v.x, v.y, v.z] }
 fn v3(v: P3) -> Vector3 { Vector3::new(v[0], v[1], v[2]) }
 
-/// One keep, see scripts/client/keep_walls.gd. `mid` and `turn`: where its map lies in the world, for who asks in world coordinates, see foes.rs.
+/// One keep, see scripts/sim/keep_walls.gd. `mid` and `turn`: where its map lies in the world, for who asks in world coordinates, see foes.rs.
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeKeep { pub k: Keep, pub mid: [f32; 2], pub turn: i32, pub base_y: f32, base: Base<RefCounted> }

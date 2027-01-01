@@ -1,0 +1,8 @@
+# How gdck formats the scripts written one statement to a line, see https://github.com/eth0net/gdck. The older, dense
+# files are not run through it.
+
+[format]
+line-length = 120
+
+[lint]
+max-line-length = 120

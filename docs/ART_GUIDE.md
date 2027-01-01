@@ -194,6 +194,10 @@ The heights are rules: saves, physics and the network depend on them. Everything
 
 `tools/shot.sh OUT 1280x720 farm` shows fields, vines, hives and a feast from near and far, `EXTRA="--only table,bees"` some of it. `tools/shot.sh OUT 960x540 along village village_in village_night village_up` shows friends on everything they ride and a village on the tortoise. `tools/shot.sh OUT 1600x900 grove river` shows wind and water, `bow` with `EXTRA="--what behemoth"` a giant in the wood.
 
+## Seasons
+
+Winter is a feast for the eye, never grey: snow is blue in the shade with a rose in it, broken into painted patches, and pale straw pokes through. In autumn every tree has its own gold, amber or wine red and some stay green. Cypresses are evergreen and the golden crown knows no time. Manna stays readable in every season.
+
 ## Moving water
 
 - **One water for all.** `native/src/water.rs` works out the 40 m round the viewer: height, current, foam. River and streams are the same water, in the same strokes.

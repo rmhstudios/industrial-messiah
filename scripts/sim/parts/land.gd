@@ -100,7 +100,9 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "thorns": return false
 	if p.dead > 0.0 or p.vehicle or p.worm or p.on or a.is_empty() or not a[0] is Array: return true
 	var hit := []; for id in (a[0] as Array).slice(0, 16): if hit.size() < D.thorn.blow and not id in hit and thorns.has(id) and _stream(id) and s.fac.all[id].center().distance_to(p.p2()) <= D.thorn.far: hit.append(id)
-	clear(hit); return true
+	clear(hit); var none := PackedInt32Array(); for id in (a[0] as Array).slice(0, 16): if id is int and not thorns.has(id) and not id in hit: none.append(id)
+	if none: s.emit.call("thorns", [PackedInt32Array(), none], p.peer)   # they saw one that is not there: else it would be back for them after every blow
+	return true
 
 # ---------------------------------------------------------------- who joins, and saves
 func hello(_p: Sim.P) -> Dictionary: _open(); return _all(nat.told().compress(FileAccess.COMPRESSION_ZSTD))

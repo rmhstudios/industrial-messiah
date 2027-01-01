@@ -415,6 +415,18 @@ func _cave(type: String, pos: Vector2i, deep: bool) -> String:
 			if deep: var no := _barred((Vector2(o) + Vector2(0.5, 0.5)) * Data.TILE); if no: return no
 			if deep and sim.terrain.wet(c.x - Data.CAVERN.aside * Data.TILE, c.y): return "Water stands above it"
 	return ""
+## The same for the clouds.
+func _cloudy(type: String, pos: Vector2i, up: bool) -> String:
+	var nat: NativeTerrain = sim.terrain.nat; var n: int = Data.BUILDINGS[type].size
+	if up and not type in Data.CLOUD.may: return "Not in the clouds"
+	if not up and type != "jacob": return "Only in the clouds"
+	for y in n: for x in n:
+		var o := Data.loft(pos + Vector2i(x, y))
+		if not nat.cloud(pos + Vector2i(x, y) if up else o): return "There is no cloud here" if up else "No cloud hangs over this place"
+		var there := at(o); if there and (there.kind == "jacob" or not up): return "The ladder stands here" if up else "Something stands above it"
+	if type != "pot": return ""
+	var c := (Vector2(pos) + Vector2(n, n) * 0.5) * Data.TILE; if sim.terrain.ore_at(c) != "raw_spice": return "Needs a drift of manna"
+	return "One pot gathers all of a drift" if of("pot").any(func(b): return b.center().distance_to(c) < Data.CLOUD.r * 2.0) else ""
 ## "" if the building may stand here, otherwise the reason shown to the player.
 func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 	var def: Dictionary = Data.BUILDINGS[type]
@@ -426,12 +438,14 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 	if count.get(type, 0) >= def.get("max", 1 << 30): return "You already have one. Take it down first"
 	var decks := 0; var under := 0.0; var deep := Data.below(pos.x * Data.TILE)
 	if deep or def.kind in ["shaft", "pillar", "hoist"]: var no := _cave(type, pos, deep); if no: return no
+	var up := Data.above(pos.x * Data.TILE)
+	if up or type in ["jacob", "pot", "rod"]: var no := _cloudy(type, pos, up); if no: return no
 	var lo := 1e9; var hi := -1e9; var sand := 0; var n: int = def.size
 	for ty in n: for tx in n:
 		var t := pos + Vector2i(tx, ty); var o := at(t)
 		if o and not (def.kind == "belt" and o.kind == "belt" and o.type != type or type == "beacon" and o.type == "track"): return "Something is already here"
 		var p := (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE
-		if not deep and absf(p.x) > 930.0 or absf(p.y) > 930.0: return "Outside the survey area"
+		if not deep and not up and absf(p.x) > 930.0 or absf(p.y) > 930.0: return "Outside the survey area"
 		var no := _barred(p); if no: return no
 		var y: float = sim.terrain.height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y)
 		if not sim.terrain.is_rock(p.x, p.y): sand += 1
@@ -467,10 +481,12 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		"track": if at(pos) == null: return "Needs a track"
 	return ""
 
+## What a machine takes or gives there: in the clouds all is light, and the wind strong.
+static func kw(def: Dictionary, pos: Vector2i) -> float: return float(def.power) * (1.0 if not Data.above(pos.x * Data.TILE) else Data.CLOUD.light if def.power < 0 else Data.CLOUD.wind if def.kind == "wind" else 1.0)
 ## What the native core is told of a machine: see `add` in native/src/factory.rs.
 func _nums(b: B, product: int) -> PackedFloat32Array:
-	var deep := Data.below(b.pos.x * Data.TILE); var out_: bool = b.def.get("safe", false) or deep
-	return PackedFloat32Array([b.size, b.def.get("speed", 0.0), b.def.power, b.def.get("rate", b.def.get("burn_rate", 0.0)) * float(Data.ITEMS[Data.KEYS[product]].get("hard", 1.0) if product else 1.0), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0),
+	var deep := Data.apart(b.pos.x * Data.TILE); var out_: bool = b.def.get("safe", false) or deep
+	return PackedFloat32Array([b.size, b.def.get("speed", 0.0), kw(b.def, b.pos), b.def.get("rate", b.def.get("burn_rate", 0.0)) * float(Data.ITEMS[Data.KEYS[product]].get("hard", 1.0) if product else 1.0), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0),
 		0.0 if b.kind == "wall" or out_ else (0.6 if b.kind in ["turret", "pad", "seller", "barracks"] or b.type in ["refinery", "worm_pen"] else 1.0), 0.0 if b.kind in ["hub", "tent"] or out_ else (0.4 if b.type in ["worm_pen", "derrick", "pad"] else 1.0), float(out_), 0.0 if deep else _air(b), float(b.tier > 1)])
 var raised := {}                       ## id -> tier, of all that are not the first. A stream has its tier in its type
 ## Another tier of the same thing, in place: what is in it, on it and set stays, and so does how worn it is. `to` as in Tiers.at. hp: false while a world is
@@ -497,7 +513,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 		return b
 	if b.kind == "belt" or type == "beacon": var o := at(pos); if o: keep = nat.belt_state(o.id); side = o.filter if o.kind == b.kind and o.rot == rot else ""; remove(o)
 	var product := 0
-	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water"}[type]]; b.data.item = Data.KEYS[product]
+	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water", "pot": "raw_spice"}[type]]; b.data.item = Data.KEYS[product]
 	nat.add(id, b.kind, pos.x, pos.y, rot, _nums(b, product))
 	if keep.x > 0.0: nat.put_belt(id, int(keep.x), keep.y)
 	all[id] = b; b.touched = _touched; b.worn = worn; _touched[id] = true; count[type] = count.get(type, 0) + 1

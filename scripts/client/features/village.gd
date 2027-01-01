@@ -27,7 +27,7 @@ func _far(e: Dictionary) -> float:
 		var r: Vector3 = w.ents.worms.back(e.id, EntView.RING).origin; var far := Vector2(r.x, r.z).distance_to(at); return far if far < V.flank * EntView.girth(e.sub) else INF
 	var up: float = e.x - w.player.pos.y if e.kind in Data.FLIES else w.ents.high(e); var gap := w.ents.gap(e, at); return gap if gap < V.near and up < V.high and not w.ents.aloft(e) else INF
 ## Do its seats lie under water? As Sim.swamped sees it.
-func _drowned(e: Dictionary) -> bool: return w.fac.water > -INF and e.kind != "worm" and (e.x if e.kind in Data.FLIES else w.ents.ground(e.pos)) + 1.5 < w.fac.water
+func _drowned(e: Dictionary) -> bool: return w.fac.water > -INF and not e.kind in ["worm", "boat"] and (e.x if e.kind in Data.FLIES else w.ents.ground(e.pos)) + 1.5 < w.fac.water
 ## The first place nobody has, or -1.
 func place(e: Dictionary) -> int:
 	var taken := w.ents.people.values().filter(func(p): return p.on == e.id).map(func(p): return p.seat)
@@ -375,7 +375,7 @@ func pointed(far := V.reach) -> Factory.B:
 const DO := {bed = ["deck_bed", "Make this bed yours"], mast = ["deck_market", "Open the market"]}
 func _offer() -> Dictionary:
 	var b := pointed(V.touch); if b == null: return {}
-	var c: Feature = w.feature("callings"); if c and b.kind == "bed" and c.bed == -b.id and not w.feature("years").sleep: return {use = "calling", b = b, text = c.bed_text()}
+	var c: Feature = w.feature("callings"); if c and b.kind == "bed" and c.wakes(-b.id) and not w.feature("years").sleep: return {use = "calling", b = b, text = c.bed_text()}
 	if DO.has(b.kind): return {use = DO[b.kind][0], b = b, text = "Sleep here" if b.kind == "bed" and w.feature("years").sleep else DO[b.kind][1]}
 	if b.kind == "crate" and w.pack_load() > 0 and Deck.filled(b.data.chest) < b.def.cap: return {use = "deck_load", b = b, text = "Unload pack"}
 	if b.kind == "rack" and w.fac.extra.store > 0.0: return {use = "deck_stores", b = b, text = "Open the stores"}

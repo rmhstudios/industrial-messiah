@@ -1,12 +1,15 @@
 class_name Undo extends Part
-## What each person built, raised or took down last, so that they can take it back. The host keeps the last ten deeds of everybody, in memory only.
+## What each person built, raised, moved or took down last, so that they can take it back. The host keeps the last ten deeds of everybody, in memory only.
 ## A whole area taken down is one of them.
 ## Nobody gains by it: what is taken back gives what was paid for it, and what is put up again costs what taking it down gave.
 ## The person hears `undo`: [their request number, their deeds as [kind, ids, far] with the newest last, ids just taken back or null].
+## Of what was moved there is [id, tile, turn, filter] in the place of an id: where it was before.
 
 const MOST := 10                   ## deeds of one person
 const REACH := 60.0; const LINE := 170.0   ## metres, as for building
 const SLACK := 4.0                 ## a room is measured by its middle, its pieces stand a little farther
+
+const SHOWN := 128                 ## of a larger number that was moved the person is not told where it goes back to: they see it once the host has done it
 
 var deeds := {}                    ## peer -> [{kind, seq, far, recs or job, tried}], the newest last
 var _dirty := {}                   ## peers to be told at the next tick: a line is one message, not eighty
@@ -28,7 +31,7 @@ func turned(p: Sim.P, b: Factory.B, was: int, line: bool) -> void: _deed(p, "bui
 ## A room was paid as one: what was paid is shared among its pieces by their prices, to the last grain.
 func room(p: Sim.P, cost: Dictionary) -> void:
 	var l: Array = deeds.get(p.peer, []); if not l or l[-1].seq != p.seq or s.parts.dev.gratis(): return
-	var recs: Array = l[-1].recs; var prices := recs.map(func(r): return Factory.price(s.fac.all[r.id], s.covenant)); for r in recs: r.paid = {}
+	l[-1].room = true; var recs: Array = l[-1].recs; var prices := recs.map(func(r): return Factory.price(s.fac.all[r.id], s.covenant)); for r in recs: r.paid = {}
 	for k in cost:
 		var sum := 0; for c in prices: sum += c.get(k, 0)
 		var at := 0; var had := 0
@@ -53,7 +56,7 @@ func clear(p: Sim.P, ids: Array) -> void:
 	s.as_one = []; var types := {}
 	var down := func(b: Factory.B) -> void:
 		var snap := _snap(b); var why := s.take_down(b); if why != "": no.append(_no(b.type, why)); return
-		recs.append(snap); types[b.type] = true; if b.type == "beacon": _track(snap)
+		recs.append(snap); types[b.type] = types.get(b.type, 0) + 1; if b.type == "beacon": _track(snap)
 	l = Region.order(l); var floors := l.filter(func(b): return Pattern.layer(b.type) == 0)
 	for b: Factory.B in l.slice(0, l.size() - floors.size()):
 		down.call(b); if b.type == "beacon": var o := s.fac.at(b.pos); if o and o.type == "track": down.call(o)
@@ -62,10 +65,15 @@ func clear(p: Sim.P, ids: Array) -> void:
 	var gone := PackedInt32Array(s.as_one); s.as_one = null
 	if gone: s.emit.call("bunlay", [gone], 0); s._count_buildings()
 	if recs: recs.reverse(); _deed(p, "removed").recs = recs   # as they are put up again: floors first
-	for t in types: s.happen("removed", p.name, [t])
+	for t in types: s.happen("removed", p.name, [t, types[t]])
 	for r in recs: if r.type == "beacon": gone.append(r.id)
 	if no: s.toast(no[0] + (". %d more stay too" % (no.size() - 1) if no.size() > 1 else ""), "bad", p.peer)
 	s.emit.call("cleared", [p.seq, gone], p.peer)
+## Buildings were set down elsewhere, see the part `moving`. from: [tile, turn, filter] of each before that.
+func moved(p: Sim.P, l: Array, from: Array) -> void: _deed(p, "moved", LINE).recs = range(l.size()).map(func(i): return {id = l[i].id, type = l[i].type, pos = l[i].pos, was = null, from = from[i]})
+## Whatever built them or moved them before knows them where they stand now. where: id -> [tile before, tile now].
+func shifted(where: Dictionary) -> void:
+	for l: Array in deeds.values(): for d: Dictionary in l: if d.kind in ["built", "moved"]: for r: Dictionary in d.recs: if where.has(r.id) and r.pos == where[r.id][0]: r.pos = where[r.id][1]
 ## Whether a deed could bring back the building of that number.
 func knows(id_: int) -> bool: return deeds.values().any(func(l): return l.any(func(d): return d.kind == "removed" and d.recs.any(func(r): return r.id == id_)))
 ## All that it takes to put one up again as it stands now, and what taking it down gives for it.
@@ -130,7 +138,7 @@ static func _no(type: String, why: String) -> String: return "%s: %s" % [Data.BU
 const POOR := "Not enough materials"
 
 func _unbuilt(p: Sim.P, d: Dictionary, gone: Array) -> Array:
-	var done := 0; var no := []
+	var done := 0; var no := []; var types := {}
 	for i in range(d.recs.size() - 1, -1, -1):
 		var r: Dictionary = d.recs[i]; var b := _same(r); if b == null: continue
 		if r.has("turn"):
@@ -147,13 +155,14 @@ func _unbuilt(p: Sim.P, d: Dictionary, gone: Array) -> Array:
 			var back: Dictionary = r.paid
 			if hurt >= 0.02: var less := Factory.part(back, Data.MEND * hurt); back = back.duplicate(); for k in back: back[k] -= less[k]
 			s.refund(back)
-		done += 1; gone.append(r.id)
+		done += 1; gone.append(r.id); types[r.type] = types.get(r.type, 0) + 1
 		if r.was == null: continue
 		if r.was.type == "track":
 			var o := s.fac.at(r.pos); if o and o.type == "track": _moved(r, o.id)
 		elif s.fac.at(r.pos) == null:   # the belt that was replaced: it counted towards the price, so only what it gave beyond that is owed
 			s.pay(r.left if unchanged else r.was.gave); if r.was.gift: s.gifts[r.was.type] -= 1; if s.gifts[r.was.type] < 1: s.gifts.erase(r.was.type)
 			r.was.hp = minf(r.was.hp, Data.BUILDINGS[r.was.type].hp * (1.0 - hurt)); _stand(p, r.was)
+	if types: s.happen("undone", p.name, [{"room": 1} if d.get("room", false) else types])   # a room was told of as one
 	return [done, no]
 ## Why the belt that was replaced cannot come back, or "". `w`: what taking down the new one gives, if it is not the one that was paid for.
 func _owed(r: Dictionary, unchanged: bool, w: Dictionary) -> String:
@@ -168,6 +177,10 @@ func _down(b: Factory.B) -> String:
 static func held(fac: Factory, b: Factory.B) -> String:
 	var why := fac.held(b); if why == "" or b.def.layer != 0 or fac.at(b.pos) or fac.piece(b.pos, 1): return why
 	return why if Factory.DIRS.any(func(d): return fac.edge(b.pos, b.pos + d) != null and fac.piece(b.pos + d, 0) == null) else ""
+## All of what is left of it goes back to where it was, or nothing does.
+func _unmoved(p: Sim.P, d: Dictionary, _gone: Array) -> Array:
+	var l := []; var to := []; for r: Dictionary in d.recs: var b := _same(r); if b: l.append(b); to.append(r.from)
+	var no: String = s.parts.moving.go(p, l, to, false); return [l.size(), []] if no == "yes" else [0, [no]]
 func _unraised(p: Sim.P, d: Dictionary, _gone: Array) -> Array:
 	var done := []; var no := []
 	for i in range(d.recs.size() - 1, -1, -1):
@@ -198,11 +211,12 @@ func _cannot(r: Dictionary) -> String:
 	var o := s.fac.at(r.pos) if Data.BUILDINGS[r.type].kind != "shell" else null
 	if o and not (r.type == "beacon" and o.type == "track"): return "Something is already here"
 	var why := s.fac.can_place(r.type, r.pos, r.rot); if why != "": return why
+	if Data.BUILDINGS[r.type].get("one", false) and s.fac.of(Data.BUILDINGS[r.type].kind): return "Pitched anew since"
 	if r.gift and s.gifts.get(r.type, 0) < 1: return "The gift of it is in use"
 	return "" if s.can_afford(r.gave) else POOR
 ## Puts it up again as it was, under its old number: what was told of it before holds of it again.
 func _stand(p: Sim.P, r: Dictionary, many: Variant = null) -> Factory.B:
-	var b := s.fac.add(r.type, r.pos, r.rot, r.id)
+	var b := s.fac.add(r.type, r.pos, r.rot, r.id); s.parts.land.clear([r.id])   # the thorn on it went with it
 	if r.recipe != "": s.fac.set_recipe(b, r.recipe)
 	elif b.kind == "crafter": b.recipe = ""
 	if r.filter != "": s.fac.set_filter(b, r.filter)
@@ -231,6 +245,7 @@ func summary(peer: int) -> Array:
 	for d: Dictionary in deeds.get(peer, []):
 		if d.kind == "tablet":
 			var j: Dictionary = d.job; if s.parts.has("tablets") and s.parts.tablets.jobs.any(func(q): return is_same(q, j)) or j.ids.any(func(id): return s.fac.all.has(id)): r.append([d.kind, [], d.far])
+		elif d.kind == "moved" and _any(d): var back: Array = d.recs.filter(func(q): return _same(q) != null).map(func(q): return [q.id] + q.from); r.append([d.kind, back if back.size() <= SHOWN else [], d.far])
 		elif _any(d): r.append([d.kind, d.recs.filter(func(q): return d.kind == "built" and not q.has("turn") and _same(q) != null and (q.was == null or q.was.type == "track")).map(func(q): return q.id), d.far])
 	return r
 func _tell(p: Sim.P, gone: Variant = null) -> void:

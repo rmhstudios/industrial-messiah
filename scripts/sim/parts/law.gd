@@ -114,7 +114,7 @@ func _meant(r: Array) -> Array: return s.fac.of({make = "crafter", give = "port"
 func _stop() -> void:
 	var now := {}; for id in on: for b: Factory.B in _meant(laws[place(id)][1]): if not now.has(b.id): now[b.id] = id
 	for k in _still: if not now.has(k): s.fac.hinder(k, "law", 1.0)
-	for k in now: if not _still.has(k): s.fac.hinder(k, "law", 0.0)
+	for k in now: if not s.fac.slowed(k, "law"): s.fac.hinder(k, "law", 0.0)
 	_still = now
 
 # ---------------------------------------------------------------- told and kept

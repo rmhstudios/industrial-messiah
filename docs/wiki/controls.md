@@ -66,6 +66,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | Right mouse (short press) | done with the building or tablet in your hands |
 | Left mouse | place, take down, or open the machine you point at |
 | X, then drag with the left mouse | [take down a whole area](buildings.md#take-down-an-area) |
+| X, then Q | [pick up](buildings.md#pick-up-and-set-down) one building or a whole area and set it down elsewhere |
 | B, X, O, E and the other keys | as on foot |
 
 - You can fly 70 m from your body and build within 60 m of it. Walk on to get further.
@@ -155,6 +156,7 @@ The world goes on while a window or the menu is open, also when you play alone.
 | Silver dove, great eagle | mouse steers, Space beats the wings, W beats lightly, S slows down, A D turn harder, Ctrl stoops | left mouse seizes and lets go (eagle), E get off |
 | Cherub | as the wheel of eyes | E hooks the giant below, sets it down, or gets out close to the ground |
 | Serpent | mouse steers, S holds it back | E leap off, Alt (hold) make it cough up a friend |
+| Fishing boat | W S A D | left mouse throws the net, casts and pulls in the line, E get out |
 | Chariot | W S go, stop, turn round. A D choose the way at a parting | F orders, E get out |
 
 ### With friends and tablets
@@ -165,7 +167,7 @@ The world goes on while a window or the menu is open, also when you play alone.
 | Being carried | Space, six times, to break free |
 | Lying in a stream | walk to stand up |
 | Swallowed by a serpent | left mouse strikes the wall |
-| Fallen, with a friend standing | E wakes you in your bed |
+| Fallen, with a friend standing | E wakes you in your bed, or at your tent |
 | Holding a frog | left mouse lets it go |
 | Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, Q lays it [as a plan](tablets.md#as-a-plan), O opens the tablets with *Take back*, a short press of the right mouse button or Esc ends |
 | In a game on the seventh day | hold E to leave |
@@ -219,7 +221,7 @@ With a building that has [tiers](tiers.md) in hand, D-pad right chooses the tier
 
 While a tablet's plan hangs, LT mirrors it, D-pad right lays it [as a plan](tablets.md#as-a-plan) and only B ends it. With just the stone in your hands, RT lays it, LT puts it down and X gives it to a friend.
 
-When taking down, A or RT removes and B or LT ends. There and with the trowel, X [takes one like](buildings.md#take-one-like-it) what you point at.
+When taking down, A or RT removes, Y changes to [picking up](buildings.md#pick-up-and-set-down) and B or LT ends. What you picked up X and Y turn and LT mirrors, A sets it down and B leaves it where it was. There and with the trowel, X [takes one like](buildings.md#take-one-like-it) what you point at.
 
 While building, taking down or with the trowel, RB [takes back](buildings.md#taking-back) your last deed.
 
@@ -231,6 +233,7 @@ While building, taking down or with the trowel, RB [takes back](buildings.md#tak
 | Wheel of eyes, cherub | left stick, RT up, LT down, right stick steers | X land, hook, get out |
 | Silver dove, great eagle | right stick steers, RT beats the wings, LT stoops. Left stick: ahead beats lightly, back slows down, sideways turns harder | A seizes and lets go (eagle), X get off |
 | Serpent | either stick steers. Pull the left one back to hold it back | X leap off |
+| Fishing boat | left stick | A throws the net, casts and pulls in the line, X get out |
 | Chariot | left stick | Y orders, X get out |
 
 ### In windows

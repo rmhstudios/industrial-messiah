@@ -175,6 +175,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
 | `named` | kind, name | `who` was the first to name that kind of beast. Not told when the host puts a name right: then `Beasts` tells the chronicle, which rewrites its lines (`Chronicles.renamed`) |
 | `rested` | | The crew rested to the end |
+| `season` | [spring, summer, autumn or winter] | The year turned. `who` is `""` |
 | `flood` | | The first drop falls. `who` called for it at the table |
 | `game` | race, derby, hide or contest | `who` has won it. One for each winner |
 | `swallowed` | | A serpent swallowed them whole |
@@ -496,6 +497,8 @@ Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each
 What a part saves needs no new format: `Sim.FORMAT` stays, `keep` returns a dictionary, and `take` bears a missing or strange key by leaving its default. What was saved by a part this version does not have is kept and saved again.
 
 A new building needs one, also when a part brings it, but only one for each version that is published. Without it the last save that the older game can open is not kept on purpose. And 0.4.19 takes a save of its own format with a building it does not know for damaged, and goes on with an older copy.
+
+A building that the crew has only one of and that is moved by building it again (the tent): `one = true` in its row, see `Sim.outlay` and `Guess._moved`.
 
 Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves in `Sim.from_save`, teach `Sim.sound` what must be there, add a test beside `test_old_save`. `tests/saves.sh` kills a real server in the middle of writing, fills its disk and takes its files away.
 

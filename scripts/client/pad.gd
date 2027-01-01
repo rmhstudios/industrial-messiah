@@ -11,7 +11,8 @@ const FOOT := {ls = "walk", a = "jump", b = "roll", x = "use", y = "swap", lb = 
 const SEAT := {x = "use", lb = "build", up = "closer", down = "farther", right = "shield", start = "pause"}
 const LAY := {rb = "undo", a = "hit", b = "done", x = "turn", y = "turn_back", lt = "done"}
 static var MAP := {
-	foot = FOOT, place = _with(FOOT, LAY), plan = _with(_with(FOOT, LAY), {right = "swap"}), trowel = _with(FOOT, {rb = "undo", a = "hit", b = "done", x = "copy", y = "swap", lt = "done"}), hang = _with(_with(FOOT, LAY), {lt = "mirror", right = "swap"}), remove = _with(FOOT, {rb = "undo", a = "hit", b = "remove", x = "copy", y = "", lt = "done"}),
+	foot = FOOT, place = _with(FOOT, LAY), plan = _with(_with(FOOT, LAY), {right = "swap"}), trowel = _with(FOOT, {rb = "undo", a = "hit", b = "done", x = "copy", y = "swap", lt = "done"}), hang = _with(_with(FOOT, LAY), {lt = "mirror", right = "swap"}), remove = _with(FOOT, {rb = "undo", a = "hit", b = "remove", x = "copy", y = "swap", lt = "done"}),
+	row = _with(SEAT, {ls = "throttle", a = "hit", rt = "", lt = ""}),
 	drive = _with(SEAT, {a = "dig", y = "auto", left = "lifter", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), soar = _with(SEAT, {ls = "wings", rt = "beat", lt = "stoop", a = "hit"}), ride = _with(SEAT, {ls = "rein", rb = "sneak", l3 = "run"}), reins = _with(SEAT, {y = "auto", ls = "walk"}),   # both together: kneel, see `find`
 	more = {up = "research", right = "market", down = "stores", a = "chat", y = "bare", rb = "beckon", lb = "plant", lt = "lifter", rt = "talk", b = "tongue", start = "trowel"}}
 ## Keys of features, one row each, and nothing else to do for one: its `Feature.command` hears the name. A row comes with the feature that answers it.

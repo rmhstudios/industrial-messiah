@@ -25,7 +25,7 @@ func host(b) -> void:
 func guest(b) -> void:
 	var p: Player = b.w.player; b.friend(); var q := _lake(b); if not b.ok(q != Vector2.INF, "a lake"): return
 	await _in(b, q); b.mark("in"); await b.wait_mark("in", 20); await b.wait_mark("seen", 20)
-	b.key(KEY_C, true); await b.until(func(): return _under(b, p.pos) > 3.3, 4, "to be down"); b.key(KEY_C, false); p.pitch = 0.0; b.key(KEY_W, true); await b.wait(1.2); b.key(KEY_W, false)
-	await b.wait(0.2); b.ok(p.gait.dived() and p.pos.z < q.y - 1.2, "along below: %.1f m" % (q.y - p.pos.z)); b.key(KEY_C, true); await b.until(func(): return p.pos.y - b.w.terrain.height(p.pos.x, p.pos.z) < 0.1, 5, "the bed"); await b.wait(0.4); b.keep("down", p.pos); b.mark("down"); await b.wait_mark("rise", 20); b.key(KEY_C, false)
+	b.key(KEY_C, true); await b.until(func(): return _under(b, p.pos) > 3.3, 4, "to be down"); b.key(KEY_C, false); p.pitch = 0.0; var z := p.pos.z; b.key(KEY_W, true); await b.wait(1.2); b.key(KEY_W, false)
+	await b.wait(0.2); b.ok(p.gait.dived() and p.pos.z < z - 1.2, "along below: %.1f m" % (z - p.pos.z)); b.key(KEY_C, true); await b.until(func(): return p.pos.y - b.w.terrain.height(p.pos.x, p.pos.z) < 0.1, 5, "the bed"); await b.wait(0.4); b.keep("down", p.pos); b.mark("down"); await b.wait_mark("rise", 20); b.key(KEY_C, false)
 	b.key(KEY_SPACE, true); await b.until(func(): return not p.gait.dived() and absf(_under(b, p.pos) - Data.SWIM.eyes) < 0.1, 6, "the top"); b.key(KEY_SPACE, false); await b.wait(1.2); b.keep("up", p.pos); b.mark("up"); await b.wait_mark("leap", 20)
 	await b.press(KEY_SPACE); await b.until(func(): return not p.swims, 1, "to be out"); await b.until(func(): return p.swims, 3, "to be in again"); b.mark("out"); await b.wait_mark("end", 20)

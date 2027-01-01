@@ -33,6 +33,8 @@ def split(text): # what stands before the row "next", its lines by name, what co
     return m[1], {json.loads(l.strip().rstrip(","))[0]: json.loads(l.strip().rstrip(",")) for l in m[2].splitlines()}, m[3]
 
 if __name__ == "__main__":
+    if len(sys.argv) != 2 or not re.fullmatch(r"\d+\.\d+\.\d+|latest|check", sys.argv[1]): sys.exit(__doc__)   # before anything is written
+    if odd := [r for r in re.findall(r'^\t\["(.*)", \[$', open(FILE, encoding="utf-8").read(), re.M) if not re.fullmatch(r"\d+\.\d+\.\d+|next", r)]: sys.exit(f"{FILE}: a row is a version or \"next\", not {', '.join(odd)}. What this script writes belongs into a build, never into the repository")
     items = read(); head, old, tail = split(open(FILE, encoding="utf-8").read()); assert tail; items |= old
     if sys.argv[1] == "check": print(f"news ok ({len(items)})"); sys.exit()
     rows = {}

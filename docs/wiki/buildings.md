@@ -1,4 +1,4 @@
-<!-- from: scripts/client/features/clear.gd scripts/sim/region.gd Data.CLEAR scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd scripts/client/favourites.gd Data.RUINS Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
+<!-- from: scripts/sim/parts/moving.gd scripts/client/features/moving.gd Data.MOVE_NOT scripts/client/features/clear.gd scripts/sim/region.gd Data.CLEAR scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd scripts/client/favourites.gd Data.RUINS Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
@@ -30,7 +30,8 @@ They are kept with your settings on this computer and hold in every world. One y
 | Rotate before placing | R, Shift+R for the other way |
 | Take one like what stands there | Middle mouse button, see [below](#take-one-like-it) |
 | Draw a line | Hold the left mouse and drag. Everything of one tile goes in lines of up to 80, walls up to 40, floors and roofs in fields of up to 9 by 9 |
-| Rotate what stands | E, *Rotate*, on machines with a window: those where you choose something. Take others down and place them anew |
+| Rotate what stands | E, *Rotate*, on machines with a window: those where you choose something. [Pick up](#pick-up-and-set-down) any other and press R |
+| [Move](#pick-up-and-set-down) what stands, one or many | X, then Q. Or *Move* in the machine's window |
 | Take down | X, then left mouse. What will go glows red. Or *Dismantle* in the machine's window |
 | Take down a [whole area](#take-down-an-area) | Tab, then X, and drag a frame |
 | [Switch off](factory.md#rest-a-machine) one machine | *Rest* in its window |
@@ -59,6 +60,21 @@ Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.
 - The garden temple, the gopher ark, a begun temple of Solomon, a track with a chariot on it and a floor that still carries something stay.
 - The frame is up to 48 by 48 tiles and takes 1,024 pieces, within 60 m of you.
 - On a controller hold RT and move the view.
+
+## Pick up and set down
+
+1. Press X, then Q, on a controller Y. You look from above. *Move* in the window of a machine does the same for that one.
+2. Click a building, or hold the left mouse button and drag a frame around many.
+3. Its light hangs at the pointer. R turns it, Z mirrors it. What finds no room is red.
+4. Click to set it down. The right mouse button leaves it where it stands.
+
+![Three machines glow blue where they stand. Their light hangs over the grass below, with the streams that feed them and the main stream](img/move.jpg)
+
+- It costs nothing, and everything comes along: goods, what lies on streams, tier, recipe, filter, damage, and whether it [rests](factory.md#rest-a-machine).
+- All of it finds room, or none of it moves. It may overlap where it stood.
+- A room moves with its floor, walls and roof if the frame holds all of them. A floor on which something is left stays. A roof beside the frame comes along if it rested on nothing else.
+- These cannot be moved: the garden temple, the cottage, Jacob's ladder, the gopher ark, the temple of Solomon, the Colossus, harbours, landing flowers, nests, scarlet cords, shafts, hoists and pillars, golden tracks with their lamps and stops, and what stands on the Behemoth.
+- One frame takes 1,024 pieces, within 60 m of you. Ctrl + Z [puts them back](#taking-back).
 
 ## Take one like it
 
@@ -93,6 +109,7 @@ Ctrl + Z, on a controller RB while building, taking down or holding the trowel, 
 | Built one thing, a line or a room, or turned or replaced a stream | It goes, and you get what you paid and what is in it. A belt you replaced lies there again |
 | Raised or lowered with the trowel | The old [tier](tiers.md) again, and what you paid or got is undone |
 | Took something down, or a whole area | It stands there again as it was, and you pay what you got for it. What was in it returns as far as your stores have it |
+| Moved something | All of it stands where it was, if there is still room |
 | Laid a [tablet](tablets.md) | As long as the tablet itself can be taken back |
 
 - You are never better off than before. If somebody else has changed the tier since, you get only what taking it down gives.
@@ -126,6 +143,7 @@ Many buildings can be made better where they stand, see [Tiers](tiers.md). The t
 | Building | Needs |
 |---|---|
 | Cottage | Flat rock, within 123 m of your landing. One at a time |
+| [Tent](tent.md) | Flat rock, anywhere. The crew has one |
 | Mosaic floor, and with it every room | Flat rock, within 130 m of your landing |
 | Scriptorium, Ark, carpenter's shop, landing flower | Flat rock or a floor |
 | [Temple of Solomon](temple.md) | Rock that is almost level, 16 × 16 tiles. One in a garden, and it stays |
@@ -170,7 +188,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 
 - Raiders and serpents never harm beds, shelves, the scriptorium, the ark, the carpenter's shop or the landing flower. Your stores are safe as well.
 - The cottage cannot be destroyed. If raiders break it, it stands again with half its health, you lose 8 % of your talents, and the raid is lost.
-- What was in a broken machine or chest is gone. Rubble shows what stood there. Baskets and ram's horns leave none.
+- What was in a broken machine or chest is gone. Rubble shows what stood there. Baskets, ram's horns and tents leave none.
 - **Mend** with E beside damage or rubble. It puts right everything within 14 m that your stores can pay for. A [smith](callings.md) reaches further and pays less. Rebuilding costs half the price, mending the same share of the damage: a wall at 50 % costs a quarter. What a machine made and how it was set comes back with it, and a stream runs the way it ran last. The [damage report](raids.md#what-they-broke) on the map says where everything broken lies and what it costs.
 - A balm of Gilead mends by itself and for free, but does not raise rubble. [Servants of clay](servants.md) raise it for the same goods.
 
@@ -188,6 +206,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 | <img src="../../assets/icons/door.png" width="48" alt=""> | **Doorway** | 1×1 | 3 iron plate |  | 420 |  |  |
 | <img src="../../assets/icons/roof.png" width="48" alt=""> | **Roof garden** | 1×1 | 1 iron plate |  | 400 |  | Falls once no wall holds it. |
 | <img src="../../assets/icons/bed.png" width="48" alt=""> | **Bed** | 1×1 | 8 iron plate |  | 100 |  | You wake here after a fall. Raiders leave it alone. |
+| <img src="../../assets/icons/tent.png" width="48" alt=""> | **Tent** | 2×2 | 6 iron plate |  | 60 |  | You wake here after a fall. The crew has one, and pitching it again moves it. Serpents and raiders tear it down. |
 | <img src="../../assets/icons/rack.png" width="48" alt=""> | **Shelves** | 1×1 | 15 iron plate |  | 100 |  | +300 company storage for every item. Raiders leave it alone. |
 | <img src="../../assets/icons/mast.png" width="48" alt=""> | **Trade mast** | 1×1 | 15 iron plate |  | 250 |  | Calls buyers and sellers. Without one nobody trades with you. |
 | <img src="../../assets/icons/study.png" width="48" alt=""> | **Scriptorium** | 2×2 | 20 iron plate, 4 gearset |  | 400 |  | All research happens here. Raiders leave it alone. |
@@ -196,6 +215,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 | <img src="../../assets/icons/airfield.png" width="48" alt=""> | **Landing flower** | 6×6 | 120 iron plate, 40 fireforged steel, 4 motor |  | 900 | [Wheel of eyes](research.md), 7 | Buy wheels of eyes and giants here. Wheels land on the deck and the cherub stands beside it. |
 | <img src="../../assets/icons/law.png" width="48" alt=""> | **Tables of stone** | 2×2 | 40 iron plate, 20 glass |  | 400 | [The law](research.md), 4 | Carve up to ten rules that your machines keep. Raiders leave them alone. |
 | <img src="../../assets/icons/nest.png" width="48" alt=""> | **Nest** | 5×5 | 80 iron plate, 20 fireforged steel |  | 700 | [Silver dove](research.md), 5 | Buy silver doves and great eagles here. A dove left alone flies back to it. |
+| <img src="../../assets/icons/jetty.png" width="48" alt=""> | **Jetty** | 2×2 | 40 iron plate, 10 copper wire |  | 400 | [Fishing boats](research.md), 5 | Buy fishing boats here. Its front faces the water. A boat left alone goes back to it. |
 | <img src="../../assets/icons/trophy_bed.png" width="48" alt=""> | **Og's bed** | 2×2 | free |  | 100 |  | You wake here after a fall. |
 | <img src="../../assets/icons/trophy_veils.png" width="48" alt=""> | **The veils of Agag** | 3×3 | free |  | 100 |  |  |
 | <img src="../../assets/icons/trophy_antlers.png" width="48" alt=""> | **The antlers of Nimrod** | 2×2 | free |  | 100 |  | Its hooks show the second weapon of whoever stands near. |

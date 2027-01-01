@@ -132,6 +132,14 @@ func test_idle_page() -> void:
 	await frames(3); var g: Array = w.hud.goal(); ok(b != null and f.follow == e.id and g and g[0].distance_to(e.pos) < 3.0, "led to it: %s" % [g])
 	p.pos = w.terrain.at(e.pos + Vector2(4, 0)); await frames(3); ok(f.follow == 0, "until you are there"); leave(w)
 
+# ---------------------------------------------------------------- the same garden opened twice
+## What stands still is only told when it changes. The second time it has to be told all the same, and at its own time.
+func test_stuck_twice() -> void:
+	for i in 2:
+		var w := world(); ok(Net._ta == 0.0 and Net._stuck == 0, "nothing left of the one before: %s %s" % [Net._ta, Net._stuck]); var s: Sim = Net.sim; var b: Factory.B = s.fac.add("smelter", Vector2i(36, 36), 0)
+		ok(b != null, "a fire with no ore"); w.stuck = {}; for k in 400: if w.stuck.is_empty(): await frames(1)
+		ok(w.stuck.has(b.id), "told that it stands still, game %d: %s" % [i + 1, w.stuck]); leave(w)
+
 # ---------------------------------------------------------------- what the large map shows
 func test_map_layers() -> void:
 	var had: Array = Settings.profile.hidden.duplicate(); Settings.profile.hidden = ["idle"]; var w := world(); await frames(3); var f = w.feature("layers"); var L: GDScript = f.get_script(); var hud = w.hud

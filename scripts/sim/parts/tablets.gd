@@ -159,7 +159,7 @@ func _lay(j: Dictionary, n: int) -> int:
 	if j.at < j.rows.size(): return n
 	jobs.erase(j)
 	if j.ids: last[j.name] = {ids = j.ids, until = s.time + s.parts.callings.gift(s.players.get(j.peer), "back"), price = j.price, paid = j.paid}
-	_laid(j, j.ids.size(), j.left); if j.ids: s.happen("built", j.name, [_dearest(j.ids), j.ids.size()])
+	_laid(j, j.ids.size(), j.left); if j.ids: s.happen("built", j.name, [_dearest(j.ids), j.ids.size(), _kinds(j.ids)])
 	return n
 ## One piece, [type, tile, rot, recipe, filter, tier], paid for and with room to stand. Nobody is told of it yet.
 func stand(r: Array) -> Factory.B:
@@ -170,6 +170,9 @@ func stand(r: Array) -> Factory.B:
 	return b
 func _laid(j: Dictionary, n: int, left: int) -> void:
 	if s.players.has(j.peer): s.emit.call("tablet_laid", [n, left, maxf(0.0, last[j.name].until - s.time) if last.has(j.name) else 0.0, j.what[0], j.what.slice(1)], j.peer)
+func _kinds(ids: Array) -> Dictionary:
+	var r := {}; for id in ids: var b: Factory.B = s.fac.all.get(id); if b: r[b.type] = r.get(b.type, 0) + 1
+	return r
 func _dearest(ids: Array) -> String:
 	var best := ""; var most := -1.0
 	for id in ids:
@@ -182,7 +185,7 @@ func _back(p: Sim.P) -> void:
 	for i in range(jobs.size() - 1, -1, -1):
 		var j: Dictionary = jobs[i]; if j.has("back") or j.name != p.name: continue
 		jobs.remove_at(i); s.refund(_owed(j)); _undo(j); _laid(j, 0, 0); return
-	var l: Dictionary = last.get(p.name, {}); if l and s.time < l.until + 1.0: last.erase(p.name); _undo(l)   # a second for the line
+	var l: Dictionary = last.get(p.name, {}); if l and s.time < l.until + 1.0: last.erase(p.name); s.happen("undone", p.name, [_kinds(l.ids)]); _undo(l)   # a second for the line
 func _undo(what: Dictionary) -> void: var ids: Array = what.ids.duplicate(); ids.reverse(); jobs.append({back = true, ids = ids, at = 0, price = what.price, paid = what.paid, peer = 0})
 ## What was paid for one that was laid, and since raised or lowered with the trowel: what that cost, or less what it gave back.
 func _spent(what: Dictionary, b: Factory.B) -> Dictionary:

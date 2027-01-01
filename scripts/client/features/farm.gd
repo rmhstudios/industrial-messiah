@@ -75,11 +75,11 @@ func _lacks(b: Factory.B) -> String:
 # ---------------------------------------------------------------- what a hand can do
 ## The use key on this building: {use, text, ...}, or {} for nothing but its name.
 func offer(b: Factory.B) -> Dictionary:
-	if b.id >= Guess.TEMP or Factory.gap(b, w.player.p2()) > F.reach: return {}
+	if b.id >= Guess.TEMP or Factory.gap(b, w.player.p2()) > (w.gift("tend") if b.kind == "grower" else F.reach): return {}
 	if b.kind == "table": return _seat(b)
 	if _done.has(b.id): return {}
 	var ripe: int = b.data.get("ripe", 0); var n := mini(ripe, w.pack_max() - w.pack_load()); var s := _says(b); if s: s = "   " + s
-	if n > 0: return {use = "tend", by = id, text = "%s %d %s%s" % [TAKE[b.type], n, Data.ITEMS[item(b)].name.to_lower(), s]}
+	if n > 0: return {use = "tend", by = id, text = "%s %d %s%s" % [TAKE[b.type], n + Farm.more(n, w.pack_max() - w.pack_load() - n, w.gift("glean")), Data.ITEMS[item(b)].name.to_lower(), s]}
 	var k := _lacks(b); if k == "water" and not w.feature("plagues").here("blood"): return {use = "tend", by = id, text = "Water" + s}
 	if k == "wheat" and (w.st.storage.get(k, 0) > 0 or w.my_stat()[3].get(k, 0) > 0): return {use = "tend", by = id, text = "Feed" + s}
 	return {text = "%s   %d ripe, your pack is full" % [b.def.name, ripe]} if ripe else {}

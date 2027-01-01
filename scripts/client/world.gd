@@ -15,6 +15,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	votes = "res://scripts/client/features/votes.gd",
 	scapegoat = "res://scripts/client/features/scapegoat.gd",
 	chronicles = "res://scripts/client/features/chronicles.gd",
+	callings = "res://scripts/client/features/callings.gd",
 	fruit = "res://scripts/client/features/fruit.gd",
 	jawbone = "res://scripts/client/features/jawbone.gd",
 	arms = "res://scripts/client/features/arms.gd",
@@ -242,6 +243,10 @@ func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position
 func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
 ## The mirrors of Sim.mod, Sim.cost_of, Sim.tech_cost, Sim.value and Sim.can_make, and whether you can have one built.
 func mod(key: String) -> float: return st.get("mods", {}).get(key, 1.0)
+## What a gift of your calling is worth to you, see `Callings.worth`. What everybody has where there are no callings.
+func gift(what: String) -> float: var f: Feature = features.get("callings"); return f.gift(what) if f else float(Data.GIFTS[what][1])
+## What a discovery costs if it is you who learns it. `tech_cost` is the same for everybody, as on the host.
+func learn_cost(id: String) -> float: return tech_cost(id) * gift("learn")
 ## See `Sim.back`, `tech_items`, `psalm_items`.
 func kept() -> float: return minf(1.0, Data.measure(st.rules, "goods"))
 func back(cost: Dictionary) -> Dictionary: return Data.scaled(cost, kept())
@@ -267,7 +272,7 @@ var over := false                 ## you came from the garden before this one
 var covenant := ""                ## what was promised for this garden, see Data.COVENANTS
 ## What a goal of the crew takes, see Sim.goals: goods, and talents.
 func goal_items(g: Array) -> Dictionary: return tech_items(g[1]) if g[0] == "tech" else build_cost(g[1]) if g[0] == "build" else Data.ware(g[1]).cost
-func goal_price(g: Array) -> float: return tech_cost(g[1]) if g[0] == "tech" else 0.0 if g[0] == "build" else ware_price(g[1])
+func goal_price(g: Array) -> float: return learn_cost(g[1]) if g[0] == "tech" else 0.0 if g[0] == "build" else ware_price(g[1])
 func ware_price(k: String) -> float: return (Data.harvester_price(ents.view.values().filter(func(e): return e.kind == "harvester" and e.sub == "").size(), crew) if k == "harvester" else float(Data.ware(k).price)) * float(Data.CREWS[crew].cost)
 ## As Sim.kept_back: what the goals take of a good, and with it what somebody set.
 func for_goals(item: String) -> int: return st.get("goals", []).reduce(func(n, g): return n + int(goal_items(g).get(item, 0)), 0)
@@ -432,7 +437,7 @@ func placed(d: Array, loud: bool) -> void:
 	if d[6] != "": b.filter = d[6]
 	builds.added(b, not loud); var c := terrain.at(b.center()); if loud and c.distance_to(player.pos) < 150.0 and (not piece or randf() < 0.3): fx.burst("land" if b.size < 3 else "blast", c); Sfx.play("build", c, 0.6 + b.size * 0.1); tv.scuff(c, b.size * 2.2, 0.9)
 ## What was wrecked and can be raised again lies about as rubble, see the feature `damage`.
-func near_ruin(p: Vector2) -> bool: var f = feature("damage"); return f != null and f.near(p)
+func near_ruin(p: Vector2) -> bool: var f = feature("damage"); var far := gift("mend"); return f != null and f.near(p, far if far > Data.MEND_REACH else f.NEAR)
 func ruins() -> Array: var f = feature("damage"); return f.rows.values() if f else []
 func gone(id: int, violent: bool, quiet := false) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null: return

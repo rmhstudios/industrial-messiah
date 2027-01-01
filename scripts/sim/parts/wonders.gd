@@ -117,6 +117,9 @@ func state() -> Dictionary:
 	if on.has("cloud"): var p := leader(); r.on.cloud.by = p.peer if p else 0
 	return r
 func hello(_p: Sim.P) -> Dictionary: return state()
+## The cloud follows whoever called it.
+func renamed(from: String, to: String, shared: bool) -> void:
+	if not shared: for o: Dictionary in on.values(): if o.who == from: o.who = to
 func keep() -> Dictionary:
 	if not (ready or called or on): return {}
 	var r := {ready = ready.keys(), called = called.duplicate(), on = {}}; for k: String in on: var o: Dictionary = on[k].duplicate(); o.erase("bare"); r.on[k] = o

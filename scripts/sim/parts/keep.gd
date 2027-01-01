@@ -186,6 +186,11 @@ func way(from: Vector2, to: Vector2) -> Vector2:
 	var k := _find(id); return to if k == null or not k.stands else _walls(k).way(from, to)
 
 # ---------------------------------------------------------------- asked by others
+func renamed(from: String, to: String, shared: bool) -> void:
+	if shared: return
+	for k in list:
+		if k.trophy == from: k.trophy = to
+		if k.striker == from: k.striker = to
 ## What each captain that fell left for the home, and who may place it: keep -> name.
 func trophies() -> Dictionary:
 	var d := {}; for k in list: if k.trophy != "": d[K.trophies[k.h]] = k.trophy

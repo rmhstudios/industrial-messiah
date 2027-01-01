@@ -106,6 +106,10 @@ func tick(dt: float) -> void:
 func second() -> void:
 	if s.parts.keep.trophies().size() >= 3 or s.parts.serpent.tamed: _crook()
 
+func renamed(from: String, to: String, shared: bool) -> void:
+	if shared: return
+	Part.pass_on(folk, from, to); Part.pass_on(coming, from, to); Part.pass_on(again, from, to, func(a, b): return maxf(a, b))
+	for id: int in owner: if owner[id] == from: owner[id] = to
 func left(p: Sim.P) -> void:
 	coming.erase(p.name); var e := theirs(p.name); if e and e.driver in [0, p.peer]: e.driver = 0; e.state = "leave"; e.t = 0.0
 

@@ -109,6 +109,10 @@ func _shut(q: Dictionary) -> PackedInt32Array: return PackedInt32Array(q.wait.ke
 func _tell(peer := 0) -> void: s.emit.call("plans", list.map(func(q): return [q.id, q.left, q.first, q.hold, _shut(q)]), peer)
 func hello(_p: Sim.P) -> Dictionary: return {plans = list.map(_full)} if list else {}
 
+## What it builds counts for whoever laid it.
+func renamed(from: String, to: String, shared: bool) -> void:
+	if not shared: for q: Dictionary in list: if q.by == from: q.by = to
+
 # ---------------------------------------------------------------- saved, with only what is still to come
 func keep() -> Dictionary:
 	if list.is_empty(): return {}

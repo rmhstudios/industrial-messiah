@@ -21,7 +21,7 @@ A world that is open to others never stops, even while nobody else is in it. The
 | *Journal* | deeds, [news](controls.md#windows), the [wiki](controls.md#the-wiki-in-the-game), and the windows that have no place of their own: [chronicles](scapegoat-and-chronicle.md), [beasts](beasts.md), [tablets](tablets.md), [recipes](items-and-recipes.md#the-book-of-recipes), [commandments](commandments.md) once their tables stand, [chariots](chariots.md) once there are tracks, games on the [seventh day](seventh-day.md) |
 | *Crew* | who is here, *Invite friends*, *Your likeness*, and the *World rules* for the host |
 | *Settings* | this page |
-| *Save now*, *Leave planet*, *Quit to desktop* | *Save now* is there for whoever hosts. The other two save by themselves |
+| *Save now*, *Leave world*, *Quit to desktop* | *Save now* is there for whoever hosts. The other two save by themselves |
 
 ## Picture quality
 

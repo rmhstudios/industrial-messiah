@@ -198,7 +198,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 
 |  | Building | Tiles | Cost | Power, kW | Health | Research, rank |  |
 |---|---|--:|---|--:|--:|---|---|
-| <img src="../../assets/icons/shack.png" width="48" alt=""> | **Cottage** | 3×3 | free | +40 | 2,000 |  | Your stores, a bed and a barrel of dew. Take it down and pitch it elsewhere at any time. |
+| <img src="../../assets/icons/shack.png" width="48" alt=""> | **Cottage** | 3×3 | free | +40 | 2,000 |  | Your stores and a bed. Take it down and pitch it elsewhere at any time. |
 | <img src="../../assets/icons/room.png" width="48" alt=""> | **Whole room** | 3×3 | 43 iron plate |  |  |  | Every piece for 6 by 6 metres. Put one beside another and they share a wall. |
 | <img src="../../assets/icons/floor.png" width="48" alt=""> | **Mosaic floor** | 1×1 | 1 iron plate |  | 400 |  | Machines may stand on it. |
 | <img src="../../assets/icons/panel.png" width="48" alt=""> | **Wall** | 1×1 | 2 iron plate |  | 420 |  |  |

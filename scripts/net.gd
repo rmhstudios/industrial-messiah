@@ -229,18 +229,21 @@ func stop(keep := true) -> void:
 ## tell: the player asked for it and wants to hear that it worked.
 func save(tell := false) -> void:
 	if sim == null or not _saves(): return
-	_said(saver.poll(true)); _tell = tell; routine = false; saving.emit(); saver.start(sim, save_name, sim.players.keys() if keeper else []); _save_t = 0.0
+	_said(saver.poll(true)); _tell = tell; routine = false; _before_fault(); saving.emit(); saver.start(sim, save_name, sim.players.keys() if keeper else []); _save_t = 0.0
 func _saves() -> bool: return keeper != null or not Settings.temp and not title
 ## Saves and waits for it. Empty when all is well, else what went wrong.
 func save_now() -> String:
 	if sim == null or not _saves(): return ""
 	if eye.is_valid() and keeper == null: eye.call()
-	saver.finish(); routine = false; saving.emit(); saver.start(sim, save_name); var e := saver.finish(); saved.emit(e); if e == "": _kept()
+	saver.finish(); routine = false; _before_fault(); saving.emit(); saver.start(sim, save_name); var e := saver.finish(); saved.emit(e); if e == "": _kept()
 	return e
 func _kept() -> void: if dedicated: Note.info("SERVER", "saved, at %.1f s" % sim.time)
 var eye := Callable()   ## takes a last picture of the world for its save, see `chronicles.gd`
 var saver := Saves.new(); var _tell := false
 var routine := false   ## the save on its way is only the one of every minute
+## After a fault in the Rust core the world may no longer be whole. So its last save from before the first one is kept for good, as a copy.
+var _faults := 0
+func _before_fault() -> void: if _faults == 0 and NativeFaults.count() > 0: _faults = NativeFaults.count(); Saves.hold(save_name)
 func _said(r: int) -> void:
 	if r != Saves.DONE or sim == null: return
 	saved.emit(saver.error)

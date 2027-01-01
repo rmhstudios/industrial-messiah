@@ -473,6 +473,7 @@ The part `arms` owns who has which weapon at what tier and what is set into it (
 |---|---|
 | Crash, kill, power cut while writing | The last save is still whole |
 | File damaged (CRC-32 over everything) or gone | The newest copy that can be read is opened, and the player is told. The damaged file is set aside, not deleted |
+| A fault in the Rust core | The call that ran into it gives nothing back and the game goes on (`native/src/faults.rs`). The player is told once, and the last save from before is kept for good, as the world may no longer be whole |
 | Player regrets something | *Continue*, *…*, *Earlier saves*: any copy. The save it replaces is kept too |
 | A number in the world went bad (a fault in a calculation made it `nan` or `inf`) | Every save is checked with `Sim.fault` on the worker before it is written. One that could not be opened is never written. The numbers of `Sim.NUMBERS`, `Sim.MAYBE`, the standing with the houses and the stores go back to what they were at the last good save, or to what the world was begun or opened with (`Sim.good`, `Sim.mend`), the crew is told, and it is saved once more |
 | Something else that `Sim.fault` refuses | Nothing is written, the last save stays, and the player is told it could not save. The log names the key (`SAVE CHECK`) |

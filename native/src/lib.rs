@@ -12,6 +12,7 @@ mod crooked;
 mod crowd;
 mod discord;
 mod factory;
+mod faults;
 mod fertile;
 mod figures;
 mod fish;
@@ -55,6 +56,6 @@ struct Messiah;
 #[gdextension]
 unsafe impl ExtensionLibrary for Messiah {
     // No min_level() for this: the engine calls every stage in a normal start, and a library that asks for an early one cannot be reloaded.
-    fn on_stage_init(stage: InitStage) { if stage == InitStage::Servers { swift::enter(); } }
-    fn on_stage_deinit(stage: InitStage) { if stage == InitStage::Servers { swift::leave(); } }
+    fn on_stage_init(stage: InitStage) { if stage == InitStage::Servers { faults::enter(); swift::enter(); } }
+    fn on_stage_deinit(stage: InitStage) { if stage == InitStage::Servers { swift::leave(); faults::leave(); } }
 }

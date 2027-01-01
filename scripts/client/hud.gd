@@ -331,7 +331,9 @@ func _fade_keys(dt: float) -> void:
 func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANTS.has(e.get("sub", "")) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 
 func _process(dt: float) -> void: Probe.go(); _frame(dt); Probe.lap("hud")
+var _faulty := false
 func _frame(dt: float) -> void:
+	if not _faulty and NativeFaults.count() > 0: _faulty = true; toast("A fault inside the game. It goes on, but start it again soon", "bad")
 	if frozen: w.feature("chronicles").still(dt)
 	if frozen and not _may(): _freeze(false)   # opened to others from the menu
 	elif waits and not frozen and _may(): _freeze(true); if tab == "pause": _rebuild()

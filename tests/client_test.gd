@@ -886,6 +886,25 @@ func test_effects() -> void:
 	for k: String in Fx.BURSTS: w.fx.burst(k, p); ok(w.fx._pool.has(k) and w.fx._pool[k].any(func(e): return e.position == p), "burst " + k)
 	w.fx.sparks(p); w.fx.beam(p, p + Vector3(0, 0, 9), Color.WHITE); w.fx.flash(p, Color.WHITE, 2.0, 5.0, 0.1); var was := w.fx.get_child_count(); for i in 60: w.fx.update(0.05)
 	ok(w.fx.beams.any(func(q): return q[1] < 0.0) and w.fx.get_child_count() <= was, "nothing piles up"); ok((w.fx.beams + w.fx.lights).all(func(q): return not q[0].visible), "beams and flashes go out"); leave(w)
+## Nothing may show when a field of plants goes from one mesh to the next: each holds all that the shader still draws of any plant in it, see Levels.
+func test_levels_of_plants() -> void:
+	for n: String in Levels.KINDS:
+		var all := Levels.of(n); var t := all.map(func(m: ArrayMesh) -> int: return range(m.get_surface_count()).reduce(func(a: int, i: int) -> int: return a + m.surface_get_array_index_len(i), 0) / 3)
+		ok(all.size() == Levels.KINDS[n].steps.size() and range(1, t.size()).all(func(i: int) -> bool: return t[i] < t[i - 1]) and t[-1] < 400, "%s, each plainer than the one before: %s" % [n, t])
+		var how: Dictionary = Levels.KINDS[n]; for k in range(1, how.steps.size()): var d := Levels.from(how, k); ok(minf(Levels.share(d, 1.0), 1.0) <= how.steps[k].x + 1e-3, "mesh %d holds all that is seen from %.1f on" % [k, d])
+	var w := world(); var g := w.garden; var cam := get_viewport().get_camera_3d(); var bad := 0; var seen := {}; var fields := 0
+	for i in 12:
+		var at: Vector3 = w.terrain.at(Vector2(120, 90) + Vector2.from_angle(i) * i * 30.0) + Vector3.UP * (2.0 + 9.0 * (i % 4)); cam.global_position = at; g.update(at + Vector3(20.0 * (i % 3), 0, 0), 0.016, true); var near := Levels.reach(cam); var drawn := {}
+		for k: Vector3i in g._f:
+			if k.x != 3 and not Garden.TREES.has(k.x): continue
+			for j in g._f[k].nodes.size():
+				var m: MultiMeshInstance3D = g._f[k].nodes[j]; var v: PackedFloat32Array = m.get_meta("v"); var step := Levels.of(g._f[k].names[j]).find(m.multimesh.mesh as ArrayMesh); var span: Vector4 = m.get_instance_shader_parameter("span"); fields += 1
+				for a in range(0, v.size(), 12):
+					var o := Vector3(v[a + 3], v[a + 7], v[a + 11]) + m.position; var far := o.distance_to(g._mid); if far < span.y or far >= span.w: continue
+					var spot := Vector2i(roundi(o.x * 10.0), roundi(o.z * 10.0)); seen[step] = true; if k.x != 3: drawn[spot] = drawn.get(spot, 0) + 1
+					if step > 0 and minf(Levels.share(o.distance_to(at), near * Levels.KINDS[g._f[k].names[j]].near, Levels.whole(g._f[k].names[j]).y), 1.0) > Levels.KINDS[g._f[k].names[j]].steps[step].x + 1e-3: bad += 1
+		ok(drawn.size() > 300 and drawn.values().all(func(c: int) -> bool: return c == 1), "%d trees, each drawn by one layer" % drawn.size())
+	ok(bad == 0 and seen.size() >= 6, "no mesh lacks what should be seen: %d, steps %s" % [bad, seen.keys()]); ok(fields / 12 < 1800, "%d fields at a time" % (fields / 12)); leave(w)
 func test_garden_seen() -> void:
 	var w := world(); var c: Vector3 = w.terrain.at(Vector2(120, 90)); w.garden.update(c, 0.016, true); var a := w.garden.census(c); ok(a.size() > 8 and a.values().all(func(x): return x[0] > 0), "something grows: %s" % a)
 	w.garden.shake(c, 8.0, 1.0); for i in 30: w.garden.update(c + Vector3(i, 0, 0), 0.05); w.pool.update(0.05, c)

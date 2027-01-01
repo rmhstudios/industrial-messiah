@@ -157,6 +157,10 @@ middle={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+reach={
+"type": "float",
+"value": 1.0
+}
 rumble={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

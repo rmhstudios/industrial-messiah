@@ -189,7 +189,7 @@ Capes hang from the shoulders and collide with torso, arms, legs and ground. The
 The heights are rules: saves, physics and the network depend on them. Everything else about the garden is looks.
 
 - **Ground** is `shaders/sand.gdshader`, plants are `scripts/client/garden.gd` over `native/src/garden.rs`: the same for everyone, without collision.
-- **Plants come in fields**, one MultiMesh each. Full trees stand within 110 m, simple ones beyond that in large fields. Every field takes one slot for its own shader values and there are 4096, so keep fields few.
+- **Plants come in fields**, one MultiMesh each, larger ones further out. How finely a tree is drawn goes by its own distance, see "Levels of detail" in `docs/RENDERING.md`. Every field takes one slot for its own shader values and there are 4096, so keep fields few.
 - **Trees move like hair in water**: gusts run through them, boughs lag behind, leaves flutter (`leaf.gdshader`). `Garden.shake(where, reach, power)` makes them tremble and drop leaves. Call it for anything that hits the ground.
 - **Trees make way for giants.** They bow aside, fold up small and open again behind a harvester, a behemoth or a serpent. `Garden.GIANT` says how wide and long each is. People slide round trunks (`Garden.BOLE`, `NativeGarden.round`).
 - **Loose leaves** (`leaves.rs`) fall, slide downhill, pile up, float down rivers and fly up from feet.

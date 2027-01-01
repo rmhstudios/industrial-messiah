@@ -111,6 +111,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	clouds = "res://scripts/sim/parts/clouds.gd",
 	orders = "res://scripts/sim/parts/orders.gd",
 	pins = "res://scripts/sim/parts/pins.gd",
+	tasks = "res://scripts/sim/parts/tasks.gd",
 	recall = "res://scripts/sim/parts/recall.gd",
 	temple = "res://scripts/sim/parts/temple.gd",
 	years = "res://scripts/sim/parts/years.gd",
@@ -533,7 +534,8 @@ func request(peer: int, act: String, a: Array) -> void:
 		"line":
 			var no := ""; for t in (a[1] as Array).slice(0, 80): if no == "": no = fac.holder((Vector2(t[0]) + Vector2(0.5, 0.5)) * Data.TILE)
 			if no: toast(no, "bad", peer)   # once, not for every tile
-			for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true, false, a[2] if a.size() > 2 else 1, a.slice(3)): break
+			for t in (a[1] as Array).slice(0, 80):   # a third value: the stream goes under something there, by a burrow of that tier, see Dive
+				if not (_build(p, "tunnel", t[0], t[1], true, false, t[2]) if t.size() > 2 else _build(p, a[0], t[0], t[1], true, false, a[2] if a.size() > 2 else 1, a.slice(3))): break
 		"remove":
 			var b: Factory.B = fac.all.get(a[0]); var no: String = parts.undo.dismantle(p, b) if b else ""; if no != "": toast(no, "bad", peer)
 			elif b and b.type not in ["hub", "hatch"]: happen("removed", p.name, [b.type])

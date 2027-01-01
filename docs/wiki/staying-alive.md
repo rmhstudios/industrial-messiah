@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd scripts/sim/parts/pins.gd scripts/client/chart.gd Data.LAZARUS Data.STORM_WARN Data.PLAYER_HP Data.WORLD Data.PLATEAU_R Data.PINS scripts/client/features/layers.gd -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd scripts/sim/parts/pins.gd scripts/sim/parts/tasks.gd scripts/client/features/tasks.gd scripts/client/chart.gd Data.LAZARUS Data.STORM_WARN Data.PLAYER_HP Data.WORLD Data.PLATEAU_R Data.PINS Data.TASKS scripts/client/features/layers.gd -->
 # Staying alive
 
 Serpents and raiders are what wears you down. Dying costs you the pack you carry and nothing else.
@@ -111,5 +111,19 @@ Press the ground on the map, without pulling it, to set a pin there, with a sign
 - *Follow* puts its mark on the compass. It ends when you are within 10 m.
 - Radar and map show the pins, the names are only on the map.
 - A crew can have 40 pins, and each player 20 of their own. They are saved with the world.
+
+### Tasks
+
+![The page Tasks: open ones with who is on them, how far they are and their buttons, a finished one below](img/tasks.jpg)
+
+A task is something to do, in your own words, up to 60 letters. *Journal*, *Tasks*, *New task*. Alone it is your notebook.
+
+- A task can have a place: *Here* is where you stand, *On the map* lets you press the place. With a controller, move the map and choose *Here in the middle*.
+- *Take on* puts your name on it, and it stands on your screen under the crew's goals, the first 3 of them. *Put down* takes your name off. Several players can be on one task.
+- Tick the box to finish it. Finished ones stay at the bottom, the last 12 of them. Tick again to open one.
+- Anybody may change, finish or remove any task.
+- Radar and map show an open task with a place as a square, filled and ticked if you are on it. Press it on the map to take it on, finish or change it.
+- *Follow* puts its mark on the compass, until you are within 10 m. You follow a task or a pin, not both.
+- A crew can have 40 open tasks. They are saved with the world.
 
 [All pages](README.md) · [Getting started](getting-started.md) · [Serpents](serpents.md) · [Combat](combat.md) · [Pranks and rescue](pranks-and-rescue.md)

@@ -198,6 +198,11 @@ func build_cost(t: String, tier := 0) -> Dictionary:
 	if tier < 2: return w.build_cost(t)
 	return {} if w.gratis else Data.scaled(Tiers.price(t, tier, w.covenant), w.mod("build_cost"))
 func line_cost(t: String, path: Array) -> Dictionary:
+	var deep := path.filter(func(q): return q.size() > 2)   # where a stream goes under something
+	if deep:
+		var all := w.line_cost(t, path.filter(func(q): return q.size() < 3)); var ends: Dictionary = w.line_cost("tunnel", deep) if deep[0][2] < 2 else Data.scaled(build_cost("tunnel", deep[0][2]), deep.size())
+		for k in ends: all[k] = all.get(k, 0) + ends[k]
+		return all
 	if build_tier(t) < 2 and not w.player.decked(): return w.line_cost(t, path)
 	var c := build_cost(t); var r := {}; for k in c: r[k] = c[k] * path.size()
 	return r

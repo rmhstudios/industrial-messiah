@@ -219,6 +219,8 @@ Up to 0.6.3 all hosts heard the id itself. In a world from then `Sim.claim` find
 
 **Nothing is held back** (`Net._be_patient`). When the round trip gets longer than it was, ENet by itself throws away up to 31 of 32 unreliable packets before they are sent, for seconds. The same brake narrows how much reliable data may be under way, so it slows orders and the world as well. We switch that off on both sides. With 8 guests on 256 kbit/s each, people used to stand still for more than 250 ms 97 times in four runs of `tests/net.sh`, now once. Orders arrived no later as far as the runs can tell: from guest to host 95 of 100 took up to 260 ms instead of 220, which is within the noise. The price is paid on a line that is really too narrow: nothing gives way there, and what is reliable comes late.
 
+**Narrow lines.** Nothing in ENet slows down any more, so the host looks by itself (`Narrow`). What does not fit waits in a router, and the way there and back takes longer than it can. Is it 120 ms longer for a second, or 40 % if that is more, this guest gets every second word about what moves: people 15 times a second, the rest 5 times, streams and beasts half as often. Orders, `state` and voices go on as before. After 5 s of ease everything is sent again, and after twice as long each time that was too early, up to a minute. `NativeBeat` measures how far apart words come and shows what moves a little later.
+
 **What a guest needs**, with a crew of 8 who all move, `tests/net.sh` with `LAG=75`. Voices come on top, see there. Young: 41 buildings. Full (`FULL=1`): 2500 buildings, 24 raiders, 3 serpents, both giants, 5 harvesters, 3 chariots, 24 shrines.
 
 | kbit/s for each guest | Young | Full |

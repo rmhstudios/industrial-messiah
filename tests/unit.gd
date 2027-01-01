@@ -1075,6 +1075,16 @@ func test_deed_once() -> void:
 	var s := sim(); var got := []; s.emit = func(m, d, p = 0): if m == "ach": got.append([d, p])
 	s.join(1, "A"); s.join(2, "B"); s.credits = 2e6; run(s, 5.0); ok(got.count(["million", 1]) == 1 and got.count(["million", 2]) == 1, "each of them once: %s" % [got]); got.clear()
 	s.join(3, "C"); run(s, 3.0); ok(got.filter(func(q): return q[0] == "million") == [["million", 3]], "and whoever comes later: %s" % [got])
+## A line that cannot keep up gets less until it has recovered, and is not asked again and again whether it can.
+func test_narrow() -> void:
+	var l := Narrow.new(); var t := [0.0]; var go := func(ms: float, sec: float) -> float:   # how long until it changes, or -1
+		var was := l.slim; var t0: float = t[0]
+		while t[0] < t0 + sec: t[0] += 0.5; if l.feel(ms + 25.0 * sin(t[0] * 7.0), t[0]) != was: return t[0] - t0
+		return -1.0
+	ok(go.call(150.0, 60.0) == -1.0, "an even line"); ok(go.call(230.0, 20.0) == -1.0, "a little slower is no reason"); ok(go.call(400.0, 0.5) == -1.0 and go.call(150.0, 5.0) == -1.0, "neither is one hitch")
+	var a: float = go.call(400.0, 9.0); ok(l.slim and a <= 2.0, "what piles up is seen: %.1f s" % a); ok(go.call(400.0, 20.0) == -1.0, "it stays"); a = go.call(150.0, 20.0); ok(not l.slim and a >= 5.0 and a < 7.0, "and ends 5 s after: %.1f" % a)
+	go.call(400.0, 9.0); a = go.call(150.0, 30.0); ok(a >= 10.0 and a < 12.0, "twice as long if that was too early: %.1f" % a); go.call(150.0, 90.0); go.call(400.0, 9.0); a = go.call(150.0, 20.0); ok(a < 7.0, "forgiven: %.1f" % a)
+	go.call(450.0, 9.0); ok(l.slim and go.call(450.0, 900.0) > 100.0 and not l.slim, "a way that has become longer is not a full one for ever")
 ## What no game can mean never reaches the rules: it would stay in the world, and in its save.
 func test_impossible_numbers() -> void:
 	var s := sim(); s.trust = true; var p := s.join(1, "A"); s.join(2, "B"); var h := s.spawn("harvester", Vector2(60, 0)); p.pos = s.terrain.at(h.pos); s.request(1, "enter", [h.id]); var n := p.seq

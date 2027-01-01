@@ -143,6 +143,7 @@ func start() -> void:
 	if a.shot in ["chronicle", "leaf"]: _chronicle(); return
 	if a.shot == "dream": _dream(); return
 	if a.shot == "damage": _damage(); return
+	if a.shot == "lens": _camera_shot(); return
 	if a.shot == "works": _works(); return
 	if a.shot == "tiers": _tiers(); return
 	if a.shot == "sold": _sold(); return
@@ -597,6 +598,29 @@ func _damage() -> void:
 func _snap(to: String) -> void:
 	for i in 14: await get_tree().process_frame
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(to + ".png"); print("SHOT ", to.get_file())
+## `--shot lens`: the camera for pictures. The panel with your own figure from outside, the same view at another hour, through a wide and a long lens, with a
+## near thing in focus, and what Save keeps of it. Pictures end in _panel.png and so on. `--only panel,blur` takes just those, `--at x,z` stands elsewhere.
+func _camera_shot() -> void:
+	var p := w.player; var f: Feature = w.feature("lens"); var out := String(a.out).trim_suffix(".png"); var only := String(a.get("only", "")).split(",", false); var at: PackedFloat64Array = String(a.get("at", "12,44")).split_floats(",")
+	w.hud.visible = true; p.pos = w.terrain.at(Vector2(at[0], at[1])); p.yaw = float(a.get("yaw", "0.5")); p.body_yaw = p.yaw; p.pitch = -0.08; p.first_person = true; p._in = 1.0; p.camera_owned = true; p.control = true
+	var wait := func(k: int) -> void: RenderingServer.render_loop_enabled = false; for i in k: await get_tree().process_frame
+	await wait.call(40); f.start(); var see := func(off: Vector3, to: Vector3) -> void: f.eye = f.held_in(p.pos + Basis(Vector3.UP, p.body_yaw) * off); var d: Vector3 = p.pos + Basis(Vector3.UP, p.body_yaw) * to - f.eye; f.yaw = atan2(-d.x, -d.z); f.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	var put := func(n: String, v: float) -> void: f._rows[n][0].value = v
+	var mm := func(x: float) -> void: put.call("lens", f._at(x, f._widest, f.MM.y))
+	var far := func(x: float) -> void: put.call("focus", f._at(x, f.NEAREST, f.FARTHEST))
+	var drawn := func(n: String) -> void: RenderingServer.render_loop_enabled = true; for i in int(a.get("frames", "8")): await get_tree().process_frame
+	var snap := func(n: String) -> void:   # drawn only for the last frames before each picture, software Vulkan is slow
+		if only and not n in only: return
+		await drawn.call(n); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_" + n + ".png"); print("SHOT ", n, " at ", Time.get_ticks_msec() / 1000, " s"); RenderingServer.render_loop_enabled = false
+	mm.call(24.0); see.call(Vector3(1.6, 1.7, -3.6), Vector3(0.0, 1.1, 0.0)); put.call("hour", 12.0); await snap.call("panel")
+	put.call("hour", 18.4); await snap.call("dusk")
+	put.call("hour", 10.0); see.call(Vector3(2.0, 2.2, -13.0), Vector3(0.0, 1.2, 0.0)); await snap.call("wide")
+	mm.call(135.0); await snap.call("tele")
+	mm.call(50.0); see.call(Vector3(0.9, 1.6, -2.4), Vector3(-0.5, 1.2, 0.0)); far.call(f.eye.distance_to(p.pos + Vector3.UP * 1.3)); put.call("blur", 0.8); await snap.call("blur")
+	if only.is_empty() or "saved" in only:
+		RenderingServer.render_loop_enabled = true; DirAccess.make_dir_recursive_absolute("user://shots"); var before := Array(DirAccess.get_files_at("user://shots")); await f.save()
+		var new := Array(DirAccess.get_files_at("user://shots")).filter(func(q): return not q in before); if new: DirAccess.copy_absolute("user://shots/" + new[0], out + "_saved.png"); DirAccess.remove_absolute("user://shots/" + new[0]); print("SHOT saved")
+	RenderingServer.render_loop_enabled = true; get_tree().quit()
 ## `--shot works`: every kind of machine in two rows, `--count` pictures `--step` seconds of clockwork apart. `--near miner,seller:1.5` goes close to one after the other, `--idle x` leaves them unfed, `--guns x` lets them fire, `--hurt x` has them half broken, `--grow x` shows them being built, `--wait 90` lets smoke rise first.
 static var tiered := {}   ## see Stage.tiers
 ## `--shot tiers`: every building that has tiers, tier I in front, group by group: from near and from 30 m, by day and by night. `--only works,guard/far`,
@@ -1674,15 +1698,30 @@ func _fishing() -> void:
 		for i in 2: var q: Sim.P = friends[i]; q.pos = on_.call([-1.6, 2.4][i], 0.7); var d := o - q.pos; q.yaw = atan2(-d.x, -d.z); q.anim = 0; q.stamp = s.time
 		f.lines = {friends[0].peer: [f.nat.cell(best), c + side * -1.5]}
 	p.pos = on_.call(6.0, 9.0); w.tv.update(o, 0.0); w.garden.update(o, 0.0, true); stand.call(); await _friends(2.0)
-	for n: String in ["bank", "under", "eyes"]:
+	var seine := _seine(s, c)
+	for n: String in ["bank", "under", "eyes", "river"]:
 		if a.has("only") and not n in String(a.only).split(","): continue
 		if n == "bank": cam.fov = 58; cam.look_at_from_position(on_.call(8.5, 2.4) + Vector3.UP * 2.6, o + Vector3(way.x, 0.2, way.y) * 1.2); f._throw(friends[1].peer, c + side * 1.0, func() -> void: pass)
 		if n == "under": var e := o + Vector3(way.x, 0, way.y) * -1.8; e.y = maxf(g - 1.3, w.terrain.height(e.x, e.z) + 0.3); cam.fov = 70; cam.look_at_from_position(e, o + Vector3(way.x, -0.4, way.y) * 1.5)
+		if n == "river":
+			if seine == null: continue
+			var u := Fish.span(w.terrain, seine.pos, seine.rot); var f3 := Vector3(Factory.DIRS[seine.rot].x, 0, Factory.DIRS[seine.rot].y); var at := Vector3(seine.center().x, g, seine.center().y); var r3 := f3.cross(Vector3.UP); cam.fov = 58
+			cam.look_at_from_position(at - f3 * 6.0 - r3 * 10.0 + Vector3.UP * 7.5, at + f3 * u.y * 0.4 + Vector3.UP * 0.3)
 		if n == "eyes": w.hud.visible = true; p.control = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.pos = on_.call(0.4, 0.5); p.yaw = atan2(way.x, way.y); p.body_yaw = p.yaw; p.pitch = -0.32
 		var t0 := t; while t - t0 < 0.45: stand.call(); await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, n]); print("SHOT fishing ", n, "  ", p.target.get("text", ""))
 		if n == "eyes": w.hud.visible = false; p.control = false; p.camera_owned = false; p.first_person = false; p._in = 0.0
 	get_tree().quit()
+## A net from bank to bank where the water is about 20 m wide, as near to `c` as there is such a place.
+func _seine(s: Sim, c: Vector2) -> Factory.B:
+	var best := []; var least := INF
+	for x in range(-60, 61): for y in range(-60, 61):
+		var t := Factory.tile(Vector3(c.x, 0, c.y)) + Vector2i(x, y); if (x + y) % 2: continue
+		for r in 4:
+			if s.fac.can_place("seine", t, r) != "": continue
+			var u := Fish.span(s.terrain, t, r); var v := absf(u.y - u.x - 18.0) + Vector2(x, y).length() * 0.05; if v < least: least = v; best = [t, r]
+	if best.is_empty(): return null
+	var b := s.fac.add("seine", best[0], best[1]); b.out = {fish = 12}; w.placed([b.id, "seine", b.pos, b.rot, b.hp, "", ""], false); return b
 ## `--shot glide`: you walk and look around, always the same way. Once as it is and once with --set-gen 1, 2 or 3, at --fixed-fps 60, and tests/between.py
 ## tells how near the made pictures come to the drawn ones. --fast: how quickly you look around. --own: from behind. --toggle: switched to and fro first.
 func _glide() -> void:
@@ -1865,6 +1904,7 @@ const PLAYED := [
 	"horns",
 	"ice",
 	"leaf",
+	"lens",
 	"linen",
 	"naming",
 	"people",

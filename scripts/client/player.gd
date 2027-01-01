@@ -1124,7 +1124,7 @@ func _aim() -> void:
 			elif b.kind == "station" and Factory.gap(b, p2()) < Factory.use(b): target.use = "station"; target.text = b.def.prompt
 			elif b.kind in ["grower", "table"]: target.merge(w.feature("farm").offer(b), true)
 			elif b.kind == "mast": target.use = "hub"; target.text = "Open the market"
-			elif not able and not w.near_ruin(p2()) and (Factory.draws(b.type) or w.feature("flow").forks(b)): target.use = "panel"
+			elif not able and not w.near_ruin(p2()) and (Factory.draws(b.type) or Switches.may(b) or w.feature("flow").forks(b)): target.use = "panel"
 	if able and not target.has("use") and not late.get("aside", false): target = late; return
 	var home: Factory.B = w.fac.store_near(p2()) if not removing and (b == null or b.def.has("reach")) else null
 	if home: target = {use = "deposit", text = "Unload pack"} if w.can_unload() else ({use = "hub" if home.type == "hub" else "stores", text = "Open the market" if home.type == "hub" else "Open the stores"} if b or home.center().distance_to(p2()) < 6.0 else {})
@@ -1193,7 +1193,7 @@ func _ghost_room() -> void:
 		for i in _ghosts.size(): _ghosts[i].visible = i < path.size(); if i < path.size(): _ghosts[i].transform = w.builds.piece_at(build, path[i][0], path[i][1]).translated(Vector3.UP * 0.02)
 	if why == "": why = w.cant_afford(cost, n)
 	_tint()
-func _tint() -> void: ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12)); ghost_mat.set_shader_parameter("body", 0.6 if decked() else 0.0)
+func _tint() -> void: Hues.ghost(ghost_mat, "free" if why == "" else "stuck"); ghost_mat.set_shader_parameter("body", 0.6 if decked() else 0.0)
 ## Track as it will lie: each tile bends towards the next one of the line and towards what is there already.
 func _ghost_track() -> void:
 	var plan := {}; for q in path: plan[q[0]] = true

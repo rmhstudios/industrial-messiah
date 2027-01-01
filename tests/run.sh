@@ -12,6 +12,8 @@ PART=${PART:-unit client}; HALF=${HALF:-}; [[ " $PART " != *" unit "* ]] || PART
 every() { local f=; for p in $PART; do f+=" ${!p}"; done; grep -hoE '^func test_[a-z_0-9]+' $f | cut -c6- | sort; }
 half() { every | uniq | awk -v h="$1" 'NR % 2 == h % 2'; }
 want() { if [ "$HALF" ]; then half "$HALF"; else every; fi; }
+client+=" tests/hues_test.gd"
+client+=" tests/lens_test.gd"
 if [ $# -gt 0 ]; then
 	U=(); C=(); for t in "$@"; do mine=; for p in $OWN; do if grep -q "^func $t(" "${!p}"; then mine=$p; echo "$t" >> "$D/$p"; break; fi; done; [ -z "$mine" ] || continue; if grep -qh "^func $t(" $unit; then U+=("$t"); else C+=("$t"); fi; done
 	for p in $OWN; do [ ! -f "$D/$p" ] || go "$p" -s "${!p}" -- $(cat "$D/$p") & done; [ ${#U[@]} = 0 ] || go unit -s tests/servants_test.gd -- "${U[@]}" & [ ${#C[@]} = 0 ] || go client -s tests/client.gd -- "${C[@]}" & wait; W=$(printf '%s\n' "$@" | sort)

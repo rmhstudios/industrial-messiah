@@ -91,7 +91,7 @@ Ranks go by share of what the garden held when you landed, so larger crews need 
 | 1 | **Gleaner** | 108 | 216 | manna harvester |
 | 2 | **Husbandman** | 1,260 | 2,520 | refining, ram's horns, tower of babel, tempered blade, nets and lines, granaries |
 | 3 | **Tiller** | 4,905 | 9,810 | charter for the Valley of Achor, fast streams, eyes and burrows, watching eyes, glasswork, dew lilies, harvester autopilot, wheat and bread |
-| 4 | **Manna Merchant** | 10,530 | 21,060 | pots of manna, fireforged steel, the law, ships of tarshish, electronics, olive groves, vines and bees |
+| 4 | **Manna Merchant** | 10,530 | 21,060 | pots of manna, fireforged steel, the law, ships of tarshish, electronics, olive groves, vines and bees, river nets |
 | 5 | **Foreman of the Field** | 23,130 | 46,260 | charter for the Singing Hills, flocks, motors, manna fuel, halo, great sunflowers, signs and wonders, palm catapult, silver dove, deeper veins |
 | 6 | **Serpent Keeper** | 57,600 | 115,200 | serpent baskets, manna spires, stronger harvesters, chariots of fire, wrought works, Psalm of Labour |
 | 7 | **Baron of Streams** | 133,200 | 266,400 | charter for the Sea of Glass, watchmen, heavy frames, manna essence, wheel of eyes, balm of gilead, grafted boughs, Psalm of Harvest, Psalm of Shelter |

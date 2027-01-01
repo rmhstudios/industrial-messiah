@@ -88,6 +88,19 @@ A sign floats over a machine that has stood still for a few seconds, and looking
 | → | No stream leads away |
 | ? | Nothing chosen yet |
 | … | A wellhouse that has come down to what it leaves in your stores |
+| Two upright bars in an amber ring, with a name | [Switched off](#rest-a-machine) by that player |
+
+### Rest a machine
+
+Press E at a machine and choose **Rest**. It stands still, takes no power and gives none, burns nothing and keeps what is inside. **Wake** in the same window sets it going again, whoever switched it off.
+
+**Rest more** puts the switch in your hand. Click machines, or hold the left mouse button and sweep along a row. The one you point at glows if a click would change it. Q changes between rest and wake, on a controller Y. The right mouse button puts the switch away. It works [from above](controls.md#from-above), too: there you see the signs of all machines that rest, and the name when you point at one.
+
+- It works on everything that makes, digs, sells, defends, or takes or gives power, and on wellhouses and harvester pads.
+- Not on streams, fields and pastures, nor on the back of the Behemoth.
+- A resting watching eye or great bow does not shoot, and a balm of Gilead does not mend.
+- It lasts until somebody wakes the machine, also after it was wrecked and mended.
+- A [commandment](commandments.md) rests whole kinds of machines, and only as long as it applies.
 
 ### Residue
 
@@ -98,6 +111,8 @@ Refining makes one residue with every refined manna, and both leave on the same 
 Miners, fires, halls, refineries, stores, flowers and more have higher [tiers](tiers.md). More of the first tier is cheaper in goods and power. A higher tier saves ground, streams, fuel and steps.
 
 ## Stores
+
+*Search* above the list, or /, narrows *Stores* and [*Marks*](#marks) to the goods whose names fit.
 
 Your stores are one, wherever you are. The limit counts for each item by itself.
 
@@ -173,7 +188,7 @@ The worst causes stand first:
 2. Fires that make power and have run out of fuel
 3. Whatever lacks goods, a stream that leads away, a recipe, manna in reach or living land, and harvesters that wait
 4. Machines that are full, and wellhouses that leave a last amount in your stores
-5. Machines that rest by one of your [commandments](commandments.md)
+5. Machines that somebody [switched off](#rest-a-machine), and those that rest by one of your [commandments](commandments.md)
 
 Among equals, the cause that stops the most machines comes first. **Show** closes the window and marks the nearest machine of that kind, until you are there or a minute has passed.
 
@@ -183,7 +198,7 @@ A machine is listed after it has stood still for 4 seconds. Streams are not list
 
 There are no cables. All sources feed all machines. At the top right you read how much is drawn and how much there is, while there is too little and while you build.
 
-- **Shortage** slows machines down. Whatever is set to **First** gets its power before all others, then **Normal**, and **Last** gets what is left. Within a group all slow down alike: with 60 % of the power it needs, all of it works at 60 %. Nothing falls below 12 %, so a dark factory still creeps on. A [commandment](commandments.md) can let some rest, so that the others keep their speed.
+- **Shortage** slows machines down. Whatever is set to **First** gets its power before all others, then **Normal**, and **Last** gets what is left. Within a group all slow down alike: with 60 % of the power it needs, all of it works at 60 %. Nothing falls below 12 %, so a dark factory still creeps on. You can [rest single machines](#rest-a-machine), and a [commandment](commandments.md) can do it by itself, so that the others keep their speed.
 - Press E on anything that needs power to choose its group. Watching eyes, great bows and balms of Gilead start as first, everything else as normal. A tablet keeps the group.
 - A machine that waits draws a fifth of its power, and a harvester pad never more than that. Watching eyes, great bows, balms, watchmen's towers, lampstands and seraph perches always draw all of it.
 - Nothing stores power. Plan for the night.

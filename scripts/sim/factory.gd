@@ -245,7 +245,7 @@ func stir(dream: Dictionary) -> void:
 var _dreamt: Array[Vector3i] = []      ## keys in `shell` that are only supposed
 ## Whether it can still be turned. A harbour looks at the water. What has begun of a temple lies where it lies, and the crew has chosen the way it looks. `begun` and `stays` are written by the part `temple`
 ## and, on clients, by its feature.
-static func turns(b: B) -> bool: return b.type not in ["hub", "hatch"] and b.def.get("place", "") != "shore" and not b.data.get("begun", false)
+static func turns(b: B) -> bool: return b.type not in ["hub", "hatch"] and not b.def.get("place", "") in ["shore", "reach"] and not b.data.get("begun", false)
 ## Why this cannot be taken down yet, or "".
 func held(b: B) -> String: return "The temple stays" if b.data.get("stays", false) else "Take down what stands on it first" if b.kind == "shell" and b.def.layer == 0 and (at(b.pos) or piece(b.pos, 1) or edges(b.pos).any(func(e): return e != null)) else ""
 static func part(cost: Dictionary, f: float) -> Dictionary:
@@ -362,8 +362,8 @@ static func proper(type: String, filter: String) -> String:
 ## Left for right: a side that comes first changes over.
 static func flipped(type: String, filter: String) -> String: return str(posmod(-int(filter), 4)) if Data.BUILDINGS[type].kind in ["splitter", "belt"] and filter in _SIDES else filter
 ## How much of the power it needs it gets, 1.0: all of it. Never less than 0.12, `share` says how much there really is.
-func fed(b: B) -> float: return maxf(0.12, share(b))
-func share(b: B) -> float: return nat.shares()[group(b)]
+func fed(b: B) -> float: return 0.0 if rested.has(b.id) else maxf(0.12, share(b))
+func share(b: B) -> float: return 0.0 if rested.has(b.id) else nat.shares()[group(b)]
 ## Whether one of a type has enough to do its work.
 func lit(type: String) -> bool: return of(type).any(func(b): return fed(b) > 0.3)
 static func mark(kind: String) -> Array: return ["", GIFT] if kind in ["crafter", "grower"] else [GIFT, ""]
@@ -487,6 +487,7 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		"shore":
 			var d := Vector2(DIRS[posmod(rot, 4)]); var side := Vector2(-d.y, d.x); var at_ := berth(pos, rot, n); if lo < sim.terrain.level: return "Too far out"
 			for a in [-1.0, 1.5]: for b in [-4.0, 0.0, 4.0]: var q: Vector2 = at_ + d * a + side * b; if not sim.terrain.open(q.x, q.y): return "Its front needs open water"
+		"reach": return "Too far out" if lo < sim.terrain.level else Fish.bars(sim.terrain, pos, rot)
 		"sand": if sand < n * n * 0.9 and not (horn_anywhere and type == "thumper"): return "Needs open ground"
 		"rail":
 			if sim.terrain.wet(c.x, c.y): return "Not in water"
@@ -552,6 +553,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 ## How much life it takes out of the land around it. Below zero it gives.
 static func _air(b: B) -> float: return -float(Data.LAND.grove.by) if b.kind == "grove" else (float(Data.LAND.smoke) if b.def.power < 0 and not b.type in Data.LAND.clean else 0.0)
 var horn_anywhere := false             ## a ram's horn may stand on rock, as long as there are locusts to drive off
+var rested := {}                       ## id -> who switched it off, see the part `switches`
 var hindered := {}                     ## id -> {cause: factor}
 ## Something slows a stream or a machine, 0: it stands, 1: it does not any more. The worst of all causes counts. Gone with the building, not saved: whoever slows it says so again.
 func hinder(id: int, by: String, factor: float) -> void:

@@ -9,6 +9,8 @@ Press B to build. Everything is paid from your [stores](factory.md#stores), wher
 
 **Search.** Press / anywhere, or click the field, and type. It looks through all tabs, by the name of a building or of a good its machine makes: *gear* finds the craftsmen's hall. Enter takes the first one you can build, Esc empties the field.
 
+The same field is in [research](research.md), in [stores](factory.md#stores) and [marks](factory.md#marks), and in the market under [*Sell* and *Buy parts*](trade.md). There / goes into it, it narrows what the page shows, and Esc empties it first and closes the window the second time. On a controller press A on the field and pick the letters.
+
 **Favourites.** Nine buildings have a place on the keys 1 to 9.
 
 | | Mouse and keyboard | Controller |
@@ -31,6 +33,7 @@ They are kept with your settings on this computer and hold in every world. One y
 | Rotate what stands | E, *Rotate*, on machines with a window: those where you choose something. Take others down and place them anew |
 | Take down | X, then left mouse. What will go glows red. Or *Dismantle* in the machine's window |
 | Take down a [whole area](#take-down-an-area) | Tab, then X, and drag a frame |
+| [Switch off](factory.md#rest-a-machine) one machine | *Rest* in its window |
 | Raise to a higher [tier](tiers.md) | Shift + X for the trowel. Q while building |
 | [Take back](#taking-back) your last deed | Ctrl + Z |
 | Stop | Right mouse |
@@ -38,6 +41,8 @@ They are kept with your settings on this computer and hold in every world. One y
 A tile is 2 by 2 metres. The picture in your hand is blue where the building may stand and red where it may not, and beside it you read why. A stream [goes under](factory.md#going-under) what is in its way, and where it cannot it is not laid at all. Any other red line is still built where it can be, without the tiles that are blocked.
 
 **Taking down** also brings back the goods inside, what a machine was just working on what lay on a stream, and all that its tiers cost. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
+
+If you cannot tell blue from red well, choose [other colours or stripes](settings.md#colours-you-can-tell-apart).
 
 Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.md) makes them half as high again while it lasts, and what it adds does not come back.
 
@@ -259,6 +264,7 @@ What the machines can make: [Items and recipes](items-and-recipes.md#recipes). W
 | <img src="../../assets/icons/vineyard.png" width="48" alt=""> | **Vineyard** | 3×3 | 16 iron plate, 2 gearset |  | 160 | [Vines and bees](research.md), 4 | 6 grapes a minute on living land, 8 near beehives. Tend it by hand or lead a stream of water to it. |
 | <img src="../../assets/icons/hive.png" width="48" alt=""> | **Beehives** | 2×2 | 12 iron plate |  | 100 | [Vines and bees](research.md), 4 | 3 honey a minute on living land, if 4 fields, vineyards, olive groves or sunflowers blossom within 20 m. |
 | <img src="../../assets/icons/fold.png" width="48" alt=""> | **Sheepfold** | 4×4 | 40 iron plate, 4 gearset |  | 200 | [Flocks](research.md), 5 | 6 milk a minute on living land, from wheat and water. Tend it by hand or by stream. |
+| <img src="../../assets/icons/seine.png" width="48" alt=""> | **River net** | 2×2 | 20 iron plate, 20 copper wire |  | 150 | [River nets](research.md), 4 | 5 fish a minute where the land lives. Its net reaches to the other bank, 40 m at most. |
 | <img src="../../assets/icons/bakehouse.png" width="48" alt=""> | **House of bread** | 3×3 | 24 iron plate, 4 gearset | -6 | 250 | [Wheat and bread](research.md), 3 | Bread, wine, honey cakes. Does not wither the land. |
 | <img src="../../assets/icons/table.png" width="48" alt=""> | **Feast table** | 3×3 | 20 iron plate, 2 gearset |  | 200 | [Vines and bees](research.md), 4 | A guest eats 2 bread, 1 wine, 1 honey and 2 fish, if any. For 10 minutes or more: swift feet, hard blows. |
 

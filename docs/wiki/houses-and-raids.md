@@ -55,7 +55,7 @@ Every field belongs to a house, and what you do there costs you its favour. Nobo
 | Pison | Singing Hills, Field of Blood |
 | Euphrates | Sea of Glass, Land of Nod |
 
-The map (M) rings each field in the colour of its house.
+The map (M) rings each field in the colour of its house, and with [patterns](settings.md#colours-you-can-tell-apart) in a line of its own kind.
 
 <!-- data:favour -->
 
@@ -68,14 +68,16 @@ The map (M) rings each field in the colour of its house.
 | Tie a lost harvester to yours | -4 | the house of the nearest field |
 | Set a [giant](giants-and-flight.md) digging | -5 | the house of the field |
 | Buy a [charter](manna-and-ranks.md#fields) | -8 | the house of the field |
-| Break [manna works](held-ground.md#manna-works) | -6 | the house whose works they are |
+| Break [manna works](held-ground.md#manna-works), ×2 for a friend, ×3 for an ally | -6 | the house whose works they are |
+| Break a [fortress](held-ground.md#the-fortresses), ×2 for a friend, ×3 for an ally | -12 | the house that holds it |
 | Miss the time of a contract you accepted | -8 | the house that made the offer |
 
 <!-- /data -->
 
 - Leave a house alone for 20 minutes and it thinks 2 better of you, until it is back at 0. The autopilots on its fields must rest as well.
-- Breaking a [camp](held-ground.md) or [manna works](held-ground.md#manna-works) of a house costs you its favour as well.
-- Whatever costs you its favour also stirs a house up. That sends its parties, and its raids once it is hostile. A friend is not stirred up.
+- Breaking a fortress or manna works of a friend or an ally is betrayal, and costs more. What counts is how the house stood before the blow.
+- Fell the captain of a friend and the house turns hostile, at -30. Fell that of an ally and it is your sworn enemy, at -70. Neither keeps a truce. See [Keeps](keeps.md#when-the-captain-has-fallen).
+- Whatever costs you its favour also stirs a house up. That sends its parties, and its raids once it is hostile. A friend is stirred up by nothing but betrayal.
 - Sifting by hand, building, buying and selling anger nobody.
 
 ## Parties

@@ -107,7 +107,8 @@ func test_brazen_rods() -> void:
 		var r := 0.0; for i in sec * 10: s.storm = storm; s.tick(); r += s.fac.gen
 		return r / (sec * 10)
 	var idle := sim().fac.gen; var fair: float = mean.call(240, 0.0) - idle; var wild: float = mean.call(120, 1.0) - idle; var one: float = Data.BUILDINGS.rod.power
-	ok(fair > one * 1.9 and fair < one * 3.1, "fair weather fills two and a half of them: %.0f kW" % fair); ok(wild > one * 4.4, "a storm all five: %.0f kW" % wild); ok(s.parts.clouds.hello(s.players[1]).full.size() == 5, "who comes sees them shine"); for b in rods: s.fac.remove(b)
+	ok(fair > one * 1.9 and fair < one * 3.1, "fair weather fills two and a half of them: %.0f kW" % fair); ok(wild > one * 4.4, "a storm all five: %.0f kW" % wild); ok(s.parts.clouds.hello(s.players[1]).full.size() == 5, "who comes sees them shine"); for b in rods: s.fac.hinder(b.id, "switch", 0.0)
+	s.tick(); ok(Switches.may(rods[0]) and absf(s.fac.gen - idle) < one * 0.1, "switched off they give nothing: %.0f kW" % (s.fac.gen - idle)); for b in rods: s.fac.remove(b)
 	s.tick(); ok(s.parts.clouds.hello(s.players[1]).is_empty(), "no rods, no bolts")
 ## Two ends, one building: it lifts what a stream brings it, a seam gives less than ore above, and nothing below harms land or calls serpents.
 func test_hoist() -> void:
@@ -186,6 +187,22 @@ func test_fish() -> void:
 	p.pos = s.terrain.at(at); s.parts.plagues.now = {kind = "blood", on = true}; s.request(1, "fish", [c, 3, at, false]); ok(p.pack.is_empty(), "nor out of blood"); s.parts.plagues.now = {}; s.techs.erase("fishing"); s.request(1, "fish", [c, 3, at, false]); ok(p.pack.is_empty(), "nor before one has learnt it")
 	s.techs.fishing = true; var pond: int = range(nat.len()).filter(func(i): return s.terrain.still(nat.at(i)) and part.many(nat.cell(i)) > 0)[0]; at = nat.at(pond); c = nat.cell(pond); p.pos = s.terrain.at(at + Vector2(3, 0))
 	s.terrain.freeze(true); s.request(1, "fish", [c, 1, at, false]); var none := p.pack.is_empty(); s.terrain.freeze(false); s.request(1, "fish", [c, 1, at, false]); ok(none and p.pack == {fish = 1}, "nor through ice")
+## A net from bank to bank: where it may stand, what narrow water, a second net and blood do to it, and that it fills and is emptied.
+func test_river_net() -> void:
+	var s := farm_sim([]); var N := Data.SEINE; var part: Fish = s.parts.fish; var nat := part.shoals(); s.storage = {plate = 999, wire = 999}; s.techs.seines = true; var spot := []
+	for i in nat.len():
+		var c := nat.at(i); if c.length() < 90.0 or c.length() > 500.0 or spot: continue
+		for x in range(-14, 15): for y in range(-14, 15): for r in 4:
+			var t := Vector2i((c / Data.TILE).floor()) + Vector2i(x, y); if spot or s.fac.can_place("seine", t, r) != "": continue
+			var q := Fish.span(s.terrain, t, r); if q.y - q.x >= N.full: spot = [t, r, q]
+	ok(spot.size() == 3, "there is a place for one"); if spot.is_empty(): return
+	ok(spot[2].y - spot[2].x <= N.far + 0.5 and s.terrain.wet((Vector2(spot[0]) + Vector2.ONE + Vector2(Factory.DIRS[spot[1]]) * spot[2].x * 0.5).x * 2.0, (Vector2(spot[0]) + Vector2.ONE + Vector2(Factory.DIRS[spot[1]]) * spot[2].x * 0.5).y * 2.0), "it begins in the water: %s" % [spot])
+	ok(range(4).any(func(r): return s.fac.can_place("seine", spot[0], r) == "Its front needs water" or s.fac.can_place("seine", spot[0], r).begins_with("No other bank")), "not every way round"); ok(s.fac.can_place("seine", Vector2i(12, 12), 0) == "Its front needs water", "not at home: %s" % s.fac.can_place("seine", Vector2i(12, 12), 0))
+	var b: Factory.B = s.fac.add("seine", spot[0], spot[1]); s._count_buildings(); s.parts.land._feel(); part.second(); ok(s.fac.pace(b.id) == 1.0 and not Factory.turns(b), "wide water, a full catch: %s" % s.fac.pace(b.id)); grow(s, 61.0); ok(b.out.get("fish", 0) in [4, 5], "five a minute: %s" % b.out)
+	var p: Sim.P = s.players[1]; p.pack = {}; p.pos = s.terrain.at(b.center()); s.request(1, "tend", [b.id]); ok(p.pack.get("fish", 0) >= 4 and b.out.is_empty(), "emptied by hand: %s" % p.pack)
+	s.parts.plagues.now = {kind = "blood", on = true}; part.second(); ok(s.fac.pace(b.id) == 0.0, "nothing lives in blood"); s.parts.plagues.now = {}; part.second(); ok(s.fac.pace(b.id) == 1.0, "and again")
+	var still := s.terrain.still(b.center() + Vector2(Factory.DIRS[b.rot]) * (spot[2].x + spot[2].y) * 0.5); s.terrain.freeze(true); part.second(); var ice := s.fac.pace(b.id); var where := Fish.span(s.terrain, b.pos, b.rot); s.terrain.freeze(false); part.second(); ok(ice == (0.0 if still else 1.0) and where == spot[2] and s.fac.pace(b.id) == 1.0, "nor in ice, but running water never freezes: %s %s" % [still, ice])
+	var o := s.fac.add("seine", spot[0] + Vector2i(Vector2(Factory.DIRS[spot[1]]).orthogonal()) * 3, spot[1]); if Fish.span(s.terrain, o.pos, o.rot).y > 0.0: part.second(); ok(is_equal_approx(s.fac.pace(b.id), 0.5), "two share: %s" % s.fac.pace(b.id))
 func test_farm_reckoned() -> void:
 	var p := Reckon.plan("bread", 12.0, 2.0); var q := Reckon.plan("bread", 12.0); var field := func(r): return r.made.filter(func(m): return m[1] == "field")[0][2]
 	ok(field.call(p) == field.call(q) and field.call(q) > 0.0, "crops do not hurry with the machines: %s %s" % [field.call(p), field.call(q)])
@@ -1911,7 +1928,7 @@ func test_features() -> void:
 	for a: String in P.ACTIONS: ok(P.ACTIONS[a][1] in P.GROUPS and (a in P.POLLED or src.contains('"%s"' % a)), "somebody answers the key of %s" % a)
 	for a in P.EXTRA:
 		var q: Array = P.EXTRA[a]; ok(q.size() in [3, 4] and q[2] is bool and feats.contains('"%s"' % a), "a feature answers %s" % a)
-		if P.ACTIONS.has(q[1]) or q[1] == "guard" or q[1] == "" and (a in ["damage", "wiki"] or P.MAP.values().any(func(m): return m.values().has(a))): continue   # done with the button of that one, or it has places of its own. The damage report opens from the map and the wiki from the journal: no button is free for them
+		if P.ACTIONS.has(q[1]) or q[1] == "guard" or q[1] == "" and (a in ["damage", "lens", "wiki"] or P.MAP.values().any(func(m): return m.values().has(a))): continue   # done with the button of that one, or it has places of its own. The damage report opens from the map and the wiki and the camera from the journal: no button is free for them
 		ok(q[1] in ["ls", "l3", "r3", "a", "b", "x", "y", "lb", "rb", "lt", "rt", "up", "down", "left", "right"] and not more.has(q[1]) and P.EXTRA.values().filter(func(o): return o[1] == q[1]).size() == 1, "View + %s for %s is free" % [q[1], a])
 	var r := Sim.new(1).rules; for k in Data.RULES: ok(r.has(k) and Data.RULE_SAID.has(k), "a rule of the world: " + k)
 	var used := {}; if DirAccess.dir_exists_absolute("res://scripts/sim/parts"): for f in DirAccess.get_files_at("res://scripts/sim/parts"): if f.ends_with(".gd"): var t := FileAccess.get_file_as_string("res://scripts/sim/parts/" + f); for m in RegEx.create_from_string("\\brules\\.(\\w+)|\\b(may_prank)\\(").search_all(t): used["pranks" if m.get_string(2) else m.get_string(1)] = f
@@ -4089,6 +4106,31 @@ func test_wrath_truce() -> void:
 	w.regained(1); ok(absf(w.might(1) - 0.8) < 0.001, "one is theirs again"); for i in 3: w.regained(1)
 	ok(w.might(1) == 1.0, "all of them"); for i in 9: w.stronghold(1, Vector2.ZERO)
 	ok(w.might(1) > 0.1, "never none")
+## Whoever breaks what a friend or an ally holds, or fells their captain, pays more than an enemy would, and they are stirred up all the same.
+func test_wrath_betrayal() -> void:
+	var B := Data.BONDS; var W := Data.WRATH; var c := calm_(1, 6); var s: Sim = c[0]; var said: Array = c[1]; var w: Wrath = s.parts.wrath
+	var fresh := func(rep: float) -> void: s.rep = [rep, 0.0, 0.0, 0.0]; w.full_of = [0.0, 0.0, 0.0, 0.0]; w.grown = [0.0, 0.0, 0.0, 0.0]; w._ask = [{}, {}, {}, {}]; w.truce.fill(0.0); said.clear()
+	var told := func() -> Array: return told_(said, "toast").map(func(x): return [x[1][0], x[1][1]])
+	var name: String = Data.HOUSES[0].name
+	for what: String in ["works", "stronghold"]:
+		# from where, to what, and what is said of the level
+		for q in [[B.levels.friend, B.betray.friend, " and is now neutral"], [100.0, B.betray.ally, ""], [B.levels.ally, B.betray.ally, " and is now a friend"]]:
+			fresh.call(q[0]); w.broke(0, what, Vector2.ZERO); var n: float = B[what] * q[1]
+			ok(s.rep == [q[0] + n, 0.0, 0.0, 0.0] and w.last[0] == [what, roundi(n)], "%s at %d: %s %s" % [what, q[0], s.rep, w.last[0]]); ok(w.full_of == [W[what], 0.0, 0.0, 0.0] and w.grown == w.full_of and w._ask[0].what == what, "%s stirs up: %s" % [what, w.full_of])
+			ok(told.call() == [["%s calls it betrayal (%d)%s" % [name, roundi(n), q[2]], "bad"]], "once: %s" % [told.call()])
+		for rep: float in [0.0, -30.0]:
+			fresh.call(rep); w.broke(0, what, Vector2.ZERO); ok(s.rep[0] == rep + B[what] and w.full_of[0] == W[what] and not told.call().any(func(x): return "betrayal" in x[0]), "%s at %d as ever: %s %s" % [what, rep, s.rep, told.call()])
+		fresh.call(B.levels.friend); w.truce[0] = 100.0; w.broke(0, what, Vector2.ZERO); ok(s.rep[0] == maxf(B.levels.neutral, B.levels.friend + B[what] * B.betray.friend) and w.full_of[0] == 0.0 and w._ask[0] == {}, "%s in a truce: %s %s" % [what, s.rep, w.full_of])
+	fresh.call(100.0); w.stronghold(0, Vector2.ZERO); ok(s.rep[0] == 100.0 + B.stronghold * B.betray.ally and told.call().size() == 1, "by the way of the keeps: %s" % [s.rep])
+	# the captain
+	for q in [["friend", B.levels.friend, "hostile"], ["ally", 100.0, "a sworn enemy"]]:
+		fresh.call(q[1]); w.full_of[0] = 7.0; w.captain(0); var to: float = B.fallen[q[0]]
+		ok(s.rep == [to, 0.0, 0.0, 0.0] and w.truce[0] == 0.0 and w.last[0] == ["captain", roundi(to - q[1])], "%s: %s %s" % [q[0], s.rep, w.truce]); ok(w.full_of == [7.0 + W.stronghold, 0.0, 0.0, 0.0] and w._ask[0] == {}, "on top of what was there: %s" % [w.full_of])
+		ok(told.call() == [["%s calls it betrayal (%d) and is now %s" % [name, roundi(to - q[1]), q[2]], "bad"]], "once: %s" % [told.call()])
+	for rep: float in [0.0, -90.0]:
+		fresh.call(rep); w.full_of[0] = 7.0; w.captain(0); ok(s.rep[0] == 0.0 and w.truce[0] == B.truce and w.full_of[0] == 0.0 and not told.call().any(func(x): return "betrayal" in x[0]), "at %d as ever: %s %s" % [rep, s.rep, told.call()])
+	# an ally who still is one is stirred up, and sends nobody
+	fresh.call(100.0); w.stronghold(0, Vector2.ZERO); digger_(s); run(s, 60.0); ok(Wrath.bond(s.rep[0]) == "ally" and w.grown[0] >= W.step and w.bands.is_empty(), "no party: %s %s" % [s.rep, w.grown])
 ## Land that is left alone heals, up to neutral and no further.
 func test_wrath_heals() -> void:
 	var s: Sim = calm_()[0]; var w: Wrath = s.parts.wrath; s.rep = [-3.0, -50.0, 0.0, 10.0]; var a := s.spawn("harvester", Vector2(0, 40)); a.auto = true; a.dug = Data.erg_center(1)
@@ -4464,6 +4506,16 @@ func test_contract_parts() -> void:
 	s.request(1, "deliver", [0, "plate", 1]); ok(s.storage.plate == 0 and s.contracts[0].got == 30 and s.credits == 0.0 and s.rep[1] == 0.0, "a part, and no pay yet"); s = reopened(s); s.join(1, "Ada"); ok(s.contracts[0].got == 30, "saved")
 	s.request(1, "deliver", [0, "plate", 1]); ok(s.contracts[0].got == 30, "nothing to give"); s.storage.plate = 100; s.request(1, "deliver", [0, "plate", 1]); ok(s.storage.plate == 80 and s.contracts.is_empty() and s.credits == 400.0 and s.rep[1] == 10.0, "the rest, and paid once")
 	s.contracts = [{house = 1, item = "wire", n = 50, pay = 400.0, left = 0.5, on = true, got = 20}]; s.storage.wire = 0; s._contracts_second(); ok(s.contracts.is_empty() and s.storage.wire == 20 and s.credits == 400.0 and s.rep[1] == 2.0, "too late: the goods come back, the house is offended")
+## An accepted contract is spoken of once, when its clock crosses the last 5 minutes: not an offer, not on the day of rest, not again after loading.
+func test_contract_warn() -> void:
+	var s := base_sim(); s.contract_t = 1e9; s.storage = {plate = 10}; var said := []; var hear := func(m, d, _to = 0): if m == "toast": said.append(d[0])
+	var at := func(s: Sim, on: bool, left: float) -> void: s.contracts = [{house = 1, item = "plate", n = 50, pay = 400.0, left = left, on = on, got = 10}]; said.clear()
+	s.emit = hear; at.call(s, true, Data.CONTRACT_WARN + 2.0); s._contracts_second(); ok(said.is_empty(), "not yet: %s" % [said])
+	s._contracts_second(); ok(said == ["5 minutes left: %s still wants 40 iron plate" % Data.HOUSES[1].name], "told: %s" % [said]); s._contracts_second(); ok(said.size() == 1, "once")
+	s = reopened(s); s.emit = hear; said.clear(); s.contract_t = 1e9; s._contracts_second(); ok(said.is_empty(), "not again after loading: %s" % [said])
+	s.storage.plate = 40; at.call(s, true, Data.CONTRACT_WARN + 0.5); s._contracts_second(); ok(said == ["5 minutes left: deliver your iron plate to %s" % Data.HOUSES[1].name], "all is there: %s" % [said])
+	at.call(s, false, Data.CONTRACT_WARN + 0.5); s._contracts_second(); ok(said.is_empty(), "an offer nobody took")
+	at.call(s, true, Data.CONTRACT_WARN + 0.5); s.parts.sabbath.begin(); s.mods_changed(); s._contracts_second(); ok(said.is_empty() and s.contracts[0].left == Data.CONTRACT_WARN + 0.5, "time stands still on the day of rest: %s" % [said])
 ## Any number may be typed for what a port leaves.
 func test_port_any() -> void:
 	var s := base_sim(); var b := s.fac.add("port", Vector2i(30, 30), 0); s.request(1, "recipe", [b.id, "345"]); ok(Factory.keeps(b) == 345 and Factory.keeps(reopened(s).fac.all[b.id]) == 345, "345, saved too")
@@ -8637,6 +8689,28 @@ func test_law_power() -> void:
 	for i in 5: f.add("lampstand", Vector2i(20 + i, 10), 0)
 	f.add("lampstand", Vector2i(26, 10), 0); f.add("lampstand", Vector2i(27, 10), 0); run(s, 2.1); ok(l.on == [1] and l._held[1][1] == 0.0, "short, while the fire waited"); ok(absf(l._need(1) - 1.2) < 0.01, "%.2f kW" % l._need(1))
 ## In a save and in the next garden.
+## Machines switched off one by one.
+func test_switches() -> void:
+	var q := undo_crew_(); var s: Sim = q[0]; var said: Array = q[1]; var f := s.fac; var iron := f.add("smelter", Vector2i(14, 14), 0); var more := f.add("smelter", Vector2i(18, 14), 0); var wall := f.add("wall", Vector2i(24, 14), 0); var fire := f.add("generator", Vector2i(26, 14), 0);
+	for b: Factory.B in [iron, more]: b.inv = {ore_fe = 12}
+	fire.inv = {Data.BUILDINGS.generator.burn: 9}; run(s, 1.0); ok(iron.active and more.active, "both work"); var had := f.draw; var gen := f.gen
+	s.request(1, "rest", [[iron.id, wall.id, 99999, "x"], true]); ok(f.rested == {iron.id: "A"} and told_(said, "rested") == [["rested", [PackedInt32Array([iron.id]), "A"], 0]], "only what is a machine: %s" % [told_(said, "rested")])
+	run(s, 1.0); var left: int = iron.inv.get("ore_fe", 0); run(s, 6.0); ok(stands_(s, iron) and not iron.active and iron.inv.get("ore_fe", 0) == left and more.active and f.draw < had, "it stands and takes no power: %s %s" % [f.draw, had]); ok(iron.id not in f.nat.stuck(), "and lacks nothing")
+	s.request(2, "rest", [PackedInt32Array([fire.id]), true]); run(s, 1.0); ok(f.gen < gen - 100.0, "a fire gives nothing: %s %s" % [f.gen, gen]); left = fire.inv.values()[0]; run(s, 5.0); ok(fire.inv.values()[0] == left, "and burns nothing")
+	# kept, told to who comes, and still so after it came back
+	ok(s.welcome(2).parts.switches == {off = {iron.id: "A", fire.id: "B"}}, "whoever comes knows"); var t := again_(s); ok(t.fac.rested == f.rested and stands_(t, t.fac.all[iron.id]) and not stands_(t, t.fac.all[more.id]), "saved")
+	s.request(1, "remove", [iron.id]); run(s, 2.0); s.request(1, "undo", []); run(s, 1.1); ok(f.all.has(iron.id) and stands_(s, f.all[iron.id]) and f.rested[iron.id] == "A", "taken down and back, it rests")
+	iron = f.all[iron.id]; s._kill_building(iron); run(s, 2.0); ok(f.rested.has(iron.id), "ruins remember"); s.raise_ruin(s.ruins[0]); run(s, 1.1); ok(f.all.has(iron.id) and stands_(s, f.all[iron.id]), "raised, it rests")
+	s.request(1, "remove", [more.id]); s.request(1, "rest", [[iron.id], false]); run(s, 1.1); ok(not f.rested.has(iron.id) and not stands_(s, f.all[iron.id]), "awake")
+	s.request(1, "rest", [[iron.id], true]); f.remove(f.all[iron.id]); s.parts.undo.deeds.clear(); run(s, 1.1); ok(not f.rested.has(iron.id), "gone for good is forgotten")
+	# who may not
+	s.fac.hinder(fire.id, "frogs", 0.5); s.request(1, "rest", [[fire.id], false]); ok(f.pace(fire.id) == 0.5, "other causes stay")
+	var p: Sim.P = q[2]; p.pos = s.terrain.at(Vector2(40, 300)); said.clear(); s.request(1, "rest", [[fire.id], true]); ok(not f.rested.has(fire.id) and told_(said, "rested") == [["rested", [PackedInt32Array([fire.id]), ""], 0]], "not from afar, and they hear so")
+	for bad in [[], [[]], [1, true], [[fire.id], 1], [{}, true]]: s.request(2, "rest", bad)
+	ok(f.rested.is_empty(), "nonsense")
+	# what the rules themselves do for a machine
+	var u := undo_crew_(); s = u[0]; var eye := s.fac.add("turret", Vector2i(14, 14), 0); ok(s.fac.fed(eye) > 0.0, "an eye"); s.request(1, "rest", [[eye.id], true]); ok(s.fac.fed(eye) == 0.0 and not s.fac.lit("turret"), "sees nothing")
+
 func test_law_saved() -> void:
 	var s := lawful_(); var l: Law = s.parts.law; s.fac.add("smelter", Vector2i(20, 0), 0); s.clock = 0.8; ok(l.keep() == {}, "nothing to keep"); carve_(s, ["night", "", 0, "rest", "smelter"]); carve_(s, ["over", "plate", 5, "make", "gear"], 0, 2); s.request(1, "law_break", [1]); carve_(s, ["night", "", 0, "rest", "smelter"]); run(s, 1.1)
 	ok(s.welcome(1).parts.law == {laws = l.laws, on = [2, 3]}, "whoever comes knows"); var t := again_(s); var m: Law = t.parts.law; ok(m.laws == l.laws and m.on == [], "saved"); run(t, 1.1); ok(m.on == [2, 3] and stands_(t, t.fac.of("smelter")[0]), "and kept"); t.join(1, "Ada"); t.players[1].pos = s.players[1].pos; carve_(t, ["raid", "", 0, "rest", "miner"]); ok(m.laws[-1][0] == 4, "the next id")

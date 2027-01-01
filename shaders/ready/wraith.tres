@@ -17,6 +17,7 @@ shader_parameter/wear_tint = Color(0.55, 0.55, 0.55, 1)
 shader_parameter/wear_metal = 0.6
 shader_parameter/wear_rough = 0.35
 shader_parameter/through = 0.0
+shader_parameter/blazon = 0
 shader_parameter/settle = 1.0
 shader_parameter/grime = 0.0
 shader_parameter/flake = 0.0

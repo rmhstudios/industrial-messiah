@@ -10,7 +10,6 @@ const ALL := [
 	["next", [
 		["A shelf of your own tablets", "Keep tablets on your computer, in folders, and lay them in any garden: Tablets, O, Your shelf. You can rename and redraw tablets, too."],
 		["Choose what the map shows", "Every kind of building has its colour. Streams, tracks, defences, names and idle machines each have a switch."],
-		["Colours you can tell apart", "Settings, Game, Colours has a set for red, green and blue blindness. Patterns adds stripes and shapes where only colour spoke: houses, lamps, maps, what cannot be built."],
 		["Fish", "Research Nets and lines at rank 2. Shoals show as dark shapes under the water: throw a net from close by, cast a line further out and pull when one bites. More fish live where the land lives, and a feast with fish lasts longer."],
 		["One list of orders for many chariots", "In the window of a chariot, Copy orders takes those of another, once with Copy, or for good with Share."],
 		["See how far it reaches", "Place or look at an eye, a great bow, a balm, a grove, a beehive or a potter's house: a ring shows its reach and lights up what it covers."],

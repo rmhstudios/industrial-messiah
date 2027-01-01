@@ -73,7 +73,7 @@ Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.
 - It costs nothing, and everything comes along: goods, what lies on streams, tier, recipe, filter, damage, and whether it [rests](factory.md#rest-a-machine).
 - All of it finds room, or none of it moves. It may overlap where it stood.
 - A room moves with its floor, walls and roof if the frame holds all of them. A floor on which something is left stays. A roof beside the frame comes along if it rested on nothing else.
-- These cannot be moved: the garden temple, the cottage, the gopher ark, the temple of Solomon, the Colossus, harbours, landing flowers, nests, scarlet cords, shafts, hoists and pillars, golden tracks with their lamps and stops, and what stands on the Behemoth.
+- These cannot be moved: the garden temple, the cottage, Jacob's ladder, the gopher ark, the temple of Solomon, the Colossus, harbours, landing flowers, nests, scarlet cords, shafts, hoists and pillars, golden tracks with their lamps and stops, and what stands on the Behemoth.
 - One frame takes 1,024 pieces, within 60 m of you. Ctrl + Z [puts them back](#taking-back).
 
 ## Take one like it

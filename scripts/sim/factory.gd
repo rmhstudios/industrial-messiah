@@ -108,6 +108,7 @@ func _init(s) -> void:
 		for q in r.output: o.append_array([Data.IDX[q], r.output[q]])
 		rs.append([float(r.time), i, o])
 	nat.setup(Data.ITEMS.size(), rs, s.spice.nat, Data.IDX.raw_spice); nat.wet_item = Data.IDX.water
+	if s.terrain is Terrain: nat.clouds(s.terrain.nat)   # where a stream ends over an edge
 
 func kept(p: Vector2) -> bool:
 	for k in keep_out: if _in(k, p): return true

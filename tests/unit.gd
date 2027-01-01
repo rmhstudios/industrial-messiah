@@ -83,6 +83,7 @@ func test_golden_pot() -> void:
 	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var l := pot_place_(s); ok(l.size() == Data.CLOUD.drifts and l.all(func(t): return s.fac.can_place("pot", t) == ""), "a place on every drift: %s" % [l.map(func(t): return s.fac.can_place("pot", t))])
 	var t: Vector2i = l[0]; var b := s.fac.add("pot", t, 0); ok(b.data.item == "raw_spice", "manna"); ok(s.fac.can_place("pot", t + Vector2i(2, 0)) in ["One pot gathers all of a drift", "Needs a drift of manna"], "one to a drift: " + s.fac.can_place("pot", t + Vector2i(2, 0)))
 	ok(Factory.kw(b.def, b.pos) == b.def.power * 0.5 and Factory.kw(b.def, Vector2i.ZERO) == b.def.power, "all is light"); var w: Dictionary = Data.BUILDINGS.turbine; ok(Factory.kw(w, t) == w.power * 2.0, "and the wind strong")
+	var there: Vector2i = l[1]; s.players[1].pos = s.terrain.at(b.center()); ok(Moving.fit(s.fac, [b], [[there, 0, ""]]).size() == 2 and Moving.fit(s.fac, [b], [[Vector2i(30, 30), 0, ""]]).is_empty(), "moved to another drift, but not to the garden"); s.fac.move([b], [[there, 0, ""]]); ok(s.fac.at(there) == b and b.data.item == "raw_spice" and s.fac.can_place("pot", t) == "", "it gathers there, and the first drift is free"); s.fac.move([b], [[t, 0, ""]]); ok([Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].any(func(q): return Moving.fit(s.fac, [b], [[t + q, 0, ""]]).size() == 2), "one step on its own drift")
 	for i in 2: s.fac.add("belt2", t + Vector2i(2 + i, 0), 0)
 	s.fac.add("crate", t + Vector2i(4, 0), 0)
 	for i in 4: s.fac.add("solar", Vector2i(20 + i * 3, 20), 0)
@@ -245,7 +246,7 @@ func test_river_net() -> void:
 	var p: Sim.P = s.players[1]; p.pack = {}; p.pos = s.terrain.at(b.center()); s.request(1, "tend", [b.id]); ok(p.pack.get("fish", 0) >= 4 and b.out.is_empty(), "emptied by hand: %s" % p.pack)
 	s.parts.plagues.now = {kind = "blood", on = true}; part.second(); ok(s.fac.pace(b.id) == 0.0, "nothing lives in blood"); s.parts.plagues.now = {}; part.second(); ok(s.fac.pace(b.id) == 1.0, "and again")
 	var still := s.terrain.still(b.center() + Vector2(Factory.DIRS[b.rot]) * (spot[2].x + spot[2].y) * 0.5); s.terrain.freeze(true); part.second(); var ice := s.fac.pace(b.id); var where := Fish.span(s.terrain, b.pos, b.rot); s.terrain.freeze(false); part.second(); ok(ice == (0.0 if still else 1.0) and where == spot[2] and s.fac.pace(b.id) == 1.0, "nor in ice, but running water never freezes: %s %s" % [still, ice])
-	var o := s.fac.add("seine", spot[0] + Vector2i(Vector2(Factory.DIRS[spot[1]]).orthogonal()) * 3, spot[1]); if Fish.span(s.terrain, o.pos, o.rot).y > 0.0: part.second(); ok(is_equal_approx(s.fac.pace(b.id), 0.5), "two share: %s" % s.fac.pace(b.id))
+	var o := s.fac.add("seine", spot[0] + Vector2i(Vector2(Factory.DIRS[spot[1]]).orthogonal()) * 3, spot[1]); if Fish.span(s.terrain, o.pos, o.rot).y > 0.0: part.second(); ok(is_equal_approx(s.fac.pace(b.id), 0.5), "two share: %s" % s.fac.pace(b.id)); s.fac.move([o], [[o.pos + Vector2i(200, 0), o.rot, ""]]); part.second(); ok(s.fac.pace(b.id) == 1.0, "the other one moved away: %s" % s.fac.pace(b.id))
 ## A jetty at the water, a boat bought there and rowed out, friends aboard, the fish of the deep, and the way home of one left alone.
 func test_boat() -> void:
 	var s := farm_sim([]); var B := Data.BOAT; var F := Data.FISH; var part: Boats = s.parts.boats; var fish: Fish = s.parts.fish; var nat := fish.shoals(); s.storage = {plate = 999, wire = 999}; s.credits = 1e6
@@ -8228,6 +8229,40 @@ func test_undo_area() -> void:
 	ok(stand_(s) == had and told_(said, "cleared").size() == 6 and u.deeds[1][-1].seq != p.seq, "nothing of that does anything"); var here := p.pos; p.pos = s.terrain.at(Vector2(40, 260)); s.request(1, "clear", [s.fac.all.keys()]); ok(stand_(s) == had, "nor from afar"); p.pos = here
 	p.dead = 5.0; s.request(1, "clear", [s.fac.all.keys()]); ok(stand_(s) == had, "nor who is dead"); p.dead = 0.0
 	s.fac.all[edge].data.stays = true; s.request(1, "clear", [[edge]]); ok(s.fac.all.has(edge), "nor what stays"); s.fac.all[edge].data.erase("stays")
+
+func test_moving() -> void:
+	var q := undo_crew_(); var s: Sim = q[0]; var said: Array = q[1]; var p: Sim.P = q[2]; var u: Undo = s.parts.undo
+	var last := func() -> String: var l: Array = told_(said, "toast"); return l[-1][1][0] if l else ""
+	s.request(1, "build", ["room", Vector2i(20, 24), 0]); s.request(1, "build", ["crate", Vector2i(20, 24), 0]); s.request(1, "build", ["smelter", Vector2i(14, 14), 0, 3]); s.request(1, "line", ["belt1", range(6).map(func(i): return [Vector2i(12 + i, 20), 0])]); s.request(1, "build", ["splitter", Vector2i(18, 20), 0])
+	var f := s.fac; var smelter := f.at(Vector2i(14, 14)); var chest := f.at(Vector2i(20, 24)); var first := f.at(Vector2i(12, 20)); chest.inv = {plate = 40}; smelter.hp = smelter.maxhp * 0.5; f.set_recipe(smelter, Data.recipes_for("smelter")[1]); smelter.inv = {ore_fe = 3}; smelter.out = {plate = 2}; f.nat.set_mstate(smelter.id, PackedFloat32Array([1, 0.5, 2.0, 0, 1])); first.item = "plate"; f.set_filter(f.at(Vector2i(18, 20)), "1"); s.request(1, "rest", [[smelter.id], true])
+	var inv := smelter.inv; var state := f.nat.mstate(smelter.id); var recipe := smelter.recipe; var had := stand_(s)
+	# one machine, turned
+	said.clear(); s.request(1, "move", [[smelter.id], Vector2i(30, 14), 1]); ok(f.at(Vector2i(14, 14)) == null and f.at(Vector2i(30, 14)) == smelter and smelter.pos == Vector2i(30, 14) and smelter.rot == 1, "it stands there: %s" % [last.call()])
+	ok(smelter.inv == inv and smelter.out == {plate = 2} and f.nat.mstate(smelter.id) == state and smelter.recipe == recipe and smelter.tier == 3 and f.raised[smelter.id] == 3 and absf(smelter.hp / smelter.maxhp - 0.5) < 0.01 and f.worn.has(smelter.id), "with all it had: %s %s" % [smelter.inv, smelter.out])
+	ok(f.rested.has(smelter.id) and f.pace(smelter.id) == 0.0 and f.machines.count(smelter) == 1 and f.of("crafter").count(smelter) == 1 and f.count.smelter == 1, "switched off as before, and counted once"); ok(told_(said, "resettled").size() == 1 and told_(said, "badd").is_empty() and told_(said, "bdel").is_empty(), "one word for it")
+	var row: Array = f.save().filter(func(r): return r[0] == smelter.id)[0]; ok(row[2] == Vector2i(30, 14) and row[3] == 1 and row[7] == inv, "saved where it stands")
+	s.request(1, "undo", []); ok(smelter.pos == Vector2i(14, 14) and smelter.rot == 0 and stand_(s) == had, "and back")
+	# a room with all that is in it, and streams beside it, mirrored
+	var ids: Array = Region.clear(f, Rect2i(12, 20, 14, 10), p.p2(), 60.0, 1 << 62, Moving.may).map(func(b): return b.id); var n := ids.size(); ok(n == f.shell.size() + 8, "all of it: %d" % n); var l := ids.map(func(i): return f.all[i]); var stock := s.storage.duplicate()
+	for way in Pattern.WAYS:
+		var to := Moving.places(l, Vector2i(26, 14), way); s.request(1, "move", [ids, Vector2i(26, 14), way]); ok(range(n).all(func(i): return l[i].pos == to[i][0] and l[i].rot == to[i][1]), "way %d: %s" % [way, last.call()])
+		ok(chest.inv == {plate = 40} and first.item == "plate" and f.at(chest.pos) == chest and f.shell.size() == n - 8 and f.indoors(chest.pos) and f.falling().is_empty() and f.shell.keys().all(func(k): return Factory.key(f.shell[k].type, f.shell[k].pos, f.shell[k].rot) == k), "whole, with its goods")
+		ok(l.filter(func(b): return b.type == "splitter")[0].filter == ("3" if way & 4 else "1"), "a mirrored side"); s.request(1, "undo", []); ok(stand_(s) == had and s.storage == stock, "way %d, and back" % way)
+	# overlapping itself is no hindrance
+	s.request(1, "move", [ids, Vector2i(13, 21), 0]); ok(first.pos == Vector2i(13, 21), "one step on: %s" % last.call()); s.request(1, "undo", []); ok(stand_(s) == had, "and back")
+	# no room: nothing at all
+	s.request(1, "build", ["wall", Vector2i(28, 14), 0]); had = stand_(s); said.clear(); s.request(1, "move", [ids, Vector2i(26, 14), 0]); ok(stand_(s) == had and last.call() == "No room there" and told_(said, "resettled")[0][1][3] == 0, "refused: %s" % last.call())
+	# older deeds know it where it is, and give back what was paid
+	s.request(1, "undo", []); s.request(1, "build", ["wall", Vector2i(30, 20), 0]); var wall := f.at(Vector2i(30, 20)); s.request(1, "move", [[wall.id], Vector2i(32, 20), 0]); s.request(2, "move", [[wall.id], Vector2i(33, 20), 0]); s.request(1, "undo", []); ok(wall.pos == Vector2i(30, 20), "over somebody else's: %s" % wall.pos); s.request(1, "undo", []); ok(f.at(Vector2i(30, 20)) == null, "and gone")
+	# what carries something, holds something up, cannot be moved or is out of reach
+	had = stand_(s); var hub: int = f.all.values().filter(func(b): return b.type == "hub")[0].id; var floor_: int = f.piece(Vector2i(20, 24), 0).id
+	for bad in [[], [[], Vector2i.ZERO, 0], [[hub], Vector2i(30, 14), 0], [["a"], Vector2i(30, 14), 0], [[smelter.id, smelter.id], Vector2i(30, 14), 0], [[smelter.id], Vector2i(30, 14), 8], [[smelter.id], Vector2i(30, 14), -1], [[smelter.id], "x", 0], [[1 << 40], Vector2i(30, 14), 0], [[floor_], Vector2i(32, 32), 0], [f.shell.values().filter(func(b): return b.def.layer == 2).map(func(b): return b.id), Vector2i(30, 30), 0], [[smelter.id], Vector2i(300, 14), 0]]: s.request(1, "move", bad); ok(stand_(s) == had, "not this: %s" % [bad])
+	# streams cost by the tile: nobody wins by shoving them about
+	for i in 6: s.request(1, "build", ["belt1", Vector2i(34, 14 + i), 1])
+	var sum := func() -> Dictionary:
+		var r := s.storage.duplicate(); for b: Factory.B in f.all.values(): if b.type == "belt1": var c := s.back(Factory.worth(b, s.covenant)); for k in c: r[k] = r.get(k, 0) + c[k]
+		return r
+	var before: Dictionary = sum.call(); for i in 9: s.request(1, "move", [[f.at(Vector2i(34 if i == 0 else 35 + i - 1, 14)).id], Vector2i(35 + i, 14), 0]); ok(sum.call() == before, "step %d" % i)
 
 func test_undo_rules() -> void:
 	var q := undo_crew_(); var s: Sim = q[0]; var said: Array = q[1]; var a: Sim.P = q[2]; var u: Undo = s.parts.undo; var at := func(x: int) -> Factory.B: return s.fac.at(Vector2i(x, 14))

@@ -256,17 +256,26 @@ func _blind(n: int) -> void:
 	RenderingServer.render_loop_enabled = true
 ## The pointer goes where that place is in the picture.
 func _point(at: Vector3) -> void: get_viewport().warp_mouse(w.player.cam.unproject_position(at))
-## `--shot carve`: from above, a frame half drawn over the row of smelters. With `--down 1` they are to be taken down.
+## `--shot carve`: from above, a frame half drawn over the row of smelters. With `--down 1` they are to be taken down, with `--move 1` three of them hang at the pointer,
+## with `--rest 1` three were switched off by a friend, with 2 the window of one is open, too.
 func _carving() -> void:
-	var down: bool = a.has("down"); var f := w.feature("clear" if down else "tablets"); var p := w.player; p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.0
-	if down: p.sky.show(true); p.command("remove")
-	else: f._carve()
+	var down: bool = a.has("down"); var moved: bool = a.has("move"); var f := w.feature("moving" if moved else "clear" if down else "tablets"); var p := w.player; p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.0
+	if down or moved or a.has("rest"): p.sky.show(true)
+	if down: p.command("remove")
+	elif moved: f.take()
+	elif not a.has("rest"): f._carve()
 	w.hud.visible = true; await _blind(14)
-	for q in [Vector2(15, 23), Vector2(67, 41)]:
-		_point(w.terrain.at(q)); await _blind(4)
-		if not f._frame.drawn: f.press()
+	if a.has("rest"):
+		var l := range(3).map(func(i): return Net.sim.fac.at(Vector2i(8 + i * 4, 15)).id); Net.sim.request(1, "rest", [l, true]); for i in l: w.fac.rested[i] = "Tahn"
+		w.feature("switches")._key = []; if a.rest != "1": w.hud.open_machine(w.fac.all[l[2]])
+		await _blind(10)
+	else:
+		for q in [Vector2(15, 23), Vector2(41, 41) if moved else Vector2(67, 41)]:
+			_point(w.terrain.at(q)); await _blind(4)
+			if not f._frame.drawn: f.press()
+		if moved: f.release(); _point(w.terrain.at(Vector2(30, 52))); await _blind(12)
 	for i in 6: await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(a.out); print("SHOT carve ", f._frame.words.text); get_tree().quit()
+	get_viewport().get_texture().get_image().save_png(a.out); print("SHOT carve ", w.feature("moving")._red if moved else f._frame.words.text if not a.has("rest") else ""); get_tree().quit()
 ## Three tablets in the list, with their pictures made at once, as staged pages are not stepped, one of them in the hands of a friend who is there for the host, too, or the next word from it takes the name away. The first of them the row of smelters `Stage.base` builds.
 func _tablet() -> Feature:
 	var f := w.feature("tablets"); var i := 0; f.heads = []; var friend := Sim.P.new(); friend.peer = 2; friend.name = "Tahn"; friend.pos = w.terrain.at(Vector2(0, 60)); Net.sim.players[2] = friend

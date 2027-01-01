@@ -954,6 +954,11 @@ const RESTS := [
 	"turret",
 	"wind",
 ]
+const MOVE_NOT := [   ## what cannot be picked up and set down elsewhere, besides what no tablet takes: birds rest on it, or others hang from it
+	"airfield",
+	"cord",
+	"nest",
+]
 ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
 const TABLET_NOT := [
 	"beacon",

@@ -1,12 +1,15 @@
 class_name Undo extends Part
-## What each person built, raised or took down last, so that they can take it back. The host keeps the last ten deeds of everybody, in memory only.
+## What each person built, raised, moved or took down last, so that they can take it back. The host keeps the last ten deeds of everybody, in memory only.
 ## A whole area taken down is one of them.
 ## Nobody gains by it: what is taken back gives what was paid for it, and what is put up again costs what taking it down gave.
 ## The person hears `undo`: [their request number, their deeds as [kind, ids, far] with the newest last, ids just taken back or null].
+## Of what was moved there is [id, tile, turn, filter] in the place of an id: where it was before.
 
 const MOST := 10                   ## deeds of one person
 const REACH := 60.0; const LINE := 170.0   ## metres, as for building
 const SLACK := 4.0                 ## a room is measured by its middle, its pieces stand a little farther
+
+const SHOWN := 128                 ## of a larger number that was moved the person is not told where it goes back to: they see it once the host has done it
 
 var deeds := {}                    ## peer -> [{kind, seq, far, recs or job, tried}], the newest last
 var _dirty := {}                   ## peers to be told at the next tick: a line is one message, not eighty
@@ -66,6 +69,11 @@ func clear(p: Sim.P, ids: Array) -> void:
 	for r in recs: if r.type == "beacon": gone.append(r.id)
 	if no: s.toast(no[0] + (". %d more stay too" % (no.size() - 1) if no.size() > 1 else ""), "bad", p.peer)
 	s.emit.call("cleared", [p.seq, gone], p.peer)
+## Buildings were set down elsewhere, see the part `moving`. from: [tile, turn, filter] of each before that.
+func moved(p: Sim.P, l: Array, from: Array) -> void: _deed(p, "moved", LINE).recs = range(l.size()).map(func(i): return {id = l[i].id, type = l[i].type, pos = l[i].pos, was = null, from = from[i]})
+## Whatever built them or moved them before knows them where they stand now. where: id -> [tile before, tile now].
+func shifted(where: Dictionary) -> void:
+	for l: Array in deeds.values(): for d: Dictionary in l: if d.kind in ["built", "moved"]: for r: Dictionary in d.recs: if where.has(r.id) and r.pos == where[r.id][0]: r.pos = where[r.id][1]
 ## Whether a deed could bring back the building of that number.
 func knows(id_: int) -> bool: return deeds.values().any(func(l): return l.any(func(d): return d.kind == "removed" and d.recs.any(func(r): return r.id == id_)))
 ## All that it takes to put one up again as it stands now, and what taking it down gives for it.
@@ -168,6 +176,10 @@ func _down(b: Factory.B) -> String:
 static func held(fac: Factory, b: Factory.B) -> String:
 	var why := fac.held(b); if why == "" or b.def.layer != 0 or fac.at(b.pos) or fac.piece(b.pos, 1): return why
 	return why if Factory.DIRS.any(func(d): return fac.edge(b.pos, b.pos + d) != null and fac.piece(b.pos + d, 0) == null) else ""
+## All of what is left of it goes back to where it was, or nothing does.
+func _unmoved(p: Sim.P, d: Dictionary, _gone: Array) -> Array:
+	var l := []; var to := []; for r: Dictionary in d.recs: var b := _same(r); if b: l.append(b); to.append(r.from)
+	var no: String = s.parts.moving.go(p, l, to, false); return [l.size(), []] if no == "yes" else [0, [no]]
 func _unraised(p: Sim.P, d: Dictionary, _gone: Array) -> Array:
 	var done := []; var no := []
 	for i in range(d.recs.size() - 1, -1, -1):
@@ -232,6 +244,7 @@ func summary(peer: int) -> Array:
 	for d: Dictionary in deeds.get(peer, []):
 		if d.kind == "tablet":
 			var j: Dictionary = d.job; if s.parts.has("tablets") and s.parts.tablets.jobs.any(func(q): return is_same(q, j)) or j.ids.any(func(id): return s.fac.all.has(id)): r.append([d.kind, [], d.far])
+		elif d.kind == "moved" and _any(d): var back: Array = d.recs.filter(func(q): return _same(q) != null).map(func(q): return [q.id] + q.from); r.append([d.kind, back if back.size() <= SHOWN else [], d.far])
 		elif _any(d): r.append([d.kind, d.recs.filter(func(q): return d.kind == "built" and not q.has("turn") and _same(q) != null and (q.was == null or q.was.type == "track")).map(func(q): return q.id), d.far])
 	return r
 func _tell(p: Sim.P, gone: Variant = null) -> void:

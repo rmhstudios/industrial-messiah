@@ -10,6 +10,7 @@ permissions:
   contents: read
 env:
   GODOT_VERSION: '4.8'
+defaults: { run: { shell: bash } }   # said, because only then a failure before a | counts
 
 jobs:
   find:

@@ -309,7 +309,7 @@ static func turn(id: String) -> int: return posmod(roundi((Data.erg_center(field
 static func frame(ter: Terrain, id: String) -> Transform2D: return Transform2D(turn(id) * PI * 0.5, middle(ter, id))
 static func to_map(ter: Terrain, id: String, p: Vector2) -> Vector2: return frame(ter, id).affine_inverse() * p
 ## How high its floor lies. The rock is all but flat there, and the floor covers what is left.
-static func floor_y(ter: Terrain, id: String) -> float: var m := middle(ter, id); return ter.height(m.x, m.y)
+static func floor_y(ter: Terrain, id: String) -> float: var m := middle(ter, id); return ter.bed_height(m.x, m.y)
 ## Whose walls are round this place, or nearer than `more` metres to it: "" for nobody's.
 static func here(ter: Terrain, p: Vector2, more := 0.0) -> String:
 	for id in IDS: var q := (p - middle(ter, id)).abs(); if maxf(q.x, q.y) < N * TILE * 0.5 + more: return id

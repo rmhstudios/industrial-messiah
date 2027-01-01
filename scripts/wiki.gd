@@ -154,6 +154,7 @@ const WINDOWS := {
 	settings = "settings#all-settings",
 	stores = "factory#stores",
 	tablets = "tablets",
+	tasks = "staying-alive#tasks",
 	temple = "temple#bringing-goods",
 	tidings = "controls#windows",
 	wonders = "wonders#from-the-offering-to-the-call",

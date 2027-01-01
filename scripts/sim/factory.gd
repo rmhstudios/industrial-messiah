@@ -109,6 +109,7 @@ static func _in(k: Array, p: Vector2) -> bool: return absf(p.x - k[0].x) < k[1] 
 ## Why nothing may be built there, or "".
 func _barred(p: Vector2) -> String:
 	for k in keep_out: if _in(k, p): return k[2] if k.size() > 2 else "Nothing may stand by the tree"
+	var t = sim.terrain; var h := Data.TILE * 0.5; if [Vector2.ZERO, Vector2(-h, -h), Vector2(h, -h), Vector2(-h, h), Vector2(h, h)].any(func(o): return t.frozen(p + o)): return "Not on ice"
 	return ""
 ## Who holds the ground there, told in full, or "".
 func holder(p: Vector2) -> String:
@@ -146,7 +147,7 @@ func floor_at(p: Vector2, ground: float) -> float:
 func base_y(type: String, pos: Vector2i) -> float:
 	var f := level_at(pos); if not is_nan(f): return f
 	var n: int = Data.BUILDINGS[type].size; var s := 0.0; var hi := -1e9; var c := 0
-	for y in n + 1: for x in n + 1: var h: float = sim.terrain.height((pos.x + x) * 2.0, (pos.y + y) * 2.0); s += h; hi = maxf(hi, h); c += 1
+	for y in n + 1: for x in n + 1: var h: float = sim.terrain.bed_height((pos.x + x) * 2.0, (pos.y + y) * 2.0); s += h; hi = maxf(hi, h); c += 1
 	return lerpf(s / c, hi, 0.35)
 func deck(p: Vector3, step := 0.55) -> float:
 	if shell.is_empty(): return NAN
@@ -208,14 +209,14 @@ func can_shell(type: String, pos: Vector2i, rot: int) -> String:
 func _flat(pos: Vector2i, n: int) -> String:
 	var lo := 1e9; var hi := -1e9
 	for y in n + 1: for x in n + 1:
-		var p := Vector2(pos + Vector2i(x, y)) * Data.TILE; var h: float = sim.terrain.height(p.x, p.y); lo = minf(lo, h); hi = maxf(hi, h); if not sim.terrain.is_rock(p.x, p.y): return "Needs solid rock"
+		var p := Vector2(pos + Vector2i(x, y)) * Data.TILE; var h: float = sim.terrain.bed_height(p.x, p.y); lo = minf(lo, h); hi = maxf(hi, h); if not sim.terrain.is_rock(p.x, p.y): return "Needs solid rock"
 	return "" if hi - lo < 0.35 else "Needs flat rock"
 ## The foundation height a piece takes: that of what it joins, else its own from the ground.
 func level_for(type: String, pos: Vector2i, rot: int) -> float:
 	var l: int = Data.BUILDINGS[type].get("layer", 0); var f := piece(pos, 0); if f == null and l == 2: f = piece(pos - (Vector2i(1, 0) if rot & 1 == 0 else Vector2i(0, 1)), 0)
 	if f: return f.level
 	for d in DIRS: var o := piece(pos + d, 0); if o and l == 0: return o.level
-	var hi := -1e9; for i in 4: hi = maxf(hi, sim.terrain.height((pos.x + i % 2) * 2.0, (pos.y + i / 2) * 2.0))
+	var hi := -1e9; for i in 4: hi = maxf(hi, sim.terrain.bed_height((pos.x + i % 2) * 2.0, (pos.y + i / 2) * 2.0))
 	return snappedf(hi + 0.2, 0.05)
 ## As if this piece of a room stood there, so that what is meant to stand on, in or beside it can be asked about. Never without `wake` after it.
 func suppose(type: String, pos: Vector2i, rot: int) -> void:
@@ -447,7 +448,7 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		var p := (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE
 		if not deep and not up and absf(p.x) > 930.0 or absf(p.y) > 930.0: return "Outside the survey area"
 		var no := _barred(p); if no: return no
-		var y: float = sim.terrain.height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y)
+		var y: float = sim.terrain.bed_height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y)
 		if not sim.terrain.is_rock(p.x, p.y): sand += 1
 		if shell.is_empty(): continue
 		var f := piece(t, 0); if f: decks += 1; under = f.level; if def.get("indoor", false) and not indoors(t): return "Needs a finished room"
@@ -470,14 +471,14 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 			if decks == 0 and hi - lo > def.get("even", 0.3 * n): return "Needs flat rock"
 		"shore":
 			var d := Vector2(DIRS[posmod(rot, 4)]); var side := Vector2(-d.y, d.x); var at_ := berth(pos, rot, n); if lo < sim.terrain.level: return "Too far out"
-			for a in [-1.0, 1.5]: for b in [-4.0, 0.0, 4.0]: var q: Vector2 = at_ + d * a + side * b; if not sim.terrain.wet(q.x, q.y): return "Its front needs open water"
+			for a in [-1.0, 1.5]: for b in [-4.0, 0.0, 4.0]: var q: Vector2 = at_ + d * a + side * b; if not sim.terrain.open(q.x, q.y): return "Its front needs open water"
 		"sand": if sand < n * n * 0.9 and not (horn_anywhere and type == "thumper"): return "Needs open ground"
 		"rail":
 			if sim.terrain.wet(c.x, c.y): return "Not in water"
-			var h: float = sim.terrain.height(c.x, c.y); var low_ := INF; var high := -INF
-			for i in 4: var y: float = sim.terrain.height((pos.x + i % 2) * Data.TILE, (pos.y + i / 2) * Data.TILE); low_ = minf(low_, y); high = maxf(high, y)
+			var h: float = sim.terrain.bed_height(c.x, c.y); var low_ := INF; var high := -INF
+			for i in 4: var y: float = sim.terrain.bed_height((pos.x + i % 2) * Data.TILE, (pos.y + i / 2) * Data.TILE); low_ = minf(low_, y); high = maxf(high, y)
 			if high - low_ > RISE: return "Too steep"
-			for d in DIRS: if rails.has_rail(pos.x + d.x, pos.y + d.y) and absf(sim.terrain.height(c.x + d.x * Data.TILE, c.y + d.y * Data.TILE) - h) > RISE: return "Too steep"
+			for d in DIRS: if rails.has_rail(pos.x + d.x, pos.y + d.y) and absf(sim.terrain.bed_height(c.x + d.x * Data.TILE, c.y + d.y * Data.TILE) - h) > RISE: return "Too steep"
 		"track": if at(pos) == null: return "Needs a track"
 	return ""
 

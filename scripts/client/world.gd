@@ -71,6 +71,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	gestures = "res://scripts/client/features/gestures.gd",
 	captions = "res://scripts/client/features/captions.gd",
 	orders = "res://scripts/client/features/orders.gd",
+	tasks = "res://scripts/client/features/tasks.gd",   # before `pins`: a press on the map that places a task sets no pin
 	pins = "res://scripts/client/features/pins.gd",
 	layers = "res://scripts/client/features/layers.gd",   # after `pins`: whose mark lies on a machine is pressed first
 	recall = "res://scripts/client/features/recall.gd",

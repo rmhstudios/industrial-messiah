@@ -302,7 +302,7 @@ func tow() -> bool:
 func _do_wreck(_g: Array) -> void:
 	var s := Net.sim; var p := w.player; var lost: Dictionary = {}; for e in w.ents.view.values(): if e.kind == "wreck" and (lost.is_empty() or e.pos.length() < lost.pos.length()): lost = e
 	if not p.vehicle: await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4)
-	var car := p.vehicle; var gate := Data.erg_center(0).normalized() * 95.0; track.clear(); await steer(gate, 12.0); await steer(lost.pos, 12.0); var back := track.duplicate(); back.reverse(); await tap(KEY_E); await wait(0.5); await walk(lost.pos, 5.5); await wait(0.3); note("        at the wreck: %s, harvester %.0f m away" % [p.target.get("text", "nothing"), w.ents.view[car].pos.distance_to(lost.pos)]); await tap(KEY_E); await wait(0.4)
+	var car := p.vehicle; var gate := Data.erg_center(0).normalized() * 95.0; track.clear(); await steer(gate, 12.0); await steer(lost.pos, 15.0); var back := track.duplicate(); back.reverse(); await tap(KEY_E); await wait(0.5); await walk(lost.pos, 5.5); await wait(0.3); note("        at the wreck: %s, harvester %.0f m away" % [p.target.get("text", "nothing"), w.ents.view[car].pos.distance_to(lost.pos)]); await tap(KEY_E); await wait(0.4)
 	note("        hooked: %s, %.0f m from home, serpent %.0f" % [w.ents.pulls(car), p.p2().length(), s.threat]); await walk(w.ents.view[car].pos, 6.5); await wait(0.2)
 	if p.target.get("use", "") != "enter": await walk(w.ents.view[car].pos, 4.5)
 	await tap(KEY_E); await wait(0.4); var n := 0; for q in back: await steer(q, 9.0)

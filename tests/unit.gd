@@ -641,8 +641,9 @@ func test_sea_lanes() -> void:
 		var deep := range(-2040, 2041, 40).map(func(z): return y - t.height(-2046.0, z)); ok(deep.min() > 11.0 and deep.max() < 27.0, "seed %d: the west is open sea, %.1f to %.1f m" % [sd, deep.min(), deep.max()])
 ## On foot the land is drawn as far as the setting says, from the air all of it.
 func test_land_from_above() -> void:
-	var tall := PackedFloat32Array(); tall.resize(1024); var seen := func(y: float) -> int:
-		var n := NativeChunks.new(); n.setup(tall, 32); var hid := 0; var l := n.look(Vector3(800, y, -900), 1.0, 1100.0); for i in range(0, l.size(), 3): hid += int(l[i + 2] == 0)
+	var from := PackedFloat32Array(); for i in 1024: from.append_array([90.0, 260.0, 620.0])
+	var seen := func(y: float) -> int:
+		var n := NativeChunks.new(); n.setup(from, 32); var hid := 0; var l := n.look(Vector3(800, y, -900), 1.0, 1100.0); for i in range(0, l.size(), 3): hid += int(l[i + 2] == 0)
 		return 1024 - hid
 	ok(seen.call(12.0) < 420, "on foot %d of 1024 pieces" % seen.call(12.0)); ok(seen.call(180.0) > 700, "from 180 m up %d" % seen.call(180.0)); ok(seen.call(320.0) == 1024, "from high up all of it: %d" % seen.call(320.0))
 func test_sea_still() -> void:
@@ -3502,13 +3503,6 @@ func test_figures_spin() -> void:
 				elif j < 12: far = maxf(far, x.origin.distance_to(p + Vector3.UP))
 		ok(broken == 0, "%d fps: %d broken joints" % [hz, broken]); ok(far < 1.6, "%d fps: a joint is %.2f m away" % [hz, far])
 ## People move: planted feet stay put, nothing jumps when actions change, heads follow the eyes, prints land under feet.
-## Whoever stands on Mount Sinai or at the rim of the world is drawn: the boxes of what may be anywhere hold all of it.
-func test_figures_anywhere() -> void:
-	for p: Vector3 in [Sinai.spots[0], Sinai.spots[1], Vector3(Data.WORLD * 0.5 - 1.0, 0, 1.0 - Data.WORLD * 0.5)]: ok(Mats.ALL.has_point(p), "%s lies within the box of all" % p)
-	for f: String in DirAccess.get_files_at("res://scripts/client") + DirAccess.get_files_at("res://scripts/client/features"):
-		if not f.ends_with(".gd"): continue
-		var path := "res://scripts/client/" + f; if not FileAccess.file_exists(path): path = "res://scripts/client/features/" + f
-		ok(RegEx.create_from_string("AABB\\(Vector3\\(-1[0-9]{3}").search(FileAccess.get_file_as_string(path)) == null, f + " has no box of its own for the world")
 func test_figures() -> void:
 	var dt := 1.0 / 60.0; var go := func(sp: float, a: float) -> Vector3: return Vector3(-sin(a), 0, -cos(a)) * sp
 	var plans := {walk = func(_t): return [go.call(4.6, 0.0), 0], run = func(_t): return [go.call(8.2, 0.0), 0], sideways = func(_t): return [go.call(2.5, PI / 2), 6], backwards = func(_t): return [go.call(2.5, PI), 6], stop = func(t): return [go.call(4.6 if t < 1.0 else 0.0, 0.0), 0], fight = func(t): return [go.call(2.0, 0.0), [6, 4, 0, 5, 5, 9, 9, 7, 0][int(t * 3.0) % 9]], smite = func(t): return [go.call(2.0, 0.0), 23 if fmod(t, 0.8) < 0.5 else 0]}
@@ -9019,6 +9013,12 @@ func test_ice_still() -> void:
 			if a.bed_height(p.x, p.y) >= y: continue
 			wet += 1; still += int(s); for d in [Vector2(2, 0), Vector2(0, 2), Vector2(2, 2), Vector2(2, -2)]: var q: Vector2 = p + d; if a.bed_height(q.x, q.y) < y and a.still(q) != s: half += 1
 		ok(same, "the same on two machines, seed %d" % seed_); ok(wet > 1000 and still > wet * 0.3 and still < wet * 0.7, "%d: %.0f%% of the water freezes" % [seed_, 100.0 * still / wet]); ok(half == 0, "%d: %d edges in the middle of the water" % [seed_, half])
+## The open sea never freezes, nor what runs into it without a bank between.
+func test_ice_sea() -> void:
+	for seed_ in [1, 7]:
+		var t := Terrain.new(seed_); var wet_ := 0; var ice := 0
+		for z in range(-1700, 1700, 50): var q := Vector2(-1900, z); if t.bed_height(q.x, q.y) < t.level: wet_ += 1; ice += int(t.still(q))
+		ok(wet_ > 40 and ice == 0, "sea of %d: %d places, %d would freeze" % [seed_, wet_, ice])
 ## The nearest still spot with water over it, and nothing but still water for `room` metres round it.
 func still_spot(t: Terrain, deep := 1.0, room := 6.0) -> Vector2:
 	for i in 60000: var q := Vector2.from_angle(i * 2.4) * (60.0 + sqrt(i) * 3.0); if t.still(q) and t.level - t.bed_height(q.x, q.y) > deep and range(16).all(func(k): var o: Vector2 = q + Vector2.from_angle(k * TAU / 8.0) * (room if k < 8 else room * 0.5); return t.still(o) and o.length() < 900.0): return q

@@ -1069,6 +1069,18 @@ func test_swim_lake() -> void:
 	p.gait.spend(9.0); w.hud._gasp = 0.0; press.call(KEY_CTRL, true); await frames(1); ok(p.dodge_t == 0.0 and w.hud._gasp > 0.5, "without breath no dash, and the pips say so: %.2f" % w.hud._gasp); press.call(KEY_CTRL, false); await frames(40); p.gait.spend(-9.0); press.call(KEY_CTRL, true); await frames(1); ok(p.dodge_t > 0.0 and w.hud._gasp == 0.0, "with it there is one: %.2f" % w.hud._gasp); press.call(KEY_CTRL, false)
 	p.dead = true; await frames(4); ok(me.act == Figures.FLOAT and absf(me.at.y - y) < 0.2, "who falls floats where friends see them: %.2f" % (me.at.y - y)); p.dead = false
 	var s: Sim = Net.sim; ok(absf(y - s.ground(w.terrain.at(low)).y - Data.FLOOD.swim) < 0.01, "for the host, too"); p.enter(0, low, 0.0); ok(p.pos.y > y - 1.3, "nobody gets out onto the bed: %.2f" % (p.pos.y - y)); leave(w)
+## Whoever stands far out or at the rim of the world is drawn: the boxes of what may be anywhere hold all of it.
+func test_figures_anywhere() -> void:
+	for p: Vector3 in [Vector3(1090, 320, -1260), Vector3(-1690, 0, -430), Vector3(Data.WORLD * 0.5 - 1.0, 0, 1.0 - Data.WORLD * 0.5)]: ok(Mats.ALL.has_point(p), "%s lies within the box of all" % p)
+	for f: String in DirAccess.get_files_at("res://scripts/client") + DirAccess.get_files_at("res://scripts/client/features"):
+		if not f.ends_with(".gd"): continue
+		var path := "res://scripts/client/" + f; if not FileAccess.file_exists(path): path = "res://scripts/client/features/" + f
+		ok(RegEx.create_from_string("AABB\\(Vector3\\(-1[0-9]{3}").search(FileAccess.get_file_as_string(path)) == null, f + " has no box of its own for the world")
+## A boat goes out onto the open sea, far beyond where the world once ended.
+func test_boat_sea() -> void:
+	var w := world(); await frames(3); var f = w.feature("boats"); var at := Vector2(-1800, -700); var p := w.player; w.ents.ride.take(at, 0.0, w.terrain.level); p.vpos = at; p.vyaw = 0.0; p.vspd = 0.0; var r: PackedFloat32Array
+	for k in 400: r = f.row(1.0, 0.0, 0.05); p.vpos = Vector2(r[0], r[1]); p.vyaw = r[2]; p.vspd = r[3]
+	ok(absf(r[0] - at.x) < 5.0 and at.y - r[1] > 30.0, "20 s of rowing from %s to %s" % [at, p.vpos]); leave(w)
 ## The open sea is much deeper than any river.
 func test_swim_sea() -> void:
 	var w := world(); await frames(3); var p := w.player; var y: float = w.garden.level; Net.sim.worm_cd = 1e9; var at := Vector2(-1800, -700); var deep := y - w.terrain.height(at.x, at.y); ok(deep > 10.0, "%.1f m of water" % deep)

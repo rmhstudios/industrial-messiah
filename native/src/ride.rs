@@ -74,7 +74,7 @@ impl Hull {
             let into = self.vx * nx + self.vz * nz; if into < 0.0 { self.vx -= nx * into * 1.15; self.vz -= nz * into * 1.15; }
             let off = (short * 3.0).min(2.0) * H; self.x += nx * off; self.z += nz * off; self.spin += (oz * nx - ox * nz) * (short.min(0.5) * 1.5 * H); self.spin -= self.spin * 3.0 * H;
         }
-        self.yaw += self.spin * H; self.x = (self.x + self.vx * H).clamp(-920.0, 920.0); self.z = (self.z + self.vz * H).clamp(-920.0, 920.0);
+        self.yaw += self.spin * H; self.x = (self.x + self.vx * H).clamp(-EDGE, EDGE); self.z = (self.z + self.vz * H).clamp(-EDGE, EDGE);
     }
 }
 

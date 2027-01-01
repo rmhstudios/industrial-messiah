@@ -383,12 +383,15 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 
 ## The clouds
 
-`native/src/clouds.rs` makes the islands out of the seed, `scripts/client/features/clouds.gd` has what one sees and how one gets home. Nothing about them is saved.
+`native/src/clouds.rs` makes the islands out of the seed, `scripts/client/features/clouds.gd` has what one sees and how one gets up and home, `scripts/sim/parts/clouds.gd` the bolts and what pots gather. Of all that only the buildings are saved.
 
 - **They lie beside the planet, like the caverns**, `Data.CLOUD.aside` tiles along x, which is the other way. `Data.above(x)` says whether a place is up there, `Data.skyward(p)` and `Data.loft(tile)` give what is straight above or below it. **Whoever asks "is this the garden?" asks `Data.apart(x)`**, which is true for both places. `Data.under_sun(p)` turns any place into the one of the garden that it belongs to.
 - **Every island can be walked or leapt to.** `clouds.rs` sets the gaps for a body that falls as slowly as `CLOUD.fall` says, and `test_gait_clouds` runs and leaps to every one of them. Whoever changes jumps, speed or gaps has to keep that test green.
 - **Over the edge is home.** A few metres below the islands the view turns white, and at `CLOUD.gone` the player's own machine sets the body high over the same place of the garden. Falling never hurts.
 - **Drifts of manna** are ore veins of `raw_spice` in `Terrain.ores`. Whoever goes over that list for the garden leaves out all that are `Data.apart`.
+- **The ladder is one building**, `jacob` (the model `ladder` is a rung of the Behemoth's). Its head is only drawn, but `Factory._cloudy` keeps its place free. That function has all that may stand up there or leads there, `Data.CLOUD.may` the list.
+- **A stream that ends over an edge** has the tile straight below for its next one, see `over` in `factory.rs`. `pours` says what catches it.
+- **What a machine takes or gives** depends on where it stands: `Factory.kw`. Nothing up there is prey, makes a noise or touches the land.
 - **Only one of the places is drawn**, as with the caverns, buildings included. Neither storm nor rain reaches up there.
 
 ## Golden tracks

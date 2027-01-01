@@ -178,8 +178,9 @@ There are no cables. All sources feed all machines. At the top right you read ho
 | Great sunflower | 45 | Full from about 8:30 to 15:30, nothing at night, 30 % in a storm. About 18 on average over a day |
 | Burning bush | 160 | 12 manna fuel a minute |
 | Pillar of fire | 900 | 6 pots of manna a minute |
+| Brazen rod | 1200 | In the [clouds](clouds.md), for 30 seconds after a bolt |
 
-The last two burn less when less power is asked for, down to 15 % of their fuel. Each holds 20 pieces of it.
+Bushes and pillars burn less when less power is asked for, down to 15 % of their fuel. Each holds 20 pieces of it.
 
 ## What makes machines faster
 

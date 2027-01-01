@@ -84,6 +84,7 @@ const TOP := {
 	hive = 1.7,
 	hoist = 1.4,
 	hub = 7.0,
+	jacob = 0.66,
 	lampstand = 2.0,
 	law = 2.3,
 	mast = 7.0,
@@ -92,11 +93,13 @@ const TOP := {
 	pad = 0.25,
 	pillar = 2.7,
 	port = 1.5,
+	pot = 2.25,
 	potter = 4.2,
 	rack = 2.3,
 	reactor = 6.0,
 	refinery = 3.1,
 	repair = 3.0,
+	rod = 6.4,
 	sandpump = 2.0,
 	seller = 0.4,
 	shack = 2.7,
@@ -212,10 +215,13 @@ const NOT_ALONE := [
 	"harbour",
 	"hive",
 	"hoist",
+	"jacob",
 	"law",
 	"nest",
 	"pad",
 	"pillar",
+	"pot",
+	"rod",
 	"shaft",
 	"sorter",
 	"splitter",
@@ -540,6 +546,9 @@ const BUILDINGS := {
 	pillar = {name = "Pillar", cat = "Production", size = 1, hp = 300, power = 0, kind = "pillar", cost = {plate = 6}, tech = "steelwork", desc = "Holds up the rock within 7 m."},
 	tunnel = {name = "Burrow", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "tunnel", speed = 0.5, cost = {plate = 6, gear = 1}, tech = "sorting", desc = "Place two in a line, up to 6 tiles apart. Items pass underneath."},
 	hoist = {name = "Hoist", cat = "Logistics", size = 1, hp = 120, power = 0, kind = "hoist", speed = 0.5, cost = {steel = 6, gear = 6}, tech = "steelwork", desc = "Lifts what a stream brings it out of the caverns, 300 items a minute. Its upper end stands straight above."},
+	jacob = {name = "Jacob's ladder", cat = "Production", size = 3, hp = 900, power = 0, kind = "jacob", safe = true, cost = {frame = 100, brass = 400, core = 40}, tech = "ladder", place = "solid", desc = "The way up to the clouds. The way down is a leap over any edge."},
+	pot = {name = "Golden pot", cat = "Manna", size = 2, hp = 200, power = -20, kind = "miner", rate = 300.0, cost = {goldwork = 20, glass = 40, motor = 5}, tech = "ladder", desc = "Gathers 300 raw manna a minute from a drift in the clouds. No serpent hears it."},
+	rod = {name = "Brazen rod", cat = "Power", size = 1, hp = 150, power = 1200, kind = "rod", cost = {brass = 60, core = 4}, tech = "ladder", desc = "Catches lightning in the clouds: 1200 kW for 30 seconds a bolt. A bolt comes every 12 seconds, in a storm every 4."},
 	crate = {name = "Treasure chest", cat = "Logistics", size = 2, hp = 200, power = 0, kind = "crate", cap = 400, cost = {plate = 20}, desc = "Holds 400 items."},
 	port = {name = "Wellhouse", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "port", cost = {plate = 10, gear = 2}, desc = "Puts one chosen item from your stores onto streams."},
 	silo = {name = "Granary", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", store = 1500.0, cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
@@ -685,6 +694,7 @@ const TECHS := {
 	harvester3 = {name = "Mighty harvesters", level = 10, cost = 380000, items = {frame = 300, core = 40}, desc = "They dig twice as fast again. Enormous hoppers."},
 	elixir = {name = "Living water", level = 11, cost = 680000, items = {essence = 800, tooth = 60, core = 100}, desc = "Whoever drinks it sees rushing streams."},
 	reactor = {name = "Pillar of fire", level = 12, cost = 540000, items = {frame = 400, core = 120}, desc = "To give them light, by day and night."},
+	ladder = {name = "Jacob's ladder", level = 12, cost = 700000, items = {frame = 400, core = 150}, desc = "Behold the angels of God ascending and descending on it."},
 	deep_drill = {name = "Deep drilling", level = 13, cost = 1000000, items = {frame = 600, core = 250, essence = 600}, desc = "Spires work three times faster."},
 	behemoth = {name = "Behemoth", level = 11, cost = 600000, items = {frame = 350, motor = 300, core = 60}, desc = "Raw manna to refine, the rest sold. Slow, survives an old serpent. Up the stair at its tail you build on its back."},
 	leviathan = {name = "Leviathan", level = 14, cost = 1600000, items = {frame = 700, core = 300, motor = 400}, desc = "Refines as it digs, sells what stores cannot take. Wakes an old serpent: call the cherub, or lose it."},
@@ -863,6 +873,7 @@ const TABLET_NOT := [
 	"hatch",
 	"hoist",
 	"hub",
+	"jacob",
 	"pillar",
 	"room",
 	"shack",
@@ -889,7 +900,11 @@ static func across(p: Vector2) -> Vector2: return p - Vector2(CAVERN.aside * TIL
 static func other_end(t: Vector2i) -> Vector2i: return t - Vector2i(CAVERN.aside, 0) * (1 if below(t.x * TILE) else -1)
 ## The clouds Jacob's ladder leads to, see native/src/clouds.rs. aside: tiles they lie beside the planet, half: metres from their middle to the edge, floor: how high they are.
 ## fall: the pull of the ground up there. gone: metres under the edge at which whoever fell comes out of the sky over the garden, `high` metres over it. drifts: places where manna gathers, r: metres of one.
-const CLOUD := {aside = -1536, half = 128.0, floor = 160.0, fall = 8.0, gone = 26.0, high = 110.0, drifts = 8, r = 4.0}
+## may: what can be built up there. light: share of the power that machines there need, wind: how much more wind flowers give. bolt, storm: seconds between two bolts, by
+## fair weather and in a storm, charge: seconds a rod lives on one. near: metres from the ladder at which one can climb it.
+const CLOUD := {aside = -1536, half = 128.0, floor = 160.0, fall = 8.0, gone = 26.0, high = 110.0, drifts = 8, r = 4.0,
+	may = ["belt1", "belt2", "belt3", "splitter", "sorter", "tunnel", "crate", "pot", "rod", "smelter", "assembler", "refinery", "windtrap", "turbine", "solar", "lampstand", "wall"],
+	light = 0.5, wind = 2.0, bolt = 12.0, storm = 4.0, charge = 30.0, near = 1.6}
 static func above(x: float) -> bool: return x < -2048.0
 ## The place in the clouds over one of the garden, or the one in the garden below it.
 static func skyward(p: Vector2) -> Vector2: return p - Vector2(CLOUD.aside * TILE, 0) * (1.0 if above(p.x) else -1.0)

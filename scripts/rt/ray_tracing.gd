@@ -49,7 +49,7 @@ func _process(_d: float) -> void:
 	if on and fx.failed != "": RT.broken = fx.failed; Settings.changed.emit()   # back to ordinary shadows, for this session
 	if on: Probe.go(); _frame(); Probe.lap("ray tracing")
 func _frame() -> void:
-	var c := w.cam_pos(); fx.enabled = not Data.below(c.x); if not fx.enabled: return   # its sky knows nothing of the rock over the caverns
+	var c := w.cam_pos(); fx.enabled = not Data.apart(c.x); if not fx.enabled: return   # it knows nothing of the caverns and the clouds
 	var key := [w.builds.changes, w.garden.changes, Vector3i(c / 24.0)]; var names = null; _cells = {}; if key != _key: _key = key; names = _statics(c)
 	var dyn: Array = []
 	for e in w.ents.view.values():

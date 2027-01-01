@@ -14,12 +14,13 @@ func act(a: String, d := []) -> void:
 	if a == "remove" and int(d[0]) >= TEMP: _cancel(w.fac.all.get(d[0])); return   # not confirmed yet: remove it once it is
 	var b: Factory.B = w.fac.all.get(d[0]) if a in ["remove", "rotate", "recipe", "filter", "tend"] else null; if b and b.id >= TEMP: return
 	var q := Net.send(a, d); if Net.sim: return
-	if a in ["build", "line", "remove", "raise"]: w.feature("undo").asked = q
+	if a in ["build", "line", "remove", "raise", "clear"]: w.feature("undo").asked = q
 	match a:
 		"build": _put(q, d[0], d[1], d[2], false, d[3] if d.size() > 3 else 1, d.slice(4))
 		"line": for t in d[1]: _put(q, d[0], t[0], t[1], false, d[2] if d.size() > 2 else 1, d.slice(3))
 		"raise": w.feature("trowel").guess(q, d)
 		"offer": w.feature("offering").guess(q, d[0])
+		"clear": w.feature("undo").guess_clear(q, d[0])
 		"undo": w.feature("undo").guess(q)
 		"remove": if b and b.type not in ["hub", "hatch"] and w.fac.held(b) == "" and not (b.type == "track" and w.fac.rails.over(b.pos.x, b.pos.y)): _spend(q, w.back(Factory.worth(b, w.covenant)), 0.0, -1); _gone(q, b)
 		"rotate": if b and Factory.turns(b): w.fac.set_rot(b, (b.rot + 1) % 4); _changed(b, q)
@@ -49,7 +50,8 @@ func act(a: String, d := []) -> void:
 			w.my_stat()[3] = p; mine = q
 		"tend":   # the harvest. What it eats out of your pack the host knows better
 			var n := mini(b.data.get("ripe", 0), w.pack_max() - w.pack_load()) if b else 0; if n > 0: var p: Dictionary = w.my_stat()[3].duplicate(); var k: String = Data.recipes_for(b.type)[0]; p[k] = p.get(k, 0) + n; w.my_stat()[3] = p; mine = q
-		"feast": if w.cant_afford(Data.FEAST.cost) == "": _pay(q, Data.FEAST.cost)
+		"fish": if d[1] > 0: var p: Dictionary = w.my_stat()[3].duplicate(); p.fish = p.get("fish", 0) + d[1]; w.my_stat()[3] = p; mine = q
+		"feast": if w.cant_afford(Data.FEAST.cost) == "": _pay(q, Farm.meal(w.st.storage))
 		"wonder_offer": _pay(q, Wonders.price(d[0], float(Data.CREWS[w.crew].cost)))
 		"ark_give": _spend(q, {d[0]: d[1]})
 		"temple_give": w.my_stat()[3] = w.feature("temple").rest(); mine = q

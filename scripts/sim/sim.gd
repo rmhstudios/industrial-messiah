@@ -85,6 +85,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	harbour = "res://scripts/sim/parts/harbour.gd",
 	wrath = "res://scripts/sim/parts/wrath.gd",
 	farm = "res://scripts/sim/parts/farm.gd",
+	fish = "res://scripts/sim/parts/fish.gd",
 	trowel = "res://scripts/sim/parts/trowel.gd",
 	fertile = "res://scripts/sim/parts/fertile.gd",
 	wings = "res://scripts/sim/parts/wings.gd",
@@ -205,8 +206,8 @@ func has_friend(p: P) -> bool: return players.values().any(func(q: P): return q 
 func afoot(p: P) -> bool: return p.vehicle == 0 and p.worm == 0 and (p.on == 0 or p.on < 0 and players.has(-p.on) and afoot(players[-p.on]))
 ## On the ground or on the deck of the Behemoth, held by nothing: free to walk there, or where they fell. The numbers are those of `hold`.
 static func stands(on_: int, place: int) -> bool: return on_ == 0 or on_ > 0 and place == WALKS
-## Or at the head of a serpent, where sun and raiders reach them just as well. In the caverns nothing does.
-func exposed(p: P) -> bool: return p.worm != 0 or afoot(p) and not Data.below(p.pos.x)
+## Or at the head of a serpent, where sun and raiders reach them just as well. In the caverns and the clouds nothing does.
+func exposed(p: P) -> bool: return p.worm != 0 or afoot(p) and not Data.apart(p.pos.x)
 ## How high the water stands there. On the road through it there is none.
 func tide(at: Vector2) -> float: return -INF if parts.has("wonders") and parts.wonders.dry(at) else maxf(fac.water, terrain.level)
 ## Water over the head of a raider who stands there: they walk through it, but strike nobody from it.
@@ -724,14 +725,23 @@ func _built(b: Factory.B, count := true) -> void:
 	if count: _count_buildings()
 func _count_buildings(known := true) -> void:
 	_pil = parts.land.pilgrims() + parts.multitude.home; _cap = hub_cap(); if known and _pil >= 50: ach("pilgrims")
+## While this is a list, whoever is taken down is only written into it: whoever made it one tells everybody of all of them together, and looks after the roofs. See `Undo.clear`.
+var as_one: Variant = null
+## Everybody hears of many new buildings at once. rows: [id, type, tile, rot, recipe, filter]. higher: [id, tier] of those that are not of the first.
+func tell_many(rows: Array, higher := []) -> void:
+	if rows: var raw := var_to_bytes(rows); emit.call("blay", [raw.compress(FileAccess.COMPRESSION_DEFLATE), raw.size()], 0); _count_buildings()
+	if higher: parts.trowel._said(higher)   # after they are told of, so that there is something to raise
 func _kill_building(b: Factory.B, violent := true) -> void:
 	if violent and b.type not in ["worm_pen", "thumper", "tent"]: _to_rubble([b.type, b.pos, b.rot, b.recipe, b.filter, b.center(), b.tier, b.id])
-	fac.remove(b); emit.call("bdel", [b.id, violent], 0); _count_buildings(); if b.kind in ["shaft", "pillar", "hoist"]: parts.caverns.gone(b)
+	fac.remove(b)
+	if as_one == null or b.type == "beacon": emit.call("bdel", [b.id, violent], 0); _count_buildings()
+	else: as_one.append(b.id)
+	if b.kind in ["shaft", "pillar", "hoist"]: parts.caverns.gone(b)
 	if b.type == "beacon": var o := fac.add("track", b.pos, 0); emit.call("badd", [o.id, o.type, o.pos, o.rot, o.hp, "", ""], 0)   # it stood on one
 	if violent:
 		stats.lost = stats.get("lost", 0) + 1; if not raid.is_empty(): raid.lost = raid.get("lost", 0) + 1
 		happen("lost", "", [b.type]); if b.type == "worm_pen": _rogue(b.center())
-	if b.kind == "shell" and b.def.layer == 2: for r in fac.falling(): _kill_building(r, violent); if not violent: refund(back(Factory.worth(r, covenant)))
+	if as_one == null and b.kind == "shell" and b.def.layer == 2: for r in fac.falling(): _kill_building(r, violent); if not violent: refund(back(Factory.worth(r, covenant)))
 
 # ---------------------------------------------------------------- mending
 var ruins: Array = []              ## what raiders and worms broke: [type, tile, rot, recipe, filter, centre, tier, id]. The last two are missing in older worlds. Never two on the same ground: what broke last counts. Clients hear of it from the part `damage`
@@ -1117,7 +1127,7 @@ func _players(dt: float) -> void:
 ## Who is indoors and how the land under them does: both change slowly, so once a second is enough.
 func _suits() -> void:
 	for p: P in players.values():
-		p.inside = fac.indoors(Factory.tile(p.pos)) or Data.below(p.pos.x)
+		p.inside = fac.indoors(Factory.tile(p.pos)) or Data.apart(p.pos.x)
 		if fac.count.get("shack", 0): var h := fac.store_near(p.p2(), 3.0); if h and h.kind == "hub" and h.center().distance_to(p.p2()) < 6.0: p.inside = true
 		p.land = Data.LAND.neither if p.inside or p.vehicle or p.worm or p.on else parts.land.at(p.p2())
 

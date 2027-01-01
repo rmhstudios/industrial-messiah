@@ -1,5 +1,6 @@
 class_name Undo extends Part
 ## What each person built, raised or took down last, so that they can take it back. The host keeps the last ten deeds of everybody, in memory only.
+## A whole area taken down is one of them.
 ## Nobody gains by it: what is taken back gives what was paid for it, and what is put up again costs what taking it down gave.
 ## The person hears `undo`: [their request number, their deeds as [kind, ids, far] with the newest last, ids just taken back or null].
 
@@ -45,6 +46,26 @@ func dismantle(p: Sim.P, b: Factory.B) -> String:
 	var recs := [snap]; for r: Factory.B in roofs: if not s.fac.all.has(r.id): recs.append(_snap(r))
 	_deed(p, "removed").recs = recs; _track(snap)
 	return no
+## A whole area, as one deed. Whoever asked hears `cleared`: [their request number, ids that are gone].
+func clear(p: Sim.P, ids: Array) -> void:
+	var l := []; var seen := {}; var recs := []; var no := []
+	for id in ids.slice(0, Data.CLEAR.pieces): if id is int and not seen.has(id): seen[id] = true; var b: Factory.B = s.fac.all.get(id); if b and b.type not in ["hub", "hatch"] and b.center().distance_to(p.p2()) <= REACH + SLACK + (20.0 if s.trust else 0.0): l.append(b)
+	s.as_one = []; var types := {}
+	var down := func(b: Factory.B) -> void:
+		var snap := _snap(b); var why := s.take_down(b); if why != "": no.append(_no(b.type, why)); return
+		recs.append(snap); types[b.type] = true; if b.type == "beacon": _track(snap)
+	l = Region.order(l); var floors := l.filter(func(b): return Pattern.layer(b.type) == 0)
+	for b: Factory.B in l.slice(0, l.size() - floors.size()):
+		down.call(b); if b.type == "beacon": var o := s.fac.at(b.pos); if o and o.type == "track": down.call(o)
+	for r: Factory.B in s.fac.falling(): recs.append(_snap(r)); s.refund(s.back(Factory.worth(r, s.covenant))); s._kill_building(r, false)
+	for b in floors: down.call(b)
+	var gone := PackedInt32Array(s.as_one); s.as_one = null
+	if gone: s.emit.call("bunlay", [gone], 0); s._count_buildings()
+	if recs: recs.reverse(); _deed(p, "removed").recs = recs   # as they are put up again: floors first
+	for t in types: s.happen("removed", p.name, [t])
+	for r in recs: if r.type == "beacon": gone.append(r.id)
+	if no: s.toast(no[0] + (". %d more stay too" % (no.size() - 1) if no.size() > 1 else ""), "bad", p.peer)
+	s.emit.call("cleared", [p.seq, gone], p.peer)
 ## All that it takes to put one up again as it stands now, and what taking it down gives for it.
 func _snap(b: Factory.B) -> Dictionary:
 	var shell := b.kind == "shell"
@@ -62,7 +83,10 @@ func _rename(from: int, to: int) -> void:
 		elif r.id == from: r.id = to
 
 # ---------------------------------------------------------------- taking it back
-func request(p: Sim.P, act: String, _a: Array) -> bool:
+func request(p: Sim.P, act: String, a: Array) -> bool:
+	if act == "clear":
+		var ids: Array = Array(a[0]) if a and (a[0] is Array or a[0] is PackedInt32Array) and p.dead <= 0.0 and not s.parts.games.plays(p) else []
+		clear(p, ids); return true
 	if act != "undo": return false
 	var gone := []; if p.dead <= 0.0 and not s.parts.games.plays(p): _undo(p, gone)
 	_tell(p, gone); return true
@@ -95,6 +119,8 @@ func _places(d: Dictionary) -> Array:
 		else:
 			var b := _same(q); if b and (not q.has("turn") or b.rot == q.turn[1]): r.append(b.center())
 	return r
+## The same, asked every second: whether there is anything.
+func _any(d: Dictionary) -> bool: return d.recs.any(func(r): return not s.fac.all.has(r.id)) if d.kind == "removed" else not _places(d).is_empty()
 ## The building of a record, if it is still there. The trowel may have made a stream another type.
 func _same(r: Dictionary) -> Factory.B:
 	var b: Factory.B = s.fac.all.get(r.id); return b if b and b.pos == r.pos and (b.type == r.type or b.type in Tiers.ROADS and r.type in Tiers.ROADS) else null
@@ -151,19 +177,20 @@ func _unraised(p: Sim.P, d: Dictionary, _gone: Array) -> Array:
 	if done: s.parts.trowel._said(done, p.peer, p.seq)
 	return [done.size(), no]
 func _unremoved(p: Sim.P, d: Dictionary, _gone: Array) -> Array:
-	var done := 0; var no := []; var left: Array = d.recs.filter(func(r): return not s.fac.all.has(r.id)); var more := true
+	var done := 0; var no := []; var left: Array = d.recs.filter(func(r): return not s.fac.all.has(r.id)); var more := true; var short := false
+	var many: Variant = {rows = [], higher = [], hurt = []} if left.size() > 1 else null   # told of together
 	while more:   # roofs hang from one another, so go on while any of them finds its hold
 		more = false; no.clear()
 		for r: Dictionary in left.duplicate():
 			var why := _cannot(r); if why != "": no.append(_no(r.type, why)); continue
 			s.pay(r.gave); if r.gift: s.gifts[r.type] -= 1; if s.gifts[r.type] < 1: s.gifts.erase(r.type)
-			var b := _stand(p, r); left.erase(r); done += 1; more = true
-			var short := false
+			var b := _stand(p, r, many); left.erase(r); done += 1; more = true
 			for side in ["inv", "out"]:
 				var got := {}
 				for k in r[side]: var n: int = clampi(s.storage.get(k, 0), 0, r[side][k]); short = short or n < r[side][k]; if n > 0: s.storage[k] -= n; got[k] = n
 				if got: b.set(side, got)
-			if short: s.toast("Not all that was in it is in the stores", "info", p.peer)
+	if many: s.tell_many(many.rows, many.higher); for b in many.hurt: s._upd(b, p)
+	if short: s.toast("Not all that was in it is in the stores", "info", p.peer)
 	return [done, no]
 func _cannot(r: Dictionary) -> String:
 	var o := s.fac.at(r.pos) if Data.BUILDINGS[r.type].kind != "shell" else null
@@ -173,12 +200,17 @@ func _cannot(r: Dictionary) -> String:
 	if r.gift and s.gifts.get(r.type, 0) < 1: return "The gift of it is in use"
 	return "" if s.can_afford(r.gave) else POOR
 ## Puts it up again as it was, under its old number: what was told of it before holds of it again.
-func _stand(p: Sim.P, r: Dictionary) -> Factory.B:
+func _stand(p: Sim.P, r: Dictionary, many: Variant = null) -> Factory.B:
 	var b := s.fac.add(r.type, r.pos, r.rot, r.id)
 	if r.recipe != "": s.fac.set_recipe(b, r.recipe)
 	elif b.kind == "crafter": b.recipe = ""
 	if r.filter != "": s.fac.set_filter(b, r.filter)
-	s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter], 0); s._clear_ruin(b.type, b.pos, b.rot); s._built(b); s.parts.trowel.set_tier(b, r.tier)
+	s._clear_ruin(b.type, b.pos, b.rot)
+	if many != null:
+		many.rows.append([b.id, b.type, b.pos, b.rot, b.recipe, b.filter]); s._built(b, false); if r.tier > 1 and Tiers.has(b.type): s.fac.refit(b, r.tier); many.higher.append([b.id, r.tier])
+		if r.hp < b.maxhp: b.hp = r.hp; many.hurt.append(b)
+		return b
+	s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter], 0); s._built(b); s.parts.trowel.set_tier(b, r.tier)
 	if r.hp < b.maxhp: b.hp = r.hp; s._upd(b, p)
 	return b
 ## Tablets take themselves back, while there is time. False: there is nothing of it, so the deed before it is meant.
@@ -198,7 +230,7 @@ func summary(peer: int) -> Array:
 	for d: Dictionary in deeds.get(peer, []):
 		if d.kind == "tablet":
 			var j: Dictionary = d.job; if s.parts.has("tablets") and s.parts.tablets.jobs.any(func(q): return is_same(q, j)) or j.ids.any(func(id): return s.fac.all.has(id)): r.append([d.kind, [], d.far])
-		elif _places(d): r.append([d.kind, d.recs.filter(func(q): return d.kind == "built" and not q.has("turn") and _same(q) != null and (q.was == null or q.was.type == "track")).map(func(q): return q.id), d.far])
+		elif _any(d): r.append([d.kind, d.recs.filter(func(q): return d.kind == "built" and not q.has("turn") and _same(q) != null and (q.was == null or q.was.type == "track")).map(func(q): return q.id), d.far])
 	return r
 func _tell(p: Sim.P, gone: Variant = null) -> void:
 	var l := summary(p.peer); _told[p.peer] = l; _dirty.erase(p.peer); s.emit.call("undo", [p.seq, l, gone], p.peer)

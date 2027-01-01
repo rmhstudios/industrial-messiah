@@ -31,7 +31,7 @@ save v0.5.4 Never; save v0.5.6 Bread; save v0.5.7 Bread; save v0.5.10 Bread Wine
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=protocol.file.allow GIT_CONFIG_VALUE_0=always   # git asks a folder for single files only if told to
 sorted() { rm -rf "$T/copy"; git clone -q --depth 1 "file://$T/repo" "$T/copy"; "$T/copy/tools/ci/stamp.sh" "$@" > /dev/null && grep -oE '^	+\["[^"]+"' "$T/copy/scripts/news.gd" | tr -d '\t["' | tr '\n' ' '; }
 is "news under the version they came with, late ones under the next" "$(sorted 0.5.11 0.5.11)" "0.5.11 Honey Late 0.5.10 Wine 0.5.6 Bread 0.5.5 Old "
-is "stamped" "$(cd "$T/copy"; grep -hoE '^const VERSION := "[^"]*"|^config/version.*' scripts/data.gd project.godot | tr '\n' ' ')" 'const VERSION := "0.5.11" config/version="0.5.11" '
+is "stamped" "$(cd "$T/copy"; grep -hoE '^const VERSION := "[^"]*"|^config/(version|commit).*' scripts/data.gd project.godot | tr '\n' ' ')" "const VERSION := \"0.5.11\" config/version=\"0.5.11\" config/commit=\"$(c=${GITHUB_SHA:-$(git -C "$T/copy" rev-parse HEAD)}; echo "${c::9}")\" "
 is "or the latest" "$(sorted 0.5.10 latest)" "latest Honey Late 0.5.10 Wine 0.5.6 Bread 0.5.5 Old "
 is "word for word" "$(grep 'Honey' "$T/copy/scripts/news.gd")" '		["Honey", "It says \"Honey\" \\ and more."],'
 save main Bread Wine; is "a version without news has no row" "$(sorted 0.5.11 0.5.11)" "0.5.10 Wine 0.5.6 Bread 0.5.5 Old "

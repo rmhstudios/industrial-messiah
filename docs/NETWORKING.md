@@ -283,7 +283,7 @@ A world can live on RMH Studios instead of on somebody's computer. It runs only 
 
 | File | What |
 |---|---|
-| `scripts/account.gd` | The autoload `Account`: signing in through the browser, the key, and every question to the site (`api`) |
+| `scripts/account.gd` | The autoload `Account`: signing in through the browser, the key, and every question to the site (`api`), which says `User-Agent: IndustrialMessiah/0.6.3` with its own version: the site counts by it whom it turns away |
 | `scripts/online.gd` | The autoload `Online`: the worlds, the way in, hosting, changing hosts |
 | `scripts/cloud.gd` | The autoload `Cloud`: the player's own worlds on their account, see "Worlds on the account" |
 | `scripts/crossing_line.gd` | The way through the crossing: `Host` for the one, `Way` for the others |

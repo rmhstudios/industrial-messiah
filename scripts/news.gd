@@ -8,7 +8,6 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
-		["A camera for pictures", "Key 9, or Camera in the journal. Fly free of your body and choose hour, lens, focus and blur. F12 saves only the view. Alone, the world waits."],
 		["Choose what the map shows", "Every kind of building has its colour. Streams, tracks, defences, names and idle machines each have a switch."],
 		["Colours you can tell apart", "Settings, Game, Colours has a set for red, green and blue blindness. Patterns adds stripes and shapes where only colour spoke: houses, lamps, maps, what cannot be built."],
 		["Fish", "Research Nets and lines at rank 2. Shoals show as dark shapes under the water: throw a net from close by, cast a line further out and pull when one bites. More fish live where the land lives, and a feast with fish lasts longer."],

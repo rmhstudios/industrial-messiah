@@ -27,7 +27,7 @@ tests/play.sh [seed]           # a bot follows the guide from an empty base to c
 tests/server.sh                # a server rests while nobody is on it and goes on where it stopped
 tests/password.sh              # who does not know the password stays out, and it never crosses the network
 tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, compares everyone's world. FULL=1 for a world late in the game, KBIT=256 for narrow lines
-tests/crew.sh [scene ...]      # two real clients play the scenes in tests/crew/ together, in simulated time: all of them take 3 minutes on two cores. LAG=75 for a bad line, on the wall. New scene: see tests/crew_bot.gd
+tests/crew.sh [scene ...]      # two real clients play the scenes in tests/crew/ together, in simulated time: all of them take 7 minutes on four cores, SHARE=1/2 takes every other one. LAG=75 for a bad line, on the wall. New scene: see tests/crew_bot.gd
 tests/flood.sh                 # four crews let it rain and go over into the next garden: on a bad line, with one killed and one late, on a server, alone. One host is killed on the way. RUNS="crew" picks some
 tests/online.sh [scene ...]     # worlds online: real games against a stand-in for the site and its crossing. Sign in, codes, hosts who leave, crash or freeze, ships between two gardens. JOBS=1 LOUD=1
 tests/voice.sh                 # five games talking on a bad line, one of them floods the host
@@ -64,6 +64,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/update.gd` | The game updates itself: asks GitHub, loads, unpacks. `scripts/core.gd` swaps at the next start. Read "Updates" in `docs/ARCHITECTURE.md` |
 | `scripts/sim/parts/harbour.gd`, `scripts/ships.gd` | Ships that trade goods with the gardens of friends, and who speaks of them with the site. Read "Ships between gardens" in `docs/NETWORKING.md` first. The site's side: `docs/harbours.md` in its repo |
 | `scripts/cloud.gd` | The player's own worlds on their account, so that they go on with them on any computer. Read "Worlds on the account" in `docs/NETWORKING.md` first |
+| `scripts/note.gd` | The log: one function for every line. Read "Logs and errors" below |
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
 | `native/src/gait.rs`, `Player._physics` | How feet, momentum and slopes make a speed: hops, slides, dashes, ramps, walls. Numbers in `Data.GAIT`, tests in `tests/gait_test.gd`. Read "Swift feet" in `docs/ARCHITECTURE.md` |
@@ -81,6 +82,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `tools/blender/models.py`, `eden.py`, `people.py`, `wear.py` | All models as code: buildings, creatures and plants, people, what people wear. `tools/audio/synth.py` sound effects, `tools/audio/music.py` the music, `tools/art/` textures |
 | `tests/crew/`, `tests/data/` | Scenes for two real clients, and worlds as older versions left them |
 | `docs/` | Read the one for the area you touch. `docs/ARCHITECTURE.md` first |
+| `docs/TEXT.md` | How words on screen are written, and which word we use for what |
 | `docs/wiki/` | The wiki for players, one page for each part of the game. Read "The wiki" below |
 
 ## Names in code and names on screen
@@ -90,7 +92,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 | In code | On screen |
 |---|---|
 | `spice`, `raw_spice`, `refined` | manna |
-| `sand` (terrain, views) | the ground, grass. The item is silica sand |
+| `sand` (terrain, views) | the ground, grass. The item is white sand |
 | `worm`, `worm_pen`, `old` | serpent, serpent basket, the old serpent |
 | `thumper`, `drum` | ram's horn |
 | `hooks` | shepherd's crook |
@@ -150,6 +152,26 @@ The [wiki on GitHub](https://github.com/rmhstudios/industrial-messiah/wiki) is a
 
 How it is written: what to do or know comes first. Second person, short sentences, words as they stand on screen, tables for what one looks up. Every sentence is of use to a player: no history, no code, no praise. What the game keeps secret goes under `<details>` with a warning.
 
+## Text
+
+`docs/TEXT.md` says how words on screen are written, with one word for each thing. Read it before you write or change any.
+
+- **Plain English for what a player has to understand or act on.** King James wording belongs in the chronicle, riddles, dreams, mottos, commandments, and the names of ranks and deeds.
+- **Warnings and errors say what to do.** Too little of a good says of which, and how much.
+- **Whole sentences with gaps, never glued together,** and nothing is decided by what a text says: both make translation impossible.
+- `tools/lint_text.py` checks what can be checked, in every window and message.
+
+## Logs and errors
+
+Read "The log" in `docs/ARCHITECTURE.md` first.
+
+- **Every line goes through `Note`**: `Note.info("SERVER", "...")`, `warn` when the game goes on without something, `error` when somebody loses something or has to act. `tools/lint_note.py` finds a bare `print`. `push_error` is for a mistake in our own code, as it adds where it was made.
+- **Nothing fails in silence.** A file that cannot be written, a request without an answer, a value nobody expected: one line that says what was tried and why it did not work (`error_string`, the status, the step). What the player has to know they are told as well.
+- **A line says what happened, to what, and with which number**, so that somebody who was not there understands it. Not once a frame, and nothing that only says that all is well.
+- **No secrets and nobody's life in it:** no key, token, password, code to join by, chat, network address or folder with a user's name.
+- **Nothing is sent without being asked for.** Whatever leaves the computer for us is off until the player turns it on, shown to them beforehand, without a name, address, account or lasting id, and listed in the wiki.
+- **Tests read the log.** Search `tests/` before you reword a line.
+
 ## Branches
 
 - **A name says what the work is.** `claude/keybind-menu`, not `claude/magical-fermi-spve59`. If you were given a random name, make a branch with a real one before the first push. The same goes for the title of a thread.
@@ -174,10 +196,12 @@ How it is written: what to do or know comes first. Second person, short sentence
 ## Checks in CI
 
 - **A test runs when its files have changed, and then it decides.** Every suite is a row in `tests/all.sh` with the files it depends on. If your change touches one of them, or the suite's own script, CI runs it, and nothing is merged while it is red. Else it is skipped. `tests/all.sh --mine` runs the same ones on your machine.
+- **The whole game is built in the merge queue.** A pull request only runs its tests. It exports, packs, starts and updates the builds too if it touches one of the files in `WHOLE` in `.github/workflows/build.yml`. Whatever the builds or the updater hang on belongs into that list. The queue starts the game on a real Mac if the Rust core or the way it is built has changed.
 - **Mind the list of files.** It names what the suite puts to the test, not all that it loads. Too wide, and it runs for nothing. Too narrow, and a fault gets through. New code that a suite is about goes into its row in the same pull request.
 - **What it guards must be worth a merge.** The game could not be started, played alone or together, saved or updated without it, or only far worse. A check for anything less stays out of `tests/all.sh`.
-- **Fast.** Five minutes, ten at the very most, and then it is cut off. One that grows past that is made faster, shared out over more machines or taken out.
+- **Fast.** Five minutes, ten at the very most, and then it is cut off. One that takes seven is made faster or shared out over more machines, before it gets there.
 - **About one thing.** Its name says what is broken when it is red. Two things are two rows.
+- **A failure leaves its logs.** CI keeps all that the games of a failed suite wrote for 7 days, as `logs-NAME` on the page of the run. `LOGS=FOLDER tests/all.sh NAME` does the same here. So a new suite puts its logs under `mktemp -d` and removes them only when it has passed.
 - **Red only if something is broken.** Nothing that hangs on luck or on the network. A check that fails without a fault in the game is mended at once. None is allowed to fail.
 - **All of them are in `needs` of `ci-passed`** in `.github/workflows/build.yml`. What may be skipped, and the one reason for it, stands there. No other workflow holds up a merge.
 
@@ -197,6 +221,7 @@ How it is written: what to do or know comes first. Second person, short sentence
 ## Traps that have bitten us
 
 - `if a: x; if b: y` followed by `else:` on the next line: the `else` belongs to the *inner* `if`. It fails silently. `tools/lint_else.py` catches it.
+- An exported build does not report GDScript errors: a missing key or a call on null gives null and it goes on. Only the editor build, in which the tests run, says so and stops the function. So "no errors in the log of a release" proves nothing.
 - `:=` cannot infer a type from a Variant (dictionary values, `load()`). Write the type.
 - A lambda inside a call must fit on one line. Otherwise make a named function and `.bind()` it.
 - Rust `#[func]` names must not clash with `Object` methods (`set`, `get`, `free`), or the class will not load.

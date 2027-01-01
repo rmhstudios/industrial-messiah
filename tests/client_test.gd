@@ -330,6 +330,11 @@ func test_menu_pages() -> void:
 		m.go(p, false); await frames(2); ok(m.page == p, p); ok(Pad._targets(m.panel).size() > 0, p + " can be used with a controller"); m.pad_back(); await frames(2); ok(m.page == "home", p + " goes back")
 	m.notice("No answer from 1.2.3.4:24545"); ok(m.note.text != "", "says what went wrong"); m.free()
 ## What is new comes up once after an update, and never for somebody who has just begun.
+## Each way back to the menu once left the parts of a HUD behind that never was on the screen.
+func test_menu_leaves_nothing() -> void:
+	var M: GDScript = load("res://scripts/client/menu.gd"); var left := []
+	for i in 3: var m: Node = M.new(); add_child(m); m.go("settings", false); await frames(3); m.free(); await frames(3); left.append(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)))
+	ok(left[2] == left[0], "nothing is left of a menu: %s" % [left])
 func test_news() -> void:
 	for q in News.rows(): ok(q[1].size() > 0 and q[1].all(func(x): return x.size() == 2 and x[0] != ""), q[0])
 	const D := "user://some_news"; DirAccess.make_dir_recursive_absolute(D); var put := func(n: String, s: String): var f := FileAccess.open(D + "/" + n, FileAccess.WRITE); f.store_string(s); f.close()
@@ -386,7 +391,7 @@ func _windows(late: bool) -> void:
 		ok(not h.cur.jobs, t + " is complete"); ok(h.win.find_children("*", "Label", true, false).any(func(l): return l.text != ""), t + " says something"); if t != "rules": ok(Pad._targets(h.win).size() > 0, t + " can be used with a controller")
 		var s: Vector2 = h.win.size * h.win.scale; ok(s.x <= h.root.size.x + 1.0 and s.y <= h.root.size.y + 1.0, "%s fits: %s in %s" % [t, s, h.root.size]); h.close(); await frames(1); ok(h.win == null and w.player.control, t + " closes")
 	var rows := func(t: String) -> Array: h.open(t); var l: Array = h.win.find_children("*", "Button", true, false).filter(func(b): return not b.text in ["✕", "Back"]).map(func(b): return b.text); h.close(); await frames(1); return l
-	ok(await rows.call("pause") == ["Return", "Journal", "Crew", "Settings", "Save now", "Leave planet", "Quit to desktop"], "the menu is short"); var book: Array = await rows.call("journal")
+	ok(await rows.call("pause") == ["Return", "Journal", "Crew", "Settings", "Save now", "Leave world", "Quit to desktop"], "the menu is short"); var book: Array = await rows.call("journal")
 	ok(book[0] == "Deeds" and w.features.values().all(func(f): return f.page().is_empty() or f.page()[1] in book), "every window of a feature is in the journal: %s" % [book])
 	var rules := Data.RULES; for q in [rules, {}]: Data.RULES = q; var l: Array = await rows.call("crew"); ok("Invite friends" in l and ("World rules" in l) == (not q.is_empty()), "the crew: %s" % [l])
 	Data.RULES = rules
@@ -1984,7 +1989,7 @@ func test_chariot_reins_rest() -> void:
 		if why == "rest": s.parts.sabbath.begin()
 		else: s.parts.sabbath._end(false); c.list[0].low = 50.0
 		await pump.call(30); await frames(2); var at: float = f._rails().row(id)[0]; var held := InputEventKey.new(); held.physical_keycode = KEY_W; held.keycode = KEY_W; held.pressed = true; Input.parse_input_event(held); await get_tree().create_timer(1.2).timeout; await pump.call(10); await frames(3)
-		ok(f._pull[0] == 1.0, "%s: pulled: %s" % [why, f._pull]); var now: PackedFloat32Array = f._rails().row(id); ok(absf(now[0] - at) < 0.1 and now[1] == 0.0, "%s: it stands: %.2f m on, %.1f m/s" % [why, now[0] - at, now[1]]); ok(("It resteth another" in f.hint()) == (why == "rest"), "%s: %s" % [why, f.hint()])
+		ok(f._pull[0] == 1.0, "%s: pulled: %s" % [why, f._pull]); var now: PackedFloat32Array = f._rails().row(id); ok(absf(now[0] - at) < 0.1 and now[1] == 0.0, "%s: it stands: %.2f m on, %.1f m/s" % [why, now[0] - at, now[1]]); ok(("Rests for another" in f.hint()) == (why == "rest"), "%s: %s" % [why, f.hint()])
 		held = held.duplicate(); held.pressed = false; Input.parse_input_event(held); await frames(2)
 	c.list[0].low = 0.0; await pump.call(10); ok(f._rails().row(id).size() > 0 and s.ents[id].state != "low", "and again as ever"); leave(w)
 ## Golden tracks and chariots on the player's side: each piece lies where its neighbours ask it to, what is bought is drawn, one climbs on
@@ -3622,6 +3627,7 @@ func test_orders_page() -> void:
 	var o: OptionButton = find.call("of%d" % e.id); o.select(1); o.item_selected.emit(1); o = find.call("at%d" % e.id); ok(o.item_count == 2 and o.get_item_text(1).begins_with("Pad 1"), "the pad has a name: %s" % o.get_item_text(1)); o.select(1); o.item_selected.emit(1)
 	ok(s.parts.orders.of == {e.id: [0, a.id]} and f.row({id = e.id}) == [0, a.id], "both reach the host: %s" % s.parts.orders.of); (find.call("field0") as UI.Switch).flip(); ok(s.parts.orders.shut == [0], "and a field is closed")
 	ok(f.halts({id = e.id, auto = true, state = "idle", x = 0.0}) == "Its field is closed" and f.halts({id = e.id, auto = false, state = "idle", x = 0.0}) == "", "only an autopilot is held by it")
+	var full := {id = e.id, auto = true, state = "wait", x = 0.0}; ok(f.halts(full) == "No room on its pad", "its pad is full"); w.fac.rested[a.id] = "Ada"; ok(f.halts(full) == "", "switched off it is not to blame"); w.fac.rested.erase(a.id)
 	var sw: UI.Switch = find.call("auto%d" % e.id); ok(not sw.on, "nobody drives it"); sw.flip(); ok(f.auto(w.ents.view[e.id]), "on at once"); await frames(2); ok(e.auto, "and at the host"); sw.flip(); await frames(2); ok(not e.auto, "off again")
 	var all: Button = h.win.find_children("*", "Button", true, false).filter(func(x): return x.text == "All on autopilot")[0]; await seconds(0.5); ok(not all.disabled, "there is one to send off"); all.pressed.emit(); await seconds(0.5); ok(e.auto and sw.on and all.disabled, "all are on their way"); h.close()
 	# a guest: an older word of the host does not take it back

@@ -103,7 +103,7 @@ An accepted contract shows below your [goals](research.md#goals), on everybody's
 - A contract pays 1.6 times the full price of the goods, 15 % more from a friend and 30 % more from an ally. It does not lower the market price. For a flooded good that is much more than the market gives.
 - Each house asks for goods from [its own list](houses-and-raids.md#the-four-houses) of which you have made more than 30. If there are none, it asks for plates or gearsets.
 - It wants 20 pieces and 6 % of all you ever made of that, but never more than half the depth in the [list of items](items-and-recipes.md#items).
-- Filled, it raises you by 10 with the house and lowers you by 5 with its rival. Accepted and not filled, it lowers you by 8. What you delivered comes back as far as your stores have room.
+- Filled, it raises you by 10 with the house and lowers you by 5 with its rival. Accepted and not filled, it lowers you by 8. All you delivered comes back, even into full stores.
 
 ## Gifts
 

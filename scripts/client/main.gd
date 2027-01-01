@@ -42,7 +42,7 @@ func _ready() -> void:
 	if args.get("bot", "") == "crew": var cp = load("res://tests/crew_pair.gd").new(); cp.a = args; add_child(cp); return   # opens and joins its worlds by itself
 	Net.who = args.id if args.has("id") else "" if args.has("name") or Settings.temp else Settings.me()   # several games on one machine for a test are several people
 	if args.has("host"):
-		Net.my_name = args.get("name", "Host"); var e := Net.host({seed = 5, crew = 1, name = Net.my_name if args.has("flood") else "test"}, not args.has("alone"), int(args.get("port", str(Net.PORT)))); if e != "": printerr("ERROR: ", e); get_tree().quit(1)
+		Net.my_name = args.get("name", "Host"); var e := Net.host({seed = 5, crew = 1, name = Net.my_name if args.has("flood") else "test"}, not args.has("alone"), int(args.get("port", str(Net.PORT)))); if e != "": Note.error("GAME", e); get_tree().quit(1)
 		return
 	if args.has("join"): Net.my_name = args.get("name", "Worker"); Net.key = args.get("password", ""); Net.join(args.join); return
 	_menu()

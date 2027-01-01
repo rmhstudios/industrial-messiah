@@ -2,6 +2,7 @@
 # all.sh [NAME ...] : every test that needs neither Windows nor a Mac, as many side by side as this machine has cores for. Without a name all of them.
 # CI runs those that a change can break, each on a machine of its own. Here one runs them by name, to know sooner.
 cd "$(dirname "$0")/.."; export GODOT=${GODOT:-godot}; CORES=${CORES:-$(nproc 2> /dev/null || sysctl -n hw.ncpu)}; T0=$SECONDS; KEEP=$(git rev-parse --path-format=absolute --git-common-dir)/tested; mkdir -p "$KEEP"
+# LOGS=FOLDER: of a suite that fails, all that its games wrote goes there as one NAME.tgz. Else only the last lines are shown and the rest is gone.
 # A suite that has passed on this machine with the same files is not run again. FORCE=1 runs it all the same.
 # name | what is broken if it fails, the name of the check in CI | cores it keeps busy | on how many machines CI shares it out | what is run | the files it depends on
 # CI runs a suite only if one of those files has changed, or its own script, and then nothing is merged that fails. So list what it plays with, not all that it loads: what is too wide runs
@@ -14,7 +15,7 @@ LONG=1500; [ -z "${CORE:-}" ] || LONG=560   # seconds. Many side by side take lo
 SUITES="frames|No hitches|all|1|LIMIT_MS=40 tests/frames.sh|scripts/tiers.gd native/src shaders scripts/client/world.gd scripts/client/ents.gd scripts/client/player.gd scripts/client/figures.gd scripts/client/terrain_view.gd scripts/client/garden.gd scripts/client/crowns.gd scripts/client/drift.gd scripts/client/solid.gd scripts/client/fx.gd scripts/client/mats.gd scripts/client/warm.gd scripts/client/features/tablets.gd scripts/client/features/trowel.gd scripts/client/features/village.gd scripts/client/features/land.gd scripts/client/features/beasts.gd scripts/client/features/plagues.gd
 feel|Quick to answer on a bad line|all|1|tests/feel.sh|$BOT scripts/net.gd scripts/wire.gd scripts/client/guess.gd scripts/client/ents.gd scripts/client/player.gd scripts/client/world.gd native/src/track.rs native/src/gait.rs tools/lag_proxy.py
 leviathan|Giants|1|1|tests/leviathan.sh|$BOT scripts/net.gd scripts/sim/sim.gd scripts/sim/deck.gd scripts/sim/spice.gd scripts/sim/parts/village.gd scripts/sim/parts/recall.gd scripts/client/lifter.gd scripts/client/ents.gd scripts/client/cockpit.gd scripts/client/player.gd native/src/ride.rs native/src/track.rs native/src/worm.rs native/src/spice.rs
-crew|Two play together|2|1|tests/crew.sh|$HEART scripts/sim scripts/client/features scripts/client/ents.gd scripts/client/guess.gd scripts/client/hud.gd native/src tests/crew tests/crew_bot.gd tests/crew_pair.gd tests/crew_scene.gd tools/lag_proxy.py
+crew|Two play together|2|2|SHARE=\${HALF:+\$HALF/2} tests/crew.sh|$HEART scripts/sim scripts/client/features scripts/client/ents.gd scripts/client/guess.gd scripts/client/hud.gd native/src tests/crew tests/crew_bot.gd tests/crew_pair.gd tests/crew_scene.gd tools/lag_proxy.py
 play|The guide leads to the first serpent|1|1|LIMIT=$LONG tests/play.sh|$RULES $BOT scripts/client/player.gd scripts/client/hud.gd scripts/client/hold.gd
 client|What the player sees|2|2|PART=client LIMIT=$LONG tests/run.sh|scripts native shaders assets project.godot tests/*.gd tools/ci/pack.sh tools/ci/release.sh
 unit|Rules|2|2|PART=unit LIMIT=$LONG tests/run.sh|scripts native assets/forts project.godot tests/*.gd tests/data
@@ -34,7 +35,7 @@ tow|Towing the lost harvester|1|1|tests/tow.sh|$BOT scripts/sim/sim.gd scripts/s
 password|A password keeps strangers out|1|1|tests/password.sh|scripts/net.gd scripts/client/main.gd scripts/client/menu.gd
 defence|A base defends itself|1|1|tests/defence.sh|$FIGHT tests/defence.gd
 title|From the menu into a game|1|1|tests/title.sh|scripts native project.godot tests/title_bot.gd
-load|Scripts load|1|1|tools/check.sh game|scripts shaders tools/*.gd tests/*.gd project.godot tools/check.sh tools/lint_else.py
+load|Scripts load|1|1|tools/check.sh game|scripts shaders tools/*.gd tests/*.gd project.godot tools/check.sh tools/lint_else.py tools/lint_note.py
 words|Words and wiki|1|1|tools/check.sh words|scripts docs/wiki tools/wiki.sh tools/wiki.gd tools/lint_text.py tools/lint_wiki.py tools/check.sh
 releases|Packing and publishing|1|1|tests/metal.sh && tests/number.sh|tools/ci
 dye|The dye reads the right spot|1|1|tests/dye.sh|tests/dye.gd scripts/client/features/dye.gd scripts/client/features/dye_eye.gd scripts/client/ui.gd scripts/client/settings.gd"
@@ -74,12 +75,14 @@ done <<< "$SUITES"
 [ ${#todo[@]} = 0 ] || { { [ -n "${CORE:-}" ] || tools/build_native.sh; } && tools/ci/import.sh; } > "$D/ready" 2>&1 || { tail -n 30 "$D/ready"; exit 1; }
 # Its own folder for saves and settings, its own ports: so none sees another.
 start() { local n=$1 c=$2 x=$3; echo "$x|$4" > "$D/$n.what"; mkdir -p "$D/$n.home" "$D/$n.tmp"; NEED[$n]=$c; free=$((free - c)); ( export XDG_DATA_HOME="$D/$n.home" TMPDIR="$D/$n.tmp" PORT=$port JOBS=$c; TIMEFORMAT='%R %U %S'; { time eval "$x" > "$D/$n.log" 2>&1; } 2> "$D/$n.time"; echo $? > "$D/$n.r_"; mv "$D/$n.r_" "$D/$n.r" ) & port=$((port + 200)); }
+# Files over 4 MB are left out: worlds and recordings, no log is that long.
+keep() { mkdir -p "$LOGS"; (cd "$D" && find "$1.log" "$1.tmp" "$1.home" -type f -size -4096k -print0 | tar czf - --null -T -) > "$LOGS/$1.tgz" || echo "The logs of $1 could not be kept"; }
 while [ ${#todo[@]} != 0 ] || [ ${#NEED[@]} != 0 ]; do
 	for i in "${!todo[@]}"; do IFS='|' read -r n c x w <<< "${todo[$i]}"; [ "$c" != all ] || c=$CORES; [ "$c" -le "$CORES" ] || c=$CORES; if [ "$c" -le $free ]; then start "$n" "$c" "$x" "$w"; unset "todo[$i]"; fi; done
 	sleep 0.2
 	for n in "${!NEED[@]}"; do [ -f "$D/$n.r" ] || continue; free=$((free + NEED[$n])); unset "NEED[$n]"; r=$(cat "$D/$n.r"); read -r a b c < "$D/$n.time"
 		printf '%-10s %s %4.0f s, %4.0f s of work\n' "$n" "$([ "$r" = 0 ] && echo 'ok    ' || echo FAILED)" "$a" "$(awk "BEGIN{print $b + $c}")"; IFS='|' read -r x w < "$D/$n.what"
-		if [ "$r" = 0 ]; then h=${SEEN[$n]}; [ -z "$h" ] || [ "$h" != "$(files "$x" "$w")" ] || touch "$KEEP/$n-$h"; continue; fi; { R=1; BAD+=" $n"; tail -n "${LINES_:-60}" "$D/$n.log" | sed 's/^/    /'; }; done
+		if [ "$r" = 0 ]; then h=${SEEN[$n]}; [ -z "$h" ] || [ "$h" != "$(files "$x" "$w")" ] || touch "$KEEP/$n-$h"; continue; fi; { R=1; BAD+=" $n"; [ -z "${LOGS:-}" ] || keep "$n"; tail -n "${LINES_:-60}" "$D/$n.log" | sed 's/^/    /'; }; done
 done
 S="$N suites in $((SECONDS - T0)) s"
 if [ $R = 0 ]; then echo "ALL OK, $S"; else echo "FAILED:$BAD, $S"; fi

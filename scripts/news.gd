@@ -9,7 +9,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 const ALL := [
 	["0.6.3", [
 		["Betraying a friend costs dearly", "Break the works or a stronghold of a friendly or allied house and it costs two or three times as much. Fell the captain of such a house and it turns on you, with no truce."],
-		["Grow in a calling", "Smith, shepherd, watchman, scribe, husbandman or pilot: each brings gifts and grows with what you do. Choose one under Journal, change it at a bed."],
+		["Grow in a calling", "Smith, shepherd, watchman, scribe, farmer or pilot: each brings gifts and grows with what you do. Choose one under Journal, change it at a bed."],
 		["Colours you can tell apart", "Settings, Game, Colours has a set for red, green and blue blindness. Patterns adds stripes and shapes where only colour spoke: houses, lamps, maps, what cannot be built."],
 		["Contracts stay in sight", "An accepted contract shows below your goals with what is missing and the time left, and you are told 5 minutes before the end."],
 		["Streams dive by themselves", "Draw a stream across another or past a machine once you know burrows: it goes under, and arrows show where before you let go."],

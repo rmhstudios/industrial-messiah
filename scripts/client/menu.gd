@@ -8,7 +8,13 @@ func _ready() -> void:
 	bg.material = m; get_viewport().disable_3d = true; root.add_child(bg)
 	if Settings.profile.name == "": Settings.profile.name = ["Asher", "Ilyra", "Tahn", "Sefa", "Odrin", "Keziah"].pick_random()
 	ip = Settings.profile.last_ip; hud_tools = load("res://scripts/client/hud.gd").new(); lan.bind(Net.LAN_PORT); note = UI.label("", 16, UI.AMBER, "body", 600); note.add_theme_color_override("font_outline_color", UI.INK); note.add_theme_constant_override("outline_size", 8); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; note.anchor_right = 1.0; note.anchor_top = 0.94; note.anchor_bottom = 1.0; root.add_child(note); Pad.host = self; Pad.mouse(true); me.changed.connect(_someone); safe.changed.connect(_moved); get_window().files_dropped.connect(_take_in); go("news" if Settings.updated() else "home"); Sfx.music("title")
-func _exit_tree() -> void: lan.close(); hud_tools.free()
+func _exit_tree() -> void: lan.close(); _put_away(hud_tools)
+## Most parts of a HUD are made with it and hang on it only once it is on the screen. This one never was, so nobody else would free them.
+static func _put_away(hud: Node) -> void:
+	for p: Dictionary in hud.get_property_list():
+		if not p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE: continue
+		var x: Variant = hud.get(p.name); if is_instance_valid(x) and x is Node and x.get_parent() == null and not x.is_inside_tree(): x.free()
+	hud.free()
 func notice(t: String) -> void: note.text = t
 func redo_settings() -> void: go("settings", false)
 var row: VBoxContainer; var emblem: Control; var star: TextureRect   ## the first page: words below the name, all on one middle line. The star turns
@@ -62,7 +68,7 @@ func go(p: String, anim := true) -> void:
 	page = p; _news = false; if panel: panel.queue_free()
 	if glass: glass.queue_free(); glass = null
 	if booth: booth.queue_free(); booth = null; get_viewport().disable_3d = true; create_tween().tween_property(bg, "modulate:a", 1.0, 0.3)
-	note.text = ""; var c := UI.v(12 if p != "new" else 9); _shelf = null
+	note.text = ""; var c: VBoxContainer = null if p == "home" else UI.v(12 if p != "new" else 9); _shelf = null
 	if p == "home":
 		panel = Control.new(); panel.set_anchors_preset(Control.PRESET_FULL_RECT); panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(panel); emblem = Control.new(); emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE; panel.add_child(emblem)
 		star = _paint("logo_star.webp", Rect2(-300, -300, 600, 600)); star.pivot_offset = Vector2(300, 300); _paint("logo_words.webp", Rect2(-340, -128, 680, 260))

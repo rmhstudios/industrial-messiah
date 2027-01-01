@@ -52,8 +52,8 @@ Deeds mark what you have done for the first time. They give no reward and change
 | **Glass Half Empty** | Take half of what the garden held when you landed. |
 | **Humble** | Build the Colossus. |
 | **Exceeding Magnifical** | Finish the temple of Solomon. |
-| **Keeper of Eden** | Take as much as the garden held when you landed. |
-| **Not My First Planet** | Begin a second garden. |
+| **The Whole Garden** | Take as much as the garden held when you landed. |
+| **Not My First Garden** | Begin a second garden. |
 | **I Go a Fishing** | Take a fish out of the river. |
 | **Fishers of Men** | Take a friend out in a fishing boat. |
 | **Drawn Out with an Hook** | Land the great fish. |

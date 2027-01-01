@@ -118,6 +118,11 @@ func _turn() -> void:
 func busy() -> bool: return out
 func pad_mode() -> String: return "trowel" if out else ""
 func hint() -> String: return "{hit} raise, hold: more     {swap} tier     {done} done" if out else ""
+func refusal() -> String:
+	if not out or here == null or marked.size() > 1 or _there(here.id) == null: return ""
+	var t := aim_tier(here, to); if t == 0: return ""
+	var why := Trowel.why(here, t, w.st.techs); return why if why != "" or w.gratis else w.cant_afford(Trowel.bill(here, t, w.covenant, w.mod("build_cost"), w.kept())[0])
+func refusal_card() -> Control: return _card if _card.visible else null
 func command(a: String) -> bool:
 	match a:
 		"trowel":
@@ -292,7 +297,7 @@ func card() -> Dictionary:
 		var all := reckon(marked.keys(), to); r.pay = all.pay; r.back = all.back
 		r.note = "%d of %d can be paid for" % [all.rows.size(), all.all] if all.rows.size() < all.all else "%d marked" % all.all
 	elif t:
-		var c := Trowel.bill(b, t, w.covenant, w.mod("build_cost"), w.kept()); r.pay = c[0]; r.back = c[1]; r.note = Trowel.why(b, t, w.st.techs)
+		var c := Trowel.bill(b, t, w.covenant, w.mod("build_cost"), w.kept()); r.pay = c[0]; r.back = c[1]
 	if w.gratis: r.pay = {}
 	return r
 func _show_card() -> void:
@@ -307,5 +312,5 @@ func _show_card() -> void:
 			var row := UI.cost(d.pay, w.stock())
 			for k in d.back: var q := UI.h(4); q.add_child(UI.Chip.make(k, 14)); q.add_child(UI.label("+%d" % d.back[k], 14, UI.GOOD)); row.add_child(q)
 			_rows.add_child(row)
-		if d.note != "": _rows.add_child(UI.label(d.note, 14, UI.BAD if d.note.contains("first") or d.note.contains("can be") else UI.DIM))
+		if d.note != "": _rows.add_child(UI.label(d.note, 14, UI.BAD if d.note.contains("can be") else UI.DIM))
 	_card.size = Vector2.ZERO; var room: Vector2 = w.hud.main.size; _card.position = Vector2((room.x - _card.size.x) * 0.5, room.y * 0.5 + 96.0).round()

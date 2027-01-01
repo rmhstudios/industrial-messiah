@@ -551,7 +551,9 @@ func slow_state() -> Dictionary:
 
 func request(peer: int, act: String, a: Array) -> void:
 	var p: P = players.get(peer); if not p: return
-	p.seq += 1; if p.dead > 0.0 and act in ["attack", "took", "enter", "mount", "deposit", "withdraw", "launch"]: return
+	p.seq += 1
+	if not Wire.sane(a): return
+	if p.dead > 0.0 and act in ["attack", "took", "enter", "mount", "deposit", "withdraw", "launch"]: return
 	if parts.games.refuses(p, act, a): return
 	match act:
 		"here": pass   # Net's, see `_deaf`
@@ -589,7 +591,7 @@ func request(peer: int, act: String, a: Array) -> void:
 				storage[a[0]] -= n; var g := market_sell(a[0], n); toast("Sold %d %s for %s" % [n, Data.ITEMS[a[0]].name.to_lower(), Data.fmt(g)], "good", peer); ach("first_sale"); _obj("sell", 1); happen("sold", p.name, [g])
 				if n == 1 and a[0] == "raw_spice": ach("one_grain", peer)
 		"buy":
-			if not _trade(peer): return
+			if not _trade(peer) or a.size() < 2 or not a[1] is int: return   # nobody buys half of one
 			var c: float = Data.ITEMS[a[0]].value * Data.BUY_MARKUP * a[1] if a[0] in Data.BUYABLE and a[1] > 0 else INF
 			if credits >= c and storage.get(a[0], 0) + a[1] <= _cap: credits -= c; storage[a[0]] = storage.get(a[0], 0) + a[1]
 			else: toast("Cannot buy that much", "bad", peer)
@@ -618,7 +620,7 @@ func request(peer: int, act: String, a: Array) -> void:
 				elif e.kind == "thopter": ach("thopter", peer)
 			else: emit.call("drive", [0, Vector2.ZERO, 0.0, a[0]], peer)
 		"exit":
-			var e: Ent = ents.get(p.vehicle); if trust and e and e.driver == peer and e.lift <= 0.0 and a.size() > 2: e.pos = (a[0] as Vector2).limit_length(1300.0); e.y = a[1]; e.yaw = a[2]
+			var e: Ent = ents.get(p.vehicle); if trust and e and e.driver == peer and e.lift <= 0.0 and a.size() > 2: e.pos = (a[0] as Vector2).limit_length(1300.0); e.y = clampf(a[1], -Wire.FAR, Wire.FAR); e.yaw = a[2]
 			_exit(p)
 		"tow":
 			var e: Ent = ents.get(a[0])

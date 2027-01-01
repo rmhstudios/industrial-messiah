@@ -70,7 +70,7 @@ func key(stale := "") -> String:
 func _seen_elsewhere() -> bool: var was: String = _key.refresh; _load(); return _key.refresh != was
 ## True when the site says no. Silence is no answer, and the key stays.
 func _trade(q: Dictionary) -> bool:
-	var me := _round; var a := Errand.send(at, HTTPClient.METHOD_POST, "/api/auth/oauth2/token", _FORM, _form(q.merged({client_id = CLIENT}))); await until(a.done, 20000); if me != _round or a.code == 0 or a.code >= 500 or a.code == 429: return false
+	var me := _round; var a := Errand.send(at, HTTPClient.METHOD_POST, "/api/auth/oauth2/token", _FORM, _form(q.merged({client_id = CLIENT}))); await until(a.done, 20000); _note("renewing the key" if q.has("refresh_token") else "signing in", a); if me != _round or a.code == 0 or a.code >= 500 or a.code == 429: return false
 	if a.head.has("date"): _clock(a.head.date)
 	var d = JSON.parse_string(a.body.get_string_from_utf8()); if a.code != 200 or not d is Dictionary or not d.get("access_token") is String: return true
 	_key = {access = d.access_token, refresh = d.refresh_token if d.get("refresh_token") is String else _key.refresh, until = now() + float(d.get("expires_in", 600))}; _store(); return false
@@ -87,12 +87,17 @@ func api(method: int, path: String, body: Variant = null, ms := 20000, most := 1
 		var h: PackedStringArray = ["Authorization: Bearer " + k, "Accept: application/json, application/octet-stream"]; var b := PackedByteArray()
 		if body is Dictionary: b = JSON.stringify(body).to_utf8_buffer(); h.append("Content-Type: application/json")
 		elif body is PackedByteArray: b = body; h.append("Content-Type: application/octet-stream")
-		var a := Errand.send(at, method, path, h, b, most); if not await until(a.done, ms): a.stop(); return {error = AWAY, code = "away"}
+		var a := Errand.send(at, method, path, h, b, most); if not await until(a.done, ms): _note(_plain(method, path), a); a.stop(); return {error = AWAY, code = "away"}
+		if a.code != 401 or i == 1: _note(_plain(method, path), a)
 		if a.code == 0: return {error = AWAY, code = "away"}
 		if a.head.has("date"): _clock(a.head.date)
 		if a.code == 401 and i == 0: k = await key(k); if k != "": continue
 		return _answer(a)
 	return {}
+## Every question that came to nothing is one line in the log, the same one once a minute at most. No key, nothing that was sent and no code of a world: whoever has a log must not get in with it.
+func _note(what: String, a: Errand) -> void: var y := a.why(); if y != "": Note.warn("SITE", "%s: %s" % [what, y], what + y.get_slice(",", 0))
+static func _plain(method: int, path: String) -> String:   # only the plain words of the address: an id or a code to join by is a *
+	var p := PackedStringArray(Array(path.get_slice("?", 0).split("/")).map(func(x: String) -> String: return x if x.length() < 13 and Array(x.to_ascii_buffer()).all(func(c): return c > 96 and c < 123) else "*")); return ["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS", "TRACE", "CONNECT", "PATCH"][method] + " " + "/".join(p)
 func _answer(a: Errand) -> Dictionary:
 	var json: bool = "json" in a.head.get("content-type", ""); var d: Variant = JSON.parse_string(a.body.get_string_from_utf8()) if json else null
 	if a.code >= 200 and a.code < 300: return d if d is Dictionary else {bytes = a.body} if not json else {error = AWAY, code = "away"}
@@ -113,7 +118,7 @@ func sign_out() -> void:
 	if state == "asking": cancel()
 	if state != "in": return
 	var r: String = _key.refresh; if not Online.world.is_empty(): await Online.leave(); Net.failed.emit("")
-	_forget(); var a := Errand.send(at, HTTPClient.METHOD_POST, "/api/auth/oauth2/revoke", _FORM, _form({token = r, client_id = CLIENT})); await until(a.done, 10000)
+	_forget(); var a := Errand.send(at, HTTPClient.METHOD_POST, "/api/auth/oauth2/revoke", _FORM, _form({token = r, client_id = CLIENT})); await until(a.done, 10000); _note("signing out", a)
 static func b64(b: PackedByteArray) -> String: return Marshalls.raw_to_base64(b).replace("+", "-").replace("/", "_").replace("=", "")
 static func un64(t: String) -> PackedByteArray:
 	if t == "" or t.length() % 4 == 1: return PackedByteArray()

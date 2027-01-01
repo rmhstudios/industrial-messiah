@@ -4,4 +4,4 @@ cd "$(dirname "$0")/.."; R=0; P=(); D=$(mktemp -d); [ $# = 0 ] && set -- 1 5 16
 for s in "$@"; do (timeout 100 ${GODOT:-godot} --headless --fixed-fps 20 --path . -- --bot tow --seed "$s" > "$D/$s" 2>&1) & P+=($!); done
 for p in "${P[@]}"; do wait "$p" || R=1; done
 for s in "$@"; do grep -E '  ok  |FAIL|there and|SCRIPT ERROR|at: .*res://' "$D/$s" | sed "s/^/world $s /"; grep -q 'SCRIPT ERROR' "$D/$s" && R=1; done
-rm -rf "$D"; [ $R = 0 ] && echo "TOW OK"; exit $R
+[ $R = 0 ] && rm -rf "$D" && echo "TOW OK" || echo "TOW FAILED, logs: $D"; exit $R

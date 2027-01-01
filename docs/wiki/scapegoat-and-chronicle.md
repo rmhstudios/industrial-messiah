@@ -21,13 +21,13 @@ It never comes during a raid, in the [flood](flood.md) or while somebody already
 
 - You have 30 seconds. You can name anybody who takes part, or *Nobody*.
 - Most votes win. A tie means nobody.
-- At least two players have to take part. Whoever has switched off [pranks](pranks-and-rescue.md) neither votes nor can be named. If the host has switched them off for the world, the question never comes.
+- At least two players have to take part. Players who have switched off [pranks](pranks-and-rescue.md) neither vote nor can be named. If the host has switched them off for the world, the question never comes.
 
 ### Wearing the horns
 
 - Raiders within 45 m go for you before anything else, unless you sit in a vehicle or on a seat, or are on the deck of the [Behemoth](behemoth-village.md).
-- Whatever strikes you, serpents too, wounds you 25 % less.
-- Your sword strikes 25 % harder.
+- Whatever strikes you, serpents too, wounds you 25% less.
+- Your sword strikes 25% harder.
 
 ### How they come off
 
@@ -42,7 +42,7 @@ Leaving and coming back does not help. If you still stand when the raid ends, th
 ![A line of the chronicle, read out over the garden](img/chronicle.jpg)
 
 - At 18:00 up to 4 lines about the last day are read out. At most 6 are kept for each day. They wait while you have a window open.
-- It names names: who took away a stream within a minute before the machines stopped, who sounded the ram's horn within 3 minutes before a serpent took the harvester, who ate the fruit, who sold a friend.
+- It names the player who ate the fruit or sold a friend. It also names the one who took away a stream up to a minute before the machines stopped, or sounded the ram's horn up to 3 minutes before a serpent took the harvester.
 - The same kind of event is not told again for 3 days.
 - *Journal, Chronicles* in the pause menu keeps the last 60 days.
 

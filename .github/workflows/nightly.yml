@@ -1,0 +1,110 @@
+name: Nightly
+# Every test on main as it is, most of them three times, and the long ones that no merge waits for. A merge runs only the tests whose files it touched, and each once: what that
+# misses is found here. Blocks nothing. What fails is written into one issue, see tools/ci/nightly.py.
+on:
+  schedule:
+    - cron: '0 10 * * *'
+  workflow_dispatch:
+concurrency:
+  group: nightly-${{ github.ref }}
+permissions:
+  contents: read
+env:
+  GODOT_VERSION: '4.8'
+defaults: { run: { shell: bash } }   # said, because only then a failure before a | counts
+
+jobs:
+  core:
+    name: Core and plan
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    outputs: { plan: '${{ steps.plan.outputs.plan }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: echo "plan=$(python3 tools/ci/nightly.py plan "$(tests/all.sh --changed "")")" | tee -a "$GITHUB_OUTPUT"
+      - id: key
+        run: echo "core=$(git ls-files -s native tools/ci/mac_* | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+      - id: core
+        uses: actions/cache/restore@v4   # publish.yml has kept it there
+        with: { path: native/bin, key: 'core-linux-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
+      - if: steps.core.outputs.cache-hit != 'true'
+        run: tools/build_native.sh --locked
+      - uses: actions/upload-artifact@v4
+        with: { name: native-linux, path: native/bin/libmessiah_native.so, if-no-files-found: error, retention-days: 7 }
+
+  test:
+    name: ${{ matrix.name }}
+    needs: core
+    runs-on: ubuntu-22.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 8   # there are 20 machines for everybody
+      matrix: { include: '${{ fromJSON(needs.core.outputs.plan) }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: native-linux, path: native/bin }
+      - uses: actions/cache/restore@v4
+        with: { path: ~/godot, key: 'godot-${{ env.GODOT_VERSION }}' }
+      - uses: actions/cache/restore@v4
+        with: { path: .godot, key: "import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import') }}", restore-keys: 'import-${{ env.GODOT_VERSION }}-' }
+      - run: tools/ci/godot.sh $GODOT_VERSION
+      - run: tools/ci/apt.sh xvfb mesa-vulkan-drivers libvulkan1
+      - run: tools/ci/import.sh
+      - name: Run it
+        env: { HALF: '${{ matrix.half }}', CORE: built, FORCE: '1', TIMES: '${{ matrix.times }}', COMMAND: '${{ matrix.command }}' }
+        run: |
+          OK=0; S=(); export TMPDIR=$RUNNER_TEMP/games; mkdir -p "$TMPDIR" logs
+          for i in $(seq "$TIMES"); do
+            T=$SECONDS; if LOGS=$PWD/logs/$i bash -c "$COMMAND" 2>&1 | tee "logs/$i.txt"; then OK=$((OK + 1)); else (cd "$TMPDIR" && find . -type f -size -4096k -print0 | tar czf - --null -T -) > "logs/$i.tgz"; fi; rm -rf "${TMPDIR:?}"/*; S+=($((SECONDS - T)))
+          done
+          jq -nc --argjson id ${{ matrix.id }} --argjson passed $OK '{id: $id, passed: $passed, seconds: $ARGS.positional}' --jsonargs "${S[@]}" > result.json; cat result.json
+          [ $OK = "$TIMES" ]
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'night-${{ matrix.id }}', path: result.json, if-no-files-found: ignore, retention-days: 7 }
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: 'logs-${{ matrix.id }}', path: logs, retention-days: 7 }
+
+  holes:
+    name: Known holes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { filter: 'blob:none', sparse-checkout: "tools/ci\nnative" }
+      - run: python3 tools/ci/nightly.py holes | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Says how much of the Rust core its own tests reach. No share is asked for.
+  coverage:
+    name: What the Rust tests reach
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/c.tgz" https://github.com/taiki-e/cargo-llvm-cov/releases/download/v0.9.4/cargo-llvm-cov-x86_64-unknown-linux-gnu.tar.gz
+          echo "d01fe75620737e7319bedcee93cd3a44d312ed0c0702cff6d4ea3e1a1f98b482  $RUNNER_TEMP/c.tgz" | sha256sum -c
+          mkdir -p ~/.cargo/bin; tar xzf "$RUNNER_TEMP/c.tgz" -C ~/.cargo/bin; rustup component add llvm-tools-preview
+          cd native; cargo llvm-cov --locked --ignore-run-fail --summary-only > cov.txt
+          { echo '### What the Rust tests reach'; echo; echo '| | Lines |'; echo '|---|---|'; awk '/\.rs |^TOTAL/ {print "| " $1 " | " $10 " |"}' cov.txt; } >> "$GITHUB_STEP_SUMMARY"
+
+  report:
+    name: Report
+    needs: [core, test, holes, coverage]
+    if: ${{ !cancelled() && needs.core.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read, actions: read, issues: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { filter: 'blob:none', sparse-checkout: tools/ci }
+      - uses: actions/download-artifact@v4
+        with: { pattern: night-*, path: night }
+      - env: { GH_TOKEN: '${{ github.token }}', PLAN: '${{ needs.core.outputs.plan }}', HOLES: '${{ needs.holes.result }}' }
+        run: |
+          python3 tools/ci/nightly.py report night | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 tools/ci/nightly.py health | tee -a "$GITHUB_STEP_SUMMARY"

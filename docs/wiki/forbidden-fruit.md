@@ -32,14 +32,14 @@ Anyone may eat, unless the host has switched off the world rule *Anyone may eat 
 
 | Gift | For good |
 |---|---|
-| **Fruitfulness** | Machines 3 % faster |
-| **Abundance** | Harvesters and spires dig 2 % faster |
-| **Dominion** | Eyes, bows and watchmen strike 15 % harder |
-| **Discernment** | The market takes 1 % more before prices fall |
-| **Lightness** | Everybody walks and runs 6 % faster |
-| **Increase** | Stores hold 20 % more |
-| **Husbandry** | Fields grow back 15 % faster |
-| **Understanding** | Research costs 2 % fewer talents |
+| **Fruitfulness** | Machines 3% faster |
+| **Abundance** | Harvesters and spires dig 2% faster |
+| **Dominion** | Eyes, bows and watchmen strike 15% harder |
+| **Discernment** | The market takes 1% more before prices fall |
+| **Lightness** | Everybody walks and runs 6% faster |
+| **Increase** | Stores hold 20% more |
+| **Husbandry** | Fields grow back 15% faster |
+| **Understanding** | Research costs 2% fewer talents |
 
 <!-- /data -->
 
@@ -65,7 +65,7 @@ A curse lasts 20 minutes of play and hits the whole crew. It is shown at the bot
 | <img src="../../assets/icons/curse_nakedness.png" width="32" alt=""> | **Nakedness** | No halo works |
 | <img src="../../assets/icons/curse_dust.png" width="32" alt=""> | **Dust** | Harvesters a third slower |
 | <img src="../../assets/icons/curse_exile.png" width="32" alt=""> | **Exile** | Nobody can fly |
-| <img src="../../assets/icons/curse_toil.png" width="32" alt=""> | **Toil** | Building costs half as much again |
+| <img src="../../assets/icons/curse_toil.png" width="32" alt=""> | **Toil** | Building costs 50% more |
 | <img src="../../assets/icons/curse_shame.png" width="32" alt=""> | **Shame** | Robes turn to fig leaves |
 
 <!-- /data -->
@@ -76,7 +76,7 @@ The curse is drawn at random when the fruit ripens. Waiting does not change it. 
 - Abundance with Dust
 - Lightness with Sweat of thy face
 
-When Exile begins, whoever is in the air has 20 seconds to come down. After that the wings fold and you are put on the ground. This goes for the wheel of eyes and the cherub.
+When Exile begins, anyone in the air has 20 seconds to come down. After that the wings fold and you are put on the ground. This goes for the wheel of eyes and the cherub.
 
 Two reach further than the table says. Under *Sweat of thy face* you cannot dash or dive either. *Toil* also raises the price of tablets, chariots and what you build on the [Behemoth's deck](behemoth-village.md).
 

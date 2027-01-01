@@ -25,7 +25,7 @@ The first storm comes after 15 minutes, the next ones 15 to 28 minutes apart. Ea
 
 You have a minute. Before each storm the wind rises and turns, the birds fall silent, and the clock counts down to it.
 
-A storm makes manna grow five times as fast and wind flowers give more, while sunflowers lose 70 % of their power.
+A storm makes manna grow five times as fast and wind flowers give more, while sunflowers lose 70% of their power.
 
 ## Rooms
 
@@ -57,20 +57,20 @@ While a raider or a surfaced serpent is within 12 m, nobody can be raised where 
 
 ## Safe ground
 
-[Serpents](serpents.md) do not surface in rock. The rock you land on reaches 135 m out, and every other field has a rock outpost about 40 m wide to each side, on the side towards your base.
+[Serpents](serpents.md) do not surface in rock. The rock you land on reaches 135 m out. Every other field has a rock outpost on the side towards your base, about 40 m wide to each side.
 
 - Stay away from the edge: a serpent that surfaces bites up to 10 m around it, for 85 health.
 - Noise on open ground draws them. Standing and broken steps make none, running makes nearly three times as much as walking, and digging machines far more. On [fertile ground](manna-and-ranks.md#fertile-ground) all of it counts for more. The arc round the compass shows how near one is to coming. Quiet lets it sink.
 - From rank 4 on, rogue serpents come every 25 to 40 minutes and do cross the rock. They go for buildings, but come no closer than 70 m to its middle.
 
-Open ground slows you by 12 %, wading by up to 42 %, and the river pushes you along. In deep water you [swim](movement.md#swimming).
+Open ground slows you by 12%, wading by up to 42%, and the river pushes you along. In deep water you [swim](movement.md#swimming).
 
 ## The world and the map
 
 The world is 2,048 m across and you land in its middle. Eight manna fields lie around you. You can walk 1,000 m out and build up to 930 m out.
 
 - The round radar shows 210 m around you: fields, ore, home, crew, harvesters, serpents and raiders.
-- The map shows the whole world, how full each field is, deep grass, buildings, crew and vehicles. It rings each field in the colour of its [house](houses-and-raids.md#what-angers-them), marks [rubble](raids.md#what-they-broke) with a red cross, shows a banner where a party is on its way, and a red ring around a harvester in chains. Lost harvesters only appear once you have been within 260 m.
+- The map shows the whole world, how full each field is, deep grass, buildings, crew and vehicles. It draws a ring round each field in the colour of its [house](houses-and-raids.md#what-angers-them), marks [rubble](raids.md#what-they-broke) with a red cross, and puts a red ring around a harvester in chains. A banner shows where a party is on its way. Lost harvesters only appear once you have been within 260 m.
 - Every kind of building has a colour of its own on the map. The [switches](#what-the-map-shows) beside it choose what you see.
 - Turn the mouse wheel for a closer look and pull the map with the left button. [Keys and buttons](controls.md#on-the-map) do the same.
 - The needle in the corner of the map points north. Press it, and the map turns with you, so that what lies ahead of you is up. Press it again for north up. The cross under it shows where you are and goes along with you until you move the map.

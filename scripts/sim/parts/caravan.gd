@@ -51,7 +51,7 @@ func _good(q: Vector2) -> bool:
 	if not s.terrain.is_rock(q.x, q.y) or maxf(absf(q.x), absf(q.y)) > Data.WORLD * 0.5 - 60.0 or _from.is_finite() and q.distance_to(_from) < C.apart or s.fac.kept(q) or s.parts.strongholds.near(q, Data.HELD.merchants): return false
 	var lo := INF; var hi := -INF
 	for i in 9:
-		var o := q + (Vector2.from_angle(i * TAU / 8.0) * 5.0 if i else Vector2.ZERO); var y := s.terrain.height(o.x, o.y); lo = minf(lo, y); hi = maxf(hi, y)
+		var o := q + (Vector2.from_angle(i * TAU / 8.0) * 5.0 if i else Vector2.ZERO); var y := s.terrain.bed_height(o.x, o.y); lo = minf(lo, y); hi = maxf(hi, y)
 		if hi - lo > C.flat or not s.terrain.is_rock(o.x, o.y) or s.terrain.wet(o.x, o.y): return false
 	return s.parts.fruit._free(q)   # nothing built, parked, broken or to be dug there
 

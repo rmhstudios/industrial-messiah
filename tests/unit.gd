@@ -184,6 +184,8 @@ func test_fish() -> void:
 	ok(p.pack.fish == had and part.lines.is_empty(), "nonsense catches nothing"); p.pack = {fish = s.pack_max(p) - 1}; s.request(1, "fish", [c, 3, at, false]); ok(p.load() == s.pack_max(p), "no more than one can carry"); p.pack = {}
 	s.request(1, "angle", [c, at]); ok(part.state().lines == {1: [c, at]}, "others see the line"); p.pos = s.terrain.at(at + Vector2(200, 0)); s.request(1, "fish", [c, 3, at, false]); part.second(); ok(p.pack.is_empty() and part.state().is_empty(), "not from afar, and the line is in")
 	p.pos = s.terrain.at(at); s.parts.plagues.now = {kind = "blood", on = true}; s.request(1, "fish", [c, 3, at, false]); ok(p.pack.is_empty(), "nor out of blood"); s.parts.plagues.now = {}; s.techs.erase("fishing"); s.request(1, "fish", [c, 3, at, false]); ok(p.pack.is_empty(), "nor before one has learnt it")
+	s.techs.fishing = true; var pond: int = range(nat.len()).filter(func(i): return s.terrain.still(nat.at(i)) and part.many(nat.cell(i)) > 0)[0]; at = nat.at(pond); c = nat.cell(pond); p.pos = s.terrain.at(at + Vector2(3, 0))
+	s.terrain.freeze(true); s.request(1, "fish", [c, 1, at, false]); var none := p.pack.is_empty(); s.terrain.freeze(false); s.request(1, "fish", [c, 1, at, false]); ok(none and p.pack == {fish = 1}, "nor through ice")
 func test_farm_reckoned() -> void:
 	var p := Reckon.plan("bread", 12.0, 2.0); var q := Reckon.plan("bread", 12.0); var field := func(r): return r.made.filter(func(m): return m[1] == "field")[0][2]
 	ok(field.call(p) == field.call(q) and field.call(q) > 0.0, "crops do not hurry with the machines: %s %s" % [field.call(p), field.call(q)])
@@ -8588,6 +8590,40 @@ func test_contract_meant() -> void:
 	s.contracts = [c.call("plate", 5, true), c.call("gear", 7, true)]; for p in [1, 2]: s.request(p, "deliver", [0, "plate", 0])
 	ok(s.contracts.size() == 1 and s.contracts[0].item == "gear" and s.storage.gear == 1000 and s.storage.plate == 995, "both pressed it, and only that one is filled: %s" % [s.contracts])
 	s.contracts = [c.call("gear", 7, false)]; s.request(1, "accept", [0, "plate", 0]); ok(not s.contracts[0].on, "nor is another accepted"); s.request(1, "accept", [1, "gear", 0]); ok(s.contracts[0].on, "it moved up: still the one"); s.request(1, "deliver", [0]); ok(s.contracts.is_empty(), "without a name, as older games ask")
+
+## Which water freezes comes from the seed alone, about half of it, and never half a lake.
+func test_ice_still() -> void:
+	for seed_ in [1, 7, 42]:
+		var a := Terrain.new(seed_); var b := Terrain.new(seed_); var y := a.level; var wet := 0; var still := 0; var same := true; var half := 0
+		for j in range(-460, 460): for i in range(-460, 460):
+			var p := Vector2(i, j) * 2.0; var s := a.still(p); same = same and s == b.still(p)
+			if a.bed_height(p.x, p.y) >= y: continue
+			wet += 1; still += int(s); for d in [Vector2(2, 0), Vector2(0, 2), Vector2(2, 2), Vector2(2, -2)]: var q: Vector2 = p + d; if a.bed_height(q.x, q.y) < y and a.still(q) != s: half += 1
+		ok(same, "the same on two machines, seed %d" % seed_); ok(wet > 1000 and still > wet * 0.3 and still < wet * 0.7, "%d: %.0f%% of the water freezes" % [seed_, 100.0 * still / wet]); ok(half == 0, "%d: %d edges in the middle of the water" % [seed_, half])
+## The nearest still spot with water over it, and nothing but still water for `room` metres round it.
+func still_spot(t: Terrain, deep := 1.0, room := 6.0) -> Vector2:
+	for i in 60000: var q := Vector2.from_angle(i * 2.4) * (60.0 + sqrt(i) * 3.0); if t.still(q) and t.level - t.bed_height(q.x, q.y) > deep and range(16).all(func(k): var o: Vector2 = q + Vector2.from_angle(k * TAU / 8.0) * (room if k < 8 else room * 0.5); return t.still(o) and o.length() < 900.0): return q
+	return Vector2.INF
+func test_ice_ground() -> void:
+	var t := Terrain.new(5); var p := still_spot(t); ok(p != Vector2.INF, "a pond"); var bed := t.height(p.x, p.y); var was := t.nat.heights_bytes(); var looks := func() -> Array: return [t.height(p.x, p.y), t.normal(p.x, p.y), t.nat.face(p.x, p.y), t.nat.raycast(Vector3(p.x, 50, p.y), Vector3.DOWN, 200.0).y]
+	var summer: Array = looks.call(); ok(not t.frozen(p) and t.wet(p.x, p.y) and t.open(p.x, p.y), "open water")
+	t.freeze(true); t.freeze(true); ok(t.frozen(p) and t.height(p.x, p.y) == t.level and t.normal(p.x, p.y) == Vector3.UP and t.nat.face(p.x, p.y) == Vector4(0, 1, 0, t.level), "ice is ground: %.2f" % t.height(p.x, p.y))
+	ok(absf(t.nat.raycast(Vector3(p.x, 50, p.y), Vector3.DOWN, 200.0).y - t.level) < 0.01, "and stops what is aimed at it"); ok(t.bed_height(p.x, p.y) == bed and t.nat.heights_bytes() == was and t.wet(p.x, p.y) and not t.open(p.x, p.y), "the land under it is as it was")
+	var low := 0; var dry := 0; for i in 40000: var q := Vector2.from_angle(i * 2.4) * sqrt(i) * 4.0; var h := t.bed_height(q.x, q.y); if t.height(q.x, q.y) != h: low += 1; dry += int(h >= t.level or t.height(q.x, q.y) != t.level or not t.still(q))
+	ok(low > 100 and dry == 0, "max of land and level, on still water only: %d wrong of %d" % [dry, low])
+	t.freeze(false); ok(looks.call() == summer and not t.frozen(p), "thawed, everything as before")
+	Terrain._cache.erase(5); Terrain.of(5).freeze(true); ok(not Terrain.clean(5).frozen(still_spot(Terrain.of(5))) and Terrain.of(5).height(p.x, p.y) == bed, "a new world begins thawed")
+func test_ice_build() -> void:
+	var s := sim(); var t := s.terrain; var at := Vector2i.MAX; var shallow := 0.0
+	for i in 200000:
+		var q := Vector2i((Vector2.from_angle(i * 2.4) * (30.0 + sqrt(i) * 1.5)).floor()); var c := (Vector2(q) + Vector2(0.5, 0.5)) * Data.TILE; if not t.still(c) or range(4).any(func(k): return t.level - t.bed_height((q.x + k % 2) * 2.0, (q.y + k / 2) * 2.0) < 0.2): continue
+		if s.fac.can_place("crate", q) == "": at = q; break
+	ok(at != Vector2i.MAX, "a crate may stand in shallow still water"); if at == Vector2i.MAX: return
+	s.fac.add("crate", at, 0); var y := s.fac.base_y("crate", at); var next := at + Vector2i(int(Data.BUILDINGS.crate.size), 0); var was := s.fac.can_place("crate", next)
+	t.freeze(true); ok(s.fac.base_y("crate", at) == y and y < t.level, "what stands in the water keeps its height: %.2f under %.2f" % [y, t.level]); var u := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); u.terrain.freeze(true); ok(u.fac.base_y("crate", at) == y, "loaded in winter too")
+	var c2 := (Vector2(next) + Vector2(0.5, 0.5)) * Data.TILE; if t.frozen(c2): ok(s.fac.can_place("crate", next) == "Not on ice", "nothing is built on ice: %s" % s.fac.can_place("crate", next))
+	var p := still_spot(t); ok(s.fac.can_place("crate", Vector2i((p / Data.TILE).floor())) == "Not on ice", "nor out on the pond: %s" % s.fac.can_place("crate", Vector2i((p / Data.TILE).floor())))
+	t.freeze(false); ok(s.fac.can_place("crate", next) == was, "and in summer as before: %s" % s.fac.can_place("crate", next)); s.forget(); u.forget()
 
 ## Every page of the wiki is read into blocks without markdown left over, and all its links and pictures lead somewhere.
 func test_wiki_pages() -> void:

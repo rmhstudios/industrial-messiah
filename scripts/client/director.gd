@@ -11,7 +11,7 @@ const DESERT := [["feet", 0.36, "deep", 1.7, 0.0, 200.0, -0.62, 60, 0.0], ["mid"
 const CAB := [["day", 0.36, "W", 3.0, 0.0, -0.13, 32.0], ["turn", 0.34, "WA", 1.6, 24.0, -0.12, 32.0], ["left", 0.36, "", 0.8, 68.0, -0.22, 32.0], ["right", 0.36, "", 0.8, -62.0, -0.30, 32.0], ["down", 0.40, "", 0.8, 0.0, -0.95, 32.0], ["back", 0.40, "", 0.8, 170.0, -0.15, 32.0], ["night", 0.93, "W", 2.0, 0.0, -0.18, 32.0], ["dig", 0.70, "!", 2.5, 0.0, -0.20, 32.0], ["dock", 0.40, "", 1.0, 0.0, -1.10, 28.5]]
 var w: World; var a := {}; var t := 0.0; var frames := 0; var cam: Camera3D
 const SHOTS := {
-	follow = [0.36, Vector3.ZERO, Vector3.ZERO, 55], follow_far = [0.36, Vector3.ZERO, Vector3.ZERO, 55], vesper = [0.77, Vector3.ZERO, Vector3.ZERO, 55], baskets = [0.40, Vector3.ZERO, Vector3.ZERO, 55], wave = [0.36, Vector3.ZERO, Vector3.ZERO, 55], idle = [0.36, Vector3.ZERO, Vector3.ZERO, 55],
+	ice = [0.36, Vector3.ZERO, Vector3.ZERO, 55], follow = [0.36, Vector3.ZERO, Vector3.ZERO, 55], follow_far = [0.36, Vector3.ZERO, Vector3.ZERO, 55], vesper = [0.77, Vector3.ZERO, Vector3.ZERO, 55], baskets = [0.40, Vector3.ZERO, Vector3.ZERO, 55], wave = [0.36, Vector3.ZERO, Vector3.ZERO, 55], idle = [0.36, Vector3.ZERO, Vector3.ZERO, 55],
 	frogs = [0.36, Vector3(8.8, 1.7, 42.4), Vector3(4.0, 0.3, 33.5), 55], locusts = [0.36, Vector3(-28, 2.4, 71), Vector3(-43, 3.4, 54), 60], darkness = [0.36, Vector3(-3, 1.75, 40), Vector3(-3, 1.3, 25), 65], blood = [0.36, Vector3.ZERO, Vector3.ZERO, 60], lampstand = [0.36, Vector3(-0.6, 1.5, 28.6), Vector3(-3, 1.0, 25), 45],
 	reach = [0.36, Vector3.ZERO, Vector3.ZERO, 55],
 	flows = [0.36, Vector3.ZERO, Vector3.ZERO, 55], readout = [0.36, Vector3.ZERO, Vector3.ZERO, 55], swift = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], cords = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], chariots = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], hub = [0.36, Vector3(34, 13, 40), Vector3(-6, 5, -4), 60], factory = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], dressed = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], subdued = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], tablet = [0.33, Vector3(-60, 13, 10), Vector3(-41, 1, -21), 55], sand = [0.33, Vector3(60, 0, 235), Vector3(-40, 2, 300), 55], harvester = [0.68, Vector3(16, 0, 250), Vector3(-4, 3, 232), 42], figure = [0.70, Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), 40],
@@ -118,6 +118,7 @@ func start() -> void:
 	if String(a.shot).begins_with("keep_"): _keep_shots(String(a.shot).trim_prefix("keep_")); return
 	if String(a.shot).begins_with("serpent"): _serpent_shot(String(a.shot).trim_prefix("serpent").trim_prefix("_")); return
 	if a.shot == "desert": _desert(); return
+	if a.shot == "ice": _ice(); return
 	if a.shot == "clear": _clear(); return
 	if a.shot in ["grove", "river"]: _grove(); return
 	if a.shot == "glide": _glide(); return
@@ -305,6 +306,36 @@ func _console() -> void:
 		if q == "read": v._roll(-1.0); v.grip._light(true); for i in 6: await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT console ", q); v.grip._light(false); Con.close(); if w.hud.win: w.hud.close()
 	get_tree().quit()
+## `--shot ice`: winter on still water, with somebody standing on it. From near, from far with running water behind, half crept in from the banks,
+## and the same place in summer. `--only near,far` takes just those, `--eye x,y,z,lx,ly,lz` another place from whoever stands there.
+func _ice() -> void:
+	done = true; cam = w.player.cam; var p := w.player; p.camera_owned = false; p.control = false; w.hud.visible = o_hud(); var t := w.terrain; var out := String(a.out).trim_suffix(".png")
+	var q := _pond(t); var at: Vector2 = q[0]; var way: Vector2 = q[1]; var side := way.orthogonal(); var own := String(a.get("eye", "")).split_floats(",")
+	p.pos = t.bed_at(at); p.pos.y = maxf(p.pos.y, t.level); p.body_yaw = atan2(way.x, way.y) + 0.5; p.yaw = p.body_yaw
+	for n: String in ["near", "far", "half", "summer"]:
+		if a.has("only") and not n in String(a.only).split(","): continue
+		t.freeze(n != "summer"); w.garden.ice(0.0 if n == "summer" else (0.45 if n == "half" else 1.0))
+		var back := 6.0 if n == "near" else 26.0; var e := Vector2(at.x, at.y) - way * back + side * back * 0.3; var eye := Vector3(e.x, maxf(t.height(e.x, e.y), t.level) + (2.6 if n == "near" else 24.0), e.y)
+		var to := Vector3(at.x, t.level + 0.8, at.y) if n == "near" else Vector3(at.x + way.x * 20.0, t.level, at.y + way.y * 20.0)
+		if own.size() == 6: eye = p.pos + Vector3(own[0], own[1], own[2]); to = p.pos + Vector3(own[3], own[4], own[5])
+		cam.fov = float(a.get("fov", "55")); cam.look_at_from_position(eye, to); for i in 30: await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_" + n + ".png"); print("SHOT ice ", n, " at ", at)
+	get_tree().quit()
+## A wide still pond near home with running water not far off: [the middle of it, the way to the running water].
+func _pond(t: Terrain) -> Array:
+	var best := [Vector2(0, 100), Vector2(0, 1)]; var most := -1e9
+	for i in 2500:
+		var p := Vector2.from_angle(i * 2.39996) * (60.0 + i * 0.28); if not t.still(p) or t.bed_height(p.x, p.y) > t.level - 0.6: continue
+		var v := -p.length() * 0.01; for k in 24: var o: Vector2 = p + Vector2.from_angle(k * TAU / 8.0) * (5.0 + (k / 8) * 6.0); v += float(t.still(o)) - 2.0 * float(t.is_rock(o.x, o.y))
+		var way := Vector2.ZERO; var most_run := 0
+		for k in 16:
+			var d := Vector2.from_angle(k * TAU / 16.0); var run := 0
+			for j in 8: var o: Vector2 = p + d * (16.0 + j * 4.0); run += int(t.wet(o.x, o.y) and not t.still(o)) - 4 * int(t.is_rock(o.x, o.y))
+			if run > most_run: most_run = run; way = d
+		v += most_run * 3.0
+		if v > most: most = v; best = [p, way if way != Vector2.ZERO else Vector2(0, 1)]
+	return best
+
 ## `--shot follow` and the like: the pilgrims behind somebody who kneels, from 3 m and from 60 m, at dusk round their shrines, on the way to a store, and the wave of a
 ## movement through all of them in eight moments. `follow_deck`: they wait below a giant, whoever they follow is on its deck. `follow_dark`: they stand still in the thick darkness, and that one goes on. `--act kneel|dead|float|run|sneak` another movement, `--eye x,y,z,lx,ly,lz` another place, from whoever they follow and as that one looks.
 const CROWD := ["follow", "follow_far", "follow_deck", "follow_dark", "vesper", "baskets", "wave", "idle"]
@@ -1790,6 +1821,7 @@ const PLAYED := [
 	"glide",
 	"grove",
 	"horns",
+	"ice",
 	"leaf",
 	"linen",
 	"naming",

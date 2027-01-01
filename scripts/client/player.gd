@@ -429,6 +429,7 @@ func _best(sneak: bool) -> float:
 	return sp
 func _physics(dt: float) -> void:
 	var wd := wish(); var sneak := held("sneak"); var s := surface(pos); var turn := angle_difference(_yaw, yaw); var whole := dt; _yaw = yaw; _heavy = heavy()
+	if on == 0 and not _over and pos.y < w.terrain.level - 0.05 and w.terrain.frozen(p2()) and not w.dry(pos): _surface_up(whole, sneak); return
 	if not _over and _swim(dt, wd, turn, s[0]): return
 	if _over or _climbs(wd): dt -= _vault(dt); s = surface(pos)
 	elif _grips(wd): dt -= _climb(dt, wd); s = surface(pos)
@@ -438,7 +439,7 @@ func _physics(dt: float) -> void:
 	_wade = clampf(w.pool.deep(pos), 0.0, 1.4) if grounded else 0.0; if _wade > 0.0: sp *= 1.0 - 0.42 * minf(_wade, 1.0)
 	push = Vector3.ZERO
 	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0 * (1.0 if w.pool.nat.deep(pos).x > 0.0 else 0.0) * (Data.GAIT.brace if slow else 1.0)   # crouched one holds against it, in a slide the feet hold nothing
-	elif _wade > 0.25: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * minf(_wade, 1.0) * 0.6   # a river takes you along
+	elif _wade > 0.25: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * minf(_wade, 1.0) * 0.6 * w.garden.rush   # a river takes you along
 	var n := maxi(ceili(dt * 120.0 - 0.01), ceili((vel + push).length() * dt / PIECE)); var up: float = w.terrain.height(pos.x + wd.x, pos.z + wd.z) - pos.y
 	var sea := water()
 	for i in n:
@@ -446,6 +447,12 @@ func _physics(dt: float) -> void:
 		if not grounded and pos.y < sea - Data.FLOOD.stand and i < n - 1 and _swim(dt * (n - 1 - i) / n, wd, turn * (n - 1 - i) / n, surface(pos)[0]): return   # in the middle of a picture, so a fall goes as deep at every rate
 	_face(whole, wd); _pose(whole, sneak, wd.length() > 0.1, sand, pos.y - _low_)
 	if gait.mode() in [NativeGait.SLIDE, NativeGait.SURF]: _scrape(dt, sand)
+
+## Under the ice, which only happens to whoever was in the water as it formed, or came into a corner of it: up onto it, gently.
+func _surface_up(dt: float, sneak: bool) -> void:
+	swims = false; gait.let_go(); vel = Vector3.ZERO; push = Vector3.ZERO; _wade = 0.0; var top: float = w.terrain.level
+	pos.y = move_toward(pos.y, top, maxf(1.5, (top - pos.y) * 3.0) * dt); grounded = pos.y >= top - 0.05; _low_ = pos.y; ground_speed = 0.0
+	_face(dt, Vector3.ZERO); _pose(dt, sneak, false, false, 0.0)
 
 # ---------------------------------------------------------------- momentum
 ## The velocity is made by NativeGait, which knows no world. Here is what the body touches and where it may go: in pieces of 0.3 m at most, so
@@ -654,7 +661,7 @@ func _swim(dt: float, wd: Vector3, turn: float, low: float) -> bool:
 		_over = []; set_build(""); drop_work(); drop_deeds()
 		if launched: _ended(pos)
 	_foots = false; var S := Data.SWIM; var free := _loose(); var runs := held("run") and not _heavy; var top: float = (S.run if runs else S.pace) * float(pace > 0.0) * w.mod("pace"); var to := _strokes_to(wd); push = Vector3.ZERO; _wade = 0.0
-	if w.fac.water == -INF: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * 0.6   # a river takes you along
+	if w.fac.water == -INF: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * 0.6 * w.garden.rush   # a river takes you along
 	var n := maxi(ceili(dt * 120.0 - 0.01), ceili((vel + push).length() * dt / PIECE)); var h := dt / n
 	for i in n:
 		var back := -turn * (n - 1 - i) / n; if not swims: _piece(h, wd.rotated(Vector3.UP, back), turn / n, _best(false), 0.0); continue   # out of the water by now

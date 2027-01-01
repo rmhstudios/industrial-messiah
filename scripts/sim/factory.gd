@@ -535,7 +535,8 @@ func _enter(b: B) -> void:
 		nat.piece(pos.x, pos.y, k.z, b.type == "door", true); return
 	var product := 0
 	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water", "pot": "raw_spice"}[b.type]]; b.data.item = Data.KEYS[product]
-	nat.add(id, b.kind, pos.x, pos.y, b.rot, _nums(b, product))
+	var nums := _nums(b, product); if b.kind == "tent": nums[8] = 0.0   # no serpent is drawn to it
+	nat.add(id, b.kind, pos.x, pos.y, b.rot, nums)
 	if b.kind == "hoist" and Data.below(pos.x * Data.TILE): vents[id] = b
 	if beltlike(b): belts += 1
 	elif b.kind in RAILS: rails.lay(pos.x, pos.y, b.type == "beacon")

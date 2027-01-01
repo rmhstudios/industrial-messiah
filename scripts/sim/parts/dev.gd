@@ -487,7 +487,7 @@ func _do_build(q: Ask) -> void:
 	_did(q, of[k].name)
 func _put(q: Ask, type: String, pos: Vector2i, rot: int) -> void:
 	var b := s.fac.add(type, pos, rot); s.emit.call("badd", [b.id, type, pos, b.rot, b.hp, b.recipe, b.filter], 0); s._clear_ruin(type, pos, b.rot); s._built(b)
-	if b.kind == "bed" and q.p: s.beds[q.p.name] = b.id
+	if b.kind == "bed" and q.p: s.sleeps(q.p.name, b.id)
 func _do_build_remove(q: Ask) -> void:
 	var b := _b(q); if b == null: return
 	var why := "The %s stays" % b.def.name.to_lower() if b.type in ["hub", "hatch"] else s.take_down(b); if why != "": _no(q, why); return

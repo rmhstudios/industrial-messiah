@@ -42,6 +42,7 @@ static func _crane(s: Sim, n: String, big := "leviathan") -> void:
 static func prepare(o: Dictionary) -> void:
 	var s := Net.sim; var n: String = o.shot; Stage.rich(s, 9, not n in ["shack", "home", "inside"] + STATION.keys() + FRUIT.keys())
 	if n == "tiers": tiered = Stage.tiers(s)
+	if n == "tent": s.fac.add("tent", _tent_spot(s), 1)
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
@@ -191,6 +192,7 @@ func start() -> void:
 	cam = w.player.cam; w.player.camera_owned = false; w.player.control = false; w.hud.visible = o_hud(); var p := w.player
 	match a.shot:
 		"shack": p.pos = w.terrain.at(Vector2(1.5, 7.5)); p.body_yaw = 0.3
+		"tent": var at: Vector2 = w.fac.of("tent")[0].center(); p.pos = w.terrain.at(at + Vector2(-2.6, 2.4)); p.body_yaw = -2.4
 		"home": p.pos = w.terrain.at(Vector2(3, 15)); p.body_yaw = -0.5
 		"inside": p.pos = w.terrain.at(Vector2(9, 5)); p.pos.y = w.fac.deck(Vector3(9, p.pos.y + 1.0, 5)); p.body_yaw = 2.2
 		"callings": p.pos = w.terrain.at(Vector2(3, 15)); p.body_yaw = -0.5; w.hud.visible = true; w.hud.open("callings")
@@ -207,6 +209,12 @@ func start() -> void:
 	if a.has("open"): w.hud.cat = int(a.get("tab", "0")); w.hud.market_tab = w.hud.cat; w.hud.set_tab = w.hud.cat; w.hud.open(a.open)
 	if a.shot.begins_with("worm"): w._fx("emerge", w.terrain.at(Data.erg_center(0)), 0)
 	place()
+## `--shot tent`: where the tent in the field stands, on the rock of the first outpost towards its rim.
+static func _tent_spot(s: Sim) -> Vector2i:
+	var c := s.terrain.outposts[1]
+	for i in 900:
+		var t := Factory.tile(s.terrain.at(c + Vector2.from_angle(i * 2.4) * (26.0 - i * 0.03))); if s.fac.can_place("tent", t) == "": return t
+	return Factory.tile(s.terrain.at(c))
 func _plans() -> void:
 	var part = Net.sim.parts.plans; if part.list: return
 	for name_ in ["W".repeat(Data.TABLET.letters), "Forge"]:
@@ -510,6 +518,7 @@ func place() -> void:
 		"fight": var p := w.player.pos; e = p + Vector3(-3.2, 2.1, 4.4); l = p + Vector3(3.5, 1.0, -3.5)
 		"leviathan", "leviathan_side", "leviathan_night", "leviathan_up", "leviathan_worm", "behemoth", "behemoth_side", "behemoth_back", "behemoth_up": for x in w.ents.view.values(): if Data.GIANTS.has(x.sub): var o: Transform3D = Transform3D(Basis(Vector3.UP, x.yaw), x.node.position); var q: Array = {leviathan = [Vector3(27, 3, -42), Vector3(1, 7, -6)], leviathan_side = [Vector3(38, 2.2, 14), Vector3(0, 8, 1)], leviathan_night = [Vector3(-30, 3, -40), Vector3(0, 7, -4)], leviathan_up = [Vector3(-74, 8, -62), Vector3(0, 12, 0)], leviathan_worm = [Vector3(-52, 4, -44), Vector3(8, 14, 0)], behemoth = [Vector3(31, 4, -46), Vector3(1, 5, -7)], behemoth_side = [Vector3(46, 9, -4), Vector3(0, 5, 0)], behemoth_back = [Vector3(-40, 13, 44), Vector3(0, 5, 0)], behemoth_up = [Vector3(-74, 8, -62), Vector3(0, 12, 0)]}[a.shot]; e = o * q[0]; l = o * q[1]; e.y = w.terrain.height(e.x, e.z) + maxf(q[0].y, 2.0); var m: Vector3 = o * (Vector3(15, 0, -27) if not a.shot.ends_with("_side") else Vector3(18, 0, -3)); if a.shot.begins_with("behemoth"): m = o * (Vector3(21, 0, -26) if a.shot == "behemoth" else Vector3(-20, 0, 14) if a.shot == "behemoth_back" else Vector3(20, 0, -4)); w.player.pos = w.terrain.at(Vector2(m.x, m.z)); w.player.body_yaw = x.yaw + 1.2
 		"shack": e = g.call(Vector3(-8.0, 1.7, 13.0)); l = g.call(Vector3(0, 1.6, 0))
+		"tent": var at: Vector2 = w.fac.of("tent")[0].center(); var u := String(a.get("eye", "4.2,2.3,7.4")).split_floats(","); e = g.call(Vector3(at.x + u[0], u[1], at.y + u[2])); l = g.call(Vector3(at.x, 0.9, at.y))
 		"home": e = g.call(Vector3(-5.0, 3.6, 25.0)); l = g.call(Vector3(6, 2.2, 2))
 		"inside": var p := w.player.pos; e = p + Vector3(2.2, 1.7, 0.2); l = p + Vector3(-2.2, 1.2, -4.5)
 		"thopter": for x in w.ents.view.values(): if x.kind == "thopter": l = x.node.position; var q := String(a.get("eye", "-9,2.2,-11")).split_floats(","); e = l + Vector3(q[0], q[1], q[2]); e.y = maxf(e.y, w.terrain.height(e.x, e.z) + 0.6)

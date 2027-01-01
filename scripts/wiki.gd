@@ -71,6 +71,7 @@ const BUILDINGS := {
 	study = "research#how-to-learn",
 	table = "farming#a-feast",
 	temple = "temple#the-site",
+	tent = "tent",
 	thumper = "serpents#deep-grass-and-the-rams-horn",
 	track = "chariots#tracks",
 	trophy_antlers = "trophies",

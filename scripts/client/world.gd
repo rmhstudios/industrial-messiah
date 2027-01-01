@@ -79,6 +79,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	recall = "res://scripts/client/features/recall.gd",
 	away = "res://scripts/client/features/away.gd",
 	temple = "res://scripts/client/features/temple.gd",
+	tent = "res://scripts/client/features/tent.gd",
 	farm = "res://scripts/client/features/farm.gd",
 	years = "res://scripts/client/features/years.gd",
 	flow = "res://scripts/client/features/flow.gd",
@@ -337,6 +338,11 @@ func stock() -> Dictionary:
 	var d: Dictionary = st.storage.duplicate(); for k in _yard(): d[k] = have(k)
 	return d
 func _yard() -> Dictionary: return features.harbour.yard if features.has("harbour") else {}
+## What building one costs you: of what the crew has one of, the one that stands gives its price back, as `Sim.outlay` on the host.
+func outlay(type: String, cost: Dictionary) -> Dictionary:
+	if not Data.BUILDINGS[type].get("one", false): return cost
+	var r := cost.duplicate(); for o: Factory.B in fac.of(Data.BUILDINGS[type].kind): var had: Dictionary = back(Factory.worth(o, covenant)); for k in had: r[k] = r.get(k, 0) - had[k]
+	return r
 func cant_afford(cost: Dictionary, n := 1) -> String:
 	if gratis: return ""
 	for k in cost: if have(k) < cost[k] * n: return "Needs %d %s" % [cost[k] * n, Data.ITEMS[k].name.to_lower()]

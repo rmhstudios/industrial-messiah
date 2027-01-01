@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/keep.gd scripts/sim/parts/captains.gd scripts/sim/keeps.gd scripts/client/scene.gd scripts/client/scenes/og.gd scripts/sim/parts/captains/tubal.gd scripts/client/scenes/tubal.gd scripts/sim/parts/captains/nimrod.gd scripts/client/scenes/nimrod.gd scripts/sim/parts/captains/agag.gd scripts/client/scenes/agag.gd Data.KEEPS Data.CAPTAINS -->
+<!-- from: scripts/sim/parts/keep.gd scripts/sim/parts/captains.gd scripts/sim/keeps.gd scripts/client/scene.gd scripts/client/scenes/og.gd scripts/sim/parts/captains/tubal.gd scripts/client/scenes/tubal.gd scripts/sim/parts/captains/nimrod.gd scripts/client/scenes/nimrod.gd scripts/sim/parts/captains/agag.gd scripts/client/scenes/agag.gd scripts/sim/parts/boons.gd scripts/client/features/boons.gd Data.KEEPS Data.CAPTAINS Data.BOONS -->
 # Keeps
 
 On each of the four farthest rocks stands a walled keep, full of enemies. No friend of yours may build within it while it stands.
@@ -118,9 +118,30 @@ The altar in the court asks whether the keep shall fall or stand. Everybody has 
 | The walls fall down flat. The ground and its ore are free to build on, the court and the altar stay | It is yours. No enemy is in it. Build on its floors and in its court, not on its walls or on its ore. It can still be made to fall at the altar, once nothing of yours is built there |
 | With nothing built there for 20 minutes of play, it rises again, whole | With no bed and no machine in it for 20 minutes of play, it rises again, whole |
 
-At the altar, 5 seals of wrath call the captain back, alone. Nothing else changes when he falls again.
+At the altar, seals of wrath call the captain back, alone. The keep stays as it is when he falls again.
+
+- The price is 5 seals for each time you have beaten him: 5, then 10, then 15.
+- A captain who is called back has 25% more health for each time you have beaten him.
 
 The first time, each captain leaves something for your home, see [Trophies](trophies.md), and one or two second recipes, see [Writings](writings.md).
+
+## What beating them gives for good
+
+Every victory over a captain strengthens the whole crew's works, and so does [taming the crooked serpent](crooked-serpent.md#when-it-bows). The first victory gives all of it, each further one a quarter of it on top. Captains called back and those of a keep that rose again count too, also a friend's or an ally's.
+
+<!-- data:boons -->
+
+| Beaten | Once | Twice | Three times |
+|---|---|---|---|
+| **Og of Bashan** | Stores hold 20% more | Stores hold 25% more | Stores hold 30% more |
+| **Agag** | Everything needs 15% less power | Everything needs 18% less power | Everything needs 22% less power |
+| **Nimrod** | Harvesters and spires dig 10% faster | Harvesters and spires dig 13% faster | Harvesters and spires dig 15% faster |
+| **Tubal-cain** | Machines work 10% faster | Machines work 13% faster | Machines work 15% faster |
+| **The crooked serpent** | Fields grow back 25% faster | Fields grow back 31% faster | Fields grow back 38% faster |
+
+<!-- /data -->
+
+The large map shows what the next victory would give, beside every keep that stands and is not yours, and so does the altar. What you have won goes along into the [next garden](flood.md#the-next-garden), where each victory adds to it.
 
 ## Where there are none
 

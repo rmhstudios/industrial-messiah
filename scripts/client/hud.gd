@@ -227,6 +227,7 @@ func _where(m: String) -> Array:
 			for e in w.ents.view.values(): if e.kind == "wreck" and e.pos.distance_to(p) < at.distance_to(p): at = e.pos; n = "Lost harvester"
 			if w.ents.view.values().any(func(e): return e.kind == "wreck" and e.hopper) and w.fac.home(): return _where("hub")
 		"squat", "hold": return w.feature("strongholds").nearest(Strongholds.SQUATTERS if m == "squat" else Strongholds.HOLD)
+		"keep": return w.feature("keep").nearest()
 		"deep": for i in w.terrain.deeps.size(): if w.terrain.deeps[i].distance_to(p) < at.distance_to(p): at = w.terrain.deeps[i]; n = Data.DEEPS[i]
 	return [at, n] if at.is_finite() else []
 func pick() -> String: var o: int = w.obj[0]; return Data.OBJECTIVES[o].get("pick", "") if Settings.v.guide and o < Data.OBJECTIVES.size() else ""

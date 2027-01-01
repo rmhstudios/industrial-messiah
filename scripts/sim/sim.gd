@@ -104,6 +104,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	keep = "res://scripts/sim/parts/keep.gd",
 	serpent = "res://scripts/sim/parts/serpent.gd",
 	brood = "res://scripts/sim/parts/brood.gd",
+	boons = "res://scripts/sim/parts/boons.gd",
 	trophies = "res://scripts/sim/parts/trophies.gd",
 	scrolls = "res://scripts/sim/parts/scrolls.gd",
 	captains = "res://scripts/sim/parts/captains.gd",
@@ -396,6 +397,7 @@ func _done(id: String) -> float:
 		"auto": return float(stats.get("autos", 0))
 		"charter": return float(claims.count(true) > 1)
 		"serpent": return float(parts.serpent.tamed)
+		"captain": return float(parts.keep.list.any(func(k): return k.given) or promise().get("mods", {}).get("raids", 1.0) <= 0.0)
 		"squat", "house": return float(parts.strongholds.list.any(func(h): return (h.q.kind == Strongholds.SQUATTERS) == (id == "squat") and h.broken) or promise().get("mods", {}).get("raids", 1.0) <= 0.0)
 	return 0.0
 
@@ -1958,6 +1960,7 @@ static func from_save(d: Dictionary) -> Sim:
 	for who in s.gear: s.gear[who] = s.gear[who].filter(func(k): return Data.GEAR.has(k) or k in ["blade2", "blade3"])   # what is made no more is taken off
 	s._count_buildings(false)   # how many pilgrims there really are says the part `land`, once it knows its land
 	if d.get("parts") is Dictionary: s._kept = d.parts.duplicate(); for k in s.parts: s.add_part(k, s.parts[k])   # last, so that a part finds the whole world
+	if not (d.get("parts") is Dictionary and d.parts.get("boons") is Dictionary): s.parts.boons.recall()   # captains and the serpent gave nothing for good then
 	if s.stats.get("rides", 0) > 0 and not s._kept.has("brood"): s.parts.brood.open = true   # somebody has ridden here before serpents had to be tamed
 	if s.techs.has("hooks"):   # the crook was researched once: whoever knew it keeps it
 		s.techs.erase("hooks"); if not "hooks" in s.gear.get("*", []): s.gear["*"] = s.gear.get("*", []) + ["hooks"]

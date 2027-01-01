@@ -5,7 +5,7 @@ extends SceneTree
 const DIR := "res://docs/wiki/"
 const PLAYED := [0, 1]   ## rows of Data.CREWS there are, see `Sim.grow`. The others are only in old saves
 var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, offering = _offering, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
-	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, gifts = _gifts, curses = _curses, covenants = _covenants, seasons = _seasons, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, temple = _temple, blessings = _blessings, ashore = _ashore, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works, wonders = _wonders, callings = _callings}
+	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, gifts = _gifts, curses = _curses, covenants = _covenants, seasons = _seasons, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, temple = _temple, blessings = _blessings, ashore = _ashore, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works, boons = _boons, wonders = _wonders, callings = _callings}
 
 func _init() -> void: call_deferred("go")
 func go() -> void:
@@ -156,6 +156,9 @@ func _crews() -> Array:
 func _guide() -> Array:
 	var keys := {build = "B", hit = "left mouse", use = "E", market = "P", swap = "1", plant = "H", auto = "F"}
 	return _table([">Step", "Do", "Why"], range(Data.OBJECTIVES.size()).map(func(i): var d: Dictionary = Data.OBJECTIVES[i]; return [i + 1, d.text.format(keys), d.why.format(keys)]))
+func _boons() -> Array:
+	var names := {crooked = "The crooked serpent"}; for i in Keeps.IDS.size(): names[Keeps.IDS[i]] = Data.KEEPS.captains[i]
+	return _table(["Beaten", "Once", "Twice", "Three times"], Data.BOONS.of.keys().map(func(k): return ["**%s**" % names[k]] + range(1, 4).map(func(n): return Boons.says(k, n))))
 func _temple() -> Array:
 	return _table([">", "Stage"] + PLAYED.map(func(c): return Data.CREWS[c].name), range(Data.TEMPLE.stages.size()).map(func(i): return [i + 1, "**%s**" % Data.TEMPLE.stages[i].name] + PLAYED.map(func(c): return _goods(Data.temple_cost(i, c)))))
 func _blessings() -> Array: return _table(["Gift", "For good"], Data.TEMPLE.gifts.keys().map(func(k): return ["**%s**" % Data.TEMPLE.gifts[k].name, Data.temple_says(k)]))

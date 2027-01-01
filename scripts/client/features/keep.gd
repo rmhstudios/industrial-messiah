@@ -35,6 +35,15 @@ func warm(stand: Node3D) -> void:
 func props(k: String) -> KeepView: return keeps.get(k)
 func flags(k: String) -> int: return rows[k][1] if rows.has(k) else 0
 func stands(k: String) -> bool: return flags(k) & 1 != 0
+func own(k: String) -> bool: return flags(k) & 64 != 0
+## [place, a word] of the nearest keep that stands and is not the crew's, for the guide. []: none, or you are in it.
+func nearest() -> Array:
+	var best := []; var far := INF; var p := w.player.p2()
+	for k: String in rows:
+		if not stands(k) or own(k): continue
+		var d := Keeps.middle(w.terrain, k).distance_to(p)
+		if d < far: far = d; best = [] if Keeps.here(w.terrain, p) == k else [Keeps.frame(w.terrain, k) * (Keeps.pairs(k, "G")[0][0] as Vector2), Data.KEEPS.captains[Keeps.IDS.find(k)]]
+	return best
 
 # ---------------------------------------------------------------- what the host says
 ## With the world, behind the loading cover: levelling the ground under a keep takes too long for a moment of play.
@@ -98,12 +107,13 @@ func page_size() -> Vector2: return Vector2(520, 200)
 ## What the altar offers: the captain again for seals, and what is to become of the keep.
 func draw_page(c: Control) -> void:
 	var k := _altar; var names: Array = K.get("names", []); w.hud._head(c, names[Keeps.IDS.find(k)] if k and names else "Altar"); var h := UI.h(12); c.add_child(h); if not rows.has(k): return
-	var f := flags(k); var seals: int = K.get("seals", 5); var add := func(t: String, what: String, on: bool) -> void:
+	var f := flags(k); var boons: Feature = w.feature("boons"); var seals := Boons.price(boons.wins(k)); var add := func(t: String, what: String, on: bool) -> void:
 		var b := UI.button(t, func() -> void: Net.send("altar", [k, what]); w.hud.close()); b.disabled = not on; h.add_child(b)
 	if f & 32 and rows[k][6] == 3: add.call("Call him back · %d seals" % seals, "call", w.my_stat()[3].get("seal", 0) >= seals)
 	if f & 1:
 		if f & 32 and not f & 64: add.call("Let it stand", "stand", true); add.call("Let it fall", "fall", true)
 		elif f & 64: add.call("Let it fall", "fall", true)
+	if f & 32 and rows[k][6] == 3: c.add_child(UI.label("Beat him again: %s" % boons.next(k), 15, UI.GOOD))
 
 # ---------------------------------------------------------------- every frame
 func step(dt: float) -> void:

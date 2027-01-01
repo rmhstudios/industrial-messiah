@@ -254,4 +254,4 @@ func crowns() -> bool: return bar.visible
 ## Nobody walks through what of it lies on the ground.
 func round(p: Vector2, r: float) -> Vector2: return p if act == "" else nat.aside(p, r)
 func on_map(m: Control, to_map: Callable, _k: float) -> void:
-	w.hud._name(m, to_map.call(mid), "The crooked serpent", 13, UI.BONE)
+	w.hud._name(m, to_map.call(mid) + Vector2(0, 15), "The crooked serpent", 13, UI.BONE)   # under the name of the deep

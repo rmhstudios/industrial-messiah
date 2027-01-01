@@ -565,7 +565,7 @@ func rejoin() -> void:
 ## All of these stand somewhere else at once, `to`: [tile, turn, filter] for each. They stay who they are, with their goods, tier, settings, wear and whatever slows them. Whether there is room is asked
 ## before, see `Moving`. l: floors first, then walls, as for building.
 func move(l: Array, to: Array) -> void:
-	var had := []
+	var had := []; again += 1
 	for b: B in l: had.append([hindered.get(b.id, {})] + ([] if b.kind == "shell" or b.kind in RAILS else [nat.belt_state(b.id)] if beltlike(b) else [nat.inv(b.id), nat.out(b.id), nat.mstate(b.id)])); remove(b)
 	for i in l.size():
 		var b: B = l[i]; var h: Array = had[i]; b.pos = to[i][0]; b.rot = to[i][1]; b.data.erase("floor"); _enter(b); b.hp = b.hp
@@ -590,7 +590,7 @@ func hinder(id: int, by: String, factor: float) -> void:
 	else: hindered.erase(id)
 	nat.hinder(id, pace(id))
 func slowed(id: int, by: String) -> bool: return hindered.get(id, {}).has(by)
-## How many came back under the number they had before: taken down and undone, or raised out of their rubble. Nothing slows them any more, so whoever slows buildings looks at this, too.
+## How often something came back under the number it had before: taken down and undone, raised out of its rubble, or moved. What slowed it may be gone or not hold there, so whoever slows buildings looks at this, too.
 var again := 0
 func pace(id: int) -> float: return hindered[id].values().min() if hindered.has(id) else 1.0
 

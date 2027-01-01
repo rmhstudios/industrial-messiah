@@ -6726,6 +6726,8 @@ func test_flood_water() -> void:
 	ok(fac.can_place("crate", spot + Vector2i(3, 0)) == "The water is over it", "nobody builds there: " + fac.can_place("crate", spot + Vector2i(3, 0))); ok(not fac.hindered.has(shaft.id), "floors do not care")
 	ok(fac.water == f.level(), "the works know the level")
 	var late := fac.add("smelter", spot + Vector2i(-4, 0), 0); run(s, 1.2); ok(fac.pace(late.id) == 0.0, "nor does what came later go")
+	var high := Vector2i.MAX; for x in range(-60, 60): for y in range(-60, 60): if high == Vector2i.MAX and fac.can_place("smelter", Vector2i(x, y)) == "" and fac.base_y("smelter", Vector2i(x, y)) > f.level() + 1.0: high = Vector2i(x, y)
+	fac.move([late], [[high, 0, late.filter]]); run(s, 1.2); ok(fac.pace(late.id) == 1.0, "carried uphill it works"); fac.move([late], [[spot + Vector2i(-4, 0), 0, late.filter]]); run(s, 1.2); ok(fac.pace(late.id) == 0.0, "and back below it does not")
 
 func test_ark_ground() -> void:
 	for i in range(1, 13):

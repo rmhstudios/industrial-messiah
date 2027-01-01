@@ -25,7 +25,7 @@ var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status :
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; (multiplayer as SceneMultiplayer).server_relay = false   # nobody talks to anyone but the host
-	multiplayer.peer_disconnected.connect(_let_go); left.connect(func(id): if sim: sim.leave(id); _lose(id))
+	multiplayer.peer_disconnected.connect(_goes); left.connect(func(id): if sim: sim.leave(id); _lose(id))
 	multiplayer.peer_connected.connect(_be_patient)
 	multiplayer.connected_to_server.connect(func(): reached = GREETED; _heard = ms(); _hello.rpc_id(1, my_name, ("%s %s %s %s" % [Data.VERSION, who if who != "" else "-", build(), ticket]).strip_edges()))
 	multiplayer.connection_failed.connect(func(): _fail(NOBODY % _joined, true))
@@ -58,7 +58,7 @@ func _be_patient(id: int) -> void:
 ## `left` is for: always on the main thread, and never in the middle of the work. So is `server_disconnected`: a guest is told when their world is done.
 signal left(id: int)
 var _gone := PackedInt32Array()   ## who left meanwhile
-func _let_go(id: int) -> void:
+func _goes(id: int) -> void:
 	if OS.get_thread_caller_id() == OS.get_main_thread_id(): left.emit(id)
 	else: _gone.append(id)
 var _wire := Mutex.new()

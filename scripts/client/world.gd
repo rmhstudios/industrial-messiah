@@ -25,10 +25,12 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	lazarus = "res://scripts/client/features/lazarus.gd",
 	cords = "res://scripts/client/features/cords.gd",   # before `carry`, which would take the jump that lets go of a cord
 	carry = "res://scripts/client/features/carry.gd",
+	fish = "res://scripts/client/features/fish.gd",
 	tablets = "res://scripts/client/features/tablets.gd",
 	dye = "res://scripts/client/features/dye.gd",
 	jonah = "res://scripts/client/features/jonah.gd",
 	caverns = "res://scripts/client/features/caverns.gd",
+	clouds = "res://scripts/client/features/clouds.gd",
 	land = "res://scripts/client/features/land.gd",
 	beasts = "res://scripts/client/features/beasts.gd",
 	sabbath = "res://scripts/client/features/sabbath.gd",
@@ -76,6 +78,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	flow = "res://scripts/client/features/flow.gd",
 	plans = "res://scripts/client/features/plans.gd",
 	damage = "res://scripts/client/features/damage.gd",
+	clear = "res://scripts/client/features/clear.gd",
 	alerts = "res://scripts/client/features/alerts.gd",
 	wiki = "res://scripts/client/features/wiki.gd",
 }
@@ -335,6 +338,7 @@ const ROCKS := 80.0   ## side of a field of rocks. Small, so that few of them re
 func _scenery() -> void:
 	# ore veins, landmarks and boulders. Boulders share three MultiMeshes per region.
 	for o in terrain.ores:
+		if Data.above(o.pos.x): continue   # drifts of manna, see features/clouds.gd
 		var n := Mats.node("veins"); var c: Color = Data.ITEMS[o.item].color; for m in n.get_children(): for i in m.mesh.get_surface_count(): if m.mesh.surface_get_material(i) == Mats.slot("white"): var q: ShaderMaterial = Mats.slot("white").duplicate(); q.set_shader_parameter("tint", Color.from_hsv(c.h, minf(1.0, c.s * 1.5), maxf(c.v, 0.82))); q.set_shader_parameter("metallic", 0.1); q.set_shader_parameter("rough", 0.45); q.set_shader_parameter("dust", 0.25); m.set_surface_override_material(i, q)
 		if Data.below(o.pos.x): _bare(n, c)
 		n.position = terrain.at(o.pos); n.rotation.y = o.pos.x; add_child(n); statics.append(["veins", n.transform])
@@ -359,7 +363,7 @@ func _scenery() -> void:
 ## A few petals and points of light in the air. Few on purpose: each is a speck that blinks as it turns. After a jump they start anew, as if they had always been here.
 func _air(c: Vector3) -> void:
 	for g in drifting:
-		var to := c + Vector3.UP * (3.0 if g == drifting[0] else 0.5); var far := g.position.distance_to(to) > 25.0; g.position = to; g.emitting = not player.cab.on; g.visible = g != drifting[0] or not player.within and not Data.below(c.x) and depths.under == 0.0
+		var to := c + Vector3.UP * (3.0 if g == drifting[0] else 0.5); var far := g.position.distance_to(to) > 25.0; g.position = to; g.emitting = not player.cab.on; g.visible = g != drifting[0] or not player.within and not Data.apart(c.x) and depths.under == 0.0
 		if far and g.emitting: g.restart()
 func foot(p: Vector3, yaw: float, spd: float, soft := false) -> void:
 	steps += 1; if pool.deep(p) > 0.03 or p.y < fac.water: return   # the water itself answers, see pool.gd
@@ -536,7 +540,7 @@ func _process(dt: float) -> void:
 	slow = 1.0 if alone else k; _pm.set_shader_parameter("rush", tempo.heat()); strides = clampi(ceili(dt / Player.STEP), 1, 4) if speed > 1.0 else 1
 	sky.clock = fmod(sky.clock + Data.day_step(sky.clock, dt, mod("day")), 1.0); var target: float = st.clock; var off := angle_difference(sky.clock * TAU, target * TAU) / TAU; sky.clock = target if absf(off) > 0.02 else fposmod(sky.clock + off * (1.0 - exp(-dt * 0.6)), 1.0)
 	omen = move_toward(omen, float(st.get("omen", 0) > 0 or st.storm > 0.0), dt * 0.2); figs.turned = -2.4 * smoothstep(0.0, 1.0, omen)
-	sky.storm = lerpf(sky.storm, maxf(st.storm, HERALD * omen), dt * 0.5); sky.update(); tv.storm = sky.storm; tv.clock = sky.clock
+	sky.storm = lerpf(sky.storm, 0.0 if Data.above(cam_pos().x) else maxf(st.storm, HERALD * omen), dt * 0.5); sky.update(); tv.storm = sky.storm; tv.clock = sky.clock
 	Probe.lap("sky"); if director: director.tick(dt)
 	Probe.lap("director")
 	_land()
@@ -544,6 +548,6 @@ func _process(dt: float) -> void:
 	_stand()
 	Probe.lap("player"); var c := cam_pos(); depths.update(dt, c); Probe.lap("depths"); builds.dark = 1.0 if Data.below(c.x) else sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.close = 0.0 if title or player.inside() or player.puppet else c.distance_to(player.pos) + 1.0; figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); Probe.lap("figures"); pool.update(dt * slow, middle()); Probe.lap("water"); for f: Feature in features.values(): f.step(dt)
 	Probe.lap("features"); tv.update(c, dt); Probe.lap("terrain"); garden.update(middle(), dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
-	ambient.emitting = sky.storm > 0.02 and not player.within and not Data.below(c.x) and depths.under == 0.0; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); drift(); _lens()
+	ambient.emitting = sky.storm > 0.02 and not player.within and not Data.apart(c.x) and depths.under == 0.0; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); drift(); _lens()
 	if not title: Sfx.scene(self, dt)
 	Probe.lap("sound"); frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)

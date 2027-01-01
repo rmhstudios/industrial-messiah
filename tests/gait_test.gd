@@ -306,6 +306,13 @@ func test_gait_hands() -> void:
 	keys([KEY_A]); go(0.6); ok(p.clings() and Vector2(p.pos.x - at.x, p.pos.z - at.z).length() > 1.0 and absf(p.pos.y - at.y) < 0.3, "sideways: %s" % (p.pos - at)); p.gait.spend(-9.0); at = p.pos; keys([KEY_S]); go(0.4); ok(p.pos.y < at.y - 0.7, "down: %.2f" % (p.pos.y - at.y)); go(6.0, 60.0, func(_t): return p.grounded); ok(p.grounded and not p.clings(), "onto the ground")
 	up.call(); keys([]); p.command("jump"); ok(not p.clings() and p.vel.dot(out) > 4.0 and p.vel.y > 6.0, "a leap off it: %s" % p.vel); up.call(); keys([KEY_C]); go(0.1); ok(not p.clings(), "let go")
 	up.call(); p.act = 0; p.pace = 0.5; go(0.1); ok(not p.clings(), "nobody climbs who is heavy"); close()
+## Where a cliff ends in a steep foot the feet take over on the way down. The hands held the last of the wall for good there, with the ground right under the feet.
+func test_gait_foot() -> void:
+	open(); var bad := []
+	for q: Array in [[453.38, 416.71, 1.679], [397.81, -96.28, -2.714], [408.66, -496.94, -0.606], [303.67, 85.46, 1.163], [-387.26, 121.42, 0.762], [-114.92, -382.86, -1.443]]:
+		put(w.terrain.at(Vector2(q[0], q[1])) + Vector3.UP * 2.5, q[2], Vector3.ZERO, false); p.gait.grab(true); keys([KEY_W]); go(0.1); ok(p.clings(), "on the wall at %s" % p.pos)
+		go(8.0, 60.0, func(_t): return p.hands() and p.grounded); if not p.hands() or not p.grounded: bad.append(p.pos)
+	ok(bad.is_empty(), "down every cliff onto one's feet, but not at %s" % [bad]); close()
 ## The walls of the caverns are there to be dug: the hands take no hold of them, neither walking into them nor at a leap.
 func test_gait_below() -> void:
 	open(); var halls: Array = Array(w.terrain.nat.halls()).slice(0, 3); var walls := 0; var held_ := 0; var rose := 0.0

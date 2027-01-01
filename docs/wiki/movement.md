@@ -71,7 +71,7 @@ What is higher than that you climb hand over hand.
 
 | Key | On the wall |
 |---|---|
-| W, S | up, down. At the top you climb over the edge |
+| W, S | up, down. At the top you climb over the edge, at the foot your feet take over, and where that is steep you slide |
 | A, D | along it, to where it ends |
 | Shift | faster |
 | Space | leap off, outwards and up |

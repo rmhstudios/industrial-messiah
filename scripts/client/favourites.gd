@@ -37,7 +37,7 @@ static func digit(e: InputEvent) -> int:
 static func matches(type: String, text: String) -> int:
 	var t := text.strip_edges().to_lower(); if t == "": return -1
 	var rank := Search.fits(Data.BUILDINGS[type].name, t); if rank >= 0: return rank
-	var makes: Array = GIVES.get(type, []).duplicate(); for k in Data.recipes_for(type): makes.append_array(Data.RECIPES[k].output.keys())
+	var makes: Array = GIVES.get(type, []).duplicate(); for k in Data.recipes_for(type): if not Data.RECIPES[k].has("lost"): makes.append_array(Data.RECIPES[k].output.keys())
 	return 3 if makes.any(func(i): return String(Data.ITEMS[i].name).to_lower().contains(t)) else -1
 ## All that fit among these, the best first, and what cannot be built yet after its equals.
 static func search(among: Array, text: String, may: Callable) -> Array:

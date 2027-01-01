@@ -178,6 +178,28 @@ const LAND := {alive = 0.65, neither = 0.45, dry = 0.25, more = 0.06, fast = 0.1
 ## the host believes it. bees: metres from hive to blossom, full: how many blossoms a hive needs to work its fastest, alone: how fast a field or a vineyard grows without a hive, flowers: what blossoms.
 ## near: metres within which players are told what is ripe, every: ticks between two such words.
 const FARM := {tend = 16, reach = 4.0, slack = 12.0, bees = 20.0, full = 4, alone = 0.75, flowers = ["field", "vineyard", "grove", "solar"], near = 90.0, every = 5}
+## Callings, see the part `callings`. Each: name, icon, by: what it grows with, gifts: what is opened at each of the three steps, hears: what happens (`Sim.happen`) that teaches it.
+const CALLINGS := {
+	smith = {name = "Smith", icon = "repair", by = "Building, raising and mending", gifts = ["mend", "thrift", "forge"]},
+	shepherd = {name = "Shepherd", icon = "gear_hooks", by = "Calming and riding serpents, naming beasts, feeding pilgrims", gifts = ["calm", "lull", "scales"], hears = ["worm_ridden", "serpent_tamed", "named", "fed"]},
+	watchman = {name = "Watchman", icon = "turret", by = "Felling raiders, parrying, winning raids", gifts = ["might", "eyes", "ward"], hears = ["felled", "parry", "captain", "stronghold"]},
+	scribe = {name = "Scribe", icon = "study", by = "Laying tablets, research, carving commandments", gifts = ["lay", "back", "learn"], hears = ["research", "commanded"]},
+	husbandman = {name = "Husbandman", icon = "field", by = "Tending what grows, and feasts", gifts = ["tend", "glean", "feast"], hears = ["feast"]},
+	pilot = {name = "Pilot", icon = "harvester", by = "Driving, digging and flying", gifts = ["drive", "dig", "hull"]},
+}
+## What a gift is: [its number, what everybody else has, its words].
+const GIFTS := {
+	mend = [28.0, MEND_REACH, "Mend everything within %d m"], thrift = [0.5, 1.0, "Mending costs half"], forge = [20.0, 0.0, "What is worn within %d m of you mends by itself"],
+	calm = [60.0, 0.0, "Calm a serpent within %d m"], lull = [120.0, 300.0, "Calm the next one after %d s"], scales = [2.0, 0.0, "Each you calm leaves %d serpent scales"],
+	might = [1.1, 1.0, "Strike a tenth harder"], eyes = [1.25, 1.0, "Watching eyes within 30 m of you strike a quarter harder"], ward = [0.8, 1.0, "Blows take a fifth less from you"],
+	lay = [330.0, TABLET.reach, "Lay tablets from %d m"], back = [120.0, TABLET.back, "Take back a tablet for %d s"], learn = [0.9, 1.0, "What you research costs a tenth less talents"],
+	tend = [8.0, FARM.reach, "Tend from %d m"], glean = [0.25, 0.0, "A harvest by hand gives a quarter more"], feast = [1.5, 1.0, "A feast with you at the table lasts half as long again"],
+	drive = [1.2, 1.0, "Your harvester drives a fifth faster"], dig = [1.2, 1.0, "It digs a fifth faster while you drive it"], hull = [0.5, 1.0, "A serpent's bite takes half as much of it"],
+}
+## steps: what has to be learned for each step. pace: how much can be learned in a minute, bank: how much of that is saved up. bed: metres from one to change. post: metres round a
+## watchman. metres: driven for one point, digs: points a second for digging. hint: seconds until somebody without a calling hears of them. most: people remembered. teach: points for what happens.
+const CALLING := {steps = [0.0, 80.0, 320.0], pace = 4.0, bank = 12.0, bed = 8.0, post = 30.0, metres = 150.0, digs = 0.04, hint = 30, most = 512,
+	teach = {built = 1.0, raised = 0.3, worm_ridden = 5.0, serpent_tamed = 40.0, named = 4.0, fed = 3.0, felled = 1.5, parry = 0.5, captain = 12.0, stronghold = 12.0, raid_won = 10.0, research = 8.0, commanded = 4.0, feast = 6.0}}
 ## A feast. cost: what each guest eats, out of the stores. time: seconds it does them good, more: for every further guest, together: seconds after the last one sat down in which
 ## another still joins the same feast. pace: how fast they run, might: how hard they strike.
 const FEAST := {cost = {bread = 2, wine = 1, honey = 1}, time = 600.0, more = 150.0, together = 60.0, pace = 1.08, might = 1.15,
@@ -371,6 +393,9 @@ const LENT := ["young", "lent"]   ## `sub` of the serpents and harvesters of a g
 ## blame: seconds a throw is remembered for the sale. spit: m/s up at a
 ## machine's mouth. stand: seconds in a stream before one can stand up. dry: seconds after such a mouth in which no stream takes them.
 const CARRY := {reach = 2.2, pace = 0.7, help = 0.85, kicks = 6, most = 8.0, rest = 6.0, longest = 96.0, forgive = 60.0, throw = Vector2(11, 6), silver = 20, again = 120.0, gone = 3.0, height = 60.0, fall = 2.5, tower = 6.0, blame = 120.0, spit = 5.0, stand = 0.5, dry = 2.0}
+## What somebody who was not here is told, see the part `away`. least: seconds of world time they were gone at the least. sat: seconds after coming in which going again changes nothing.
+## people: records that are kept. techs, kinds, giants, by (names): entries of one record, n: the highest count. deeds: shown behind a name. worth: what one of a deed weighs when names are sorted.
+const AWAY := {least = 600.0, sat = 60.0, people = 32, techs = 40, kinds = 24, giants = 4, by = 16, n = 1000000, deeds = 4, worth = {built = 1.0, felled = 3.0, slain = 25.0, found = 20.0, raised = 8.0, sold = 0.01, fell = 0.5}}
 ## A light where somebody points. life: seconds it stands, most: that many in `per` seconds, reach: metres, never more than one sees.
 const BECKON := {life = 8.0, most = 3, per = 10.0, reach = 300.0}
 ## The wheel of signs, in its order, clockwise from the top. time: seconds each lasts, 0: until you move. The same as `LASTS` in figures.rs,
@@ -496,6 +521,8 @@ const RECIPES := {
 	hunt_feed = {machine = "refinery", time = 3.0, input = {canned = 1}, output = {feed = 12}, writ = "hunt_feed", of = "feed", field = 6, keep = true, name = "Feed of the hunt"},
 	forged_frame = {machine = "smelter", time = 12.0, input = {steel = 6, fuel = 2}, output = {frame = 1}, writ = "forged_frame", of = "frame", field = 7, keep = true, name = "Forged frames"},
 	fire_core = {machine = "assembler", time = 10.0, input = {circuit = 3, essence = 1}, output = {core = 1}, writ = "fire_core", of = "core", field = 7, keep = true, name = "Cores of fire"},
+	# lost: nobody teaches it, it lies in the treasury of the scrolls. More ore than the usual way, for no steel, no wire and no hall.
+	fine_brass = {machine = "smelter", time = 14.0, input = {ore_cu = 12, fuel = 2}, output = {brass = 1}, writ = "fine_brass", of = "brass", lost = true, name = "Fine copper"},   # Ezra 8:27
 	wheat = {machine = "field", time = 30.0, input = {water = 2}, output = {wheat = 4}, tech = "fields"},
 	grape = {machine = "vineyard", time = 30.0, input = {water = 3}, output = {grape = 4}, tech = "vines"},
 	honey = {machine = "hive", time = 20.0, input = {}, output = {honey = 1}, tech = "vines"},
@@ -598,6 +625,7 @@ const BUILDINGS := {
 	trophy_antlers = {name = "The antlers of Nimrod", cat = "Base", size = 2, hp = 100, power = 0, kind = "trophy", safe = true, max = 1, cost = {}, writ = "trophy_antlers", desc = "Its hooks show the second weapon of whoever stands near."},
 	trophy_anvil = {name = "The anvil of Tubal-cain", cat = "Base", size = 2, hp = 100, power = 0, kind = "trophy", safe = true, max = 1, cost = {}, writ = "trophy_anvil", desc = ""},
 	trophy_skin = {name = "The skin of the crooked serpent", cat = "Base", size = 9, hp = 100, power = 0, kind = "trophy", safe = true, max = 1, cost = {}, writ = "trophy_skin", desc = ""},
+	trophy_manna = {name = "The golden pot of manna", cat = "Base", size = 1, hp = 100, power = 0, kind = "trophy", safe = true, max = 1, cost = {}, writ = "trophy_manna", desc = ""},   # Exod 16:33, Heb 9:4
 }
 const CATS := ["Base", "Logistics", "Production", "Farming", "Manna", "Power", "Trade", "Serpents", "Defence", "Faith"]
 
@@ -809,6 +837,8 @@ const HOMES := {thopter = "airfield", eagle = "nest"}   ## flyers that can be se
 const HOMING := {here = 45.0, room = 9.0}   ## metres from the cottage at which one is home where no station stands, and between two that stand
 ## Pins on the map: how many the crew has and each player for themselves, letters in a name, and the signs to choose from, by their names in `UI.SIGNS`.
 const PINS := {most = 40, own = 20, letters = 24, signs = ["flag", "star", "warn", "home", "dig", "fight", "drop", "eye"], near = 10.0}   ## near: metres at which one that you follow is reached
+## Tasks in the crew's own words: open ones at most, letters in one, finished ones that stay, lines of yours on the screen. near: as for pins.
+const TASKS := {most = 40, letters = 60, done = 12, shown = 3, near = 10.0}
 const HARVESTER_PRICE := 200.0
 const HARVESTER_GROWTH := 2.1     ## each extra harvester costs this much more Solars
 const HARVESTER := [{rate = 3.2, cap = 300.0}, {rate = 5.1, cap = 600.0}, {rate = 10.2, cap = 1400.0}]
@@ -1107,6 +1137,7 @@ const ACHIEVEMENTS := {
 	egg_code = {name = "Up Up Down Down", desc = "Some rituals are older than the garden.", secret = true},
 	egg_name = {name = "In the Book", desc = "Arrive with a name the garden remembers.", secret = true},
 	egg_night = {name = "Moonlighting", desc = "Stand on the highest rock at midnight.", secret = true},
+	treasury = {name = "Treasures of Darkness", desc = "Open the lost treasury."},
 }
 
 ## The guide: one new idea per step, each at the moment it is needed. `why` is the one thing the step cannot show by itself.
@@ -1295,6 +1326,10 @@ const DUEL := {ask = 4.0, hold = 0.8, answer = 10.0, ring = 12.0, hp = 100.0, ha
 ## The banner of a broken stronghold, see the part `bearer`. lie: seconds it lies before it is gone, time: of bearing it, on whoever. reach, hold: to take it up, slack: for the line.
 const BEARER := {lie = 60.0, time = 300.0, reach = 3.0, hold = 1.0, slack = 1.0}
 static var SPOILS: Array = HELD.leaves.values() + ["fang"]   ## nobody buys them in, asks for them or makes anything of them in a machine
+## Scrolls in jars, see the part `scrolls`, their words in scripts/sim/riddles.gd. jars: how many lie before the treasury. rank: from which on the first riddle is known. reach: metres to open one,
+## slack: for the line. near: metres from which a jar shines and hums. help: seconds after which the map shows a ring of `ring` metres in which the next one lies. room: nobody builds within that of a jar,
+## hall: of the treasury. pay: talents in the treasury for each rank and one more, times the cost of the crew. relic, writ: what else lies in it. first: metres from the landing to the first jar, from least to most.
+const SCROLLS := {jars = 5, rank = 2, reach = 3.0, slack = 4.0, near = 45.0, help = 1200.0, ring = 60.0, room = 2.5, hall = 6.0, pay = 4000.0, relic = "trophy_manna", writ = "fine_brass", first = Vector2(110, 320)}
 ## Manna works, see the part `diggings`: one at the edge of each of the `fields` whose rock a house holds. It is looked for from near.x to near.y metres from the middle of that rock,
 ## at least `turn` radians to one side of the line to the field, on ground as flat as can be had within `level` metres. room: nobody builds within that of it.
 ## solid: what of a whole one nobody walks through, [x, z, metres] in its own frame, the field towards -z, as tools/blender/diggings.py builds it. wake: how near somebody must be for it and its guards to stand there. guards: their share of a camp of that field. hp: by field.
@@ -1416,5 +1451,5 @@ const SERPENT := {big = 2.2, ring = 62.0, near = 100.0, empty = 20.0, hp = 14000
 const BROOD := {near = 60.0, come = 8.0, waits = 60.0, again = 300.0, seats = 8, keeps = 3600.0, wide = 70.0, hp = 6.0,
 	ring = 18.0, skin = 120.0, old = 200.0,   # ring: metres round its rider for one of the usual size. skin: seconds a shed one lies. old: so near the ridden crooked one no old serpent comes
 	names = ["Rahab", "Tannin", "Nehushtan", "Ophir", "Shiloah", "Bezer", "Zohar", "Jachin"]}
-## What the captains and the crooked serpent leave for the home: building -> which of `Keep.trophies()` or "skin" brings it.
-const TROPHIES := {trophy_bed = "bed", trophy_veils = "veils", trophy_antlers = "antlers", trophy_anvil = "anvil", trophy_skin = "skin"}
+## What the captains, the crooked serpent and the lost treasury leave for the home: building -> which of `Keep.trophies()`, "skin" or "manna" brings it.
+const TROPHIES := {trophy_bed = "bed", trophy_veils = "veils", trophy_antlers = "antlers", trophy_anvil = "anvil", trophy_skin = "skin", trophy_manna = "manna"}

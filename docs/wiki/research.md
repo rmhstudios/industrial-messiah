@@ -1,7 +1,7 @@
 <!-- from: scripts/sim/sim.gd scripts/client/hud.gd Data.TECHS Data.PSALMS Data.PSALM_GROWTH Data.GEAR Data.CREWS Data.GOALS -->
 # Research
 
-Research opens buildings, recipes, vehicles, gear and higher [tiers](tiers.md) for the whole crew. It is bought with talents and goods and takes no time.
+Research opens buildings, recipes, vehicles, gear and higher [tiers](tiers.md) for the whole crew. It is bought with talents and goods and takes no time. A [scribe](callings.md) who learns it can pay fewer talents.
 
 ![The research window: the search field and *Can pay now* above the goals, the offering and the psalms](img/research.jpg)
 

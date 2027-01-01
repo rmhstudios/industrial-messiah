@@ -9,8 +9,8 @@ func _ready() -> void:
 			var d: float = dists[i]; var see := maxf(box.size.y, box.size.x) * 1.2; var px := clampi(roundi(see * 899.0 / d), 8, 700)
 			for k in 2:
 				var vp := SubViewport.new(); vp.own_world_3d = true; vp.size = Vector2i(roundi(px * cell.x / cell.y), px); vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA; add_child(vp); var sky := SkyView.new(); vp.add_child(sky); sky.clock = 0.36; sky.update()
-				var step := 0; if k: for s in steps.size(): if d >= Levels.from(s) * Levels.KINDS[n][0] * (float(near) if near else 1.0): step = s
-				var m := Mats.multi(steps[step], 1, false); m.multimesh.set_instance_transform(0, Transform3D()); m.multimesh.visible_instance_count = 1; m.set_instance_shader_parameter("whole", Vector2(Levels.KINDS[n][0] if k else 1e6, Levels.STEPS[-1].x)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; vp.add_child(m)
+				var step := 0; if k: for s in steps.size(): if d >= Levels.from(Levels.KINDS[n], s) * Levels.KINDS[n].near * (float(near) if near else 1.0): step = s
+				var m := Mats.multi(steps[step], 1, false); m.multimesh.set_instance_transform(0, Transform3D()); m.multimesh.visible_instance_count = 1; m.set_instance_shader_parameter("whole", Levels.whole(n, 1.0 if k else 1e5)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; vp.add_child(m)
 				var c := Camera3D.new(); vp.add_child(c); c.fov = rad_to_deg(2.0 * atan(see * 0.5 / d)); c.far = 3000.0; c.look_at_from_position(box.get_center() + Vector3(0.5, 0.08, -0.85).normalized() * d, box.get_center()); c.current = true
 				var t := TextureRect.new(); t.texture = vp.get_texture(); t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST; t.position = cell * Vector2(i, j * 2 + k); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.set_deferred("size", cell); add_child(t); views.append([n, d, vp, step])
 	for i in 6: await get_tree().process_frame

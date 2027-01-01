@@ -14,8 +14,8 @@ const TILES: usize = 1024; // 2 m, the ones buildings stand on
 
 /// What can stand somewhere. The order is that of `Garden.KIND`.
 #[derive(Clone, Copy, PartialEq)]
-enum K { Lily, White, Sun, Dot, Olive, Cypress, Pome, Dead, OliveFar, CypressFar, PomeFar }
-const KINDS: usize = 11;
+enum K { Lily, White, Sun, Olive, Cypress, Pome, Dead, OliveFar, CypressFar, PomeFar }
+const KINDS: usize = 10;
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
@@ -204,7 +204,7 @@ impl NativeGarden {
             match layer {
                 3 => { let f = drift(x, z); let lush = self.fields.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < (c.2 * 1.05).powi(2)); let more = if lush { 1.8 } else { 1.0 };
                     let k = if f > 0.70 && pick < 0.30 * more { K::Lily } else if f < -0.72 && pick < 0.28 * more { K::White } else if f.abs() < 0.13 && pick < 0.13 * more { K::Sun } else if pick < 0.010 * more { K::Lily } else { continue };
-                    if walked(x, z) > 0.5 { continue; } let Some(y) = self.free(t, x, z, 0.80, 0.0, true) else { continue }; let s = (0.75 + 0.5 * size) * g; let q = Vector3::new(x, y - 0.03, z); put(&mut out[k as usize], mid, q, turn, s, tall); put(&mut out[K::Dot as usize], mid, q, turn, s * if k == K::Sun { 1.7 } else { 1.0 }, tall); }
+                    if walked(x, z) > 0.5 { continue; } let Some(y) = self.free(t, x, z, 0.80, 0.0, true) else { continue }; let s = (0.75 + 0.5 * size) * g; let q = Vector3::new(x, y - 0.03, z); put(&mut out[k as usize], mid, q, turn, s, tall); }
                 _ => { let wood = (x * 0.0093 + 1.3).sin() * (z * 0.0081 - 0.4).sin() + 0.55 * (x * 0.024 - z * 0.019).sin(); if pick > smooth(-0.25, 1.15, wood) * 0.62 + 0.022 { continue; }
                     if self.fields.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < (c.2 * 0.98).powi(2)) || walked(x, z) > 0.75 { continue; } let Some(y) = self.free(t, x, z, 0.84, 4.0, false) else { continue }; let y = y - 0.05;
                     let alive = sample(&self.life, x, z) > 0.30 + 0.35 * when; if !alive && size < 0.62 { continue; } let s = 0.70 + 0.62 * size; let q = Vector3::new(x, y, z); let sort = (wood * 3.1 + (x * 0.05).sin() + u * 1.4).rem_euclid(3.0) as i32;

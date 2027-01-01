@@ -40,6 +40,10 @@ fn leaf(ix: &[[u32; 3]]) -> Option<[u32; 4]> {
     let next = |a: u32| ix.iter().find_map(|t| { let k = t.iter().position(|&q| q == c)?; (t[(k + 1) % 3] == a).then(|| t[(k + 2) % 3]) }); let k = ix[0].iter().position(|&q| q == c)?;
     let a = ix[0][(k + 1) % 3]; let b = next(a)?; let e = next(b)?; let f = next(e)?; (next(f)? == a).then_some([a, b, e, f])
 }
+/// A blade of grass from some metres off: its two lowest corners and its tip.
+fn blade(v: &[Vector3], ix: &[[u32; 3]]) -> Option<[u32; 3]> {
+    if ix.len() != 5 { return None; } let mut c: Vec<u32> = ix.iter().flatten().copied().collect(); c.sort(); c.dedup(); if c.len() != 7 { return None; } c.sort_by(|&a, &b| v[a as usize].y.total_cmp(&v[b as usize].y)); Some([c[0], c[1], c[6]])
+}
 /// Triangles of a piece with its corners pulled together in cells of `grain` metres.
 fn coarse(v: &[Vector3], ix: &[[u32; 3]], grain: f32) -> Vec<[u32; 3]> {
     let mut cell = rustc_hash::FxHashMap::default(); let mut seen = rustc_hash::FxHashSet::default();
@@ -47,27 +51,44 @@ fn coarse(v: &[Vector3], ix: &[[u32; 3]], grain: f32) -> Vec<[u32; 3]> {
     ix.iter().map(|t| [at(t[0]), at(t[1]), at(t[2])]).filter(|t| t[0] != t[1] && t[1] != t[2] && t[0] != t[2] && { let mut k = *t; k.sort(); seen.insert(k) }).collect()
 }
 
+fn corners(a: &VarArray) -> Option<(PackedVector3Array, PackedInt32Array)> { Some((a.get(ArrayType::VERTEX.ord() as usize)?.try_to().ok()?, a.get(ArrayType::INDEX.ord() as usize)?.try_to().ok()?)) }
+/// The triangles of every piece.
+fn split(v: &[Vector3], ix: &[i32]) -> (usize, Vec<Vec<[u32; 3]>>) {
+    let (of, many) = pieces(v, ix); let mut tris = vec![vec![]; many]; for t in ix.chunks_exact(3) { tris[of[t[0] as usize] as usize].push([t[0] as u32, t[1] as u32, t[2] as u32]); } tris.retain(|t| !t.is_empty()); (tris.len(), tris)
+}
+/// The middle of the box round a piece.
+fn middle(v: &[Vector3], t: &[[u32; 3]]) -> Vector3 { let (mut lo, mut hi) = (Vector3::splat(f32::MAX), Vector3::splat(f32::MIN)); for &i in t.iter().flatten() { let p = v[i as usize]; lo = Vector3::new(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z)); hi = Vector3::new(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z)); } (lo + hi) * 0.5 }
+
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeLevels { base: Base<RefCounted> }
 #[godot_api]
 impl NativeLevels {
-    /// One surface at several levels. shares: for each, how many of its pieces it has, 0 to 1, and its grain in metres: how finely their own shape is
-    /// kept, 0 all of it. Pieces of more than `whole` triangles are never left out. -> for each level the arrays of a surface, CUSTOM0 holding in halves the
-    /// middle of the piece and its rank, -1 for those that stay.
+    /// The middle of each piece of a surface and its rank, for `anchors` below: the heads of flowers, when stalks and leaves are to go with them.
     #[func]
-    fn thin(&self, arrays: VarArray, shares: PackedVector2Array, whole: i64) -> VarArray {
+    fn heads(&self, arrays: VarArray) -> PackedVector4Array {
+        let Some((v, ix)) = corners(&arrays) else { return PackedVector4Array::new() }; let (_, tris) = split(v.as_slice(), ix.as_slice()); let at: Vec<Vector3> = tris.iter().map(|t| middle(v.as_slice(), t)).collect(); let n = at.len() as f32;
+        PackedVector4Array::from(order(&at).into_iter().enumerate().map(|(i, k)| { let p = at[k as usize]; Vector4::new(p.x, p.y, p.z, (i as f32 + 0.5) / n) }).collect::<Vec<_>>())
+    }
+    /// One surface at several levels. shares: for each, how many of its pieces it has, 0 to 1, and its grain in metres: how finely their own shape is
+    /// kept, 0 all of it. Pieces of more than `whole` triangles are never left out. foot: a piece goes into the ground it stands on and not into its own middle.
+    /// anchors: with them every piece goes with the one that is nearest from above, and stands where that stands. -> for each level the arrays of a surface,
+    /// CUSTOM0 holding in halves where the piece shrinks to and its rank, -1 for those that stay.
+    #[func]
+    fn thin(&self, arrays: VarArray, shares: PackedVector2Array, whole: i64, foot: bool, anchors: PackedVector4Array) -> VarArray {
         let get = |t: ArrayType| arrays.get(t.ord() as usize).unwrap_or_default(); let mut r = VarArray::new();
-        let (Ok(v), Ok(n), Ok(ix)) = (get(ArrayType::VERTEX).try_to::<PackedVector3Array>(), get(ArrayType::NORMAL).try_to::<PackedVector3Array>(), get(ArrayType::INDEX).try_to::<PackedInt32Array>()) else { return r }; let c = get(ArrayType::COLOR).try_to::<PackedColorArray>().unwrap_or_default();
-        let (v, n, c) = (v.as_slice(), n.as_slice(), c.as_slice()); let (of, many) = pieces(v, ix.as_slice()); let mut tris: Vec<Vec<[u32; 3]>> = vec![vec![]; many]; for t in ix.as_slice().chunks_exact(3) { tris[of[t[0] as usize] as usize].push([t[0] as u32, t[1] as u32, t[2] as u32]); }
-        let mid: Vec<Vector3> = tris.iter().map(|q| { let (mut lo, mut hi) = (Vector3::splat(f32::MAX), Vector3::splat(f32::MIN)); for t in q { for &i in t { let p = v[i as usize]; lo = Vector3::new(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z)); hi = Vector3::new(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z)); } } (lo + hi) * 0.5 }).collect();
-        let (stay, go): (Vec<u32>, Vec<u32>) = (0..many as u32).filter(|&k| !tris[k as usize].is_empty()).partition(|&k| tris[k as usize].len() as i64 > whole);
-        let row = order(&go.iter().map(|&k| mid[k as usize]).collect::<Vec<_>>()); let ranked: Vec<(u32, f32)> = stay.iter().map(|&k| (k, -1.0)).chain(row.iter().enumerate().map(|(i, &q)| (go[q as usize], (i as f32 + 0.5) / go.len() as f32))).collect();
+        let Some((v, ix)) = corners(&arrays) else { return r }; let Ok(n) = get(ArrayType::NORMAL).try_to::<PackedVector3Array>() else { return r }; let c = get(ArrayType::COLOR).try_to::<PackedColorArray>().unwrap_or_default();
+        let (v, n, c) = (v.as_slice(), n.as_slice(), c.as_slice()); let (many, tris) = split(v, ix.as_slice()); let heads = anchors.as_slice();
+        let mut mid: Vec<Vector3> = tris.iter().map(|t| middle(v, t)).collect(); let (stay, go): (Vec<u32>, Vec<u32>) = (0..many as u32).partition(|&k| tris[k as usize].len() as i64 > whole);
+        let mut ranked: Vec<(u32, f32)> = stay.iter().map(|&k| (k, -1.0)).collect();
+        if heads.is_empty() { let row = order(&go.iter().map(|&k| mid[k as usize]).collect::<Vec<_>>()); ranked.extend(row.iter().enumerate().map(|(i, &q)| (go[q as usize], (i as f32 + 0.5) / go.len() as f32))); }
+        else { for &k in &go { let m = mid[k as usize]; let off = |h: &Vector4| (h.x - m.x).powi(2) + (h.z - m.z).powi(2); let h = heads.iter().min_by(|a, b| off(a).total_cmp(&off(b))).unwrap(); mid[k as usize] = Vector3::new(h.x, 0.0, h.z); ranked.push((k, h.w)); } ranked.sort_by(|a, b| a.1.total_cmp(&b.1)); }
+        if foot { for &k in &go { let q: Vec<Vector3> = tris[k as usize].iter().flatten().map(|&i| v[i as usize]).collect(); let lo = q.iter().map(|p| p.y).fold(f32::MAX, f32::min); let low: Vec<_> = q.iter().filter(|p| p.y < lo + 0.01).collect(); mid[k as usize] = low.iter().fold(Vector3::ZERO, |a, &&b| a + b) / low.len() as f32; } }
         for q in shares.as_slice() {
             let (share, grain) = (q.x, q.y); let mut new = rustc_hash::FxHashMap::default(); let (mut nv, mut nn, mut nc, mut nx, mut ni) = (vec![], vec![], vec![], Vec::<u8>::new(), Vec::<i32>::new());
             for &(k, rank) in ranked.iter().take_while(|q| q.1 < share) {
                 let t = &tris[k as usize]; let m = mid[k as usize];
-                let t = if grain <= 0.0 { t.clone() } else if let Some(l) = leaf(t) { let p = |i: usize| v[l[i] as usize]; if p(0).distance_to(p(2)) > p(1).distance_to(p(3)) { vec![[l[0], l[1], l[2]], [l[0], l[2], l[3]]] } else { vec![[l[1], l[2], l[3]], [l[1], l[3], l[0]]] } } else if t.len() > 4 { coarse(v, t, grain) } else { t.clone() };
+                let t = if grain <= 0.0 { t.clone() } else if let Some(b) = blade(v, t) { vec![b] } else if let Some(l) = leaf(t) { let p = |i: usize| v[l[i] as usize]; if p(0).distance_to(p(2)) > p(1).distance_to(p(3)) { vec![[l[0], l[1], l[2]], [l[0], l[2], l[3]]] } else { vec![[l[1], l[2], l[3]], [l[1], l[3], l[0]]] } } else if t.len() > 4 { coarse(v, t, grain) } else { t.clone() };
                 for i in t.into_iter().flatten() { let j = *new.entry(i).or_insert_with(|| { let i = i as usize; nv.push(v[i]); nn.push(n[i]); nc.push(c.get(i).copied().unwrap_or(Color::WHITE)); for x in [m.x, m.y, m.z, rank] { nx.extend(half(x)); } nv.len() as i32 - 1 }); ni.push(j); }
             }
             let mut a = VarArray::new(); a.resize(ArrayType::MAX.ord() as usize, &Variant::nil()); let mut set = |t: ArrayType, x: Variant| a.set(t.ord() as usize, &x);

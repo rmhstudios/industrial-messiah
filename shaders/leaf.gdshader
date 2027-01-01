@@ -7,7 +7,7 @@ uniform float glow_power = 0.0; uniform vec4 glow : source_color = vec4(0.0); un
 uniform int form = 0;          // 0 as it is, 1 grass, 2 crown, 3 flower: every plant picks its own colour, 4 bark
 uniform float heart = 3.0;     // height of the middle of a crown
 uniform float swell = 0.37;    // see thinned
-instance uniform vec4 span = vec4(0.0, 0.0, 9000.0, 9999.0);   // metres: grows in between the first two, shrinks away between the last two. Two that are the same: there and gone at once, for trees that another layer draws from there on
+instance uniform vec4 span = vec4(0.0, 0.0, 9000.0, 9999.0);   // metres: there from between the first two until between the last two, each plant from and to a distance of its own. Two that are the same: there and gone at once, for trees that another layer draws from there on
 uniform vec4 push[12]; uniform int push_n = 0;   // who wades through: x, y, z, reach
 uniform vec4 bow[6]; uniform vec4 bow_d[6]; uniform int bow_n = 0;   // who trees make way for: x, z, half its width, half its length. bow_d: the way it faces
 uniform vec4 shook[8]; uniform int shook_n = 0;   // trees that tremble: x, z, how far, seconds since
@@ -17,9 +17,9 @@ uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable; global uniform 
 #include "res://shaders/levels.gdshaderinc"
 varying vec3 wp; varying float pick; varying float own; varying float high; varying vec3 soft;
 void vertex() {
-	vec3 root = MODEL_MATRIX[3].xyz; float far = distance(root, middle), size = (span.y <= 0.0 ? 1.0 : span.x < span.y ? smoothstep(span.x, span.y, far) : step(span.y, far)) * (span.z < span.w ? 1.0 - smoothstep(span.z, span.w, far) : 1.0 - step(span.w, far));
-	pick = fract(sin(dot(floor(VERTEX * 3.0) + MODEL_MATRIX[3].xyz, vec3(12.99, 78.23, 37.7))) * 43758.5); VERTEX = thinned(VERTEX, CUSTOM0, distance(root, CAMERA_POSITION_WORLD), swell, form == 2 ? 0.14 : 0.0);
-	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; own = fract(sin(dot(MODEL_MATRIX[3].xz, vec2(12.99, 78.23))) * 43758.5); float h = max(VERTEX.y, 0.0), g = texture(noise_t, wp.xz * 0.006 - TIME * vec2(0.030, 0.012)).r; high = h;
+	own = fract(sin(dot(MODEL_MATRIX[3].xz, vec2(12.99, 78.23))) * 43758.5); vec3 root = MODEL_MATRIX[3].xyz; float far = distance(root, middle), size = shown(span, far, fract(own * 7.31));
+	pick = fract(sin(dot(floor(VERTEX * 3.0) + MODEL_MATRIX[3].xyz, vec3(12.99, 78.23, 37.7))) * 43758.5); VERTEX = thinned(VERTEX, CUSTOM0, distance(root, CAMERA_POSITION_WORLD), swell, heart > 0.0 ? 0.14 : -1.0);
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float h = max(VERTEX.y, 0.0), g = texture(noise_t, wp.xz * 0.006 - TIME * vec2(0.030, 0.012)).r; high = h;
 	soft = mat3(VIEW_MATRIX) * normalize(form == 1 ? vec3(0.0, 1.0, 0.0) : mat3(MODEL_MATRIX) * (vec3(VERTEX.x, (VERTEX.y - heart) * 0.8 + 0.6, VERTEX.z)));
 	if (form == 2 || form == 4) {   // a tree: gusts roll over the land and bend it, every bough swings in its own time, leaves flutter
 		float gust = texture(noise_t, root.xz * 0.0031 - TIME * vec2(0.021, 0.008)).r, wind = (0.35 + 1.5 * gust * gust) * (1.0 + storm * 2.2), up = min(h * 0.16, 1.6); vec3 o = vec3(0.86, 0.0, 0.34) * wind * up * up * (0.55 + 0.35 * sin(TIME * 0.9 + own * 6.28)) * 0.30;

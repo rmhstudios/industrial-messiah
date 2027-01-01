@@ -43,10 +43,12 @@ See "Garden" in `docs/ART_GUIDE.md`. All movement is in the vertex shaders. The 
 - **Trees lose leaves, one at a time.** Every leaf has a rank. The vertex shader (`levels.gdshaderinc`) works out from the distance of each tree to the camera how many of them it shows, and makes those that stay larger, so that the crown is as full as before. At twice the distance it is a quarter of them: as many on each spot of the picture as up close. At any moment a few are on their way out, each a pixel or two in size.
 - **Meshes only save work.** `native/src/levels.rs` gives the leaves their ranks, spread evenly and from the outside in, and makes eight meshes that hold fewer and fewer. A field of trees gets the plainest one that still holds everything its nearest tree shows (`NativeGarden.step`), so going from one to the next changes no pixel. Leaves become two triangles instead of four, bark and the body of a cypress lose corners below the size of a pixel.
 - **Three layers of fields** (`Garden.LAYERS`, `NEXT`), small ones close by, draw the same trees. Which of them draws a tree is decided by its distance alone, and it looks the same in each.
+- **Flowers and tufts of grass do the same**, flowers by the head with all that hangs on it, tufts by the blade. What stays gets wider and no taller. Numbers for each kind: `Levels.KINDS`.
+- **Where plants end altogether**, each goes at a distance of its own (`shown` in `levels.gdshaderinc`), so that no ring of them comes or goes round whoever walks.
 - **`Levels.reach`** says how much further than usual all this happens: *Model detail* (its root, so that low settings keep their trees), a long lens, a tall picture.
 - The plain shapes (`olivefar` and so on) only cast shadows.
 
-`tools/levels.sh OUT.png olive,cypress 60,120,300` lays trees out at each distance, above with every leaf and below as the game draws them, and says how much differs. `tools/shot.sh OUT 960x540 levels` with `EXTRA="--trees olive --dists 200,60"` shows one in the garden. `test_levels_of_trees` walks about and asks whether a mesh ever lacks something.
+`tools/levels.sh OUT.png olive,cypress 60,120,300` lays trees out at each distance, above with every leaf and below as the game draws them, and says how much differs. `tools/shot.sh OUT 960x540 levels` with `EXTRA="--trees olive --dists 200,60"` shows one in the garden. `test_levels_of_plants` walks about and asks whether a mesh ever lacks something.
 
 ## The time of year
 

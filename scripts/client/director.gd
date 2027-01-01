@@ -1669,6 +1669,7 @@ func _levels() -> void:
 			cam.fov = 62.0 if a.has("wide") else rad_to_deg(2.0 * atan(8.0 / d)); w.tv.update(best, 0.0)
 			for i in 8: cam.look_at_from_position(best, t + Vector3.UP * 4.5); p.pos = best; g.update(w.middle(), 0.0, true); RenderingServer.render_loop_enabled = i > 4; await get_tree().process_frame
 			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%s_%03d.png" % [out, n, int(d)]); print("SHOT levels %s %d m, %d thousand triangles, %d draws" % [n, int(d), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+			if a.has("census"): await _census(); return
 	get_tree().quit()
 ## `--shot seasons`: the same two views, the hub and a shore under rock, in each time of the year. `--only winter,none` takes some, `none` is the
 ## garden without one, and `night` adds a winter night. `--eye x,y,z,x,y,z` another first view.

@@ -2580,6 +2580,18 @@ func test_red_stream() -> void:
 	# whoever starts on a stream turns that tile: one that ended beside a machine has turned into it, and has to lead on from there
 	p.build = "belt1"; p.path = [[o + Vector2i(2, 0), 0], [o + Vector2i(3, 0), 0]]; p.drag = o; p.cursor = w.terrain.at(Vector2(o) * 2.0); ok(p._blocked() != "" and p._blocked(false) == "", "a warning, no more"); p._release(); await frames(3); ok(across.rot == 0 and s.fac.at(o + Vector2i(3, 0)) != null, "the line leads on from there"); n = s.fac.all.size()
 	p.path = range(4).map(func(y): return [o + Vector2i(3, y - 3), 1]); p.drag = o; p._release(); await frames(3); ok(s.fac.at(o + Vector2i(3, 0)).rot == 0 and s.fac.all.size() == n, "but not into it from the side"); p.set_build(""); leave(w)
+## The same once burrows are learned: the line goes under, and says so before you let go.
+func test_dive_drawn() -> void:
+	var h: Array = await copiers_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var aim: Callable = h[4]; var o := Vector2i(38, 37); w.feature("trowel").chosen.clear()
+	for y in 3: s.request(1, "build", ["belt1", o + Vector2i(3, y - 1), 1])
+	await frames(2); var at := func(x: int) -> Vector3: return w.terrain.at((Vector2(o + Vector2i(x, 0)) + Vector2(0.5, 0.5)) * Data.TILE)
+	p.set_build("belt1"); await aim.call(at.call(0)); p._press(); ok(p.drag == o, "it begins: %s" % p.drag); await aim.call(at.call(6)); ok(p.path.size() == 6 and p.under == [[o + Vector2i(3, 0), 0]] and p.why == "", "under the stream: %s %s" % [p.path, p.why])
+	ok(p._ghosts.slice(0, 6).map(func(g): return g.get_meta("shape")) == ["belt1", "belt1", "tunnel", "tunnel", "belt1", "belt1"] and p._dives.multimesh.visible_instance_count == 1, "both ends are seen, and the way below")
+	ok(absf(p._ghosts[3].position.x - at.call(4).x) < 0.01, "where they will stand"); var cost: Dictionary = w.feature("trowel").line_cost("belt1", p.path); ok(cost == {plate = 4 + 12, gear = 2}, "with their price: %s" % cost)
+	var sim: Sim = Net.sim; Net.sim = null; p._release(); ok(w.fac.at(o + Vector2i(2, 0)).type == "tunnel" and w.fac.at(o + Vector2i(4, 0)).type == "tunnel" and w.fac.at(o + Vector2i(3, 0)).rot == 1, "it lies at once"); Net.sim = sim
+	await frames(2); ok(p.under.is_empty() and p._dives.multimesh.visible_instance_count == 0, "let go"); w.guess.caught_up(1 << 40); ok(w.fac.at(o + Vector2i(2, 0)) == null, "the host has not heard of it")
+	await aim.call(at.call(0)); p._press(); await aim.call(at.call(6)); p._release(); await frames(2); ok(s.fac.count.get("tunnel", 0) == 2 and s.fac.at(o + Vector2i(6, 0)) != null and w.fac.at(o + Vector2i(4, 0)).type == "tunnel", "it lies at the host's")
+	s.request(1, "undo", []); s.techs.erase("sorting"); w.st.techs = w.st.techs.filter(func(t): return String(t) != "sorting"); await aim.call(at.call(0)); p._press(); await aim.call(at.call(6)); ok(p.why == "Another stream is in the way" and p.under.is_empty(), "not before that is learned: %s" % p.why); p.set_build(""); leave(w)
 ## With full stores a loaded pack does not keep you from opening them.
 func test_full_stores() -> void:
 	var w := world(); await frames(3); w.st.cap = 100; w.st.storage = {plate = 100, gear = 140, wire = 95}; var me: Array = w.my_stat()

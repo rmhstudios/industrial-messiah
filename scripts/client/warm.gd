@@ -16,7 +16,7 @@ func _ready() -> void:
 	if Net.title: return   # a picture, see tools/trailer/still.gd
 	for f in ResourceLoader.list_directory("res://assets/models"):   # of the temple only the bare site: its feature shows the stages this world has
 		var m := f.get_basename(); if f.ends_with(".glb") and not m in ["worker", "trooper", "champion", "pilgrim", "pilgrim_far", "pilgrim_shade"] and (m == "temple" or not m.begins_with("temple")): var k := Mats.node(m); k.scale = Vector3.ONE * 0.01; stand.add_child(k)
-	w.player.cab.rehearse(stand); var sp := MeshInstance3D.new(); sp.mesh = w.tv.spray_mesh(); sp.scale = Vector3.ONE * 0.05; stand.add_child(sp)
+	w.player.cab.rehearse(stand); Player.rehearse(stand); var sp := MeshInstance3D.new(); sp.mesh = w.tv.spray_mesh(); sp.scale = Vector3.ONE * 0.05; stand.add_child(sp)
 	var b := w.ents._bubble(Color.WHITE); if b.get_parent(): b.reparent(stand)
 	else: stand.add_child(b)
 	for f: Feature in w.features.values(): f.warm(stand)

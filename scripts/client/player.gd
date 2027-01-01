@@ -10,7 +10,7 @@ var _bank := Vector2.ZERO; var _dip := 0.0; var _dip_v := 0.0   ## how the pictu
 var act := 0; var act_t := 0.0; var lmb := false; var lmb_t := 0.0; var rmb := false; var dodge_t := 0.0; var trauma := 0.0; var air_from := Vector3.INF; var launched := false
 var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var clock := 0.0; var block_t := 0.0; var _cam_y := 0.0; var _tilt := 0.0; var _fov := 0.0; var lens := 1.0
 # building
-var build := ""; var rot := 0; var removing := false; var drag := Vector2i(9999, 0); var ghost: Node3D; var ghost_mat := ShaderMaterial.new(); var over := false; var overview := false; var sky := SkyEye.new(self); var cursor := Vector3.INF; var why := ""; var path: Array = []; var _ghosts: Array = []
+var build := ""; var rot := 0; var removing := false; var drag := Vector2i(9999, 0); var ghost: Node3D; var ghost_mat := ShaderMaterial.new(); var over := false; var overview := false; var sky := SkyEye.new(self); var cursor := Vector3.INF; var why := ""; var path: Array = []; var _ghosts: Array = []; var under: Array = []; var _dives: MultiMeshInstance3D; var _no_dive := ""   ## under: the tiles that a drawn stream passes below, _no_dive: why it cannot go under what is in its way
 var kneel_t := 0.0; var do_t := 0.0; var doing := 0; var _stake := Vector2i(9999, 0); var _work := 2; var mine_t := 0.0;   ## do_t: a short gesture runs, `doing` says which. _work: pan or pick, whatever the ground asks for
 var sink := 0.0   ## metres the feet are let down, for scenes staged by hand
 var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var _run := false; var _slow := 0.0; var camera_owned := true; var cab := Cockpit.new(); var helm := Vector3.ZERO; var pose := -1; var puppet := false   ## puppet: a director poses the figure, no input or physics
@@ -30,7 +30,7 @@ signal came_down            ## the end of a fling, before it is seen or heard. A
 func unbind() -> void: _over = []; gait.still(); drop_deeds(); pace = 1.0; bound = false; manner = 0; guide = Callable(); focus = Vector3.INF; tumbling = false
 
 func _ready() -> void:
-	add_child(cam); cam.near = 0.08; cam.far = 4200.0; ghost_mat.shader = load("res://shaders/ghost.gdshader"); cam.current = true; _opts(); Settings.changed.connect(_opts); cab.w = w; cab.p = self; add_child(cab); sky.w = w   # helm: steering, throttle, lift as they are held now
+	add_child(cam); cam.near = 0.08; cam.far = 4200.0; ghost_mat.shader = load("res://shaders/ghost.gdshader"); cam.current = true; _opts(); Settings.changed.connect(_opts); cab.w = w; cab.p = self; add_child(cab); sky.w = w; _dives = _arrows(80); w.add_child(_dives)   # helm: steering, throttle, lift as they are held now
 func _opts() -> void: _fov = Settings.v.fov; first_person = Settings.v.eyes and not puppet
 func _exit_tree() -> void: Pad.point(false)
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT: sky.let_go()
@@ -1067,11 +1067,12 @@ func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Facto
 const ARM := 60.0      ## metres from your body to where you may build, as Sim._build has it
 const WORK := ["deposit", "mend", "tow", "thump", "bed", "tend", "feast"]   ## what nobody does with full hands
 func _aim() -> void:
+	if under: under = []; _show_dive()
 	target = {}; if dead: target = w.feature("lazarus").offer(); return
 	var ray := sky.ray(); var o := ray[0]; var d := ray[1]; var fly := sky.on(); var hit: Vector3 = w.terrain.nat.raycast(o, d, Data.SKY.sight if fly else 140.0); cursor = hit if hit.is_finite() and hit.distance_to(pos) < ARM else Vector3.INF
 	if build != "":
 		if decked(): w.feature("village").ghost()
-		else: _ghost()
+		else: _ghost(); _show_dive()
 		return
 	for g in _ghosts: g.visible = false
 	if on < 0 or tumbling or guide.is_valid():   # nothing to reach for, but whoever has you may have something to say
@@ -1153,10 +1154,10 @@ func _blocked(start := true) -> String:
 	if start and again and first.rot != path[0][1] and w.fac.at(path[0][0] + Factory.DIRS[first.rot]): return "Branch off with a parting of waters"
 	for i in range(1, path.size()):
 		var b: Factory.B = w.fac.at(path[i][0])
-		if b == null: var no: String = w.fac.can_place(build, path[i][0]); if no != "": return no
+		if b == null: var no: String = w.fac.can_place(build, path[i][0]); if no != "": return no if _no_dive == "" else _no_dive
 		if b == null: continue
-		if not Factory.beltlike(b): return "Something is in the way"
-		if b.kind == "belt" and b.rot != path[i][1]: return "Another stream is in the way"
+		if not Factory.beltlike(b): return "Something is in the way" if _no_dive == "" else _no_dive
+		if b.kind == "belt" and b.rot != path[i][1]: return "Another stream is in the way" if _no_dive == "" else _no_dive
 	return "" if again and (path.size() > 1 or first.rot != path[0][1]) else w.fac.can_place(build, path[0][0])
 ## Why one of these pieces cannot stand. The middle of a roof has nothing to rest on until the pieces before it lie.
 func _unfit() -> String:
@@ -1203,8 +1204,20 @@ func _ghost_track() -> void:
 			for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.visible = true; g.transform = (w.builds.track_at(t, q.x, q.y)[0] as Transform3D).translated(Vector3.UP * 0.03); if build == "beacon": g.get_node("post").position = BuildView.POST[q.x]
 	for i in range(path.size(), _ghosts.size()): _ghosts[i].visible = false
+## Where a drawn stream meets something it goes under it, once burrows are learned.
+func _dive() -> void:
+	if path.size() < 2 or not build.begins_with("belt") or not w.may_build("tunnel"): return
+	var q := Dive.plan(w.fac, build, path, Dive.tier(build, w.st.techs)); path = q.path; under = q.under; _no_dive = q.why
+static func _arrows(n: int) -> MultiMeshInstance3D:
+	var r := Mats.multi(Mats.model("arrow")[0].mesh, n, false); var m := ShaderMaterial.new(); m.shader = load("res://shaders/dive.gdshader"); r.material_override = m; r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return r
+## So that they are drawn once before they are needed, see Warm.
+static func rehearse(stand: Node3D) -> void: var r := _arrows(1); r.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.01), Vector3.ZERO)); r.multimesh.visible_instance_count = 1; stand.add_child(r)
+## Arrows along the way below, seen through whatever stands there.
+func _show_dive() -> void:
+	var mm := _dives.multimesh; var arrow: Transform3D = Mats.model("arrow")[0].xf; mm.visible_instance_count = mini(under.size(), mm.instance_count)
+	for i in mm.visible_instance_count: var c: Vector2 = (Vector2(under[i][0]) + Vector2(0.5, 0.5)) * Data.TILE; mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, BuildView.yaw(under[i][1])).scaled(Vector3.ONE * 1.4), Vector3(c.x, w.terrain.height(c.x, c.y) + 0.6, c.y)) * arrow)
 func _ghost() -> void:
-	path = []; why = ""; if not cursor.is_finite(): for g in _ghosts: g.visible = false
+	path = []; why = ""; _no_dive = ""; under = []; if not cursor.is_finite(): for g in _ghosts: g.visible = false
 	if not cursor.is_finite(): why = "Too far away"; return
 	if Data.BUILDINGS[build].kind in ["shell", "kit"]: _ghost_room(); return
 	var t := tile_at(cursor)
@@ -1213,13 +1226,17 @@ func _ghost() -> void:
 		while a != t and guard < 80:
 			guard += 1; var s := Vector2i(dx, 0) if (xfirst and a.x != t.x) or a.y == t.y else Vector2i(0, dz); path.append([a, Factory.DIRS.find(s) if build.begins_with("belt") else rot]); a += s
 		path.append([t, path.back()[1]]); rot = path.back()[1]
-		_ends()
+		_ends(); _dive()
 	else: path = [[t, rot]]
 	var rails: bool = Data.BUILDINGS[build].kind in Factory.RAILS; if rails: _ghost_track()
-	while not rails and _ghosts.size() < mini(path.size(), 80):
-		var g := Mats.node(build); w.add_child(g); _ghosts.append(g)
-		if Data.BUILDINGS[build].kind in Factory.LOGISTICS and build != "splitter": var a := Mats.node("arrow"); a.position.y = 0.62; g.add_child(a)
-		for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not rails:
+		for i in mini(path.size(), 80):
+			var name: String = "tunnel" if path[i].size() > 2 else build; if i < _ghosts.size() and _ghosts[i].get_meta("shape", name) == name: continue
+			var g := Mats.node(name); g.set_meta("shape", name); w.add_child(g)
+			if i < _ghosts.size(): _ghosts[i].queue_free(); _ghosts[i] = g
+			else: _ghosts.append(g)
+			if Data.BUILDINGS[name].kind in Factory.LOGISTICS and name != "splitter": var a := Mats.node("arrow"); a.position.y = 0.62; g.add_child(a)
+			for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	why = _blocked() if Data.BUILDINGS[build].size == 1 else w.fac.can_place(build, path[0][0], rot)
 	if why == "": why = w.cant_afford(w.feature("trowel").line_cost(build, path if build != "track" else path.filter(func(q): return not w.fac.rails.has_rail(q[0].x, q[0].y))))   # over track that is there it goes on for nothing
 	_tint()

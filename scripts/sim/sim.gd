@@ -1145,8 +1145,9 @@ func _suits() -> void:
 		if fac.count.get("shack", 0): var h := fac.store_near(p.p2(), 3.0); if h and h.kind == "hub" and h.center().distance_to(p.p2()) < 6.0: p.inside = true
 		p.land = Data.LAND.neither if p.inside or p.vehicle or p.worm or p.on else parts.land.at(p.p2())
 
-## Room there for the whole load, or for half of what it can hold at all.
+## Room there for the whole load, or for half of what it can hold at all. Never on a pad that is switched off.
 func _takes(b: Factory.B, load: float) -> bool:
+	if fac.rested.has(b.id): return false
 	var most: float = _cap if b.kind == "hub" else float(b.def.cap); return most - (storage.get("raw_spice", 0) if b.kind == "hub" else fac.nat.out_of(b.id, 1)) >= minf(load, most * 0.5)
 ## Where it unloads: a pad, or the cottage while no pad has room or none stands. sure: only what takes the load. Null if there is nothing.
 func _haven(e: Ent, sure: bool) -> Factory.B:
@@ -1154,7 +1155,7 @@ func _haven(e: Ent, sure: bool) -> Factory.B:
 	var best: Factory.B = null; var bd := 1e18; var busy := {}; var room := false; var h := fac.home()
 	for o: Ent in ents.values(): if o.kind == "harvester" and o != e and o.state in ["home", "unload", "wait"]: busy[o.pad] = busy.get(o.pad, 0) + 1
 	for b: Factory.B in fac.of("pad"):
-		if sure and not _takes(b, e.hopper) or fac.rested.has(b.id): continue
+		if fac.rested.has(b.id) or sure and not _takes(b, e.hopper): continue
 		room = room or fac.nat.out_of(b.id, 1) < b.def.cap
 		var d: float = b.center().distance_to(e.pos) + busy.get(b.id, 0) * 160.0 + (400.0 if fac.nat.out_of(b.id, 1) > b.def.cap * 0.8 else 0.0)
 		if d < bd: bd = d; best = b
@@ -1802,7 +1803,7 @@ func _contracts_second() -> void:
 	for c in contracts.duplicate():
 		var was: float = c.left; c.left -= mod("contracts")
 		if c.on and was > Data.CONTRACT_WARN and c.left <= Data.CONTRACT_WARN and c.left > 0.0: _warn(c)   # crossed just now, so not again after loading
-		if c.left <= 0.0: contracts.erase(c); deposit(c.item, c.get("got", 0)); if c.on: toast("%s is offended: contract failed%s" % [Data.HOUSES[c.house].name, ". What you delivered is back" if c.get("got", 0) else ""], "bad"); parts.wrath.failed(c.house)
+		if c.left <= 0.0: contracts.erase(c); refund({c.item: c.get("got", 0)}); if c.on: toast("%s is offended: contract failed%s" % [Data.HOUSES[c.house].name, ". What you delivered is back" if c.get("got", 0) else ""], "bad"); parts.wrath.failed(c.house)
 	contract_t -= mod("contracts")
 	if contract_t <= 0.0 and level >= 2:
 		contract_t = rng.randf_range(300.0, 540.0); if contracts.size() >= 3: return

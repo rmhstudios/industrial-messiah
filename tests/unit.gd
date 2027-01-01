@@ -842,6 +842,10 @@ func test_orders() -> void:
 	full.call(b); h.hopper = 1e4; h.state = "home"; h.cd = 0.0; run(s, 60); ok(h.state == "wait" and h.pos.distance_to(b.center()) < 7.0 and s.fac.nat.out_of(a.id, 1) == 0, "full, it waits there: %s" % h.state); h.hopper = 300.0
 	s.fac.nat.put_out(b.id, 1, -int(b.def.cap)); run(s, 20); ok(s.fac.nat.out_of(b.id, 1) > 200, "until there is room")
 	full.call(b); h.hopper = 300.0; h.state = "home"; run(s, 40); ok(h.state == "wait", h.state); s.request(1, "order", [h.id, -1, a.id]); s.tick(); ok(h.state == "home" and h.pad == a.id, "another pad counts at once: %s" % h.state)
+	# while its own pad is switched off it goes to any other, also from halfway there, and comes back once that works again
+	s.fac.nat.put_out(a.id, 1, -s.fac.nat.out_of(a.id, 1)); s.fac.nat.put_out(b.id, 1, -s.fac.nat.out_of(b.id, 1)); s.request(1, "order", [h.id, -1, b.id]); h.hopper = 300.0; h.pos = a.center() + Vector2(0, 30); h.state = "home"; h.pad = b.id; h.cd = 0.0; run(s, 0.5); s.players[1].pos = s.terrain.at(b.center()); s.request(1, "rest", [[b.id], true]); ok(s.fac.rested.has(b.id), "switched off")
+	run(s, 40); ok(s.fac.nat.out_of(a.id, 1) >= 299 and s.fac.nat.out_of(b.id, 1) == 0 and o.of[h.id] == [-1, b.id], "it unloads at the other, and the order stands: %d, %d, %s" % [s.fac.nat.out_of(a.id, 1), s.fac.nat.out_of(b.id, 1), h.state])
+	full.call(a); h.hopper = 1e4; h.state = "home"; h.cd = 0.0; run(s, 40); ok(h.state == "wait", "no room anywhere: %s" % h.state); h.hopper = 300.0; s.request(1, "rest", [[b.id], false]); run(s, 40); ok(s.fac.nat.out_of(b.id, 1) >= 299, "back at its own: %d, %s" % [s.fac.nat.out_of(b.id, 1), h.state])
 	# saved, and gone with what it was about
 	s.request(1, "order", [h.id, 2, b.id]); s.request(1, "shut", [1, true]); var t := reopened(s); ok(t.parts.orders.of == {h.id: [2, b.id]} and t.parts.orders.shut == [1] and not t.parts.orders.may(t.ents[h.id], Data.erg_center(1)), "saved: %s" % [t.parts.orders.keep()])
 	s.fac.remove(b); run(s, 1.1); ok(o.of == {h.id: [2, 0]} and o.pad(h) == null, "the pad is gone: %s" % [o.of]); s.ents.erase(h.id); run(s, 1.1); ok(o.of.is_empty(), "and so is the harvester")
@@ -4528,6 +4532,7 @@ func test_contract_parts() -> void:
 	s.request(1, "deliver", [0, "plate", 1]); ok(s.storage.plate == 0 and s.contracts[0].got == 30 and s.credits == 0.0 and s.rep[1] == 0.0, "a part, and no pay yet"); s = reopened(s); s.join(1, "Ada"); ok(s.contracts[0].got == 30, "saved")
 	s.request(1, "deliver", [0, "plate", 1]); ok(s.contracts[0].got == 30, "nothing to give"); s.storage.plate = 100; s.request(1, "deliver", [0, "plate", 1]); ok(s.storage.plate == 80 and s.contracts.is_empty() and s.credits == 400.0 and s.rep[1] == 10.0, "the rest, and paid once")
 	s.contracts = [{house = 1, item = "wire", n = 50, pay = 400.0, left = 0.5, on = true, got = 20}]; s.storage.wire = 0; s._contracts_second(); ok(s.contracts.is_empty() and s.storage.wire == 20 and s.credits == 400.0 and s.rep[1] == 2.0, "too late: the goods come back, the house is offended")
+	s.storage.wire = int(s._cap) - 5; s.contracts = [{house = 1, item = "wire", n = 50, pay = 400.0, left = 0.5, on = true, got = 20}]; s._contracts_second(); ok(s.storage.wire == int(s._cap) + 15, "all of them, also into full stores: %d of %d" % [s.storage.wire, s._cap])
 ## An accepted contract is spoken of once, when its clock crosses the last 5 minutes: not an offer, not on the day of rest, not again after loading.
 func test_contract_warn() -> void:
 	var s := base_sim(); s.contract_t = 1e9; s.storage = {plate = 10}; var said := []; var hear := func(m, d, _to = 0): if m == "toast": said.append(d[0])

@@ -266,6 +266,11 @@ static func sign_(n: String) -> Texture2D:
 static func mark(n: String, s := 17.0, c := DIM) -> TextureRect:
 	var r := TextureRect.new(); r.texture = sign_(n); r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; r.custom_minimum_size = Vector2(s, s); r.modulate = c; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; return r
 ## A button with a sign before its word, or with the sign alone. Then `t` is what a hand that rests on it reads.
+## Files. The window of the system for it, or one of ours where there is none. f: gets the paths. A save always ends in .sav.
+static func files(root: Node, mode: FileDialog.FileMode, called: String, f: Callable) -> void:
+	var saves := mode == FileDialog.FILE_MODE_SAVE_FILE; var d := FileDialog.new(); d.file_mode = mode; d.access = FileDialog.ACCESS_FILESYSTEM; d.use_native_dialog = true; d.filters = ["*.sav ; Industrial Messiah"]; d.current_dir = OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS); d.current_file = called + ".sav" if saves else called
+	d.file_selected.connect(func(p): f.call(PackedStringArray([p if not saves or p.get_extension() == "sav" else p + ".sav"]))); d.files_selected.connect(f); for q in [d.file_selected, d.files_selected, d.canceled]: q.connect(func(_p = null): d.queue_free())
+	root.add_child(d); d.popup_centered_ratio(0.7)
 static func signed(n: String, t: String, f: Callable, primary := false, alone := false) -> Button:
 	var b := button("" if alone else t, f, primary); b.icon = sign_(n); b.add_theme_constant_override("icon_max_width", 16); b.add_theme_constant_override("h_separation", 7); b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for q in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color"]: b.add_theme_color_override(q, BONE)

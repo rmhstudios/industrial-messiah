@@ -296,6 +296,8 @@ A world can live on RMH Studios instead of on somebody's computer. It runs only 
 
 **No save is lost.** Until the site has a save, `user://online/owed.json` says so. It is offered again with the next `beat`, at the next start and before the next way in, for as long as nobody else has gone on with the world. A save that cannot be read is never replaced by an empty garden: then nobody gets in, and the owner can go back to an older one.
 
+**A copy for everybody.** Whoever has been in a world can have its save, as a file (`Online.download`) or among their own (`keep_copy`). Any of them may host and then holds the whole save anyway, so nothing is given away. The site gives out its newest one, at most a minute old, and none to somebody who was shut out or does not know a changed password. The host saves first and takes the file from the disk.
+
 **Changing hosts, as planned.** Whoever hosts leaves, quits or closes the window:
 
 1. Time stands still, everybody keeps the last picture with a line of words (`Crossing.say`), and `passing` tells them why.

@@ -8,6 +8,22 @@ const MOST := 1150         ## bytes in one packet about what moves
 ## What is not there takes no room: half of all rows have no driver, nothing in the hold and no height. Sent up to 30 times a second to everybody, so
 ## each byte of a row is 2 kbit/s for every guest with a full crew. Places are whole numbers of 24 bits, finer than a millimetre.
 const FAR := 4096.0        ## metres. Nothing is farther out
+## Whether a guest can mean this. Every number is one, and every place is on the planet or beside it. What is not would stay in the world for good:
+## a harvester that is left at NAN is still there after the next load. Nobody is asked whether they cheat, see `Sim.trust`.
+static func sane(v: Variant) -> bool:
+	match typeof(v):
+		TYPE_FLOAT: return is_finite(v)
+		TYPE_VECTOR2: return v.is_finite() and maxf(absf(v.x), absf(v.y)) <= FAR
+		TYPE_VECTOR3: return v.is_finite() and maxf(maxf(absf(v.x), absf(v.y)), absf(v.z)) <= FAR
+		TYPE_ARRAY: return v.all(sane)
+		TYPE_DICTIONARY: return v.keys().all(sane) and v.values().all(sane)
+		TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_VECTOR2_ARRAY, TYPE_PACKED_VECTOR3_ARRAY: return Array(v).all(sane)
+		TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_STRING, TYPE_STRING_NAME, TYPE_VECTOR2I, TYPE_VECTOR3I, TYPE_RECT2I, TYPE_PACKED_BYTE_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_STRING_ARRAY: return true
+	return false   # no game sends anything else. A request that brings a new kind of value does nothing until it is named above
+## The same for the word of where somebody is, see `Net._apply_state`. By place in it: what has to be a number.
+const NUMBERS := [1, 2, 3, 4, 6, 7, 9, 10, 11]
+static func stands(s: Array) -> bool:
+	return s.size() > 11 and s[0] is Vector3 and s[5] is Vector2 and sane(s) and NUMBERS.all(func(i): return s[i] is float or s[i] is int) and absf(s[6]) <= FAR
 static func _place(s: StreamPeerBuffer, x: float) -> void: var n := clampi(roundi((x + FAR) * 2048.0), 0, 0xffffff); s.put_u16(n & 0xffff); s.put_u8(n >> 16)
 static func _placed(s: StreamPeerBuffer) -> float: var n := s.get_u16(); return (n | s.get_u8() << 16) / 2048.0 - FAR
 static func _angle(s: StreamPeerBuffer, a: float) -> void: s.put_u16(posmod(roundi(a * 65536.0 / TAU), 65536))

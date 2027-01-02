@@ -898,9 +898,10 @@ func _house(i: int) -> Control:
 	var p := UI.card(12); var r := UI.h(18); p.add_child(r); var f: Feature = w.feature("wrath"); var a := UI.v(1); a.custom_minimum_size.x = 170; r.add_child(a); a.add_child(UI.label(Data.HOUSES[i].name, 15)); a.add_child(UI.label("Rival: " + Data.HOUSES[Wrath.rival(i)].name.trim_prefix("House of "), 13, UI.DIM))
 	var b := UI.v(5); b.custom_minimum_size.x = 340; b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(340, 12), UI.AMBER); b.add_child(g); var t := UI.h(8); b.add_child(t); var k := UI.label("", 14, UI.BONE, "body", 600); t.add_child(k); t.add_child(UI.gap()); var y := UI.label("", 13, UI.DIM); t.add_child(y)
 	r.add_child(UI.gap()); var u := UI.label("", 14, UI.GOOD); r.add_child(u); var o := UI.button("", func(): Net.send("gift", [i]), false, 13); r.add_child(o)
+	var parley: Feature = w.feature("parley"); var z := UI.button("Negotiate", func(): parley.open_on(i), false, 13); r.add_child(z); var seal: Control = parley.Mark.new(); seal.position = Vector2(-5, -5); z.add_child(seal)
 	live.append(func():
 		var x: float = w.st.rep[i]; var n := Wrath.bond(x); var q: Array = f.why[i] if f.why else []; var c: float = f.gift_price(i); g.value = (x + 100.0) / 200.0; g.color = bond_tone(n); k.text = Data.BONDS.names[n]
-		y.text = "%s  %+d" % [Wrath.WHY[q[0]], q[1]] if q else ""; u.text = "Truce " + UI.clock(f.truce[i]) if f.truce and f.truce[i] > 0 else ""; o.text = "Send gift  ◎ " + UI.short(c); o.disabled = w.st.credits < c or x >= 100.0)
+		y.text = "%s  %+d" % [Wrath.WHY[q[0]], q[1]] if q else ""; u.text = "Truce " + UI.clock(f.truce[i]) if f.truce and f.truce[i] > 0 else ""; o.text = "Send gift  ◎ " + UI.short(c); o.disabled = w.st.credits < c or x >= 100.0; z.visible = w.st.level >= Data.PARLEY.level; seal.on = parley.told.offers.has(i))
 	live.back().call(); return p
 const STORES := ["", "ledger", "alerts", "idle"]   ## whose page each tab is, the first is made here
 func _stores(c: Control) -> void:

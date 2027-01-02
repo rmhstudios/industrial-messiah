@@ -1136,7 +1136,7 @@ const BONDS := {levels = {sworn = -100.0, hostile = -60.0, neutral = -20.0, frie
 ## pacts: cost: points it costs them, peace by how they stand. last: seconds. from: how they must stand at least. foe: what holding back another house does to its favour. again: share of its time from which on a pact can be renewed.
 ## mood: points for each point of favour. fear: for each fortress held, works broken, their captain down, and the most of it. rival: their rival is your friend. oath: you broke your word, `shame` seconds long, and `broken` is what the one it was given to takes ill.
 ## purse: gifts' worth of talents a house has to give, back after `refill` seconds. kind: favour for a bargain, once in `calm` seconds. beg: for taking only. quit: for ending a pact.
-## pays: of a contract under a trade pact. offers: seconds from one offer of theirs to the next, stands: how long it does, cheap: how much cheaper.
+## pays: of a contract under a trade pact. offers: seconds from one offer of theirs to the next, stands: how long it does, cheap: how much cheaper. goods: share of offers that ask for goods, of which more than `made` were ever made.
 const PARLEY := {level = 2, gift = 10.0, take = 11.0, wants = 1.3,
 	pacts = {
 		peace = {name = "Peace", desc = "No parties and no raids from them", cost = {sworn = 30.0, hostile = 14.0, neutral = 5.0}, last = 3600.0, from = "sworn"},
@@ -1146,7 +1146,13 @@ const PARLEY := {level = 2, gift = 10.0, take = 11.0, wants = 1.3,
 		hold = {name = "Hold back a house", desc = "That house sends nobody, and thinks 10 less of you", cost = 20.0, last = 3600.0, from = "neutral"},
 	},
 	again = 0.25, foe = -10.0, mood = 0.2, fear = {fort = 4.0, works = 3.0, captain = 6.0, most = 15.0}, rival = -8.0, oath = -15.0, shame = 7200.0, broken = -10.0,
-	purse = 1.5, refill = 7200.0, kind = 3.0, calm = 1800.0, beg = -5.0, quit = -5.0, pays = 1.15, offers = Vector2(900, 1500), stands = 600.0, cheap = 0.1}
+	purse = 1.5, refill = 7200.0, kind = 3.0, calm = 1800.0, beg = -5.0, quit = -5.0, pays = 1.15, offers = Vector2(900, 1500), stands = 600.0, cheap = 0.1, goods = 0.34, made = 30}
+## War with a house, see the part `war`. arm: seconds from declaring it to its beginning. declared: where their favour is at most once it is. glad: what their rival makes of it. peace: points that peace costs them more in a war.
+## treachery: an attack without a war: what it takes from their favour, and worst: where that is at most, by how they stood. others: what every other house takes ill.
+## league: seconds for which those who join them stand together, joins: below which favour a house does, and their rival below hostile. share: of a raid that comes along from another house, after: seconds into the fight.
+## warn: metres from works, a fortress or a gate at which one is told, again: seconds until the next time.
+const WAR := {arm = 120.0, declared = -30.0, glad = 5.0, peace = 10.0, treachery = -50.0, worst = {sworn = -40.0, hostile = -40.0, neutral = -40.0, friend = -55.0, ally = -70.0}, others = -15.0,
+	league = 7200.0, joins = 0.0, share = 0.5, after = 25.0, warn = 70.0, again = 600.0}
 ## How raiders fight, see native/src/foes.rs. firm: seconds in which a slow blow does not stagger again whom one has staggered.
 ## guard: quick blows in a row that make a raider raise theirs, up: seconds it stays up, open: seconds they are open after it. aside: metres they step from a slow blow they see coming,
 ## again: seconds until they can once more. ring: how many strike at one person at once, the others go round to the back at `round` metres.

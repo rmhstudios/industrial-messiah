@@ -217,6 +217,18 @@ The aim is 60 pictures a second at 1080p on a middling PC that is five years old
 - **Nobody walks through all machines or buildings every frame or tick.** `Factory.of` has them by kind. What stands still is not worked out again.
 - **What is made by hand is freed by hand:** a node that never gets a parent stays for ever. `test_menu_leaves_nothing` shows how to find one.
 
+## Network
+
+Read `docs/NETWORKING.md` before changing what is sent. What holds for everything in it:
+
+- **The host bounds how often and how much a guest asks** (`Allowance`). What a client sends by itself and often belongs into `send_state`, or stays far below the allowance. What the values may be: see "Security".
+- **Every answer names its request.** It carries `P.seq`, so that a late one cannot undo what the player has done since. A refused request counts as well, or guesses never settle.
+- **Whatever waits has an end**, and the player reads why it ended. A line may break at any moment: who is gone leaves nothing behind (`Net._lose`), and may come back as the same person.
+- **Trying again is done with growing pauses**, never every picture and never for ever without a word on the screen.
+- **Only what has changed is sent**, and nothing that nobody reads. What is sent many times a second is measured in a full world (`FULL=1 tests/net.sh`), and `tests/net.sh` holds the budget of a young one.
+- **Two builds that say something else must not meet.** When messages change, `tools/check.sh` fails until `tools/lint_wire.py --write` has run. It says if `Net.WIRE` has to go up first. A value that means something else than before it cannot see: then raise it yourself.
+- **Each fault of a line gets a test that makes it**: cut, slow, lossy, flooded, another address. See "Testing" in `docs/NETWORKING.md`.
+
 ## Branches
 
 - **A name says what the work is.** `claude/keybind-menu`, not `claude/magical-fermi-spve59`. If you were given a random name, make a branch with a real one before the first push. The same goes for the title of a thread.
@@ -248,7 +260,7 @@ The aim is 60 pictures a second at 1080p on a middling PC that is five years old
 - **About one thing.** Its name says what is broken when it is red. Two things are two rows.
 - **A failure leaves its logs.** CI keeps all that the games of a failed suite wrote for 7 days, as `logs-NAME` on the page of the run. `LOGS=FOLDER tests/all.sh NAME` does the same here. So a new suite puts its logs under `mktemp -d` and removes them only when it has passed.
 - **Red only if something is broken.** Nothing that hangs on luck or on the network. A check that fails without a fault in the game is mended at once. None is allowed to fail.
-- **Every night all of `main` is tested**, most suites three times, and the long ones that no merge waits for: `.github/workflows/nightly.yml`, at 10:00 UTC. It blocks nothing and writes what fails into one issue, *Nightly run: something fails on main*. Whoever sees it open mends that before anything else: a suite that fails once in three is broken, and one that only fails there has too few files in its row. Its page also says how long the builds of the day took.
+- **Every night all of `main` is tested**, most suites three times, and the long ones that no merge waits for: `.github/workflows/nightly.yml`, at 9:37 UTC or somewhat later. It blocks nothing and writes what fails into one issue, *Nightly run: something fails on main*. Whoever sees it open mends that before anything else: a suite that fails once in three is broken, and one that only fails there has too few files in its row. Its page also says how long the builds of the day took.
 - **All of them are in `needs` of `ci-passed`** in `.github/workflows/build.yml`. What may be skipped, and the one reason for it, stands there. No other workflow holds up a merge. `queue.yml` only stops the runs of merge groups that the queue has thrown away.
 - **No test is forgotten.** `tools/lint_tests.py`, part of `tools/check.sh`, fails for a test file that nothing runs, a path in `tests/all.sh` that does not exist, and an action in `Sim.request` that no test asks for. Workflows are checked by `tools/ci/lint.sh`.
 - **Everything from outside has a fixed version.** Actions by the SHA of their commit with the version behind it, Godot and every other download by a checksum (`tools/ci/godot.sha512`), Rust in `native/rust-toolchain.toml`, crates in `Cargo.lock`. Dependabot proposes newer ones once a week. Its pull requests are merged like any other, a new Rust only after `tools/ci/mac_core.sh`.

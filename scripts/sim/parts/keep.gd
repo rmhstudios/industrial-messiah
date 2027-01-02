@@ -109,7 +109,7 @@ class Held:
 	var id := ""; var h := 0; var never := false; var stood := false   ## never: somebody had built here. stood: it was decided that it stands
 	var stands := false; var own := false; var fallen := false; var angel := false; var bars := 0; var shut := false; var called := false
 	var living := {}   ## chamber -> who lives there, sorts of ENEMIES and "keeper". No entry: nobody has counted them yet
-	var caskets := 0; var met := 1; var away := 0.0; var empty := 0.0
+	var caskets := 0; var paid := 0; var met := 1; var away := 0.0; var empty := 0.0
 	var band := {}; var inside := {}; var keeper := {}   ## chamber -> band, those for whom there was no room yet, id of the keeper who is out
 	var cap := 0; var waking := 0.0; var given := false; var trophy := ""   ## trophy: who may place what goes home, "" until there is one
 	var mid := Vector2.INF; var bed := Vector2.INF   ## its middle and where its angel lies, looked up once: they never move
@@ -349,6 +349,12 @@ func _captain(k: Held, dt: float) -> void:
 func _call(k: Held) -> void: k.cap = WAKING; k.waking = K.waking; s.parts.captains.wake(k.id)
 func _still(k: Held) -> void:
 	k.shut = false; k.called = false; k.cap = DOWN if k.fallen else SLEEPS; _show(k); if s.parts.has("captains") and s.parts.captains.has_method("sleep"): s.parts.captains.sleep(k.id)
+## Which captains have fallen in this garden, and how many it can give to fight at all. That is for good: a flood takes none away, and a keep that
+## has not been decided on yet counts.
+func felled() -> Array: return list.filter(func(k): return k.given).map(func(k): return k.id)
+func foes() -> int:
+	if s.promise().get("mods", {}).get("raids", 1.0) <= 0.0 or s.raid_t > Data.WRATH.never: return 0
+	return Keeps.IDS.size() - list.filter(func(k): return k.never).size()
 ## From the part `captains`. folk: peers or players who were in the court, the one who struck last first.
 func fallen(id: String, folk: Array) -> void:
 	var k := _find(id); if k == null or not k.cap in [WAKING, FIGHTS]: return
@@ -357,7 +363,8 @@ func fallen(id: String, folk: Array) -> void:
 	for p: Sim.P in _court(k): if not p in who: who.append(p)
 	k.cap = DOWN; k.shut = false
 	if s.parts.has("arms") and s.parts.arms.has_method("grant"): for p: Sim.P in who: s.parts.arms.grant(p, K.gifts[k.h])
-	if k.called: k.called = false; _show(k); return   # a fight that was called for changes nothing else
+	if s.parts.has("boons"): s.parts.boons.win(id)   # every time, called for or not
+	if k.called: k.called = false; _show(k); return   # a fight that was called for changes nothing else of the keep
 	k.fallen = true; k.striker = who[0].name if who else ""
 	if not k.given:
 		k.given = true; k.trophy = k.striker
@@ -427,8 +434,9 @@ func _altar(p: Sim.P, k: Held, what: String) -> void:
 	match what:
 		"call":
 			if not s.parts.has("captains") or not Data.CAPTAINS.has(k.id): return
-			var cost := {seal = K.seals}; if s.lacks(p, cost): return
-			s.pay(cost); k.called = true; _call(k); if k.stands: k.shut = true
+			var seals := Boons.price(s.parts.boons.wins(k.id) if s.parts.has("boons") else 0)
+			var cost := {seal = seals}; if s.lacks(p, cost): return
+			s.pay(cost); k.paid = seals; k.called = true; _call(k); if k.stands: k.shut = true
 			_show(k)
 		"fall":
 			if k.own:
@@ -454,7 +462,7 @@ func keep() -> Dictionary:
 		if not k.stood and not k.never: continue
 		var who := k.living.duplicate(true)
 		for c: int in k.band: who[c] = (s.parts.wrath.of_band(k.band[c]).map(func(e): return "keeper" if e.id == k.keeper.get(c, 0) else e.sub) if k.band[c] else []) + k.inside[c]
-		d[k.id] = {never = k.never, stands = k.stands, own = k.own, fallen = k.fallen, angel = k.angel, bars = k.bars, living = who, caskets = k.caskets, met = k.met, away = k.away, empty = k.empty, given = k.given, trophy = k.trophy, asking = k.asking, striker = k.striker, called = k.called}
+		d[k.id] = {never = k.never, stands = k.stands, own = k.own, fallen = k.fallen, angel = k.angel, bars = k.bars, living = who, caskets = k.caskets, met = k.met, away = k.away, empty = k.empty, given = k.given, trophy = k.trophy, asking = k.asking, striker = k.striker, called = k.called, paid = k.paid}
 	return d
 func take(d: Dictionary) -> void:
 	for k in list: _sleep(k); for r in k.rows: s.fac.keep_out.erase(r)
@@ -469,7 +477,7 @@ func take(d: Dictionary) -> void:
 		k.away = num.call(r.get("away"), 0, K.refill, 0); k.empty = num.call(r.get("empty"), 0, K.rise, 0); k.given = yes.call(r.get("given")) or k.fallen
 		k.trophy = r.trophy if r.get("trophy") is String else ""; k.striker = r.striker if r.get("striker") is String else ""; k.asking = yes.call(r.get("asking")) and k.fallen and k.stands and not k.own
 		k.cap = DOWN if k.fallen else SLEEPS
-		if yes.call(r.get("called")) and k.fallen: s.refund({seal = K.seals})   # a fight that the save cut short costs nothing
+		if yes.call(r.get("called")) and k.fallen: s.refund({seal = int(num.call(r.get("paid"), 0, Boons.price(Boons.MOST), K.seals))})   # a fight that the save cut short costs nothing. Until 0.6 it was always `seals`
 		if r.get("living") is Dictionary:
 			for c in r.living:
 				if c is int and c in plan(k.id).chambers and r.living[c] is Array: k.living[c] = r.living[c].filter(func(e): return e is String and (e == "keeper" or Data.ENEMIES.has(e))).slice(0, Data.WRATH.awake)

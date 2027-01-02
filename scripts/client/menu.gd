@@ -8,6 +8,7 @@ func _ready() -> void:
 	bg.material = m; get_viewport().disable_3d = true; root.add_child(bg)
 	if Settings.profile.name == "": Settings.profile.name = ["Asher", "Ilyra", "Tahn", "Sefa", "Odrin", "Keziah"].pick_random()
 	ip = Settings.profile.last_ip; hud_tools = load("res://scripts/client/hud.gd").new(); lan.bind(Net.LAN_PORT); note = UI.label("", 16, UI.AMBER, "body", 600); note.add_theme_color_override("font_outline_color", UI.INK); note.add_theme_constant_override("outline_size", 8); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; note.anchor_right = 1.0; note.anchor_top = 0.94; note.anchor_bottom = 1.0; root.add_child(note); Pad.host = self; Pad.mouse(true); me.changed.connect(_someone); safe.changed.connect(_moved); get_window().files_dropped.connect(_take_in); go("news" if Settings.updated() else "home"); Sfx.music("title")
+	if Settings.lost != "": notice(Settings.lost); Settings.lost = ""
 func _exit_tree() -> void: lan.close(); _put_away(hud_tools)
 ## Most parts of a HUD are made with it and hang on it only once it is on the screen. This one never was, so nobody else would free them.
 static func _put_away(hud: Node) -> void:

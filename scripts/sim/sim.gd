@@ -667,7 +667,7 @@ func request(peer: int, act: String, a: Array) -> void:
 			if p != chief(): toast("Only %s can change the rules" % chief().name, "bad", peer); return
 			_rule(a[0], a[1]); toast("%s: %s" % [Data.MEASURES[a[0]].name, a[1]] if Data.MEASURES.has(a[0]) else Data.RULE_SAID[a[0]][int(a[1])]); _end_pranks()
 		"finale": pass
-		_: for q: Part in parts.values(): if q.request(p, act, a): break
+		_: if not parts.values().any(func(q: Part) -> bool: return q.request(p, act, a)): Note.warn("SIM", "nobody took the request '%s'" % act.left(32))
 
 func gift_cost() -> float: return snappedf(200.0 * pow(2.1, minf(level, 12)) * cost_mul(), 10.0)
 func _upd(b: Factory.B, by: P = null) -> void: emit.call("bupd", [b.id, b.rot, b.hp, b.recipe, b.filter, by.peer if by else 0, by.seq if by else 0], 0)

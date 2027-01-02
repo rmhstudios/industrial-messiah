@@ -1040,16 +1040,16 @@ func _camera(dt: float) -> void:
 			roll = clampf(angle_difference(vyaw, yaw) * -0.13, -0.15, 0.15) * s; kick = 9.0 * s
 		elif overview and not sky.on(): foc = pos + Vector3.UP * 2.0; d = maxf(26.0, dist); side = 0.0; py = minf(pitch, -0.75)
 		if _low > 0.0: var s := smoothstep(0.0, 1.0, _low); d = lerpf(d, 7.0, s); side *= 1.0 - s; py = lerpf(py, minf(py, -0.9), s); foc.y = lerpf(foc.y, minf(foc.y, pos.y + 0.6), s)
-		look = Basis.from_euler(Vector3(py, yw, 0)); _cam_y = foc.y if absf(_cam_y - foc.y) > 6.0 else lerpf(_cam_y, foc.y, 1.0 - exp(-dt * (16.0 if not worm else 5.0))); foc.y = _cam_y; var step := d / 12.0; var tilt := 0.0
+		look = Basis.from_euler(Vector3(py, yw, 0)); _cam_y = foc.y if absf(_cam_y - foc.y) > 6.0 else lerpf(_cam_y, foc.y, 1.0 - exp(-dt * (16.0 if not worm else 5.0))); foc.y = _cam_y; var tilt := 0.0; var tied := _tied()
 		if not vehicle and not worm and not overview and build == "" and not removing:   # a wall behind you: rise and look down over your head, never from inside it
-			var most := -1; for u in [0.0, 0.25, 0.5, 0.75, 1.0, 1.25]:
-				var q0 := maxf(py - u, -1.45); var free := _room(foc + look.x * side, Basis.from_euler(Vector3(q0, yw, 0)).z, step); if free > most: most = free; tilt = py - q0
-				if free * step >= 1.7: break
-		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side + look.y * 2.4 * smoothstep(0.0, 1.0, _low); _ease(step * _room(at, look.z, step), dt); _sinks = move_toward(_sinks, float(gait.dived() and at.y < water(at) - 0.3), dt * 3.0)
+			var most := -1.0; for u in [0.0, 0.25, 0.5, 0.75, 1.0, 1.25]:
+				var q0 := maxf(py - u, -1.45); var free := _stand_off(foc + look.x * side, Basis.from_euler(Vector3(q0, yw, 0)).z, d, tied); if free > most: most = free; tilt = py - q0
+				if free >= 1.7: break
+		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side + look.y * 2.4 * smoothstep(0.0, 1.0, _low); _pivot = at; _ease(_stand_off(at, look.z, d, tied), dt); _sinks = move_toward(_sinks, float(gait.dived() and at.y < water(at) - 0.3), dt * 3.0)
 		if _sinks > 0.0 and look.z.y > 0.01: _back = lerpf(_back, clampf((maxf(water(at), -1e6) - 0.3 - at.y) / look.z.y, 0.0, _back), smoothstep(0.0, 1.0, _sinks))   # from above the surface hides whoever dives
 		at += look.z * _back
 		_out = _out.lerp(w.ents.worms.clear(at, lerpf(4.0, 1.6, _sit)) - at if worm else Vector3.ZERO, 1.0 - exp(-dt * 9.0)) if worm or _sit > 0.01 else Vector3.ZERO; at += _out; if worm: at = w.ents.worms.clear(at, 0.7)   # out of the hide without a jolt, and never inside it
-		at.y = maxf(at.y, _dry(at) + 0.4); at = KeepWalls.eye(w.terrain, pos + Vector3.UP * 1.58, at)
+		at.y = maxf(at.y, _dry(at) + 0.4); if tied: at = KeepWalls.eye(w.terrain, pos + Vector3.UP * 1.58, at)
 		var off := minf(absf(_shoulder - 0.55) * 4.0, 1.0); if off > 0.01 and on == 0: var o: Vector4 = w.terrain.nat.face(at.x, at.z); at += Vector3(o.x, o.y, o.z) * maxf(0.45 - (at.y - o.w) * o.y, 0.0) * off   # where the cliff bends behind you
 	if (glass or _glass > 0.0) and not only:
 		_glass = move_toward(_glass, float(glass != null), dt * 1.8); if glass: var ey: Array = glass.eye(pos, body_yaw + PI + glass.turned(), 1.2 + 0.28 * _room(pos + Vector3.UP * 1.5, Basis(Vector3.UP, body_yaw + PI + glass.turned()).z, 0.28)); _pane = ey
@@ -1105,6 +1105,34 @@ func _room(from: Vector3, back: Vector3, step: float) -> int:
 	var far: float = KeepWalls.reach_at(w.terrain, from, back, solid.reach(from, back, step * 12.0 + 0.3)) - 0.29
 	for i in 12: var n := from + back * step * (i + 1); if step * (i + 1) > far or surface(n, 0.0)[0] + 0.35 > n.y or not overview and w.terrain.nat.ceiling(n.x, n.z) < n.y + 0.3 or w.fac.wall(from + back * step * i, n + back * 0.3) or _roof(from + back * step * i, n + Vector3.UP * 0.3) or decked() and w.feature("village").shut(from + back * step * i, n): return i
 	return 12
+## Does the camera come closer when something is in between? Else it stays back and looks past it, see `_farthest`. Under a roof, in the temple, in the caverns,
+## on the Behemoth and within a keep it always does: out there is nothing to see but the other side of a wall.
+func _tied() -> bool: return Settings.v.seen or decked() or Data.below(pos.x) or _under_roof(pos) or _in_temple(pos) or KeepWalls.at(w.terrain, pos) != null
+func _under_roof(p: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(p), 1); return r != null and p.y < r.level + Data.ROOM_H
+func _in_temple(p: Vector3) -> bool: var b: Factory.B = w.fac.at(Factory.tile(p)); return b != null and b.type == "temple"
+## Metres from there to where the camera stands, d at most.
+func _stand_off(from: Vector3, back: Vector3, d: float, tied: bool) -> float: return d / 12.0 * _room(from, back, d / 12.0) if tied else _farthest(from, back, d)
+## The farthest place on the way back where a camera can be, whatever lies before it. Searched from the far end, where it nearly always is.
+func _farthest(from: Vector3, back: Vector3, d: float) -> float:
+	var step := maxf(d / 48.0, 0.3); var t := d
+	while t > 0.0 and not _open(from + back * t): t -= step
+	if t == d: return d
+	t = maxf(t, 0.0); var shut := minf(t + step, d)
+	for i in 5:
+		var m := (t + shut) * 0.5
+		if _open(from + back * m): t = m
+		else: shut = m
+	return t
+## Room for a camera: not in the ground, in a building, in or against the wall of a room, under its roof, in the halls of the temple or in a keep.
+func _open(p: Vector3) -> bool:
+	if surface(p, 0.0)[0] + 0.35 > p.y or solid.fills(p, 0.3) or KeepWalls.at(w.terrain, p) != null or _in_temple(p) and solid.head(p) < INF: return false
+	return w.fac.shell.is_empty() or not (_under_roof(p + Vector3.DOWN * 0.3) or w.fac.wall(p - Vector3(0.3, 0, 0.3), p + Vector3(0.3, 0, 0.3), false) or w.fac.wall(p - Vector3(0.3, 0, -0.3), p + Vector3(0.3, 0, -0.3), false))
+var _pivot := Vector3.ZERO   ## what the camera turns round
+## [from, direction] of the middle of the picture. From behind it begins beside your head: what stands between the camera and you is not what you point at.
+func gaze() -> Array[Vector3]:
+	var o := cam.global_position; var d := -cam.global_basis.z
+	if not (Settings.v.seen or inside() or vehicle or worm or puppet or dead or filmed or glass): o += d * maxf((_pivot - o).dot(d), 0.0)
+	return [o, d]
 
 func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); return r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2
 

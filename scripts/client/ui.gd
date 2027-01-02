@@ -4,12 +4,15 @@ extends RefCounted
 ## the title in old book letters, coral for the one thing that matters. Soft motion. Everything visual comes from here.
 
 const INK := Color("fffaf0"); const BONE := Color("3a2349"); const DIM := Color("6d5884"); const FAINT := Color(0.23, 0.14, 0.29, 0.16); const SPICE := Color("ff8371"); const EYES := Color("3f93e6")
-static var GOOD := Color("1b7a50"); static var BAD := Color("c92a50")   ## enough and too little, in the set of colours that is chosen, see Hues
+const SPICE_PEN := Color("a33a2a"); const EYES_PEN := Color("1c60a8")   ## SPICE and EYES as letters on paper. Themselves they only fill, mark and stand on dark ground
+const FADED := Color("8c7a9c")   ## the palest that still shows on every paper: letters and signs of what cannot be used, and the line round a field
+static var GOOD := Color("176e47"); static var BAD := Color("b82046")   ## enough and too little, in the set of colours that is chosen, see Hues
 const AMBER := Color("b4431f"); const WATER := Color("5cc2e6"); const IRON := Color("fff6e4"); const PIT := Color("efe4f4"); const COPPER := Color("c5b0ec"); const STONE := Color("ffe3b4")
 const GROWN := Color("6ba98d"); const STRAW := Color("ffe3b4")   ## living and withered land on the map. The second is hatched, so that nobody has to tell red from green
 const SOILS := [BONE, AMBER, SPICE, STONE]   ## the grades of `Data.FERTILE` on the map, the poorest first: dark to light, so that nobody has to tell the hues apart
 const STAMP := Color("3a2349"); const RUST := Color("c22b4e")   ## letters on the band of a window, and a warning there
 const WARM := Color("ffe9bd"); const SUNK := Color("f6eef8"); const OFF := Color("efe7ee")   ## chosen or pointed at, a field to fill in, not to be used now
+const HINT := Color("766489")   ## what a field asks for while it is empty: paler than what is typed
 const MARK := Color("fff3a8")   ## behind marked text: as light as SUNK, so that every tone of SAYS stays readable on it
 static var _f := {}
 ## body: Nunito, to read. title: Forum, the letters of the name of the game, cut like Roman stone. It has one weight, so a heavier one is made. num: Nunito with figures of one width.
@@ -78,10 +81,10 @@ class Cast extends StyleBox:
 			for i in N: var j := (i + 1) % N; var n := v.size(); v.append_array([a[i], a[j], b[j], b[i], o[i], o[j]]); c.append_array([edge, edge, edge, edge, Color(edge, 0.0), Color(edge, 0.0)]); ix.append_array([n, n + 1, n + 2, n, n + 2, n + 3, n + 4, n + 5, n + 1, n + 4, n + 1, n])
 		return [ix, v, c]
 static var _box := {}
-## kind: up has a firm line, down a faint one like a field to fill in, flat has none. The same request gives the same box.
+## kind: up has a firm line, down a faint one round what is sunk, field one round what is filled in, flat has none. The same request gives the same box.
 static func box(bg: Color, cut := 6.0, pad := Vector2(14, 8), kind := "up", bar := Color.TRANSPARENT, inset := Vector2.ZERO, below := 0.0) -> StyleBox:
 	var key := [bg, cut, pad, kind, bar, inset, below]; if _box.has(key): return _box[key]
-	var s := Cast.new(); s.cut = cut; s.bar = bar; s.inset = inset; s.top = bg.lightened(0.35) if kind == "up" else bg; s.low = bg; s.edge = Color(BONE, {up = 0.85, down = 0.30, flat = 0.0}[kind] * bg.a); s.rim = 0.01 if kind == "flat" else (1.4 if kind == "up" else 0.8)
+	var s := Cast.new(); s.cut = cut; s.bar = bar; s.inset = inset; s.top = bg.lightened(0.35) if kind == "up" else bg; s.low = bg; s.edge = FADED if kind == "field" else Color(BONE, {up = 0.85, down = 0.30, flat = 0.0}[kind] * bg.a); s.rim = {up = 1.4, down = 0.8, field = 1.2, flat = 0.01}[kind]
 	s.content_margin_left = pad.x; s.content_margin_right = pad.x; s.content_margin_top = pad.y; s.content_margin_bottom = pad.y + below; _box[key] = s; return s
 static func clear_box(pad := Vector2(14, 8)) -> StyleBox: var s := StyleBoxEmpty.new(); s.content_margin_left = pad.x; s.content_margin_right = pad.x; s.content_margin_top = pad.y; s.content_margin_bottom = pad.y; return s
 ## A plate inside a window. on: chosen or marked by the guide.
@@ -97,7 +100,7 @@ static func row(b: Button, on := false) -> void:
 static func button(t: String, f: Callable, primary := false, size := 14, pad := Vector2(14, 8)) -> Button:
 	var b := Button.new(); b.text = t; b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_override("font", font("body", 600, 1)); b.add_theme_font_size_override("font_size", size); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var c := SPICE if primary else INK; var ink := BONE; for q in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]: b.add_theme_color_override(q, ink)
-	b.add_theme_color_override("font_disabled_color", Color(DIM, 0.5)); b.add_theme_stylebox_override("normal", box(c, 6, pad)); b.add_theme_stylebox_override("hover", box(c.lightened(0.22) if primary else Color("ffe9bd"), 6, pad)); b.add_theme_stylebox_override("pressed", box(c.darkened(0.10) if primary else Color("ffd98f"), 6, pad)); b.add_theme_stylebox_override("disabled", box(OFF, 6, pad, "down"))
+	b.add_theme_color_override("font_disabled_color", FADED); b.add_theme_stylebox_override("normal", box(c, 6, pad)); b.add_theme_stylebox_override("hover", box(c.lightened(0.22) if primary else Color("ffe9bd"), 6, pad)); b.add_theme_stylebox_override("pressed", box(c.darkened(0.10) if primary else Color("ffd98f"), 6, pad)); b.add_theme_stylebox_override("disabled", box(OFF, 6, pad, "down"))
 	b.pressed.connect(func(): Sfx.play("click"); f.call()); return b
 ## Asked once more before something final: the first press only changes the word on the button to `ask`. True from the second one on.
 static func sure(b: Button, ask: String) -> bool:
@@ -133,9 +136,11 @@ static func icon(n: String, s := 56.0) -> Control:
 ## The outline of a picture in one tone: something nobody knows yet.
 static func outline(c: Control) -> Control: var m := ShaderMaterial.new(); m.shader = load("res://shaders/outline.gdshader"); m.set_shader_parameter("tone", Color(BONE, 0.5)); c.material = m; return c
 static func edit(t: String, hint: String, f: Callable, w := 260.0) -> LineEdit:
-	var e := LineEdit.new(); e.text = t; e.placeholder_text = hint; e.custom_minimum_size = Vector2(w, 38); e.add_theme_font_override("font", font()); e.add_theme_font_size_override("font_size", 15); e.add_theme_color_override("font_color", BONE); e.add_theme_color_override("font_placeholder_color", Color(DIM, 0.6)); e.add_theme_stylebox_override("normal", box(SUNK, 6, Vector2(12, 6), "down")); e.add_theme_stylebox_override("focus", box(Color("fffdf8"), 6, Vector2(12, 6), "down")); e.add_theme_color_override("caret_color", AMBER); e.add_theme_color_override("selection_color", Color(SPICE, 0.45)); e.text_changed.connect(f); if hint == "Search": e.add_to_group("search")   # a controller has a button for it, see Pad.search
+	var e := LineEdit.new(); e.text = t; e.placeholder_text = hint; e.custom_minimum_size = Vector2(w, 38); e.add_theme_font_override("font", font()); e.add_theme_font_size_override("font_size", 15); e.add_theme_color_override("font_color", BONE); e.add_theme_color_override("font_placeholder_color", HINT); e.add_theme_color_override("font_uneditable_color", FADED);
+	for q in [["normal", SUNK], ["focus", Color("fffdf8")], ["read_only", OFF]]: e.add_theme_stylebox_override(q[0], box(q[1], 6, Vector2(12, 6), "field"))
+	e.add_theme_color_override("caret_color", AMBER); e.add_theme_color_override("selection_color", Color(SPICE, 0.45)); e.text_changed.connect(f); if hint == "Search": e.add_to_group("search")   # a controller has a button for it, see Pad.search
 	return e
-## Rows that can be marked and copied, with figures and columns under each other, to stand in `lit`. SAYS: its tones, all of them readable on SUNK, which EYES is not.
+## Rows that can be marked and copied, with figures and columns under each other, to stand in `lit`. SAYS: its tones, all of them readable on SUNK.
 static var SAYS := {"": BONE, "echo": DIM, "warn": AMBER, "bad": BAD, "good": GOOD, "dev": DIM}
 static func journal(size := 14) -> RichTextLabel:
 	var r := RichTextLabel.new(); r.selection_enabled = true; r.context_menu_enabled = false; r.deselect_on_focus_loss_enabled = false; r.scroll_following = true; r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; r.size_flags_vertical = Control.SIZE_EXPAND_FILL; r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.tab_stops = PackedFloat32Array([180, 144, 140, 100, 100, 100, 100, 100, 100, 100, 100, 100])   # how wide each column is, not where it stands: a name, a value, what it is
@@ -176,7 +181,7 @@ static func slider(val: float, r: Array, f: Callable, w := 200.0) -> HSlider:
 ## `unit` is what one typed unit is worth: 0.01 for percentages.
 static func number(val: float, r: Array, show: Callable, unit: float, f: Callable) -> HBoxContainer:
 	var row := h(16); var l := label(show.call(val), 14, DIM); l.custom_minimum_size = Vector2(64, 30); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.mouse_filter = Control.MOUSE_FILTER_STOP; l.mouse_default_cursor_shape = Control.CURSOR_IBEAM; l.tooltip_text = "Double-click to type"
-	var s := slider(val, r, func(x): l.text = show.call(x); f.call(x)); var e := edit("", "", func(_t): pass, 64); e.custom_minimum_size.y = 30; e.alignment = HORIZONTAL_ALIGNMENT_RIGHT; e.visible = false; for q in ["normal", "focus"]: var b := box(Color("fffdf8"), 4, Vector2(6, 2), "down"); e.add_theme_stylebox_override(q, b)
+	var s := slider(val, r, func(x): l.text = show.call(x); f.call(x)); var e := edit("", "", func(_t): pass, 64); e.custom_minimum_size.y = 30; e.alignment = HORIZONTAL_ALIGNMENT_RIGHT; e.visible = false; for q in ["normal", "focus"]: var b := box(Color("fffdf8"), 4, Vector2(6, 2), "field"); e.add_theme_stylebox_override(q, b)
 	var start := func(): e.text = String.num(s.value / unit, 2); l.visible = false; e.visible = true; e.grab_focus(); e.select_all()
 	var stop := func(keep: bool):
 		if not e.visible: return
@@ -193,7 +198,7 @@ static func number(val: float, r: Array, show: Callable, unit: float, f: Callabl
 ## with Escape it stays what it was. Whoever listens to a button beside it calls `release_focus` first.
 static func typed(n: int, most: int, f: Callable, w := 64.0) -> LineEdit:
 	var e := edit(str(n), "", func(_t): pass, w); e.custom_minimum_size.y = 30; e.max_length = str(most).length(); e.alignment = HORIZONTAL_ALIGNMENT_RIGHT; e.size_flags_vertical = Control.SIZE_SHRINK_CENTER; e.context_menu_enabled = false; e.select_all_on_focus = true; e.add_theme_constant_override("minimum_character_width", 0); e.set_meta("n", n)
-	e.add_theme_stylebox_override("normal", box(SUNK, 4, Vector2(8, 2), "down")); e.add_theme_stylebox_override("focus", box(Color("fffdf8"), 4, Vector2(8, 2), "down"))
+	e.add_theme_stylebox_override("normal", box(SUNK, 4, Vector2(8, 2), "field")); e.add_theme_stylebox_override("focus", box(Color("fffdf8"), 4, Vector2(8, 2), "field"))
 	e.text_changed.connect(func(t: String):
 		var d := ""; for c in t: if c >= "0" and c <= "9": d += c
 		if d != t: var at := e.caret_column; e.text = d; e.caret_column = maxi(0, at - t.length() + d.length()))
@@ -206,7 +211,7 @@ static func typed(n: int, most: int, f: Callable, w := 64.0) -> LineEdit:
 static func retype(e: LineEdit, n: int) -> void: if e.get_meta("n") != n and not e.has_focus(): e.set_meta("n", n); e.text = str(n)
 static func choice(opts: Array, i: int, f: Callable, w := 200.0) -> OptionButton:
 	var o := OptionButton.new(); for t in opts: o.add_item(t)
-	o.selected = i; o.custom_minimum_size = Vector2(w, 34); o.focus_mode = Control.FOCUS_NONE; o.add_theme_font_override("font", font()); o.add_theme_font_size_override("font_size", 14); o.add_theme_color_override("font_color", BONE); for k in ["normal", "hover", "pressed", "disabled"]: o.add_theme_stylebox_override(k, box(OFF if k == "disabled" else (INK if k == "normal" else WARM), 6))
+	o.selected = i; o.custom_minimum_size = Vector2(w, 34); o.focus_mode = Control.FOCUS_NONE; o.add_theme_font_override("font", font()); o.add_theme_font_size_override("font_size", 14); o.add_theme_color_override("font_color", BONE); o.add_theme_color_override("font_disabled_color", FADED); for k in ["normal", "hover", "pressed", "disabled"]: o.add_theme_stylebox_override(k, box(OFF if k == "disabled" else (INK if k == "normal" else WARM), 6))
 	var p := o.get_popup(); p.add_theme_stylebox_override("panel", box(INK, 8, Vector2(8, 8))); p.add_theme_stylebox_override("hover", box(WARM, 4, Vector2(6, 4))); p.add_theme_font_override("font", font()); p.add_theme_color_override("font_color", BONE); p.transparent_bg = true; o.item_selected.connect(f); return o
 ## low: for the band of a window, which has no room for higher ones.
 const LOW := Vector2(14, 4)
@@ -273,7 +278,7 @@ static func files(root: Node, mode: FileDialog.FileMode, called: String, f: Call
 static func signed(n: String, t: String, f: Callable, primary := false, alone := false) -> Button:
 	var b := button("" if alone else t, f, primary); b.icon = sign_(n); b.add_theme_constant_override("icon_max_width", 16); b.add_theme_constant_override("h_separation", 7); b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for q in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color"]: b.add_theme_color_override(q, BONE)
-	b.add_theme_color_override("icon_disabled_color", Color(DIM, 0.5)); if alone: b.tooltip_text = t; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_color_override("icon_disabled_color", FADED); if alone: b.tooltip_text = t; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return b
 ## Somebody has to know the password.
 class Lock extends Control:
@@ -329,7 +334,7 @@ class Gauge extends Control:
 	func _process(dt: float) -> void: if absf(shown - value) > 0.001: shown = lerpf(shown, value, 1.0 - exp(-dt * 7.0)); m.set_shader_parameter("value", shown)
 
 ## One button of a controller, drawn. `b` is its name in Pad.BUTTONS, or lt, rt, ls, rs. `at` is the middle of its left side.
-const FACE := {a = Color("1b7a50"), b = Color("c92a50"), x = EYES, y = Color("d99a1c")}; const CAPS := {xbox = {lb = "LB", rb = "RB", lt = "LT", rt = "RT"}, sony = {lb = "L1", rb = "R1", lt = "L2", rt = "R2"}}
+const FACE := {a = Color("1b7a50"), b = Color("c92a50"), x = EYES_PEN, y = Color("d99a1c")}; const CAPS := {xbox = {lb = "LB", rb = "RB", lt = "LT", rt = "RT"}, sony = {lb = "L1", rb = "R1", lt = "L2", rt = "R2"}}
 static func glyph_w(b: String, h_: float) -> float: return h_ * (1.55 if b in CAPS.xbox else (1.3 if b in ["back", "start"] else 1.0))
 static func glyph(c: CanvasItem, b: String, at: Vector2, h_: float) -> void:
 	var W := glyph_w(b, h_); var m := at + Vector2(W * 0.5, 0); var r := h_ * 0.5; var t := maxf(1.4, h_ * 0.085); var ink := Color(INK, 0.92); var word := ""; var col := BONE
@@ -337,11 +342,11 @@ static func glyph(c: CanvasItem, b: String, at: Vector2, h_: float) -> void:
 		"a", "b", "x", "y":
 			c.draw_circle(m, r, ink, true, -1, true); c.draw_arc(m, r - t * 0.5, 0, TAU, 32, Color(FACE[b], 0.55), t * 0.7, true); col = FACE[b]; var q := r * 0.44
 			if not Pad.sony: word = b.to_upper()
-			elif b == "a": c.draw_line(m - Vector2(q, q), m + Vector2(q, q), EYES, t, true); c.draw_line(m + Vector2(-q, q), m + Vector2(q, -q), EYES, t, true)
+			elif b == "a": c.draw_line(m - Vector2(q, q), m + Vector2(q, q), EYES_PEN, t, true); c.draw_line(m + Vector2(-q, q), m + Vector2(q, -q), EYES_PEN, t, true)
 			elif b == "b": c.draw_arc(m, q * 1.15, 0, TAU, 24, FACE.b, t, true)
 			elif b == "x": c.draw_rect(Rect2(m - Vector2(q, q), Vector2(q, q) * 2.0), Color("c96aa8"), false, t, true)
 			else: c.draw_polyline(PackedVector2Array([m + Vector2(0, -q * 1.25), m + Vector2(q * 1.2, q * 0.8), m + Vector2(-q * 1.2, q * 0.8), m + Vector2(0, -q * 1.25)]), FACE.a, t, true)
-			if Pad.sony: c.draw_arc(m, r - t * 0.5, 0, TAU, 32, Color("c96aa8") if b == "x" else (EYES if b == "a" else (FACE.a if b == "y" else FACE.b)), t * 0.7, true)
+			if Pad.sony: c.draw_arc(m, r - t * 0.5, 0, TAU, 32, Color("c96aa8") if b == "x" else (EYES_PEN if b == "a" else (FACE.a if b == "y" else FACE.b)), t * 0.7, true)
 		"lb", "rb", "lt", "rt": c.draw_style_box(box(STONE.lightened(0.12), h_ * (0.18 if b.ends_with("b") else 0.34), Vector2.ZERO), Rect2(at - Vector2(0, r * 0.86), Vector2(W, h_ * 0.86))); word = CAPS["sony" if Pad.sony else "xbox"][b]
 		"ls", "rs", "l3", "r3": c.draw_circle(m, r, ink, true, -1, true); c.draw_arc(m, r - t * 0.5, 0, TAU, 32, BONE, t, true); word = b[0].to_upper(); if b[1] == "3": c.draw_circle(m + Vector2(0, r * 0.98), t * 1.4, SPICE, true, -1, true)
 		"up", "down", "left", "right", "sides":

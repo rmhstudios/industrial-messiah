@@ -400,7 +400,7 @@ func _chariot(v: Control, id: int) -> void:
 	v.add_child(UI.line()); var rows := UI.v(6); var choosing := _adding or _copying
 	var mates := Rules.group(list.values(), c).filter(func(q): return not is_same(q, c)).map(func(q): return q.name)
 	if mates:
-		var h := UI.h(12); v.add_child(h); var l := _clipped("Shared with %s" % ", ".join(mates), UI.EYES.darkened(0.35)); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.tooltip_text = ", ".join(mates); l.mouse_filter = Control.MOUSE_FILTER_PASS; h.add_child(l); h.add_child(UI.button("Own orders", _own.bind(id), false, 13))
+		var h := UI.h(12); v.add_child(h); var l := _clipped("Shared with %s" % ", ".join(mates), UI.EYES_PEN); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.tooltip_text = ", ".join(mates); l.mouse_filter = Control.MOUSE_FILTER_PASS; h.add_child(l); h.add_child(UI.button("Own orders", _own.bind(id), false, 13))
 	if c.orders.is_empty() and not choosing: rows.add_child(UI.label("It waits until you give it a stop.", 15, UI.DIM))
 	for i: int in c.orders.size(): rows.add_child(_row(id, c, i))
 	if _adding: rows.add_child(_choose(id, c))

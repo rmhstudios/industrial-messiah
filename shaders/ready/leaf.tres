@@ -15,6 +15,7 @@ shader_parameter/glow = Color(0, 0, 0, 0)
 shader_parameter/metallic = 0.0
 shader_parameter/form = 0
 shader_parameter/heart = 3.0
+shader_parameter/swell = 0.37
 shader_parameter/push = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 shader_parameter/push_n = 0
 shader_parameter/bow = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)

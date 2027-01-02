@@ -15,7 +15,7 @@ const Way := preload("res://scripts/sim/parts/captains/nimrod.gd")
 var _ink: StandardMaterial3D
 
 func _paint() -> StandardMaterial3D:
-	if _ink == null: _ink = StandardMaterial3D.new(); _ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _ink.albedo_color = OCHRE; _ink.emission_enabled = true; _ink.emission = OCHRE
+	if _ink == null: _ink = StandardMaterial3D.new(); _ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _ink.albedo_color = OCHRE
 	return _ink
 func _torus(r: float, thick: float) -> MeshInstance3D:
 	var m := TorusMesh.new(); m.inner_radius = r - thick; m.outer_radius = r; m.rings = 48; m.ring_segments = 6; m.material = _paint()

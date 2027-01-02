@@ -285,6 +285,11 @@ impl Space {
     fn solid(&self, p: P3) -> bool { let (x, z) = (cell(p[0]), cell(p[2])); self.at(x.div_euclid(PER), z.div_euclid(PER)).is_some_and(|s| { let y = p[1] - s.up([p[0], p[2]]); s.column(x, z).iter().any(|c| c.lo < y && y < c.hi) }) }
     /// Solid, and not just a pole: something beside it is solid too.
     fn wall(&self, p: P3) -> bool { self.solid(p) && [0usize, 1].iter().any(|k| DIRS[*k..].iter().step_by(2).filter(|d| self.solid([p[0] + d[0] * 0.25, p[1], p[2] + d[1] * 0.25])).count() > 1) }
+    /// Is something broader than a pole there, or so near to it?
+    fn fills(&self, p: P3, r: f32) -> bool {
+        if !sane(&p) || !r.is_finite() || self.all.is_empty() { return false; }
+        [[0.0; 3], [r, 0.0, 0.0], [-r, 0.0, 0.0], [0.0, r, 0.0], [0.0, -r, 0.0], [0.0, 0.0, r], [0.0, 0.0, -r]].iter().any(|d| self.wall([p[0] + d[0], p[1] + d[1], p[2] + d[2]]))
+    }
     /// How far one sees. Whoever looks out from inside something sees out of it.
     fn reach(&self, from: P3, way: P3, far: f32) -> f32 {
         let l = (way[0] * way[0] + way[1] * way[1] + way[2] * way[2]).sqrt(); if far.is_nan() { return 0.0; } if !sane(&from) || !sane(&way) || l < 1e-6 || self.all.is_empty() { return far; }
@@ -372,6 +377,8 @@ impl NativeSolid {
     #[func] fn hold(&self, p: Vector3, far: f32) -> Vector3 { self.s.hold(p3(p), far).map_or(Vector3::ZERO, |(n, d)| Vector3::new(n[0], d, n[1])) }
     /// How far the camera can go that way, `far` when nothing is in between. A pole does not count.
     #[func] fn reach(&self, from: Vector3, way: Vector3, far: f32) -> f32 { self.s.reach(p3(from), p3(way), far) }
+    /// Is there no room for a camera at p, with so many metres around it?
+    #[func] fn fills(&self, p: Vector3, r: f32) -> bool { self.s.fills(p3(p), r) }
 }
 
 #[cfg(test)]
@@ -507,6 +514,8 @@ mod tests {
         let s = one(2, &[cuboid([-1.9, 2.5, -0.4], [1.9, 2.9, 0.4]), cuboid([-1.9, 0.0, -0.4], [-1.5, 2.9, 0.4])].concat()); assert_eq!(s.head([0.5, 0.0, 0.0]), 2.5); assert_eq!(s.head([0.5, 0.0, 0.55]), 2.5, "half of the head"); assert_eq!(s.head([0.5, 0.0, 1.0]), f32::INFINITY); assert_eq!(s.head([0.5, 2.9, 0.0]), f32::INFINITY); assert_eq!(s.head([0.5, 0.9, 0.0]), 2.5, "just touching it");
         let s = one(2, &[pillar([0.0, 0.0], 0.075, 3.0), cuboid([1.2, 0.0, -1.9], [1.5, 3.0, 1.9])].concat()); let r = s.reach([-1.8, 1.5, 0.0], [1.0, 0.0, 0.0], 5.0); assert!(near(r, 3.0, 0.14), "past the pole to the wall: {r}");
         assert_eq!(s.reach([-1.8, 1.5, 0.0], [1.0, 0.0, 0.0], 2.0), 2.0); assert_eq!(s.reach([-1.8, 1.5, 0.0], [0.0, 0.0, 2.0], 5.0), 5.0); assert_eq!(s.reach([-1.8, 3.4, 0.0], [1.0, 0.0, 0.0], 5.0), 5.0, "over it");
+        assert!(s.fills([1.35, 1.5, 0.0], 0.0) && s.fills([1.0, 1.5, 0.0], 0.3) && !s.fills([0.8, 1.5, 0.0], 0.3) && !s.fills([1.35, 3.4, 0.0], 0.3) && !s.fills([0.0, 1.5, 0.0], 0.3), "room for a camera: not in the wall or at it, over it and at a pole");
+        for bad in [f32::NAN, f32::INFINITY] { assert!(!s.fills([bad, 1.0, 0.0], 0.3) && !s.fills([1.35, 1.5, 0.0], bad)); }
         for deg in (0..180).step_by(15) { let a = (deg as f32).to_radians(); let s = one(4, &turned(cuboid([-3.0, 0.0, 0.0], [3.0, 3.0, 0.3]), a)); for x in 0..20 { let x = x as f32 * 0.2 - 2.0; let r = s.reach([x * a.cos() + a.sin(), 1.5, x * a.sin() - a.cos()], [-a.sin(), 0.0, a.cos()], 4.0); assert!(r > 0.8 && r < 1.2, "a wall at {deg} degrees, {x}: {r}"); } }
     }
     /// Along any wall, on either side of it, its way out and the metres to it. Nothing of a pole, a low wall, a beam over the head, or past the end.

@@ -19,7 +19,7 @@ var _skew := 0.0           ## seconds that the clock of the site is ahead of our
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; site = SITE; at = _address(SITE); var a := OS.get_cmdline_user_args(); var i := a.find("--site"); var other := a[i + 1] if i >= 0 and i + 1 < a.size() else OS.get_environment("MESSIAH_SITE")
 	if other != "": var q := _address(other); if q: at = q; site = other.trim_suffix("/")
-	if other != "" and site == SITE: printerr("ERROR: --site has to be https, or http://127.0.0.1")
+	if other != "" and site == SITE: Note.error("SITE", "--site has to be https, or http://127.0.0.1")
 	_load()
 func _exit_tree() -> void: Errand.sweep(true)
 ## Without encryption only on this very machine, for tests.

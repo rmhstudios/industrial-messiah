@@ -33,6 +33,7 @@ const WINDOWS := {
 	market = "res://scripts/client/windows/market.gd",
 	nest = "res://scripts/client/windows/fleet.gd",
 	pause = "res://scripts/client/windows/pause.gd",
+	problem = "res://scripts/client/windows/problem.gd",
 	research = "res://scripts/client/windows/research.gd",
 	rules = "res://scripts/client/windows/rules.gd",
 	settings = "res://scripts/client/windows/settings.gd",
@@ -624,7 +625,7 @@ var over: Control   ## lies on the window until the next "back", whatever it is 
 func lift() -> bool:
 	if not is_instance_valid(over): return false
 	over.queue_free(); over = null; Sfx.play("close"); return true
-const UP := {settings = "pause", journal = "pause", crew = "pause", invite = "crew", rules = "crew"}   ## where "back" leads from there
+const UP := {settings = "pause", journal = "pause", problem = "pause", crew = "pause", invite = "crew", rules = "crew"}   ## where "back" leads from there
 func pad_back() -> void:
 	if _lens(): _lens().stop(); return
 	if is_instance_valid(last): _stay()

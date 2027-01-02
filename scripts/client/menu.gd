@@ -39,6 +39,7 @@ var booth: Booth
 func pad_root() -> Control: return panel
 var legal := 0   ## which half of the credits
 var told := 0   ## which version of News
+const Problem := preload("res://scripts/client/windows/problem.gd")
 const THANKS := [["Creator", "RMH Studios"],
 	["Piano", "Salamander Grand Piano V3, recorded by Alexander Holm. Licensed under Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0). Pitched and softened for this game."],
 	["Voices of the songs", "Kokoro-82M by hexgrad, Apache License 2.0. Mixed and set to our own tunes. The words are from the Aramaic of Daniel."], ["Clocks", "OwlStorm and cabled_mess on freesound.org"], ["Stone, metal and leather", "Poly Haven"], ["People", "Shaped from the base mesh of MakeHuman"],
@@ -123,7 +124,7 @@ func go(p: String, anim := true) -> void:
 				else:   # once, after the first
 					sz.y = 246.0; _asks = true; Settings.profile.asked = true; Settings.save(); _ask(c, "The last game broke off", "home", "Send a report of this crash and of later ones to RMH Studios? It holds the error, your system and graphics card, and no names.", [UI.button("Show it", go.bind("crash")), UI.button("No", func(): _asks = false; go("home")), UI.button("Send", _agree, true)])
 			"crash":
-				sz = Vector2(760, 640); _top(c, "Crash report", "broke"); var l := UI.v(0); c.add_child(UI.scroll(l, Vector2(680, 440))); _lines(l, JSON.stringify(Tell.report(Report.log_of(_of), _of, "broke", Tell._names()), "  ")); c.add_child(UI.gap()); var on := UI.button("Send", _agree, true); c.add_child(on); panel.set_meta("first", on)
+				sz = Vector2(760, 640); _top(c, "Crash report", "broke"); var l := UI.v(0); c.add_child(UI.scroll(l, Vector2(680, 440))); Problem.lines(l, JSON.stringify(Tell.report(Report.log_of(_of), _of, "broke", Tell._names()), "  ")); c.add_child(UI.gap()); var on := UI.button("Send", _agree, true); c.add_child(on); panel.set_meta("first", on)
 			"report": sz = Vector2(760, 640); _top(c, "Report a problem"); _report(c)
 			"wiki": sz = Vector2(1156, 704); _top(c, "Wiki"); c.add_child(WikiView.new(576.0))
 			"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); glass = Likeness.new(); root.add_child(glass); glass.fill(c, g, go.bind("home"))
@@ -158,7 +159,7 @@ class Word extends Button:
 			var c := Vector2(x, size.y * 0.54); var p := PackedVector2Array(); for i in 8: p.append(c + Vector2.from_angle(i * PI / 4.0) * (r if i % 2 == 0 else r * 0.34))
 			draw_polyline(p + PackedVector2Array([p[0]]), Color("4a2a55"), big * 0.13, true); draw_colored_polygon(p, Color("ffd873"))
 # ---------------------------------------------------------------- a problem, see Report
-var _asks := false; var _of := ""; var _with := false   ## _asks: whether crash reports may be sent is still unanswered. The first line in the log of the game that broke off. Whether a save goes along
+var _asks := false; var _of := ""   ## _asks: whether crash reports may be sent is still unanswered. The first line in the log of the game that broke off.
 ## When the menu comes up: what the last game left behind.
 func tell() -> void:
 	if Report.broke:
@@ -167,13 +168,8 @@ func tell() -> void:
 	Tell.flush(Account.at)
 func _agree() -> void: _asks = false; Settings.put("crashes", true); Tell.crash(_of); Tell.flush(Account.at); go("home"); notice("The report goes to RMH Studios. Settings, Game turns this off")
 func _report(c: Control) -> void:
-	var t := Report.text(_of); var l := UI.v(0); c.add_child(UI.scroll(l, Vector2(680, 380))); _lines(l, t); var s := Saves.list(); _with = false
-	if not s.is_empty(): c.add_child(_row("Add the save of %s" % _cut(s[0].title), UI.toggle(false, func(x): _with = x)))
-	c.add_child(UI.label("GitHub is public. Everybody can read what you attach there.", 15, UI.AMBER)); c.add_child(UI.gap())
-	var on := UI.signed("export", "Save it and open GitHub", func(): _hand_in(t, s[0].file if _with else ""), true); c.add_child(on); panel.set_meta("first", on)
-func _lines(l: Control, t: String) -> void:   # a piece a frame, so that the page opens at once
-	var all := t.split("\n"); var i := 0
-	while i < all.size() and is_instance_valid(l): l.add_child(UI.wrap(UI.label("\n".join(all.slice(i, i + 40)), 13), 650)); i += 40; await get_tree().process_frame
+	var t := Report.text(_of); var s := Saves.list(); var choice := {save = false}
+	var on := Problem.sheet(c, t, "" if s.is_empty() else _cut(s[0].title), choice, func(): _hand_in(t, s[0].file if choice.save else "")); panel.set_meta("first", on)
 func _hand_in(t: String, save: String) -> void:
 	var r := Report.pack(t, save); if r.has("error"): notice("Could not write it: %s" % r.error); return
 	notice("Attach %s to the form" % r.at.get_file()); Report.hand_in(r.at)

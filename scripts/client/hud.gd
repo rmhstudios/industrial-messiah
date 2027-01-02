@@ -153,7 +153,7 @@ func _owed_now(offering: Feature) -> void:
 # ---------------------------------------------------------------- the guide
 ## A gauge appears when it first means something, with one short word about it, and after that only while it matters, see `_show_known`.
 ## name: [step that brings it, what to say]
-const GAUGES := {pack = ["sift", "Your pack. It holds %d."], money = ["sell", ""], count = ["sell", "All manna ever taken. It makes your rank."], threat = ["harvester", "The serpent. At 100 % it comes."], power = ["gear", "Too little power slows machines."]}
+const GAUGES := {pack = ["sift", "Your pack. It holds %d."], money = ["sell", ""], count = ["sell", "All the manna your crew has taken. It raises your rank."], threat = ["harvester", "The serpent. At 100 % it comes."], power = ["gear", "Too little power slows machines."]}
 func known(g: String) -> bool:
 	if not Settings.v.guide or w.obj[0] >= Data.step(GAUGES[g][0]): return true
 	match g:
@@ -354,7 +354,9 @@ func _fade_keys(dt: float) -> void:
 func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANTS.has(e.get("sub", "")) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 
 func _process(dt: float) -> void: Probe.go(); _frame(dt); Probe.lap("hud")
+var _faulty := false
 func _frame(dt: float) -> void:
+	if not _faulty and NativeFaults.count() > 0: _faulty = true; toast("A fault inside the game. It goes on, but start it again soon", "bad")
 	if frozen: w.feature("chronicles").still(dt)
 	if frozen and not _may(): _freeze(false)   # opened to others from the menu
 	elif waits and not frozen and _may(): _freeze(true); if tab == "pause": _rebuild()
@@ -514,7 +516,7 @@ func on_message(m: String, d: Variant) -> void:
 		"obj": _card_now()
 func toast(t: String, kind := "info", at := Vector2.INF) -> void:
 	w.feature("tidings").put(t if kind == "chat" else Pad.say(t), kind, at)
-	if kind == "worm" and t.begins_with("SERPENT") or kind == "raid": Sfx.play("note"); big(t.get_slice(".", 0).get_slice(":", 0), t.get_slice("\"", 1) if kind == "raid" else (t.get_slice(": ", 1) if ": " in t else "Get to rock. Break your step."), UI.AMBER if kind == "worm" else UI.BAD, 3.0, true); return   # said once, large
+	if kind == "worm" and t.begins_with("SERPENT") or kind == "raid": Sfx.play("note"); big(t.get_slice(".", 0).get_slice(":", 0), t.get_slice("\"", 1) if kind == "raid" else (t.get_slice(": ", 1) if ": " in t else "Get onto rock, or stand still"), UI.AMBER if kind == "worm" else UI.BAD, 3.0, true); return   # said once, large
 	if kind != "chat": t = Pad.say(t)
 	var c: Color = {good = UI.GOOD, bad = UI.BAD, worm = UI.SPICE, raid = UI.BAD, faith = UI.EYES}.get(kind, UI.STONE); var g := UI.Plate.new(Vector4(22, 6, 12, 7), {cut = Vector4(0, 9, 9, 0), bar = c, bar_w = 9.0}); var l := UI.label(t, 14, UI.BONE if c == UI.STONE else UI.BONE.lerp(c, 0.45), "body", 500); if l.get_theme_font("font").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > 306.0: UI.wrap(l, 306)
 	g.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; g.add_child(l); toasts.add_child(g); if toasts.get_child_count() > (2 if kind != "chat" else 5): var old := toasts.get_child(0); toasts.remove_child(old); old.queue_free()
@@ -672,7 +674,7 @@ func toggle(t: String) -> void:
 	else: open(t)
 func open(t: String) -> void:
 	if w.title: return
-	if t == "market" and not w.fac.trading(): toast("Raise a trade mast first", "bad"); return
+	if t == "market" and not w.fac.trading(): toast("Build a trade mast first", "bad"); return
 	var k := pick(); if t == "build" and Data.BUILDINGS.has(k): pages.build.cat = Data.CATS.find(Data.BUILDINGS[k].cat)
 	elif t == "market" and not at_step("ore"): pages.market.tab = 0
 	elif t == "market" and w.obj[0] == Data.step("harvester"): pages.market.tab = 1

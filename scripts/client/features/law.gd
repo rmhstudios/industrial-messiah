@@ -77,7 +77,7 @@ func _row(i: int, l: Array) -> Control:
 	var ch := UI.button("Change", func(): _at = l[0]; _r = l[1].duplicate(); _again(), false, 13); ch.size_flags_vertical = Control.SIZE_SHRINK_CENTER; ch.set_meta("what", "change%d" % l[0]); r.add_child(ch); _here(ch)
 	var br := UI.button("Break", func(): pass, false, 13); br.custom_minimum_size.x = 78; br.size_flags_vertical = Control.SIZE_SHRINK_CENTER; br.set_meta("what", "break%d" % l[0]); br.pressed.connect(_break.bind(l[0], br)); r.add_child(br); _here(br); return p
 func _break(id_: int, b: Button) -> void:
-	if b.text != "Break?": b.text = "Break?"; return
+	if not UI.sure(b, "Break?"): return
 	_ask(id_, []); _again()
 
 # ---------------------------------------------------------------- the sentence as menus

@@ -1,13 +1,13 @@
 extends SceneTree
 const Door := preload("res://tests/door.gd")
-## godot --headless --path . -s tests/line.gd   What must not cost anybody the game: a machine that stands still for a while, on either side, and a world that takes long to build. ~22 s, tests/run.sh runs it.
+## godot --headless --path . -s tests/line.gd   What must not cost anybody the game: a machine that stands still for a while, on either side, a world that takes long to build, and lines on which nobody says hello. ~25 s, tests/run.sh runs it.
 ## Beside each real `Net` stands a bare ENet peer on a thread of its own, so it goes on while this side is busy. It only answers and pings.
 const FREEZE := 12.0   ## seconds. ENet by itself gives up after 5 to 10 on a good line
 var n := 0; var fails := 0
 func ok(c: bool, what: String) -> void: n += 1; if not c: fails += 1; print("  FAIL ", what)
 func _initialize() -> void:
 	await process_frame; var set_: Node = root.get_node("Settings"); set_.temp = true
-	await _slow_loading(); await _slow_host(); await _left_alone(); await _standstill(); print("%d checks, %d failed" % [n, fails]); quit(1 if fails or n < 25 else 0)
+	await _slow_loading(); await _slow_host(); await _left_alone(); await _standstill(); await _silent(); print("%d checks, %d failed" % [n, fails]); quit(1 if fails or n < 34 else 0)
 
 ## The far side. still: it stands still until then. here: somebody is at the other end.
 ## worst: the longest round trip it believed in, which is about what it waits before it sends a lost packet again.
@@ -76,10 +76,32 @@ func _standstill() -> void:
 	# first the world, which may take seconds on a busy machine, then the lines: nobody would answer meanwhile
 	var h := _hall("Hall", true); var host: Node = h[0]; var port: int = h[1]; var b := Far.new(); b.p.create_client("127.0.0.1", port); b.start()
 	port = Door.open(func(p): return a.p.create_server(p, 1), ok); a.start(); net.join("127.0.0.1", port)
-	ok(await _wait(func(): return a.here and host.multiplayer.get_peers().size() == 1, 5.0), "both in"); net.multiplayer.multiplayer_peer.get_peer(1).ping_interval(50); await create_timer(1.5).timeout
+	ok(await _wait(func(): return a.here and host.multiplayer.get_peers().size() == 1, 5.0), "both in"); net.multiplayer.multiplayer_peer.get_peer(1).ping_interval(50); host._door[host.multiplayer.get_peers()[0]] = []   # or the silent one is sent away for never saying hello
+	await create_timer(1.5).timeout
 	a.still = Time.get_ticks_msec() + int(FREEZE * 1000.0); b.still = a.still; var end := a.still + 1500
 	# how long the host has said nothing. The far side never sends a word itself, so that is up to here
 	await create_timer(3.6).timeout; ok(not net.unanswered(), "before the first state nobody is late: the world is still being built"); net._msg("state", {}); await create_timer(2.0).timeout; ok(not net.unanswered(), "2 s is a bad line")
 	await create_timer(1.6).timeout; ok(net.unanswered(), "after 3 s the host does not answer"); net._msg("ears", []); ok(not net.unanswered(), "any word will do"); await create_timer(1.0).timeout; OS.delay_msec(1800); await _wait(func(): return false, 0.2); ok(not net.unanswered(), "a hitch of our own is not theirs")
 	await create_timer((end - Time.get_ticks_msec()) / 1000.0).timeout
 	ok(lost.is_empty() and net.online, "a guest waits for a host who stands still: %s" % [lost]); ok(host.multiplayer.get_peers().size() == 1 and b.here, "a host waits for a guest who stands still"); a.stop(); b.stop(); host.stop(); net._msg("state", {}); net.stop(); ok(net.quiet < 0.0 and not net.unanswered(), "nor is anybody late when it is over")
+
+## Bare connections that never say hello. They are only polled, here. Their time is set forward by hand, so nobody waits it out.
+func _silent() -> void:
+	var net: Node = root.get_node("Net"); var hall := root.get_node("Hall"); var host: Node = load("res://scripts/net.gd").new(); host.name = "Net"; host.dedicated = true; hall.get_child(0).free(); hall.add_child(host)
+	var port := Door.open(func(p): return host.host({seed = 5, name = "mute", lock = "word"}, true, p), ok); ok(port > 0, "a host who rests"); var all: Array[ENetMultiplayerPeer] = []
+	var call_ := func(): var p := ENetMultiplayerPeer.new(); p.create_client("127.0.0.1", port); p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); all.append(p)
+	var poll := func(): for p in all: if p.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED: p.poll()
+	var on := func() -> int: return all.filter(func(p): return p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED).size()
+	var until := func(f: Callable, secs: float) -> bool: return await _wait(func(): poll.call(); return f.call(), secs)
+	call_.call(); ok(await until.call(func(): return host.multiplayer.get_peers().size() == 1, 5.0), "one at the door"); var door: int = host.multiplayer.get_peers()[0]
+	call_.call(); ok(await until.call(func(): return host.multiplayer.get_peers().size() == 2 and host._mute.size() == 2, 5.0), "and one who says nothing")
+	host._door[door] = [PackedByteArray(), "", ""]; await until.call(func(): return false, 0.3); ok(on.call() == 2 and not host._mute.has(door), "neither is thrown out yet, and at the door no time runs")
+	for id in host._mute: host._mute[id] = host.HELLO - 0.2
+	ok(await until.call(func(): return on.call() == 1 and host.multiplayer.get_peers() == PackedInt32Array([door]), 3.0), "who said nothing for %d s is gone, who is at the door is not: %s" % [host.HELLO, host.multiplayer.get_peers()]); ok(host._mute.is_empty(), "and forgotten")
+	for p in all: p.close()
+	all.clear(); host._door.clear(); host.lock = ""; ok(await until.call(func(): return host.multiplayer.get_peers().is_empty(), 5.0), "all gone")
+	for i in host.lines: call_.call()
+	ok(await until.call(func(): return on.call() == host.lines and host.multiplayer.get_peers().size() == host.lines, 5.0), "every line is taken by silence: %d of %d" % [on.call(), host.lines])
+	net.join("127.0.0.1", port); ok(await until.call(func(): return net.reached == net.IN, 6.0), "a guest gets in all the same"); ok(host.ready_peers.size() == 1 and on.call() >= host.lines - 2, "and no more went than had to: %d" % on.call())
+	net.stop(); for p in all: p.close()
+	host.stop()

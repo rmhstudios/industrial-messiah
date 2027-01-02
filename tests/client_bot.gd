@@ -10,6 +10,7 @@ func _ready() -> void: process_mode = Node.PROCESS_MODE_ALWAYS; call_deferred("r
 func _process(dt: float) -> void: t += minf(dt, 1.0 / 30.0) if mode == "flood" else dt   # there it waits for others whose machine is as slow, so it counts its pictures
 func run() -> void:
 	var ok := false
+	if Net.sim and mode in ["crawl", "wing"]: print("BOT begins")   # tests/leviathan.sh: the world stands, so a guest can come
 	if mode == "opening": ok = await opening()
 	elif mode == "play": ok = await play()
 	elif mode == "tow": ok = await tow()
@@ -588,7 +589,9 @@ func feel() -> bool:
 		for i in 2: Net.send("harvester")
 		await walk(Vector2(30, 20), 2.0, 8.0); key(KEY_W, true); key(KEY_SHIFT, true); var e := t + 12.0
 		while t < e: p.yaw += 0.35 * dt.call(); await get_tree().process_frame
-		key(KEY_W, false); key(KEY_SHIFT, false); var h := _nearest(); await walk(h.pos, 7.0, 15.0); await wait(0.2); p._use(); await until(func(): return p.vehicle != 0, 3.0); key(KEY_W, true); key(KEY_A, true); await wait(3.0); key(KEY_A, false); await wait(3.5); key(KEY_A, true); await wait(8.5); key(KEY_A, false); key(KEY_W, false)
+		key(KEY_W, false); key(KEY_SHIFT, false); var h := _nearest()
+		for q in w.ents.view.values(): if q.kind == "harvester" and q.pos.x < h.pos.x: h = q   # the western one. The other one has this one in its way, and which is nearer hangs on how fast the machine is
+		await walk(h.pos, 7.0, 15.0); await wait(0.2); p._use(); await until(func(): return p.vehicle != 0, 3.0); key(KEY_W, true); key(KEY_A, true); await wait(3.0); key(KEY_A, false); await wait(3.5); key(KEY_A, true); await wait(8.5); key(KEY_A, false); key(KEY_W, false)
 	else:
 		await wait(6.0); var id: int = w.ents.people.keys().filter(func(k): return k != w.my_id)[0]; r.walk = await _even(func(): var q: Vector3 = w.ents.people[id].pos; return Vector2(q.x, q.z), 8.0)
 		var b := Vector2i((p.p2() * 0.5).floor()); b += [Vector2i(3, 3), Vector2i(-3, 3), Vector2i(3, -3), Vector2i(-3, -3), Vector2i(-6, 0)].filter(func(q): return w.fac.can_place("belt1", b + q) == "")[0]; p.set_build("belt1"); await look(w.terrain.at((Vector2(b) + Vector2(0.5, 0.5)) * 2.0)); r.build = await _time(func(): b = p.path[0][0]; mouse(true); mouse(false); return w.fac.at(b) == null, func(): return w.fac.at(p.tile_at(p.cursor)) != null); p.set_build("")   # every world has its tree somewhere else
@@ -596,7 +599,9 @@ func feel() -> bool:
 		await until(func(): return car.call().size() > 0, 25.0); await wait(3.0)
 		if car.call().size() > 0: var c: Dictionary = car.call()[0]; r.drive = await _even(func(): return c.pos, 7.0)
 		# a refused building must vanish again and give its price back
-		var plates: int = w.st.storage.plate; w.guess.act("build", ["silo", Vector2i(floori(p.pos.x * 0.5) + 60, floori(p.pos.z * 0.5)), 0]); r.guessed = w.fac.all.keys().any(func(k): return k >= Guess.TEMP); await wait(1.2); r.refused = not w.fac.all.keys().any(func(k): return k >= Guess.TEMP) and w.st.storage.plate >= plates
+		# so far off that the host will not have it, and on ground where it could stand: every garden has water and slopes elsewhere
+		var far := Vector2i((p.p2() * 0.5).floor()); var spots := range(240).map(func(i): return far + Vector2i((Vector2.from_angle(i * TAU / 24.0) * (60.0 + i / 24 * 3.0)).round())).filter(func(q): return w.fac.can_place("silo", q) == "")
+		r.spots = spots.size(); var plates: int = w.st.storage.plate; w.guess.act("build", ["silo", spots[0] if spots else far, 0]); r.guessed = w.fac.all.keys().any(func(k): return k >= Guess.TEMP); await wait(1.2); r.refused = not w.fac.all.keys().any(func(k): return k >= Guess.TEMP) and w.st.storage.plate >= plates
 		await walk(_nearest().pos, 7.0, 20.0); await wait(0.3); r.enter = await _time(func(): p._use(), func(): return p.vehicle != 0); await wait(0.6); r.leave = await _time(func(): p._use(), func(): return p.vehicle == 0); await wait(1.0); r.stayed = p.vehicle == 0 and not p.dead
 	if out != "" and not lead: var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify(r)); f.close()
 	return true

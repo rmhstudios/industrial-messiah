@@ -140,11 +140,12 @@ func _write(d: Dictionary) -> void:
 func _where(h: Control, d: Dictionary, e: LineEdit) -> void:
 	for z in h.get_children(): h.remove_child(z); z.queue_free()
 	var deep := Data.apart(w.player.p2().x); var at: Variant = d.at
-	var names := ["No place"] if deep else ["No place", "Here", "On the map"]; if deep and at != null: names.append("On the map")
-	var here: bool = d.get("here", false); var now := 0 if at == null else names.find("Here" if here else "On the map")
-	h.add_child(UI.tabs(names, now, func(k):
-		d.here = names[k] == "Here"
-		if names[k] == "No place": d.at = null
+	const NAMES := {none = "No place", here = "Here", map = "On the map"}
+	var ways := ["none"] if deep else ["none", "here", "map"]; if deep and at != null: ways.append("map")
+	var here: bool = d.get("here", false); var now := 0 if at == null else ways.find("here" if here else "map")
+	h.add_child(UI.tabs(ways.map(func(k): return NAMES[k]), now, func(k):
+		d.here = ways[k] == "here"
+		if ways[k] == "none": d.at = null
 		elif d.here: d.at = w.player.p2()
 		elif not deep: d.text = e.text; pick(d); return
 		_where(h, d, e)))

@@ -255,7 +255,7 @@ func _run_it(j: Dictionary, me: int, sim: Sim = null, ready := Callable()) -> Di
 	_until_it_stands(ep); print("ONLINE host, epoch %d, UDP %d" % [ep, Net.my_port]); Net._save_t = 50.0 if not o.has("sim") else 30.0; _keep(ep); return {role = "host", world = world}   # a new garden is on the site after a few seconds
 func _rest(id: String, ep: int) -> void: await _write(_of(id, "/rest"), {epoch = ep}, 5000)
 ## Any port: everybody comes through the crossing. More lines than people, for one who comes back while his old line is still dying.
-static func _open_port() -> ENetMultiplayerPeer: var p := ENetMultiplayerPeer.new(); return p if p.create_server(0, 24) == OK else null
+static func _open_port() -> ENetMultiplayerPeer: var p := ENetMultiplayerPeer.new(); return p if p.create_server(0, Net.WAY_LINES) == OK else null
 func _beat(id: String, ep: int) -> Dictionary:
 	var l := _people.values(); l.append(_me.id); return await _write(_of(id, "/beat"), {epoch = ep, players = l, seconds = int(Net.sim.time) if Net.sim else 0}, 7000)
 ## How long until the next beat. `too_many` is an answer, and gets the long one.

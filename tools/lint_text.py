@@ -5,7 +5,7 @@ os.chdir(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.p
 HEADINGS = {'"Manna taken"', 'heading', '"Standing"', '"On your network"', 'Data.PROPHECIES[lv].title', '"Open fields"', '"Plans"', '"Writings"'}
 # Where King James wording belongs, see docs/TEXT.md: whole files, and single lines by what stands in them.
 OLD_FILES = {'scripts/verses.gd', 'scripts/sim/riddles.gd', 'scripts/client/loading.gd', 'scripts/sim/parts/law.gd', 'scripts/client/features/law.gd', 'scripts/news.gd'}
-OLD_LINES = ['motto = "', '"DUST THOU ART ', 'name = "Bruise Thy Head"', 'sweat = {name = "Sweat of thy face"', 'feast = {name = "My Cup Runneth Over"', 'const VERSE := {waters']
+OLD_LINES = ['motto = "', '"DUST THOU ART ', 'name = "Bruise Thy Head"', 'sweat = {name = "Sweat of thy face"', 'feast = {name = "My Cup Runneth Over"', 'const VERSE := {waters', '{hostile = "', '\tneutral = "', '\tfriend = "', 'const AGREES :=', 'const NO_PEACE :=', 'const WAR_VERSE :=']
 OLD = re.compile(r"\b(thou|thee|thy|thine|ye|hath|doth|shalt|unto|[a-z]{2,}(?<!be)(?<!te)eth(?<!teeth)(?<!beneath)(?<!something))\b", re.I)
 # Made for us, not for players: staged pictures and measurements.
 STAGED = {'scripts/client/director.gd', 'scripts/client/stage.gd', 'scripts/client/bench.gd'}
@@ -53,5 +53,9 @@ for f in sorted(glob.glob('scripts/**/*.gd', recursive=True)):
         for m in re.finditer(r'toast\(' + STR, l):
             n += 1
             if len(m[1]) > LONG: bad.append(f'{f}:{i}: {len(m[1])} characters, keep it under {LONG}: "{m[1]}"')
+for f in sorted(glob.glob('scripts/**/*.gd', recursive=True)):
+    for i, l in enumerate(open(f), 1) if f not in STAGED else ():
+        m = re.search(r'\.text\s*(?:==|!=)\s*"[^"]', l)
+        if m: bad.append(f'{f}:{i}: compares what stands on screen. In another language it reads otherwise: ask a variable, or UI.sure for a second press, see docs/TEXT.md')
 for b in bad: print(b)
 print(f'text lint ok ({n} checked)' if not bad else f'{len(bad)} redundant or unclear texts'); sys.exit(bool(bad))

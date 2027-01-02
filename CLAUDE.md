@@ -28,6 +28,7 @@ tests/server.sh                # a server rests while nobody is on it and goes o
 tests/password.sh              # who does not know the password stays out, and it never crosses the network
 tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, compares everyone's world. FULL=1 for a world late in the game, KBIT=256 for narrow lines
 tests/crew.sh [scene ...]      # two real clients play the scenes in tests/crew/ together, in simulated time: all of them take 7 minutes on four cores, SHARE=1/2 takes every other one. LAG=75 for a bad line, on the wall. New scene: see tests/crew_bot.gd
+tests/hostile.sh               # what a hostile guest can send to a host and a hostile host to a guest: 420,000 messages, always the same. Nobody's game ends, nothing impossible stays in the world. 1 minute. SEEDS=7 for others
 tests/flood.sh                 # four crews let it rain and go over into the next garden: on a bad line, with one killed and one late, on a server, alone. One host is killed on the way. RUNS="crew" picks some
 tests/online.sh [scene ...]     # worlds online: real games against a stand-in for the site and its crossing. Sign in, codes, hosts who leave, crash or freeze, ships between two gardens. JOBS=1 LOUD=1
 tests/voice.sh                 # five games talking on a bad line, one of them floods the host
@@ -62,12 +63,14 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/online.gd`, `scripts/account.gd`, `scripts/crossing_line.gd`, `scripts/errand.gd` | Worlds that live on RMH Studios and pass from host to host, signing in there, the way through the site's crossing, one request. Read "Online worlds" in `docs/NETWORKING.md`. The site's side: `docs/hosted-worlds.md` in its repo |
 | `scripts/sim/passing.gd` | What goes along when another machine takes over a world that people are in |
 | `scripts/core.gd`, `tools/ci/pck.py one` | Windows as one single exe: the Rust core inside it, and how it gets onto the disk |
-| `scripts/update.gd` | The game updates itself: asks GitHub, loads, unpacks. `scripts/core.gd` swaps at the next start. Read "Updates" in `docs/ARCHITECTURE.md` |
+| `scripts/update.gd` | The game updates itself: asks GitHub, loads, unpacks. `scripts/core.gd` swaps at the next start. `scripts/pieces.gd`: only what is new is loaded. Read "Updates" in `docs/ARCHITECTURE.md` |
 | `scripts/sim/parts/harbour.gd`, `scripts/ships.gd` | Ships that trade goods with the gardens of friends, and who speaks of them with the site. Read "Ships between gardens" in `docs/NETWORKING.md` first. The site's side: `docs/harbours.md` in its repo |
 | `scripts/cloud.gd` | The player's own worlds on their account, so that they go on with them on any computer. Read "Worlds on the account" in `docs/NETWORKING.md` first |
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
+| `scripts/sim/older.gd` | Brings a save of any published version to today's layout, before anything reads it |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
 | `native/src/gait.rs`, `Player._physics` | How feet, momentum and slopes make a speed: hops, slides, dashes, ramps, walls. Numbers in `Data.GAIT`, tests in `tests/gait_test.gd`. Read "Swift feet" in `docs/ARCHITECTURE.md` |
+| `scripts/client/windows/` | One file for each window of the HUD, a `Page`. New window: a file here and a row in `HUD.WINDOWS`. What lies over the picture and the handling of windows stay in `hud.gd` |
 | `scripts/client/solid.gd`, `native/src/solid.rs` | Where bodies and the camera meet buildings: shapes made from the models. What counts as leaf or cloth: `Data.SOFT`. See "Buildings are solid where their models are" in `docs/ARCHITECTURE.md` |
 | `scripts/client/keys.gd`, `scripts/client/keys_page.gd` | `Binds`: every key by the name of its action, and the page where players choose their own. New key: one row in `ACTIONS`, never a `KEY_` in the game's code. Read "A key for the game itself" in `docs/ARCHITECTURE.md` |
 | `scripts/client/pad.gd` | Controllers: which device is in use, what each button does (`MAP`), the highlight in menus. New action: add it to `MAP` and to `command` in `player.gd` or `hud.gd`. For a feature: one row in `EXTRA`. New window: `hud.pad_root` already covers it. Write hints with `UI.Keys` and `{action}` |
@@ -131,7 +134,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 9. **New option?** Add one row to `Settings.DEFS`. The settings page builds itself. Leave its help empty unless rule 8 calls for one.
 10. **Eden, never Dune.** Names and quotes come from scripture in King James wording, or are plain words. Nothing from desert novels or films. God is never shown, and nobody says who the messiah is.
 11. **Record every outside asset** in `docs/ASSETS.md`. CC0, OFL or a font licence that is as free.
-12. **Changed messages or saves need no new version.** Raise `Net.WIRE` by one when network messages change without a new part, and `Sim.FORMAT` when there are new buildings or the save is laid out anew, once for each published version.
+12. **Changed messages or saves need no new version.** Raise `Net.WIRE` by one when network messages change without a new part. For saves and `Sim.FORMAT`, see "Saves".
 13. **A higher number is a release.** Whatever is merged into `main` replaces the pre-release *Latest build from main*, whose tag is `main-` and the commit, for people who want to try it early. Everybody else gets it once the number in `VERSION` is raised, the only place that holds it (`Data.VERSION` reads it from there): that merge is published under the number and every player's game goes over to it by itself, see "Updates" in `docs/ARCHITECTURE.md`. Raise it only when the maintainer asks for a release, by the last part if they name no number, and in a pull request that does nothing else, see "Releases". Main has to work at any time all the same. Anything players should hear of gets a file of its own, `scripts/news/what-it-is-about.txt`, in words for players: its name on the first line, and below it what they could not guess from that, if there is anything. No list has to be touched, so no two features conflict. A release touches none of them: each build sorts them by the versions that are out (`tools/ci/news.py`), and the menu shows what is new once after the update. The text can still be mended once it is out, but leave the file its name.
 14. **The wiki is part of every change.** Whatever a player can see, do or run into is in `docs/wiki`, and the pages change in the same commit as the game. A change that leaves them wrong or incomplete is not finished. See "The wiki".
 
@@ -151,6 +154,16 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 The [wiki on GitHub](https://github.com/rmhstudios/industrial-messiah/wiki) is a copy: `.github/workflows/wiki.yml` writes it anew from `docs/wiki` after every merge that touches a page. Never edit it over there, the next copy writes over it.
 
 How it is written: what to do or know comes first. Second person, short sentences, words as they stand on screen, tables for what one looks up. Every sentence is of use to a player: no history, no code, no praise. What the game keeps secret goes under `<details>` with a warning.
+
+## Saves
+
+- **Every version ever published must open**, and nothing is lost without a word.
+- **What is saved is never trusted.** Each new key gets its check in `Sim.cleaned`, or in the part's `take`.
+- **Raise `Sim.FORMAT`** for a new building or a save laid out anew, once for each published version (`tools/check.sh` looks). The translation of the old layout is one step in `scripts/sim/older.gd`.
+- **Never remove or rename an id of `data.gd` that saves hold** without naming it in `Older`.
+- **Files the game writes** go through `Saves` or `Saves.put`, never straight through `FileAccess`.
+- **Whatever is stored by a player's name** implements `Part.renamed`.
+- **After each release**, `tools/published.sh VERSION` in a pull request of its own.
 
 ## Text
 

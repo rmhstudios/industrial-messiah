@@ -153,7 +153,9 @@ impl NativeFactory {
     pub fn wall_between(&self, a: [f32; 2], b: [f32; 2], y: f32) -> Option<i64> {
         if self.walls.is_empty() { return None; } let t = |p: [f32; 2]| ((p[0] * 0.5).floor() as i32, (p[1] * 0.5).floor() as i32); let (t, u) = (t(a), t(b));
         let edge = |a: (i32, i32), b: (i32, i32)| if a == b { None } else if a.1 == b.1 { self.walls.get(&(a.0.max(b.0), a.1, false)) } else { self.walls.get(&(a.0, a.1.max(b.1), true)) };
-        [edge(t, (u.0, t.1)), edge((u.0, t.1), u)].into_iter().flatten().find(|w| y <= w.level + ROOM_H && y >= w.level - 2.0).map(|w| w.id)
+        // Across a corner it goes by way of the tile whose side it meets first.
+        let part = |i: usize, t: i32, u: i32| (t.max(u) as f32 * 2.0 - a[i]) / (b[i] - a[i]); let by = if t.0 != u.0 && t.1 != u.1 && part(1, t.1, u.1) < part(0, t.0, u.0) { (t.0, u.1) } else { (u.0, t.1) };
+        [edge(t, by), edge(by, u)].into_iter().flatten().find(|w| y <= w.level + ROOM_H && y >= w.level - 2.0).map(|w| w.id)
     }
     /// Everything that changes the land around it: [x, z, reach, strength]. Below zero it heals.
     pub fn air(&self) -> impl Iterator<Item = (f32, f32, f32, f32)> + '_ { self.m.iter().filter(|m| m.air != 0.0 && !aloft(self.b[m.slot as usize].x)).map(|m| { let (x, z) = self.mid(m); (x, z, 10.0 + m.size as f32 * 5.0, m.air) }) }
@@ -889,6 +891,15 @@ mod tests {
         assert_eq!(f.wall_between(a, b, 0.0), Some(7)); assert_eq!(f.wall_between(b, a, 0.0), Some(7)); assert_eq!(f.wall_between(a, [1.5, 1.5], 0.0), None, "the same tile");
         assert_eq!(f.wall_between([1.5, 2.5], [2.5, 2.5], 0.0), None, "the next row has none"); assert_eq!(f.wall_between([1.5, 1.5], [2.5, 2.5], 0.0), Some(7), "nor does a step across the corner get past");
         assert_eq!(f.wall_between(a, b, ROOM_H + 0.1), None); assert_eq!(f.wall_between(a, b, -2.1), None); f.drop_wall(7); assert_eq!(f.wall_between(a, b, 0.0), None);
+    }
+
+    #[test] fn a_step_across_a_corner_meets_the_walls_on_its_way_and_no_others() {
+        // One step crosses the line z = 2 first, the other x = 2. (1, 1) is the tile both end on.
+        let (down_first, side_first) = (([1.9, 1.95], [2.05, 2.1]), ([1.95, 1.9], [2.1, 2.05]));
+        for (x, y, north, stops_down, stops_side) in [(1, 1, false, true, false), (0, 1, true, true, false), (1, 0, false, false, true), (1, 1, true, false, true)] {
+            let mut f = world(); f.add_wall(7, x, y, north, 0.0); let met = |(a, b): ([f32; 2], [f32; 2])| (f.wall_between(a, b, 0.0).is_some(), f.wall_between(b, a, 0.0).is_some());
+            assert_eq!(met(down_first), (stops_down, stops_down), "wall {x}, {y}, north {north}"); assert_eq!(met(side_first), (stops_side, stops_side), "wall {x}, {y}, north {north}");
+        }
     }
 
     #[test] fn what_is_taken_down_leaves_its_tiles_free_and_the_others_as_they_were() {

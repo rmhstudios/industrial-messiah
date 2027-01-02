@@ -197,6 +197,8 @@ impl NativeRide {
     /// What flies comes down no lower than that. -INF: no flood.
     #[func] fn sea(&mut self, y: f32) { self.sea = y; }
     #[func] fn take(&mut self, at: Vector2, yaw: f32, y: f32) { (self.x, self.z, self.yaw, self.y) = (at.x, at.y, yaw, y); (self.vx, self.vz, self.spin, self.rest, self.up, self.loose) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0); self.bird.at(at.x, at.y, yaw, y); }
+    /// A crawler that ran against something: it is there now, and keeps that much of its speed.
+    #[func] fn bump(&mut self, at: Vector2, yaw: f32, keep: f32) { (self.x, self.z) = (at.x, at.y); if yaw != self.yaw { self.yaw = yaw; self.spin = 0.0; } self.vx *= keep; self.vz *= keep; }
     /// Something heavy ran into it. For `loose` seconds the tracks slide sideways as if on ice.
     #[func] fn shove(&mut self, by: Vector2, loose: f32) { self.vx += by.x; self.vz += by.y; self.loose = loose.max(self.loose); }
     /// A flier that is turned aside: it is there now, and what of its way led on into where it may not is gone.

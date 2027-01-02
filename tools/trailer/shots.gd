@@ -146,7 +146,7 @@ func start() -> void:
 	if S.has("wheels"): for m in ["ophan_w", "ophan_a", "ophan_b"]: _mover(w.get_child(w.get_child_count() - 1), m)
 	if S.has("eden"): w.rt._rocks = {}
 	if is_instance_valid(Loading.now): Loading.now.queue_free()
-	if a.has("open"): w.hud.cat = int(a.get("tab", "0")); w.hud.market_tab = w.hud.cat; w.hud.open(a.open)
+	if a.has("open"): var k := int(a.get("tab", "0")); w.hud.pages.build.cat = k; w.hud.pages.market.tab = k; w.hud.open(a.open)
 	if a.has("bare"):   # the picture before the brush, to tune post.gdshader on
 		for k in ["strength", "paint"]: w._pm.set_shader_parameter(k, 0.0)
 		RenderingServer.global_shader_parameter_set("strokes", 0.0)

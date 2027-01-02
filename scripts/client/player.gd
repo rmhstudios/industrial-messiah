@@ -918,8 +918,12 @@ func _drive(dt: float) -> void:
 		var ch = w.feature("wrath"); if ch.holds(vehicle): _chained(e, ch.place(e), dt); return
 		var big: bool = Data.GIANTS.has(e.sub); var way := Vector2(-sin(vyaw), -cos(vyaw)) * (signf(th) if th else signf(vspd)); var free := true
 		var h: Vector2 = Data.GIANTS[e.sub].half if big else Vector2.ZERO; var nose := h.y - 1.0 if big else 5.0
-		for x in ([h.x * -0.64, 0.0, h.x * 0.64] if big else [0.0]): var ahead: Vector2 = vpos + way * nose + way.orthogonal() * x; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5))); free = free and (b == null or b.kind == "belt" or b.kind in Factory.RAILS or b.kind == "pad" and not big) and not w.feature("forts").bars(ahead)
+		for x in ([h.x * -0.64, 0.0, h.x * 0.64] if big else [0.0]): free = free and not w.feature("forts").bars(vpos + way * nose + way.orthogonal() * x)   # what the crew built is met below
 		r = w.ents.ride.crawl(th, st, (Sim.pace(e.sub, e.hp) * (1.0 if not dig else 0.35)) if big else (4.2 if dig else (float(Data.TOW.speed) if w.ents.pulls(vehicle) else 9.5)) * (w.gift("drive") if e.sub == "" else 1.0), free, nose, dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
+		var met := Tracks.step(w.fac.roads(), vpos, vyaw, Vector2(r[0], r[1]), r[2], Tracks.half(e.kind, e.sub), big, w.ents.hulls(vehicle)) if e.sub not in Data.LENT else [Vector2.ZERO, 0.0, 1.0]
+		if met[2] < 1.0 or e.sub not in Data.LENT and met[1] != r[2]:
+			if absf(r[3]) * (1.0 - float(met[2])) > 2.5: trauma = maxf(trauma, 0.3)
+			w.ents.ride.bump(met[0], met[1], met[2]); r = PackedFloat32Array([met[0].x, met[0].y, met[1], r[3] * met[2]])
 		if halt and absf(r[3]) < 0.4: r = PackedFloat32Array([vpos.x, vpos.y, vyaw, 0.0]); w.ents.ride.take(vpos, vyaw, 0.0)   # and does not creep down a slope
 	elif e.kind == "airlifter" and w.ents.docking(e, dt): return
 	elif e.kind == "boat": r = w.feature("boats").row(th, st, dt); vy = r[4]

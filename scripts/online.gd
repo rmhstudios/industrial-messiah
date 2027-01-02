@@ -33,7 +33,7 @@ func _tell_owner() -> void: changed.emit(); for p: int in _people: if is_host() 
 func _set_part(p: String) -> void:
 	_part = p; if p == "": TerrainView.kept = null
 	elif TerrainView.kept == null: TerrainView.kept = {}   # whoever hosts next shows the same land
-	get_tree().auto_accept_quit = p != "host"; changed.emit()   # a closed window hands the world over first, see `close`
+	changed.emit()
 
 # ---------------------------------------------------------------- codes
 ## The join code in what somebody typed or pasted, as "ABCD-EFGH", or "".

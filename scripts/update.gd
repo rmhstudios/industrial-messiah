@@ -200,10 +200,16 @@ func _bring(rel: Dictionary) -> String:
 func _piece(rel: Dictionary, part: String) -> String:
 	if not rel.has("list"): return ""
 	var b := PackedByteArray(); var take := func(x: PackedByteArray) -> bool: b.append_array(x); return b.size() <= Pieces.MOST
-	if _fetch(rel.list, 0, Callable(), take) != 200: return "stopped" if _stop else ""
+	var list := []
+	for i in 3:   # a line that was cut looks like the end, so a list that does not add up is asked for again
+		b.clear(); var code := _fetch(rel.list, 0, Callable(), take); if _stop: return "stopped"
+		if code == 200: list = Pieces.read(b.get_string_from_ascii(), rel.size)
+		if list or not code in [0, 200]: break
+		_nap(1 << i)
+	if list.is_empty(): return ""
 	var pck: String = Core.exe if _single() else _here.dir + "/" + _here.own.get_basename() + ".pck"
 	if OS.get_name() == "macOS": var d := Core.exe.get_base_dir().get_base_dir() + "/Resources"; for f in DirAccess.get_files_at(d): if f.ends_with(".pck"): pck = d + "/" + f
-	var todo := Pieces.plan(Pieces.read(b.get_string_from_ascii(), rel.size), Pieces.own(Core.exe, pck)); var all := Pieces.missing(todo); if todo.is_empty() or all > rel.size * 0.8: return ""
+	var todo := Pieces.plan(list, Pieces.own(Core.exe, pck)); var all := Pieces.missing(todo); if all > rel.size * 0.8: return ""
 	if Core.weight(part) > rel.size: wipe(part)
 	var o := FileAccess.open(part, FileAccess.READ_WRITE if FileAccess.file_exists(part) else FileAccess.WRITE); if o == null: return "%s cannot be written" % part
 	print("UPDATE %s: %d of %d MB are here already" % [rel.version, (rel.size - all) >> 20, rel.size >> 20]); var at := o.get_length(); o.seek(at); var got := 0; var lost := 0; var file: FileAccess; var open := ""
@@ -218,7 +224,7 @@ func _piece(rel: Dictionary, part: String) -> String:
 				var from := at; var c := [at, got]; share = float(got) / all
 				var code := _fetch(rel.url, at, func() -> bool: return false, _add.bind(o, c, q[1], all), q[1])
 				at = c[0]; got = c[1]; if at >= q[1]: lost = 0; break
-				if code != 0 and not _stop: return ""   # no pieces to be had there, so all that is left in one go
+				if not code in [0, 206] and not _stop: return ""   # no pieces to be had there, so all that is left in one go
 				lost = 0 if at > from else lost + 1; if lost >= TRIES: return "nobody answers any more, %d of %d bytes are here" % [at, rel.size]
 				_nap(1 << lost); continue
 			var n: int = mini(1 << 20, q[1] - at); var x := PackedByteArray(); if q[2] == "0": x.resize(n)

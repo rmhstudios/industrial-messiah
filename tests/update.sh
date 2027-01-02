@@ -52,7 +52,7 @@ for KIND in ${KINDS:-$([ $WIN ] && echo zip one || echo tar)}; do echo "$KIND"
 
 	# a player in the menu, while a second game runs from the same folder
 	if part player; then
-		fresh player; game first; check "loaded while the menu is up" until_ 90 ready; check "the game that runs stays as it is" is old
+		fresh player cut; game first; check "loaded while the menu is up" until_ 90 ready; check "the game that runs stays as it is" is old
 		game second -- --server x --nosave --port $PORT; until_ 30 listens; sleep 1; check "a second one does not take over under the first" is old; over
 		n=$(asked latest); game third; check "the next start does" until_ 30 is new; check "and runs" until_ 30 ran "$n"; check "nothing is left lying about" until_ 30 clean; check "it was loaded once" test "$(grep -v parts "$H/asked" | grep -c ^/file)" -lt 20; [ $KIND = zip ] || check "and only what is new, $(mb) MB" test "$(mb)" -lt 40
 	fi

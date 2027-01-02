@@ -31,11 +31,11 @@ class Hub(http.server.BaseHTTPRequestHandler):
         self.send_response(206 if r else 200); self.send_header('Content-Length', str(end-a)); self.send_header('Content-Type', 'application/octet-stream')
         if r: self.send_header('Content-Range', 'bytes %d-%d/%d' % (a, end-1, size))
         self.end_headers()
-        if 'cut' in how() and n not in cut: cut.add(n); end = size//2
+        if 'cut' in how() and n not in cut: cut.add(n); end = (a+end)//2
         with open(f, 'rb') as i:
             i.seek(a)
             while a < end: b = i.read(min(1 << 18, end-a)); self.wfile.write(b); a += len(b)
-        if end < size: self.connection.shutdown(socket.SHUT_RDWR); self.close_connection = True
+        if a < (int(z)+1 if z else size): self.connection.shutdown(socket.SHUT_RDWR); self.close_connection = True
 class Server(http.server.ThreadingHTTPServer):
     def handle_error(self, *a): pass   # who has heard enough hangs up
     def server_bind(self): socketserver.TCPServer.server_bind(self); self.server_name, self.server_port = self.server_address   # without asking the network for the name of this machine, which can take long on Windows

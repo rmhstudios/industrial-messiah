@@ -1,5 +1,5 @@
 extends SceneTree
-## Run by tools/published.sh: -- VERSION DATA SIM WORLD. DATA and SIM are data.gd and sim.gd of that release, WORLD a save that its build wrote.
+## Run by tools/published.sh: -- VERSION DATA SIM WORLD. DATA and SIM are data.gd, with all that it extends as one script, and sim.gd of that release, WORLD a save that its build wrote.
 ## Writes tests/data/published.json and tests/data/worlds/VERSION.sav, or nothing.
 const Lint := preload("res://tools/lint_saves.gd")
 func _init() -> void: call_deferred("go")
@@ -13,7 +13,7 @@ func go() -> void:
 	if format == null: return fail("No FORMAT in sim.gd of " + v)
 	var d: Variant = bytes_to_var(parts[2].decompress(parts[0], FileAccess.COMPRESSION_ZSTD))
 	if not d is Dictionary or d.get("format") != int(format.get_string(1)): return fail("The save is not of format %s" % format.get_string(1))
-	var data := GDScript.new(); data.source_code = FileAccess.get_file_as_string(a[1]).replace("class_name Data\n", "")
+	var data := GDScript.new(); data.source_code = FileAccess.get_file_as_string(a[1])
 	if data.reload() != OK: return fail("data.gd of %s does not load here" % v)
 	var out := {version = v, format = int(format.get_string(1)), ids = Lint.ids(data)}
 	if DirAccess.copy_absolute(a[3], ProjectSettings.globalize_path("res://tests/data/worlds/%s.sav" % v)) != OK: return fail("The world could not be copied")

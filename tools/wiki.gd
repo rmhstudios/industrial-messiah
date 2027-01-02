@@ -1,5 +1,5 @@
 extends SceneTree
-## Writes the tables of docs/wiki out of scripts/data.gd, so that no number is copied by hand: tools/wiki.sh, or tools/wiki.sh check, which only
+## Writes the tables of docs/wiki out of Data, so that no number is copied by hand: tools/wiki.sh, or tools/wiki.sh check, which only
 ## says what is old. A page asks for a table with a line `<!-- data:NAME -->` and ends it with `<!-- /data -->`. NAME is a key of `TABLES`, and
 ## what follows a second colon is handed to it, as in `buildings:Power`.
 const DIR := "res://docs/wiki/"

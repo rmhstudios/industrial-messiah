@@ -1,5 +1,5 @@
 class_name Reckon
-## What a good is made of and goes into, and what so many of it a minute take: machines, what is dug, and power. It only reads data.gd,
+## What a good is made of and goes into, and what so many of it a minute take: machines, what is dug, and power. It only reads Data,
 ## so whoever knows more (gifts, psalms, a covenant) hands in how fast machines are.
 
 const DIGS := {ore_fe = "miner", ore_cu = "miner", sapphire = "miner", onyx = "miner", sand = "sandpump", water = "windtrap"}   ## what brings goods nobody makes. Raw manna comes with harvesters

@@ -25,11 +25,12 @@ def judge(where, name, text):
     elif len(text) > LONG: bad.append(f'{where}: {len(text)} characters, keep it under {LONG}: "{text}"')
 STR = r'"((?:[^"\\]|\\.)*)"'
 n = 0
-for i, l in enumerate(open('scripts/data.gd'), 1):
-    m = re.search(r'\bname = ' + STR, l); d = re.search(r'\bdesc = ' + STR, l); p = re.search(r'\bpanel = ' + STR, l)
-    if not (m and d) or 'secret' in l: continue
-    n += 1; judge(f'scripts/data.gd:{i}', m[1], d[1])
-    if p and p[1] == d[1]: bad.append(f'scripts/data.gd:{i}: panel is the same as desc, leave it out')
+for f in ['scripts/data.gd', *sorted(glob.glob('scripts/data/*.gd'))]:
+    for i, l in enumerate(open(f), 1):
+        m = re.search(r'\bname = ' + STR, l); d = re.search(r'\bdesc = ' + STR, l); p = re.search(r'\bpanel = ' + STR, l)
+        if not (m and d) or 'secret' in l: continue
+        n += 1; judge(f'{f}:{i}', m[1], d[1])
+        if p and p[1] == d[1]: bad.append(f'{f}:{i}: panel is the same as desc, leave it out')
 for i, l in enumerate(open('scripts/client/settings.gd'), 1):
     m = re.match(r'\t\w+ = \[' + STR + r'.*, ' + STR + r'\],\s*$', l)
     if m: n += 1; judge(f'scripts/client/settings.gd:{i}', m[1], m[2])

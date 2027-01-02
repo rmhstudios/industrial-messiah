@@ -938,7 +938,7 @@ mod tests {
         }
         assert!(l < 0.01, "{l}");
     }
-    /// As in scripts/data.gd.
+    /// As in scripts/data/vehicles.gd.
     const DOVE: [f32; 10] = [22.0, 40.0, 8.0, 1.6, 9.0, 7.0, 16.0, 22.0, 1.5, 2.5];
     const EAGLE: [f32; 10] = [34.0, 75.0, 12.0, 1.8, 12.0, 9.0, 20.0, 26.0, 1.1, 3.0];
     const STILL: Reins = Reins {

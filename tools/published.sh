@@ -5,7 +5,10 @@ set -eu
 V=${1:?usage: tools/published.sh VERSION [BUILD]}; V=${V#v}; B=${2:-}; [ -z "$B" ] || B=$(cd "$B" && pwd)
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; T=$(mktemp -d); P=; trap '[ -z "$P" ] || kill $P 2>/dev/null || true; rm -rf "$T"' EXIT
 git rev-parse -q --verify "refs/tags/v$V" >/dev/null || git fetch -q --depth 1 origin tag "v$V"
-git show "v$V:scripts/data.gd" > "$T/data.gd"; git show "v$V:scripts/sim/sim.gd" > "$T/sim.gd"
+# Data of that release as one script: data.gd and every script that it extends, what is lowest first
+F=scripts/data.gd; : > "$T/chain"
+while [ -n "$F" ]; do git show "v$V:$F" > "$T/part"; F=$(sed -n 's|^extends "res://\(.*\)"$|\1|p' "$T/part"); { grep -vE '^(class_name|extends) ' "$T/part"; cat "$T/chain"; } > "$T/data.gd"; cp "$T/data.gd" "$T/chain"; done
+git show "v$V:scripts/sim/sim.gd" > "$T/sim.gd"
 mkdir "$T/build" "$T/data" "$T/home"
 if [ -n "$B" ]; then cp -a "$B/." "$T/build/"   # a copy: an old build may update itself where it lies
 else gh release download "v$V" -p "IndustrialMessiah-v$V-linux.tar.gz" -D "$T" && tar xzf "$T/IndustrialMessiah-v$V-linux.tar.gz" -C "$T/build"; fi

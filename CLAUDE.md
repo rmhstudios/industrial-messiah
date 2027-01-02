@@ -56,7 +56,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 
 | Path | What |
 |---|---|
-| `scripts/data.gd` | Every number and name in the game: items, recipes, buildings, tech, ranks, houses, achievements. Start here |
+| `scripts/data/` | Every number and name in the game, one file for each subject. All of it is read as `Data.X`, and a file knows only those before it. Start here |
 | `scripts/sim/` | The rules. No nodes, no rendering, no input. Runs on the server |
 | `scripts/sim/parts/`, `scripts/client/features/` | Every larger feature on its own: its rules in a `Part`, what is seen of it in a `Feature`, by the same name. Read "Parts and features" in `docs/architecture/parts.md` |
 | `scripts/sim/pattern.gd`, `scripts/sim/deck.gd` | What is carved into a tablet, and the back of the Behemoth with what is built there |
@@ -130,7 +130,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 
 1. **Rules live in `Sim`, clients only ask.** Add an action to `Sim.request`, tell clients with `emit`. Shared state changes only there. `sim` never names anything of the client, which `tools/lint_layers.py` checks. That every request the client sends is looked for in `sim` or `net.gd`, and every message of the rules in the client, `tools/lint_names.py` checks: both are plain strings, and a mistyped one does nothing.
 2. **Nothing a player does waits for the line.** Co-op, so the client is trusted: it moves, hits, dodges, drives and rides by itself, and `Guess` shows the result of requests at once. Others' movement goes through `NativeTrack`. See `docs/networking/trust.md`.
-3. **Numbers go in `data.gd`.**
+3. **Numbers go in `scripts/data/`.**
 4. **What runs every frame or over many things is Rust or a shader.** Physics, cloth, animation, worms, belts, sand. GDScript is for rules, menus and glue, where Rust gains nothing. Measure with `tests/frames.sh` before and after a move. See `docs/PERFORMANCE.md`.
 5. **Nothing for the first time during play.** Models, shaders, windows and pools are made behind the loading cover, see `Warm` and `docs/PERFORMANCE.md`.
 6. **One MultiMesh, not many nodes.** Repeated machines, belts, rocks and people never get their own node.
@@ -143,7 +143,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 13. **A higher number is a release.** Whatever is merged into `main` replaces the pre-release *Latest build from main*, whose tag is `main-` and the commit, for people who want to try it early. Everybody else gets it once the number in `VERSION` is raised, the only place that holds it (`Data.VERSION` reads it from there): that merge is published under the number and every player's game goes over to it by itself, see "Updates" in `docs/architecture/updates.md`. Raise it only when the maintainer asks for a release, by the last part if they name no number, and in a pull request that does nothing else, see "Releases". Main has to work at any time all the same. Anything players should hear of gets a file of its own, `scripts/news/what-it-is-about.txt`, in words for players: its name on the first line, and below it what they could not guess from that, if there is anything. The same text is the list of changes on the Releases page, so it is short and factual: what changed, where it is, how to use it. No imagery, no verse, no jokes. No list has to be touched, so no two features conflict. A release touches none of them: each build sorts them by the versions that are out (`tools/ci/news.py`), and the menu shows what is new once after the update. The text can still be mended once it is out, but leave the file its name.
 14. **The wiki is part of every change.** Whatever a player can see, do or run into is in `docs/wiki`, and the pages change in the same commit as the game. A change that leaves them wrong or incomplete is not finished. See "The wiki".
 
-15. **Lists that many add to have one entry on each line**, by the alphabet: `TOP`, `NOT_ALONE` and `TABLET_NOT` in `data.gd`, `PLAYED` and `UI_OF` in `director.gd`. Put yours in its place, never at the end: two features that both add there would conflict. The same goes for any list you see growing with every feature, and where the order matters, as in `UI_WINDOWS`, put yours beside what it belongs to.
+15. **Lists that many add to have one entry on each line**, by the alphabet: `TOP` in `data/bodies.gd`, `NOT_ALONE` and `TABLET_NOT` in `data/building.gd`, `PLAYED` and `UI_OF` in `director.gd`. Put yours in its place, never at the end: two features that both add there would conflict. The same goes for any list you see growing with every feature, and where the order matters, as in `UI_WINDOWS`, put yours beside what it belongs to.
 
 ## Security
 
@@ -166,9 +166,9 @@ People play with strangers, so whatever comes off the line, out of a file or fro
 1. **Find the pages.** The first line of each names what it was written from: `<!-- from: scripts/sim/parts/fruit.gd Data.FRUIT -->`. Search `docs/wiki` for the file, the constant, the old number and the name on screen. One rule is often told on several pages.
 2. **Correct the text** after the code, not after memory or a design document. Take out what no longer holds. A removed feature leaves no trace.
 3. **New feature or part?** It gets a page, or a section where a player would look for it. A new page gets a `from` line, a row in `docs/wiki/README.md`, and links from and to the pages near it. A new building, window or creature also gets a row in `scripts/wiki.gd`, so that F4 finds its page in the game.
-4. **Never write down by hand what `data.gd` lists.** Tables between `<!-- data:NAME -->` and `<!-- /data -->` come out of `tools/wiki.gd`. A new kind of list gets a function there.
+4. **Never write down by hand what `Data` lists.** Tables between `<!-- data:NAME -->` and `<!-- /data -->` come out of `tools/wiki.gd`. A new kind of list gets a function there.
 5. **Looks different now?** Take its picture again with `tools/shot.sh`, 1280x720, as JPEG under 250 KB in `docs/wiki/img`, and look at it. A picture is there to explain something, and its alt text says what is seen.
-6. **Run `tools/wiki.sh`** and commit what it writes. `tools/check.sh` fails on old tables, dead links, pages without a way to them, unused pictures, and on parts and constants of `data.gd` that no page names. Only what no player can notice goes into `SKIP` in `tools/lint_wiki.py`. The check cannot read: whether the words are true is up to you.
+6. **Run `tools/wiki.sh`** and commit what it writes. `tools/check.sh` fails on old tables, dead links, pages without a way to them, unused pictures, and on parts and constants of `Data` that no page names. Only what no player can notice goes into `SKIP` in `tools/lint_wiki.py`. The check cannot read: whether the words are true is up to you.
 
 The [wiki on GitHub](https://github.com/rmhstudios/industrial-messiah/wiki) is a copy: `.github/workflows/wiki.yml` writes it anew from `docs/wiki` after every merge that touches a page. Never edit it over there, the next copy writes over it.
 

@@ -88,7 +88,7 @@ const SEEN_TUBAL := [["sit", 0.5], ["rise", 2.4], ["rise", 5.0 * 0.36], ["walk",
 	["rung", 0.25], ["rage", 1.0], ["rage", 1.7], ["stagger", 0.8], ["fall", 1.25], ["fall", 3.0]]
 ## Every moment of SEEN in a grid, each run from its act's beginning. The times of the blows are those of the test's stand-in while Data has none.
 func sheet(cam: Camera3D, who: String) -> void:
-	var view: Script = load("res://scripts/client/captain_view.gd"); var rows: Dictionary = (load("res://scripts/data.gd") as Script).get_script_constant_map().get("CAPTAINS", {})
+	var view: Script = load("res://scripts/client/captain_view.gd"); var rows: Dictionary = Data.CAPTAINS
 	var acts: Dictionary = rows[who].acts; var seen: Array = SEEN; var fit: float = 1.0 if who == "og" else view.build(who).scale / 2.3 * 1.25
 	if who == "tubal": seen = SEEN_TUBAL
 	elif who != "og":   # anybody else: each blow as it is wound up and as it lands, everything else half way through

@@ -3,7 +3,7 @@ The first line of a page names what it was written from: <!-- from: scripts/sim/
 import re, sys, os, glob
 os.chdir(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 W = 'docs/wiki'
-# Parts and numbers of data.gd that no player needs to read about. Everything new belongs on a page instead.
+# Parts and numbers of Data that no player needs to read about. Everything new belongs on a page instead.
 SKIP = set('''VERSION CELL TICK TOP RULE_HELP RULE_SAID MODS NOT_ALONE STOP_NAMES CHARIOT_NAMES LENT CATS FLIES BIG SOLD_AT OLD_STEPS HUB_DOES SIGN'''.split())
 bad = []
 def slug(h):
@@ -39,7 +39,8 @@ while todo:
 bad += [f'{f}: no way leads there from {W}/README.md' for f in text if f not in seen]
 bad += [f'{f}: no page shows it' for f in sorted(glob.glob(W + '/img/*')) if os.path.normpath(f) not in used]
 bad += [f'{p}: no page of {W} is written from it' for p in sorted(glob.glob('scripts/sim/parts/*.gd')) if p not in told.split() and os.path.basename(p)[:-3] not in SKIP]
-names = re.findall(r'^(?:const|static var) ([A-Z][A-Z_]+)\b', open('scripts/data.gd', encoding='utf-8').read(), re.M)
+data = ''.join(open(f, encoding='utf-8').read() for f in ['scripts/data.gd', *sorted(glob.glob('scripts/data/*.gd'))])   # Data and all that it extends
+names = re.findall(r'^(?:const|static var) ([A-Z][A-Z_]+)\b', data, re.M)
 bad += [f'Data.{n}: no page of {W} is written from it' for n in names if n not in SKIP and n not in ('KEYS', 'IDX') and f'Data.{n}' not in told.split()]
 numbers = re.findall(r'^const ([A-Z][A-Z_]+)\b', open('scripts/tiers.gd', encoding='utf-8').read(), re.M)
 bad += [f'Tiers.{n}: no page of {W} is written from it' for n in numbers if f'Tiers.{n}' not in told.split()]
@@ -49,7 +50,7 @@ places = dict(re.findall(r'^const (BUILDINGS|THINGS|BEASTS|WINDOWS|FEATURES|ITEM
 for u in sorted(set(re.findall(r'"([^"]+)"', ' '.join(places.values())))):
     p, _, a = u.partition('#'); q = os.path.normpath(f'{W}/{p}.md')
     if q not in text or p == 'README' or (a and a not in anchors(text[q])): bad.append(f'scripts/wiki.gd: {u} leads nowhere')
-built = re.search(r'^const BUILDINGS := \{(.*?)^\}', open('scripts/data.gd', encoding='utf-8').read(), re.M | re.S)[1]
+built = re.search(r'^const BUILDINGS := \{(.*?)^\}', data, re.M | re.S)[1]
 bad += [f'Data.BUILDINGS.{k}: no row in Wiki.BUILDINGS' for k in re.findall(r'^\t(\w+) = \{', built, re.M) if not re.search(rf'\b{k} = "', places.get('BUILDINGS', ''))]
 for b in bad: print(b)
 print(f'wiki ok ({len(text)} pages)' if not bad else f'{len(bad)} faults in the wiki'); sys.exit(bool(bad))

@@ -40,7 +40,7 @@ Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each
 
 **The shelf** (`scripts/client/shelf.gd`) is tablets of the player's own, outside every world: `user://tablets/`, one text file each as `Pattern.to_text` writes it, a folder being a directory one level deep. It is read once on a thread, from then on all of it is in memory, and writes are single ones on the main thread, under a name on the side first. A file that does not read as a tablet is never changed or deleted. The host knows nothing of it: "Carve here" is a `tablet_paste`.
 
-**What is checked.** `tools/lint_saves.gd` (run by `tools/check.sh`) fails on a new building without a higher `Sim.FORMAT`, and on an id of `data.gd` that saves hold and that is gone, against `tests/data/published.json`. `tests/rules/old_worlds.gd` opens a world of every published version. Neither asks what the current number is: right after a release, `tools/published.sh VERSION` writes that file and the new world, in a pull request of its own.
+**What is checked.** `tools/lint_saves.gd` (run by `tools/check.sh`) fails on a new building without a higher `Sim.FORMAT`, and on an id of `Data` that saves hold and that is gone, against `tests/data/published.json`. `tests/rules/old_worlds.gd` opens a world of every published version. Neither asks what the current number is: right after a release, `tools/published.sh VERSION` writes that file and the new world, in a pull request of its own.
 
 What a part saves needs no new format: `Sim.FORMAT` stays, `keep` returns a dictionary, and `take` bears a missing or strange key by leaving its default. What was saved by a part this version does not have is kept and saved again.
 

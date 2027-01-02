@@ -3,13 +3,14 @@ extends RefCounted
 ## had, tools/published.sh writes it after a release. It never asks what version this one is.
 
 const PUBLISHED := "res://tests/data/published.json"
-## What of data.gd stands in a save by its id.
+## What of Data stands in a save by its id.
 const GROUPS := ["BEASTS", "BIG", "BIRDS", "BUILDINGS", "CALLINGS", "CAPTAINS", "COVENANTS", "DRIVEN", "ENEMIES", "GEAR", "GIANTS", "IMBUE", "ITEMS", "MEASURES", "OBJECTIVES", "PRESS", "PSALMS", "RECIPES", "RULES", "TECHS", "WEAPONS", "WONDERS"]
 const INSIDE := {"FRUIT.curses" = ["FRUIT", "curses"], "FRUIT.gifts" = ["FRUIT", "gifts"], "TEMPLE.gifts" = ["TEMPLE", "gifts"]}
 
-## group -> ids, out of a data.gd: today's, or that of a release.
+## group -> ids, out of a data.gd: today's, or that of a release. A script's constant map holds its own only, so also those of all that it extends.
 static func ids(data: GDScript) -> Dictionary:
-	var c := data.get_script_constant_map(); var r := {}
+	var c := {}; var s := data; var r := {}
+	while s: c.merge(s.get_script_constant_map()); s = s.get_base_script()
 	for g: String in GROUPS: r[g] = names_(c[g] if c.has(g) else data.get(g))   # RULES is a variable
 	for g: String in INSIDE: r[g] = names_(c[INSIDE[g][0]][INSIDE[g][1]])
 	return r
@@ -25,7 +26,7 @@ static func wrong(published: Dictionary, now: Dictionary, format: int, gone: Dic
 	if new_ and format == old: r.append("New buildings (%s) and Sim.FORMAT is still %d, that of the published %s: raise it by one in scripts/sim/sim.gd, once for all that is new until the next version is out" % [", ".join(new_), format, v])
 	for g: String in published.ids:
 		var lost: Array = published.ids[g].filter(func(k): return not k in now.get(g, []) and not k in gone.get(g, []))
-		if lost: r.append("%s of %s is gone from data.gd: %s. Saves hold these ids. Keep them, or translate them in scripts/sim/older.gd and name them in Older.GONE" % [g, v, ", ".join(lost)])
+		if lost: r.append("%s of %s is gone from Data: %s. Saves hold these ids. Keep them, or translate them in scripts/sim/older.gd and name them in Older.GONE" % [g, v, ", ".join(lost)])
 	return r
 
 static func run() -> Array:

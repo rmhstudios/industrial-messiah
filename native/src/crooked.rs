@@ -332,7 +332,7 @@ const LONG: f32 = 220.0; // metres of it that lie out, the rest is under the gro
 const MOST: f32 = 119.0; // metres a second that any part of it that can be seen moves at the most
 const MID: f32 = 3.5; // units from the joint of the head to its middle
 
-/// What Data.SERPENT says of the acts. These are the same numbers, for tests; `rules` hands in what data.gd holds.
+/// What Data.SERPENT says of the acts. These are the same numbers, for tests; `rules` hands in what Data holds.
 #[derive(Clone, Copy)]
 pub struct Times {
     ring: f32,

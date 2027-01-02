@@ -34,7 +34,7 @@ Most things need no explanation. Add words only when a player would otherwise ge
 - **Do explain what cannot be guessed:** rates, limits, costs, side effects, where something must stand, what else it needs, and jargon such as SDFGI.
 - **Put units on the value** ("260 m"), not in a sentence below it.
 - **Prefer a control to an instruction.** The map has a *Charters* button, not a line that says where charters are.
-- **Say it once.** A window does not repeat the tooltip. If only part of a description is useful there, set `panel` next to `desc` in `data.gd`.
+- **Say it once.** A window does not repeat the tooltip. If only part of a description is useful there, set `panel` next to `desc` in `scripts/data/`.
 - **Tutorial goals, warnings, empty states and errors stay.** They say what to do next. Keep them to one short sentence.
 - **A good is always `UI.Chip.make(item)`.** It says its name to the mouse by itself, and `recipes` opens the book at it. So it needs no `tooltip_text`, in no window.
 - **A joke or a line of lore is fine** in ranks and deeds. Research says what it gives.

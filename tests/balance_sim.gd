@@ -1,5 +1,5 @@
 extends SceneTree
-## Plays a whole campaign against scripts/data.gd with a greedy but human-paced bot, one minute at
+## Plays a whole campaign against Data with a greedy but human-paced bot, one minute at
 ## a time. godot --headless --path . -s tests/balance_sim.gd -- [crew 0-2] [--verbose] [fruit=1] [sabbath=1] [wonders=1]
 ## land=dress: they plant olive groves among their machines, land=subdue: they let the land wither,
 ## ass=1: everybody has a beast that carries for them, from the first minute on.

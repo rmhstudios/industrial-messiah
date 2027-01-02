@@ -8,7 +8,7 @@ const FAR_AT := 300.0; const BACK := 10.0    ## metres to the middle beyond whic
 const LAMPS := [6, 8]; const LIT := 90.0; const SHADOWED := 35.0; const FADE := 3.5   ## lamps that cast shadows and lamps that do not, metres up to which one is lit and up to which it casts, how much of it comes or goes in a second
 const DOOR := 0.4                            ## seconds in which the light changes under a door
 
-var K: Dictionary = load("res://scripts/data.gd").get_script_constant_map().get("KEEPS", {})   ## Data.KEEPS: how long to hold, how near to stand, seals. The host judges all of it
+var K: Dictionary = Data.KEEPS   ## how long to hold, how near to stand, seals. The host judges all of it
 var keeps := {}          ## id -> KeepView
 var rows := {}           ## id -> [house, flags, awake, cleared, caskets, living, captain]
 var _seen := {}          ## id -> {chamber number: you have been in it}

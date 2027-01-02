@@ -1,6 +1,6 @@
 extends Feature
 ## What is seen of the part `offering`: the goods the next rank asks for besides manna, what of them is given, and the giving at the scriptorium.
-## The card stands at the head of the Research window, the lintel shows the same in small (`HUD._owed_now`). The fight that a rank asks for stands with it.
+## The card stands at the head of the Research window, the lintel shows the same in small (`HUD._owed_now`). The friend or fight that a rank asks for stands with it.
 
 var given := {}; var at := 0   ## item -> how many were given, and the rank they are given for
 var _asked := {}               ## number of a request -> [rank, {item: given once the host has done it}]
@@ -8,8 +8,9 @@ var can_fight := 0; var felled := []; var tamed := false   ## of this garden, as
 
 func hello(d: Dictionary) -> void: given = d.get("given", {}).duplicate(); at = w.st.level + 1; state(d)
 func state(d: Dictionary) -> void: can_fight = d.get("can", 0); felled = d.get("felled", []); tamed = d.get("tamed", false)
-## The fight still wanting for that rank, {} for none.
-func foe(rank: int) -> Dictionary: return Offering.foe(rank, felled.size(), can_fight, tamed)
+## The friend or fight still wanting for that rank, {} for none.
+func foe(rank: int) -> Dictionary:
+	var oath: Feature = w.features.get("fealty"); return Offering.foe(rank, felled.size(), can_fight, tamed, w.st.get("rep", []), oath.oath.keys() if oath else [])
 func on(m: String, d: Variant) -> bool:
 	if m != "offered": return false
 	given = d[0].duplicate(); at = d[1]; w.hud.refresh(); return true

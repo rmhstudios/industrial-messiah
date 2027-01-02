@@ -54,9 +54,10 @@ func activity() -> Dictionary:
 	if Net.online and Net.party.id != "": a.party = {id = Net.party.id, size = [clampi(w.st.players.size(), 1, Data.MAX_PLAYERS), Data.MAX_PLAYERS]}   # Discord writes "(3 of 8)" behind the state
 	return a
 ## Rank and the way to the next one.
-static func rank(s: Dictionary, goods := false, fight := {}) -> String:   ## goods: the next one asks for some that are not all given, fight: and for one still to be won
+static func rank(s: Dictionary, goods := false, fight := {}) -> String:   ## goods: the next one asks for some that are not all given, fight: and for a friend or a fight still to be won
 	var c := Data.climb(s.level, s.ext, s.reserve); var last: bool = s.level + 1 >= Data.PROPHECIES.size()
 	if goods and s.ext >= c[1]: return "%s, gathering the offering for %s" % [Data.title(s.level, s.ext, s.reserve), Data.PROPHECIES[s.level + 1].title]
+	if fight.has("friend") and s.ext >= c[1]: return ("%s, an ally is wanting before %s" if fight.friend == "ally" else "%s, a friend is wanting before %s") % [Data.title(s.level, s.ext, s.reserve), Data.PROPHECIES[s.level + 1].title]
 	if fight and s.ext >= c[1]: return "%s, a fight stands before %s" % [Data.title(s.level, s.ext, s.reserve), Data.PROPHECIES[s.level + 1].title]
 	return "%s, %d%% to %s" % [Data.title(s.level, s.ext, s.reserve), clampi(floori((s.ext - c[0]) / (c[1] - c[0]) * 100.0), 0, 99), "the next step" if last else Data.PROPHECIES[s.level + 1].title]
 ## What the crew owns.

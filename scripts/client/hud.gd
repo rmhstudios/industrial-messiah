@@ -207,7 +207,7 @@ func _card_now() -> void:
 	if _done_t > 0.0: return
 	obj_text.add_theme_color_override("font_color", UI.BONE); obj_bar.color = UI.SPICE; obj_text.text = _tight(Pad.say(d.text)) + ("  %d\u00a0/\u00a0%d" % [w.obj[1], d.goal] if d.goal > 1 else ""); obj_why.text = _tight(Pad.say(d.why))
 	var lack := _lack(o); var owes := _owes(o); var fight := _fight(o); var fights: bool = not fight.is_empty() and not w.feature("offering").waits(); var makes: String = "%%s: %s. It opens the next research." % Data.PROPHECIES[Data.step_rank(o)].title if lack > 0.0 or owes or fights else ""
-	if lack > 0.0: obj_text.text = "Take %s more manna from the garden" % Data.fmt(ceilf(lack)); obj_why.text = makes % (("Next rank, with an offering and a fight" if owes else "Next rank, with a fight") if fight else "Next rank, with an offering" if owes else "Next rank")
+	if lack > 0.0: obj_text.text = "Take %s more manna from the garden" % Data.fmt(ceilf(lack)); obj_why.text = makes % Offering.along(fight, owes)
 	elif fights: obj_text.text = Offering.task(fight); obj_why.text = Offering.first(fight) if Offering.first(fight) else makes % "Next rank"
 	elif owes: obj_text.text = "Make what the offering asks for" if w.feature("offering").can().is_empty() else "Give the offering at the scriptorium"; obj_why.text = makes % "Next rank"
 	_unfold()
@@ -230,9 +230,9 @@ func _goal() -> Array:
 	if way != "": if off(way) > 0.0: return _where(way)
 	way = ""; var o: int = w.obj[0]; if not Settings.v.guide or o >= Data.OBJECTIVES.size() or _done_t > 0.0: return []
 	if _lack(o) > 0.0: return _where("harvester" if w.st.techs.has("harvester") and not w.player.vehicle else "spice")
-	var fight := _fight(o); if fight and not w.feature("offering").waits(): return _where("serpent" if fight.has("serpent") else "keep")
+	var fight := _fight(o); if fight and not w.feature("offering").waits(): return [] if fight.has("friend") else _where("serpent" if fight.has("serpent") else "keep")   # a friend is won in the market, not at a place
 	return _where("study" if _owes(o) and not w.feature("offering").can().is_empty() else Data.OBJECTIVES[o].mark)
-## The first fight that stands between here and the rank this step needs, {} for none.
+## The first friend or fight that stands between here and the rank this step needs, {} for none.
 func _fight(o: int) -> Dictionary:
 	var f: Feature = w.features.get("offering"); if f == null: return {}
 	for q: int in range(w.st.level + 1, Data.step_rank(o) + 1): var x: Dictionary = f.foe(q); if x: return x

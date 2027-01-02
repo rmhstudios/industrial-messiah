@@ -3224,6 +3224,18 @@ func test_boons_hud() -> void:
 	var g: Array = w.hud.goal(); ok(not g.is_empty() and g[1] in Data.KEEPS.captains, "and the mark leads to a keep: %s" % [g])
 	w.hud.open("map"); await frames(30); var l: Array = texts.call(); ok("Og of Bashan" in l and "Stores +20%" in l and "Crooked serpent" in l and "Regrowth +25%" in l, "who can be beaten stands beside the map: %s" % [l]); w.hud.close()
 	Settings.v.guide = was; leave(w)
+## A friend among the houses stands there too, after the goods, and the guide leads to no place for it.
+func test_friends_hud() -> void:
+	var h: Array = await giver_(); var w: World = h[0]; var s: Sim = h[1]; var f = h[3]; s.raid_t = 900.0; s.level = 4; s.rep = [0.0, 0.0, 0.0, 0.0]; var o := range(Data.OBJECTIVES.size()).filter(func(i): return Data.step_rank(i) > 5)
+	ok(not o.is_empty(), "a step behind that rank"); var was: bool = Settings.v.guide; Settings.v.guide = true; s.objective = o[0]; s.spice.nat.extracted = s.spice.reserve * Data.PROPHECIES[Data.step_rank(o[0])].pct * 1.01; await seconds(1.5)
+	var texts := func() -> Array: return w.hud.win.find_children("*", "Label", true, false).filter(func(q): return q.is_visible_in_tree()).map(func(q): return q.text)
+	ok(f.foe(5) == {friend = "friend"} and f.waits(), "told by the host: %s" % [f.foe(5)])
+	w.hud.open("research"); await frames(30); ok("Win a house as a friend" in texts.call() and "and a house as your friend" in texts.call(), "on the card and in the list: %s" % [texts.call().filter(func(x): return x.contains("friend"))])
+	w.hud.close(); var part: Offering = s.parts.offering; part.given(); part._given = s.offer(5).duplicate(); s.emit.call("offered", [part._given.duplicate(), 5], 0); await seconds(1.5); w.obj = [o[0], 0]; w.hud._step = -1; w.hud.refresh()
+	ok(w.hud.rank.text.contains("friend") and w.hud.obj_text.text == "Win a house as a friend" and w.hud.obj_why.text.replace("\u00a0", " ") == "Gifts, contracts and met demands raise favour", "on the line and the card: %s / %s / %s" % [w.hud.rank.text, w.hud.obj_text.text, w.hud.obj_why.text])
+	ok(w.hud.goal().is_empty() and Discord.rank(w.st, false, f.foe(5)).contains("a friend is wanting"), "no mark: %s" % [w.hud.goal()])
+	s.rep[2] = Data.BONDS.levels.friend; await seconds(1.5); ok(s.level == 5 and f.foe(5).is_empty(), "the rank comes: %d" % s.level)
+	Settings.v.guide = was; leave(w)
 func test_offering_guess() -> void:
 	var h: Array = await giver_(); var w: World = h[0]; var f = h[3]
 	var a: Dictionary = f.asks(); var had: Dictionary = w.st.storage.duplicate(); var sim: Sim = Net.sim; Net.sim = null   # as a guest

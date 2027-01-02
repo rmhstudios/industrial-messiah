@@ -1,7 +1,7 @@
 <!-- from: scripts/sim/sim.gd scripts/sim/spice.gd native/src/spice.rs scripts/sim/parts/offering.gd scripts/client/features/offering.gd scripts/sim/parts/keep.gd scripts/sim/parts/fertile.gd scripts/client/features/fertile.gd native/src/fertile.rs Data.FERTILE Data.RESERVE Data.REGROW Data.STORM_GROW Data.LEGEND Data.LEGEND_DEPTH Data.PROPHECIES Data.ERGS Data.CREWS -->
 # Manna and ranks
 
-All the manna your crew has ever taken out of the ground is one number at the top of the screen. It makes your rank, and rank opens research, fields and trouble. It never falls: selling, refining or losing manna afterwards changes nothing. From rank 5 on a rank also asks for an [offering](#the-offering) of goods, and some ranks for a [fight](#fights-that-ranks-ask-for).
+All the manna your crew has ever taken out of the ground is one number at the top of the screen. It makes your rank, and rank opens research, fields and trouble. It never falls: selling, refining or losing manna afterwards changes nothing. From rank 5 on a rank also asks for an [offering](#the-offering) of goods, ranks 5 and 9 for a [friend among the houses](#friends-that-ranks-ask-for), and some ranks for a [fight](#fights-that-ranks-ask-for).
 
 ![A harvester gathers manna](../../media/harvester.jpg)
 
@@ -85,25 +85,25 @@ Ranks go by share of what the garden held when you landed, so larger crews need 
 
 <!-- data:ranks -->
 
-| Rank | Title | Alone | Together | Fight | Opens |
-|--:|---|--:|--:|---|---|
-| 0 | **Dust of the Ground** | 0 | 0 |  |  |
-| 1 | **Gleaner** | 108 | 216 |  | manna harvester |
-| 2 | **Husbandman** | 1,260 | 2,520 |  | refining, ram's horns, tower of babel, tempered blade, nets and lines, granaries |
-| 3 | **Tiller** | 4,905 | 9,810 |  | charter for the Valley of Achor, fast streams, eyes and burrows, watching eyes, glasswork, dew lilies, harvester autopilot, wheat and bread |
-| 4 | **Manna Merchant** | 10,530 | 21,060 |  | pots of manna, fireforged steel, the law, ships of tarshish, electronics, olive groves, vines and bees, river nets |
-| 5 | **Foreman of the Field** | 23,130 | 46,260 |  | charter for the Singing Hills, fishing boats, flocks, motors, manna fuel, halo, great sunflowers, signs and wonders, palm catapult, silver dove, deeper veins |
-| 6 | **Serpent Keeper** | 57,600 | 115,200 |  | serpent baskets, manna spires, stronger harvesters, chariots of fire, wrought works, Psalm of Labour |
-| 7 | **Baron of Streams** | 133,200 | 266,400 |  | charter for the Sea of Glass, watchmen, heavy frames, manna essence, wheel of eyes, balm of gilead, grafted boughs, Psalm of Harvest, Psalm of Shelter |
-| 8 | **Firstfruits** | 250,200 | 500,400 |  | charter for the Vale of Siddim, seraph, great bows, set a watch, Psalm of Plenty |
-| 9 | **Voice in the Wilderness** | 427,500 | 855,000 |  | pilgrim shrines, temple of solomon, servants of clay, rushing streams, flaming sword, shed scales, great eagle, deepest veins, not consumed |
-| 10 | **Prophet of Throughput** | 676,800 | 1,353,600 | 1 captain | charter for the Valley of Dry Bones, logic cores, mighty harvesters, skilful works |
-| 11 | **Divider of Waters** | 1,089,000 | 2,178,000 |  | charter for the Field of Blood, living water, behemoth, boughs over the wall, watch in the night, Psalm of Skill |
-| 12 | **Rider of the Whirlwind** | 1,710,000 | 3,420,000 | 2 captains | pillar of fire, jacob's ladder |
-| 13 | **The Awaited** | 2,610,000 | 5,220,000 |  | charter for the Land of Nod, deep drilling, light of the camp, perfect works |
-| 14 | **Shadow of the Messiah** | 3,960,000 | 7,920,000 | 3 captains | leviathan, the colossus |
-| 15 | **The Last Harvest** | 6,120,000 | 12,240,000 |  |  |
-| 16 | **Keeper of Eden** | 9,000,000 | 18,000,000 | the crooked serpent tamed |  |
+| Rank | Title | Alone | Together | House | Fight | Opens |
+|--:|---|--:|--:|---|---|---|
+| 0 | **Dust of the Ground** | 0 | 0 |  |  |  |
+| 1 | **Gleaner** | 108 | 216 |  |  | manna harvester |
+| 2 | **Husbandman** | 1,260 | 2,520 |  |  | refining, ram's horns, tower of babel, tempered blade, nets and lines, granaries |
+| 3 | **Tiller** | 4,905 | 9,810 |  |  | charter for the Valley of Achor, fast streams, eyes and burrows, watching eyes, glasswork, dew lilies, harvester autopilot, wheat and bread |
+| 4 | **Manna Merchant** | 10,530 | 21,060 |  |  | pots of manna, fireforged steel, the law, ships of tarshish, electronics, olive groves, vines and bees, river nets |
+| 5 | **Foreman of the Field** | 23,130 | 46,260 | a friend |  | charter for the Singing Hills, fishing boats, flocks, motors, manna fuel, halo, great sunflowers, signs and wonders, palm catapult, silver dove, deeper veins |
+| 6 | **Serpent Keeper** | 57,600 | 115,200 |  |  | serpent baskets, manna spires, stronger harvesters, chariots of fire, wrought works, Psalm of Labour |
+| 7 | **Baron of Streams** | 133,200 | 266,400 |  |  | charter for the Sea of Glass, watchmen, heavy frames, manna essence, wheel of eyes, balm of gilead, grafted boughs, Psalm of Harvest, Psalm of Shelter |
+| 8 | **Firstfruits** | 250,200 | 500,400 |  |  | charter for the Vale of Siddim, seraph, great bows, set a watch, Psalm of Plenty |
+| 9 | **Voice in the Wilderness** | 427,500 | 855,000 | an ally |  | pilgrim shrines, temple of solomon, servants of clay, rushing streams, flaming sword, shed scales, great eagle, deepest veins, not consumed |
+| 10 | **Prophet of Throughput** | 676,800 | 1,353,600 |  | 1 captain | charter for the Valley of Dry Bones, logic cores, mighty harvesters, skilful works |
+| 11 | **Divider of Waters** | 1,089,000 | 2,178,000 |  |  | charter for the Field of Blood, living water, behemoth, boughs over the wall, watch in the night, Psalm of Skill |
+| 12 | **Rider of the Whirlwind** | 1,710,000 | 3,420,000 |  | 2 captains | pillar of fire, jacob's ladder |
+| 13 | **The Awaited** | 2,610,000 | 5,220,000 |  |  | charter for the Land of Nod, deep drilling, light of the camp, perfect works |
+| 14 | **Shadow of the Messiah** | 3,960,000 | 7,920,000 |  | 3 captains | leviathan, the colossus |
+| 15 | **The Last Harvest** | 6,120,000 | 12,240,000 |  |  |  |
+| 16 | **Keeper of Eden** | 9,000,000 | 18,000,000 |  | the crooked serpent tamed |  |
 
 <!-- /data -->
 
@@ -136,6 +136,21 @@ From rank 5 on the manna alone is not enough: the next rank also asks for goods.
 | 16 | **Keeper of Eden** | 20,000 cunning work | 40,000 cunning work |
 
 <!-- /data -->
+
+## Friends that ranks ask for
+
+Two ranks also ask for a great house that thinks well of you:
+
+| Rank | Title | What you need |
+|--:|---|---|
+| 5 | **Foreman of the Field** | A house that is your [friend or ally](houses-and-raids.md#how-they-think-of-you) |
+| 9 | **Voice in the Wilderness** | A house that is your ally |
+
+- A house that is [sworn to you](negotiations.md#houses-sworn-to-you) counts for both.
+- [Gifts](trade.md#gifts), [contracts](houses-and-raids.md#contracts) and [met demands](negotiations.md#when-a-house-asks-something-of-you) raise favour. In a war a house takes no gifts: [offer it peace](negotiations.md#pacts) first.
+- It is checked when you reach the rank, and nothing is spent. A rank you have stays, whatever the house thinks later.
+- The rank comes as soon as the manna, the offering and the friend are all there.
+- Favour and oaths do not go along into a new garden after a [flood](flood.md): there you win a friend again.
 
 ## Fights that ranks ask for
 

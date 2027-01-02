@@ -125,7 +125,7 @@ func test_boons_gate_the_same_one_twice_is_one() -> void:
 	var s: Sim = world()[0]; beaten_(s, ["og", "og", "og"]); ready_(s, 12); ok(not up_(s) and s.parts.offering.wanted(12) == {captains = 1}, "only distinct ones")
 func test_boons_gate_never_a_fourth_then_the_serpent() -> void:
 	var s: Sim = world()[0]; beaten_(s, ["og", "agag", "nimrod"])
-	for rank in range(2, 16): ok(s.parts.offering.wanted(rank).is_empty(), "three are enough for rank %d" % rank)
+	for rank in range(2, 16): ok(Offering.foe(rank, 3, 4, false, s.rep, [0]).is_empty(), "three are enough for rank %d" % rank)
 	ready_(s, 15); ok(up_(s), "rank 15 asks for none"); ready_(s, 16); ok(not up_(s) and s.parts.offering.wanted(16) == {serpent = true}, "the last wants the serpent")
 	s.parts.serpent.tamed = true; ok(up_(s), "tamed")
 	var t: Sim = world()[0]; t.parts.serpent.tamed = true; ready_(t, 16); ok(up_(t), "and only the serpent")

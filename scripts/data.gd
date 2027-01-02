@@ -671,17 +671,18 @@ const SUNG_RANK := 9   ## from this rank on each new one is answered by the song
 ## The campaign's spine. pct = spice taken as a share of what the planet held at the start. After the last one come `LEGEND` steps, for ever.
 ## pct: of what the garden first held, taken out. offer: goods it asks for besides. captains: how many of the captains must have fallen in this garden, any of them. serpent: the crooked
 ## serpent must be tamed, unless fewer than so many captains can be fought there. What asks for a fight asks for no more than the garden can give, see `Offering.foe`.
+## bond: a house has to stand at least there in `BONDS`, or be sworn, when the rank is reached.
 const PROPHECIES := [
 	{pct = 0.0, title = "Dust of the Ground", text = "Nobody knows your name. The lilies do not care."},
 	{pct = 0.000012, title = "Gleaner", text = "You have learned what the garden is worth."},
 	{pct = 0.00014, title = "Husbandman", text = "The temple has opened an account for you. With interest."},
 	{pct = 0.000545, title = "Tiller", text = "Four rivers have tasted the smoke you raise."},
 	{pct = 0.00117, title = "Manna Merchant", text = "Your prices are quoted in four accents."},
-	{pct = 0.00257, offer = {gear = 150}, title = "Foreman of the Field", text = "They sing about your streams. Badly."},
+	{pct = 0.00257, offer = {gear = 150}, bond = "friend", title = "Foreman of the Field", text = "They sing about your streams. Badly."},
 	{pct = 0.0064, offer = {steel = 200, circuit = 60}, title = "Serpent Keeper", text = "You feed what others flee."},
 	{pct = 0.0148, offer = {brass = 500, motor = 60}, title = "Baron of Streams", text = "Four houses have sworn to stop you. That is flattering."},
 	{pct = 0.0278, offer = {brass = 2000, canned = 400}, title = "Firstfruits", text = "The birds have stopped singing when you pass."},
-	{pct = 0.0475, offer = {brass = 6000, frame = 100}, title = "Voice in the Wilderness", text = "Pilgrims come. They ask about the refiner's fires."},
+	{pct = 0.0475, offer = {brass = 6000, frame = 100}, bond = "ally", title = "Voice in the Wilderness", text = "Pilgrims come. They ask about the refiner's fires."},
 	{pct = 0.0752, offer = {goldwork = 2500}, captains = 1, title = "Prophet of Throughput", text = "It is written: the factory must grow."},
 	{pct = 0.121, offer = {goldwork = 8000}, title = "Divider of Waters", text = "They send champions now."},
 	{pct = 0.19, offer = {goldwork = 13000, core = 150}, captains = 2, title = "Rider of the Whirlwind", text = "Half the garden is in cans."},

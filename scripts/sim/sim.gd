@@ -1932,7 +1932,7 @@ func _progress() -> void:
 			if _legend >= 0: toast("%s is nearly empty. Dew and storms refill it" % Data.ERGS[e].name, "faith", 0, Data.erg_center(e))
 	var f := spice.fraction() if spice.extracted < spice.reserve - 1.0 else 1.0
 	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct and not (level == 14 and resting()):   # the last rank brings what may not come now
-		if parts.offering.lacks() or parts.offering.wanted(level + 1): parts.offering.want(); break   # goods or a fight are wanting, see the part `offering`
+		if parts.offering.lacks() or parts.offering.wanted(level + 1): parts.offering.want(); break   # goods, a friend or a fight are wanting, see the part `offering`
 		rank_up()
 	if f >= 0.5: ach("half")
 	var l := Data.legend(spice.extracted, spice.reserve)

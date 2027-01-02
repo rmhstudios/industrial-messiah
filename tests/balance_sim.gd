@@ -379,7 +379,7 @@ func _minute() -> void:
 	_gifts(); _goals(); _wants(); _tend(); _offer(); _vision(); if not rests: _temple()
 	_expand(); _raise(); _give(); if not rests: _market()
 	var f := ext / reserve
-	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct - 0.000001 and _owed().is_empty(): level += 1; given = {}; rank_t[level] = t / 60.0; unlock("RANK " + Data.PROPHECIES[level].title); if fruit: _eat()
+	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct - 0.000001 and _owed().is_empty() and not _friendless(): level += 1; given = {}; rank_t[level] = t / 60.0; unlock("RANK " + Data.PROPHECIES[level].title); if fruit: _eat()
 	if level + 1 < Data.PROPHECIES.size() and not Data.offer(level + 1, crew).is_empty():
 		if _owed().is_empty(): manna_wait += 1
 		elif f >= Data.PROPHECIES[level + 1].pct: goods_wait += 1; stall[level + 1] = stall.get(level + 1, 0) + 1
@@ -437,9 +437,18 @@ func _work(room: float) -> void:
 		for k in rc.output: add(k, q * rc.output[k] * ((_year("harvest") if _kind(r) == "crop" else 1.0) if _farms(r) else _more()))
 	if verbose and t % 60 == 0: say("OWED %s want %s" % [_owed(), want_of]); say("FIT %s %s %s made %d" % [tiers.get("cunning", {}), tiers.get("goldwork", {}), tiers.get("brass", {}), made.get("cunning", 0.0)]); say("GOAL %s $%.0f boost %.2f starved %s util %s" % [keep, keep_money, boost, starved, util]); say("raw/min %.0f sat %.2f mach %s gen %s st %s" % [rate(), sat, mach, gen, _short()])
 
+## Some ranks ask for a friend among the houses (part `offering`). Whoever has filled no contracts for it (`houses`) saves up once the manna is there, and gives one house
+## gift after gift until it thinks that much of them, from 0 on: what fades and what was done to it is not in the model.
+var courted := 0   ## the highest rank for which that was done
+func _friendless() -> bool: return houses <= 0 and level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[level + 1].has("bond") and courted <= level
+
 var keep := {}; var keep_money := 0.0
 func _goals() -> void:
 	keep = {}; keep_money = 0.0
+	if _friendless() and ext / reserve >= Data.PROPHECIES[level + 1].pct - 0.000001:
+		var gifts_ := 0.0; for i in ceili(Data.BONDS.levels[Data.PROPHECIES[level + 1].bond] / Data.BONDS.gift): gifts_ += Wrath.price_at(level, cm, i)
+		if credits < gifts_: keep_money = gifts_; return
+		credits -= gifts_; courted = level + 1; say("gifts to a house, %s talents" % Data.fmt(gifts_))
 	for e in claims.size():
 		if not claims[e] and share[e] > 0.0 and level >= Data.ERGS[e].level:
 			var avail := 0.0

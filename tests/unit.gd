@@ -415,10 +415,15 @@ func test_wonder_save() -> void:
 ## Gives whatever the next ranks ask for, at the hub of an old world, until none waits for goods any more.
 func offer_all(s: Sim) -> void:
 	for i in Data.PROPHECIES.size() * 2:
-		var l: Dictionary = s.parts.offering.lacks(); if l.is_empty() and s.parts.offering.wanted(s.level + 1).is_empty(): return
+		var l: Dictionary = s.parts.offering.lacks(); var f: Dictionary = s.parts.offering.wanted(s.level + 1); if l.is_empty() and f.is_empty(): return
+		if l.is_empty() and f.has("friend"): courted(s, f.friend); s._progress(); continue
 		if l.is_empty(): fought(s); s._progress(); continue   # the fight that some ranks ask for, see tests/boons_test.gd
 		for k in l: s.storage[k] = l[k]
 		s.players[1].pos = s.terrain.at(s.home()); s.request(1, "offer", [""]); s._progress()
+## Gifts to one house until it thinks that much of the crew, as a player would, and one more, as favour fades.
+func courted(s: Sim, level: String) -> void:
+	s.credits = 1e12; for i in 60: if s.parts.offering.wanted(s.level + 1).get("friend", "") == level: s.request(1, "gift", [1])
+	s.request(1, "gift", [1])
 ## Every captain has fallen in this garden and the crooked serpent is tamed.
 func fought(s: Sim) -> void: s.parts.keep._fill(); for k in s.parts.keep.list: k.given = true; s.parts.serpent.tamed = true
 ## Puts the manna of a rank out of the ground, and lets the sim notice.
@@ -439,7 +444,7 @@ func test_offering() -> void:
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.offering.given() == {gear = 100} and t.level == 4 and t.parts.offering.told == 5, "kept in the save")
 	var bad: Dictionary = s.to_save(); bad.parts.offering = {given = {gear = 9000, plate = 5, x = 1, steel = "a"}, level = 5, told = "x"}; t = Sim.from_save(bad); ok(t.parts.offering.given() == {gear = 150}, "capped at what is asked: %s" % [t.parts.offering.given()])
 	bad.parts.offering = {given = 7, level = "x"}; ok(Sim.from_save(bad).parts.offering.given().is_empty(), "nonsense is nothing")
-	s.storage.gear = 80; said.clear(); s.request(1, "offer", [""]); ok(s.storage.gear == 30 and o.lacks().is_empty(), "the rest, and no more"); s._progress(); ok(s.level == 5, "both are there: %d" % s.level)
+	s.storage.gear = 80; said.clear(); s.request(1, "offer", [""]); ok(s.storage.gear == 30 and o.lacks().is_empty(), "the rest, and no more"); s._progress(); ok(s.level == 4, "a friend is wanting still"); courted(s, "friend"); s._progress(); ok(s.level == 5, "all are there: %d" % s.level)
 	ok(o.given().is_empty() and told_(said, "offered")[-1][1] == [{}, 6] and o.lacks() == Data.offer(6, 0), "and the next one asks anew")
 	# goods first, then the manna
 	s.spice.nat.extracted = s.spice.reserve * Data.PROPHECIES[5].pct; s.storage.steel = 1000; s.storage.circuit = 1000; s.request(1, "offer", [""]); s._progress(); ok(s.level == 5 and o.lacks().is_empty(), "waits for the manna"); dug(s, 6); ok(s.level == 6, "and comes with it")

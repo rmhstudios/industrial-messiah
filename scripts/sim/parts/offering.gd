@@ -1,40 +1,55 @@
 class_name Offering extends Part
 ## What a rank asks for besides manna: goods, given at the scriptorium out of the stores, in any portions. `Sim.offer(rank)` says what. What is
 ## given counts for the next rank alone and does not come back. Everybody hears `offered`: [what is given, the rank it is for]. Some ranks also ask
-## for a fight, see `Data.PROPHECIES`: that is judged by what has fallen in this garden, and host and clients ask `foe`.
+## for a friend among the houses or for a fight, see `Data.PROPHECIES`: that is judged by what the houses think now and what has fallen in this
+## garden, and host and clients ask `foe`.
 
 var _given := {}                   ## item -> how many, for the rank `_for`
 var _for := 0
 var told := 0                      ## the rank of which the crew has heard that only goods are wanting
-var told_foe := 0                  ## and that only a fight is
+var told_foe := 0                  ## and that only a friend or a fight is
 
-## What of the fights that `rank` asks for is still wanting: {} nothing, {captains = how many more} or {serpent = true}. felled: captains who have fallen in this
-## garden, can: how many it can give to fight at all, tamed: the crooked serpent is.
-static func foe(rank: int, felled: int, can: int, tamed: bool) -> Dictionary:
+## What besides goods is still wanting for `rank`: {} nothing, {friend = level of Data.BONDS} a house that thinks that much of the crew, else what
+## of its fights: {captains = how many more} or {serpent = true}. felled: captains who have fallen in this garden, can: how many it can give to fight at
+## all, tamed: the crooked serpent is. rep: what each house thinks, `Sim.rep`, sworn: the houses that are sworn to the crew, each of which counts.
+static func foe(rank: int, felled: int, can: int, tamed: bool, rep := [], sworn := []) -> Dictionary:
 	if rank < 0 or rank >= Data.PROPHECIES.size(): return {}
 	var d: Dictionary = Data.PROPHECIES[rank]; var n: int = mini(d.get("captains", 0), can) - felled
+	if d.has("bond") and sworn.is_empty() and not rep.any(func(x): return x >= Data.BONDS.levels[d.bond]): return {friend = d.bond}
 	if n > 0: return {captains = n}
 	return {serpent = true} if d.has("serpent") and not tamed and can >= d.serpent else {}
 ## What is to be done about it: as the guide and a warning say it, as the line at the top says it, and behind what else a rank asks.
 static func task(f: Dictionary) -> String:
+	if f.has("friend"): return "Win a house as an ally" if f.friend == "ally" else "Win a house as a friend"
 	if f.has("serpent"): return "Overcome the crooked serpent"
 	return "Defeat a captain in his keep" if f.captains == 1 else "Defeat %d captains in their keeps" % f.captains
-## And before that, "" for nothing: without a war it is treachery, see the part `war`.
+## And how, or what comes before, "" for nothing: without a war a fight is treachery, see the part `war`.
 static func first(f: Dictionary) -> String:
+	if f.has("friend"): return "Gifts, contracts and met demands raise favour"
 	if f.has("serpent"): return ""
 	return "Declare war on his house first" if f.captains == 1 else "Declare war on their houses first"
 static func short(f: Dictionary) -> String:
+	if f.has("friend"): return "Win an ally" if f.friend == "ally" else "Win a friend"
 	if f.has("serpent"): return "Overcome the crooked serpent"
 	return "Defeat a captain" if f.captains == 1 else "Defeat %d captains" % f.captains
 static func until(f: Dictionary, title: String) -> String:
+	if f.has("friend"): return ("%s   ·   next when a house is your ally" if f.friend == "ally" else "%s   ·   next when a house is your friend") % title
 	if f.has("serpent"): return "%s   ·   next when the crooked serpent is overcome" % title
 	return "%s   ·   next when a captain is defeated" % title if f.captains == 1 else "%s   ·   next when %d captains are defeated" % [title, f.captains]
 static func besides(f: Dictionary) -> String:
+	if f.has("friend"): return "and a house as your ally" if f.friend == "ally" else "and a house as your friend"
 	if f.has("serpent"): return "and the crooked serpent overcome"
 	return "and a captain defeated" if f.captains == 1 else "and %d captains defeated" % f.captains
+## As the guide says what the next rank is while manna is still wanting. goods: and an offering.
+static func along(f: Dictionary, goods: bool) -> String:
+	if f.is_empty(): return "Next rank, with an offering" if goods else "Next rank"
+	if f.has("friend"):
+		if f.friend == "ally": return "Next rank, with an offering and an ally" if goods else "Next rank, with an ally"
+		return "Next rank, with an offering and a friend" if goods else "Next rank, with a friend"
+	return "Next rank, with an offering and a fight" if goods else "Next rank, with a fight"
 ## The same of this garden.
 func wanted(rank: int) -> Dictionary:
-	var k: Dictionary = _fought(); return foe(rank, k.felled.size(), k.can, k.tamed)
+	var k: Dictionary = _fought(); var oath: Part = s.parts.get("fealty"); return foe(rank, k.felled.size(), k.can, k.tamed, s.rep, oath.oath.keys() if oath else [])
 func _fought() -> Dictionary:
 	var keeps: bool = s.parts.has("keep")
 	return {can = s.parts.keep.foes() if keeps else 0, felled = s.parts.keep.felled() if keeps else [], tamed = s.parts.has("serpent") and s.parts.serpent.tamed}
@@ -48,7 +63,7 @@ func lacks() -> Dictionary:
 	var r := {}; var had := given(); var asked := s.offer(s.level + 1)
 	for k in asked: if asked[k] > had.get(k, 0): r[k] = asked[k] - had.get(k, 0)
 	return r
-## The manna for the next rank is there, and goods or a fight are wanting. Said once for each rank and each of the two, goods first.
+## The manna for the next rank is there, and goods, a friend or a fight are wanting. Said once for each rank, goods first and then the rest.
 func want() -> void:
 	var rank: int = s.level + 1; var title: String = Data.PROPHECIES[rank].title
 	if not lacks().is_empty():

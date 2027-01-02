@@ -38,6 +38,8 @@ The opinion is the sum of reasons, good and bad. Each fades away in 1 to 6 hours
 
 The rivals are Hiddekel and Pison, Gihon and Euphrates. While one of the two is a friend or an ally, the other rises no higher than neutral. So you can have two allies at most.
 
+[Rank 5 asks for a friend and rank 9 for an ally](manna-and-ranks.md#friends-that-ranks-ask-for).
+
 A gift costs 200 talents at rank 0 and about twice as much with every rank, see [Trade](trade.md#gifts). Each further gift to the same house costs twice the last. For every hour of play the price falls back by one step.
 
 With a [pact](negotiations.md#pacts) a house keeps the peace, lets you dig or helps you, whatever it thinks of you. A house that is [sworn to you](negotiations.md#houses-sworn-to-you) does all of that.

@@ -104,12 +104,12 @@ func _armtiers() -> Array:
 func _imbues() -> Array:
 	return _table(["Imbuement", "What it does", "Made of"], Data.IMBUE.values().map(func(d): return ["**%s**" % d.name, d.say, "cannot be made" if d.get("won", false) else _goods(d.goods)]))
 func _ranks() -> Array:
-	return _table([">Rank", "Title"] + PLAYED.map(func(c): return ">" + Data.CREWS[c].name) + ["Fight", "Opens"], range(Data.PROPHECIES.size()).map(func(i):
+	return _table([">Rank", "Title"] + PLAYED.map(func(c): return ">" + Data.CREWS[c].name) + ["House", "Fight", "Opens"], range(Data.PROPHECIES.size()).map(func(i):
 		var p: Dictionary = Data.PROPHECIES[i]; var opens := Data.ERGS.filter(func(e): return e.level == i and e.charter > 0).map(func(e): return "charter for the %s" % e.name)
 		for k in Data.TECHS: if Data.TECHS[k].level == i: opens.append(Data.TECHS[k].name.to_lower())
 		for k in Data.PSALMS: if Data.PSALMS[k].level == i: opens.append(Data.PSALMS[k].name)
 		var fight := "the crooked serpent tamed" if p.has("serpent") else "" if not p.has("captains") else "1 captain" if p.captains == 1 else "%d captains" % p.captains
-		return [i, "**%s**" % p.title] + PLAYED.map(func(c): return _num(roundf(p.pct * _reserve(c)))) + [fight, ", ".join(opens)]))
+		return [i, "**%s**" % p.title] + PLAYED.map(func(c): return _num(roundf(p.pct * _reserve(c)))) + [{friend = "a friend", ally = "an ally"}.get(p.get("bond", ""), ""), fight, ", ".join(opens)]))
 func _offering() -> Array:
 	return _table([">Rank", "Title"] + PLAYED.map(func(c): return Data.CREWS[c].name), range(Data.PROPHECIES.size()).filter(func(i): return Data.PROPHECIES[i].has("offer")).map(func(i):
 		return [i, "**%s**" % Data.PROPHECIES[i].title] + PLAYED.map(func(c): return _goods(Data.offer(i, c)))))

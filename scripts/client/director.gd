@@ -2609,6 +2609,8 @@ func _ui() -> void:
 func _dpad(q: String) -> void:
 	Pad.on = true; for i in 4: await get_tree().process_frame
 	var root := Pad.root(); if root == null or Pad._targets(root).is_empty(): return   # nothing there to get to
+	for i in 10:   # a window that is made anew in this very frame has its highlight back in the next
+		if not is_instance_valid(Pad.at): await get_tree().process_frame
 	if not is_instance_valid(Pad.at): print("UI %s: reach: no highlight" % q); return
 	var got := {Pad._way(root, Pad.at): true}; var todo: Array = got.keys()   # by place in the tree: a window may be made anew meanwhile
 	var fast := q in ["market", "marks", "set_pad", "set_asks", "set6"]   # long ones: no frame passes where nothing rolled

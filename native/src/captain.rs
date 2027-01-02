@@ -3,7 +3,7 @@
 //! x right, y up, -z ahead. A pose is a row of numbers, so that any two of them mix.
 use godot::prelude::*;
 use std::f32::consts::{PI, TAU};
-mod agag; mod nimrod; mod tubal;
+mod agag; mod nimrod; mod parley; mod tubal;
 
 const J: usize = 16;
 const PARENT: [usize; J] = [0, 0, 1, 1, 1, 4, 0, 6, 1, 8, 0, 10, 9, 9, 7, 11];
@@ -179,6 +179,12 @@ impl Body {
     }
 }
 
+/// His act out of his own file, or else the one that all share.
+fn of(who: &str, name: &str, t: f32, len: f32, hits: &[f32], far: f32, going: f32) -> Pose {
+    let own = match who { "agag" => agag::act(name, t, len, hits, far, going), "nimrod" => nimrod::act(name, t, len, hits, far, going), "tubal" => tubal::act(name, t, len, hits, far, going), _ => None };
+    own.unwrap_or_else(|| act(name, t, len, hits, far, going))
+}
+
 /// One captain. `pose` once a frame, then where his joints and his weapon are, in his own measure and about his own feet.
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
@@ -188,14 +194,15 @@ pub struct NativeCaptain { p: [Vector3; J], c: f32, who: GString, name: GString,
 impl NativeCaptain {
     /// who: whose movements, those of Og for a name without any. pivots: where the sixteen joints of his build sit. c: how many times a man he is.
     #[func] fn setup(&mut self, who: GString, pivots: PackedVector3Array, c: f32) { self.who = who; for (j, p) in self.p.iter_mut().enumerate() { *p = pivots.get(j).unwrap_or(Vector3::new(PIVOT[j][0], PIVOT[j][1], PIVOT[j][2])); } self.c = c.max(0.1); self.last = None; }
-    /// The act `name` at `t` seconds. `again`: it has begun anew, so what he did before is led over into it. far: metres he has gone, going: 0 standing to 1 walking.
+    /// The act `name` at `t` seconds, or one of the table's: hear, speak, yes, no, threat. `again`: it has begun anew, so what he did before is led over into it. far: metres he has gone, going: 0 standing to 1 walking.
     /// Returns the texels of his joints and his two hands, one row, as figures.rs lays them out.
     #[func]
     fn pose(&mut self, name: GString, t: f32, len: f32, hits: PackedFloat32Array, far: f32, going: f32, dt: f32, again: bool) -> PackedByteArray {
         if again || name != self.name { self.from = self.last; self.since = 0.0; self.name = name.clone(); }
         let (n, t, far, going) = (name.to_string(), t.max(0.0), far / self.c, going.clamp(0.0, 1.0));
-        let own = match self.who.to_string().as_str() { "agag" => agag::act(&n, t, len, hits.as_slice(), far, going), "nimrod" => nimrod::act(&n, t, len, hits.as_slice(), far, going), "tubal" => tubal::act(&n, t, len, hits.as_slice(), far, going), _ => None };
-        let mut q = own.unwrap_or_else(|| act(&n, t, len, hits.as_slice(), far, going));
+        // At the table `hits` holds the turn that brings his eyes to you, see captain/parley.rs.
+        let who = self.who.to_string();
+        let mut q = if parley::is(&n) { parley::act(&n, t, len, hits.get(0).unwrap_or(0.0), of(&who, "walk", t, 1.0, &[], 0.0, 0.0)) } else { of(&who, &n, t, len, hits.as_slice(), far, going) };
         self.since += dt.max(0.0); if let Some(from) = &self.from { if self.since < 0.3 { q = mix(from, &q, smooth(self.since / 0.3)); } }
         self.last = Some(q); let lefty = self.who.to_string() == "nimrod";   // his bow is in the left hand
         let (body, hands, weapon, second) = Body::solve(self.p, &q, self.c, lefty); self.m = body.m; if self.who.to_string() == "og" { self.m[CAPE] = trail(self.m[TORSO], self.p[CAPE], q[12]); } self.weapon = weapon; self.second = second;

@@ -6,6 +6,7 @@ const LONG := ["test_carry_ride", "test_chariots_seen", "test_streams_one", "tes
 const MORE := [
 	"hues_test",
 	"lens_test",
+	"parley_client",
 	"settings_test",
 ]
 func _initialize() -> void:

@@ -57,6 +57,7 @@ func test_vision_bones() -> void:
 	ok(foe.hp < 1e6, "they fight"); s._end_raid(true); run(s, 0.2); ok(s.ents.values().all(func(e): return e.sub != "light") and told_(q[1], "fx").any(func(x): return x[1][0] == "light_dust") and not v.signs.has("bones"), "and are dust again")
 	# won over meanwhile, and one that comes by night
 	s = dusk_()[0]; s.rep = [-50.0, 0.0, 0.0, 0.0]; s.parts.wrath.full_of[0] = 1e3; vision_(s, "bones"); s.rep[0] = 0.0; run(s, 1.2); ok(s.parts.visions.signs.is_empty(), "peace was made")
+	s = dusk_()[0]; s.rep = [-50.0, 0.0, 0.0, 0.0]; s.parts.wrath.full_of[0] = 1e3; vision_(s, "bones"); s.parts.parley.pacts.append([0, "peace", 3600.0, -1]); run(s, 1.2); ok(s.parts.visions.signs.is_empty() and s.parts.wrath.coming < 0 and s.rep[0] < 0.0, "a peace pact counts as well: %s" % s.parts.visions.signs)
 	s = dusk_()[0]; s.rep = [0.0, -50.0, 0.0, 0.0]; s.parts.wrath.full_of[1] = 1e3; d = vision_(s, "bones"); ok(d.dark, "by night"); s.start_raid(1); s.raid.t = 0.5; to_(s, Vector2(30, 30)); run(s, 1.2); host = s.ents.values().filter(func(e): return e.sub == "light"); ok(host.size() == 2 and host.all(func(e): return e.pos.distance_to(Vector2(30, 30)) < 25.0), "beside whom they hunt: %s" % [host.map(func(e): return e.pos)])
 	# after loading they stand up again
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.visions.signs.has("bones"), "kept")

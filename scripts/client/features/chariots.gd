@@ -389,7 +389,7 @@ func _stop(v: Control, id: int) -> void:
 	var f := UI.h(12); v.add_child(f); var cost := Rules.price(w.mod("build_cost"), w.covenant)
 	var price: float = Data.chariot(w.covenant).price * float(Data.CREWS[w.crew].cost); var buy := UI.button("Buy a chariot", func(): _ask("chariot_buy", [id]), true); f.add_child(buy); var full := UI.label("%d / %d" % [D.max, D.max], 15, UI.BAD); f.add_child(full); f.add_child(UI.cost(cost, w.stock(), price, w.st.credits)); f.add_child(UI.gap())
 	w.hud.live.append(func(): buy.disabled = w.fac.stop_tile(b) == Vector2i.MAX or w.st.credits < price or w.cant_afford(cost) != "" or list.size() >= D.max; full.visible = list.size() >= D.max); w.hud.live.back().call()
-	f.add_child(UI.button("Rotate", func(): _ask("rotate", [id]))); f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [_real.get(id, id)]); w.hud.close()))
+	f.add_child(UI.button("Turn", func(): _ask("rotate", [id]))); f.add_child(UI.button("Take down", func(): w.guess.act("remove", [_real.get(id, id)]); w.hud.close()))
 
 func _chariot(v: Control, id: int) -> void:
 	var c: Dictionary = list[id]; var e: Dictionary = w.ents.view.get(id, {}); var carts: int = e.get("house", 1); var top := UI.h(12); v.add_child(top); top.add_child(_title(c.name, func(t): c.name = t; _ask("chariot_name", [id, t])))
@@ -419,7 +419,7 @@ func _wrong(id: int) -> String:
 	return "No stop unloads" if c.orders and c.orders.all(func(o): return stops.has(o[0]) and stops[o[0]][1] == LOAD) and _sum(c.load) >= int(w.ents.view.get(id, {}).get("house", 1)) * D.cart else ""
 ## Asks once when somebody rides on it or it has somewhere to go.
 func _away(id: int, b: Button) -> void:
-	if b.text != "Send away?" and list.has(id) and (list[id].orders or w.ents.people.values().any(func(a): return a.get("on", 0) == id)): b.text = "Send away?"; return
+	if list.has(id) and (list[id].orders or w.ents.people.values().any(func(a): return a.get("on", 0) == id)) and not UI.sure(b, "Send away?"): return
 	Net.send("chariot_away", [id]); at = 0
 ## New orders for a chariot and all that share with it, seen at once.
 func _order(id: int, rows: Array) -> void:

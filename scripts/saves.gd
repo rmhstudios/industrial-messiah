@@ -161,7 +161,9 @@ static func put_out(b: PackedByteArray, path: String) -> bool:
 	f.close(); return FileAccess.get_file_as_bytes(path) == b
 ## A small text file of any kind, as carefully as a save: beside it, onto the disk, read back, then in its place. Waits for the end. "" or what went wrong.
 ## secret: only its owner may read it.
-static func put(path: String, text: String, secret := false) -> String: return NativeSaves.put_small(_os(path), text.to_utf8_buffer(), secret)
+static func put(path: String, text: String, secret := false) -> String:
+	var e := NativeSaves.put_small(_os(path), text.to_utf8_buffer(), secret); if e != "": Note.error("DISK", "%s could not be written: %s" % [path.get_file(), e])
+	return e
 ## Such bytes as a save of our own, in a file made from this name. Says which, or "". say: what it shall say of itself instead of what it says, {name, born}.
 static func keep(n: String, b: PackedByteArray, say := {}) -> String:
 	var r := NativeSaves.parts(b); if r.size() < 3: return ""

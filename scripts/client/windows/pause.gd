@@ -41,12 +41,12 @@ func _go(quit: bool) -> void:
 func _pause(c: Control) -> float:
 	hud._head(c, "Paused" if hud.frozen else "Menu")
 	for entry in [
-		["Return", hud.close],
+		["Return", hud.close, true],
 		["Journal", hud.open.bind("journal")],
 		["Crew", hud.open.bind("crew")],
 		["Settings", hud.open.bind("settings")],
 	]:
-		var button := UI.button(entry[0], entry[1], entry[0] == "Return", 17)
+		var button := UI.button(entry[0], entry[1], entry.size() > 2, 17)
 		button.custom_minimum_size.y = 48
 		c.add_child(button)
 	c.add_child(UI.gap())

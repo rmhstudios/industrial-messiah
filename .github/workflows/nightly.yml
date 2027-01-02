@@ -16,7 +16,7 @@ defaults: { run: { shell: bash } }   # said, because only then a failure before 
 jobs:
   core:
     name: Core and plan
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     outputs: { plan: '${{ steps.plan.outputs.plan }}' }
     steps:
@@ -24,19 +24,19 @@ jobs:
       - id: plan
         run: echo "plan=$(python3 tools/ci/nightly.py plan "$(tests/all.sh --changed "")")" | tee -a "$GITHUB_OUTPUT"
       - id: key
-        run: echo "core=$(git ls-files -s native tools/ci/mac_* | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+        run: echo "core=$(git ls-files -s native tools/ci/mac_* tools/ci/linux_core.sh | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
       - id: core
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0, publish.yml has kept it there
         with: { path: native/bin, key: 'core-linux-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
       - if: steps.core.outputs.cache-hit != 'true'
-        run: tools/build_native.sh --locked
+        run: tools/ci/linux_core.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: native-linux, path: native/bin/libmessiah_native.so, if-no-files-found: error, retention-days: 7 }
 
   test:
     name: ${{ matrix.name }}
     needs: core
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
       fail-fast: false
@@ -81,7 +81,7 @@ jobs:
   # Says how much of the Rust core its own tests reach. No share is asked for.
   coverage:
     name: What the Rust tests reach
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -31,6 +31,7 @@ flowchart LR
 | [Settings](settings.md) | Options, saves, updates, what your machine needs |
 | [Songs](songs.md) | The two songs with words: when they are sung, what they say |
 | [Console](console.md) | Commands, cheats, keys of your own |
+| [When something goes wrong](problems.md) | Reporting a problem, what is in a report, where the log is |
 
 ## The factory
 

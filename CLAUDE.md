@@ -217,6 +217,18 @@ The aim is 60 pictures a second at 1080p on a middling PC that is five years old
 - **Nobody walks through all machines or buildings every frame or tick.** `Factory.of` has them by kind. What stands still is not worked out again.
 - **What is made by hand is freed by hand:** a node that never gets a parent stays for ever. `test_menu_leaves_nothing` shows how to find one.
 
+## Network
+
+Read `docs/NETWORKING.md` before changing what is sent. What holds for everything in it:
+
+- **The host bounds how often and how much a guest asks** (`Allowance`). What a client sends by itself and often belongs into `send_state`, or stays far below the allowance. What the values may be: see "Security".
+- **Every answer names its request.** It carries `P.seq`, so that a late one cannot undo what the player has done since. A refused request counts as well, or guesses never settle.
+- **Whatever waits has an end**, and the player reads why it ended. A line may break at any moment: who is gone leaves nothing behind (`Net._lose`), and may come back as the same person.
+- **Trying again is done with growing pauses**, never every picture and never for ever without a word on the screen.
+- **Only what has changed is sent**, and nothing that nobody reads. What is sent many times a second is measured in a full world (`FULL=1 tests/net.sh`), and `tests/net.sh` holds the budget of a young one.
+- **Two builds that say something else must not meet.** When messages change, `tools/check.sh` fails until `tools/lint_wire.py --write` has run. It says if `Net.WIRE` has to go up first. A value that means something else than before it cannot see: then raise it yourself.
+- **Each fault of a line gets a test that makes it**: cut, slow, lossy, flooded, another address. See "Testing" in `docs/NETWORKING.md`.
+
 ## Branches
 
 - **A name says what the work is.** `claude/keybind-menu`, not `claude/magical-fermi-spve59`. If you were given a random name, make a branch with a real one before the first push. The same goes for the title of a thread.

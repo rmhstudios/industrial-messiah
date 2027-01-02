@@ -62,6 +62,8 @@ Everybody else sees a short pause and goes on where they stood, with what they c
 
 If the host's game or line breaks off, the world goes on from its last save, which is at most a minute old.
 
+If only your own line broke, you are back with the same host after some ten seconds, where you stood. What you carried is then in the stores.
+
 ## Without an account
 
 - **Same network:** in a world on your computer open the pause menu, *Crew, Invite friends*, *Only your network*, *Open*. You can set a password. The others find it under *Worlds*. It ends when you leave.

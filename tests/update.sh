@@ -24,6 +24,7 @@ left() { ls -A "$G" | grep -v '^My Garden' | grep -vx "$LIB"; }   # what does no
 clean() { [ -z "$(left)" ]; }
 ready() { [ -f "$N/ready" ]; }
 asked() { grep -c "^/$1" "$H/asked"; }
+mb() { awk '/^\/signed/ && !/parts/ { if (split($2, q, /[=-]/) == 3 && q[3] != "") n += q[3] - q[2] + 1; else n += 1e9 } END { print int(n / 1048576) }' "$H/asked"; }   # of the game were asked for, 1000 and more: all of it
 ran() { [ "$(asked latest)" -gt "${1:-0}" ]; }
 listens() { if command -v cygpath > /dev/null; then netstat -an | grep -q "UDP.*:$PORT "; else ! "$PY" -c "import socket; socket.socket(socket.AF_INET, socket.SOCK_DGRAM).bind(('0.0.0.0', $PORT))" 2> /dev/null; fi; }
 if listens; then echo "UDP $PORT is in use already"; exit 1; fi
@@ -31,14 +32,14 @@ if listens; then echo "UDP $PORT is in use already"; exit 1; fi
 OLD=$T/old; mkdir "$OLD"; cp "$B"/IndustrialMessiah.{pck,"${1##*.}"} "$B/$LIB" "$OLD/"; chmod +x "$OLD"/IndustrialMessiah.*; cp "$OLD"/* "$T/next/"; echo newer >> "$T/next/$LIB"
 if [ $WIN ]; then
 	"$PY" -I tools/ci/pck.py one "$OLD/IndustrialMessiah.exe" "$T/one.exe" && "$PY" -I tools/ci/pck.py one "$T/next/IndustrialMessiah.exe" "$T/new.exe" || exit 1; cp "$T/one.exe" "$T/old.exe"; cp "$T/new.exe" "$H/IndustrialMessiah-v99.0.0-windows.exe"
-	"$PY" -c "import sys, zipfile, os; z = zipfile.ZipFile(sys.argv[2], 'w', zipfile.ZIP_DEFLATED, compresslevel=1); [z.write(os.path.join(sys.argv[1], f), f) for f in os.listdir(sys.argv[1])]" "$T/next" "$H/IndustrialMessiah-v99.0.0-windows.zip" || exit 1
-else (cd "$T/next" && tar cf - . | gzip -1 > "$H/IndustrialMessiah-v99.0.0-linux.tar.gz") || exit 1; fi
+	"$PY" -c "import sys, zipfile, os; z = zipfile.ZipFile(sys.argv[2], 'w', zipfile.ZIP_DEFLATED, compresslevel=1); [z.write(os.path.join(sys.argv[1], f), f) for f in os.listdir(sys.argv[1])]" "$T/next" "$H/IndustrialMessiah-v99.0.0-windows.zip" && "$PY" -I tools/ci/parts.py list "$H/IndustrialMessiah-v99.0.0-windows.exe" || exit 1
+else (cd "$T/next" && tar cf - . | gzip -1 > "$H/IndustrialMessiah-v99.0.0-linux.tar.gz" && tar cf "$H/IndustrialMessiah-v99.0.0-linux.tar" *) && "$PY" -I tools/ci/parts.py list "$H/IndustrialMessiah-v99.0.0-linux.tar" || exit 1; fi
 if command -v cygpath > /dev/null; then "$PY" tests/update.py "$(cygpath -w "$H")" & else "$PY" tests/update.py "$H" & fi; HUB=$!; until_ 60 test -f "$H/address" || { echo "The stand-in for GitHub did not start"; exit 1; }; export MESSIAH_UPDATE_FEED=$(cat "$H/address"); G=$H; KIND=
 
 for KIND in ${KINDS:-$([ $WIN ] && echo zip one || echo tar)}; do echo "$KIND"
 	# a server alone in its folder, and somebody on it from just before the new version is ready
 	if part server; then
-		fresh server cut; mkdir "$T/$KIND guest"; for f in "$OLD"/*; do n=${f##*/}; cp "$f" "$T/$KIND guest/${n/#IndustrialMessiah/Guest}"; done
+		fresh server "cut whole"; mkdir "$T/$KIND guest"; for f in "$OLD"/*; do n=${f##*/}; cp "$f" "$T/$KIND guest/${n/#IndustrialMessiah/Guest}"; done
 		game server -- --server x --fresh x --update x --port $PORT --name Keep; SRV=$P; check "a server asks" until_ 30 ran
 		check "it goes on where the line broke" until_ 60 grep -q '^/signed/.*bytes=[1-9]' "$H/asked"; until_ 60 test -d "$N/new"; (cd "$T/$KIND guest" && exec ${RUN:-} "./Guest.${X##*.}" --headless --max-fps 30 -- --nosave --join 127.0.0.1:$PORT --name Guest) > "$T/guest.txt" 2>&1 & GUEST=$!
 		check "the new version is there" until_ 90 ready; sleep 14; check "never while somebody is on it" is old
@@ -51,9 +52,9 @@ for KIND in ${KINDS:-$([ $WIN ] && echo zip one || echo tar)}; do echo "$KIND"
 
 	# a player in the menu, while a second game runs from the same folder
 	if part player; then
-		fresh player; game first; check "loaded while the menu is up" until_ 90 ready; check "the game that runs stays as it is" is old
+		fresh player cut; game first; check "loaded while the menu is up" until_ 90 ready; check "the game that runs stays as it is" is old
 		game second -- --server x --nosave --port $PORT; until_ 30 listens; sleep 1; check "a second one does not take over under the first" is old; over
-		n=$(asked latest); game third; check "the next start does" until_ 30 is new; check "and runs" until_ 30 ran "$n"; check "nothing is left lying about" until_ 30 clean; check "it was loaded once" test "$(asked file)" = 1
+		n=$(asked latest); game third; check "the next start does" until_ 30 is new; check "and runs" until_ 30 ran "$n"; check "nothing is left lying about" until_ 30 clean; check "it was loaded once" test "$(grep -v parts "$H/asked" | grep -c ^/file)" -lt 20; [ $KIND = zip ] || check "and only what is new, $(mb) MB" test "$(mb)" -lt 40
 	fi
 
 	if part word; then
@@ -62,11 +63,14 @@ for KIND in ${KINDS:-$([ $WIN ] && echo zip one || echo tar)}; do echo "$KIND"
 	fi
 
 	if part wrong; then
-		fresh wrong wrong; game wrong; until_ 60 grep -q ^/signed "$H/asked"; sleep 5; check "a file with another sum is thrown away" clean; check "and the game is as it was" is old
+		if [ $KIND != zip ]; then for how in lie deaf; do
+			fresh $how $how; game $how; check "with a list or a line that is no good ($how) it loads all of it" until_ 120 ready; check "and the game is as it was" is old
+		done; fi
+		fresh wrong "wrong whole"; game wrong; until_ 60 grep -q ^/signed "$H/asked"; sleep 5; check "a file with another sum is thrown away" clean; check "and the game is as it was" is old
 		# that version has a library no system would load
 		mkdir "$T/broken$KIND"; cp "$OLD"/* "$T/broken$KIND/"; echo nonsense > "$T/broken$KIND/$LIB"; mkdir -p "$T/kept"; mv "$H"/IndustrialMessiah-* "$T/kept/"
 		if [ $KIND = one ]; then "$PY" -I tools/ci/pck.py one "$T/broken$KIND/IndustrialMessiah.exe" "$H/IndustrialMessiah-v99.0.0-windows.exe" || R=1; elif [ $WIN ]; then "$PY" -c "import sys, zipfile, os; z = zipfile.ZipFile(sys.argv[2], 'w'); [z.write(os.path.join(sys.argv[1], f), f) for f in os.listdir(sys.argv[1])]" "$T/broken$KIND" "$H/IndustrialMessiah-v99.0.0-windows.zip"; else tar czf "$H/IndustrialMessiah-v99.0.0-linux.tar.gz" -C "$T/broken$KIND" .; fi
-		fresh broken; game broken; check "one that does not run here is noted" until_ 90 grep -rqs failed "$U/installs"; check "and thrown away" until_ 75 clean; check "and the game is as it was" is old; over
+		fresh broken whole; game broken; check "one that does not run here is noted" until_ 90 grep -rqs failed "$U/installs"; check "and thrown away" until_ 75 clean; check "and the game is as it was" is old; over
 		mkdir -p "$N/new"; echo x > "$N/new/x"; game left; check "what could not be thrown away goes at the next start" until_ 60 clean; check "and it is not loaded again" test "$(asked file)" = 1; over; rm "$H"/IndustrialMessiah-*; mv "$T"/kept/* "$H/"
 		if [ -z $WIN ] && [ "$(id -u)" != 0 -o -n "$(command -v setpriv)" ]; then   # root may write everywhere
 			fresh closed; mkdir -p "$U"; chmod a-w "$G"; AS=; if [ "$(id -u)" = 0 ]; then chmod 755 "$T"; chown -R 65534 "$T/data"; AS="setpriv --reuid=65534 --clear-groups"; fi

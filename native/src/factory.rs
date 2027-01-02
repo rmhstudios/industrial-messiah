@@ -112,13 +112,13 @@ struct Wall { id: i64, level: f32, x: f32, z: f32 }
 fn quarter(rot: i64) -> u8 { rot.rem_euclid(4) as u8 }
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
+#[cfg_attr(test, derive(Default))]
 pub struct NativeFactory {
     b: Vec<Bld>, id_of: Vec<i64>, entry: Vec<bool>, rrs: Vec<u8>, slot_of: FxHashMap<i64, u32>, mach_of: Vec<u32>, free: Vec<u32>, live: Vec<bool>, slow: Vec<f32>, first: Vec<u8>, pick: Vec<Pick>, meter: Vec<Meter>, now: u32,
     m: Vec<Mach>, tiles: FxHashMap<(i32, i32), u32>, order: Vec<u32>, topo: bool, recipes: Vec<Recipe>, items: usize,
     walls: FxHashMap<(i32, i32, bool), Wall>, wall_of: FxHashMap<i64, (i32, i32, bool)>, rooms: Rooms, groves: Vec<(f32, f32)>, blocks: Blocks,
     sky: Vec<bool>, under: Vec<bool>, skimmed: i64, dearer: f32, skill: f32, lush: f32, ample: f32, thirst: f32, storage: Vec<i32>, no: Vec<bool>, cap: i32, made: Vec<i64>, sold: Vec<i32>, share: [f32; 3], spice: Option<Gd<NativeSpice>>, used: Vec<i64>, pumped: i64,
     #[var] version: i64, #[var] gen_kw: f32, #[var] draw_kw: f32, #[var] sat: f32, #[var] raw_item: i64, #[var] wet_item: i64, #[var] auto_sold: i64,
-    base: Base<RefCounted>,
 }
 
 impl NativeFactory {
@@ -153,7 +153,9 @@ impl NativeFactory {
     pub fn wall_between(&self, a: [f32; 2], b: [f32; 2], y: f32) -> Option<i64> {
         if self.walls.is_empty() { return None; } let t = |p: [f32; 2]| ((p[0] * 0.5).floor() as i32, (p[1] * 0.5).floor() as i32); let (t, u) = (t(a), t(b));
         let edge = |a: (i32, i32), b: (i32, i32)| if a == b { None } else if a.1 == b.1 { self.walls.get(&(a.0.max(b.0), a.1, false)) } else { self.walls.get(&(a.0, a.1.max(b.1), true)) };
-        [edge(t, (u.0, t.1)), edge((u.0, t.1), u)].into_iter().flatten().find(|w| y <= w.level + ROOM_H && y >= w.level - 2.0).map(|w| w.id)
+        // Across a corner it goes by way of the tile whose side it meets first.
+        let part = |i: usize, t: i32, u: i32| (t.max(u) as f32 * 2.0 - a[i]) / (b[i] - a[i]); let by = if t.0 != u.0 && t.1 != u.1 && part(1, t.1, u.1) < part(0, t.0, u.0) { (t.0, u.1) } else { (u.0, t.1) };
+        [edge(t, by), edge(by, u)].into_iter().flatten().find(|w| y <= w.level + ROOM_H && y >= w.level - 2.0).map(|w| w.id)
     }
     /// Everything that changes the land around it: [x, z, reach, strength]. Below zero it heals.
     pub fn air(&self) -> impl Iterator<Item = (f32, f32, f32, f32)> + '_ { self.m.iter().filter(|m| m.air != 0.0 && !aloft(self.b[m.slot as usize].x)).map(|m| { let (x, z) = self.mid(m); (x, z, 10.0 + m.size as f32 * 5.0, m.air) }) }
@@ -355,16 +357,7 @@ impl NativeFactory {
     /// nums: [size, speed, power, rate, cap, product item, burn item, prey, lure, safe, air, raised, what the year does to it]. air: how much life it takes out of the land around it, below zero what it gives. prey: how far a raider thinks it is, against how far it is, 0: never burned. lure: the same for a serpent out of its pit.
     #[func]
     fn add(&mut self, id: i64, kind: GString, x: i64, y: i64, rot: i64, nums: PackedFloat32Array) {
-        let n = nums.as_slice(); let k = Kind::parse(&kind.to_string()); let (x, y) = (x as i32, y as i32);
-        let nb = Bld { prog: 0.0, speed: n[1], next: NONE, link: NONE, from: NONE, x, y, kind: k, item: 0, rot: quarter(rot), filter: 0 };
-        let s = if let Some(s) = self.free.pop() { self.b[s as usize] = nb; s } else { self.b.push(nb); self.id_of.push(0); self.entry.push(false); self.rrs.push(0); self.mach_of.push(NONE); self.live.push(false); self.slow.push(1.0); self.first.push(EVEN); self.pick.push(Pick::default()); self.meter.push(Meter::default()); self.b.len() as u32 - 1 };
-        let i = s as usize; self.slow[i] = 1.0; self.first[i] = EVEN; self.pick[i] = Pick::default(); self.meter[i] = Meter::default(); self.id_of[i] = id; self.live[i] = true; self.rrs[i] = 0; self.mach_of[i] = NONE; self.slot_of.insert(id, s); let sz = n[0] as i32;
-        if !k.bare() {
-            self.mach_of[i] = self.m.len() as u32;
-            self.m.push(Mach { slot: s, size: sz, power: n[2], rate: n[3], cap: if k == Kind::Seller { 40 } else { n[4] as i32 }, recipe: -1, product: n[5] as u8, burn: n[6] as u8, busy: false, active: false, rr: 0, acc: 0.0, timer: 0.0, idle: 0.0, still: 0.0, load: 1.0, inv: vec![0; self.items], out: vec![0; self.items], outs: vec![], total: 0, prey: n.get(7).copied().unwrap_or(1.0), lure: n.get(8).copied().unwrap_or(1.0), safe: n.get(9).is_some_and(|v| *v > 0.0), air: n.get(10).copied().unwrap_or(0.0), pace: 1.0, gift: 0.0, luck: 0.0, hinder: 1.0, want: vec![], now: 0.0, best: 0.0, mean: 0.0, ticks: 0.0, kw: 0.0, group: 1, raised: n.get(11).is_some_and(|v| *v > 0.0), yearly: n.get(12).copied().unwrap_or(0.0) as u8 });
-        }
-        for b in 0..sz { for a in 0..sz { self.tiles.insert((x + a, y + b), s); } }
-        self.topo = true;
+        self.lay(id, Kind::parse(&kind.to_string()), x as i32, y as i32, rot, nums.as_slice());
     }
     /// Another tier of what stands there. Speed, power, rate and room change, what is in it, on it and set stays.
     #[func]
@@ -557,8 +550,61 @@ impl NativeFactory {
     /// One fixed step. `storage` is company storage by item index; the updated copy is returned. `sold` is read with take_sold().
     #[func]
     fn tick(&mut self, dt: f32, stock: PackedInt32Array, cap: i64, boost: f32, storm: f32, sun: f32, drill: f32) -> PackedInt32Array {
+        self.step(dt, dict_vec(&stock, self.items), cap, boost, storm, sun, drill);
+        PackedInt32Array::from(self.storage.clone())
+    }
+    #[func] fn take_sold(&mut self) -> PackedInt32Array { let v = std::mem::replace(&mut self.sold, vec![0; self.items]); if v.iter().all(|&n| n == 0) { PackedInt32Array::new() } else { PackedInt32Array::from(v) } }
+    /// Two bytes per conveyor in processing order: item, progress. This is what goes over the wire.
+    #[func]
+    fn belt_bytes(&mut self) -> PackedByteArray { if self.topo { self.rebuild(); } let mut v = Vec::with_capacity(self.order.len() * 2); for &s in &self.order { let b = &self.b[s as usize]; v.push(b.item); v.push((b.prog * 255.0) as u8); } PackedByteArray::from(v) }
+    /// Conveyor ids in the same order as belt_bytes().
+    #[func]
+    fn belt_ids(&mut self) -> PackedInt32Array { if self.topo { self.rebuild(); } PackedInt32Array::from(self.order.iter().map(|&s| self.id_of[s as usize] as i32).collect::<Vec<_>>()) }
+    /// Machines that have stood still for a while and why, as [id, reason]: an item number it waits for, -1 no room for what it
+    /// makes, -2 nothing leads away from it, -3 nothing chosen, -4 the stores keep the rest, -5 the ground is empty, -6 no life in the land, -7 it rests in winter.
+    #[func]
+    fn stuck(&self) -> PackedInt32Array {
+        let mut r = vec![];
+        for m in &self.m {
+            if m.active || m.still < 4.0 || m.stands() { continue; } let id = self.id_of[m.slot as usize] as i32; let k = self.b[m.slot as usize].kind;
+            let why = match k {
+                Kind::Crafter if m.recipe < 0 => -3,
+                Kind::Crafter => { let rc = &self.recipes[m.recipe as usize]; if let Some(q) = rc.input.iter().find(|q| self.no[q.0 as usize] || m.inv[q.0 as usize] < q.1) { q.0 as i32 } else if m.outs.is_empty() { -2 } else { -1 } }
+                Kind::Grower if m.pace <= 0.01 => -6,
+                Kind::Grower if self.grows(m) <= 0.01 => -7,
+                Kind::Grower => { let rc = &self.recipes[m.recipe.max(0) as usize]; if let Some(q) = rc.input.iter().find(|q| self.no[q.0 as usize] || m.inv[q.0 as usize] < q.1) { q.0 as i32 } else { -1 } }
+                Kind::Derrick if !m.outs.is_empty() && m.out[self.raw_item as usize] < 8 => -5,
+                Kind::Miner | Kind::Derrick => if m.outs.is_empty() { -2 } else { -1 },
+                Kind::Port => if self.b[m.slot as usize].filter == 0 { -3 } else if m.outs.is_empty() { -2 } else if self.storage[self.b[m.slot as usize].filter as usize] <= m.cap { -4 } else { continue },
+                Kind::Pad => if m.outs.is_empty() && m.out[self.raw_item as usize] > 0 { -2 } else { continue },
+                Kind::Burner => m.burn as i32,
+                _ => continue,
+            };
+            r.push(id); r.push(why);
+        }
+        PackedInt32Array::from(r)
+    }
+    /// Machines currently working, as a flat [id, active] list for client animation.
+    #[func]
+    fn active_ids(&self) -> PackedInt32Array { PackedInt32Array::from(self.m.iter().filter(|m| m.active).map(|m| self.id_of[m.slot as usize] as i32).collect::<Vec<_>>()) }
+}
+
+// What of the above needs no engine, so that the tests below reach it.
+impl NativeFactory {
+    fn lay(&mut self, id: i64, k: Kind, x: i32, y: i32, rot: i64, n: &[f32]) {
+        let nb = Bld { prog: 0.0, speed: n[1], next: NONE, link: NONE, from: NONE, x, y, kind: k, item: 0, rot: quarter(rot), filter: 0 };
+        let s = if let Some(s) = self.free.pop() { self.b[s as usize] = nb; s } else { self.b.push(nb); self.id_of.push(0); self.entry.push(false); self.rrs.push(0); self.mach_of.push(NONE); self.live.push(false); self.slow.push(1.0); self.first.push(EVEN); self.pick.push(Pick::default()); self.meter.push(Meter::default()); self.b.len() as u32 - 1 };
+        let i = s as usize; self.slow[i] = 1.0; self.first[i] = EVEN; self.pick[i] = Pick::default(); self.meter[i] = Meter::default(); self.id_of[i] = id; self.live[i] = true; self.rrs[i] = 0; self.mach_of[i] = NONE; self.slot_of.insert(id, s); let sz = n[0] as i32;
+        if !k.bare() {
+            self.mach_of[i] = self.m.len() as u32;
+            self.m.push(Mach { slot: s, size: sz, power: n[2], rate: n[3], cap: if k == Kind::Seller { 40 } else { n[4] as i32 }, recipe: -1, product: n[5] as u8, burn: n[6] as u8, busy: false, active: false, rr: 0, acc: 0.0, timer: 0.0, idle: 0.0, still: 0.0, load: 1.0, inv: vec![0; self.items], out: vec![0; self.items], outs: vec![], total: 0, prey: n.get(7).copied().unwrap_or(1.0), lure: n.get(8).copied().unwrap_or(1.0), safe: n.get(9).is_some_and(|v| *v > 0.0), air: n.get(10).copied().unwrap_or(0.0), pace: 1.0, gift: 0.0, luck: 0.0, hinder: 1.0, want: vec![], now: 0.0, best: 0.0, mean: 0.0, ticks: 0.0, kw: 0.0, group: 1, raised: n.get(11).is_some_and(|v| *v > 0.0), yearly: n.get(12).copied().unwrap_or(0.0) as u8 });
+        }
+        for b in 0..sz { for a in 0..sz { self.tiles.insert((x + a, y + b), s); } }
+        self.topo = true;
+    }
+    fn step(&mut self, dt: f32, stock: Vec<i32>, cap: i64, boost: f32, storm: f32, sun: f32, drill: f32) {
         if self.topo { self.rebuild(); }
-        self.storage = dict_vec(&stock, self.items); self.cap = cap as i32; self.belts(); self.power(dt, storm, sun);
+        self.storage = stock; self.cap = cap as i32; self.belts(); self.power(dt, storm, sun);
         let spice = self.spice.clone(); let raw = self.raw_item as usize;
         for mi in 0..self.m.len() {
             let slot = self.m[mi].slot as usize; if self.m[mi].stands() { let m = &mut self.m[mi]; m.now = 0.0; m.count(); continue; } let sat = self.power_to(mi); let fast = boost * if self.m[mi].raised { 1.0 + self.skill } else { 1.0 }; let k = sat * fast;
@@ -599,42 +645,7 @@ impl NativeFactory {
             }
             let m = &mut self.m[mi]; if m.active { m.still = 0.0; } else { m.still += dt; } m.count();
         }
-        PackedInt32Array::from(self.storage.clone())
     }
-    #[func] fn take_sold(&mut self) -> PackedInt32Array { let v = std::mem::replace(&mut self.sold, vec![0; self.items]); if v.iter().all(|&n| n == 0) { PackedInt32Array::new() } else { PackedInt32Array::from(v) } }
-    /// Two bytes per conveyor in processing order: item, progress. This is what goes over the wire.
-    #[func]
-    fn belt_bytes(&mut self) -> PackedByteArray { if self.topo { self.rebuild(); } let mut v = Vec::with_capacity(self.order.len() * 2); for &s in &self.order { let b = &self.b[s as usize]; v.push(b.item); v.push((b.prog * 255.0) as u8); } PackedByteArray::from(v) }
-    /// Conveyor ids in the same order as belt_bytes().
-    #[func]
-    fn belt_ids(&mut self) -> PackedInt32Array { if self.topo { self.rebuild(); } PackedInt32Array::from(self.order.iter().map(|&s| self.id_of[s as usize] as i32).collect::<Vec<_>>()) }
-    /// Machines that have stood still for a while and why, as [id, reason]: an item number it waits for, -1 no room for what it
-    /// makes, -2 nothing leads away from it, -3 nothing chosen, -4 the stores keep the rest, -5 the ground is empty, -6 no life in the land, -7 it rests in winter.
-    #[func]
-    fn stuck(&self) -> PackedInt32Array {
-        let mut r = vec![];
-        for m in &self.m {
-            if m.active || m.still < 4.0 || m.stands() { continue; } let id = self.id_of[m.slot as usize] as i32; let k = self.b[m.slot as usize].kind;
-            let why = match k {
-                Kind::Crafter if m.recipe < 0 => -3,
-                Kind::Crafter => { let rc = &self.recipes[m.recipe as usize]; if let Some(q) = rc.input.iter().find(|q| self.no[q.0 as usize] || m.inv[q.0 as usize] < q.1) { q.0 as i32 } else if m.outs.is_empty() { -2 } else { -1 } }
-                Kind::Grower if m.pace <= 0.01 => -6,
-                Kind::Grower if self.grows(m) <= 0.01 => -7,
-                Kind::Grower => { let rc = &self.recipes[m.recipe.max(0) as usize]; if let Some(q) = rc.input.iter().find(|q| self.no[q.0 as usize] || m.inv[q.0 as usize] < q.1) { q.0 as i32 } else { -1 } }
-                Kind::Derrick if !m.outs.is_empty() && m.out[self.raw_item as usize] < 8 => -5,
-                Kind::Miner | Kind::Derrick => if m.outs.is_empty() { -2 } else { -1 },
-                Kind::Port => if self.b[m.slot as usize].filter == 0 { -3 } else if m.outs.is_empty() { -2 } else if self.storage[self.b[m.slot as usize].filter as usize] <= m.cap { -4 } else { continue },
-                Kind::Pad => if m.outs.is_empty() && m.out[self.raw_item as usize] > 0 { -2 } else { continue },
-                Kind::Burner => m.burn as i32,
-                _ => continue,
-            };
-            r.push(id); r.push(why);
-        }
-        PackedInt32Array::from(r)
-    }
-    /// Machines currently working, as a flat [id, active] list for client animation.
-    #[func]
-    fn active_ids(&self) -> PackedInt32Array { PackedInt32Array::from(self.m.iter().filter(|m| m.active).map(|m| self.id_of[m.slot as usize] as i32).collect::<Vec<_>>()) }
 }
 
 #[cfg(test)]
@@ -664,5 +675,235 @@ mod tests {
     #[test] fn temple_takes_what_it_wants() {
         let mut m = Mach { inv: vec![0; 4], ..Default::default() }; assert!(!m.brought(1), "nothing was asked for"); m.want = vec![0, 2, 0, -3];
         assert!(m.brought(1) && m.brought(1) && !m.brought(1) && !m.brought(2) && !m.brought(3) && !m.brought(99)); assert_eq!((m.inv, m.total, m.want), (vec![0, 2, 0, 0], 2, vec![0, 0, 0, -3]));
+    }
+
+    // ---- a small world to build in: tiles, conveyors and machines of size 1 unless said
+    const N: usize = 5; const IRON: u8 = 1; const COAL: u8 = 2; const NAIL: u8 = 3;
+    const EAST: i64 = 0; const SOUTH: i64 = 1; const WEST: i64 = 2; const NORTH: i64 = 3;
+    fn world() -> NativeFactory {
+        NativeFactory { items: N, sat: 1.0, share: [1.0; 3], storage: vec![0; N], no: vec![false; N], made: vec![0; N], sold: vec![0; N], used: vec![0; N],
+            recipes: vec![Recipe { time: 1.0, input: vec![(IRON, 2), (COAL, 1)], output: vec![(NAIL, 3)] }], ..Default::default() }
+    }
+    fn put_up(f: &mut NativeFactory, id: i64, kind: &str, x: i32, y: i32, rot: i64, size: i32, power: f32, rate: f32, cap: i32) {
+        f.lay(id, Kind::parse(kind), x, y, rot, &[size as f32, 1.0, power, rate, cap as f32, 0.0, COAL as f32]);
+    }
+    fn stream(f: &mut NativeFactory, id: i64, kind: &str, x: i32, y: i32, rot: i64) { put_up(f, id, kind, x, y, rot, 1, 0.0, 0.0, 0); }
+    fn belt(f: &mut NativeFactory, id: i64, x: i32, y: i32, rot: i64) { stream(f, id, "belt", x, y, rot); }
+    fn machine(f: &mut NativeFactory, id: i64, kind: &str, x: i32, y: i32) { put_up(f, id, kind, x, y, 0, 1, 0.0, 0.0, 10); }
+    fn slot(f: &NativeFactory, id: i64) -> u32 { f.slot_of[&id] }
+    fn on(f: &NativeFactory, id: i64) -> u8 { f.b[slot(f, id) as usize].item }
+    fn mm(f: &mut NativeFactory, id: i64) -> &mut Mach { let m = f.mach(id).unwrap(); &mut f.m[m] }
+    /// Puts something on a stream as if it came from nowhere, then lets the conveyors go round.
+    fn lay_on(f: &mut NativeFactory, id: i64, item: u8) { f.put_belt(id, item as i64, 0.0); }
+    fn turn(f: &mut NativeFactory) { if f.topo { f.rebuild(); } f.belts(); }
+    fn take(f: &mut NativeFactory, id: i64, item: u8) -> bool { if f.topo { f.rebuild(); } let s = slot(f, id); f.accept(s, item, NONE) }
+
+    #[test] fn a_belt_carries_one_tile_in_as_many_ticks_as_its_speed_asks() {
+        let mut f = world(); belt(&mut f, 1, 0, 0, EAST); belt(&mut f, 2, 1, 0, EAST); f.b[0].speed = 0.5; lay_on(&mut f, 1, IRON);
+        turn(&mut f); assert_eq!((on(&f, 1), on(&f, 2)), (IRON, 0)); turn(&mut f); assert_eq!((on(&f, 1), on(&f, 2)), (0, IRON));
+    }
+
+    #[test] fn a_full_line_moves_as_one() {
+        let mut f = world(); for i in 0..4 { belt(&mut f, i + 1, i as i32, 0, EAST); } for i in 0..3 { lay_on(&mut f, i + 1, IRON + i as u8); }
+        turn(&mut f); assert_eq!([on(&f, 1), on(&f, 2), on(&f, 3), on(&f, 4)], [0, IRON, IRON + 1, IRON + 2]);
+    }
+
+    #[test] fn a_blocked_line_stands_and_loses_nothing() {
+        let mut f = world(); for i in 0..3 { belt(&mut f, i + 1, i as i32, 0, EAST); lay_on(&mut f, i + 1, IRON + i as u8); }
+        for _ in 0..5 { turn(&mut f); } assert_eq!([on(&f, 1), on(&f, 2), on(&f, 3)], [IRON, IRON + 1, IRON + 2]);
+        assert!(!take(&mut f, 1, IRON), "a conveyor holds one thing");
+    }
+
+    #[test] fn a_stream_that_is_hindered_to_nothing_stands() {
+        let mut f = world(); belt(&mut f, 1, 0, 0, EAST); belt(&mut f, 2, 1, 0, EAST); lay_on(&mut f, 1, IRON); f.hinder(1, 0.0);
+        for _ in 0..5 { turn(&mut f); } assert_eq!(on(&f, 1), IRON); f.hinder(1, 0.5); turn(&mut f); assert_eq!(on(&f, 2), 0); turn(&mut f); assert_eq!(on(&f, 2), IRON);
+    }
+
+    #[test] fn two_conveyors_head_to_head_hand_nothing_back() {
+        let mut f = world(); belt(&mut f, 1, 0, 0, EAST); belt(&mut f, 2, 1, 0, WEST); lay_on(&mut f, 1, IRON);
+        for _ in 0..3 { turn(&mut f); } assert_eq!((on(&f, 1), on(&f, 2)), (IRON, 0));
+    }
+
+    /// A conveyor going east through (1, 0), fed from the west (id 1) and from the south (id 3).
+    fn a_junction() -> NativeFactory { let mut f = world(); belt(&mut f, 1, 0, 0, EAST); belt(&mut f, 2, 1, 0, EAST); belt(&mut f, 3, 1, 1, NORTH); f }
+
+    #[test] fn the_side_that_comes_first_goes_first() {
+        for (side, winner) in [(1, COAL), (2, IRON)] {
+            let mut f = a_junction(); f.set_first(2, side); lay_on(&mut f, 1, IRON); lay_on(&mut f, 3, COAL); turn(&mut f); assert_eq!(on(&f, 2), winner, "side {side}");
+        }
+        let mut f = a_junction(); f.set_first(2, 1); lay_on(&mut f, 1, IRON); turn(&mut f); assert_eq!(on(&f, 2), IRON, "nothing waits there, so nobody is held up");
+    }
+
+    /// A splitter at (1, 0) fed from the west, with ways out to the east, south and north (ids 3, 4, 5).
+    fn a_splitter() -> NativeFactory { let mut f = world(); belt(&mut f, 1, 0, 0, EAST); stream(&mut f, 2, "splitter", 1, 0, EAST); belt(&mut f, 3, 2, 0, EAST); belt(&mut f, 4, 1, 1, SOUTH); belt(&mut f, 5, 1, -1, NORTH); f }
+    /// Sends one thing into the splitter and says which way out it took, clearing it again.
+    fn through(f: &mut NativeFactory) -> i64 {
+        lay_on(f, 1, IRON); turn(f); assert_eq!(on(f, 2), IRON); turn(f); let out = [3, 4, 5].into_iter().find(|&i| on(f, i) != 0).unwrap_or(0); for i in [3, 4, 5] { lay_on(f, i, 0); } out
+    }
+
+    #[test] fn a_splitter_takes_turns_among_its_ways_out_and_never_sends_back() {
+        let mut f = a_splitter(); assert_eq!([through(&mut f), through(&mut f), through(&mut f), through(&mut f)], [3, 4, 5, 3]); assert_eq!(on(&f, 1), 0);
+    }
+
+    #[test] fn the_first_exit_of_a_splitter_takes_everything_it_can() {
+        let mut f = a_splitter(); f.set_first(2, 1); assert_eq!([through(&mut f), through(&mut f)], [4, 4]);
+        f.hinder(4, 0.0); lay_on(&mut f, 4, COAL); let o = through(&mut f); assert!(o == 3 || o == 5, "a standing exit holds nothing up, it went to {o}");
+    }
+
+    #[test] fn a_sorter_sends_its_pick_straight_on_and_the_rest_to_the_sides_in_turn() {
+        let mut f = world(); belt(&mut f, 1, 0, 0, EAST); stream(&mut f, 2, "sorter", 1, 0, EAST); belt(&mut f, 3, 2, 0, EAST); belt(&mut f, 4, 1, 1, SOUTH); belt(&mut f, 5, 1, -1, NORTH);
+        let send = |f: &mut NativeFactory, item| { lay_on(f, 1, item); turn(f); turn(f); let out = [3, 4, 5].into_iter().find(|&i| on(f, i) != 0).unwrap_or(0); for i in [3, 4, 5] { lay_on(f, i, 0); } out };
+        let s = slot(&f, 2) as usize; f.pick[s] = Pick { these: 1 << IRON, but: false };
+        assert_eq!([send(&mut f, IRON), send(&mut f, COAL), send(&mut f, COAL), send(&mut f, COAL), send(&mut f, IRON)], [3, 4, 5, 4, 3]);
+        let s = slot(&f, 2) as usize; f.pick[s].but = true; assert_eq!((send(&mut f, NAIL), send(&mut f, IRON) != 3), (3, true), "all but these");
+    }
+
+    #[test] fn a_burrow_reaches_at_most_six_tiles_to_one_facing_the_same_way() {
+        for (far, rot, paired) in [(6, EAST, true), (7, EAST, false), (3, SOUTH, false)] {
+            let mut f = world(); stream(&mut f, 1, "tunnel", 0, 0, EAST); stream(&mut f, 2, "tunnel", far, 0, rot); f.rebuild();
+            assert_eq!(f.b[0].link == slot(&f, 2), paired, "{far} tiles, turned {rot}");
+        }
+    }
+
+    #[test] fn what_goes_into_a_burrow_comes_out_at_its_far_end_and_nowhere_else_goes_in() {
+        let mut f = world(); stream(&mut f, 1, "tunnel", 0, 0, EAST); stream(&mut f, 2, "tunnel", 3, 0, EAST); belt(&mut f, 3, 4, 0, EAST);
+        assert!(!take(&mut f, 2, COAL), "the far end is no way in"); lay_on(&mut f, 1, IRON); turn(&mut f); assert_eq!(on(&f, 2), IRON); turn(&mut f); assert_eq!(on(&f, 3), IRON);
+    }
+
+    #[test] fn a_hoist_goes_up_from_the_caverns_to_the_same_tile_in_the_garden() {
+        let mut f = world(); let a = crate::caverns::ASIDE; stream(&mut f, 1, "hoist", 5, 0, EAST); stream(&mut f, 2, "hoist", a + 5, 0, EAST); belt(&mut f, 3, 6, 0, EAST);
+        lay_on(&mut f, 2, IRON); turn(&mut f); assert_eq!((on(&f, 1), on(&f, 2)), (IRON, 0)); turn(&mut f); assert_eq!(on(&f, 3), IRON);
+    }
+
+    #[test] fn a_crafter_takes_only_what_its_recipe_asks_for_and_three_pieces_ahead() {
+        let mut f = world(); machine(&mut f, 1, "crafter", 0, 0); assert!(!take(&mut f, 1, IRON), "nothing is chosen"); f.set_recipe(1, 0);
+        assert!(!take(&mut f, 1, NAIL)); for _ in 0..6 { assert!(take(&mut f, 1, IRON)); } assert!(!take(&mut f, 1, IRON), "three times the two it needs");
+        for _ in 0..4 { assert!(take(&mut f, 1, COAL)); } assert!(!take(&mut f, 1, COAL), "never fewer than four");
+    }
+
+    #[test] fn a_full_chest_takes_nothing_more_and_neither_does_a_full_store() {
+        let mut f = world(); put_up(&mut f, 1, "crate", 0, 0, 0, 1, 0.0, 0.0, 2); machine(&mut f, 2, "hub", 3, 0); f.cap = 1;
+        assert!(take(&mut f, 1, IRON) && take(&mut f, 1, COAL) && !take(&mut f, 1, IRON)); assert_eq!(mm(&mut f, 1).inv, [0, 1, 1, 0, 0]);
+        assert!(take(&mut f, 2, IRON) && !take(&mut f, 2, IRON)); assert!(take(&mut f, 2, COAL), "the store's room is for each kind"); assert_eq!(f.storage, [0, 1, 1, 0, 0]);
+    }
+
+    #[test] fn a_burning_bush_takes_only_its_fuel_and_no_more_than_twenty() {
+        let mut f = world(); machine(&mut f, 1, "burner", 0, 0); assert!(!take(&mut f, 1, IRON)); for _ in 0..20 { assert!(take(&mut f, 1, COAL)); } assert!(!take(&mut f, 1, COAL));
+    }
+
+    #[test] fn a_chariot_stop_takes_only_from_its_left_and_only_what_it_asks_for() {
+        let mut f = world(); put_up(&mut f, 1, "stop", 1, 1, EAST, 1, 0.0, 0.0, 10); belt(&mut f, 2, 1, 0, SOUTH); belt(&mut f, 3, 0, 1, EAST); mm(&mut f, 1).acc = 2.0; f.rebuild();
+        let (s, north, west) = (slot(&f, 1), slot(&f, 2), slot(&f, 3)); assert!(!f.accept(s, IRON, west) && !f.accept(s, IRON, NONE)); assert!(f.accept(s, IRON, north));
+        f.set_filter(1, COAL as i64); assert!(!f.accept(s, IRON, north)); assert!(f.accept(s, COAL, north)); assert!(!f.accept(s, COAL, north), "it had time for two");
+    }
+
+    #[test] fn a_stretch_ends_where_streams_join() {
+        let mut f = a_junction(); belt(&mut f, 4, 2, 0, EAST); belt(&mut f, 5, -1, 0, EAST); f.rebuild(); let s = |f: &NativeFactory, i| slot(f, i);
+        assert_eq!(f.feeders(s(&f, 2)), (2, NONE)); assert_eq!(f.feeders(s(&f, 4)), (1, s(&f, 2)));
+        assert_eq!(f.stretch(s(&f, 5)), [s(&f, 5), s(&f, 1)], "it stops before the junction"); assert_eq!(f.stretch(s(&f, 4)), [s(&f, 4), s(&f, 2)], "and begins at it");
+    }
+
+    #[test] fn what_a_machine_makes_goes_out_by_each_way_in_turn_and_the_rest_stays() {
+        let mut f = world(); machine(&mut f, 1, "crafter", 0, 0); belt(&mut f, 2, 1, 0, EAST); belt(&mut f, 3, 0, 1, SOUTH); belt(&mut f, 4, -1, 0, EAST); f.rebuild(); let m = f.mach(1).unwrap();
+        assert_eq!(f.m[m].outs, [slot(&f, 2), slot(&f, 3)], "the one that leads into it takes nothing");
+        assert!(f.emit(m, IRON)); assert_eq!(on(&f, 2), IRON); lay_on(&mut f, 2, 0); assert!(f.emit(m, COAL)); assert_eq!((on(&f, 2), on(&f, 3)), (0, COAL), "the other way is next, though the first is free again");
+        lay_on(&mut f, 2, IRON);
+        f.m[m].out[NAIL as usize] = 3; f.flush(m, NAIL); assert_eq!(f.m[m].out[NAIL as usize], 3); lay_on(&mut f, 2, 0); f.flush(m, NAIL); assert_eq!((on(&f, 2), f.m[m].out[NAIL as usize]), (NAIL, 2));
+    }
+
+    #[test] fn a_craft_uses_its_inputs_at_the_start_and_gives_its_output_at_the_end() {
+        let mut f = world(); machine(&mut f, 1, "crafter", 0, 0); f.set_recipe(1, 0); f.put_inv(1, IRON as i64, 2); f.put_inv(1, COAL as i64, 1); let m = f.mach(1).unwrap();
+        f.craft(m, 0.75); assert_eq!((f.used[IRON as usize], f.used[COAL as usize], f.made[NAIL as usize]), (2, 1, 0)); assert_eq!(f.m[m].inv, [0; N]);
+        f.craft(m, 0.75); assert_eq!((f.m[m].out[NAIL as usize], f.made[NAIL as usize], f.m[m].busy), (3, 3, false)); assert!((f.m[m].acc - 0.5).abs() < 1e-6, "what was too long counts for the next");
+    }
+
+    #[test] fn the_gift_of_the_land_adds_one_in_so_many_crafts() {
+        let mut f = world(); machine(&mut f, 1, "crafter", 0, 0); f.set_recipe(1, 0); f.put_inv(1, IRON as i64, 4); f.put_inv(1, COAL as i64, 2); let m = f.mach(1).unwrap(); f.m[m].gift = 0.5;
+        f.craft(m, 1.0); assert_eq!(f.m[m].out[NAIL as usize], 3); f.craft(m, 1.0); assert_eq!((f.m[m].out[NAIL as usize], f.made[NAIL as usize]), (7, 7));
+    }
+
+    #[test] fn a_crafter_with_no_room_for_what_it_makes_begins_nothing() {
+        let mut f = world(); put_up(&mut f, 1, "crafter", 0, 0, 0, 1, 0.0, 0.0, 2); f.set_recipe(1, 0); f.put_inv(1, IRON as i64, 2); f.put_inv(1, COAL as i64, 1); f.put_out(1, NAIL as i64, 6); let m = f.mach(1).unwrap();
+        f.craft(m, 2.0); assert_eq!((f.m[m].out[NAIL as usize], f.used[IRON as usize], f.m[m].busy), (6, 0, false), "room is twice a piece");
+        f.put_out(1, NAIL as i64, -1); f.craft(m, 2.0); assert_eq!(f.m[m].out[NAIL as usize], 8);
+    }
+
+    #[test] fn a_double_harvest_is_not_heaped_over_the_room_there_is() {
+        let mut f = world(); put_up(&mut f, 1, "grower", 0, 0, 0, 1, 0.0, 0.0, 10); f.set_recipe(1, 0); f.put_inv(1, IRON as i64, 2); f.put_inv(1, COAL as i64, 1); f.put_out(1, NAIL as i64, 5); mm(&mut f, 1).yearly = 1; f.ample = 1.0; let m = f.mach(1).unwrap();
+        f.craft(m, 1.0); assert_eq!(f.m[m].out[NAIL as usize], 10, "six would be the harvest, five fit");
+    }
+
+    #[test] fn the_year_speeds_fields_and_hives_doubles_the_fields_harvest_and_hurries_the_bushes() {
+        let mut f = world(); (f.lush, f.ample, f.thirst) = (0.5, 1.0, 0.25);
+        let all = [0u8, 1, 2, 3].map(|yearly| { let m = Mach { yearly, ..Default::default() }; (f.grows(&m), f.brings(&m), f.eats(&m)) });
+        assert_eq!(all, [(1.0, 1, 1.0), (1.5, 2, 1.0), (1.5, 1, 1.0), (1.0, 1, 1.25)]);
+    }
+
+    #[test] fn power_goes_to_the_first_group_first() {
+        let mut f = world(); put_up(&mut f, 1, "solar", 0, 0, 0, 1, 10.0, 0.0, 0); for (id, x) in [(2, 2), (3, 4), (4, 6)] { put_up(&mut f, id, "turret", x, 0, 0, 1, -8.0, 0.0, 0); }
+        f.set_group(2, 0); f.set_group(3, 1); f.set_group(4, 2); f.power(0.1, 0.0, 1.0); assert_eq!(f.share, [1.0, 0.25, 0.0]); assert_eq!((f.gen_kw, f.draw_kw), (10.0, 24.0));
+        let at = |f: &NativeFactory, id| f.power_to(f.mach(id).unwrap()); assert_eq!((at(&f, 2), at(&f, 3), at(&f, 4)), (1.0, 0.25, FLOOR), "nothing stands quite still");
+        assert!((f.sat - 10.0 / 24.0).abs() < 1e-6);
+    }
+
+    #[test] fn a_crafter_at_rest_asks_for_a_fifth() {
+        let mut f = world(); put_up(&mut f, 1, "crafter", 0, 0, 0, 1, -10.0, 0.0, 0); f.power(0.1, 0.0, 1.0); assert_eq!(f.draw_kw, 2.0); assert_eq!(f.sat, FLOOR);
+        mm(&mut f, 1).active = true; f.power(0.1, 0.0, 1.0); assert_eq!(f.draw_kw, 10.0); f.draw_by(1.5); mm(&mut f, 1).active = true; f.power(0.1, 0.0, 1.0); assert_eq!(f.draw_kw, 15.0);
+    }
+
+    #[test] fn a_storm_drives_the_wind_and_the_sun_the_sunflower() {
+        let mut f = world(); put_up(&mut f, 1, "wind", 0, 0, 0, 1, 10.0, 0.0, 0); put_up(&mut f, 2, "solar", 2, 0, 0, 1, 10.0, 0.0, 0);
+        f.power(0.1, 1.0, 0.5); assert_eq!((mm(&mut f, 1).kw, mm(&mut f, 2).kw, f.gen_kw), (18.0, 5.0, 23.0)); f.hinder(1, 0.0); f.power(0.1, 1.0, 0.5); assert_eq!(f.gen_kw, 5.0);
+    }
+
+    #[test] fn a_burning_bush_burns_one_piece_for_its_time_and_slower_when_little_is_asked() {
+        let mut f = world(); put_up(&mut f, 1, "burner", 0, 0, 0, 1, 20.0, 6.0, 0); f.put_inv(1, COAL as i64, 2);
+        f.power(1.0, 0.0, 1.0); assert_eq!((f.gen_kw, f.used[COAL as usize], mm(&mut f, 1).inv[COAL as usize]), (20.0, 1, 1)); assert_eq!(mm(&mut f, 1).timer, 9.0, "ten seconds a piece, a full second of it");
+        mm(&mut f, 1).load = 0.0; f.power(1.0, 0.0, 1.0); assert!((mm(&mut f, 1).timer - 8.85).abs() < 1e-5, "{}", mm(&mut f, 1).timer);
+    }
+
+    #[test] fn a_step_moves_from_a_chest_onto_the_stream_and_from_the_stream_into_the_stores() {
+        let mut f = world(); machine(&mut f, 1, "crate", 0, 0); belt(&mut f, 2, 1, 0, EAST); machine(&mut f, 3, "hub", 2, 0); f.put_inv(1, IRON as i64, 1);
+        f.step(0.1, vec![0; N], 5, 1.0, 0.0, 1.0, 1.0); assert_eq!((on(&f, 2), mm(&mut f, 1).total, f.storage[IRON as usize]), (IRON, 0, 0));
+        f.step(0.1, vec![0; N], 5, 1.0, 0.0, 1.0, 1.0); assert_eq!((on(&f, 2), f.storage[IRON as usize]), (0, 1));
+    }
+
+    #[test] fn an_even_flow_reads_the_same_at_every_moment() {
+        let mut m = Meter::default(); for now in (10..=2000).step_by(10) { m.came = now - 4; m.pass(now, IRON); }
+        for now in [2000, 2003, 2010] { let (rate, full) = m.read(now, false); assert!((rate - 0.1).abs() < 1e-3, "{now}: {rate}"); assert!((full - 0.4).abs() < 0.01, "{now}: {full}"); }
+        assert!(m.read(2100, false).0 < 0.05, "a stream that stopped reads less and less"); assert_eq!(m.read(2301, false), (0.0, 0.0)); assert_eq!(m.read(2301, true), (0.0, 1.0));
+        m.pass(2400, IRON); assert!(m.rate < 0.0, "after so long it starts anew");
+    }
+
+    #[test] fn the_mean_of_a_machine_is_exact_at_first_and_later_follows_the_last_two_hundred_ticks() {
+        let mut m = Mach::default(); for v in [10.0, 20.0, 60.0] { m.now = v; m.count(); } assert!((m.mean - 30.0).abs() < 1e-4);
+        m.now = 30.0; for _ in 0..997 { m.count(); } m.now = 230.0; m.count(); assert!((m.mean - 31.0).abs() < 1e-3, "{}", m.mean);
+    }
+
+    #[test] fn machines_are_found_by_their_side_across_squares() {
+        let mut b = Blocks::default(); b.fill([[15.0, 15.0, 2.0], [40.0, 15.0, 1.0]].into_iter());
+        assert_eq!(b.near(19.0, 15.0, 3.0), Some((2.0, [15.0, 15.0]))); assert_eq!(b.near(19.0, 15.0, 2.0), None, "within means nearer than"); assert_eq!(b.near(30.0, 15.0, 20.0), Some((9.0, [40.0, 15.0])));
+        b.fill(std::iter::empty()); assert_eq!(b.near(15.0, 15.0, 5.0), None);
+    }
+
+    #[test] fn a_wall_stands_between_two_tiles_and_only_on_its_floor() {
+        let mut f = world(); f.add_wall(7, 1, 0, false, 0.0); let (a, b) = ([1.5, 0.5], [2.5, 0.5]);
+        assert_eq!(f.wall_between(a, b, 0.0), Some(7)); assert_eq!(f.wall_between(b, a, 0.0), Some(7)); assert_eq!(f.wall_between(a, [1.5, 1.5], 0.0), None, "the same tile");
+        assert_eq!(f.wall_between([1.5, 2.5], [2.5, 2.5], 0.0), None, "the next row has none"); assert_eq!(f.wall_between([1.5, 1.5], [2.5, 2.5], 0.0), Some(7), "nor does a step across the corner get past");
+        assert_eq!(f.wall_between(a, b, ROOM_H + 0.1), None); assert_eq!(f.wall_between(a, b, -2.1), None); f.drop_wall(7); assert_eq!(f.wall_between(a, b, 0.0), None);
+    }
+
+    #[test] fn a_step_across_a_corner_meets_the_walls_on_its_way_and_no_others() {
+        // One step crosses the line z = 2 first, the other x = 2. (1, 1) is the tile both end on.
+        let (down_first, side_first) = (([1.9, 1.95], [2.05, 2.1]), ([1.95, 1.9], [2.1, 2.05]));
+        for (x, y, north, stops_down, stops_side) in [(1, 1, false, true, false), (0, 1, true, true, false), (1, 0, false, false, true), (1, 1, true, false, true)] {
+            let mut f = world(); f.add_wall(7, x, y, north, 0.0); let met = |(a, b): ([f32; 2], [f32; 2])| (f.wall_between(a, b, 0.0).is_some(), f.wall_between(b, a, 0.0).is_some());
+            assert_eq!(met(down_first), (stops_down, stops_down), "wall {x}, {y}, north {north}"); assert_eq!(met(side_first), (stops_side, stops_side), "wall {x}, {y}, north {north}");
+        }
+    }
+
+    #[test] fn what_is_taken_down_leaves_its_tiles_free_and_the_others_as_they_were() {
+        let mut f = world(); put_up(&mut f, 1, "crate", 0, 0, 0, 2, 0.0, 0.0, 10); machine(&mut f, 2, "hub", 4, 0); put_up(&mut f, 3, "crate", 6, 0, 0, 1, 0.0, 0.0, 3); assert_eq!(f.id_at(1, 1), 1);
+        f.remove(1); assert_eq!((f.id_at(0, 0), f.id_at(1, 1)), (0, 0)); assert_eq!(mm(&mut f, 3).cap, 3); assert_eq!(mm(&mut f, 2).cap, 10); belt(&mut f, 4, 1, 1, EAST); assert_eq!((f.id_at(1, 1), f.mach(4)), (4, None));
     }
 }

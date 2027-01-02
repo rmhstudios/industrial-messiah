@@ -3,12 +3,12 @@ class_name Saves extends RefCounted
 ## An object of this class writes one save at a time. The static part lists and opens them.
 
 static var dir := "user://saves/"
-static var gap := 60   ## seconds between two copies at least
+static var gap := 180   ## seconds between two copies at least
 enum { IDLE, BUSY, DONE }
 var error := ""
-const MENDED := "A number in this world went wrong and is back to what it was at the last save"
-const UNFIT := "Something in this world went wrong, and the last save is kept"   ## follows "Could not save: "
-const REFUSED := "This version could not open that save"
+const MENDED := "A number in this world went wrong. It was set back to what it was at the last save"
+const UNFIT := "Something in this world went wrong. Your last save is kept. Leave and open the world again to go on from there"   ## follows "Could not save: "
+const REFUSED := "This version could not open that save. It is kept, and another version may open it"
 const DAMAGED := "Some things in this save were damaged and are gone. It is kept as it was among the earlier saves."
 var _sim: WeakRef; var _staying := []; var _retried := false; var _fault := ""; var _seen := {}   ## of the save on its way. Its world is not held on to
 var _disk := NativeSaves.new(); var _of := ""; var _name := ""; var _born := 0; var view := PackedByteArray(); var _task := -1; var _pack := []; var _to := ""; var _meta := PackedByteArray()
@@ -105,9 +105,9 @@ static func aside(s: Sim, n: String, seen := PackedByteArray()) -> String:
 	var w := Saves.new(); var to := w.fresh(n); w.view = seen; w.start(s, to); var why := w.finish()
 	if why == "":
 		var r := Saves.open(to); why = r.get("error", r.get("note", "")); var o: Sim = r.get("sim")
-		if why == "" and (o.seed != s.seed or o.planet != s.planet or o.time != s.time or o.fac.all.size() != s.fac.all.size()): why = "That save is damaged"
+		if why == "" and (o.seed != s.seed or o.planet != s.planet or o.time != s.time or o.fac.all.size() != s.fac.all.size()): why = "The copy was damaged while it was written. Try again"
 		if o: o.forget()
-		if why == "" and not NativeSaves.seal(_os(file(to)), _os(shelf(to))): why = "No second copy could be written"
+		if why == "" and not NativeSaves.seal(_os(file(to)), _os(shelf(to))): why = "No second copy could be written. Free some space on this disk and try again"
 	if why == "": s.kept_as = w._name
 	w.release(); return why
 
@@ -145,11 +145,11 @@ static func open(n: String, copy := "") -> Dictionary:
 				Sim.tell_lost(r.lost); if not f.contains("-first") and not NativeSaves.seal(_os(f), _os(shelf(n))): printerr("SAVE ", f, " could not be kept for good")
 				if r.note == "": r.note = DAMAGED
 			return r
-		if r.newer: return {error = "That save needs a newer version of the game"}   # an older copy would quietly throw progress away
+		if r.newer: return {error = "This world was saved by a newer version of the game. Update the game to open it"}   # an older copy would quietly throw progress away
 		if r.has("refused"):
 			refused = true; printerr("SAVE ", f, " could not be opened: ", r.refused)
 			if not f.contains("-first") and not NativeSaves.seal(_os(f), _os(shelf(n))): printerr("SAVE ", f, " could not be kept for good")
-		if why == "": why = "That save is damaged" if FileAccess.file_exists(f) else "That save is missing"
+		if why == "": var there := FileAccess.file_exists(f); why = ("This save is damaged. Choose another one under Earlier saves" if there else "This save is missing. Choose another one under Earlier saves") if copy != "" else "This save is damaged, and no earlier one could be opened" if there else "This save is missing, and no earlier one could be opened"
 	return {error = REFUSED if refused else why}
 ## The file as it is, or that of the newest copy if it cannot be read: for the site, see Online.
 static func bytes(n: String) -> PackedByteArray:
@@ -184,20 +184,20 @@ static func seen(b: PackedByteArray) -> Image:
 
 ## Another name for a world. Its file stays where it is, and so does the time it was played. "" or what went wrong.
 static func rename(n: String, t: String) -> String:
-	t = called(t); if t == "": return "It needs a name"
-	var w := Saves.new(); if not w.claim(n): return "That expedition is already running in another window"
+	t = called(t); if t == "": return "Enter a name first"
+	var w := Saves.new(); if not w.claim(n): return "This world is open in another window. Close it there first"
 	var b := bytes(n); var r := NativeSaves.parts(b); var e := _entry(n, file(n), FileAccess.get_modified_time(file(n)) if FileAccess.file_exists(file(n)) else int(Time.get_unix_time_from_system()))
-	var why := w._again(n, b, r, {name = t, born = e.born, at = e.at}) if r.size() > 2 else "That save is damaged"; w.release(); return why
+	var why := w._again(n, b, r, {name = t, born = e.born, at = e.at}) if r.size() > 2 else "This save is damaged and could not be renamed. Open an earlier one under Earlier saves"; w.release(); return why
 ## Takes a world off this computer with all its copies. The bin of the system gets it, where there is one. "" or what went wrong.
 static func remove(n: String) -> String:
-	var w := Saves.new(); if not w.claim(n): return "That expedition is already running in another window"
+	var w := Saves.new(); if not w.claim(n): return "This world is open in another window. Close it there first"
 	w.release(); for p in [_os(file(n)), _os(shelf(n)).trim_suffix("/")]:
 		if not FileAccess.file_exists(p) and not DirAccess.dir_exists_absolute(p) or OS.move_to_trash(p) == OK: continue
 		if FileAccess.file_exists(p): DirAccess.remove_absolute(p)
 		else: for f in DirAccess.get_files_at(p): DirAccess.remove_absolute(p + "/" + f)
 		if DirAccess.dir_exists_absolute(p): DirAccess.remove_absolute(p)
 	if FileAccess.file_exists(shelf(n).trim_suffix("/") + ".lock"): DirAccess.remove_absolute(shelf(n).trim_suffix("/") + ".lock")
-	return "" if not exists(n) else "Could not delete it"
+	return "" if not exists(n) else "The world could not be deleted. Check that no other program has its files open"
 ## What such bytes say of themselves: {v, format, time, name}, {} if a single bit is wrong. Older ones do not name their format outside, so they are looked into.
 static func about(b: PackedByteArray) -> Dictionary:
 	var r := NativeSaves.parts(b); if r.size() < 3: return {}
@@ -209,9 +209,9 @@ static func about(b: PackedByteArray) -> Dictionary:
 	return {v = str(m.get("v", "")), format = m.format, time = float(m.get("time", 0.0)), name = called(m.get("name")), sum = Tally.read(m.get("sum")), view = m.view if m.get("view") is PackedByteArray else PackedByteArray()}
 ## Such bytes in the place of the save of this name. hold: that one stays for good among the copies, for nobody else has it. "" or what went wrong.
 static func replace(n: String, b: PackedByteArray, hold := false) -> String:
-	var r := NativeSaves.parts(b); if r.size() < 3: return "That save is damaged"
-	var w := Saves.new(); if not w.claim(n): return "That expedition is already running in another window"
-	var why := "" if not hold or not FileAccess.file_exists(file(n)) or NativeSaves.seal(_os(file(n)), _os(shelf(n))) else "No second copy could be written"
+	var r := NativeSaves.parts(b); if r.size() < 3: return "The new save is damaged, so the old one was kept. Try again"
+	var w := Saves.new(); if not w.claim(n): return "This world is open in another window. Close it there first"
+	var why := "" if not hold or not FileAccess.file_exists(file(n)) or NativeSaves.seal(_os(file(n)), _os(shelf(n))) else "No second copy could be written. Free some space on this disk and try again"
 	if why == "": w._disk.start(_os(file(n)), _os(shelf(n)), r[0], r[1], r[2], gap); why = w._disk.finish()
 	w.release(); return why
 ## Such bytes among the copies of a save, for good. at: when they were written. False if the disk does not take them.

@@ -14,15 +14,19 @@ env:
 defaults: { run: { shell: bash } }   # said, because only then a failure before a | counts
 
 jobs:
-  # What raises Data.VERSION goes out under that number once it is in main, everything else only as the pre-release from main. See tools/ci/version.sh.
+  # What raises VERSION goes out under that number once it is in main, everything else only as the pre-release from main. See tools/ci/version.sh.
   number:
     name: Version
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions: { contents: read, pull-requests: read }
     outputs: { version: '${{ steps.v.outputs.version }}', last: '${{ steps.v.outputs.last }}', news: '${{ steps.v.outputs.news }}' }
     steps:
       - uses: actions/checkout@v4
-        with: { filter: 'blob:none', sparse-checkout: "tools/ci\nscripts" }
+        with: { filter: 'blob:none', sparse-checkout: "tools/ci\nscripts", fetch-depth: 2 }   # 2: the change by itself, for bump.sh
+      - if: github.event_name != 'workflow_dispatch'   # a release is one line and has somebody's approval
+        env: { GH_TOKEN: '${{ github.token }}', QUEUED: '${{ github.event.merge_group.head_ref }}' }
+        run: P=; if [ "$QUEUED" ]; then P=$(grep -oP '/pr-\K[0-9]+(?=-[0-9a-f]+$)' <<< "$QUEUED"); fi; tools/ci/bump.sh $P
       - id: v
         env: { GH_TOKEN: '${{ github.token }}' }
         run: tools/ci/version.sh | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
@@ -132,7 +136,8 @@ jobs:
       - if: matrix.preset == 'macOS'
         uses: actions/cache/restore@v4
         with: { path: mac_shaders, key: 'mac-shaders-${{ github.run_id }}-0', restore-keys: mac-shaders- }
-      - env: { GH_TOKEN: "${{ github.token }}" }   # for mac_shaders.sh
+      - name: Export   # or GitHub shows the first line, and that is only for the Mac
+        env: { GH_TOKEN: "${{ github.token }}" }   # for mac_shaders.sh
         run: |
           [ ${{ matrix.preset }} != macOS ] || tools/ci/mac_shaders.sh
           tools/ci/import.sh
@@ -260,7 +265,7 @@ jobs:
       - id: list   # a pull request is checked out merged into main: what is before that merge is main. In the queue it is what stands ahead. Everywhere else all of them run
         env:
           BASE: "${{ github.event.merge_group.base_sha || (github.event_name == 'pull_request' && 'HEAD^1') || '' }}"
-          WHOLE: .github/workflows/build.yml tools/ci tools/export.sh tests/one.sh tests/update.sh tests/update.py export_presets.cfg project.godot addons native/messiah.gdextension native/Cargo.toml native/Cargo.lock native/src/install.rs native/src/swift.rs scripts/core.gd scripts/update.gd VERSION   # what the builds and the updater hang on
+          WHOLE: .github/workflows/build.yml tools/ci tools/export.sh tests/one.sh tests/update.sh tests/update.py export_presets.cfg project.godot addons native/messiah.gdextension native/Cargo.toml native/Cargo.lock native/src/install.rs native/src/swift.rs scripts/core.gd scripts/pieces.gd scripts/update.gd VERSION   # what the builds and the updater hang on
         run: |
           case $BASE in ''|HEAD*) ;; *) git fetch -q --depth 1 origin "$BASE" ;; esac
           L=$(tests/all.sh --changed "$BASE"); echo "list=$L" >> "$GITHUB_OUTPUT"; jq -r '.[].name' <<< "$L" | tee -a "$GITHUB_STEP_SUMMARY"

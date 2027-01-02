@@ -7,8 +7,10 @@ signal changed
 const GAME := "industrial-messiah"; const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const DIR := "user://online/"
 const MOST := 16 << 20      ## bytes of a save, as the site has it
 const BEAT := 10000         ## ms between two signs of life for the site. It waits for 30 s
+const AGAIN := 2000         ## ms until the next one after one without an answer, which has used up 7000 by then. So two lost in a row still leave the world ours
 const QUIET := 8.0          ## seconds without a word from the host until we ask the site who runs the world now
 const LOST := 20000         ## ms for which we say that we have lost the host. If the site still hears him, it is only our line
+const QUICK := 5000         ## ms for the one new way that is tried to a silent host before that, see `_go_in`
 const HEARD := 14000        ## ms after which the site is sure whether it still hears a host
 const TAKE := 12000         ## ms the next host has to take over, and one more for every 16 bytes that have to get there first
 const PUT := 1500           ## ms the save on the site may hold up a change of hosts
@@ -17,7 +19,7 @@ var busy := "": set = _say  ## what is under way, for the player. "" for nothing
 var world := {}             ## the `World` we are in, as the site describes it
 var main: Node              ## scripts/client/main.gd, whose world we cover and wake
 var _part := ""             ## "", "way" on the way in, "guest", "host"
-var _epoch := 0; var _hold_key := ""; var _line: CrossingLine.Host; var _run := 0   ## _run: goes up with everything that ends what is under way
+var _epoch := 0; var _hold_key := ""; var _line: CrossingLine.Host; var _way: CrossingLine.Way; var _run := 0   ## _line: as host, _way: as guest. _run: goes up with everything that ends what is under way
 var _me := {}               ## the account we came in with. It counts until we leave, even if the site has signed us out meanwhile
 var _people := {}           ## peer -> user id of whoever is in, for the host
 var _seen := {}             ## where we stood and looked when the picture was covered
@@ -33,7 +35,7 @@ func _tell_owner() -> void: changed.emit(); for p: int in _people: if is_host() 
 func _set_part(p: String) -> void:
 	_part = p; if p == "": TerrainView.kept = null
 	elif TerrainView.kept == null: TerrainView.kept = {}   # whoever hosts next shows the same land
-	get_tree().auto_accept_quit = p != "host"; changed.emit()   # a closed window hands the world over first, see `close`
+	changed.emit()
 
 # ---------------------------------------------------------------- codes
 ## The join code in what somebody typed or pasted, as "ABCD-EFGH", or "".
@@ -161,18 +163,21 @@ func _ask_in(q: Dictionary, lost := 0) -> Dictionary:
 	if not j.get("world") is Dictionary or not j.world.get("id") is String or not j.world.get("owner") is Dictionary or not j.get("role") in ["host", "guest", "wait"]: return {error = Account.AWAY, code = "away"}
 	return j
 ## Until we are in, one way or the other. lost: the epoch whose host does not answer. dead: a line that may still come back, and then nothing has happened.
+## Often it is only our line that broke. So the first question goes without `lost`, and if he still hosts, one new line to him is tried at once.
 func _go_in(q: Dictionary, me: int, first: bool, lost := 0, dead := false) -> Dictionary:
-	var t0 := Time.get_ticks_msec(); var since := t0; var last := {}
+	var t0 := Time.get_ticks_msec(); var since := t0; var last := {}; var fresh := lost != 0   ## fresh: that first question is still to be answered
 	while true:
 		if Time.get_ticks_msec() - since > LOST and lost: lost = 0; since = 1 << 60   # he lives: the site hears him
-		var j := await _ask_in(q, lost); if me != _run: return {}
+		var j := await _ask_in(q, 0 if fresh else lost); if me != _run: return {}
 		if dead and _heard_again(): return {back = true}
 		var late := Time.get_ticks_msec() - t0 > (TRY if not first else 45000)
 		if j.has("error"):
+			if fresh and j.code == "full": fresh = false; continue   # only `lost` asks whether he is gone, and then there may be room
 			if not j.code in ["away", "too_many"] or late or first: return j
 			await Account.wait(1500); if me != _run: return {}
 			continue
 		q = {id = j.world.id}   # from here on we are a member
+		var quick: bool = fresh and j.role == "guest" and int(j.epoch) == lost; fresh = false
 		match j.role:
 			"wait":
 				if first and lost and Time.get_ticks_msec() - since > HEARD: return last   # the site hears him, so the way to him is what is missing
@@ -180,22 +185,41 @@ func _go_in(q: Dictionary, me: int, first: bool, lost := 0, dead := false) -> Di
 			"host": return await _run_it(j, me)
 			"guest":
 				if first: busy = "Looking for the way to %s" % j.world.name
-				var how := await _join(j, me, dead); if me != _run: return {}
+				var side := {}; if quick: side = {on = true, out = false, got = {}}; _ask_beside(q, lost, me, side)
+				var how := await _join(j, me, dead, side); if me != _run: return {}
 				if how == "": return {role = "guest", world = world}
 				if how == "back": return {back = true}
+				if how == "ours": return await _run_it(side.got, me)
+				if quick: since = Time.get_ticks_msec(); continue   # more than the way is wrong. On with `lost`, and `LOST` counts from here
 				last = {error = how, code = "no_way"}; if first and not how in NO_WAY.values(): last.code = "refused"; return last
 				if first and lost == 0: lost = int(j.epoch); since = Time.get_ticks_msec(); busy = how   # he may be gone, and then the world is ours in a few seconds
 		if late: return last
 		await Account.wait(clampi(int(j.get("retryMs", 1000)), 200, 2000)); if me != _run: return {}
 	return {}
 func _heard_again() -> bool: return Net.sim == null and Net.quiet >= 0.0 and Net.quiet < 1.5 and Net._linked()
-## "" when we are in, else why not.
-func _join(j: Dictionary, me: int, dead: bool) -> String:
-	if not CrossingLine.sane(j.get("crossing")): return CLOSED
-	var w := CrossingLine.Way.new(j.crossing); await Account.until(func(): return me != _run or w.poll() != "" or dead and _heard_again(), 20000)
+## While that line is tried the site is asked with `lost` as ever: if he has crashed, nobody waits for our try. side: {on, out: a question is under way,
+## got: an answer of another epoch, so the world is ours or another's already}.
+func _ask_beside(q: Dictionary, lost: int, me: int, side: Dictionary) -> void:
+	while side.on and me == _run:
+		side.out = true; var j := await _ask_in(q, lost); side.out = false
+		if int(j.get("epoch", lost)) != lost: side.got = j; return
+		await Account.wait(clampi(int(j.get("retryMs", 1000)), 200, 2000))
+## "" when we are in, "back" when the old line speaks again, "ours" when the world is ours meanwhile, "moved" when another has it, else why not.
+## side: see `_ask_beside`, for a short try.
+func _join(j: Dictionary, me: int, dead: bool, side := {}) -> String:
+	var w: CrossingLine.Way = null
+	if CrossingLine.sane(j.get("crossing")):
+		w = CrossingLine.Way.new(j.crossing, QUICK) if side else CrossingLine.Way.new(j.crossing)
+		await Account.until(func(): return me != _run or w.poll() != "" or dead and _heard_again() or side and not side.got.is_empty(), 20000)
+	if side:   # an answer that is under way may give us the world, and then it is ours whatever the line does
+		side.on = false; await Account.until(func(): return me != _run or not side.out, 11000)
+		if me == _run and side.got:
+			if w: w.stop(); if w.peer: w.peer.close()
+			return "ours" if side.got.role == "host" else "moved"
+	if w == null: return CLOSED
 	if me != _run or w.how == "": w.stop(); return "back" if me == _run and dead and _heard_again() else NO_WAY[w.far]
 	if w.peer == null: print("ONLINE no way, as far as: ", w.far); return NO_WAY[w.far]
-	_why = ""; _people = {}; _cover(""); _drop(); Net.my_name = _me.name; Net.who = ""; Net.take(w.peer, j.world.name, str(j.get("ticket", "")), self); _is_in(j); _set_part("way")
+	_why = ""; _people = {}; _cover(""); _drop(); _way = w; Net.my_name = _me.name; Net.who = ""; Net.take(w.peer, j.world.name, str(j.get("ticket", "")), self); _is_in(j); _set_part("way")
 	await Account.until(func(): return me != _run or _why != "" or Net.reached == Net.IN, 60000); if me != _run: return ""
 	if Net.reached != Net.IN: return _why if _why != "" else NO_WAY.line
 	print("ONLINE guest"); _set_part("guest"); return ""
@@ -231,13 +255,15 @@ func _run_it(j: Dictionary, me: int, sim: Sim = null, ready := Callable()) -> Di
 	_until_it_stands(ep); print("ONLINE host, epoch %d, UDP %d" % [ep, Net.my_port]); Net._save_t = 50.0 if not o.has("sim") else 30.0; _keep(ep); return {role = "host", world = world}   # a new garden is on the site after a few seconds
 func _rest(id: String, ep: int) -> void: await _write(_of(id, "/rest"), {epoch = ep}, 5000)
 ## Any port: everybody comes through the crossing. More lines than people, for one who comes back while his old line is still dying.
-static func _open_port() -> ENetMultiplayerPeer: var p := ENetMultiplayerPeer.new(); return p if p.create_server(0, 24) == OK else null
+static func _open_port() -> ENetMultiplayerPeer: var p := ENetMultiplayerPeer.new(); return p if p.create_server(0, Net.WAY_LINES) == OK else null
 func _beat(id: String, ep: int) -> Dictionary:
-	var l := _people.values(); l.append(_me.id); return await _write(_of(id, "/beat"), {epoch = ep, players = l, seconds = int(Net.sim.time) if Net.sim else 0}, 8000)
+	var l := _people.values(); l.append(_me.id); return await _write(_of(id, "/beat"), {epoch = ep, players = l, seconds = int(Net.sim.time) if Net.sim else 0}, 7000)
+## How long until the next beat. `too_many` is an answer, and gets the long one.
+static func _pause(r: Dictionary) -> int: return AGAIN if r.get("code") == "away" else BEAT
 ## Before the world stands: only that the lease stays ours.
 func _beating(id: String, ep: int, on: Array) -> void:
 	await Account.wait(BEAT)
-	while on[0]: await _beat(id, ep); await Account.wait(BEAT)
+	while on[0]: var r := await _beat(id, ep); await Account.wait(_pause(r))
 func _until_it_stands(ep: int) -> void:   # while our own world is built nothing goes out, and the others would take us for dead
 	while is_host() and ep == _epoch and Net.hold: _tell_all("passing", []); await Account.wait(1000)
 func _keep(ep: int) -> void:
@@ -245,8 +271,9 @@ func _keep(ep: int) -> void:
 		var r := await _beat(world.id, ep); if not is_host() or ep != _epoch or _leaving: return
 		if r.get("code") == "not_host": _dethroned(); return
 		var bad: Array = r.banned if r.get("banned") is Array else []; if _me.id in bad or r.get("code") == "banned": await leave(); Net.failed.emit(OUT); return
+		if _line and CrossingLine.sane(r.get("crossing")): _line.renew(r.crossing)
 		if not r.has("error"): _out(bad); if _debts().has(world.id) and not _sending: _send_up()
-		await Account.wait(BEAT)
+		await Account.wait(_pause(r))
 const OUT := "The owner of this garden has shut you out"
 func _out(ids: Array) -> void: for p: int in _people.keys(): if _people[p] in ids: _people.erase(p); Net._eject(p, OUT)
 ## Somebody knocks, with a ticket from the site.
@@ -326,14 +353,20 @@ func _quit() -> void: await leave(); get_tree().quit()
 func _end() -> void:
 	_run += 1; _leaving = 0; _held = false; _people = {}; _epoch = 0; _hold_key = ""; _asking = false; busy = ""; world = {}; _sim = null; _seen = {}
 	if _line: _line.close(); _line = null
+	_way = null
 	_set_part("")
 
 # ---------------------------------------------------------------- hosts change: those who stay
 var _sim: Sim; var _asking := false   ## _sim: the world that was given to us, not ours yet
 func _tick() -> void:
+	if _way and _part == "guest" and Net.sim == null and Net.quiet * 1000.0 > CrossingLine.SILENT: _way.again()
 	if _line == null: return
-	_line.poll(); if _line.unheard() and Net.sim and not Net.hold and _mute != _line: _mute = _line; print("ONLINE the crossing does not answer"); Net.sim.toast(UNHEARD, "bad", 1)
+	_line.poll(_silent()); if not _line.unheard(): _mute = null
+	elif Net.sim and not Net.hold and _mute != _line: _mute = _line; print("ONLINE the crossing does not answer"); Net.sim.toast(UNHEARD, "bad", 1)
 var _mute: CrossingLine.Host   ## the line of which we have said so, once
+func _silent() -> Array:
+	var p := Net.multiplayer.multiplayer_peer as ENetMultiplayerPeer; if Net.sim == null or Net.hold or p == null: return []
+	return Net.sim.players.values().filter(func(q: Sim.P): return Net.ms() - q.heard > CrossingLine.SILENT and Net.ready_peers.has(q.peer) and Net._alive(q.peer)).map(func(q: Sim.P): return p.get_peer(q.peer).get_remote_port())
 func _process(_dt: float) -> void:
 	_tick(); if _part == "guest" and not _asking and Net.quiet > QUIET: _run += 1; _again_in(_run, true)
 ## A word from the host about the change.

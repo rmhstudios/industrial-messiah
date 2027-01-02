@@ -5,9 +5,9 @@ Each captain of the [keeps](keeps.md) leaves one thing for your home when he fir
 
 | Trophy | Won from | What it does |
 |---|---|---|
-| Og's bed | Og of Bashan | A bed for four or more: you wake there after a fall. It needs a finished room |
+| Og's bed | Og of Bashan | A bed for four or more: you wake there after you die. It needs a finished room |
 | The veils of Agag | Agag | Three lengths of cloth that move in the wind |
-| The antlers of Nimrod | Nimrod | A doorway. Whoever stands within 8 m sees their second weapon on its hooks |
+| The antlers of Nimrod | Nimrod | A doorway. Stand within 8 m and your second weapon hangs on its hooks |
 | The anvil of Tubal-cain | Tubal-cain | Rings when something is made at a carpenter's shop |
 | The skin of the crooked serpent | The crooked serpent, tamed | Forty metres of skin, laid out on 18 by 18 m |
 | The golden pot of manna | The lost treasury, see [Scrolls in jars](scrolls.md) | Nothing but shine |

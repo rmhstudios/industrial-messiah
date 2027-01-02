@@ -10,6 +10,7 @@ permissions:
   contents: read
 env:
   GODOT_VERSION: '4.8'
+defaults: { run: { shell: bash } }   # said, because only then a failure before a | counts
 
 jobs:
   find:
@@ -34,7 +35,7 @@ jobs:
           M="No run has passed with exactly these files under this number, so nothing is published. Run Build on main by hand, then this."
           if [ ${{ steps.v.outputs.news }} = latest ]; then echo "::warning::$M"; else echo "::error::$M"; exit 1; fi
 
-  # Data.VERSION above all that is published: a version of its own, with the tag on this commit. And always the pre-release from main.
+  # VERSION above all that is published: a version of its own, with the tag on this commit. And always the pre-release from main.
   release:
     name: Publish release
     needs: find

@@ -42,7 +42,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "writ": return false
 	if a.size() != 1 or not a[0] is String or not a[0] in taught() or s.level < rank(a[0]) or not s._at(p, "study"): return true
 	var id: String = a[0]; var it := price(id, s.crew)
-	if not s.can_afford(it, cost(id)): s.toast("Research needs more talents or materials", "bad", p.peer); return true
+	if s.lacks(p, it, cost(id)): return true
 	s.pay(it, cost(id)); learn(id); s.happen("research", p.name, [id]); return true
 
 # ---------------------------------------------------------------- supplied defence

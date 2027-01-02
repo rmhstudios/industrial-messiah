@@ -119,7 +119,9 @@ tools/shot.sh /tmp/out 960x540 hub factory
 
 The engine counts a MultiMesh whose mesh has steps of its own for far away as one piece, so take those out with `Mats.plainer(mesh, 0.0)` before you believe a number.
 
-What made the difference: people are sorted into four batches by distance (`Figures.PLAIN`, `NativeFigures.watch`), the last of which is plain and only casts shadows, and trees cast the shadow of their far shape (`Garden.LAYERS`, `SHADE`). `Mats.plainer` makes the simpler meshes from what the import already worked out. A batch always draws its most detailed mesh, so anything with many triangles that stands in a crowd needs this.
+What made the difference: people are sorted into four batches by distance (`Figures.PLAIN`, `NativeFigures.watch`), the last of which is plain and only casts shadows, and trees cast the shadow of their far shape (`Garden.LAYERS`, `SHADE`). `Mats.plainer` makes the simpler meshes from what the import already worked out. Models are imported without shadow twins (`meshes/create_shadow_meshes`): Godot draws those only for materials that move no corner, ours all do, and they took up a third of the memory for models. A batch always draws its most detailed mesh, so anything with many triangles that stands in a crowd needs this.
+
+A building has eleven materials on average, and its shadow none. `tools/shade_import.gd` joins all of a part that moves alike into one mesh while it is imported, and `BuildView` lets only that one cast. So a new building or trim gets this script as `import_script/path` in its `.import` file. In a large base that is a third of all draw calls.
 
 The rules alone, in a late game with 2200 buildings and a raid of 60, part by part:
 

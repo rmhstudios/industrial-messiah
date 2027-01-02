@@ -42,8 +42,8 @@ func _count() -> void: _mask = 0; for i in shut: _mask |= 1 << i
 
 # ---------------------------------------------------------------- what an autopilot asks
 func field(e: Sim.Ent) -> int: return of[e.id][0] if e.auto and of.has(e.id) else -1
-## The only pad it unloads at, or null: any.
-func pad(e: Sim.Ent) -> Factory.B: return _pad(of[e.id][1]) if e.auto and of.has(e.id) and of[e.id][1] else null
+## The only pad it unloads at, or null: any. While that one is switched off, any will do.
+func pad(e: Sim.Ent) -> Factory.B: return _pad(of[e.id][1]) if e.auto and of.has(e.id) and of[e.id][1] and not s.fac.rested.has(of[e.id][1]) else null
 ## Does an order say where it digs?
 func binds(e: Sim.Ent) -> bool: return e.auto and (_mask != 0 or field(e) >= 0)
 ## May it dig there? Outside of all fields there is nothing to forbid.

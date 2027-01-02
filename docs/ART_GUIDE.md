@@ -261,6 +261,8 @@ Pages of an illuminated book, not a computer.
 
 ### Words on screen
 
+How words are written, and which word is used for what: `docs/TEXT.md`. Here is which of them to leave out.
+
 Most things need no explanation. Add words only when a player would otherwise get something wrong or miss it.
 
 - **No eyebrows.** Do not put a small label above a title, a card or a line of text. `UI.caps` is for naming a group in a list, or a number that means nothing alone. Each use is listed in `HEADINGS` in `tools/lint_text.py`.
@@ -271,7 +273,7 @@ Most things need no explanation. Add words only when a player would otherwise ge
 - **Say it once.** A window does not repeat the tooltip. If only part of a description is useful there, set `panel` next to `desc` in `data.gd`.
 - **Tutorial goals, warnings, empty states and errors stay.** They say what to do next. Keep them to one short sentence.
 - **A good is always `UI.Chip.make(item)`.** It says its name to the mouse by itself, and `recipes` opens the book at it. So it needs no `tooltip_text`, in no window.
-- **A joke or a line of lore is fine** in ranks, deeds and research, as long as it is not posing as an explanation.
+- **A joke or a line of lore is fine** in ranks and deeds. Research says what it gives.
 
 | Element | Redundant | Better |
 |---|---|---|

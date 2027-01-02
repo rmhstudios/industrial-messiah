@@ -1,5 +1,5 @@
 class_name Callings extends Part
-## What everybody is best at: smith, shepherd, watchman, scribe, husbandman or pilot. One calling at a time, it grows with what they do, and what was learned
+## What everybody is best at: smith, shepherd, watchman, scribe, farmer or pilot. One calling at a time, it grows with what they do, and what was learned
 ## stays when they take up another one at a bed. The numbers and words are `Data.CALLINGS`, `Data.GIFTS` and `Data.CALLING`.
 
 const C := Data.CALLING
@@ -52,7 +52,7 @@ func _soothe(p: Sim.P, e: Sim.Ent) -> void:
 		e.state = "leave"; e.t = 0.0; e.rogue = false; _calm[Pins.key(p)] = s.time + gift(p, "lull"); learn(p, "shepherd", 10.0)
 		var n := s.deposit("tooth", int(gift(p, "scales"))) if gift(p, "scales") > 0.0 else 0; if n: s.parts.brood.shed(e)
 		s.emit.call("calmed", [e.id, p.peer], 0); s.toast("%s calmed the serpent" % p.name + (". It left %d scales" % n if n else ""), "good")
-	elif e and e.home != 0: s.toast("It follows a lure and hears nobody", "bad", p.peer)
+	elif e and e.home != 0: s.toast("It follows a lure and cannot be calmed", "bad", p.peer)
 	_tell(p)
 
 # ---------------------------------------------------------------- learning
@@ -82,7 +82,7 @@ func second() -> void:
 		if _new.erase(p.peer): _tell(p)
 func _hint(p: Sim.P) -> void:
 	if s.level < 1 or s.calm() or _here.get(p.peer, 0) > C.hint: return
-	_here[p.peer] = _here.get(p.peer, 0) + 1; if _here[p.peer] > C.hint: s.toast("You can take up a calling. Open the Journal", "faith", p.peer)
+	_here[p.peer] = _here.get(p.peer, 0) + 1; if _here[p.peer] > C.hint: s.toast("You can choose a calling in the Journal", "faith", p.peer)
 func _drives(p: Sim.P) -> void:
 	var e: Sim.Ent = s.ents.get(p.vehicle); if e == null or e.sub in Data.LENT: _way.erase(p.peer); return
 	var was: Array = _way.get(p.peer, [0]); _way[p.peer] = [e.id, e.pos]; if was[0] != e.id: return

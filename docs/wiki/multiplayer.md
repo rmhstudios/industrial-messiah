@@ -16,7 +16,7 @@ Choose *Worlds* in the title menu, then *Sign in with RMH Studios*. Your browser
 - **With a code or a link:** put it into *Code or link* and choose *Join*. A code looks like `KQ7M-2XHD`.
 - **From the list:** *Everybody's* shows worlds that are open to all, those with people in them first. *Yours* shows your own and those you have been in. A lock means that there is a password.
 
-Whoever has been in a world once needs neither code nor password again, until the owner changes the password. *Manage*, *Remove* takes a world of somebody else off your list, and does not delete it.
+Once you have been in a world, you need neither code nor password again, until the owner changes the password. *Manage*, *Remove* takes a world of somebody else off your list, and does not delete it.
 
 ## Start a world online
 
@@ -24,7 +24,7 @@ Whoever has been in a world once needs neither code nor password again, until th
 
 | | |
 |---|---|
-| Open to | *Whoever has the code*, or *Everybody*: then it is in the list |
+| Open to | *Anyone with the code*, or *Everybody*: then it is in the list |
 | Password | Asked of everybody who comes in for the first time, also in the list |
 | Begin with | A new garden or one of your own saves. The save itself stays as it is |
 
@@ -39,7 +39,7 @@ To put a world online that you are playing, open the pause menu, *Crew, Invite f
 *Manage* beside one of your worlds:
 
 - *Open to*, *Name* and *Password* can be changed. A new name or password counts once you choose *Save*. *Remove password* lets everybody in without one.
-- *New code* makes the old code and its links worthless. Whoever has been in stays welcome.
+- *New code* makes the old code and its links worthless. Players who have been in stay welcome.
 - *Earlier saves* goes back to one of the last ten, while nobody is in the world.
 - *Delete* takes the world away for everybody, with its saves.
 
@@ -93,7 +93,7 @@ Everybody needs the same version of the game. It [updates itself](settings.md#up
 | This crew is full | 8 players are in |
 | Gardens of others cannot be joined at the moment | The service of RMH Studios that connects players is off. Your own worlds work |
 | The server that connects players does not answer | The service of RMH Studios is off, or your router or firewall blocks UDP ports 24600 to 25000. If nobody can join, it is the service. Try another network, or play [on your own network](#without-an-account) |
-| Nobody can join: the server that connects players does not answer | The same, said to whoever hosts. Playing alone works |
+| Nobody can join: the server that connects players does not answer | The same, said to the host. Playing alone works |
 | The host of that garden has no line to the server that connects players | It is the host's router or firewall that blocks these ports |
 | The host of that garden does not answer | The host's game or line has just broken off. Try again |
 | That garden is changing hands | Another computer is taking it over. Try again in a moment |
@@ -120,7 +120,7 @@ A [calling](callings.md) lets each of you be good at something else.
 
 - Voices are at full loudness up to 9 m and fade until 42 m. Beyond that you hear them faintly on the wind. Two in the same serpent hear each other at full loudness. If only one of you is inside one, or somebody sits at a wheel, the voice is half as loud and fades within 17 m.
 - A chat line has up to 160 letters.
-- Up to 4 people are heard at once. Whoever speaks shines.
+- Up to 4 people are heard at once. A player who speaks shines.
 - With the **tongue of angels** the others hear your voice singing in a made-up language. Your words never leave your computer.
 - *Settings*, *Sound* has push to talk, open microphone and off, the choice of microphone and a way to hear yourself. Use headphones with an open microphone.
 - To mute somebody, open *Crew* in the pause menu. It lasts until you leave. *Voice off* there means that this person does not hear voices.
@@ -153,7 +153,7 @@ Hold **9** (View + D-pad left on a controller) for a wheel: **Wave**, **Nod**, *
 
 ## The host
 
-The host is whoever has the world on their computer. The host sets the world rules in the pause menu, under *Crew*, at any time, and everybody is told. All switches are on at first. You can also set them under *New expedition*.
+The host is the player who has the world on their computer. The host sets the world rules in the pause menu, under *Crew*, at any time, and everybody is told. All switches are on at first. You can also set them under *New expedition*.
 
 | Rule | Off means |
 |---|---|
@@ -169,13 +169,13 @@ Four more rules have strengths. *Usual* is what every number in this wiki is abo
 |---|---|---|
 | Raids | None, Weak, Usual, Strong | How many raiders come, half as many to half as many again. *None*: no raid and no party comes |
 | Serpents | None, Weak, Usual, Strong | How fast noise calls serpents and rogues, and how hard they bite. *None*: only a ram's horn calls one, and it bites as a weak one does |
-| Manna for a rank | Less, Usual, More | 60 % or 150 % of the manna each [rank](manna-and-ranks.md) takes |
-| Goods to build and learn | Less, Usual, More | Half or one and a half times the goods for buildings, raising them, research, psalms, chariots, the stages of the [temple](temple.md) and the [offering](manna-and-ranks.md) for a rank. Talents stay the same |
+| Manna for a rank | Less, Usual, More | 60% or 150% of the manna each [rank](manna-and-ranks.md) takes |
+| Goods to build and research | Less, Usual, More | Half or one and a half times the goods for buildings, raising them, research, psalms, chariots, the stages of the [temple](temple.md) and the [offering](manna-and-ranks.md) for a rank. Talents stay the same |
 
 - Your rank stays when *Manna for a rank* changes. You are then nearer to the next one, or farther from it.
 - Taking a building down gives back what it costs now, but never more than the usual price.
 
-The host can also rename [beasts](beasts.md) that others have named. On a dedicated server all this belongs to whoever has been there longest.
+The host can also rename [beasts](beasts.md) that others have named. On a dedicated server all this belongs to the player who has been there longest.
 
 ## Votes
 
@@ -197,6 +197,7 @@ A vote ends when everybody has answered or the time is up. Then you see for 6 se
 - A name has up to 20 letters. A second player of the same name gets a number behind it. Online you have the name of your account.
 - When you leave, your pack goes into the stores.
 - Your gear and bed stay yours. Online your account tells who you are, elsewhere your computer and name.
+- Change your name, and what is yours comes along: gear, weapons, bed, tamed beast, watchmen. If another player goes by the old name too, you take copies of your gear and weapons, and the rest stays with that name.
 - If the host of a world on their own computer leaves, it ends for everybody. An online world [goes on](#when-the-host-leaves).
 - If a line breaks, the game notices after 20 to 40 seconds.
 - Come back after a while, and a page tells you [what happened without you](while-you-were-away.md).

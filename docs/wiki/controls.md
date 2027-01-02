@@ -1,9 +1,16 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/lens.gd scripts/client/features/wiki.gd scripts/client/wiki_view.gd scripts/wiki.gd -->
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/lens.gd scripts/client/features/wiki.gd scripts/client/wiki_view.gd scripts/wiki.gd Data.DIG_LEAVE -->
 # Controls
 
 Every key and every controller button, by situation, as the game comes. Hints on screen follow the device you used last, and your own keys.
 
 Run and kneel are held down. If you would rather press once, choose *Press* in *Settings, Controls*. Then you run until you stop or press again, and kneel until you walk, jump or press again.
+
+Digging and sifting by hand and guarding are held down too, with choices of their own there: *Dig* and *Guard*. With *Press*, one press starts and the next one ends. The buttons and the hints stay the same. Slow blows and parries work as before.
+
+- Digging also ends when you get 1.5 m from where you began, open a window, take another thing in hand, are hit or fall.
+- The guard also ends when you strike or dash, put the sword away or open a window.
+
+*Mouse, up and down* and *Stick, up and down* in the same place make looking up and down faster or slower than left and right.
 
 Keys go by their place on an English keyboard. Where the game can tell, it shows the letter printed on yours.
 
@@ -196,7 +203,7 @@ Names are for Xbox. On PlayStation: A is Cross, B Circle, X Square, Y Triangle, 
 
 ### Hold View and press
 
-Tapped alone, View opens the map. Held, it also shows everything on the [screen](getting-started.md#the-screen).
+Tapped alone, View opens the map. Held, it also shows everything on the [screen](getting-started.md#the-screen), and the hints name only the button to press with it.
 
 | Button | | Button | |
 |---|---|---|---|
@@ -241,7 +248,8 @@ While building, taking down or with the trowel, RB [takes back](buildings.md#tak
 | Button | |
 |---|---|
 | D-pad or left stick | move, change a slider or option |
-| A, B | choose, back |
+| A, B | choose, flip a switch, back |
+| Left stick, press | search, in a window with a search field: the letters open |
 | X | on a card of the build menu: set it as a [goal](research.md#goals), or drop it |
 | Y | on a card of the build menu: make it a [favourite](buildings.md#search-and-favourites), or take it out |
 | LB, RB | tabs |

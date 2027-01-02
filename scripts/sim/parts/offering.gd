@@ -18,7 +18,7 @@ func lacks() -> Dictionary:
 ## The manna for the next rank is there and only goods are wanting. Said once for each rank.
 func want() -> void:
 	if told == s.level + 1: return
-	told = s.level + 1; s.toast("To be a %s, bring the offering to the scriptorium" % Data.PROPHECIES[told].title, "faith")
+	told = s.level + 1; s.toast("Next rank: %s. Bring the offering to the scriptorium" % Data.PROPHECIES[told].title, "faith")
 ## A new rank: its offering is spent, and the next one asks anew.
 func ranked() -> void: _given = {}; _for = s.level + 1; _tell()
 func _tell() -> void: s.emit.call("offered", [given().duplicate(), s.level + 1], 0)
@@ -32,7 +32,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		if a[0] != "" and a[0] != k: continue
 		var n: int = need[k] if s.parts.dev.gratis() else mini(need[k], int(s.storage.get(k, 0))); if n <= 0: continue
 		s.pay({k: n}); _given[k] = _given.get(k, 0) + n; gave = true
-	if not gave: s.toast("Nothing is asked" if need.is_empty() or a[0] != "" and not need.has(a[0]) else "Nothing in the stores to give", "bad", p.peer); return true
+	if not gave: s.toast("Nothing is needed right now" if need.is_empty() or a[0] != "" and not need.has(a[0]) else "Nothing in the stores to give", "bad", p.peer); return true
 	s.fx("research", Vector3.ZERO, ""); _tell()
 	if lacks().is_empty(): s.toast("The offering is complete", "faith"); s.happen("offering", p.name, [s.level + 1])
 	return true

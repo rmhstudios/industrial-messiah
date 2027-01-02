@@ -21,13 +21,13 @@ Raise one trade mast and press P anywhere, or E at the mast: buying and selling 
 
 Every good has a price and a depth, listed under [Items](items-and-recipes.md#items). The bar in the market shows how much of the full price is left. Above the full price it grows longer.
 
-- **Falling.** Once you have sold as many as the depth, the price is down to 37 %. After twice as many it is at 14 %. It falls with every single piece, so selling in small lots brings no more than selling all at once.
-- **Recovering.** The market forgets 63 % of what you have sold every 9 minutes, all the time. Each good has its own price: selling plates does not hurt glass. Under the bar of a fallen price stands how long until it is back to within 1 % of the full one, if you sell no more of it.
-- **Selling all the time.** A line that sells a ninth of the depth every minute settles at 37 % of the price, and that is the most one good can earn. A line that sells more earns less. At half that rate you keep 61 % of the price and still earn 82 % of the most.
+- **Falling.** Once you have sold as many as the depth, the price is down to 37%. After twice as many it is at 14%. It falls with every single piece, so selling in small lots brings no more than selling all at once.
+- **Recovering.** The market forgets 63% of what you have sold every 9 minutes, all the time. Each good has its own price: selling plates does not hurt glass. Under the bar of a fallen price you see how long until it is back, if you sell no more of it.
+- **Selling all the time.** A line that sells a ninth of the depth every minute settles at 37% of the price, and that is the most one good can earn. A line that sells more earns less. At half that rate you keep 61% of the price and still earn 82% of the most.
 
 For one person that most is reached at 156 refined manna a minute, 122 pots of manna, 78 manna essence or 29 living water. Beyond it, make something else.
 
-**What makes the market deeper:** a [world that has grown](multiplayer.md#a-world-grows-with-its-crew) has twice the depth. Each verse of the [Psalm of Plenty](research.md#psalms) adds 5 %, the gift of [Discernment](forbidden-fruit.md) 1 %, every [step after the last rank](manna-and-ranks.md#after-the-last-rank) 3 %.
+**What makes the market deeper:** a [world that has grown](multiplayer.md#a-world-grows-with-its-crew) has twice the depth. Each verse of the [Psalm of Plenty](research.md#psalms) adds 5%, the gift of [Discernment](forbidden-fruit.md) 1%, every [step after the last rank](manna-and-ranks.md#after-the-last-rank) 3%.
 
 Under each button stands what you would earn with it. With fewer in the stores than the button says, it is what those would bring, and under *All* it is what goes beyond what is kept. A button with nothing to sell is greyed out.
 
@@ -55,7 +55,7 @@ From rank 2 on merchants are camped somewhere in the garden, on rock 220 to 600 
 2. Find the camp on the map (M), a green dot.
 3. Press **E** in front of them. The line shows the price before and after. If you carry several things, they take the one that gains the most.
 
-- Alone, the price rises to about 2.5 times what it is, but never above 125 % of the full price. The more people are in the world, the less one sample does: once the [world has grown](multiplayer.md#a-world-grows-with-its-crew) it adds 28 % with two of you and 15 % with four.
+- Alone, the price rises to about 2.5 times what it is, but never above 125% of the full price. The more people are in the world, the less one sample does: once the [world has grown](multiplayer.md#a-world-grows-with-its-crew) it adds 28% with two of you and 15% with four.
 - Above the full price it sinks back by itself, as fast as a low price recovers.
 - They then move on, at least 250 m away, and do not take the same thing twice in a row.
 - Nothing can be built within 7 m of the camp.
@@ -66,17 +66,17 @@ From rank 2 on merchants are camped somewhere in the garden, on rock 220 to 600 
 
 From rank 3 on you are now and then told a dream when you wake in bed. It hints at two goods that will be worth little for a while and then a great deal.
 
-1. **Dream.** While a dream waits, every bed says *Sleep here*: press **E**. You also dream when you wake after a fall or come into the world. Being called forth by a friend is not waking in bed.
+1. **Dream.** While a dream waits, every bed says *Sleep here*: press **E**. You also dream when you wake after you die or come into the world. Being called forth by a friend is not waking in bed.
 2. **Read it.** Each of the two goods has a riddle. The words stand in the market for the whole crew until it is all over.
-3. **Fill your stores.** 5 minutes after the dream the seven fat years begin. For 14 minutes both goods sell for 40 % of their usual price, and the market marks them *plenty*. Make them, but do not sell: a number under *Keep* stops *All* from it.
+3. **Fill your stores.** 5 minutes after the dream the seven fat years begin. For 14 minutes both goods sell for 40% of their usual price, and the market marks them *plenty*. Make them, but do not sell: a number under *Keep* stops *All* from it.
 4. **Sell in the famine.** Then come the seven lean years, another 14 minutes in which both sell for three times their usual price, marked *famine*.
 
 - In the lean years the price falls sooner while you sell: alone the market takes half as much of these two as usual, with four of you a third, with eight about a quarter.
-- Only goods you have made at least 60 of can be meant, never ore, sand, water, manna residue, raw manna, fittings, cunning work or what fallen captains and serpents leave.
+- A dream is only about goods you have made at least 60 of. It is never about ore, sand, water, manna residue, raw manna, fittings, cunning work or the spoils of captains and serpents.
 - The next dream waits 90 to 130 minutes after the lean years. The first comes 15 to 30 minutes after rank 3.
 - Without a dreamer nothing happens, and nothing is lost.
 - The [day of rest](seventh-day.md) stops the clock. The [flood](flood.md) ends the years.
-- [Merchants](#merchants) raise the price of a good in plenty to half its full price at most, and in a famine only once it has sunk below 125 %.
+- [Merchants](#merchants) raise the price of a good in plenty to half its full price at most, and in a famine only once it has sunk below 125%.
 - [Contracts](#contracts) and the price of parts you buy stay as they are.
 
 ## Tower of Babel
@@ -100,10 +100,10 @@ From rank 2 on a house sends an offer every 5 to 9 minutes, up to three at a tim
 
 An accepted contract shows below your [goals](research.md#goals), on everybody's screen: what lies in your stores of what is still wanted, and the time left. It turns green when all of it is there. 5 minutes before the end the time turns red and you are told. *Unpin* takes a contract off your own screen until you *Pin* it again or leave the world. With a large interface on a small screen it shows only while the guide is off.
 
-- A contract pays 1.6 times the full price of the goods, 15 % more from a friend and 30 % more from an ally. It does not lower the market price. For a flooded good that is much more than the market gives.
+- A contract pays 1.6 times the full price of the goods, 15% more from a friend and 30% more from an ally. It does not lower the market price. For a flooded good that is much more than the market gives.
 - Each house asks for goods from [its own list](houses-and-raids.md#the-four-houses) of which you have made more than 30. If there are none, it asks for plates or gearsets.
-- It wants 20 pieces and 6 % of all you ever made of that, but never more than half the depth in the [list of items](items-and-recipes.md#items).
-- Filled, it raises you by 10 with the house and lowers you by 5 with its rival. Accepted and not filled, it lowers you by 8. What you delivered comes back as far as your stores have room.
+- It wants 20 pieces and 6% of all you ever made of that, but never more than half the depth in the [list of items](items-and-recipes.md#items).
+- Filled, it raises you by 10 with the house and lowers you by 5 with its rival. Accepted and not filled, it lowers you by 8. All you delivered comes back, even into full stores.
 
 ## Gifts
 

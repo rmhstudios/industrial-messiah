@@ -60,13 +60,13 @@ At the desk anybody chooses which gift the stage at work shall give, and may cha
 
 | Gift | For good |
 |---|---|
-| **Strength** | Eyes, bows and watchmen strike 15 % harder |
-| **The storehouse** | Stores hold 20 % more |
-| **Feet like hinds'** | Everybody walks and runs 5 % faster |
-| **Still waters** | Wounds heal 50 % faster |
-| **Green pastures** | Withered land heals 50 % faster |
-| **Quiet resting places** | Serpents hear 15 % less |
-| **Lamps of gold** | Everything needs 10 % less power |
+| **Strength** | Eyes, bows and watchmen strike 15% harder |
+| **The storehouse** | Stores hold 20% more |
+| **Feet like hinds'** | Everybody walks and runs 5% faster |
+| **Still waters** | Wounds heal 50% faster |
+| **Green pastures** | Withered land heals 50% faster |
+| **Quiet resting places** | Serpents hear 15% less |
+| **Lamps of gold** | Everything needs 10% less power |
 
 <!-- /data -->
 

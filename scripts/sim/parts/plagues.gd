@@ -262,7 +262,7 @@ func _cut(p: Sim.P, a: Array) -> void:
 	now.cut[t] = true; now.wood[p.name] = _wood(p) + D.blood.wood
 func _buy(p: Sim.P) -> void:
 	if not _room(p) or not s.fac.of("mast").any(func(b): return _reach(p, b.center(), D.blood.mast)): return
-	var c: float = D.blood.price * s.cost_mul(); if s.credits < c: s.toast("Not enough talents", "bad", p.peer); return
+	var c: float = D.blood.price * s.cost_mul(); if s.lacks(p, {}, c): return
 	s.credits -= c; now.wood[p.name] = _wood(p) + D.blood.wood
 func _cast(p: Sim.P, i: Variant) -> void:
 	if not _is("blood") or not _feet(p) or _wood(p) < D.blood.wood or not i is int or i < 0 or i >= now.springs.size(): return
@@ -302,6 +302,11 @@ func hello(_p: Sim.P) -> Dictionary:
 	return r
 
 # ---------------------------------------------------------------- saves
+## The wood in their arms and what they have done against it.
+func renamed(from: String, to: String, shared: bool) -> void:
+	if shared or now.is_empty(): return
+	for d: Dictionary in [now.wood, now.deeds]: Part.pass_on(d, from, to, func(a, b): return maxi(a, b))
+	if now.fourth == from: now.fourth = to
 func keep() -> Dictionary:
 	if now.is_empty() and wait < 0.0 and last == "": return {}
 	var r := {wait = wait, last = last, now = now.duplicate(true)}

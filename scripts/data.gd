@@ -1384,6 +1384,16 @@ const HELD := {free = {ore_fe = 2, ore_cu = 1}, squat = [1, 2, 2, 3], fields = [
 	fort = {garrison = 10, most = 14, leash = 45.0, build = 40.0, wake = 130.0, near = 100.0},
 	gives = [{plate = 30, gear = 10}, {steel = 90, circuit = 45}, {steel = 220, circuit = 120, motor = 30}, {steel = 300, circuit = 180, motor = 75}],
 	leaves = {raider = "blade_shard", duelist = "shroud", gunner = "quill", saboteur = "ember", champion = "seal"}, share = 0.5, lie = 300.0, pick = 1.8, most = 60, watch = 60.0}
+## Visions, see the part `visions`. rank: from which on, every: nights from one to the next at least, dusk, dawn: when the light stands. near: metres from the crew, wide, even: how
+## flat the ground is there. Seconds: knees: to kneel until it begins, time: of each, pause: until it can begin again. Metres: reach: to begin it, circle: for friends, leave: too far, danger: no enemy nearer.
+## bones: full: how full the measure of a house must be, hour: they come no earlier the next day. men: of light for each player, most, stand: metres from home, hp, harm: of those of an ally.
+## wheels: near: metres to the jars, dig: seconds, gives: from a rank on, for a crew of one. statue: blows, reach. writing: power: share of it below which it is wanting, least: machines that wait,
+## still: seconds they do, keep: seconds it must be right, fast: all machines for a day. ladder: far: metres to a bed, kneel, reach, quiet: no enemy so near.
+const VISIONS := {rank = 3, every = 3, dusk = 0.80, dawn = 0.22, near = Vector2(60, 150), wide = 12.0, even = 7.0, knees = 0.8, reach = 5.0, circle = 14.0, leave = 32.0, danger = 32.0, pause = 3.0,
+	time = {bones = 12.0, wheels = 11.0, statue = 12.0, writing = 10.0, ladder = 11.0},
+	bones = {full = 0.6, hour = 0.5, men = 2, most = 8, stand = 62.0, hp = 0.8, harm = 0.6},
+	wheels = {near = Vector2(120, 260), reach = 3.5, dig = 6.0, gives = [[3, {plate = 30, gear = 10}], [5, {steel = 30, circuit = 12}], [8, {steel = 60, circuit = 30, motor = 8}], [11, {circuit = 80, motor = 25}]]},
+	statue = {blows = 4, reach = 4.5}, writing = {power = 0.9, least = 3, still = 15.0, keep = 45.0, fast = 1.06}, ladder = {far = 300.0, kneel = 2.0, reach = 3.5, quiet = 30.0}}
 ## Watchmen who come along, see the part `watchmen`. reach: from the tower one takes them, slack: what the line adds. fight: how far from their friend they go for somebody, close: for one who sits and has seen nobody.
 ## jump: from so far behind they are set down `behind` metres after their friend, and on the way home where nobody is within `unseen`. hurry: m/s when they have fallen behind. again: seconds until a fallen one stands at the tower.
 ## answer: seconds between the blows of an enemy who has nobody else within `answer_far` metres.

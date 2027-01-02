@@ -98,7 +98,7 @@ var preset := 3
 var auto := true       ## the preset follows what this graphics card can do, see Climb below
 var card := {name = "", best = -1, top = 99, starts = 0}   ## what is known about it: the last preset that held, the lowest that did not
 var achievements := {}
-var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], used = {}, look = "", seen = "", scenes = [], worlds = {}, favourites = [], pins = [], hidden = ["idle"]}   ## hidden: what the large map leaves out
+var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], used = {}, look = "", seen = "", scenes = [], worlds = {}, met = [], favourites = [], pins = [], hidden = ["idle"]}   ## hidden: what the large map leaves out
 var _t := 0.0; var _avg := 16.0
 var _known := false   ## there were settings already: somebody has played here before
 var temp := false: set = _staged   ## when true nothing is written to disk (screenshots, trailer, tests) and quality stays as it was set
@@ -134,6 +134,11 @@ func _swift() -> void:
 func me() -> String:
 	if Sim.hex_id(profile.id) == "": profile.id = Crypto.new().generate_random_bytes(8).hex_encode(); save()
 	return profile.id
+## Worlds that know us, the last one first, see "who is who" in net.gd: [its mark, the address our word for it is made of, under what it keeps us, where it was last].
+const MET := 100
+func met(mark: String, from: String, know: String, at: String) -> void:
+	profile.met = ([[mark, from, know, at]] + profile.met.filter(func(q): return q[0] != mark or q[1] != from)).slice(0, MET); save()
+static func _met(x: Variant) -> Array: return x.filter(func(q): return q is Array and q.size() == 4 and q.all(func(t): return t is String)) if x is Array else []
 
 ## A key of the usual row is shown until it has been used this often.
 const LEARNT := 3
@@ -185,6 +190,7 @@ func take(c: ConfigFile, old: ConfigFile) -> void:
 	preset = clampi(_pick(c, old, "options", "preset", 3), -1, PRESETS.size() - 1)
 	var a: Dictionary = _pick(c, old, "me", "achievements", {}); achievements = {}; for k in a: if _word(k) and _word(a[k]): achievements[String(k)] = String(a[k])
 	for k in profile: profile[k] = _pick(c, old, "me", k, profile[k])
+	profile.met = _met(profile.met)
 	for k in card: card[k] = _pick(c, old, "card", k, card[k])
 	load(BINDS).read(c)
 	auto = _pick(c, old, "options", "auto", preset == [3, 0, 1][clampi([RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, RenderingDevice.DEVICE_TYPE_CPU].find(RenderingServer.get_video_adapter_type()), -1, 1)])   # before 0.4.16 only this much was looked at. Whoever still has it never chose

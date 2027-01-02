@@ -139,6 +139,19 @@ func _offer() -> void:
 	_day -= 1; if not wonders or not techs.has("wonders") or _day > 0 or gen.get("solar", 0) == 0: return
 	if altar.is_empty() and not build("altar", "altar", altar): return
 	var it := Data.scaled(Data.WONDERS.sun.cost, cm); if afford(it): pay(it); _day = 24 + int(Data.WONDERS.sun.last / 60.0); say("the sun stands still")
+## visions=1 to 5: from rank 3 on they see one every third night, all five in turn, beginning with this one. Each costs a minute of everybody's. The wheels cost one of them two more and give what
+## lies in the jars, the writing makes machines faster for a day, the bones and the statue spare them so many minutes of a fight. The ladder counts for nothing.
+var visions := 0; var _shown := 0; var _quick := 0; const SPARES := {bones = 1.5, statue = 1.0}
+func _vision() -> void:
+	_quick -= 1; if visions == 0 or level < Data.VISIONS.rank or t % (24 * int(Data.VISIONS.every)) != 0: return
+	var k: String = Data.VISIONS.time.keys()[(_shown + visions - 1) % 5]; _shown += 1; labour -= n; if k in SPARES and _peace(): k = "wheels"
+	match k:
+		"wheels":
+			labour -= 2.0; var got := {}; for q: Array in Data.VISIONS.wheels.gives: if level >= q[0]: got = q[1]
+			for g in got: add(g, got[g] * float(Data.CREWS[crew].reserve))
+		"writing": _quick = 24
+		"bones", "statue": labour += SPARES[k] * n
+	say("a vision of " + k)
 func _promise(id: String) -> void:
 	second = true; vow = Data.COVENANTS[id]; streams = int(vow.get("cost", {}).get("belt1", 1.0)); var l: Array = vow.get("fields", []); if l.is_empty(): return
 	var sum := 0.0; for i in l: sum += share[i]
@@ -235,7 +248,7 @@ func _init() -> void:
 	st = {plate = 100.0 - Data.BUILDINGS.mast.cost.plate - Data.BUILDINGS.study.cost.plate, gear = 10.0 - Data.BUILDINGS.study.cost.gear}; for e in share: claims.append(claims.is_empty()); left.append(reserve * e)
 	credits = c.get("gold", 0.0); storms = c.get("storms", 0.0) > 0.0
 	for k in Data.GIANTS: gift[k] = c.get(k, INF) * 60.0   # leviathan=26: what if it is bought at 26 h? The bot itself is short of frames for it
-	top = int(c.get("tiers", 4.0)); plagues = c.get("plagues", 1.0) > 0.0; caravan = c.get("caravan", 1.0) > 0.0; years = int(c.get("years", 1.0)); deaf = c.has("deaf"); _luck.seed = hash([years, int(n)]); _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); ships = c.get("ships", 0.0); bless = c.get("bless", Data.SABBATH.bless); houses = int(c.get("houses", 0.0)); raising = top > 1; fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle"); callings = c.has("callings"); ass = c.has("ass"); temple = int(c.get("temple", 0.0)); given_only = c.has("gifts"); wonders = c.has("wonders")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
+	top = int(c.get("tiers", 4.0)); plagues = c.get("plagues", 1.0) > 0.0; visions = int(c.get("visions", 0.0)); caravan = c.get("caravan", 1.0) > 0.0; years = int(c.get("years", 1.0)); deaf = c.has("deaf"); _luck.seed = hash([years, int(n)]); _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); ships = c.get("ships", 0.0); bless = c.get("bless", Data.SABBATH.bless); houses = int(c.get("houses", 0.0)); raising = top > 1; fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle"); callings = c.has("callings"); ass = c.has("ass"); temple = int(c.get("temple", 0.0)); given_only = c.has("gifts"); wonders = c.has("wonders")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
 	graces = Data.TEMPLE.gifts.keys(); var dice := RandomNumberGenerator.new(); dice.seed = temple; for i in range(graces.size() - 1, 0, -1): var j := dice.randi() % (i + 1); var g: String = graces[i]; graces[i] = graces[j]; graces[j] = g
 	while level + 1 < Data.PROPHECIES.size() and t < 60 * 150:
 		if c.has("grow") and crew == 0 and t >= int(c.grow * 60.0): _grow(c.get("with", 2.0))
@@ -363,7 +376,7 @@ func _minute() -> void:
 	if room and racks < 9 and has("plate", 60.0) and st.values().any(func(v): return v > cap() * 0.8) or room and racks < 9 and keep.values().any(func(v): return v > cap() * 0.7) and has("plate", 30.0): st.plate -= Data.BUILDINGS.rack.cost.plate; racks += 1; labour -= PLACE_MIN * 0.3
 	if racks >= 9 and keep.values().any(func(v): return v > cap() * 0.7): trowel("rack")
 	if not rests: _dream()
-	_gifts(); _goals(); _wants(); _tend(); _offer(); if not rests: _temple()
+	_gifts(); _goals(); _wants(); _tend(); _offer(); _vision(); if not rests: _temple()
 	_expand(); _raise(); _give(); if not rests: _market()
 	var f := ext / reserve
 	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct - 0.000001 and _owed().is_empty(): level += 1; given = {}; rank_t[level] = t / 60.0; unlock("RANK " + Data.PROPHECIES[level].title); if fruit: _eat()
@@ -391,7 +404,7 @@ func _work(room: float) -> void:
 	d *= f_("draw")
 	for q in [["generator", "fuel", 12.0, 160.0], ["reactor", "canned", 6.0, 900.0]]:
 		var eats: float = q[2] * (_year("fuel") if q[0] == "generator" else 1.0); var u: float = minf(gen.get(q[0], 0), st.get(q[1], 0.0) / eats); g += u * q[3] * _eff(q[0], "power") / maxf(1.0, gen.get(q[0], 0)); st[q[1]] = st.get(q[1], 0.0) - u * eats * clampf(d / maxf(g, 1.0), 0.2, 1.0)
-	sat = clampf(g / maxf(d, 1.0), 0.12, 1.0); var boost := sat * (1.0 + minf(0.5, _praying() * 0.05)) * Data.psalm(psalms, "labour") * 0.85 * f_("machines") * (bless if _blessed() else 1.0)
+	sat = clampf(g / maxf(d, 1.0), 0.12, 1.0); var boost := sat * (1.0 + minf(0.5, _praying() * 0.05)) * Data.psalm(psalms, "labour") * 0.85 * f_("machines") * (bless if _blessed() else 1.0) * (Data.VISIONS.writing.fast if _quick > 0 else 1.0)
 	boost *= _haste() * (1.0 - _still() if plagued == "frogs" else 1.0)
 	for r in ["ore_fe", "ore_cu", "sand", "water"]: add(r, _eff(r, "rate") * {"ore_fe": 60.0, "ore_cu": 60.0, "sand": 60.0, "water": 40.0 * _flowers() * wet}[r] * boost)
 	starved = {}

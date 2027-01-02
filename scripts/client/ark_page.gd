@@ -33,7 +33,7 @@ func _storey(i: int) -> Control:
 	return p
 ## A switch for whoever sits aboard. The others see how many wait for them.
 func _door() -> Control:
-	var q := UI.h(12); if f.sits(): q.add_child(UI.label("Shut the door", 16, UI.BONE, "body", 600)); var t := UI.toggle(f.w.my_id in f.willing, f.shut); t.sure = true; q.add_child(t)
+	var q := UI.h(12); if f.sits(): q.add_child(UI.label("Shut the door", 16, UI.BONE, "body", 600)); q.add_child(UI.toggle(f.w.my_id in f.willing, f.shut))
 	q.add_child(UI.gap()); var n := UI.label("", 15, UI.DIM); q.add_child(n); var up := func() -> void: n.text = "%d of %d are ready" % [f.willing.size(), f.w.st.players.size()]
 	q.custom_minimum_size.y = 32; f.w.hud.live.append(up); up.call(); return q
 ## The storey without which that place is not there. Six stand on the first, each of the others adds one.

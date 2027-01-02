@@ -20,12 +20,12 @@ The window also shows who else of the crew has which calling, and at which step.
 
 |  | Calling | Grows with | I | II | III |
 |---|---|---|---|---|---|
-| <img src="../../assets/icons/repair.png" width="48" alt=""> | **Smith** | Building, raising and mending | Mend everything within 28 m | Mending costs half | What is worn within 20 m of you mends by itself |
-| <img src="../../assets/icons/gear_hooks.png" width="48" alt=""> | **Shepherd** | Calming and riding serpents, naming beasts, feeding pilgrims | Calm a serpent within 60 m | Calm the next one after 120 s | Each you calm leaves 2 serpent scales |
-| <img src="../../assets/icons/turret.png" width="48" alt=""> | **Watchman** | Felling raiders, parrying, winning raids | Strike a tenth harder | Watching eyes within 30 m of you strike a quarter harder | Blows take a fifth less from you |
-| <img src="../../assets/icons/study.png" width="48" alt=""> | **Scribe** | Laying tablets, research, carving commandments | Lay tablets from 330 m | Take back a tablet for 120 s | What you research costs a tenth less talents |
-| <img src="../../assets/icons/field.png" width="48" alt=""> | **Farmer** | Tending what grows, and feasts | Tend from 8 m | A harvest by hand gives a quarter more | A feast with you at the table lasts half as long again |
-| <img src="../../assets/icons/harvester.png" width="48" alt=""> | **Pilot** | Driving, digging and flying | Your harvester drives a fifth faster | It digs a fifth faster while you drive it | A serpent's bite takes half as much of it |
+| <img src="../../assets/icons/repair.png" width="48" alt=""> | **Smith** | Building, raising and mending | Mend everything within 28 m | Mending costs half | Damage within 20 m of you mends by itself |
+| <img src="../../assets/icons/gear_hooks.png" width="48" alt=""> | **Shepherd** | Calming and riding serpents, naming beasts, feeding pilgrims | Calm a serpent within 60 m | Calm another after 120 s | Each serpent you calm leaves 2 scales |
+| <img src="../../assets/icons/turret.png" width="48" alt=""> | **Watchman** | Defeating raiders, parrying, winning raids | Strike a tenth harder | Watching eyes within 30 m of you strike a quarter harder | You take a fifth less damage |
+| <img src="../../assets/icons/study.png" width="48" alt=""> | **Scribe** | Laying tablets, research, carving commandments | Lay tablets from 330 m | Take back a tablet for 120 s | Your research costs a tenth fewer talents |
+| <img src="../../assets/icons/field.png" width="48" alt=""> | **Farmer** | Tending what grows, and feasts | Tend from 8 m | A harvest by hand gives a quarter more | Feasts you join last 50% longer |
+| <img src="../../assets/icons/harvester.png" width="48" alt=""> | **Pilot** | Driving, digging and flying | Your harvester drives a fifth faster | It digs a fifth faster while you drive it | Serpent bites do it half the damage |
 
 <!-- /data -->
 
@@ -39,7 +39,7 @@ Only what belongs to your calling teaches you, and only so fast: step II takes a
 |---|---|
 | Smith | Each piece you build or raise, and each thing you mend or rebuild |
 | Shepherd | Calming, riding and taming [serpents](serpents.md), naming [beasts](beasts.md), feeding [pilgrims](pilgrims.md) |
-| Watchman | Felling raiders and captains, parrying, taking [camps](held-ground.md). A won [raid](raids.md) counts for every watchman |
+| Watchman | Defeating raiders and captains, parrying, taking [camps](held-ground.md). A won [raid](raids.md) counts for every watchman |
 | Scribe | [Research](research.md), carving [commandments](commandments.md), and laying [tablets](tablets.md): ten pieces count as much as a smith's one |
 | Farmer | [Tending](farming.md#by-hand), the more you harvest the better, and eating at a [feast](farming.md#a-feast) |
 | Pilot | Driving or flying a vehicle of your own, such as a [harvester](harvesters.md), and digging |

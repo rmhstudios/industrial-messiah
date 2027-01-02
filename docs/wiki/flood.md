@@ -10,14 +10,14 @@ When you have reached the last [rank](manna-and-ranks.md), you can let it rain. 
 A stone table stands beside the tree of the [forbidden fruit](forbidden-fruit.md), or near home if there is no tree.
 
 1. Press **E** at the table. Everybody in the game is asked.
-2. All of them have to choose *Let it rain* within 60 seconds. No answer counts as no, and a no stays even if whoever said it leaves.
+2. All of them have to choose *Let it rain* within 60 seconds. No answer counts as no, and a no stays even if the player who said it leaves.
 3. After a no the table rests for 5 minutes.
 
 It cannot be called during a raid, during a [plague](plagues.md) or on the [seventh day](seventh-day.md).
 
-On a [server](multiplayer.md) somebody can be away. Whoever has played there for an hour in all, and was there within the last 7 days, has to be there and agree. If all of them have been away for longer, one of them still has to be there.
+On a [server](multiplayer.md) somebody can be away. Everybody who has played there for an hour in all, and was there within the last 7 days, has to be there and agree. If all of them have been away for longer, one of them still has to be there.
 
-The world is saved first under its name with "before the flood". It is among the worlds of whoever hosts, so the old garden is not lost. If it cannot be saved, no rain falls.
+The world is saved first under its name with "before the flood". It is among the host's worlds, so the old garden is not lost. If it cannot be saved, no rain falls.
 
 ## The gopher ark
 
@@ -77,7 +77,7 @@ Not offered are faster streams, the parting of waters, the discerning eye, the b
 - You [swim](movement.md#swimming) where it is deep, and nobody drowns. You stay on top: there is no diving, leaping or dashing.
 - Kinds of beasts with a name come to the ark two by two from the fourth minute on.
 
-Press **E** within 6 m of the ark to come aboard. The door shuts after 20 minutes, or earlier when everybody is aboard and has switched on *Shut the door*. Whoever is still outside is drawn in, with all they carry.
+Press **E** within 6 m of the ark to come aboard. The door shuts after 20 minutes, or earlier when everybody is aboard and has switched on *Shut the door*. Players still outside are drawn in, with all they carry.
 
 ## The covenant
 
@@ -91,14 +91,14 @@ In the dark hold you see what you saved. After about 40 seconds it gets light an
 
 | Covenant | In the next garden |
 |---|---|
-| **Long summer** | It is always summer. Days three times as long, nights as before. No storms |
+| **Long summer** | Always summer, without storms. Days last three times as long, nights as before. |
 | **The narrow way** | Streams cost double, chariots half |
-| **Giants in the earth** | Old serpents roam from the first day. Scales bring double |
-| **The full ear** | Fields twice as rich and half as many |
-| **Swords into plowshares** | No raids. Markets pay a tenth less |
-| **Every man under his vine** | Land and fields heal twice as fast. Withered machines gain nothing |
+| **Giants in the earth** | Old serpents roam from the first day. Their scales sell for double. |
+| **The full ear** | Half as many fields, each twice as rich |
+| **Swords into plowshares** | No raids. Markets pay a tenth less. |
+| **Every man under his vine** | Land and fields heal twice as fast. Machines gain nothing from withered land. |
 | **Tongues of fire** | Machines a fifth faster, power a third dearer |
-| **The first garden** | As it was |
+| **The first garden** | No changes |
 
 <!-- /data -->
 
@@ -112,7 +112,7 @@ It holds in the next garden for good, but not in the one after it. Two of them i
 It is a new land, and you begin at the first rank again.
 
 - It holds 1.7 times as much manna as the last one.
-- [Raids](houses-and-raids.md) are larger, and raiders have more health and hit harder, each by 35 % of what it was in the first garden.
+- [Raids](houses-and-raids.md) are larger, and raiders have more health and hit harder, each by 35% of what it was in the first garden.
 - The rules of the world and your looks stay as they were. Your [commandments](commandments.md) come along too, and hold once tables of stone stand there.
 
 At its end the table stands there again. Every further garden adds as much once more.

@@ -7,10 +7,10 @@ A season lasts 3 garden days, about 72 minutes, and a year has four. A garden be
 
 | Season | What it brings |
 |---|---|
-| **Spring** | Fields, vineyards and beehives grow half as fast again, and rivers carry you faster |
+| **Spring** | Fields, vineyards and beehives grow 50% faster, and rivers carry you faster |
 | **Summer** | Great sunflowers give a quarter more |
 | **Autumn** | Every harvest of a field or vineyard is doubled |
-| **Winter** | Fields, vineyards and beehives rest, burning bushes eat half as much fuel again, and you can walk on frozen ponds |
+| **Winter** | Fields, vineyards and beehives rest, burning bushes burn 50% more fuel, and you can walk on frozen ponds |
 
 <!-- /data -->
 
@@ -23,11 +23,11 @@ The clock under the compass names the season. **Seasons** in the Journal says wh
 - [Wheat fields, vineyards and beehives](farming.md) rest. A field that rests says *rests in winter*. What had grown is kept, and what is ripe you can still take.
 - Sheepfolds go on, but they eat wheat, so lay some up in autumn.
 - [Burning bushes](factory.md#power) burn 18 manna fuel a minute, not 12. Pillars of fire do not change.
-- **Ice.** Still water freezes over and bears people, beasts, raiders and wheels. Nothing can be built on it. Running rivers never freeze. Whoever is under water when it freezes stands on it, and is in the water again when it thaws. Nobody [fishes](fishing.md) through it. There is no ice in the [flood](flood.md).
+- **Ice.** Still water freezes over and bears people, beasts, raiders and wheels. Nothing can be built on it. Running rivers never freeze. If you are under water when it freezes, you end up on the ice, and back in the water when it thaws. Nobody [fishes](fishing.md) through it. There is no ice in the [flood](flood.md).
 
 ## Spring and autumn
 
-- **Spring.** Rivers carry whoever is in them 1.6 times as fast, see [Moving fast](movement.md#swimming).
+- **Spring.** Rivers carry you 1.6 times as fast, see [Moving fast](movement.md#swimming).
 - **Autumn.** A field or vineyard brings twice as much at every harvest. It counts when the harvest is brought in, not when it was sown.
 - The [seventh day](seventh-day.md) changes nothing about the seasons.
 

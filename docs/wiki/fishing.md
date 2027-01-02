@@ -76,7 +76,7 @@ One lives in every garden with deep water, where the water is deepest. Its shado
 3. When it runs, let go. Pulling then breaks the line within a second and a half. The right bar shows the strain, which falls while you let go.
 4. Once its strength is gone, it is yours.
 
-- It draws the boat after it. Whoever rows can hold against it.
+- It draws the boat after it. The rower can hold against it.
 - Each friend in the boat adds half again to your pull. Alone it takes about half a minute.
 - When the line breaks, the fish is gone for a few seconds, and all its strength is back.
 - After it was landed, another one comes in 90 minutes. Where the land around has withered there is none.

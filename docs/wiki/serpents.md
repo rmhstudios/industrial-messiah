@@ -7,7 +7,7 @@ Serpents swim under the grass and hunt by noise. One can kill you or wreck a har
 
 ## What calls them
 
-Everything loud on open ground fills the serpent gauge, the arc round the compass. At 100 % one comes. When it is quiet, the gauge falls by 0.4 % a second.
+Everything loud on open ground fills the serpent gauge, the arc round the compass. At 100% one comes. When it is quiet, the gauge falls by 0.4% a second.
 
 | Noise on open ground | Gauge full after |
 |---|---|
@@ -65,9 +65,9 @@ Deep grass is marked on the map with a ring. There are five places, each 60 m to
 
 ## Putting one to flight
 
-A serpent has 900 health and 12 % more for every rank. In a [world that has grown](multiplayer.md#a-world-grows-with-its-crew) it has 1.6 times as much. At the end of its health it sheds its skin and flees. Nothing hurts it any more. The skin lies for 2 minutes.
+A serpent has 900 health and 12% more for every rank. In a [world that has grown](multiplayer.md#a-world-grows-with-its-crew) it has 1.6 times as much. At the end of its health it sheds its skin and flees. Nothing hurts it any more. The skin lies for 2 minutes.
 
-- Strike it while it rises or circles, from within 13 m of its head. The sword does 80 % of its damage.
+- Strike it while it rises or circles, from within 13 m of its head. The sword does 80% of its damage.
 - Great bows shoot it while it circles.
 - A grown serpent leaves one serpent's tooth, for [Rahab's Fang](weapons.md).
 - It leaves 6 serpent scales, more at higher ranks, and six times as much serpent gall. What does not fit into your stores is lost.
@@ -76,7 +76,7 @@ A serpent has 900 health and 12 % more for every rank. In a [world that has grow
 
 ![A pilgrim riding a serpent through the grass](../../media/ride.jpg)
 
-Riding is the reward for overcoming the crooked serpent. Whoever laid a hand on it as it bowed is answered by the crooked serpent itself. In a garden from before this rule, where somebody has ridden, a serpent of its brood comes to anybody.
+Riding is the reward for overcoming the crooked serpent. If you laid a hand on it as it bowed, the crooked serpent itself answers you. In a garden from before this rule, where somebody has ridden, a serpent of its brood comes to anybody.
 
 ### The shepherd's crook
 

@@ -23,7 +23,7 @@ It counts with full power, the [Psalm of Labour](research.md#psalms), the sevent
 ## Items
 
 - **Price**: talents for one while nobody has sold any lately.
-- **Depth**: how many you can sell before the price is down to about 37 %. It is deeper for larger crews and with some gifts and psalms, see [Trade](trade.md#prices).
+- **Depth**: how many you can sell before the price is down to about 37%. It is deeper for larger crews and with some gifts and psalms, see [Trade](trade.md#prices).
 - **Market sells at**: what one costs when you buy it, four times its price. The market sells only these four goods, so that nobody gets stuck.
 
 Refined manna, pots of manna, manna essence and living water are what the market is for. Machine parts have shallow markets: make them to build with.
@@ -137,7 +137,7 @@ You carry up to 120 items in your pack, of any kinds, and 60 more with a tame [a
 - One machine makes one thing at a time. Choose it with E.
 - Times are for the first [tier](tiers.md). Higher ones are faster.
 - Refining gives residue as well, and stops when that has nowhere to go: see [Residue](factory.md#residue).
-- On [living land](land.md) up to 6 % of all pieces come out double, for the same goods. Refining gives no second residue then.
+- On [living land](land.md) up to 6% of all pieces come out double, for the same goods. Refining gives no second residue then.
 - A felled [serpent](serpents.md) leaves gall and scales, too.
 
 [All pages](README.md) · [Factory](factory.md) · [Trade](trade.md) · [Research](research.md)

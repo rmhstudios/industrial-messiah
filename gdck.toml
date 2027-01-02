@@ -1,5 +1,5 @@
-# How gdck formats the scripts written one statement to a line, see https://github.com/eth0net/gdck. The older, dense
-# files are not run through it.
+# How tools/format.py lays out the scripts, with https://github.com/eth0net/gdck. Which folders have to be like that stands in
+# `DONE` in tools/lint_style.py.
 
 [format]
 line-length = 120

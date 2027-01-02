@@ -11,6 +11,7 @@ for l in \
 	names \
 	note \
 	private \
+	style \
 	tests \
 	ties \
 	ui \

@@ -72,7 +72,7 @@ for path in sorted(glob.glob('scripts/**/*.gd', recursive=True)):
         start = text.rfind('\n', 0, m.start()) + 1
         before = text[start:m.start()]
         line = text.count('\n', 0, m.start())
-        if before.endswith('func ') or before.lstrip().startswith('#') or '# sign' in lines[line]:
+        if before.endswith('func ') or before.lstrip().startswith('#') or '# sign' in lines[line] or '# sign' in lines[line - 1]:
             continue
         args = arguments(text, m.end() - 1)
         at = SIZES[name]

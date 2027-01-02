@@ -149,6 +149,27 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 
 15. **Lists that many add to have one entry on each line**, by the alphabet: `TOP` in `data/bodies.gd`, `NOT_ALONE` and `TABLET_NOT` in `data/building.gd`, `OWN` in `staging/director.gd` and `UI_OF` in `staging/scenes/ui_windows.gd`. Put yours in its place, never at the end: two features that both add there would conflict. The same goes for any list you see growing with every feature, and where the order matters, as in `UI_WINDOWS`, put yours beside what it belongs to.
 
+## Code standards
+
+What is in brackets checks it, and `tools/check.sh` runs all of it. The last two have their commands at the top. A rule that turns out wrong is changed here and in its check, in the same commit.
+
+- **One statement on each line, 120 columns at most** (`lint_style.py`, for the folders in its `DONE`). `tools/format.py FILE` does it. A comment stands above what it speaks of.
+- **Names are words.** `building`, not `b`. Short ones only for what lives three lines: `i`, `x`, `dt`. Call a thing what it is called elsewhere, see "Names in code and names on screen".
+- **Every variable has a type**, by `:=` or written out where the value does not tell it. Without one a wrong name is only found while playing.
+- **No warnings.** Godot's are errors, set in `project.godot`. An `@warning_ignore` stands on the one line that needs it, never over a file.
+- **Dependencies go one way**: `data` ← `sim` ← `client` ← `staging` and `tests`. Nothing in the game knows the staging (`lint_layers.py`).
+- **A leading `_` is private** to the file and those that extend it (`lint_private.py`).
+- **Parts and features ask each other through `sim.parts.NAME` and `w.feature("NAME")`**, and what they ask for has to be there (`lint_ties.py`). To tell many, `emit` or a signal, never a list of who wants to know.
+- **Requests and messages are spoken by both sides** (`lint_names.py`), and a change of what goes over the line is written down with `tools/lint_wire.py --write`.
+- **Rows that go over the line are read by name**: `row[Rows.Pin.ID]`, never `row[0]`. A new field goes at the end of its enum in `scripts/rows.gd`.
+- **Numbers that decide how the game plays go in `scripts/data/`**, by what they are about. A number of one drawing or one sum may stand where it is used, with a name if it stands there twice.
+- **One file, one subject.** Past about 600 lines look for the second subject and move it out, as `sim/core/` and `client/player/` do.
+- **No dead code and no second copy.** What nobody calls goes. What two need gets one place.
+- **No `TODO`.** Do it, or write it into an issue.
+- **Tests stand by topic** in `tests/rules/` and `tests/view/` (`lint_tests.py` sees that each is run).
+- **Rust** passes `cargo fmt --check` and `cargo clippy` without a warning.
+- **Python** passes `ruff check`, shell scripts `shellcheck`.
+
 ## Security
 
 People play with strangers, so whatever comes off the line, out of a file or from the site may have been made to do harm.

@@ -43,9 +43,9 @@ const PATIENCE := 20000; const LONGEST := 30000
 ## our own game that stood still so long, the host has let go of us, and nobody closed anything.
 var _heard := 0; var _frame := 0; var _woke := 0; var _stood := 0   ## ms on the clock: the last word from the host, our last frame, and when we last went on after we had stood still for `_stood` ms
 func _why_over() -> String:
-	_look_back(); if _stood > 0: return "Your game stood still for %d seconds. The line to the host was lost" % roundi(_stood * 0.001)
+	_look_back(); if _stood > 0: return "Your game did not respond for %d seconds, so the connection to the host was lost" % roundi(_stood * 0.001)
 	return LOST if _frame - _heard >= PATIENCE - 1000 else OVER
-const LOST := "The line to the host was lost"; const OVER := "The host closed the session"
+const LOST := "The connection to the host was lost"; const OVER := "The host closed the world"
 func _look_back() -> void:
 	var now := ms(); if now - _frame >= PATIENCE - 1000: _stood = now - _frame; _woke = now
 	if reached in [CALLING, GREETED]: _heard += maxi(now - _frame - HITCH, 0)   # nobody can answer a game that stands still: see _patience
@@ -91,13 +91,13 @@ func _word() -> void:
 ## never sends a world, such as a game too old to say why, would be waited for without end.
 enum {AWAY, CALLING, GREETED, IN}
 var reached := AWAY; const CALL := 15000; const GREET := 20000   ## ms. CALL: ENet has asked four times by then. GREET: without a word, so a slow line that still brings the world has all the time it needs
-const NOBODY := "No answer from %s. Is that world open to friends, and its UDP port open in router and firewall?"
-const DUMB := "%s answered, but sent no world. Do you both have the same version of the game?"
+const NOBODY := "No answer from %s. Check the address, and that the host has opened the world to friends and its UDP port in router and firewall"
+const DUMB := "%s answered, but sent no world. Check that you both have the same version of the game"
 func way_in() -> String:
 	if keeper and reached < GREETED: return keeper.busy
-	if reached == CALLING: return "Calling %s" % _joined
+	if reached == CALLING: return "Connecting to %s" % _joined
 	if reached != GREETED: return ""
-	return "Connected. Waiting for the world" if _boxed.is_empty() else "Connected. The world is on its way, %d%%" % (100 * _box.size() / maxi(1, _boxed[0]))
+	return "Connected. Waiting for the world" if _boxed.is_empty() else "Connected. Downloading the world, %d%%" % (100 * _box.size() / maxi(1, _boxed[0]))
 ## Only time in which we listened counts. A slow computer that makes its shaders for 15 s right after the call would else give up on a host who is there.
 const HITCH := 100   ## ms that one frame counts at most
 func _patience() -> void:
@@ -138,14 +138,14 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 	stop(); var note := ""
 	title = o.has("title"); keeper = o.get("keeper")
 	if o.has("file"):
-		if not saver.claim(o.file): keeper = null; return "That garden is already open in another window"
+		if not saver.claim(o.file): keeper = null; return "This world is open in another window. Close it there first"
 		sim = o.sim if o.has("sim") else Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); save_name = o.file
 	elif o.has("save"):
-		if not saver.claim(o.save): return "That expedition is already running in another window"
+		if not saver.claim(o.save): return "This world is open in another window. Close it there first"
 		var r := Saves.open(o.save, o.get("copy", "")); if r.has("error"): saver.release(); return r.error
 		sim = r.sim; save_name = o.save; note = r.note
 	elif o.has("state"): sim = Sim.from_save(o.state)
-	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); sim.take_rules(o.get("rules", {})); save_name = o.get("name", "Expedition") if Settings.temp or title else saver.fresh(o.get("name", "Expedition"))
+	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); sim.take_rules(o.get("rules", {})); save_name = o.get("name", "My world") if Settings.temp or title else saver.fresh(o.get("name", "My world"))
 	sim.emit = _emit; sim.archive = _archive; sim.desk = _desk; sim.parts.dev.rcon = rcon_word(); sim.save_name = o.name if keeper else saver.title(save_name) if save_name != "" and _saves() else save_name; sim.trust = true; sim.dedicated = dedicated; lock = String(o.get("lock", ""))
 	if open:
 		var e := open_up(port, upnp, o.get("peer"))
@@ -166,7 +166,7 @@ func _desk(what: String, data: Variant) -> Variant:
 		"kick": _eject(data[0], data[1])
 		"lock": lock = data
 		"locked": return lock != ""
-		"name": host_label = data if data != "" else "%s's expedition" % my_name
+		"name": host_label = data if data != "" else "%s's world" % my_name
 		"here": return {name = host_label if online else "", at = "" if not online or keeper else party.at[0] if party.at else "port %d" % my_port}
 		"address": return _line_of(data).get_remote_address() if _line_of(data) and keeper == null else ""
 		"ping": return roundi(_line_of(data).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)) if _line_of(data) else -1
@@ -179,16 +179,16 @@ func _eject(id: int, why: String) -> void:
 ## The word with which a guest may run commands on this machine: --rcon WORD or MESSIAH_RCON. "": nobody may.
 static func rcon_word() -> String:
 	var a := OS.get_cmdline_user_args(); var i := a.find("--rcon"); return a[i + 1] if i >= 0 and i + 1 < a.size() and not a[i + 1].begins_with("--") else OS.get_environment("MESSIAH_RCON")
-## Lets others into a running expedition.
+## Lets others into a running world.
 func open_up(port := PORT, upnp := true, p: ENetMultiplayerPeer = null) -> String:
 	if p: lines = WAY_LINES; _open(p, p.host.get_local_port(), upnp); return ""
 	if not Invite.port_ok(port): return "The port must be a number from %d to %d" % Invite.PORTS
-	if port == LAN_PORT: return "Port %d is where games on a network find each other. Choose another" % port
-	p = ENetMultiplayerPeer.new(); lines = Data.MAX_PLAYERS + SPARE - (0 if dedicated else 1); if p.create_server(port, lines) != OK: return "Port %d is already in use" % port
+	if port == LAN_PORT: return "Port %d is used to find games on your network. Choose another" % port
+	p = ENetMultiplayerPeer.new(); lines = Data.MAX_PLAYERS + SPARE - (0 if dedicated else 1); if p.create_server(port, lines) != OK: return "Port %d is already in use. Choose another" % port
 	_open(p, port, upnp); return ""
 func _open(p: ENetMultiplayerPeer, port: int, upnp: bool) -> void:
 	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; _lan = null if keeper else PacketPeerUDP.new(); if _lan: _lan.set_broadcast_enabled(true); _lan.set_dest_address("255.255.255.255", LAN_PORT)
-	host_label = sim.parts.dev.value("hostname") if sim else ""; if host_label == "": host_label = "%s's expedition" % my_name
+	host_label = sim.parts.dev.value("hostname") if sim else ""; if host_label == "": host_label = "%s's world" % my_name
 	my_port = port; public_ip = ""; upnp_status = ""; party = {id = "%x" % (randi() << 20 | randi() & 0xfffff), at = []}; _announce()
 	if keeper: return   # everybody comes through the crossing of the site: nothing to open, and no address to find out
 	if upnp or not dedicated and not Settings.temp: Invite.enough = false; _looking = true; _ask_router(_look.bind(port, upnp))   # a server knows its own address, and tests have no business out there
@@ -233,14 +233,14 @@ func _announce() -> void:
 ## That it says no does not mean that nobody gets in: the port may be forwarded by hand. So the address is shown either way.
 ## `held` is there when the router opened the port for us: {u, port, lease}. Only that is ever renewed or closed.
 static func look_out(port: int, upnp: bool, ask := Invite.outside, u: Object = null) -> Dictionary:
-	var here := Invite.home_addresses(); var me: String = here[0] if here else "this computer"; var by_hand := "Friends get in once your router forwards UDP %d to %s." % [port, me]
+	var here := Invite.home_addresses(); var me: String = here[0] if here else "this computer"; var by_hand := "Friends can join once your router forwards UDP port %d to %s." % [port, me]
 	if not upnp: return told(ask.call(), "", "", by_hand)
 	if u == null: u = UPNP.new()
 	var why := "Your router has no UPnP. "; var out := ""; var held := {}
 	if u.discover(2000) == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() and u.get_gateway().is_valid_gateway():
-		out = u.query_external_address(); var lease := _map(u, port); why = "Your router refused UPnP. "; if lease >= 0: why = ""; held = {u = u, port = port, lease = lease}
+		out = u.query_external_address(); var lease := _map(u, port); why = "Your router refused to open the port by UPnP. "; if lease >= 0: why = ""; held = {u = u, port = port, lease = lease}
 		if u.get_gateway().igd_our_addr != "": me = u.get_gateway().igd_our_addr
-	var r := told(ask.call(), out, why, "" if why == "" else "Friends get in once your router forwards UDP %d to %s." % [port, me]); if held: r.held = held
+	var r := told(ask.call(), out, why, "" if why == "" else "Friends can join once your router forwards UDP port %d to %s." % [port, me]); if held: r.held = held
 	return r
 ## Opens the port for LEASE seconds, so that the router closes it by itself after a crash. Some only do it for good. Returns the lease it took, -1 for a no.
 static func _map(u: Object, port: int) -> int:
@@ -248,16 +248,16 @@ static func _map(u: Object, port: int) -> int:
 	return -1
 ## seen: our address as others see it. router: what the router believes it is, "" when it was not asked.
 static func told(seen: String, router: String, why: String, by_hand: String) -> Dictionary:
-	if router != "" and Invite.shared(router): return {ip = "", text = "Your provider shares one address between homes. Friends need a VPN such as Tailscale."}
+	if router != "" and Invite.shared(router): return {ip = "", text = "Your internet provider shares one address between several homes. You and your friends need a VPN such as Tailscale."}
 	if router != "" and Invite.private(router): router = ""; by_hand = "There is a second router in front of yours. It has to forward the port too."; why = ""
 	var ip := seen if seen != "" else router
 	return {ip = ip, text = why + by_hand + ("" if ip != "" else (" " if why + by_hand != "" else "") + "Your internet address could not be found.")}
 
 func join(ip: String, port := PORT) -> String:
-	stop(); var to := Invite.parse(ip, port); if to.is_empty(): return "That address does not look right"
+	stop(); var to := Invite.parse(ip, port); if to.is_empty(): return "This is not a valid address. Enter one such as 192.168.1.20 or 192.168.1.20:24545"
 	ip = to[0]; port = to[1]; _joined = Invite.written(ip, port)
 	if not ip.is_valid_ip_address(): var four := IP.resolve_hostname(ip, IP.TYPE_IPV4); if four != "": ip = four   # a home with both kinds of address forwards its port for this one
-	_to = [ip, port]; var p := call_again(); if p == null: return "That address does not look right"
+	_to = [ip, port]; var p := call_again(); if p == null: return "This is not a valid address. Enter one such as 192.168.1.20 or 192.168.1.20:24545"
 	multiplayer.multiplayer_peer = p; online = true; reached = CALLING; _frame = ms(); _heard = _frame; _stood = 0; NativeEnd.listen(); return ""   # told to end, a guest too says goodbye first, see _process
 var _to := []   ## the number and port behind `_joined`: nobody waits for a name to be looked up twice
 func call_again() -> ENetMultiplayerPeer:
@@ -327,7 +327,7 @@ func _said(r: int) -> void:
 	var why := misfit(version); if why != "": _turn_away(id, why); return
 	if keeper: keeper.greet(id, version.get_slice(" ", 3)); return
 	_door[id] = [Crypto.new().generate_random_bytes(16), name.left(40)]; _msg.rpc_id(id, "lock", [_door[id][0], sim.mark()])
-	_wait(10.0).connect(func(): if _door.has(id): _turn_away(id, "No answer from you"))
+	_wait(10.0).connect(func(): if _door.has(id): _turn_away(id, "Your game did not answer the host in time. Try again"))
 
 ## Raise it by hand when a message changes, comes or goes and `Sim.PARTS` stays the same. Several builds can carry one version number, and two that
 ## speak differently must not play together: the older one would miss buildings without a word.
@@ -337,13 +337,14 @@ const WIRE := 13
 ## ever. Nor may any of the older ones go or be renamed. See `test_calls`.
 ## What this build can do, as a short word. In the order of the alphabet: the keys are StringNames, and those sort by where they lie in memory.
 static func build() -> String: var k := PackedStringArray(Sim.PARTS.keys()); k.sort(); return ("%d %s" % [WIRE, " ".join(k)]).md5_text().left(8)
-static var OTHER := "You and the host both have %s, but not the same build of it. Both should get the newest one" % Data.VERSION
+static var OTHER := "You and the host both have %s, but different builds of it. Both of you need the newest one" % Data.VERSION
 
 ## Why somebody who says this cannot join, or "". A version alone is a build from before there were ids, even with our own number.
-static var MISFIT := "Version mismatch: host runs %s" % Data.VERSION
+static var MISFIT := "The host has version %s of the game. Both of you need the same one" % Data.VERSION
+static var OLD_MISFIT := "Version mismatch: host runs %s" % Data.VERSION   ## what a host from before there were ids says. Never reword it
 static func misfit(version: String) -> String:
 	var q := version.split(" "); if q[0] != Data.VERSION: return MISFIT
-	if q.size() < 2: return "The host runs a newer build of %s" % Data.VERSION
+	if q.size() < 2: return "The host has a newer build of %s. Update your game" % Data.VERSION
 	return "" if q.size() > 2 and q[2] == build() else OTHER
 
 ## A crew can have a password. It never travels: the host sends 16 random bytes, the guest sends back what those and the
@@ -358,7 +359,7 @@ static func proof(salt: PackedByteArray, word: String) -> PackedByteArray: retur
 	if lock == "" and id_ != "" or b.size() == 32 and Crypto.new().constant_time_compare(proof(d[0], lock), b):
 		if id_ == NO_WORD: id_ = ""
 		_door.erase(id); sim.claim(id_, d[1]); _welcome(id, d[1], id_); return
-	await _wait(1.0); _turn_away(id, "This crew has a password" if b.size() < 2 else "Wrong password")
+	await _wait(1.0); _turn_away(id, "This world has a password" if b.size() < 2 else "Wrong password")
 ## ---- who is who
 ## A host who heard the same word from us as every other host could take our place with them. So each world hears another one: made of ours (`who`), of its
 ## mark (`Sim.mark`) and of the address where we first came to it. Anybody can show a mark. So a world that has moved first shows that it knows us (`ASK`):
@@ -403,7 +404,7 @@ func _again(id_: Variant) -> String:
 		_gone(p.peer, "left without a word"); _lose(p.peer); if _alive(p.peer): multiplayer.multiplayer_peer.disconnect_peer(p.peer)
 	return id_
 func _welcome(id: int, name: String, id_: Variant = "") -> void:
-	var who_ := _again(id_); var k := sim.folk_key(who_); if sim.players.values().filter(func(q): return k == "" or q.id != k).size() >= Data.MAX_PLAYERS: _turn_away(id, "This crew is full"); return   # their own old self takes no place
+	var who_ := _again(id_); var k := sim.folk_key(who_); if sim.players.values().filter(func(q): return k == "" or q.id != k).size() >= Data.MAX_PLAYERS: _turn_away(id, "This world is full"); return   # their own old self takes no place
 	sim.join(id, name, who_); ready_peers[id] = true; _greet(id, false); sim.greeted(id); if dedicated: Note.info("SERVER", "%s joined, %d here" % [sim.players[id].name, sim.players.size()])
 ## over: they come from the garden before this one, on the same line, see `pass_on`.
 func _greet(id: int, over: bool) -> void:
@@ -442,11 +443,11 @@ func send(act: String, args := []) -> int:
 var _asked := {}   ## see Allowance
 func _asks(id: int, act: String, args: Array) -> void:
 	var may := Allowance.ask(_asked, id, act, args, ms() * 0.001)
-	if may == Allowance.OUT: _eject(id, "Your game asked for too much at once"); return
+	if may == Allowance.OUT: _eject(id, "The host removed you because your game sent too much at once. Join again"); return
 	if _deaf.has(id): _over(id, act, args); return
 	if may != Allowance.YES:   # not done, but counted: else the guesses of that guest would never settle
 		var p: Sim.P = sim.players.get(id); if p: p.seq += 1
-		if may == Allowance.QUIET: sim.toast("Wait a moment before you write again", "bad", id)
+		if may == Allowance.QUIET: sim.toast("Wait a moment before you send another message", "bad", id)
 		return
 	sim.request(id, act, args); _soon = _soon or act != "flow"
 ## s: [pos, yaw, pitch, anim, flags, vehicle pos, vehicle y, vehicle yaw, dig, time, id of the vehicle or worm being steered, where the eyes go,
@@ -567,7 +568,7 @@ func _tell_busy() -> void:
 ## A host from before `build` lets everybody in who has its number. It greets with other parts than ours.
 static func _fits(welcome: Dictionary) -> bool: var k: Array = welcome.get("parts", {}).keys(); return k.size() == Sim.PARTS.size() and Sim.PARTS.has_all(k)
 @rpc("authority", "reliable") func _msg(msg: String, data: Variant) -> void:
-	if msg == "kick": _fail(data if data != MISFIT else "The host runs an older build of %s" % Data.VERSION); return   # our own number: from before there were ids
+	if msg == "kick": _fail(data if data != OLD_MISFIT else "The host has an older build of %s. Ask them to update the game" % Data.VERSION); return   # our own number: from before there were ids
 	if not _boxed.is_empty(): _after.append([msg, data]); return
 	if msg == "lock": _at_door(data); return
 	if msg == "party":   # a dedicated server does not know its own address, but we found it

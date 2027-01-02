@@ -2,7 +2,7 @@ extends CanvasLayer
 ## The first page: a painting that moves, the name of the game and what you can do. No world runs behind it, so it is there at once and
 ## costs next to nothing. The files of the game come in meanwhile, see Ahead. "Your likeness" stands on a stage of its own, see Booth.
 
-var root := Control.new(); var panel: Control; var note: Label; var o := {open = false, name = "First Expedition", rules = {}}; var lan := PacketPeerUDP.new(); var found := {}; var page := "home"; var settings_page: Page; var bg: ColorRect
+var root := Control.new(); var panel: Control; var note: Label; var o := {open = false, name = "My world", rules = {}}; var lan := PacketPeerUDP.new(); var found := {}; var page := "home"; var settings_page: Page; var bg: ColorRect
 func _ready() -> void:
 	layer = 10; root.theme = UI.theme(); root.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(root); root.resized.connect(_fit); bg = ColorRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); var m := ShaderMaterial.new(); m.shader = load("res://shaders/title.gdshader"); m.set_shader_parameter("noise_t", Mats.tex("noise")); for q in [["art", "title.jpg"], ["sky_t", "title_sky.jpg"], ["cut_t", "title_cut.png"]]: m.set_shader_parameter(q[0], load("res://assets/ui/" + q[1]))
 	bg.material = m; get_viewport().disable_3d = true; root.add_child(bg)
@@ -84,7 +84,7 @@ func go(p: String, anim := true) -> void:
 		star = _paint("logo_star.webp", Rect2(-300, -300, 600, 600)); star.pivot_offset = Vector2(300, 300); _paint("logo_words.webp", Rect2(-340, -128, 680, 260))
 		row = UI.v(0); row.alignment = BoxContainer.ALIGNMENT_CENTER; panel.add_child(row); _some = not Saves.list().is_empty() or safe.used() > 0; var small := UI.h(6); small.alignment = BoxContainer.ALIGNMENT_CENTER
 		if _some: row.add_child(_word("Continue", func(): go("continue"); safe.look(), 42))
-		for q in [["New expedition", "new"], ["Worlds", "worlds"], ["Your likeness", "likeness"]]: row.add_child(_word(q[0], go.bind(q[1])))
+		for q in [["New world", "new"], ["Worlds", "worlds"], ["Your likeness", "likeness"]]: row.add_child(_word(q[0], go.bind(q[1])))
 		for q in [["What's new", go.bind("news")], ["Wiki", go.bind("wiki")], ["Settings", go.bind("settings")], ["Credits", go.bind("credits")], ["Report", go.bind("report")], ["Quit", func(): Net.stop(); get_tree().quit()]]: small.add_child(_word(q[0], q[1], 26))
 		var air := Control.new(); air.custom_minimum_size.y = 14; row.add_child(air); row.add_child(small)
 		var line := UI.h(0); line.alignment = BoxContainer.ALIGNMENT_CENTER; line.custom_minimum_size.y = 26 * 1.52; row.add_child(line); later = _word("", _take, 26); later.visible = false; line.add_child(later); _newer()   # its line is always kept free: would the others move, somebody who is about to click on Settings would start the game anew
@@ -92,10 +92,10 @@ func go(p: String, anim := true) -> void:
 		var g := UI.frame(); panel = g; g.add_child(c); var sz := Vector2(632, 444)
 		match p:
 			"new":
-				_top(c, "New expedition"); var called := UI.edit(o.name, "", func(t): o.name = t, 300); called.max_length = 60; c.add_child(_row("Name", called)); c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300)))
+				_top(c, "New world"); var called := UI.edit(o.name, "", func(t): o.name = t, 300); called.max_length = 60; c.add_child(_row("Name", called)); c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300)))
 				for k in Data.RULES: var r := UI.h(16); r.custom_minimum_size.y = 43; r.add_child(UI.rule(k, 15)); r.add_child(UI.gap()); r.add_child(UI.toggle(o.rules.get(k, true), func(x): o.rules[k] = x)); c.add_child(r); sz.y += 53.0
 				for k in Data.MEASURES: c.add_child(UI.measure(k, o.rules.get(k, "usual"), func(v): o.rules[k] = v; go("new", false))); sz.y += 53.0 - 40.0   # they take up what was left free
-				c.add_child(UI.gap()); _room(c); var land := UI.button("Go", func(): _host({name = o.name if o.name != "" else "Expedition", rules = o.rules}), true, 17); c.add_child(land); panel.set_meta("first", land)
+				c.add_child(UI.gap()); _room(c); var land := UI.button("Go", func(): _host({name = o.name if o.name != "" else "My world", rules = o.rules}), true, 17); c.add_child(land); panel.set_meta("first", land)
 			"continue": sz = Vector2(940, 664); _own_worlds(c)
 			"past": sz = Vector2(870, 664); _past(c)
 			"clash": sz = Vector2(700, 300); _clash(c)
@@ -286,7 +286,7 @@ func _found(c: Control) -> void:
 	c.add_child(UI.gap()); _room(c); var b := UI.button("Go", _create, true, 17); c.add_child(b); panel.set_meta("first", b)
 func _create() -> void:
 	if there.busy != "": return
-	var a: Dictionary = await there.create(made.name.strip_edges() if made.name.strip_edges() != "" else "Expedition", made.visibility, made.password, made.save); if _did(a): tab = 0; _enter({id = a.world.id, name = a.world.name})
+	var a: Dictionary = await there.create(made.name.strip_edges() if made.name.strip_edges() != "" else "My world", made.visibility, made.password, made.save); if _did(a): tab = 0; _enter({id = a.world.id, name = a.world.name})
 func _open(w: Dictionary) -> void: pick = w; made = {name = w.name, password = ""}; go("own")
 ## One world: what everybody can do who has been in it, and what only its owner can.
 func _own(c: Control) -> void:

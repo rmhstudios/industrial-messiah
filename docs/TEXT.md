@@ -29,6 +29,7 @@ Quoted verses are letter for letter, with the place they are from in the code. `
 | Say | For | Not |
 |---|---|---|
 | world | a saved game | expedition, planet. *Garden* is the place inside it |
+| connection | between a guest and the host | line |
 | stores | what the crew owns together | company storage |
 | take down | to remove a building | dismantle, demolish |
 | turn | to rotate | rotate |

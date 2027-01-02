@@ -342,7 +342,7 @@ static func _map(args: PackedStringArray, _raw: String) -> void:
 	if args.is_empty(): say("Usage:  map <number> [crew]"); return
 	if not args[0].is_valid_int() or args[0].length() > 9 or args[0].to_int() < 0: say("map load failed: %s not found or invalid" % args[0].left(80), "warn"); return
 	var crew := 1 if args.size() > 1 and args[1].to_int() > 0 else 0
-	_go("map", func(m): m.o.crew = crew; m.o.open = crew > 0; m._host({seed = args[0].to_int(), crew = crew, name = "Expedition", rules = m.o.rules}))
+	_go("map", func(m): m.o.crew = crew; m.o.open = crew > 0; m._host({seed = args[0].to_int(), crew = crew, name = "My world", rules = m.o.rules}))
 static func _maps() -> void:
 	var w := world(); if w: say("%d   this garden" % w.terrain.seed)
 	say("Every number up to 999999999 is a garden")
@@ -365,7 +365,7 @@ static func _kill() -> void:
 static func _quit() -> void: if _out_of_it(): con.get_tree().quit()
 static func _connect(args: PackedStringArray, _raw: String) -> void:
 	if args.is_empty(): say("Usage:  connect <server>"); return
-	if Invite.parse(args[0], Net.PORT).is_empty(): say("That address does not look right", "warn"); return   # before the world is left for nothing
+	if Invite.parse(args[0], Net.PORT).is_empty(): say("This is not a valid address. Enter one such as 192.168.1.20 or 192.168.1.20:24545", "warn"); return   # before the world is left for nothing
 	_go("connect", _call.bind(args[0]))
 static func _call(m: Node, a: String) -> void: say("Connecting to %s..." % a); m._join(a); if Net.reached == Net.AWAY: say(m.note.text, "warn")
 static func _retry() -> void:

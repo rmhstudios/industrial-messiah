@@ -128,7 +128,7 @@ class Menu_ extends Node:
 	var said := ""
 	func notice(t: String) -> void: said = t
 func test_gone() -> void:
-	var m := Main_.new(); m.menu = Menu_.new(); m.add_child(m.menu); add_child(m); var l := Loading.open(get_tree()); await get_tree().process_frame; ok(l.is_inside_tree() and not l.leaving, "loading"); m._failed("The host closed the session"); ok(l.leaving and m.menu.said == "The host closed the session", "told, and the cover goes"); l.queue_free(); m.free()
+	var m := Main_.new(); m.menu = Menu_.new(); m.add_child(m.menu); add_child(m); var l := Loading.open(get_tree()); await get_tree().process_frame; ok(l.is_inside_tree() and not l.leaving, "loading"); m._failed("The host closed the world"); ok(l.leaving and m.menu.said == "The host closed the world", "told, and the cover goes"); l.queue_free(); m.free()
 ## A game as it was before people were known by their machine: it says and hears nothing but the version.
 class OldNet extends "res://scripts/net.gd":
 	func _ready() -> void:
@@ -216,7 +216,7 @@ func test_full() -> void:
 		ok(crew.all(func(g): return g[1] == "in") and host.sim.players.size() == 8, "a full crew: %s" % [crew.map(func(g): return g[1])])
 		var lost: Node = crew[3][0]; var line = lost.multiplayer.multiplayer_peer; lost.multiplayer.multiplayer_peer = null; for p: Sim.P in host.sim.players.values(): if p.name == "P3": p.heard = Time.get_ticks_msec() - 3000   # no goodbye: the host still believes in the line
 		var back := await _guest(port, "P3", "%016x" % 19, word); ok(back[1] == "in" and host.sim.players.size() == 8 and host.sim.players.values().filter(func(p): return p.name == "P3").size() == 1, "who crashed comes back to a full crew: \"%s\"" % back[1])
-		var ninth := await _guest(port, "Late", "%016x" % 99, word); ok(ninth[1] == "This crew is full", "a ninth is told: \"%s\"" % ninth[1]); var twice := await _guest(port, "P5", "%016x" % 21, word); ok(twice[1] == "This crew is full" and host.sim.players.size() == 8, "nor does a second game on one machine get in: \"%s\"" % twice[1])
+		var ninth := await _guest(port, "Late", "%016x" % 99, word); ok(ninth[1] == "This world is full", "a ninth is told: \"%s\"" % ninth[1]); var twice := await _guest(port, "P5", "%016x" % 21, word); ok(twice[1] == "This world is full" and host.sim.players.size() == 8, "nor does a second game on one machine get in: \"%s\"" % twice[1])
 		host.stop(); for g in crew + [back, ninth, twice]: g[0].stop()   # the host first: here it cannot hear a goodbye while a guest waits for that
 		line.close(); for q in crew + [back, ninth, twice]: q[0].get_parent().free()
 		hall.free()
@@ -304,7 +304,7 @@ func test_over() -> void:
 	# from the menu, in the last seconds of a garden: the loading picture stays until the new one stands
 	m.menu = Menu_.new(); m.add_child(m.menu); m.ahead = Read_.new(); m.add_child(m.ahead); d.over = false; m._on("welcome", d); await get_tree().process_frame; await get_tree().process_frame; m._on("welcome", d.merged({over = true, planet = 5}, true)); ok(await _within(20.0, func(): return m.world != null and not Net.hold), "stands"); ok(m.world.planet == 5 and here.call() == 1 and is_instance_valid(Loading.now) and not is_instance_valid(Crossing.now), "one world, one cover")
 	# the host is gone while it is made
-	m.world.free(); m.world = null; Voice.over = true; Crossing.open(get_tree()); m.menu = Menu_.new(); m.add_child(m.menu); m._failed("The host closed the session"); ok(Crossing.now.leaving and not Voice.over and Voice.ears.is_empty(), "nothing lies over the menu"); Crossing.now.free(); if is_instance_valid(Loading.now): Loading.now.free()
+	m.world.free(); m.world = null; Voice.over = true; Crossing.open(get_tree()); m.menu = Menu_.new(); m.add_child(m.menu); m._failed("The host closed the world"); ok(Crossing.now.leaving and not Voice.over and Voice.ears.is_empty(), "nothing lies over the menu"); Crossing.now.free(); if is_instance_valid(Loading.now): Loading.now.free()
 	Net.message.disconnect(m._on); Voice.muted = {}; m.free()
 ## Somebody else has the port: the next one will do, and a guest comes in all the same. What is no matter of ports fails the test, once.
 func test_port_taken() -> void:
@@ -339,10 +339,10 @@ class Claims_ extends Sim:
 func test_hello() -> void:
 	var was: bool = Settings.temp; Settings.temp = true; var New: GDScript = load("res://scripts/net.gd"); var A := "00000000000000aa"; var V := Data.VERSION; var B: String = New.build(); var other: String = New.OTHER; ok(other.contains(V) and not other.contains("mismatch"), "in plain words: %s" % other); ok(B.length() == 8 and B == New.build() and not B.contains(" "), "a short word for this build: %s" % B); var abc := PackedStringArray(Sim.PARTS.keys()); abc.sort(); ok(B == ("%d %s" % [New.WIRE, " ".join(abc)]).md5_text().left(8), "and the same on every machine, whatever lies where in its memory")
 	for q in [["new to new", New.new(), New.new(), A, "in as Asher, known"], ["without an id", New.new(), New.new(), "", "in as Asher, not known"], ["old to old", OldNet.new(), OldNet.new(), A, "in as Asher, not known"],
-		["old to new", New.new(), OldNet.new(), A, "The host runs a newer build of %s" % V], ["new to old", OldNet.new(), New.new(), A, "The host runs an older build of %s" % V],
+		["old to new", New.new(), OldNet.new(), A, "The host has a newer build of %s. Update your game" % V], ["new to old", OldNet.new(), New.new(), A, "The host has an older build of %s. Ask them to update the game" % V],
 		["ids to new", New.new(), IdNet.new(), A, other], ["new to ids", IdNet.new(), New.new(), A, other]]:
 		var got: String = await _knock(q[1], q[2], q[3]); ok(got == q[4], "%s: \"%s\"" % [q[0], got])
-	for q in [[V + " " + A + " " + B, ""], [V + " - " + B, ""], [V + " - " + B + " and more tomorrow", ""], [V + " " + A, other], [V + " -", other], [V + " - 00000000", other], [V + " - ", other], ["0.1 " + A + " " + B, "Version mismatch: host runs %s" % V], [V, "The host runs a newer build of %s" % V], ["0.1 " + A, "Version mismatch: host runs %s" % V], ["0.1", "Version mismatch: host runs %s" % V], ["", "Version mismatch: host runs %s" % V], [" " + V, "Version mismatch: host runs %s" % V]]: ok(New.misfit(q[0]) == q[1], "\"%s\": %s" % [q[0], New.misfit(q[0])])
+	for q in [[V + " " + A + " " + B, ""], [V + " - " + B, ""], [V + " - " + B + " and more tomorrow", ""], [V + " " + A, other], [V + " -", other], [V + " - 00000000", other], [V + " - ", other], ["0.1 " + A + " " + B, "The host has version %s of the game. Both of you need the same one" % V], [V, "The host has a newer build of %s. Update your game" % V], ["0.1 " + A, "The host has version %s of the game. Both of you need the same one" % V], ["0.1", "The host has version %s of the game. Both of you need the same one" % V], ["", "The host has version %s of the game. Both of you need the same one" % V], [" " + V, "The host has version %s of the game. Both of you need the same one" % V]]: ok(New.misfit(q[0]) == q[1], "\"%s\": %s" % [q[0], New.misfit(q[0])])
 	Settings.temp = was
 ## Until somebody's own word is there, nobody plays pranks on them: their world takes seconds to load, and they may have opted out. True for whoever hosts, joins or comes back.
 func test_word() -> void:
@@ -706,16 +706,16 @@ func test_tablet_page() -> void:
 	w.hud.close(); _leave(r); w.queue_free(); await get_tree().process_frame
 ## Why it is over, by what a guest can know: ENet reports a host that closes and a line that died alike.
 func test_why_over() -> void:
-	var n: Node = load("res://scripts/net.gd").new(); var t := Time.get_ticks_msec(); var P: int = n.PATIENCE; var closed := "The host closed the session"; var lost := "The line to the host was lost"
+	var n: Node = load("res://scripts/net.gd").new(); var t := Time.get_ticks_msec(); var P: int = n.PATIENCE; var closed := "The host closed the world"; var lost := "The connection to the host was lost"; var stood_ := "Your game did not respond for %d seconds, so the connection to the host was lost"
 	var when := func(heard: int, frame: int, stood := 0, woke := 0) -> String: t = Time.get_ticks_msec(); n._heard = t - heard; n._frame = t - frame; n._stood = stood; n._woke = t - woke; return n._why_over()
 	ok(when.call(30, 16) == closed, "heard a moment ago: they closed it"); ok(when.call(9000, 16) == closed, "their game stood still a while and then they closed it"); ok(when.call(P + 5000, 16) == lost, "silent as long as a line may be: %s" % when.call(P + 5000, 16))
-	ok(when.call(31000, 31000) == "Your game stood still for 31 seconds. " + lost, "we stood still, and it is over at once: %s" % when.call(31000, 31000)); ok(when.call(26000, 16, 45000, 26000) == "Your game stood still for 45 seconds. " + lost, "or only when nobody has answered since: %s" % when.call(26000, 16, 45000, 26000)); ok(when.call(3000, 3000) == closed, "a hitch is no reason")
+	ok(when.call(31000, 31000) == stood_ % 31, "we stood still, and it is over at once: %s" % when.call(31000, 31000)); ok(when.call(26000, 16, 45000, 26000) == stood_ % 45, "or only when nobody has answered since: %s" % when.call(26000, 16, 45000, 26000)); ok(when.call(3000, 3000) == closed, "a hitch is no reason")
 	# what was still on its way is no answer, what comes later is
 	n._frame = Time.get_ticks_msec() - 25000; n._look_back(); n._word(); ok(n._stood > 24000, "read just after: %d" % n._stood); n._woke -= 2100; n._word(); ok(n._stood == 0 and n._why_over() == closed, "they are still there, and then they close")
 	# and all of it where it is needed: every frame looks back, a world that takes long to build is no standing still, and it is what the guest reads
 	var hall := Node.new(); hall.name = "Hung"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); hall.add_child(n); n.set_process(false); var read := []; n.failed.connect(func(m): read.append(m))
 	var over := func(heard: int) -> String: read.clear(); n._heard = Time.get_ticks_msec() - heard; n.multiplayer.server_disconnected.emit(); return "" if read.size() != 1 else read[0]
-	n._stood = 0; n._frame = Time.get_ticks_msec() - 25000; n._process(0.016); n._process(0.016); var said: String = over.call(25000); ok(said == "Your game stood still for 25 seconds. " + lost, "after a frame that took so long: %s" % said)
+	n._stood = 0; n._frame = Time.get_ticks_msec() - 25000; n._process(0.016); n._process(0.016); var said: String = over.call(25000); ok(said == stood_ % 25, "after a frame that took so long: %s" % said)
 	n._stood = 0; n._frame = Time.get_ticks_msec(); n._meanwhile(func(): n._frame -= 25000); n._process(0.016); said = over.call(30); ok(said == closed, "after a long time of building: %s" % said)
 	n._answer_for_us(null, [true]); ok(n._wire.try_lock(), "with no line left there is nobody to answer, and nothing stays locked"); n._wire.unlock()   # it comes back at once
 	n._stood = 0; n._frame = Time.get_ticks_msec(); for i in 3: n._frame -= 10000; n._process(0.016)

@@ -22,10 +22,10 @@ func high() -> float: return maxf(s.terrain.level, s.fac.water)
 func request(p: Sim.P, act: String, _a: Array) -> bool:
 	if act != "boat": return false
 	if not s.techs.has("boat") or boats().size() >= B.most: return true
-	var b := s._at(p, "jetty"); if b == null: return true
-	var c: float = B.price * s.cost_mul(); if s.lacks(p, B.cost, c): return true
+	var b := s.economy.station_for(p, "jetty"); if b == null: return true
+	var c: float = B.price * s.cost_mul(); if s.economy.lacks(p, B.cost, c): return true
 	var at := _berth(b, null); if not at.is_finite(): s.toast("The water is frozen" if s.terrain.frozen(slip(s.terrain, b.pos, b.rot)) else "No room at the jetty", "bad", p.peer); return true
-	s.pay(B.cost, c); s._reached("buy", "boat"); var e := s.spawn("boat", at); e.maxhp = B.hp; e.hp = B.hp; e.state = "idle"; e.yaw = _along(b); e.y = high(); s.toast("Your fishing boat is ready", "good"); return true
+	s.economy.pay(B.cost, c); s.market.reached("buy", "boat"); var e := s.spawn("boat", at); e.maxhp = B.hp; e.hp = B.hp; e.state = "idle"; e.yaw = _along(b); e.y = high(); s.toast("Your fishing boat is ready", "good"); return true
 static func _along(b: Factory.B) -> float: var d := Vector2(Factory.DIRS[b.rot]).orthogonal(); return atan2(-d.x, -d.y)
 ## Where another one can lie at a jetty: before it, or further along the same water. INF: nowhere.
 func _berth(b: Factory.B, but: Sim.Ent) -> Vector2:
@@ -47,7 +47,7 @@ func second() -> void:
 		_alone[e.id] = _alone.get(e.id, 0.0) + 1.0; if _alone[e.id] < B.home: continue
 		_alone.erase(e.id); _home(e)
 func _crew(e: Sim.Ent) -> void:
-	var l := s.held_by(e.id); if l.is_empty(): return
+	var l := s.seats.held_by(e.id); if l.is_empty(): return
 	s.ach("fishers", e.driver); for p: Sim.P in l: s.ach("fishers", p.peer)
 ## To the nearest jetty with room, unless it lies at one.
 func _home(e: Sim.Ent) -> void:

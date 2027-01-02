@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/seasons.gd scripts/client/features/seasons.gd native/src/factory.rs Data.SEASONS Data.YEARLY Data.season_of -->
+<!-- from: scripts/sim/parts/seasons.gd scripts/client/features/seasons.gd native/src/factory.rs Data.SEASONS Data.YEARLY Data.season_of Data.CALM_LEAST Data.CALM_MOST Data.PILGRIM_FAITH Data.PILGRIM_FAITH_MOST Data.PLANET_HARDER Data.STORM_EASE Data.STORM_LEAST Data.STORM_MOST Data.STORM_SHADE Data.SUN_STEEP -->
 # Seasons
 
 A season lasts 3 garden days, about 72 minutes, and a year has four. A garden begins in spring. The season turns at midnight, and the look of the garden follows within a minute. Everybody is told when it turns, and a day before winter.

@@ -31,7 +31,7 @@ func test_held_ground() -> void:
 	eden(s, Vector2i(10, 10)); s.request(1, "carve", ["Mill", Rect2i(10, 18, 10, 2)]); had = s.fac.all.size(); to_(s, at - Vector2(24, 12)); run(s, 0.2); s.request(1, "tablet_lay", [1, t, 0]); run(s, 20); ok(s.fac.all.size() == had, "a tablet builds nothing there")
 	s.ruins = [["smelter", t, 0, "", "", (Vector2(t) + Vector2.ONE) * 2.0]]; heard.clear(); s.request(1, "mend", []); ok(s.ruins.size() == 1 and s.fac.all.size() == had and told_(heard, "toast").any(func(o): return o[1][0].begins_with("Others hold")), "a ruin waits: %s" % [told_(heard, "toast")])
 	var e := s.spawn("harvester", at, "behemoth"); var p: Sim.P = s.players[1]; var deck: Deck = s.parts.village.deck; had = deck.fac.all.size(); p.on = e.id; p.seat = Sim.WALKS; heard.clear(); s.request(1, "deck_build", ["crate", Vector2i(1, 1), 0]); s.request(1, "deck_line", ["wall", [[Vector2i(1, 1), 0], [Vector2i(2, 1), 0]]])
-	ok(deck.fac.all.size() == had and told_(heard, "toast").size() == 2 and told_(heard, "toast").all(func(o): return o[1][0] == no), "nor on what stands there: %s" % [told_(heard, "toast")]); s.let_go(p, p.pos); s.ents.erase(e.id)
+	ok(deck.fac.all.size() == had and told_(heard, "toast").size() == 2 and told_(heard, "toast").all(func(o): return o[1][0] == no), "nor on what stands there: %s" % [told_(heard, "toast")]); s.seats.let_go(p, p.pos); s.ents.erase(e.id)
 	# once the banner is cut all of it goes
 	s.parts.dev.unseen.clear(); break_(s, 4); ok(h.list[4].broken and s.fac.holder(at) == "" and not h.holds(1) and h.holds(2) and not h.holds(0) and not h.holds(5), "free"); to_(s, at - Vector2(24, 12)); s.request(1, "mend", []); ok(s.ruins.is_empty() and s.fac.at(t) and s.fac.at(t).type == "smelter", "and the ruin stands again: %s %s" % [s.fac.can_place("smelter", t), s.ruins])
 func test_held_garrison() -> void:
@@ -47,9 +47,9 @@ func test_held_garrison() -> void:
 	to_(s, at + way * 70.0); run(s, 25); ok(not c.alert and w.of_band(c.band).all(func(e): return e.pos.distance_to(e.post) < 3.1), "nobody follows further, and they go back: %s" % [w.of_band(c.band).map(func(e): return snappedf(e.pos.distance_to(e.post), 0.1))])
 	l = w.of_band(c.band); one.hp = 5.0; run(s, H.whole - 3.0); ok(one.hp == 5.0 or c.calm >= H.whole, "not at once"); run(s, 5); ok(one.hp == one.maxhp, "whole again")
 	# a shot from afar wakes them, too
-	var left_ := Forts.out(s.terrain, 1, Vector2(-41, 0)); to_(s, left_); run(s, 1.0); ok(not c.alert, "behind the wall"); s.hurt_enemy(one, 3.0, 1); run(s, 0.2); ok(c.alert, "but not of a dart")
+	var left_ := Forts.out(s.terrain, 1, Vector2(-41, 0)); to_(s, left_); run(s, 1.0); ok(not c.alert, "behind the wall"); s.fight.hurt_enemy(one, 3.0, 1); run(s, 0.2); ok(c.alert, "but not of a dart")
 	# who has fallen stays away, until everybody has been gone for long
-	var count := l.size(); s.hurt_enemy(one, 1e9, 1); run(s, 0.2); ok(h.state().at[4][5] == count - 1, "one less"); to_(s, Vector2(2, 24)); run(s, 3); ok(c.band == 0 and c.left.size() == count - 1, "remembered"); c.gone = H.refill - 1.5; run(s, 3); ok(h.state().at[4][5] == count and c.left == null, "and replaced")
+	var count := l.size(); s.fight.hurt_enemy(one, 1e9, 1); run(s, 0.2); ok(h.state().at[4][5] == count - 1, "one less"); to_(s, Vector2(2, 24)); run(s, 3); ok(c.band == 0 and c.left.size() == count - 1, "remembered"); c.gone = H.refill - 1.5; run(s, 3); ok(h.state().at[4][5] == count and c.left == null, "and replaced")
 	# a friend brings more of them out of the tents
 	to_(s, at + Vector2(0, 50)); run(s, 1.2); ok(w.of_band(c.band).size() == count, "for one"); to_(s, at + Vector2(0, 52), 2); s.parts.dev.unseen[1] = true; s.parts.dev.unseen[2] = true; run(s, 1.2); ok(w.of_band(c.band).size() == h._crowd(c, 2).size() and h._crowd(c, 2).size() > count, "for two: %s %s %s %d" % [h._crowd(c, 1), h._crowd(c, 2), c.left, c.met])
 	# no more awake than there may be. The others wait inside
@@ -103,28 +103,28 @@ func test_spoils() -> void:
 		ok(not k in Data.BUYABLE and Data.ITEMS[k].value <= 10.0 and Data.HOUSES.all(func(o): return not k in o.wants), "%s: nobody asks for it" % k); for r in Data.RECIPES: ok(not Data.RECIPES[r].input.has(k) and not Data.RECIPES[r].output.has(k), r)
 		for o: Dictionary in [Data.BUILDINGS, Data.TECHS]: for b in o: ok(not (o[b].get("cost", {}) is Dictionary and o[b].get("cost", {}).has(k)), "%s costs no %s" % [b, k])
 		ok(Caravan.pick({k: 99}, "", func(_i): return 1.0, func(_i): return 1.0, 1.0, 1) == "", "merchants do not want it")
-	var q := held_(2); var s: Sim = q[0]; var h: Strongholds = q[2]; var at := Vector2(300, 40); to_(s, at + Vector2(9, 0)); s.storage.erase("seal"); var fall := func(sub: String, count: int) -> int: h.spoils.clear(); (func(): for i in count: var enemy := s.spawn("enemy", at, sub); s.hurt_enemy(enemy, 1e9)).call(); return h.spoils.size()
+	var q := held_(2); var s: Sim = q[0]; var h: Strongholds = q[2]; var at := Vector2(300, 40); to_(s, at + Vector2(9, 0)); s.storage.erase("seal"); var fall := func(sub: String, count: int) -> int: h.spoils.clear(); (func(): for i in count: var enemy := s.spawn("enemy", at, sub); s.fight.hurt_enemy(enemy, 1e9)).call(); return h.spoils.size()
 	ok(fall.call("champion", 20) == 20 and h.spoils.values().all(func(o): return Data.SPOILS[o[0]] == "seal"), "a champion always"); for k in ["raider", "duelist", "gunner", "saboteur"]: var count: int = fall.call(k, 60); ok(count > 15 and count < 45 and h.spoils.values().all(func(o): return Data.SPOILS[o[0]] == H.leaves[k]), "%s: %d of 60" % [k, count])
 	ok(fall.call("champion", 90) == H.most and var_to_bytes(h.state().spoils).size() < 1200, "%d B, and no more than so many" % var_to_bytes(h.state().spoils).size()); fall.call("champion", 1); run(s, 0.1); var id: int = h.spoils.keys()[0]; ok(h.state().spoils == PackedInt32Array([id, 4, 3000, 400]), "%s" % [h.state().spoils])
 	s.players[1].dead = 9.0; s.players[1].pos = s.terrain.at(at); run(s, 0.1); ok(h.spoils.size() == 1, "not for the fallen"); to_(s, at + Vector2(1, 1)); run(s, 0.1); ok(h.spoils.is_empty() and s.storage.seal == 1 and not h.state().has("spoils"), "into the stores")
 	to_(s, at + Vector2(9, 0)); fall.call("champion", 1); h.spoils.values()[0][2] = 0.3; run(s, 0.2); ok(h.spoils.size() == 1, "five minutes"); run(s, 0.3); ok(h.spoils.is_empty(), "and it is gone")
-	var before := s.rng.state; var e := s.spawn("enemy", at, "raider"); s.hurt_enemy(e, 1e9); ok(s.rng.state == before, "with dice of their own")
+	var before := s.rng.state; var e := s.spawn("enemy", at, "raider"); s.fight.hurt_enemy(e, 1e9); ok(s.rng.state == before, "with dice of their own")
 ## Watchmen go no further than that from their tower, and leave a camp alone that keeps to itself.
 func test_watch_leash() -> void:
 	var s := under(""); var b := s.fac.add("barracks", Vector2i(-20, 10), 0); var home := b.center(); s.parts.dev.unseen[1] = true; to_(s, home); var g := s.spawn("guard", home); g.home = b.id; g.hp = 1e6; g.maxhp = 1e6; var e := s.spawn("enemy", home + Vector2(-40, 0), "raider"); e.hp = 1e9
-	var hold := func(at: Vector2, sec: float) -> float: (func(): for i in int(sec * 10): e.pos = at; e.state = "walk"; s._guard(g, 0.1)).call(); return g.pos.distance_to(home)
+	var hold := func(at: Vector2, sec: float) -> float: (func(): for i in int(sec * 10): e.pos = at; e.state = "walk"; s.raiders.guard_tick(g, 0.1)).call(); return g.pos.distance_to(home)
 	ok(hold.call(home + Vector2(-40, 0), 10.0) > 35.0, "they go to meet them"); ok(hold.call(home + Vector2(-Data.HELD.watch - 3.0, 0), 15.0) < 8.0, "and no further than that: %.0f m" % g.pos.distance_to(home))
 	e.post = home + Vector2(-40, 0); e.leash = Strongholds.STILL; ok(hold.call(e.post, 10.0) < 8.0, "nor to a camp"); e.leash = 0.0; ok(hold.call(home + Vector2(-20, 0), 8.0) > 15.0, "but to a raider they do")
 
 ## A blow meant for one watchman hits one.
 func test_guard_blow() -> void:
 	var s := sim(); s.raid_t = 1e9; var g := []; for i in 3: var o := s.spawn("guard", Vector2(60.0 + i * 0.5, 60)); o.hp = 1000.0; g.append(o)
-	var e := s.spawn("enemy", Vector2(60, 61), "raider"); e.dist = 1.0; e.target = g[0].pos; s._enemy_strike(e, Data.ENEMIES.raider); ok(g.filter(func(o): return o.hp < 1000.0).size() == 1, "struck: %s" % [g.map(func(o): return o.hp)])
+	var e := s.spawn("enemy", Vector2(60, 61), "raider"); e.dist = 1.0; e.target = g[0].pos; s.raiders.strike(e, Data.ENEMIES.raider); ok(g.filter(func(o): return o.hp < 1000.0).size() == 1, "struck: %s" % [g.map(func(o): return o.hp)])
 	for o in g: o.hp = 0.5
-	s._enemy_strike(e, Data.ENEMIES.raider); ok(s.count_ents("guard") == 2, "one falls, %d left" % s.count_ents("guard"))
+	s.raiders.strike(e, Data.ENEMIES.raider); ok(s.count_ents("guard") == 2, "one falls, %d left" % s.count_ents("guard"))
 
 ## What cannot be stored is not said to be there.
 func test_serpent_spoils() -> void:
 	var s := sim(); s.raid_t = 1e9; var heard := []; s.emit = func(m, d, _to = 0): if m == "toast": heard.append(d[0])
-	s.storage.tooth = 0; s.storage.bile = 0; var e := s.spawn_worm(Vector2(300, 0)); s.hurt_worm(e, 1e9); ok(s.storage.tooth > 0 and heard[-1] == "The serpent sheds its skin and flees: %d scales, %d gall, and a tooth" % [s.storage.tooth, s.storage.bile], heard[-1])
-	s.storage.tooth = int(s._cap) - 2; s.storage.bile = int(s._cap); s.storage.fang = int(s._cap); e = s.spawn_worm(Vector2(300, 0)); s.hurt_worm(e, 1e9); ok(s.storage.tooth == int(s._cap) and heard[-1].begins_with("The serpent sheds its skin and flees: 2 scales, 0 gall. No room for "), heard[-1])
+	s.storage.tooth = 0; s.storage.bile = 0; var e := s.serpents.spawn_worm(Vector2(300, 0)); s.fight.hurt_worm(e, 1e9); ok(s.storage.tooth > 0 and heard[-1] == "The serpent sheds its skin and flees: %d scales, %d gall, and a tooth" % [s.storage.tooth, s.storage.bile], heard[-1])
+	s.storage.tooth = int(s._cap) - 2; s.storage.bile = int(s._cap); s.storage.fang = int(s._cap); e = s.serpents.spawn_worm(Vector2(300, 0)); s.fight.hurt_worm(e, 1e9); ok(s.storage.tooth == int(s._cap) and heard[-1].begins_with("The serpent sheds its skin and flees: 2 scales, 0 gall. No room for "), heard[-1])

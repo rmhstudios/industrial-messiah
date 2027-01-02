@@ -38,7 +38,7 @@ So tiers are the way forward: a crew without them needs 17 to 73 % longer, most 
 
 ## Fruit, rest and the land
 
-**A world that grows.** Every world begins with `CREWS[0]`. When a second person has played in it for an hour (`FLOOD.played`), `Sim.grow` doubles the manna in the ground and the manna taken, so the share taken stays the same, and prices, raids and fleet are those of `CREWS[1]` from then on. `grow=10` does that after 10 hours, `with=4` has four people from then on, `with=1` has the other one leave at once and for good. Hours to the last rank, longest wait:
+**A world that grows.** Every world begins with `CREWS[0]`. When a second person has played in it for an hour (`FLOOD.played`), `Sim.roster.grow` doubles the manna in the ground and the manna taken, so the share taken stays the same, and prices, raids and fleet are those of `CREWS[1]` from then on. `grow=10` does that after 10 hours, `with=4` has four people from then on, `with=1` has the other one leave at once and for good. Hours to the last rank, longest wait:
 
 | Grows after | Two people | Four people | One, the other left |
 |---|---|---|---|

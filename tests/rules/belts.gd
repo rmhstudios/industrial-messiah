@@ -209,7 +209,7 @@ func test_reckon() -> void:
 
 ## Another recipe: what lay in the machine, what was being made and what was done go to the stores, above the limit as well. The same one again changes nothing.
 func test_recipe_changed() -> void:
-	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var b := s.fac.add("smelter", Vector2i(12, 12), 0); var l: Array = Data.recipes_for("smelter").filter(func(k): return s.can_make(k)); if l.size() < 2: ok(false, "two recipes"); return
+	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var b := s.fac.add("smelter", Vector2i(12, 12), 0); var l: Array = Data.recipes_for("smelter").filter(func(k): return s.economy.can_make(k)); if l.size() < 2: ok(false, "two recipes"); return
 	var r: Dictionary = Data.RECIPES[l[0]]; var x: String = r.input.keys()[0]; var y: String = r.output.keys()[0]; s.request(1, "recipe", [b.id, l[0]]); var full := {}; for k in r.input: full[k] = r.input[k] * 3
 	b.inv = full; b.out = {y: 1}; s.tick(); ok(b.nat.mstate(b.id)[0] > 0.0 and b.inv.get(x, 0) == r.input[x] * 2, "it has begun: %s" % [b.inv]); s._cap = 5.0; var had: Dictionary = s.storage.duplicate(); var way: float = b.prog
 	s.request(1, "recipe", [b.id, l[0]]); ok(b.nat.mstate(b.id)[0] > 0.0 and b.prog == way and b.inv.get(x, 0) == r.input[x] * 2 and s.storage == had, "the same again: it goes on")

@@ -35,7 +35,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	# from where you stand on, not from the camera behind you. That one looks past your shoulder, so whoever is straight ahead of you counts too
 	var best := {}; var near := C.reach as float; o += dir * maxf(0.0, (p.pos - o).dot(dir)); var eyes := p.pos + Vector3.UP * 1.7; var far := near + 1.0
 	for who: int in w.ents.people:
-		var a: Dictionary = w.ents.people[who]; if who == w.my_id or not Sim.stands(a.on, a.seat) or a.dead or a.vehicle or a.worm or not a.has("at") or w.ents.over.has(who): continue
+		var a: Dictionary = w.ents.people[who]; if who == w.my_id or not SimSeats.stands(a.on, a.seat) or a.dead or a.vehicle or a.worm or not a.has("at") or w.ents.over.has(who): continue
 		var d: float = p.pos.distance_to(a.at); if d > near or weary(who) or not w.may_prank(who) or (a.at - p.pos).dot(p.fwd()) <= d * 0.3: continue
 		var there := _off(o, dir * far, a.at) < 0.45; if not there and (p.view.inside() or _off(eyes, dir * far, a.at) > 0.45): continue
 		near = d; best = {use = "lift", id = who, text = "Carry %s" % w.stat(who)[1], late = true, aside = not there}   # who wants to drive off does not lift whoever stands in the way
@@ -97,7 +97,7 @@ func _empty() -> void: _bore = 0; if _me().manner == Figures.CARRY: _me().unbind
 ## same path. So yours runs to its end, and theirs takes over once it has come down as well, or has left the path: then they hit something you do not see.
 func _fly(q: int, dt: float) -> void:
 	var a: Dictionary = _air[q]; var b: Dictionary = w.ents.people.get(q, {}); var p := _me()
-	if b.is_empty() or not Sim.stands(b.on, b.seat) or b.vehicle or b.worm or gone.has(q): _air.erase(q); w.ents.over.erase(q); return
+	if b.is_empty() or not SimSeats.stands(b.on, b.seat) or b.vehicle or b.worm or gone.has(q): _air.erase(q); w.ents.over.erase(q); return
 	if a.down == 0.0:
 		a.v.y -= Player.G * dt; var s := p.walls.slid(a.at, Vector3(a.v.x, 0, a.v.z) * dt); a.v *= s[1]; a.at = s[0]; a.at.y += a.v.y * dt; a.path.append(a.at)
 		var f: float = p.ground.surface(a.at, Solid.STEP + maxf(0.0, -a.v.y * dt))[0]; var deck: float = w.feature("village").floor_at(a.at); if a.at.y <= maxf(f, deck): a.at.y = maxf(f, deck); a.down = dt; if deck > f: a.spot = w.feature("village").on_deck(a.at)

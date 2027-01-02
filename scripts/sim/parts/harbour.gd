@@ -40,7 +40,7 @@ static func _put(to: Dictionary, goods: Dictionary) -> void: for k in goods: to[
 static func _less(a: Dictionary, b: Dictionary) -> Dictionary:
 	var r := {}; for k in a: if a[k] > b.get(k, 0): r[k] = a[k] - b.get(k, 0)
 	return r
-## Takes up to n from the yard and says how many that were, see `Sim.pay`.
+## Takes up to n from the yard and says how many that were, see `Sim.economy.pay`.
 func spend(k: String, n: int) -> int:
 	var q := mini(n, yard.get(k, 0)); if q <= 0: return 0
 	yard[k] -= q; if yard[k] <= 0: yard.erase(k)
@@ -55,7 +55,7 @@ func touch() -> void: serial += 1; s.due = true; tell()
 # ---------------------------------------------------------------- what somebody at the harbour does
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if not act.begins_with("ship_"): return false
-	if s._at(p, "harbour") == null: return true
+	if s.economy.station_for(p, "harbour") == null: return true
 	match act:
 		"ship_send" when a.size() == 3 and a[0] is String: _send(p, a[0], clean(a[1]), clean(a[2]))
 		"ship_answer" when a.size() == 5 and a[0] is String and a[1] is int and a[2] is String: _answer(p, a[0], a[1], a[2], clean(a[3]), clean(a[4]))
@@ -105,8 +105,8 @@ func settle(where: String) -> void:
 	if mark != "": before = ""; _recall()
 	mark = _draw(); place = where; landed = []; known = {}; touch()
 func _recall() -> void:
-	for w: Dictionary in say: if w.do == "send": s.refund(w.cargo)
-	for v in aside: s.refund(aside[v])
+	for w: Dictionary in say: if w.do == "send": s.economy.refund(w.cargo)
+	for v in aside: s.economy.refund(aside[v])
 	say = []; aside = {}
 ## The next word that may be spoken, {} for none.
 func next() -> Dictionary: return say[0] if say and int(say[0].serial) <= kept else {}
@@ -115,14 +115,14 @@ func said(w: Dictionary) -> void: say.erase(w); if w.serial: touch()
 ## The site will not have it, and never will. What went aside for an answer stays there until `hear` knows what became of the ship.
 func refused(w: Dictionary, why: String) -> void:
 	if not w in say: return
-	if w.do == "send": s.refund(w.cargo); s.toast("The ship to %s is back. %s" % [w.name, why], "bad")
+	if w.do == "send": s.economy.refund(w.cargo); s.toast("The ship to %s is back. %s" % [w.name, why], "bad")
 	else: s.toast(why, "bad")
 	said(w)
 ## Voyages that a save knows to be landed.
 func done() -> Array: return landed.filter(func(q): return q[1] <= kept and not voyage(q[0]).is_empty()).map(func(q): return q[0])
 func _is_landed(which: String) -> bool: return landed.any(func(q): return q[0] == which)
 func _land(v: Dictionary, own: Dictionary, theirs: Dictionary) -> void:
-	s.refund(own); _put(lying, theirs); landed.append([v.id, serial + 1]); touch()
+	s.economy.refund(own); _put(lying, theirs); landed.append([v.id, serial + 1]); touch()
 ## How things stand, by the site's word. Believe nothing of it unread.
 func hear(d: Dictionary) -> void:
 	var q := _read(d); if q.is_empty(): return
@@ -132,7 +132,7 @@ func hear(d: Dictionary) -> void:
 		if _is_landed(v.id): continue
 		var was: Dictionary = had.get(v.id, {}); var mine: Dictionary = aside.get(v.id, {}); var waits := say.any(func(w): return w.get("id", "") == v.id)
 		if v.state == "open":
-			if v.side == "to" and v.turn == "to" and not waits and mine: aside.erase(v.id); s.refund(mine); touch()   # they want something else for it
+			if v.side == "to" and v.turn == "to" and not waits and mine: aside.erase(v.id); s.economy.refund(mine); touch()   # they want something else for it
 			if v.wait == 0 and v.turn == v.side and (was.is_empty() or was.wait > 0 or was.turn != v.turn): s.toast(("%s is at your harbour" if v.side == "to" else "%s has made a new offer") % ("A ship from " + v.name if v.side == "to" else v.name), "good")
 		elif v.side == "to":
 			var agreed: bool = v.state == "agreed"; aside.erase(v.id); _land(v, _less(mine, v.pay) if agreed else mine, v.take if agreed else {})
@@ -141,7 +141,7 @@ func hear(d: Dictionary) -> void:
 		elif v.wait == 0:
 			var agreed: bool = v.state == "agreed"; _land(v, _less(v.cargo, v.take) if agreed else v.cargo, v.pay if agreed else {})
 			s.toast(("Your ship is home from %s" if agreed else "Your ship is home from %s with all it carried") % v.name, "good"); if agreed: _traded(v)
-	for v in aside.keys(): if voyage(v).is_empty() and not say.any(func(w): return w.get("id", "") == v): s.refund(aside[v]); aside.erase(v); touch()
+	for v in aside.keys(): if voyage(v).is_empty() and not say.any(func(w): return w.get("id", "") == v): s.economy.refund(aside[v]); aside.erase(v); touch()
 	landed = landed.filter(func(l): return not voyage(l[0]).is_empty()); if first: s.due = true
 	tell()
 func _traded(v: Dictionary) -> void: s.happen("ship_traded", "", [v.name])

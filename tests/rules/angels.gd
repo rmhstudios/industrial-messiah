@@ -43,8 +43,8 @@ func test_angel_struck_down() -> void:
 
 func test_angel_stands_in_the_way() -> void:
 	var s := world_(2); s.trust = false; var a: Angels = angels_(s, "agag"); var p: Sim.P = s.players[1]
-	p.hp = 5.0; s.take_hit(p, 50.0, p.p2() + Vector2(1, 0), true, ""); ok(p.hp == 5.0 and p.dead <= 0.0 and a.ready == A.agag.again, "the blow that would fell you does not")
-	s.take_hit(p, 50.0, p.p2() + Vector2(1, 0), true, ""); ok(p.dead > 0.0, "once")
+	p.hp = 5.0; s.harm.take_hit(p, 50.0, p.p2() + Vector2(1, 0), true, ""); ok(p.hp == 5.0 and p.dead <= 0.0 and a.ready == A.agag.again, "the blow that would fell you does not")
+	s.harm.take_hit(p, 50.0, p.p2() + Vector2(1, 0), true, ""); ok(p.dead > 0.0, "once")
 	ok(not a.ward(s.players[2]), "only its friend")
 	a.ready = 0.0; p.dead = 0.0; s.trust = true; s.request(1, "warded", []); ok(a.ready == A.agag.again, "their own machine says so")
 

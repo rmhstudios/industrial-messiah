@@ -21,7 +21,7 @@ func _ready() -> void:
 	var l := CanvasLayer.new(); l.layer = 0; add_child(l); _lid.color = UI.BONE.darkened(0.6); _lid.set_anchors_preset(Control.PRESET_FULL_RECT); _lid.mouse_filter = Control.MOUSE_FILTER_IGNORE; _lid.visible = false; l.add_child(_lid)
 func _exit_tree() -> void: Sfx.inner = 0.0; Sfx.still("belly")
 func warm(stand: Node3D) -> void: var r := _room.duplicate(); r.visible = true; r.scale = Vector3.ONE * 0.05; stand.add_child(r)
-func _me() -> bool: var p := w.player; return p.on > 0 and Sim.inner(p.seat)
+func _me() -> bool: var p := w.player; return p.on > 0 and SimSeats.inner(p.seat)
 ## Somebody is in that one.
 func full(worm: int) -> bool: return _full.has(worm) and _full[worm].n > 0
 
@@ -97,7 +97,7 @@ func step(dt: float) -> void:
 	if _in: _place()   # as everybody in it was drawn just now
 	var p := w.player; var l := {}
 	for who: int in w.ents.people:
-		var a: Dictionary = w.ents.people[who]; if a.on > 0 and Sim.inner(a.seat): l.get_or_add(a.on, []).append(who); _where[who] = a.on
+		var a: Dictionary = w.ents.people[who]; if a.on > 0 and SimSeats.inner(a.seat): l.get_or_add(a.on, []).append(who); _where[who] = a.on
 	for worm: int in l: _open(worm).n = l[worm].size()
 	for worm: int in _full.keys(): if not l.has(worm): _full[worm].n = 0
 	for worm: int in _full.keys(): _live(worm, dt)

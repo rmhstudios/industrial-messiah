@@ -40,16 +40,8 @@ func now() -> void:
 			Net.send("hook", [below_it.id])
 			return
 		# it is a long way down
-		if (
-				(
-						player.vy
-						- maxf(
-								player.w.terrain.height(player.vpos.x, player.vpos.y),
-								player.swim.water(Vector3(player.vpos.x, 0, player.vpos.y))
-						)
-				)
-				> 2.0
-		):
+		var spot := Vector3(player.vpos.x, 0, player.vpos.y)
+		if player.vy - maxf(player.w.terrain.height(player.vpos.x, player.vpos.y), player.swim.water(spot)) > 2.0:
 			return
 	if player.vehicle:
 		# the host of this very machine has put you out already

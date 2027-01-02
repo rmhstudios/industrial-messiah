@@ -88,5 +88,5 @@ func keep() -> Dictionary:
 	return d
 func take(d: Dictionary) -> void:
 	_fall(); var t: float = d.left if d.get("left") is float or d.get("left") is int else 0.0
-	if d.get("goat") is String and d.goat != "" and is_finite(t) and t > 0.0: goat = d.goat; time_left = minf(t, Data.GOAT.time); _id = Sim.hex_id(d.get("id", ""))
+	if d.get("goat") is String and d.goat != "" and is_finite(t) and t > 0.0: goat = d.goat; time_left = minf(t, Data.GOAT.time); _id = SimRoster.hex_id(d.get("id", ""))
 	var r: float = d.rest if d.get("rest") is float or d.get("rest") is int else 0.0; _rest = clampf(r, 0.0, Data.GOAT.rest) if is_finite(r) else 0.0; _due = Data.GOAT.gather if d.get("due") is bool and d.due else -1.0

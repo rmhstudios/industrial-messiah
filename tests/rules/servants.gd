@@ -51,7 +51,7 @@ func test_clay_hide() -> void:
 ## What lies broken goes up again, a floor before what stood on it, and so does what is planned.
 func test_clay_builds() -> void:
 	var s := potter_([], 2); var b := home_(s); s.request(1, "clay_jobs", [b.id, Servants.HAUL]); var w := s.fac.add("wall", Vector2i(12, 2), 0); var c := s.fac.add("smelter", Vector2i(12, 5), 0); s.fac.set_recipe(c, "plate")
-	for x in [w, c]: s._kill_building(x)
+	for x in [w, c]: s.construction.destroy(x)
 	ok(s.ruins.size() == 2, "two lie broken: %s" % [s.ruins]); run(s, 20.0); ok(s.ruins.size() == 2, "not told to"); var had: int = s.storage.plate
 	s.request(1, "clay_jobs", [b.id, Servants.RUBBLE]); run(s, 40.0); ok(s.ruins.is_empty() and s.fac.at(Vector2i(12, 2)).type == "wall" and s.fac.at(Vector2i(12, 5)).recipe == "plate", "raised, and set as it was"); ok(s.storage.plate < had, "it is paid for")
 	s.parts.tablets._add({name = "Row", size = Vector2i(6, 1), rows = range(6).map(func(x): return ["belt1", x, 0, 0, "", ""])}, "Ada"); s.request(1, "clay_jobs", [b.id, 0]); s.request(1, "tablet_lay", [1, Vector2i(12, 9), 0, true]); run(s, 0.2); var P: Part = s.parts.plans; P.list[0].hold = true; run(s, 1.5); var left: int = P.list[0].left.size()

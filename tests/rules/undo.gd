@@ -10,7 +10,7 @@ func iron_line() -> Array:
 	var s := sim(); s.join(1, "A"); s.raid_t = 1e9; s.threat = -1e9; s.storm_t = 1e9; s.storage.ore_fe = 0; s.storage.plate = 0; var at := Vector2i.ZERO
 	for v in s.terrain.ores: if v.item == "ore_fe": at = Vector2i((v.pos / 2.0).floor()) - Vector2i(1, 1); break
 	var m := s.fac.add("miner", at, 0); s.fac.add("belt1", at + Vector2i(2, 0), 0); s.fac.add("belt1", at + Vector2i(3, 0), 0)
-	var f := s.fac.add("smelter", at + Vector2i(4, 0), 0); s.fac.set_recipe(f, "plate"); s.fac.add("belt1", at + Vector2i(6, 0), 0); s.fac.add("hub", at + Vector2i(7, -2), 0); s._count_buildings()
+	var f := s.fac.add("smelter", at + Vector2i(4, 0), 0); s.fac.set_recipe(f, "plate"); s.fac.add("belt1", at + Vector2i(6, 0), 0); s.fac.add("hub", at + Vector2i(7, -2), 0); s.construction.recount()
 	return [s, m, f]
 func reads(s: Sim, ore: float, plate: float, when: String) -> void:
 	var o := booked(s, "ore_fe"); var p := booked(s, "plate"); var got := [o[0], o[1], o[2], o[3], p[0], p[2]]; var due := [ore, ore, ore, ore, plate, plate]
@@ -26,7 +26,7 @@ func test_ledger_tier() -> void:
 	var h := iron_line(); var s: Sim = h[0]; s.fac.refit(h[1], 2); s.fac.refit(h[2], 2); run(s, 660.0); reads(s, 90.0, 45.0, "tier II")
 func test_ledger_sources() -> void:
 	var s := sim(); s.join(1, "A"); s.raid_t = 1e9; s.threat = -1e9; run(s, 2.0); ok(booked(s, "raw_spice")[0] == 0.0, "nothing from nothing")
-	var g := s.fac.add("generator", Vector2i(12, 12), 0); var sell := s.fac.add("seller", Vector2i(18, 12), 0); s._count_buildings(); s.fac.nat.put_inv(g.id, Data.IDX.fuel, 3); s.fac.nat.put_inv(sell.id, Data.IDX.gear, 5)
+	var g := s.fac.add("generator", Vector2i(12, 12), 0); var sell := s.fac.add("seller", Vector2i(18, 12), 0); s.construction.recount(); s.fac.nat.put_inv(g.id, Data.IDX.fuel, 3); s.fac.nat.put_inv(sell.id, Data.IDX.gear, 5)
 	var e := s.spawn("harvester", s.home()); e.hopper = 40.0; var had: int = s.storage.raw_spice; var talents := s.credits; run(s, 20.0); var count := s.time - 0.0
 	var t: Dictionary = LedgerPart.decode(s.parts.ledger.nat.pack(0)); var minute := func(i: int, k: int) -> float: return t[i][k] * minf(60.0, floorf(count - 0.05)) / 60.0
 	ok(absf(minute.call(Data.IDX.raw_spice, 0) - (s.storage.raw_spice - had)) < 2.5 and s.storage.raw_spice > had, "what a harvester brings is made: %.1f of %d" % [minute.call(Data.IDX.raw_spice, 0), s.storage.raw_spice - had])
@@ -51,7 +51,7 @@ func test_ledger_saved() -> void:
 	var s := sim(); s.join(1, "A"); count_(s, "plate", 3, 4000); count_(s, "gear", 1, 100); var L: Part = s.parts.ledger
 	var had := []; for span in 4: had.append([spanned(s, "plate", span), spanned(s, "gear", span), LedgerPart.decode(L.nat.pack(span))[Data.IDX.plate][6]])
 	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(d.parts.has("ledger"), "saved")
-	for way in [d, bytes_to_var(var_to_bytes(s.to_pass([1])))]:
+	for way in [d, bytes_to_var(var_to_bytes(s.saving.to_pass([1])))]:
 		var u := Sim.from_save(way.duplicate(true)); var U: Part = u.parts.ledger
 		ok(U.keep().n == d.parts.ledger.n, "and saved again before a tick")
 		run(u, 2.0)
@@ -105,7 +105,7 @@ func test_ledger_two_watch() -> void:
 	had = got[1].size(); s.parts.ledger._sent[1] = s.time - 0.3; s.request(1, "ledger", [true, 2]); ok(got[1].size() == had + 1 and got[1].back()[2] == 2, "another span does not wait a second")
 	for bad in [7, -1, 1.5, "2", null, [2]]: run(s, 1.1); s.request(1, "ledger", [true, bad]); run(s, 1.1); ok(got[1].back()[2] == 0, "%s is ten minutes" % [bad])
 func test_ledger_cost() -> void:
-	var s := sim(); s.raid_t = 1e9; Stage.base(s); s._count_buildings(); run(s, 60.0); var L: Part = s.parts.ledger
+	var s := sim(); s.raid_t = 1e9; Stage.base(s); s.construction.recount(); run(s, 60.0); var L: Part = s.parts.ledger
 	var t := Time.get_ticks_usec(); for i in 1000: L.second()
 	var a := (Time.get_ticks_usec() - t) / 1000.0; t = Time.get_ticks_usec(); for i in 200: L.nat.pack(3)
 	var b := (Time.get_ticks_usec() - t) / 200.0; var size: int = L.nat.pack(3).size()
@@ -233,7 +233,7 @@ func test_moving() -> void:
 	# streams cost by the tile: nobody wins by shoving them about
 	for i in 6: s.request(1, "build", ["belt1", Vector2i(34, 14 + i), 1])
 	var sum := func() -> Dictionary:
-		var r := s.storage.duplicate(); for b: Factory.B in f.all.values(): if b.type == "belt1": var c := s.back(Factory.worth(b, s.covenant)); for k in c: r[k] = r.get(k, 0) + c[k]
+		var r := s.storage.duplicate(); for b: Factory.B in f.all.values(): if b.type == "belt1": var c := s.economy.back(Factory.worth(b, s.covenant)); for k in c: r[k] = r.get(k, 0) + c[k]
 		return r
 	var before: Dictionary = sum.call(); for i in 9: s.request(1, "move", [[f.at(Vector2i(34 if i == 0 else 35 + i - 1, 14)).id], Vector2i(35 + i, 14), 0]); ok(sum.call() == before, "step %d" % i)
 
@@ -250,7 +250,7 @@ func test_undo_rules() -> void:
 	# a line reaches farther
 	a.pos = s.terrain.at(Vector2(40, 180)); s.request(1, "line", ["wall", [[Vector2i(20, 40), 0]]]); ok(s.fac.at(Vector2i(20, 40)) != null, "a line, far off"); s.request(1, "undo", []); ok(s.fac.at(Vector2i(20, 40)) == null, "and back"); a.pos = here
 	# what is gone already is passed over
-	s.request(1, "build", ["smelter", Vector2i(14, 14), 0]); s.request(1, "build", ["smelter", Vector2i(18, 14), 0]); s._kill_building(at.call(18)); var was := s.storage.duplicate(); s.request(1, "undo", []); ok(at.call(14) == null and s.storage != was, "what raiders broke is no deed: the one before")
+	s.request(1, "build", ["smelter", Vector2i(14, 14), 0]); s.request(1, "build", ["smelter", Vector2i(18, 14), 0]); s.construction.destroy(at.call(18)); var was := s.storage.duplicate(); s.request(1, "undo", []); ok(at.call(14) == null and s.storage != was, "what raiders broke is no deed: the one before")
 	# ground taken: said, kept once, then given up
 	s.request(1, "build", ["wall", Vector2i(24, 14), 0]); s.request(1, "build", ["wall", Vector2i(26, 14), 0]); s.request(1, "remove", [at.call(26).id]); s.request(2, "build", ["wall", Vector2i(26, 14), 0]); heard.clear()
 	s.request(1, "undo", []); ok(last.call().ends_with("Something is already here") and at.call(24) != null, "said: %s" % last.call()); s.request(1, "undo", []); ok(at.call(26) != null and at.call(24) != null, "said once more, and given up"); s.request(1, "undo", []); ok(at.call(24) == null, "and the older deed is not blocked")

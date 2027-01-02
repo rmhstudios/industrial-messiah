@@ -5,10 +5,10 @@ extends "res://tests/rules_spec.gd"
 func test_trust() -> void:
 	var s := sim(); s.trust = true; var got := []; s.emit = func(m, d, spot = 0): if m in ["strike", "drive", "ride", "bupd"]: got.append([m, d, spot])
 	var p := s.join(1, "A"); p.pos = Vector3(30, 5, 0); var e := s.spawn("enemy", Vector2(30, -2), "raider"); e.maxhp = 60; e.hp = 60; e.cd = 99
-	s.hurt_player(p, 20, Vector2(30, -2)); ok(p.hp == 100 and got.size() == 1 and got[0][0] == "strike", "a blow is only announced"); s.request(1, "took", [20.0, Vector2(30, -2), true, ""]); ok(p.hp == 80, "the player reports it: %.0f" % p.hp)
+	s.harm.hurt_player(p, 20, Vector2(30, -2)); ok(p.hp == 100 and got.size() == 1 and got[0][0] == "strike", "a blow is only announced"); s.request(1, "took", [20.0, Vector2(30, -2), true, ""]); ok(p.hp == 80, "the player reports it: %.0f" % p.hp)
 	s.request(1, "took", [20.0, Vector2(30, -2), true, "parry"]); ok(p.hp == 80 and e.state == "stagger", "a parry staggers"); s.request(1, "attack", [false, 0.0, []]); ok(e.hp == 60, "a miss is a miss"); s.request(1, "attack", [false, PI, [e.id]]); ok(e.hp < 60, "a hit is a hit")
 	got.clear(); s.request(1, "enter", [999]); ok(got[0] == ["drive", [0, Vector2.ZERO, 0.0, 999, p.seq], 1], "a refused seat is answered"); var h := s.spawn("harvester", Vector2(60, 0)); s.request(1, "enter", [h.id]); ok(p.vehicle == h.id, "enters from 30 m, as seen on a slow line"); s.request(1, "exit", [Vector2(66, 0), 0.0, 1.0]); ok(h.pos.x == 66.0 and p.vehicle == 0, "leaves it where the driver did")
-	var w := s.spawn_worm(Data.erg_center(0)); w.sub = "brood"; w.state = "circle"; w.t = 0.0; p.pos = s.terrain.at(w.pos); s.request(1, "mount", [w.id]); var at := w.pos; run(s, 1); ok(p.worm == w.id and w.pos == at, "a ridden serpent waits for its rider"); got.clear(); s.request(1, "dismount", []); ok(got[0] == ["ride", [0, w.id, p.seq], 1], "lets go")
+	var w := s.serpents.spawn_worm(Data.erg_center(0)); w.sub = "brood"; w.state = "circle"; w.t = 0.0; p.pos = s.terrain.at(w.pos); s.request(1, "mount", [w.id]); var at := w.pos; run(s, 1); ok(p.worm == w.id and w.pos == at, "a ridden serpent waits for its rider"); got.clear(); s.request(1, "dismount", []); ok(got[0] == ["ride", [0, w.id, p.seq], 1], "lets go")
 	var b := s.fac.add("belt1", Vector2i(20, 20), 0); got.clear(); s.request(1, "rotate", [b.id]); ok(got[0][1][5] == 1 and got[0][1][6] == p.seq, "changes name who asked")
 
 ## One guest can neither flood the host nor, through it, everybody else. What is refused is counted, or their guesses would never settle.
@@ -52,29 +52,30 @@ func test_impossible_numbers() -> void:
 ## Every byte of a row is 2 kbit/s for each guest of a full crew, and 8 guests on 256 kbit/s each have to fit with a late world around them.
 func test_wire_slim() -> void:
 	var s := sim(); for i in 8: var p := s.join(1000000000 + i, "P%d" % i); p.pos = Vector3(-1200.123 + i, 38.5, 933.77); p.yaw = -3.0; p.look = 3.1; p.pitch = 1.5 - i * 0.4; p.stamp = 36000.3 + i
-	var b := Wire.pack_people(s.player_snapshot()); ok(b.size() <= 8 * 25 + 1, "eight who walk are %d bytes" % b.size()); var r := Wire.unpack_people(b)
+	var b := Wire.pack_people(s.views.player_snapshot()); ok(b.size() <= 8 * 25 + 1, "eight who walk are %d bytes" % b.size()); var r := Wire.unpack_people(b)
 	for i in 8: ok(r[i][0] == 1000000000 + i and r[i][1].distance_to(Vector3(-1200.123 + i, 38.5, 933.77)) < 0.001 and absf(r[i][9] - 36000.3 - i) < 0.0002 and absf(r[i][2] + 3.0) < 0.001 and absf(r[i][12] - 3.1) < 0.001 and absf(r[i][3] - 1.5 + i * 0.4) < 0.01, "each as they were: %s" % [r[i]])
 	ok(Wire.KINDS.size() <= 16 and Wire.STATES.size() <= 64 and Wire.SUBS.size() <= 256, "one more than fits would spoil the rest of its row: %d kinds, %d states, %d of them" % [Wire.KINDS.size(), Wire.STATES.size(), Wire.SUBS.size()])
 	for i in 40: var e := s.spawn("enemy", Vector2(420.5 + i, -300.25), "raider"); e.state = "walk"; e.house = i % 4
-	var l := Wire.pack_ents(1.0, s.ent_snapshot()); ok(l.size() == 1 and l[0].size() <= 40 * 18 + 11, "forty raiders are %d bytes in %d" % [l[0].size(), l.size()])
+	var l := Wire.pack_ents(1.0, s.views.ent_snapshot()); ok(l.size() == 1 and l[0].size() <= 40 * 18 + 11, "forty raiders are %d bytes in %d" % [l[0].size(), l.size()])
 	for i in 300: var h := s.spawn("harvester", Vector2(i, 7)); h.driver = 2000000000 + i; h.hopper = 12.5; h.lift = 0.5; h.house = 3
-	l = Wire.pack_ents(1.0, s.ent_snapshot()); var count := 0; for q in l: ok(q.size() < 1200, "packet of %d" % q.size()); count += Wire.unpack_ents(q)[1].size()
+	l = Wire.pack_ents(1.0, s.views.ent_snapshot()); var count := 0; for q in l: ok(q.size() < 1200, "packet of %d" % q.size()); count += Wire.unpack_ents(q)[1].size()
 	ok(count == s.ents.size() and Wire.unpack_ents(l[-1])[1][-1][9] == 2000000299, "all of them, however many: %d" % count)
 	var one := {a = 1, b = {x = 1, y = [1, {z = 2}], w = {q = 1}}, c = "c", d = {}}; var two := {a = "1", b = {x = 1, y = [1, {z = 3}], w = {}}, d = {n = 1.5}, e = null}; var d := Wire.diff(one, two); var got := one.duplicate(true); Wire.patch(got, bytes_to_var(var_to_bytes(d)))
 	ok(got == two, "what has changed makes the new out of the old: %s" % [got]); ok(Wire.diff(two, two.duplicate(true)) == [], "nothing for nothing"); ok(not str(d).contains("\"x\""), "and only that: %s" % [d])
 	ok(d[0].size() == 2 and d[0].has("a") and d[0].has("e") and d[1].size() == 1 and d[1].has("c"), "new and gone: %s" % [d]); Wire.patch(got, []); ok(got == two, "nothing changes nothing")
 func test_wire() -> void:
 	var s := sim(); s.join(1, "A"); for k in Data.ENEMIES: s.spawn("enemy", Vector2(3.25, -7.5), k).state = "wind"
-	s.spawn("enemy", Vector2(4, 4), "champion").state = "thrown"; s.spawn("guard", Vector2.ONE).state = "fight"; s.spawn("thopter", Vector2.ONE).y = 40.0; s.spawn("dove", Vector2(-700.25, 3)).y = 61.5; s.spawn("eagle", Vector2(9, 3)).y = 259.0; var up := s.spawn("enemy", Vector2(9, 3), "raider"); up.state = "seized"; up.y = 257.7; s.spawn("worm", Vector2(1, 5), "young").state = "ride"; s.spawn("harvester", Vector2(2, 5), "lent").state = "idle"; var h := s.spawn("harvester", Vector2(-900.5, 12.0)); h.auto = true; h.state = "unload"; h.hopper = 1234.0; s.spawn_worm(Vector2(0, 200)).state = "emerge"; for i in 60: s.spawn("enemy", Vector2(i, i), "raider").state = "walk"
+	s.spawn("enemy", Vector2(4, 4), "champion").state = "thrown"; s.spawn("guard", Vector2.ONE).state = "fight"; s.spawn("thopter", Vector2.ONE).y = 40.0; s.spawn("dove", Vector2(-700.25, 3)).y = 61.5; s.spawn("eagle", Vector2(9, 3)).y = 259.0; var up := s.spawn("enemy", Vector2(9, 3), "raider"); up.state = "seized"; up.y = 257.7; s.spawn("worm", Vector2(1, 5), "young").state = "ride"; s.spawn("harvester", Vector2(2, 5), "lent").state = "idle"; var h := s.spawn("harvester", Vector2(-900.5, 12.0)); h.auto = true; h.state = "unload"; h.hopper = 1234.0; s.serpents.spawn_worm(Vector2(0, 200)).state = "emerge"; for i in 60: s.spawn("enemy", Vector2(i, i), "raider").state = "walk"
 	var car := s.spawn("chariot", Vector2(12.5, -80.25)); car.state = "low"; car.y = 1234.5; car.hopper = 13.9; car.t = 200.0; car.house = 4; s.spawn("chariot", Vector2.ONE).state = "wait"; ok(Wire.KINDS.slice(0, 7) == ["harvester", "thopter", "worm", "enemy", "guard", "wreck", "airlifter"] and Wire.STATES.find("land") == 19, "what was there keeps its number")
-	var rows := s.ent_snapshot(); var parts := Wire.pack_ents(12.5, rows); var back := []; for q in parts: ok(q.size() < 1200, "packet of %d bytes" % q.size()); var u := Wire.unpack_ents(q); ok(u[0] == 12.5 and u[3] == parts.size(), "header"); back.append_array(u[1])
+	var rows := s.views.ent_snapshot(); var parts := Wire.pack_ents(12.5, rows); var back := []; for q in parts: ok(q.size() < 1200, "packet of %d bytes" % q.size()); var u := Wire.unpack_ents(q); ok(u[0] == 12.5 and u[3] == parts.size(), "header"); back.append_array(u[1])
 	ok(back.size() == rows.size(), "all rows arrive"); for i in rows.size(): for k in rows[i].size(): var a = rows[i][k]; var b = back[i][k]; ok(absf(float(a) - float(b)) < 0.05 if (a is float or a is int) else a == b, "row %d field %d: %s became %s" % [i, k, a, b])
-	var p: Sim.P = s.players[1]; p.pos = Vector3(1, 2, 3); p.stamp = 4.5; p.steer = Vector3(5, 6, 7); p.anim = 37; p.vehicle = 9; var v: Array = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v[1] == p.pos and v[4] == 37 and v[5] == 9 and v[9] == 4.5 and v[10] == p.steer, "people")
-	for q in [[-3, 7], [70000, 255], [0, 0]]: p.on = q[0]; p.seat = q[1]; v = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v.size() == 17 and v[13] == q[0] and v[14] == q[1] and v[1] == p.pos, "held by %d on %d: %s" % [q[0], q[1], v.slice(13)])
+	var p: Sim.P = s.players[1]; p.pos = Vector3(1, 2, 3); p.stamp = 4.5; p.steer = Vector3(5, 6, 7); p.anim = 37; p.vehicle = 9; var v: Array = Wire.unpack_people(Wire.pack_people(s.views.player_snapshot()))[0]; ok(v[1] == p.pos and v[4] == 37 and v[5] == 9 and v[9] == 4.5 and v[10] == p.steer, "people")
+	for q in [[-3, 7], [70000, 255], [0, 0]]: p.on = q[0]; p.seat = q[1]; v = Wire.unpack_people(Wire.pack_people(s.views.player_snapshot()))[0]; ok(v.size() == 17 and v[13] == q[0] and v[14] == q[1] and v[1] == p.pos, "held by %d on %d: %s" % [q[0], q[1], v.slice(13)])
 	for i in 7: s.join(1000000000 + i, "P")
-	var full := Wire.pack_people(s.player_snapshot()); ok(Wire.unpack_people(full).size() == 8 and full.size() < 1200, "eight people are %d bytes" % full.size())
+	var full := Wire.pack_people(s.views.player_snapshot()); ok(Wire.unpack_people(full).size() == 8 and full.size() < 1200, "eight people are %d bytes" % full.size())
 	ok(Wire.unpack_ents(Wire.pack_ents(1.0, [])[0])[1].is_empty(), "an empty world is still a message")
-	var rules := FileAccess.get_file_as_string("res://scripts/sim/sim.gd"); var find := RegEx.create_from_string("(?<!func )spawn\\(\"(\\w+)\"|\\b\\w+\\.state = \"(\\w*)\"")
+	var rules := FileAccess.get_file_as_string("res://scripts/sim/sim.gd"); for f in DirAccess.get_files_at("res://scripts/sim/core"): if f.ends_with(".gd"): rules += FileAccess.get_file_as_string("res://scripts/sim/core/" + f)
+	var find := RegEx.create_from_string("(?<!func )spawn\\(\"(\\w+)\"|\\b\\w+\\.state = \"(\\w*)\"")
 	for m in find.search_all(rules): ok(Wire.KINDS.has(m.get_string(1)) if m.get_string(1) else Wire.STATES.has(m.get_string(2)), "Wire can send %s" % m.get_string())
 	for sub: String in Brood.OURS + Data.BIG + Data.LENT + Data.ENEMIES.keys(): ok(Wire.SUBS.has(sub), "Wire can send a %s: else friends see nothing at all while one is about" % sub)
 
@@ -95,12 +96,12 @@ func test_track() -> void:
 	ok(worst < 0.15 and absf(last.z) < 0.02, "over within half a second, %.2f m in one picture at most" % worst)
 ## Who was in a world from before there was a word for each is found by name, once, and keeps all there is of them.
 func test_claimed_by_name() -> void:
-	var s := sim(); s.salt = "00000000000000ff"; var old := s.folk_key("00000000000000aa"); s.join(1, "Asher", "00000000000000aa"); s.join(2, "Eve", "00000000000000bb"); var eve := s.folk_key("00000000000000bb"); s.stays[old] = [500.0, 1.0]; s.leave(1)
+	var s := sim(); s.salt = "00000000000000ff"; var old := s.roster.folk_key("00000000000000aa"); s.join(1, "Asher", "00000000000000aa"); s.join(2, "Eve", "00000000000000bb"); var eve := s.roster.folk_key("00000000000000bb"); s.stays[old] = [500.0, 1.0]; s.leave(1)
 	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.erase("kin"); var t := Sim.from_save(d); var A := "1111111111111111"; var E := "2222222222222222"; var X := "3333333333333333"
-	t.claim(A, " asher "); ok(t.folk_key(A) == old and t.join(3, "asher", A).id == old and t.stays[old][0] >= 500.0, "found by name"); t.claim(X, "Asher"); ok(t.folk_key(X) != old, "but only once"); t.join(4, "Asher", X); ok(t.players[4].name == "Asher 2" and t.folk.size() == 3, "the next one is somebody else")
-	t.claim(E, "Nobody", eve); ok(t.folk_key(E) == eve, "or by what they were called, if that is known"); t.leave(4); var u := Sim.from_save(bytes_to_var(var_to_bytes(t.to_save()))); ok(u.kin == t.kin and u.kin.size() == 3 and u.folk_key(A) == old and u.mark() == t.mark(), "saved: %s" % [u.kin])
+	t.roster.claim(A, " asher "); ok(t.roster.folk_key(A) == old and t.join(3, "asher", A).id == old and t.stays[old][0] >= 500.0, "found by name"); t.roster.claim(X, "Asher"); ok(t.roster.folk_key(X) != old, "but only once"); t.join(4, "Asher", X); ok(t.players[4].name == "Asher 2" and t.folk.size() == 3, "the next one is somebody else")
+	t.roster.claim(E, "Nobody", eve); ok(t.roster.folk_key(E) == eve, "or by what they were called, if that is known"); t.leave(4); var u := Sim.from_save(bytes_to_var(var_to_bytes(t.to_save()))); ok(u.kin == t.kin and u.kin.size() == 3 and u.roster.folk_key(A) == old and u.roster.mark() == t.roster.mark(), "saved: %s" % [u.kin])
 	u.gear = {"Asher": ["hooks"]}; ok(u.join(5, "Bea", A).id == old and u.gear == {"Bea": ["hooks"]}, "and another name takes their things along: %s" % [u.gear])
-	s.claim(E, "Eve"); ok(s.folk_key(E) != eve, "nobody takes the place of one who is here")
+	s.roster.claim(E, "Eve"); ok(s.roster.folk_key(E) != eve, "nobody takes the place of one who is here")
 	for x in [5, {5: 5}, {A: "zz"}, {A: X}, {A: old, E: old}]: d.kin = x; var v := Sim.from_save(d.duplicate(true)); ok(v.kin.size() == int(x is Dictionary and x.get(A) == old), "strange: %s" % [x])
 func test_invite() -> void:
 	ok(Invite.private("192.168.0.1") and Invite.private("172.20.1.1") and Invite.private("100.90.0.1") and not Invite.private("172.40.1.1") and not Invite.private("8.8.8.8"), "home addresses")

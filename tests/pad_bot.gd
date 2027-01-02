@@ -455,7 +455,7 @@ func offer(what := "Buy") -> void:
 func raise(type: String) -> Factory.B:
 	var s := Net.sim; var n: int = Data.BUILDINGS[type].size
 	for i in 900:
-		var q := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); for r in 4: if s.fac.can_place(type, q, r) == "" and s._lane((Vector2(q) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[r]), 16): var b := s.fac.add(type, q, r); w.placed([b.id, type, q, r, b.hp, "", ""], false); return b
+		var q := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); for r in 4: if s.fac.can_place(type, q, r) == "" and s.shop.lane((Vector2(q) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[r]), 16): var b := s.fac.add(type, q, r); w.placed([b.id, type, q, r, b.hp, "", ""], false); return b
 	return null
 
 func vehicles() -> void:

@@ -29,7 +29,7 @@ func size() -> float: return Data.raid_size(s.level) * s.measure("raids") * floa
 func awake() -> int: return s.count_ents("enemy") + s.ents.values().filter(func(e): return e.kind == "guard" and e.band != 0).size()
 ## Those who have to fall.
 func men() -> Array: return s.parts.wrath.of_band(s.raid.get("band", 0)).filter(func(e): return not thing(e)) if s.raid.get("band", 0) else []
-## What everybody may know of it, for `Sim.slow_state`.
+## What everybody may know of it, for `Sim.views.slow_state`.
 func told() -> Dictionary: return {} if s.raid.get("hush", false) and s.raid.state == "warn" else s.raid
 ## Seconds until a raid nobody has been told of yet, for whoever has ears for it. INF: none, or nobody can say.
 func unheard() -> float:
@@ -82,7 +82,7 @@ func _linger() -> void:
 func end(won: bool) -> void:
 	var r := s.raid; if r.is_empty(): return
 	if won:
-		s.raids_won += 1; var g: float = r.budget * (27.0 + s.level * s.level * 21.0) * lerpf(1.0, s.cost_mul(), 0.5) * r.get("share", 1.0); s.credits += g; s.toast("Raid broken. Salvage: %s talents%s" % [Data.fmt(g), ". Watching eyes guard while you're away" if s.raids_won == 1 and s.fac.machines.all(func(b): return b.kind != "turret") else ""], "good"); s._obj("raid", 1)
+		s.raids_won += 1; var g: float = r.budget * (27.0 + s.level * s.level * 21.0) * lerpf(1.0, s.cost_mul(), 0.5) * r.get("share", 1.0); s.credits += g; s.toast("Raid broken. Salvage: %s talents%s" % [Data.fmt(g), ". Watching eyes guard while you're away" if s.raids_won == 1 and s.fac.machines.all(func(b): return b.kind != "turret") else ""], "good"); s.progress.advance("raid", 1)
 		if r.lost == 0: s.ach("raid_clean")
 		if s.raids_won >= 25: s.ach("raids_25")
 	s.parts.votes.drop(KEY); s.parts.wrath.drop(r.get("band", 0)); s.raid = {}; _at.clear(); s.happen("raid_won" if won or r.state == "leave" else "raid_lost")   # whoever fled at dawn has lost, though there is nothing to be had of them
@@ -97,7 +97,7 @@ func _ask() -> bool:
 	_purse(); return true
 func _pay(peer: int) -> bool:
 	var r := s.raid; if not r.has("price"): return false
-	if s.credits < r.price: s.toast(s.missing({}, r.price), "bad", peer); return false
+	if s.credits < r.price: s.toast(s.economy.missing({}, r.price), "bad", peer); return false
 	s.credits -= r.price; return true
 ## Nobody is offered to pay what is not there. What is sold meanwhile counts.
 func _purse() -> void: var v: Vote = s.parts.votes.of(KEY); if v and v == s.parts.votes.now(): v.bar(0, s.credits < s.raid.price)
@@ -170,7 +170,7 @@ func tick(dt: float) -> void:
 	if r.get("chief", 0) and not s.ents.has(r.chief):
 		r.chief = 0; r.fallen = true; var l := men(); for e: Sim.Ent in l: e.heart = 0.0
 		if l: s.toast("%s has fallen. The others lose heart" % Data.ENEMIES["chief%d" % r.house].name, "good")   # Josh 2:11
-	if r.state == "leave": for e: Sim.Ent in men().filter(Sim.on_foot): _lead(e, e.pos + (e.pos - s.home()).normalized() * 9.0, 6.0, dt)
+	if r.state == "leave": for e: Sim.Ent in men().filter(SimFight.on_foot): _lead(e, e.pos + (e.pos - s.home()).normalized() * 9.0, 6.0, dt)
 	if r.get("style", "") == "shoot": _roll(dt)
 ## Goes there, whatever native/src/foes.rs has made of it.
 func _lead(e: Sim.Ent, to: Vector2, speed: float, dt: float) -> void:
@@ -180,7 +180,7 @@ func _lead(e: Sim.Ent, to: Vector2, speed: float, dt: float) -> void:
 ## Shields on wheels stand in a row between the archers and what they shoot at. Without archers nobody pushes them.
 func _roll(dt: float) -> void:
 	var l: Array = s.parts.wrath.of_band(s.raid.band).filter(thing); if l.is_empty(): return
-	var by := men().filter(func(e): return Data.ENEMIES[e.sub].range > 6.0 and Sim.on_foot(e)); if by.is_empty(): for e in l: _lead(e, _at.get(e.id, e.pos), 0.0, dt); return
+	var by := men().filter(func(e): return Data.ENEMIES[e.sub].range > 6.0 and SimFight.on_foot(e)); if by.is_empty(): for e in l: _lead(e, _at.get(e.id, e.pos), 0.0, dt); return
 	var c: Vector2 = by.reduce(func(sum, e): return sum + e.pos, Vector2.ZERO) / by.size(); var to := _mark(c); var on := c.direction_to(to); if on == Vector2.ZERO: on = Vector2.DOWN
 	var side := Vector2(on.y, -on.x); var wide := 0.0; var front := 0.0; for e in by: var d: Vector2 = e.pos - c; wide = maxf(wide, absf(d.dot(side))); front = maxf(front, d.dot(on))
 	for i in l.size(): var e: Sim.Ent = l[i]; _lead(e, c + on * minf(clampf(front, 1.0, 6.0) + 2.5, c.distance_to(to) * 0.6) + side * (i - (l.size() - 1) * 0.5) * clampf(wide * 2.0 / l.size(), 2.8, 5.0), 5.0, dt); e.yaw = rotate_toward(e.yaw, atan2(-on.x, -on.y), dt * 2.0)
@@ -198,7 +198,7 @@ func _call() -> void:
 	var from := _ground(s.home() + Vector2.from_angle(r.ang + PI) * 30.0, r.ang + PI)
 	for i in n: var e := s.spawn("guard", from + Vector2(i * 2.0 - n, 0)); e.house = h; e.band = r.band; e.maxhp = 160.0 + s.level * 16.0; e.hp = e.maxhp; e.state = "walk"; e.post = from + from.direction_to(s.home()) * -90.0
 	s.toast("The %s fights beside you" % Data.HOUSES[h].name, "good")
-## A fighter of a house that is your ally, 10 times a second. `Sim._guard` calls it for a guard with a band.
+## A fighter of a house that is your ally, 10 times a second. `Sim.raiders.guard_tick` calls it for a guard with a band.
 func ally(e: Sim.Ent, dt: float) -> void:
 	var r := s.raid
 	if r.is_empty() or r.get("band", 0) != e.band or r.state == "leave":   # it is over: they go as they came
@@ -206,12 +206,12 @@ func ally(e: Sim.Ent, dt: float) -> void:
 		if t <= 0.0 and (t < -40.0 or s.players.values().all(func(p: Sim.P): return p.p2().distance_to(e.pos) > 40.0)): _off.erase(e.id); s.ents.erase(e.id)
 		return
 	var foe: Sim.Ent = null; var bd := INF
-	for o: Sim.Ent in s.parts.wrath.of_band(e.band): if Sim.on_foot(o): var q := o.pos.distance_to(e.pos) + (1000.0 if thing(o) else 0.0); if q < bd: bd = q; foe = o
+	for o: Sim.Ent in s.parts.wrath.of_band(e.band): if SimFight.on_foot(o): var q := o.pos.distance_to(e.pos) + (1000.0 if thing(o) else 0.0); if q < bd: bd = q; foe = o
 	if foe == null: e.state = "idle"
 	elif foe.pos.distance_to(e.pos) >= 2.6: _step(e, foe.pos, dt); e.state = "walk"
 	else:
 		var d := foe.pos - e.pos; e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0); e.state = "fight"
-		if e.cd <= 0.0: e.cd = 1.2; e.state = "wind"; s.hurt_enemy(foe, (18.0 + s.level * 2.5) * (Data.VISIONS.bones.harm if e.sub == "light" else 1.0))
+		if e.cd <= 0.0: e.cd = 1.2; e.state = "wind"; s.fight.hurt_enemy(foe, (18.0 + s.level * 2.5) * (Data.VISIONS.bones.harm if e.sub == "light" else 1.0))
 func _step(e: Sim.Ent, to: Vector2, dt: float) -> void: var d := to - e.pos; if d.length() > 0.5: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0); e.pos += d.normalized() * 5.2 * dt
 
 # ---------------------------------------------------------------- told and kept

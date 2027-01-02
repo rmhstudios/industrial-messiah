@@ -53,7 +53,7 @@ static func full(at: Node, s: Sim) -> void:
 		for e in out:
 			s.ents[e.id] = e; var spot: Vector2 = e.get_meta("spot"); if e.kind == "worm": e.state = "circle"; e.t = 0.0
 			if e.pos.distance_to(spot) > 60.0: e.pos = spot)
-	s._count_buildings(); print("FULL %d buildings, %d of them belts, %d creatures, welcome %d bytes, state %d" % [f.all.size(), f.nat.belt_count(), s.ents.size(), var_to_bytes(s.welcome()).size(), var_to_bytes(s.slow_state()).size()])
+	s.construction.recount(); print("FULL %d buildings, %d of them belts, %d creatures, welcome %d bytes, state %d" % [f.all.size(), f.nat.belt_count(), s.ents.size(), var_to_bytes(s.views.welcome()).size(), var_to_bytes(s.views.slow_state()).size()])
 ## A finished world with full stores and nothing on the way, for --flood: the crew has only to say yes at the table.
 static func last_day(s: Sim) -> void:
 	rich(s, Data.PROPHECIES.size() - 1); home(s); s.finished = true; s.rules.plagues = false; s.psalms = {labour = 4}; for k in Data.ITEMS: s.storage[k] = 5000
@@ -63,7 +63,7 @@ static func shrines(s: Sim, n: int, mid := Vector2i(0, 40), gap := 8.0) -> void:
 	for i in 6000:
 		if l.size() >= n: break
 		var t := mid + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 1.1); if s.fac.can_place("shrine", t) == "" and l.all(func(q): return Vector2(q - t).length() >= gap): s.fac.add("shrine", t, 0); l.append(t)
-	s._count_buildings()
+	s.construction.recount()
 ## What a player has built: the shack, then rooms on one slab around a yard.
 static func home(s: Sim, rooms := 5) -> void:
 	put(s, "shack", Vector2i(-2, -2), 2); put(s, "mast", Vector2i(-6, 2))
@@ -72,16 +72,16 @@ static func home(s: Sim, rooms := 5) -> void:
 		for q in Factory.kit(at, [1, 2, 2, 0, 0][i]): if s.fac.can_place(q[0], q[1], q[2]) == "": s.fac.add(q[0], q[1], q[2])
 	for q in [["bed", 3, -2], ["rack", 5, 1], ["rack", 4, 1], ["rack", 3, 4]]: put(s, q[0], Vector2i(q[1], q[2]))
 	if rooms: put(s, "windtrap", Vector2i(-7, -5)); put(s, "turbine", Vector2i(-16, -9)); put(s, "turret", Vector2i(-7, 7))
-	s._count_buildings()
+	s.construction.recount()
 ## The four stations round the shack, the garage, the airfield and the nest with their free ground, and somebody working at each.
 static func stations(s: Sim, busy := true) -> void:
 	home(s, 5)
 	for q in [["study", Vector2i(-4, 7), 1, 0], ["workshop", Vector2i(-8, 8), 1, 0], ["garage", Vector2i(14, -9), 1, 28], ["airfield", Vector2i(-19, 8), 1, 0], ["nest", Vector2i(-20, -8), 1, 0], ["law", Vector2i(2, 9), 1, 0]]:
 		var n: int = Data.BUILDINGS[q[0]].size
 		for i in 1200:
-			var t: Vector2i = q[1] + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.8); if s.fac.can_place(q[0], t, q[2]) != "" or q[3] and not s._lane((Vector2(t) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[q[2]]), q[3]): continue
+			var t: Vector2i = q[1] + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.8); if s.fac.can_place(q[0], t, q[2]) != "" or q[3] and not s.shop.lane((Vector2(t) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[q[2]]), q[3]): continue
 			var b := s.fac.add(q[0], t, q[2]); b.timer = 1e9 if busy else 0.0; break
-	s._count_buildings()
+	s.construction.recount()
 ## Rules on the tables of stone, some of which apply.
 ## You at step II as a husbandman with some of a smith, and three others of whom two are smiths.
 static func callings(s: Sim) -> void:
@@ -110,12 +110,12 @@ static func caverns(s: Sim) -> Array:
 	for v in s.terrain.ores: if Data.below(v.pos.x) and Vector2(shaft_at.x, shaft_at.z).distance_to(v.pos) < shaft_at.y: put(s, "miner", Factory.tile(Vector3(v.pos.x, 0, v.pos.y)) - Vector2i.ONE)
 	for q in [[-2, 3], [3, -3], [0, -5]]: put(s, "lampstand", o + Vector2i(q[0], q[1]))
 	for q in [[-4, 0], [4, 2], [-1, 5], [5, -2], [-5, -3]]: if put(s, "hoist", o + Vector2i(q[0], q[1])): break
-	s._count_buildings(); return [b, shaft_at, from, Vector2(t) * 2.0]
+	s.construction.recount(); return [b, shaft_at, from, Vector2(t) * 2.0]
 ## A harbour on the nearest shore, with friends, a ship of theirs at the quay and two more under way.
 static func harbour(s: Sim) -> void:
 	for i in range(200, 20000):
 		var t := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.9); var rot := range(4).filter(func(r): return s.fac.can_place("harbour", t, r) == ""); if rot: s.fac.add("harbour", t, rot[0]); break
-	s._count_buildings(); trade(s)
+	s.construction.recount(); trade(s)
 static func trade(s: Sim) -> void:
 	var p: Harbour = s.parts.harbour; var id := func(k: int) -> String: return ("%d" % k).repeat(32)
 	p.mark = id.call(9); p.lying = {steel = 260, circuit = 90}; p.yard = {glass = 140}
@@ -139,7 +139,7 @@ static func temple(s: Sim, stage := 7, of := 0.0, near := Vector2i(30, 30), rot 
 	var b: Factory.B = null; for i in 4000: var t := near + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 1.2); if s.fac.can_place("temple", t, rot) == "" and s.fac._flat(t, 16) == "": b = s.fac.add("temple", t, rot); break
 	if b == null: return null
 	var p: Temple = s.parts.temple; p.stage = stage; p.given = Data.TEMPLE.gifts.keys().slice(0, stage); p.have = {}; p.next = ""; var c := Data.temple_cost(stage, s.crew); for k in c: var n := int(c[k] * of); if n > 0: p.have[k] = n
-	p._look(); s.mods_changed(); s._count_buildings(); return b
+	p._look(); s.mods_changed(); s.construction.recount(); return b
 ## A full production district on the plateau.
 static func base(s: Sim) -> void:
 	for k in ["raw_spice", "refined", "plate", "wire"]: s.storage[k] = 5000
@@ -161,7 +161,7 @@ static func base(s: Sim) -> void:
 	put(s, "statue", Vector2i(-3, -40), 1); put(s, "shrine", Vector2i(-14, 30), 2); put(s, "barracks", Vector2i(30, 2), 0); put(s, "dock", Vector2i(-10, 34)); put(s, "pad", Vector2i(-6, 44), 3)
 	belt(s, "belt2", Vector2i(-4, 43), Vector2i(-4, 4))
 	for i in 8: put(s, "wall", Vector2i(44, -8 + i * 2)); put(s, "turret", Vector2i(42, -7 + i * 2))
-	put(s, "harpoon", Vector2i(38, 14)); put(s, "worm_pen", Vector2i(-24, 74)); s._count_buildings()
+	put(s, "harpoon", Vector2i(38, 14)); put(s, "worm_pen", Vector2i(-24, 74)); s.construction.recount()
 ## The same base dressed, with a grove wherever there is room, or subdued, with thorns over its streams.
 static func tended(s: Sim, dress: bool) -> void:
 	var l: Land = s.parts.land; l.settle()
@@ -186,7 +186,7 @@ static func works(s: Sim) -> void:
 	x = -40; for k in ["sorter", "tunnel", "wall", "bed", "rack"]: s.fac.add(k, Vector2i(x, 32), 0); x += 3
 	for i in 3: var p := s.fac.add("port", Vector2i(-24, 37 + i * 2), 0); p.filter = ["plate", "raw_spice", "circuit"][i]; belt(s, "belt%d" % (i + 1), Vector2i(-23, 37 + i * 2), Vector2i(20 - i * 2, 37 + i * 2)); belt(s, "belt%d" % (i + 1), Vector2i(21 - i * 2, 37 + i * 2), Vector2i(21 - i * 2, 45))
 	for q in Factory.kit(Vector2i(30, 36), 0): s.fac.add(q[0], q[1], q[2])
-	s._count_buildings(); s.ruins.append(["smelter", Vector2i(-4, 48), 0, "", "", Vector2(-9, 100)])
+	s.construction.recount(); s.ruins.append(["smelter", Vector2i(-4, 48), 0, "", "", Vector2(-9, 100)])
 ## Every building that has tiers, in groups: a column for each type, a row for each tier with the first in front. For `--shot tiers`.
 const TIERED := {veins = ["miner", "sandpump", "windtrap", "wall", "tunnel"], works = ["smelter", "assembler", "refinery"], pens = ["worm_pen"], stores = ["crate", "rack", "silo", "pad", "stop"], power = ["turbine", "solar", "generator", "reactor"], guard = ["turret", "harpoon", "repair", "barracks", "dock"]}
 static func tiers(s: Sim) -> Dictionary:
@@ -202,7 +202,7 @@ static func tiers(s: Sim) -> Dictionary:
 			for t in range(1, Tiers.count(k) + 1): var b := s.fac.add(k, Vector2i(x + (n - 1) / 2 * 0, z + (deep + 1) * (rows - t)), 1); if t > 1: s.fac.refit(b, t)
 			x += n + 1
 		out[g] = [Vector2(0.0, mid * 2.0), wide * 2.0, (deep + 1) * rows * 2.0]; z += (deep + 1) * rows + 8
-	s._count_buildings(); return out
+	s.construction.recount(); return out
 static func harvesters(s: Sim, n: int, erg := 0) -> void:
 	var c := Data.erg_center(erg)
 	for i in n: var e := s.spawn("harvester", c + Vector2.from_angle(i * 1.9) * (14.0 + i * 11.0)); e.maxhp = 600; e.hp = 600; e.auto = true; e.state = "seek"; e.yaw = i * 1.3
@@ -215,7 +215,7 @@ static func vale(s: Sim) -> void:
 		for i in L.size() - 1: var d := Vector2i(signi(L[i + 1].x - L[i].x), signi(L[i + 1].y - L[i].y)); belt(s, type, L[i], L[i + 1] - (d if i < L.size() - 2 else Vector2i.ZERO))
 	line.call("belt1", WINDS, "raw_spice"); line.call("belt1", [Vector2i(-23, 52), Vector2i(13, 52), Vector2i(13, 41), Vector2i(20, 41)], "circuit"); line.call("belt1", [Vector2i(-21, 34), Vector2i(4, 34), Vector2i(4, 29), Vector2i(20, 29)], "plate")
 	for q in [["seller", 21, 34], ["silo", 21, 40], ["silo", 21, 27], ["smelter", -21, 42], ["smelter", -17, 42], ["generator", -20, 48], ["windtrap", -16, 48], ["assembler", -10, 41], ["windtrap", -6, 40], ["solar", -6, 44], ["solar", -10, 48], ["turbine", -5, 49], ["refinery", 1, 41], ["solar", 5, 38], ["windtrap", 1, 37], ["miner", 5, 43], ["turbine", 3, 49], ["solar", 9, 48], ["assembler", 9, 42], ["derrick", 10, 38], ["miner", 16, 38], ["windtrap", 15, 43], ["reactor", 15, 46], ["solar", 10, 32], ["assembler", 14, 31], ["turbine", 7, 31], ["smelter", 0, 30], ["windtrap", -4, 30], ["solar", -8, 30], ["generator", -12, 30], ["assembler", -17, 30], ["turbine", -21, 29], ["sandpump", -19, 37], ["solar", -15, 37], ["refinery", -9, 35], ["thumper", 17, 33]]: put(s, q[0], Vector2i(q[1], q[2]), 1)
-	s._count_buildings()
+	s.construction.recount()
 ## 24 rows of smelters with their belts: about what a finished planet looks like.
 ## A closed hall of n by n tiles with something in every one, its pieces in the order in which they would be carved.
 static func hall(n: int) -> Array:
@@ -226,12 +226,12 @@ static func hall(n: int) -> Array:
 ## One of everything that takes friends along, with somebody at the reins and every place taken. `key`: its kind, for a giant its sub. The
 ## crew stays the same from one to the next.
 static func riders(s: Sim, key: String, at: Vector2) -> Sim.Ent:
-	var big := Data.GIANTS.has(key); s.ents.clear(); s.worm_cd = 1e9; var e: Sim.Ent = s.spawn_worm(at, false, false, "") if key == "worm" else s.spawn("harvester" if big else key, at, key if big else "")
+	var big := Data.GIANTS.has(key); s.ents.clear(); s.worm_cd = 1e9; var e: Sim.Ent = s.serpents.spawn_worm(at, false, false, "") if key == "worm" else s.spawn("harvester" if big else key, at, key if big else "")
 	e.maxhp = 9e9; e.hp = 9e9; e.quiet = 1e9; e.yaw = 0.0; e.y = s.terrain.height(at.x, at.y) + (2.0 if key == "thopter" else 0.0); e.driver = 2; e.state = "ride" if key == "worm" else "idle"
 	for q in crew(s, 7): q.on = 0; q.seat = 0; q.vehicle = 0; q.worm = 0; q.pos = s.terrain.at(at + Vector2(80, 0))
 	var by: Sim.P = s.players[2]; by.steer = Vector3(at.x, e.y, at.y); by.steer_yaw = 0.0; if key == "worm": by.worm = e.id
 	else: by.vehicle = e.id
-	for i in Village.seats(e): s.hold(s.players[3 + i], e.id, i)
+	for i in Village.seats(e): s.seats.hold(s.players[3 + i], e.id, i)
 	return e
 ## Friends who only stand where they are put. Nobody joins twice.
 static func crew(s: Sim, n: int) -> Array:
@@ -274,7 +274,7 @@ static func village(s: Sim, at: Vector2, yaw := 0.7, manned := false) -> Sim.Ent
 	l.append_array(VILLAGE); if manned: for y in Deck.TILES.y: for x in Deck.TILES.x: l.append(["wall", x, y, 0])
 	for q in l: if d.why(q[0], Vector2i(q[1], q[2]), q[3]) == "": d.put(q[0], Vector2i(q[1], q[2]), q[3])
 	for q in [["crate", 3], ["turret", 2], ["wall", 2]]: for b: Factory.B in d.of(q[0]): d.fac.refit(b, q[1])   # as the trowel leaves them
-	var who := crew(s, 7 if manned else 4); for i in who.size(): var q: Sim.P = who[i]; q.deck = FOLK[i][0]; q.yaw = yaw + FOLK[i][1]; q.look = q.yaw; s.hold(q, e.id, Sim.WALKS)
+	var who := crew(s, 7 if manned else 4); for i in who.size(): var q: Sim.P = who[i]; q.deck = FOLK[i][0]; q.yaw = yaw + FOLK[i][1]; q.look = q.yaw; s.seats.hold(q, e.id, Sim.WALKS)
 	return e
 static func city(s: Sim) -> void:
 	for r in 12: for x in 14:

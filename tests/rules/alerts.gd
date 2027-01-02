@@ -22,5 +22,5 @@ func test_alert_nonsense() -> void:
 	ok(A.marks.is_empty(), "%s" % [A.marks]); s.request(1, "alert", ["plate", -5, 0]); ok(A.marks.is_empty(), "none is none"); s.request(1, "alert", ["plate", 5, 10]); s.request(1, "alert", ["plate", 0, 0]); ok(A.marks.is_empty(), "taken off")
 func test_alert_saved() -> void:
 	var c := crew_(["A"]); var s: Sim = c[0]; s.storage.plate = 500; s.request(1, "alert", ["plate", 100, 900]); s.storage.plate = 50; run(s, 2.0); var a := again_(s); var said := []; a.emit = func(m, d, to = 0): said.append([m, d, to])
-	ok(a.parts.alerts.marks == {plate = [100, 900]}, "there again"); a.join(1, "A"); run(a, 2.0); ok(toasts_(said).filter(func(t): return "left" in t).is_empty(), "nobody is told twice: %s" % [toasts_(said)]); ok(a.welcome(1).parts.alerts == {marks = {plate = [100, 900]}}, "told to who comes in")
+	ok(a.parts.alerts.marks == {plate = [100, 900]}, "there again"); a.join(1, "A"); run(a, 2.0); ok(toasts_(said).filter(func(t): return "left" in t).is_empty(), "nobody is told twice: %s" % [toasts_(said)]); ok(a.views.welcome(1).parts.alerts == {marks = {plate = [100, 900]}}, "told to who comes in")
 	for bad in [{marks = 5}, {marks = {plate = [1]}}, {marks = {plate = [1, "x"], none = [1, 2]}, side = 7}]: a.parts.alerts.take(bad); ok(a.parts.alerts.marks.is_empty(), "a broken save has none")

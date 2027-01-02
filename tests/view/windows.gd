@@ -59,10 +59,10 @@ func test_measures_chosen() -> void:
 	var m = load("res://scripts/client/menu.gd").new(); add_child(m); m.go("new", false); await frames(1); ok(Data.MEASURES.keys().all(func(k): return chosen.call(m.panel, Data.MEASURES[k].name) == "Usual"), "a new world is as ever")
 	ok(press.call(m.panel, "Raids", "Weak"), "a choice"); await frames(2); ok(m.o.rules.get("raids") == "weak" and chosen.call(m.panel, "Raids") == "Weak" and chosen.call(m.panel, "Serpents") == "Usual", "it shows: %s" % [m.o.rules]); m.free()
 	var w := world(true); await frames(3); var h = w.hud; h.open("rules"); await frames(2); ok(press.call(h.win, "Goods to build and research", "Less"), "in the rules of the world"); await frames(2); ok(Net.sim.rules.goods == "less" and chosen.call(h.win, "Goods to build and research") == "Less", "the host has it, and it shows: %s" % [Net.sim.rules]); h.close(); await frames(1)
-	w._on("state", Net.sim.slow_state()); var s: Sim = Net.sim; s.gifts = {}; for k in ["smelter", "room", "belt1", "track"]: ok(w.build_cost(k) == s.cost_of(k), "both ask the same for %s: %s, %s" % [k, w.build_cost(k), s.cost_of(k)])
-	for k in ["thumpers", "refining"]: ok(w.tech_items(k) == s.tech_items(k) and w.goal_items(["tech", k, "Eve"]) == s.goal_items(["tech", k, "Eve"]), "and for %s, also as a goal" % k)
-	ok(w.back(Data.BUILDINGS.smelter.cost) == s.back(Data.BUILDINGS.smelter.cost), "and give back the same"); var had := w.spice.reserve; s.request(1, "rule", ["manna", "more"]); await frames(2); ok(is_equal_approx(w.spice.reserve, s.spice.reserve) and w.spice.reserve > had * 1.4, "more manna for everybody at once: %.0f, %.0f" % [w.spice.reserve, s.spice.reserve])
-	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; ok(is_equal_approx(d.stats.reserve, w.spice.reserve), "whoever comes later knows it, too"); leave(w)
+	w._on("state", Net.sim.views.slow_state()); var s: Sim = Net.sim; s.gifts = {}; for k in ["smelter", "room", "belt1", "track"]: ok(w.build_cost(k) == s.economy.cost_of(k), "both ask the same for %s: %s, %s" % [k, w.build_cost(k), s.economy.cost_of(k)])
+	for k in ["thumpers", "refining"]: ok(w.tech_items(k) == s.economy.tech_items(k) and w.goal_items(["tech", k, "Eve"]) == s.market.goal_items(["tech", k, "Eve"]), "and for %s, also as a goal" % k)
+	ok(w.back(Data.BUILDINGS.smelter.cost) == s.economy.back(Data.BUILDINGS.smelter.cost), "and give back the same"); var had := w.spice.reserve; s.request(1, "rule", ["manna", "more"]); await frames(2); ok(is_equal_approx(w.spice.reserve, s.spice.reserve) and w.spice.reserve > had * 1.4, "more manna for everybody at once: %.0f, %.0f" % [w.spice.reserve, s.spice.reserve])
+	var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; ok(is_equal_approx(d.stats.reserve, w.spice.reserve), "whoever comes later knows it, too"); leave(w)
 ## With full stores a loaded pack does not keep you from opening them.
 func test_full_stores() -> void:
 	var w := world(); await frames(3); w.st.cap = 100; w.st.storage = {plate = 100, gear = 140, wire = 95}; var me: Array = w.my_stat()
@@ -152,7 +152,7 @@ func test_build_search() -> void:
 ## Research, market and stores have the field of the build menu: it narrows what is shown, also what comes later, and typing is typing.
 func test_search_lists() -> void:
 	var on := Pad.on; Pad.on = false; var guide: bool = Settings.v.guide; Settings.v.guide = false; var w := world(true); await frames(3); var h = w.hud; var s: Sim = Net.sim; s.fac.add("mast", Vector2i(60, 60), 0)
-	var tell := func() -> void: w.st = s.slow_state().duplicate(true); h._state(); await frames(3)
+	var tell := func() -> void: w.st = s.views.slow_state().duplicate(true); h._state(); await frames(3)
 	s.level = 3; s.techs = {}; s.storage = {}; s.credits = 0.0; s.goals = []; await tell.call()
 	var type_ := func(t: String) -> void: for c in t: for down in [true, false]: var event := InputEventKey.new(); event.unicode = c.unicode_at(0) if down else 0; event.physical_keycode = OS.find_keycode_from_string(c.to_upper()); event.keycode = event.physical_keycode; event.pressed = down; Input.parse_input_event(event); Input.flush_buffered_events()
 	var shown := func() -> Array: return h.win.find_children("*", "PanelContainer", true, false).filter(func(c): return c.has_meta("find") and c.is_visible_in_tree()).map(func(c): return c.get_meta("find")[0][0])

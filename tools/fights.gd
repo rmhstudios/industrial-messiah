@@ -23,7 +23,7 @@ var w: World; var k: Feature; var f: Feature; var angel: Feature; var up := {}
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var out := a[0]; var names: Array = Array(a.slice(1)) if a.size() > 1 else SHOTS.keys()
 	DirAccess.make_dir_recursive_absolute(out); Settings.temp = true
-	Net.host({seed = 5, crew = 0, name = "scene"}, false); var s: Sim = Net.sim; s.raid_t = 1e9; var q := s.welcome(1); q.you = 1; q.pos = s.players[1].pos; w = World.new(); w.director = NoWarm.new(); add_child(w); w.setup(q)
+	Net.host({seed = 5, crew = 0, name = "scene"}, false); var s: Sim = Net.sim; s.raid_t = 1e9; var q := s.views.welcome(1); q.you = 1; q.pos = s.players[1].pos; w = World.new(); w.director = NoWarm.new(); add_child(w); w.setup(q)
 	var keeps := []; for n: String in names: if not SHOTS[n].keep in keeps: keeps.append(SHOTS[n].keep); w.terrain.level_keep(SHOTS[n].keep)
 	RenderingServer.render_loop_enabled = false; print("SHOT world up %.0f s" % (Time.get_ticks_msec() / 1000.0))
 	k = w.feature("keep"); f = w.feature("captains"); angel = w.feature("angels")

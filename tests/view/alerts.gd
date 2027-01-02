@@ -7,7 +7,7 @@ func world(_late := false) -> World:
 	s.old_hub(); s.level = Data.PROPHECIES.size() - 1; for t in Data.TECHS.keys() + Data.TROPHIES.keys(): s.techs[t] = true
 	for k in Data.ITEMS: s.storage[k] = 0
 	for k in ["plate", "gear", "wire", "ore_fe", "sand", "glass"]: s.storage[k] = 400
-	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); return w
+	var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); return w
 func rows(w: World) -> Array: return w.hud.win.find_children("*", "LineEdit", true, false).filter(func(e): return e.has_meta("done"))
 func named(w: World, what: String) -> Control:
 	for q: Control in w.hud.win.find_children("*", "Control", true, false): if q.get_meta("what", "") == what: return q
@@ -119,7 +119,7 @@ func test_idle_page() -> void:
 	var near: Factory.B = w.fac.all[hungry[1]]; p.pos = w.terrain.at(near.center() + Vector2(30, 0)); await frames(2)
 	var b: Control = named(w, "idleNeeds iron oresmelter"); ok(b != null, "a button"); b.pressed.emit(); await frames(3); ok(w.hud.win == null and w.hud.goal() == [near.center(), near.def.name], "it leads there: %s" % [w.hud.goal()])
 	# harvesters are on it as well
-	w.feature("ledger").mark = 0; w.stuck = {}; var e := s.spawn("harvester", Vector2(200, 60)); e.maxhp = 600.0; e.hp = 600.0; e.state = "idle"; e.auto = false; e.hopper = s.harv().cap; await seconds(1.0)
+	w.feature("ledger").mark = 0; w.stuck = {}; var e := s.spawn("harvester", Vector2(200, 60)); e.maxhp = 600.0; e.hp = 600.0; e.state = "idle"; e.auto = false; e.hopper = s.economy.harv().cap; await seconds(1.0)
 	w.hud.open("stores"); await seconds(1.5); ok(f.order().any(func(q): return q[0] == "Hopper full" and q[1] == ["/"]), "a full harvester: %s" % [f.order()])
 	b = named(w, "idleHopper full/"); if b: b.pressed.emit()
 	await frames(3); var g: Array = w.hud.goal(); ok(b != null and f.follow == e.id and g and g[0].distance_to(e.pos) < 3.0, "led to it: %s" % [g])

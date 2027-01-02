@@ -23,15 +23,15 @@ func _tell(p: Sim.P) -> void: s.emit.call("bells", [have.get(p.peer, 0)], p.peer
 func hello(p: Sim.P) -> Dictionary: return {n = have.get(p.peer, 0)}
 func _cast(p: Sim.P) -> void:
 	if have.has(p.peer): s.toast("You carry bells already", "bad", p.peer); return
-	if s._at(p, "workshop") == null: return
-	if s.lacks(p, B.cost): return
-	s.pay(B.cost); have[p.peer] = B.most
+	if s.economy.station_for(p, "workshop") == null: return
+	if s.economy.lacks(p, B.cost): return
+	s.economy.pay(B.cost); have[p.peer] = B.most
 func _pin(p: Sim.P, q: Sim.P) -> void:
-	if not have.has(p.peer) or worn.has(q.peer) or p.dead > 0.0 or not _afoot(p) or not _afoot(q) or s._safe(q): return
+	if not have.has(p.peer) or worn.has(q.peer) or p.dead > 0.0 or not _afoot(p) or not _afoot(q) or s.harm.safe(q): return
 	if p != q and not s.may_prank(p, q) or not (_near(p, q) if s.trust else _sees(p, q)): return
 	have[p.peer] -= 1; if have[p.peer] <= 0: have.erase(p.peer)
 	worn[q.peer] = {by = "" if p == q else p.name, t = 0.0, knelt = 0.0, stood = false}
-static func _afoot(p: Sim.P) -> bool: return p.vehicle == 0 and p.worm == 0 and Sim.stands(p.on, p.seat)
+static func _afoot(p: Sim.P) -> bool: return p.vehicle == 0 and p.worm == 0 and SimSeats.stands(p.on, p.seat)
 static func _kneels(p: Sim.P) -> bool: return p.anim & 31 == KNEEL
 ## The pinner's machine saw whether it was from behind, on broken steps or on their own knees. The host would judge it by where they stand by now:
 ## who lets go of the key right after may be seen standing before the request is here.
@@ -74,7 +74,7 @@ func second() -> void:
 		return
 	if s.ents.values().any(func(e): return e.kind == "worm" and e.home != 0): return   # one at a time
 	if l: call_ += 1.0   # it does not fall while they stand, or somebody who rests now and then would never see one
-	if call_ >= B.call and l: call_ = 0.0; var n: Array = l[s.rng.randi() % l.size()]; s.spawn_worm(n[0], false, true, "", "", n[3])
+	if call_ >= B.call and l: call_ = 0.0; var n: Array = l[s.rng.randi() % l.size()]; s.serpents.spawn_worm(n[0], false, true, "", "", n[3])
 ## A serpent that bells have called takes nobody's life for a joke, theirs who wear them or anybody else's, worn still or not. Any other
 ## bites a wearer like everybody, or bells would be a cheap life insurance. Online their machine answers a blow a moment later, so the one before may still be on its way.
 func spare(p: Sim.P, n: float, e: Sim.Ent) -> float:

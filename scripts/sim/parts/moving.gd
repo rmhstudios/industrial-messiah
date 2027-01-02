@@ -30,7 +30,7 @@ static func fit(fac: Factory, l: Array, to: Array) -> Array:
 	var rows := ordered(range(l.size()).map(func(i): return [l[i].type, to[i][0].x, to[i][0].y, to[i][1], "", ""])); var states := PackedByteArray()
 	fac.part_with(l); Pattern.check(fac, ALL, rows, Vector2i.ZERO, states, 0, rows.size()); fac.rejoin()
 	return [] if states.count(Pattern.FREE) < rows.size() else [rows.map(func(r): return l[r[6]]), rows.map(func(r): return to[r[6]])]
-## What the stores give for it, below zero: get. back: `Sim.back`, what taking down gives of a price.
+## What the stores give for it, below zero: get. back: `Sim.economy.back`, what taking down gives of a price.
 static func owed(l: Array, to: Array, covenant: String, back: Callable) -> Dictionary:
 	var r := {}
 	for i in l.size():
@@ -61,16 +61,16 @@ func _ask(p: Sim.P, a: Array) -> String:
 func go(p: Sim.P, l: Array, to: Array, deed: bool) -> String:
 	var no := why(s.fac, l); if no: return no
 	var q := fit(s.fac, l, to); if q.is_empty(): return "It does not fit there"
-	l = q[0]; to = q[1]; var due := {} if s.parts.dev.gratis() else owed(l, to, s.covenant, s.back); var from := l.map(func(b): return [b.pos, b.rot, b.filter]); var flat := PackedInt32Array(); var words := {}
+	l = q[0]; to = q[1]; var due := {} if s.parts.dev.gratis() else owed(l, to, s.covenant, s.economy.back); var from := l.map(func(b): return [b.pos, b.rot, b.filter]); var flat := PackedInt32Array(); var words := {}
 	s.fac.move(l, to); var pay := {}; var get_ := {}
 	for k in due: if due[k] > 0: pay[k] = mini(due[k], s.storage.get(k, 0))
 	for k in due: if due[k] < 0: get_[k] = -due[k]
-	s.pay(pay); s.refund(get_); var where := {}
+	s.economy.pay(pay); s.economy.refund(get_); var where := {}
 	for i in l.size():
 		var b: Factory.B = l[i]; flat.append_array([b.id, b.pos.x, b.pos.y, b.rot]); if b.filter != from[i][2]: words[b.id] = b.filter
-		s._clear_ruin(b.type, b.pos, b.rot); where[b.id] = [from[i][0], b.pos]
+		s.repair.clear_ruin(b.type, b.pos, b.rot); where[b.id] = [from[i][0], b.pos]
 	s.parts.undo.shifted(where); if deed: s.parts.undo.moved(p, l, from)
-	s.parts.farm.recount(); s.parts.land.forget_balms(); s._count_buildings()
+	s.parts.farm.recount(); s.parts.land.forget_balms(); s.construction.recount()
 	var raw := var_to_bytes([flat, words]); s.emit.call("resettled", [p.peer, p.seq, raw.compress(FileAccess.COMPRESSION_DEFLATE), raw.size()], 0); return "yes"
 ## What was packed: [[id, tile, turn, filter or null], ...].
 static func read(bytes: PackedByteArray, size: int) -> Array:

@@ -83,10 +83,10 @@ func test_boons_next_garden() -> void:
 # ---------------------------------------------------------------- the guide
 func test_boons_guide() -> void:
 	var i := Data.step("captain"); ok(i == Data.step("circuit") + 1 and i == Data.step("serpent") - 1 and Data.step_rank(i) == 8 and Data.OBJECTIVES[i].mark == "keep", "between the circuits and the serpent")
-	var s: Sim = world()[0]; s.objective = i; s.obj_n = 0.0; s._obj_look(); ok(s.objective == i, "not done yet")
+	var s: Sim = world()[0]; s.objective = i; s.obj_n = 0.0; s.progress.look(); ok(s.objective == i, "not done yet")
 	ok(again(s).objective == i and again(s).parts.boons.won.is_empty(), "a save stays on its step")
 	s.objective = Data.step("serpent"); ok(again(s).objective == Data.step("serpent"), "also beyond it")
-	s.objective = i; fell(s, "og"); s._obj_look(); ok(s.objective > i, "a captain beaten")
+	s.objective = i; fell(s, "og"); s.progress.look(); ok(s.objective > i, "a captain beaten")
 	var t: Sim = world("swords")[0]; t.objective = i; t.obj_n = 0.0; t._obj_look(); ok(t.objective > i, "where nobody fights, it counts as done")
 
 # ---------------------------------------------------------------- the ranks that ask for a fight
@@ -94,10 +94,10 @@ const ASKS := {10: 1, 12: 2, 14: 3}
 ## At the rank before, with all the goods and the manna that the next one asks. told: what the crew has heard of it since.
 func ready_(s: Sim, rank: int) -> void:
 	s.level = rank - 1; s.spice.nat.extracted = s.spice.reserve * (Data.PROPHECIES[rank].pct + 0.000001)
-	var o: Offering = s.parts.offering; o.given(); o._given = s.offer(rank).duplicate()
+	var o: Offering = s.parts.offering; o.given(); o._given = s.economy.offer(rank).duplicate()
 ## Keeps that this world never gets.
 func never_(s: Sim, count: int) -> void: s.parts.keep._fill(); for i in count: var k: KeepRules.Held = s.parts.keep.list[i]; k.never = true; k.stood = false; k.stands = false
-func up_(s: Sim) -> bool: var was := s.level; s._progress(); return s.level == was + 1
+func up_(s: Sim) -> bool: var was := s.level; s.progress.second(); return s.level == was + 1
 ## Any of them, in the order of `ids`.
 func beaten_(s: Sim, ids: Array) -> void: for id: String in ids: fell(s, id)
 func test_boons_gate_each_rank() -> void:
@@ -126,8 +126,8 @@ func test_boons_gate_keeps_that_never_rise() -> void:
 		for rank: int in ASKS:
 			var count: int = mini(ASKS[rank], can); ok(s.parts.offering.wanted(rank) == ({captains = count} if count else {}), "%d never, rank %d: %s" % [gone, rank, s.parts.offering.wanted(rank)])
 		ok(s.parts.offering.wanted(16) == ({serpent = true} if can >= 3 else {}), "%d never, the serpent: %s" % [gone, s.parts.offering.wanted(16)])
-		s.objective = Data.step("captain"); s.obj_n = 0.0; s._obj_look(); ok((s.objective > Data.step("captain")) == (can == 0), "%d never: the captain step" % gone)
-		s.objective = Data.step("serpent"); s.obj_n = 0.0; s._obj_look(); ok((s.objective > Data.step("serpent")) == (can < 3), "%d never: the serpent step" % gone)
+		s.objective = Data.step("captain"); s.obj_n = 0.0; s.progress.look(); ok((s.objective > Data.step("captain")) == (can == 0), "%d never: the captain step" % gone)
+		s.objective = Data.step("serpent"); s.obj_n = 0.0; s.progress.look(); ok((s.objective > Data.step("serpent")) == (can < 3), "%d never: the serpent step" % gone)
 		var ids := Keeps.IDS.slice(gone, gone + mini(3, can)); beaten_(s, ids); ready_(s, 14); ok(up_(s), "%d never: rank 14 with all that can be" % gone)
 		if gone == 2: var u := again(s); ok(u.parts.keep.foes() == 2, "known again after loading: %d" % u.parts.keep.foes())
 func test_boons_gate_no_slipping_through_the_flood() -> void:
@@ -151,7 +151,7 @@ func test_boons_gate_rank_follows_at_once_and_is_told_once() -> void:
 	t.parts.offering._given = t.offer(12).duplicate(); run(t, 2.5); ok(toasts(w[1]).count("Next rank: %s. Defeat 2 captains in their keeps" % Data.PROPHECIES[12].title) == 1, "then the fight: %s" % [toasts(w[1])])
 func test_boons_gate_what_the_clients_hear() -> void:
 	var s: Sim = world()[0]; never_(s, 1); beaten_(s, ["agag"])
-	var want := {can = 3, felled = ["agag"], tamed = false}; ok(s.parts.offering.state() == want and s.slow_state().parts.offering == want, "said: %s" % s.parts.offering.state())
+	var want := {can = 3, felled = ["agag"], tamed = false}; ok(s.parts.offering.state() == want and s.views.slow_state().parts.offering == want, "said: %s" % s.parts.offering.state())
 	var h: Dictionary = s.parts.offering.hello(s.players[1]); ok(h.can == 3 and h.felled == ["agag"] and h.has("given"), "and to who joins")
 	for rank in Data.PROPHECIES.size() + 1: ok(Offering.foe(rank, h.felled.size(), h.can, h.tamed) == s.parts.offering.wanted(rank), "judged the same from what was said: rank %d" % rank)
 

@@ -1,6 +1,6 @@
 class_name Older
-## Brings the dictionary of a save from any published version to today's layout, before `Sim.cleaned` looks at it and anything is built from it, so that
-## those, `Sim.from_save` and the parts know only today's. It runs after `Sim.fault`, which has seen the kinds of the larger things and nothing of what is
+## Brings the dictionary of a save from any published version to today's layout, before `SimSaveClean.cleaned` looks at it and anything is built from it, so that
+## those, `Sim.from_save` and the parts know only today's. It runs after `SimSaveCheck.fault`, which has seen the kinds of the larger things and nothing of what is
 ## in them: a step leaves what it does not understand as it is, for `cleaned` or a part's `take` to judge.
 ## A save laid out anew gets one step for the format it leaves, and what came without a higher format goes by the key that is missing or still there.
 
@@ -67,12 +67,12 @@ static func _gifts_and_gear(d: Dictionary) -> void:
 ## The crook was researched once: whoever knew it keeps it.
 static func _crook(d: Dictionary, lost: Array) -> void:
 	if not d.techs.has("hooks"): return
-	var all: Variant = d.gear.get("*", []); if not all is Array: lost.append("gear *: %s" % Sim._short(all)); all = []
+	var all: Variant = d.gear.get("*", []); if not all is Array: lost.append("gear *: %s" % SimSaveClean.short(all)); all = []
 	d.techs.erase("hooks"); if not "hooks" in all: d.gear["*"] = all + ["hooks"]
 
 ## Somebody has ridden here, which was before serpents had to be tamed: they come to anybody with a crook.
 static func _ridden(d: Dictionary) -> void:
-	var n: Variant = d.stats.get("rides", 0); if not Sim._number(n) or n <= 0: return
+	var n: Variant = d.stats.get("rides", 0); if not SimSaveCheck.number(n) or n <= 0: return
 	var parts: Dictionary = d.get("parts", {}).duplicate(); var b: Variant = parts.get("brood")
 	parts.brood = (b if b is Dictionary else {}).merged({open = true}, true); d.parts = parts
 

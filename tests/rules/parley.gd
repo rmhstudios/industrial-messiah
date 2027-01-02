@@ -65,7 +65,7 @@ func test_parley_trade() -> void:
 	var s := world_(); var w: Wrath = s.parts.wrath; ok(w.pays(2) == 1.0, "as usual"); strike_(s, 2, ["trade"]); ok(is_equal_approx(w.pays(2), D.pays) and pl_(s).traders() == [2], "they pay more")
 	var made := {}; for k in Data.ITEMS: made[k] = 1000
 	s.fac.load_made(made); var drawn := [0, 0, 0, 0]
-	for i in 500: s.contracts.clear(); s.contract_t = 0.0; s._contracts_second(); drawn[s.contracts[0].house] += 1
+	for i in 500: s.contracts.clear(); s.contract_t = 0.0; s.deals.second(); drawn[s.contracts[0].house] += 1
 	ok(drawn[2] > 150 and drawn[2] < 250 and [0, 1, 3].all(func(h): return drawn[h] > 60), "twice as often: %s" % [drawn])
 func test_parley_aid() -> void:
 	var s := world_(); var w: Wrath = s.parts.wrath; s.rep[2] = 30.0; ok(w.ally_for(0) == -1, "a friend does not send anybody"); strike_(s, 2, ["aid"]); ok(w.ally_for(0) == 2 and w.ally_for(2) == -1, "with the pact they do")

@@ -33,7 +33,7 @@ func test_wrath_decisions() -> void:
 	s.request(1, "tow", [lost.id]); did.call("a lost one", w.house_at(lost.pos), B.wreck, W.wreck); s.request(1, "tow", [lost.id]); s.request(1, "tow", [lost.id]); did.call("hooked again", 0, 0.0, 0.0)
 	# bargains
 	for i in 4: w.filled(i); did.call("filled", i, B.filled, 0.0, B.rival); w.failed(i); did.call("a word broken", i, B.failed, W.failed); s.parts.war.take({at = [i]}); w.stronghold(i, Vector2.ZERO); did.call("a stronghold", i, B.stronghold, W.stronghold)
-	s.contracts = [{house = 1, item = "plate", n = 5, pay = 5.0, left = 0.5, on = true}, {house = 2, item = "plate", n = 5, pay = 5.0, left = 0.5, on = false}]; s._contracts_second(); did.call("time ran out", 1, B.failed, W.failed)
+	s.contracts = [{house = 1, item = "plate", n = 5, pay = 5.0, left = 0.5, on = true}, {house = 2, item = "plate", n = 5, pay = 5.0, left = 0.5, on = false}]; s.deals.second(); did.call("time ran out", 1, B.failed, W.failed)
 	s.storage.plate = 5; s.credits = 0.0; s.contracts = [{house = 3, item = "plate", n = 5, pay = 5.0, left = 9.0, on = true}]; for i in 2: s.request(1, "deliver", [0])
 	did.call("delivered", 3, B.filled, 0.0, B.rival); ok(s.credits == 5.0, "paid once")
 	s.credits = 1e9; w.full_of[3] = 40.0; w.grown[3] = 5.0; s.request(1, "gift", [3]); ok(absf(w.full_of[3] - 15.0) < 0.01 and w.grown[3] == -20.0, "a gift soothes: %s %s" % [w.full_of, w.grown]); w.full_of[3] = 0.0; did.call("a gift", 3, B.gift, 0.0, B.rival); s.request(1, "gift", [3]); s.request(1, "gift", [3]); ok(w.full_of[3] == 0.0 and w.grown[3] == -W.gift, "to nothing at the most")
@@ -82,7 +82,7 @@ func test_wrath_friends() -> void:
 	ok(w.fighting(), "they set out"); s.credits = 1e9; s.request(1, "gift", [0]); run(s, 60.0); ok(w.bands.is_empty() and s.count_ents("enemy") == 0, "and never come")
 ## Each gift to a house doubles the next one there, which an hour of play takes back. The host has the last word.
 func test_wrath_gifts() -> void:
-	var c := calm_(2); var s: Sim = c[0]; var heard: Array = c[1]; var w: Wrath = s.parts.wrath; var one := s.gift_cost(); var had := one * 3.0; s.credits = had; ok(w.price(1) == one and one > 0.0, "the first: %s" % one)
+	var c := calm_(2); var s: Sim = c[0]; var heard: Array = c[1]; var w: Wrath = s.parts.wrath; var one := s.economy.gift_cost(); var had := one * 3.0; s.credits = had; ok(w.price(1) == one and one > 0.0, "the first: %s" % one)
 	for p in [1, 2]: s.request(p, "gift", [1])
 	ok(s.credits == 0.0 and s.rep[1] == 30.0 and w.price(1) == one * 4.0, "two at once: %s paid, %s" % [had - s.credits, s.rep]); s.credits = one * 4.0 - 1.0; heard.clear(); s.request(1, "gift", [1]); ok(s.credits == one * 4.0 - 1.0 and s.rep[1] == 30.0 and told_(heard, "toast").size() == 1, "too dear")
 	ok(w.price(0) == one, "to another house the first is a first"); for bad in [[], [4], [-1], ["1"], [1.0], [null], [1, 1], [NAN]]: s.credits = 1e30; s.request(1, "gift", bad); ok(s.credits == 1e30, "%s" % [bad])
@@ -90,7 +90,7 @@ func test_wrath_gifts() -> void:
 	ok(w.price(1) == one * 2.0, "an hour"); for i in 1800: w.second()
 	ok(w.price(1) == one * 2.0, "and a half"); for i in 1800: w.second()
 	ok(w.price(1) == one and not w.state().has("gift"), "two hours: %s" % w.price(1)); s.rep[1] = 100.0; s.credits = one; s.request(1, "gift", [1]); ok(s.credits == one, "nothing left to win")
-	for crew in Data.CREWS.size(): for rank in [0, 5, 12, 16]: var t := Sim.new(3, crew); t.level = rank; ok(t.parts.wrath.price(0) == t.gift_cost() and Wrath.price_at(rank, Data.CREWS[crew].cost, 0) == t.gift_cost(), "crew %d, rank %d" % [crew, rank])
+	for crew in Data.CREWS.size(): for rank in [0, 5, 12, 16]: var t := Sim.new(3, crew); t.level = rank; ok(t.parts.wrath.price(0) == t.economy.gift_cost() and Wrath.price_at(rank, Data.CREWS[crew].cost, 0) == t.economy.gift_cost(), "crew %d, rank %d" % [crew, rank])
 ## Three hours after its captain fell in a war, and not a minute more for anything. Who strikes them while they keep the peace is treacherous.
 func test_wrath_truce() -> void:
 	var c := calm_(1, 6); var s: Sim = c[0]; var heard: Array = c[1]; var w: Wrath = s.parts.wrath; var W_: War = s.parts.war; var B := Data.BONDS; s.rep = [-90.0, 0.0, 0.0, 0.0]; W_.declare(0, "A"); for i in int(Data.WAR.arm): W_.second()
@@ -195,7 +195,7 @@ func test_wrath_escape() -> void:
 ## An autopilot leaves the pad with a crumb that found no room, and the load counts all the same. Nobody looks for a player whom `notarget` hides.
 func test_wrath_crumb() -> void:
 	for left in [0.0, 0.7, 30.0]:
-		var s: Sim = calm_()[0]; var w: Wrath = s.parts.wrath; var h := s.spawn("harvester", Vector2(0, 24)); h.maxhp = 600.0; h.hp = 600.0; h.auto = true; h.dug = Data.erg_center(2); h.state = "unload"; h.cd = 8.0; h.hopper = left; s._harvester(h, Data.TICK); var count: float = w.full_of[2]
+		var s: Sim = calm_()[0]; var w: Wrath = s.parts.wrath; var h := s.spawn("harvester", Vector2(0, 24)); h.maxhp = 600.0; h.hp = 600.0; h.auto = true; h.dug = Data.erg_center(2); h.state = "unload"; h.cd = 8.0; h.hopper = left; s.harvest.tick(h, Data.TICK); var count: float = w.full_of[2]
 		ok((h.state == "seek") == (left <= 1.0), "%.1f: %s" % [left, h.state]); ok((count > 0.0) == (left == 0.7), "%.1f: %.2f" % [left, count])
 	var t: Sim = calm_()[0]; var at := Data.erg_center(1); t.players[1].pos = t.terrain.at(at); ok(t.parts.wrath._crew(at) == t.players[1], "seen"); t.parts.dev.unseen[1] = true; ok(t.parts.wrath._crew(at) == null, "not seen")
 ## A lost harvester is ambushed on its way, not where it lies.
@@ -257,7 +257,7 @@ func test_wrath_save() -> void:
 		s.rep = [NAN, 1e30, "x", null]
 		u.take(bad); ok(u.full_of.all(func(x): return x is float and is_finite(x) and x >= 0.0) and u.grown.all(func(x): return x is float and is_finite(x)) and u.party_t >= 0.0 and u.party_t <= Data.WRATH.rest and u.coming in range(-1, 4) and u.parties >= 0 and u.towed in [[], [2]], "%s: %s" % [bad, u.keep()]); run(t, 1.0)
 	ok(u.last.size() == 4 and u.truce.all(func(x): return x >= 0.0 and x <= Data.BONDS.truce) and u.held.all(func(x): return x is int and x >= 0) and u.dear.all(func(x): return x >= 0.0 and x < 1e6) and t.rep.all(func(x): return x is float and absf(x) <= 100.0), "kept in bounds: %s" % [u.keep()]); u.state()
-	ok(Sim.new(3).to_save().parts.is_empty(), "a new world has nothing to keep"); ok(Sim.sound(d), "sound"); d.raid_t = 2900.0; d.parts.erase("wrath"); t = Sim.from_save(bytes_to_var(var_to_bytes(d))); run(t, 2.0); ok(t.parts.wrath.full_of == [0.0, 0.0, 0.0, 0.0] and t.raid.is_empty(), "a world from before")
+	ok(Sim.new(3).to_save().parts.is_empty(), "a new world has nothing to keep"); ok(SimSaveCheck.sound(d), "sound"); d.raid_t = 2900.0; d.parts.erase("wrath"); t = Sim.from_save(bytes_to_var(var_to_bytes(d))); run(t, 2.0); ok(t.parts.wrath.full_of == [0.0, 0.0, 0.0, 0.0] and t.raid.is_empty(), "a world from before")
 
 ## A world with standing and wrath: one number comes out of the two. Nobody is a sworn enemy at once, nothing is due, and rivals are not both friends.
 func test_wrath_old() -> void:

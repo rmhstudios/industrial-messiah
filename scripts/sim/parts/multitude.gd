@@ -34,7 +34,7 @@ var _told := [0, PackedVector2Array(), 0, PackedInt32Array(), 0.0, false, Packed
 
 func followers() -> int: return mini(M.most, M.each * from.size())
 func _settle(n: int) -> void:
-	home = n; if s: s._count_buildings()
+	home = n; if s: s.construction.recount()
 
 # ---------------------------------------------------------------- whom they look up to
 ## What a deed gives beyond the top is taken from whoever else has some. Otherwise nobody could get past somebody who keeps near it.
@@ -152,7 +152,7 @@ func _carry(p: Sim.P) -> void:
 	var b := s.fac.store_near(p.p2(), M.reach); if b == null: return
 	var free := followers(); var own: Dictionary = _own.get(p.peer, {}); var item := ""; var most := 0
 	for k: String in Data.KEYS:
-		var n: int = mini(free, p.pack.get(k, 0) - maxi(own.get(k, 0), Data.HERD.price if k == "raw_spice" else 0)); if n > 0: n = s.deposit(k, n)
+		var n: int = mini(free, p.pack.get(k, 0) - maxi(own.get(k, 0), Data.HERD.price if k == "raw_spice" else 0)); if n > 0: n = s.economy.deposit(k, n)
 		if n <= 0: continue
 		p.pack[k] -= n; free -= n; if p.pack[k] <= 0: p.pack.erase(k)
 		if n > most: most = n; item = k
@@ -172,8 +172,8 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if b.id not in _ids: _gather()   # it may have been built just now
 	if b.id not in _ids: s.toast("Pilgrims do not eat on withered land. Heal it first", "bad", p.peer); return true
 	if s.time - _fed.get(b.id, -INF) < M.fed: s.toast("They have already eaten", "bad", p.peer); return true
-	var cost := {canned = M.feed}; if s.lacks(p, cost): return true
-	s.pay(cost); _fed[b.id] = s.time; s.toast("%s fed the multitude" % p.name, "faith"); s.happen("fed", p.name); _tell(); return true
+	var cost := {canned = M.feed}; if s.economy.lacks(p, cost): return true
+	s.economy.pay(cost); _fed[b.id] = s.time; s.toast("%s fed the multitude" % p.name, "faith"); s.happen("fed", p.name); _tell(); return true
 
 # ---------------------------------------------------------------- into the next garden
 ## Those at the cottage may come along again, too.

@@ -24,6 +24,7 @@ One process can be server, client or both. The rules never know which.
 |---|---|
 | `scripts/data.gd` | Numbers and names |
 | `scripts/sim/` | The rules. No nodes, no rendering, no input. Runs on the server |
+| `scripts/sim/core/` | The rules of `Sim` by subject, see [simulation](architecture/simulation.md) |
 | `scripts/client/` | Everything visible |
 | `scripts/` | The autoloads around both: network, saves, online, updates, console |
 | `native/src/` | Rust, for what runs per tile, cell, texel or joint |

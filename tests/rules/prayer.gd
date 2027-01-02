@@ -40,7 +40,7 @@ func test_prayer_when() -> void:
 ## The harm itself and the blow itself, not only the numbers.
 func test_prayer_counts() -> void:
 	var c := kneelers_(["Ada"]); var s: Sim = c[0]; var P: Prayer = s.parts.prayer; var a: Sim.P = s.players[1]; horn_(s)
-	var hurt := func() -> float: a.hp = 100.0; s.hurt_player(a, 20.0, a.p2() + Vector2(0, 1)); return 100.0 - a.hp
+	var hurt := func() -> float: a.hp = 100.0; s.harm.hurt_player(a, 20.0, a.p2() + Vector2(0, 1)); return 100.0 - a.hp
 	var hit := func() -> float: var e := foe_near_(s, "champion", Vector2(0, -2), 1e5); e.state = "open"; e.sub = "raider"; a.cd = 0.0; a.yaw = 0.0; s.request(1, "attack", [false, 0.0, [e.id]]); var lost := e.maxhp - e.hp; s.ents.erase(e.id); return lost
 	var h0: float = hurt.call(); var b0: float = hit.call(); P.blessed["Ada"] = true; var h1: float = hurt.call(); var b1: float = hit.call(); print("  harm %.2f -> %.2f, blow %.2f -> %.2f" % [h0, h1, b0, b1])
 	ok(h0 > 0.0 and absf(h1 / h0 - 0.85) < 0.02, "less harm"); ok(b0 > 0.0 and absf(b1 / b0 - 1.1) < 0.001, "harder blows")

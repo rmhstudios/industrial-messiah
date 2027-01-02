@@ -288,7 +288,7 @@ static func vouch(ticket: String, hold_key: String, id: String, epoch: int, at: 
 	var q := ticket.split("."); if q.size() != 2 or hold_key == "" or ticket.length() > 2048: return {}
 	var mac := ACCOUNT.un64(q[1]); if mac.size() != 32 or not Crypto.new().constant_time_compare(Crypto.new().hmac_digest(HashingContext.HASH_SHA256, hold_key.to_utf8_buffer(), q[0].to_utf8_buffer()), mac): return {}
 	var d = JSON.parse_string(ACCOUNT.un64(q[0]).get_string_from_utf8()); if not d is Dictionary or d.get("w") != id or not d.get("e") is float or int(d.e) != epoch or not d.get("x") is float or d.x < at: return {}
-	if not d.get("u") is String or d.u == "" or not d.get("n") is String or Sim.hex_id(d.get("i")) == "": return {}
+	if not d.get("u") is String or d.u == "" or not d.get("n") is String or SimRoster.hex_id(d.get("i")) == "": return {}
 	return {u = d.u, n = d.n, i = d.i}
 ## The site has given the world to somebody else, for we were silent for too long. What we have since then stays on our disk, and we go in again like anybody.
 func _dethroned() -> void:

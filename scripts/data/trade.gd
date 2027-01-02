@@ -14,7 +14,7 @@ const YEARS := {level = 3, first = Vector2(900, 1800), rest = Vector2(5400, 7800
 
 ## Trade with the gardens of friends, see the part `harbour`. A ship has `hold` stacks of room. What comes from friends is carried ashore for `ashore`
 ## talents' worth in a minute at rank 0, `grows` times as much with every rank and more in a larger crew, and `heap` minutes of it are made up for at
-## once. So a finished world cannot flood a new one. Nor can those goods be sold, see `Sim.stock`.
+## once. So a finished world cannot flood a new one. Nor can those goods be sold, see `Sim.economy.stock`.
 const SHIPS := {hold = 8, ashore = 20.0, grows = 1.45, heap = 30.0, out = 12, friends = 16}
 static func ashore(level: int, crew: int) -> float: return SHIPS.ashore * pow(SHIPS.grows, level) * float(CREWS[crew].cost)
 
@@ -98,3 +98,18 @@ const PARLEY := {level = 2, gift = 10.0, take = 11.0, wants = 1.3,
 const WAR := {arm = 120.0, declared = -30.0, glad = 5.0, peace = 10.0, treachery = -50.0, worst = {sworn = -40.0, hostile = -40.0, neutral = -40.0, friend = -55.0, ally = -70.0}, others = -15.0,
 	league = 7200.0, joins = 0.0, share = 0.5, after = 25.0, warn = 70.0, again = 600.0}
 static func charter_cost(e: int, crew: int) -> float: return float(ERGS[e].charter) * float(CREWS[crew].cost)
+
+## Contracts of the houses.
+## Seconds until a house asks again
+const CONTRACT_EVERY_LEAST := 300.0
+const CONTRACT_EVERY_MOST := 540.0
+const CONTRACT_MADE := 30   ## how many of a good have been made before a house asks for it
+const CONTRACT_PLATES := 100   ## plates made before one asks for those, if it knows of nothing else
+const CONTRACT_SHARE := 0.06   ## share of all that was ever made that a contract asks for
+const CONTRACT_LEAST := 20.0   ## and so many more, never fewer than that
+const CONTRACT_PAY := 1.6   ## times the usual price
+const CONTRACT_OPEN := 600.0   ## seconds an offer stands
+const CONTRACT_TIME := 1200.0   ## seconds to fill an accepted one
+## Talents that a gift is worth, and how many times as much with each rank
+const WORKS_GIFT := 200.0
+const WORKS_GIFT_GROWTH := 2.1

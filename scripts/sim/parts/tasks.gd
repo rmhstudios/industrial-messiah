@@ -42,7 +42,7 @@ func _put(p: Sim.P, id_: int, text: String, at: Variant) -> bool:
 func _take_on(p: Sim.P, id_: int, on: bool) -> bool:
 	var q: Dictionary = all.get(id_, {}); if q.is_empty() or q.done > 0.0: return false
 	var k := Pins.key(p); var mine: Array = q.on.filter(func(o): return o[0] == k)
-	if on == (mine.size() > 0) or on and q.on.size() >= Sim.FOLK: return false
+	if on == (mine.size() > 0) or on and q.on.size() >= SimRoster.FOLK: return false
 	if on: q.on.append([k, p.name])
 	else: q.on.erase(mine[0])
 	return true
@@ -70,7 +70,7 @@ func take(d: Dictionary) -> void:
 		if not q is Array or q.size() != 7 or not q[0] is int or q[0] < 1 or all.has(q[0]) or not q[1] is String or not (q[2] == null or q[2] is Vector2 and _place(q[2])) or not q[3] is String or not q[4] is Array or not q[5] is float or not is_finite(q[5]) or q[5] < 0.0 or not q[6] is String: continue
 		var text := _clean(q[1]); if text == "" or q[5] == 0.0 and open >= C.most: continue
 		var on := []; var keys := {}
-		for o in q[4].slice(0, Sim.FOLK):
+		for o in q[4].slice(0, SimRoster.FOLK):
 			if o is Array and o.size() == 2 and o[0] is String and o[1] is String and not keys.has(o[0].left(80)): keys[o[0].left(80)] = true; on.append([o[0].left(80), o[1].left(24)])
 		if q[5] == 0.0: open += 1
 		all[q[0]] = {text = text, at = q[2], by = q[3].left(24), on = on, done = q[5], who = q[6].left(24)}; next = maxi(next, q[0] + 1)

@@ -65,7 +65,7 @@ func test_fort_walls() -> void:
 	var shot := false
 	for i in int(8.0 / Data.TICK): s.tick(); c.alert = true; shot = shot or e.state == "wind"
 	ok(not shot and p.hp >= hp and e.pos.distance_to(inside) < 0.6, "no shot through it, and the archer keeps their post: %s %s" % [shot, e.pos.distance_to(inside)])
-	e.state = "walk"; e.yaw = atan2(-(outside - e.pos).x, -(outside - e.pos).y); e.target = outside; e.dist = 1.0; s._enemy_strike(e, Data.ENEMIES[e.sub]); ok(p.hp >= hp, "nor does a dart go through")
+	e.state = "walk"; e.yaw = atan2(-(outside - e.pos).x, -(outside - e.pos).y); e.target = outside; e.dist = 1.0; s.raiders.strike(e, Data.ENEMIES[e.sub]); ok(p.hp >= hp, "nor does a dart go through")
 	var open := in_(s, 2, 16.0, 0.0); to_(s, open); for i in int(8.0 / Data.TICK): s.tick(); c.alert = true; p.hp = minf(p.hp, 1e6); shot = shot or e.state == "wind"
 	ok(shot, "seen, they shoot")
 	# thrown: set down beyond the wall by whatever threw them, they are back inside it

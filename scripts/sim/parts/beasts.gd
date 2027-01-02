@@ -22,7 +22,7 @@ func _open() -> void:
 	herd = NativeHerd.new(); _rng.seed = s.seed + 13; s.parts.land.level(); herd.setup(s.terrain.nat, s.parts.land.nat, s.seed + 13, Data.herd_nums())
 ## Where a beast can come along. Of whoever has fallen, sits, is sold, swallowed or in a game it waits where it is: beside them it would tell where they
 ## hide. The only place that says so.
-func afoot(p: Sim.P) -> bool: return p.dead <= 0.0 and s.afoot(p) and not s._safe(p) and not s.parts.games.plays(p)
+func afoot(p: Sim.P) -> bool: return p.dead <= 0.0 and s.afoot(p) and not s.harm.safe(p) and not s.parts.games.plays(p)
 ## Has it stayed below, because its person walks on the deck of the Behemoth or is carried there? Then it warns of nothing. An ass has already given them its bags.
 func _below(p: Sim.P) -> bool: return Village.up(p) or p.on < 0 and s.players.has(-p.on) and _below(s.players[-p.on])
 ## The number of their beast if it is of this kind, else 0.
@@ -116,7 +116,7 @@ func _tame(p: Sim.P, beast: int) -> void:
 	var kind: String = KINDS[int(r[0])]; if not given.has(kind): return
 	p.pack.raw_spice -= H.price; if p.pack.raw_spice <= 0: p.pack.erase("raw_spice")
 	herd.tame(beast, p.peer); mine[p.peer] = beast; tame.erase(p.name); tame[p.name] = kind; s.toast(Data.BEASTS[kind].say % called(kind), "good", p.peer)
-	if tame.size() > Sim.FOLK: for n: String in tame: if not s.players.values().any(func(q): return q.name == n): tame.erase(n); _found.erase(n); break
+	if tame.size() > SimRoster.FOLK: for n: String in tame: if not s.players.values().any(func(q): return q.name == n): tame.erase(n); _found.erase(n); break
 func _forget(p: Sim.P) -> void: for d: Dictionary in [mine, _sent, _abed, _looked, _roared, _heard]: d.erase(p.peer)
 func joined(p: Sim.P) -> void:
 	if tame.has(p.name): _open(); var beast := herd.spawn(KINDS.find(tame[p.name]), p.p2() + Vector2(sin(p.yaw), cos(p.yaw)) * 2.0, 1); herd.tame(beast, p.peer); mine[p.peer] = beast
@@ -126,7 +126,7 @@ func renamed(from: String, to: String, shared: bool) -> void:
 	if Part.pass_on(tame, from, to): _found.erase(to); Part.pass_on(_found, from, to)
 	Part.pass_on(_shuns, from, to, func(a, _b): return a)
 func left(p: Sim.P) -> void:
-	if p.out: _shuns[p.name] = true; if _shuns.size() > Sim.FOLK: _shuns.erase(_shuns.keys()[0])
+	if p.out: _shuns[p.name] = true; if _shuns.size() > SimRoster.FOLK: _shuns.erase(_shuns.keys()[0])
 	if p.fair: _shuns.erase(p.name)
 	_drop(p); if mine.has(p.peer): herd.remove(mine[p.peer])
 	_forget(p)
@@ -264,9 +264,9 @@ func keep() -> Dictionary:
 func take(d: Dictionary) -> void:
 	for beast: int in _called: herd.remove(beast)
 	_called = {}; given = {}; tame = {}; _found = {}; asks = {}; _shuns = {}; _come = d.come.filter(func(k): return k in KINDS) if d.get("come") is Array else []
-	if d.get("shuns") is Array: for n in d.shuns.slice(-Sim.FOLK): if n is String and n != "" and n.length() <= 64: _shuns[n] = true
+	if d.get("shuns") is Array: for n in d.shuns.slice(-SimRoster.FOLK): if n is String and n != "" and n.length() <= 64: _shuns[n] = true
 	if d.get("names") is Dictionary: for k in d.names:
 		var v: Variant = d.names[k]; if not str(k) in KINDS or not v is Array or v.size() != 3 or not v[0] is String or not v[1] is String or not v[2] is int: continue
 		var n := clean(v[0]); if _enough(n) and not given.values().any(func(q): return q[0].to_lower() == n.to_lower()): given[str(k)] = [n, v[1], v[2]]
-	if d.get("tame") is Dictionary: for k in d.tame: if tame.size() < Sim.FOLK and d.tame[k] is String and d.tame[k] in KINDS: tame[str(k)] = d.tame[k]
+	if d.get("tame") is Dictionary: for k in d.tame: if tame.size() < SimRoster.FOLK and d.tame[k] is String and d.tame[k] in KINDS: tame[str(k)] = d.tame[k]
 	if d.get("fox") is Dictionary: for k in d.fox: if tame.get(str(k)) == "fox" and d.fox[k] is float and is_finite(d.fox[k]): _found[str(k)] = clampf(d.fox[k], 0.0, G.fox.every)

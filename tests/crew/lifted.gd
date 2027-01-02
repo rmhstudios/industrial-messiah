@@ -4,7 +4,7 @@ extends CrewScene
 
 func host(b) -> void:
 	var s: Sim = b.sim; var p: Player = b.w.player; var g: int = b.friend(); var q: Sim.P = s.players[g]; var e := shell(b, Vector2(0, 90), 0.0); await b.until(func(): return b.w.ents.view.has(e.id), 5, "the shell to be seen"); b.mark("there")
-	var a: Sim.Ent = s.crane(); if a == null: a = s.spawn("airlifter", e.pos + Vector2(32, 0))
+	var a: Sim.Ent = s.air.crane(); if a == null: a = s.spawn("airlifter", e.pos + Vector2(32, 0))
 	a.pos = e.pos + Vector2(32, 0); a.to = a.pos; a.state = "idle"; a.y = s.terrain.height(a.pos.x, a.pos.y); a.hp = maxf(a.hp, 400.0); a.maxhp = a.hp; await b.wait(0.4); await b.put_at(a.pos + Vector2(7, 0)); await b.press(KEY_E); await b.until(func(): return p.vehicle == a.id, 3, "the cherub's reins")
 	await b.until(func(): return q.on == e.id and Deck.on_top(q.deck), 40, "the guest up there"); b.ok(await b.fly_to(e.pos, 14.0, 9.0, 25.0), "over the shell"); await b.press(KEY_E); await b.until(func(): return e.lift > 0.0, 8, "it to be lifted"); b.mark("up"); await b.wait(0.5); var from := e.pos; var to := from + (Vector2.ZERO - from).normalized() * 150.0 if from.length() > 150.0 else from + Vector2(150, 0)
 	b.ok(await b.fly_to(to, 22.0, 9.0, 40.0), "carried %.0f m" % e.pos.distance_to(from)); b.ok(q.on == e.id and absf(q.pos.y - a.y - Deck.Y) < 3.0, "the guest is up there with it, for the host too: %.1f m over its hull" % (q.pos.y - a.y)); b.ok(await b.fly_to(p.vpos, 0.0, 9.0, 25.0), "down"); await b.press(KEY_E); await b.until(func(): return e.lift == 0.0 and a.hopper == 0.0, 4, "it to be let go of"); b.mark("down")

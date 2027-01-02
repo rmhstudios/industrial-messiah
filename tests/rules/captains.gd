@@ -37,9 +37,9 @@ func test_og_blows() -> void:
 
 func test_og_wakes_and_sleeps() -> void:
 	var s := court_(); ok(f_(s) != null and s.parts.keep.list[0].shut, "woken by the keep"); if f_(s) == null: return
-	var e := f_(s).e; var h := e.hp; s.hurt_enemy(e, 100.0, 1); ok(e.hp == h and e.sub == O, "nothing takes from him while he rises")
+	var e := f_(s).e; var h := e.hp; s.fight.hurt_enemy(e, 100.0, 1); ok(e.hp == h and e.sub == O, "nothing takes from him while he rises")
 	run(s, 5.0); ok(f_(s).act == "rise", "he rises: %s" % f_(s).act); run(s, 3.2); ok(not f_(s).act in ["sit", "rise"] and acts_().slice(0, 2) == ["sit", "rise"], "and fights")
-	s.hurt_enemy(e, 100.0, 1); ok(e.hp < h and s.ent_snapshot().any(func(r): return r[0] == e.id and r[2] == O), "every blow takes from him, and he is told as others are")
+	s.fight.hurt_enemy(e, 100.0, 1); ok(e.hp < h and s.views.ent_snapshot().any(func(r): return r[0] == e.id and r[2] == O), "every blow takes from him, and he is told as others are")
 	ok(s.parts.captains.state().c[0][1] == e.id, "who joins hears of him")
 	var saved := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(saved.parts.captains.fights.is_empty() and not saved.ents.values().any(func(q): return q.sub == O), "no fight is saved")
 	s.players[1].dead = 100.0; run(s, 0.3); ok(f_(s) == null and not s.ents.has(e.id), "all dead: he sits again")
@@ -47,13 +47,13 @@ func test_og_wakes_and_sleeps() -> void:
 
 func test_og_stagger_rage_stuck_and_fall() -> void:
 	var s := up_(2); var f := f_(s); var e := f.e; ok(is_equal_approx(e.maxhp, Data.CAPTAINS.og.hp * 1.75 * s.difficulty), "more for two: %d" % e.maxhp)
-	Sim.reel(e, true, s.time); run(s, 0.1); ok(f.act == "stagger", "a parry staggers him: %s" % f.act); run(s, 2.4)
-	Sim.reel(e, true, s.time); run(s, 0.1); ok(f.act != "stagger" and e.state != "stagger", "and then he resists")
-	f.act = "stuck"; f.t = 0.0; var h := e.hp; s.hurt_enemy(e, 100.0, 1); ok(is_equal_approx(h - e.hp, 150.0), "half as much again while the post sticks")
+	SimFight.reel(e, true, s.time); run(s, 0.1); ok(f.act == "stagger", "a parry staggers him: %s" % f.act); run(s, 2.4)
+	SimFight.reel(e, true, s.time); run(s, 0.1); ok(f.act != "stagger" and e.state != "stagger", "and then he resists")
+	f.act = "stuck"; f.t = 0.0; var h := e.hp; s.fight.hurt_enemy(e, 100.0, 1); ok(is_equal_approx(h - e.hp, 150.0), "half as much again while the post sticks")
 	e.hp = e.maxhp * 0.4; said.clear(); run(s, 30.0); var l := acts_(); ok("rage" in l, "rage at half")
 	f.raged = true; f.queue = []; s.parts.captains._start(f, ["great"], s.players[1]); said.clear(); run(s, 9.0)
 	ok(acts_().slice(0, 3) == ["great3", "great3", "stuck"] or acts_().slice(0, 4) == ["great3", "great3", "stuck", "free"], "after the first, two more and then stuck: %s" % [acts_()])
-	s.hurt_enemy(e, 1e9, 2); run(s, 0.3); ok(f_(s) == null and s.parts.captains.done(O) and "fall" in acts_(), "he falls")
+	s.fight.hurt_enemy(e, 1e9, 2); run(s, 0.3); ok(f_(s) == null and s.parts.captains.done(O) and "fall" in acts_(), "he falls")
 	var k: KeepRules.Held = s.parts.keep.list[0]; ok(k.fallen and not k.shut and k.striker == "B", "and the keep hears it: %s" % k.striker)
 
 func test_og_stays_in_his_court() -> void:
@@ -103,7 +103,7 @@ func test_og_passes_to_another_machine() -> void:
 	run(s, 0.1); var k: KeepRules.Held = s.parts.keep.list[0]; k.bars = 3; for c: int in KeepRules.plan(O).chambers: k.living[c] = []
 	for p: Sim.P in s.players.values(): s.parts.dev.god[p.peer] = true; put_(s, p, seat_(s) + toward_(s) * 6.0 + Vector2(p.peer - 1, 0))
 	run(s, Data.KEEPS.waking + 0.5); var f := f_(s); f.e.hp = f.e.maxhp * 0.5
-	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_pass([2])))); t.raid_t = 0.0; t.emit = func(_m, _d, _to = 0): pass
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.saving.to_pass([2])))); t.raid_t = 0.0; t.emit = func(_m, _d, _to = 0): pass
 	var his := func(): return t.ents.values().filter(func(e): return e.sub == O).size()
 	ok(his.call() == 0, "nothing of him comes over by itself: %d" % his.call())
 	t.join(1, "B", ids[1]); t.parts.dev.god[1] = true; run(t, Data.KEEPS.waking + 1.0); var g := f_(t)

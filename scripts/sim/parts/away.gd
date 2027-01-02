@@ -4,7 +4,7 @@ class_name Away extends Part
 
 const C := Data.AWAY
 const DEEDS := {built = "built", felled = "felled", worm_slain = "slain", research = "found", called = "raised", sold = "sold", fell = "fell"}   ## what happened -> what it counts for, under a name
-var books := {}    ## `Sim.folk_key` -> record of somebody who is not here
+var books := {}    ## `Sim.roster.folk_key` -> record of somebody who is not here
 var _new := {}     ## folk_key -> [when they came, the record that was theirs until then]. Gone again within `C.sat`, and it goes on as if they had not been
 var _due := {}     ## peer -> the record they are told with `hello`
 

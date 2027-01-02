@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/raids.gd scripts/sim/sim.gd scripts/sim/factory.gd native/src/factory.rs native/src/foes.rs docs/BALANCE.md Data.BUILDINGS Data.SUPPLY scripts/tiers.gd scripts/sim/parts/writings.gd scripts/sim/parts/watchmen.gd Data.WATCH scripts/client/features/reach.gd -->
+<!-- from: scripts/sim/parts/raids.gd scripts/sim/sim.gd scripts/sim/core/defence.gd scripts/sim/core/raiders.gd scripts/sim/core/repair.gd scripts/sim/factory.gd native/src/factory.rs native/src/foes.rs docs/BALANCE.md Data.BUILDINGS Data.SUPPLY scripts/tiers.gd scripts/sim/parts/writings.gd scripts/sim/parts/watchmen.gd Data.WATCH scripts/client/features/reach.gd Data.BALM_BUILDING Data.BALM_HARVESTER Data.EYES_LEAST Data.EYES_RANK Data.GUARDS_EVERY Data.GUARD_HP Data.GUARD_RANK_HP -->
 # Defence
 
 Defences protect your base while you are out in the fields. Raiders and serpents each need their own answer, because no building can hurt both.

@@ -16,7 +16,7 @@ The Psalm of Skill makes what is raised faster: `_nums` tells Rust which machine
 
 ## The offering
 
-From rank 5 on a rank asks for goods besides manna: `offer` in `Data.PROPHECIES`, `Data.offer(rank, crew)` for a crew. The part `offering` holds what is given for the next rank only. `Sim._progress` raises the rank when the manna is there and `lacks()` is empty. `Sim.rank_up` asks for nothing, so the console and tests put a rank there at once. `offer [item]` is answered at the scriptorium, `""` for everything asked. Everybody hears `offered [given, the rank it is for]`, whoever joins gets `{given}`. It is saved by the part, with the rank it was given for, so `Sim.FORMAT` stays.
+From rank 5 on a rank asks for goods besides manna: `offer` in `Data.PROPHECIES`, `Data.offer(rank, crew)` for a crew. The part `offering` holds what is given for the next rank only. `Sim.progress.second` raises the rank when the manna is there and `lacks()` is empty. `Sim.progress.rank_up` asks for nothing, so the console and tests put a rank there at once. `offer [item]` is answered at the scriptorium, `""` for everything asked. Everybody hears `offered [given, the rank it is for]`, whoever joins gets `{given}`. It is saved by the part, with the rank it was given for, so `Sim.FORMAT` stays.
 
 ## The temple
 

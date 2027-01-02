@@ -21,14 +21,14 @@ func test_old_save() -> void:
 	ok(b.crew == 2 and is_equal_approx(b.reserve_total(), Data.RESERVE * 1.75), "a small crew from 0.1.0 keeps its planet")
 	ok(Sim.from_save(Sim.new(3, 1).to_save()).crew == 1, "a new group stays a group")
 func test_format3() -> void:
-	var s := Sim.new(3, 1); s.rules.plagues = false; var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(d.format == Sim.FORMAT and d.parts == {} and Sim.sound(d), "our format"); ok(Sim.from_save(d.duplicate(true)).rules == Sim.new(5).rules.merged({plagues = false}, true), "rules are kept")
+	var s := Sim.new(3, 1); s.rules.plagues = false; var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(d.format == Sim.FORMAT and d.parts == {} and SimSaveCheck.sound(d), "our format"); ok(Sim.from_save(d.duplicate(true)).rules == Sim.new(5).rules.merged({plagues = false}, true), "rules are kept")
 	for f in [1, 2]:
-		var old_save := older(s, f); old_save.erase("parts"); old_save.erase("rules"); ok(Sim.sound(old_save), "format %d is sound" % f); var w := Sim.from_save(old_save); ok(w.rules == Sim.new(5).rules, "with the rules as they come")
+		var old_save := older(s, f); old_save.erase("parts"); old_save.erase("rules"); ok(SimSaveCheck.sound(old_save), "format %d is sound" % f); var w := Sim.from_save(old_save); ok(w.rules == Sim.new(5).rules, "with the rules as they come")
 		w = Sim.from_save(bytes_to_var(var_to_bytes(w.to_save()))); ok(w.to_save().format == Sim.FORMAT and w.storage == s.storage and w.crew == s.crew + int(f == 1), "saved anew and opened again")
 	var o := d.duplicate(true); o.rules = {pranks = false, plagues = 7, odd = true}; ok(Sim.from_save(o).rules == Sim.new(5).rules.merged({pranks = false}, true), "a missing or strange rule is as it comes"); o.rules = 5; ok(Sim.from_save(o).rules == Sim.new(5).rules, "no rules at all")
-	o = d.duplicate(true); o.parts = {ghost = {a = 1}, probe = 5}; ok(Sim.sound(o), "odd parts are sound"); var g := Sim.from_save(o); ok(g.to_save().parts.ghost == {a = 1}, "what this version does not know is kept"); var t := Probe_.new(); g.add_part("probe", t); ok(t.kept == {}, "junk is not handed out"); t.kept = {b = 2}; ok(g.to_save().parts == {ghost = {a = 1}, probe = {b = 2}}, "each keeps its own")
+	o = d.duplicate(true); o.parts = {ghost = {a = 1}, probe = 5}; ok(SimSaveCheck.sound(o), "odd parts are sound"); var g := Sim.from_save(o); ok(g.to_save().parts.ghost == {a = 1}, "what this version does not know is kept"); var t := Probe_.new(); g.add_part("probe", t); ok(t.kept == {}, "junk is not handed out"); t.kept = {b = 2}; ok(g.to_save().parts == {ghost = {a = 1}, probe = {b = 2}}, "each keeps its own")
 	g = Sim.from_save(bytes_to_var(var_to_bytes(g.to_save()))); t = Probe_.new(); g.add_part("probe", t); ok(t.kept == {b = 2}, "and has it back")
-	o.parts = [1]; ok(not Sim.sound(o), "parts must be a dictionary"); o.erase("parts"); ok(not Sim.sound(o), "and there")
+	o.parts = [1]; ok(not SimSaveCheck.sound(o), "parts must be a dictionary"); o.erase("parts"); ok(not SimSaveCheck.sound(o), "and there")
 
 ## Saves survive what can happen to files: damage, loss, a full disk, a second game, another version.
 func test_saves() -> void:
@@ -65,7 +65,7 @@ func test_saves() -> void:
 	# a later build with our format and a building we do not know. Nothing is damaged, and the older copy beside it must not take its place
 	w.start(s, "F"); w.finish(); age.call(Saves.file("F"), 7200); d = s.to_save(); d.buildings.append(d.buildings[-1].duplicate()); d.buildings[-1][1] = "ladder_to_heaven"; raw = var_to_bytes(d); NativeSaves.new().start(ProjectSettings.globalize_path(Saves.file("F")), ProjectSettings.globalize_path(Saves.shelf("F")), raw.size(), PackedByteArray(), raw.compress(FileAccess.COMPRESSION_ZSTD), 0)
 	ok(Saves.copies("F").size() == 1 and Saves.open("F").get("error", "").contains("newer"), "one with a building from the future too: %s" % [Saves.open("F").get("note", "refused")])
-	d.format = 2; d.erase("claims"); ok(not Sim.sound(d) and not Sim.sound(null) and not Sim.sound([]), "half a world is refused")
+	d.format = 2; d.erase("claims"); ok(not SimSaveCheck.sound(d) and not SimSaveCheck.sound(null) and not SimSaveCheck.sound([]), "half a world is refused")
 	ok(Saves.open("nothing").get("error", "").contains("missing"), "none at all"); var v := Saves.new(); ok(w.fresh("B") == "B 2" and v.fresh("B") == "B 3" and not v.claim("B 2"), "new names never meet an old save or another game")
 	w.release(); ok(v.claim("B 2"), "free again"); ok(w.fresh("a/b:c?. ") != "" and w.fresh("") == "Expedition", "odd names")
 	f = FileAccess.open(Saves.dir + "backups/D", FileAccess.WRITE); f.close(); f = FileAccess.open(Saves.dir + "wall", FileAccess.WRITE); f.close(); var old := Saves.dir; Saves.dir += "wall/"; ok(put.call(5.0) != "", "a place that cannot be written says so"); Saves.dir = old
@@ -76,7 +76,7 @@ func test_save_checked() -> void:
 	Saves.dir = "user://test_checked_%d/" % OS.get_process_id(); var w := Saves.new(); var s := sim(); var told := []; s.emit = func(m, data, _t = 0): if m == "toast": told.append(data[0])
 	var put := func(q: Sim) -> String: w.start(q, "A"); return w.finish()
 	var back := func() -> Sim: return Saves.open("A").sim
-	var d: Dictionary = s.to_save(); d.credits = NAN; ok(Sim.fault(d) == "credits is nan" and not Sim.sound(d), "says which: %s" % Sim.fault(d)); d.credits = 1.0; d.storage.plate = INF; ok(Sim.fault(d) == "storage plate is inf" and Sim.fault(7) != "" and Sim.fault(s.to_save()) == "", "and of the stores: %s" % Sim.fault(d))
+	var d: Dictionary = s.to_save(); d.credits = NAN; ok(SimSaveCheck.fault(d) == "credits is nan" and not SimSaveCheck.sound(d), "says which: %s" % SimSaveCheck.fault(d)); d.credits = 1.0; d.storage.plate = INF; ok(SimSaveCheck.fault(d) == "storage plate is inf" and SimSaveCheck.fault(7) != "" and SimSaveCheck.fault(s.to_save()) == "", "and of the stores: %s" % SimSaveCheck.fault(d))
 	s.credits = 5.0; s.threat = 2.0; s.time = 30.0; s.storage.plate = 500; s.spice.nat.extracted = 40.0; s.storage.erase("gear"); ok(put.call(s) == "" and told.is_empty(), "a good one")
 	var was := FileAccess.get_file_as_bytes(Saves.file("A")); s.credits = NAN; s.threat = INF; s.time = NAN; s.storage.plate = INF; s.storage.gear = NAN; s.spice.nat.extracted = NAN; s.rep[1] = NAN
 	ok(put.call(s) == "" and told == [Saves.MENDED], "put right and written: %s %s" % [w.error, told]); ok(s.credits == 5.0 and s.threat == 2.0 and s.time == 30.0 and s.storage.plate == 500 and s.storage.gear == 0 and s.spice.extracted == 40.0 and s.rep == [0.0, 0.0, 0.0, 0.0], "the world goes on with what the last save had: %s %s %s" % [s.credits, s.time, s.storage.plate])
@@ -106,12 +106,12 @@ func test_save_refused() -> void:
 	ok(Saves.open("A", Saves.shelf("A") + firsts.call("A")[0]).get("error") == Saves.REFUSED and firsts.call("A").size() == 1, "chosen by hand")
 	bad.call("B", 20.0); ok(Saves.open("B").get("error") == Saves.REFUSED and firsts.call("B").size() == 1 and FileAccess.file_exists(Saves.file("B")), "nothing else opens: %s" % [Saves.open("B")])
 	OS.execute("rm", ["-r", ProjectSettings.globalize_path(Saves.dir)])
-## One wrong entry deep in a save costs that entry and nothing else, see `Sim.cleaned`.
+## One wrong entry deep in a save costs that entry and nothing else, see `SimSaveClean.cleaned`.
 func test_save_cleaned() -> void:
 	var s := sim(); s.join(1, "Ada", "00000000000000aa"); var psalm: String = Data.PSALMS.keys()[0]
 	var smelter := s.fac.add("smelter", Vector2i(10, 10), 0); s.fac.add("belt1", Vector2i(20, 10), 0); s.fac.add("crate", Vector2i(30, 10), 0); s.fac.nat.put_belt(s.fac.at(Vector2i(20, 10)).id, Data.IDX.plate, 0.5)
 	for i in 2: var h := s.spawn("harvester", Vector2(5 + i * 20, 60)); h.maxhp = 600; h.hp = 600
-	s._to_rubble(["smelter", Vector2i(50, 50), 0, "plate", "", Vector2(102, 102), 1, 900]); s.contracts = [{house = 1, item = "plate", n = 20, pay = 50.0, left = 500.0, on = false}]
+	s.repair.to_rubble(["smelter", Vector2i(50, 50), 0, "plate", "", Vector2(102, 102), 1, 900]); s.contracts = [{house = 1, item = "plate", n = 20, pay = 50.0, left = 500.0, on = false}]
 	s.techs = {autopilot = true, cast_gear = true, trophy_bed = true}; s.psalms = {psalm: 1}; s.glut = {plate = 3.0}; s.stats.kills = 2; s.beds = {Ada = 4}; s.gifts = {study = 1}; s.gear = {Ada = ["halo"]}; s.fac.load_made({plate = 7})
 	var good: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var lost := []
 	var open := func(d: Dictionary) -> Dictionary: lost.clear(); var t := Sim.from_save(bytes_to_var(var_to_bytes(d)), lost); var out: Dictionary = bytes_to_var(var_to_bytes(t.to_save())); t.forget(); return out
@@ -153,7 +153,7 @@ func test_save_cleaned() -> void:
 		["days", func(d): d.days = -1, "days is -1", 0],
 		["storm", func(d): d.storm = 7.0, "storm is 7", 0]]
 	for r: Array in rows:
-		var d: Dictionary = bytes_to_var(var_to_bytes(good)); r[1].call(d); ok(Sim.fault(d) == "", "%s: no reason to refuse it all: %s" % [r[2], Sim.fault(d)]); var kept: Dictionary = open.call(d)
+		var d: Dictionary = bytes_to_var(var_to_bytes(good)); r[1].call(d); ok(SimSaveCheck.fault(d) == "", "%s: no reason to refuse it all: %s" % [r[2], SimSaveCheck.fault(d)]); var kept: Dictionary = open.call(d)
 		ok(lost.size() == 1 and r[2] in lost[0], "%s is said: %s" % [r[2], lost])
 		ok(whole[r[0]] is int or whole[r[0]] is float or kept[r[0]].size() == whole[r[0]].size() - r[3], "%s: only that one is gone: %s" % [r[2], kept[r[0]]])
 		for k in whole: if k != r[0] and not (r[0] == "buildings" and k == "parts"): ok(var_to_bytes(kept[k]) == var_to_bytes(whole[k]), "%s: %s is as it was: %s" % [r[2], k, kept[k]])
@@ -171,7 +171,7 @@ func test_save_cleaned() -> void:
 	OS.execute("rm", ["-r", ProjectSettings.globalize_path(Saves.dir)])
 	Sim.strays = []   # dropped on purpose, see tests/tidy.gd
 func test_save() -> void:
-	var s := sim(); s.credits = 1234; s.fac.add("smelter", Vector2i(10, 10), 0).inv = {ore_fe = 4}; s.extract(Data.erg_center(0), 50, 20); s.spawn("harvester", Vector2(5, 60)); run(s, 5)
+	var s := sim(); s.credits = 1234; s.fac.add("smelter", Vector2i(10, 10), 0).inv = {ore_fe = 4}; s.market.extract(Data.erg_center(0), 50, 20); s.spawn("harvester", Vector2(5, 60)); run(s, 5)
 	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var t := Sim.from_save(d)
 	ok(t.credits == s.credits and t.fac.all.size() == s.fac.all.size() and absf(t.spice.extracted - s.spice.extracted) < 0.01 and t.count_ents("harvester") == 1, "save round trip"); run(t, 2)
 
@@ -181,10 +181,10 @@ func test_wrecks() -> void:
 	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); run(s, 2); ok(s.count_ents("wreck") == Data.WRECKS.size(), "all lie there"); var lost: Sim.Ent = null; for e: Sim.Ent in s.ents.values(): if e.kind == "wreck" and e.home == 0: lost = e
 	var p: Sim.P = s.players[1]; p.pos = s.terrain.at(lost.pos + Vector2(4, 0)); s.request(1, "tow", [lost.id]); ok(lost.hopper == 0.0, "nothing to pull it")
 	var h := s.spawn("harvester", lost.pos + Vector2(12, 0)); h.maxhp = 600; h.hp = 600; s.request(1, "tow", [lost.id]); ok(int(lost.hopper) == h.id, "hooked"); s.request(1, "tow", [lost.id]); ok(lost.hopper == 0.0, "let go"); s.request(1, "tow", [lost.id])
-	h.driver = 1; ok(s.noises().any(func(count): return count[1] == Data.TOW.noise and count[2] == h.id), "the drag is heard, and leads to the harvester"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); run(t, 2); ok(t.count_ents("wreck") == 5, "saved")
+	h.driver = 1; ok(s.serpents.noises().any(func(count): return count[1] == Data.TOW.noise and count[2] == h.id), "the drag is heard, and leads to the harvester"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); run(t, 2); ok(t.count_ents("wreck") == 5, "saved")
 	var x0 := s.spice.extracted; var r0: float = s.storage.get("raw_spice", 0); var far := 0.0; h.driver = 0
 	for i in 3000: if h.pos.length() > 10.0 and s.wrecks[0]: h.pos = h.pos.move_toward(Vector2.ZERO, 0.4); s.tick(0.05); if s.ents.has(lost.id): far = maxf(far, lost.pos.distance_to(h.pos))
-	ok(far < Data.TOW.rope + 0.6, "stays on the cable, %.1f m" % far); ok(s.wrecks[0].is_empty() and s.count_ents("wreck") == 4, "taken apart at home"); ok(s.spice.extracted - x0 >= 1000.0 and s.storage.raw_spice - r0 >= 1000 and s._done("wreck") == 1.0, "its load counts")
+	ok(far < Data.TOW.rope + 0.6, "stays on the cable, %.1f m" % far); ok(s.wrecks[0].is_empty() and s.count_ents("wreck") == 4, "taken apart at home"); ok(s.spice.extracted - x0 >= 1000.0 and s.storage.raw_spice - r0 >= 1000 and s.progress.step_done("wreck") == 1.0, "its load counts")
 	t = Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); run(t, 2); ok(t.count_ents("wreck") == 4 and t.wrecks[0].is_empty(), "and never comes back")
 	# a worm that takes the harvester leaves the wreck
 	for e: Sim.Ent in t.ents.values(): if e.kind == "wreck": e.hopper = 9999.0; t.tick(0.05); ok(e.hopper == 0.0, "cable falls"); break
@@ -194,7 +194,7 @@ func test_finish() -> void:
 	s.spice.set_claims(s.claims); for e in Data.ERGS.size(): empty(s, e)
 	run(s, 2); offer_all(s); ok(s.level == Data.PROPHECIES.size() - 1 and s.finished, "last rank at level %d" % s.level); ok(told.filter(func(q): return q[0] == "finale").size() == 1, "milestone told once")
 	# it goes on: the sand fills up, more can be taken, steps follow and the market grows
-	var d0 := s.depth("plate"); var r := s.spice.reserve; s.spice.grow(1.0); empty(s, 7); run(s, 2); ok(s.spice.extracted > r * 1.15, "more than the garden once held"); ok(Data.legend(s.spice.extracted, r) >= 3 and s.depth("plate") > d0, "steps after the last rank")
+	var d0 := s.market.depth("plate"); var r := s.spice.reserve; s.spice.grow(1.0); empty(s, 7); run(s, 2); ok(s.spice.extracted > r * 1.15, "more than the garden once held"); ok(Data.legend(s.spice.extracted, r) >= 3 and s.market.depth("plate") > d0, "steps after the last rank")
 	ok(told.any(func(q): return q[0] == "toast" and String(q[1][0]).begins_with("Keeper of Eden ")), "a step is told")
 	var c := Data.climb(s.level, s.spice.extracted, r); ok(c[0] <= s.spice.extracted and s.spice.extracted < c[1], "the bar has a next step")
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); told.clear(); t.emit = func(k, d, _t = 0): if k in ["finale", "toast"]: told.append([k, d])
@@ -221,9 +221,9 @@ func test_old_world() -> void:
 	t.credits = 1e6; t.storage = {plate = 5000, gear = 5000}; t.players[1].pos = t.terrain.at(b.center() + Vector2(3, 0)); t.request(1, "research", ["silos"]); ok(t.techs.has("silos"), "it works like any other"); ok(Sim.new(5).gifts.is_empty(), "a new world gets none")
 ## A world of format 5 as 0.5.4 wrote it: with three posts of the scarlet cord, tied to each other.
 func test_world_of_5() -> void:
-	var d: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes("res://tests/data/world_0.5.4.bin").decompress(1 << 22, FileAccess.COMPRESSION_ZSTD)); d.amt = PackedFloat32Array(); d.amt.resize(65536); d.amt.fill(1.0); ok(d.version == "0.5.4" and d.format == 5 and Sim.sound(d) and not Sim.strange(d), "a real save")
+	var d: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes("res://tests/data/world_0.5.4.bin").decompress(1 << 22, FileAccess.COMPRESSION_ZSTD)); d.amt = PackedFloat32Array(); d.amt.resize(65536); d.amt.fill(1.0); ok(d.version == "0.5.4" and d.format == 5 and SimSaveCheck.sound(d) and not SimSaveCheck.strange(d), "a real save")
 	ok(d.techs.has("hooks"), "they knew the crook"); var s := Sim.from_save(d.duplicate(true)); d.techs.erase("hooks"); if not "hooks" in d.gear.get("*", []): d.gear["*"] = d.gear.get("*", []) + ["hooks"]   # now it is theirs instead of being known
-	var e := s.to_save(); ok(e.format == Sim.FORMAT and Sim.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent", "amt", "pin"]: ok(e.has(k) and var_to_bytes(known_(e[k], d[k])) == var_to_bytes(d[k]), "%s as it was" % k)
+	var e := s.to_save(); ok(e.format == Sim.FORMAT and SimSaveCheck.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent", "amt", "pin"]: ok(e.has(k) and var_to_bytes(known_(e[k], d[k])) == var_to_bytes(d[k]), "%s as it was" % k)
 	ok(s.fac.count.cord == 3 and s.parts.cords.ties.size() == 2 and s.count_ents("harvester") == 1, "posts, cords and the harvester: %s %s" % [s.fac.count, s.parts.cords.ties])
 	s.fac.add("nest", Vector2i(20, 0), 0); run(s, 5.0); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.fac.count.cord == 3 and t.parts.cords.ties == s.parts.cords.ties and t.fac.count.nest == 1, "and it goes on beside a nest"); t.forget()
 	var c: Vector2 = Strongholds.places(s.terrain)[0].at; var o := d.duplicate(true); var b: Array = o.buildings.filter(func(q): return q[1] == "cord")[0].duplicate(true); b[0] = 9000; b[2] = Factory.tile(s.terrain.at(c)); o.buildings.append(b); var u := Sim.from_save(o); u.join(1, "Ada", "00000000000000aa"); u.tick(); ok(not u.parts.strongholds.near(c, 1.0) and u.fac.at(b[2]) != null, "nobody holds ground they had built on"); s.forget(); u.forget()
@@ -231,8 +231,8 @@ func test_world_of_5() -> void:
 func test_worlds_of_3() -> void:
 	ok(Sim.FORMAT > 3, "0.4.19 takes a 3 with buildings it does not know for damaged and opens an older copy, so ours is no 3")
 	for f: String in ["world_0.4.19", "world_0.4.19_latest"]:
-		var d: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes("res://tests/data/%s.bin" % f).decompress(1 << 22, FileAccess.COMPRESSION_ZSTD)); d.amt = PackedFloat32Array(); d.amt.resize(65536); d.amt.fill(1.0); ok(d.version == "0.4.19" and d.format == 3 and Sim.sound(d), "%s: a real save" % f)
-		var s := Sim.from_save(d); var e := s.to_save(); ok(e.goals == ([["tech"] + d.pin] if d.get("pin", []) else []), "%s: its goal is the first of the list: %s, %s" % [f, d.get("pin"), e.goals]); ok(e.format == Sim.FORMAT and Sim.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent", "amt", "pin", "rules"]: ok(e.has(k) and var_to_bytes(e[k]) == var_to_bytes(d[k]), "%s: %s as it was" % [f, k])
+		var d: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes("res://tests/data/%s.bin" % f).decompress(1 << 22, FileAccess.COMPRESSION_ZSTD)); d.amt = PackedFloat32Array(); d.amt.resize(65536); d.amt.fill(1.0); ok(d.version == "0.4.19" and d.format == 3 and SimSaveCheck.sound(d), "%s: a real save" % f)
+		var s := Sim.from_save(d); var e := s.to_save(); ok(e.goals == ([["tech"] + d.pin] if d.get("pin", []) else []), "%s: its goal is the first of the list: %s, %s" % [f, d.get("pin"), e.goals]); ok(e.format == Sim.FORMAT and SimSaveCheck.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent", "amt", "pin", "rules"]: ok(e.has(k) and var_to_bytes(e[k]) == var_to_bytes(d[k]), "%s: %s as it was" % [f, k])
 		ok(d.rules.keys().all(func(k): return e.rules[k] == d.rules[k]) and Data.MEASURES.keys().all(func(k): return e.rules[k] == "usual"), "%s: its rules, and as hard as ever: %s" % [f, e.rules])
 		var c := s.fac.count; ok(d.buildings.size() == (92 if "latest" in f else 48) and c.crate == 1 and s.count_ents("harvester") == 1 and s.count_ents("thopter") == 1, "what stood there: %s" % c); ok(s.parts.tablets.list.size() == 1 and s.parts.tablets.list[0].name == "Mill", "the tablet")
 		if "latest" in f:
@@ -245,9 +245,9 @@ func test_dug() -> void:
 	var a: PackedFloat32Array = s.spice.nat.amounts(); var d := s.to_save(); var gone := 0; for i in a.size(): gone += int(a[i] != laid[i])
 	ok(gone > 5 and d.dug.size() == gone * 6 and not d.has("amt") and var_to_bytes(d).size() < none + gone * 6 + 200, "%d places, %d bytes" % [gone, d.dug.size()])
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(d))); ok(t.spice.nat.amounts() == a and is_equal_approx(t.spice.reserve, s.spice.reserve), "every one as it was"); t.forget()
-	d.held *= 2.0; ok(Sim.sound(d), "a version that lays out half as much"); t = Sim.from_save(d); var b: PackedFloat32Array = t.spice.nat.amounts(); var fine := true; for i in a.size(): fine = fine and b[i] <= laid[i] and (a[i] == laid[i] or absf(b[i] - a[i] * 0.5) < 0.01 + a[i] * 1e-4); ok(fine, "what is left goes along with it"); t.forget()
-	for w in [null, "x", PackedByteArray([1, 2, 3]), PackedFloat32Array()]: var bent := d.duplicate(); bent.dug = w; ok(not Sim.sound(bent), "no such ground: %s" % [w])
-	for w in [null, "x", NAN, INF]: var bent := d.duplicate(); bent.held = w; ok(not Sim.sound(bent), "no such reserve: %s" % [w])
+	d.held *= 2.0; ok(SimSaveCheck.sound(d), "a version that lays out half as much"); t = Sim.from_save(d); var b: PackedFloat32Array = t.spice.nat.amounts(); var fine := true; for i in a.size(): fine = fine and b[i] <= laid[i] and (a[i] == laid[i] or absf(b[i] - a[i] * 0.5) < 0.01 + a[i] * 1e-4); ok(fine, "what is left goes along with it"); t.forget()
+	for w in [null, "x", PackedByteArray([1, 2, 3]), PackedFloat32Array()]: var bent := d.duplicate(); bent.dug = w; ok(not SimSaveCheck.sound(bent), "no such ground: %s" % [w])
+	for w in [null, "x", NAN, INF]: var bent := d.duplicate(); bent.held = w; ok(not SimSaveCheck.sound(bent), "no such reserve: %s" % [w])
 	var x := d.duplicate(); x.dug = PackedByteArray(); x.dug.resize(600); x.dug.fill(255); t = Sim.from_save(x); var c: PackedFloat32Array = t.spice.nat.amounts(); fine = true; for i in c.size(): fine = fine and is_finite(c[i]) and c[i] >= 0.0 and c[i] <= laid[i]; ok(fine, "numbers from nowhere do no harm"); t.forget(); s.forget()
 ## Bytes of a save that come from elsewhere, see Cloud.
 func test_saves_elsewhere() -> void:

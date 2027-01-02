@@ -22,7 +22,7 @@ static func pack(r: PackedFloat32Array, at: Vector2, yaw: float, h: Vector2) -> 
 ## Every vehicle on the ground that this one could run into. What it pulls comes along behind it.
 static func others(s: Sim, e: Sim.Ent) -> PackedFloat32Array:
 	var r := PackedFloat32Array(); var h := half(e.kind, e.sub).length()
-	for o: Sim.Ent in s.parked():
+	for o: Sim.Ent in s.harvest.parked():
 		if o == e or o.kind == "wreck" and int(o.hopper) == e.id: continue
 		var q := half(o.kind, o.sub); if o.pos.distance_to(e.pos) < h + q.length() + 12.0: pack(r, o.pos, o.yaw, q)
 	return r
@@ -60,7 +60,7 @@ static func drive(s: Sim, e: Sim.Ent, to: Vector2, speed: float, dt: float) -> b
 	t.stuck = maxf(0.0, t.stuck - dt) if r[2] > 0.3 or turns and off > 0.05 else t.stuck + dt
 	if t.stuck > 1.0:
 		t.stuck = 0.0; t.back = 1.8; t.crowd = 12.0; t.plan.clear(); t.look = 0.0
-		if s.parked().any(func(o: Sim.Ent) -> bool: return o != e and o.kind == e.kind and o.id < e.id and o.pos.distance_to(e.pos) < h.length() * 2.0 + 6.0): t.hold = 3.0   # of two that meet, the older goes first
+		if s.harvest.parked().any(func(o: Sim.Ent) -> bool: return o != e and o.kind == e.kind and o.id < e.id and o.pos.distance_to(e.pos) < h.length() * 2.0 + 6.0): t.hold = 3.0   # of two that meet, the older goes first
 	return false
 static func _plan(t: Trip, e: Sim.Ent, roads: NativeRoads, hard: float, giant: bool, hulls: PackedFloat32Array) -> void:
 	t.plan.clear(); t.part = false
@@ -79,4 +79,4 @@ static func short(e: Sim.Ent) -> bool: return e.auto and e.trip != null and e.tr
 ## Somebody is nearer to the same pad: it waits a little way off, so that they can get out again.
 static func queues(s: Sim, e: Sim.Ent, b: Factory.B) -> bool:
 	var d := e.pos.distance_to(b.center()); if d > QUEUE: return false
-	return s.parked().any(func(o: Sim.Ent) -> bool: return o != e and o.auto and o.pad == b.id and o.kind == "harvester" and o.state in ["home", "unload", "wait"] and (o.pos.distance_to(b.center()) < d - 0.01 or o.pos.distance_to(b.center()) <= d + 0.01 and o.id < e.id))
+	return s.harvest.parked().any(func(o: Sim.Ent) -> bool: return o != e and o.auto and o.pad == b.id and o.kind == "harvester" and o.state in ["home", "unload", "wait"] and (o.pos.distance_to(b.center()) < d - 0.01 or o.pos.distance_to(b.center()) <= d + 0.01 and o.id < e.id))

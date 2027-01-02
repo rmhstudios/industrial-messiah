@@ -228,7 +228,7 @@ func _crew(at: Vector2, far: float = W.near) -> Sim.P:
 func near(e: Sim.Ent) -> bool:
 	if not fighting(): return false
 	var far: float = W.flee + (Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else 0.0)
-	for o: Sim.Ent in s.ents.values(): if Sim.on_foot(o) and o.pos.distance_to(e.pos) < far and bands.get(o.band, {}).get("kind", "") == "party": return true
+	for o: Sim.Ent in s.ents.values(): if SimFight.on_foot(o) and o.pos.distance_to(e.pos) < far and bands.get(o.band, {}).get("kind", "") == "party": return true
 	return false
 ## Open ground so far off, with as little rock between as there is, rather on the side of `a`.
 func _from(at: Vector2, a: float, far: float) -> Vector2:
@@ -252,7 +252,7 @@ func _come(pack: int, b: Dictionary) -> void:
 ## The harvester they came for, or the one that pulls the wreck, as long as they can get at it: in the open, and with no serpent after it. That one they leave to the serpent.
 func _prey(b: Dictionary) -> Sim.Ent:
 	var e: Sim.Ent = s.ents.get(b.after); if e and e.kind == "wreck": e = s.ents.get(int(e.hopper))
-	return e if e and e.kind == "harvester" and e.lift <= 0.0 and _open(e.pos) and s.hunter(e) == null else null
+	return e if e and e.kind == "harvester" and e.lift <= 0.0 and _open(e.pos) and s.crawlers.hunter(e) == null else null
 func tick(dt: float) -> void:
 	for band: int in bands.keys():
 		var b: Dictionary = bands[band]
@@ -265,7 +265,7 @@ func _party(band: int, b: Dictionary, dt: float) -> void:
 		elif b.t <= 0.0: _come(band, b)
 		return
 	var L := of_band(band); if L.is_empty(): _free(b, true); bands.erase(band); s.happen("party_won", "", [b.house]); return
-	var on := L.filter(Sim.on_foot); if on: b.at = on.reduce(func(sum, e): return sum + e.pos, Vector2.ZERO) / on.size()   # not where an eagle bears one of them
+	var on := L.filter(SimFight.on_foot); if on: b.at = on.reduce(func(sum, e): return sum + e.pos, Vector2.ZERO) / on.size()   # not where an eagle bears one of them
 	if b.state == "leave":
 		b.t -= dt; for e in L: e.goal = b.from; e.reach = 3.0
 		if b.t <= 0.0 and (_crew(b.at, 40.0) == null or b.t < -60.0): drop(band)   # nobody vanishes before your eyes
@@ -286,7 +286,7 @@ func _party(band: int, b: Dictionary, dt: float) -> void:
 		for e in L:
 			var hull: Vector2 = Data.GIANTS[h.sub].half if Data.GIANTS.has(h.sub) else Vector2.ZERO; var f := Vector2(-sin(h.yaw), -cos(h.yaw))
 			e.goal = h.pos + f * clampf((e.pos - h.pos).dot(f), 8.0 - hull.y, hull.y - 10.0) if hull else h.pos; e.reach = hull.x + 2.0 if hull else 5.0
-			if b.hold.is_empty() and Sim.on_foot(e) and e.state != "thrown" and Sim.gap("harvester", h.sub, h.pos, h.yaw, e.pos) < W.cast: _cast(band, b, h)
+			if b.hold.is_empty() and SimFight.on_foot(e) and e.state != "thrown" and SimCrawlers.gap("harvester", h.sub, h.pos, h.yaw, e.pos) < W.cast: _cast(band, b, h)
 
 ## With no harvester to take, a tent in the field that they come near is what they go for: whoever stands before them they fight first, see native/src/foes.rs.
 func _camp(b: Dictionary, L: Array) -> void:

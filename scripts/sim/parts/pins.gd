@@ -37,7 +37,7 @@ static func _place(at: Vector2) -> bool: return at.is_finite() and maxf(absf(at.
 func keep() -> Dictionary: return {next = next, all = all.keys().map(func(i): var q: Dictionary = all[i]; return [i, q.at, q.name, q.sign, q.own, q.by, q.who])} if all else {}
 func take(d: Dictionary) -> void:
 	all = {}; next = 1; if not d.get("all") is Array: return
-	for q in d.all.slice(0, C.most + C.own * Sim.FOLK):
+	for q in d.all.slice(0, C.most + C.own * SimRoster.FOLK):
 		if not q is Array or q.size() != 7 or not q[0] is int or q[0] < 1 or not q[1] is Vector2 or not _place(q[1]) or not q[2] is String or not q[3] in C.signs or not q[4] is bool or not q[5] is String or not q[6] is String: continue
 		all[q[0]] = {at = q[1], name = Beasts.clean(q[2]).left(C.letters).strip_edges(), sign = q[3], own = q[4], by = q[5], who = q[6].left(24)}; next = maxi(next, q[0] + 1)
 	if d.get("next") is int: next = maxi(next, d.next)

@@ -54,7 +54,7 @@ func host(b) -> void:
 	b.get_tree().process_frame.disconnect(alive); s.leave(3); b.mark("enough"); await b.wait_mark("free")
 	# 7. what ends it at once
 	b.mark("last"); await b.wait_mark("here"); await _reach(b, g, 9.0); s.rules.pranks = false; await b.wait(0.7); face.call(); await b.wait(0.1); b.ok(not _offers(b, g), "no pranks, no prompt"); s.rules.pranks = true; await b.until(func(): face.call(); return _offers(b, g), 2, "the prompt again")
-	await b.press(KEY_E); await b.until(func(): return q.on == -me, 1, "the guest up"); await b.wait(0.5); s.take_hit(s.players[me], 5.0, Vector2.ZERO, true, ""); await b.until(func(): return q.on == 0 and people[g].on == 0 and p.hands(), 1, "both to stand after a blow"); b.mark("hit"); await b.wait_mark("done")
+	await b.press(KEY_E); await b.until(func(): return q.on == -me, 1, "the guest up"); await b.wait(0.5); s.harm.take_hit(s.players[me], 5.0, Vector2.ZERO, true, ""); await b.until(func(): return q.on == 0 and people[g].on == 0 and p.hands(), 1, "both to stand after a blow"); b.mark("hit"); await b.wait_mark("done")
 
 ## The host by the keys, Bo by the rules, one after the other, as fast as they can. Goes on for 3 s after the end of it.
 ## [lifts by the host, by Bo, lifts and prompts after the 8 s]

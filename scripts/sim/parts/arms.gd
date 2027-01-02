@@ -1,6 +1,6 @@
 class_name Arms extends Part
 ## The weapons: who owns which at what tier, what is set into them, and what their blows do, see docs/designs/2026-12-30-22-armoury-design.md.
-## The client says whom a blow met. What it does to them is decided by the static functions here, the same for host and client, as `Sim.struck` does.
+## The client says whom a blow met. What it does to them is decided by the static functions here, the same for host and client, as `SimFight.struck` does.
 ## Numbers are in Data.WEAPONS, Data.ARM_TIERS, Data.IMBUE and Data.ARMS.
 
 const A := Data.ARMS
@@ -47,11 +47,11 @@ static func through(weapon: String, blow: int, e: Variant, ctx: Dictionary) -> i
 	if weapon == "abishai" and blow != 2 and ctx.get("run", false): r |= HALO   # blow 2 is the sweep with the butt, no thrust
 	if weapon == "fang" and behind(e, ctx.from): r |= HALO | GUARD
 	return r
-## The one rule for a blow of any weapon, host and client alike. `e` is an Ent or what the client keeps of it, as for `Sim.struck`, and so is what comes back.
+## The one rule for a blow of any weapon, host and client alike. `e` is an Ent or what the client keeps of it, as for `SimFight.struck`, and so is what comes back.
 static func meet(e: Variant, weapon: String, blow: int, ctx: Dictionary, up: bool, now: float) -> String:
 	var marks: Array = ctx.get("imbues", [])
 	if blow >= 3 and Data.ENEMIES[e.sub].shield and (weapon == "breaker" or "stars" in marks): e.shorn = now + A.shorn * (2.0 if weapon == "breaker" and "stars" in marks else 1.0)
-	return Sim.struck(e, blow >= 3, up, now, through(weapon, blow, e, ctx))
+	return SimFight.struck(e, blow >= 3, up, now, through(weapon, blow, e, ctx))
 
 # ---------------------------------------------------------------- what they cost
 static func _with_teeth(goods: Dictionary, n: int) -> Dictionary: return goods.merged({fang = n}) if n > 0 else goods.duplicate()
@@ -118,8 +118,8 @@ func known(weapon: String) -> bool:
 	if s.promise().get("mods", {}).get("raids", 1.0) <= 0.0: return s.level >= Data.ERGS[int(d.pattern) - 3].level
 	return s.parts.strongholds.won(d.pattern)
 func _paid(p: Sim.P, goods: Dictionary) -> bool:
-	if s.lacks(p, goods): return false
-	s.pay(goods); return true
+	if s.economy.lacks(p, goods): return false
+	s.economy.pay(goods); return true
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
 		"arm_make": if a.size() > 0: _make(p, named(a[0]))
@@ -130,13 +130,13 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		_: return false
 	return true
 func _make(p: Sim.P, w: String) -> void:
-	var q := row(p.name); if w == "" or q.own.has(w) or not known(w) or s._at(p, "workshop") == null: return
+	var q := row(p.name); if w == "" or q.own.has(w) or not known(w) or s.economy.station_for(p, "workshop") == null: return
 	var t := start_tier(q.own.values().reduce(func(m, r): return maxi(m, r[0]), 1))
 	if not _paid(p, make_cost(w, t)): return
 	_mine(p.name).own[w] = [t, ["", ""]]; s.toast("%s is yours" % Data.WEAPONS[w].name, "good", p.peer); s.fx("gear", p.pos, w)
 func _raise(p: Sim.P, w: String) -> void:
 	var t := tier(p.name, w) + 1 if w != "" else 0; if t < 2 or t > 5: return
-	var d: Dictionary = Data.ARM_TIERS[t - 1]; if not s.techs.has(d.tech) or s.level < d.rank or s._at(p, "workshop") == null or not _paid(p, raise_cost(w, t)): return
+	var d: Dictionary = Data.ARM_TIERS[t - 1]; if not s.techs.has(d.tech) or s.level < d.rank or s.economy.station_for(p, "workshop") == null or not _paid(p, raise_cost(w, t)): return
 	_mine(p.name).own[w][0] = t; s.fx("gear", p.pos, w); s.toast("%s is now %s" % [Data.WEAPONS[w].name, String(d.name).to_lower()], "good", p.peer)
 	if t == 5: s.happen("anointed", p.name, [w])
 func _hold(p: Sim.P, first: String, second_: Variant) -> void:
@@ -144,11 +144,11 @@ func _hold(p: Sim.P, first: String, second_: Variant) -> void:
 	if not own.has(first) or two != "" and not own.has(two) or two == first: return
 	_mine(p.name).hold = [first, two]
 func _imbue_make(p: Sim.P, imbue: String) -> void:
-	var d: Dictionary = Data.IMBUE.get(imbue, {}); if d.is_empty() or d.get("won", false) or imbue in row(p.name).have or s._at(p, "workshop") == null or not _paid(p, d.goods): return
+	var d: Dictionary = Data.IMBUE.get(imbue, {}); if d.is_empty() or d.get("won", false) or imbue in row(p.name).have or s.economy.station_for(p, "workshop") == null or not _paid(p, d.goods): return
 	_mine(p.name).have.append(imbue); s.toast("%s is yours" % d.name, "good", p.peer); s.fx("gear", p.pos, imbue)
 ## Moved as often as they like. It leaves whatever it sat in, and no weapon holds two of the captains' or one twice.
 func _imbue_set(p: Sim.P, w: String, place: int, imbue: String) -> void:
-	var q := row(p.name); if w == "" or not q.own.has(w) or place < 0 or place >= places(q.own[w][0]) or s._at(p, "workshop") == null: return
+	var q := row(p.name); if w == "" or not q.own.has(w) or place < 0 or place >= places(q.own[w][0]) or s.economy.station_for(p, "workshop") == null: return
 	if imbue != "":
 		if not imbue in q.have or imbue == "coal" and w == "sword" and q.own[w][0] >= 5: return
 		var other: String = q.own[w][1][1 - place]; if other != imbue and other != "" and Data.IMBUE[imbue].get("won", false) and Data.IMBUE[other].get("won", false): return
@@ -172,7 +172,7 @@ func strike(p: Sim.P, heavy: bool, yaw: float, hits: Array, turned: Variant, wit
 	if ctx.parried: _parried.erase(p.name)
 	var seen := {}; var landed: Array = []
 	for e: Sim.Ent in s.ents.values():
-		if Sim.on_foot(e):
+		if SimFight.on_foot(e):
 			if not (e.pos.distance_to(o) < 14.0 and hits.has(e.id) if s.trust else met(w, blow, o, yaw, e.pos, Data.ENEMIES[e.sub].get("girth", 0.0))) or not KeepWalls.clear(s.terrain, p.pos, e.pos): continue
 			any = true; seen[e.id] = true
 			var by := meet(e, w, blow, ctx, e.id in turned if s.trust and turned != null else e.state == "guard", s.time)
@@ -185,11 +185,11 @@ func strike(p: Sim.P, heavy: bool, yaw: float, hits: Array, turned: Variant, wit
 			if "eye" in imb:
 				var m: Array = _mark.get(p.name, [0, 0]); var had: int = m[1] if m[0] == e.id else 0; n *= 1.0 + minf(had * A.eye, A.eye_most); _mark[p.name] = [e.id, had + 1]
 			landed.append(e.pos); _touch(e, w, imb, n, p.peer); _harm(e, n, p, imb)
-		elif e.kind == "worm" and e.state in ["circle", "emerge"] and (e.pos.distance_to(o) < 30.0 and hits.has(e.id) if s.trust else e.pos.distance_to(o) < 13.0): any = true; s.hurt_worm(e, dmg * 0.8, p.name)
+		elif e.kind == "worm" and e.state in ["circle", "emerge"] and (e.pos.distance_to(o) < 30.0 and hits.has(e.id) if s.trust else e.pos.distance_to(o) < 13.0): any = true; s.fight.hurt_worm(e, dmg * 0.8, p.name)
 	if landed and "lightning" in imb: _leap(p, imb, dmg, landed[0], seen)
 	if heavy and "bed" in imb:
 		for e: Sim.Ent in s.ents.values():
-			if Sim.on_foot(e) and not seen.has(e.id) and e.pos.distance_to(o) <= A.wave_far and f.dot(o.direction_to(e.pos)) > 0.6 and not (Data.ENEMIES[e.sub].shield and not shorn(e, s.time)): _harm(e, dmg * A.wave, p, imb)
+			if SimFight.on_foot(e) and not seen.has(e.id) and e.pos.distance_to(o) <= A.wave_far and f.dot(o.direction_to(e.pos)) > 0.6 and not (Data.ENEMIES[e.sub].shield and not shorn(e, s.time)): _harm(e, dmg * A.wave, p, imb)
 	s.parts.plagues.blow(p); s.fx("swing_hit" if any else "swing", p.pos + Vector3.UP * 1.3, p.peer)
 ## What a blow leaves on whom it lands.
 func _touch(e: Sim.Ent, w: String, imb: Array, n: float, peer: int) -> void:
@@ -199,23 +199,23 @@ func _touch(e: Sim.Ent, w: String, imb: Array, n: float, peer: int) -> void:
 	if "gall" in imb: _dull[e.id] = now + A.galled
 	if "bees" in imb:
 		_bees[e.id] = _bees.get(e.id, 0) + 1
-		if _bees[e.id] >= A.swarm and not Sim.steadfast(e.sub): _bees.erase(e.id); e.cd = maxf(e.cd, A.swarmed); if e.state == "wind": e.state = "walk"
+		if _bees[e.id] >= A.swarm and not SimFight.steadfast(e.sub): _bees.erase(e.id); e.cd = maxf(e.cd, A.swarmed); if e.state == "wind": e.state = "walk"
 	if w == "fang":
 		var l: Array = _drops.get(e.id, []).filter(func(t): return now - t < A.venom_in); l.append(now); _drops[e.id] = l
-		if l.size() >= A.venom: _drops.erase(e.id); sick[e.id] = now + A.sick_for; Sim.reel(e, false, now)
+		if l.size() >= A.venom: _drops.erase(e.id); sick[e.id] = now + A.sick_for; SimFight.reel(e, false, now)
 func _fire(e: Sim.Ent, n: float, peer: int, imb: Array) -> void: var b: Array = _burn.get(e.id, [0.0, 0.0, 0, 0.0, []]); _burn[e.id] = [b[0] + n, A.burn, peer, b[3], imb]
 ## Hurts, and whoever fells them has what their weapon gives for that.
 func _harm(e: Sim.Ent, n: float, p: Sim.P, imb: Array) -> void:
-	var at := e.pos; s.hurt_enemy(e, n, p.peer if p else 0)
+	var at := e.pos; s.fight.hurt_enemy(e, n, p.peer if p else 0)
 	if s.ents.has(e.id) or p == null: return
 	if "water" in imb: p.hp = minf(Data.PLAYER_HP, p.hp + A.water)
 	if "furnace" in imb:
 		var near: Sim.Ent = null
-		for o: Sim.Ent in s.ents.values(): if Sim.on_foot(o) and o.pos.distance_to(at) <= A.fury_far and (near == null or o.pos.distance_to(at) < near.pos.distance_to(at)): near = o
+		for o: Sim.Ent in s.ents.values(): if SimFight.on_foot(o) and o.pos.distance_to(at) <= A.fury_far and (near == null or o.pos.distance_to(at) < near.pos.distance_to(at)): near = o
 		if near: _fire(near, e.maxhp * A.fury, p.peer, imb)
 func _leap(p: Sim.P, imb: Array, dmg: float, from: Vector2, seen: Dictionary) -> void:
 	_zap[p.name] = _zap.get(p.name, 0) + 1; if _zap[p.name] < A.leap: return
-	_zap[p.name] = 0; var near: Array = s.ents.values().filter(func(e): return Sim.on_foot(e) and not seen.has(e.id) and e.pos.distance_to(from) <= A.leap_far)
+	_zap[p.name] = 0; var near: Array = s.ents.values().filter(func(e): return SimFight.on_foot(e) and not seen.has(e.id) and e.pos.distance_to(from) <= A.leap_far)
 	near.sort_custom(func(a, b): return a.pos.distance_to(from) < b.pos.distance_to(from))
 	for e: Sim.Ent in near.slice(0, 2): s.fx("leap", s.terrain.at(from) + Vector3.UP, s.terrain.at(e.pos) + Vector3.UP); _harm(e, dmg * A.leapt, p, imb)
 ## They have turned a blow aside.
@@ -242,7 +242,7 @@ func tick(dt: float) -> void:
 func _set_spear(p: Sim.P) -> void:
 	var d: Dictionary = Data.WEAPONS.abishai; var o := p.p2(); var f := Vector2(-sin(p.yaw), -cos(p.yaw))
 	for e: Sim.Ent in s.ents.values():
-		if Sim.on_foot(e) and e.state == "walk" and e.pos.distance_to(o) <= float(d.reach) and f.dot(o.direction_to(e.pos)) > float(d.arc) and not behind(e, o) and Sim.reel(e, false, s.time): s.hurt_enemy(e, hit("abishai", tier(p.name, "abishai"), 0), p.peer)
+		if SimFight.on_foot(e) and e.state == "walk" and e.pos.distance_to(o) <= float(d.reach) and f.dot(o.direction_to(e.pos)) > float(d.arc) and not behind(e, o) and SimFight.reel(e, false, s.time): s.fight.hurt_enemy(e, hit("abishai", tier(p.name, "abishai"), 0), p.peer)
 func second() -> void:
 	for l: Dictionary in [sick, _chill, _dull, _drops, _bees]: for eid: int in l.keys(): if not s.ents.has(eid): l.erase(eid)
 

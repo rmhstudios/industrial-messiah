@@ -1,5 +1,5 @@
 class_name Passing
-## What goes along when another machine takes over a world that people are in, see `Sim.to_pass`. A save alone puts whatever anybody carries into the
+## What goes along when another machine takes over a world that people are in, see `Sim.saving.to_pass`. A save alone puts whatever anybody carries into the
 ## stores, and of what is out there it keeps the raiders only. Here everybody comes back within moments and wants to be where they were.
 ## All of this was written by another machine, so nothing of it is believed unread.
 
@@ -23,10 +23,10 @@ static func of(s: Sim, p: Sim.P) -> Dictionary:
 	r.hp = p.hp; r.shield = p.shield; r.shield_hp = p.shield_hp
 	var e: Sim.Ent = s.ents.get(p.vehicle); if e and e.sub not in Data.LENT and e.lift <= 0.0: r.vehicle = e.id; r.y = e.y
 	if p.on > 0 and p.seat == Sim.WALKS: r.deck = p.deck
-	r.pos = p.pos if p.on == 0 and p.worm == 0 and p.vehicle == 0 else s._footing(p) if p.worm == 0 else s.ground(p.pos); return r
+	r.pos = p.pos if p.on == 0 and p.worm == 0 and p.vehicle == 0 else s.seats.footing(p) if p.worm == 0 else s.seats.ground(p.pos); return r
 static func clean(x: Variant) -> Dictionary:
 	var r := {}; if not x is Dictionary: return r
-	for k in x: var id := Sim.hex_id(k); if id != "" and x[k] is Dictionary and r.size() < Sim.FOLK: r[id] = x[k]
+	for k in x: var id := SimRoster.hex_id(k); if id != "" and x[k] is Dictionary and r.size() < SimRoster.FOLK: r[id] = x[k]
 	return r
 static func num(x: Variant, lo: float, hi: float, other: float) -> float: return clampf(x, lo, hi) if (x is float or x is int) and is_finite(x) else other
 static func pack(x: Variant) -> Dictionary:
@@ -41,22 +41,22 @@ static func goods(r: Dictionary) -> Dictionary:
 static func back(s: Sim, p: Sim.P, r: Dictionary) -> void:
 	p.pack = pack(r.get("pack")); p.press = press(r.get("press")); p.press_t = num(r.get("press_t"), 0.0, Data.PRESS_TIME, Data.PRESS_TIME); p.hp = num(r.get("hp"), 1.0, Data.PLAYER_HP, Data.PLAYER_HP)
 	p.deaths = int(num(r.get("deaths"), 0.0, 1e6, 0.0)); if r.get("guise") is PackedByteArray and r.guise: p.guise = Look.clean(r.guise)
-	p.out = r.get("out") is bool and r.out; p.shield = r.get("shield") is bool and r.shield and s.has_gear(p, "shield"); p.shield_hp = num(r.get("shield_hp"), 0.0, 60.0, 0.0) if p.shield else 0.0
+	p.out = r.get("out") is bool and r.out; p.shield = r.get("shield") is bool and r.shield and s.economy.has_gear(p, "shield"); p.shield_hp = num(r.get("shield_hp"), 0.0, 60.0, 0.0) if p.shield else 0.0
 	if r.get("parts") is Dictionary: for q: Part in s.parts.values(): if r.parts.get(q.id) is Dictionary: q.unpack(p, r.parts[q.id])
 	if s.parts.flood.phase > Flood.RAIN or not r.get("pos") is Vector3: return   # the ark has them already
 	p.yaw = num(r.get("yaw"), -1e4, 1e4, 0.0); p.pitch = num(r.get("pitch"), -1.6, 1.6, 0.0); p.look = p.yaw; p.view = [p.yaw, p.pitch]
 	var e: Sim.Ent = s.ents.get(r.vehicle) if r.get("vehicle") is int else null
 	if e and e.kind in Data.DRIVEN and e.driver == 0 and not (e.kind in Data.FLIES and s.mod("flight") <= 0.0):
-		s.let_go(p); e.driver = p.peer; e.auto = false; if e.kind in Data.FLIES: var low := s.terrain.height(e.pos.x, e.pos.y); e.y = num(r.get("y"), low, low + 400.0, low)
+		s.seats.let_go(p); e.driver = p.peer; e.auto = false; if e.kind in Data.FLIES: var low := s.terrain.height(e.pos.x, e.pos.y); e.y = num(r.get("y"), low, low + 400.0, low)
 		if e.kind == "airlifter": e.state = "idle"
 		p.vehicle = e.id; p.steer = Vector3(e.pos.x, e.y, e.pos.y); p.steer_yaw = e.yaw; p.pos = Vector3(e.pos.x, maxf(e.y, s.terrain.height(e.pos.x, e.pos.y)), e.pos.y); return
-	var hull := s.giant("behemoth"); if hull and r.get("deck") is Vector3 and r.deck.is_finite() and s.parts.village._put_up(p, hull.id, r.deck): return
-	if sane(s, r.pos): s.let_go(p); p.pos = place(s, r.pos)
+	var hull := s.crawlers.giant("behemoth"); if hull and r.get("deck") is Vector3 and r.deck.is_finite() and s.parts.village._put_up(p, hull.id, r.deck): return
+	if sane(s, r.pos): s.seats.let_go(p); p.pos = place(s, r.pos)
 static func sane(s: Sim, at: Vector3) -> bool: return at.is_finite() and maxf(absf(at.x), absf(at.z)) < Data.WORLD * 0.5 and at.y > s.terrain.height(at.x, at.z) - 2.0 and at.y < s.terrain.height(at.x, at.z) + 400.0
 ## Not inside of what is built there. On top of it is a place like any other.
 static func place(s: Sim, at: Vector3) -> Vector3:
 	var b := s._tile(Vector2(at.x, at.z)); if b == null or Factory.low(b) or s.fac.roof_at(Vector2(at.x, at.z), at.y) or at.y > s.fac.base_y(b.type, b.pos) + Data.TOP.get(b.type, 2.0) - 0.6: return Vector3(at.x, maxf(at.y, s.terrain.height(at.x, at.z)), at.z)
-	return s._unbuilt(at)
+	return s.seats.unbuilt(at)
 
 # ---------------------------------------------------------------- what is out there
 ## A raid and parties with everybody in them, and serpents, or only those of `kinds`. Whatever is not as it began is told: most of an entity never is.

@@ -40,14 +40,14 @@ func _home(name: String) -> void:
 
 func renamed(from: String, to: String, shared: bool) -> void:
 	if not shared: Part.pass_on(with, from, to)   # one tower each: else it stays with the old name
-## One step of a watchman who goes with `p`, see Sim._guard.
+## One step of a watchman who goes with `p`, see Sim.raiders.guard_tick.
 func go_with(e: Sim.Ent, dt: float, p: Sim.P) -> void:
 	if p.dead > 0.0 or p.vehicle or p.worm: e.state = "idle"; return   # they wait until their friend stands on the ground again
 	var at := p.p2(); var back := Vector2(sin(p.yaw), cos(p.yaw))
 	if at.distance_to(e.pos) > W.jump: e.pos = at + back * W.behind; return
 	var foe: Sim.Ent = null; var bd := INF
 	for o: Sim.Ent in s.ents.values():   # whoever sits in a camp and has seen nobody is left alone, unless one walks right up to them
-		if not Sim.on_foot(o) or o.pos.distance_to(at) > (W.close if Strongholds.idle(o) else W.fight): continue
+		if not SimFight.on_foot(o) or o.pos.distance_to(at) > (W.close if Strongholds.idle(o) else W.fight): continue
 		var q := o.pos.distance_to(e.pos); if q < bd: bd = q; foe = o
 	var to := foe.pos if foe else at + back.rotated(fposmod(e.id * 2.1, 2.4) - 1.2) * (2.4 + e.id % 2)
 	var d: Vector2 = s.parts.strongholds.way(e.pos, to) - e.pos; if d.length() > 0.5: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0)
@@ -55,7 +55,7 @@ func go_with(e: Sim.Ent, dt: float, p: Sim.P) -> void:
 		e.state = "fight"
 		if e.cd <= 0.0:
 			e.cd = 1.2; e.state = "wind"
-			s.hurt_enemy(foe, (16.0 + s.level * 2.0) * Data.psalm(s.psalms, "shelter") * s.mod("strike") * float(Data.ARM_TIERS[maxi(1, s.parts.arms.tier(p.name, "sword")) - 1].factor))
+			s.fight.hurt_enemy(foe, (16.0 + s.level * 2.0) * Data.psalm(s.psalms, "shelter") * s.mod("strike") * float(Data.ARM_TIERS[maxi(1, s.parts.arms.tier(p.name, "sword")) - 1].factor))
 		_answer(e, foe, dt)
 	elif d.length() > 1.2: e.state = "walk"; e.pos += d.normalized() * minf(d.length(), (W.hurry if at.distance_to(e.pos) > 6.0 else 5.2) * dt)
 	else: e.state = "idle"

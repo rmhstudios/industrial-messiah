@@ -48,7 +48,7 @@ const CATAPULT := {ahead = 40.0, up = 26.0}   ## m/s the palm catapult throws yo
 const DISMOUNT := {ahead = 11.0, up = 7.0}    ## m/s one leaps off a serpent with
 const CRAWL := {road = 9.5, digging = 4.2, giant_digging = 0.35}   ## m/s a harvester drives and digs, and what is left of a giant's pace while it digs
 const PLANT := {ahead = 1.7, kneel = 1.05, stands = 0.42, mend = 0.9}   ## a ram's horn goes in so many metres ahead. Seconds of the kneeling, what is left of it when the horn stands, and of kneeling to mend
-const BUILD_REACH := 60.0   ## metres from your body to where you may build, as Sim._build has it
+const BUILD_REACH := 60.0   ## metres from your body to where you may build, as Sim.construction.build has it
 ## Metres within which something is offered: a machine to get into, a wreck, a serpent (times its girth), the stores at home, and how far the eye reaches.
 const OFFER := {machine = 5.0, wreck = 9.0, serpent = 24.0, stores = 6.0, sight = 140.0}
 const EGG := {rhythm = 60.0, box = 20.0}   ## seconds of two secrets
@@ -134,3 +134,15 @@ const SOFT := {all = ["leaf", "leafcrown", "leafdark", "leafgold", "blossom", "b
 	some = ["airfield/glow", "airfield/white", "dock/lilac", "dock/peach", "dock/white", "generator/glow", "mast/cloth2", "mast/hull", "mast/sail", "reactor/glow", "shack/sail", "shack/white", "statue/sail", "statue/sun", "statue/white", "turret/lilac", "turret/peach", "turret/white",
 		"field/tawny", "field/duck", "field/eye", "vineyard/gut", "vineyard/hull2", "hive/hull2", "hive/lilac", "table/band"],
 	thin = ["stem", "statue/lilac"]}
+
+## What hurts a person, and what heals.
+const HEAL := 6.0   ## health a second that comes back by itself
+const HALO_MOST := 60.0   ## what a halo takes before it is spent
+const HALO_BACK := 12.0   ## of it that comes back in a second
+const SIFT_MOST := 5.0   ## what a hand sifter takes of a patch at once
+const HUB_INSIDE := 6.0   ## metres from the middle of an old hub within which one is indoors
+const BLOCK_ARC := 1.3   ## radians to either side of where one looks that a raised guard covers
+const PARRY_WINDOW := 0.28   ## seconds after raising it within which a blow is parried
+const BLOCKED := 0.25   ## share of a blow that comes through a guard
+const HALO_STOPS_MELEE := 25.0   ## a blow by hand goes through a halo from this much harm on
+const HURT_REST := 6.0   ## seconds after a blow until health comes back

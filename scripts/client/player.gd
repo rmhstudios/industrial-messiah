@@ -242,12 +242,12 @@ func loose() -> bool:
 ## build. Not on a
 ## friend's shoulder, nor inside of anything.
 func aboard() -> bool:
-	return on > 0 and not Sim.inner(seat)
+	return on > 0 and not SimSeats.inner(seat)
 
 
 ## On your own feet: on the ground, or up on the deck of the Behemoth, where the village walks you.
 func stands() -> bool:
-	return Sim.stands(on, seat)
+	return SimSeats.stands(on, seat)
 
 
 func decked() -> bool:

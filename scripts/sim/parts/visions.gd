@@ -19,7 +19,7 @@ func now() -> float: return s.days + s.clock
 func night() -> bool: return s.clock >= V.dusk or s.clock < V.dawn
 static func way(ang: float) -> String: return WAYS[posmod(roundi(ang / (TAU / 8.0)), 8)]
 static func kneels(p: Sim.P) -> bool: return p.anim & 31 == KNEEL and p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and p.on == 0
-func _foe(at: Vector2, far: float) -> bool: return s.ents.values().any(func(e): return (Sim.on_foot(e) or e.kind == "worm") and e.pos.distance_to(at) < far)
+func _foe(at: Vector2, far: float) -> bool: return s.ents.values().any(func(e): return (SimFight.on_foot(e) or e.kind == "worm") and e.pos.distance_to(at) < far)
 
 # ---------------------------------------------------------------- what is true
 ## What could be shown there, and what it would say. {} when there is nothing of that kind to tell.
@@ -198,7 +198,7 @@ func _dig(dt: float) -> void:
 	if d.dug < W.dig: return
 	var got := {}; for q: Array in W.gives: if s.level >= q[0]: got = q[1].duplicate()
 	for k in got: got[k] = maxi(1, roundi(got[k] * float(s.crew_def().reserve)))
-	signs.erase("wheels"); s.refund(got); s.toast("%s dug up jars: %s" % [_who, ", ".join(got.keys().map(func(k): return "%s %s" % [Data.fmt(got[k]), Data.ITEMS[k].name.to_lower()]))], "good"); s.fx("jars", s.terrain.at(d.place))
+	signs.erase("wheels"); s.economy.refund(got); s.toast("%s dug up jars: %s" % [_who, ", ".join(got.keys().map(func(k): return "%s %s" % [Data.fmt(got[k]), Data.ITEMS[k].name.to_lower()]))], "good"); s.fx("jars", s.terrain.at(d.place))
 
 ## A blow at the wall that stands on clay. The machine of whoever strikes saw that it met.
 func request(p: Sim.P, act: String, _a: Array) -> bool:
@@ -221,7 +221,7 @@ func _climb() -> void:
 		var b := bed(p); var here := p.p2(); var up: bool = here.distance_to(stone) < L.reach; if not up and (b == null or here.distance_to(b.center()) > L.reach): continue
 		_stood[p.peer] = false; if b == null: s.toast("You have no bed", "bad", p.peer); continue
 		if _foe(here, L.quiet): s.toast("Not while enemies are near", "bad", p.peer); continue
-		s.fx("ladder", p.pos, p.peer); p.pos = s._arrival(p.peer) if up else s.terrain.at(stone + Vector2(1.6, 0.0)) + Vector3.UP * 0.2; s.emit.call("spawn", p.pos, p.peer); s.fx("ladder", p.pos, p.peer)
+		s.fx("ladder", p.pos, p.peer); p.pos = s.roster.arrival(p.peer) if up else s.terrain.at(stone + Vector2(1.6, 0.0)) + Vector3.UP * 0.2; s.emit.call("spawn", p.pos, p.peer); s.fx("ladder", p.pos, p.peer)
 
 # ---------------------------------------------------------------- told and kept
 ## light: [x, z, kind, is it shown]. bones: [house, heading, by night]. wheels: [x, z, how far dug]. statue: [field, blows left, is it open]. writing: [what, for how long

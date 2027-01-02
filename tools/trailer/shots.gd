@@ -131,7 +131,7 @@ func prepare(sim: Sim) -> void:
 func _foe(at_: Vector2, kind: String, house: int) -> void: var e := s.spawn("enemy", at_, kind); e.house = house; e.maxhp = 9e5; e.hp = 9e5
 func dig(p: Vector2, yaw: float, digging := true) -> void: var e := s.spawn("harvester", p); e.yaw = yaw; e.driver = 77; e.dig = digging; e.maxhp = 9e5; e.hp = 9e5; tag.h0 = e
 func fly(p: Vector2, yaw: float, k := "fly", up := 14.0) -> void: var e := s.spawn("thopter", p); e.yaw = yaw; e.driver = 77; e.y = s.terrain.height(p.x, p.y) + up; tag[k] = e
-func worm(state: String, p: Vector2, yaw: float, k := "worm") -> void: var e := s.spawn_worm(p); e.pos = p; e.yaw = yaw; e.state = state; e.dist = -1.0; e.t = 0.0; tag[k] = e
+func worm(state: String, p: Vector2, yaw: float, k := "worm") -> void: var e := s.serpents.spawn_worm(p); e.pos = p; e.yaw = yaw; e.state = state; e.dist = -1.0; e.t = 0.0; tag[k] = e
 func ev(k: String) -> Dictionary: return w.ents.view.get(tag[k].id, {}) if tag.has(k) else {}
 func at(k: String) -> Vector3: var e := ev(k); return e.head if e.has("head") else (e.node.position if e.has("node") and e.node else g(tag[k].pos.x, tag[k].pos.y))
 func hy(k: String) -> float: return ev(k).get("yaw", tag[k].yaw)

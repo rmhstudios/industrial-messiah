@@ -52,3 +52,68 @@ const SERPENT := {big = 2.2, ring = 62.0, near = 100.0, empty = 20.0, hp = 14000
 const BROOD := {near = 60.0, come = 8.0, waits = 60.0, again = 300.0, seats = 8, keeps = 3600.0, wide = 70.0, hp = 6.0,
 	ring = 18.0, skin = 120.0, old = 200.0,   # ring: metres round its rider for one of the usual size. skin: seconds a shed one lies. old: so near the ridden crooked one no old serpent comes
 	names = ["Rahab", "Tannin", "Nehushtan", "Ophir", "Shiloah", "Bezer", "Zohar", "Jachin"]}
+
+## What serpents hear: how loud each thing is.
+const NOISE_HARVESTER_DIG := 5.0   ## a harvester that digs
+const NOISE_HARVESTER := 2.0   ## and one that only stands or drives
+const NOISE_GIANT := 4.0   ## a giant that does not dig, see `noise` in GIANTS for one that does
+const NOISE_THUMPER := 28.0   ## a ram's horn
+const NOISE_DERRICK := 1.2   ## a working derrick
+const NOISE_PEN := 0.4   ## a serpent basket
+const NOISE_RUN := 1.1   ## somebody who runs
+const NOISE_WALK := 0.4   ## somebody who walks
+const NOISE_HALO := 8.0   ## and whatever their halo adds
+const HEARD_LOW := 3.0   ## metres above the ground from which nobody's feet are heard
+const THREAT_LOUDEST := 14.0   ## more noise than this stirs up nothing more
+const THREAT_GAIN := 0.083   ## threat a second for each unit of noise
+const THREAT_EASE := 0.4   ## threat that goes in a quiet second
+const THREAT_QUIET := 0.5   ## noise below which a second counts as quiet
+const SERPENT_REST := 45.0   ## seconds after one came until the next may
+const SERPENT_FROM := 330.0   ## metres off from which a young serpent of the grass sets out
+const SERPENT_RANK_HP := 0.12   ## more health for each rank, as a share
+const SERPENT_CREW_HP := 0.7   ## how much of the crew's share in raids it has in its health as well
+const HORN_REACH := 8.0   ## metres from a ram's horn at which a serpent is at it
+const HEARING_NEAR := 40.0   ## metres that are added to the distance when a serpent weighs one noise against another
+const CIRCLE_AFTER := 6.0   ## seconds
+const CIRCLE_WITHIN := 90.0   ## metres from its noise at which a serpent begins to circle
+const HARVESTER_NOTICED := 130.0   ## metres from which it goes for a harvester
+## Speed on the way in, in m/s: while it is still far off, and once it is near.
+const SERPENT_FAR_SPEED := 15.0
+const SERPENT_NEAR_SPEED := 20.0
+const SERPENT_FAR := 60.0   ## metres from its goal beyond which it is far off
+const SERPENT_STEER := 1.6   ## radians a second on the way in
+const SERPENT_SKIRT := 2.5   ## radians a second it turns away from rock
+const APPROACH_LONGEST := 70.0   ## seconds after which it gives up getting there
+const APPROACH_BLOCKED := 12.0   ## seconds against rock after which it gives up
+const SERPENT_RETRY := 6.0   ## seconds until another may try
+const EMERGE_BITE := 1.1   ## seconds after it comes up until it bites
+const EMERGE_TIME := 5.0   ## seconds it stays up
+const ROGUE_KILLS := 5   ## how many an old serpent takes before it goes
+const SERPENT_SEEN := 120.0   ## metres from which somebody has seen it
+const CIRCLE_TURN := 0.32   ## radians a second
+const CIRCLE_SPEED := 9.0   ## m/s
+const CIRCLE_BUMP := 5.0   ## metres from it at which somebody on foot is hurt
+const CIRCLE_HURT := 15.0   ## what that takes of their health
+const CIRCLE_TIME := 32.0   ## seconds it circles before it leaves
+const LEAVE_SPEED := 12.0   ## m/s
+const LEAVE_TIME := 7.0   ## seconds until it is gone
+const RIDE_FAR := 2000.0   ## metres of riding that make a deed
+## Metres from a ridden serpent within which it runs raiders down, at the size of a young one
+const TRAMPLE_REACH := 9.0
+const TRAMPLE := 400.0   ## health it takes of them in a second
+const TIRE_WARN := 15.0   ## seconds before it dives that its rider is told
+
+## Its bite.
+const MAW := 12.0   ## metres from a young serpent within which people are between its jaws
+const MAW_GIANT := 26.0   ## and within which a giant is
+const BITE_HARVESTER := 380.0   ## health a young one takes of a harvester
+const BITE_SMALL := 9999.0   ## of any other small vehicle: all there is
+const BITE_KEEPS := 0.25   ## share of its load a bitten harvester keeps
+const BITE_KEEPS_GIANT := 0.7   ## and a giant
+const BITE_DRIVER := 60.0   ## health it takes of who sat in what it ate
+const BITE_RAIDER := 500.0   ## of a raider
+const BITE_PLAYER := 85.0   ## of somebody on foot
+const BITE_PLAYER_MOST := 95.0   ## and never more
+const BITE_BUILDING := 7.0   ## metres from a young one within which buildings break, beyond their size
+const BITE_BUILDING_OLD := 0.5   ## and the share of its reach for the old one
+const BITE_WALLS := 420.0   ## health it takes of a building

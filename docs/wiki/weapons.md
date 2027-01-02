@@ -1,4 +1,4 @@
-<!-- from: scripts/client/bench.gd scripts/sim/parts/arms.gd scripts/sim/sim.gd Data.WEAPONS Data.ARM_TIERS Data.IMBUE Data.ARMS -->
+<!-- from: scripts/client/bench.gd scripts/sim/parts/arms.gd scripts/sim/sim.gd scripts/sim/core/fight.gd Data.WEAPONS Data.ARM_TIERS Data.IMBUE Data.ARMS -->
 # Weapons
 
 Five weapons, five tiers each, and imbuements set into them. You start with the sword. You carry two. A weapon is never lost.

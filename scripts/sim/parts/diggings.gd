@@ -161,7 +161,7 @@ func second() -> void:
 		w.gone = 0.0 if _people(at, H.far) else w.gone + 1.0
 		if w.gone >= H.refill and w.band == 0 and w.id == 0 and not w.broken: w.guards = null; w.met = 0; w.hp = 1.0
 
-## Somebody, or something of theirs, broke it: see `Sim.hurt_enemy`. peer 0: nobody can say who.
+## Somebody, or something of theirs, broke it: see `Sim.fight.hurt_enemy`. peer 0: nobody can say who.
 func broke(e: Sim.Ent, peer: int) -> void:
 	for w in list:
 		if w.id != e.id or w.broken: continue
@@ -169,7 +169,7 @@ func broke(e: Sim.Ent, peer: int) -> void:
 		for k: String in D.pay: var n := roundi(D.pay[k][w.q.field - 1] * float(s.crew_def().reserve) * w.stored); if n > 0: got[k] = n
 		w.id = 0; w.broken = true; w.mends = D.down; w.stored = 0.0; w.hp = 1.0
 		var p: Sim.P = s.players.get(peer); var who: String = p.name if p else ""; var of: String = Data.HOUSES[house].name
-		s.refund(got); var what := ", ".join(got.keys().map(func(k): return "%s %s" % [Data.fmt(got[k]), Data.ITEMS[k].name.to_lower()]))
+		s.economy.refund(got); var what := ", ".join(got.keys().map(func(k): return "%s %s" % [Data.fmt(got[k]), Data.ITEMS[k].name.to_lower()]))
 		s.toast(("%s broke the manna works of the %s" % [who, of] if who else "The manna works of the %s are broken" % of) + (": " + what if what else ""), "good")
 		s.fx("works_broken", s.terrain.at(w.q.at), w.q.field); s.parts.wrath.broke(house, "works", w.q.at); s.happen("works", who, [house])
 		return

@@ -102,16 +102,8 @@ func blocked(start := true) -> String:
 ## Why one of these pieces cannot stand. The middle of a roof has nothing to rest on until the pieces before it lie.
 func unfit() -> String:
 	for i in player.builder.path.size():
-		var no: String = (
-				player
-				.w
-				.fac
-				.can_place(
-						player.builder.build,
-						player.builder.path[i][0],
-						player.builder.path[i][1]
-				)
-		)
+		var part: Array = player.builder.path[i]
+		var no: String = player.w.fac.can_place(player.builder.build, part[0], part[1])
 		if (
 				no != ""
 				and (

@@ -2,7 +2,7 @@ extends Part
 ## Tablets: patterns that somebody carved, kept for the whole crew, laid again and paid for as one. What a pattern is and how it is
 ## checked is in Pattern. The pattern is never lost. The stone can be in somebody's hands, and break.
 
-var list: Array = []       ## {id, name, by, own, size, n, body, whole}. by: the name of who carved it. own: their `Sim.folk_key`, "" if nobody knows, and no client hears of it. body: `Pattern.pack`, deflated
+var list: Array = []       ## {id, name, by, own, size, n, body, whole}. by: the name of who carved it. own: their `Sim.roster.folk_key`, "" if nobody knows, and no client hears of it. body: `Pattern.pack`, deflated
 var up := {}               ## peer -> id of the tablet in their hands
 var jobs: Array = []       ## what is being laid, or taken back (`back`), first come first: {peer, name, rows or ids, at, price}. price: [type, tier] -> what was paid for one. paid: id -> the [type, tier] it was laid as. With a `plan` it is still being asked about, and not paid
 var last := {}             ## name -> {ids, until, price, paid}: what their last laying built, and how long they may take it back
@@ -58,7 +58,7 @@ func _raw(t: Dictionary) -> PackedByteArray: return t.body.decompress(Data.TABLE
 ## it is anybody who has played here for an hour.
 func may_erase(t: Dictionary, p: Sim.P) -> bool:
 	if t.own != "" and t.own == p.id: return true
-	return s.settled(p.id) and not s.players.values().any(func(q): return t.own != "" and q.id == t.own) if s.dedicated else p.peer == 1
+	return s.roster.settled(p.id) and not s.players.values().any(func(q): return t.own != "" and q.id == t.own) if s.dedicated else p.peer == 1
 ## [id, name, by, width, depth, pieces, whole, who holds it or 0, may they erase it]
 func heads(p: Sim.P = null) -> Array: return list.map(func(t): return [t.id, t.name, t.by, t.size.x, t.size.y, t.n, t.whole, _holder(t.id), p != null and may_erase(t, p)])
 var _may := {}             ## peer -> what they were last told that they may erase
@@ -125,12 +125,12 @@ func _ask(j: Dictionary, us: int) -> void:
 	var rows: Array = j.plan; var corner: Vector2i = j.what[1]; var now := [s.fac.next_id, s.fac.all.size()]; if now != j.seen: j.seen = now; s.fac.stir(j.dream)
 	j.asked = Pattern.check(s.fac, s.techs, rows, corner, j.states, j.asked, Data.TABLET.ask, j.dream, us); if j.asked < rows.size(): return
 	var states: PackedByteArray = j.states; var p: Sim.P = s.players.get(j.peer); var free := states.count(Pattern.FREE); if j.has("later") and free: jobs.erase(j); s.parts.plans.begin(j); return
-	var fit := Pattern.pick(rows, states, s.techs, s.stocks(), _price); var cost: Dictionary = fit[0]; var tiers: PackedByteArray = fit[1]; var short := {}
-	for k in cost: if s.stock(k) < cost[k]: short[k] = cost[k] - s.stock(k)
+	var fit := Pattern.pick(rows, states, s.techs, s.economy.stocks(), _price); var cost: Dictionary = fit[0]; var tiers: PackedByteArray = fit[1]; var short := {}
+	for k in cost: if s.economy.stock(k) < cost[k]: short[k] = cost[k] - s.economy.stock(k)
 	if free == 0 or short:
 		if free == 0 and p: s.toast("None of it fits here", "bad", p.peer)
 		jobs.erase(j); _refuse(p, j.what, short); return
-	s.pay(cost); if p: s.emit.call("tablet_paid", [j.what[0], j.what.slice(1)], j.peer)
+	s.economy.pay(cost); if p: s.emit.call("tablet_paid", [j.what[0], j.what.slice(1)], j.peer)
 	j.left = rows.size() - free - states.count(Pattern.SAME)
 	for i in rows.size():
 		var r: Array = rows[i]; if states[i] != Pattern.FREE: continue
@@ -148,14 +148,14 @@ func _lay(j: Dictionary, n: int) -> int:
 	for i in n:
 		var r: Array = j.rows[j.at]; j.at += 1
 		var k := [r[0], r[5]]
-		if not Pattern.fits(s.fac, r[0], r[1], r[2]): s.refund(j.price[k]); j.left += 1; continue
+		if not Pattern.fits(s.fac, r[0], r[1], r[2]): s.economy.refund(j.price[k]); j.left += 1; continue
 		var b := stand(r); j.ids.append(b.id); j.paid[b.id] = k; if r[5] > 1: higher.append([b.id, r[5]])
-		s._clear_ruin(b.type, b.pos, b.rot); made.append([b.id, b.type, b.pos, b.rot, b.recipe, b.filter])
+		s.repair.clear_ruin(b.type, b.pos, b.rot); made.append([b.id, b.type, b.pos, b.rot, b.recipe, b.filter])
 		if b.kind == "belt": stream = b
-		else: s._built(b, false)
-		s._reached("build", b.type)
-	if stream: s._built(stream, false)   # once for all of them, it tells everybody
-	s.tell_many(made, higher)
+		else: s.construction.built(b, false)
+		s.market.reached("build", b.type)
+	if stream: s.construction.built(stream, false)   # once for all of them, it tells everybody
+	s.construction.tell_many(made, higher)
 	if j.at < j.rows.size(): return n
 	jobs.erase(j)
 	if j.ids: last[j.name] = {ids = j.ids, until = s.time + s.parts.callings.gift(s.players.get(j.peer), "back"), price = j.price, paid = j.paid}
@@ -164,7 +164,7 @@ func _lay(j: Dictionary, n: int) -> int:
 ## One piece, [type, tile, rot, recipe, filter, tier], paid for and with room to stand. Nobody is told of it yet.
 func stand(r: Array) -> Factory.B:
 	var b := s.fac.add(r[0], r[1], r[2]); if r[5] > 1: s.fac.refit(b, r[5])
-	if r[3] != "" and (b.kind == "port" or s.can_make(r[3])): s.fac.set_recipe(b, r[3])
+	if r[3] != "" and (b.kind == "port" or s.economy.can_make(r[3])): s.fac.set_recipe(b, r[3])
 	elif Data.RECIPES.get(r[3], {}).has("of"): s.fac.set_recipe(b, Data.RECIPES[r[3]].of)   # a writing that is not known here: the usual way
 	if r[4] != "": s.fac.set_filter(b, r[4])
 	return b
@@ -184,13 +184,13 @@ func _dearest(ids: Array) -> String:
 func _back(p: Sim.P) -> void:
 	for i in range(jobs.size() - 1, -1, -1):
 		var j: Dictionary = jobs[i]; if j.has("back") or j.name != p.name: continue
-		jobs.remove_at(i); s.refund(_owed(j)); _undo(j); _laid(j, 0, 0); return
+		jobs.remove_at(i); s.economy.refund(_owed(j)); _undo(j); _laid(j, 0, 0); return
 	var l: Dictionary = last.get(p.name, {}); if l and s.time < l.until + 1.0: last.erase(p.name); s.happen("undone", p.name, [_kinds(l.ids)]); _undo(l)   # a second for the line
 func _undo(what: Dictionary) -> void: var ids: Array = what.ids.duplicate(); ids.reverse(); jobs.append({back = true, ids = ids, at = 0, price = what.price, paid = what.paid, peer = 0})
 ## What was paid for one that was laid, and since raised or lowered with the trowel: what that cost, or less what it gave back.
 func _spent(what: Dictionary, b: Factory.B) -> Dictionary:
 	var k: Array = what.paid[b.id]; var sum: Dictionary = what.price[k].duplicate(); var since := Tiers.step(k[0], Tiers.at(k[0], k[1]), Tiers.at(b.type, b.tier), s.covenant)
-	for item in since: sum[item] = maxi(0, sum.get(item, 0) + signi(since[item]) * s.back({item: absi(since[item])})[item])
+	for item in since: sum[item] = maxi(0, sum.get(item, 0) + signi(since[item]) * s.economy.back({item: absi(since[item])})[item])
 	return sum
 func _unlay(j: Dictionary, n: int) -> int:
 	var gone := PackedInt32Array(); var loose := false; n = mini(n, j.ids.size() - j.at)
@@ -198,13 +198,13 @@ func _unlay(j: Dictionary, n: int) -> int:
 		var b: Factory.B = s.fac.all.get(j.ids[j.at]); j.at += 1; if b == null: continue   # taken down or lost since, and settled then
 		var l := Pattern.layer(b.type); if l == 0 and loose: _fall(gone); loose = false   # or a roof about to fall would hold its floor
 		if s.fac.held(b) != "": continue
-		s.refund(_spent(j, b)); s.refund(Factory.goods(b)); s.fac.remove(b); gone.append(b.id); loose = loose or l == 2
+		s.economy.refund(_spent(j, b)); s.economy.refund(Factory.goods(b)); s.fac.remove(b); gone.append(b.id); loose = loose or l == 2
 	if loose: _fall(gone)
-	if gone: s.emit.call("bunlay", [gone], 0); s._count_buildings()
+	if gone: s.emit.call("bunlay", [gone], 0); s.construction.recount()
 	if j.at >= j.ids.size(): jobs.erase(j)
 	return n
 ## Roofs of others that only rested on walls which are gone.
-func _fall(gone: PackedInt32Array) -> void: for r: Factory.B in s.fac.falling(): s.refund(s.back(Factory.worth(r, s.covenant))); s.fac.remove(r); gone.append(r.id)
+func _fall(gone: PackedInt32Array) -> void: for r: Factory.B in s.fac.falling(): s.economy.refund(s.economy.back(Factory.worth(r, s.covenant))); s.fac.remove(r); gone.append(r.id)
 ## The price of what is paid for and does not stand yet.
 func _owed(j: Dictionary) -> Dictionary:
 	var sum := {}; if j.has("back"): return sum
@@ -212,7 +212,7 @@ func _owed(j: Dictionary) -> Dictionary:
 	return sum
 
 # ---------------------------------------------------------------- the stone
-func _afoot(p: Sim.P) -> bool: return p != null and p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and Sim.stands(p.on, p.seat)
+func _afoot(p: Sim.P) -> bool: return p != null and p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and SimSeats.stands(p.on, p.seat)
 ## Who is lifted holds on to it. It breaks if they are thrown, see `heard`.
 func _holds(p: Sim.P) -> bool: return _afoot(p) or p != null and p.dead <= 0.0 and p.on < 0
 func _holder(slab: int) -> int: var peer: Variant = up.find_key(slab); return peer if peer != null else 0
@@ -264,7 +264,7 @@ func take(d: Dictionary) -> void:
 		if list.size() >= Data.TABLET.list or not q is Dictionary or not q.get("body") is PackedByteArray: continue
 		var t: Dictionary = Pattern.unpack(_raw(q))[0]; if not t: continue
 		var slab: int = q.id if q.get("id") is int and q.id > 0 and q.id < FAR and not used.has(q.id) else 0; used[slab] = true
-		list.append({id = slab, name = t.name, by = Pattern.clean(q.by) if q.get("by") is String and q.by != "" else "", own = Sim.hex_id(q.get("own")), size = t.size, n = t.rows.size(), body = Pattern.pack(t).compress(FileAccess.COMPRESSION_DEFLATE), whole = q.whole if q.get("whole") is bool else true})
+		list.append({id = slab, name = t.name, by = Pattern.clean(q.by) if q.get("by") is String and q.by != "" else "", own = SimRoster.hex_id(q.get("own")), size = t.size, n = t.rows.size(), body = Pattern.pack(t).compress(FileAccess.COMPRESSION_DEFLATE), whole = q.whole if q.get("whole") is bool else true})
 		next = maxi(next, slab + 1)
 	for t in list: if t.id == 0: t.id = next; next += 1
-	if d.get("debt") is Dictionary: for k in d.debt: if Data.ITEMS.has(k) and d.debt[k] is int: s.refund({k: d.debt[k]})
+	if d.get("debt") is Dictionary: for k in d.debt: if Data.ITEMS.has(k) and d.debt[k] is int: s.economy.refund({k: d.debt[k]})

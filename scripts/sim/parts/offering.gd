@@ -1,5 +1,5 @@
 class_name Offering extends Part
-## What a rank asks for besides manna: goods, given at the scriptorium out of the stores, in any portions. `Sim.offer(rank)` says what. What is
+## What a rank asks for besides manna: goods, given at the scriptorium out of the stores, in any portions. `Sim.economy.offer(rank)` says what. What is
 ## given counts for the next rank alone and does not come back. Everybody hears `offered`: [what is given, the rank it is for]. Some ranks also ask
 ## for a fight, see `Data.PROPHECIES`: that is judged by what has fallen in this garden, and host and clients ask `foe`.
 
@@ -45,7 +45,7 @@ func given() -> Dictionary:
 	return _given
 ## What is still wanting for the next rank, {} when nothing is.
 func lacks() -> Dictionary:
-	var r := {}; var had := given(); var asked := s.offer(s.level + 1)
+	var r := {}; var had := given(); var asked := s.economy.offer(s.level + 1)
 	for k in asked: if asked[k] > had.get(k, 0): r[k] = asked[k] - had.get(k, 0)
 	return r
 ## The manna for the next rank is there, and goods or a fight are wanting. Said once for each rank and each of the two, goods first.
@@ -63,12 +63,12 @@ func _tell() -> void: s.emit.call("offered", [given().duplicate(), s.level + 1],
 ## "offer" [item]: as much as the stores hold of what is still wanting. "" for all of it.
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "offer": return false
-	if p.dead > 0.0 or a.size() != 1 or not a[0] is String or s._at(p, "study") == null: return true
+	if p.dead > 0.0 or a.size() != 1 or not a[0] is String or s.economy.station_for(p, "study") == null: return true
 	var need := lacks(); var gave := false
 	for k: String in need:
 		if a[0] != "" and a[0] != k: continue
 		var n: int = need[k] if s.parts.dev.gratis() else mini(need[k], int(s.storage.get(k, 0))); if n <= 0: continue
-		s.pay({k: n}); _given[k] = _given.get(k, 0) + n; gave = true
+		s.economy.pay({k: n}); _given[k] = _given.get(k, 0) + n; gave = true
 	if not gave: s.toast("Nothing is needed right now" if need.is_empty() or a[0] != "" and not need.has(a[0]) else "Nothing in the stores to give", "bad", p.peer); return true
 	s.fx("research", Vector3.ZERO, ""); _tell()
 	if lacks().is_empty(): s.toast("The offering is complete", "faith"); s.happen("offering", p.name, [s.level + 1])
@@ -80,5 +80,5 @@ func keep() -> Dictionary: return {given = given().duplicate(), level = _for, to
 func take(d: Dictionary) -> void:
 	told = d.told if d.get("told") is int else 0; told_foe = d.told_foe if d.get("told_foe") is int else 0
 	_for = s.level + 1; _given = {}; if not d.get("given") is Dictionary or not d.get("level") is int or d.level != _for: return
-	var asked := s.offer(_for)
+	var asked := s.economy.offer(_for)
 	for k in d.given: if (k is String or k is StringName) and asked.has(k) and d.given[k] is int and d.given[k] > 0: _given[String(k)] = mini(d.given[k], asked[k])

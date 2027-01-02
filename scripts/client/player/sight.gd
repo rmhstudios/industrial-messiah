@@ -173,8 +173,8 @@ func _open(spot: Vector3) -> bool:
 	)
 
 
-## [from, direction] of the middle of the picture. From behind it begins beside your head: what stands between the camera
-## and you is not what you point at.
+## [from, direction] of the middle of the picture. From behind it begins beside your head: what stands between the
+## camera and you is not what you point at.
 func gaze() -> Array[Vector3]:
 	var from := player.cam.global_position
 	var to := -player.cam.global_basis.z

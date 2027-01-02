@@ -45,7 +45,7 @@ Older texts are brought in line area by area. The words for what has an old name
 
 - **Warning:** what happens, then what to do. At most two short sentences. *Raiders have chained your harvester. Defeat them or lose its load*
 - **Error:** what did not work, then what helps. Never a dead end, never blame. *The save could not be written. Free some space on this disk*
-- **Too little of something:** say of what and how much. *Missing: 12 iron plate, 4 gearset*, as `Sim.lacks` says it
+- **Too little of something:** say of what and how much. *Missing: 12 iron plate, 4 gearset*, as `Sim.economy.lacks` says it
 - **Button:** a verb, three words at most. A question before something final names what is lost.
 - **Description:** what one could not guess: a rate, a limit, a cost, a place. Research says what it gives. Jokes belong to ranks and deeds.
 - **Empty list:** why it is empty and how the first one gets there.

@@ -1,6 +1,6 @@
 class_name Recall extends Part
 ## Sends a flyer home that somebody left out there. `Data.HOMES` says which and to what station. It flies as one does that has just been bought: state
-## "land", see `Sim._land`.
+## "land", see `Sim.vehicles.land`.
 
 const H := Data.HOMING
 var _was := {}                     ## id of one in the air -> where it was in the last tick
@@ -28,7 +28,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 func _goal(e: Sim.Ent) -> Vector2:
 	var l := bases(s.fac, e.kind); l.sort_custom(func(a, b): return a.center().distance_squared_to(e.pos) < b.center().distance_squared_to(e.pos))
 	for b: Factory.B in l: if _free(b.center(), e): return b.center()
-	return s._apron(l[0].center() + Vector2(Factory.DIRS[l[0].rot]) * 14.0 if l else s.home() + Vector2(18, -18))
+	return s.vehicles.apron(l[0].center() + Vector2(Factory.DIRS[l[0].rot]) * 14.0 if l else s.home() + Vector2(18, -18))
 func _free(c: Vector2, e: Sim.Ent) -> bool: return s.ents.values().all(func(o): return o == e or o.kind != "harvester" and not o.kind in Data.FLIES or (o.to if o.state == "land" else o.pos).distance_to(c) > H.room)
 ## Whether it can still come down where it wants to: nobody has built there, and nobody stands there.
 func _clear(e: Sim.Ent) -> bool:
@@ -40,7 +40,7 @@ func _clear(e: Sim.Ent) -> bool:
 func tick(dt: float) -> void:
 	for e: Sim.Ent in s.ents.values():
 		if e.state != "land" or not Data.HOMES.has(e.kind): continue
-		if not Data.BIRDS.has(e.kind): var d := e.to - e.pos; if d.length() > 8.0: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 1.5)   # birds turn by themselves, see `Sim._land`
+		if not Data.BIRDS.has(e.kind): var d := e.to - e.pos; if d.length() > 8.0: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 1.5)   # birds turn by themselves, see `Sim.vehicles.land`
 		_was[e.id] = e.pos
 	for id_: int in _was.keys(): if not s.ents.has(id_) or s.ents[id_].state != "land": _was.erase(id_)
 func second() -> void: for id_: int in _was: var e: Sim.Ent = s.ents.get(id_); if e and e.state == "land" and not _clear(e): e.to = _goal(e)

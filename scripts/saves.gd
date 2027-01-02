@@ -58,16 +58,16 @@ static func shelf(n: String) -> String: return n + "/" if n.begins_with("user://
 
 # ---------------------------------------------------------------- writing
 ## The world is copied at once, between two ticks. Packing and writing happen elsewhere and need nothing from the game.
-## staying: whose place and pack are kept for them, because the world goes on with them, see Sim.to_pass.
+## staying: whose place and pack are kept for them, because the world goes on with them, see Sim.saving.to_pass.
 ## What could not be opened afterwards is never written, see `poll`.
 func start(s: Sim, n: String, staying := []) -> void:
 	finish(); _know(s, n); _sim = weakref(s); _staying = staying; _to = n; _retried = false; _copy()
 func _copy() -> void:
-	var s: Sim = _sim.get_ref(); var d := _whole(s, _staying).duplicate(true); var b := s.fac.capture(); _seen = s.numbers(); _meta = var_to_bytes({v = Data.VERSION, format = Sim.FORMAT, time = s.time, part = s.spice.fraction(), name = _name, born = _born, at = int(Time.get_unix_time_from_system()), sum = s.parts.tally.sum(), view = PackedByteArray() if _to.begins_with("user://") else view})
-	_task = WorkerThreadPool.add_task(func(): d.buildings = Factory.rows(b); _fault = Sim.fault(d); if _fault == "": var raw := var_to_bytes(d); _pack = [raw.size(), raw.compress(FileAccess.COMPRESSION_ZSTD)])
-static func _whole(s: Sim, staying: Array) -> Dictionary: return s.to_save(false) if staying.is_empty() else s.to_pass(staying, false)   # without the buildings, `start` adds them
+	var s: Sim = _sim.get_ref(); var d := _whole(s, _staying).duplicate(true); var b := s.fac.capture(); _seen = s.saving.numbers(); _meta = var_to_bytes({v = Data.VERSION, format = Sim.FORMAT, time = s.time, part = s.spice.fraction(), name = _name, born = _born, at = int(Time.get_unix_time_from_system()), sum = s.parts.tally.sum(), view = PackedByteArray() if _to.begins_with("user://") else view})
+	_task = WorkerThreadPool.add_task(func(): d.buildings = Factory.rows(b); _fault = SimSaveCheck.fault(d); if _fault == "": var raw := var_to_bytes(d); _pack = [raw.size(), raw.compress(FileAccess.COMPRESSION_ZSTD)])
+static func _whole(s: Sim, staying: Array) -> Dictionary: return s.to_save(false) if staying.is_empty() else s.saving.to_pass(staying, false)   # without the buildings, `start` adds them
 ## Call every frame. DONE comes once per save, then error says how it went, empty is good.
-## A world that fails `Sim.fault` is not written. Its numbers that went bad are put back and it is tried once more, or nobody could ever save it again.
+## A world that fails `SimSaveCheck.fault` is not written. Its numbers that went bad are put back and it is tried once more, or nobody could ever save it again.
 func poll(wait := false) -> int:
 	if _to == "": return IDLE
 	if _task >= 0:
@@ -76,7 +76,7 @@ func poll(wait := false) -> int:
 		if _fault != "":
 			Note.error("SAVE", "check failed: %s" % _fault)
 			if not _retried and s and not s.parts.is_empty():   # a world that was let go of has no parts to save any more
-				_retried = true; if s.mend(): s.toast(MENDED, "bad")
+				_retried = true; if s.saving.mend(): s.toast(MENDED, "bad")
 				_copy(); return poll(wait)
 			error = UNFIT; _to = ""; return DONE
 		_disk.start(_os(file(_to)), _os(shelf(_to)), _pack[0], _meta, _pack[1], gap); _pack = []
@@ -131,7 +131,7 @@ static func copies(n: String) -> Array:
 	r.sort_custom(func(a, b): return a.at > b.at); return r
 
 # ---------------------------------------------------------------- opening
-## {sim, note, lost} or {error}. lost: what was damaged in it and is gone, see `Sim.cleaned`. copy: the file of a copy the player chose. Without one it takes the newest that can be read.
+## {sim, note, lost} or {error}. lost: what was damaged in it and is gone, see `SimSaveClean.cleaned`. copy: the file of a copy the player chose. Without one it takes the newest that can be read.
 ## A file that is whole and still cannot be opened is not damaged, and another version may well open it: it is kept for good.
 static func open(n: String, copy := "") -> Dictionary:
 	var main := file(n); var tries := [copy] if copy != "" else [main] + copies(n).map(func(c): return c.file); var why := ""; var refused := false
@@ -142,7 +142,7 @@ static func open(n: String, copy := "") -> Dictionary:
 			elif r.format < Sim.FORMAT: NativeSaves.pin(_os(f), _os(shelf(n)))   # also when that is a copy, because the main file is damaged or gone
 			if f != main and copy == "": r.note = ("This version could not open the last save. This one is from %s." if refused else "The last save was damaged. This one is from %s." if FileAccess.file_exists(main) else "The last save was missing. This one is from %s.") % when(int(f.get_file()))
 			if r.lost:   # the world is there, but not all of it: the file stays as it was
-				Sim.tell_lost(r.lost); if not f.contains("-first") and not NativeSaves.seal(_os(f), _os(shelf(n))): Note.error("SAVE", f + " could not be kept for good")
+				SimSaveClean.tell_lost(r.lost); if not f.contains("-first") and not NativeSaves.seal(_os(f), _os(shelf(n))): Note.error("SAVE", f + " could not be kept for good")
 				if r.note == "": r.note = DAMAGED
 			return r
 		if r.newer: return {error = "This world was saved by a newer version of the game. Update the game to open it"}   # an older copy would quietly throw progress away
@@ -224,8 +224,8 @@ static func shelve(n: String, b: PackedByteArray, at: int) -> bool: return Nativ
 static func _open(f: String) -> Dictionary:
 	var bad := {newer = false}; var r := NativeSaves.read(_os(f)); if r.size() < 3 or r[0] <= 0 or r[0] > 1 << 28: return bad
 	var b: PackedByteArray = r[2].decompress(r[0], FileAccess.COMPRESSION_ZSTD); if b.size() != r[0]: return bad
-	var d = bytes_to_var(b); if d is Dictionary and d.get("format") is int and (d.format > Sim.FORMAT or Sim.strange(d)): return {newer = true}
-	var why := Sim.fault(d); var was: int = d.format if why == "" else 0; var lost := []; var s = Sim.from_save(d, lost) if why == "" else null; var m = bytes_to_var(r[1]) if r[1].size() >= 4 else {}
+	var d = bytes_to_var(b); if d is Dictionary and d.get("format") is int and (d.format > Sim.FORMAT or SimSaveCheck.strange(d)): return {newer = true}
+	var why := SimSaveCheck.fault(d); var was: int = d.format if why == "" else 0; var lost := []; var s = Sim.from_save(d, lost) if why == "" else null; var m = bytes_to_var(r[1]) if r[1].size() >= 4 else {}
 	if not s is Sim: return {newer = false, refused = why if why != "" else "no world came of it"}
 	return {sim = s, note = "", lost = lost, newer = false, format = was, v = m.get("v", "") if m is Dictionary else ""}
 

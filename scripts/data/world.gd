@@ -83,3 +83,17 @@ static func sun_dir(clock: float) -> Vector3:
 static func erg_center(i: int) -> Vector2:
 	var e: Dictionary = ERGS[i]
 	return Vector2.from_angle(deg_to_rad(e.ang)) * float(e.dist)
+
+## Weather and daylight.
+const STORM_EASE := 0.05   ## of its strength a storm gains or loses in a second
+## Seconds a storm lasts
+const STORM_LEAST := 90.0
+const STORM_MOST := 170.0
+## Seconds from one storm to the next
+const CALM_LEAST := 900.0
+const CALM_MOST := 1700.0
+const SUN_STEEP := 1.6   ## how quickly the day is at its full strength
+const STORM_SHADE := 0.7   ## share of the light a storm takes
+const PILGRIM_FAITH := 0.005   ## faster work for each pilgrim
+const PILGRIM_FAITH_MOST := 0.5   ## and at the most
+const PLANET_HARDER := 0.35   ## harder each further garden is, as a share

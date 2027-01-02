@@ -137,7 +137,7 @@ func _swift() -> void:
 
 ## By this a host knows you again, whatever you are called. Made once for this machine. Other players are not told: with it one could take your place.
 func me() -> String:
-	if Sim.hex_id(profile.id) == "": profile.id = Crypto.new().generate_random_bytes(8).hex_encode(); save()
+	if SimRoster.hex_id(profile.id) == "": profile.id = Crypto.new().generate_random_bytes(8).hex_encode(); save()
 	return profile.id
 ## Worlds that know us, the last one first, see "who is who" in net.gd: [its mark, the address our word for it is made of, under what it keeps us, where it was last].
 const MET := 100
@@ -235,7 +235,7 @@ static func _settle(k: String, o: Variant, b: Variant, d: Variant) -> Variant:
 	if k == "used": return _most(o, d)
 	if k in GROWN: return _joined(o, d)
 	if k in COUNTED and _right(b, o): return d + (o - b)   # both count
-	if k == "id" and Sim.hex_id(d) != "": return d   # the first one made stays, see `me`
+	if k == "id" and SimRoster.hex_id(d) != "": return d   # the first one made stays, see `me`
 	return _newer(o, b, d)
 static func _keys(c: ConfigFile) -> Dictionary:
 	var r := {}; for s: String in KEYS: for k: String in c.get_section_keys(s) if c.has_section(s) else PackedStringArray(): r[s + "/" + k] = c.get_value(s, k)

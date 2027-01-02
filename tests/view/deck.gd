@@ -29,9 +29,9 @@ func test_deck_told() -> void:
 	var s := Sim.new(5); s.join(1, "A"); var p := s.join(2, "B"); var e := s.spawn("harvester", Vector2(60, 60), "behemoth"); e.yaw = 0.7; var net = Net.get_script().new(); net.sim = s; var q := Vector3(3, 17.75, 2)
 	var say := func(at: Vector3, frame: int) -> void: net._apply_state(2, [at, 0.25, 0.0, 0, 0, Vector2.ZERO, 0.0, 0.0, false, 7.0, 0, 0.5, frame])
 	p.pos = s.terrain.at(Vector2(70, 70)); var was := p.pos; say.call(q, e.id); ok(p.pos == was and absf(p.yaw - 0.95) < 0.001, "on foot by what the host knows: they stay, %s" % p.pos); say.call(was + Vector3.RIGHT, 0); ok(p.pos == was + Vector3.RIGHT, "and walk")
-	p.deck = Vector3(0, 17.75, 0); s.hold(p, e.id, 255); say.call(q, e.id); ok(p.deck == q and p.pos.distance_to(s.parts.village.hull(e) * q) < 0.01 and absf(p.yaw - 0.95) < 0.001 and absf(p.look - 1.2) < 0.001, "up there: %s, %.2f" % [p.deck, p.yaw]); var up := p.pos
+	p.deck = Vector3(0, 17.75, 0); s.seats.hold(p, e.id, 255); say.call(q, e.id); ok(p.deck == q and p.pos.distance_to(s.parts.village.hull(e) * q) < 0.01 and absf(p.yaw - 0.95) < 0.001 and absf(p.look - 1.2) < 0.001, "up there: %s, %.2f" % [p.deck, p.yaw]); var up := p.pos
 	for f in [0, 7777]: say.call(Vector3(9, 9, 9), f); ok(p.deck == q and p.pos == up, "nothing about the ground or another hull: %d" % f)
-	s.hold(p, e.id, 0); say.call(Vector3(9, 9, 9), e.id); ok(p.deck == q, "nor from a seat"); net.free()
+	s.seats.hold(p, e.id, 0); say.call(Vector3(9, 9, 9), e.id); ok(p.deck == q, "nor from a seat"); net.free()
 ## The word that they climbed up can get lost and comes again later. Their places do not wait for it. But one from before they left puts nobody up again.
 func test_deck_early() -> void:
 	var s := Sim.new(5); s.join(1, "A"); s.join(2, "C"); s.join(3, "D"); var p := s.join(4, "B"); var e := s.spawn("harvester", Vector2(60, 60), "behemoth"); e.yaw = 0.7; var net = Net.get_script().new(); net.sim = s; var up := Vector3(2.6, 0.3, 38.0); var hull := s.parts.village.hull(e) as Transform3D
@@ -39,8 +39,8 @@ func test_deck_early() -> void:
 	var foot := hull * up; say.call(foot, 0); ok(p.on == 0, "on foot"); say.call(up, e.id); ok(p.on == e.id and p.seat == 255 and p.deck == up and p.pos.distance_to(foot) < 0.01, "their place says that they are up there: %d, %s" % [p.on, p.deck])
 	say.call(up + Vector3(0, 0.3, -0.6), e.id); ok(p.deck.z < 37.5, "and on they go"); s.request(4, "deck_on", [e.id, up]); ok(p.on == e.id and p.deck.z < 37.5, "the word that comes late puts nobody back: %s" % p.deck)
 	s.request(4, "deck_off", [foot]); say.call(up, e.id); say.call(up, e.id); ok(p.on == 0 and p.pos == foot, "an old place puts nobody up again"); say.call(foot + Vector3.RIGHT, 0); ok(p.pos == foot + Vector3.RIGHT, "and they walk"); s.time += 1.0; say.call(up, e.id); ok(p.on == e.id, "until they climb up once more")
-	s.let_go(p, foot); say.call(foot, 0); s.time += 1.0; s.request(4, "deck_on", [e.id, up]); s.request(4, "deck_off", [foot]); say.call(up, e.id); s.time += 0.3; say.call(up, e.id); ok(p.on == 0 and p.pos == foot, "on and off before the host heard a place up there: the late one pulls nobody back: %s" % p.pos)
-	s.time += 1.0; say.call(up, e.id); ok(p.on == e.id, "who is up there later is up there"); s.let_go(p, foot); say.call(foot, 0); s.time += 1.0; s.kill_player(p); say.call(up, e.id); ok(p.on == 0, "nobody who has fallen"); p.dead = 0.0; say.call(foot, 0); p.pos = foot + Vector3(90, 0, 0); say.call(up, e.id); ok(p.on == 0, "nor from far away")
+	s.seats.let_go(p, foot); say.call(foot, 0); s.time += 1.0; s.request(4, "deck_on", [e.id, up]); s.request(4, "deck_off", [foot]); say.call(up, e.id); s.time += 0.3; say.call(up, e.id); ok(p.on == 0 and p.pos == foot, "on and off before the host heard a place up there: the late one pulls nobody back: %s" % p.pos)
+	s.time += 1.0; say.call(up, e.id); ok(p.on == e.id, "who is up there later is up there"); s.seats.let_go(p, foot); say.call(foot, 0); s.time += 1.0; s.harm.kill_player(p); say.call(up, e.id); ok(p.on == 0, "nobody who has fallen"); p.dead = 0.0; say.call(foot, 0); p.pos = foot + Vector3(90, 0, 0); say.call(up, e.id); ok(p.on == 0, "nor from far away")
 	say.call(foot, 0); s.parts.sabbath.begin(); for k in [1, 4]: s.request(k, "game_call" if k == 1 else "game_join", ["hide"] if k == 1 else [])
 	var g: Games = s.parts.games; g.time_left = 0.01; s.tick(); ok(g.plays(p) and p.on == 0, "a game: %s" % g.phase); p.pos = foot; say.call(up, e.id); s.request(4, "deck_on", [e.id, up]); ok(p.on == 0, "who plays hides elsewhere"); s.players[2].pos = foot; s.request(2, "deck_on", [e.id, up]); ok(s.players[2].on == e.id, "whoever does not play may"); net.free()
 ## Up the stair, about, against rail and posts, along with it, and off again, without a key for any of it.
@@ -64,7 +64,7 @@ func test_deck_walk() -> void:
 func test_deck_leave() -> void:
 	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var turn := func() -> float: return (w.ents.view[e.id].node as Node3D).transform.basis.get_euler().y
 	var go := func() -> void: var dt := get_process_delta_time(); e.yaw += 0.12 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 5.0 * dt
-	s.hold(me, e.id, 255); f.put(e.id, Vector3(0, Deck.Y, 2)); await frames(2); ok(p.on == e.id and p.seat == 255, "up there")
+	s.seats.hold(me, e.id, 255); f.put(e.id, Vector3(0, Deck.Y, 2)); await frames(2); ok(p.on == e.id and p.seat == 255, "up there")
 	f.q = Vector3(8.0, Deck.Y, 2.0) + Vector3(0, 0, 4); p.yaw = turn.call() - PI * 0.5; await until.call(func(): go.call(); return false, 0.4); p.deeds.command("jump"); p.vel.y = 9.0; key_(KEY_W, true); var fast := Vector3.ZERO; ok(await until.call(func(): go.call(); return p.on == 0, 6.0), "over the rail and down the shell: %s" % f.q); fast = p.vel; key_(KEY_W, false); ok(me.on == 0 and not p.tumbling and p.hands(), "off on your own feet")
 	var way := Vector3(-sin(e.yaw), 0, -cos(e.yaw)); ok(fast.dot(way) > 2.5 and fast.dot(way) < 8.0, "with its speed: %.1f" % fast.dot(way)); ok(await until.call(func(): return p.grounded, 6.0), "to the ground"); await until.call(func(): return false, 0.3); ok(p.on == 0 and me.pos.distance_to(p.pos) < 2.0, "and the host knows where")
 	# out of the air onto the deck
@@ -93,13 +93,13 @@ func test_deck_friend() -> void:
 	ok(b.on == -1 and w.ents.load_() == 2 and p.manner == Figures.CARRY and w.ents.people[2].at.distance_to(p.pos) < 2.5, "still there"); ok(p.target.get("use", "") == "set_down", "you may set them down: %s" % p.target); p.deeds.command("use"); ok(b.on == e.id and b.seat == 255 and b.deck.distance_to(f.q) < 1.3 and p.manner == 0, "beside you: %s" % b.deck); var at := b.deck; await until.call(never, 0.6); ok(on_(w, e, w.ents.people[2].at).distance_to(at) < 0.02 and w.ents.people[2].on == e.id, "and there you see them")
 	s.parts.carry.rest.clear(); s.parts.carry.row.clear(); w.feature("carry").rest.clear(); f.q = at + Vector3(0, 0, 1.2); p.yaw = w.ents.view[e.id].node.transform.basis.get_euler().y; ok(await until.call(func(): return p.target.get("use", "") == "lift", 2.0), "again: %s" % p.target); p.deeds.command("use"); ok(b.on == -1, "lifted up there"); await until.call(never, 0.3); var seen: Vector3 = w.ents.people[2].at; e.lift = 0.5; e.pos += Vector2(12, 0); p.deeds.press(); ok(b.on == 0 and w.feature("carry")._air.has(2), "and thrown"); ok(b.pos.distance_to(s.parts.village.hull(e) * on_(w, e, seen)) < 0.3, "from your shoulder, though the host has the hull elsewhere: %.2f m" % b.pos.distance_to(s.parts.village.hull(e) * on_(w, e, seen))); e.lift = 0.0; e.pos -= Vector2(12, 0); await until.call(never, 0.3)
 	# you fall
-	f.q = Vector3(-4, Deck.Y, 5); await until.call(never, 0.2); s.kill_player(me); ok(p.dead and p.on == e.id and me.on == e.id and me.deck.distance_to(Vector3(-4, Deck.Y, 5)) < 0.3, "you lie up there: %s" % me.deck); var from := p.pos; await until.call(func(): e.pos += Vector2(4.0 * get_process_delta_time(), 0); return false, 1.0)
-	ok(p.pos.distance_to(from) > 1.5 and on_(w, e, p.pos).distance_to(me.deck) < 0.01 and w.ents.people[1].at.distance_to(p.pos) < 0.01, "and go with it"); b.pos = me.pos; b.deck = me.deck; s.hold(b, e.id, 255); if me.dead > 0.0: s.parts.lazarus.raise(me, b, 2)
+	f.q = Vector3(-4, Deck.Y, 5); await until.call(never, 0.2); s.harm.kill_player(me); ok(p.dead and p.on == e.id and me.on == e.id and me.deck.distance_to(Vector3(-4, Deck.Y, 5)) < 0.3, "you lie up there: %s" % me.deck); var from := p.pos; await until.call(func(): e.pos += Vector2(4.0 * get_process_delta_time(), 0); return false, 1.0)
+	ok(p.pos.distance_to(from) > 1.5 and on_(w, e, p.pos).distance_to(me.deck) < 0.01 and w.ents.people[1].at.distance_to(p.pos) < 0.01, "and go with it"); b.pos = me.pos; b.deck = me.deck; s.seats.hold(b, e.id, 255); if me.dead > 0.0: s.parts.lazarus.raise(me, b, 2)
 	await frames(2); ok(not p.dead and p.on == e.id and p.seat == 255 and on_(w, e, p.pos).distance_to(me.deck) < 0.3, "up again, up there: %s" % on_(w, e, p.pos)); leave(w)
 ## You lie up there when the Behemoth is lost: then you lie on the ground, where everybody sees you, and do not hang in the air.
 func test_deck_fallen() -> void:
 	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var never := func() -> bool: return false
-	me.pos = s.parts.village.hull(e) * Vector3(-4, Deck.Y, 5); s.request(1, "deck_on", [e.id, Vector3(-4, Deck.Y, 5)]); f.put(e.id, Vector3(-4, Deck.Y, 5)); await until.call(never, 0.3); s.kill_player(me); await until.call(never, 0.3); ok(p.dead and p.on == e.id and p.pos.y > s.terrain.height(p.pos.x, p.pos.z) + 12.0, "you lie up there")
+	me.pos = s.parts.village.hull(e) * Vector3(-4, Deck.Y, 5); s.request(1, "deck_on", [e.id, Vector3(-4, Deck.Y, 5)]); f.put(e.id, Vector3(-4, Deck.Y, 5)); await until.call(never, 0.3); s.harm.kill_player(me); await until.call(never, 0.3); ok(p.dead and p.on == e.id and p.pos.y > s.terrain.height(p.pos.x, p.pos.z) + 12.0, "you lie up there")
 	s.ents.erase(e.id); s.happen("giant_lost", "", ["behemoth"]); await until.call(func(): return p.on == 0, 2.0); await until.call(never, 0.5); ok(me.on == 0 and p.on == 0 and p.dead, "it is lost"); ok(p.pos.distance_to(me.pos) < 0.1 and absf(p.pos.y - s.terrain.height(p.pos.x, p.pos.z)) < 0.5, "you lie where the host has you: %.1f m apart, %.1f m over the ground" % [p.pos.distance_to(me.pos), p.pos.y - s.terrain.height(p.pos.x, p.pos.z)]); leave(w)
 ## From up there no pattern is hung, laid or carved: it would lie far below, and the hull drives on. The stone in your hands may come along.
 func test_deck_tablet() -> void:
@@ -114,7 +114,7 @@ func test_deck_tablet() -> void:
 func test_deck_plague() -> void:
 	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var v = w.feature("plagues"); var never := func() -> bool: return false
 	rich_(s); s.level = 4; for k in Data.ITEMS: s.storage[k] = 200
-	s.hold(me, e.id, 255); f.put(e.id, Vector3(0, Deck.Y, 6)); await frames(2); var q: Plagues = s.parts.plagues
+	s.seats.hold(me, e.id, 255); f.put(e.id, Vector3(0, Deck.Y, 6)); await frames(2); var q: Plagues = s.parts.plagues
 	s.request(1, "deck_build", ["lampstand", Vector2i(3, 4), 0]); ok(await until.call(func(): return v.view._lit.size() == 1), "it burns by day, without power"); var id: int = f.lamps().keys()[0]; var flame := func() -> Vector3: return v.view._flames._at[v.view._flames._of[id]]
 	ok(id < 0 and on_(w, e, flame.call()).distance_to(Deck.place(s.parts.village.lamp(-id))) < 0.05, "a flame on it: %s" % on_(w, e, flame.call()))
 	q.begin("darkness"); ok(await until.call(func(): return v.view._lit.is_empty() and w.sky.gloom >= 1.0, 6.0), "out, and dark"); await until.call(never, 0.3); ok(f.view.lamps.all(func(l): return not l.visible), "no light from it"); ok(v.line().begins_with("Darkness   ·   0 of 7"), v.line())
@@ -134,8 +134,8 @@ func test_deck_seen() -> void:
 	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var b: Sim.P = s.players[2]; s.raid_t = 1e9; h[3].pos = s.terrain.at(Vector2(0, 0)); var q := [Vector3(2.6, 0.3, 44.0)]; var last := [Vector3.INF]; var jump := [0.0]; b.on = 0; var then := [s.time]
 	var step := func(v: float) -> void:   # their machine: along the stair at that speed on the clock of the game, which a busy machine lets fall behind, while the hull drives
 		var dt: float = s.time - then[0]; then[0] = s.time; e.yaw += 0.1 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 4.0 * dt; b.stamp = s.time; q[0].z -= v * dt; q[0].y = maxf(0.3, Deck.stair_y(q[0]) if q[0].z > 16.4 else Deck.Y); b.yaw = e.yaw; b.look = e.yaw
-		if q[0].z < 38.0 and b.on == 0: b.deck = q[0]; s.hold(b, e.id, 255)
-		if b.on: b.deck = q[0]; b.pos = s.seat_pos(b)
+		if q[0].z < 38.0 and b.on == 0: b.deck = q[0]; s.seats.hold(b, e.id, 255)
+		if b.on: b.deck = q[0]; b.pos = s.seats.seat_pos(b)
 		else: b.pos = s.parts.village.hull(e) * q[0]
 		await get_tree().process_frame
 	for i in 20: await step.call(0.0)
@@ -148,7 +148,7 @@ func test_deck_seen() -> void:
 
 ## The same on a machine whose pictures never take equally long: they walk as fast as they do, and stand where they stand.
 func test_deck_seen_uneven() -> void:
-	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var b: Sim.P = s.players[2]; h[3].pos = s.terrain.at(Vector2(0, 0)); var o: Dictionary = w.ents.people[2]; var walk := [0.0]; b.deck = Vector3(0, Deck.Y, 9); s.hold(b, e.id, 255)
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var b: Sim.P = s.players[2]; h[3].pos = s.terrain.at(Vector2(0, 0)); var o: Dictionary = w.ents.people[2]; var walk := [0.0]; b.deck = Vector3(0, Deck.Y, 9); s.seats.hold(b, e.id, 255)
 	var go := uneven_(w, func() -> void: e.yaw += 0.1 * Data.TICK; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 4.0 * Data.TICK; b.deck.z -= walk[0] * Data.TICK); for i in 60: go.call()
 	walk[0] = 4.0; for i in 16: go.call()
 	var last := on_(w, e, o.at); var most := 0.0; var least := INF
@@ -210,13 +210,13 @@ func test_deck_slope() -> void:
 		set_(h, to); f._follow(w.ents.view[e.id]); if f._gap() < 5.0 or f._gap() > 14.0: continue
 		count += 1; last = to; var gap: float = f._gap(); await until.call(never, 0.4)
 		for q: Vector3 in [Vector3(-6, Deck.Y, 8), Vector3(2.6, 12, 28.6), on_(w, e, f._tie(w.ents.view[e.id].node.transform) * Vector3(0, 1.0 - gap, f.BACK))]:
-			b.deck = q; s.hold(b, e.id, 255); b.anim = Figures.CLIMB if Deck.hangs(q) else 0; await until.call(never, 1.0); off = maxf(off, b.pos.distance_to(w.ents.people[2].at))
+			b.deck = q; s.seats.hold(b, e.id, 255); b.anim = Figures.CLIMB if Deck.hangs(q) else 0; await until.call(never, 1.0); off = maxf(off, b.pos.distance_to(w.ents.people[2].at))
 		# they hang a metre over the ground, you stand before them
 		behind_(h, 1.6); s.parts.carry.rest.clear(); s.parts.carry.row.clear(); w.feature("carry").rest.clear(); s.parts.carry.chain.clear(); await until.call(func(): return p.target.get("use", "") == "lift", 1.0); if p.target.get("use", "") != "lift": no.append([to, p.target, p.pos.distance_to(w.ents.people[2].at)]); continue
 		p.deeds.command("use"); if b.on != -1: no.append([to, "refused"]); continue
-		s.let_go(b, p.pos)
+		s.seats.let_go(b, p.pos)
 	ok(count == 5 and off < 0.3, "%d slopes: %.2f m from where they are seen" % [count, off]); ok(no.is_empty(), "offered and granted: %s" % [no])
-	set_(h, last); b.deck = Vector3(2.6, 0.31, 38.1); b.anim = 0; s.hold(b, e.id, 255); await until.call(never, 1.5); var end := now() + 3000
+	set_(h, last); b.deck = Vector3(2.6, 0.31, 38.1); b.anim = 0; s.seats.hold(b, e.id, 255); await until.call(never, 1.5); var end := now() + 3000
 	while now() < end:
 		var dt := get_process_delta_time(); e.yaw += 0.1 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 3.6 * dt; s.players[2].stamp = s.time; await get_tree().process_frame; under = maxf(under, b.pos.distance_to(w.ents.people[2].at))
 	ok(under < 1.5, "and while it drives and turns, but for the time in between: %.2f m" % under); leave(w)
@@ -230,7 +230,7 @@ func test_deck_back() -> void:
 	e.driver = 0; e.pos = l[1][0]; e.yaw = l[1][1]; e.to = e.pos; await until.call(func(): return Vector2(w.ents.view[e.id].node.position.x, w.ents.view[e.id].node.position.z).distance_to(e.pos) < 0.1, 5.0); g._over([]); ok(await until.call(func(): return p.on == e.id and f.hangs(), 3.0), "over, and on the ladder again: on %d, %s" % [p.on, f.q])
 	await until.call(never, 0.5); var tie: Transform3D = f._tie(w.ents.view[e.id].node.transform); var o := tie.affine_inverse() * p.pos; ok(p.on == e.id and me.on == e.id and Vector2(o.x, o.z).length() < 0.5 and -o.y <= f._gap() + 0.05 and me.pos.distance_to(p.pos) < 0.1, "hand on its rungs, for the host too: %s, %.2f m" % [o, me.pos.distance_to(p.pos)])
 	# the same up on the deck, and with the hull gone
-	f.put(e.id, Vector3(3, Deck.Y, 5)); s.hold(me, e.id, 255); await until.call(never, 0.3); s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); g.time_left = 0.01; await until.call(func(): return g.phase != "call" and p.on == 0, 4.0); g._over([]); ok(await until.call(func(): return p.on == e.id and f.q.distance_to(Vector3(3, Deck.Y, 5)) < 0.3, 3.0), "in the garden again: %s" % f.q)
+	f.put(e.id, Vector3(3, Deck.Y, 5)); s.seats.hold(me, e.id, 255); await until.call(never, 0.3); s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); g.time_left = 0.01; await until.call(func(): return g.phase != "call" and p.on == 0, 4.0); g._over([]); ok(await until.call(func(): return p.on == e.id and f.q.distance_to(Vector3(3, Deck.Y, 5)) < 0.3, 3.0), "in the garden again: %s" % f.q)
 	s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); g.time_left = 0.01; await until.call(func(): return g.phase != "call" and p.on == 0, 4.0); s.ents.erase(e.id); s.happen("giant_lost", "", ["behemoth"]); await until.call(never, 0.4); g._over([]); ok(await until.call(func(): return not w.playing() and p.on == 0 and p.grounded and absf(p.pos.y - w.terrain.height(p.pos.x, p.pos.z)) < 0.3, 3.0), "or on the ground"); leave(w)
 ## Whoever walks past the ladder at a slant is not caught by it, whoever walks towards it is.
 func test_deck_ladder_past() -> void:
@@ -255,11 +255,11 @@ func test_deck_ladder_ride() -> void:
 	# who lets go
 	p.deeds.command("jump"); await frames(2); ok(p.on == 0 and me.on == 0 and not p.tumbling, "a jump lets go"); ok(await until.call(func(): return p.grounded, 4.0) and absf(p.pos.y - w.terrain.height(p.pos.x, p.pos.z)) < 0.3, "to the ground")
 	# another one on it, seen from here
-	set_(h, place); await until.call(never, 0.7); behind_(h, 14.0); var tie: Transform3D = f._tie(w.ents.view[e.id].node.transform); var low: Vector3 = tie * Vector3(0, -3.0, f.BACK); b.deck = on_(w, e, low); s.hold(b, e.id, 255); b.anim = Figures.CLIMB; await until.call(never, 0.8)
+	set_(h, place); await until.call(never, 0.7); behind_(h, 14.0); var tie: Transform3D = f._tie(w.ents.view[e.id].node.transform); var low: Vector3 = tie * Vector3(0, -3.0, f.BACK); b.deck = on_(w, e, low); s.seats.hold(b, e.id, 255); b.anim = Figures.CLIMB; await until.call(never, 0.8)
 	low = to_(w, e, b.deck); ok(w.ents.people[2].at.distance_to(low) < 0.05 and w.ents.people[2].act == Figures.CLIMB, "you see them there: %s" % w.ents.people[2].at.distance_to(low))
 	# and fallen
-	s.kill_player(b); ok(b.on == 0 and b.dead > 0.0 and absf(b.pos.y - s.terrain.height(b.pos.x, b.pos.z)) < 0.3, "who falls there lies on the ground"); s.let_go(b)
-	set_(h, place); await until.call(never, 0.7); f.put(e.id, Vector3(2.6, 0.31, 38.1)); s.hold(me, e.id, 255); p.yaw += PI; key_(KEY_W, true); ok(await until.call(func(): return f.hangs() and f._down > 1.5, 4.0), "down it"); ok(f.aim(p.pos, p.fwd()).is_empty() and not s.parts.village.set_down(b, me), "nobody is set down there"); p.flight.fling(Vector3(0, 4, 3)); key_(KEY_W, false); await frames(3); ok(p.on == 0 and p.tumbling, "struck off it"); ok(await until.call(func(): return not p.tumbling and p.grounded, 5.0), "and on the ground"); leave(w)
+	s.harm.kill_player(b); ok(b.on == 0 and b.dead > 0.0 and absf(b.pos.y - s.terrain.height(b.pos.x, b.pos.z)) < 0.3, "who falls there lies on the ground"); s.seats.let_go(b)
+	set_(h, place); await until.call(never, 0.7); f.put(e.id, Vector3(2.6, 0.31, 38.1)); s.seats.hold(me, e.id, 255); p.yaw += PI; key_(KEY_W, true); ok(await until.call(func(): return f.hangs() and f._down > 1.5, 4.0), "down it"); ok(f.aim(p.pos, p.fwd()).is_empty() and not s.parts.village.set_down(b, me), "nobody is set down there"); p.flight.fling(Vector3(0, 4, 3)); key_(KEY_W, false); await frames(3); ok(p.on == 0 and p.tumbling, "struck off it"); ok(await until.call(func(): return not p.tumbling and p.grounded, 5.0), "and on the ground"); leave(w)
 ## It drives slowly and turns as sharply as it can: whoever runs for the end of its stair gets on.
 func test_deck_board_turning() -> void:
 	var h: Array = await hull_(); var w: World = h[0]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var f = h[5]; var until: Callable = h[6]; var no := []
@@ -281,7 +281,7 @@ func test_deck_hand() -> void:
 	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; rich_(s); for k in Data.ITEMS: s.storage[k] = 200
 	var turn := func() -> float: return (w.ents.view[e.id].node as Node3D).transform.basis.get_euler().y
 	var look := func(at: Vector3, to: Vector3) -> void: f.q = at; p.vel = Vector3.ZERO; var d := to - at - Vector3.UP * 1.58; p.yaw = turn.call() + atan2(-d.x, -d.z); p.pitch = atan2(d.y, Vector2(d.x, d.z).length()); await frames(3)
-	await until.call(func(): return w.st.techs.size() == Data.TECHS.size(), 2.0); p.view.first_person = true; s.hold(me, e.id, 255); f.put(e.id, Vector3(0, Deck.Y, 6)); await frames(2)
+	await until.call(func(): return w.st.techs.size() == Data.TECHS.size(), 2.0); p.view.first_person = true; s.seats.hold(me, e.id, 255); f.put(e.id, Vector3(0, Deck.Y, 6)); await frames(2)
 	p.builder.set_build("belt1"); ok(p.builder.build == "", "no stream up here"); p.builder.set_build("panel"); ok(p.builder.build == "panel", "but a wall")
 	await look.call(Vector3(0, Deck.Y, 6), Vector3(0, Deck.Y, 1.5)); ok(p.builder.why == "" and p.builder.path == [[Vector2i(3, 4), 1]], "where you look: %s %s" % [p.builder.path, p.builder.why])
 	var g: Node3D = p.ghosts.pieces[0]; var hull: Node3D = w.ents.view[e.id].node; ok(g.is_visible_in_tree() and (hull.transform.affine_inverse() * g.global_position).distance_to(Deck.AT + Vector3(7, Deck.Y + 0.02, 8)) < 0.01, "the plan lies on the deck: %s" % [hull.transform.affine_inverse() * g.global_position])
@@ -327,8 +327,8 @@ func test_deck_drawn() -> void:
 	var eye: Factory.B = f.deck.of("turret")[0]; var prey: Vector3 = to_(w, e, Deck.place(eye) + Vector3(-20, -14, -6)); f.on("dshot", [eye.id, prey]); ok(not w.fx.beams.any(func(q): return q[1] > 0.0), "it turns first"); ok(await until.call(func(): return w.fx.beams.any(func(q): return q[1] > 0.0), 1.0), "and strikes")
 	var ray: Transform3D = w.fx.beams.filter(func(q): return q[1] > 0.0)[0][0].transform; var ends := [ray.origin - ray.basis.y * 0.5, ray.origin + ray.basis.y * 0.5]; ok(ends[1].distance_to(prey) < 0.1 and on_(w, e, ends[0]).distance_to(Deck.place(eye) + Vector3.UP * 1.7) < 2.2, "from its muzzle to there: %s" % [ends]); var d: Vector3 = on_(w, e, ends[0]) - Deck.place(eye); ok(Vector2(d.x, d.z).normalized().dot(Vector2(-20, -6).normalized()) > 0.97, "which looks that way")
 	# a door
-	var door: Factory.B = f.deck.fac.all.values().filter(func(x): return x.type == "door")[0]; var o: Vector3 = f.view.at[door.id].origin; ok(f.view.doors[door.id].g < 0.5, "shut"); s.hold(me, e.id, 255); f.put(e.id, o + Vector3(1.4, 0, 0.6)); ok(await until.call(func(): return f.view.doors[door.id].g > 0.5, 2.0), "it opens for you"); f.q = o + Vector3(0, 0, 7); ok(await until.call(func(): return f.view.doors[door.id].g < 0.5, 2.0), "and shuts behind you")
-	f.on("ddel", [100, 101]); ok(f.view.traced().size() < rows.size(), "taken down"); f.on("deck", []); ok(f.view.traced().is_empty(), "the village fell"); f.on("dadd", [300, "wall", Vector2i(1, 1), 0, 2, 1]); await frames(2); ok(not f.view.traced().is_empty(), "again one"); s.let_go(me, s.terrain.at(Vector2.ZERO)); s.ents.erase(e.id); ok(await until.call(func(): return not w.ents.view.has(e.id)), "the Behemoth is gone"); await frames(2); ok(f.view.traced().is_empty() and not f.view.visible, "and with it what it bore"); leave(w)
+	var door: Factory.B = f.deck.fac.all.values().filter(func(x): return x.type == "door")[0]; var o: Vector3 = f.view.at[door.id].origin; ok(f.view.doors[door.id].g < 0.5, "shut"); s.seats.hold(me, e.id, 255); f.put(e.id, o + Vector3(1.4, 0, 0.6)); ok(await until.call(func(): return f.view.doors[door.id].g > 0.5, 2.0), "it opens for you"); f.q = o + Vector3(0, 0, 7); ok(await until.call(func(): return f.view.doors[door.id].g < 0.5, 2.0), "and shuts behind you")
+	f.on("ddel", [100, 101]); ok(f.view.traced().size() < rows.size(), "taken down"); f.on("deck", []); ok(f.view.traced().is_empty(), "the village fell"); f.on("dadd", [300, "wall", Vector2i(1, 1), 0, 2, 1]); await frames(2); ok(not f.view.traced().is_empty(), "again one"); s.seats.let_go(me, s.terrain.at(Vector2.ZERO)); s.ents.erase(e.id); ok(await until.call(func(): return not w.ents.view.has(e.id)), "the Behemoth is gone"); await frames(2); ok(f.view.traced().is_empty() and not f.view.visible, "and with it what it bore"); leave(w)
 ## As a guest: at once, and the host has the last word.
 func test_deck_guess() -> void:
 	var w := world(true); await frames(2); var f = w.feature("village"); var g := w.guess; var sim: Sim = Net.sim; Net.sim = null; var had: int = w.st.storage.plate; var count: int = f.deck.pieces(); var ids := func() -> Array: return f.deck.rows().map(func(r): return r[0])

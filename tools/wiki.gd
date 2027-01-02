@@ -3,7 +3,7 @@ extends SceneTree
 ## says what is old. A page asks for a table with a line `<!-- data:NAME -->` and ends it with `<!-- /data -->`. NAME is a key of `TABLES`, and
 ## what follows a second colon is handed to it, as in `buildings:Power`.
 const DIR := "res://docs/wiki/"
-const PLAYED := [0, 1]   ## rows of Data.CREWS there are, see `Sim.grow`. The others are only in old saves
+const PLAYED := [0, 1]   ## rows of Data.CREWS there are, see `Sim.roster.grow`. The others are only in old saves
 var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, offering = _offering, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
 	jars = _jars, enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, pacts = _pacts, demands = _demands, envoys = _envoys, aims = _aims, traits = _traits, gifts = _gifts, curses = _curses, covenants = _covenants, seasons = _seasons, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, temple = _temple, blessings = _blessings, ashore = _ashore, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works, boons = _boons, wonders = _wonders, callings = _callings}
 

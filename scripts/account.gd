@@ -152,5 +152,5 @@ func _reply(s: StreamPeerTCP, said: String) -> void:
 func _come_in(code: String) -> void:
 	var me := _round; var bad := await _trade({grant_type = "authorization_code", code = code, redirect_uri = _back, code_verifier = _proof}); _proof = ""; if me != _round: return
 	var u := {}; if not bad and _key.access != "": u = (await api(HTTPClient.METHOD_GET, "/api/worlds/me")).get("user", {}); if me != _round: return
-	if not u.has_all(["id", "name", "who"]) or Sim.hex_id(u.who) == "": _forget("RMH Studios did not accept the sign-in. Try again"); return
-	user = {id = str(u.id), name = str(u.name), handle = u.get("handle"), who = Sim.hex_id(u.who)}; state = "in"; error = ""; _store(); changed.emit()
+	if not u.has_all(["id", "name", "who"]) or SimRoster.hex_id(u.who) == "": _forget("RMH Studios did not accept the sign-in. Try again"); return
+	user = {id = str(u.id), name = str(u.name), handle = u.get("handle"), who = SimRoster.hex_id(u.who)}; state = "in"; error = ""; _store(); changed.emit()

@@ -120,7 +120,7 @@ func up(d: Dictionary) -> void:
 	var go := func():   # under a still picture nobody sees whether a frame is late, so then as many steps go into one as there is time for
 		one.call(); var end := Time.get_ticks_msec() + 30; while soft and Crossing.lies() and Time.get_ticks_msec() < end: one.call()
 	get_tree().process_frame.connect(go); await setup(d); get_tree().process_frame.disconnect(go); soft = false; process_mode = PROCESS_MODE_INHERIT
-## The manna of a garden before anybody took of it, laid out by the same numbers as at the host. d: as in `Sim.welcome`.
+## The manna of a garden before anybody took of it, laid out by the same numbers as at the host. d: as in `Sim.views.welcome`.
 static func field(d: Dictionary, land: Terrain) -> SpiceField: return SpiceField.new(land, Data.reserve(d.crew, d.planet, d.stats.rules), Data.COVENANTS.get(d.get("covenant", ""), {}).get("fields", []))
 func setup(d: Dictionary) -> void:
 	guess.w = self; over = d.get("over", false); looks = d.get("looks", {}); _untold = true; _tell_look()
@@ -266,13 +266,13 @@ func metres(at: Vector2) -> float: return Data.under_sun(player.p2()).distance_t
 func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else player.pos
 ## What I made at a workshop. See Data.GEAR.
 func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
-## The mirrors of Sim.mod, Sim.cost_of, Sim.tech_cost, Sim.value and Sim.can_make, and whether you can have one built.
+## The mirrors of Sim.mod, Sim.economy.cost_of, Sim.economy.tech_cost, Sim.market.value and Sim.economy.can_make, and whether you can have one built.
 func mod(key: String) -> float: return st.get("mods", {}).get(key, 1.0)
 ## What a gift of your calling is worth to you, see `Callings.worth`. What everybody has where there are no callings.
 func gift(what: String) -> float: var f: Feature = features.get("callings"); return f.gift(what) if f else float(Data.GIFTS[what][1])
 ## What a discovery costs if it is you who learns it. `tech_cost` is the same for everybody, as on the host.
 func learn_cost(id: String) -> float: return tech_cost(id) * gift("learn")
-## See `Sim.back`, `tech_items`, `psalm_items`.
+## See `Sim.economy.back`, `tech_items`, `psalm_items`.
 func kept() -> float: return minf(1.0, Data.measure(st.rules, "goods"))
 func back(cost: Dictionary) -> Dictionary: return Data.scaled(cost, kept())
 func tech_items(id: String) -> Dictionary: return Data.tech_items(id, crew, Data.measure(st.rules, "goods"))
@@ -299,7 +299,7 @@ func _year_air(c: Vector3) -> void:
 		if on: g.position = c + Vector3.UP * (4.0 if i == 0 else 6.0); g.amount_ratio = k
 		if on != g.emitting: g.emitting = on; if on: g.restart()
 		g.visible = out
-## What fat or lean years make of it, as Sim.season.
+## What fat or lean years make of it, as Sim.market.season.
 func season(item: String) -> float: var f = feature("years"); return f.season(item) if f else 1.0
 ## What a whole line costs. The first of them are gifts, as long as there are any. A stream of this kind only turns, one of another kind counts towards the price.
 func line_cost(type: String, path: Array) -> Dictionary:
@@ -314,14 +314,14 @@ var covenant := ""                ## what was promised for this garden, see Data
 func goal_items(g: Array) -> Dictionary: return tech_items(g[1]) if g[0] == "tech" else build_cost(g[1]) if g[0] == "build" else Data.ware(g[1]).cost
 func goal_price(g: Array) -> float: return learn_cost(g[1]) if g[0] == "tech" else 0.0 if g[0] == "build" else ware_price(g[1])
 func ware_price(k: String) -> float: return (Data.harvester_price(ents.view.values().filter(func(e): return e.kind == "harvester" and e.sub == "").size(), crew) if k == "harvester" else float(Data.ware(k).price)) * float(Data.CREWS[crew].cost)
-## As Sim.kept_back: what the goals take of a good, and with it what somebody set.
+## As Sim.market.kept_back: what the goals take of a good, and with it what somebody set.
 func for_goals(item: String) -> int: return st.get("goals", []).reduce(func(n, g): return n + int(goal_items(g).get(item, 0)), 0)
 func kept_back(item: String) -> int: return int(st.get("hoard", {}).get(item, 0)) + for_goals(item)
-## How deep the market is for a good, as Sim.depth.
+## How deep the market is for a good, as Sim.market.depth.
 func depth(item: String) -> float: return float(Data.ITEMS[item].depth) * float(Data.CREWS[crew].cost) * (1.0 + Data.LEGEND_DEPTH * Data.legend(st.ext, st.reserve)) * Data.psalm(st.psalms, "plenty") * mod("market") * feature("years").deep(item)
-## The price of one piece now, as Sim.price.
+## The price of one piece now, as Sim.market.price.
 func price(item: String) -> float: return st.price.get(item, value(item) * season(item))
-## What `n` of a good would bring now, as Sim.market_sell pays for them.
+## What `n` of a good would bring now, as Sim.market.sell pays for them.
 func sale(item: String, n: int) -> float: var d := depth(item); return price(item) * d * (1.0 - exp(-n / d))
 ## Seconds until the price is the full one again, 0 if it is. It recovers all the time, on the day of rest too, and what is left of a sale below half a piece is forgotten, see Sim._second.
 func price_back(item: String) -> float:
@@ -349,13 +349,13 @@ func pack_load() -> int:
 	return n
 ## Whether the stores have room for any of it.
 func can_unload() -> bool: var k: Dictionary = my_stat()[3]; return k.keys().any(func(i): return k[i] > 0 and st.storage.get(i, 0) < st.cap)
-## The mirror of Sim.stock, and all of it.
+## The mirror of Sim.economy.stock, and all of it.
 func have(item: String) -> int: return maxi(0, st.storage.get(item, 0) + _yard().get(item, 0))
 func stock() -> Dictionary:
 	var d: Dictionary = st.storage.duplicate(); for k in _yard(): d[k] = have(k)
 	return d
 func _yard() -> Dictionary: return features.harbour.yard if features.has("harbour") else {}
-## What building one costs you: of what the crew has one of, the one that stands gives its price back, as `Sim.outlay` on the host.
+## What building one costs you: of what the crew has one of, the one that stands gives its price back, as `Sim.construction.outlay` on the host.
 func outlay(type: String, cost: Dictionary) -> Dictionary:
 	if not Data.BUILDINGS[type].get("one", false): return cost
 	var r := cost.duplicate(); for o: Factory.B in fac.of(Data.BUILDINGS[type].kind): var had: Dictionary = back(Factory.worth(o, covenant)); for k in had: r[k] = r.get(k, 0) - had[k]
@@ -452,7 +452,7 @@ func _on(m: String, d: Variant) -> void:
 		"active": builds.set_active(d)
 		"stuck": stuck = {}; for i in range(0, d.size(), 2): stuck[d[i]] = d[i + 1]
 		"look": looks[d[0]] = d[1]; ents.dress(d[0])
-		"grown": crew = d[0]; spice.widen(d[1]); st.ext *= d[1]; st.reserve = spice.reserve; for i in st.left.size(): st.left[i] *= d[1]   # a second person plays here, see Sim.grow
+		"grown": crew = d[0]; spice.widen(d[1]); st.ext *= d[1]; st.reserve = spice.reserve; for i in st.left.size(): st.left[i] *= d[1]   # a second person plays here, see Sim.roster.grow
 		"spice": spice.nat.apply_tints(d); tv.set_spice(spice)
 		"badd":
 			var seen := guess.confirm(d); placed(d, not seen); guess.confirmed(d)

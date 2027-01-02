@@ -181,14 +181,8 @@ func cut(strong: bool) -> void:
 ## The head of the rock breaker comes down: the ground cracks and dust stands.
 func _ground(strong: bool) -> void:
 	for i in 3 if strong else 1:
-		var at: Vector3 = (
-				player
-				.w
-				.terrain
-				.at(
-						player.p2() + Vector2(-sin(player.yaw), -cos(player.yaw)) * (1.9 + i * 1.9)
-				)
-		)
+		var ahead := Vector2(-sin(player.yaw), -cos(player.yaw))
+		var at: Vector3 = player.w.terrain.at(player.p2() + ahead * (1.9 + i * 1.9))
 		if absf(at.y - player.pos.y) > 1.5:
 			return
 		player.w.fx.burst("land", at)

@@ -23,7 +23,7 @@ func test_leaf() -> void:
 	ok(book.pages.size() == 12 and book.pages[0].day == 13 and book.pages[-1].day == 2, "the last twelve are kept, newest first"); book.free()
 ## A world for artwork: its features show themselves, but offer nothing and say nothing.
 func test_still() -> void:
-	var kept := Pad.EXTRA.duplicate(); Net.title = true; var s := Sim.new(5); s.join(1, "Ada"); Net.sim = s; var w := World.new(); add_child(w); w.set_process(false); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w.setup(d); w.hud.visible = false; var f := Eager_.new(); w.add_feature("eager", f); Pad.EXTRA.hum = [KEY_U, "x", false, "Hum"]
+	var kept := Pad.EXTRA.duplicate(); Net.title = true; var s := Sim.new(5); s.join(1, "Ada"); Net.sim = s; var w := World.new(); add_child(w); w.set_process(false); var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; w.setup(d); w.hud.visible = false; var f := Eager_.new(); w.add_feature("eager", f); Pad.EXTRA.hum = [KEY_U, "x", false, "Hum"]
 	for i in 3: w.feature("fruit").step(0.05); f.step(0.05)
 	w.player.control = true; w.player.aim.update(); w.player.deeds.command("hum"); w.player.deeds.press(); w.hud.open("eager"); ok(f.steps == 3 and f.asked == 0 and w.player.target.is_empty() and w.hud.win == null, "features are seen there but offer nothing: %d" % f.asked)
 	w._on("chronicle", [1, ["And it was evening."], 0]); var book: Feature = w.feature("chronicles"); book.step(0.1); ok(book.days.size() == 1 and book._lines.is_empty() and not book._label.visible, "it reads nothing aloud: %s" % [book._lines]); w._on("vote", ["test", "Who?", ["A", "B"], 5.0, true]); ok(w.feature("votes").open_ and not w.feature("votes").asks(), "nor asks anybody")
@@ -265,7 +265,7 @@ func test_rays_frame() -> void:
 	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var f = h[5]; var place: Array = []
 	for to: Array in stands_(s, 400, true, 5): set_(h, to); f._follow(w.ents.view[e.id]); if f._gap() > 3.0 and f._gap() < 9.0: place = to; break
 	set_(h, place); for q in [["panel", 2, 2], ["roof", 2, 2], ["turret", 0, 0], ["crate", 4, 4]]: s.parts.village.deck.put(q[0], Vector2i(q[1], q[2]), 0)
-	w._on("deck", s.parts.village.deck.rows()); s.players[2].deck = Vector3(0, Deck.Y, 5); s.hold(s.players[2], e.id, 255); s.spawn("harvester", e.pos + Vector2(60, 0)); s.spawn("thopter", e.pos + Vector2(70, 0)); s.spawn_worm(e.pos + Vector2(0, 80)).state = "circle"; s.spawn("enemy", e.pos + Vector2(20, 60), "raider").cd = 1e9
+	w._on("deck", s.parts.village.deck.rows()); s.players[2].deck = Vector3(0, Deck.Y, 5); s.seats.hold(s.players[2], e.id, 255); s.spawn("harvester", e.pos + Vector2(60, 0)); s.spawn("thopter", e.pos + Vector2(70, 0)); s.serpents.spawn_worm(e.pos + Vector2(0, 80)).state = "circle"; s.spawn("enemy", e.pos + Vector2(20, 60), "raider").cd = 1e9
 	await h[6].call(func(): return f.rungs.visible and w.ents.view.size() > 4, 3.0); w.rt._build(); var fx: RTEffect = w.rt.fx; var count := 0
 	for i in 4: w.rt._frame(); count = fx._dy.size(); await frames(2)
 	var names: Array = fx._dy.map(func(d): return d[0]); ok(names.all(func(k): return fx.geos.has(k)), "all of it is known: %s" % [names.filter(func(k): return not fx.geos.has(k))]); for k in ["behemoth/", "panel/", "roof/", "turret/", "crate/", "ladder/", "person/", "serpent_seg/", "thopter/"]: ok(names.any(func(x): return x.begins_with(k)), "%s is traced" % k)

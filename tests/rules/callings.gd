@@ -23,7 +23,7 @@ func both_(k: String, i: int) -> Array:
 	return [with, without]
 func stand_(s: Sim, at: Vector2, peer := 1) -> void: p_(s, peer).pos = s.terrain.at(at)
 func worm_(s: Sim, at: Vector2, sub := "", state_ := "circle") -> Sim.Ent: var w := s.spawn("worm", at, sub); w.state = state_; w.maxhp = 900.0; w.hp = 900.0; return w
-func damaged_(s: Sim, type: String, tile: Vector2i, hp := 0.1) -> Factory.B: var b := s.fac.add(type, tile, 0); b.hp = b.maxhp * hp; s._upd(b); return b
+func damaged_(s: Sim, type: String, tile: Vector2i, hp := 0.1) -> Factory.B: var b := s.fac.add(type, tile, 0); b.hp = b.maxhp * hp; s.construction.update(b); return b
 func spent_(had: Dictionary, s: Sim) -> int:
 	var r := 0
 	for k in had: r += had[k] - s.storage.get(k, 0)
@@ -65,7 +65,7 @@ func test_callings_taught() -> void:
 	for k: String in Data.CALLINGS:
 		for what: String in Data.CALLINGS[k].get("hears", []): ok(is_equal_approx(taught.call(k, what), minf(T[what], C.bank)), "%s learns by %s" % [k, what])
 	ok(is_equal_approx(taught.call("watchman", "raid_won", [], ""), minf(T.raid_won, C.bank)), "a raid that is won"); ok(taught.call("scribe", "raid_won", [], "") == 0.0, "only the watchmen")
-	be_(s, "smith"); c._room = {}; damaged_(s, "assembler", Vector2i(30, 30)); stand_(s, s.fac.at(Vector2i(30, 30)).center()); s._mend(p); ok(c.had(p, "smith") == 1.0, "mending: %s" % c.had(p, "smith"))
+	be_(s, "smith"); c._room = {}; damaged_(s, "assembler", Vector2i(30, 30)); stand_(s, s.fac.at(Vector2i(30, 30)).center()); s.repair.mend_around(p); ok(c.had(p, "smith") == 1.0, "mending: %s" % c.had(p, "smith"))
 	be_(s, "pilot"); c._room = {}; var h := s.spawn("harvester", Vector2(60, 60)); h.maxhp = 600.0; h.hp = 600.0; p.vehicle = h.id; h.driver = 1; c.second(); h.pos += Vector2(75, 0); c.second(); ok(is_equal_approx(c.had(p, "pilot"), 75.0 / C.metres), "driving: %s" % c.had(p, "pilot"))
 	h.dig = true; c.second(); ok(is_equal_approx(c.had(p, "pilot"), 75.0 / C.metres + C.digs), "and digging"); p.vehicle = 0; c.second(); ok(is_equal_approx(c.had(p, "pilot"), 75.0 / C.metres + C.digs), "not on foot")
 	s = one_(); c = part_(s); p = p_(s); be_(s, "husbandman"); var f := s.fac.add("field", FOOT, 0); stand_(s, f.center() + Vector2(3, 0)); f.out = {wheat = 24}; s.request(1, "tend", [f.id]); ok(c.had(p, "husbandman") > 0.0, "tending")
@@ -80,7 +80,7 @@ func test_callings_thrift() -> void:
 	var cost := []; var rubble := []
 	for q in [false, true]:
 		var s: Sim = both_("smith", 1)[0 if q else 1]; var b := damaged_(s, "harpoon", Vector2i(30, 30)); stand_(s, b.center() + Vector2(5, 0)); var had := s.storage.duplicate(); s.request(1, "mend", []); ok(b.hp == b.maxhp, "mended"); cost.append(spent_(had, s))
-		var r := s.fac.add("harpoon", Vector2i(30, 40), 0); s.hurt_building(r, 1e9); ok(s.fac.at(Vector2i(30, 40)) == null, "broken"); stand_(s, Vector2(30, 40) * Data.TILE + Vector2(6, 0)); had = s.storage.duplicate(); s.request(1, "mend", []); ok(s.fac.at(Vector2i(30, 40)) != null, "rebuilt"); rubble.append(spent_(had, s))
+		var r := s.fac.add("harpoon", Vector2i(30, 40), 0); s.construction.hurt(r, 1e9); ok(s.fac.at(Vector2i(30, 40)) == null, "broken"); stand_(s, Vector2(30, 40) * Data.TILE + Vector2(6, 0)); had = s.storage.duplicate(); s.request(1, "mend", []); ok(s.fac.at(Vector2i(30, 40)) != null, "rebuilt"); rubble.append(spent_(had, s))
 	ok(cost[1] > 0 and cost[0] > cost[1] * 1.5 and cost[0] <= cost[1] * 2, "mending costs half: %s" % [cost]); ok(rubble[1] > 0 and rubble[0] > rubble[1] * 1.5 and rubble[0] <= rubble[1] * 2, "rubble too: %s" % [rubble])
 func test_callings_forge() -> void:
 	for q in [true, false]:
@@ -119,7 +119,7 @@ func test_callings_might() -> void:
 	ok(dealt[1] > 0.0 and is_equal_approx(dealt[0] / dealt[1], Data.GIFTS.might[0]), "raiders: %s" % [dealt]); ok(worm[1] > 0.0 and is_equal_approx(worm[0] / worm[1], Data.GIFTS.might[0]), "serpents: %s" % [worm])
 func eyes_(s: Sim, far: float) -> float:
 	var b := s.fac.add("turret", Vector2i(30, 30), 0); var at := b.center(); stand_(s, at + Vector2(far, 0)); var e := s.spawn("enemy", at + Vector2(0, 10), "raider"); e.maxhp = 1000.0; e.hp = 1000.0
-	s.watch([b], 1.0, func(o): return s.terrain.at(o.center()), func(_o, _to): pass); s.fac.remove(b); s.ents.erase(e.id); return 1000.0 - e.hp
+	s.defence.watch([b], 1.0, func(o): return s.terrain.at(o.center()), func(_o, _to): pass); s.fac.remove(b); s.ents.erase(e.id); return 1000.0 - e.hp
 func test_callings_eyes() -> void:
 	var near := []; for q in [true, false]: near.append(eyes_(both_("watchman", 1)[0 if q else 1], 20.0))
 	ok(near[1] > 0.0 and is_equal_approx(near[0] / near[1], Data.GIFTS.eyes[0]), "eyes near a watchman: %s" % [near]); ok(is_equal_approx(eyes_(both_("watchman", 1)[0], C.post + 3.0), near[1]), "not from further than %d m" % C.post)
@@ -127,7 +127,7 @@ func test_callings_eyes() -> void:
 func test_callings_ward() -> void:
 	var left := []
 	for q in [true, false]:
-		var s: Sim = both_("watchman", 2)[0 if q else 1]; var p := p_(s); p.pos = Vector3(30, 5, 0); s.hurt_player(p, 20.0, Vector2(30, -2)); left.append(100.0 - p.hp)
+		var s: Sim = both_("watchman", 2)[0 if q else 1]; var p := p_(s); p.pos = Vector3(30, 5, 0); s.harm.hurt_player(p, 20.0, Vector2(30, -2)); left.append(100.0 - p.hp)
 	ok(is_equal_approx(left[1], 20.0) and is_equal_approx(left[0], 20.0 * Data.GIFTS.ward[0]), "blows take a fifth less: %s" % [left])
 
 ## Scribe.
@@ -150,12 +150,12 @@ func test_callings_layer_gone() -> void:
 func test_callings_learn() -> void:
 	for q in [true, false]:
 		var s: Sim = both_("scribe", 2)[0 if q else 1]
-		var id := "harvester"; s.techs.erase(id); var b := s.fac.add("study", Vector2i(12, 8), 0); stand_(s, b.center() + Vector2(4, 0)); var price := s.tech_cost(id); ok(price > 0.0, "it costs talents")
+		var id := "harvester"; s.techs.erase(id); var b := s.fac.add("study", Vector2i(12, 8), 0); stand_(s, b.center() + Vector2(4, 0)); var price := s.economy.tech_cost(id); ok(price > 0.0, "it costs talents")
 		s.credits = price * Data.GIFTS.learn[0]; s.request(1, "research", [id]); ok(s.techs.has(id) == q, "a tenth less: %s" % q); if q: ok(is_zero_approx(s.credits), "and no more is paid: %s" % s.credits)
 		s.techs.erase(id); s.credits = price * Data.GIFTS.learn[0] - 1.0; s.request(1, "research", [id]); ok(not s.techs.has(id), "with too little it is refused")
 
 ## Husbandman.
-func farm_(s: Sim, far: float) -> Factory.B: var b := s.fac.add("field", FOOT, 0); s._count_buildings(); stand_(s, b.center() + Vector2(b.def.size * Data.TILE * 0.5 + far, 0)); b.out = {wheat = 40}; p_(s).pack = {}; return b
+func farm_(s: Sim, far: float) -> Factory.B: var b := s.fac.add("field", FOOT, 0); s.construction.recount(); stand_(s, b.center() + Vector2(b.def.size * Data.TILE * 0.5 + far, 0)); b.out = {wheat = 40}; p_(s).pack = {}; return b
 func test_callings_tend() -> void:
 	for q in [true, false]:
 		var s: Sim = both_("husbandman", 0)[0 if q else 1]; var b := farm_(s, 6.0); s.request(1, "tend", [b.id]); ok((p_(s).pack.get("wheat", 0) > 0) == q, "tending from 6 m: %s" % q)
@@ -171,13 +171,13 @@ func test_callings_feast() -> void:
 	for q in [true, false]:
 		var s: Sim = crew_(["A", "B"])[0]; if q: be_(s, "husbandman", C.steps[2], 1)
 		else: be_(s, "husbandman", C.steps[2] - 20.0, 1)
-		var b := s.fac.add("table", FOOT, 0); s._count_buildings(); for i in [1, 2]: stand_(s, b.center() + Vector2(4, 0), i)
+		var b := s.fac.add("table", FOOT, 0); s.construction.recount(); for i in [1, 2]: stand_(s, b.center() + Vector2(4, 0), i)
 		s.storage.fish = 0; s.request(1, "feast", [b.id]); var k: float = Data.GIFTS.feast[0] if q else 1.0; ok(is_equal_approx(s.parts.farm.fed.A, T.time * k), "lasts longer: %s" % s.parts.farm.fed.A)
 		s.storage.fish = T.fish; s.request(2, "feast", [b.id]); var all: float = (T.time + T.more + T.longer) * k; ok(is_equal_approx(s.parts.farm.fed.A, all) and is_equal_approx(s.parts.farm.fed.B, all), "for everybody at the table: %s" % s.parts.farm.fed)
 		var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.farm.fed == s.parts.farm.fed, "kept at full length")
 ## A guest may leave while the table is still laid.
 func test_callings_guest_gone() -> void:
-	var s: Sim = crew_(["A", "B"])[0]; var b := s.fac.add("table", FOOT, 0); s._count_buildings(); for i in [1, 2]: stand_(s, b.center() + Vector2(4, 0), i)
+	var s: Sim = crew_(["A", "B"])[0]; var b := s.fac.add("table", FOOT, 0); s.construction.recount(); for i in [1, 2]: stand_(s, b.center() + Vector2(4, 0), i)
 	s.request(2, "feast", [b.id]); s.leave(2); s.request(1, "feast", [b.id]); ok(s.parts.farm.fed.has("A"), "the one who stays eats all the same: %s" % s.parts.farm.fed)
 
 ## Pilot. `drive` is for the client alone.
@@ -190,21 +190,21 @@ func test_callings_dig() -> void:
 	var got := []
 	for q in [true, false]:
 		var world: Sim = both_("pilot", 1)[0 if q else 1]
-		var wheel := wheel_(world); wheel.dig = true; world._harvester(wheel, 1.0); got.append(wheel.hopper)
+		var wheel := wheel_(world); wheel.dig = true; world.harvest.tick(wheel, 1.0); got.append(wheel.hopper)
 	ok(got[1] > 0.0 and is_equal_approx(got[0] / got[1], Data.GIFTS.dig[0]), "digs a fifth faster: %s" % [got])
 	var s: Sim = both_("pilot", 1)[0]; var e := wheel_(s); e.driver = 0; ok(part_(s).wheel(e, "dig") == 1.0, "not without them")
 func test_callings_hull() -> void:
 	var lost := []
 	for q in [true, false]:
 		var s: Sim = both_("pilot", 2)[0 if q else 1]
-		var e := wheel_(s); s._bite(worm_(s, e.pos + Vector2(3, 0))); lost.append(600.0 - e.hp)
+		var e := wheel_(s); s.jaws.bite(worm_(s, e.pos + Vector2(3, 0))); lost.append(600.0 - e.hp)
 	ok(lost[1] > 0.0 and is_equal_approx(lost[0] / lost[1], Data.GIFTS.hull[0]), "a bite takes half: %s" % [lost])
 
 func test_callings_kept() -> void:
 	var q := crew_(["A"]); var s: Sim = q[0]; var c := part_(s); s.request(1, "calling", ["smith"]); c.learn(p_(s), "smith", 7.0); be_(s, "scribe", 100.0); c.folk[Pins.key(p_(s))].had["smith"] = 7.0
 	var again := func() -> Sim: return Sim.from_save(bytes_to_var(var_to_bytes(s.to_save())))
 	var t: Sim = again.call(); ok(t.parts.callings.folk == c.folk, "kept: %s" % [t.parts.callings.folk]); t.join(1, "A"); ok(t.parts.callings.now(p_(t)) == "scribe" and t.parts.callings.had(p_(t), "smith") == 7.0, "and theirs again")
-	ok(t.welcome(1).parts.callings.mine[0] == "scribe", "told on joining")
+	ok(t.views.welcome(1).parts.callings.mine[0] == "scribe", "told on joining")
 	var d: Dictionary = s.to_save(); d.parts.erase("callings"); var old := Sim.from_save(bytes_to_var(var_to_bytes(d))); ok(old.parts.callings.folk == {}, "a save without callings loads")
 	ok(not crew_(["A"])[0].to_save().parts.has("callings"), "nothing to keep is not saved")
 	for bad in [{}, {folk = 5}, {folk = {4: {now = "smith"}, "x": 5, "y": {now = "nope"}, "z": {now = 7}, "q".repeat(41): {now = "smith"}}}]: c.take(bad); ok(c.folk == {}, "not believed: %s" % [bad])

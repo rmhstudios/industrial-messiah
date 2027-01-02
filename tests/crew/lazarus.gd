@@ -8,7 +8,7 @@ func _put(b, at: Vector2) -> void: var p: Player = b.w.player; p.pos = b.w.terra
 func _face(b, at: Vector3) -> void: var p: Player = b.w.player; var d := at - p.pos; p.yaw = atan2(-d.x, -d.z); p.pitch = -0.6
 ## The guest falls to a blow and the host stands beside the body.
 func _fall(b, g: int) -> void:
-	var s: Sim = b.sim; var q: Sim.P = s.players[g]; await b.wait_mark("here"); await b.until(func(): return q.p2().distance_to(_far()) < 0.5, 3, "the guest in place"); q.pack = LOAD.duplicate(); s.take_hit(q, 200.0, q.p2(), false, ""); b.ok(q.dead > 100.0, "down, and waits %.0f s" % q.dead)
+	var s: Sim = b.sim; var q: Sim.P = s.players[g]; await b.wait_mark("here"); await b.until(func(): return q.p2().distance_to(_far()) < 0.5, 3, "the guest in place"); q.pack = LOAD.duplicate(); s.harm.take_hit(q, 200.0, q.p2(), false, ""); b.ok(q.dead > 100.0, "down, and waits %.0f s" % q.dead)
 	await b.until(func(): return b.w.feature("lazarus").bodies.has(g) and b.w.ents.people[g].get("dead", false), 2, "the body"); _put(b, _far() + Vector2(1.6, 0)); await b.wait(0.3); _face(b, b.w.ents.people[g].at); await b.wait(0.2)
 
 func host(b) -> void:

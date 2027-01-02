@@ -4,7 +4,7 @@ extends "res://tests/view_spec.gd"
 var w: World
 var d: Depths
 func open() -> void:
-	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; var h := s.welcome(1); h.you = 1; h.pos = s.players[1].pos
+	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; var h := s.views.welcome(1); h.you = 1; h.pos = s.players[1].pos
 	w = World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false); d = w.depths
 func close() -> void: Net.set_process(true); Net.stop(false); w.free()
 ## The eye is there for so many pictures.
@@ -56,7 +56,7 @@ func test_depths_free() -> void:
 ## Your own body and a friend's, by nothing but where they are and how they lie.
 func test_depths_bodies() -> void:
 	open(); var lake := wet(4.0, 9.0); var p := w.player; var s: Sim = Net.sim; p.puppet = true; var b := s.join(2, "Benjamin"); b.pos = lake - Vector3(2.0, 3.4, 0); b.anim = Figures.SWIM; s.players[1].pos = p.pos; p.pos = lake - Vector3(0, 3.6, 0); p.anim = Figures.SWIM; p.ground_speed = 2.0; var sees: Vector3 = lake + Vector3(1.0, 3.0, 1.0)
-	var body := func(k: int, c: Vector3) -> void: for i in k: b.stamp += 1.0 / 60.0; w.ents.crowd(s.player_snapshot()); w.ents.update(1.0 / 60.0); w.ents.own(1.0 / 60.0); w.figs.update(1.0 / 60.0, c, 0.0, 1.0 / 60.0); eye(c)
+	var body := func(k: int, c: Vector3) -> void: for i in k: b.stamp += 1.0 / 60.0; w.ents.crowd(s.views.player_snapshot()); w.ents.update(1.0 / 60.0); w.ents.own(1.0 / 60.0); w.figs.update(1.0 / 60.0, c, 0.0, 1.0 / 60.0); eye(c)
 	body.call(40, sees); ok(w.me().act == Figures.SWIM and w.ents.people[2].act == Figures.SWIM and d._rows == 8, "who is below is a shade in the water from above: %d rows" % d._rows); ok(w.garden._wet.get_shader_parameter("divers") == 8, "and the river draws it")
 	var spent := func(kind: String) -> int: return w.fx._pool[kind].filter(func(e): return e.position.distance_to(lake) < 12.0).size()
 	ok(spent.call("bubbles") + spent.call("breath") == 0, "no bubbles for whom is not there to see them"); var by := lake + Vector3(3.0, -2.0, 0.0); body.call(2, by); ok(d._rows == 0 and w.garden._wet.get_shader_parameter("divers") == 0, "down there one sees the body itself"); ok(spent.call("bubbles") == 2, "the plunge: %d" % spent.call("bubbles"))

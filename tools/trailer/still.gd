@@ -42,4 +42,4 @@ func tick(dt: float) -> void:
 	if _once("fly", 9.0): var f := s.spawn("thopter", at(-30, 3)); f.driver = 77; f.yaw = to(SUN - SIDE * 0.05); tag.fly = f
 	if tag.has("fly"): var f: Sim.Ent = tag.fly; var k := fmod(t - 9.0, LAP); f.pos = at(-30 + k * 13.0, 3 - k * 0.65); f.y = h + 7.0 + k * 1.5
 	if tag.has("fly") and fmod(t - 9.0, LAP) > 24.0: s.ents.erase(tag.fly.id); tag.erase("fly")
-	if _once("worm", 20.0): var p := at(view[7], view[8]) if view else at(96, 8); var o := s.spawn_worm(p); o.pos = p; o.yaw = to(-SUN if view else -SIDE); o.state = "emerge"; o.dist = -1.0; o.t = 0.0
+	if _once("worm", 20.0): var p := at(view[7], view[8]) if view else at(96, 8); var o := s.serpents.spawn_worm(p); o.pos = p; o.yaw = to(-SUN if view else -SIDE); o.state = "emerge"; o.dist = -1.0; o.t = 0.0

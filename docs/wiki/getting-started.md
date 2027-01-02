@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/hud.gd scripts/client/windows/stores.gd Data.OBJECTIVES Data.HAND_RATE Data.HAND_ORE Data.PACK Data.PRESS Data.PRESS_MAKES Data.PRESS_TIME -->
+<!-- from: scripts/sim/sim.gd scripts/sim/core/progress.gd scripts/sim/core/shop.gd scripts/client/hud.gd scripts/client/windows/stores.gd Data.OBJECTIVES Data.HAND_RATE Data.HAND_ORE Data.PACK Data.PRESS Data.PRESS_MAKES Data.PRESS_TIME -->
 # Getting started
 
 You land on a rock with 100 iron plates and 10 gearsets in the stores. In the first half hour you turn them into a cottage, a small factory and your first harvester.

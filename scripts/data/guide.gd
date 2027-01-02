@@ -42,7 +42,7 @@ static func title(rank: int, taken: float, whole: float) -> String: var n := leg
 ## The guide: one new idea per step, each at the moment it is needed. `why` is the one thing the step cannot show by itself.
 ## goal: how much of it. mark: what the marker in the world and on the radar points at.
 ## rank: needed first (steps about research take it from there), until then the card counts the spice that is missing. to: draws a dotted way from the mark to there. pick: the building, item or tech to
-## light up in the window the step opens. Finished steps are recognised in `Sim._done`, so order of play is free.
+## light up in the window the step opens. Finished steps are recognised in `Sim.progress.step_done`, so order of play is free.
 const OBJECTIVES := [
 	{id = "shack", text = "Pitch your cottage on rock with {build}", why = "Stores and a bed. Build the rest yourself.", goal = 1, mark = "", pick = "shack"},
 	{id = "reach", text = "Walk to the golden field", why = "", goal = 1, mark = "spice"},

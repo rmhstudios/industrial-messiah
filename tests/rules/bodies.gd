@@ -102,7 +102,7 @@ func test_look() -> void:
 	var t := load("res://assets/ui/likeness.png") as Texture2D; for r in Look.ROWS.size(): var count: int = Look.SAINTS.size() if Look.ROWS[r] == Look.SIZE else Look.span(Look.ROWS[r]); ok(count * Look.CELL <= t.get_width() and (r + 1) * Look.CELL <= t.get_height(), "there is a picture for every choice, run tools/looks.sh assets/ui/likeness.png icons") if count * Look.CELL > t.get_width() or (r + 1) * Look.CELL > t.get_height() else null
 	var s := Sim.new(5); var told := []; s.emit = func(m, d, peer): if m == "look": told.append([d, peer])
 	s.join(1, "a"); s.join(2, "b"); s.request(2, "look", [Look.any(3)]); s.request(2, "look", [Look.any(3)]); s.request(1, "look", ["nonsense"])
-	ok(told.size() == 2 and told[0] == [[2, Look.any(3)], -2], "a look is told once, to the others"); ok(s.welcome().looks == {1: Look.plain(), 2: Look.any(3)}, "who joins later learns what everybody looks like")
+	ok(told.size() == 2 and told[0] == [[2, Look.any(3)], -2], "a look is told once, to the others"); ok(s.views.welcome().looks == {1: Look.plain(), 2: Look.any(3)}, "who joins later learns what everybody looks like")
 ## Capes stay outside the body and whole, in a run, a fight and a storm.
 func test_cape() -> void:
 	for mode in ["run", "fight", "storm"]:

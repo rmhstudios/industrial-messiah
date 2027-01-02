@@ -73,7 +73,7 @@ func test_chariot_overhead() -> void:
 	s.credits = 1e7; p.pos = w.terrain.at(Vector2(92, 86)); s.players[1].pos = p.pos; for x in range(10, 83): s.fac.add("beacon" if x in [28, 46, 64] else "track", Vector2i(x, 40), 0)
 	var a := s.fac.add("stop", Vector2i(12, 36), 1); var b := s.fac.add("stop", Vector2i(78, 36), 1); c._sync(); var l := []; for x in [37, 55]: if s.fac.rails.put(s.next_ent, x, 40, 1): l.append(c._add("Jehu" if x == 37 else "Joram", 1))
 	ok(l.size() == 2, "two of them"); if l.size() < 2: leave(w); return
-	l[0].orders = [[b.id, 2, 60]]; l[1].orders = [[a.id, 2, 60]]; w.free(); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); await frames(3); f = w.feature("chariots"); p = w.player
+	l[0].orders = [[b.id, 2, 60]]; l[1].orders = [[a.id, 2, 60]]; w.free(); var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); await frames(3); f = w.feature("chariots"); p = w.player
 	var count := 0; while count < 1200 and not l.any(func(rider): return s.ents[rider.id].state == "fly"): await pump.call(1, count % 10 == 0); count += 1
 	var up: int = l.filter(func(rider): return s.ents[rider.id].state == "fly").map(func(rider): return rider.id).pop_back() if count < 1200 else 0; ok(up > 0, "one rises"); if not up: leave(w); return
 	var high := func(k: int) -> float: var x: Vector3 = f._car(up, k).origin; return x.y - w.terrain.height(x.x, x.z)
@@ -94,7 +94,7 @@ func test_chariot_whirl_ends() -> void:
 	l[0].orders = [[b.id, 2, 60]]; l[1].orders = [[a.id, 2, 60]]; var count := 0; while count < 1200 and not l.any(func(r): return s.ents[r.id].state == "fly"): Net._process(0.05); count += 1
 	for i in 30: Net._process(0.05)
 	var up: int = l.filter(func(r): return s.ents[r.id].state == "fly").map(func(r): return r.id).pop_back() if count < 1200 else 0; ok(up > 0, "one is up"); if not up: leave(w); return
-	w.free(); var at: Vector2 = s.ents[up].pos + Vector2(0, 14); s.players[1].pos = Vector3(at.x, 0, at.y); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); var f = w.feature("chariots"); Net.set_process(false)   # from here on the host goes on only when it is told to, however slow this machine is
+	w.free(); var at: Vector2 = s.ents[up].pos + Vector2(0, 14); s.players[1].pos = Vector3(at.x, 0, at.y); var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); var f = w.feature("chariots"); Net.set_process(false)   # from here on the host goes on only when it is told to, however slow this machine is
 	var fires := func() -> Array: return [f._twist.multimesh.visible_instance_count, int(f._whirls[0].emitting) + int(f._whirls[1].emitting)]
 	var hold := func(ids: Array, done: Callable) -> void: var k := 0; while k < 400 and not done.call(): k += 1; for id: int in ids: var x: PackedFloat32Array = f._rails().row(id); if x: f._rails().hear(id, int(x[5]), x[0], 0.0, true); await get_tree().process_frame
 	for i in 10: Net._process(0.05); await get_tree().process_frame
@@ -104,7 +104,7 @@ func test_chariot_whirl_ends() -> void:
 	var other: int = l.filter(func(r): return r.id != up)[0].id; var way: float = signf(s.ents[other].pos.x - s.ents[up].pos.x)   # right above the other it would hang there until there is track again
 	count = 0; while count < 600 and (s.ents[up].pos.x - s.ents[other].pos.x) * way < 4.0: Net._process(0.05); count += 1
 	ok(s.ents[up].state == "fly", "past the other, and still in the air")
-	for x in range(10, 83): var t: Factory.B = s.fac.at(Vector2i(x, 40)); if t: s._kill_building(t, true)
+	for x in range(10, 83): var t: Factory.B = s.fac.at(Vector2i(x, 40)); if t: s.construction.destroy(t, true)
 	count = 0; while count < 1200 and l.any(func(r): return s.ents[r.id].state == "fly"): Net._process(0.05); count += 1; if count % 10 == 0: await get_tree().process_frame
 	ok(count < 1200, "no track, so it came down"); count = 0; while count < 400 and not (fires.call() == [0, 0] and f._rails().height(up, 0) == 0.0): Net._process(0.05); count += 1; await get_tree().process_frame
 	Net.set_process(true)
@@ -141,7 +141,7 @@ func test_chariots_seen() -> void:
 	await _told_why(w, f, id)
 	var knew := [f.list.size(), f.stops.size(), f.at]; f.rehearse(true); ok(f.list.size() == 1 and f.stops.size() == 1 and f._sham != null, "something to show behind the loading cover"); w.hud.rehearse("chariots"); f.rehearse(false); ok(knew == [f.list.size(), f.stops.size(), f.at] and f._sham == null and w.hud.win == null, "and nothing of it stays: %s" % [knew])
 	await _turned_round(s, w, f, id)
-	w.free(); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); await frames(3); f = w.feature("chariots"); ok(w.builds.posts.size() == 1 and f.list.size() == 1 and f._mm[0].multimesh.visible_instance_count == 1, "who comes later sees the lamp and the chariot too: %s %s" % [w.builds.posts.size(), f.list]); leave(w)
+	w.free(); var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); await frames(3); f = w.feature("chariots"); ok(w.builds.posts.size() == 1 and f.list.size() == 1 and f._mm[0].multimesh.visible_instance_count == 1, "who comes later sees the lamp and the chariot too: %s %s" % [w.builds.posts.size(), f.list]); leave(w)
 
 ## One list of orders for several chariots: taken and given up in the window, seen at once while the host says nothing, and asked in the order it was meant.
 func test_chariot_share_seen() -> void:

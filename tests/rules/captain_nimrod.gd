@@ -49,8 +49,8 @@ func test_nimrod_string_rain_kneel_and_fall() -> void:
 	way.since_leap = 99.0; way._leap(s.players[1]); ok(f.act == "leap", "a leap")
 	said.clear(); for i in 60: if f.act == "leap": put_(s, s.players[1], e.pos + (seat_(s) - e.pos).normalized() * 2.0); s.tick()
 	ok(f.act == "stuck", "who reaches him finds the string empty: %s" % f.act)
-	var h := e.hp; s.hurt_enemy(e, 100.0, 1); ok(is_equal_approx(h - e.hp, 150.0), "half as much again")
-	run(s, 3.0); f = f_(s); f.queue = []; part_(s)._begin(f, "long", 1); h = e.hp; s.hurt_enemy(e, 100.0, 1); ok(is_equal_approx(h - e.hp, 150.0), "and while he kneels")
+	var h := e.hp; s.fight.hurt_enemy(e, 100.0, 1); ok(is_equal_approx(h - e.hp, 150.0), "half as much again")
+	run(s, 3.0); f = f_(s); f.queue = []; part_(s)._begin(f, "long", 1); h = e.hp; s.fight.hurt_enemy(e, 100.0, 1); ok(is_equal_approx(h - e.hp, 150.0), "and while he kneels")
 	for q: Sim.P in s.players.values(): s.parts.dev.god.erase(q.peer)
 	part_(s)._begin(f, "walk"); said.clear(); var p: Sim.P = s.players[1]; p.hp = 100.0; put_(s, p, seat_(s) + toward_(s) * 8.0); way._rain(p)
 	ok(said.any(func(q): return q[0] == "captain_x" and q[1][1] == "rain") and way.state().r.size() == 1, "rain is told, and to who joins")
@@ -58,7 +58,7 @@ func test_nimrod_string_rain_kneel_and_fall() -> void:
 	p.hp = 100.0; put_(s, p, mark_); way._rain(p); put_(s, p, mark_ + toward_(s) * 3.0); way.rings[0][1] = s.time; way.tick([p], Data.TICK); ok(p.hp == 100.0, "who leaves it is not")
 	e.hp = e.maxhp * 0.4; said.clear(); for q: Sim.P in s.players.values(): s.parts.dev.god[q.peer] = true
 	part_(s)._begin(f, "walk"); run(s, 40.0); ok("rage" in acts_(), "at half: %s" % [acts_().slice(0, 8)])
-	s.hurt_enemy(e, 1e9, 2); run(s, 0.3); ok(f_(s) == null and s.parts.captains.done(N) and "fall" in acts_(), "he falls")
+	s.fight.hurt_enemy(e, 1e9, 2); run(s, 0.3); ok(f_(s) == null and s.parts.captains.done(N) and "fall" in acts_(), "he falls")
 func part_(s: Sim) -> Captains: return s.parts.captains
 
 func test_nimrod_shields_hunters_and_walls() -> void:

@@ -188,15 +188,13 @@ func send(dt: float) -> void:
 				else [player.pos, 0.0, 0]
 		)
 		var seen := player.anim & ~31 if player.blade.chain_gap > 0.0 else player.anim
+		var turned: float = player.body_yaw
+		if action in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE]:
+			turned = player.yaw
 		Net.send_state(
 				[
 					hull[0],
-					(
-							player.yaw if action
-							in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE]
-							else player.body_yaw
-					)
-					- hull[1],
+					turned - hull[1],
 					player.pitch,
 					seen,
 					fl,

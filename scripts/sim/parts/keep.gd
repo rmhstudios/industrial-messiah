@@ -427,7 +427,7 @@ func _casket(p: Sim.P, k: Held, n: int) -> void:
 		# the pattern of a weapon, once the armoury is here to take it. Until then, and if it asks for something else, more spoils
 		if kind == 2 and s.parts.has("arms") and s.parts.arms.has_method("pattern") and s.parts.arms.get_method_argument_count("pattern") == 1: s.parts.arms.pattern(k.id); got = {}
 		for x in got: got[x] = roundi(got[x] * float(s.crew_def().reserve))
-		s.refund(got); s.toast("%s opened a casket%s" % [p.name, ": " + ", ".join(got.keys().map(func(x): return "%s %s" % [Data.fmt(got[x]), Data.ITEMS[x].name.to_lower()])) if got else ""], "good"); s.fx("keep", s.terrain.at(spot(s.terrain, k.id, l[i][1])), [k.h, "casket", n]); return
+		s.economy.refund(got); s.toast("%s opened a casket%s" % [p.name, ": " + ", ".join(got.keys().map(func(x): return "%s %s" % [Data.fmt(got[x]), Data.ITEMS[x].name.to_lower()])) if got else ""], "good"); s.fx("keep", s.terrain.at(spot(s.terrain, k.id, l[i][1])), [k.h, "casket", n]); return
 func _altar(p: Sim.P, k: Held, what: String) -> void:
 	if k.asking:
 		var v: Vote = s.parts.votes.of(_key(k)); if v and what in ["fall", "stand"]: v.cast(p.peer, ["fall", "stand"].find(what))
@@ -437,8 +437,8 @@ func _altar(p: Sim.P, k: Held, what: String) -> void:
 		"call":
 			if not s.parts.has("captains") or not Data.CAPTAINS.has(k.id): return
 			var seals := Boons.price(s.parts.boons.wins(k.id) if s.parts.has("boons") else 0)
-			var cost := {seal = seals}; if s.lacks(p, cost): return
-			s.pay(cost); k.paid = seals; k.called = true; _call(k); if k.stands: k.shut = true
+			var cost := {seal = seals}; if s.economy.lacks(p, cost): return
+			s.economy.pay(cost); k.paid = seals; k.called = true; _call(k); if k.stands: k.shut = true
 			_show(k)
 		"fall":
 			if k.own:
@@ -479,7 +479,7 @@ func take(d: Dictionary) -> void:
 		k.away = num.call(r.get("away"), 0, K.refill, 0); k.empty = num.call(r.get("empty"), 0, K.rise, 0); k.given = yes.call(r.get("given")) or k.fallen
 		k.trophy = r.trophy if r.get("trophy") is String else ""; k.striker = r.striker if r.get("striker") is String else ""; k.asking = yes.call(r.get("asking")) and k.fallen and k.stands and not k.own
 		k.cap = DOWN if k.fallen else SLEEPS
-		if yes.call(r.get("called")) and k.fallen: s.refund({seal = int(num.call(r.get("paid"), 0, Boons.price(Boons.MOST), K.seals))})   # a fight that the save cut short costs nothing. Until 0.6 it was always `seals`
+		if yes.call(r.get("called")) and k.fallen: s.economy.refund({seal = int(num.call(r.get("paid"), 0, Boons.price(Boons.MOST), K.seals))})   # a fight that the save cut short costs nothing. Until 0.6 it was always `seals`
 		if r.get("living") is Dictionary:
 			for c in r.living:
 				if c is int and c in plan(k.id).chambers and r.living[c] is Array: k.living[c] = r.living[c].filter(func(e): return e is String and (e == "keeper" or Data.ENEMIES.has(e))).slice(0, Data.WRATH.awake)

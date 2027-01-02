@@ -27,7 +27,7 @@ static func pass_on(d: Dictionary, from: String, to: String, both := Callable())
 ## Out of everybody's reach: nothing hurts them.
 func safe(_p: Sim.P) -> bool: return false
 ## What serpents hear of it: [place, loudness, id of an entity or 0]. A fourth value makes it a lure, and names the peer who is one. The
-## serpents of the works do not hear lures: a part calls its own, with `Sim.spawn_worm(..., home)`, and those hear nothing else.
+## serpents of the works do not hear lures: a part calls its own, with `Sim.serpents.spawn_worm(..., home)`, and those hear nothing else.
 func noises() -> Array: return []
 ## How much of a serpent's blow of `n` reaches somebody. All parts are asked in turn, 0 hurts nobody.
 func spare(_p: Sim.P, n: float, _e: Sim.Ent) -> float: return n

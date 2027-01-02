@@ -44,7 +44,7 @@ Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do th
 
 The part `harbour` decides which goods go where, the feature shows it, and `scripts/ships.gd` (autoload `Ships`) carries words between the part and RMH Studios. The part never waits and never calls the site. How nothing gets lost is told in "Ships between gardens" in `docs/networking/ships.md`.
 
-- **Two places for goods of friends.** `lying` is at the quay, `yard` is ashore. `second` carries from one to the other for `Data.ashore(level, crew)` talents' worth a minute. Only `Sim.can_afford` and `Sim.pay` know of the yard, and `World.have` and `World.stock` on the client. So a rule that costs goods asks these and never `storage`. Selling, streams, withdrawing, offerings for a rank and loading ships look at `storage` alone.
+- **Two places for goods of friends.** `lying` is at the quay, `yard` is ashore. `second` carries from one to the other for `Data.ashore(level, crew)` talents' worth a minute. Only `Sim.economy.can_afford` and `Sim.economy.pay` know of the yard, and `World.have` and `World.stock` on the client. So a rule that costs goods asks these and never `storage`. Selling, streams, withdrawing, offerings for a rank and loading ships look at `storage` alone.
 - **`place = "shore"`** asks for dry ground under all of it and open water at `Factory.berth`, along the length of a ship. `Factory.turns` says that such a building stays as it stands.
 - **The ship is a picture.** It lies there when a friend's offer waits or none of ours is out, and finds its way along the river by itself (`_course`).
 

@@ -89,7 +89,7 @@ func _guest_god(b) -> void:
 
 # ---------------------------------------------------------------- 4. an open console
 func _host_open(b) -> void:
-	var q: Sim.P = b.sim.players[b.friend()]; await b.wait_mark("open", 20); var from := q.pos; b.sim.hurt_player(q, 20.0, q.p2() + Vector2(1, 0)); Con.run("say Lift up thine eyes"); await b.until(func(): return q.hp < Data.PLAYER_HP, 4, "the blow to be told of"); await b.wait_mark("typed", 10); b.ok(q.pos.distance_to(from) < 0.05 and q.hp >= 80.0 and q.hp < 90.0, "they stand where they stood, with %.0f" % q.hp); b.mark("shut"); await b.wait_mark("walks", 10)
+	var q: Sim.P = b.sim.players[b.friend()]; await b.wait_mark("open", 20); var from := q.pos; b.sim.harm.hurt_player(q, 20.0, q.p2() + Vector2(1, 0)); Con.run("say Lift up thine eyes"); await b.until(func(): return q.hp < Data.PLAYER_HP, 4, "the blow to be told of"); await b.wait_mark("typed", 10); b.ok(q.pos.distance_to(from) < 0.05 and q.hp >= 80.0 and q.hp < 90.0, "they stand where they stood, with %.0f" % q.hp); b.mark("shut"); await b.wait_mark("walks", 10)
 func _guest_open(b) -> void:
 	var p: Player = b.w.player; Con.deaf = false; await b.press(KEY_QUOTELEFT); b.ok(Con.shown() and not p.control, "the key left of 1 opens it"); await _type(b, "god"); await b.press(KEY_ENTER); await b.until(func(): return b.w.ward == 2, 4, "to be a god, typed by hand"); await _type(b, "god"); await b.press(KEY_ENTER); await b.until(func(): return b.w.ward == 0, 4, "to be none")
 	var from := p.pos; var lines := [];

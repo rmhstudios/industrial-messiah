@@ -7,7 +7,7 @@ var p: Player
 func key(k: Key, down := true) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
 func keys(l: Array) -> void: for k: Key in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SHIFT, KEY_C, KEY_SPACE]: key(k, k in l)
 func open() -> void:
-	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos
+	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos
 	w = World.new(); add_child(w); w.setup(d); w.set_process(false); Net.set_process(false); p = w.player; p.control = true; p.view.first_person = true
 ## The garden is in spring, when rivers pull harder. What a stroke alone is worth is measured with `w.garden.rush` at 1.
 func close() -> void: keys([]); Net.set_process(true); Net.stop(false); w.free()
@@ -440,7 +440,7 @@ func test_gait_deck() -> void:
 	var play := func(sec: float, each := Callable()) -> void: for i in int(sec * 60.0):
 		acc[0] += 1.0 / 60.0; if acc[0] >= Data.TICK: acc[0] -= Data.TICK; e.yaw += 0.12 * Data.TICK; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 5.0 * Data.TICK; Net._process(Data.TICK)
 		w._process(1.0 / 60.0); if each: each.call()
-	Net.sim.hold(h[4], e.id, 255); f.put(e.id, Vector3(4, Deck.Y, 9)); play.call(0.5); p.gait.spend(-9.0); var hull := func() -> float: return (w.ents.view[e.id].node as Node3D).transform.basis.get_euler().y
+	Net.sim.seats.hold(h[4], e.id, 255); f.put(e.id, Vector3(4, Deck.Y, 9)); play.call(0.5); p.gait.spend(-9.0); var hull := func() -> float: return (w.ents.view[e.id].node as Node3D).transform.basis.get_euler().y
 	p.yaw = hull.call(); keys([KEY_W]); play.call(0.1); var from: Vector3 = f.q; p.deeds.command("roll"); play.call(0.57, func(): modes[p.gait.mode()] = 1); var way: Vector3 = f.q - from; ok(absf(-way.z - 8.0) < 0.6 and absf(way.x) < 0.4 and p.gait.breaths() < 2.2, "a dash along the deck: %s" % way); keys([]); play.call(0.6); ok(hv() < 0.01, "then one stands: %.2f" % hv())
 	p.climbing.way_over = [p.pos, p.pos + Vector3(0, 1, -1), 0.0, 0.3, Vector3.ZERO, p.pos]; p.seating.tread(e.id, "deck_on", [e.id, f.q]); ok(p.climbing.way_over.is_empty(), "who gets on in the middle of climbing over something has done with it")
 	from = f.q; p.deeds.command("jump"); play.call(0.2); ok(not p.grounded, "a jump"); play.call(0.8); ok(p.grounded and f.q.distance_to(from) < 0.05, "straight down again: %s" % (f.q - from))
@@ -614,8 +614,8 @@ func test_swim_bound() -> void:
 	for fps: float in [30.0, 60.0, 144.0]:
 		into(q); go(0.2, fps); keys([KEY_C]); go(0.8, fps); keys([]); var at_ := p.pos; var low := under(); p.flight.fling(Vector3(4, 3, 0), at_); var x := {last = p.pos, far = 0.0}; go(3.0, fps, func(_t): x.far = maxf(x.far, p.pos.distance_to(x.last)); x.last = p.pos)
 		ok(low > 2.5 and x.far < 12.0 / fps, "from %.2f m under, %.2f m in a picture at %d" % [low, x.far, fps]); ok(not p.tumbling and p.swims and p.pos.y > w.terrain.height(p.pos.x, p.pos.z) - 0.05, "and swims again: %.2f" % under())
-	var s: Sim = Net.sim; var at := s.ground(w.terrain.at(q)); ok(absf(w.garden.level - at.y - Data.FLOOD.swim) < 0.01, "the host lays them there as well"); ok(absf(s.ground(dry()).y - dry().y) < 0.01, "and nobody else")
-	var me_: Sim.P = s.players[1]; me_.pos = w.terrain.at(Data.erg_center(0)); me_.moving = true; me_.run = true; me_.anim = 0; var loud := s.noises().size(); me_.anim = Figures.SWIM; ok(Sim.SWIMS == Figures.SWIM and s.noises().size() == loud - 1, "serpents do not hear it"); close()
+	var s: Sim = Net.sim; var at := s.seats.ground(w.terrain.at(q)); ok(absf(w.garden.level - at.y - Data.FLOOD.swim) < 0.01, "the host lays them there as well"); ok(absf(s.seats.ground(dry()).y - dry().y) < 0.01, "and nobody else")
+	var me_: Sim.P = s.players[1]; me_.pos = w.terrain.at(Data.erg_center(0)); me_.moving = true; me_.run = true; me_.anim = 0; var loud := s.serpents.noises().size(); me_.anim = Figures.SWIM; ok(Sim.SWIMS == Figures.SWIM and s.serpents.noises().size() == loud - 1, "serpents do not hear it"); close()
 ## The eye is on one side of the surface or on the other, and changes in a moment.
 func test_swim_eye() -> void:
 	open(); var q := lake(9.0)

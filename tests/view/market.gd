@@ -11,10 +11,10 @@ func test_guess() -> void:
 ## Under every covenant the market shows what the next one of it will bring, sold before or not.
 func test_market_covenant() -> void:
 	for id: String in ["", "swords", "giants"]:
-		var w := world(true); var s: Sim = Net.sim; s.covenant = id; s.mods_changed(); w.covenant = id; s.fac.add("mast", Vector2i(60, 60), 0); w.st = s.slow_state(); w.hud.open("market"); await frames(40); ok(w.st.price.is_empty() and w.hud.win != null, "nothing was sold yet"); if w.hud.win == null: leave(w); continue
+		var w := world(true); var s: Sim = Net.sim; s.covenant = id; s.mods_changed(); w.covenant = id; s.fac.add("mast", Vector2i(60, 60), 0); w.st = s.views.slow_state(); w.hud.open("market"); await frames(40); ok(w.st.price.is_empty() and w.hud.win != null, "nothing was sold yet"); if w.hud.win == null: leave(w); continue
 		var seen := 0; for l: Label in w.hud.win.find_children("*", "Label", true, false):
 			var k: Variant = Data.ITEMS.find_key(Data.ITEMS.values().filter(func(d): return d.name == l.text).pop_back()); if k == null: continue
-			seen += 1; var row := l.get_parent(); var said: Array = row.find_children("*", "Label", true, false).map(func(q): return q.text); ok("◎ %.2f" % s.price(k) in said, "%s, %s brings %.2f: %s" % [id, k, s.price(k), said]); for g: UI.Gauge in row.get_children().filter(func(q): return q is UI.Gauge): ok(is_equal_approx(g.value, 1.0), "%s: a full bar, %.2f" % [k, g.value])
+			seen += 1; var row := l.get_parent(); var said: Array = row.find_children("*", "Label", true, false).map(func(q): return q.text); ok("◎ %.2f" % s.market.price(k) in said, "%s, %s brings %.2f: %s" % [id, k, s.market.price(k), said]); for g: UI.Gauge in row.get_children().filter(func(q): return q is UI.Gauge): ok(is_equal_approx(g.value, 1.0), "%s: a full bar, %.2f" % [k, g.value])
 		ok(seen > 10, "%d goods" % seen); w.covenant = ""; leave(w)
 ## A field and a table: how high the crops stand, what the use key says and does there, and a feast that shows and makes you quick.
 func test_farm() -> void:
@@ -98,16 +98,16 @@ func test_merchants() -> void:
 	var pack := func(x: Dictionary) -> void: w.my_stat()[3] = x; s.players[1].pack = x.duplicate()
 	front.call(at, 4.0); s.players[1].pos = p.pos; pack.call({}); w.st.price = {}; ok(look.call() == {use = "", text = "Bring 20 of one thing"}, "nothing in the pack: %s" % look.call())
 	pack.call({refined = 19}); ok(look.call().get("text", "") == "Bring 20 of one thing", "19 are too few")
-	s.glut.refined = s.depth("refined"); w.st = s.slow_state(); pack.call({refined = 25, plate = 30}); var t: Dictionary = look.call(); var price_now := s.price("refined"); var to: float = Caravan.lifted(price_now, s.value("refined"), s.cost_mul(), 1)
+	s.glut.refined = s.market.depth("refined"); w.st = s.views.slow_state(); pack.call({refined = 25, plate = 30}); var t: Dictionary = look.call(); var price_now := s.market.price("refined"); var to: float = Caravan.lifted(price_now, s.market.value("refined"), s.cost_mul(), 1)
 	ok(t.get("use", "") == "sample" and t.get("item", "") == "refined" and t.text == "Give 20 refined manna  ◎ %.2f → %.2f" % [price_now, to] and to > price_now, "the one with the most to gain: %s" % t)
 	ok(f.aim(p.pos + Vector3.UP * 1.65, Vector3.UP).is_empty(), "not while you look away"); f.last = "refined"; pack.call({refined = 25}); ok(look.call() == {use = "", text = "They have refined manna. Bring another thing"}, "the same again: %s" % look.call()); f.last = ""
-	w.st.price.refined = s.value("refined") * Data.CARAVAN.high; ok(look.call().get("text", "") == "Nothing you carry can rise in price", "at its best: %s" % look.call()); w.st = s.slow_state(); pack.call({refined = 25})
+	w.st.price.refined = s.market.value("refined") * Data.CARAVAN.high; ok(look.call().get("text", "") == "Nothing you carry can rise in price", "at its best: %s" % look.call()); w.st = s.views.slow_state(); pack.call({refined = 25})
 	front.call(at, 8.0); ok(look.call().is_empty(), "too far"); front.call(at, 4.0)
 	# as a guest: at once, and only once
 	var line = Net.multiplayer.multiplayer_peer; Net.multiplayer.multiplayer_peer = null; Net.sim = null; t = look.call(); f.use(t); ok(w.my_stat()[3] == {refined = 5}, "out of the pack at once: %s" % [w.my_stat()[3]]); ok(look.call().is_empty(), "they have had it"); w.my_stat()[3] = {refined = 45}; f.use(t); ok(w.my_stat()[3] == {refined = 45}, "a second press does nothing")
 	f.step(f.WAIT + 0.1); ok(look.call().get("use", "") == "sample", "the host never heard of it: they would take it still"); Net.sim = s; Net.multiplayer.multiplayer_peer = line
 	# the host has it: they have moved on, what you see stays
-	pack.call({refined = 25}); s.request(1, "sample", ["refined"]); ok(is_equal_approx(s.price("refined"), to), "the price is what was said: %.2f, %.2f" % [s.price("refined"), to]); till.call(); var next: Vector2 = part.at; ok(next != at and s.players[1].pack == {refined = 5}, "they moved on"); f.state(part.state())
+	pack.call({refined = 25}); s.request(1, "sample", ["refined"]); ok(is_equal_approx(s.market.price("refined"), to), "the price is what was said: %.2f, %.2f" % [s.market.price("refined"), to]); till.call(); var next: Vector2 = part.at; ok(next != at and s.players[1].pack == {refined = 5}, "they moved on"); f.state(part.state())
 	ok(f.at == next and f.stands == at and f._camp.visible and look.call().is_empty(), "the old camp is still there and offers nothing"); ok(w.fac.kept(next) and not w.fac.kept(at), "only the new place is kept free"); ok(f.marks().is_empty(), "no mark on the old one")
 	p.pos = w.terrain.at(at + Vector2(80, 0)); f.step(0.1); ok(f.stands == at, "80 m away it still stands"); p.pos = w.terrain.at(at + Vector2(100, 0)); f.step(0.1); ok(f.stands == next and w.statics.filter(func(q): return q[0] == "merchants").size() == 1, "out of sight it is at the new place, once")
 	p.pos = w.terrain.at(next + Vector2(100, 0)); ok(f.marks().size() == 1 and f.marks()[0][1] == "Merchants", "a mark from 100 m"); p.pos = w.terrain.at(next + Vector2(0, 300)); ok(f.marks().is_empty(), "none from 300 m")
@@ -121,21 +121,21 @@ func test_merchants() -> void:
 	leave(w)
 ## Above its value a price has a longer bar, and never one that is drawn beyond its end.
 func test_market_above_full() -> void:
-	var w := world(true); await frames(2); var s: Sim = Net.sim; s.fac.add("mast", Vector2i(60, 60), 0); s.glut.refined = -s.depth("refined") * log(Data.CARAVAN.high); w.st = s.slow_state(); w.hud.open("market"); await frames(40); ok(w.hud.win != null, "the market")
+	var w := world(true); await frames(2); var s: Sim = Net.sim; s.fac.add("mast", Vector2i(60, 60), 0); s.glut.refined = -s.market.depth("refined") * log(Data.CARAVAN.high); w.st = s.views.slow_state(); w.hud.open("market"); await frames(40); ok(w.hud.win != null, "the market")
 	var seen := 0; var plain := 0.0; if w.hud.win: for l: Label in w.hud.win.find_children("*", "Label", true, false):
 		if l.text not in [Data.ITEMS.refined.name, Data.ITEMS.plate.name]: continue
 		var row := l.get_parent(); for g: UI.Gauge in row.get_children().filter(func(q): return q is UI.Gauge):
 			seen += 1; ok(g.value <= 1.0, "%s: %.2f" % [l.text, g.value]); ok(row.get_combined_minimum_size().x <= row.size.x + 0.5, "%s fits: %.0f of %.0f" % [l.text, row.get_combined_minimum_size().x, row.size.x])
 			if l.text == Data.ITEMS.plate.name: plain = g.size.x
-			else: ok(absf(g.size.x - 112.5) < 1.0 and "◎ %.2f" % (s.value("refined") * 1.25) in row.get_children().filter(func(q): return q is Label).map(func(q): return q.text), "125 %%: %.0f wide" % g.size.x)
+			else: ok(absf(g.size.x - 112.5) < 1.0 and "◎ %.2f" % (s.market.value("refined") * 1.25) in row.get_children().filter(func(q): return q is Label).map(func(q): return q.text), "125 %%: %.0f wide" % g.size.x)
 	ok(seen == 2 and is_equal_approx(plain, 90.0), "both seen: %d, %.0f" % [seen, plain]); leave(w)
 ## Numbers that are typed: how much of a good "All" leaves, and what a port leaves, beside its quick choices.
 func test_typed_numbers() -> void:
-	var w := world(true); await frames(2); var s: Sim = Net.sim; s.fac.add("mast", Vector2i(60, 60), 0); s.storage = {plate = 500}; s.goals = [["build", "smelter", "Ada"]]; w.st = s.slow_state(); w.hud.pages.market.tab = 0; w.hud.open("market"); await frames(40)
-	var need: int = s.cost_of("smelter").plate; var row: Control = w.hud.win.find_children("*", "Label", true, false).filter(func(l): return l.text == Data.ITEMS.plate.name)[0].get_parent(); var e: LineEdit = row.get_children().filter(func(q): return q is LineEdit)[0]; var all: Button = row.get_children().filter(func(q): return q is Button and q.text == "All")[0]
+	var w := world(true); await frames(2); var s: Sim = Net.sim; s.fac.add("mast", Vector2i(60, 60), 0); s.storage = {plate = 500}; s.goals = [["build", "smelter", "Ada"]]; w.st = s.views.slow_state(); w.hud.pages.market.tab = 0; w.hud.open("market"); await frames(40)
+	var need: int = s.economy.cost_of("smelter").plate; var row: Control = w.hud.win.find_children("*", "Label", true, false).filter(func(l): return l.text == Data.ITEMS.plate.name)[0].get_parent(); var e: LineEdit = row.get_children().filter(func(q): return q is LineEdit)[0]; var all: Button = row.get_children().filter(func(q): return q is Button and q.text == "All")[0]
 	ok(e.text == "0" and "+%d" % need in row.find_children("*", "Label", true, false).map(func(l): return l.text), "what the goal takes stands beside it"); ok(row.get_combined_minimum_size().x <= row.size.x + 0.5, "it fits: %.0f of %.0f" % [row.get_combined_minimum_size().x, row.size.x])
-	e.grab_focus(); e.text = "1x20"; e.text_changed.emit(e.text); ok(e.text == "120", "only figures: " + e.text); all.pressed.emit(); ok(s.hoard == {plate = 120} and s.storage.plate == 120 + need, "typed and sold at once: %s, %s" % [s.hoard, s.storage]); w.st = s.slow_state(); w.hud._live(); ok(all.disabled, "nothing to spare")
-	s.hoard = {plate = 7}; w.st = s.slow_state(); w.hud._live(); ok(e.text == "7", "a friend changed it"); w.hud.close()
+	e.grab_focus(); e.text = "1x20"; e.text_changed.emit(e.text); ok(e.text == "120", "only figures: " + e.text); all.pressed.emit(); ok(s.hoard == {plate = 120} and s.storage.plate == 120 + need, "typed and sold at once: %s, %s" % [s.hoard, s.storage]); w.st = s.views.slow_state(); w.hud._live(); ok(all.disabled, "nothing to spare")
+	s.hoard = {plate = 7}; w.st = s.views.slow_state(); w.hud._live(); ok(e.text == "7", "a friend changed it"); w.hud.close()
 	var b := s.fac.add("port", Vector2i(30, 30), 0); if not w.fac.all.has(b.id): w.fac.all[b.id] = b
 	var field := func() -> LineEdit: return w.hud.win.find_children("*", "LineEdit", true, false)[0]
 	w.hud.open_machine(b); await frames(3); e = field.call(); ok(e.text == str(Data.PORT_KEEP[1]), "as every new one"); e.grab_focus(); e.text = "345"; e.text_submitted.emit("345"); await frames(3); ok(Factory.keeps(b) == 345 and field.call().text == "345", "Enter: %d" % Factory.keeps(b))
@@ -144,13 +144,13 @@ func test_typed_numbers() -> void:
 ## What the market says a sale brings is what the host pays for it, the buttons say it, and a fallen price says when it is back.
 func test_market_sums() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; s.fac.add("mast", Vector2i(60, 60), 0); var y: Years = s.parts.years; var f = w.feature("years"); var k: String = y.goods[0] if y.goods else "glass"
-	var cases := {fresh = func(): pass, glut = func(): s.glut[k] = s.depth(k) * 1.3, above = func(): s.glut[k] = -s.depth(k) * 0.2, late = func(): s.spice.nat.extracted = s.spice.reserve * 7.0; s.glut[k] = 40.0, lean = func(): y.goods = [k, "gear"]; y.phase = "lean"; y.thin = 0.5; y.time_left = 500.0; s.glut[k] = 90.0}
+	var cases := {fresh = func(): pass, glut = func(): s.glut[k] = s.market.depth(k) * 1.3, above = func(): s.glut[k] = -s.market.depth(k) * 0.2, late = func(): s.spice.nat.extracted = s.spice.reserve * 7.0; s.glut[k] = 40.0, lean = func(): y.goods = [k, "gear"]; y.phase = "lean"; y.thin = 0.5; y.time_left = 500.0; s.glut[k] = 90.0}
 	for c: String in cases:
-		cases[c].call(); f.state(y.state()); w.st = s.slow_state()
+		cases[c].call(); f.state(y.state()); w.st = s.views.slow_state()
 		for count: int in [1, 50, 500]:
-			var was := s.glut.duplicate(); var told := w.sale(k, count); var off: float = 0.001 * s.depth(k) * (1.0 - exp(-count / s.depth(k))) + 1e-6; var paid := s.market_sell(k, count); s.glut = was
-			ok(absf(told - paid) <= off and is_equal_approx(w.depth(k), s.depth(k)), "%s, %d: %f told, %f paid" % [c, count, told, paid])
-	y.phase = ""; f.state({}); s.spice.nat.extracted = 0.0; s.glut = {plate = s.depth("plate")}; s.storage = {plate = 30, gear = 5}; s.goals = []; s.hoard = {gear = 5}; w.st = s.slow_state(); w.hud.pages.market.tab = 0; w.hud.open("market"); await frames(40)
+			var was := s.glut.duplicate(); var told := w.sale(k, count); var off: float = 0.001 * s.market.depth(k) * (1.0 - exp(-count / s.market.depth(k))) + 1e-6; var paid := s.market.sell(k, count); s.glut = was
+			ok(absf(told - paid) <= off and is_equal_approx(w.depth(k), s.market.depth(k)), "%s, %d: %f told, %f paid" % [c, count, told, paid])
+	y.phase = ""; f.state({}); s.spice.nat.extracted = 0.0; s.glut = {plate = s.market.depth("plate")}; s.storage = {plate = 30, gear = 5}; s.goals = []; s.hoard = {gear = 5}; w.st = s.views.slow_state(); w.hud.pages.market.tab = 0; w.hud.open("market"); await frames(40)
 	var row := func(k_: String) -> Control: return w.hud.win.find_children("*", "Label", true, false).filter(func(l): return l.text == Data.ITEMS[k_].name)[0].get_parent()
 	var sells := func(k_: String) -> Array: return row.call(k_).get_children().filter(func(q): return q is Button and q.has_meta("sum"))
 	var said := func(k_: String) -> Array: return sells.call(k_).map(func(b): return b.get_meta("sum").text)
@@ -160,16 +160,16 @@ func test_market_sums() -> void:
 	var back := func(k_: String) -> String: var g: Control = row.call(k_).get_children().filter(func(q): return q is UI.Gauge)[0]; return (g.find_children("*", "Label", false, false)[0] as Label).text
 	var full: float = w.price_back("plate"); ok(absf(full - Data.MARKET_RECOVERY * log(100.0)) < 2.0 and back.call("plate") == "back in %d min" % ceili(full / 60.0) and back.call("gear") == "", "%.0f s: %s" % [full, back.call("plate")])
 	for i in int(full) - 5: s._second()
-	ok(s.price("plate") < s.value("plate") * (1.0 - Data.MARKET_BACK), "not yet"); for i in 30: s._second()
-	ok(s.price("plate") >= s.value("plate") * (1.0 - Data.MARKET_BACK), "back when it was said: %f" % s.price("plate"))
-	s.storage = {}; w.st = s.slow_state(); w.hud._live(); ok(sells.call("plate").all(func(b): return b.disabled) and said.call("plate") == ["", "", "", ""] and back.call("plate") == "", "nothing to sell: %s" % [said.call("plate")])
+	ok(s.market.price("plate") < s.market.value("plate") * (1.0 - Data.MARKET_BACK), "not yet"); for i in 30: s._second()
+	ok(s.market.price("plate") >= s.market.value("plate") * (1.0 - Data.MARKET_BACK), "back when it was said: %f" % s.market.price("plate"))
+	s.storage = {}; w.st = s.views.slow_state(); w.hud._live(); ok(sells.call("plate").all(func(b): return b.disabled) and said.call("plate") == ["", "", "", ""] and back.call("plate") == "", "nothing to sell: %s" % [said.call("plate")])
 	ok(row.call("plate").get_combined_minimum_size().x <= row.call("plate").size.x + 0.5, "it fits")
-	y.goods = ["elixir", "steel"]; y.phase = "lean"; y.time_left = 500.0; f.state(y.state()); s.storage = {elixir = 99999, steel = 99999, plate = 99999}; s.goals = [["build", "smelter", "Ada"]]; s.hoard = {elixir = 99999, plate = 99999}; w.st = s.slow_state(); w.hud._rebuild(); await seconds(0.5)
+	y.goods = ["elixir", "steel"]; y.phase = "lean"; y.time_left = 500.0; f.state(y.state()); s.storage = {elixir = 99999, steel = 99999, plate = 99999}; s.goals = [["build", "smelter", "Ada"]]; s.hoard = {elixir = 99999, plate = 99999}; w.st = s.views.slow_state(); w.hud._rebuild(); await seconds(0.5)
 	var rows: Control = w.hud.scroller.get_child(0); var room: float = 976.0 - w.hud.scroller.get_v_scroll_bar().get_combined_minimum_size().x
 	ok(rows.get_combined_minimum_size().x <= room, "nor in lean years with the longest of everything: %.0f of %.0f" % [rows.get_combined_minimum_size().x, room]); leave(w)
 ## Goals from three windows, their order, and the card on the screen.
 func test_goal_list() -> void:
-	var w := world(true); await frames(2); var s: Sim = Net.sim; s.level = 3; s.techs = {}; s.storage = {}; s.credits = 0.0; w.st = s.slow_state(); var h = w.hud; var words := func(c: Control) -> Array: return c.find_children("*", "Label", true, false).map(func(l): return l.text)
+	var w := world(true); await frames(2); var s: Sim = Net.sim; s.level = 3; s.techs = {}; s.storage = {}; s.credits = 0.0; w.st = s.views.slow_state(); var h = w.hud; var words := func(c: Control) -> Array: return c.find_children("*", "Label", true, false).map(func(l): return l.text)
 	h._aim("tech", "refining"); h._aim("buy", "harvester"); h._aim("build", "study"); ok(s.goals.size() == 3 and h.pin_card.visible and Data.TECHS.refining.name in words.call(h.pin_card) and "Then Manna harvester, Scriptorium" in words.call(h.pin_card), "the first, and what comes then: %s" % [words.call(h.pin_card)])
 	h.open("research"); await frames(40); var press := func(t: String) -> void: h.win.find_children("*", "Button", true, false).filter(func(q): return q.text == t)[-1].pressed.emit()
 	press.call("First"); ok(s.goals[0][1] == "study" and Data.BUILDINGS.study.name in words.call(h.pin_card), "to the front: %s" % [s.goals]); press.call("Drop"); ok(s.goals.map(func(g): return g[1]) == ["study", "refining"], "dropped: %s" % [s.goals]); h.close()
@@ -179,18 +179,18 @@ func test_goal_list() -> void:
 func test_wrath_maps() -> void:
 	var w := world(true); await frames(2); var f = w.feature("wrath"); var s: Sim = Net.sim; Net.set_process(false); s.ents.clear(); var at := Vector2(300, 120)
 	var lost := s.spawn("wreck", at); lost.hopper = 0.0; var h := s.spawn("harvester", at + Vector2(60, 0)); h.maxhp = 600.0; h.hp = 600.0; h.auto = true; h.state = "dig"; var foe := s.spawn("enemy", at + Vector2(-40, 0), "raider"); foe.house = 2; foe.maxhp = 50.0; foe.hp = 50.0; var other := s.spawn("enemy", at + Vector2(-40, 4), "raider"); other.house = 1; other.maxhp = 50.0; other.hp = 50.0
-	w.ents.snapshot(s.time, s.ent_snapshot(), 1, 1); var tell := func(b: Array, chains := []) -> void: f.state({bands = b, chains = chains}); f.step(0.1)
+	w.ents.snapshot(s.time, s.views.ent_snapshot(), 1, 1); var tell := func(b: Array, chains := []) -> void: f.state({bands = b, chains = chains}); f.step(0.1)
 	var see := func(id: int) -> bool: return f.hides(w.ents.view[id])
 	tell.call([[5, "party", 2, at.x - 40.0, at.y, 2, lost.id]]); ok(f.lies(f.bands[0]) and see.call(foe.id) and not see.call(other.id) and not see.call(h.id), "they lie, and only they are hidden")
 	tell.call([[5, "party", 2, at.x - 40.0, at.y, 1, lost.id]]); ok(not f.lies(f.bands[0]) and not see.call(foe.id), "one fell, so they are found out"); tell.call([[5, "party", 2, at.x - 40.0, at.y, 1, lost.id]]); ok(not f.lies(f.bands[0]), "and stay so")
 	tell.call([[6, "party", 2, at.x - 40.0, at.y, 2, lost.id]]); tell.call([[6, "party", 2, at.x - 30.0, at.y, 2, lost.id]]); ok(not see.call(foe.id), "they are up"); tell.call([[7, "party", 2, at.x - 40.0, at.y, 2, h.id]]); ok(not f.lies(f.bands[0]), "who comes for a harvester does not lie in wait")
-	tell.call([[7, "party", 2, at.x + 50.0, at.y, 2, h.id]], [[h.id, 95]]); foe.pos = at + Vector2(52, 0); w.ents.snapshot(s.time + 0.1, s.ent_snapshot(), 1, 1); await frames(30); var said: Array = w.hud._marks().filter(func(m): return Vector2(m[0].x, m[0].z).distance_to(h.pos) < 8.0); ok(said.size() == 1 and String(said[0][1]).begins_with("Chains 1:3"), "one mark, not two: %s" % [said])
-	s.fac.add("mast", Vector2i(60, 60), 0); w.st = s.slow_state(); w.hud.open("market"); w.hud.pages.market.tab = 2; w.hud._rebuild(); await frames(40); tell.call([]); await frames(20); w.hud.close()
+	tell.call([[7, "party", 2, at.x + 50.0, at.y, 2, h.id]], [[h.id, 95]]); foe.pos = at + Vector2(52, 0); w.ents.snapshot(s.time + 0.1, s.views.ent_snapshot(), 1, 1); await frames(30); var said: Array = w.hud._marks().filter(func(m): return Vector2(m[0].x, m[0].z).distance_to(h.pos) < 8.0); ok(said.size() == 1 and String(said[0][1]).begins_with("Chains 1:3"), "one mark, not two: %s" % [said])
+	s.fac.add("mast", Vector2i(60, 60), 0); w.st = s.views.slow_state(); w.hud.open("market"); w.hud.pages.market.tab = 2; w.hud._rebuild(); await frames(40); tell.call([]); await frames(20); w.hud.close()
 	ok(f.chained.is_empty() and f._mm.multimesh.visible_instance_count == 0, "gone"); Net.set_process(true); leave(w)
 ## The market shows how each house thinks of the crew, and the gift on the button costs what the host takes for it.
 func test_wrath_market() -> void:
-	var w := world(true); await frames(2); var s: Sim = Net.sim; var wr: Wrath = s.parts.wrath; s.level = 6; s.fac.add("mast", Vector2i(60, 60), 0); s.contracts = []; s.rep = [64.0, -30.0, 10.0, 0.0]; wr.last[1] = ["dig", -3]; s.parts.war.take({at = [3]}); wr.captain(3); var one := s.gift_cost(); s.credits = one * 3.0; Net.set_process(false)
-	var tell := func() -> void: w.st = s.slow_state(); w.feature("wrath").state(w.st.parts.get("wrath", {})); w.hud._state(); await frames(40)
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var wr: Wrath = s.parts.wrath; s.level = 6; s.fac.add("mast", Vector2i(60, 60), 0); s.contracts = []; s.rep = [64.0, -30.0, 10.0, 0.0]; wr.last[1] = ["dig", -3]; s.parts.war.take({at = [3]}); wr.captain(3); var one := s.economy.gift_cost(); s.credits = one * 3.0; Net.set_process(false)
+	var tell := func() -> void: w.st = s.views.slow_state(); w.feature("wrath").state(w.st.parts.get("wrath", {})); w.hud._state(); await frames(40)
 	var texts := func(kind: String) -> Array: return w.hud.win.find_children("*", kind, true, false).filter(func(label_): return label_.is_visible_in_tree() and not label_.is_queued_for_deletion()).map(func(label_): return label_.text)
 	var gifts := func() -> Array: return w.hud.win.find_children("*", "Button", true, false).filter(func(label_): return label_.text.begins_with("Send gift") and not label_.is_queued_for_deletion())
 	await tell.call(); w.hud.open("market"); w.hud.pages.market.tab = 2; w.hud._rebuild(); await tell.call(); var l: Array = texts.call("Label")
@@ -204,7 +204,7 @@ func test_wrath_market() -> void:
 func test_contract_card() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; s.contract_t = 1e9; s.fac.add("mast", Vector2i(60, 60), 0); s.storage = {plate = 10, wire = 90}; s.goals = []; var h = w.hud
 	s.contracts = [{house = 0, item = "gear", n = 20, pay = 5.0, left = 500.0, on = false}, {house = 1, item = "plate", n = 50, pay = 5.0, left = 1000.0, on = true, got = 10}, {house = 2, item = "wire", n = 30, pay = 5.0, left = 250.0, on = true}]
-	var tell := func() -> void: w.st = s.slow_state().duplicate(true); h._state(); await frames(3)
+	var tell := func() -> void: w.st = s.views.slow_state().duplicate(true); h._state(); await frames(3)
 	var words := func() -> Array: return h.deal_card.find_children("*", "Label", true, false).filter(func(label_): return label_.visible).map(func(label_): return label_.text)
 	await tell.call(); ok(h.deal_card.visible and words.call() == ["10 / 40", UI.clock(1000.0), "30 / 30", "Ready", UI.clock(250.0)], "both accepted, not the offer: %s" % [words.call()])
 	var l: Array = h.deal_card.find_children("*", "Label", true, false); var tone := func(i: int) -> Color: return l[i].get_theme_color("font_color")

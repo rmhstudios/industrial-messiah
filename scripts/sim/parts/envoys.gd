@@ -65,7 +65,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	var why := why_not(sight(h), job, foe); var c := cost(s.level, s.cost_mul())
 	if why == "" and not s.parts.dev.gratis() and s.credits < c: why = "You need %s talents more" % Data.fmt(ceilf(c - s.credits))
 	if why != "": s.toast(why, "bad", p.peer); return true
-	s.pay({}, float(c)); _send(h, job, foe); s.toast("%s sent an envoy to the %s" % [p.name, Data.HOUSES[h].name]); return true
+	s.economy.pay({}, float(c)); _send(h, job, foe); s.toast("%s sent an envoy to the %s" % [p.name, Data.HOUSES[h].name]); return true
 ## Whether and when he is found out is settled as he leaves. Nobody is told.
 func _send(house: int, job: String, foe: int) -> void:
 	_rng.seed = hash([s.seed, s.planet, int(s.time * 10.0), house, job, "envoys"])

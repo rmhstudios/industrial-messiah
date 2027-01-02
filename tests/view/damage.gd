@@ -6,7 +6,7 @@ func _game() -> Array:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; s.parts.strongholds._look(); for k: String in Data.ITEMS: s.storage[k] = 100000.0
 	var w := _world(s); await frames(20); return [s, w]
 func _world(s: Sim) -> World:
-	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); return w
+	var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); return w
 ## A building the host puts up, which the client hears of as of any other.
 func _put(s: Sim, w: World, type: String, at: Vector2i) -> Factory.B:
 	var b := s.fac.add(type, at, 0); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false); return b
@@ -14,15 +14,15 @@ func _put(s: Sim, w: World, type: String, at: Vector2i) -> Factory.B:
 func test_damage_told() -> void:
 	var r: Array = await _game(); var s: Sim = r[0]; var w: World = r[1]; var f = w.feature("damage"); var p := w.player
 	var a := _put(s, w, "smelter", Vector2i(30, 40)); var b := _put(s, w, "wall", Vector2i(36, 40)); var c := _put(s, w, "wall", Vector2i(37, 40)); var h := _put(s, w, "assembler", Vector2i(50, 40))
-	for q: Factory.B in [a, b, c]: s._kill_building(q, true)
-	s.hurt_building(h, h.maxhp * 0.5); await until(func(): return f.rows.size() == 3 and f.hurt(w.fac.all[h.id]))
+	for q: Factory.B in [a, b, c]: s.construction.destroy(q, true)
+	s.construction.hurt(h, h.maxhp * 0.5); await until(func(): return f.rows.size() == 3 and f.hurt(w.fac.all[h.id]))
 	ok(f.rows.size() == 3 and w.ruins().size() == 3, "told: %d" % f.rows.size()); ok(w.near_ruin(a.center()) and w.near_ruin(a.center() + Vector2(5.5, 0)) and not w.near_ruin(a.center() + Vector2(0, 7.0)), "near rubble")
 	await frames(3); ok(f._rubble.multimesh.visible_instance_count == 3, "rubble shown: %d" % f._rubble.multimesh.visible_instance_count)
 	# who comes in later is told all of it
 	var w2 := _world(s); ok(w2.feature("damage").rows.size() == 3, "told at hello: %d" % w2.feature("damage").rows.size()); w2.free(); p.cam.make_current()
 	# the page: what it costs adds up
-	var want := {}; for q: Array in s.ruins: for k: String in Sim.mend_cost(q, s.covenant): want[k] = want.get(k, 0) + Sim.mend_cost(q, s.covenant)[k]
-	for k: String in Sim.hurt_cost(h, s.covenant): want[k] = want.get(k, 0) + Sim.hurt_cost(h, s.covenant)[k]
+	var want := {}; for q: Array in s.ruins: for k: String in SimRepair.mend_cost(q, s.covenant): want[k] = want.get(k, 0) + SimRepair.mend_cost(q, s.covenant)[k]
+	for k: String in SimRepair.hurt_cost(h, s.covenant): want[k] = want.get(k, 0) + SimRepair.hurt_cost(h, s.covenant)[k]
 	var l: Array = f.groups(); ok(l.map(func(built): return [built.type, built.rubble, built.n]) == [["smelter", true, 1], ["wall", true, 2], ["assembler", false, 1]] or l.size() == 3 and l[2].type == "assembler" and not l[2].rubble, "grouped: %s" % [l.map(func(built): return [built.type, built.rubble, built.n])])
 	ok(l.slice(0, 2).all(func(got_): return got_.rubble) and f.worth(l[0].cost) >= f.worth(l[1].cost), "the dearest first"); ok(f.total(l) == want, "costs add up: %s, %s" % [f.total(l), want])
 	var named := func(type: String, k: int) -> String: return "%d × %s" % [k, Data.BUILDINGS[type].name]
@@ -39,13 +39,13 @@ func test_damage_told() -> void:
 	p.pos = w.terrain.at(g[0] + Vector2(3, 0)); await frames(5); ok(f.goal() == [], "there: %s" % [f.goal()])
 	# or once it stands again
 	w.hud.open("damage"); await frames(20); p.pos = w.terrain.at(Vector2(150, 40)); at.call("show_smelter").pressed.emit(); await frames(5); ok(f.goal().size() == 2, "leads to the smelter")
-	ok(s.raise_ruin(s.ruins.filter(func(x): return x[0] == "smelter")[0]) == "", "raised"); await until(func(): return f.rows.size() == 2)
+	ok(s.repair.raise_ruin(s.ruins.filter(func(x): return x[0] == "smelter")[0]) == "", "raised"); await until(func(): return f.rows.size() == 2)
 	await frames(3); ok(f.rows.size() == 2 and f.goal() == [] and not w.near_ruin(a.center()), "a key gone takes it away"); ok(f._rubble.multimesh.visible_instance_count == 2, "and its rubble")
 	# the same for one that was only damaged
 	w.hud.open("damage"); await frames(20); p.pos = w.terrain.at(Vector2(200, 40)); at.call("show_assembler_hurt").pressed.emit(); await frames(5); ok(f.goal().size() == 2, "leads to the damaged one")
-	s.mend_one(h); await until(func(): return not f.hurt(w.fac.all[h.id])); await frames(3); ok(f.goal() == [], "mended")
+	s.repair.mend_one(h); await until(func(): return not f.hurt(w.fac.all[h.id])); await frames(3); ok(f.goal() == [], "mended")
 	# the open page follows what happens
-	w.hud.open("damage"); await frames(20); s._kill_building(s.fac.all[h.id], true); await until(func(): return w.hud.win.find_children("*", "Label", true, false).any(func(x): return x.text == named.call("assembler", 1)), 6.0)
+	w.hud.open("damage"); await frames(20); s.construction.destroy(s.fac.all[h.id], true); await until(func(): return w.hud.win.find_children("*", "Label", true, false).any(func(x): return x.text == named.call("assembler", 1)), 6.0)
 	ok(w.hud.win.find_children("*", "Label", true, false).any(func(x): return x.text == named.call("assembler", 1)), "the open page follows")
 	w.hud.close(); Net.stop(false); w.free()
 
@@ -68,7 +68,7 @@ func test_damage_card() -> void:
 func test_damage_many() -> void:
 	var r: Array = await _game(); var s: Sim = r[0]; var w: World = r[1]; var f = w.feature("damage")
 	@warning_ignore("integer_division")
-	for i in Data.RUINS.most: s._to_rubble([["wall", "smelter", "turret", "belt1"][i % 4], Vector2i(-100 + i % 80 * 2, 40 + i / 80 * 2), 0, "", "", Vector2(-100 + i % 80 * 2, 40 + i / 80 * 2) * 2.0])
+	for i in Data.RUINS.most: s.repair.to_rubble([["wall", "smelter", "turret", "belt1"][i % 4], Vector2i(-100 + i % 80 * 2, 40 + i / 80 * 2), 0, "", "", Vector2(-100 + i % 80 * 2, 40 + i / 80 * 2) * 2.0])
 	var t0 := Time.get_ticks_usec(); await until(func(): return f.rows.size() == Data.RUINS.most); ok(f.rows.size() == Data.RUINS.most, "all told: %d" % f.rows.size())
 	var x := [f.rows.values(), []]; t0 = Time.get_ticks_usec(); f.take(x); var t_take := Time.get_ticks_usec() - t0
 	t0 = Time.get_ticks_usec(); f._show(); var t_show := Time.get_ticks_usec() - t0; ok(f._rubble.multimesh.visible_instance_count == Data.RUINS.most, "all of them lie there")

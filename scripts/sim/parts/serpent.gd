@@ -171,12 +171,12 @@ func tick(dt: float) -> void:
 func _hurt(folk: Array, dt: float) -> void:
 	_coal_t += dt; var bite := _coal_t >= 1.0; if bite: _coal_t = 0.0
 	for p: Sim.P in folk:
-		var air := p.pos.y - s.ground(p.pos).y
+		var air := p.pos.y - s.seats.ground(p.pos).y
 		if bite and air < 0.5:
 			for c: Array in coals:
 				var q := Geometry2D.get_closest_point_to_segment(p.p2(), Vector2(c[0], c[1]), Vector2(c[2], c[3]))
-				if q.distance_to(p.p2()) < 1.5: s.hurt_player(p, D.coal, q, false); break
-		if not s.trust and p.dodge <= 0.0 and meets(middle(), act, gone, to, ring, since - dt, since, p.p2(), air): s.take_hit(p, D.acts[act].dmg, head(middle(), act, gone, to, ring, since), true, "")
+				if q.distance_to(p.p2()) < 1.5: s.harm.hurt_player(p, D.coal, q, false); break
+		if not s.trust and p.dodge <= 0.0 and meets(middle(), act, gone, to, ring, since - dt, since, p.p2(), air): s.harm.take_hit(p, D.acts[act].dmg, head(middle(), act, gone, to, ring, since), true, "")
 
 # ---------------------------------------------------------------- waking and lying down
 func wake(p: Sim.P, horn: int) -> bool:
@@ -184,8 +184,8 @@ func wake(p: Sim.P, horn: int) -> bool:
 	var b: Factory.B = s.fac.all.get(horn)
 	if b == null or b.kind != "thumper" or b.timer <= 0.0 or b.center().distance_to(middle()) > Data.DEEP_R or not _on_foot(p, b.center(), 4.0): return false
 	if s.calm(): s.toast(Sim.HUSH, "info", p.peer); return false
-	if s.lacks(p, {seal = 1}): return false
-	s.pay({seal = 1}); gone = fposmod((b.center() - middle()).angle() * D.ring, TAU * D.ring); s._kill_building(b, false)
+	if s.economy.lacks(p, {seal = 1}): return false
+	s.economy.pay({seal = 1}); gone = fposmod((b.center() - middle()).angle() * D.ring, TAU * D.ring); s.construction.destroy(b, false)
 	_fresh(); _look(_near()); _do("wake", middle()); s.happen("serpent_woken", p.name); return true
 func _fresh() -> void:
 	share = 1.0; crew = 1; open_t = 0.0; pinned_t = 0.0; coals.clear(); fought.clear(); lacks = D.gifts.duplicate(); _empty = 0.0; _dive = D.dive; _legs = 0; _acts.clear(); _shy.clear(); _debt.clear(); _coal_t = 0.0
@@ -195,10 +195,10 @@ func lie_down() -> void:
 func _bow() -> void:
 	share = 0.0; coals.clear(); open_t = 0.0; pinned_t = 0.0
 	var at := _within(head(middle(), act, gone, to, ring, since), D.ring - 10.0)
-	s.refund(D.spoil); _do("lay", at); s.toast("The crooked serpent bows its head", "good")
+	s.economy.refund(D.spoil); _do("lay", at); s.toast("The crooked serpent bows its head", "good")
 ## Somebody with a crook has held on by its head: it is theirs, and of all who fought.
 func tame(p: Sim.P) -> bool:
-	if act != "lay" or tamed or not s.has_gear(p, "hooks") or not _on_foot(p, to, D.reach): return false
+	if act != "lay" or tamed or not s.economy.has_gear(p, "hooks") or not _on_foot(p, to, D.reach): return false
 	var who: Array = s.players.values().filter(func(q: Sim.P): return fought.has(q.name))
 	if who.is_empty(): who = [p]
 	s.parts.brood.tamed(who.map(func(q: Sim.P): return q.name)); tamed = true; s.happen("serpent_tamed", p.name)
@@ -267,7 +267,7 @@ func take(d: Dictionary) -> void:
 	_fresh(); act = ""; _mid = Vector2.INF
 	tamed = d.get("tamed") is bool and d.tamed
 	if tamed: return
-	if d.get("called") is bool and d.called: s.refund({seal = 1})
+	if d.get("called") is bool and d.called: s.economy.refund({seal = 1})
 	var b: Variant = d.get("bowed")
 	if b is Array and b.size() == 2 and b[0] is float and is_finite(b[0]) and b[1] is Vector2 and b[1].is_finite():
 		act = "lay"; gone = b[0]; to = _within(b[1], D.ring); share = 0.0; since = 0.0; whom = 0; ring = D.ring

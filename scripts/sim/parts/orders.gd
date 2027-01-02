@@ -1,6 +1,6 @@
 class_name Orders extends Part
 ## What the crew tells its autopilots: a field and a pad for each harvester, and fields where none of them digs. Whoever sits at the wheel does as
-## they like. `Sim._harvester` and `Sim._giant` ask here in every tick, so an order counts at once, whatever they are doing.
+## they like. `Sim.harvest.tick` and `Sim.crawlers.tick` ask here in every tick, so an order counts at once, whatever they are doing.
 
 var shut := []            ## fields closed to autopilots
 var of := {}              ## id of a harvester -> [its field or -1, id of its pad or 0]
@@ -18,12 +18,12 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 func _pilot(p: Sim.P, e: Sim.Ent, on: bool) -> void:
 	if not takes(e) or not s.techs.has("autopilot") or e.auto == on or e.state == "out": return
 	if e.driver and (e.driver != p.peer or e.lift > 0.0): s.toast("Somebody is at the wheel" if e.driver != p.peer else "Not in the air", "bad", p.peer); return
-	if e.driver: s._exit(p)
-	s.self_drive(e, on)
+	if e.driver: s.vehicles.leave_wheel(p)
+	s.vehicles.self_drive(e, on)
 ## All that nobody drives, but for one with a wreck on its cable: that is somebody's work.
 func _pilots(p: Sim.P) -> void:
 	if not s.techs.has("autopilot"): return
-	var l := s.ents.values().filter(func(e): return takes(e) and not e.auto and e.driver == 0 and e.state != "out" and not _pulls(e)); for e: Sim.Ent in l: s.self_drive(e, true)
+	var l := s.ents.values().filter(func(e): return takes(e) and not e.auto and e.driver == 0 and e.state != "out" and not _pulls(e)); for e: Sim.Ent in l: s.vehicles.self_drive(e, true)
 	if l and s.players.size() > 1: s.toast("%s put all harvesters on autopilot" % p.name)
 func _pulls(e: Sim.Ent) -> bool: return s.ents.values().any(func(o): return o.kind == "wreck" and int(o.hopper) == e.id)
 func _ours(erg: int) -> bool: return erg >= 0 and erg < s.claims.size() and s.claims[erg]

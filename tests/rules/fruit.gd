@@ -7,9 +7,9 @@ func eater(seed_ := 5) -> Sim:
 	var s := Sim.new(seed_); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.contract_t = 1e9; s.join(1, "A"); s.join(2, "B"); var f: Fruit = s.parts.fruit; for p: Sim.P in s.players.values(): p.pos = s.terrain.at(f.at + Vector2(4, 0))
 	return s
 func test_fruit() -> void:
-	var s := eater(); var t := eater(); var f: Fruit = s.parts.fruit; ok(f.at.is_finite() and f.hang.is_empty() and s.slow_state().parts.fruit.hang == [], "a tree without fruit"); var told := Probe_.new(); s.add_part("probe", told)
+	var s := eater(); var t := eater(); var f: Fruit = s.parts.fruit; ok(f.at.is_finite() and f.hang.is_empty() and s.views.slow_state().parts.fruit.hang == [], "a tree without fruit"); var told := Probe_.new(); s.add_part("probe", told)
 	s.happen("rank", "", [1]); t.happen("rank", "", [1]); ok(f.hang.size() == 3 and f.hang[2] == 1 and ["ripe", "", [f.hang[0]]] in told.told, "a rank ripens one: %s" % [f.hang]); ok(t.parts.fruit.hang == f.hang and t.parts.fruit.at == f.at, "the same in every world of this seed")
-	var had := f.hang; s.happen("rank", "", [2]); ok(f.hang[2] == 2 and f.hang != had, "the next replaces it"); ok(s.slow_state().parts.fruit.hang == [f.hang[0], 2] and s.welcome(1).parts.fruit.hang == [f.hang[0], 2] and not str(s.slow_state().parts.fruit).contains(f.hang[1]), "nobody is told the curse")
+	var had := f.hang; s.happen("rank", "", [2]); ok(f.hang[2] == 2 and f.hang != had, "the next replaces it"); ok(s.views.slow_state().parts.fruit.hang == [f.hang[0], 2] and s.views.welcome(1).parts.fruit.hang == [f.hang[0], 2] and not str(s.views.slow_state().parts.fruit).contains(f.hang[1]), "nobody is told the curse")
 	var rng := RandomNumberGenerator.new(); rng.seed = 1; var seen := {}; for i in 2000: var q := Fruit.draw(rng, {}); seen[q[0]] = true; seen[q[1]] = true; if Data.FRUIT.never.any(func(count): return count[0] == q[0] and count[1] == q[1]): ok(false, "%s cancels itself" % [q])
 	for k in Data.FRUIT.gifts.keys() + Data.FRUIT.curses.keys(): ok(seen.has(k), "%s is drawn" % k)
 	var all := {}; for k in Data.FRUIT.gifts: all[k] = 2
@@ -26,7 +26,7 @@ func test_fruit() -> void:
 	ok(t.parts.fruit.eaten == all, "sixteen ranks give every gift twice: %s" % t.parts.fruit.eaten); t.happen("rank", "", [17]); ok(t.parts.fruit.hang == [], "and the seventeenth none"); ok(not t.parts.fruit.give("dominion"), "no gift a third time")
 	for k in Data.FRUIT.gifts: var got_: Dictionary = Data.FRUIT.gifts[k]; ok(got_.key in Data.MODS and not (got_.say % roundi(absf(got_.gain) * 100.0)).contains("%d"), k + " changes something and says how much")
 	for k in Data.FRUIT.curses: for m in Data.FRUIT.curses[k].mods: ok(m in Data.MODS, k + " changes something")
-	var was: Dictionary = s.slow_state().parts.fruit.eaten; s.parts.fruit.give("husbandry"); ok(was.is_empty(), "what was told does not change afterwards")
+	var was: Dictionary = s.views.slow_state().parts.fruit.eaten; s.parts.fruit.give("husbandry"); ok(was.is_empty(), "what was told does not change afterwards")
 	var u := eater(); var g: Fruit = u.parts.fruit; g.hang = ["dominion", "toil", 1]; ok(g.give("dominion") and not g.give("dominion") and g.eaten.dominion == 1, "the one that hangs is spoken for"); ok(g.give("increase") and is_equal_approx(u._cap, Data.BARE_CAP * 1.2) and g.curses.is_empty() and not g.give("manna"), "given without a curse, and the stores hold more at once")
 ## A world that has its ranks behind it when the tree comes gets one fruit, or it would never bear any.
 func test_fruit_late() -> void:
@@ -47,7 +47,7 @@ func test_fruit_bite() -> void:
 	s.request(1, "rule", ["fruit_free", false]); got.clear(); s.request(2, "bite", [3]); ok(got == [["toast", ["Only the host may eat", "bad"], 2]] and f.hang.size() == 3 and f.state().only == 1, "the host keeps it to himself"); s.trust = true; p.pos = s.terrain.at(f.at + Vector2(12, 0)); s.request(1, "bite", [3]); ok(f.hang.is_empty(), "and may, also from where a bad line saw him"); s.request(1, "rule", ["fruit_free", true]); ok(f.state().only == 0, "anyone again")
 	# gift and curse: what they do, and for how long
 	s = eater(); f = s.parts.fruit; var others := Mods_.new(); s.add_part("rest", others); got.clear(); s.emit = func(m, d, _to = 0): if m == "toast": got.append(d[0])
-	f.hang = ["fruitfulness", "toil", 3]; s.request(2, "bite", [3]); ok(s.mod("machines") == 1.0 + Data.FRUIT.gifts.fruitfulness.gain and s.mod("build_cost") == 1.5 and f.state().curses == {toil = 1200}, "both at once"); var b: Sim.P = s.players[2]; s.kill_player(b); s.leave(2); for i in 600: s._second()
+	f.hang = ["fruitfulness", "toil", 3]; s.request(2, "bite", [3]); ok(s.mod("machines") == 1.0 + Data.FRUIT.gifts.fruitfulness.gain and s.mod("build_cost") == 1.5 and f.state().curses == {toil = 1200}, "both at once"); var b: Sim.P = s.players[2]; s.harm.kill_player(b); s.leave(2); for i in 600: s._second()
 	ok(f.curses.toil == 600.0 and s.mod("build_cost") == 1.5, "falling and leaving do not help"); others.m = {wane = 0.0}; s.mods_changed(); for i in 300: s._second()
 	ok(f.curses.toil == 600.0 and s.mod("build_cost") == 1.0 and s.mod("machines") == 1.0 + Data.FRUIT.gifts.fruitfulness.gain, "a resting curse neither passes nor acts"); others.m = {}; s.mods_changed(); for i in 599: s._second()
 	ok(s.mod("build_cost") == 1.5 and not got.any(func(t): return t.begins_with("The curse")), "until the last second: %s" % [got]); s._second(); ok(s.mod("build_cost") == 1.0 and s.mod("machines") == 1.0 + Data.FRUIT.gifts.fruitfulness.gain and got.filter(func(t): return t.begins_with("The curse")) == ["The curse is lifted: Toil"] and f.curses.is_empty(), "then it is lifted, by name, and the gift stays: %s" % [got])
@@ -71,9 +71,9 @@ func test_fruit_ground() -> void:
 	for i in range(1, 13): var s := Sim.new(i); s.join(1, "A"); clear.call(s, "seed %d" % i)
 	var old := old_world(); old.join(1, "Ada"); clear.call(old, "an old world"); var b := Sim.new(5); Stage.rich(b); Stage.base(b); b.join(1, "A"); clear.call(b, "a large base")
 	var full := Sim.new(5); full.old_hub(); for y in range(-47, 48): for x in range(-47, 48): var t := Vector2i(x, y); var c := (Vector2(t) + Vector2(0.5, 0.5)) * 2.0; if full.fac.at(t) == null and full.terrain.is_rock(c.x, c.y): full.fac.add("wall", t, 0)
-	full.raid_t = 1e9; full.join(1, "A"); var f: Fruit = full.parts.fruit; f.plant(); ok(not f.at.is_finite() and full.fac.keep_out.is_empty(), "no free ground, no tree"); full.happen("rank", "", [1]); full.request(1, "bite", [1]); ok(f.eaten.is_empty() and full.slow_state().parts.fruit.at == NOPLACE and Sim.from_save(bytes_to_var(var_to_bytes(full.to_save()))).parts.fruit.hang == f.hang, "and nothing breaks")
+	full.raid_t = 1e9; full.join(1, "A"); var f: Fruit = full.parts.fruit; f.plant(); ok(not f.at.is_finite() and full.fac.keep_out.is_empty(), "no free ground, no tree"); full.happen("rank", "", [1]); full.request(1, "bite", [1]); ok(f.eaten.is_empty() and full.views.slow_state().parts.fruit.at == NOPLACE and Sim.from_save(bytes_to_var(var_to_bytes(full.to_save()))).parts.fruit.hang == f.hang, "and nothing breaks")
 	# what a raid broke can be mended, however long that takes
-	for y in range(12, 21): for x in range(12, 21): var q := full.fac.at(Vector2i(x, y)); if q: full._kill_building(q)
+	for y in range(12, 21): for x in range(12, 21): var q := full.fac.at(Vector2i(x, y)); if q: full.construction.destroy(q)
 	var broken := full.ruins.size(); var wait := func() -> void: for i in 62: f.second(); for k in 20: f.tick(0.05)
 	wait.call(); ok(broken > 60 and not f.at.is_finite(), "no tree where %d broken things wait to be mended" % broken); var cost: Array = []
 	full.join(9, "late"); full.leave(9); f._wait = 0
@@ -83,9 +83,9 @@ func test_fruit_ground() -> void:
 	ok(cost.max() == 8 and cost.size() > 50, "a search goes over many ticks, eight places in each: %d ticks, %d at most" % [cost.size(), cost.max()]); var man: Sim.P = full.players[1]; man.pos = full.terrain.at(Vector2(33, 33)); for k in Data.ITEMS: full.storage[k] = 99999
 	full.request(1, "mend", []); ok(full.ruins.is_empty() and full.fac.at(Vector2i(16, 16)) != null, "all of it stands again: %d left" % full.ruins.size())
 	for y in range(8, 24): for x in range(8, 24): var q := full.fac.at(Vector2i(x, y)); if q: full.fac.remove(q)
-	wait.call(); ok(f.at.is_finite(), "once there is room it grows within a minute"); for i in 8: full.join(i + 1, "P%d" % i); var q := full._arrival(i + 1); ok(not full.fac.kept(Vector2(q.x, q.z)), "nobody arrives in the trunk on a full plateau")
+	wait.call(); ok(f.at.is_finite(), "once there is room it grows within a minute"); for i in 8: full.join(i + 1, "P%d" % i); var q := full.roster.arrival(i + 1); ok(not full.fac.kept(Vector2(q.x, q.z)), "nobody arrives in the trunk on a full plateau")
 	# an old save with ruins where the tree would stand
-	var plain := Sim.new(5); plain.join(1, "A"); var spot: Vector2 = plain.parts.fruit.at; var hurt := Sim.new(5); hurt.fac.add("shack", Vector2i(-2, -2), 0); var mid := Vector2i((spot / 2.0).floor()); for o in [Vector2i(3, 3), Vector2i(-4, -4), Vector2i(0, 3)]: hurt._kill_building(hurt.fac.add("smelter", mid + o, 0))
+	var plain := Sim.new(5); plain.join(1, "A"); var spot: Vector2 = plain.parts.fruit.at; var hurt := Sim.new(5); hurt.fac.add("shack", Vector2i(-2, -2), 0); var mid := Vector2i((spot / 2.0).floor()); for o in [Vector2i(3, 3), Vector2i(-4, -4), Vector2i(0, 3)]: hurt.construction.destroy(hurt.fac.add("smelter", mid + o, 0))
 	var d := older(hurt, 2); d.erase("parts"); d.erase("rules"); var again := Sim.from_save(d); again.join(1, "A"); clear.call(again, "an old save with ruins"); ok(again.ruins.size() == 3 and again.ruins.all(func(r): return again.fac.can_place(r[0], r[1], r[2]) == ""), "which can all be mended")
 	# whatever is parked where it would stand
 	for v in [["harvester", "", Vector2(5, 0)], ["thopter", "", Vector2(0, 5)], ["wreck", "", Vector2(-4, 0)], ["airlifter", "", Vector2(0, 22)], ["harvester", "behemoth", Vector2(0, 40)], ["harvester", "leviathan", Vector2(14, 0)]]:
@@ -104,5 +104,5 @@ func test_fruit_arrival() -> void:
 		var s := Sim.new(i); s.join(1, "A"); var f: Fruit = s.parts.fruit; var best := Vector2i.ZERO; var far := INF
 		for y in range(-14, 15): for x in range(-14, 15): var q := Vector2i(x, y); var d := absf(((Vector2(q) + Vector2(2, 2)) * 2.0).distance_to(f.at) - 10.0); if d < far and s.fac.can_place("shack", q) == "": far = d; best = q
 		s.fac.add("shack", best, 0); if far < 1.5: near += 1
-		for peer in range(1, 9): var q := s._arrival(peer); if s.fac.kept(Vector2(q.x, q.z)): ok(false, "seed %d, person %d arrives in the tree, %.1f m from its middle" % [i, peer, f.at.distance_to(Vector2(q.x, q.z))])
+		for peer in range(1, 9): var q := s.roster.arrival(peer); if s.fac.kept(Vector2(q.x, q.z)): ok(false, "seed %d, person %d arrives in the tree, %.1f m from its middle" % [i, peer, f.at.distance_to(Vector2(q.x, q.z))])
 	ok(near > 8, "the cottage was close enough for it in %d worlds" % near)

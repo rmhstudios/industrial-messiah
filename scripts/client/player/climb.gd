@@ -39,30 +39,13 @@ func climbs(wd: Vector3, pressed := false) -> bool:
 				top = maxf(top, room.level + Data.ROOM_H + 0.25)
 		# the lip of a cliff
 		var y: float = player.w.terrain.height(ahead.x, ahead.z)
-		if (
-				y > top
-				and y - player.pos.y > Data.GAIT.vault.x
-				and (
-						(player.w.terrain.nat.face(ahead.x + way.x * 0.45, ahead.z + way.z * 0.45) as Vector4).y
-						> Data.GAIT.floor
-				)
-				and (
-						(
-								(
-										player
-										.w
-										.terrain
-										.nat
-										.face(
-												player.pos.x + way.x * far * 0.5,
-												player.pos.z + way.z * far * 0.5
-										) as Vector4
-								).y
-						)
-						< Data.GAIT.ramp
-				)
-		):
-			top = y
+		if y > top and y - player.pos.y > Data.GAIT.vault.x:
+			var nat = player.w.terrain.nat
+			var beyond: Vector4 = nat.face(ahead.x + way.x * 0.45, ahead.z + way.z * 0.45)
+			if beyond.y > Data.GAIT.floor:
+				var half: Vector4 = nat.face(player.pos.x + way.x * far * 0.5, player.pos.z + way.z * far * 0.5)
+				if half.y < Data.GAIT.ramp:
+					top = y
 		var rise := top - player.pos.y
 		if rise < Data.GAIT.vault.x or rise > Data.GAIT.vault.y:
 			continue
@@ -72,11 +55,9 @@ func climbs(wd: Vector3, pressed := false) -> bool:
 		if landing.size() > 2 or landing[0] > top + 0.6:
 			continue
 		to.y = landing[0] if landing[0] > top - 0.3 else top + 0.02
+		var head := minf(player.walls.above(player.pos), minf(player.walls.above(ahead), player.walls.above(to)))
 		if (
-				(
-						minf(player.walls.above(player.pos), minf(player.walls.above(ahead), player.walls.above(to)))
-						< to.y + Player.TALL
-				)
+				head < to.y + Player.TALL
 				or player.w.fac.wall(Vector3(player.pos.x, to.y + 0.3, player.pos.z), to + Vector3.UP * 0.3)
 		):
 			continue
@@ -232,16 +213,9 @@ func along(dt: float, wd: Vector3) -> float:
 		var out := player.walls.way
 		# up along the rock, which leans
 		if rock:
-			var face: Vector4 = (
-					player
-					.w
-					.terrain
-					.nat
-					.face(
-							player.pos.x - player.walls.way.x * player.walls.wall_gap,
-							player.pos.z - player.walls.way.z * player.walls.wall_gap
-					)
-			)
+			var x: float = player.pos.x - player.walls.way.x * player.walls.wall_gap
+			var z: float = player.pos.z - player.walls.way.z * player.walls.wall_gap
+			var face: Vector4 = player.w.terrain.nat.face(x, z)
 			out = Vector3(face.x, face.y, face.z)
 		player.vel = player.gait.climb(
 				span,
@@ -254,14 +228,8 @@ func along(dt: float, wd: Vector3) -> float:
 		if not player.clings():
 			player.w.hud.gasps()
 			return span * i
-		player.ground.go(
-				player.gait.way()
-				- (
-						player.walls.way
-						* clampf((player.walls.wall_gap - _out_by) * minf(span * 14.0, 1.0), -3.0 * span, 3.0 * span)
-				),
-				span
-		)
+		var off: float = clampf((player.walls.wall_gap - _out_by) * minf(span * 14.0, 1.0), -3.0 * span, 3.0 * span)
+		player.ground.go(player.gait.way() - player.walls.way * off, span)
 		# the steep foot of a cliff: too steep to stand on, but no wall any more, and the hands would hold one above
 		# it for good
 		if (

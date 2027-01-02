@@ -12,7 +12,7 @@ var s: Sim
 var stand: Stand
 func _world() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); s = Net.sim; s.raid_t = 1e9
-	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d)
+	var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d)
 	await frames(3); s.ents.clear(); w.ents.view.clear(); stand = Stand.new(); w.add_feature("captains", stand); Settings.profile.scenes = []; w.feature("keep")._at_gate.og = true
 func _gate() -> Transform3D: return (w.feature("keep") as Object).props("og").gate_at()
 ## You before the gate, nothing seen yet.
@@ -90,7 +90,7 @@ func test_scene_warm() -> void:
 ## A keep's own garrison that stands at its posts does not hinder; one of them that comes for you does, and the scene comes later.
 func test_scene_garrison() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); s = Net.sim; s.raid_t = Data.WRATH.never * 0.5   # later than that and there are no keeps
-	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); Settings.profile.scenes = []
+	var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); Settings.profile.scenes = []
 	stand = Stand.new(); w.add_feature("captains", stand); var kf: Object = w.feature("keep"); kf._at_gate.og = true; await frames(3)
 	var part: KeepRules = s.parts.keep; var k: KeepRules.Held = part.list[0]; s.parts.dev.god[1] = true; s.parts.dev.unseen[1] = true   # nobody is after you yet
 	var g := _gate(); await _stand_at(g * Vector3(0, 0, 8.0)); s.players[1].pos = w.player.pos

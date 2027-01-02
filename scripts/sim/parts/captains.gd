@@ -128,7 +128,7 @@ func _watch(f: Fight, folk: Array, dt: float) -> void:
 func _scale(f: Fight, n: int) -> void:
 	if n <= f.folk: return
 	var more: float = C[f.id].hp * s.difficulty * C[f.id].crew * (n - f.folk) * f.tough; f.folk = n; f.e.maxhp += more; f.e.hp += more
-## From `Sim.hurt_enemy`: what a blow of `n` takes from him. While he rises nothing does, while his post sticks half as much again.
+## From `Sim.fight.hurt_enemy`: what a blow of `n` takes from him. While he rises nothing does, while his post sticks half as much again.
 func hurt(e: Sim.Ent, n: float, peer: int) -> float:
 	var f: Fight = fights.get(e.sub); if f == null or f.e != e: return n
 	if f.act in ["sit", "rise"]: return 0.0
@@ -148,7 +148,7 @@ func tick(dt: float) -> void:
 			continue
 		_scale(f, folk.size()); _watch(f, folk, dt); f.way.tick(folk, dt); if fights.get(captain) != f: continue
 		a = c.acts[f.act]   # his way may have begun another
-		if e.state == "stagger" and f.act != "stagger":   # a parry has reached him, see `Sim.reel`
+		if e.state == "stagger" and f.act != "stagger":   # a parry has reached him, see `SimFight.reel`
 			if s.time >= f.resist: f.resist = s.time + c.acts.stagger.len + c.resist; f.queue = []; f.way.staggered(); _begin(f, "stagger"); continue
 			e.state = "walk" if f.act == "walk" else "wind"
 		if not s.trust and a.has("shape"): _judge(f, folk)
@@ -169,7 +169,7 @@ func _after(f: Fight, folk: Array) -> void:
 	elif not f.queue.is_empty():
 		var p: Sim.P = s.players.get(f.prey); _blow(f, f.queue.pop_front(), p if p and p in folk else null)
 	else: f.prey = _pick(f, folk).peer if not folk.is_empty() else 0; f.rest = C[f.id].rest; _begin(f, "walk")
-## Only where nobody's own machine judges, as raiders' blows in `Sim.hurt_player`. A post or a wall between stops it.
+## Only where nobody's own machine judges, as raiders' blows in `Sim.harm.hurt_player`. A post or a wall between stops it.
 func _judge(f: Fight, folk: Array) -> void:
 	var e := f.e; var w := KeepWalls.of(s.terrain, f.id); var floor_ := Keeps.floor_y(s.terrain, f.id)
 	for p: Sim.P in folk:
@@ -180,7 +180,7 @@ func _judge(f: Fight, folk: Array) -> void:
 			var how := {air = p.pos.y - floor_, sneak = p.sneak, guard = p.block, dash = p.dodge > 0.0}
 			if not meets(f.id, f.act, times[i], e.pos, e.yaw, p.pos, how) or w and not w.sees(_up(e.pos), _up(p.p2())): continue
 			var up: bool = p.block and absf(angle_difference(p.yaw, _yaw(e.pos - p.p2()))) < 1.3
-			s.take_hit(p, C[f.id].acts[f.act].dmg * s.parts.arms.dulled(e) * f.way.harm(p), e.pos, true, answer(f.id, f.act, "" if not up else "parry" if p.block_t < 0.28 else "block"))
+			s.harm.take_hit(p, C[f.id].acts[f.act].dmg * s.parts.arms.dulled(e) * f.way.harm(p), e.pos, true, answer(f.id, f.act, "" if not up else "parry" if p.block_t < 0.28 else "block"))
 func _fall(f: Fight) -> void:
 	f.way.over(); fights.erase(f.id); fallen[f.id] = true; f.e.hp = 0.0; _begin(f, "fall")
 	var folk := _folk(f).map(func(p: Sim.P): return p.peer)

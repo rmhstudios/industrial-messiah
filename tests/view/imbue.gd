@@ -5,7 +5,7 @@ func test_imbuements_seen() -> void:
 	for id: String in Data.IMBUE:
 		ok(ImbueFx.RATE.has(int(Data.IMBUE[id].num)) and ImbueFx.BIG.has(int(Data.IMBUE[id].num)), "%s has a look" % id); ok(ResourceLoader.exists("res://assets/icons/imbue_%s.png" % id), "%s has a picture" % id)
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9
-	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); await frames(5)
+	var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); await frames(5)
 	var arms: Feature = w.feature("arms"); var fx: ImbueFx = arms.fx; var here: Vector3 = w.player.pos
 	fx.set_process(false); var figs: Array = []; var names := Data.IMBUE.keys()
 	for i in 8: figs.append(w.figs.nat.spawn(0, 1.0))

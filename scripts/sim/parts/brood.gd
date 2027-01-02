@@ -37,7 +37,7 @@ func theirs(name: String) -> Sim.Ent:
 	return null
 ## A ram's horn sounded at `at`, by them.
 func horn(p: Sim.P, at: Vector2) -> void:
-	if not may(p) or not s.has_gear(p, "hooks") or p.worm or coming.has(p.name) or p.p2().distance_to(at) > D.near or s.terrain.is_rock(at.x, at.y): return
+	if not may(p) or not s.economy.has_gear(p, "hooks") or p.worm or coming.has(p.name) or p.p2().distance_to(at) > D.near or s.terrain.is_rock(at.x, at.y): return
 	if again.has(p.name): s.toast("Your serpent is hurt. It returns in %d min" % ceili(again[p.name] / 60.0), "info", p.peer); return
 	var e := theirs(p.name)
 	if e:
@@ -46,7 +46,7 @@ func horn(p: Sim.P, at: Vector2) -> void:
 		e.state = "leave"; e.t = 0.0
 	coming[p.name] = [maxf(D.come - 5.0, 0.0), at]; s.toast("%s comes" % folk[p.name] if folk.has(p.name) else "A serpent of the brood comes", "good", p.peer)
 ## Where nothing of it would lie on rock or in a keep.
-func _clear(q: Vector2) -> bool: return Sim._worm_ground(s.terrain, q) and not s.terrain.is_rock(q.x, q.y) and not s.fac.kept(q)
+func _clear(q: Vector2) -> bool: return SimWorms.open_ground(s.terrain, q) and not s.terrain.is_rock(q.x, q.y) and not s.fac.kept(q)
 ## It comes up beside them, so that the ring it swims while it waits lies about them.
 func _rise(p: Sim.P, at: Vector2) -> void:
 	var sub := "crooked" if folk.has(p.name) else "brood"; var r: float = D.ring * girth(sub); var best := Vector2.INF; var most := -1
@@ -58,7 +58,7 @@ func _rise(p: Sim.P, at: Vector2) -> void:
 		if most >= 0: break
 	if most < 0: s.toast("There is not enough room for it here", "bad", p.peer); return
 	var dir := (best - p.p2()).normalized(); var e := s.spawn("worm", best, sub)
-	e.state = "emerge"; e.dist = -1.0; e.yaw = atan2(-dir.y, dir.x); e.maxhp = s.worm_hp() * D.hp; e.hp = e.maxhp; e.target = best; owner[e.id] = p.name; s.fx("emerge", s.terrain.at(best), e.id)
+	e.state = "emerge"; e.dist = -1.0; e.yaw = atan2(-dir.y, dir.x); e.maxhp = s.serpents.worm_hp() * D.hp; e.hp = e.maxhp; e.target = best; owner[e.id] = p.name; s.fx("emerge", s.terrain.at(best), e.id)
 ## One of ours that nobody rides: it comes up, circles for its rider and goes again.
 func moves(e: Sim.Ent, dt: float) -> void:
 	if e.state == "emerge":

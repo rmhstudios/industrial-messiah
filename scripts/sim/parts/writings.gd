@@ -40,10 +40,10 @@ func taught() -> Array:
 func _settled(f: int) -> bool: return s.parts.strongholds.list.any(func(h): return h.q.id == Data.HELD.squat.size() + f - 1 and h.free == 2)
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "writ": return false
-	if a.size() != 1 or not a[0] is String or not a[0] in taught() or s.level < rank(a[0]) or not s._at(p, "study"): return true
+	if a.size() != 1 or not a[0] is String or not a[0] in taught() or s.level < rank(a[0]) or not s.economy.station_for(p, "study"): return true
 	var recipe: String = a[0]; var it := price(recipe, s.crew)
-	if s.lacks(p, it, cost(recipe)): return true
-	s.pay(it, cost(recipe)); learn(recipe); s.happen("research", p.name, [recipe]); return true
+	if s.economy.lacks(p, it, cost(recipe)): return true
+	s.economy.pay(it, cost(recipe)); learn(recipe); s.happen("research", p.name, [recipe]); return true
 
 # ---------------------------------------------------------------- supplied defence
 func fed(b: Factory.B) -> bool: return b.def.has("burn") and not s.fac.rested.has(b.id) and s.fac.nat.supply(b.id) > 0.0
@@ -58,15 +58,15 @@ func bows() -> void:
 		for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.driver == 0 and not Brood.ours(e.sub) and e.hp > 0.0 and (e.rogue or e.state == "circle") and e.pos.distance_to(c) < far: mark = e; break
 		if mark == null and more:
 			var bd := far
-			for e: Sim.Ent in s.ents.values(): if Sim.on_foot(e) and not Strongholds.home(e) and e.pos.distance_to(c) < bd and not s.fac.indoors(Vector2i((e.pos / Data.TILE).floor())): bd = e.pos.distance_to(c); mark = e
+			for e: Sim.Ent in s.ents.values(): if SimFight.on_foot(e) and not Strongholds.home(e) and e.pos.distance_to(c) < bd and not s.fac.indoors(Vector2i((e.pos / Data.TILE).floor())): bd = e.pos.distance_to(c); mark = e
 		if mark == null: continue
 		if more: s.fac.nat.burn(b.id, 1.0)
 		s.fx("harpoon", s.terrain.at(c) + Vector3.UP * 3.0, s.terrain.at(mark.pos) + Vector3.UP * (3.0 if mark.kind == "worm" else 1.2))
-		if mark.kind == "worm": s.hurt_worm(mark, dps)
-		else: s.hurt_enemy(mark, dps * (b.def.get("pierce", 0.5) if Data.ENEMIES[mark.sub].shield else 1.0))
+		if mark.kind == "worm": s.fight.hurt_worm(mark, dps)
+		else: s.fight.hurt_enemy(mark, dps * (b.def.get("pierce", 0.5) if Data.ENEMIES[mark.sub].shield else 1.0))
 ## A tower burns while an enemy is near enough for its watchmen, and then one who fell stands again soon.
 func _towers() -> void:
-	var near: Array = s.fac.of("barracks").filter(func(b): return fed(b) and s.ents.values().any(func(e): return Sim.on_foot(e) and not Strongholds.home(e) and e.pos.distance_to(b.center()) < Data.HELD.watch))
+	var near: Array = s.fac.of("barracks").filter(func(b): return fed(b) and s.ents.values().any(func(e): return SimFight.on_foot(e) and not Strongholds.home(e) and e.pos.distance_to(b.center()) < Data.HELD.watch))
 	for k in _fallen.keys(): if not near.any(func(b): return b.id == k): _fallen.erase(k)
 	for b: Factory.B in near:
 		s.fac.nat.burn(b.id, 1.0)

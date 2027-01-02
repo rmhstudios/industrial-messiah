@@ -44,7 +44,7 @@ const COVENANTS := {
 const VOTE_SHOWN := 6.0             ## seconds everybody may read who voted for what, before the next question
 
 ## What a world counts for. Every one begins as the first, and becomes the second for good once somebody else has played in it for `FLOOD.played`, see
-## `Sim.grow`. More hands work faster, so the garden is bigger, research costs more and raids hit harder.
+## `Sim.roster.grow`. More hands work faster, so the garden is bigger, research costs more and raids hit harder.
 const MAX_PLAYERS := 8
 const CREWS := [
 	{name = "Alone", players = 1, reserve = 1.0, cost = 1.0, raid = 1.0, fleet = 10},
@@ -52,3 +52,8 @@ const CREWS := [
 	{name = "Small crew", players = 3, reserve = 1.75, cost = 1.9, raid = 1.5, fleet = 16},   # this and the next: only in saves from 0.1.0
 	{name = "Full crew", players = 8, reserve = 2.6, cost = 3.8, raid = 2.4, fleet = 26},
 ]
+
+## How far a crew has come.
+const GUIDE_REWARD := 15.0   ## talents for a step of the guide, times its place in it
+const FIELD_THIN := 0.06   ## share left in a field below which it is called empty
+const FIELD_FRESH := 0.25   ## and above which that is forgotten

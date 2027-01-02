@@ -26,7 +26,7 @@ func test_tubal_poses() -> void:
 
 func test_tubal_seen() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9
-	var h := s.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
+	var h := s.views.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
 	var f: Feature = w.feature("captains"); var show: CaptainShow = f.shows.tubal; show.set_process(false)
 	w.player.pos = w.terrain.at(Vector2(w.player.pos.x, w.player.pos.z)); var p := w.player.pos; var hp: float = w.my_stat()[2]; f._new(99, "tubal", p + Vector3(0, 0, -6), PI)
 	w._on("captain_x", ["tubal", "hot", 25.0]); w._on("captain_x", ["tubal", "fire", p.x, p.z, 1.3, 4.0, 0.0]); f.step(0.02)
@@ -39,7 +39,7 @@ func test_tubal_seen() -> void:
 ## The hint at the anvil, and the water and the heavy blow from a real client through `ask` to the host.
 func test_tubal_pours_from_the_client() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9
-	var h := s.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
+	var h := s.views.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
 	var f: Feature = w.feature("captains"); var show: CaptainShow = f.shows.tubal; show.set_process(false)
 	s.parts.captains.wake("tubal"); var fight: Captains.Fight = s.parts.captains.fights.tubal; var way: CaptainWay = fight.way; var a: Vector3 = show.anvil()
 	var by: Vector2 = Vector2(a.x, a.z) - way._east() * 2.0; var p: Sim.P = s.players[1]; p.pos = Vector3(by.x, a.y, by.y); w.player.pos = p.pos

@@ -9,7 +9,7 @@ const ARRIVE := 5.0                ## metres: this close to what "Show" leads to
 const CARD := 12.0                 ## seconds the card after a raid stays
 const DEAREST := 4                 ## kinds named on the card
 const GROUP := 22.0                ## pixels of the map that one mark stands for
-const HURT := 0.98                 ## of its health: what has more needs no mending, see `Sim._mend`
+const HURT := 0.98                 ## of its health: what has more needs no mending, see `Sim.repair.mend_around`
 var rows := {}                     ## [type, tile, rot] -> its row, see `Sim.ruins`
 var mark: Array = []               ## what "Show" leads to: [true, the key of its rubble] or [false, the id of a building]
 var card: UI.Plate; var card_t := 0.0; var card_hint: UI.Keys
@@ -76,8 +76,8 @@ static func _add(to: Dictionary, c: Dictionary) -> void: for k in c: to[k] = to.
 ## One entry for each kind, the dearest first: {type, rubble, n, cost, ids: keys of rubble or ids of buildings, at: their places}.
 func groups() -> Array:
 	if _low_of != [_ver, w.covenant, w.kept()]:   # thousands of rows are priced only when they change
-		_low = {}; _low_of = [_ver, w.covenant, w.kept() * w.gift("thrift")]; for k: Array in rows: var r: Array = rows[k]; _into(_low, r[0], true, k, r[5], Sim.mend_cost(r, w.covenant, w.kept() * w.gift("thrift")))
-	var by := {}; for b: Factory.B in w.fac.all.values(): if hurt(b): _into(by, b.type, false, b.id, b.center(), Sim.hurt_cost(b, w.covenant, w.kept() * w.gift("thrift")))
+		_low = {}; _low_of = [_ver, w.covenant, w.kept() * w.gift("thrift")]; for k: Array in rows: var r: Array = rows[k]; _into(_low, r[0], true, k, r[5], SimRepair.mend_cost(r, w.covenant, w.kept() * w.gift("thrift")))
+	var by := {}; for b: Factory.B in w.fac.all.values(): if hurt(b): _into(by, b.type, false, b.id, b.center(), SimRepair.hurt_cost(b, w.covenant, w.kept() * w.gift("thrift")))
 	var l := _low.values() + by.values(); l.sort_custom(func(a, b): return worth(a.cost) > worth(b.cost) if a.rubble == b.rubble else a.rubble); return l
 static func _into(by: Dictionary, type: String, rubble: bool, bid: Variant, at: Vector2, c: Dictionary) -> void:
 	var g: Dictionary = by.get_or_add(type, {type = type, rubble = rubble, n = 0, cost = {}, ids = [], at = PackedVector2Array()})

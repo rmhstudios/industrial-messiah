@@ -47,7 +47,7 @@ func clear_(s: Sim, c: int, id := M, peer := 1) -> void:
 	var k := k_(s, id)
 	for i in 40:
 		if KeepRules.cleared(k, c): return
-		stand_(s, c, peer, id); run(s, 0.3); for e: Sim.Ent in foes_(s, id, c): s.hurt_enemy(e, 1e9, peer)
+		stand_(s, c, peer, id); run(s, 0.3); for e: Sim.Ent in foes_(s, id, c): s.fight.hurt_enemy(e, 1e9, peer)
 		run(s, 0.2)
 func keepers_(s: Sim, id := M) -> void: for q: Array in KeepRules.plan(id).keepers: clear_(s, q[0], id)
 ## Both keepers fell, everybody stands in the court.
@@ -156,7 +156,7 @@ func test_keep_cap() -> void:
 	ok(up == Data.WRATH.awake and total > Data.WRATH.awake, "%d awake of %d" % [up, total])
 	var left_ := 0; for c: int in k.inside: left_ += k.inside[c].size()
 	ok(left_ == total - Data.WRATH.awake, "the rest wait as numbers")
-	for i in 40: for e: Sim.Ent in foes_(s, "tubal"): s.hurt_enemy(e, 1e9, 1); run(s, 0.1)
+	for i in 40: for e: Sim.Ent in foes_(s, "tubal"): s.fight.hurt_enemy(e, 1e9, 1); run(s, 0.1)
 	ok(k.living.values().all(func(l): return l.is_empty()), "and come out as there is room: %s" % [k.living])
 ## Whoever flees is followed one chamber far, nobody strikes through a wall.
 func test_keep_follow() -> void:
@@ -178,12 +178,12 @@ func test_keep_keepers() -> void:
 		var q := kept_(count); var s: Sim = q[0]; var p := KeepRules.plan(M); var k := k_(s)
 		var c: int = p.keepers[0][0]; stand_(s, c); run(s, 0.3); var boss: Sim.Ent = s.ents[k.keeper[c]]; var plain := Data.ENEMIES.champion.hp * (1.0 + s.level * 0.07) * s.difficulty
 		ok(boss.sub == "champion" and is_equal_approx(boss.maxhp, plain * Data.KEEPS.keeper), "a champion with more: %.0f and %.0f" % [boss.maxhp, plain])
-		s.hurt_enemy(boss, 1e9, 1); run(s, 0.3); ok(k.bars == 1 and row_(s)[1] == KeepRules.STANDS | KeepRules.BAR1, "a bar of the gate with him: %s" % [row_(s)])
+		s.fight.hurt_enemy(boss, 1e9, 1); run(s, 0.3); ok(k.bars == 1 and row_(s)[1] == KeepRules.STANDS | KeepRules.BAR1, "a bar of the gate with him: %s" % [row_(s)])
 		var other: int = p.keepers[1][0]; clear_(s, other); ok(k.bars == 3, "and the other: %d" % k.bars)
 ## Two of them strike him in the same tick.
 func test_keep_same_tick() -> void:
 	var q := kept_(4); var s: Sim = q[0]; var p := KeepRules.plan(M); var k := k_(s); var c: int = p.keepers[0][0]
-	stand_(s, c); run(s, 0.3); var boss: Sim.Ent = s.ents[k.keeper[c]]; s.hurt_enemy(boss, 1e9, 1); if s.ents.has(boss.id): s.hurt_enemy(boss, 1e9, 2)
+	stand_(s, c); run(s, 0.3); var boss: Sim.Ent = s.ents[k.keeper[c]]; s.fight.hurt_enemy(boss, 1e9, 1); if s.ents.has(boss.id): s.fight.hurt_enemy(boss, 1e9, 2)
 	run(s, 0.3); s.parts.keep.tick(0.1); ok(k.bars == 1, "once: %d" % k.bars)
 	clear_(s, c); var count: int = p.caskets[0][0]; clear_(s, count); var at := spot_(s, p.caskets[0][1])
 	for i in [1, 2]: to_(s, at + Vector2(0, 1), i); s.players[i].hp = 1e9
@@ -298,7 +298,7 @@ func saved_(s: Sim) -> Sim:
 func test_keep_save() -> void:
 	var q := kept_(); var s: Sim = q[0]; var k := k_(s); var p := KeepRules.plan(M)
 	# in the middle of a fight
-	var c: int = p.keepers[0][0]; stand_(s, c); run(s, 0.3); var L := foes_(s, M, c); var count := L.size(); s.hurt_enemy(L.filter(func(e): return e.id != k.keeper[c])[0], 1e9, 1); run(s, 0.2)
+	var c: int = p.keepers[0][0]; stand_(s, c); run(s, 0.3); var L := foes_(s, M, c); var count := L.size(); s.fight.hurt_enemy(L.filter(func(e): return e.id != k.keeper[c])[0], 1e9, 1); run(s, 0.2)
 	var t := saved_(s); var u := k_(t); ok(u.living[c].size() == count - 1 and u.living[c].has("keeper") and u.band.is_empty(), "awake ones are numbers again: %s" % [u.living])
 	stand_(t, c); run(t, 0.3); ok(foes_(t, M, c).size() == count - 1 and u.keeper.has(c), "and come back")
 	# cleared, bars, angel, casket
@@ -327,7 +327,7 @@ func test_keep_pass() -> void:
 	for i in 3: s.join(i + 1, char(65 + i), ids[i])
 	s.add_part("captains", Captains_.new()); run(s, 0.1); for p: Sim.P in s.players.values(): s.parts.dev.god[p.peer] = true
 	court_(s); var k := k_(s); ok(k.shut and k.cap != KeepRules.SLEEPS, "shut behind the crew")
-	var at: Vector3 = s.players[2].pos; var d: Dictionary = bytes_to_var(var_to_bytes(s.to_pass([2, 3]))); ok(Sim.sound(d), "sound")
+	var at: Vector3 = s.players[2].pos; var d: Dictionary = bytes_to_var(var_to_bytes(s.saving.to_pass([2, 3]))); ok(SimSaveCheck.sound(d), "sound")
 	var t := Sim.from_save(d); t.add_part("captains", Captains_.new()); var u := k_(t); t.raid_t = 0.0
 	t.join(1, "B", ids[1]); t.parts.dev.god[1] = true; run(t, 0.3)
 	ok(t.players[1].pos.distance_to(at) < 0.1, "back where they stood, on the same ground: %s %s" % [t.players[1].pos, at])
@@ -373,7 +373,7 @@ func test_keep_bot() -> void:
 					var to := goal; var near := 1e9
 					for e: Sim.Ent in foes_(s): if walls.sees(s.terrain.at(e.pos) + Vector3.UP * 1.5, s.terrain.at(pl.p2()) + Vector3.UP * 1.5) and e.pos.distance_to(pl.p2()) < near: near = e.pos.distance_to(pl.p2()); to = e.pos
 					if near < 3.0:
-						if ticks % 5 == 0: for e: Sim.Ent in foes_(s): if e.pos.distance_to(pl.p2()) < 3.0: s.hurt_enemy(e, 60.0, pl.peer)
+						if ticks % 5 == 0: for e: Sim.Ent in foes_(s): if e.pos.distance_to(pl.p2()) < 3.0: s.fight.hurt_enemy(e, 60.0, pl.peer)
 					else:
 						var d: Vector2 = walls.way(pl.p2(), to) - pl.p2(); if d == Vector2.ZERO: d = goal - pl.p2()
 						var at := walls.slide(Vector3(pl.pos.x, walls.y, pl.pos.z), Vector3(d.x, 0, d.y).limit_length(0.5)); pl.pos = s.terrain.at(Vector2(at.x, at.z))

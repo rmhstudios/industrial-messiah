@@ -50,7 +50,7 @@ func _soothe(p: Sim.P, e: Sim.Ent) -> void:
 	var far := gift(p, "calm"); if far <= 0.0 or p.dead > 0.0: return
 	if e and e.kind == "worm" and calms(e.sub, e.state) and e.home == 0 and not s.parts.jonah.full(e.id) and s.time >= _calm.get(Pins.key(p), -INF) - 1.0 and e.pos.distance_to(p.p2()) <= far + (25.0 if s.trust else 0.0):
 		e.state = "leave"; e.t = 0.0; e.rogue = false; _calm[Pins.key(p)] = s.time + gift(p, "lull"); learn(p, "shepherd", 10.0)
-		var n := s.deposit("tooth", int(gift(p, "scales"))) if gift(p, "scales") > 0.0 else 0; if n: s.parts.brood.shed(e)
+		var n := s.economy.deposit("tooth", int(gift(p, "scales"))) if gift(p, "scales") > 0.0 else 0; if n: s.parts.brood.shed(e)
 		s.emit.call("calmed", [e.id, p.peer], 0); s.toast("%s calmed the serpent" % p.name + (". It left %d scales" % n if n else ""), "good")
 	elif e and e.home != 0: s.toast("It follows a lure and cannot be calmed", "bad", p.peer)
 	_tell(p)
@@ -77,7 +77,7 @@ func second() -> void:
 		_room[p.peer] = minf(C.bank, _room.get(p.peer, C.bank) + C.pace / 60.0)
 		if now(p) == "": _hint(p); continue
 		if p.dead > 0.0: continue
-		var forge := gift(p, "forge"); if forge > 0.0 and p.vehicle == 0: s.balm(p.p2(), forge, 1.0)
+		var forge := gift(p, "forge"); if forge > 0.0 and p.vehicle == 0: s.defence.balm(p.p2(), forge, 1.0)
 		_drives(p)
 		if _new.erase(p.peer): _tell(p)
 func _hint(p: Sim.P) -> void:

@@ -45,12 +45,12 @@ func fits(s: Sim, a: Array, from: Vector2) -> String:
 
 func test_scrolls_begin() -> void:
 	var q := world(5, "", C.rank - 1); var s: Sim = q[0]; run(s, 3.0)
-	ok(part(s).rows.is_empty() and part(s).told().is_empty() and s.welcome(1).parts.scrolls.is_empty(), "nothing before the rank")
+	ok(part(s).rows.is_empty() and part(s).told().is_empty() and s.views.welcome(1).parts.scrolls.is_empty(), "nothing before the rank")
 	s.level = C.rank; run(s, 2.0)
 	var p := part(s); ok(p.rows.size() == 1 and p.at.size() == 3 and p.opened.is_empty(), "one riddle and one place: %s" % [p.rows])
 	ok(p.rows[0][4] == Vector2.ZERO and p.rows[0][5] == "" and p.rows[0][0] == Riddles.CLIFF, "the first from the landing, to a cliff")
 	ok(toasts(q[1], Scrolls.FIRST).size() == 1 and q[1].any(func(m): return m[0] == "scrolls" and m[2] == 0), "told once, to all")
-	ok(s.welcome(1).parts.scrolls == p.told() and p.told().at == p.at, "and to who joins")
+	ok(s.views.welcome(1).parts.scrolls == p.told() and p.told().at == p.at, "and to who joins")
 	var d := s.fac.holder(p.at[1]); ok(d == Scrolls.WHY[0], "nobody builds there: %s" % d)
 	run(s, 3.0); ok(toasts(q[1], Scrolls.FIRST).size() == 1, "not twice")
 func test_scrolls_places() -> void:
@@ -99,9 +99,9 @@ func test_scrolls_writing() -> void:
 		var q := world(5, vow); var s: Sim = q[0]; var w: Writings = s.parts.writings
 		for f in 8: w.field(f)
 		ok(not C.writ in w.taught() and not s.techs.has(C.writ) and C.writ in Writings.ids() and C.writ in Writings.beside("smelter"), "found nowhere else (%s)" % vow)
-		ok(not s.can_make(C.writ), "not yet"); s.players[1].pos = s.terrain.at(Vector2.ZERO); s.request(1, "writ", [C.writ]); run(s, 2.0); ok(not s.techs.has(C.writ), "nor bought")
+		ok(not s.economy.can_make(C.writ), "not yet"); s.players[1].pos = s.terrain.at(Vector2.ZERO); s.request(1, "writ", [C.writ]); run(s, 2.0); ok(not s.techs.has(C.writ), "nor bought")
 		for i in 6: open_next(s)
-		ok(part(s).open and s.can_make(C.writ), "found (%s)" % vow)
+		ok(part(s).open and s.economy.can_make(C.writ), "found (%s)" % vow)
 	var d: Dictionary = Data.RECIPES[C.writ]; ok(d.input.ore_cu > 7 and d.output == Data.RECIPES[d.of].output and not d.input.has("steel"), "dearer in ore than the usual")
 func test_scrolls_peace() -> void:
 	var q := world(3, "swords"); var s: Sim = q[0]; var p := part(s); var i: int = p.order.find(Riddles.KEEP)
@@ -111,7 +111,7 @@ func test_scrolls_peace() -> void:
 	ok(p.open, "all the same")
 func test_scrolls_built_up() -> void:
 	var q := world(); var s: Sim = q[0]; var p := part(s); var was: Array = p.at.duplicate(); var from: Vector2 = p.rows[0][4]
-	var m := Vector2i((was[1] / Data.TILE).floor()); s.fac.add("crate", m, 0); s._count_buildings()
+	var m := Vector2i((was[1] / Data.TILE).floor()); s.fac.add("crate", m, 0); s.construction.recount()
 	for kind in [Riddles.CLIFF, Riddles.GRASS]:
 		var a := p.place(kind, from, p._dice("x")); var b: Factory.B = s.fac.all.values().filter(func(o): return o.type == "crate")[0]
 		ok(a[1].distance_to(b.center()) > Scrolls.CLEAR - 2.0, "kept clear of what is built: %s" % [a])

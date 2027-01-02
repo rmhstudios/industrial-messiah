@@ -1,5 +1,5 @@
 extends Part
-## What lies in rubble, `Sim.ruins`, told to everybody whenever it changes, and after a raid what it broke. Raising it again is `Sim.raise_ruin`.
+## What lies in rubble, `Sim.ruins`, told to everybody whenever it changes, and after a raid what it broke. Raising it again is `Sim.repair.raise_ruin`.
 
 const EVERY := 0.5                 ## seconds between two words about it at least
 const LOOK := 64                   ## a second so many are looked at, whether something else stands in their place
@@ -25,7 +25,7 @@ func hello(_p: Sim.P) -> Dictionary: return {ruins = _pack([_told.values(), []])
 func second() -> void:
 	for n in mini(LOOK, s.ruins.size()):
 		_i = (_i + 1) % s.ruins.size(); var r: Array = s.ruins[_i]; if not _built_over(r): continue
-		s._clear_ruin(r[0], r[1], r[2]); if s.ruins.is_empty(): return
+		s.repair.clear_ruin(r[0], r[1], r[2]); if s.ruins.is_empty(): return
 func _built_over(r: Array) -> bool:
 	if Data.BUILDINGS[r[0]].kind == "shell": return s.fac.shell.has(Factory.key(r[0], r[1], r[2]))
 	var n: int = Data.BUILDINGS[r[0]].size
@@ -39,7 +39,7 @@ func heard(what: String, _who: String, data: Array) -> void:
 		"lost":
 			if s.raid.is_empty(): return
 			lost[data[0]] = lost.get(data[0], 0) + 1
-			if s.ruins and s.ruins[-1][0] == data[0]: var c := Sim.mend_cost(s.ruins[-1], s.covenant, s.kept()); for k in c: _bill[k] = _bill.get(k, 0) + c[k]
+			if s.ruins and s.ruins[-1][0] == data[0]: var c := SimRepair.mend_cost(s.ruins[-1], s.covenant, s.economy.kept()); for k in c: _bill[k] = _bill.get(k, 0) + c[k]
 		"raid_won", "raid_lost":
 			if lost: s.emit.call("damage", [lost, _bill], 0)
 			lost = {}; _bill = {}

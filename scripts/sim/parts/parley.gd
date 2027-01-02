@@ -93,7 +93,7 @@ var _rng := RandomNumberGenerator.new()   ## its own, so that offers change noth
 func holds(house: int, pact: String) -> bool: return time_left(pacts, house, pact) > 0.0
 ## Does that house send nobody, by its own word or by somebody else's?
 func still(house: int) -> bool: return holds(house, "peace") or held_back(pacts, house)
-## Those whose contracts are drawn once more, see `Sim._contracts_second`.
+## Those whose contracts are drawn once more, see `SimContracts.second`.
 func traders() -> Array: return range(4).filter(func(h): return holds(h, "trade"))
 ## Their works, a fortress of theirs or their captain: with that every pact with them is over. True if there was one, then it costs `D.broken` on top.
 func broke_word(house: int) -> bool:
@@ -121,7 +121,7 @@ func drop(house: int) -> void: pacts = pacts.filter(func(q): return q[0] != hous
 # ---------------------------------------------------------------- what is asked
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if not act in ["parley", "parley_answer", "parley_quit"]: return false
-	if a.size() != 2 or not a[0] is int or a[0] < 0 or a[0] > 3 or not s._trade(p.peer): return true
+	if a.size() != 2 or not a[0] is int or a[0] < 0 or a[0] > 3 or not s.market.can_trade(p.peer): return true
 	var h: int = a[0]
 	if s.raid.get("house", -1) == h and not s.parts.raids.told().is_empty(): s.toast("Not while their raid is on", "bad", p.peer); return true   # one nobody knows of gives nothing away
 	match act:
@@ -135,7 +135,7 @@ func _lacks(house: int, t: Dictionary) -> String:
 	if s.parts.dev.gratis(): return ""
 	var l := []
 	if s.credits < t.give: l.append("%s talents" % Data.fmt(ceilf(t.give - s.credits)))
-	if t.item != "" and s.stock(t.item) < t.n: l.append("%d %s" % [t.n - s.stock(t.item), Data.ITEMS[t.item].name.to_lower()])
+	if t.item != "" and s.economy.stock(t.item) < t.n: l.append("%d %s" % [t.n - s.economy.stock(t.item), Data.ITEMS[t.item].name.to_lower()])
 	return "You need %s more" % Part.names(l) if l else ""
 func _propose(p: Sim.P, h: int, t: Dictionary) -> void:
 	if t.is_empty(): return
@@ -153,7 +153,7 @@ func _answer(p: Sim.P, h: int, yes: bool) -> void:
 	_strike(p, h, t)
 func _strike(p: Sim.P, h: int, t: Dictionary) -> void:
 	var w: Wrath = s.parts.wrath; var name: String = Data.HOUSES[h].name
-	s.pay({t.item: t.n} if t.item != "" else {}, t.give)
+	s.economy.pay({t.item: t.n} if t.item != "" else {}, t.give)
 	if t.take > 0.0: s.credits += t.take; purse[h] = maxf(0.0, purse[h] - t.take / (D.purse * unit(s.level, s.cost_mul())))
 	offers.erase(h)
 	if t.get("debt", false): s.parts.envoys.spend(h)

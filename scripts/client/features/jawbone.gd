@@ -37,14 +37,14 @@ func step(dt: float) -> void:
 func _smite() -> void:
 	var p := w.player; if p.dead or p.vehicle or p.worm or p.on and not p.aboard(): return
 	w.blow(p.pos, p.fwd(), Data.LAND.thorn.blow); var o := p.p2(); var f := Vector2(-sin(p.yaw), -cos(p.yaw)); var peers := []; var ids := []; var at := Vector3.INF
-	if Sim.stands(p.on, p.seat): for who: int in w.ents.people:   # from a seat it meets raiders only
-		var a: Dictionary = w.ents.people[who]; if who == w.my_id or not a.has("at") or not Sim.stands(a.on, a.seat) or a.dead or a.vehicle or a.worm or w.ents.over.has(who) or not w.may_prank(who) or _rests(who): continue
+	if SimSeats.stands(p.on, p.seat): for who: int in w.ents.people:   # from a seat it meets raiders only
+		var a: Dictionary = w.ents.people[who]; if who == w.my_id or not a.has("at") or not SimSeats.stands(a.on, a.seat) or a.dead or a.vehicle or a.worm or w.ents.over.has(who) or not w.may_prank(who) or _rests(who): continue
 		if not _meets(o, f, a.at) or w.fac.wall(p.pos, a.at, false): continue   # nobody is shown a blow the host would refuse
 		peers.append(who); rest[who] = _now + J.rest; _struck[who] = _now + 1.0; at = a.at; w.fx.burst("puff", at + Vector3.UP * 1.1)
 	for e: Dictionary in w.ents.view.values():
 		var there := w.terrain.at((e.pos as Vector2).move_toward(o, Data.ENEMIES.get(e.sub, {}).get("girth", 0.0))); if e.kind != "enemy" or not _meets(o, f, there, Data.VILLAGE.below if p.on else HIGH) or not KeepWalls.clear(w.terrain, p.pos, e.pos): continue
 		ids.append(e.id); at = there; w.fx.sparks(at + Vector3.UP * 1.2, 8); if w.ents.wound(e, J.harm) or e.sub == "works": continue
-		w.ents.toss(e, Jawbone.path(w.terrain, w.fac, e.pos, Jawbone._way(o, f, e.pos), J.heavy if Sim.steadfast(e.sub) else J.throw)[0])
+		w.ents.toss(e, Jawbone.path(w.terrain, w.fac, e.pos, Jawbone._way(o, f, e.pos), J.heavy if SimFight.steadfast(e.sub) else J.throw)[0])
 	Net.send("smite", [p.yaw, peers, ids]); if not at.is_finite(): return
 	Sfx.play("smite", at + Vector3.UP); Pad.buzz(0.8, 0.8, 0.15); w.tempo.strike(2); w.shake(0.12)
 func _meets(o: Vector2, f: Vector2, at: Vector3, high := HIGH) -> bool: var q := Vector2(at.x, at.z); return absf(at.y - w.player.pos.y) < high and o.distance_to(q) <= J.reach and f.dot(Jawbone._way(o, f, q)) >= J.arc
@@ -56,7 +56,7 @@ func on(m: String, d: Variant) -> bool:
 	_smitten(d[0], d[1], d[2], d[3]); return true
 ## Somebody's jawbone reached you. `back`: it was yours, turned upon you. That is neither parried again nor answered.
 func _smitten(by: int, from: Vector2, v: Vector3, back: bool) -> void:
-	var p := w.player; if p.dead or p.vehicle or p.worm or not Sim.stands(p.on, p.seat) or p.below() or w.ents.over.get(w.my_id, [0]).is_empty(): return   # you were on something before it arrived: you did not fly, and nobody hears that you did
+	var p := w.player; if p.dead or p.vehicle or p.worm or not SimSeats.stands(p.on, p.seat) or p.below() or w.ents.over.get(w.my_id, [0]).is_empty(): return   # you were on something before it arrived: you did not fly, and nobody hears that you did
 	if not back and p.blade.guard(from) == "parry": Pad.buzz(1.0, 0.7, 0.16); w.tempo.strike(3); w._fx("parry", p.pos, 0); Net.send("smitten_as", [by, "parry"]); return
 	p.flight.fling(v); Sfx.play("smite", p.pos + Vector3.UP); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.4); w.tempo.strike(2)
 	_said = ("%s turned it upon you" if back else "%s smote you") % String(w.stat(by)[1]).replace("{", "").replace("}", "")

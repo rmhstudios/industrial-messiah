@@ -5,26 +5,26 @@ extends "res://tests/rules_spec.gd"
 func test_measures() -> void:
 	var s := quiet_sim(["Ada", "Bo"]); var heard := []; s.emit = func(m, entry, to = 0): heard.append([m, entry, to])
 	for k: String in Data.MEASURES: var m: Dictionary = Data.MEASURES[k]; ok(m.steps.usual == 1.0 and s.rules[k] == "usual" and s.measure(k) == 1.0 and m.name != "", "as ever: " + k); var l: Array = m.steps.values(); ok(range(1, l.size()).all(func(i): return l[i] > l[i - 1]), "from little to much: " + k)
-	ok(s.slow_state().mods == {}, "nothing changed, nothing sent"); s.request(2, "rule", ["raids", "strong"]); ok(s.rules.raids == "usual" and heard[-1][2] == 2, "not by a guest"); heard.clear()
+	ok(s.views.slow_state().mods == {}, "nothing changed, nothing sent"); s.request(2, "rule", ["raids", "strong"]); ok(s.rules.raids == "usual" and heard[-1][2] == 2, "not by a guest"); heard.clear()
 	for no: Variant in [true, 1, "usual", "manna", null, ["weak"]]: s.request(1, "rule", ["raids", no])
 	s.request(1, "rule", ["pranks", "weak"]); ok(s.rules.raids == "usual" and s.rules.pranks == true and heard.is_empty(), "no nonsense: %s" % [heard])
-	s.request(1, "rule", ["raids", "strong"]); ok(s.measure("raids") == 1.5 and told_(heard, "toast") == [["toast", ["Raids: strong", "info"], 0]] and s.slow_state().rules.raids == "strong", "everybody hears it: %s" % [heard])
+	s.request(1, "rule", ["raids", "strong"]); ok(s.measure("raids") == 1.5 and told_(heard, "toast") == [["toast", ["Raids: strong", "info"], 0]] and s.views.slow_state().rules.raids == "strong", "everybody hears it: %s" % [heard])
 	s.request(1, "rule", ["goods", "less"]); s.request(1, "rule", ["manna", "more"]); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.rules == s.rules, "a save keeps them: %s" % [t.rules]); var d := s.to_save(); d.rules = {raids = "mad", serpents = 7, goods = "none", manna = null}; ok(Sim.from_save(d).rules == Sim.new(5).rules, "a strange save changes nothing")
 	var world := Sim.new(5); world.take_rules({raids = "none", pranks = false, manna = "less", goods = 3, other = true}); ok(world.rules.raids == "none" and not world.rules.pranks and world.measure("manna") < 1.0 and world.rules.goods == "usual" and not world.rules.has("other"), "a new world begins with them: %s" % [world.rules])
 func test_measure_raids() -> void:
 	var size := func(v: String) -> Array: var setup := calm_(1, 6); var world: Sim = setup[0]; world.request(1, "rule", ["raids", v]); world.start_raid(0); var h := digger_(world); var b := ambush_(world, h); return [world.raid_budget(), world.raid.budget, b]
 	var was: Array = size.call("usual"); var weak: Array = size.call("weak"); var strong: Array = size.call("strong"); ok(is_equal_approx(weak[0], was[0] * 0.5) and is_equal_approx(strong[0], was[0] * 1.5) and is_equal_approx(strong[1], was[1] * 1.5), "raids: %s, %s, %s" % [weak[0], was[0], strong[0]])
 	var q := calm_(1, 6); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; s.request(1, "rule", ["raids", "none"]); w.anger(1, 500.0); s.great = true; run(s, 300.0); ok(s.raid.is_empty() and w.bands.is_empty() and w.full_of == [0.0, 0.0, 0.0, 0.0], "nobody is angry, nobody comes")
-	s.objective = Data.step("raid"); s.obj_n = 0.0; s._obj_look(); s.tick(); ok(s.objective > Data.step("raid"), "and the guide does not wait for one"); s.request(1, "rule", ["raids", "usual"]); w.anger(1, 50.0); ok(w.full_of[1] > 0.0, "until they are let in again")
+	s.objective = Data.step("raid"); s.obj_n = 0.0; s.progress.look(); s.tick(); ok(s.objective > Data.step("raid"), "and the guide does not wait for one"); s.request(1, "rule", ["raids", "usual"]); w.anger(1, 50.0); ok(w.full_of[1] > 0.0, "until they are let in again")
 func test_measure_serpents() -> void:
 	var heard := func(v: String) -> float:
 		var world := quiet_sim(["A"]); world.request(1, "rule", ["serpents", v]); world.worm_cd = 1e9; world.threat = 0.0; world.players[1].pos = world.terrain.at(Data.erg_center(0)); world.players[1].moving = true; world.players[1].run = true; for i in 20: world._second()
 		return world.threat
 	var was: float = heard.call("usual"); ok(was > 1.0 and is_equal_approx(heard.call("weak"), was * 0.5) and is_equal_approx(heard.call("strong"), was * 1.5) and heard.call("none") == 0.0, "how soon they hear: %.2f" % was)
-	var bite := func(v: String) -> Array: var world := quiet_sim(["A"]); world.gear = {}; world.request(1, "rule", ["serpents", v]); var at := Data.erg_center(0); world.players[1].pos = world.terrain.at(at); var h := world.spawn("harvester", at); h.maxhp = 2000.0; h.hp = 2000.0; world._bite(serpent(world, at)); return [2000.0 - h.hp, 100.0 - world.players[1].hp]
+	var bite := func(v: String) -> Array: var world := quiet_sim(["A"]); world.gear = {}; world.request(1, "rule", ["serpents", v]); var at := Data.erg_center(0); world.players[1].pos = world.terrain.at(at); var h := world.spawn("harvester", at); h.maxhp = 2000.0; h.hp = 2000.0; world.jaws.bite(serpent(world, at)); return [2000.0 - h.hp, 100.0 - world.players[1].hp]
 	var one: Array = bite.call("usual"); ok(one == [380.0, 85.0], "as ever: %s" % [one]); ok(bite.call("weak") == [190.0, 42.5] and bite.call("none") == [190.0, 42.5], "a weak bite: %s" % [bite.call("weak")]); ok(bite.call("strong") == [570.0, 95.0], "nobody in full health falls at once: %s" % [bite.call("strong")])
-	var s := quiet_sim(["A"]); s.request(1, "rule", ["serpents", "none"]); s.level = 10; s.rogue_t = 2.0; s.fac.add("smelter", Vector2i(12, 12), 0); s._count_buildings(); run(s, 5.0); ok(s.count_ents("worm") == 0, "no rogue one"); var field := Data.erg_center(0); var horn := s.fac.add("thumper", Factory.tile(s.terrain.at(field)), 0); s.players[1].pos = s.terrain.at(field); s.worm_cd = 0.0; s.request(1, "thump", [horn.id])
-	for i in 400: if s.count_ents("worm") == 0: horn.hp = horn.maxhp; s._second(); s._count_buildings()
+	var s := quiet_sim(["A"]); s.request(1, "rule", ["serpents", "none"]); s.level = 10; s.rogue_t = 2.0; s.fac.add("smelter", Vector2i(12, 12), 0); s.construction.recount(); run(s, 5.0); ok(s.count_ents("worm") == 0, "no rogue one"); var field := Data.erg_center(0); var horn := s.fac.add("thumper", Factory.tile(s.terrain.at(field)), 0); s.players[1].pos = s.terrain.at(field); s.worm_cd = 0.0; s.request(1, "thump", [horn.id])
+	for i in 400: if s.count_ents("worm") == 0: horn.hp = horn.maxhp; s._second(); s.construction.recount()
 	ok(s.count_ents("worm") == 1, "but a horn still calls one")
 func test_measure_manna() -> void:
 	var s := quiet_sim(["A"]); s.spice.nat.extracted = s.spice.reserve * 0.1; var all := s.spice.reserve; var left := Array(s.spice.erg_left); var part := s.spice.fraction(); var sent := []; s.emit = func(m, d, _to = 0): if m == "grown": sent.append(d)
@@ -38,8 +38,8 @@ func test_measure_goods() -> void:
 		s.request(1, "remove", [s.fac.at(Vector2i(12, 12)).id]); ok(Data.ITEMS.keys().all(func(i): return s.storage[i] <= had[i]) and (k > 1.0 or s.storage == had), "%s: taken down it gives back no more than that" % v)
 		s.request(1, "build", ["room", Vector2i(8, 8), 0]); ok(s.fac.shell.size() > 10, "a room"); for go in 40: for b: Factory.B in s.fac.shell.values().filter(func(o): return s.fac.held(o) == ""): p.pos = s.terrain.at(b.center()); s.request(1, "remove", [b.id])
 		ok(s.fac.shell.is_empty() and Data.ITEMS.keys().all(func(i): return s.storage[i] <= had[i]), "%s: nor does a room" % v)
-		var it := s.tech_items("thumpers"); for i in it: ok(it[i] == ceili(Data.tech_items("thumpers", 0)[i] * k), "%s: research: %s" % [v, it])
-		var song: String = Data.PSALMS.keys()[0]; var a := s.psalm_items(song, 1); var b := Data.psalm_items(song, 1, 0); for i in a: ok(absf(a[i] - b[i] * k) <= 5.0 and a[i] > 0, "%s: a psalm: %s of %s" % [v, a, b])
+		var it := s.economy.tech_items("thumpers"); for i in it: ok(it[i] == ceili(Data.tech_items("thumpers", 0)[i] * k), "%s: research: %s" % [v, it])
+		var song: String = Data.PSALMS.keys()[0]; var a := s.economy.psalm_items(song, 1); var b := Data.psalm_items(song, 1, 0); for i in a: ok(absf(a[i] - b[i] * k) <= 5.0 and a[i] > 0, "%s: a psalm: %s of %s" % [v, a, b])
 func test_measure_goods_tiers() -> void:
 	for v: String in ["less", "usual", "more"]:
 		var k: float = Data.MEASURES.goods.steps[v]; var s := quiet_sim(["A"]); s.request(1, "rule", ["goods", v]); s.brought = []; for t in ["works2", "works3"]: s.techs[t] = true
@@ -53,9 +53,9 @@ func test_measure_goods_tiers() -> void:
 		none.call("taking back")
 		s.covenant = "narrow"; for t in ["belt1", "belt2", "belt3", "belt1", "belt2"]: s.techs.express_belts = true; s.techs.fast_belts = true; s.request(1, "build", [t, Vector2i(20, 12), 0])
 		ok(s.fac.at(Vector2i(20, 12)) != null, "a stream"); s.request(1, "remove", [s.fac.at(Vector2i(20, 12)).id]); none.call("one stream drawn over another"); s.covenant = ""
-		b = put.call(); b.hp = b.maxhp * 0.5; var whole := Factory.price(b); var due := Sim.hurt_cost(b, "", s.kept()); ok(due.keys().all(func(i): return due[i] == ceili(ceili(whole[i] * minf(1.0, k)) * Data.MEND * 0.5)), "%s: mending takes %s" % [v, due]); ok(s.mend_one(b) == "" and b.hp == b.maxhp, "mended")
-		s.hurt_building(b, 1e6); ok(s.ruins.size() == 1 and Sim.mend_cost(s.ruins[0], "", s.kept()).keys().all(func(i): return Sim.mend_cost(s.ruins[0], "", s.kept())[i] <= ceili(whole[i] * minf(1.0, k))), "%s: and raising it from rubble no more than it cost" % v)
-		var ask := s.offer(10); var usual := Data.offer(10, 0); ok(ask.size() == usual.size() and ask.keys().all(func(i): return ask[i] > 0 and absf(ask[i] - usual[i] * k) <= 2.5), "%s: an offering of %s, usually %s" % [v, ask, usual])
+		b = put.call(); b.hp = b.maxhp * 0.5; var whole := Factory.price(b); var due := SimRepair.hurt_cost(b, "", s.economy.kept()); ok(due.keys().all(func(i): return due[i] == ceili(ceili(whole[i] * minf(1.0, k)) * Data.MEND * 0.5)), "%s: mending takes %s" % [v, due]); ok(s.repair.mend_one(b) == "" and b.hp == b.maxhp, "mended")
+		s.construction.hurt(b, 1e6); ok(s.ruins.size() == 1 and SimRepair.mend_cost(s.ruins[0], "", s.economy.kept()).keys().all(func(i): return SimRepair.mend_cost(s.ruins[0], "", s.economy.kept())[i] <= ceili(whole[i] * minf(1.0, k))), "%s: and raising it from rubble no more than it cost" % v)
+		var ask := s.economy.offer(10); var usual := Data.offer(10, 0); ok(ask.size() == usual.size() and ask.keys().all(func(i): return ask[i] > 0 and absf(ask[i] - usual[i] * k) <= 2.5), "%s: an offering of %s, usually %s" % [v, ask, usual])
 		s.level = 9; ok(s.parts.offering.lacks() == ask, "%s: that is what the scriptorium asks" % v)
 
 # ---------------------------------------------------------------- tiers
@@ -87,9 +87,9 @@ func test_raise() -> void:
 	ok(b.tier == 1, "nonsense does nothing"); s.techs.erase("works2"); s.request(1, "raise", [[b.id], 3]); ok(b.tier == 1, "nothing that is not learned, not even further up"); s.techs.works2 = true; p.pos = s.terrain.at(Vector2(120, -90)); s.request(1, "raise", [[b.id], 2]); ok(b.tier == 1, "not from afar"); p.pos = s.terrain.at(Vector2(30, 30))
 	var c := s.fac.add("crate", Vector2i(10, 14), 0); s.request(1, "raise", [[c.id], 3]); ok(c.tier == 3 and c.def.cap == 1600, "two at once"); c.inv = {plate = 900}; s.request(1, "raise", [[c.id], 2]); ok(c.tier == 3, "it holds too much for that"); s.request(1, "raise", [[b.id], 4])
 	var l := s.fac.add("belt1", Vector2i(12, 20), 1); s.fac.nat.put_belt(l.id, Data.IDX.plate, 0.3); s.request(1, "raise", [[l.id], 3]); ok(l.type == "belt3" and l.item == "plate" and s.fac.count.belt3 == 1 and s.fac.count.belt1 == 0, "a stream keeps what is on it")
-	var full := s._cap; var g := s.fac.add("silo", Vector2i(20, 14), 0); s._count_buildings(); var mid := s._cap; s.request(1, "raise", [[g.id], 2]); ok(is_equal_approx(s._cap - mid, mid - full) and mid > full, "a granary holds more: %d, %d, %d" % [full, mid, s._cap])
+	var full := s._cap; var g := s.fac.add("silo", Vector2i(20, 14), 0); s.construction.recount(); var mid := s._cap; s.request(1, "raise", [[g.id], 2]); ok(is_equal_approx(s._cap - mid, mid - full) and mid > full, "a granary holds more: %d, %d, %d" % [full, mid, s._cap])
 	b.hp = b.maxhp; c.hp = c.maxhp; var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var b2: Factory.B = t.fac.all[b.id]; var c2: Factory.B = t.fac.all[c.id]; ok(b2.tier == 4 and b2.def.rate == 3.0 and b2.hp == b2.maxhp and c2.tier == 3 and c2.inv == {plate = 900} and t.fac.all[l.id].type == "belt3" and t._cap == s._cap, "kept in the save")
-	var had := s.storage.duplicate(); s.take_down(b); var paid := Tiers.price("smelter", 4); ok(paid.keys().all(func(k): return s.storage[k] - had[k] >= paid[k]) and paid.has("cunning") and paid.has("brass"), "taken down it gives all of it back"); var hub := s.fac.home(); s.request(1, "raise", [[hub.id], 2]); ok(hub.tier == 1, "a temple has no tiers")
+	var had := s.storage.duplicate(); s.construction.take_down(b); var paid := Tiers.price("smelter", 4); ok(paid.keys().all(func(k): return s.storage[k] - had[k] >= paid[k]) and paid.has("cunning") and paid.has("brass"), "taken down it gives all of it back"); var hub := s.fac.home(); s.request(1, "raise", [[hub.id], 2]); ok(hub.tier == 1, "a temple has no tiers")
 ## A tier makes what it says, and what breaks is raised again as it was.
 func test_tier_speed() -> void:
 	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var p: Sim.P = s.players[1]; var made := []
@@ -100,7 +100,7 @@ func test_tier_speed() -> void:
 		var count: int = s.fac.made.get("plate", 0); for i in 300: b.inv = {ore_fe = 6}; s.fac.tick(Data.TICK)
 		made.append(s.fac.made.get("plate", 0) - count); s.fac.remove(b)
 	ok(made[0] > 5 and absf(float(made[1]) / made[0] - 1.5) < 0.12 and absf(float(made[2]) / made[0] - 2.0) < 0.12 and absf(float(made[3]) / made[0] - 3.0) < 0.15, "plates in half a minute: %s" % [made])
-	var w := s.fac.add("wall", Vector2i(20, 20), 0); p.pos = s.terrain.at(w.center()); s.request(1, "raise", [[w.id], 3]); ok(w.maxhp == 3500.0 and w.hp == 3500.0, "a wall of heavy frames"); s.hurt_building(w, 9999.0); ok(s.ruins.size() == 1 and s.ruins[0][6] == 3, "a ruin knows its tier"); s._mend(p); var v := s.fac.at(Vector2i(20, 20)); ok(v != null and v.tier == 3 and v.maxhp == 3500.0, "rebuilt as it was")
+	var w := s.fac.add("wall", Vector2i(20, 20), 0); p.pos = s.terrain.at(w.center()); s.request(1, "raise", [[w.id], 3]); ok(w.maxhp == 3500.0 and w.hp == 3500.0, "a wall of heavy frames"); s.construction.hurt(w, 9999.0); ok(s.ruins.size() == 1 and s.ruins[0][6] == 3, "a ruin knows its tier"); s.repair.mend_around(p); var v := s.fac.at(Vector2i(20, 20)); ok(v != null and v.tier == 3 and v.maxhp == 3500.0, "rebuilt as it was")
 
 # ---------------------------------------------------------------- tiers in tablets, and every tier through all that happens to a building
 ## Where so many of this can stand, clear of each other, the nearest to the landing first.
@@ -186,12 +186,12 @@ func _one_tier(s: Sim, p: Sim.P, type: String, t: int, at: Array) -> void:
 	for k in Tiers.step(type, 1, t, s.covenant): s.storage[k] -= Tiers.step(type, 1, t, s.covenant)[k]
 	b.inv = {} if loose else {plate = 3}; b.out = {}; b.hp = b.maxhp; var want := had.duplicate(); var first := Tiers.price(type, 1, s.covenant); for k in first: want[k] += first[k]
 	if not loose: var all := Factory.goods(b); ok(all.get("plate", 0) >= 3, count + " has them"); for k in all: want[k] += all[k]   # also what the piece it is at was begun with
-	s.take_down(b); ok(s.fac.at(at[0]) == null and spent_goods_(want, s).is_empty(), count + " is taken down, all goods back: %s" % [spent_goods_(want, s)])
+	s.construction.take_down(b); ok(s.fac.at(at[0]) == null and spent_goods_(want, s).is_empty(), count + " is taken down, all goods back: %s" % [spent_goods_(want, s)])
 	for k in Data.ITEMS: s.storage[k] = 5000
 	b = s.fac.add(type, at[0], 0); s.fac.refit(b, t); if b.def.get("safe", false): s.fac.remove(b); return
-	s.hurt_building(b, 1e9); ok(s.fac.at(at[0]) == null, count + " is wrecked")
+	s.construction.hurt(b, 1e9); ok(s.fac.at(at[0]) == null, count + " is wrecked")
 	if type not in ["worm_pen", "thumper"]:
-		p.pos = s.terrain.at(Vector2(at[0]) * Data.TILE); s._mend(p); var m: Factory.B = s.fac.at(at[0]); ok(m != null and m.tier == t and m.hp == m.maxhp, count + " is mended as it was")
+		p.pos = s.terrain.at(Vector2(at[0]) * Data.TILE); s.repair.mend_around(p); var m: Factory.B = s.fac.at(at[0]); ok(m != null and m.tier == t and m.hp == m.maxhp, count + " is mended as it was")
 		if m: m.inv = {}; s.fac.remove(m)
 	run(s, 0.2)
 

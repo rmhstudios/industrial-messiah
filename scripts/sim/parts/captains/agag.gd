@@ -104,7 +104,7 @@ func _judge(o: Array, e: Sim.Ent, folk: Array) -> void:
 		o[4][p.peer] = true
 		if not Captains.meets("agag", "shade", a.hit[0], e.pos, e.yaw, p.pos, {guard = p.block, dash = p.dodge > 0.0}): continue
 		var up: bool = p.block and absf(angle_difference(p.yaw, Captains._yaw(e.pos - p.p2()))) < 1.3
-		s.take_hit(p, a.dmg, e.pos, true, Captains.answer("agag", "shade", "" if not up else "parry" if p.block_t < 0.28 else "block"))
+		s.harm.take_hit(p, a.dmg, e.pos, true, Captains.answer("agag", "shade", "" if not up else "parry" if p.block_t < 0.28 else "block"))
 ## His row is over: the two strike once each.
 func after(_folk: Array) -> bool:
 	if f.queue.is_empty() and f.act in ["three", "thrust"]:

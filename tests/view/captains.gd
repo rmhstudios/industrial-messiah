@@ -48,7 +48,7 @@ func test_captain_poses() -> void:
 
 func test_captain_seen() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9
-	var h := s.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
+	var h := s.views.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
 	var f: Feature = w.feature("captains"); ok(f != null, "the feature is there")
 	var p := w.player.pos; var hp: float = w.my_stat()[2]; w._on("captain", [99, "great", p.x, p.z - 4.0, PI, 0.0, 1])
 	ok(f.list.has(99), "he is there")

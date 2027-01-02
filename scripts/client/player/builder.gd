@@ -24,17 +24,15 @@ func set_build(type: String) -> void:
 	player.deeds.lay_down()
 	if player.decked() and not type in Data.DECK_MAY:
 		type = ""
-	build = (
-			type if (
-					player.stands()
-					and not player.bound
-					and not player.swims
-					and not player.clings()
-					and not player.idle()
-					and not player.w.full()
-			)
-			else ""
+	var may: bool = (
+			player.stands()
+			and not player.bound
+			and not player.swims
+			and not player.clings()
+			and not player.idle()
+			and not player.w.full()
 	)
+	build = type if may else ""
 	removing = false
 	if build != "":
 		player.tools.mime = 0

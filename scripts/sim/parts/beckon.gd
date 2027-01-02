@@ -9,7 +9,7 @@ var _said := {}      ## peer -> when they pointed
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "beckon": return false
-	if p.dead > 0.0 or s.in_belly(p) or not _sane(p, a): return true
+	if p.dead > 0.0 or s.seats.in_belly(p) or not _sane(p, a): return true
 	var l: Array = _said.get_or_add(p.peer, []); while l and s.time - l[0] >= B.per * 0.9: l.pop_front()   # packets bunch up on a bad line
 	if l.size() >= B.most: return true
 	l.append(s.time); marks[p.peer] = {what = a[0], id = a[1], pos = a[2], until = s.time + B.life}

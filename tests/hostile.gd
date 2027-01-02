@@ -24,7 +24,7 @@ func acts() -> Array:
 	for f in files:
 		var on := false
 		for l in FileAccess.get_file_as_string(f).split("\n"):
-			if l.begins_with("func "): on = l.begins_with("func request(")
+			if l.begins_with("func "): on = l.begins_with("func request(") or l.begins_with("func _") and l.contains("_request(")
 			if on: for m in say.search_all(l): r[m.get_string(1)] = 1
 	return r.keys()
 func garden() -> Sim:

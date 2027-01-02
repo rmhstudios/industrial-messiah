@@ -53,7 +53,7 @@ func world_(v: String) -> void:
 	var e := s.to_save(); kept_(v, w, e, s)
 	# saved anew in today's format, and opened again
 	var out := Saves.new(); var name_ := "w" + v.replace(".", "_"); out.start(s, name_); var why := out.finish(); ok(why == "", "%s is saved anew: %s" % [v, why])
-	ok(Sim.sound(read_(Saves.file(name_))), v + " saved anew is sound")
+	ok(SimSaveCheck.sound(read_(Saves.file(name_))), v + " saved anew is sound")
 	var again := Saves._open(Saves.file(name_)); ok(again.has("sim") and again.format == Sim.FORMAT, v + " saved anew opens"); if not again.has("sim"): return
 	var t: Sim = again.sim; var e2 := t.to_save(); ok(e2.keys().size() == e.keys().size(), v + " opened again has all the same things")
 	ok(e2.next_ent >= e.next_ent, v + " opened again, next_ent goes back")   # what is not saved gets a new id every time

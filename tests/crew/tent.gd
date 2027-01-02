@@ -23,10 +23,10 @@ func host(b) -> void:
 	_put(b, at + Vector2(0, 4)); await b.wait(0.4); var f: Feature = b.w.feature("tent")
 	p.weapon = 0; await b.look_at(b.w.terrain.at(at) + Vector3.UP * 0.5); await b.until(func(): return p.target.get("use", "") == "tent", 4, "the prompt"); b.ok(p.target.text == "Wake here" and not f.mine(), p.target.text)
 	await b.press(KEY_E); await b.until(func(): return f.mine() and p.target.get("text", "") == "You wake here", 2, "it to be yours"); b.ok(s.parts.tent.sleepers.size() == 2, "both: %s" % [s.parts.tent.sleepers]); b.mark("both")
-	await b.wait_mark("down"); s.kill_player(q); s.kill_player(s.players[b.w.my_id]); await b.until(func(): return q.dead == 0.0 and not p.dead, 12, "both to wake")
+	await b.wait_mark("down"); s.harm.kill_player(q); s.harm.kill_player(s.players[b.w.my_id]); await b.until(func(): return q.dead == 0.0 and not p.dead, 12, "both to wake")
 	await b.wait(1.0); b.ok(q.p2().distance_to(at) < 5.0 and p.p2().distance_to(at) < 5.0, "at the tent: %.1f and %.1f m" % [p.p2().distance_to(at), q.p2().distance_to(at)]); b.mark("up")
-	await b.wait_mark("seen"); s.take_down(s.fac.of("tent")[0]); await b.until(func(): return _said("The tent is torn down") == 1, 2, "the word of it"); b.mark("gone")
-	await b.wait_mark("told"); s.kill_player(q); q.dead = 0.5; await b.until(func(): return q.dead == 0.0, 3, "the guest to wake"); await b.wait(1.0); b.ok(q.p2().distance_to(at) > 60.0, "at home, %.0f m from where it stood" % q.p2().distance_to(at))
+	await b.wait_mark("seen"); s.construction.take_down(s.fac.of("tent")[0]); await b.until(func(): return _said("The tent is torn down") == 1, 2, "the word of it"); b.mark("gone")
+	await b.wait_mark("told"); s.harm.kill_player(q); q.dead = 0.5; await b.until(func(): return q.dead == 0.0, 3, "the guest to wake"); await b.wait(1.0); b.ok(q.p2().distance_to(at) > 60.0, "at home, %.0f m from where it stood" % q.p2().distance_to(at))
 
 func guest(b) -> void:
 	Net.message.connect(_hear); var p: Player = b.w.player; var f: Feature = b.w.feature("tent"); await b.wait_mark("go"); var t := _spot(b); _put(b, _at(t) + Vector2(6, 0)); await b.wait(0.5)

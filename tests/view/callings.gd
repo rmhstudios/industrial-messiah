@@ -4,7 +4,7 @@ extends "res://tests/view_spec.gd"
 ## [world, its rules, you there, the feature]
 func world_() -> Array:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.old_hub()
-	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); await frames(3); return [w, s, s.players[1], w.feature("callings")]
+	var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); await frames(3); return [w, s, s.players[1], w.feature("callings")]
 ## You are that, with so much learned, and have been told.
 func be(h: Array, k: String, had: float) -> void: var s: Sim = h[1]; var c: Callings = s.parts.callings; c.folk[Pins.key(h[2])] = {now = k, had = {k: had}}; c._tell(h[2])
 func put(h: Array, type: String, off: Vector2) -> Factory.B:
@@ -30,7 +30,7 @@ func test_calling_taken_up() -> void:
 func test_calling_scribe_pays_less() -> void:
 	var h: Array = await world_(); var w: World = h[0]; var s: Sim = h[1]; var me: Sim.P = h[2]
 	var k: String = Data.TECHS.keys().filter(func(t): return not s.techs.has(t) and Data.tech_cost(t, s.crew) > 0.0)[0]; var plain: float = w.learn_cost(k)
-	be(h, "scribe", 400.0); await frames(5); ok(w.learn_cost(k) < plain and is_equal_approx(w.learn_cost(k), s.tech_cost(k) * s.parts.callings.gift(me, "learn")), "%s: %.1f of %.1f" % [k, w.learn_cost(k), plain])
+	be(h, "scribe", 400.0); await frames(5); ok(w.learn_cost(k) < plain and is_equal_approx(w.learn_cost(k), s.economy.tech_cost(k) * s.parts.callings.gift(me, "learn")), "%s: %.1f of %.1f" % [k, w.learn_cost(k), plain])
 	put(h, "study", Vector2(3, 0)); s.level = 9; s.credits = 1e7; for i in Data.ITEMS: s.storage[i] = 100000
 	var c: float = w.learn_cost(k); var had: float = s.credits; s.request(1, "research", [k]); ok(s.techs.has(k) and is_equal_approx(had - s.credits, c), "the host asks as much: %.1f, %.1f" % [had - s.credits, c])
 	leave(w)
@@ -45,7 +45,7 @@ func test_calling_harvest() -> void:
 	leave(w)
 func test_calling_calms() -> void:
 	var h: Array = await world_(); var w: World = h[0]; var s: Sim = h[1]; var me: Sim.P = h[2]; var f = h[3]
-	var e := s.spawn_worm(me.p2() + Vector2(40, 0)); var id: int = e.id
+	var e := s.serpents.spawn_worm(me.p2() + Vector2(40, 0)); var id: int = e.id
 	var hold := func() -> void:
 		for i in 60:
 			e.state = "circle"; e.t = 0.0; e.pos = me.p2() + Vector2(40, 0); await frames(1); var v: Dictionary = w.ents.view.get(id, {}); if i > 20 and v and v.state == "circle": return

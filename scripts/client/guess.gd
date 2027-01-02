@@ -64,7 +64,7 @@ func act(a: String, d := []) -> void:
 			var n := mini(d[1], mini(w.st.storage.get(d[0], 0), w.pack_max() - w.pack_load())); var p: Dictionary = w.my_stat()[3].duplicate(); if n > 0: _spend(q, {d[0]: n}); p[d[0]] = p.get(d[0], 0) + n; w.my_stat()[3] = p; mine = q
 	w.hud.refresh()
 
-## The mirror of Sim.pay: with `sv_freebuild` the host takes nothing, so nothing is taken here for the meantime.
+## The mirror of Sim.economy.pay: with `sv_freebuild` the host takes nothing, so nothing is taken here for the meantime.
 func _pay(q: int, items: Dictionary) -> void: _spend(q, {} if w.gratis else items)
 func _spend(q: int, items: Dictionary, solars := 0.0, times := 1) -> void:
 	var d := {}; for k in items: d[k] = items[k] * times

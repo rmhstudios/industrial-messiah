@@ -6,14 +6,14 @@ func test_blows() -> void:
 	for k in Data.ENEMIES:
 		if Data.ENEMIES[k].get("thing", false) or Data.ENEMIES[k].get("captain", false): continue
 		var s := sim(); s.raid_t = 1e9; s.join(1, "A"); s.level = Data.PROPHECIES.size() - 1; var p: Sim.P = s.players[1]; p.pos = s.terrain.at(Vector2(60, 60)); p.hp = Data.PLAYER_HP; p.shield = false
-		var e := s.spawn("enemy", p.p2() + Vector2(0, 2.0), k); e.yaw = 0.0; e.dist = 1.0; e.target = p.p2(); s._enemy_strike(e, Data.ENEMIES[k]); ok(p.hp < Data.PLAYER_HP and p.hp >= 40.0, "%s leaves %.0f of 100" % [k, p.hp])
+		var e := s.spawn("enemy", p.p2() + Vector2(0, 2.0), k); e.yaw = 0.0; e.dist = 1.0; e.target = p.p2(); s.raiders.strike(e, Data.ENEMIES[k]); ok(p.hp < Data.PLAYER_HP and p.hp >= 40.0, "%s leaves %.0f of 100" % [k, p.hp])
 
 func test_combat() -> void:
 	var s := sim(); var p := s.join(1, "A"); p.pos = Vector3(30, 5, 0); s.gear = {}
 	var e := s.spawn("enemy", Vector2(30, -2), "duelist"); e.maxhp = 85; e.hp = 85; e.cd = 99
 	s.request(1, "attack", [false, 0.0]); ok(e.hp == 85, "shield stops fast blade"); p.cd = 0; s.request(1, "attack", [true, 0.0]); ok(e.hp < 85, "slow blade cuts through")
-	p.block = true; p.block_t = 0.1; p.yaw = 0.0; s.hurt_player(p, 20, Vector2(30, -2)); ok(p.hp == 100, "parry"); p.block_t = 1.0; s.hurt_player(p, 20, Vector2(30, -2)); ok(p.hp == 95, "block %.0f" % p.hp)
-	p.block = false; s.hurt_player(p, 200, Vector2(30, -2)); ok(p.dead > 0, "dies"); run(s, 9); ok(p.dead == 0 and p.hp == 100, "comes back")
+	p.block = true; p.block_t = 0.1; p.yaw = 0.0; s.harm.hurt_player(p, 20, Vector2(30, -2)); ok(p.hp == 100, "parry"); p.block_t = 1.0; s.harm.hurt_player(p, 20, Vector2(30, -2)); ok(p.hp == 95, "block %.0f" % p.hp)
+	p.block = false; s.harm.hurt_player(p, 200, Vector2(30, -2)); ok(p.dead > 0, "dies"); run(s, 9); ok(p.dead == 0 and p.hp == 100, "comes back")
 	var r := sim(); r.join(1, "A"); r.level = 4
 	for i in 8: r.fac.add("turret", Vector2i(40 + i % 2 * 2, -8 + i * 2), 0); r.fac.add("generator", Vector2i(20, -20 + i * 2), 0).inv = {fuel = 20}
 	r.start_raid(0); r.raid.ang = 0.0; run(r, 50); ok(r.count_ents("enemy") > 3, "raid spawned %d" % r.count_ents("enemy")); run(r, 110); ok(r.raids_won == 1, "turrets win: %d left" % r.count_ents("enemy"))
@@ -32,12 +32,12 @@ func on_(s: Sim, sec: float, each := Callable()) -> void:
 func test_fight_firm() -> void:
 	var q := ring_(); var s: Sim = q[0]; var o: Vector2 = q[2]; var e := foe_(s, "raider", o + Vector2(0, -2)); e.cd = 99.0; e.heart = 0.0
 	blow_(s, true); ok(e.state == "stagger" and e.hp < 1e6, "the first staggers"); on_(s, 1.0); ok(e.state == "walk", "up again"); var hp := e.hp; blow_(s, true); ok(e.state != "stagger" and e.hp < hp, "the second only hurts: %s" % e.state)
-	s.players[1].hp = 100.0; s.take_hit(s.players[1], 5.0, e.pos, true, "parry"); ok(e.state == "stagger" and s.players[1].hp == 100.0, "a parry does it at any time"); on_(s, 3.0); blow_(s, true); ok(e.state != "stagger", "firm after that as well"); on_(s, 1.2); e.pos = o + Vector2(0, -2); blow_(s, true); ok(e.state == "stagger", "%.0f s later no more" % Data.FIGHT.firm)
+	s.players[1].hp = 100.0; s.harm.take_hit(s.players[1], 5.0, e.pos, true, "parry"); ok(e.state == "stagger" and s.players[1].hp == 100.0, "a parry does it at any time"); on_(s, 3.0); blow_(s, true); ok(e.state != "stagger", "firm after that as well"); on_(s, 1.2); e.pos = o + Vector2(0, -2); blow_(s, true); ok(e.state == "stagger", "%.0f s later no more" % Data.FIGHT.firm)
 	s.ents.clear(); e = foe_(s, "champion", o + Vector2(0, -2)); var struck := [0, 0]
 	for i in 12: blow_(s, true); on_(s, 0.6, func(): struck[0] += int(e.state == "stagger"); struck[1] += int(e.state == "wind"))
-	ok(struck[0] == 0 and struck[1] > 8, "a champion struck by slow blows alone strikes back: %s" % [struck]); s.take_hit(s.players[1], 5.0, e.pos, true, "parry"); ok(e.state == "stagger" and e.cd >= 2.5, "a parry staggers him")
-	ok(Sim.steadfast("champion") and not Sim.steadfast("raider") and not Sim.steadfast("duelist"), "who is steadfast")
-	e = foe_(s, "raider", o + Vector2(9, 0)); ok(Sim.reel(e, false, s.time) and not Sim.reel(e, false, s.time + 3.9) and Sim.reel(e, false, s.time + 4.0) and Sim.reel(e, true, s.time + 4.1), "one rule for whatever staggers")
+	ok(struck[0] == 0 and struck[1] > 8, "a champion struck by slow blows alone strikes back: %s" % [struck]); s.harm.take_hit(s.players[1], 5.0, e.pos, true, "parry"); ok(e.state == "stagger" and e.cd >= 2.5, "a parry staggers him")
+	ok(SimFight.steadfast("champion") and not SimFight.steadfast("raider") and not SimFight.steadfast("duelist"), "who is steadfast")
+	e = foe_(s, "raider", o + Vector2(9, 0)); ok(SimFight.reel(e, false, s.time) and not SimFight.reel(e, false, s.time + 3.9) and SimFight.reel(e, false, s.time + 4.0) and SimFight.reel(e, true, s.time + 4.1), "one rule for whatever staggers")
 ## Two quick blows in a row, and the guard is up. Whoever strikes it gets an answer. After that they are open. A slow blow breaks it.
 func test_fight_guard() -> void:
 	var F := Data.FIGHT; var q := ring_(); var s: Sim = q[0]; var o: Vector2 = q[2]; var seen := []; var e := foe_(s, "raider", o + Vector2(0, -2)); e.cd = 99.0
@@ -83,15 +83,15 @@ func test_fight_ring() -> void:
 	for e: Sim.Ent in L: e.sub = "gunner"; e.state = "walk"; e.turn = 0
 	each[1] = 0; each[2] = 0; on_(s, 10.0, two); ok(each.values().max() == F.ring, "nor do more shoot at one: %s" % each)
 	# the very first raid comes one after the other
-	q = ring_(0); s = q[0]; o = q[2]; L = range(4).map(func(i): return foe_(s, "raider", o + Vector2(i * 2.0, -5))); s.raid = {house = 0, state = "fight", t = 400.0, band = 0, budget = 3.0, lost = 0, n = 4}; most[0] = 0; for i in 80: s._foes(0.1); most[0] = maxi(most[0], L.filter(func(e): return e.state == "wind").size())
+	q = ring_(0); s = q[0]; o = q[2]; L = range(4).map(func(i): return foe_(s, "raider", o + Vector2(i * 2.0, -5))); s.raid = {house = 0, state = "fight", t = 400.0, band = 0, budget = 3.0, lost = 0, n = 4}; most[0] = 0; for i in 80: s.raiders.tick(0.1); most[0] = maxi(most[0], L.filter(func(e): return e.state == "wind").size())
 	ok(most[0] == 1, "one at a time: %d" % most[0])
 ## Each way of fighting, by its number in Raids.WAYS.
 func test_fight_ways() -> void:
 	var q := ring_(); var s: Sim = q[0]; var p: Sim.P = q[1]; var o: Vector2 = q[2]; var tile := func(v: Vector2) -> Vector2i: return Vector2i((v / 2.0).floor())
 	var way := func(ent: Sim.Ent, w: String) -> Sim.Ent: ent.way = Raids.WAYS.find(w); return ent
-	var crate := s.fac.add("crate", tile.call(o + Vector2(0, -20)), 0); var smelter := s.fac.add("smelter", tile.call(o + Vector2(-14, -24)), 0); var wall := s.fac.add("wall", tile.call(o + Vector2(14, -28)), 0); s._aim_t = [-1e9, -1e9]
+	var crate := s.fac.add("crate", tile.call(o + Vector2(0, -20)), 0); var smelter := s.fac.add("smelter", tile.call(o + Vector2(-14, -24)), 0); var wall := s.fac.add("wall", tile.call(o + Vector2(14, -28)), 0); s.raiders._aim_t = [-1e9, -1e9]
 	p.pos = s.terrain.at(o + Vector2(30, 30)); var from := o + Vector2(0, -34); var aim := {}
-	for w: String in ["plain", "wall", "sap"]: s.ents.clear(); s._aim_t = [-1e9, -1e9]; var enemy: Sim.Ent = way.call(foe_(s, "raider", from), w); on_(s, 0.5); aim[w] = enemy.tid
+	for w: String in ["plain", "wall", "sap"]: s.ents.clear(); s.raiders._aim_t = [-1e9, -1e9]; var enemy: Sim.Ent = way.call(foe_(s, "raider", from), w); on_(s, 0.5); aim[w] = enemy.tid
 	ok(aim == {plain = crate.id, wall = wall.id, sap = smelter.id}, "what they go for: %s, crate %d wall %d smelter %d" % [aim, crate.id, wall.id, smelter.id])
 	# a wall: slow and level
 	s.ents.clear(); var L := range(5).map(func(i): return way.call(foe_(s, "raider", from + Vector2(i * 2.0 - 4.0, -30.0 - (i % 3) * 3.0)), "wall")); on_(s, 6.0); var ys := L.map(func(one): return (wall.center() - one.pos).length()); ok(ys.max() - ys.min() < 3.6, "side by side: %s" % [ys]); var was: Vector2 = L[0].pos; on_(s, 1.0); ok(L[0].pos.distance_to(was) < 4.0 and L[0].pos.distance_to(was) > 0.8, "slowly: %.1f m in a second" % L[0].pos.distance_to(was))
@@ -104,7 +104,7 @@ func test_fight_ways() -> void:
 	p.pos = s.terrain.at(o); e = way.call(foe_(s, "gunner", o + Vector2(0, -25)), "shoot"); var shots := [0]; on_(s, 6.0, func(): shots[0] += int(e.state == "wind")); d = e.pos.distance_to(o); ok(d > 17.5 and d < 22.5 and shots[0] > 8, "%.1f m, %d" % [d, shots[0]])
 	p.pos = s.terrain.at(e.pos + Vector2(0, 10)); on_(s, 2.0); ok(e.pos.distance_to(p.p2()) > 13.0, "goes back from you: %.1f m" % e.pos.distance_to(p.p2()))
 	# what never strikes goes along and stops: a shield on wheels
-	var count := NativeFoes.new(); count.setup(PackedFloat32Array([4.0, 0.0, 1.0, 1.0, 26.0, 0.0, 0.0, 1.0]), PackedFloat32Array([1.1, 0.9, 2.4, 5.0, 2.0, 4.5])); var row := PackedFloat32Array([7, 0, o.x, o.y - 40.0]); row.resize(Sim.ROW); row[19] = 3; row[20] = 1; var no := PackedVector3Array(); var at := 0.0; var struck := false
+	var count := NativeFoes.new(); count.setup(PackedFloat32Array([4.0, 0.0, 1.0, 1.0, 26.0, 0.0, 0.0, 1.0]), PackedFloat32Array([1.1, 0.9, 2.4, 5.0, 2.0, 4.5])); var row := PackedFloat32Array([7, 0, o.x, o.y - 40.0]); row.resize(SimRaiders.ROW); row[19] = 3; row[20] = 1; var no := PackedVector3Array(); var at := 0.0; var struck := false
 	var mill := s.fac.add("smelter", tile.call(o), 0)
 	for k in 2:
 		row[2] = o.x; row[3] = o.y - 40.0
@@ -124,5 +124,5 @@ func test_fight_archer_and_watchman() -> void:
 ## The new words fit through the line, and who crouches or has lost heart is told.
 func test_fight_wire() -> void:
 	var s: Sim = ring_()[0]; for st in ["guard", "open", "aside"]: var e := foe_(s, "raider", Vector2(100, 5)); e.state = st; e.auto = st == "guard"; e.heart = float(st != "open")
-	var rows: Array = []; for b in Wire.pack_ents(1.0, s.ent_snapshot()): rows.append_array(Wire.unpack_ents(b)[1])
+	var rows: Array = []; for b in Wire.pack_ents(1.0, s.views.ent_snapshot()): rows.append_array(Wire.unpack_ents(b)[1])
 	rows = rows.filter(func(r): return r[1] == "enemy"); ok(rows.map(func(r): return [r[6], r[14], r[12]]) == [["guard", true, false], ["open", false, true], ["aside", false, false]], "%s" % [rows])

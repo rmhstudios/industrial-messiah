@@ -8,7 +8,7 @@ const ARK := {size = Vector2i(20, 7), reach = 6.0, ramp = Vector3(12.75, 0.0, 7.
 ## Seconds: ask: to agree on the rain, time: until the door shuts, dark, choose, hush: what comes after it, past: between two serpents that swim past. Metres: swim: how deep whoever swims
 ## lies in the water, stand: where whoever swims has ground under their feet again, stall: harvesters stand still in more. eyes: from the feet of whoever swims to the water. rise: [seconds, how high the water stands then]. NAN: the river's own height.
 ## ask: seconds the table waits for an answer, pause: until it may be asked again after a no. played, away: whoever was here for so many seconds in
-## all, the last time not so many ago, has to agree on a server, see `Sim.counts`.
+## all, the last time not so many ago, has to agree on a server, see `Sim.roster.counts`.
 const FLOOD := {ask = 60.0, pause = 300.0, played = 3600.0, away = 604800.0, time = 1200.0, dark = 40.0, choose = 30.0, hush = 3.0, swim = 1.25, stand = 1.1, eyes = 1.15, stall = 1.5, past = 90.0,
 	rise = [[0.0, NAN], [480.0, 3.5], [840.0, 5.0], [1080.0, 8.0], [1200.0, 84.0]]}
 ## How high the water stands after t seconds of rain, straight between the rows and never lower than the river.

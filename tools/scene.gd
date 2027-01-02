@@ -12,7 +12,7 @@ func _ready() -> void:
 	var names: Array = Array(only).map(func(wake): return wake + "_wake") if wakes else [name_]; var d := Scene.read(names[0]); var times: Array = Array(a.slice(2)).map(func(x): return float(x))
 	if times.is_empty(): times = [1.0, 3.4, 5.9, 7.2] if wakes else range(12).map(func(i): return (i + 0.5) * float(d.len) / 12.0)
 	DirAccess.make_dir_recursive_absolute(out); Settings.temp = true;
-	Net.host({seed = 5, crew = 0, name = "scene"}, false); var s: Sim = Net.sim; s.raid_t = 1e9; var q := s.welcome(1); q.you = 1; q.pos = s.players[1].pos; var w := World.new(); w.director = NoWarm.new(); add_child(w); w.setup(q); for n: String in names: w.terrain.level_keep(Scene.read(n).keep)
+	Net.host({seed = 5, crew = 0, name = "scene"}, false); var s: Sim = Net.sim; s.raid_t = 1e9; var q := s.views.welcome(1); q.you = 1; q.pos = s.players[1].pos; var w := World.new(); w.director = NoWarm.new(); add_child(w); w.setup(q); for n: String in names: w.terrain.level_keep(Scene.read(n).keep)
 	RenderingServer.render_loop_enabled = false
 	print("SHOT world up, warm ", World.warms())
 	var k: Object = w.feature("keep"); var up := {k = names.map(func(n): return [Keeps.IDS.find(Scene.read(n).keep), 1, 0, 0, 0, 20, 0])}; k.state(up); for n: String in names: k._at_gate[Scene.read(n).keep] = true

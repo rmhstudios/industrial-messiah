@@ -56,7 +56,7 @@ func test_plan_saved() -> void:
 	var c := laid_(); var s: Sim = c[0]; give_(s, price_(s, "floor"), 4); run(s, 3.0); s.request(1, "plan_first", [1, s.parts.plans.kinds(s.parts.plans.list[0])[-1]]); s.request(1, "plan_hold", [1, true]); var q: Dictionary = s.parts.plans.list[0]
 	var a := again_(s); var P = a.parts.plans; ok(P.list.size() == 1, "there again"); var r: Dictionary = P.list[0]; ok(r.left.size() == 9 and r.had == 13 and r.hold and r.first == q.first and r.at == q.at and r.name == "Mill" and r.by == "A", "as it was: %s" % [r]); ok(r.left.size() == range(9).filter(func(i): return type_(r, r.left[i]) == type_(q, q.left[i])).size(), "in the same order")
 	a.join(1, "A"); for k in Data.ITEMS: a.storage[k] = 5000
-	a.request(1, "plan_hold", [r.id, false]); run(a, 8.0); ok(P.list.is_empty() and a.fac.at(Vector2i(10, 11)).recipe == "plate", "and it goes on"); ok(a.welcome(1).parts.get("plans", {}) in [{}, null], "nothing to say when there is none")
+	a.request(1, "plan_hold", [r.id, false]); run(a, 8.0); ok(P.list.is_empty() and a.fac.at(Vector2i(10, 11)).recipe == "plate", "and it goes on"); ok(a.views.welcome(1).parts.get("plans", {}) in [{}, null], "nothing to say when there is none")
 	for bad in [{list = 5}, {list = [5, {}, {body = PackedByteArray([1, 2]), at = Vector2i.ZERO}, {body = Pattern.pack({name = "x", size = Vector2i.ONE, rows = []}), at = Vector2i(1 << 20, 0)}]}, {}]: P.take(bad); ok(P.list.is_empty(), "a broken save has none")
 ## What the servants of clay use.
 func test_plan_shared() -> void:

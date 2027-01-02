@@ -96,3 +96,88 @@ static func harvester_price(owned: int, crew: int) -> float:
 static func chariot(covenant: String) -> Dictionary:
 	var k: float = COVENANTS.get(covenant, {}).get("chariot", 1.0); if k == 1.0: return CHARIOT
 	return CHARIOT.merged({price = CHARIOT.price * k, cost = share(CHARIOT.cost, k), cart_cost = share(CHARIOT.cart_cost, k)}, true)
+
+## The harvesters: how they drive, dig and unload.
+## Metres that every harvester already bound for a landing counts as, when one chooses where to unload
+const HAUL_BUSY := 160.0
+const HAUL_FULL := 400.0   ## metres that a landing counts as, once it is fuller than HAUL_FULL_SHARE
+const HAUL_FULL_SHARE := 0.8   ## share of its room from which a landing counts as nearly full
+const HAUL_SHUT_WAIT := 10.0   ## seconds a harvester waits when it cannot get to where it unloads
+const SET_DOWN_TIME := 22.0   ## seconds from the height of the flight until a harvester that is let down stands
+const SET_DOWN_DRIFT := 4.0   ## m/s it drifts over the spot meanwhile
+const FLEE_WAIT := 12.0   ## seconds between looks of one that ran for the rock by itself
+const HARVESTER_ROAD := 9.5   ## m/s by itself on the way out to a field
+const HARVESTER_SEEK := 7.0   ## m/s by itself from one patch of manna to the next
+const DIG_BUILT_ROUND := 6.0   ## metres: something is built round its target, and it is still further off than this
+const HOPPER_ENOUGH := 0.97   ## share of a hopper that counts as full, for harvesters and giants
+const HAUL_IDLE_WAIT := 5.0   ## seconds an idle harvester waits before it looks again
+const PATCH_SPENT := 0.03   ## how rich a patch has to be for a harvester to stay on it
+const DIG_CREEP := 1.2   ## m/s it circles at while it digs
+const PAD_LOOK_WAIT := 4.0   ## seconds between looks for a place to unload
+const HUB_UNLOAD_REACH := 14.0   ## metres from an old hub at which a harvester unloads
+const HARVESTER_HOME := 8.0   ## m/s on the way to where it unloads
+const UNLOAD_HOLD := 8.0   ## seconds it stands on after the last of its load went over
+const HARVESTER_BITE := 9.0   ## what one takes of a patch at once
+const DIG_SHOWN := 0.6   ## seconds for which it is seen to dig after it took something
+const UNLOAD_LEAST := 60.0   ## raw manna a second that goes over at the very least
+const UNLOAD_TIME := 6.0   ## seconds in which a full hopper goes over onto a pad
+const HARVESTER_HP := 600   ## health of a harvester as it is bought
+
+## The giants.
+const AIRLIFTER_GIRTH := 15.0   ## metres from the middle of the cherub to its side
+const VEHICLE_GIRTH := 4.0   ## the same for a small vehicle
+const MAULED_PACE := 0.45   ## share of its speed a giant keeps at no health
+const MAULED_FROM := 1.4   ## its pace falls once its health is below one by this number
+const FIELD_INWARD := 18.0   ## metres from the nearest rich cell further into the field where a giant is set down
+const LIFT_LOW := 0.3   ## of the height of a flight: below this one counts as nearly down
+const LIFT_BEGIN := 0.8   ## share of the way still to go as a flight begins: the rest of the lift is already over
+const LIFT_TIME := 10.0   ## seconds that taking off and setting down add to a flight
+const GIANT_TURN := 0.35   ## radians a second a giant turns in the air
+const CLOSE_CALL := 70.0   ## metres from a serpent at which a lift counts as a close call
+const GIANT_SEEK_WAIT := 5.0   ## seconds between looks of a giant for a field
+const GIANT_LIFT_FROM := 90.0   ## metres from which it calls the cherub instead of crawling
+const GIANT_CREEP := 0.7   ## share of its pace while it digs
+const GIANT_HOME_WAIT := 6.0   ## seconds between looks of a giant for a place at the shack
+const GIANT_HEALED := 0.95   ## share of its health at which it leaves the shack again
+const GIANT_SAID_EVERY := 12.0   ## seconds until the same is said again of a giant with nowhere to go
+const YARD_NEAR := 30   ## metres round the shack from which a place for a giant is looked for
+const YARD_CLEAR := 36.0   ## metres a giant keeps from the shack
+const YARD_ROOM := 6.0   ## metres it keeps from a building, beyond half its width
+const YARD_APART := 22.0   ## metres it keeps from another giant, beyond half its width
+const YARD_LEVEL := 2.5   ## metres the ground may rise or fall under one
+const GIANT_LIFT_HIGH := 58.0   ## metres a giant is lifted
+const HARVESTER_LIFT_HIGH := 34.0   ## metres a harvester is lifted
+const HOOK_SLACK := 8.0   ## metres more from which the cherub hooks on, for whoever's own machine flies it
+const HOOK_HIGH := 45.0   ## metres above the ground from which the hook no longer reaches
+const SET_DOWN_HIGH := 4.0   ## metres above the ground from which the cherub sets nothing down
+const HOOK_TEARS := 40.0   ## metres between the two at which the hook lets go
+const AIRLIFTER_AWAY := 9.0   ## seconds
+const AIRLIFTER_ALOFT := 1.5   ## metres above the ground from which it counts as flying
+const AIRLIFTER_SLOW_FROM := 60.0   ## metres from its goal at which it begins to slow down
+const AIRLIFTER_HEIGHT := 40.0   ## metres above the ground it flies at by itself
+const AIRLIFTER_SINK_FROM := 12.0   ## metres from its goal at which it begins to come down
+const AIRLIFTER_CLIMB := 9.0   ## m/s up and down
+const GIANT_FROM := 420.0   ## metres from beyond which a bought giant is flown in
+const GIANT_FLOWN := 16.0   ## seconds that takes
+
+## What is delivered, driven and got into.
+const GATE_ROLL := 2.2   ## seconds a new harvester takes out through the gate
+const GATE_OPEN := 9.0   ## seconds the gate of the ark stays open
+const FLYER_BUSY := 16.0   ## seconds a landing flower stays lit for one that comes in
+const FLYER_FROM := 260.0   ## metres from beyond which a bought flyer comes in
+const FLYER_FROM_HIGH := 60.0   ## metres above the ground it comes in at
+const PRESS_SLACK := 20.0   ## metres more from the stores at which the press answers, for a client the host trusts
+const APRON_ROOM := 9.0   ## metres a delivery keeps from what stands there at the least
+const LAND_EASE := 0.45   ## share of the way still to go that one coming in by itself flies in a second
+const LAND_SLOW := 1.5   ## m/s over the ground at the least
+const LAND_FAST := 34.0   ## and at the most
+const LAND_DROP_FAR := 16.0   ## m/s up and down while it is still far off
+const LAND_DROP := 3.0   ## and over the spot
+const LAND_HIGH := 60.0   ## metres above the ground one comes in at, at the most
+const ENTER_TRUSTED := 40.0   ## metres from which one gets in, for a client the host trusts
+const ENTER_REACH := 11.0   ## and for any other
+const ENTER_BIG := 20.0   ## metres more for a giant or the cherub
+const MOUNT_TRUSTED := 60.0   ## metres from which one gets onto a serpent, for a client the host trusts
+const MOUNT_REACH := 24.0   ## and for any other
+const HITCH_TRUSTED := 40.0   ## metres from which the cable is made fast, for a client the host trusts
+const HITCH_REACH := 14.0   ## and for any other

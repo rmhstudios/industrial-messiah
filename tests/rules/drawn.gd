@@ -82,7 +82,7 @@ func test_belt_view() -> void:
 		var dt: float = 1.0 / q[1]; var acc := 0.0; var told := 0.0; var was := {}; var seen := 0; var fast := 0.0; var slow := 0
 		for f in 16 * int(q[1]):
 			acc += dt; told += dt; while acc >= Data.TICK - 1e-6: acc -= Data.TICK; s.tick()
-			if told >= 0.2 - 1e-6: told -= 0.2; v.snapshot(s.belt_snapshot())
+			if told >= 0.2 - 1e-6: told -= 0.2; v.snapshot(s.views.belt_snapshot())
 			v.draw(dt, Vector3(610, 1, 610), 500.0, rids, 256); var at := v.things(); var now := {}
 			for i in range(0, at.size(), 4): now[at[i]] = Vector3(at[i + 1], 0, at[i + 3])
 			if f > 8 * int(q[1]): for k in now: if was.has(k): seen += 1; var g: float = now[k].distance_to(was[k]) / dt / (speed * 20.0); fast = maxf(fast, g); slow += int(g < 0.2)
@@ -93,7 +93,7 @@ func test_belt_view() -> void:
 			var c := Vector2(o + Vector2i(5, 8)) * 2.0 + Vector2.ONE; var leg := Vector3(c.x, 0.9, c.y); var near := 9.0; var past := 0
 			for f in 1200:
 				acc += dt; told += dt; while acc >= Data.TICK - 1e-6: acc -= Data.TICK; s.tick()
-				if told >= 0.2 - 1e-6: told -= 0.2; v.snapshot(s.belt_snapshot())
+				if told >= 0.2 - 1e-6: told -= 0.2; v.snapshot(s.views.belt_snapshot())
 				count.step(dt, leg, PackedFloat32Array([1, leg.x, leg.y, leg.z, 0.12]) if f > 200 else PackedFloat32Array(), land.nat, g, v, f == 0); v.draw(dt, Vector3(610, 1, 610), 500.0, rids, 256)
 				if f < 400: continue
 				var buf := RenderingServer.multimesh_get_buffer(rids[0]); for e in range(0, buf.size(), 16): var m := Vector2(buf[e + 3] - leg.x, buf[e + 11] - leg.z).length(); if m > 0.0 and absf(buf[e + 3]) > 1.0: near = minf(near, m); past += int(m < 0.8)
@@ -117,7 +117,7 @@ func _slowed(kind: String, fps: int, at: Dictionary, late := 0.0) -> Dictionary:
 		while hush and now_ >= hush[0][0]: v.hush(hush.pop_front()[1])
 		while word and now_ >= word[0][0]: var q: Array = word.pop_front(); if v.has_method("slow"): v.slow(q[1], q[2])
 		acc += dt; told += dt; while acc >= Data.TICK - 1e-6: acc -= Data.TICK; s.tick()
-		if told >= 0.2 - 1e-6: told -= 0.2; v.snapshot(s.belt_snapshot())
+		if told >= 0.2 - 1e-6: told -= 0.2; v.snapshot(s.views.belt_snapshot())
 		v.draw(dt, Vector3(620, 1, 600), 500.0, rids, 256); var a := v.things(); var now := {}; for i in range(0, a.size(), 4): now[a[i]] = a[i + 1]
 		if f == 10 * fps: got = d.inv.get("plate", 0)
 		if f > 10 * fps:

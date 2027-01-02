@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/hud.gd scripts/client/windows/research.gd Data.TECHS Data.PSALMS Data.PSALM_GROWTH Data.GEAR Data.CREWS Data.GOALS Data.CONTRACT_WARN -->
+<!-- from: scripts/sim/sim.gd scripts/sim/core/shop.gd scripts/sim/core/economy.gd scripts/sim/core/contracts.gd scripts/client/hud.gd scripts/client/windows/research.gd Data.TECHS Data.PSALMS Data.PSALM_GROWTH Data.GEAR Data.CREWS Data.GOALS Data.CONTRACT_WARN Data.STATION_LIT Data.STATION_SLACK Data.WORKS_GIFT Data.WORKS_GIFT_GROWTH -->
 # Research
 
 Research opens buildings, recipes, vehicles, gear and higher [tiers](tiers.md) for the whole crew. It is bought with talents and goods and takes no time. A [scribe](callings.md) who learns it can pay fewer talents.

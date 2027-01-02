@@ -283,7 +283,7 @@ func test_copy_settings() -> void:
 	var count := str(Data.PORT_KEEP[3]); s.request(1, "build", ["port", at, 0, 1, count, "glass"]); var port: Factory.B = s.fac.at(at); ok(port != null and port.filter == "glass" and Factory.keeps(port) == Data.PORT_KEEP[3], "a port: %s %s" % [port.recipe if port else "-", port.filter if port else "-"]); s.request(1, "remove", [port.id])
 	for bad in [["sword", "nothing"], [99, 99], [{}, []], ["plate", ""], ["", ""]]:
 		s.request(1, "build", ["assembler", at, 0, 1] + bad); var b: Factory.B = s.fac.at(at); ok(b != null and b.recipe == Data.recipes_for("assembler")[0] and b.filter == "", "ignored: %s" % [bad]); if b: s.request(1, "remove", [b.id])
-	s.techs.erase(Data.RECIPES.motor.get("tech", "")); ok(not s.can_make("motor"), "a lesson forgotten"); s.request(1, "build", ["assembler", at, 0, 1, "motor", ""]); var c: Factory.B = s.fac.at(at); ok(c != null and c.recipe != "motor", "a recipe nobody learned is ignored"); leave(w)
+	s.techs.erase(Data.RECIPES.motor.get("tech", "")); ok(not s.economy.can_make("motor"), "a lesson forgotten"); s.request(1, "build", ["assembler", at, 0, 1, "motor", ""]); var c: Factory.B = s.fac.at(at); ok(c != null and c.recipe != "motor", "a recipe nobody learned is ignored"); leave(w)
 
 ## The wheel of gestures: held, the mouse and the stick choose and the view stays, let go makes it. It ends by itself, by walking, and never starts where it has no place.
 func test_gestures() -> void:
@@ -361,7 +361,7 @@ func test_tent_seen() -> void:
 
 func test_recall() -> void:
 	var s := Sim.new(5); var said := []; s.emit = func(m, d, to := 0): if m == "toast": said.append([d[0], to])
-	s.join(1, "Ada", "a1".repeat(8)); s.join(2, "Ben", "b2".repeat(8)); s.raid_t = 1e9; s.storm_t = 1e9; s.fac.add("shack", Vector2i(-1, -1), 0); s._count_buildings()
+	s.join(1, "Ada", "a1".repeat(8)); s.join(2, "Ben", "b2".repeat(8)); s.raid_t = 1e9; s.storm_t = 1e9; s.fac.add("shack", Vector2i(-1, -1), 0); s.construction.recount()
 	var run := func(sec: float): for i in int(sec / Data.TICK): s.tick()
 	var new := func(at: Vector2) -> Sim.Ent: var ent := s.spawn("thopter", at); ent.hp = 200; ent.maxhp = 200; ent.state = "seek"; return ent   # as it comes out of a save
 	var out := Vector2(420, 180); var e: Sim.Ent = new.call(out); var ask := func(peer: int, id_: Variant) -> String: said.clear(); s.request(peer, "recall", [id_]); return said[-1][0] if said else ""
@@ -383,7 +383,7 @@ func test_recall() -> void:
 ## The great eagle goes to a nest, not to a landing flower. A dove finds home by itself.
 func test_recall_eagle() -> void:
 	var s := Sim.new(5); var said := []; s.emit = func(m, d, _to := 0): if m == "toast": said.append(d[0])
-	s.join(1, "Ada", "a1".repeat(8)); s.join(2, "Ben", "b2".repeat(8)); s.raid_t = 1e9; s.storm_t = 1e9; s.fac.add("shack", Vector2i(-1, -1), 0); s._count_buildings()
+	s.join(1, "Ada", "a1".repeat(8)); s.join(2, "Ben", "b2".repeat(8)); s.raid_t = 1e9; s.storm_t = 1e9; s.fac.add("shack", Vector2i(-1, -1), 0); s.construction.recount()
 	var run := func(sec: float): for i in int(sec / Data.TICK): s.tick()
 	var out := Vector2(420, 180); var new := func(kind: String, at: Vector2) -> Sim.Ent: var e := s.spawn(kind, at); e.maxhp = Data.BIRDS[kind].hp; e.hp = e.maxhp; e.state = "idle"; return e
 	var ask := func(e: Sim.Ent) -> String: said.clear(); s.request(1, "recall", [e.id]); return said[-1] if said else ""

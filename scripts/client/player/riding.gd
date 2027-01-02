@@ -18,9 +18,9 @@ func ask(action: String, args := []) -> void:
 	Net.send(action, args)
 
 
-## The wheel, as `PlayerSeating.told` has it for seats. What the host says mostly confirms what you did yourself, else it
-## puts you in or throws you out. An answer to something you have done differently since would do that too. A last word
-## more than usual: a game seats you, whatever you are in the middle of.
+## The wheel, as `PlayerSeating.told` has it for seats. What the host says mostly confirms what you did yourself, else
+## it puts you in or throws you out. An answer to something you have done differently since would do that too. A last
+## word more than usual: a game seats you, whatever you are in the middle of.
 func driven(d: Array) -> void:
 	if d[4] < asked and d.size() < 6:
 		return
@@ -51,19 +51,18 @@ func steer_serpent(dt: float) -> void:
 	if serpent.is_empty():
 		return
 	var young: bool = serpent.sub == "young"
-	var to := (
-			Sim.steer_worm(
-					player.w.terrain,
-					serpent.pos,
-					serpent.yaw,
-					player.yaw,
-					dt,
-					not young,
-					Data.WORM_RIDE if young else trot,
-					Callable() if young else player.w.fac.kept
-			) if not player.w.feature("games").still()
-			else Vector3(serpent.pos.x, serpent.pos.y, serpent.yaw)
-	)
+	var to := Vector3(serpent.pos.x, serpent.pos.y, serpent.yaw)
+	if not player.w.feature("games").still():
+		to = SimWorms.steer_worm(
+				player.w.terrain,
+				serpent.pos,
+				serpent.yaw,
+				player.yaw,
+				dt,
+				not young,
+				Data.WORM_RIDE if young else trot,
+				Callable() if young else player.w.fac.kept
+		)
 	var spot := Vector2(to.x, to.y)
 	# home
 	if not young and spot.length() < Data.PLATEAU_R + 6.0 and player.w.terrain.is_rock(spot.x, spot.y):
@@ -124,7 +123,7 @@ func drive(dt: float) -> void:
 	var st := clampf(float(player.key("left")) - float(player.key("right")) - stick.x, -1.0, 1.0)
 	if machine.kind == "harvester":
 		th += pull
-	# as Sim.stalled has it
+	# as Sim.harvest.stalled has it
 	var stuck: bool = (
 			machine.kind == "harvester"
 			and player.w.fac.water - player.w.terrain.height(player.vpos.x, player.vpos.y) > Data.FLOOD.stall
@@ -136,12 +135,10 @@ func drive(dt: float) -> void:
 		th = 0.0
 		st = 0.0
 	th = clampf(th, -1.0, 1.0)
-	helm = Vector3(
-			st,
-			th,
-			0.0 if machine.kind == "harvester"
-			else clampf(float(player.key("climb")) - float(player.key("descend")) + pull, -1.0, 1.0)
-	)
+	var rise := 0.0
+	if machine.kind != "harvester":
+		rise = clampf(float(player.key("climb")) - float(player.key("descend")) + pull, -1.0, 1.0)
+	helm = Vector3(st, th, rise)
 	var result: PackedFloat32Array
 	if machine.kind == "harvester":
 		if player.w.ents.aloft(machine):
@@ -164,33 +161,19 @@ func drive(dt: float) -> void:
 		for x in [half.x * -0.64, 0.0, half.x * 0.64] if big else [0.0]:
 			# what the crew built is met below
 			free = free and not player.w.feature("forts").bars(player.vpos + way * nose + way.orthogonal() * x)
-		result = (
-				player
-				.w
-				.ents
-				.ride
-				.crawl(
-						th,
-						st,
-						(
-								Sim.pace(machine.sub, machine.hp)
-								* (1.0 if not player.dig else Data.CRAWL.giant_digging)
-						) if big
-						else (
-								(
-										Data.CRAWL.digging if player.dig
-										else (
-												float(Data.TOW.speed) if player.w.ents.pulls(player.vehicle)
-												else Data.CRAWL.road
-										)
-								)
-								* (player.w.gift("drive") if machine.sub == "" else 1.0)
-						),
-						free,
-						nose,
-						dt
-				)
-		)
+		var pace: float
+		if big:
+			pace = SimCrawlers.pace(machine.sub, machine.hp) * (1.0 if not player.dig else Data.CRAWL.giant_digging)
+		else:
+			var going: float
+			if player.dig:
+				going = Data.CRAWL.digging
+			elif player.w.ents.pulls(player.vehicle):
+				going = float(Data.TOW.speed)
+			else:
+				going = Data.CRAWL.road
+			pace = going * (player.w.gift("drive") if machine.sub == "" else 1.0)
+		result = player.w.ents.ride.crawl(th, st, pace, free, nose, dt)
 		player.vy = 0.0
 		if player.dig:
 			player.trauma = maxf(player.trauma, 0.10)
@@ -210,21 +193,9 @@ func drive(dt: float) -> void:
 		_over_keeps(result, dt)
 		player.vy = result[4]
 	else:
-		result = (
-				player
-				.w
-				.ents
-				.ride
-				.fly(
-						th,
-						-st,
-						clampf(float(player.key("climb")) - float(player.key("descend")) + pull, -1.0, 1.0),
-						player.yaw,
-						player.pitch,
-						0.0 if machine.kind == "thopter" else (2.0 if machine.hopper else 1.0),
-						dt
-				)
-		)
+		var climb_in := clampf(float(player.key("climb")) - float(player.key("descend")) + pull, -1.0, 1.0)
+		var weight := 0.0 if machine.kind == "thopter" else (2.0 if machine.hopper else 1.0)
+		result = player.w.ents.ride.fly(th, -st, climb_in, player.yaw, player.pitch, weight, dt)
 		_over_keeps(result, dt)
 		player.vy = result[4]
 		machine.bank = result[5]
@@ -242,7 +213,8 @@ func drive(dt: float) -> void:
 	)
 
 
-## A machine on wheels stops at what is built and at other machines. wanted: what `NativeRide.crawl` gave for this frame.
+## A machine on wheels stops at what is built and at other machines. wanted: what `NativeRide.crawl` gave for this
+## frame.
 func _met(machine: Dictionary, big: bool, wanted: PackedFloat32Array) -> PackedFloat32Array:
 	# how far it goes, how far it turns, and how much of its speed is left
 	var step := Tracks.step(
@@ -356,20 +328,13 @@ func enter(id: int, at: Vector2, yw: float) -> void:
 		player.builder.set_build("")
 	else:
 		player.pos = out_of(old)
-		player.pos.y = (
-				shore(player.pos)
-				+ (
-						maxf(
-								0.0,
-								player.vy
-								- maxf(
-										player.w.terrain.height(player.vpos.x, player.vpos.y),
-										player.swim.water(Vector3(player.vpos.x, 0, player.vpos.y))
-								)
-						) if player.vy > 1.0
-						else 0.0
-				)
-		)
+		var land: float = shore(player.pos)
+		var above := 0.0
+		if player.vy > 1.0:
+			var spot := Vector3(player.vpos.x, 0, player.vpos.y)
+			var under := maxf(player.w.terrain.height(player.vpos.x, player.vpos.y), player.swim.water(spot))
+			above = maxf(0.0, player.vy - under)
+		player.pos.y = land + above
 		player.vehicle = 0
 		player.vel = Vector3.ZERO
 		player.grounded = false

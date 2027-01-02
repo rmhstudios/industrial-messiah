@@ -103,8 +103,8 @@ func test_name_late() -> void:
 	s.request(2, "name_give", ["hart", "Bob"]); ok(told_(heard, "toast") == [["toast", ["Somebody has already named it Kevin", "bad"], 2]], "somebody else was quicker: %s" % [heard])
 ## Names are told when they change and to whoever comes, not twice a second.
 func test_name_told() -> void:
-	var q := eden_(["A", "B"]); var s: Sim = q[0]; var b: Beasts = q[2]; b.given.hart = ["Kevin", "B", 3]; ok(not s.slow_state().parts.has("beasts"), "nothing in every state: %s" % [s.slow_state().parts.get("beasts")])
-	ok(s.welcome(2).parts.beasts.names == {hart = ["Kevin", "B", 3]}, "whoever comes knows them"); var id := own_(s, 1, "hart", "Kevin"); ok(s.slow_state().parts.beasts == {tame = {1: [id, "hart"]}}, "only whose is whose: %s" % [s.slow_state().parts.beasts]); ok(s.welcome(2).parts.beasts.tame == {1: [id, "hart"]}, "and that, too")
+	var q := eden_(["A", "B"]); var s: Sim = q[0]; var b: Beasts = q[2]; b.given.hart = ["Kevin", "B", 3]; ok(not s.views.slow_state().parts.has("beasts"), "nothing in every state: %s" % [s.views.slow_state().parts.get("beasts")])
+	ok(s.views.welcome(2).parts.beasts.names == {hart = ["Kevin", "B", 3]}, "whoever comes knows them"); var id := own_(s, 1, "hart", "Kevin"); ok(s.views.slow_state().parts.beasts == {tame = {1: [id, "hart"]}}, "only whose is whose: %s" % [s.views.slow_state().parts.beasts]); ok(s.views.welcome(2).parts.beasts.tame == {1: [id, "hart"]}, "and that, too")
 func test_name_host() -> void:
 	var q := eden_(["A", "B"]); var s: Sim = q[0]; var heard: Array = q[1]; var b: Beasts = q[2]; b.given.hart = ["Kevin", "B", 3]
 	s.request(2, "name_set", ["hart", "Rude"]); s.request(2, "name_set", ["hart", ""]); ok(b.called("hart") == "Kevin" and told_(heard, "named").is_empty(), "only the host")
@@ -188,7 +188,7 @@ func test_tame() -> void:
 	var q := eden_(["A", "B"], "lamb", 3); var s: Sim = q[0]; var b: Beasts = q[2]; var id: int = q[3]; var p: Sim.P = s.players[1]; var go := func() -> bool: s.request(1, "tame", [id]); return b.mine.has(1)
 	p.pack = {raw_spice = 5}; ok(not go.call(), "it has no name"); b.given.lamb = ["Kevin", "B", 1]; p.pack = {raw_spice = 4}; ok(not go.call() and p.pack.raw_spice == 4, "4 are not enough")
 	p.pack = {raw_spice = 5}; p.pos = s.terrain.at(beast_at(b.herd, id) + Vector2(7, 0)); ok(not go.call() and p.pack.raw_spice == 5, "too far"); p.pos = s.terrain.at(beast_at(b.herd, id) + Vector2(3, 0)); p.vehicle = 9; ok(not go.call(), "not from a seat"); p.vehicle = 0
-	ok(go.call() and p.pack.is_empty() and s.slow_state().parts.beasts.tame == {1: [id, "lamb"]} and told_(q[1], "toast")[-1] == ["toast", [Data.BEASTS.lamb.say % "Kevin", "good"], 1], "tamed: %s" % [s.slow_state().parts.beasts])
+	ok(go.call() and p.pack.is_empty() and s.views.slow_state().parts.beasts.tame == {1: [id, "lamb"]} and told_(q[1], "toast")[-1] == ["toast", [Data.BEASTS.lamb.say % "Kevin", "good"], 1], "tamed: %s" % [s.views.slow_state().parts.beasts])
 	p.pack = {raw_spice = 9}; s.request(1, "tame", [id + 1]); ok(b.mine[1] == id and p.pack.raw_spice == 9, "one each"); s.players[2].pos = p.pos; s.players[2].pack = {raw_spice = 9}; s.request(2, "tame", [id]); ok(not b.mine.has(2) and s.players[2].pack.raw_spice == 9, "nobody takes another's")
 	var own := func(t: Sim) -> int: var h: NativeHerd = t.parts.beasts.herd; return all_beasts(h).filter(func(i): return h.row(i)[5] == 1.0).size()
 	s.leave(1); ok(own.call(s) == 0 and b.mine.is_empty() and b.tame == {A = "lamb"}, "gone with them"); p = s.join(1, "A"); run(s, 1.0); ok(own.call(s) == 1 and beast_at(b.herd, b.mine[1]).distance_to(p.p2()) < 5.0, "back with them, once")
@@ -303,12 +303,12 @@ class Loud_ extends Part:
 	func noises() -> Array: return [[at, 1e4, 0]]
 func test_help_raven() -> void:
 	var q := eden_(["A"], "raven", 1); var s: Sim = q[0]; var heard: Array = q[1]; var p: Sim.P = s.players[1]; own_(s, 1, "raven", "SERPENT"); var o := Data.erg_center(0); p.pos = s.terrain.at(o); var loud := Loud_.new(); loud.at = o; s.add_part("loud", loud); run(s, 1.0); heard.clear()
-	var e := s.spawn_worm(o, false, true); var cried := -1.0; var rose := -1.0
+	var e := s.serpents.spawn_worm(o, false, true); var cried := -1.0; var rose := -1.0
 	for i in 900:
 		p.hp = 100.0; s.tick(); if cried < 0.0 and told_(heard, "toast").any(func(x): return "cries out" in x[1][0]): cried = s.time
 		if e.state == "emerge": rose = s.time; break
 	ok(cried > 0.0 and rose - cried > 6.9 and rose - cried < 9.1, "%.1f s before it is there" % (rose - cried)); ok(told_(heard, "toast").filter(func(x): return "cries out" in x[1][0]) == [["toast", ["SERPENT cries out. A serpent is under you", "bad"], 1]] and told_(heard, "fx").filter(func(x): return x[1][0] == "raven").size() == 1, "once")
-	s.ents.erase(e.id); loud.at = o + Vector2(-200, 0); s.spawn_worm(loud.at); heard.clear(); run(s, 40.0); ok(told_(heard, "toast").all(func(x): return not "cries out" in x[1][0]), "not for one far away")
+	s.ents.erase(e.id); loud.at = o + Vector2(-200, 0); s.serpents.spawn_worm(loud.at); heard.clear(); run(s, 40.0); ok(told_(heard, "toast").all(func(x): return not "cries out" in x[1][0]), "not for one far away")
 func test_help_hare() -> void:
 	for called in ["Ears", "Mr. Ears", "a \"b\" c"]:
 		var setup := eden_(["A"]); var world: Sim = setup[0]; var heard_here: Array = setup[1]; own_(world, 1, "hare", called); world.level = 3; world.rep[1] = -30.0; world.parts.wrath.full_of[1] = 1000.0; world.raid_t = 100.0; heard_here.clear(); var at := []; var t0 := world.time

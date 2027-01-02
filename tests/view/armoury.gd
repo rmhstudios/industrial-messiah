@@ -3,7 +3,7 @@ extends "res://tests/view_spec.gd"
 
 func test_armoury() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; s.parts.strongholds._look()
-	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); var h = w.hud; var me: String = s.players[1].name; var a: Arms = s.parts.arms
+	var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); var h = w.hud; var me: String = s.players[1].name; var a: Arms = s.parts.arms
 	s.level = 3; s.techs.blade2 = true; for k: String in ["plate", "gear", "steel", "quill", "blade_shard", "seal", "fang"]: s.storage[k] = 100
 	var p := w.player; p.unbind(); p.pos = w.terrain.at(Vector2(40, 84)); (s.players[1] as Sim.P).pos = p.pos
 	var b := s.fac.add("workshop", Factory.tile(p.pos) + Vector2i(2, 0), 0); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false)

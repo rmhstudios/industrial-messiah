@@ -14,7 +14,7 @@ func run(s: Sim, sec: float) -> void: for i in int(sec / Data.TICK): s.tick()
 func farm_sim(rows: Array) -> Sim:
 	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.join(1, "A"); s.parts.land.fix(1.0); s.storage = {}
 	for r in rows: s.fac.add(r[0], r[1], r[2] if r.size() > 2 else 0)
-	s._count_buildings(); s.parts.farm.second(); s.parts.land._feel(); return s
+	s.construction.recount(); s.parts.farm.second(); s.parts.land._feel(); return s
 func grow(s: Sim, secs: float) -> void: for i in int(secs * 10.0): s.fac.tick(0.1)
 ## Gives whatever the next ranks ask for, at the hub of an old world, until none waits for goods any more.
 func offer_all(s: Sim) -> void:
@@ -22,7 +22,7 @@ func offer_all(s: Sim) -> void:
 		var l: Dictionary = s.parts.offering.lacks(); if l.is_empty() and s.parts.offering.wanted(s.level + 1).is_empty(): return
 		if l.is_empty(): fought(s); s._progress(); continue   # the fight that some ranks ask for, see tests/boons_test.gd
 		for k in l: s.storage[k] = l[k]
-		s.players[1].pos = s.terrain.at(s.home()); s.request(1, "offer", [""]); s._progress()
+		s.players[1].pos = s.terrain.at(s.home()); s.request(1, "offer", [""]); s.progress.second()
 ## Every captain has fallen in this garden and the crooked serpent is tamed.
 func fought(s: Sim) -> void: s.parts.keep._fill(); for k in s.parts.keep.list: k.given = true; s.parts.serpent.tamed = true
 class Ear extends Part:
@@ -122,14 +122,14 @@ func digger_(s: Sim, field := 0, peer := 1) -> Sim.Ent:
 func ambush_(s: Sim, h: Sim.Ent) -> Dictionary:
 	var w: Wrath = s.parts.wrath; for i in 900: if h.chain == 0: h.dig = true; s.players[h.driver].hp = 100.0; s.tick()
 	return w.bands.get(h.chain, {})
-func fell_(s: Sim, id: int) -> void: for e: Sim.Ent in s.parts.wrath.of_band(id): s.hurt_enemy(e, 1e9, 1)
+func fell_(s: Sim, id: int) -> void: for e: Sim.Ent in s.parts.wrath.of_band(id): s.fight.hurt_enemy(e, 1e9, 1)
 
 func base_sim(trusting := false) -> Sim:
 	var s := Sim.new(5); s.trust = trusting; s.join(1, "Ada"); s.raid_t = 1e9; s.storm_t = 1e9; s.level = 14; s.credits = 1e9; for k in Data.ITEMS: s.storage[k] = 5000
 	s.players[1].pos = s.terrain.at(Vector2(0, 8)); s.request(1, "build", ["shack", Vector2i(-2, -2), 0]); return s
 ## A world as version 0.3.6 left it: tests/data was written by that version.
 func old_world() -> Sim:
-	var d: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes("res://tests/data/world_0.3.6.bin").decompress(1 << 22, FileAccess.COMPRESSION_ZSTD)); d.amt = PackedFloat32Array(); d.amt.resize(65536); ok(d.version == "0.3.6" and not d.has("gifts") and Sim.sound(d), "a real old save"); return Sim.from_save(d)
+	var d: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes("res://tests/data/world_0.3.6.bin").decompress(1 << 22, FileAccess.COMPRESSION_ZSTD)); d.amt = PackedFloat32Array(); d.amt.resize(65536); ok(d.version == "0.3.6" and not d.has("gifts") and SimSaveCheck.sound(d), "a real old save"); return Sim.from_save(d)
 func note_(t: String) -> void: print("    ", t)
 
 ## A bit of everything inside 20 by 14: a room with bed and shelves, a line that smelts, streams that bend, part, sort and burrow.
@@ -176,7 +176,7 @@ func _through(s: Sim, d: Factory.B, sec: float) -> int:
 ## Living land with n shrines in a row, 8 m from each other.
 func shrines(s: Sim, count: int) -> Array:
 	s.parts.land.fix(1.0); var l := []; for i in count: l.append(s.fac.add("shrine", Vector2i(20 + i * 4, 20), 0))
-	s._count_buildings(); return l
+	s.construction.recount(); return l
 func quiet_sim(names: Array) -> Sim:
 	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; for i in names.size(): s.join(i + 1, names[i])
 	return s
@@ -228,7 +228,7 @@ func pour(s: Sim, say := [0, 0]) -> void:
 	run(s, 0.2)
 ## A world in which it rains.
 func rains() -> Sim: var s := ended(); pour(s); return s
-func beside(s: Sim, peer: int) -> Sim.P: var p: Sim.P = s.players[peer]; s.let_go(p); p.pos = s.terrain.at(s.parts.flood.at + Vector2.from_angle(-s.parts.flood.yaw) * 9.0); return p
+func beside(s: Sim, peer: int) -> Sim.P: var p: Sim.P = s.players[peer]; s.seats.let_go(p); p.pos = s.terrain.at(s.parts.flood.at + Vector2.from_angle(-s.parts.flood.yaw) * 9.0); return p
 
 ## A server on which these have played for so many hours and were last there so many days ago. The first of them is there and stands at the table.
 func served(who: Array) -> Sim:
@@ -243,7 +243,7 @@ func laden() -> Sim:
 	for i in 2: s.fac.add("crate", Vector2i(60 + i * 4, 60), 0); s.fac.add("turbine", Vector2i(60, 64 + i * 4), 0)
 	for i in 3: s.parts.tablets._add(Pattern.sound({name = "Plan %d" % i, size = Vector2i(1 + i, 1), rows = range(i + 1).map(func(x): return ["belt1", x, 0, 0, "", ""])})[0], "A")
 	beside(s, 1); beside(s, 2); return s
-func reopened(s: Sim) -> Sim: var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(Sim.sound(d), "sound"); return plain_(Sim.from_save(d))
+func reopened(s: Sim) -> Sim: var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(SimSaveCheck.sound(d), "sound"); return plain_(Sim.from_save(d))
 ## A world with this covenant in which everything can be built. Without one it is the same world.
 func under(covenant: String, from_seed := 5) -> Sim:
 	var s := Sim.new(from_seed, 0, 2, covenant); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 100000
@@ -279,7 +279,7 @@ func undo_crew_() -> Array:   # [a sim, what it said, two who stand in the middl
 	var q := crew_(["A", "B"]); var s: Sim = q[0]; var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; a.pos = s.terrain.at(Vector2(40, 40)); b.pos = a.pos; return [s, q[1], a, b]
 
 const ABEL := "00000000000000aa"; const EVE := "00000000000000ee"
-func passed(s: Sim, staying: Array) -> Sim: var d: Dictionary = bytes_to_var(var_to_bytes(s.to_pass(staying))); ok(Sim.sound(d), "sound"); return Sim.from_save(d)
+func passed(s: Sim, staying: Array) -> Sim: var d: Dictionary = bytes_to_var(var_to_bytes(s.saving.to_pass(staying))); ok(SimSaveCheck.sound(d), "sound"); return Sim.from_save(d)
 
 ## One rule for everything that can be asked for.
 func laws_() -> Array: return Law.makes().map(func(k): return ["night", "", 0, "make", k]) + Data.LAW.rest.keys().map(func(k): return ["raid", "", 0, "rest", k]) + Data.ITEMS.keys().map(func(k): return ["over", k, 2000, "give", k])

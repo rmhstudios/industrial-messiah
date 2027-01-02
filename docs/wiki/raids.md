@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/raids.gd scripts/client/features/raids.gd scripts/sim/parts/votes.gd scripts/sim/sim.gd scripts/sim/factory.gd native/src/foes.rs scripts/sim/parts/damage.gd scripts/client/features/damage.gd Data.ENEMIES Data.RAIDS Data.FIGHT Data.RUINS Data.MEND Data.MEND_REACH -->
+<!-- from: scripts/sim/parts/raids.gd scripts/client/features/raids.gd scripts/sim/parts/votes.gd scripts/sim/sim.gd scripts/sim/core/raiders.gd scripts/sim/core/repair.gd scripts/sim/factory.gd native/src/foes.rs scripts/sim/parts/damage.gd scripts/client/features/damage.gd Data.ENEMIES Data.RAIDS Data.FIGHT Data.RUINS Data.MEND Data.MEND_REACH Data.BLOW_ARC Data.GUARD_HARM Data.GUARD_PACE Data.GUARD_PAUSE Data.GUARD_POST Data.GUARD_RANK_HARM Data.GUARD_REACH Data.GUARD_SIGHT Data.GUARD_TURN Data.HEAVY_HELD Data.RAIDER_RANK_HARM Data.RAIDER_SIGHT Data.RAIDER_STRETCH Data.SAPPER_SELF Data.SAPPER_SIGHT Data.SHOT_AIM Data.SHOT_FROM Data.SHOT_WALLS -->
 # Raids
 
 How a raid on your base goes, how large it is and how it ends. What brings one is in [Houses](houses-and-raids.md).

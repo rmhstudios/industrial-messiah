@@ -10,14 +10,14 @@ func test_writings_make() -> void:
 	ok(Writings.ids().size() == 9, "eight and the lost one")
 	for k in Writings.ids():
 		var d: Dictionary = Data.RECIPES[k]; var usual: Dictionary = Data.RECIPES[d.of]; ok(usual.output.keys() == d.output.keys() and not usual.has("writ"), "%s is another way for %s" % [k, d.of])
-		var b := s.fac.add(d.machine, Vector2i(x, 30), 0); x += 6; ok(not s.can_make(k), k + " is not known"); s.request(1, "recipe", [b.id, k]); ok(b.recipe != k, k + " is refused")
-		s.brought = [d.machine]; ok(not s.can_make(k), k + ": a machine from another garden knows no writing"); s.brought = []
+		var b := s.fac.add(d.machine, Vector2i(x, 30), 0); x += 6; ok(not s.economy.can_make(k), k + " is not known"); s.request(1, "recipe", [b.id, k]); ok(b.recipe != k, k + " is refused")
+		s.brought = [d.machine]; ok(not s.economy.can_make(k), k + ": a machine from another garden knows no writing"); s.brought = []
 		ok(s.parts.writings.learn(k, "A") and not s.parts.writings.learn(k, "A"), k + " is learned once"); s.request(1, "recipe", [b.id, k]); ok(b.recipe == k, k + " is chosen")
 		b.inv = d.input.duplicate(); var had: int = s.fac.made.get(d.output.keys()[0], 0); s.parts.land.fix(0.45)
 		for i in int((d.time + 3.0) / Data.TICK): s.fac.nat.tick(Data.TICK, Factory.pack(s.storage), 100000, 1.0, 0.0, 1.0, 1.0)
 		ok(s.fac.made.get(d.output.keys()[0], 0) - had == d.output.values()[0], "%s makes %d, not %d" % [k, d.output.values()[0], s.fac.made.get(d.output.keys()[0], 0) - had])
 	ok(not s.parts.writings.learn("plate") and not s.parts.writings.learn("nothing"), "only writings")
-	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.can_make("cast_gear") and t.can_make("fire_core"), "kept in the save")
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.economy.can_make("cast_gear") and t.economy.can_make("fire_core"), "kept in the save")
 
 ## No writing is better in everything: something it takes is not in the usual way, or it takes more of it, or longer in the machine for each piece.
 func test_writings_price() -> void:
@@ -40,12 +40,12 @@ func test_writings_found() -> void:
 ## A supplied eye uses nothing while nobody is there, sees further while it has some, and an empty one does what it did.
 func test_supplied_eye() -> void:
 	var s := works_(); var b := s.fac.add("turret", Vector2i(100, 100), 0); var c := b.center(); b.inv = {glass = 3}
-	for i in 4: s._towers()
+	for i in 4: s.defence.second()
 	ok(b.inv.get("glass", 0) == 3, "nothing while nobody is there")
 	var far := c + Vector2(29, 0); var e := foe_(s, "raider", far); s.fac.nat.tick(Data.TICK, Factory.pack(s.storage), 1000, 1.0, 0.0, 1.0, 1.0); s.fac.nat.put_inv(b.id, Data.IDX.glass, 0)
-	s._towers(); ok(e.hp < e.maxhp and b.inv.get("glass", 0) == 2, "sees 29 m with glass, and burns one: %s" % [b.inv])
-	b.inv = {}; s.fac.nat.set_mstate(b.id, PackedFloat32Array([0, 0, 0, 0, 0])); var hp := e.hp; s._towers(); ok(e.hp == hp, "empty it does not reach there")
-	e.pos = c + Vector2(20, 0); s._towers(); ok(e.hp < hp, "and strikes as ever within 26 m")
+	s.defence.second(); ok(e.hp < e.maxhp and b.inv.get("glass", 0) == 2, "sees 29 m with glass, and burns one: %s" % [b.inv])
+	b.inv = {}; s.fac.nat.set_mstate(b.id, PackedFloat32Array([0, 0, 0, 0, 0])); var hp := e.hp; s.defence.second(); ok(e.hp == hp, "empty it does not reach there")
+	e.pos = c + Vector2(20, 0); s.defence.second(); ok(e.hp < hp, "and strikes as ever within 26 m")
 
 ## A great bow leaves raiders be until it has steel.
 func test_supplied_bow() -> void:

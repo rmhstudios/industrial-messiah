@@ -4,7 +4,7 @@ class_name Tally extends Part
 const TOLD := {built = "built", fell = "fell", worm_slain = "slain", felled = "felled", parry = "parried", worm_ridden = "rides", research = "found", called = "raised"}   ## what happened -> what it counts for
 const COUNTS := ["built", "fell", "slain", "felled", "parried", "rides", "found", "raised", "earned", "walked", "rode"]
 const WHOLE := ["built", "days", "rank", "planet", "won", "guide"]; const MOST := 16; const STEP := 6.0   ## players in the summary, and metres in a tenth of a second. More is no way but a leap
-var by := {}                       ## `Sim.folk_key` -> {one of COUNTS: how much}
+var by := {}                       ## `Sim.roster.folk_key` -> {one of COUNTS: how much}
 var steps := {}                    ## step of the guide -> `Sim.time` when it was first finished. A world from before this was counted lacks the early ones
 var _was := {}                     ## peer -> where they were
 

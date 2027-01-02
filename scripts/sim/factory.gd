@@ -654,9 +654,9 @@ func tick(dt: float) -> void:
 	var after := nat.tick(dt, before, sim._cap, sim.faith_boost(), sim.storm, sim.sunlight(), (3.0 if sim.techs.has("deep_drill") else 1.0) * Data.psalm(sim.psalms, "harvest") * sim.mod("digging") / (Data.psalm(sim.psalms, "labour") * maxf(0.01, sim.mod("machines"))))   # a spire digs, it does not craft
 	if after != before:
 		for i in range(1, after.size()): if after[i] != before[i]: sim.storage[Data.KEYS[i]] = after[i]
-		if after[Data.IDX.plate] > plates: sim._obj("feed_hub", after[Data.IDX.plate] - plates)
+		if after[Data.IDX.plate] > plates: sim.progress.advance("feed_hub", after[Data.IDX.plate] - plates)
 	var sold := nat.take_sold()
-	for i in sold.size(): if sold[i] > 0: sim.market_sell(Data.KEYS[i], sold[i]); sim.stats.auto_sold = nat.auto_sold
+	for i in sold.size(): if sold[i] > 0: sim.market.sell(Data.KEYS[i], sold[i]); sim.stats.auto_sold = nat.auto_sold
 
 func save() -> Array: return rows(capture())
 ## A copy of this moment, as cheap as it gets. `rows` turns it into what is saved, on any thread.

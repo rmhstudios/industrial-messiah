@@ -74,7 +74,7 @@ func test_tracks_meet() -> void:
 func test_tracks_parked() -> void:
 	for world in 4:
 		var s := Sim.new(world + 1); s.join(1, "A"); var l: Array[Sim.Ent] = []
-		for i in 5: var e := s.spawn("harvester", Vector2(-9999, 0)); e.pos = s._apron(s.home() + Vector2(-16.0, 18.0)); l.append(e)
+		for i in 5: var e := s.spawn("harvester", Vector2(-9999, 0)); e.pos = s.vehicles.apron(s.home() + Vector2(-16.0, 18.0)); l.append(e)
 		for e in l:
 			var deep := 0.0; for i in 16: deep = maxf(deep, s.fac.roads().depth(e.pos, i * TAU / 16.0, Tracks.half("harvester", ""), false, Tracks.others(s, e)))
 			ok(deep <= 0.0, "world %d: number %d turns where it stands, %.2f m in the way" % [world + 1, e.id, deep])
@@ -93,7 +93,7 @@ func test_autopilot_stops() -> void:
 	var heard := []; var told := func(m: String, d: Variant, to := 0) -> void: if m == "toast": heard.append([d[0], to])
 	var new := func(pads: Array, cottage: bool) -> Array:
 		var world := Sim.new(7); world.join(1, "A"); world.raid_t = 1e9; world.storm_t = 1e9; world.rogue_t = 1e9; world.threat = -1e6; world.techs.autopilot = true; world.techs.harvester = true; world.emit = told
-		if cottage: world.fac.add("shack", Vector2i(-1, -1), 0); world._count_buildings()
+		if cottage: world.fac.add("shack", Vector2i(-1, -1), 0); world.construction.recount()
 		for q in pads: world.fac.add("pad", q, 0)
 		var ent := world.spawn("harvester", Data.erg_center(0)); ent.maxhp = 1e6; ent.hp = 1e6; return [world, ent]
 	var full := func(world: Sim, built: Factory.B) -> void: world.fac.nat.put_out(built.id, 1, built.def.cap - world.fac.nat.out_of(built.id, 1))
@@ -179,7 +179,7 @@ func test_orders_pilots() -> void:
 func test_orders_giants() -> void:
 	for sub: String in ["behemoth", "leviathan"]:
 		var s := sim(); s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.parts.wrath.full_of.fill(-1e6); for i in 3: s.claims[i] = true
-		s.spice.set_claims(s.claims); var o: Orders = s.parts.orders; var pad := s.fac.add("pad", Vector2i(-6, 34), 0); s.spawn("airlifter", s.home()).state = "away"; s.spawn("harvester", s._yard(Data.GIANTS[sub]), sub); var g := s.giant(sub); g.maxhp = 1e6; g.hp = 1e6; g.quiet = 1e9; g.auto = true; g.state = "seek"; g.to = g.pos
+		s.spice.set_claims(s.claims); var o: Orders = s.parts.orders; var pad := s.fac.add("pad", Vector2i(-6, 34), 0); s.spawn("airlifter", s.home()).state = "away"; s.spawn("harvester", s.air.yard(Data.GIANTS[sub]), sub); var g := s.crawlers.giant(sub); g.maxhp = 1e6; g.hp = 1e6; g.quiet = 1e9; g.auto = true; g.state = "seek"; g.to = g.pos
 		s.request(1, "order", [g.id, 1, pad.id]); ok(o.of.is_empty(), "a giant has no pad"); s.request(1, "order", [g.id, 1, 0]); run(s, 1); ok(g.call > 0.0 and s.spice.erg_at(g.to) == 1, "%s is fetched for its field" % sub)
 		s.request(1, "shut", [1, true]); s.tick(); ok(g.call == 0.0 and o.may(g, g.to), "nobody comes for a closed one"); run(s, 12); ok(g.state == "idle" and g.call == 0.0 and g.lift == 0.0, "it waits at home: %s" % g.state)
 		s.request(1, "order", [g.id, 2, 0]); run(s, 90); ok(s.spice.erg_at(g.pos) == 2 and g.state in ["go", "dig"], "on to the next: %s on %d" % [g.state, s.spice.erg_at(g.pos)]); run(s, 5)
@@ -191,11 +191,11 @@ func test_garage() -> void:
 	s.request(1, "build", ["garage", Vector2i(6, 6), 1]); ok(s.fac.count.get("garage", 0) == 0, "first the research"); s.techs.harvester = true
 	s.request(1, "build", ["mast", Vector2i(-6, -6), 0]); s.request(1, "harvester", []); ok(s.count_ents("harvester") == 0, "the mast alone sells none")
 	var g: Factory.B = null
-	for r in 4: for i in 200: if g == null: var q := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 2.0); if s.fac.can_place("garage", q, r) == "" and s._lane((Vector2(q) + Vector2(3, 3)) * 2.0, Vector2(Factory.DIRS[r]), 28): g = s.fac.add("garage", q, r)
+	for r in 4: for i in 200: if g == null: var q := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 2.0); if s.fac.can_place("garage", q, r) == "" and s.shop.lane((Vector2(q) + Vector2(3, 3)) * 2.0, Vector2(Factory.DIRS[r]), 28): g = s.fac.add("garage", q, r)
 	ok(g != null, "room for a garage and its lane"); if g == null: return
 	var f := Vector2(Factory.DIRS[g.rot]); p.pos = s.terrain.at(g.center() + f * 9.0); s.request(1, "harvester", []); var h: Sim.Ent = null; for e in s.ents.values(): if e.kind == "harvester": h = e
 	ok(h != null and h.state == "out" and Factory.gap(g, h.pos) == 0.0, "it starts inside"); if h == null: return
-	ok(absf(angle_difference(h.yaw, atan2(-f.x, -f.y))) < 0.01 and g.id in s.active_ids(), "looks out, and the gate opens"); s.request(1, "enter", [h.id]); ok(p.vehicle == 0, "nobody climbs in behind the gate"); s.techs.autopilot = true; s.request(1, "auto", [h.id]); ok(not h.auto, "nor sends it off")
+	ok(absf(angle_difference(h.yaw, atan2(-f.x, -f.y))) < 0.01 and g.id in s.views.active_ids(), "looks out, and the gate opens"); s.request(1, "enter", [h.id]); ok(p.vehicle == 0, "nobody climbs in behind the gate"); s.techs.autopilot = true; s.request(1, "auto", [h.id]); ok(not h.auto, "nor sends it off")
 	var sv := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var o: Sim.Ent = sv.ents[h.id]; ok(Factory.gap(sv.fac.all[g.id], o.pos) > 3.0, "saved on its way, it stands outside")
 	run(s, 1.4); ok(Factory.gap(g, h.pos) == 0.0, "waits for the gate"); var side := 0.0; for i in 120: s.tick(); side = maxf(side, absf((h.pos - g.center()).cross(f)))
 	ok(h.state == "idle" and side < 0.1 and (h.pos - g.center()).dot(f) > 14.0, "rolls straight out: %s, %.1f m, %.2f aside" % [h.state, (h.pos - g.center()).dot(f), side]); ok(s.terrain.is_rock(h.pos.x, h.pos.y), "and stands on rock")

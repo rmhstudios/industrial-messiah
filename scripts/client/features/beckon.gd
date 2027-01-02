@@ -29,7 +29,7 @@ func warm(stand_: Node3D) -> void:
 
 # ---------------------------------------------------------------- your own
 func may() -> bool:
-	var p := w.player; return p.control and w.hud.win == null and not w.title and not p.puppet and not p.idle() and not (p.on > 0 and Sim.inner(p.seat))
+	var p := w.player; return p.control and w.hud.win == null and not w.title and not p.puppet and not p.idle() and not (p.on > 0 and SimSeats.inner(p.seat))
 func command(a: String) -> bool:
 	if a != "beckon": return false
 	if may(): holding = true; aimed = pick()

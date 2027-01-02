@@ -19,8 +19,8 @@ func beside(b: Factory.B) -> Vector3:
 	var c := b.center(); var far := b.size * Data.TILE * 0.5 + 0.9
 	for i: int in [0, 1, 3, 2]:
 		var q := c + Vector2(Factory.DIRS[(b.rot + i) % 4]) * far; var at := s.terrain.at(q)
-		if s._tile(q) == null and s.fac.wall(at, s.terrain.at(c), false) == null: return s.ground(at) + Vector3.UP
-	return s._unbuilt(s.terrain.at(c)) + Vector3.UP
+		if s._tile(q) == null and s.fac.wall(at, s.terrain.at(c), false) == null: return s.seats.ground(at) + Vector3.UP
+	return s.seats.unbuilt(s.terrain.at(c)) + Vector3.UP
 
 ## Somebody pitched it. Who had chosen the one that stood before goes with it, and hears where to.
 func pitched(p: Sim.P, b: Factory.B) -> void:
@@ -52,7 +52,7 @@ func _serpents() -> void:
 		if e.kind != "worm" or Brood.ours(e.sub): continue
 		var far: float = T.rises if e.state == "emerge" else T.passes if e.rogue and e.state == "approach" else 0.0
 		if far == 0.0: continue
-		for b: Factory.B in s.fac.of("tent").duplicate(): if b.center().distance_to(e.pos) <= far: s.hurt_building(b, b.hp)
+		for b: Factory.B in s.fac.of("tent").duplicate(): if b.center().distance_to(e.pos) <= far: s.construction.hurt(b, b.hp)
 func _fell() -> void:
 	for name: String in sleepers:
 		var here := s.players.values().filter(func(p: Sim.P): return p.name == name)

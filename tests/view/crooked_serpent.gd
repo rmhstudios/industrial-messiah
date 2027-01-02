@@ -4,7 +4,7 @@ extends "res://tests/view_spec.gd"
 
 func test_serpent_seen() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9
-	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); await frames(8)
+	var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); await frames(8)
 	var f: Feature = w.feature("serpent"); var D := Data.SERPENT; var mid: Vector2 = f.mid; var p := w.player
 	w.hud.open("map"); await frames(3); w.hud.close(); await frames(3)
 	w.set_process(false); p.control = true; p.dead = false; p.vehicle = 0; p.worm = 0; p.on = 0; p.dodge_t = 0.0; w.ward = 0

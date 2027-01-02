@@ -42,7 +42,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	return true
 ## Seconds since they found them, by their own machine: over a line that stood still two may be far apart again.
 static func _ago(a: Array, i := 1) -> float: return clampf(a[i], 0.0, 10.0) if a.size() > i and a[i] is float and is_finite(a[i]) else 0.0
-func _can(p: Sim.P) -> bool: return p.dead <= 0.0 and not s._safe(p)   # on a seat or a shoulder one may: they are set down when it begins
+func _can(p: Sim.P) -> bool: return p.dead <= 0.0 and not s.harm.safe(p)   # on a seat or a shoulder one may: they are set down when it begins
 func _add(p: Sim.P) -> void: who[p.peer] = {name = p.name, score = 0, t = 0.0, out = false, back = Vector3.ZERO, ent = 0, was = best.get(p.name, INF), at = Vector2.INF, when = 0.0, stamp = 0.0, by = {}, hull = 0, deck = Vector3.ZERO}
 func _call(p: Sim.P, g: String) -> void:
 	if phase != "" or not s.resting() or s.parts.sabbath.time_left <= G.call or not _can(p): return
@@ -62,7 +62,7 @@ func refuses(p: Sim.P, act: String, a: Array) -> bool:
 
 # ---------------------------------------------------------------- beginning
 func _start() -> void:
-	for peer: int in who.keys(): var p: Sim.P = s.players[peer]; if p.dead > 0.0 or s._safe(p): who.erase(peer)
+	for peer: int in who.keys(): var p: Sim.P = s.players[peer]; if p.dead > 0.0 or s.harm.safe(p): who.erase(peer)
 	if who.is_empty() or who.size() < G[game].get("least", 1) or game == "contest" and not s.rules.blades:
 		if who and ALONE.has(game): s.toast(ALONE[game])
 		_clear(); _tell(); return
@@ -71,12 +71,12 @@ func _start() -> void:
 	call("_set_" + game); _tell()
 ## Out of everything they are in, and remembers where they stood.
 func _fetch(p: Sim.P, w: Dictionary) -> void:
-	s.holder_gone(-p.peer); if p.on < 0: s.let_go(p)   # off the shoulder of somebody on a deck they stand up there too
+	s.seats.holder_gone(-p.peer); if p.on < 0: s.seats.let_go(p)   # off the shoulder of somebody on a deck they stand up there too
 	if p.on and p.seat == Sim.WALKS: w.hull = p.on; w.deck = p.deck
-	if p.on: s.let_go(p)
+	if p.on: s.seats.let_go(p)
 	var y := s.terrain.height(p.pos.x, p.pos.z); var d := s.fac.deck(p.pos); var up := p.pos.y - (y if is_nan(d) else maxf(y, d))
-	w.back = p.pos if s.afoot(p) and up < 2.5 else s._footing(p)
-	var e: Sim.Ent = s.ents.get(p.vehicle); s._exit(p); if e and Sim.lands(e): s.come_down(e)   # it comes down by itself
+	w.back = p.pos if s.afoot(p) and up < 2.5 else s.seats.footing(p)
+	var e: Sim.Ent = s.ents.get(p.vehicle); s.vehicles.leave_wheel(p); if e and SimVehicles.lands(e): s.vehicles.come_down(e)   # it comes down by itself
 func _place(p: Sim.P, at: Vector3) -> void: p.pos = at; s.emit.call("held", [0, 0, at, p.seq, true], p.peer)
 func _lend(kind: String, at: Vector2, to: Vector2, p: Sim.P = null) -> Sim.Ent:
 	var e := s.spawn(kind, at, "young" if kind == "worm" else "lent"); e.maxhp = 600.0; e.hp = 600.0; e.yaw = atan2(at.x - to.x, at.y - to.y); e.state = "ride" if kind == "worm" else "idle"
@@ -122,15 +122,15 @@ func _over(winners: Array) -> void:
 		for peer: int in who: s.parts.duel.mend(peer)
 	var l := who; _clear(); for peer: int in l: _send_back(s.players[peer], l[peer])
 	for e: Sim.Ent in s.ents.values(): if e.sub in Data.LENT: s.ents.erase(e.id)
-	s._end_pranks(); for n in champions: crown(n)
+	s.seats.end_pranks(); for n in champions: crown(n)
 	_tell(); s.emit.call("game_end", [g, champions, t], 0); for n in champions: s.happen("game", n, [g])
 ## Until the next seventh day, or the one after it on such a day. For whoever did most against a plague, too.
 func crown(winner: String) -> void: var d: int = s.parts.sabbath.next_day(); wreaths[winner] = d if d > s.day() else d + Data.SABBATH.every
 func _clear() -> void: game = ""; phase = ""; time_left = 0.0; who = {}; seeker = []; houses = []; bases = []; bear = [0, 0]; points = [0, 0]; _marks.clear(); _last = -1.0
 func _send_back(p: Sim.P, w: Dictionary) -> void:
-	s.holder_gone(-p.peer); if p.on: s.let_go(p, w.back)
+	s.seats.holder_gone(-p.peer); if p.on: s.seats.let_go(p, w.back)
 	s.parts.carry.gone.erase(p.peer)   # sold a moment ago: they stand here now and do not fall from the sky
-	s._exit(p); s.ents.erase(w.ent); if p.dead > 0.0: return
+	s.vehicles.leave_wheel(p); s.ents.erase(w.ent); if p.dead > 0.0: return
 	_place(p, w.back); if w.hull: s.parts.village.back(p, w.hull, w.deck)   # and if it is gone, on the ground where it stood
 func left(p: Sim.P) -> void: _leave(p)
 func _leave(p: Sim.P) -> void:
@@ -221,7 +221,7 @@ func _run_derby(dt: float) -> void:
 	elif some: _tell()
 func _put_out(e: Sim.Ent) -> void:
 	_marks.erase(e.id); var p: Sim.P = s.players.get(e.driver); if p == null: s.ents.erase(e.id); return
-	var w: Dictionary = who[p.peer]; w.out = true; w.ent = 0; s._exit(p); s.ents.erase(e.id); _place(p, s._unbuilt(s.terrain.at(spot + (e.pos - spot).normalized() * (G.derby.from + 6.0))))
+	var w: Dictionary = who[p.peer]; w.out = true; w.ent = 0; s.vehicles.leave_wheel(p); s.ents.erase(e.id); _place(p, s.seats.unbuilt(s.terrain.at(spot + (e.pos - spot).normalized() * (G.derby.from + 6.0))))
 ## One that drives by itself: at the nearest other, back inwards at the edge, and not too straight, so that it is anybody's game.
 func _foe(e: Sim.Ent, l: Array, r: float, dt: float) -> void:
 	var m: Dictionary = _marks[e.id]; var mine := l.filter(func(o): return o != e); mine.sort_custom(func(a, b): return a.pos.distance_to(e.pos) < b.pos.distance_to(e.pos))
@@ -234,7 +234,7 @@ func _foe(e: Sim.Ent, l: Array, r: float, dt: float) -> void:
 
 # ---------------------------------------------------------------- hide and seek
 func _set_hide() -> void:
-	spot = s.home(); var i := 0; _draw(); for peer: int in who: _place(s.players[peer], s._unbuilt(s.terrain.at(spot + Vector2.from_angle(i * TAU / who.size()) * 5.0))); i += 1
+	spot = s.home(); var i := 0; _draw(); for peer: int in who: _place(s.players[peer], s.seats.unbuilt(s.terrain.at(spot + Vector2.from_angle(i * TAU / who.size()) * 5.0))); i += 1
 func _draw() -> void: seeker = [who.keys()[s.rng.randi() % who.size()]]
 func _hidden() -> Array: return who.keys().filter(func(q): return not q in seeker)
 func _found(peer: int) -> void: if who.has(peer) and not peer in seeker: seeker.append(peer); _tell()
@@ -258,13 +258,13 @@ func _across() -> Vector2:
 		var way := Vector2.from_angle(i * PI / 16.0)
 		if [-0.5, 0.0, 0.5].all(func(k: float):
 			var q: Vector2 = spot + way * G.contest.apart * k; var at := s.terrain.at(q)
-			return (k == 0.0 or _wide(s.terrain, q)) and s._unbuilt(at).distance_to(at) < 0.5 and maxf(s.fac.water, s.terrain.level) - at.y < 0.2): return way
+			return (k == 0.0 or _wide(s.terrain, q)) and s.seats.unbuilt(at).distance_to(at) < 0.5 and maxf(s.fac.water, s.terrain.level) - at.y < 0.2): return way
 	return Vector2.RIGHT
 func _side(k: int) -> Array: return who.keys().filter(func(q): return who[q].score == k)
 ## Where somebody of a side stands at home: beside one another, behind their banner.
 func _stead(peer: int) -> Vector3:
 	var k: int = who[peer].score; var l := _side(k); var back: Vector2 = (bases[k] - spot).normalized()
-	return s._unbuilt(s.terrain.at(bases[k] + back * 1.5 + back.orthogonal() * 1.4 * (l.find(peer) - (l.size() - 1) * 0.5)))
+	return s.seats.unbuilt(s.terrain.at(bases[k] + back * 1.5 + back.orthogonal() * 1.4 * (l.find(peer) - (l.size() - 1) * 0.5)))
 ## Their own machine says they took or brought a banner, so many seconds ago: the host allows for what they walked since.
 func _flag(p: Sim.P, act: String, ago: float) -> void:
 	if game != "contest" or phase != "run" or not who.has(p.peer) or p.vehicle or p.worm or p.on or p.dead > 0.0 or s.parts.duel.kneels(p.peer): return

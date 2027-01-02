@@ -9,7 +9,7 @@ func until(f: Callable, secs := 3.0) -> bool:
 ## A world as a host has it, you in the open with a sword drawn, looking to -z, and no enemy but those a test makes.
 func arena() -> World:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.worm_cd = 1e9; s.level = 4; s.raids_won = 1; s.clock = 0.4
-	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); await frames(4); var p := w.player; p.pos = w.terrain.at(Vector2(60, 60)); p.vel = Vector3.ZERO; p.yaw = 0.0; p.weapon = 1; await frames(4); return w
+	var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); await frames(4); var p := w.player; p.pos = w.terrain.at(Vector2(60, 60)); p.vel = Vector3.ZERO; p.yaw = 0.0; p.weapon = 1; await frames(4); return w
 func foe(w: World, sub: String, off: Vector2) -> Sim.Ent:
 	var e := Net.sim.spawn("enemy", w.player.p2() + off, sub); e.maxhp = 1e6; e.hp = 1e6; e.cd = 99.0; e.state = "walk"; e.heart = 1.0; await until(func(): return w.ents.view.has(e.id)); await frames(12); return e
 

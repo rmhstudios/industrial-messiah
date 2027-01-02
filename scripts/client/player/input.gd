@@ -98,7 +98,9 @@ func _deed(deed: String) -> void:
 			player.blade.take(2)
 		"hands":
 			player.blade.take(0)
-		"turn", "turn_back", "swap", "trowel", "remove", "use", "auto", "shield", "plant", "lifter", "overview", "jump", "roll":
+		"turn", "turn_back", "swap", "trowel", "remove", "use", "auto":
+			player.deeds.command(deed)
+		"shield", "plant", "lifter", "overview", "jump", "roll":
 			player.deeds.command(deed)
 		_:
 			if Pad.EXTRA.has(deed) and not Pad.EXTRA[deed][2]:

@@ -28,7 +28,7 @@ A world can live on RMH Studios instead of on somebody's computer. It runs only 
 **Changing hosts, as planned.** Whoever hosts leaves, quits or closes the window:
 
 1. Time stands still, everybody keeps the last picture with a line of words (`Crossing.say`), and `passing` tells them why.
-2. One save is written, with what those who stay carry and where they are (`Sim.to_pass`). It goes to the site and, as `yours`, to the one with the shortest line whose world stands.
+2. One save is written, with what those who stay carry and where they are (`Sim.saving.to_pass`). It goes to the site and, as `yours`, to the one with the shortest line whose world stands.
 3. `pass` at the site, then `go`. That one joins, gets the next epoch, opens a port and says `_yours(true)`. If nothing comes for 12 s the next one is asked. If nobody can, the world rests.
 4. `moved` to all. They ask the site, get a new ticket and connect. The old host goes once they have.
 5. `_cross` in `main.gd` builds the world again behind the picture, as after a flood. The land is the same, so it is kept (`TerrainView.kept`), which is most of the work. Then everybody stands where they stood and looks where they looked (`Online.back`).

@@ -16,16 +16,16 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		_: return false
 	return true
 func _smite(p: Sim.P, yaw: float, peers: Array, ids: Array) -> void:
-	if not s.has_gear(p, "jawbone") or p.dead > 0.0 or not (_afoot(p) or p.on > 0 and not s._safe(p)) or s.time - _swung.get(p.peer, -1e9) < J.time - 0.101: return   # a tenth of a second for the line
+	if not s.economy.has_gear(p, "jawbone") or p.dead > 0.0 or not (_afoot(p) or p.on > 0 and not s.harm.safe(p)) or s.time - _swung.get(p.peer, -1e9) < J.time - 0.101: return   # a tenth of a second for the line
 	_swung[p.peer] = s.time; s.happen("swung", p.name, [yaw]); var f := Vector2(-sin(yaw), -cos(yaw)); var o := p.p2()
 	var w := {by = p.name, smote = [], turned = [], t = 0.0, back = false, hold = true}; _swings.append(w)   # who plays where the world is kept answers at once, before the others are struck
-	if Sim.stands(p.on, p.seat): for q: Sim.P in s.players.values():   # from a seat only raiders are struck
+	if SimSeats.stands(p.on, p.seat): for q: Sim.P in s.players.values():   # from a seat only raiders are struck
 		if s.may_prank(p, q) and _afoot(q) and s.time >= _rest.get(q.peer, 0.0) and not s.parts.carry.weary(q) and _meets(o, f, q.p2(), q.peer in peers) and (s.trust or s.fac.wall(p.pos, q.pos, false) == null): _strike(p, q, _way(o, f, q.p2()), w)
 	w.hold = false; _said(w)
-	for e: Sim.Ent in s.ents.values(): if Sim.on_foot(e) and _meets(o, f, e.pos.move_toward(o, Data.ENEMIES[e.sub].get("girth", 0.0)), e.id in ids):
-			if Data.ENEMIES[e.sub].get("captain", false): s.hurt_enemy(e, J.harm, p.peer)   # nobody throws such a one
+	for e: Sim.Ent in s.ents.values(): if SimFight.on_foot(e) and _meets(o, f, e.pos.move_toward(o, Data.ENEMIES[e.sub].get("girth", 0.0)), e.id in ids):
+			if Data.ENEMIES[e.sub].get("captain", false): s.fight.hurt_enemy(e, J.harm, p.peer)   # nobody throws such a one
 			else: _throw(p, e, _way(o, f, e.pos))
-func _afoot(p: Sim.P) -> bool: return p.vehicle == 0 and p.worm == 0 and Sim.stands(p.on, p.seat) and not s._safe(p)
+func _afoot(p: Sim.P) -> bool: return p.vehicle == 0 and p.worm == 0 and SimSeats.stands(p.on, p.seat) and not s.harm.safe(p)
 func _meets(o: Vector2, f: Vector2, at: Vector2, named: bool) -> bool: return named and o.distance_to(at) < FAR if s.trust else o.distance_to(at) <= J.reach and f.dot(_way(o, f, at)) >= J.arc
 ## From one to the other, or where the striker looks when both stand in one place.
 static func _way(o: Vector2, f: Vector2, at: Vector2) -> Vector2: return f if o.distance_to(at) < 0.1 else o.direction_to(at)
@@ -54,7 +54,7 @@ func _send(who: Sim.P, by: Sim.P, dir: Vector2, back: bool) -> void: s.emit.call
 ## something before their answer was here did not fly, and nothing is said. `names`: where to note theirs for the line.
 func _flew(who: Sim.P, by: Sim.P, struck: Array) -> void:
 	if not _afoot(who): return
-	s.holder_gone(-who.peer); s.parts.carry.blame[who.peer] = [by.name, s.time]; struck.append(who.name); s.fx_others("smite", who.pos, who.peer, by.peer); s.happen("smote", by.name, [who.name])
+	s.seats.holder_gone(-who.peer); s.parts.carry.blame[who.peer] = [by.name, s.time]; struck.append(who.name); s.fx_others("smite", who.pos, who.peer, by.peer); s.happen("smote", by.name, [who.name])
 ## One swing is one line, whoever it met. Online their machines answer one after the other, so it waits for them, but not for long.
 func _said(w: Dictionary) -> void:
 	if w.hold or w.t < GATHER - 0.001 and _open.values().any(func(o): return is_same(o.swing, w)): return
@@ -64,8 +64,8 @@ func _said(w: Dictionary) -> void:
 
 # ---------------------------------------------------------------- raiders
 func _throw(p: Sim.P, e: Sim.Ent, dir: Vector2) -> void:
-	s.hurt_enemy(e, J.harm, p.peer); if e.hp <= 0.0 or e.sub == "works": return
-	var way := path(s.terrain, s.fac, e.pos, dir, J.heavy if Sim.steadfast(e.sub) else J.throw); e.state = "thrown"; e.t = 0.0; e.from = e.pos; e.to = way[0]; _flying[e.id] = [way[1], p.peer]
+	s.fight.hurt_enemy(e, J.harm, p.peer); if e.hp <= 0.0 or e.sub == "works": return
+	var way := path(s.terrain, s.fac, e.pos, dir, J.heavy if SimFight.steadfast(e.sub) else J.throw); e.state = "thrown"; e.t = 0.0; e.from = e.pos; e.to = way[0]; _flying[e.id] = [way[1], p.peer]
 ## How far something thrown gets: [the last free place, does anything stand behind it].
 static func path(terrain: Terrain, fac: Factory, from: Vector2, dir: Vector2, metres: float) -> Array:
 	var at := from; var n := ceili(metres / 0.3 - 0.001)
@@ -87,7 +87,7 @@ func tick(dt: float) -> void:
 		var e: Sim.Ent = s.ents.get(eid); if e == null or e.state != "thrown": _flying.erase(eid); continue
 		e.t += dt; e.pos = e.from.lerp(e.to, minf(e.t / J.air, 1.0)); if e.t < J.air - 0.001: continue
 		var hit: Array = _flying[eid]; _flying.erase(eid); e.pos = e.to; e.state = "walk"; e.cd = maxf(e.cd, 0.8)
-		if hit[0]: Sim.reel(e, false, s.time); s.fx("bash", s.terrain.at(e.pos) + Vector3.UP, e.id); s.hurt_enemy(e, J.wall, hit[1] if s.players.has(hit[1]) else 0)
+		if hit[0]: SimFight.reel(e, false, s.time); s.fx("bash", s.terrain.at(e.pos) + Vector3.UP, e.id); s.fight.hurt_enemy(e, J.wall, hit[1] if s.players.has(hit[1]) else 0)
 func left(p: Sim.P) -> void:
 	for d: Dictionary in [_swung, _rest, _open]: d.erase(p.peer)
 	for k: int in _open.keys(): if _open[k].by == p.peer: _open.erase(k)

@@ -112,10 +112,10 @@ func test_dev_rights() -> void:
 	var q := dev_world_(false); var s: Sim = q[0]; var d: Dev = q[1]
 	ok(dev_(q, 1, "god") == ["Can't use cheat command god in multiplayer, unless the server has sv_cheats set to 1."] and d.god.is_empty() and not d.cheated, "%s" % [q[2]])
 	ok(dev_(q, 1, "ai_disabled 1") == ["Can't use cheat cvar ai_disabled in multiplayer, unless the server has sv_cheats set to 1."] and not d.still, "%s" % [q[2]])
-	ok(dev_(q, 1, "foo") == ["Unknown command: foo"] and s.slow_state().parts.get("dev", {}) == {} and s.to_save().parts.get("dev") == null, "an ordinary world")
+	ok(dev_(q, 1, "foo") == ["Unknown command: foo"] and s.views.slow_state().parts.get("dev", {}) == {} and s.to_save().parts.get("dev") == null, "an ordinary world")
 	dev_(q, 2, "sv_cheats 1"); ok(bad_(q) and not d.cheats(), "no guest decides that"); for l in ["kick Ada", "save", "sv_password x", "hostname x", "sv_pranks 0"]: dev_(q, 2, l); ok(bad_(q) and q[2].size() == 1, l)
-	ok(not s.due and s.rules.pranks, "and nothing came of it"); dev_(q, 1, "SV_Cheats 1"); ok(d.cheats() and q[2].filter(func(r): return r[1] == "toast").size() == 1 and s.slow_state().parts.dev == {vars = {sv_cheats = "1"}} and not d.cheated, "the host does: %s" % [q[2]])
-	ok(dev_(q, 2, "god") == ["godmode ON"] and d.god.has(2) and s.slow_state().parts.dev.god == [2] and d.cheated, "then everybody may"); dev_(q, 2, "god Ada"); ok(bad_(q) and not d.god.has(1), "but only for themselves"); dev_(q, 1, "god Bo"); ok(not d.god.has(2), "the host for all")
+	ok(not s.due and s.rules.pranks, "and nothing came of it"); dev_(q, 1, "SV_Cheats 1"); ok(d.cheats() and q[2].filter(func(r): return r[1] == "toast").size() == 1 and s.views.slow_state().parts.dev == {vars = {sv_cheats = "1"}} and not d.cheated, "the host does: %s" % [q[2]])
+	ok(dev_(q, 2, "god") == ["godmode ON"] and d.god.has(2) and s.views.slow_state().parts.dev.god == [2] and d.cheated, "then everybody may"); dev_(q, 2, "god Ada"); ok(bad_(q) and not d.god.has(1), "but only for themselves"); dev_(q, 1, "god Bo"); ok(not d.god.has(2), "the host for all")
 	dev_(q, 1, "sv_cheats 0"); dev_(q, 1, "sv_cheats 1"); ok(q[2].filter(func(r): return r[1] == "toast").is_empty(), "said once")
 	s.dedicated = true; dev_(q, 1, "sv_cheats 0"); ok(bad_(q) and d.cheats(), "nobody who plays is the host of a server")
 	var heard := []; d.act(null, true, "sv_cheats", ["0"]); d.say = func(t, k): heard.append([k, t])
@@ -135,14 +135,14 @@ func test_dev_lists() -> void:
 
 func test_dev_body() -> void:
 	var q := dev_world_(); var s: Sim = q[0]; var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]
-	dev_(q, 1, "god"); s.take_hit(a, 50.0, Vector2.ZERO, true, ""); s.hurt_player(a, 50.0, Vector2.ZERO); ok(a.hp == 100.0, "a god is not hurt"); ok(not s._safe(a), "and still rides, plays and keeps a beast"); dev_(q, 1, "god"); s.take_hit(a, 50.0, Vector2.ZERO, true, ""); ok(a.hp == 50.0, "and no god is")
-	dev_(q, 1, "buddha"); s.take_hit(a, 500.0, Vector2.ZERO, true, ""); ok(a.hp == 1.0 and a.dead == 0.0, "never falls"); dev_(q, 1, "sethealth 30"); ok(a.hp == 30.0, "health"); s.trust = true; var blows := []; var was := s.emit; s.emit = func(m, x, _p = 0): if m == "strike": blows.append(x[0])
-	s.hurt_player(a, 80.0, Vector2.ZERO); a.hp = 1.0; s.hurt_player(a, 80.0, Vector2.ZERO); ok(blows == [29.0], "their own machine does not see them fall either: %s" % [blows]); s.trust = false; s.emit = was; dev_(q, 1, "buddha")
+	dev_(q, 1, "god"); s.harm.take_hit(a, 50.0, Vector2.ZERO, true, ""); s.harm.hurt_player(a, 50.0, Vector2.ZERO); ok(a.hp == 100.0, "a god is not hurt"); ok(not s.harm.safe(a), "and still rides, plays and keeps a beast"); dev_(q, 1, "god"); s.harm.take_hit(a, 50.0, Vector2.ZERO, true, ""); ok(a.hp == 50.0, "and no god is")
+	dev_(q, 1, "buddha"); s.harm.take_hit(a, 500.0, Vector2.ZERO, true, ""); ok(a.hp == 1.0 and a.dead == 0.0, "never falls"); dev_(q, 1, "sethealth 30"); ok(a.hp == 30.0, "health"); s.trust = true; var blows := []; var was := s.emit; s.emit = func(m, x, _p = 0): if m == "strike": blows.append(x[0])
+	s.harm.hurt_player(a, 80.0, Vector2.ZERO); a.hp = 1.0; s.harm.hurt_player(a, 80.0, Vector2.ZERO); ok(blows == [29.0], "their own machine does not see them fall either: %s" % [blows]); s.trust = false; s.emit = was; dev_(q, 1, "buddha")
 	a.pack = {}; dev_(q, 1, "give refined_manna 7"); ok(a.pack == {refined = 7}, "%s" % a.pack); dev_(q, 1, "give plate 9999"); ok(a.load() == s.pack_max(a), "no more than it holds"); dev_(q, 1, "give plate"); ok(bad_(q), "full"); a.pack = {}
 	s.gear = {}; dev_(q, 2, "gear shepherds_crook"); ok(s.gear.get("Bo", []).size() == 1, "%s" % s.gear); dev_(q, 2, "gear all"); ok(s.gear.Bo.size() == Data.GEAR.size(), "all of it, once"); a.hp = 5.0; dev_(q, 1, "impulse 101"); ok(s.gear.Ada.size() == Data.GEAR.size() and a.hp == 100.0, "everything"); ok(not dev_(q, 1, "impulse 7").is_empty(), "nothing answers")
 	dev_(q, 1, "hurtme 20"); ok(a.hp == 80.0, "hurt"); dev_(q, 1, "sv_cheats 0"); dev_(q, 2, "kill"); ok(b.dead > 0.0, "falling is no cheat"); dev_(q, 1, "sv_cheats 1"); dev_(q, 2, "sethealth 50"); ok(bad_(q), "not for the fallen")
 	# raiders and serpents do not see who wants no notice
-	var e := s.spawn("enemy", a.p2() + Vector2(1.5, 0), "raider"); e.maxhp = 60.0; e.hp = 60.0; e.state = "walk"; dev_(q, 1, "notarget"); a.hp = 100.0; run(s, 5); ok(a.hp == 100.0, "left alone"); a.run = true; a.moving = true; a.pos = s.terrain.at(Data.erg_center(0)); ok(s.noises().is_empty(), "and unheard"); dev_(q, 1, "notarget"); ok(s.noises().size() == 1, "heard again")
+	var e := s.spawn("enemy", a.p2() + Vector2(1.5, 0), "raider"); e.maxhp = 60.0; e.hp = 60.0; e.state = "walk"; dev_(q, 1, "notarget"); a.hp = 100.0; run(s, 5); ok(a.hp == 100.0, "left alone"); a.run = true; a.moving = true; a.pos = s.terrain.at(Data.erg_center(0)); ok(s.serpents.noises().is_empty(), "and unheard"); dev_(q, 1, "notarget"); ok(s.serpents.noises().size() == 1, "heard again")
 	e.pos = a.p2() + Vector2(1.5, 0); a.moving = false; dev_(q, 1, "ai_disabled 1"); var at := e.pos; run(s, 5); ok(a.hp == 100.0 and e.pos == at, "asleep"); dev_(q, 1, "ai_disabled 0"); run(s, 5); ok(a.hp < 100.0, "and awake")
 
 func test_dev_world() -> void:
@@ -160,10 +160,10 @@ func test_dev_world() -> void:
 	dev_(q, 1, "sabbath"); ok(s.resting(), "rest"); for l in ["raid", "storm", "plague blood", "npc_create raider"]: dev_(q, 1, l); ok(bad_(q), l + " waits")
 	dev_(q, 1, "sabbath 0"); ok(not s.resting(), "work")
 	dev_(q, 1, "fruit fruitfulness; fruit fruitfulness"); ok(s.parts.fruit.eaten == {fruitfulness = 2}, "%s" % s.parts.fruit.eaten); dev_(q, 1, "fruit fruitfulness"); ok(bad_(q), "no more")
-	dev_(q, 1, "land_heal"); ok(s.parts.land.at(Vector2(50, 50)) > 0.95, "green"); dev_(q, 1, "land_wither"); ok(s.parts.land.at(Vector2(50, 50)) < 0.05, "dry"); s.extract(Data.erg_center(0), 200.0, 9.0); var left_ := s.spice.erg_left[0]; dev_(q, 1, "manna_regrow"); ok(s.spice.erg_left[0] > left_, "manna again")
+	dev_(q, 1, "land_heal"); ok(s.parts.land.at(Vector2(50, 50)) > 0.95, "green"); dev_(q, 1, "land_wither"); ok(s.parts.land.at(Vector2(50, 50)) < 0.05, "dry"); s.market.extract(Data.erg_center(0), 200.0, 9.0); var left_ := s.spice.erg_left[0]; dev_(q, 1, "manna_regrow"); ok(s.spice.erg_left[0] > left_, "manna again")
 	# what costs nothing, and what the parts are asked for
-	s.credits = 0.0; ok(not s.can_afford({plate = 1}, 5.0), "no talents"); dev_(q, 1, "sv_freebuild 1"); var had: int = s.storage.gear; ok(s.can_afford({gear = 1 << 40}, 1e30) and s.slow_state().parts.dev.free, "free"); s.pay({gear = 7}, 5.0); ok(s.storage.gear == had and s.credits == 0.0, "nothing paid")
-	var pace := s.mod("machines"); dev_(q, 1, "sv_mod_machines 3"); ok(is_equal_approx(s.mod("machines"), pace * 3.0) and is_equal_approx(s.slow_state().mods.machines, pace * 3.0), "faster"); dev_(q, 1, "sv_mod_market 0"); ok(s.mod("market") == 0.01 and is_finite(s.price("plate")), "never nothing"); dev_(q, 1, "host_timescale 99"); ok(d.value("host_timescale") == "10", d.value("host_timescale")); dev_(q, 1, "host_timescale nan"); ok(d.c.num("host_timescale") >= 0.1, "a number")
+	s.credits = 0.0; ok(not s.economy.can_afford({plate = 1}, 5.0), "no talents"); dev_(q, 1, "sv_freebuild 1"); var had: int = s.storage.gear; ok(s.economy.can_afford({gear = 1 << 40}, 1e30) and s.views.slow_state().parts.dev.free, "free"); s.economy.pay({gear = 7}, 5.0); ok(s.storage.gear == had and s.credits == 0.0, "nothing paid")
+	var pace := s.mod("machines"); dev_(q, 1, "sv_mod_machines 3"); ok(is_equal_approx(s.mod("machines"), pace * 3.0) and is_equal_approx(s.views.slow_state().mods.machines, pace * 3.0), "faster"); dev_(q, 1, "sv_mod_market 0"); ok(s.mod("market") == 0.01 and is_finite(s.market.price("plate")), "never nothing"); dev_(q, 1, "host_timescale 99"); ok(d.value("host_timescale") == "10", d.value("host_timescale")); dev_(q, 1, "host_timescale nan"); ok(d.c.num("host_timescale") >= 0.1, "a number")
 	dev_(q, 1, "sv_pranks 0"); ok(not s.rules.pranks and d.state().vars.sv_pranks == "0", "a rule"); s.request(1, "rule", ["pranks", true]); ok(not d.state().vars.has("sv_pranks"), "the same as on the page"); ok(dev_(q, 2, "sv_mod_machines")[0].begins_with("\"sv_mod_machines\" = \"3\""), "read by all: %s" % [q[2]])
 	dev_(q, 1, "god; notarget; buddha"); dev_(q, 1, "sv_cheats 0"); ok(d.state() == {cheated = true} and s.mod("machines") == pace and not d.gratis() and q[2].has([0, "do", ["cheats", false]]), "all is as before: %s" % d.state())
 
@@ -175,8 +175,8 @@ func test_dev_things() -> void:
 	dev_(q, 1, "npc_create dart_gunner 3", here); ok(s.count_ents("enemy") == 3 and s.ents.values().all(func(e): return e.kind != "enemy" or e.sub == "gunner" and e.hp == e.maxhp), "three"); dev_(q, 1, "ent_fire dart_gunner sethealth 5"); ok(s.ents.values().filter(func(e): return e.hp == 5.0).size() == 3, "told"); dev_(q, 1, "ent_fire dart_gunner hurt 9"); ok(s.count_ents("enemy") == 0, "and felled")
 	dev_(q, 1, "npc_create serpent", here); var w: Sim.Ent = s.ents.values().filter(func(e): return e.kind == "worm")[0]; ok(w.pos == o and w.state == "emerge", w.state); dev_(q, 1, "ent_teleport %d" % w.id, {at = s.terrain.at(o + Vector2(20, 0))}); ok(w.pos.distance_to(o) > 19.0, "moved"); dev_(q, 1, "ent_teleport %d" % w.id, {at = Vector3.ZERO}); ok(bad_(q), "not onto rock"); ok(dev_(q, 1, "ent_info !picker", {ent = w.id})[0].contains("Serpent"), "%s" % [q[2]]); ok(dev_(q, 1, "ent_list").size() >= 3, "listed"); dev_(q, 1, "ent_fire !picker kill", {ent = w.id}); ok(not s.ents.has(w.id), "gone"); dev_(q, 1, "npc_create old_serpent", {at = Vector3.ZERO}); ok(bad_(q), "none on rock")
 	var beasts: int = d._herd().count(); dev_(q, 1, "npc_create hare 4", here); ok(d._herd().count() == beasts + 4 and str(q[2]).contains("4 x Hare"), "hares: %s" % [q[2]]); dev_(q, 1, "ent_remove_all hare"); ok(d._herd().count() <= beasts, "none")
-	for k in ["behemoth", "leviathan"]: dev_(q, 1, "ent_create " + k, {at = s.terrain.at(Data.erg_center(1 if k == "behemoth" else 2))}); ok(s.giant(k) != null and s.crane() != null and s.giants().size() == (1 if k == "behemoth" else 2), "%s %s" % [k, q[2]]); dev_(q, 1, "ent_create " + k, here); ok(bad_(q), "only one")
-	run(s, 3); dev_(q, 1, "ent_create cherub", here); ok(bad_(q), "one cherub"); s.ents.erase(s.crane().id); dev_(q, 1, "ent_remove_all behemoth"); ok(s.giant("behemoth") == null, "%s" % [q[2]]); dev_(q, 1, "ent_create wheel_of_eyes 20"); ok(s.count_ents("thopter") == Data.THOPTER.most, "%d wheels" % s.count_ents("thopter"))
+	for k in ["behemoth", "leviathan"]: dev_(q, 1, "ent_create " + k, {at = s.terrain.at(Data.erg_center(1 if k == "behemoth" else 2))}); ok(s.crawlers.giant(k) != null and s.air.crane() != null and s.crawlers.giants().size() == (1 if k == "behemoth" else 2), "%s %s" % [k, q[2]]); dev_(q, 1, "ent_create " + k, here); ok(bad_(q), "only one")
+	run(s, 3); dev_(q, 1, "ent_create cherub", here); ok(bad_(q), "one cherub"); s.ents.erase(s.air.crane().id); dev_(q, 1, "ent_remove_all behemoth"); ok(s.crawlers.giant("behemoth") == null, "%s" % [q[2]]); dev_(q, 1, "ent_create wheel_of_eyes 20"); ok(s.count_ents("thopter") == Data.THOPTER.most, "%d wheels" % s.count_ents("thopter"))
 	for k in Data.BIRDS:
 		var count := Cvars.slug(Data.BIRDS[k].name); dev_(q, 1, "ent_create %s 20" % count, here); var up: Array = s.ents.values().filter(func(e): return e.kind == k); ok(up.size() == Data.BIRDS[k].most and up[0].hp == Data.BIRDS[k].hp and up[0].state == "idle" and dev_(q, 1, "ent_info %d" % up[0].id)[0].contains(Data.BIRDS[k].name), "%d of %s: %s" % [up.size(), count, q[2]])
 		dev_(q, 1, "ent_teleport %d" % up[0].id, {at = s.terrain.at(o + Vector2(60, 0))}); ok(up[0].pos.distance_to(o) > 30.0 and absf(up[0].y - s.terrain.height(up[0].pos.x, up[0].pos.y)) < 0.01, "moved, and it stands"); dev_(q, 1, "ent_remove_all " + count); ok(s.count_ents(k) == 0, "and gone")
@@ -195,7 +195,7 @@ func test_dev_server() -> void:
 	var l := dev_(q, 2, "status"); ok(l[0] == "hostname: Ada's expedition" and "udp/ip  : 1.2.3.4:5" in l and "players : 3 (8 max)" in l and "# 2 \"Bo\" 40 active" in l and not d.cheated, "%s" % [l]); ok(dev_(q, 3, "users")[-1] == "3 users", "users")
 	dev_(q, 1, "hostname \"Garden of Ada\""); ok(asked.has(["name", "Garden of Ada"]) and dev_(q, 2, "status")[0] == "hostname: Garden of Ada" and d.state() == {vars = {hostname = "Garden of Ada"}}, "%s" % d.state())
 	var all := []; var was := s.emit; s.emit = func(m, x, p = 0): was.call(m, x, p); all.append(x)
-	dev_(q, 1, "sv_password secret9"); dev_(q, 1, "sv_password"); dev_(q, 2, "sv_password"); ok(asked.has(["lock", "secret9"]) and not str([all, d.state(), s.slow_state(), s.to_save(), s.welcome(2)]).contains("secret9"), "it never leaves the host: %s" % [all])
+	dev_(q, 1, "sv_password secret9"); dev_(q, 1, "sv_password"); dev_(q, 2, "sv_password"); ok(asked.has(["lock", "secret9"]) and not str([all, d.state(), s.views.slow_state(), s.to_save(), s.views.welcome(2)]).contains("secret9"), "it never leaves the host: %s" % [all])
 	dev_(q, 1, "kick bo too loud"); ok(asked.has(["kick", [2, "too loud"]]), "%s" % [asked]); dev_(q, 1, "kick #3"); ok(asked.back()[1][0] == 3, "by number"); asked.clear(); dev_(q, 1, "kick Ada"); dev_(q, 1, "kick nobody"); ok(asked.is_empty() and bad_(q), "nobody else")
 	dev_(q, 2, "say hello there"); ok(q[2].has([0, "chat", ["Bo", "hello there"]]), "%s" % [q[2]]); d.act(null, true, "say", ["ho"]); ok(q[2].has([0, "chat", ["Console", "ho"]]), "the console speaks"); dev_(q, 1, "save"); ok(s.due, "saved"); s.due = false; dev_(q, 1, "rcon rcon save"); ok(s.due, "the host needs no word"); dev_(q, 2, "rcon save"); ok(bad_(q), "a guest does")
 
@@ -214,14 +214,14 @@ func test_dev_rcon() -> void:
 	d._wrong.clear(); s.leave(3); s.join(3, "Cy", "0123456789abcdef"); s.desk = func(w, _x): return "9.9.9.9" if w == "address" else null
 	for i in 5: salt = dev_salt_(q, 3); ok(salt.size() == 16, "try %d" % i); try_.call(3, salt, "sv_cheats 0", "no")
 	ok(dev_salt_(q, 3).is_empty() and d.cheats(), "refused"); s.leave(3); s.join(3, "Dan", "1123456789abcdef"); ok(dev_salt_(q, 3).is_empty(), "with another id from the same place"); s.desk = Callable(); s.join(4, "Cy", "0123456789abcdef"); ok(dev_salt_(q, 4).is_empty(), "and as the same machine from elsewhere"); t[0] += 61000; salt = dev_salt_(q, 4); try_.call(4, salt, "sv_cheats 0", "manna"); ok(not d.cheats(), "after a minute they may")
-	ok(not str([s.slow_state(), s.to_save()]).contains("rcon"), "and nothing of it is told or kept")
+	ok(not str([s.views.slow_state(), s.to_save()]).contains("rcon"), "and nothing of it is told or kept")
 
 ## For good: over a save, and with the ark.
 func test_dev_cheated() -> void:
 	var q := dev_world_(); var s: Sim = q[0]; var d: Dev = q[1]; s.ach("first_kill", 1); ok(q[2].has([1, "ach", "first_kill"]), "deeds as always, while nobody has cheated"); for l in ["god nobody", "give nonsense", "rank 0", "ent_remove 99999", "status", "hostname x"]: dev_(q, 1, l)
 	ok(not d.cheated and d.keep() == {}, "what came to nothing is no cheat"); dev_(q, 1, "talents 5"); q[2].clear(); s.ach("first_kill", 1); ok(d.cheated and q[2].is_empty(), "none any more"); var o := reopened(s); var e: Dev = o.parts.dev; ok(e.cheated and not e.cheats() and e.state() == {cheated = true}, "kept, but the cheats are off")
 	for bad: Dictionary in [{}, {cheated = 3}, {cheated = "yes", x = NAN}, {vars = {}}]: e.take(bad); ok(not e.cheated, "%s" % bad)
-	s = rains(); s.request(1, "dev", ["sv_cheats", [1]]); s.request(1, "dev", ["sv_freebuild", [true]]); s.request(1, "dev", ["god", []]); d = s.parts.dev; d.rcon = "w"; ok(d.cheated and not s.can_afford({plate = 1 << 40}) and not d.state().has("free"), "in the flood goods count, or they would be there twice")
+	s = rains(); s.request(1, "dev", ["sv_cheats", [1]]); s.request(1, "dev", ["sv_freebuild", [true]]); s.request(1, "dev", ["god", []]); d = s.parts.dev; d.rcon = "w"; ok(d.cheated and not s.economy.can_afford({plate = 1 << 40}) and not d.state().has("free"), "in the flood goods count, or they would be there twice")
 	for l: Array in [["ent_remove", [str(s.parts.flood.ark)]], ["ent_create", ["harvester"]], ["raid", []], ["sabbath", ["1"]]]: var count := s.ents.size(); s.request(1, "dev", l); ok(s.ents.size() == count and s.raid.is_empty() and not s.resting(), "%s" % [l])
 	var world: Sim = s.parts.flood.heir(); e = world.parts.dev; ok(e.cheated and e.cheats() and e.gratis() and e.god.is_empty() and e.rcon == "w", "over there as well")
 
@@ -237,7 +237,7 @@ func test_dev_rubbish() -> void:
 		var a := []; for j in rng.randi() % 5: a.append(one.call())
 		if i % 3 == 0: a = [names[rng.randi() % names.size()], [words[rng.randi() % words.size()], words[rng.randi() % words.size()], words[rng.randi() % words.size()]].slice(0, rng.randi() % 4), {at = Vector3(rng.randf_range(-1100, 1100), 0, rng.randf_range(-1100, 1100)), ent = rng.randi() % 60, building = rng.randi() % 60}]
 		s.request(1 + rng.randi() % 3, "dev" if i % 3 == 0 else ["dev", "rcon", "rcon_ask"][rng.randi() % 3], a); if i % 9 == 0: s.tick()
-	run(s, 3); ok(Sim.sound(s.to_save()) and s.fac.home() != null and s.count_ents("enemy") <= Data.DEV.most.enemy + 48, "the world still stands"); reopened(s)
+	run(s, 3); ok(SimSaveCheck.sound(s.to_save()) and s.fac.home() != null and s.count_ents("enemy") <= Data.DEV.most.enemy + 48, "the world still stands"); reopened(s)
 
 func deeds_(q: Array) -> Array: return q[2].filter(func(r): return r[1] == "ach").map(func(r): return r[2])
 ## What a cheat fells, builds or ends earns no deed, though the world is only marked once it is done. Nor does what only their own machine did.
@@ -264,9 +264,9 @@ func test_dev_names() -> void:
 
 ## Giants come with the seraph, and only it brings them home: it stays while one is there.
 func test_dev_seraph() -> void:
-	var q := dev_world_(); var s: Sim = q[0]; dev_(q, 1, "ent_create behemoth", {at = s.terrain.at(Data.erg_center(1))}); run(s, 3); var c := s.crane(); ok(c != null and s.giant("behemoth") != null, "%s" % [q[2]]); if c == null: return
-	for l in ["ent_remove %d", "ent_fire %d kill", "ent_remove_all cherub"]: dev_(q, 1, l % c.id if "%" in l else l); ok(s.crane() == c, l)
-	dev_(q, 1, "ent_remove_all behemoth"); dev_(q, 1, "ent_remove %d" % c.id); ok(s.crane() == null and s.giants().is_empty(), "alone it goes: %s" % [q[2]])
+	var q := dev_world_(); var s: Sim = q[0]; dev_(q, 1, "ent_create behemoth", {at = s.terrain.at(Data.erg_center(1))}); run(s, 3); var c := s.air.crane(); ok(c != null and s.crawlers.giant("behemoth") != null, "%s" % [q[2]]); if c == null: return
+	for l in ["ent_remove %d", "ent_fire %d kill", "ent_remove_all cherub"]: dev_(q, 1, l % c.id if "%" in l else l); ok(s.air.crane() == c, l)
+	dev_(q, 1, "ent_remove_all behemoth"); dev_(q, 1, "ent_remove %d" % c.id); ok(s.air.crane() == null and s.crawlers.giants().is_empty(), "alone it goes: %s" % [q[2]])
 
 ## A harvester that works by itself goes on from where it is put, also away from the mast it stood at.
 func test_dev_moved() -> void:

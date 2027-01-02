@@ -1,7 +1,7 @@
 class_name Wonders extends Part
 ## Four wonders. At an altar the crew gives goods for one, and it waits until somebody calls it, wherever they stand. Each can be called
 ## once a day, and one of each can wait. The numbers are `Data.WONDERS`.
-## What they do hangs on other rules: `Sim.tide` asks `dry`, `Sim.noises` asks `hidden`, the clock asks `mod("day")`.
+## What they do hangs on other rules: `Sim.tide` asks `dry`, `Sim.serpents.noises` asks `hidden`, the clock asks `mod("day")`.
 
 const D := Data.WONDERS
 const STILL := 1e9                 ## times as long as usual the day is while the sun stands
@@ -56,17 +56,17 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	else: _call(p, a[0], a.slice(1))
 	return true
 func _offer(p: Sim.P, k: String) -> void:
-	if s._at(p, "altar") == null: return
+	if s.economy.station_for(p, "altar") == null: return
 	var no := _no(k); if ready.has(k): no = "It is already paid for. Call it"
 	if no != "": s.toast(no, "bad", p.peer); return
-	var c := price(k, s.cost_mul()); if s.lacks(p, c): return
-	s.pay(c); ready[k] = true; s.toast("%s made an offering. %s: call it where you need it" % [p.name, D[k].name], "faith"); s.fx("wonder", p.pos, k)
+	var c := price(k, s.cost_mul()); if s.economy.lacks(p, c): return
+	s.economy.pay(c); ready[k] = true; s.toast("%s made an offering. %s: call it where you need it" % [p.name, D[k].name], "faith"); s.fx("wonder", p.pos, k)
 func _no(k: String) -> String:
 	if s.ending(): return "Not during the flood"
 	return "It was already called today" if spent(k) else ""
 func _call(p: Sim.P, k: String, a: Array) -> void:
 	if not ready.has(k): return
-	var no := _no(k); var r := {t = float(D[k].last), who = p.name}; if no == "" and not Sim.stands(p.on, p.seat) and p.on or p.vehicle or p.worm: no = "Stand on your feet to call it"
+	var no := _no(k); var r := {t = float(D[k].last), who = p.name}; if no == "" and not SimSeats.stands(p.on, p.seat) and p.on or p.vehicle or p.worm: no = "Stand on your feet to call it"
 	if no == "" and k in ["waters", "rock"]:
 		var at := Vector2(a[0], a[1]) if a.size() == 3 and a.all(func(x): return x is float and is_finite(x)) else Vector2.INF
 		if not at.is_finite() or p.on or at.distance_to(p.p2()) > D[k].slack: no = "Too far away"
@@ -92,7 +92,7 @@ func _end(k: String) -> void:
 		"waters": _return(r)
 ## And the waters returned: raiders on the road are gone, people swim.
 func _return(r: Dictionary) -> void:
-	for e: Sim.Ent in s.ents.values(): if e.kind == "enemy" and between(r.a, r.b, e.pos, D.waters.wide) and s.terrain.wet(e.pos.x, e.pos.y): s.hurt_enemy(e, e.hp + 1.0)
+	for e: Sim.Ent in s.ents.values(): if e.kind == "enemy" and between(r.a, r.b, e.pos, D.waters.wide) and s.terrain.wet(e.pos.x, e.pos.y): s.fight.hurt_enemy(e, e.hp + 1.0)
 
 # ---------------------------------------------------------------- while they last
 func tick(dt: float) -> void:

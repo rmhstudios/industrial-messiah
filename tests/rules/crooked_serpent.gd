@@ -9,7 +9,7 @@ func world_(players_ := 1) -> Array:
 	var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to])
 	for i in players_: s.join(i + 1, char(65 + i)); s.parts.dev.god[i + 1] = true
 	s.trust = true; return [s, said, s.parts.serpent]
-func to_(s: Sim, at: Vector2, peer := 1) -> void: s.players[peer].pos = s.ground(s.terrain.at(at))
+func to_(s: Sim, at: Vector2, peer := 1) -> void: s.players[peer].pos = s.seats.ground(s.terrain.at(at))
 func horn_(s: Sim, at: Vector2) -> Factory.B: var b := s.fac.add("thumper", Vector2i((at / Data.TILE).floor()), 0); b.timer = Data.DRUM_TIME; return b
 ## Everybody stands beside a horn on its bed, and the first of them wakes it.
 func woken_(players_ := 1, gifts: Array = []) -> Array:

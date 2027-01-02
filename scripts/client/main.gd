@@ -98,7 +98,7 @@ func _still() -> void:
 	still.bare = args.has("bare"); still.sky = args.has("sky"); menu.visible = false; Net.host({seed = 5, crew = 0, name = "title", title = true}, false)
 var still
 func _title(d: Dictionary) -> void:
-	still.prepare(Net.sim); d.stats = Net.sim.slow_state(); scene = World.new(); add_child(scene); scene.setup(d); var ti = still.new(); ti.w = scene; scene.director = ti; scene.add_child(ti); ti.start()
+	still.prepare(Net.sim); d.stats = Net.sim.views.slow_state(); scene = World.new(); add_child(scene); scene.setup(d); var ti = still.new(); ti.w = scene; scene.director = ti; scene.add_child(ti); ti.start()
 func _on(m: String, d: Variant) -> void:
 	if m != "welcome": return
 	Note.info("GAME", "garden %d, seed %d, %s" % [d.planet, d.seed, "ours" if Net.sim else "as a guest"])
@@ -110,10 +110,10 @@ func _on(m: String, d: Variant) -> void:
 	Settings.calm = false
 	if world: world.queue_free()
 	var film = load("res://tools/trailer/shots.gd").new() if args.has("trailer") else null; if film: film.a = args; film.prepare(Net.sim)
-	if film: var q: Vector3 = d.pos; d = Net.sim.welcome(1); d.you = 1; d.pos = q
+	if film: var q: Vector3 = d.pos; d = Net.sim.views.welcome(1); d.you = 1; d.pos = q
 	if args.has("shot") and not args.has("state"): Director.prepare(args)
 	var last: bool = args.has("flood") and Net.sim != null and Net.sim.planet == 1; if last: Stage.last_day(Net.sim)
-	if args.has("shot") or last: var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.welcome(you); d.you = you; d.pos = p
+	if args.has("shot") or last: var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.views.welcome(you); d.you = you; d.pos = p
 	if args.has("ready"): World.bare = true; RenderingServer.render_loop_enabled = false   # so it takes a minute and not ten, see tools/ready.gd
 	world = World.new(); world.name = "World"; add_child(world); world.setup(d)
 	if args.has("ready"): add_child(load("res://tools/ready.gd").new()); return

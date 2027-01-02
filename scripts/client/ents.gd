@@ -31,10 +31,10 @@ func snapshot(stamp: float, es: Array, _part: int, parts: int) -> void:
 		else: e.hold = 0.0; e.track.follow(beat, _at3(e), e.yaw); e.track.push(stamp, _p3(a), a[5])
 	if _parts == parts: for id in view.keys(): if not _seen.has(id): _drop(view[id]); view.erase(id)
 	for id in fallen.keys(): if now > fallen[id]: fallen.erase(id)
-func _p3(a: Array) -> Vector3: return Vector3(a[3], a[11] if a[1] in Data.FLIES or a[6] == "seized" else (Sim.rise(a[2], a[11]) if a[1] == "harvester" else (w.terrain.height(a[3], a[4]) if a[1] == "enemy" else 0.0)), a[4])   # a raider can be lifted off the ground
+func _p3(a: Array) -> Vector3: return Vector3(a[3], a[11] if a[1] in Data.FLIES or a[6] == "seized" else (SimAirlift.rise(a[2], a[11]) if a[1] == "harvester" else (w.terrain.height(a[3], a[4]) if a[1] == "enemy" else 0.0)), a[4])   # a raider can be lifted off the ground
 func _at3(e: Dictionary) -> Vector3: return Vector3(e.pos.x, e.x if e.kind in Data.FLIES else (e.get("up", ground(e.pos)) if e.kind == "enemy" else e.get("air", 0.0)), e.pos.y)
 ## How far somebody on foot is from the side of a vehicle.
-func gap(e: Dictionary, p: Vector2) -> float: return Sim.gap(e.kind, e.sub, e.pos, e.get("yaw", 0.0), p)
+func gap(e: Dictionary, p: Vector2) -> float: return SimCrawlers.gap(e.kind, e.sub, e.pos, e.get("yaw", 0.0), p)
 ## Every other vehicle on the ground that the one of this id could run into, for `Tracks.step`.
 func hulls(id: int) -> PackedFloat32Array:
 	var r := PackedFloat32Array(); var me: Dictionary = view.get(id, {}); if me.is_empty(): return r
@@ -164,7 +164,7 @@ func _tossed(e: Dictionary, dt: float) -> float:
 		e.slip = e.way[1] - Vector2(e.track.pos.x, e.track.pos.z); e.sure = 0.0; for k in ["way", "mine", "flew", "down"]: e.erase(k)
 	e.erase("toss"); return 0.0
 var turned := []   ## whose guard turned your last blow, for the host: it takes your word for it
-func parried(from: Vector2) -> void: for e in view.values(): if e.kind == "enemy" and e.pos.distance_to(from) < 2.0: Sim.reel(e, true, now); e.sure = now + 0.4
+func parried(from: Vector2) -> void: for e in view.values(): if e.kind == "enemy" and e.pos.distance_to(from) < 2.0: SimFight.reel(e, true, now); e.sure = now + 0.4
 ## You draw back for a slow blow: whoever crouches before you steps out of its reach, by the same rule as in native/src/foes.rs. The host says so a moment later.
 const LEAP := 0.4
 func drawn(yaw: float) -> void:
@@ -380,7 +380,7 @@ func _wreck(e: Dictionary) -> void:
 	e.dust = w.fx.emitter("smoke", 170, _column(), 16.0); e.dust.preprocess = 16.0; e.dust.visibility_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 120, 120)); add_child(e.dust)
 	e.rope = MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.07; c.bottom_radius = 0.07; c.height = 1.0; c.radial_segments = 5; c.rings = 1; e.rope.mesh = c; e.rope.material_override = Mats.slot("rubber"); e.rope.visible = false; add_child(e.rope)
 func _up_wreck(e: Dictionary, dt: float) -> void:
-	var by: Dictionary = view.get(int(e.hopper), {}); var on := not by.is_empty(); if on: var q := Sim.trail(e.pos, e.yaw, by.pos, dt); e.pos = q[0]; e.yaw = q[1]
+	var by: Dictionary = view.get(int(e.hopper), {}); var on := not by.is_empty(); if on: var q := SimSalvage.trail(e.pos, e.yaw, by.pos, dt); e.pos = q[0]; e.yaw = q[1]
 	e.up = move_toward(e.up, 1.0 if on else 0.0, dt * 0.6); var k: float = smoothstep(0.0, 1.0, e.up); var at: Vector3 = w.terrain.at(e.pos)
 	var sat: Transform3D = ride.sit(e.id, e.pos, e.yaw, Vector2(3.0, 4.2), dt); e.node.transform = Transform3D(sat.basis * Basis.from_euler(Vector3(0.16, 0.0, 0.24) * (1.0 - k)), sat.origin + Vector3.DOWN * lerpf(1.5, 0.35, k)); _roll(e, 0.0, 0.0, dt, false); e.dust.position = at + Vector3.UP * lerpf(3.2, 5.0, k); e.dust.emitting = true   # its tracks are seized
 	e.rope.visible = on; if not on: return
@@ -637,7 +637,7 @@ func _chain(id: int) -> Array:
 	var r := []; var on: int = people[id].on
 	while on and r.size() < Data.MAX_PLAYERS: r.append(on); on = people.get(-on, {}).get("on", 0) if on < 0 else 0
 	return r
-## You get into a vehicle: whoever hangs on you stands behind you, as in Sim._footing.
+## You get into a vehicle: whoever hangs on you stands behind you, as in Sim.seats.footing.
 func set_down() -> void:
 	var at: Vector3 = w.player.pos + Vector3(sin(w.player.yaw), 0, cos(w.player.yaw)); for p in people.values(): if p.on == -w.my_id: p.on = 0; p.track.seat(p.beat, at, p.yaw)
 ## Places to sit, by `sub` for the giants, else by kind: feet there, facing -Z, in the frame of what one sits on.
@@ -654,7 +654,7 @@ const POSES := {boat = Figures.SIT, thopter = Figures.SIT, eagle = Figures.SIT, 
 const SHOULDER := Vector3(-0.20, 0.45, 0.04)   ## the left one, from the joint of the chest
 const ASIDE := Vector3(-0.28, 0.16, -0.42)     ## through your own eyes: out, up and ahead, so that a hip and a knee stand at the edge of the picture. Where they really are you could not see them
 ## Where somebody is who is held: on a friend's shoulder, looking back, or on a seat. A place nobody has made yet is above the middle,
-## as in Sim.seat_pos. If what holds `who` is not here, they stay where they were last seen.
+## as in Sim.seats.seat_pos. If what holds `who` is not here, they stay where they were last seen.
 func seat_at(on: int, place: int, who := 0) -> Transform3D:
 	var by: Dictionary = people.get(-on, {}) if on < 0 else {}; var e: Dictionary = view.get(on, {}) if on > 0 else {}
 	if by and by.fig >= 0 and not by.get("vehicle", 0):
@@ -663,7 +663,7 @@ func seat_at(on: int, place: int, who := 0) -> Transform3D:
 	if e and Data.BIRDS.has(e.kind) and place == Data.CLAWS.seat: return Flyer.grip(e)
 	if e and e.kind == "chariot": return w.feature("chariots").seat(on, place)
 	if e and e.kind == "ark": return w.feature("flood").seat(place)
-	if worms.known(on) and e.get("kind", "worm") == "worm" and place < Sim.WALKS: return w.feature("jonah").seat(on, place) if Sim.inner(place) else worms.back(on, RING + place)
+	if worms.known(on) and e.get("kind", "worm") == "worm" and place < Sim.WALKS: return w.feature("jonah").seat(on, place) if SimSeats.inner(place) else worms.back(on, RING + place)
 	if e:
 		var L: Array = SEATS.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, []); if e.node and place < L.size(): return e.node.transform * (L[place] as Transform3D)
 		var g := ground(e.pos); return Transform3D(Basis(Vector3.UP, e.yaw), Vector3(e.pos.x, (maxf(e.x, g) if e.kind in Data.FLIES else g + float(e.get("air", 0.0))) + 1.5, e.pos.y))
@@ -698,7 +698,7 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	elif p.on > 0 and p.seat == Data.CLAWS.seat and view.get(p.on, {}).get("kind", "") == "eagle": an = Figures.CARRIED; wp = 0
 	elif p.dead:
 		an = Figures.DEAD; var top: float = pl.swim.water(at); if Flood.swims(top - maxf(ground(Vector2(at.x, at.z)), at.y - 0.4), false): an = Figures.FLOAT; wp = 0; at.y = top - 0.06   # where friends can see them
-	elif p.on > 0 and Sim.inner(p.seat) and an != Figures.POUND: an = Figures.SIT; wp = 0
+	elif p.on > 0 and SimSeats.inner(p.seat) and an != Figures.POUND: an = Figures.SIT; wp = 0
 	elif p.on > 0 and p.seat < Sim.BELLY and an == Figures.IDLE and POSES.has(view.get(p.on, {}).get("kind", "")): an = POSES[view[p.on].kind]; wp = 0 if an == Figures.RIDE else wp
 	elif an in [Figures.CLIMB, Figures.HANG]: wp = 0   # both hands are needed
 	elif me and an == Figures.WIND and pl.view.inside(): an = Figures.IDLE   # through your own eyes the blade stays in the picture until it is swung

@@ -29,7 +29,7 @@ static func _placed(s: StreamPeerBuffer) -> float: var n := s.get_u16(); return 
 static func _angle(s: StreamPeerBuffer, a: float) -> void: s.put_u16(posmod(roundi(a * 65536.0 / TAU), 65536))
 static func _angled(s: StreamPeerBuffer) -> float: return wrapf(s.get_u16() * TAU / 65536.0, -PI, PI)
 
-## rows as made by Sim.ent_snapshot(). An empty world still sends one packet, so that things can disappear.
+## rows as made by Sim.views.ent_snapshot(). An empty world still sends one packet, so that things can disappear.
 static func pack_ents(stamp: float, rows: Array) -> Array[PackedByteArray]:
 	var parts: Array = [[0, PackedByteArray()]]
 	for a in rows:

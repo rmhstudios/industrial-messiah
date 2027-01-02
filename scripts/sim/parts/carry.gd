@@ -29,7 +29,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"set_down":
 			var q := _load(p); if q == null or not a or not _place(a[0]): return true
 			if q.seat == 0: _end(q.peer, s.time)   # else they would be lifted again at once, and never get free
-			blame[q.peer] = [p.name, s.time]; if not s.parts.village.set_down(q, p, a[0]): s.let_go(q, _near(p, a[0]))
+			blame[q.peer] = [p.name, s.time]; if not s.parts.village.set_down(q, p, a[0]): s.seats.let_go(q, _near(p, a[0]))
 		"lay": if p.on == 0: blame.erase(p.peer)   # whoever lies down by themselves sells themselves
 		"sell": var b: Factory.B = s.fac.all.get(a[0]) if a and a[0] is int else null; if b and b.kind == "seller": _sell(p, b)
 		_: return false
@@ -54,10 +54,10 @@ func _after(k: int, from: float) -> Array:
 ## Somebody onto a friend's shoulder. `help`: whoever has fallen, or needs it. That is no prank, so nobody refuses it, kicks or gets
 ## heavy, and it only ends by being set down.
 func lift(by: Sim.P, who: Sim.P, help := false) -> bool:
-	if by == who or by.dead > 0.0 or not Sim.stands(by.on, by.seat) or by.vehicle or by.worm or not Sim.stands(who.on, who.seat) or who.vehicle or who.worm or gone.has(by.peer) or gone.has(who.peer): return false
-	if s.held_by(-by.peer) or s.held_by(-who.peer) or by.apart(who) > C.reach + 2.0: return false   # their machine judged the reach, this only stops nonsense
+	if by == who or by.dead > 0.0 or not SimSeats.stands(by.on, by.seat) or by.vehicle or by.worm or not SimSeats.stands(who.on, who.seat) or who.vehicle or who.worm or gone.has(by.peer) or gone.has(who.peer): return false
+	if s.seats.held_by(-by.peer) or s.seats.held_by(-who.peer) or by.apart(who) > C.reach + 2.0: return false   # their machine judged the reach, this only stops nonsense
 	if not help and (not s.may_prank(by, who) or weary(who)): return false
-	if not s.hold(who, -by.peer, Sim.HELPED if help else 0): return false
+	if not s.seats.hold(who, -by.peer, Sim.HELPED if help else 0): return false
 	if not help: count(who); _tell(by, who)   # at once: they may be thrown before the next tick
 	return true
 ## A prank says who did it. This one line stands for the throw and the stream after it as well, and for the same two not again and again.
@@ -66,7 +66,7 @@ func _tell(by: Sim.P, who: Sim.P) -> void:
 	told[k] = s.time; s.toast("%s picked up %s" % [by.name, who.name])
 ## Off through the air. Their own machine flies them. `by`: whose doing it is, or null.
 func fling(who: Sim.P, by: Sim.P, start: Vector3, v: Vector3) -> void:
-	s.let_go(who, start); who.pos = start; if by: blame[who.peer] = [by.name, s.time]
+	s.seats.let_go(who, start); who.pos = start; if by: blame[who.peer] = [by.name, s.time]
 	s.emit.call("thrown", [who.peer, by.peer if by else 0, start, v], 0); if by: s.happen("thrown", by.name, [who.name])
 
 func tick(dt: float) -> void:
@@ -116,10 +116,10 @@ func keep() -> Dictionary:
 func take(d: Dictionary) -> void:
 	var l: Variant = d.get("away"); if not l is Dictionary: return
 	for k in l:
-		var q: Variant = l[k]; if not k is String or k.length() > 40 or not q is Array or q.size() < 3 or not q[0] is float or not q[1] is int or not q[2] is float or not is_finite(q[0]) or not is_finite(q[2]) or away.size() >= Sim.FOLK: continue
+		var q: Variant = l[k]; if not k is String or k.length() > 40 or not q is Array or q.size() < 3 or not q[0] is float or not q[1] is int or not q[2] is float or not is_finite(q[0]) or not is_finite(q[2]) or away.size() >= SimRoster.FOLK: continue
 		away[k] = [s.time + clampf(q[0], 0.0, C.longest), clampi(q[1], 0, 9), s.time + clampf(q[2], -C.forgive, C.longest)]
 func follow(old: Part) -> void: take(old.keep())
-func _load(p: Sim.P) -> Sim.P: var l := s.held_by(-p.peer); return l[0] if l else null
+func _load(p: Sim.P) -> Sim.P: var l := s.seats.held_by(-p.peer); return l[0] if l else null
 static func _place(v: Variant) -> bool: return v is Vector3 and v.is_finite()
 ## Up on the Behemoth `at` counts from its hull, as their own place does: under a cherub two machines have it metres apart.
 func _near(p: Sim.P, at: Vector3) -> Vector3: return s.parts.village.world(p, p.deck + (at - p.deck).limit_length(NEAR)) if p.on > 0 and p.seat == Sim.WALKS else p.pos + (at - p.pos).limit_length(NEAR)
@@ -128,12 +128,12 @@ func _kick(p: Sim.P) -> void:
 	var u: Array = chain[p.peer]; u[1] += 1
 	if u[1] >= C.kicks: _loose(p)
 	else: s.emit.call("kicked", [p.peer, u[1]], 0)
-func _loose(p: Sim.P) -> void: s.let_go(p); s.emit.call("loose", [p.peer], 0); _end(p.peer, s.time)
+func _loose(p: Sim.P) -> void: s.seats.let_go(p); s.emit.call("loose", [p.peer], 0); _end(p.peer, s.time)
 func _sell(p: Sim.P, b: Factory.B) -> void:
 	if p.dead > 0.0 or p.on or p.vehicle or p.worm or gone.has(p.peer) or Factory.gap(b, p.p2()) > C.tower: return
 	var who := _name(p); if s.time - paid.get(who, -1e9) < C.again: s.emit.call("spat", [b.id], p.peer); return
 	var l: Array = blame.get(p.peer, ["", 0.0]); var by: String = l[0] if s.time - l[1] <= C.blame else ""; if by: count(p)   # the same prank as the throw before it
-	s.holder_gone(-p.peer); s.credits += C.silver; paid[who] = s.time; gone[p.peer] = s.time + C.gone; s.emit.call("sold", [p.peer, by, b.id], 0)
+	s.seats.holder_gone(-p.peer); s.credits += C.silver; paid[who] = s.time; gone[p.peer] = s.time + C.gone; s.emit.call("sold", [p.peer, by, b.id], 0)
 	s.toast("And %s sold %s for twenty pieces of silver." % [by if by else "they", p.name], "faith"); s.happen("friend_sold", by, [p.name]); if by == "": s.ach("self_sold", p.peer)
 ## Out of the sky over the first trade mast, or over home. They rest from when they are down, or the next one would have them at once.
 func _fall(p: Sim.P) -> void:

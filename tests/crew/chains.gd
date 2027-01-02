@@ -8,7 +8,7 @@ func host(b) -> void:
 	await b.until(func(): return h.chain == id, 20, "the chains"); var at: Vector2 = wr.bands[id].hold.at; b.keep("at", at); b.mark("chained")
 	await b.until(func(): return b.w.ents.view[h.id].pos.distance_to(at) < 0.1, 3, "the harvester to be seen where it is held"); await b.wait_mark("pulled", 30)
 	b.ok(h.chain == id and h.pos.distance_to(at) < 0.01 and not h.dig, "it stands: %.2f m" % h.pos.distance_to(at)); b.ok(b.w.ents.view[h.id].pos.distance_to(at) < 0.1, "and is seen to: %.2f m" % b.w.ents.view[h.id].pos.distance_to(at)); b.ok(b.w.feature("wrath").holds(h.id), "the host sees the chains")
-	for e: Sim.Ent in wr.of_band(id): b.sim.hurt_enemy(e, 1e9, 1)
+	for e: Sim.Ent in wr.of_band(id): b.sim.fight.hurt_enemy(e, 1e9, 1)
 	b.mark("felled"); await b.wait_mark("away", 30); await b.until(func(): return h.pos.distance_to(at) > 10.0 and b.w.ents.view[h.id].pos.distance_to(at) > 10.0, 5, "it to drive on"); b.ok(h.chain == 0 and h.hopper >= 80.0, "with its load")
 
 func guest(b) -> void:

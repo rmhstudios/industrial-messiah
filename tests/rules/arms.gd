@@ -11,7 +11,7 @@ func test_beckon() -> void:
 	ok(say.call([part.FRIEND, 2, at]) == 1 and part.marks.size() == 1 and part.marks[1].what == part.FRIEND, "a new one takes the place of the old")
 	ok(say.call([part.PLACE, 0, at]) == 1 and say.call([part.PLACE, 0, at]) == 0, "three, and no more"); run(s, B.per + 0.2); ok(part.marks.is_empty() and say.call([part.PLACE, 0, at]) == 1, "gone after %d s, and then again" % B.life); run(s, B.life + 0.2); ok(part.marks.is_empty(), "it goes out")
 	var e := s.spawn("enemy", p.p2() + Vector2(30, 0), "raider"); e.hp = 1e6; e.maxhp = 1e6; run(s, B.per); ok(say.call([part.THING, e.id, at]) == 1 and part.marks.has(1), "a raider"); run(s, 1.0); ok(part.marks.has(1), "kept while it lives"); s.ents.erase(e.id); run(s, 0.2); ok(part.marks.is_empty(), "gone with them")
-	p.dead = 5.0; ok(say.call([part.PLACE, 0, at]) == 0, "nobody who has fallen"); p.dead = 0.0; var w := s.spawn("worm", p.p2()); s.hold(p, w.id, Sim.BELLY); run(s, B.per); ok(s.in_belly(p) and say.call([part.PLACE, 0, at]) == 0, "nor from inside a serpent"); s.let_go(p)
+	p.dead = 5.0; ok(say.call([part.PLACE, 0, at]) == 0, "nobody who has fallen"); p.dead = 0.0; var w := s.spawn("worm", p.p2()); s.seats.hold(p, w.id, Sim.BELLY); run(s, B.per); ok(s.seats.in_belly(p) and say.call([part.PLACE, 0, at]) == 0, "nor from inside a serpent"); s.seats.let_go(p)
 	s.request(1, "beckon", [part.PLACE, 0, at]); s.leave(1); ok(part.marks.is_empty(), "who goes takes theirs along")
 
 ## The weapons: what they are worth, who has what, and the byte that says which is in hand.
@@ -25,10 +25,10 @@ func test_arms_table() -> void:
 	ok(Data.IDX.fang == Data.IDX.wheat - 1 and "fang" in Data.SPOILS and not "fang" in Data.BUYABLE, "only what came later is behind the tooth, and nobody sells it")
 func test_arms_state() -> void:
 	var s := sim(); s.gear = {}; var p := s.join(1, "Ada"); var a: Arms = s.parts.arms
-	ok(a.row("Ada") == {own = {sword = [1, ["", ""]]}, hold = ["sword", ""], have = []} and s.slow_state().parts.arms.Ada == a.row("Ada"), "everybody has the sword")
+	ok(a.row("Ada") == {own = {sword = [1, ["", ""]]}, hold = ["sword", ""], have = []} and s.views.slow_state().parts.arms.Ada == a.row("Ada"), "everybody has the sword")
 	s.gear = {Ada = ["blade2"]}; ok(a.tier("Ada", "sword") == 3, "a tempered blade is a sword of tier 3"); s.gear = {"*": ["blade2", "blade3"]}; ok(a.tier("Ada", "sword") == 5 and a.imbues("Ada", "sword") == ["coal"] and a.best() == 2.0, "the flaming sword has the coal in it")
 	s.gear = {}; ok(a.sane(p, Arms.byte("breaker", 5)) == 0 and a.sane(p, Arms.byte("sword", 5)) == Arms.byte("sword", 1) and a.sane(p, "x") == 0 and a.sane(p, 255) == 0, "a client is not believed what it does not own")
-	p.arm = Arms.byte("sword", 1); p.only = 1; var v: Array = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v[15] == p.arm and v[16] == 1, "in the pose"); p.only = 0; ok(Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0][16] == 0, "and nothing while nothing goes on")
+	p.arm = Arms.byte("sword", 1); p.only = 1; var v: Array = Wire.unpack_people(Wire.pack_people(s.views.player_snapshot()))[0]; ok(v[15] == p.arm and v[16] == 1, "in the pose"); p.only = 0; ok(Wire.unpack_people(Wire.pack_people(s.views.player_snapshot()))[0][16] == 0, "and nothing while nothing goes on")
 ## A raider of that sort two metres before whoever stands at (60, 60) looking -Z, and a sturdy one.
 func arm_foe(s: Sim, sub: String, off := Vector2(0, -2)) -> Sim.Ent:
 	var e := s.spawn("enemy", s.players[1].p2() + off, sub); e.maxhp = 1e6; e.hp = 1e6; e.state = "walk"; e.yaw = PI; return e   # facing them
@@ -123,7 +123,7 @@ func test_arms_shop() -> void:
 	var world := Sim.new(6); for c: Dictionary in a.cargo(): if c.id in ["sword", "fang", "frost", "bed"]: world.parts.arms.unload(c)
 	world.join(1, "Zed"); ok(world.parts.arms.tier("Zed", "fang") == 5 and world.parts.arms.tier("Zed", "sword") == 5 and "frost" in world.parts.arms.row("Zed").have and "bed" in world.parts.arms.row("Zed").have, "what came in the ark is everybody's")
 func test_arms_tooth() -> void:
-	var s := arm_crew(); s.storage.fang = 0; var w := s.spawn_worm(Vector2(300, 0)); s.hurt_worm(w, 1e9); ok(s.storage.fang == 1, "a grown serpent leaves a tooth"); w = s.spawn_worm(Vector2(300, 0), false, false, "young"); s.hurt_worm(w, 1e9); ok(s.storage.fang == 1, "a young one none")
+	var s := arm_crew(); s.storage.fang = 0; var w := s.serpents.spawn_worm(Vector2(300, 0)); s.fight.hurt_worm(w, 1e9); ok(s.storage.fang == 1, "a grown serpent leaves a tooth"); w = s.serpents.spawn_worm(Vector2(300, 0), false, false, "young"); s.fight.hurt_worm(w, 1e9); ok(s.storage.fang == 1, "a young one none")
 
 # ---------------------------------------------------------------- the tent in the field
 ## A spot on a rock outpost where a tent can stand, `off` metres and more from its middle.
@@ -140,7 +140,7 @@ func tent_camp() -> Array:
 	var t := tent_spot(s); var at := (Vector2(t) + Vector2.ONE) * Data.TILE; a.pos = s.terrain.at(at + Vector2(5, 0)); b.pos = s.terrain.at(at + Vector2(0, 4)); s.request(1, "build", ["tent", t, 0]); heard.clear()
 	return [s, a, b, s.fac.of("tent")[0] if s.fac.of("tent") else null, heard]
 ## Falls, and says where they rise.
-func tent_rises(s: Sim, p: Sim.P) -> Vector2: p.hp = 100.0; s.parts.lazarus.risen(p); s.kill_player(p); p.dead = 0.05; s._players(0.1); return p.p2()
+func tent_rises(s: Sim, p: Sim.P) -> Vector2: p.hp = 100.0; s.parts.lazarus.risen(p); s.harm.kill_player(p); p.dead = 0.05; s.bodies.tick(0.1); return p.p2()
 static func tent_told(heard: Array, what: String, peer: int) -> int: return heard.filter(func(q): return q[0] == what and q[1] == peer).size()
 func test_tent_pitched() -> void:
 	var s := sim(); s.raid_t = 1e9; var p := s.join(1, "Ada"); var sand := Data.erg_center(0); p.pos = s.terrain.at(sand); s.request(1, "build", ["tent", Factory.tile(p.pos), 0]); ok(s.fac.of("tent").is_empty(), "not on grass")
@@ -184,7 +184,7 @@ func test_tent_kept() -> void:
 	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var again := Sim.from_save(d.duplicate(true)); ok(again.parts.tent.sleepers == ["Ada", "Ben"] and again.fac.of("tent").size() == 1, "saved and opened")
 	var heard := []; again.emit = func(m, x, to := 0): if m == "toast": heard.append([x[0], to])
 	var a2 := again.join(1, "Ada"); ok(a2.p2().distance_to(t.center()) < 4.0, "who comes into the world wakes there")
-	again.take_down(again.fac.of("tent")[0]); run(again, 0.3); ok(tent_told(heard, "The tent is torn down", 1) == 1 and again.parts.tent.untold.keys() == ["Ben"], "Ben is away")
+	again.construction.take_down(again.fac.of("tent")[0]); run(again, 0.3); ok(tent_told(heard, "The tent is torn down", 1) == 1 and again.parts.tent.untold.keys() == ["Ben"], "Ben is away")
 	var world := Sim.from_save(bytes_to_var(var_to_bytes(again.to_save()))); world.emit = again.emit; heard.clear(); world.join(2, "Ben"); world.greeted(2); world.greeted(2); ok(tent_told(heard, "The tent is torn down", 2) == 1 and world.parts.tent.untold.is_empty(), "and hears it once, when he is back: %s" % [heard])
 	for bad: Dictionary in [{sleepers = 3}, {sleepers = [1, "", "x".repeat(99), null]}, {untold = [1]}, {untold = {"Ben": 4, 5: Vector2.ZERO, "Cy": Vector2(NAN, 0)}}, {at = "x"}]:
 		part.take(bad); ok(part.sleepers.is_empty() and part.untold.is_empty(), "%s is nothing" % [bad])

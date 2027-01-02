@@ -8,7 +8,7 @@ extends SceneTree
 ## gold=38000: talents they begin with. storms=1: with whirlwinds, which are left out otherwise.
 ## caravan=0: nobody goes to the merchants. years=0: nobody dreams of fat and lean years, years=2 .. draws other goods. deaf=1: they heed no dream and sell as ever. plagues=0: no plagues, to compare with. every=80: what if one came every 80 minutes?
 ## tiers=0: nobody raises anything with the trowel and nobody buys one of the eleven lessons for it, to compare with. tiers=2, tiers=3: up to II, up to III.
-## grow=10: one person alone until this hour, then with a second, or with=4 for four in all, and the world becomes one for a group, see `Sim.grow`.
+## grow=10: one person alone until this hour, then with a second, or with=4 for four in all, and the world becomes one for a group, see `Sim.roster.grow`.
 ## temple=3: they raise the temple of Solomon as soon as they know how, with the gifts in the third order. gifts=1 with it: the same, but nobody pays or carries anything.
 ## callings=1: everybody has a calling from the first minute, spread as a sensible crew would: alone a pilot, with two a scribe as well, with four a smith and a
 ## husbandman too, with eight two of each. Of their gifts only two are things this model knows: a pilot's harvester digs faster (before the autopilot, then
@@ -280,7 +280,7 @@ func _init() -> void:
 	var good: bool = level + 1 >= Data.PROPHECIES.size() and rank_t.get(1, 99) < 0.5 and rank_t.get(3, 99) < 4.0 and worst_gap <= 240 and (early <= EARLY_WAIT or second) and on > 0.1   # whoever makes a covenant has stayed already
 	print("  BALANCE %s, %d min" % ["OK" if good else "FAIL", roundi(h * 60.0)]); quit(0 if good else 1)
 
-## What `Sim.grow` does to it, and the second pair of hands.
+## What `Sim.roster.grow` does to it, and the second pair of hands.
 func _grow(many: float) -> void:
 	var k: float = Data.CREWS[1].reserve / Data.CREWS[0].reserve; crew = 1; n = many; cm = Data.CREWS[1].cost; reserve *= k; ext *= k; for i in left.size(): left[i] *= k
 	say("GROWN, %d people" % int(many))

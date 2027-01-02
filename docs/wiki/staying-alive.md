@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/client/player/aim.gd scripts/client/player/swim.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd scripts/sim/parts/pins.gd scripts/sim/parts/tasks.gd scripts/client/features/tasks.gd scripts/client/chart.gd Data.LAZARUS Data.STORM_WARN Data.PLAYER_HP Data.WORLD Data.PLATEAU_R Data.PINS Data.TASKS scripts/client/features/layers.gd -->
+<!-- from: scripts/sim/sim.gd scripts/sim/core/harm.gd scripts/sim/core/bodies.gd scripts/client/player.gd scripts/client/player/aim.gd scripts/client/player/swim.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd scripts/sim/parts/pins.gd scripts/sim/parts/tasks.gd scripts/client/features/tasks.gd scripts/client/chart.gd Data.LAZARUS Data.STORM_WARN Data.PLAYER_HP Data.WORLD Data.PLATEAU_R Data.PINS Data.TASKS scripts/client/features/layers.gd Data.BLOCKED Data.BLOCK_ARC Data.HALO_BACK Data.HALO_MOST Data.HALO_STOPS_MELEE Data.HEAL Data.HUB_INSIDE Data.HURT_REST Data.PARRY_WINDOW Data.SIFT_MOST -->
 # Staying alive
 
 Serpents and raiders are what wears you down. Dying costs you the pack you carry and nothing else.

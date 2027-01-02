@@ -8,32 +8,32 @@ A part that makes something faster, dearer or impossible for everybody does not 
 |---|---|---|
 | `machines` | Speed of everything that crafts, mines and pumps | `Sim.faith_boost` |
 | `streams` | 0: belts, machines and power stand still. Only 0 or 1 | `Factory.tick` |
-| `digging` | Harvesters, giants and spires | `_harvester`, `_giant`, `Factory.tick`. `machines` does not touch a spire: it digs |
-| `harvesters` | Harvesters and giants without spires. 0: they fill no more | `_harvester`, `_giant` |
-| `strike` | How hard eyes, bows and watchmen strike | `_towers`, `_guard` |
-| `sight` | How far eyes see | `_towers` |
-| `market` | Goods sold before the price falls | `Sim.depth`, `Guess` |
+| `digging` | Harvesters, giants and spires | `harvest.tick`, `crawlers.tick`, `Factory.tick`. `machines` does not touch a spire: it digs |
+| `harvesters` | Harvesters and giants without spires. 0: they fill no more | `harvest.tick`, `crawlers.tick` |
+| `strike` | How hard eyes, bows and watchmen strike | `defence.second`, `raiders.guard_tick` |
+| `sight` | How far eyes see | `defence.second` |
+| `market` | Goods sold before the price falls | `Sim.market.depth`, `Guess` |
 | `pace` | Walking and running | Client: `PlayerWalk.physics` |
 | `run` | 0: nobody runs | Client: `PlayerWalk.physics`, `Player.tick` |
 | `stores` | What stores hold | `Sim.hub_cap` |
-| `regrow` | Manna that falls again | `_progress` |
-| `research` | Talents a technology costs. Items, psalms and charters stay | `Sim.tech_cost`, `World.tech_cost` |
-| `serpent_ears` | How fast noise calls serpents, old ones too | `_second`, `_giant` |
+| `regrow` | Manna that falls again | `progress.second` |
+| `research` | Talents a technology costs. Items, psalms and charters stay | `Sim.economy.tech_cost`, `World.tech_cost` |
+| `serpent_ears` | How fast noise calls serpents, old ones too | `_second`, `crawlers.tick` |
 | `serpents` | 0: noise calls none and no rogue comes. The ram's horn and a digging giant still do | `_second` |
 | `raids` | Wrath that decisions stir up, and the time until another raid or party may come. 0: neither comes | The part `wrath`, `_raid_second` |
-| `contracts` | Clocks of contracts | `_contracts_second` |
-| `heal` | How fast health comes back by itself. Living land heals as always | `_players` |
+| `contracts` | Clocks of contracts | `deals.second` |
+| `heal` | How fast health comes back by itself. Living land heals as always | `bodies.tick` |
 | `wane` | How fast curses pass. 0: they neither pass nor act | The part `fruit` |
 | `sun` | Light for sunflowers | `Sim.sunlight` |
-| `halo` | 0: no player's halo works. Raiders keep theirs | `_players`, request `shield`, `PlayerDeeds.command` |
-| `flight` | 0: nobody flies. Whoever is aloft has `Data.FOLD` seconds to come down | Request `enter`, `Sim._wings`, `PlayerAim.update` |
-| `build_cost` | Materials to build, chariots and carts among them, rounded up, never below the usual price because taking down gives that back. Mending stays | `Sim.cost_of`, `_build_room`, `World.build_cost`, the part `chariots` |
+| `halo` | 0: no player's halo works. Raiders keep theirs | `bodies.tick`, request `shield`, `PlayerDeeds.command` |
+| `flight` | 0: nobody flies. Whoever is aloft has `Data.FOLD` seconds to come down | Request `enter`, `Sim.vehicles.wings`, `PlayerAim.update` |
+| `build_cost` | Materials to build, chariots and carts among them, rounded up, never below the usual price because taking down gives that back. Mending stays | `Sim.economy.cost_of`, `construction.build_room`, `World.build_cost`, the part `chariots` |
 | `land_heal` | How fast withered land heals | The part `land` |
 | `dry_gift` | What withered land gives machines. 0: it makes none faster | The part `land` |
 | `day` | How long the light half of the day is. Nights stay | `Data.day_step`, for `Sim.tick` and `World._process` |
 | `storm` | Clock to the next whirlwind | `_second` |
-| `price` | What the market pays, and what giants sell abroad. Contracts keep their price | `Sim.value`, `World.value`, `_bulk` |
-| `scales` | The same for serpent scales alone | `Sim.value`, `World.value` |
+| `price` | What the market pays, and what giants sell abroad. Contracts keep their price | `Sim.market.value`, `World.value`, `crawlers.bulk` |
+| `scales` | The same for serpent scales alone | `Sim.market.value`, `World.value` |
 | `draw` | Power that everything asks for | `NativeFactory.draw_by` |
 
 **The day of rest.** `Sim.resting()` and `World.resting()` say whether it is on. A new thing that works, threatens or runs out by itself has to stand still meanwhile: give it one of the keys the part `sabbath` sets to 0 (`Sabbath.STILL`), or ask `resting()` where none fits. A Callable in `s.parts.sabbath.on_end` is called when the rest is over, however it ended.

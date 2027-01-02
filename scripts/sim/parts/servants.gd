@@ -35,8 +35,8 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
 		"clay_wake" when b.kind == "potter":
 			var h := house(b); if h.all.size() >= C.most: return true
-			if s.lacks(p, C.cost): return true
-			s.pay(C.cost); _wake(b); s.emit.call("clay_woke", [b.id], 0)
+			if s.economy.lacks(p, C.cost): return true
+			s.economy.pay(C.cost); _wake(b); s.emit.call("clay_woke", [b.id], 0)
 		"clay_jobs" when b.kind == "potter" and a.size() > 1 and a[1] is int: house(b).bits = a[1] & ALL
 		"clay_chest" when b.type == "crate":
 			if a.size() < 2: _mark(b.id, []); return true
@@ -71,7 +71,7 @@ func tick(dt: float) -> void:
 			else: _live(v, b, h, dt)
 			if v.state != INSIDE and not _suffer(v, b, dt, sun): h.all.erase(v)
 func _look_out() -> void:
-	_foes.clear(); for e: Sim.Ent in s.ents.values(): if Sim.on_foot(e) and not Strongholds.idle(e): _foes.append(e.pos)
+	_foes.clear(); for e: Sim.Ent in s.ents.values(): if SimFight.on_foot(e) and not Strongholds.idle(e): _foes.append(e.pos)
 func _near(p: Vector2, far: float) -> bool:
 	for q in _foes: if q.distance_squared_to(p) < far * far: return true
 	return false
@@ -89,7 +89,7 @@ func _suffer(v: One, b: Factory.B, dt: float, sun: bool) -> bool:
 func _crumble(v: One) -> void: s.emit.call("clay_broke", [s.terrain.at(v.at)], 0)
 ## What is in their hands goes into the stores, whether or not there is room.
 func _drop(v: One) -> void:
-	if v.n > 0: s.refund({v.item: v.n})
+	if v.n > 0: s.economy.refund({v.item: v.n})
 	v.n = 0; v.item = ""; v.legs = []; v.path.clear()
 
 func _flee(v: One, b: Factory.B, dt: float, scared: bool) -> void:
@@ -235,13 +235,13 @@ func _deed(v: One, _home: Factory.B) -> bool:
 			var n := 0
 			if b.kind == "crate": n = s.fac.nat.give(b.id, Data.IDX[v.item], v.n)
 			elif b.def.get("burn", "") == v.item: n = mini(v.n, maxi(0, 20 - int(b.inv.get(v.item, 0)))); s.fac.nat.put_inv(b.id, Data.IDX[v.item], n)
-			else: n = s.deposit(v.item, v.n)
+			else: n = s.economy.deposit(v.item, v.n)
 			v.n -= n; if v.n <= 0: v.item = ""
 			elif n == 0: _not[b.id] = s.time + C.again; _drop(v); return false
 		"raise":
 			for r: Array in s.ruins:
 				if [r[0], r[1], r[2]] != l.key: continue
-				if s.raise_ruin(r) == "": return true
+				if s.repair.raise_ruin(r) == "": return true
 				_not[l.key] = s.time + C.again; return false
 		"lay": if s.parts.plans.put(l.key[0], l.key[1]) == null: _not[l.key] = s.time + C.again; return false
 	return true
@@ -275,7 +275,7 @@ func take(d: Dictionary) -> void:
 		var b: Factory.B = s.fac.all.get(id_) if id_ is int else null; var q: Variant = hs[id_]; if b == null or b.kind != "potter" or not q is Array or q.size() < 2 or not q[0] is int or not q[1] is Array: continue
 		var h := house(b); h.bits = q[0] & ALL
 		for r: Variant in q[1].slice(0, C.most):
-			if not r is Array or r.size() < 5 or not r[0] is Vector2 or not r[0].is_finite() or not Sim._number(r[1]) or not Sim._number(r[2]): continue
+			if not r is Array or r.size() < 5 or not r[0] is Vector2 or not r[0].is_finite() or not SimSaveCheck.number(r[1]) or not SimSaveCheck.number(r[2]): continue
 			var v := _wake(b); if r[0].distance_to(b.center()) < C.reach * 2.0: v.at = r[0]
 			v.wet = clampf(r[1], 0.0, 1.0); v.crack = clampf(r[2], 0.0, 0.99); if r[3] is String and Data.ITEMS.has(r[3]) and r[4] is int and r[4] > 0 and r[4] <= C.carry: v.item = r[3]; v.n = r[4]
 	for id_ in (ms if ms is Dictionary else {}):

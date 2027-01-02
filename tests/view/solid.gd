@@ -203,7 +203,7 @@ func test_solid_out() -> void:
 ## The same on the back of the Behemoth.
 func test_deck_solid() -> void:
 	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var turn := func() -> float: return (w.ents.view[e.id].node as Node3D).transform.basis.get_euler().y
-	s.hold(me, e.id, 255); f.put(e.id, Vector3(0, Deck.Y, 0)); await frames(2); s.storage.plate = 900; w.st.storage.plate = 900; var tile := Vector2i(3, 3); s.request(1, "deck_build", ["mast", tile, 0]); await frames(2); var b: Factory.B = f.deck.of("mast")[0]; var mid := Deck.place(b); ok(b.data.firm, "it has a shape")
+	s.seats.hold(me, e.id, 255); f.put(e.id, Vector3(0, Deck.Y, 0)); await frames(2); s.storage.plate = 900; w.st.storage.plate = 900; var tile := Vector2i(3, 3); s.request(1, "deck_build", ["mast", tile, 0]); await frames(2); var b: Factory.B = f.deck.of("mast")[0]; var mid := Deck.place(b); ok(b.data.firm, "it has a shape")
 	f.q = Vector3(mid.x + 0.8, Deck.Y, mid.z + 2.5); p.vel = Vector3.ZERO; p.yaw = turn.call(); key_(KEY_W, true); ok(await until.call(func(): return f.q.z < mid.z - 1.5, 3.0) and absf(f.q.x - mid.x - 0.8) < 0.1, "past the pole within its tile: %s" % (f.q - mid))
 	f.q = Vector3(mid.x, Deck.Y, mid.z + 2.5); p.vel = Vector3.ZERO; var least := [9.0]; await until.call(func(): least[0] = minf(least[0], Vector2(f.q.x - mid.x, f.q.z - mid.z).length()); return false, 1.2); key_(KEY_W, false); ok(least[0] > 0.25 and least[0] < 1.2, "and not through it: %.2f" % least[0])
 	s.request(1, "deck_remove", [b.id]); await frames(2); ok(f.deck.solid.ground(mid - Deck.AT + Vector3.UP * 20.0, 0.0).x == -INF, "gone with it"); leave(w)

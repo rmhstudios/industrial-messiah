@@ -49,7 +49,7 @@ func _act(what: String, a: Array) -> Variant:
 			for t in Data.TECHS: Net.sim.techs[t] = true
 			for k in Data.ITEMS: Net.sim.storage[k] = 0
 			for k in a[0]: Net.sim.storage[k] = int(a[0][k])
-			Net.sim._count_buildings(); return _at_harbour()
+			Net.sim.construction.recount(); return _at_harbour()
 		"ships": _at_harbour(); var p: Harbour = Net.sim.parts.harbour; return p.known.merged({storage = Net.sim.storage, yard = p.yard, lying = p.lying, landed = p.landed.map(func(l): return l[0]), trouble = p.trouble, friends = [], voyages = [], waits = p.say})
 	return null
 func _at_harbour() -> bool:

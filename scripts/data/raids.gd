@@ -65,3 +65,47 @@ static func raid_size(rank: int) -> float: return 3.0 + (rank - 3) * (1.6 if ran
 ## jump: from so far behind they are set down `behind` metres after their friend, and on the way home where nobody is within `unseen`. hurry: m/s when they have fallen behind. again: seconds until a fallen one stands at the tower.
 ## answer: seconds between the blows of an enemy who has nobody else within `answer_far` metres.
 const WATCH := {reach = 3.5, slack = 2.0, fight = 20.0, close = 8.0, jump = 60.0, behind = 14.0, unseen = 50.0, hurry = 9.5, again = 120.0, answer = 2.5, answer_far = 3.5}
+
+## Raiders: how they move and strike.
+const SAPPER_SIGHT := 6.0   ## metres at which one that is out to wreck notices somebody
+const RAIDER_SIGHT := 26.0   ## and any other
+const RAIDER_RANK_HARM := 0.045   ## harder they strike for each rank, as a share
+const SHOT_FROM := 6.0   ## a reach beyond this many metres is a shot, below it a blow by hand
+const SHOT_AIM := 0.985   ## how straight one has to stand before a shot to be met: cosine
+const BLOW_ARC := 0.4   ## and before a blow by hand
+const RAIDER_STRETCH := 0.6   ## metres their blow reaches beyond their reach
+const SHOT_WALLS := 0.5   ## share of its harm a shot does to a building
+const SAPPER_SELF := 25.0   ## health a saboteur loses with each blow
+const HEAVY_HELD := 0.25   ## seconds of a held heavy blow within which raiders still see it coming
+
+## The watchmen of a tower.
+const GUARD_SIGHT := 70.0   ## metres from which one goes for an enemy
+const GUARD_POST := 6.0   ## metres from the tower at which each stands
+const GUARD_TURN := 7.0   ## radians a second
+const GUARD_REACH := 2.6   ## metres
+const GUARD_PAUSE := 1.2   ## seconds from one blow to the next
+## Harm of a blow, and more for each rank
+const GUARD_HARM := 16.0
+const GUARD_RANK_HARM := 2.0
+const GUARD_PACE := 5.2   ## m/s
+const GUARDS_EVERY := 20.0   ## seconds until a tower that lacks a watchman gets another
+## Health of a watchman, and more for each rank
+const GUARD_HP := 120.0
+const GUARD_RANK_HP := 12.0
+
+## Watching eyes and balm.
+const EYES_LEAST := 0.12   ## share of its strength an eye keeps without anything it needs
+const EYES_RANK := 0.06   ## harder they strike for each rank, as a share
+const BALM_BUILDING := 12.0   ## health a second that balm gives a building
+const BALM_HARVESTER := 10.0   ## and a harvester
+
+## What a blow does to them, and what they leave.
+const ROW_GAP := 1.5   ## seconds after which the next quick blow begins a new row
+const REEL_PARRIED := 2.5   ## seconds a parried raider cannot strike
+const REEL_HIT := 0.9   ## and one that is only struck
+## Talents for a raider, and more with the square of the rank
+const BOUNTY := 4.0
+const BOUNTY_RANK := 3.0
+const SCALES := 6   ## serpent scales a serpent leaves
+const SCALES_RANK := 4.0   ## from twice this rank it leaves more
+const BILE_EACH := 6   ## gall for each scale

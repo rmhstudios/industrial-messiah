@@ -47,13 +47,13 @@ func work(p: Sim.P, fac: Factory, l: Array, tier: int) -> Array:
 			var n := Tiers.next(b.type, Tiers.at(b.type, b.tier)); if n.is_empty(): continue
 			to = n[0]
 		var w := why(b, to, s.techs); if w != "": no = w; continue
-		var c := bill(b, to, s.covenant, s.mod("build_cost"), s.kept()); if not s.can_afford(c[0]): short = c[0] if short.is_empty() else short; continue
-		s.pay(c[0]); s.refund(c[1]); deed.append([b.id, Tiers.at(b.type, b.tier), to, {} if s.parts.dev.gratis() else c[0], c[1], b.hp / b.maxhp]); fac.refit(b, to); done.append([b.id, to])
+		var c := bill(b, to, s.covenant, s.mod("build_cost"), s.economy.kept()); if not s.economy.can_afford(c[0]): short = c[0] if short.is_empty() else short; continue
+		s.economy.pay(c[0]); s.economy.refund(c[1]); deed.append([b.id, Tiers.at(b.type, b.tier), to, {} if s.parts.dev.gratis() else c[0], c[1], b.hp / b.maxhp]); fac.refit(b, to); done.append([b.id, to])
 	if deed and fac == s.fac: s.parts.undo.raised(p, deed)   # not on the back of the Behemoth
-	if short: s.toast(s.missing(short), "bad", p.peer)
+	if short: s.toast(s.economy.missing(short), "bad", p.peer)
 	elif done.is_empty() and no: s.toast(no, "bad", p.peer)
 	return done
-func _said(rows: Array, by := 0, nth := 0) -> void: s.emit.call("raised", [rows, by, nth], 0); s._count_buildings(); s.parts.land.forget_balms()
+func _said(rows: Array, by := 0, nth := 0) -> void: s.emit.call("raised", [rows, by, nth], 0); s.construction.recount(); s.parts.land.forget_balms()
 ## Whether one may be built at this tier at once: the build menu asks for it with what it sends.
 func may(type: String, tier: Variant, gifted := true) -> bool:
 	return tier is int and (tier == 1 or Tiers.OF.has(type) and tier > 1 and tier <= Tiers.count(type) and not (gifted and s.gifts.has(type)) and Tiers.known(type, tier, s.techs))
@@ -67,4 +67,4 @@ func keep() -> Dictionary: return {tiers = s.fac.raised.duplicate()} if s.fac.ra
 func take(d: Dictionary) -> void:
 	var t: Variant = d.get("tiers"); if not t is Dictionary: return
 	for bid in t: var b: Factory.B = s.fac.all.get(bid) if bid is int else null; if b and t[bid] is int and t[bid] > 1 and t[bid] <= Tiers.count(b.type) and not b.type in Tiers.ROADS: s.fac.refit(b, t[bid], false)
-	s._count_buildings(false); s.parts.land.forget_balms()
+	s.construction.recount(false); s.parts.land.forget_balms()

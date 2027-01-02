@@ -26,7 +26,7 @@ func test_nimrod_poses() -> void:
 
 func test_nimrod_seen() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9
-	var h := s.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
+	var h := s.views.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
 	var f: Feature = w.feature("captains"); var p := w.player.pos; var x: CaptainShow = f.shows.nimrod
 	w._on("captain", [99, "mark", p.x, p.z - 14.0, PI, 0.0, w.my_id]); f.list[99].who = "nimrod"
 	f.list[99].view.queue_free(); f.list[99].view = View.new("nimrod"); f.add_child(f.list[99].view)
@@ -48,7 +48,7 @@ func test_nimrod_seen() -> void:
 ## A real client walks against a shield, shoots it through `ask`, and sees it glide; the dark stays dark through news of the keep.
 func test_nimrod_shields_from_the_client() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9
-	var h := s.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
+	var h := s.views.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
 	var f: Feature = w.feature("captains"); var x: CaptainShow = f.shows.nimrod; x.set_process(false); s.parts.captains.wake("nimrod"); var fight: Captains.Fight = s.parts.captains.fights.nimrod
 	var m: Vector2 = x.Way.shield({}, 6)[0]; var shield_from := Keeps.frame(w.terrain, "nimrod"); var at: Vector2 = shield_from * (m + Vector2(0, -1.0)); var p: Sim.P = s.players[1]; p.pos = s.terrain.at(at); w.player.pos = p.pos
 	var way_: Vector2 = shield_from.basis_xform(Vector2(0, 1)); var want := Vector3(way_.x, 0.0, way_.y)

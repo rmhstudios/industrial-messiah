@@ -9,7 +9,7 @@ func _off(b, who: int, id: int) -> float:
 func host(b) -> void:
 	var g: int = b.friend(); var h: Sim.Ent = b.sim.spawn("harvester", b.w.player.p2() + Vector2(9, 0)); h.maxhp = 600.0; h.hp = 600.0
 	await b.until(func(): return b.w.ents.view.has(h.id), 3, "the harvester to be seen"); await b.walk_to(h.pos, 7.0); await b.press(KEY_E); b.ok(b.w.player.vehicle == h.id, "at the wheel")
-	b.ok(b.sim.hold(b.sim.players[g], h.id, 0), "there is a seat for the guest"); await b.wait_mark("seated"); await b.until(func(): return b.w.ents.people[g].on == h.id, 3, "the guest to be seen on the seat")
+	b.ok(b.sim.seats.hold(b.sim.players[g], h.id, 0), "there is a seat for the guest"); await b.wait_mark("seated"); await b.until(func(): return b.w.ents.people[g].on == h.id, 3, "the guest to be seen on the seat")
 	var from := h.pos; var far := [0.0]; b.key(KEY_W, true)
 	await b.until(func(): far[0] = maxf(far[0], _off(b, g, h.id)); return h.pos.distance_to(from) > WAY, 20, "%d m on the harvester" % WAY)
 	b.key(KEY_W, false); b.ok(far[0] < 1.0, "the guest stays on the seat: %.2f m off at most" % far[0]); b.mark("there")

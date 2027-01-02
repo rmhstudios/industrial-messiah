@@ -71,7 +71,7 @@ func host(b) -> void: await _finish_world(b); await _host_rain(b); await _host_h
 func guest(b) -> void: await _begin(b); await b.wait_mark("finished"); await _guest_rain(b); await _guest_hold(b); await _swim(b); await _guest_wait(b); var vow := await _below(b); await _ashore(b, vow); await _guest_there(b)
 
 func _finish_world(b) -> void:
-	var s: Sim = b.sim; s.parts.flood.pace = SLOW; Stage.put(s, "shack", Vector2i(-2, -2)); var shack: Factory.B = s.fac.of("hub")[0]; s.emit.call("badd", [shack.id, shack.type, shack.pos, shack.rot, shack.hp, "", ""], 0); s._count_buildings()
+	var s: Sim = b.sim; s.parts.flood.pace = SLOW; Stage.put(s, "shack", Vector2i(-2, -2)); var shack: Factory.B = s.fac.of("hub")[0]; s.emit.call("badd", [shack.id, shack.type, shack.pos, shack.rot, shack.hp, "", ""], 0); s.construction.recount()
 	s.level = Data.PROPHECIES.size() - 1; s.finished = true; s.rules.plagues = false; s.clock = 0.4; s.techs.merge({silos = true, hooks = true}); s.gear = {Guest = ["hooks"]}; s.parts.beasts.given = {lamb = [NAME, "Guest", 1]}; for k in Data.ARK.storeys[0]: s.storage[k] = 2500
 	await _begin(b); await b.until(func(): return _told(b).get("table", Vector2.INF).is_finite(), 3, "the table"); b.mark("finished")
 func _host_rain(b) -> void:

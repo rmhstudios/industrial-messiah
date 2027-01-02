@@ -122,10 +122,19 @@ static func tile_cost(type: String, pos: Vector2i, cost: Dictionary, covenant :=
 static func line_cost(type: String, path: Array, cost: Dictionary, covenant := "") -> Dictionary:
 	var r := {}; for q in path: var c := tile_cost(type, q[0], cost, covenant); for k in c: r[k] = r.get(k, 0) + c[k]
 	return r
-## The same, dearer or cheaper. Whoever makes building cheaper has to give back less as well, see `Sim.back`.
+## The same, dearer or cheaper. Whoever makes building cheaper has to give back less as well, see `Sim.economy.back`.
 static func scaled(cost: Dictionary, k: float) -> Dictionary:
 	if k == 1.0: return cost
 	var r := {}; for i in cost: r[i] = ceili(cost[i] * k)
 	return r
 ## Where research, vehicles and gear come from. An old hub does the work of the first two.
 const HUB_DOES := ["study", "garage", "airfield", "workshop"]
+
+## Building, taking down and mending.
+const BUILD_FAR_QUIET := 170.0   ## metres from which a piece of many may be built
+const BUILD_FAR := 60.0   ## metres from which one building may be built
+const HUB_LOSS := 0.08   ## share of the talents that are lost when the old hub is broken
+const STATION_USE := 26.0   ## metres from a station at which somebody still counts as working at it
+const STATION_LIT := 5.0   ## seconds a station is seen at work
+const STATION_SLACK := 20.0   ## metres more from which a client the host trusts uses a station
+const WHOLE_ENOUGH := 0.98   ## share of its health from which a building needs no mending

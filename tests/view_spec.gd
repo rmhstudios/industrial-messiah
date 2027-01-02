@@ -32,13 +32,13 @@ func _within(sec: float, f: Callable) -> bool:
 func _shore(at: Vector2) -> Dictionary:
 	var s := Sim.new(5); Stage.rich(s, 9, false); s.trust = true; var a := s.join(1, "Asher"); Settings.temp = true; a.pos = s.terrain.at(at); Net.sim = s; Net.ready_peers = {}; var w := World.new(); add_child(w); w.set_process(false)
 	s.emit = func(m, d, to = 0): if to in [0, 1] or to < -1: w._on(m, d)
-	var hi := s.welcome(1); hi.you = 1; hi.pos = a.pos; w.setup(hi); var p := w.player; p.control = true; p.weapon = 0; var clock := [0.0]
+	var hi := s.views.welcome(1); hi.you = 1; hi.pos = a.pos; w.setup(hi); var p := w.player; p.control = true; p.weapon = 0; var clock := [0.0]
 	var go := func(sec: float, each := Callable(), dt := 0.02) -> void:
 		for i in roundi(sec / dt):
-			clock[0] += dt; if clock[0] >= 0.0999: clock[0] = 0.0; s.tick(); w._on("state", s.slow_state())
+			clock[0] += dt; if clock[0] >= 0.0999: clock[0] = 0.0; s.tick(); w._on("state", s.views.slow_state())
 			for q: Sim.P in s.players.values(): q.stamp = s.time
 			if p.on == 0: a.pos = p.pos; a.yaw = p.body_yaw; a.anim = p.anim
-			w.ents.crowd(Wire.unpack_people(Wire.pack_people(s.player_snapshot()))); w._process(dt); w.hud._frame(dt); if each: each.call()
+			w.ents.crowd(Wire.unpack_people(Wire.pack_people(s.views.player_snapshot()))); w._process(dt); w.hud._frame(dt); if each: each.call()
 	var key := func(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
 	var put := func(type: String, t: Vector2i, rot := 0) -> Factory.B: var b := s.fac.add(type, t, rot); ok(b != null, "room for %s at %s" % [type, t]); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false); return b
 	await get_tree().process_frame; go.call(0.3); return {s = s, w = w, p = p, f = w.feature("carry"), go = go, key = key, put = put}
@@ -48,16 +48,16 @@ func beast_(b: Beasts, id: int) -> Vector2: var q := b.herd.row(id); return Vect
 func _rest(names: Array, days := 6) -> Dictionary:
 	var s := Sim.new(5); s.trust = true; s.raid_t = 1e9; s.storm_t = 1e9; s.days = days; s.clock = 0.4; s.time = days * 1440.0; s.fac.add("shack", Vector2i(-2, -2), 0); Settings.temp = true
 	for i in names.size(): var q := s.join(i + 1, names[i]); q.pos = s.terrain.at(Vector2(8.0 + i * 2.0, 12.0)); q.fair = false
-	Net.sim = s; Net.ready_peers = {}; var w := World.new(); add_child(w); w.set_process(false); var said := []; var hi := s.welcome(1); hi.you = 1; hi.pos = s.players[1].pos; w.setup(hi); var p := w.player; p.control = true
+	Net.sim = s; Net.ready_peers = {}; var w := World.new(); add_child(w); w.set_process(false); var said := []; var hi := s.views.welcome(1); hi.you = 1; hi.pos = s.players[1].pos; w.setup(hi); var p := w.player; p.control = true
 	s.emit = func(m, d, to = 0): said.append([m, d, to]); if to in [0, 1] or to < -1: w._on(m, d)
 	var clock := [0.0]; var go := func(sec: float, dt := 0.02) -> void:
 		for i in roundi(sec / dt):
 			clock[0] += dt; var a: Sim.P = s.players[1]
-			if clock[0] >= 0.0999: clock[0] = 0.0; s.tick(); w._on("state", s.slow_state()); w.ents.snapshot(s.time, s.ent_snapshot(), 1, 1)
+			if clock[0] >= 0.0999: clock[0] = 0.0; s.tick(); w._on("state", s.views.slow_state()); w.ents.snapshot(s.time, s.views.ent_snapshot(), 1, 1)
 			for q: Sim.P in s.players.values(): q.stamp = s.time
 			if p.vehicle or p.worm: a.steer = Vector3(p.vpos.x, p.vy, p.vpos.y); a.steer_yaw = p.vyaw
 			elif p.on == 0: a.pos = p.pos; a.yaw = p.body_yaw
-			w.ents.crowd(Wire.unpack_people(Wire.pack_people(s.player_snapshot()))); w._process(dt); w.hud._frame(dt)
+			w.ents.crowd(Wire.unpack_people(Wire.pack_people(s.views.player_snapshot()))); w._process(dt); w.hud._frame(dt)
 	var key := func(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
 	await get_tree().process_frame; go.call(0.3); return {s = s, w = w, p = p, f = w.feature("games"), go = go, said = said, key = key}
 func _words(c: Node) -> String: return "\n".join(c.find_children("*", "Label", true, false).map(func(l): return l.text))
@@ -78,7 +78,7 @@ func world(late := false) -> World:
 	if late:
 		s.old_hub(); s.level = Data.PROPHECIES.size() - 1; s.credits = 1e8; for t in Data.TECHS.keys() + Data.TROPHIES.keys(): s.techs[t] = true
 		for k in Data.ITEMS: s.storage[k] = 200
-	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); return w
+	var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); return w
 func leave(w: World) -> void: Net.stop(false); w.free()
 func scripts(at := "res://scripts") -> PackedStringArray:
 	var r := PackedStringArray(); for d in DirAccess.get_directories_at(at): r.append_array(scripts(at + "/" + d))
@@ -124,7 +124,7 @@ func stands_(s: Sim, count: int, fields: bool, seed_: int) -> Array:
 ## Puts it there, and you on the ground four metres behind its tail, looking at it. Where the tail stands in a slope: behind where the stair comes out of it.
 func set_(h: Array, to: Array) -> void:
 	var w: World = h[0]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var v: Dictionary = w.ents.view[e.id]; e.pos = to[0]; e.yaw = to[1]; e.to = to[0]; v.pos = to[0]; v.yaw = to[1]; w.ents.ride.forget(e.id); v.node.transform = w.ents.ride.sit(e.id, to[0], to[1], w.ents.TRACKS.behemoth.feet, 0.016)
-	h[5]._hull = 0; h[5]._long = 0.0; if p.on: Net.sim.let_go(h[4], p.pos)
+	h[5]._hull = 0; h[5]._long = 0.0; if p.on: Net.sim.seats.let_go(h[4], p.pos)
 	p.seating.be_held(0, 0, p.pos); behind_(h, 4.0)
 func behind_(h: Array, far: float) -> void:
 	var p: Player = h[3]; var x: Transform3D = h[0].ents.view[h[2].id].node.transform; var tie := x * Deck.LADDER; var yaw := x.basis.get_euler().y; var q := Deck.LADDER; while q.z > 20.0 and tie.y < h[0].terrain.height(tie.x, tie.z): q.z -= 0.2; q.y = Deck.stair_y(q); tie = x * q
@@ -185,7 +185,7 @@ func _tap_key(code: int, down := true) -> void:
 func table_() -> Array:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.parts.leaders.plain = true; s.parts.opinions.still = true; s.parts.demands.still = true; s.parts.feuds.still = true; s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.level = 9; s.credits = 1e9
 	s.fac.add("mast", Vector2i(30, 30), 0)
-	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d)
+	var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d)
 	await frames(3); var p: Parley = s.parts.parley; var f = w.feature("parley"); ok(w.fac.trading() and f.shut_(1) == "", "they listen: %s" % f.shut_(1)); f.state(p.state())
 	return [w, s, p, f]
 func leave_(w: World) -> void: Net.stop(false); w.free()

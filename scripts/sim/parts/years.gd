@@ -9,7 +9,7 @@ var wait := -1.0                   ## seconds until a dream may come, below 0: t
 var goods: Array = []              ## what it is about
 var signs: Array = []              ## which riddle stood for each of them
 var who := ""                      ## who dreamed it
-var thin := 1.0                    ## how much of a good starving houses can pay for, against other times. Everybody is told, for `Sim.depth` hangs on it
+var thin := 1.0                    ## how much of a good starving houses can pay for, against other times. Everybody is told, for `Sim.market.depth` hangs on it
 var dreams := 0                    ## how many there have been. With the seed of the world it says what comes next
 var _woke := {}                    ## peer -> seconds until they remember what they dreamed
 

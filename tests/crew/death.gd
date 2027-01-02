@@ -7,9 +7,9 @@ static func shut(b) -> bool: return b.w.feature("keep").flags("og") & 8 != 0
 func host(b) -> void:
 	var s: Sim = b.sim; Settings.put("scenes", false); s.raid_t = Data.WRATH.never - 10.0; var g: int = b.friend(); s.parts.dev.god[b.w.my_id] = true
 	await b.wait(1.0); var f: Captains.Fight = await Court.open_host(b, "og"); s.parts.dev.still = true; var p: Sim.P = s.players[g]
-	s.hurt_player(p, 1e6, f.e.pos); b.mark("die"); await b.wait_mark("home", 60); s.parts.dev.still = false; await b.wait(2.0)
+	s.harm.hurt_player(p, 1e6, f.e.pos); b.mark("die"); await b.wait_mark("home", 60); s.parts.dev.still = false; await b.wait(2.0)
 	b.ok(s.parts.captains.fights.has("og") and s.parts.keep.list[0].shut, "he is awake and the gate shut while the host is in the court"); b.mark("shut"); await b.wait_mark("tried", 30)
-	s.parts.dev.god.erase(b.w.my_id); s.hurt_player(s.players[b.w.my_id], 1e6, f.e.pos)
+	s.parts.dev.god.erase(b.w.my_id); s.harm.hurt_player(s.players[b.w.my_id], 1e6, f.e.pos)
 	await b.until(func(): return not s.parts.captains.fights.has("og") and not s.parts.keep.list[0].shut, 20, "the gate to open and him to sit"); b.mark("open"); await b.wait_mark("seen")
 
 func guest(b) -> void:

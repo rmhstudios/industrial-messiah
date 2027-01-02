@@ -52,7 +52,7 @@ func ward(p: Sim.P) -> bool:
 ## A blow of theirs with a blade. hits: ids of what it met, as their machine saw it. Every fifth burns.
 func struck(p: Sim.P, hits: Array) -> void:
 	if not _with(p, "tubal"): return
-	var met := hits.map(func(i): return s.ents.get(i) if i is int else null).filter(func(e): return e != null and Sim.on_foot(e) and e.pos.distance_to(p.p2()) < 14.0)
+	var met := hits.map(func(i): return s.ents.get(i) if i is int else null).filter(func(e): return e != null and SimFight.on_foot(e) and e.pos.distance_to(p.p2()) < 14.0)
 	if met.is_empty(): return
 	_blows[p.name] = _blows.get(p.name, 0) + 1
 	if _blows[p.name] < A.tubal.fifth: return
@@ -66,23 +66,23 @@ func tick(dt: float) -> void:
 		_lands(_stones[i][1]); _stones.remove_at(i)
 	if down > 0.0: down = maxf(0.0, down - dt); return
 	var here := at(); if not here.is_finite(): return
-	var near := s.ents.values().any(func(e: Sim.Ent): return Sim.on_foot(e) and e.sub != "works" and e.pos.distance_to(here) < A.near)
+	var near := s.ents.values().any(func(e: Sim.Ent): return SimFight.on_foot(e) and e.sub != "works" and e.pos.distance_to(here) < A.near)
 	_wear = _wear + dt if near else maxf(0.0, _wear - dt)
 	if _wear >= A.wear: _wear = 0.0; down = A.down; _stones.clear(); s.toast("%s is struck down" % A[chosen].name, "bad"); s.emit.call("angel", ["down", s.terrain.at(here), 0]); return
 	if chosen != "og": return
 	_cast = maxf(0.0, _cast - dt); if _cast > 0.0: return
 	var foe: Sim.Ent = null; var best: float = A.og.far if who != "" else A.at_home; var p := leader()
 	for e: Sim.Ent in s.ents.values():
-		if not Sim.on_foot(e) or e.sub == "works" or Strongholds.idle(e) and (p == null or e.pos.distance_to(p.p2()) > Data.WATCH.close): continue
+		if not SimFight.on_foot(e) or e.sub == "works" or Strongholds.idle(e) and (p == null or e.pos.distance_to(p.p2()) > Data.WATCH.close): continue
 		var d := e.pos.distance_to(here); if d < best: best = d; foe = e
 	if foe == null: return
 	_cast = A.og.every; _stones.append([A.og.fall, foe.pos]); s.emit.call("angel", ["stone", s.terrain.at(foe.pos), 0])
 ## The millstone: all within its ring are hurt and thrown down. A captain only feels it, he falls to a parry alone.
 func _lands(at_: Vector2) -> void:
 	for e: Sim.Ent in s.ents.values():
-		if not Sim.on_foot(e) or e.sub == "works" or e.pos.distance_to(at_) > A.og.ring: continue
-		if not Data.CAPTAINS.has(e.sub): Sim.reel(e, true, s.time)
-		s.hurt_enemy(e, A.og.dmg * s.mod("strike") * s.parts.arms.best())
+		if not SimFight.on_foot(e) or e.sub == "works" or e.pos.distance_to(at_) > A.og.ring: continue
+		if not Data.CAPTAINS.has(e.sub): SimFight.reel(e, true, s.time)
+		s.fight.hurt_enemy(e, A.og.dmg * s.mod("strike") * s.parts.arms.best())
 
 func state() -> Dictionary: return {h = have.duplicate(), c = chosen, w = who, t = tower, d = ceili(down), r = ceili(ready), n = _blows.duplicate()} if have else {}
 func hello(_p: Sim.P) -> Dictionary: return state()

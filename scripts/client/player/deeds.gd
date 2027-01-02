@@ -261,38 +261,19 @@ func release() -> void:
 	if player.builder.build != "":
 		if player.builder.drag.x != 9999 and player.builder.cursor.is_finite():
 			# the host would turn and replace the streams it meets
-			var no := (
-					player.line.blocked(
-							false
-					) if player.builder.path.size() > 1 and player.builder.build.begins_with("belt")
-					else ""
-			)
+			var no := ""
+			if player.builder.path.size() > 1 and player.builder.build.begins_with("belt"):
+				no = player.line.blocked(false)
 			if no:
 				player.w.hud.toast(no, "bad")
 			elif player.decked():
 				player.w.feature("village").lay()
 			elif player.builder.path.size() > 1:
-				(
-						player
-						.w
-						.guess
-						.act(
-								"line",
-								[player.builder.build, player.builder.path]
-								+ player.w.feature("copy").more(player.builder.build)
-						)
-				)
+				var line: Array = [player.builder.build, player.builder.path]
+				player.w.guess.act("line", line + player.w.feature("copy").more(player.builder.build))
 			elif player.builder.path:
-				(
-						player
-						.w
-						.guess
-						.act(
-								"build",
-								[player.builder.build, player.builder.path[0][0], player.builder.path[0][1]]
-								+ player.w.feature("copy").more(player.builder.build)
-						)
-				)
+				var one: Array = [player.builder.build, player.builder.path[0][0], player.builder.path[0][1]]
+				player.w.guess.act("build", one + player.w.feature("copy").more(player.builder.build))
 			if no == "":
 				player.tools.gesture(Figures.PLACE)
 		player.builder.drag = Vector2i(9999, 0)

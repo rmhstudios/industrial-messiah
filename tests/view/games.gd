@@ -104,7 +104,7 @@ func test_gate_mark() -> void:
 func test_games_late_calls() -> void:
 	var r: Dictionary = await _rest(["Ada", "Bo"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f: Feature = r.f; var g: Games = s.parts.games; var h = w.hud; s.parts.sabbath.begin(); r.go.call(0.3); h.toggle("games")
 	var free := func(says: String) -> bool: var l: Array = h.win.find_children("*", "Button", true, false).filter(func(q): return q.text == says and not q.disabled); return not l.is_empty()
-	for q in [[21.0, true, true], [19.0, false, true], [14.0, false, false]]: s.parts.sabbath.time_left = q[0]; w._on("state", s.slow_state()); h._live(); ok(free.call("Call") == q[1] and free.call("Work on") == q[2], "%.0f s left: %s" % [q[0], q])
+	for q in [[21.0, true, true], [19.0, false, true], [14.0, false, false]]: s.parts.sabbath.time_left = q[0]; w._on("state", s.views.slow_state()); h._live(); ok(free.call("Call") == q[1] and free.call("Work on") == q[2], "%.0f s left: %s" % [q[0], q])
 	h.close(); s.parts.sabbath.time_left = 192.0; var own := s.spawn("harvester", Vector2(30, 260)); own.maxhp = 600.0; own.hp = 600.0; p.pos = s.terrain.at(Vector2(33, 260)); r.go.call(0.3); p.riding.enter(own.id, own.pos, 0.0); Net.send("enter", [own.id]); r.go.call(0.3); h._hint(); ok(h.hint.text.ends_with("Rests for another " + UI.clock(w.feature("sabbath").rest)), "how long it rests: " + h.hint.text); p.deeds.command("use"); r.go.call(0.3)
 	f.best = {}; s.request(1, "game_call", ["race"]); s.request(2, "game_join", []); g.time_left = 0.0; r.go.call(0.3); g.time_left = 0.0; r.go.call(0.3); p.set_physics_process(false); var ada: Sim.Ent = s.ents[g.who[1].ent]; var bo: Sim.Ent = s.ents[g.who[2].ent]; var emit := s.emit
 	s.emit = func(m, d, to = 0): emit.call(m, d.duplicate(true) if d is Array else d, to)
@@ -118,10 +118,10 @@ func test_votes_digit() -> void:
 ## Whoever lies fallen answers like everybody else, but calls no game. And whoever plays does not kneel over the fallen.
 func test_fallen_games() -> void:
 	var r: Dictionary = await _rest(["Ada", "Bo", "Cy"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f = w.feature("votes"); var h = w.hud; var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; s.parts.sabbath.begin(); r.go.call(0.3)
-	s.kill_player(a); r.go.call(0.3); ok(p.dead and w.feature("lazarus").bodies.has(1), "fallen"); s.parts.votes.ask("x", "Yes?", ["Yes", "No"], [1, 2], 30.0, func(_r, _v): pass); r.go.call(1.0); ok(f.hears(), "still asked"); r.key.call(KEY_1, true); r.key.call(KEY_1, false); ok(f.picked == 0, "and answers")
+	s.harm.kill_player(a); r.go.call(0.3); ok(p.dead and w.feature("lazarus").bodies.has(1), "fallen"); s.parts.votes.ask("x", "Yes?", ["Yes", "No"], [1, 2], 30.0, func(_r, _v): pass); r.go.call(1.0); ok(f.hears(), "still asked"); r.key.call(KEY_1, true); r.key.call(KEY_1, false); ok(f.picked == 0, "and answers")
 	var call_ := func() -> Array: return h.win.find_children("*", "Button", true, false).filter(func(q): return q.text == "Call")
 	s.parts.votes.drop("x"); h.toggle("games"); r.go.call(0.1); ok(h.win and call_.call().size() == 4 and call_.call().all(func(q): return q.disabled), "nothing to call"); s.parts.lazarus.raise(a, b, 1); r.go.call(1.5); ok(not p.dead and call_.call().any(func(q): return not q.disabled), "until they are up"); h.close()
-	s.kill_player(b); b.pos = p.pos + Vector3(0.8, 0, 0); r.go.call(0.3); ok(w.feature("lazarus").beside() == 2, "one lies there"); s.request(1, "game_call", ["hide"]); s.request(3, "game_join", []); s.parts.games.time_left = 0.0; r.go.call(0.3); ok(w.playing(), "a game")
+	s.harm.kill_player(b); b.pos = p.pos + Vector3(0.8, 0, 0); r.go.call(0.3); ok(w.feature("lazarus").beside() == 2, "one lies there"); s.request(1, "game_call", ["hide"]); s.request(3, "game_join", []); s.parts.games.time_left = 0.0; r.go.call(0.3); ok(w.playing(), "a game")
 	p.pos = b.pos + Vector3(0.8, 0, 0); r.go.call(0.2); ok(w.feature("lazarus").beside() == 0 and p.target.get("use", "") != "bear", "in which nobody is borne")
 ## What you ask for shows at once, and only where it can be had.
 func test_games_window() -> void:
@@ -130,9 +130,9 @@ func test_games_window() -> void:
 	g._clear(); g._tell(); r.go.call(0.2); h.toggle("games"); var line := "Pranks are always allowed in games."; ok(_words(h.win).contains(line), "said where it is so"); var b: Array = h.win.find_children("*", "Button", true, false).filter(func(q): return q.text == "Call")
 	var sent := s.emit; s.emit = func(_m, _d, _to = 0): pass
 	b[0].pressed.emit(); r.go.call(0.02); ok(b[0].text == "Joined" and b[0].disabled, "called and in it, before the host has said so: %s" % b[0].text); s.emit = sent; g._clear(); g._tell(); r.go.call(2.0)
-	s.rules.pranks = false; w._on("state", s.slow_state()); h._rebuild(); await get_tree().process_frame; ok(not _words(h.win).contains(line), "not where the host has none"); h.close()
+	s.rules.pranks = false; w._on("state", s.views.slow_state()); h._rebuild(); await get_tree().process_frame; ok(not _words(h.win).contains(line), "not where the host has none"); h.close()
 	s.request(1, "game_call", ["derby"]); s.request(2, "game_join", []); g.time_left = 0.0; r.go.call(0.3); g.time_left = 0.0; r.go.call(0.3); ok(f.playing() and f.both(2), "both in it"); ok(not s.may_prank(s.players[1], s.players[2]) and not w.may_prank(2), "and a game brings none in there")
-	s.rules.pranks = true; w._on("state", s.slow_state()); ok(s.may_prank(s.players[1], s.players[2]) and w.may_prank(2), "but elsewhere it does")
+	s.rules.pranks = true; w._on("state", s.views.slow_state()); ok(s.may_prank(s.players[1], s.players[2]) and w.may_prank(2), "but elsewhere it does")
 	ok(h._where("harvester").is_empty() or not w.ents.view.values().any(func(e): return e.sub == "lent" and e.pos == h._where("harvester")[0]), "no guide leads there"); ok(not Discord.works(w).contains("harvester"), "nor does the crew own it: " + Discord.works(w))
 	w.command("games"); ok(h.win == null, "no window in a game"); h.open("airfield"); var cards := _words(h.win); ok(w.ents.view.values().any(func(e): return e.sub == "lent") and not cards.contains("m away"), "what is lent is nobody's: %s" % cards); h.close()
 	s.emit = func(_m, _d, _to = 0): pass
@@ -140,7 +140,7 @@ func test_games_window() -> void:
 func test_games_derby() -> void:
 	var r: Dictionary = await _rest(["Ada"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f: Feature = r.f; var g: Games = s.parts.games; var own := s.spawn("harvester", Vector2(30, 260)); own.maxhp = 600.0; own.hp = 600.0
 	p.pos = s.terrain.at(Vector2(33, 260)); r.go.call(0.3); p.riding.enter(own.id, own.pos, 0.0); Net.send("enter", [own.id]); r.key.call(KEY_W, true); var at := p.vpos; r.go.call(1.0); ok(p.vpos.distance_to(at) > 1.0, "it drives on a day of work"); s.parts.sabbath.begin(); r.go.call(3.0); at = p.vpos; r.go.call(0.6); ok(p.vpos.distance_to(at) < 0.05, "and rests on the seventh: %.2f m" % p.vpos.distance_to(at)); w.hud._hint(); ok(w.hud.hint.text.contains("Rests for another"), "it says so")
-	var old := s.spawn_worm(own.pos); old.state = "approach"; old.pos = p.vpos + Vector2(60, 0); r.go.call(0.8); ok(p.vpos.distance_to(at) > 0.5, "but not with a serpent behind you"); s.ents.erase(old.id); r.key.call(KEY_W, false)
+	var old := s.serpents.spawn_worm(own.pos); old.state = "approach"; old.pos = p.vpos + Vector2(60, 0); r.go.call(0.8); ok(p.vpos.distance_to(at) > 0.5, "but not with a serpent behind you"); s.ents.erase(old.id); r.key.call(KEY_W, false)
 	s.request(1, "game_call", ["derby"]); g.time_left = 0.0; r.go.call(0.4); ok(p.vehicle == g.who[1].ent and p.vehicle != own.id, "in a borrowed one"); r.go.call(3.0); ok(g.phase == "run" and f._b.text == "4 left", f._b.text)
 	var foe: Dictionary = {}; for e in w.ents.view.values(): if e.sub == "lent" and e.id != p.vehicle: foe = e
 	for m: Dictionary in g._marks.values(): m.pace = 0.0

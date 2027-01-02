@@ -101,7 +101,7 @@ func praying() -> int: return knees.size() if _kneels() and (knees.has(w.my_id) 
 func _kneels() -> bool: return w.player != null and w.player.anim & 31 == PART.KNEEL
 
 # ---------------------------------------------------------------- calling the sword
-func _able() -> bool: var p := w.player; return p.control and w.hud.win == null and not w.title and not p.puppet and not p.idle() and not p.vehicle and not p.worm and not Data.below(p.pos.x) and Sim.stands(p.on, 0)
+func _able() -> bool: var p := w.player; return p.control and w.hud.win == null and not w.title and not p.puppet and not p.idle() and not p.vehicle and not p.worm and not Data.below(p.pos.x) and SimSeats.stands(p.on, 0)
 ## The enemy nearest to the middle of the picture, seen, within reach. {} none.
 func aimed() -> Dictionary:
 	var ray := w.player.sky.ray(); var o: Vector3 = ray[0]; var d: Vector3 = ray[1]; var best := {}; var least := INF

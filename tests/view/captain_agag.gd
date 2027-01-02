@@ -28,7 +28,7 @@ func test_agag_poses() -> void:
 
 func test_agag_seen() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9
-	var h := s.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
+	var h := s.views.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
 	var f: Feature = w.feature("captains"); var show: CaptainShow = f.shows.agag; var p := w.player.pos
 	w._on("captain", [99, "walk", p.x, p.z - 9.0, PI, 0.0, 1]); f.list[99].who = "agag"
 	w._on("captain_x", ["agag", "others", false, [201, 202]]); ok(show.others.size() == 2, "two shrouded ones")
@@ -43,7 +43,7 @@ func test_agag_seen() -> void:
 ## A real client's blade cuts a veil, through `ask` to the host and back to what is seen.
 func test_agag_veil_from_the_client() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9
-	var h := s.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
+	var h := s.views.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
 	var f: Feature = w.feature("captains"); var show: CaptainShow = f.shows.agag; s.parts.captains.wake("agag"); var fight: Captains.Fight = s.parts.captains.fights.agag
 	var q: Array = show.Way.ends(w.terrain, 26); var mid: Vector2 = (q[0] + q[1]) * 0.5; var n_: Vector2 = (q[1] - q[0]).orthogonal().normalized(); var at: Vector2 = mid + n_ * 1.5
 	var p: Sim.P = s.players[1]; p.pos = s.terrain.at(at); w.player.pos = p.pos

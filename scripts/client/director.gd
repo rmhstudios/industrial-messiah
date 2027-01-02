@@ -25,8 +25,8 @@ const CRANE := {
 	lift_park = [0.34, 40, Vector3(-34, 2.0, -30), Vector3(0, 13, 0), Vector3(-23, 0, -17), 62], lift_hook = [0.36, 46, Vector3(-52, 5.0, -56), Vector3(0, 17, 0), Vector3(-40, 0, -40), 60], lift_carry = [0.70, 190, Vector3(-50, 2.0, -74), Vector3(0, 36, 0), Vector3(-42, 0, -62), 62]}
 static func _crane(s: Sim, n: String, big := "leviathan") -> void:
 	var small := n == "crane_small"; var yard := n in ["crane_land", "crane_off"]
-	var at := s._yard(Data.GIANTS[big]) if yard else _flat(s); var e := s.spawn("harvester", at, "" if small else big); e.maxhp = 9e9; e.hp = 9e9; e.quiet = 1e9; e.yaw = 0.5; e.to = at; e.from = at; e.span = 26.0
-	if yard: e.yaw = s._across(at); e.from = at + (at - s.home()).normalized() * 200.0
+	var at := s.air.yard(Data.GIANTS[big]) if yard else _flat(s); var e := s.spawn("harvester", at, "" if small else big); e.maxhp = 9e9; e.hp = 9e9; e.quiet = 1e9; e.yaw = 0.5; e.to = at; e.from = at; e.span = 26.0
+	if yard: e.yaw = s.crawlers.across(at); e.from = at + (at - s.home()).normalized() * 200.0
 	if n.begins_with("lift"):   # somebody flies it
 		var c := s.spawn("airlifter", at); c.y = s.terrain.height(at.x, at.y); c.yaw = 0.5; c.state = "idle"
 		if n == "lift_park": e.pos = at + Vector2(0, 400); c.yaw = 0.5; return
@@ -51,7 +51,7 @@ static func prepare(o: Dictionary) -> void:
 	if n in ["dressed", "subdued"]: Stage.tended(s, n == "dressed")
 	if n == "damage": Stage.base(s); _wreck(s)
 	if n == "frames" and o.has("lay"): s.techs.merge(Data.TECHS); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 90000
-	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
+	if n == "frames": Stage.city(s); s.serpents.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
 	if n == "frames": Stage.shrines(s, 24, Vector2i(0, 60))
 	if n == "frames" and o.has("land"): Stage.tended(s, true); for id in Array(s.parts.land._streams()).slice(0, 512): s.parts.land._thorn(id)
 	if n in ["harvester", "vista", "bench", "frames"]: Stage.harvesters(s, 5)
@@ -64,11 +64,11 @@ static func prepare(o: Dictionary) -> void:
 	if n in CRANE: _crane(s, n, o.get("giant", "leviathan"))
 	if n == "drive": var e := s.spawn("harvester", _flat(s), o.get("giant", "leviathan")); e.maxhp = 9e9; e.hp = 9e9; e.quiet = 1e9; e.yaw = 0.5; e.auto = true; e.state = "go"; e.target = e.pos + Vector2(-sin(0.5), -cos(0.5)) * 400.0
 	var big: String = n.get_slice("_", 0); if Data.GIANTS.has(big): var e := s.spawn("harvester", _flat(s), big); e.maxhp = 9e9; e.hp = 9e9; e.driver = 99; e.dig = not n.ends_with("_up"); e.quiet = 1e9; e.yaw = 0.5
-	if n == "leviathan_worm": var e := s.spawn_worm(_flat(s), false, false, "old"); e.pos = _flat(s) + Vector2(38, 22); e.yaw = 0.9; e.state = "emerge"; e.dist = -1.0; e.t = 0.0
-	if Data.GIANTS.has(big) and n.ends_with("_up"): for e in s.giants(): e.lift = 0.72; e.span = 1e6; e.from = e.pos; e.to = e.pos + Vector2(0.1, 0.1)
-	if n.begins_with("worm"): var e := s.spawn_worm(Data.erg_center(0)); e.pos = Data.erg_center(0); e.yaw = 0.15; e.state = "emerge"; e.dist = -1.0; e.t = 0.0
-	if n == "ride": var e := s.spawn_worm(Vector2(-150, 560), false, false, "brood"); e.state = "circle"; e.t = 0.0; e.yaw = 0.4; s.gear["*"] = ["hooks"]
-	if n == "beast": var at := _flat(s); var e := s.spawn_worm(at, false, false, String(o.get("sub", ""))); e.yaw = 0.9; e.pos = at + Vector2(sin(0.9), cos(0.9)) * 52.0; e.target = at; if not o.has("alone"): var h := s.spawn("harvester", at); h.maxhp = 600.0; h.hp = float(o.get("hp", "300")); h.yaw = 2.2
+	if n == "leviathan_worm": var e := s.serpents.spawn_worm(_flat(s), false, false, "old"); e.pos = _flat(s) + Vector2(38, 22); e.yaw = 0.9; e.state = "emerge"; e.dist = -1.0; e.t = 0.0
+	if Data.GIANTS.has(big) and n.ends_with("_up"): for e in s.crawlers.giants(): e.lift = 0.72; e.span = 1e6; e.from = e.pos; e.to = e.pos + Vector2(0.1, 0.1)
+	if n.begins_with("worm"): var e := s.serpents.spawn_worm(Data.erg_center(0)); e.pos = Data.erg_center(0); e.yaw = 0.15; e.state = "emerge"; e.dist = -1.0; e.t = 0.0
+	if n == "ride": var e := s.serpents.spawn_worm(Vector2(-150, 560), false, false, "brood"); e.state = "circle"; e.t = 0.0; e.yaw = 0.4; s.gear["*"] = ["hooks"]
+	if n == "beast": var at := _flat(s); var e := s.serpents.spawn_worm(at, false, false, String(o.get("sub", ""))); e.yaw = 0.9; e.pos = at + Vector2(sin(0.9), cos(0.9)) * 52.0; e.target = at; if not o.has("alone"): var h := s.spawn("harvester", at); h.maxhp = 600.0; h.hp = float(o.get("hp", "300")); h.yaw = 2.2
 	if n in ["wreck", "tow"]:
 		s.tick(1.05); var at: Vector2 = s.terrain.wrecks[0]; var h := s.spawn("harvester", at + at.normalized() * -14.5); h.maxhp = 600; h.hp = 600; h.yaw = atan2(at.x, at.y); h.state = "idle"
 		for e: Sim.Ent in s.ents.values(): if n == "tow" and e.kind == "wreck" and e.home == 0: e.hopper = h.id; e.yaw = h.yaw
@@ -106,7 +106,7 @@ static func prepare(o: Dictionary) -> void:
 	if n == "thopter": var e := s.spawn("thopter", Vector2(180, 80)); e.driver = 99
 	if n in ["fight", "bench", "frames"]: for i in 9: var e := s.spawn("enemy", Vector2(70 + (i % 3) * 3.0, 40 + i * 1.6), ["raider", "duelist", "champion"][i % 3]); e.house = i % 4; e.maxhp = 99999; e.hp = 99999
 	if n in FLOOD: Stage.base(s); Stage.home(s, 5)
-	if n in TEMPLE: s.storm_t = 1e9; Stage.temple(s, int(o.get("stage", TEMPLE[n][1])), float(o.get("of", TEMPLE[n][2]))); Stage.crew(s, 4); if n == "temple_rising": Stage.shrines(s, 9, Factory.tile(s.terrain.at(Temple._from(s.parts.temple.site(), Vector2(28, 24)))), 5.0); s._count_buildings(); s.parts.temple.haul = true; for k in s.storage: s.storage[k] = 9e5
+	if n in TEMPLE: s.storm_t = 1e9; Stage.temple(s, int(o.get("stage", TEMPLE[n][1])), float(o.get("of", TEMPLE[n][2]))); Stage.crew(s, 4); if n == "temple_rising": Stage.shrines(s, 9, Factory.tile(s.terrain.at(Temple._from(s.parts.temple.site(), Vector2(28, 24)))), 5.0); s.construction.recount(); s.parts.temple.haul = true; for k in s.storage: s.storage[k] = 9e5
 	s.parts.fruit.plant(); if n in FRUIT: s.parts.fruit.hang = ["discernment", "toil", 2]
 	if n in MERCHANTS: s.level = maxi(s.level, Data.CARAVAN.level); s.parts.caravan._look()
 	if n == "fruit_shame": s.parts.fruit.hang = []; s.parts.fruit.eaten = {discernment = 1}; s.parts.fruit.curses = {shame = 1104.0, sweat = 390.0}; s.mods_changed()
@@ -403,7 +403,7 @@ func _crowd() -> void:
 		await snap.call(""); get_tree().quit(); return
 	if a.shot == "follow_deck":
 		var stair := Vector3(2.6, 0, 40.0); var e := Stage.village(s, p.p2() - Vector2(stair.x, stair.z).rotated(-p.yaw), p.yaw); for i in 60: await get_tree().process_frame
-		var h: Node3D = w.ents.view[e.id].node; s.hold(s.players[w.my_id], e.id, Sim.WALKS); w.feature("village").put(e.id, Vector3(2.4, Deck.Y, 13.6)); p.body_yaw = p.yaw + PI; for i in 240: await get_tree().process_frame
+		var h: Node3D = w.ents.view[e.id].node; s.seats.hold(s.players[w.my_id], e.id, Sim.WALKS); w.feature("village").put(e.id, Vector3(2.4, Deck.Y, 13.6)); p.body_yaw = p.yaw + PI; for i in 240: await get_tree().process_frame
 		RenderingServer.render_loop_enabled = true; print("SHOT up %s, follows %d with %d, they %s" % [Village.up(s.players[w.my_id]), m.lead, m.followers(), range(50).map(c.act_of)]); for q in [["", Vector3(17.0, 6.0, 58.0), Vector3(1.0, 8.0, 26.0), 60.0], ["_over", Vector3(0.0, 29.0, 8.0), Vector3(1.4, 6.0, 34.0), 55.0]]:
 			for i in 16: cam.fov = q[3]; cam.look_at_from_position(h.transform * (q[1] as Vector3), h.transform * (q[2] as Vector3)); await get_tree().process_frame
 			await snap.call(q[0])
@@ -441,8 +441,8 @@ func _turning(s: Sim, f, id: int) -> void:
 	print("SHOT chariots turn ", n)
 ## Through your own eyes, on the way: at the reins, on a bench, and at the reins while head and tail change places.
 func _aboard(s: Sim, f, id: int, n: String) -> void:
-	var p := w.player; var k: int = 1 if n == "seat" else f.REINS; for q: Sim.P in s.held_by(id): if q.seat == k or n == "seat" and q.seat < f.REINS: s.let_go(q); w.ents.over[q.peer] = []   # any arm on that picture would be your own
-	s.hold(s.players[w.my_id], id, k); p.on = id; p.seat = k; p.camera_owned = true; p.view.first_person = true; p.view.own_blend = 1.0; p.pitch = -0.42; p.yaw = f.seat(id, k).basis.get_euler().y + (0.5 if k == 1 else 0.0); var draw := func(yes: bool) -> void: RenderingServer.render_loop_enabled = yes
+	var p := w.player; var k: int = 1 if n == "seat" else f.REINS; for q: Sim.P in s.seats.held_by(id): if q.seat == k or n == "seat" and q.seat < f.REINS: s.seats.let_go(q); w.ents.over[q.peer] = []   # any arm on that picture would be your own
+	s.seats.hold(s.players[w.my_id], id, k); p.on = id; p.seat = k; p.camera_owned = true; p.view.first_person = true; p.view.own_blend = 1.0; p.pitch = -0.42; p.yaw = f.seat(id, k).basis.get_euler().y + (0.5 if k == 1 else 0.0); var draw := func(yes: bool) -> void: RenderingServer.render_loop_enabled = yes
 	draw.call(false); var saw := 0; s.fac.rails.pull(id, 1.0 if n != "about" else 0.0, 0); for i in 40: await get_tree().process_frame
 	if n == "about": s.fac.rails.turn(id); for i in 200: await get_tree().process_frame; if f._turned: break
 	draw.call(true); for i in 16:
@@ -453,8 +453,8 @@ func _aboard(s: Sim, f, id: int, n: String) -> void:
 func _chariots() -> void:
 	cam = w.player.cam; w.player.camera_owned = false; w.player.control = false; w.hud.visible = o_hud(); var s := Net.sim; var c: Part = s.parts.chariots; var f := w.feature("chariots"); var p := w.player; var o := Vector2(Stage.LOOP) * 2.0; p.pos = w.terrain.at(o + Vector2(20, 5))
 	var g := func(v: Vector3) -> Vector3: var at := o + Vector2(v.x, v.z); return Vector3(at.x, w.terrain.height(at.x, at.y) + v.y, at.y)
-	for i in 2: var q := s.join(2 + i, ["Benjamin", "Ruth"][i]); q.guise = Look.any(5 + i); w.looks[2 + i] = q.guise; s.hold(q, c.list[0].id, [8, 0][i]); q.anim = [Figures.RIDE, Figures.SIT][i]
-	if c.list.size() > 3: for i in 2: s.hold(s.players[2 + i], c.list[i - 2].id, i); s.players[2 + i].anim = Figures.SIT
+	for i in 2: var q := s.join(2 + i, ["Benjamin", "Ruth"][i]); q.guise = Look.any(5 + i); w.looks[2 + i] = q.guise; s.seats.hold(q, c.list[0].id, [8, 0][i]); q.anim = [Figures.RIDE, Figures.SIT][i]
+	if c.list.size() > 3: for i in 2: s.seats.hold(s.players[2 + i], c.list[i - 2].id, i); s.players[2 + i].anim = Figures.SIT
 	if a.has("curse"): s.parts.fruit.curses[a.curse] = 600.0; s.mods_changed()
 	if a.has("open"): f.at = c.list[1].id if not a.has("tab") else c.stops.keys()[0]; w.hud.open("chariots")
 	RenderingServer.render_loop_enabled = false; for i in 90: await get_tree().process_frame   # nobody looks yet
@@ -607,16 +607,16 @@ func _beast() -> void:
 ## Raiders have been through `Stage.base`: smelters, guns and walls lie there, others stand broken.
 static func _wreck(s: Sim) -> void:
 	var broken := {}; for k: String in ["smelter", "turret", "wall", "turbine", "assembler", "belt1"]: broken[k] = {smelter = 4, turret = 3, wall = 5, turbine = 2, assembler = 1, belt1 = 8}[k]
-	for b: Factory.B in s.fac.all.values().duplicate(): if broken.get(b.type, 0) > 0 and b.pos.x > 7: broken[b.type] -= 1; s._kill_building(b, true)
-	for b: Factory.B in s.fac.all.values(): if b.type in ["refinery", "silo"]: b.hp = b.maxhp * 0.4; s._upd(b)
+	for b: Factory.B in s.fac.all.values().duplicate(): if broken.get(b.type, 0) > 0 and b.pos.x > 7: broken[b.type] -= 1; s.construction.destroy(b, true)
+	for b: Factory.B in s.fac.all.values(): if b.type in ["refinery", "silo"]: b.hp = b.maxhp * 0.4; s.construction.update(b)
 	@warning_ignore("integer_division")
-	for i in 60: s._to_rubble(["wall", Vector2i(150 + i % 20, -120 + i / 20 * 6), 0, "", "", (Vector2(150 + i % 20, -120 + i / 20 * 6) + Vector2.ONE * 0.5) * Data.TILE])
+	for i in 60: s.repair.to_rubble(["wall", Vector2i(150 + i % 20, -120 + i / 20 * 6), 0, "", "", (Vector2(150 + i % 20, -120 + i / 20 * 6) + Vector2.ONE * 0.5) * Data.TILE])
 ## `--shot damage`: the card after a raid, the page and the map, in pictures that end in _card.png, _page.png and _map.png.
 func _damage() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = true; cam = p.cam; var f := w.feature("damage"); var s := Net.sim; var out := String(a.out).trim_suffix(".png")
 	var at := w.terrain.at(Vector2(46, 34)); p.pos = w.terrain.at(Vector2(52, 52)); cam.fov = 55.0; cam.look_at_from_position(at + Vector3(10, 11, 22), at)
 	for i in 30: await get_tree().process_frame
-	var lost := {}; var bill := {}; for r: Array in s.ruins: lost[r[0]] = lost.get(r[0], 0) + 1; var c := Sim.mend_cost(r, s.covenant); for k: String in c: bill[k] = bill.get(k, 0) + c[k]
+	var lost := {}; var bill := {}; for r: Array in s.ruins: lost[r[0]] = lost.get(r[0], 0) + 1; var c := SimRepair.mend_cost(r, s.covenant); for k: String in c: bill[k] = bill.get(k, 0) + c[k]
 	w._on("damage", [lost, bill]); await _snap(out + "_card")
 	w.hud.open("damage"); await _snap(out + "_page")
 	w.hud.open("map"); await _snap(out + "_map")
@@ -942,7 +942,7 @@ func _dream() -> void:
 	RenderingServer.render_loop_enabled = false; f._dream = ""; f._hide(); Net.sim.storage.merge({glass = 380, gear = 412, plate = 640, refined = 210, canned = 96}, true)
 	for q in ["told", "lean"]:
 		if a.has("only") and not q in String(a.only).split(","): continue
-		_years(q); w.st = Net.sim.slow_state(); w.hud.pages.market.tab = 0; w.hud.open("market"); w.hud.pages.market.tab = 0; w.hud._rebuild(); for i in 40: await get_tree().process_frame
+		_years(q); w.st = Net.sim.views.slow_state(); w.hud.pages.market.tab = 0; w.hud.open("market"); w.hud.pages.market.tab = 0; w.hud._rebuild(); for i in 40: await get_tree().process_frame
 		await drawn.call(4); await snap.call("_" + q); RenderingServer.render_loop_enabled = false; w.hud.close()
 	get_tree().quit()
 ## `--shot chronicle`: a line read over the garden, then the window with days and pages that were really taken. `--shot leaf`: one page large, and the same page kept.
@@ -997,7 +997,7 @@ const MERCHANTS := {merchants = 0.33, merchants_night = 0.93}   ## name: clock
 func _merchants() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; cam = p.cam; cam.fov = 55.0; var s := Net.sim; var out := String(a.out).trim_suffix(".png"); var c: Vector2 = s.parts.caravan.at; print("merchants at %s, %.0f m from home" % [c, c.distance_to(s.home())])
 	var d := (s.home() - c).normalized(); var side := d.orthogonal(); var g := func(q: Vector2, up: float) -> Vector3: return w.terrain.at(q) + Vector3.UP * up
-	s.glut.refined = s.depth("refined"); s.players[1].pack = {refined = 25, plate = 30}; p.pos = g.call(c + d * 3.0 - side * 0.5, 0.0); p.body_yaw = atan2(d.x, d.y); RenderingServer.render_loop_enabled = false; var begun := t
+	s.glut.refined = s.market.depth("refined"); s.players[1].pack = {refined = 25, plate = 30}; p.pos = g.call(c + d * 3.0 - side * 0.5, 0.0); p.body_yaw = atan2(d.x, d.y); RenderingServer.render_loop_enabled = false; var begun := t
 	while t - begun < 1.5: await get_tree().process_frame
 	for q in [["", d * 9.0 + side * 3.0, 2.3, 1.3, 50.0], ["_side", d * 3.5 - side * 7.5, 1.9, 1.0, 55.0], ["_back", -d * 8.0 + side * 5.0, 3.6, 1.0, 55.0], ["_far", d * 75.0 + side * 20.0, 6.0, 3.0, 40.0], ["_eyes", Vector2.ZERO, 0.0, 0.0, 70.0]]:
 		if a.has("only") and not (String(q[0]).trim_prefix("_") if q[0] else "front") in String(a.only).split(","): continue
@@ -1126,7 +1126,7 @@ func _linen() -> void:
 	var view := func(from: Vector3, to: Vector3, lens := 40.0) -> void: p.camera_owned = false; p.view.first_person = false; p.view.own_blend = 0.0; cam.fov = lens; cam.look_at_from_position(from, to)
 	var bed := Factory.tile(w.terrain.at(c)) + Vector2i(1, -1); s.fac.add("bed", bed, 0)
 	for q: Factory.B in s.fac.all.values(): if q.type == "bed" and not w.fac.all.has(q.id): w.placed([q.id, q.type, q.pos, q.rot, q.hp, "", ""], false)
-	p.control = true; p.pos = w.terrain.at(c + Vector2(-14, 0)); p.yaw = -PI * 0.5; p.body_yaw = p.yaw; p.pitch = -0.75; p.weapon = 0; b.pos = w.terrain.at(c + Vector2(-12.4, 0.2)); b.yaw = 0.6; b.pack = {plate = 8}; w.tv.update(p.pos, 0.0); await step.call(1.0); s.kill_player(b); w.hud.visible = false; view.call(b.pos + Vector3(1.6, 3.0, 2.6), b.pos); await step.call(3.5); await snap.call("body")
+	p.control = true; p.pos = w.terrain.at(c + Vector2(-14, 0)); p.yaw = -PI * 0.5; p.body_yaw = p.yaw; p.pitch = -0.75; p.weapon = 0; b.pos = w.terrain.at(c + Vector2(-12.4, 0.2)); b.yaw = 0.6; b.pack = {plate = 8}; w.tv.update(p.pos, 0.0); await step.call(1.0); s.harm.kill_player(b); w.hud.visible = false; view.call(b.pos + Vector3(1.6, 3.0, 2.6), b.pos); await step.call(3.5); await snap.call("body")
 	w.hud.visible = true; p.camera_owned = true; p.view.first_person = true; p.view.own_blend = 1.0; await step.call(0.8); await snap.call("aim"); _key(KEY_ALT, true); await step.call(4.0); await snap.call("raise"); _key(KEY_ALT, false); await step.call(0.3)
 	p.deeds.command("use"); _key(KEY_W, true); await step.call(1.0); w.hud.visible = false; view.call(p.pos + Vector3(0.5, 2.4, 4.0), p.pos + Vector3.UP * 0.9); await step.call(0.03); await snap.call("bear"); _key(KEY_W, false)
 	p.pos = w.terrain.at(c + Vector2(0, 0.5)); await step.call(0.4); _key(KEY_ALT, true); await step.call(1.0); w.hud.visible = true; view.call(p.pos + Vector3(-2.2, 1.5, 3.6), p.pos + Vector3(0.6, 0.7, 0), 45.0); await step.call(0.1); await snap.call("kneel"); p.camera_owned = true; p.view.first_person = true; p.view.own_blend = 1.0
@@ -1134,7 +1134,7 @@ func _linen() -> void:
 	_key(KEY_ALT, false); b.anim = Figures.KNEEL; w.hud.visible = false; view.call(b.pos + Vector3(2.4, 1.5, 3.4), b.pos + Vector3.UP * 0.8); await step.call(0.4); await snap.call("rise"); b.anim = 0; b.pos = w.terrain.at(c + Vector2(-5, 5)); b.yaw = 0.0; b.look = 0.0; p.pos = w.terrain.at(c + Vector2(-5, -9)); await step.call(1.2)
 	for q in [["front", 0.35, 3.2, 40.0], ["back", PI + 0.35, 3.2, 40.0], ["head", 0.3, 1.5, 34.0], ["far_front", 0.0, 10.0, 60.0], ["far_back", PI, 10.0, 60.0]]:
 		var d: Vector3 = Vector3(-sin(q[1]), 0.0, -cos(q[1])) * q[2]; var up: float = 1.62 if q[0] == "head" else 0.95; view.call(b.pos + d + Vector3.UP * (up + 0.35), b.pos + Vector3.UP * up, q[3]); await step.call(0.4); await snap.call(q[0])
-	p.pos = w.terrain.at(c + Vector2(-9, 0)); p.camera_owned = true; p.view.first_person = true; p.view.own_blend = 1.0; p.yaw = 0.4; b.pos = w.terrain.at(c + Vector2(-9, 6)); w.hud.visible = true; await step.call(0.5); s.kill_player(me); await step.call(2.6); await snap.call("own"); p.deeds.command("use"); await step.call(0.3); await snap.call("woke"); get_tree().quit()
+	p.pos = w.terrain.at(c + Vector2(-9, 0)); p.camera_owned = true; p.view.first_person = true; p.view.own_blend = 1.0; p.yaw = 0.4; b.pos = w.terrain.at(c + Vector2(-9, 6)); w.hud.visible = true; await step.call(0.5); s.harm.kill_player(me); await step.call(2.6); await snap.call("own"); p.deeds.command("use"); await step.call(0.3); await snap.call("woke"); get_tree().quit()
 ## `--shot sold`: somebody on your shoulder, in the air, in a stream, and you on theirs, all through the real rules. `--who 3,8` dresses the two,
 ## `--only carry,throw,bar,float,burrow` takes just those.
 ## `--shot flows`: streams with a side that is first from above and near, and what is said of the one you look at.
@@ -1203,7 +1203,7 @@ func _sold() -> void:
 	var view := func(from: Vector3, to: Vector3, lens := 40.0) -> void: p.camera_owned = false; p.view.first_person = false; p.view.own_blend = 0.0; cam.fov = lens; cam.look_at_from_position(from, to)
 	var eyes := func(on: bool, pitch: float) -> void: p.camera_owned = on; p.view.first_person = on; p.pitch = pitch
 	var meet := func(at: Vector2, yaw: float) -> void:
-		s.let_go(b); s.let_go(s.players[w.my_id]); p.unbind(); s.parts.carry.rest.clear(); s.parts.carry.row.clear(); f.rest.clear(); s.parts.carry.chain.clear(); f.chain.clear(); p.pos = w.terrain.at(at); p.vel = Vector3.ZERO; p.yaw = yaw; p.body_yaw = yaw; b.pos = w.terrain.at(at + Vector2(-sin(yaw), -cos(yaw)) * 1.4); b.yaw = yaw; b.anim = 0; w.tv.update(p.pos, 0.0); await wait.call(0.8)
+		s.seats.let_go(b); s.seats.let_go(s.players[w.my_id]); p.unbind(); s.parts.carry.rest.clear(); s.parts.carry.row.clear(); f.rest.clear(); s.parts.carry.chain.clear(); f.chain.clear(); p.pos = w.terrain.at(at); p.vel = Vector3.ZERO; p.yaw = yaw; p.body_yaw = yaw; b.pos = w.terrain.at(at + Vector2(-sin(yaw), -cos(yaw)) * 1.4); b.yaw = yaw; b.anim = 0; w.tv.update(p.pos, 0.0); await wait.call(0.8)
 	p.control = true; await wait.call(2.0)
 	if want.call("carry") or want.call("throw"):
 		await meet.call(c + Vector2(-6, -8), -PI * 0.5); w.ents.dress(2); w.hud.visible = true; eyes.call(true, -0.1); await wait.call(0.6); await snap.call("offer"); w.hud.visible = false; p.camera_owned = false; p.view.first_person = false; f.take_up(2, "lift", Data.CARRY.pace); _key(KEY_W, true); await wait.call(0.9)
@@ -1213,7 +1213,7 @@ func _sold() -> void:
 		var from := p.pos; view.call(from + Vector3(2.5, 1.8, 7.5), from + Vector3(2.5, 1.4, 0), 50.0); f._throw(2); for i in 4: await wait.call(0.2); await snap.call("throw_%d" % i)
 	if want.call("bar"):
 		await meet.call(c + Vector2(-6, 8), -PI * 0.5); s.request(2, "lift", [w.my_id]); b.anim = Figures.CARRY; w.hud.visible = true; await wait.call(0.6); for i in 3: p.deeds.command("jump"); await wait.call(0.1)
-		eyes.call(true, -0.15); p.view.first_person = false; p.view.dist = 4.4; await wait.call(0.6); await snap.call("bar"); eyes.call(true, 0.0); await wait.call(0.4); await snap.call("bar_eyes"); w.hud.visible = false; view.call(p.pos + Vector3(2.0, 0.6, 3.4), p.pos + Vector3.DOWN * 0.4); await get_tree().process_frame; await snap.call("bar_side"); s.let_go(s.players[w.my_id])
+		eyes.call(true, -0.15); p.view.first_person = false; p.view.dist = 4.4; await wait.call(0.6); await snap.call("bar"); eyes.call(true, 0.0); await wait.call(0.4); await snap.call("bar_eyes"); w.hud.visible = false; view.call(p.pos + Vector3(2.0, 0.6, 3.4), p.pos + Vector3.DOWN * 0.4); await get_tree().process_frame; await snap.call("bar_side"); s.seats.let_go(s.players[w.my_id])
 	if want.call("float"):
 		await meet.call(c + Vector2(1, 4), 0.0); p.camera_owned = false; p.view.first_person = false; var bend := w.terrain.at((c / Data.TILE).floor() * Data.TILE + Vector2(15, 1)); var o := bend - Vector3(9, 0, 0)
 		p.pos = w.terrain.at(Vector2(o.x, o.z)) + Vector3.UP * 0.4; p.yaw = -PI * 0.5; f._into(true); view.call(bend + Vector3(-1.5, 5.0, 4.5), bend, 45.0)
@@ -1224,7 +1224,7 @@ func _sold() -> void:
 		await meet.call(c + Vector2(0, 3), 0.0)
 		for q in ["own", "back", "other"]:
 			for end in ["in", "out"]:
-				var at: Vector3 = mid.call(-5.6 if end == "in" else -2.4); var stop: Vector3 = mid.call(-0.5 if end == "in" else 4.5); f.drift = null; p.unbind(); s.let_go(b); var way: Drift = null; var n := 0
+				var at: Vector3 = mid.call(-5.6 if end == "in" else -2.4); var stop: Vector3 = mid.call(-0.5 if end == "in" else 4.5); f.drift = null; p.unbind(); s.seats.let_go(b); var way: Drift = null; var n := 0
 				if q == "other": p.pos = mid.call(-0.5 if end == "in" else 4.5) + Vector3(0, 0, 4.5); eyes.call(true, -0.3); p.yaw = 0.0; b.pos = at; b.anim = Figures.FLOAT; b.yaw = -PI * 0.5; await wait.call(1.0); way = Drift.start(w.fac, Vector2(at.x, at.z))
 				else: b.pos = w.terrain.at(c + Vector2(-12, 9)); p.pos = at + Vector3.UP * 0.4; p.yaw = -PI * 0.5; eyes.call(q == "own", -0.15); p.camera_owned = true; await wait.call(0.6); f._into(true)
 				while n < 9:
@@ -1282,10 +1282,10 @@ func _friends(sec: float, seen := false) -> void:
 const VILLAGE := {village = [0.33, Vector3(36, 29, 34), Vector3(0, 13, 4), 48], village_in = [0.36, Vector3(0, 19.4, 2.4), Vector3(2.6, 18, 16), 66], village_night = [0.93, Vector3(-17, 27, 24), Vector3(0, 17, 3), 55], village_up = [0.36, Vector3(12, 25, 46), Vector3(0, 20, 2), 55], village_dark = [0.36, Vector3(0.5, 20.6, 13.5), Vector3(-3.0, 18.4, 5.0), 60]}   ## village_dark: the thick darkness, one lampstand burns and another waits to be lit
 func _village() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; w.hud.visible = false; p.camera_owned = false; p.control = false; p.view.first_person = false; p.view.own_blend = 0.0; for q: Sim.P in s.players.values(): if q.peer != w.my_id: w.looks[q.peer] = q.guise; w.ents.dress(q.peer)
-	var row: Array = VILLAGE[a.shot]; var e: Sim.Ent = s.giant("behemoth"); if a.shot == "village_up": var o: Sim.Ent = s.spawn("airlifter", e.pos); o.yaw = e.yaw; o.driver = 99; o.hopper = e.id; e.lift = 0.5; o.cd = 0.0; o.y = s.terrain.height(e.pos.x, e.pos.y) + 24.0
+	var row: Array = VILLAGE[a.shot]; var e: Sim.Ent = s.crawlers.giant("behemoth"); if a.shot == "village_up": var o: Sim.Ent = s.spawn("airlifter", e.pos); o.yaw = e.yaw; o.driver = 99; o.hopper = e.id; e.lift = 0.5; o.cd = 0.0; o.y = s.terrain.height(e.pos.x, e.pos.y) + 24.0
 	p.pos = w.terrain.at(e.pos + Vector2(46, 43).rotated(-e.yaw)); await _friends(4.0); var x: Transform3D = w.ents.view[e.id].node.transform; var u := String(a.get("eye", "")).split_floats(","); if u.size() == 6: row = [0, Vector3(u[0], u[1], u[2]), Vector3(u[3], u[4], u[5]), row[3]]
 	if a.shot == "village_dark":
-		var l: Array = s.parts.village.lamps(); s.hold(s.players[1], e.id, Sim.WALKS); w.feature("village").put(e.id, Deck.place(l[-1]) + Vector3(1.6, 0, 0.4)); s.parts.plagues.begin("darkness"); await _friends(1.0); s.request(1, "lamp_light", [-l[-1].id]); print("SHOT village lampstands ", l.map(func(b): return Deck.place(b)), " out ", s.parts.plagues.state().out); await _friends(5.0)
+		var l: Array = s.parts.village.lamps(); s.seats.hold(s.players[1], e.id, Sim.WALKS); w.feature("village").put(e.id, Deck.place(l[-1]) + Vector3(1.6, 0, 0.4)); s.parts.plagues.begin("darkness"); await _friends(1.0); s.request(1, "lamp_light", [-l[-1].id]); print("SHOT village lampstands ", l.map(func(b): return Deck.place(b)), " out ", s.parts.plagues.state().out); await _friends(5.0)
 	cam.fov = row[3]; cam.look_at_from_position(x * (row[1] as Vector3), x * (row[2] as Vector3)); await _friends(0.6, true)
 	for i in int(a.get("frames", 1)): await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out if i == 0 else String(a.out).trim_suffix(".png") + "_%d.png" % i); await _friends(0.0, true)   # two pictures of one moment: does anything flicker?
 	for i in s.players.size() - 1: var q: Dictionary = w.ents.people[2 + i]; print("SHOT village %d %s %.3f m over the hull" % [q.act, x.affine_inverse() * q.at, (x.affine_inverse() * q.at).y - maxf(Deck.floor_y(x.affine_inverse() * q.at + Vector3(0, 0.3, 0)), -99.0)])
@@ -1592,7 +1592,7 @@ func _visions() -> void:
 				"wall": v.signs.statue = {field = field, blows = 0, open = true, until = INF}; at = Forts.out(w.terrain, field, Forts.WEAK[field][0] * 1.7); here = w.terrain.at(at); look = Vector3(w.terrain.outposts[field].x, 0, w.terrain.outposts[field].y) - Vector3(at.x, 0, at.y); look = look.normalized(); side = look.cross(Vector3.UP)
 			if n == "host": for i in 7: var e := s.spawn("guard", at + way.orthogonal() * (i - 3.0) * 1.8 + way * (5.0 + i % 2), "light"); e.house = 0; e.band = 9; e.maxhp = 9e9; e.hp = 9e9; e.state = "idle"; e.post = e.pos; e.yaw = atan2(way.x, way.y)
 			p.control = false; p.camera_owned = eyes; p.view.first_person = eyes; p.view.own_blend = float(eyes); p.pos = here; p.vel = Vector3.ZERO; p.weapon = 0; p.yaw = atan2(-look.x, -look.z); p.body_yaw = p.yaw; p.pitch = f.PITCH.get(kind, 0.0); p.tools.kneel_t = 1e9 if VISION[n] > 0.0 else 0.0
-			w.tv.update(here, 0.0); w._on("state", s.slow_state()); w.garden.update(here, 0.0, true); await _blind(8); if VISION[n] > 0.0: f.begin(kind, at, d); w.garden.update(here, 0.0, true)
+			w.tv.update(here, 0.0); w._on("state", s.views.slow_state()); w.garden.update(here, 0.0, true); await _blind(8); if VISION[n] > 0.0: f.begin(kind, at, d); w.garden.update(here, 0.0, true)
 			await _blind(20); var times := Array(String(asked.get("at", str(VISION[n]))).split(",", false)) if VISION[n] > 0.0 else [0.0]
 			if asked.has("film"): times = range(int(float(asked.film) * float(Data.VISIONS.time[kind]))).map(func(i): return i / float(asked.film))
 			for i in times.size():
@@ -1876,7 +1876,7 @@ func _fishing() -> void:
 func _rowed(s: Sim, friends: Array, nat: NativeFish, great := false) -> bool:
 	for i in nat.len():
 		if not (NativeFish.great(nat.cell(i)) if great else NativeFish.deep(nat.cell(i))): continue
-		var q: Vector2 = nat.at(i); var e := s.spawn("boat", q + Vector2(5.0, 1.0)); e.maxhp = 100; e.hp = 100; e.state = "idle"; e.y = s.terrain.level; e.yaw = 0.7; e.driver = friends[1].peer; friends[1].vehicle = e.id; friends[1].steer = Vector3(e.pos.x, e.y, e.pos.y); friends[1].steer_yaw = e.yaw; friends[1].pos = Vector3(e.pos.x, e.y, e.pos.y); s.hold(friends[0], e.id, 1)
+		var q: Vector2 = nat.at(i); var e := s.spawn("boat", q + Vector2(5.0, 1.0)); e.maxhp = 100; e.hp = 100; e.state = "idle"; e.y = s.terrain.level; e.yaw = 0.7; e.driver = friends[1].peer; friends[1].vehicle = e.id; friends[1].steer = Vector3(e.pos.x, e.y, e.pos.y); friends[1].steer_yaw = e.yaw; friends[1].pos = Vector3(e.pos.x, e.y, e.pos.y); s.seats.hold(friends[0], e.id, 1)
 		w.feature("fish").lines = {friends[0].peer: [nat.cell(i), q]}; var o := Vector3(e.pos.x, e.y, e.pos.y); w.tv.update(o, 0.0); w.garden.update(o, 0.0, true); await _friends(1.0); cam.fov = 52; for q_: Sim.P in friends: q_.anim = Figures.SIT
 		cam.look_at_from_position(o + Vector3(5.4, 2.4, -2.6), o + Vector3(-0.8, 0.4, -0.2))
 		if great: var g: Feature = w.feature("fish"); cam.fov = 60; cam.look_at_from_position(o + Vector3(4.6, 3.0, 6.0), Vector3(q.x, o.y + 0.8, q.y)); g._breach = 0.0; var t0 := t; while t - t0 < 0.35: await get_tree().process_frame
@@ -2629,12 +2629,12 @@ func _ui() -> void:
 			"law", "law_none", "law_full", "law_change": var f := w.feature("law"); Stage.laws(s, {law = 4, law_none = 0, law_full = 10, law_change = 10}[q]); f.on("law", [s.parts.law.laws.map(func(l): return [l[0], l[1], "W".repeat(20)]), [2, 5]]); f._at = 7 if q == "law_change" else 0; f._r = f.laws[6][1].duplicate() if f._at else []
 			"tablets_name": _tablet()._new = Rect2i(8, 12, 25, 8)
 			"harbour", "harbour_load", "harbour_haggle", "harbour_new", "harbour_none":
-				Ships.set_process(false); if s.fac.count.get("harbour", 0) == 0: var b := s.fac.add("harbour", Vector2i(p.p2() / Data.TILE) + Vector2i(3, 0), 0); s._count_buildings(); s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""], 0)
+				Ships.set_process(false); if s.fac.count.get("harbour", 0) == 0: var b := s.fac.add("harbour", Vector2i(p.p2() / Data.TILE) + Vector2i(3, 0), 0); s.construction.recount(); s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""], 0)
 				Stage.trade(s); var harbour: Harbour = s.parts.harbour; if q == "harbour_new": harbour.known.merge({friends = [], voyages = []}, true); harbour.lying = {}; harbour.yard = {}
 				if q == "harbour_none": harbour.known = {}; harbour.trouble = "sign_in"; harbour.lying = {}; harbour.yard = {}
 				harbour.tell(); w.feature("harbour").state(harbour.state())
 			"tablets_none": w.feature("tablets").heads = []
-			"market_none": s.storage.clear(); s.glut.clear(); w.st = s.slow_state()
+			"market_none": s.storage.clear(); s.glut.clear(); w.st = s.views.slow_state()
 			"tablets_shelf", "tablets_shelf_none": _shelf_staged(q == "tablets_shelf_none")
 			"away": w.feature("away").rehearse(true); for x in h.toasts.get_children(): x.queue_free()
 			# `rest`: it began a while ago, so its great words are gone when a game is on
@@ -2704,7 +2704,7 @@ func _ui() -> void:
 			"dream":
 				s.parts.caravan.camps = maxi(1, s.parts.caravan.camps); for x in h.toasts.get_children(): x.free()   # the merchants come without a word
 				var y := w.feature("years"); _years("told", "W".repeat(24), _riddling()); y.on("dream", [y.goods, y.signs]); y.step(0.01); y.step(2.0)
-			"famine": _years("lean", "W".repeat(24), _riddling()); w.st = s.slow_state()
+			"famine": _years("lean", "W".repeat(24), _riddling()); w.st = s.views.slow_state()
 			"voices": Voice.staged = [[1, 0.12, true], [2, 0.08, false], [3, 0.15, true], [4, 0.03, true]]
 			"fruit": w.feature("fruit").use(p.target); w.feature("fruit").hold = 0.8; w.feature("fruit").step(0.001); await get_tree().process_frame; w.feature("fruit").step(0.0)
 			"curses", "fed": w.feature("fruit").step(0.01); w.feature("farm").step(0.01)

@@ -15,7 +15,7 @@ func _init(body: Player) -> void:
 
 ## Something gives you your place from now on, or with `what` 0 no longer: then you walk again from `at`. The host
 ## says so in `held`.
-## What the numbers mean: Sim.hold.
+## What the numbers mean: Sim.seats.hold.
 func be_held(what: int, seat_no: int, at: Vector3) -> void:
 	if what == player.on and (what == 0 or seat_no == player.seat):
 		return
@@ -87,17 +87,15 @@ func told(d: Array) -> void:
 		return
 	# the host knows only about where your seat was, so you let go right there. The dead do not fall: they lie where
 	# it says
-	be_held(
-			d[0],
-			d[1],
-			player.pos if (
-					d[0] == 0
-					and not player.dead
-					and (player.sat and player.aboard() or player.decked())
-					and player.pos.distance_to(d[2]) < NEAR
-			)
-			else d[2]
-	)
+	var spot = d[2]
+	if (
+			d[0] == 0
+			and not player.dead
+			and (player.sat and player.aboard() or player.decked())
+			and player.pos.distance_to(d[2]) < NEAR
+	):
+		spot = player.pos
+	be_held(d[0], d[1], spot)
 	player.sat = player.on != 0
 
 
@@ -146,14 +144,12 @@ func carried(dt: float) -> void:
 		player.signs.pose_body(dt, false, false, false, 0.0)
 	else:
 		player.act = 0
-		player.anim = (
-				player.manner if player.manner
-				else (
-						Figures.CARRIED
-						| (player.tools.extra << 5 if player.tools.extra == Figures.TABLETS else 0) if player.on < 0
-						else 0
-				)
-		)
+		if player.manner:
+			player.anim = player.manner
+		elif player.on < 0:
+			player.anim = Figures.CARRIED | (player.tools.extra << 5 if player.tools.extra == Figures.TABLETS else 0)
+		else:
+			player.anim = 0
 
 
 ## Where you stand after getting off: beside a vehicle, in the air at the height of the seat. From anything else you

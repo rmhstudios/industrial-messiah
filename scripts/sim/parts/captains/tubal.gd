@@ -83,7 +83,7 @@ func _burn(folk: Array, dt: float) -> void:
 		burnt[p.peer] = burnt.get(p.peer, 0.0) - dt
 		if burnt[p.peer] > 0.0 or p.pos.y - Keeps.floor_y(s.terrain, f.id) > 0.25 or p.dodge > 0.0: continue
 		for q: Array in fires:
-			if q[4] <= 0.0 and p.p2().distance_to(Vector2(q[0], q[1])) <= q[2]: burnt[p.peer] = 0.5; s.take_hit(p, C.acts.fire.dmg, Vector2(q[0], q[1]), true, ""); break
+			if q[4] <= 0.0 and p.p2().distance_to(Vector2(q[0], q[1])) <= q[2]: burnt[p.peer] = 0.5; s.harm.take_hit(p, C.acts.fire.dmg, Vector2(q[0], q[1]), true, ""); break
 ## "water": water over the anvil. The hammer cools, broken floor or not, until he can heat it again.
 ## "strike": a slow blow of theirs has met it.
 func request(p: Sim.P, a: Array) -> void:

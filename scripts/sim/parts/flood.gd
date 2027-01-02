@@ -34,7 +34,7 @@ func table() -> Vector2:
 	if not s.finished: return Vector2.INF
 	var h := s.home(); var tree: Vector2 = s.parts.fruit.at
 	if tree.is_finite(): return tree + (h - tree).normalized() * 4.0
-	if not _spot.is_finite(): var q := s._unbuilt(s.terrain.at(h + Vector2(0, 10))); _spot = Vector2(q.x, q.z)
+	if not _spot.is_finite(): var q := s.seats.unbuilt(s.terrain.at(h + Vector2(0, 10))); _spot = Vector2(q.x, q.z)
 	return _spot
 ## What has to be over first, or "".
 func _under_way() -> String:
@@ -51,8 +51,8 @@ func _ask(p: Sim.P) -> void:
 ## still drown nothing: one of these peers has to have the hour, unless nobody has it yet. See "The flood" in docs/architecture/flood.md.
 func _without(there: Array) -> String:
 	if not s.dedicated: return ""
-	var ids := there.filter(func(q): return s.players.has(q)).map(func(q): return s.players[q].id); var l := s.folk.keys().filter(func(k): return not k in ids and s.counts(k)).map(func(k): return s.folk[k][1])
-	if l.is_empty(): return "Somebody who has played here for an hour must agree" if s.stays.keys().any(s.settled) and not ids.any(s.settled) else ""
+	var ids := there.filter(func(q): return s.players.has(q)).map(func(q): return s.players[q].id); var l := s.folk.keys().filter(func(k): return not k in ids and s.roster.counts(k)).map(func(k): return s.folk[k][1])
+	if l.is_empty(): return "Somebody who has played here for an hour must agree" if s.stays.keys().any(s.roster.settled) and not ids.any(s.roster.settled) else ""
 	var says := l if l.size() <= 3 else l.slice(0, 2); var here := s.players.values().map(func(p): return p.name.to_lower()); var twin := says.filter(func(n): return n.to_lower() in here)
 	return "Not without %s: all must agree" % Part.names(says + (["%d more" % (l.size() - 2)] if l.size() > 3 else [])) + (". %s played here on another PC" % twin[0] if twin else "")
 ## It rains only when everybody who was asked and is still there has said so. Silence is no yes, and a no stays when whoever said it goes.
@@ -165,9 +165,9 @@ func _lay(c: Vector2, turn: float) -> void:
 	var e := s.spawn("ark", at); e.yaw = yaw; e.y = _rides(); ark = e.id
 	for i in [WIDE - LONG, 0.0, LONG - WIDE]: _bare.append([at + (Vector2(i, 0) if yaw != 0.0 else Vector2(0, i)), WIDE, "The ark stands here"])
 	s.fac.keep_out.append_array(_bare); var there := _hatches()
-	for b: Factory.B in s.fac.of("hatch").duplicate(): if not b.pos in there: s.refund(b.inv); s._kill_building(b, false)
+	for b: Factory.B in s.fac.of("hatch").duplicate(): if not b.pos in there: s.economy.refund(b.inv); s.construction.destroy(b, false)
 	for q: Vector2i in there: if s.fac.at(q) == null: var b := s.fac.add("hatch", q, 0); s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter], 0)
-	s._count_buildings(false)
+	s.construction.recount(false)
 ## One in the middle of each long side, flush with it, so that streams from outside run into it.
 func _hatches() -> Array: var g := ground(); return [g.position + Vector2i(9, 0), g.position + Vector2i(9, 5)] if yaw != 0.0 else [g.position + Vector2i(0, 9), g.position + Vector2i(5, 9)]
 ## Where its ramp stands on the ground.
@@ -182,9 +182,9 @@ func _clear(g: Rect2i) -> void:
 func _give_back(b: Factory.B) -> void:
 	if b == null or b.type == "hatch" or b.type in STAYS: return
 	if b.kind in Factory.RAILS: var c: Dictionary = s.parts.chariots.of(s.fac.rails.over(b.pos.x, b.pos.y)); if c: s.parts.chariots.sell(c)
-	if Factory.given(b): s.gifts[b.type] = s.gifts.get(b.type, 0) + 1; s.refund(s.back(Tiers.step(b.type, 1, b.tier, s.covenant)) if b.tier > 1 else {})   # the gift goes back, and what was spent on raising it
-	else: s.refund(s.back(Factory.price(b, s.covenant)))
-	s.refund(Factory.goods(b)); s._kill_building(b, false)
+	if Factory.given(b): s.gifts[b.type] = s.gifts.get(b.type, 0) + 1; s.economy.refund(s.economy.back(Tiers.step(b.type, 1, b.tier, s.covenant)) if b.tier > 1 else {})   # the gift goes back, and what was spent on raising it
+	else: s.economy.refund(s.economy.back(Factory.price(b, s.covenant)))
+	s.economy.refund(Factory.goods(b)); s.construction.destroy(b, false)
 
 # ---------------------------------------------------------------- handing over
 static func need(item: String) -> int: return A.storeys.reduce(func(n, q): return n + q.get(item, 0), 0)
@@ -219,7 +219,7 @@ func _load_in(p: Sim.P, part: String, what: String) -> void:
 		r.part = part; r.who = p.name; rows.append(r); return
 func _take_out(p: Sim.P, i: int) -> void:
 	if phase != RAIN or not _by(p) or i < 0 or i >= rows.size(): return
-	var r: Dictionary = rows.pop_at(i); if r.kind == "item": s.refund(_stacks(r.id))
+	var r: Dictionary = rows.pop_at(i); if r.kind == "item": s.economy.refund(_stacks(r.id))
 	if r.who != p.name: for q: Sim.P in s.players.values(): if q.name == r.who: s.toast("%s took %s out of the ark" % [p.name, r.name.replace("{", "(").replace("}", ")")], "info", q.peer)
 static func _stacks(item: String) -> Dictionary: return {item: 2 * int(Data.ITEMS[item].stack)}
 ## As it is on the last day: somebody may have learned another verse of it. What is no longer there goes as it was when it came aboard.
@@ -231,7 +231,7 @@ func renamed(from: String, to: String, shared: bool) -> void:
 ## What belongs to nobody else.
 func cargo() -> Array:
 	var l := []; var add := func(kind: String, k: String, name: String, icon: String) -> void: l.append({kind = kind, id = k, name = name, icon = icon, data = null})
-	for k: String in Data.BUILDINGS: var d: Dictionary = Data.BUILDINGS[k]; if d.has("tech") and s.has_tech(d) and k not in Data.NOT_ALONE and k != "hatch" and d.kind != "kit": add.call("building", k, d.name, k)
+	for k: String in Data.BUILDINGS: var d: Dictionary = Data.BUILDINGS[k]; if d.has("tech") and s.economy.has_tech(d) and k not in Data.NOT_ALONE and k != "hatch" and d.kind != "kit": add.call("building", k, d.name, k)
 	for k: String in s.psalms: if s.psalms[k] > 0: add.call("psalm", k, Data.PSALMS[k].name, "study")
 	for k: String in Data.ITEMS: if s.storage.get(k, 0) >= _stacks(k)[k]: add.call("item", k, Data.ITEMS[k].name, k)
 	for k: String in Data.GEAR: if s.gear.values().any(func(q): return k in q): add.call("gear", k, Data.GEAR[k].name, "gear_" + k)
@@ -242,7 +242,7 @@ func unload(r: Dictionary) -> void:
 		"building" when Data.BUILDINGS.has(k):
 			s.gifts[k] = s.gifts.get(k, 0) + 2; if not k in s.brought: s.brought.append(k)
 		"psalm" when Data.PSALMS.has(k): s.psalms[k] = 2
-		"item" when Data.ITEMS.has(k): s.refund(_stacks(k))
+		"item" when Data.ITEMS.has(k): s.economy.refund(_stacks(k))
 		"gear" when Data.GEAR.has(k):
 			if not s.gear.has("*"): s.gear["*"] = []
 			if not k in s.gear["*"]: s.gear["*"].append(k)
@@ -269,28 +269,28 @@ func heir() -> Sim:
 	for r in rows:
 		if n.parts.has(r.part): n.parts[r.part].unload(r.duplicate(true))
 		else: push_warning("Nobody unloads " + r.part)
-	n._count_buildings(); return n
+	n.construction.recount(); return n
 
 # ---------------------------------------------------------------- giants in the earth
 ## From rank `hunts` on every second one goes for the loudest that is to be heard.
 func _giants() -> void:
 	if not s.promise().get("roam", false) or s.calm(): return
 	_walk -= s.mod("serpents") * s.measure("serpents"); if _walk > 0.0: return
-	_walk += R.every; _walks += 1; var l := s.noises() if s.level >= R.hunts and _walks % 2 == 0 else []
+	_walk += R.every; _walks += 1; var l := s.serpents.noises() if s.level >= R.hunts and _walks % 2 == 0 else []
 	if l.is_empty(): _cross(); return
-	var most: Array = l.reduce(func(q, n): return n if n[1] > q[1] else q); s.spawn_worm(most[0], false, false, "old", "loudest noise")
+	var most: Array = l.reduce(func(q, n): return n if n[1] > q[1] else q); s.serpents.spawn_worm(most[0], false, false, "old", "loudest noise")
 ## From one stretch of deep grass to another, past home and never over it.
 func _cross() -> void:
 	var l := Array(s.terrain.deeps).filter(func(q): return q.distance_to(s.home()) >= R.from); var ways := []; var h := s.home()
 	for a: Vector2 in l: for b: Vector2 in l: if a.distance_to(b) > R.from and Geometry2D.get_closest_point_to_segment(h, a, b).distance_to(h) > R.shy + R.near: ways.append([a, b])
 	if ways.is_empty(): return
-	var w: Array = ways[s.rng.randi() % ways.size()]; var e := s.spawn("worm", w[0], "old"); e.state = "roam"; e.to = w[1]; e.target = e.to; e.span = w[0].distance_to(w[1]) / R.time; e.maxhp = s.worm_hp("old"); e.hp = e.maxhp; e.yaw = atan2(w[0].x - w[1].x, w[0].y - w[1].y)
+	var w: Array = ways[s.rng.randi() % ways.size()]; var e := s.spawn("worm", w[0], "old"); e.state = "roam"; e.to = w[1]; e.target = e.to; e.span = w[0].distance_to(w[1]) / R.time; e.maxhp = s.serpents.worm_hp("old"); e.hp = e.maxhp; e.yaw = atan2(w[0].x - w[1].x, w[0].y - w[1].y)
 ## It goes its way round the hills until somebody is near.
 func roam(e: Sim.Ent, dt: float) -> void:
 	if e.t > R.time or e.pos.distance_to(e.to) < 12.0: e.state = "leave"; e.t = 0.0; return
-	var q := Sim.steer_worm(s.terrain, e.pos, e.yaw, atan2(e.pos.x - e.to.x, e.pos.y - e.to.y), dt * e.span / Data.WORM_RIDE, false); e.pos = Vector2(q.x, q.y); e.yaw = q.z
+	var q := SimWorms.steer_worm(s.terrain, e.pos, e.yaw, atan2(e.pos.x - e.to.x, e.pos.y - e.to.y), dt * e.span / Data.WORM_RIDE, false); e.pos = Vector2(q.x, q.y); e.yaw = q.z
 	for h: Sim.Ent in s.ents.values(): if h.kind == "harvester" and h.sub not in Data.LENT and h.lift <= 0.0 and _prey(e, h.pos): _hunt(e, h.pos, h.sub if h.sub != "" else "harvester"); return
-	for p: Sim.P in s.players.values(): if p.dead <= 0.0 and s.afoot(p) and not s._safe(p) and _prey(e, p.p2()): _hunt(e, p.p2(), p.name, true); return
+	for p: Sim.P in s.players.values(): if p.dead <= 0.0 and s.afoot(p) and not s.harm.safe(p) and _prey(e, p.p2()): _hunt(e, p.p2(), p.name, true); return
 func _prey(e: Sim.Ent, q: Vector2) -> bool: return e.pos.distance_to(q) < R.near and not s.terrain.is_rock(q.x, q.y) and (s.level >= R.hunts or q.distance_to(s.home()) > R.shy + R.near)
 func _hunt(e: Sim.Ent, q: Vector2, whom: String, player := false) -> void: e.state = "approach"; e.t = 0.0; e.target = q; s.warn("serpent_old_you" if player else "serpent_old", [whom], 0, q)
 ## In a young garden none comes near to home, whatever it hunts: it turns and goes.
@@ -302,17 +302,17 @@ func _shun() -> void:
 
 # ---------------------------------------------------------------- who is aboard
 func _board(p: Sim.P) -> void:
-	var had := s.held_by(ark).map(func(q): return q.seat); s.holder_gone(-p.peer)
+	var had := s.seats.held_by(ark).map(func(q): return q.seat); s.seats.holder_gone(-p.peer)
 	var i := 0; while i in had: i += 1
-	s.hold(p, ark, i)   # more than there are places cannot be, but nobody is left behind
+	s.seats.hold(p, ark, i)   # more than there are places cannot be, but nobody is left behind
 func _ready(p: Sim.P, yes: bool) -> void:
 	if yes: ready[p.peer] = true
 	else: ready.erase(p.peer)
 ## Down beside it, where nothing stands.
 func _step_off(p: Sim.P) -> void:
 	ready.erase(p.peer); var q := beside(s.fac, at, yaw)
-	if q.is_finite(): s.let_go(p, s.ground(s.terrain.at(q)))
-	else: s.let_go(p)
+	if q.is_finite(): s.seats.let_go(p, s.seats.ground(s.terrain.at(q)))
+	else: s.seats.let_go(p)
 ## Reckoned by the client as well, who does not wait. INF: there is no such place.
 static func beside(f: Factory, c: Vector2, turn: float) -> Vector2:
 	var along := Vector2(1, 0) if turn != 0.0 else Vector2(0, 1)
@@ -322,7 +322,7 @@ static func beside(f: Factory, c: Vector2, turn: float) -> Vector2:
 	return Vector2.INF
 ## Out of the water, a wheel, a belly or a friend's hands into a place aboard, whole and with their pack. Whoever lay there stands again.
 func _draw_in(p: Sim.P) -> void:
-	s.parts.carry.gone.erase(p.peer); s._exit(p); s.holder_gone(-p.peer); s.let_go(p)
+	s.parts.carry.gone.erase(p.peer); s.vehicles.leave_wheel(p); s.seats.holder_gone(-p.peer); s.seats.let_go(p)
 	if p.dead > 0.0: p.dead = 0.0; p.hp = Data.PLAYER_HP; s.emit.call("spawn", p.pos, p.peer); s.parts.lazarus.risen(p)
 	_board(p)
 var _late := {}                    ## peers who came once the door was shut: told once more where they are, for they were not there yet to hear it
@@ -349,7 +349,7 @@ func tick(dt: float) -> void:
 	_sink(500); var e: Sim.Ent = s.ents.get(ark); if e: e.y = _rides()
 func second() -> void:
 	_giants()
-	for k in _late: s._held(s.players[k])
+	for k in _late: s.seats.tell(s.players[k])
 	_late.clear(); if phase == NONE: return
 	_more(); if phase == RAIN: _unload_hatches()
 func _go(to: int) -> void: phase = to; t = 0.0; s.hush = to == LAND; s.mods_changed()
@@ -358,7 +358,7 @@ func _rain(dt: float) -> void:
 	var l: Array = s.parts.beasts.given.keys(); if _pairs < l.size() and t >= A.pairs.x + _pairs * A.pairs.y:   # "two and two" (Genesis 7:9)
 		if level() < _floor: s.parts.beasts.gather(l[_pairs], foot())
 		_pairs += 1
-	if t >= F.rise[1][0]: for p: Sim.P in s.players.values(): if p.worm: s._dismount(p)   # the grass is under water
+	if t >= F.rise[1][0]: for p: Sim.P in s.players.values(): if p.worm: s.vehicles.dismount(p)   # the grass is under water
 	if t >= F.rise[2][0]: _pass -= dt; if _pass <= 0.0: _pass += F.past; _swim_by()
 func _shut() -> void:
 	for p: Sim.P in s.players.values(): if not _aboard(p): _draw_in(p); s.toast("%s was drawn out of the water" % p.name)
@@ -414,4 +414,4 @@ func _undo() -> void:
 	s.ents.erase(ark); ark = 0; for q in _bare: s.fac.keep_out.erase(q)
 	_bare = []; s.fac.water = -INF; for bid in s.fac.hindered.keys(): s.fac.hinder(bid, "flood", 1.0)
 	_dry = PackedVector2Array(); _next = 0
-func _undone() -> void: at = Vector2.INF; yaw = 0.0; for b: Factory.B in s.fac.of("hatch").duplicate(): s.refund(b.inv); s._kill_building(b, false)
+func _undone() -> void: at = Vector2.INF; yaw = 0.0; for b: Factory.B in s.fac.of("hatch").duplicate(): s.economy.refund(b.inv); s.construction.destroy(b, false)

@@ -1,4 +1,4 @@
-<!-- from: scripts/reckon.gd scripts/client/features/recipes.gd scripts/sim/sim.gd Data.ITEMS Data.RECIPES Data.BUYABLE Data.BUY_MARKUP Data.PACK Data.HAND_RATE Data.HAND_ORE Data.HERD Data.HELPS -->
+<!-- from: scripts/reckon.gd scripts/client/features/recipes.gd scripts/sim/sim.gd scripts/sim/core/economy.gd scripts/sim/core/shop.gd Data.ITEMS Data.RECIPES Data.BUYABLE Data.BUY_MARKUP Data.PACK Data.HAND_RATE Data.HAND_ORE Data.HERD Data.HELPS -->
 # Items and recipes
 
 Every good, what it sells for and what it is made of. How to join machines into a line is on [Factory](factory.md), second recipes on [Writings](writings.md). Rest the mouse on the picture of a good in any window to read its name.

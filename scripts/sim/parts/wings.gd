@@ -1,6 +1,6 @@
 class_name Wings extends Part
 ## The silver dove and the great eagle: how they are bought, what the claws of an eagle hold, how it falls, and the dove's way home. Where a bird
-## flies says its pilot's machine, as with every vehicle. Whoever hangs in the claws is out of everybody's reach but the ground's, see `Sim.on_foot`.
+## flies says its pilot's machine, as with every vehicle. Whoever hangs in the claws is out of everybody's reach but the ground's, see `SimFight.on_foot`.
 
 const C := Data.CLAWS
 const SLACK := 20.0   ## metres more that the host allows where the pilot's machine judges: at 75 m/s a slow line is that long
@@ -14,7 +14,7 @@ var _told := {}       ## [pilot, friend] -> when everybody last read it
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
-		"dove", "eagle": s.buy_flyer(p, act, Data.BIRDS[act], Data.BIRDS[act].name.to_lower())
+		"dove", "eagle": s.shop.buy_flyer(p, act, Data.BIRDS[act], Data.BIRDS[act].name.to_lower())
 		"seize": if a and a[0] is int and may(s, p, a[0]): _seize(p, s.ents[p.vehicle], a[0])
 		"loose": var e := _flown(s, p); if e: open(e, p.peer, a[0] if a and a[0] is Vector3 else Vector3.INF)
 		_: return false
@@ -32,16 +32,16 @@ static func may(sim: Sim, p: Sim.P, eid: int) -> bool:
 	var e := _flown(sim, p); if e == null or p.dead > 0.0 or sim.parts.wings.claws.has(e.id): return false
 	var at: Vector3
 	if eid < 0:
-		var q: Sim.P = sim.players.get(-eid); if q == null or not sim.may_prank(p, q) or q.on or not sim.afoot(q) or sim._safe(q) or sim.parts.games.plays(q) or sim.parts.carry.weary(q): return false
+		var q: Sim.P = sim.players.get(-eid); if q == null or not sim.may_prank(p, q) or q.on or not sim.afoot(q) or sim.harm.safe(q) or sim.parts.games.plays(q) or sim.parts.carry.weary(q): return false
 		at = q.pos
 	else:
-		var o: Sim.Ent = sim.ents.get(eid); if o == null or not Sim.on_foot(o) or o.state == "thrown" or Sim.steadfast(o.sub): return false
+		var o: Sim.Ent = sim.ents.get(eid); if o == null or not SimFight.on_foot(o) or o.state == "thrown" or SimFight.steadfast(o.sub): return false
 		at = sim.terrain.at(o.pos)
 	return grip(e).distance_to(at + Vector3.UP) <= C.reach + (SLACK if sim.trust else 0.0)
 func _seize(p: Sim.P, e: Sim.Ent, eid: int) -> void:
 	if eid < 0:
-		var q: Sim.P = s.players[-eid]; if not s.hold(q, e.id, C.seat): return
-		s.holder_gone(-q.peer); s.parts.carry.count(q); s.parts.carry.blame[q.peer] = [p.name, s.time]; s.emit.call("borne", [q.peer, p.peer], 0); _tell(p, q)
+		var q: Sim.P = s.players[-eid]; if not s.seats.hold(q, e.id, C.seat): return
+		s.seats.holder_gone(-q.peer); s.parts.carry.count(q); s.parts.carry.blame[q.peer] = [p.name, s.time]; s.emit.call("borne", [q.peer, p.peer], 0); _tell(p, q)
 	else: var o: Sim.Ent = s.ents[eid]; o.state = "seized"; o.home = e.id; o.t = 0.0
 	claws[e.id] = eid; _by[e.id] = p.peer; _carry(e, eid); s.ach("eagle", p.peer)
 ## Once for each prank, not each time they are picked up again before it is over.
@@ -62,7 +62,7 @@ func open(e: Sim.Ent, by := 0, v := Vector3.INF) -> void:
 		return
 	var q: Sim.P = s.players.get(-eid); if q == null or q.on != e.id or q.seat != C.seat: return
 	var p: Sim.P = s.players.get(by); if p: s.parts.carry.blame[q.peer] = [p.name, s.time]
-	s.let_go(q, hangs(e)); s.emit.call("flung", [v, by], q.peer)   # their own machine flies them, and no fall hurts anybody
+	s.seats.let_go(q, hangs(e)); s.emit.call("flung", [v, by], q.peer)   # their own machine flies them, and no fall hurts anybody
 
 # ---------------------------------------------------------------- the fall of a raider
 func _drop(o: Sim.Ent, by: int, v: Vector3) -> void:
@@ -88,7 +88,7 @@ func _ground(at: Vector3) -> Vector2:
 func _down(o: Sim.Ent, d: Dictionary, at: Vector3) -> void:
 	o.pos = _ground(at); o.y = 0.0; o.state = "stagger"; o.t = 0.0; o.cd = maxf(o.cd, 0.8)
 	var harm: float = maxf(0.0, d.top - at.y - C.soft) * C.harm; if harm <= 0.0: return
-	s.fx("bash", s.terrain.at(o.pos) + Vector3.UP, o.id); s.hurt_enemy(o, harm, d.by if s.players.has(d.by) else 0)
+	s.fx("bash", s.terrain.at(o.pos) + Vector3.UP, o.id); s.fight.hurt_enemy(o, harm, d.by if s.players.has(d.by) else 0)
 
 func tick(dt: float) -> void:
 	for e: Sim.Ent in s.ents.values():
@@ -131,9 +131,9 @@ func _wait(e: Sim.Ent) -> void:
 ## Where it goes: the nearest nest with room in its bowl, or somewhere at home. INF: it is there.
 func _nest(e: Sim.Ent) -> Vector2:
 	var there := s._tile(e.pos); if there and there.type == "nest": return Vector2.INF
-	var best: Factory.B = null; for b: Factory.B in s.fac.of("nest"): if s.room_on(b, e) and (best == null or b.center().distance_to(e.pos) < best.center().distance_to(e.pos)): best = b
+	var best: Factory.B = null; for b: Factory.B in s.fac.of("nest"): if s.shop.room_on(b, e) and (best == null or b.center().distance_to(e.pos) < best.center().distance_to(e.pos)): best = b
 	if best: return best.center()
-	return Vector2.INF if e.pos.distance_to(s.home()) < HERE else s._apron(s.home() + Vector2(18, -18))
+	return Vector2.INF if e.pos.distance_to(s.home()) < HERE else s.vehicles.apron(s.home() + Vector2(18, -18))
 
 func left(p: Sim.P) -> void: for k: Array in _told.keys(): if p.peer in k: _told.erase(k)
 func state() -> Dictionary: return {claws = claws.duplicate()} if claws else {}

@@ -58,7 +58,7 @@ func _dry(b: Factory.B) -> bool: return s.fac.pace(b.id) > 0.0
 ## What came by stream since the last time. It cannot be too much, but if the stage is another one by now the rest goes into the stores.
 func _collect(b: Factory.B) -> void:
 	var inv := b.inv; if inv.is_empty(): return
-	var w := wants(); b.inv = {}; for k in inv: var n := mini(inv[k], w.get(k, 0)); s.refund({k: inv[k] - n}); if n > 0: _put(k, n)
+	var w := wants(); b.inv = {}; for k in inv: var n := mini(inv[k], w.get(k, 0)); s.economy.refund({k: inv[k] - n}); if n > 0: _put(k, n)
 ## Out of every chariot stop that touches it and unloads.
 func _unload(b: Factory.B) -> void:
 	if s.mod("streams") <= 0.0: return
@@ -69,7 +69,7 @@ func _unload(b: Factory.B) -> void:
 static func touches(b: Factory.B, o: Factory.B) -> bool:
 	var over := (b.pos + Vector2i.ONE * b.size).min(o.pos + Vector2i.ONE * o.size) - b.pos.max(o.pos); return over.x == 0 and over.y > 0 or over.y == 0 and over.x > 0
 ## What the stores can spare of this: not the last of it, nor what the crew saves up for.
-func surplus(item: String) -> int: return maxi(0, int(s.storage.get(item, 0)) - int(T.keep) - s.kept_back(item))
+func surplus(item: String) -> int: return maxi(0, int(s.storage.get(item, 0)) - int(T.keep) - s.market.kept_back(item))
 ## Whoever is counted for the machines fetches as well: of what is missing most first.
 func _fetch(b: Factory.B) -> void:
 	_walk -= 1.0; var m: Part = s.parts.multitude; var folk := mini(s.pilgrims(), T.most); if not haul or folk < 1 or s.calm() or m.alarm or m.dark: _load = 0.0; return
@@ -98,7 +98,7 @@ func _raise() -> void:
 ## The site is gone. Before the first stage that is as if it had never been, and everything goes back into the stores. Nothing takes down more than that, but if it
 ## should happen what stands and the gifts are kept, and go on wherever it is placed anew.
 func undone() -> void:
-	if stage == 0 and (have or next != "" or haul): s.refund(have); have = {}; next = ""; haul = false
+	if stage == 0 and (have or next != "" or haul): s.economy.refund(have); have = {}; next = ""; haul = false
 	_said = false
 
 # ---------------------------------------------------------------- told and kept

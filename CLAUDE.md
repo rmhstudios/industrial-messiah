@@ -58,6 +58,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 |---|---|
 | `scripts/data/` | Every number and name in the game, one file for each subject. All of it is read as `Data.X`, and a file knows only those before it. Start here |
 | `scripts/sim/` | The rules. No nodes, no rendering, no input. Runs on the server |
+| `scripts/sim/sim.gd`, `scripts/sim/core/` | `Sim`, the world: its state, `request`, `tick`, joining, saving. The rules by subject in `core`, reached as `s.market.sell(...)`. Read "Simulation and client" in `docs/architecture/simulation.md` |
 | `scripts/sim/parts/`, `scripts/client/features/` | Every larger feature on its own: its rules in a `Part`, what is seen of it in a `Feature`, by the same name. Read "Parts and features" in `docs/architecture/parts.md` |
 | `scripts/sim/pattern.gd`, `scripts/sim/deck.gd` | What is carved into a tablet, and the back of the Behemoth with what is built there |
 | `scripts/verses.gd` | What the chronicle says. A new happening gets a row here |
@@ -178,7 +179,7 @@ How it is written: what to do or know comes first. Second person, short sentence
 ## Saves
 
 - **Every version ever published must open**, and nothing is lost without a word.
-- **What is saved is never trusted.** Each new key gets its check in `Sim.cleaned`, or in the part's `take`.
+- **What is saved is never trusted.** Each new key gets its check in `SimSaveClean.cleaned`, or in the part's `take`.
 - **Raise `Sim.FORMAT`** for a new building or a save laid out anew, once for each published version (`tools/check.sh` looks). The translation of the old layout is one step in `scripts/sim/older.gd`.
 - **Never remove or rename an id of `data.gd` that saves hold** without naming it in `Older`.
 - **Files the game writes** go through `Saves` or `Saves.put`, never straight through `FileAccess`.

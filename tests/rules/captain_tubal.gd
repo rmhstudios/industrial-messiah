@@ -43,7 +43,7 @@ func test_tubal_heats_burns_and_rings() -> void:
 		if f.act == "heat" or w.hot > 0.0: break
 		put_(s, p, seat_(s) + toward_(s) * 6.0); s.tick(); seen[f.act] = true
 	ok(seen.has("fetch") and f.act == "heat" and w.anvil().distance_to(f.e.pos) < 3.5, "he goes to the anvil: %s, %s %.1f, hot %s wait %s" % [seen.keys(), f.act, w.anvil().distance_to(f.e.pos), w.hot, w.wait])
-	var h := f.e.hp; s.hurt_enemy(f.e, 100.0, 1); ok(f.act == "heat" and is_equal_approx(h - f.e.hp, 150.0), "his back to you, half as much again")
+	var h := f.e.hp; s.fight.hurt_enemy(f.e, 100.0, 1); ok(f.act == "heat" and is_equal_approx(h - f.e.hp, 150.0), "his back to you, half as much again")
 	run(s, 3.3); ok(w.hot > 20.0 and w.row(["beat1", "beat4", "tongs"]) == ["hot1", "hot4", "tongs"], "hot: %.0f" % w.hot)
 	f.queue = []; s.parts.captains._start(f, ["beat1"], p); run(s, 1.0); ok(f.act == "hot1" and w.fires.size() == 1, "a hot blow leaves fire")
 	s.parts.dev.god.erase(1); s.trust = false; p.hp = 100.0; var at := Vector2(w.fires[0][0], w.fires[0][1]); f.queue = []; f.rest = 99.0; part_walk_(s)
@@ -82,7 +82,7 @@ func test_tubal_half_and_fall() -> void:
 	for i in 200: s.tick()
 	ok("rage" in acts_() and w.broken and w.hot > 100.0 and w.fires.size() > 10, "the floor opens: %s" % [acts_()])
 	ok(said.any(func(q): return q[0] == "captain_x") and s.parts.captains.state().x.tubal.f.size() == w.fires.size(), "told, and to who joins")
-	s.hurt_enemy(e, 1e9, 2); run(s, 0.3); ok(f_(s) == null and s.parts.captains.done(O) and w.fires.is_empty(), "he falls and the fire is out")
+	s.fight.hurt_enemy(e, 1e9, 2); run(s, 0.3); ok(f_(s) == null and s.parts.captains.done(O) and w.fires.is_empty(), "he falls and the fire is out")
 
 ## A bot with the first sword that answers each blow as `meets` says: the jump for what runs low, the dash for the rest, and that stays off the fire. One that only stands dies.
 func test_tubal_bot() -> void:

@@ -90,18 +90,18 @@ func test_keep_raiders() -> void:
 	var room := Keeps.all("og", "2")[0]; var e := s.spawn("enemy", Vector2.ZERO, "raider"); var from: Vector3 = put.call(Keeps.spot(room.x, room.y)); e.pos = Vector2(from.x, from.z); e.hp = 100.0; e.maxhp = 100.0; e.post = e.pos; e.leash = 100.0   # a band that keeps its chamber
 	# somebody outside the outer wall, a few metres from them: unseen
 	p.pos = put.call(Vector2(-39.0, Keeps.spot(room.x, room.y).y)); var at_ := e.pos
-	for i in 50: s._foes(0.1)
+	for i in 50: s.raiders.tick(0.1)
 	ok(e.pos.distance_to(at_) < 0.1 and e.state == "walk" and p.hp == 100.0, "%s: not bothered through the wall, they went %.1f m" % [e.state, e.pos.distance_to(at_)])
-	e.dist = 1.0; var wall := Keeps.spot(2.0, 14.0); e.pos = Vector2(put.call(wall + Vector2(1.3, 0)).x, put.call(wall + Vector2(1.3, 0)).z); p.pos = put.call(wall + Vector2(-1.3, 0)); var d := Vector2(p.pos.x, p.pos.z) - e.pos; e.yaw = atan2(-d.x, -d.y); s._enemy_strike(e, Data.ENEMIES.raider); ok(p.hp == 100.0, "no blow through a wall of %.1f m" % d.length())
+	e.dist = 1.0; var wall := Keeps.spot(2.0, 14.0); e.pos = Vector2(put.call(wall + Vector2(1.3, 0)).x, put.call(wall + Vector2(1.3, 0)).z); p.pos = put.call(wall + Vector2(-1.3, 0)); var d := Vector2(p.pos.x, p.pos.z) - e.pos; e.yaw = atan2(-d.x, -d.y); s.raiders.strike(e, Data.ENEMIES.raider); ok(p.hp == 100.0, "no blow through a wall of %.1f m" % d.length())
 	# seen once, then gone behind a corner: they go there on the keep's way
 	var here := Keeps.spot(5.0, 17.5); var there := Keeps.spot(12.0, 17.5); var w: Vector3 = put.call(here); e.pos = Vector2(w.x, w.z); e.state = "walk"; e.cd = 9.0; p.pos = put.call(there); k.block(KeepWalls.INNER, false)
 	var far := e.pos.distance_to(Vector2(p.pos.x, p.pos.z))
-	for i in 40: s._foes(0.1)
+	for i in 40: s.raiders.tick(0.1)
 	ok(e.pos.distance_to(Vector2(p.pos.x, p.pos.z)) < 3.0, "they come through the inner gate, from %.0f m to %.1f" % [far, e.pos.distance_to(Vector2(p.pos.x, p.pos.z))])
-	e.pos = Vector2(w.x, w.z); e.state = "walk"; e.post = e.pos; var last: Vector3 = p.pos; s._foes(0.1); p.pos = put.call(Vector2(0, -60)); var near := INF; for i in 45: s._foes(0.1); near = minf(near, e.pos.distance_to(Vector2(last.x, last.z)))
-	ok(near < 1.5, "lost from sight, they go on to where that was, %.1f m short" % near); for i in 80: s._foes(0.1)
+	e.pos = Vector2(w.x, w.z); e.state = "walk"; e.post = e.pos; var last: Vector3 = p.pos; s.raiders.tick(0.1); p.pos = put.call(Vector2(0, -60)); var near := INF; for i in 45: s.raiders.tick(0.1); near = minf(near, e.pos.distance_to(Vector2(last.x, last.z)))
+	ok(near < 1.5, "lost from sight, they go on to where that was, %.1f m short" % near); for i in 80: s.raiders.tick(0.1)
 	ok(e.pos.distance_to(e.post) < 2.0, "and home again"); p.pos = last
-	e.pos = Vector2(w.x, w.z); e.state = "walk"; s._foes(0.1); k.block(KeepWalls.INNER, true); for i in 80: s._foes(0.1)
+	e.pos = Vector2(w.x, w.z); e.state = "walk"; s.raiders.tick(0.1); k.block(KeepWalls.INNER, true); for i in 80: s.raiders.tick(0.1)
 	ok(k.local(Vector3(e.pos.x, k.y, e.pos.y)).x < Keeps.pairs("og", "I")[0][0].x, "the shut gate holds them")
 	# every raider of every chamber, after somebody at the gate for half a minute: none ends in a wall
 	s.ents.clear(); k.block(KeepWalls.INNER, false); var l := []
@@ -109,6 +109,6 @@ func test_keep_raiders() -> void:
 		for q in Keeps.all("og", c): var o: Vector3 = put.call(Keeps.spot(q.x, q.y)); var r := s.spawn("enemy", Vector2(o.x, o.z), "raider"); r.hp = 100.0; r.maxhp = 100.0; r.post = r.pos; r.leash = 300.0; l.append(r)
 	p.pos = put.call(Keeps.spot(8.0, 17.5)); p.hp = 1e9; var inside := 0
 	for i in 300:
-		s._foes(0.1)
+		s.raiders.tick(0.1)
 		for r: Sim.Ent in l: var m := k._from * r.pos; var z := k.nat.height(m); var q := k.nat.slide(Vector3(m.x, z, m.y), Vector3.ZERO, 0.25, 0.8); inside += int(Vector2(q.x, q.z).distance_to(m) > 0.3)
 	ok(inside == 0 and l.size() > 8, "%d raiders, %d times one was in a wall" % [l.size(), inside]); s.forget()

@@ -48,7 +48,7 @@ func second() -> void:
 ## The first piece that can be paid for and can stand, with its middle within `reach` metres of `at`: [plan, row], or [] for none. skip: such pairs, for which
 ## somebody is on the way already. They keep their goods.
 func next(at: Vector2, reach: float, skip := {}) -> Array:
-	var stock := s.stocks(); var free: bool = s.parts.dev.gratis(); var prices := {}; var poor := {}; var asks: int = Data.PLAN.look; var told := false; var out := []
+	var stock := s.economy.stocks(); var free: bool = s.parts.dev.gratis(); var prices := {}; var poor := {}; var asks: int = Data.PLAN.look; var told := false; var out := []
 	for q: Dictionary in list.duplicate():
 		if q.hold: continue
 		for i: int in q.left:
@@ -83,10 +83,10 @@ func where(job: int, i: int) -> Vector2:
 func put(job: int, i: int) -> Factory.B:
 	var q := find(job); if q.is_empty() or q.hold or not q.left.has(i): return null
 	var r: Array = q.rows[i]; var tier := Pattern.learnt(r[0], Pattern.tier(r), s.techs); var c: Dictionary = s.parts.tablets._price(r[0], tier)
-	if not s.can_afford(c) or _waits_for_floor(q, r) or _state(q, r) != Pattern.FREE: return null
-	s.pay(c); var b: Factory.B = s.parts.tablets.stand([r[0], q.at + Vector2i(r[1], r[2]), r[3], r[4], r[5], tier]); s._clear_ruin(b.type, b.pos, b.rot)
+	if not s.economy.can_afford(c) or _waits_for_floor(q, r) or _state(q, r) != Pattern.FREE: return null
+	s.economy.pay(c); var b: Factory.B = s.parts.tablets.stand([r[0], q.at + Vector2i(r[1], r[2]), r[3], r[4], r[5], tier]); s.repair.clear_ruin(b.type, b.pos, b.rot)
 	s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter], 0); if tier > 1: s.parts.trowel._said([[b.id, tier]])
-	s._built(b); _gone(q, i); s.emit.call("plan_did", [q.id, i], 0); _finish(); return b
+	s.construction.built(b); _gone(q, i); s.emit.call("plan_did", [q.id, i], 0); _finish(); return b
 func _gone(q: Dictionary, i: int) -> void:
 	q.left.remove_at(q.left.find(i)); q.wait.erase(i); if Pattern.layer(q.rows[i][0]) == 0: q.floors.erase(Vector2i(q.rows[i][1], q.rows[i][2]))
 func _finish() -> void:

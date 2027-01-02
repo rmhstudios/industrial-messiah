@@ -29,7 +29,7 @@ func _sink(p: Sim.P, b: Factory.B) -> void:
 	_struck[p.peer] = s.time; b.recipe = str(int(b.recipe) + 1)
 	if int(b.recipe) >= D.shaft:
 		b.recipe = OPEN; _cut(room(b)); s.toast("The shaft is open", "good"); s.happen("shaft", p.name)
-	s._upd(b, p)
+	s.construction.update(b, p)
 ## The tiles one comes down into: those under the shaft, and one around them.
 static func room(b: Factory.B) -> Array:
 	@warning_ignore("integer_division")
@@ -76,12 +76,12 @@ func _weigh() -> void:
 		elif dug[t] == INF: dug[t] = float(D.fall)
 func _fall(l: Array) -> void:
 	for t: Vector2i in l:
-		var b := s.fac.at(t); dug.erase(t); _nat().dig(t, false); if b: s._kill_building(b, false)
-		for p: Sim.P in s.players.values(): if p.dead <= 0.0 and Factory.tile(p.pos) == t: s.hurt_player(p, D.crush, p.p2(), false)
+		var b := s.fac.at(t); dug.erase(t); _nat().dig(t, false); if b: s.construction.destroy(b, false)
+		for p: Sim.P in s.players.values(): if p.dead <= 0.0 and Factory.tile(p.pos) == t: s.harm.hurt_player(p, D.crush, p.p2(), false)
 	s.emit.call("cavein", l, 0); s.happen("cavein")
 func _breathe(p: Sim.P) -> void:
-	if p.dead > 0.0 or not Data.below(p.pos.x) or s.has_gear(p, "ephod") or s._safe(p) or s.parts.dev.god.has(p.peer) or airy(s.fac, p.p2()): return
-	p.hp -= D.choke; p.hurt_t = maxf(p.hurt_t, 2.0); if p.hp <= 0.0: s.kill_player(p)
+	if p.dead > 0.0 or not Data.below(p.pos.x) or s.economy.has_gear(p, "ephod") or s.harm.safe(p) or s.parts.dev.god.has(p.peer) or airy(s.fac, p.p2()): return
+	p.hp -= D.choke; p.hurt_t = maxf(p.hurt_t, 2.0); if p.hp <= 0.0: s.harm.kill_player(p)
 
 func hello(_p: Sim.P) -> Dictionary: return {dug = _nat().dug()} if dug else {}
 func left(p: Sim.P) -> void: _struck.erase(p.peer)

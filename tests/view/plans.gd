@@ -5,7 +5,7 @@ extends "res://tests/view_spec.gd"
 func world_() -> Array:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.parts.strongholds._look(); s.old_hub(); for t in Data.TECHS: s.techs[t] = true
 	for k in Data.ITEMS: s.storage[k] = 0
-	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d)
+	var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d)
 	var rows := []; for x in 6: rows.append(["belt1", x, 0, 0, "", ""])
 	rows.append_array([["floor", 0, 2, 0, "", ""], ["port", 0, 2, 0, "", ""]])
 	s.parts.tablets._add(Pattern.sound({name = "Row", size = Vector2i(6, 4), rows = rows})[0], "Ada"); var id: int = s.parts.tablets.list[-1].id; var f = w.feature("tablets"); f.bodies[id] = Pattern.unpack(s.parts.tablets._raw(s.parts.tablets.list[-1]))[0]

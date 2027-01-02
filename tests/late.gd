@@ -12,10 +12,10 @@ func _init() -> void:
 			var q := Vector2i(Vector2.from_angle(a * TAU / 80) * r); if n < 600 and s.fac.add(kinds[(a / 7) % kinds.size()], q, 0): n += 1
 	var m := 0; for x in range(-60, 60): for y in range(-60, 60, 5): if m < 1500 and s.fac.add("belt1", Vector2i(x, y), 0): m += 1
 	for i in 60: var e := s.spawn("enemy", Vector2.from_angle(i * 0.3) * (90 + i % 9 * 4), ["raider", "duelist", "gunner", "saboteur"][i % 4]); e.maxhp = 99999; e.hp = 99999; e.house = i % 4
-	for i in 2: s.spawn_worm(Vector2(260, 40 * i), i == 1)
+	for i in 2: s.serpents.spawn_worm(Vector2(260, 40 * i), i == 1)
 	print("%d machines, %d buildings, %d creatures" % [s.fac.machines.size(), s.fac.all.size(), s.ents.size()])
 	Probe.on = true; var all := []
 	for i in 600:
 		var t := Time.get_ticks_usec(); s.tick(); all.append(Time.get_ticks_usec() - t); Probe.go()
-		if i % 5 == 0: s.slow_state(); Probe.lap("state"); s.ent_snapshot(); Probe.lap("snapshot"); s.player_snapshot(); Probe.lap("people"); s.active_ids(); Probe.lap("active")
+		if i % 5 == 0: s.views.slow_state(); Probe.lap("state"); s.views.ent_snapshot(); Probe.lap("snapshot"); s.views.player_snapshot(); Probe.lap("people"); s.views.active_ids(); Probe.lap("active")
 	all.sort(); Probe.report(); print("TICK avg %.3f p99 %.3f worst %.3f ms" % [all.reduce(func(a, b): return a + b) / 600000.0, all[594] / 1000.0, all[-1] / 1000.0]); var top := OS.get_cmdline_user_args(); quit(int(not top.is_empty() and all.reduce(func(a, b): return a + b) / 600000.0 > float(top[0])))

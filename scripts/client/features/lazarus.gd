@@ -26,7 +26,7 @@ func on(m: String, d: Variant) -> bool:
 ## Beside what you drove, on the ground, or up on the deck.
 func _lay(d: Array) -> void:
 	var p := w.player; p.vel = Vector3.ZERO; if d.size() > 2: w.feature("village").put(d[2], d[1]); return
-	if Sim.stands(p.on, p.seat): p.on = 0; p.seat = 0; p.pos = d[1]
+	if SimSeats.stands(p.on, p.seat): p.on = 0; p.seat = 0; p.pos = d[1]
 ## how: 1 called forth, 2 raised where they fell, 0 up in their bed.
 func _risen(who: int, how: int) -> void:
 	bodies.erase(who); if who == _whom: _knelt = 0.0; _asked = 0.0
@@ -56,8 +56,8 @@ func place(at: Vector3) -> bool:
 	return w.fac.of("bed").any(func(b): return b.center().distance_to(q) <= L.bed)
 ## The nearest who lies within reach, or 0.
 func beside() -> int:
-	var p := w.player; var best := 0; var near: float = L.reach; if not (p.hands() or p.swims and not p.bound) or not Sim.stands(p.on, p.seat) or p.tools.extra or p.tumbling or w.title or w.playing(): return 0
-	for q: int in bodies: var a: Dictionary = w.ents.people.get(q, {}); if q != w.my_id and a.get("dead", false) and Sim.stands(a.on, a.seat) and a.has("at") and p.pos.distance_to(a.at) <= near: near = p.pos.distance_to(a.at); best = q
+	var p := w.player; var best := 0; var near: float = L.reach; if not (p.hands() or p.swims and not p.bound) or not SimSeats.stands(p.on, p.seat) or p.tools.extra or p.tumbling or w.title or w.playing(): return 0
+	for q: int in bodies: var a: Dictionary = w.ents.people.get(q, {}); if q != w.my_id and a.get("dead", false) and SimSeats.stands(a.on, a.seat) and a.has("at") and p.pos.distance_to(a.at) <= near: near = p.pos.distance_to(a.at); best = q
 	return best
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	var p := w.player; if _whom:
@@ -77,7 +77,7 @@ func _long() -> float: return L.kneel if place(w.player.pos if w.ents.load_() ==
 func _enemy(at: Vector3) -> bool: return w.ents.view.values().any(func(e): return (e.kind == "enemy" and e.sub != "works" or e.kind == "worm" and not Brood.ours(e.sub) and e.state in ["emerge", "circle", "leave"]) and e.pos.distance_to(Vector2(at.x, at.z)) <= L.clear)
 func _kneel(dt: float) -> void:
 	var p := w.player; var mine_ := load_(); var q := mine_ if mine_ and place(p.pos) else beside() if mine_ == 0 else 0
-	if w.title or q == 0 or p.dead or not Sim.stands(p.on, p.seat) or not p.grounded or p.builder.build != "" or not p.held("kneel") or mine_ == 0 and (p.walk.wish() != Vector3.ZERO or p.swims): q = 0
+	if w.title or q == 0 or p.dead or not SimSeats.stands(p.on, p.seat) or not p.grounded or p.builder.build != "" or not p.held("kneel") or mine_ == 0 and (p.walk.wish() != Vector3.ZERO or p.swims): q = 0
 	if q != _whom:
 		_whom = q; _knelt = 0.0; _asked = 0.0; _near = false
 	if _bent != (mine_ != 0 and q != 0):   # with somebody on your shoulder the knees are not your own
@@ -95,6 +95,6 @@ func step(dt: float) -> void:
 	if mine():
 		if _woke < INF: _woke = maxf(0.0, _woke - dt); w.my_stat()[4] = minf(w.my_stat()[4], _woke)   # at once, and until the host's count has come down as well
 	else: _woke = INF
-	if _up > 0.0: _up -= dt; if (_up <= 0.0 or p.dead or not Sim.stands(p.on, p.seat)) and p.manner == Figures.KNEEL: p.unbind()
+	if _up > 0.0: _up -= dt; if (_up <= 0.0 or p.dead or not SimSeats.stands(p.on, p.seat)) and p.manner == Figures.KNEEL: p.unbind()
 	for q: int in _named: if not bodies.has(q): w.titles.erase(q)
 	_named = bodies.keys(); for q: int in _named: w.titles[q] = ["%s, fallen" % w.stat(q)[1], 1.2, UI.BAD]

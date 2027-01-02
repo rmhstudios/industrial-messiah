@@ -182,7 +182,7 @@ func _change(q: Ask, name: String, to: String) -> void:
 	if name == "hostname": to = to.left(D.name).strip_edges()
 	if to == value(name): return
 	var r := _rule(name)
-	if r != "": s.rules[r] = to == "1"; s.toast(Data.RULE_SAID[r][int(to == "1")]); s._end_pranks()
+	if r != "": s.rules[r] = to == "1"; s.toast(Data.RULE_SAID[r][int(to == "1")]); s.seats.end_pranks()
 	else: v.value = to; _apply(name)
 	if v.flags & Cvars.CHEAT and to != v.def: cheated = true
 	if q.p == null or s.dedicated: _tell(Ask.new(), TOLD % [name, to])   # clients see it in the state and say so themselves
@@ -209,12 +209,12 @@ func _do_buddha(q: Ask) -> void: _toggle(q, buddha, "buddha")
 func _do_notarget(q: Ask) -> void: _toggle(q, unseen, "notarget")
 ## In a belly, aboard the ark and in a game nothing may reach them.
 func _reach(q: Ask, p: Sim.P) -> bool:
-	if s._safe(p) or s.parts.games.plays(p): _no(q, "Nothing can hurt %s just now" % p.name); return false
+	if s.harm.safe(p) or s.parts.games.plays(p): _no(q, "Nothing can hurt %s just now" % p.name); return false
 	return true
-func _do_kill(q: Ask) -> void: var p := _who(q, 0); if p and _reach(q, p): s.kill_player(p)
+func _do_kill(q: Ask) -> void: var p := _who(q, 0); if p and _reach(q, p): s.harm.kill_player(p)
 func _do_hurtme(q: Ask) -> void:
 	var n := _num(q.word(0), 0.0, 400.0); if is_nan(n): _usage(q, "hurtme"); return
-	var p := _who(q, 1); if p and _reach(q, p): s.take_hit(p, n, p.p2(), true, ""); _did(q)
+	var p := _who(q, 1); if p and _reach(q, p): s.harm.take_hit(p, n, p.p2(), true, ""); _did(q)
 func _do_sethealth(q: Ask) -> void:
 	var n := _num(q.word(0), 1.0, Data.PLAYER_HP); if is_nan(n): _usage(q, "sethealth"); return
 	var p := _who(q, 1); if p: p.hp = n; _did(q)
@@ -224,7 +224,7 @@ func _do_give(q: Ask) -> void:
 	var m := mini(int(n), s.pack_max(p) - p.load()); if m < 1: _no(q, "The pack is full"); return
 	p.pack[k] = p.pack.get(k, 0) + m; s.parts.multitude.took(p, k, m); _did(q, "%d %s" % [m, Data.ITEMS[k].name.to_lower()])
 func _equip(p: Sim.P, l: Array) -> void:
-	for k in l: if not s.has_gear(p, str(k)): s.gear.get_or_add(p.name, []).append(str(k)); s.fx("gear", p.pos, str(k))
+	for k in l: if not s.economy.has_gear(p, str(k)): s.gear.get_or_add(p.name, []).append(str(k)); s.fx("gear", p.pos, str(k))
 func _do_gear(q: Ask) -> void:
 	var k := pick(Data.GEAR, q.word(0)); if k == "" and q.word(0) != "all": _usage(q, "gear"); return
 	var p := _who(q, 1); if p == null: return
@@ -260,13 +260,13 @@ func _do_stock(q: Ask) -> void:
 func _do_research(q: Ask) -> void:
 	var k := pick(Data.TECHS, q.word(0)); if k == "" and q.word(0) != "all": _usage(q, "research"); return
 	var l := ([k] if k != "" else Data.TECHS.keys()).filter(func(t): return not s.techs.has(t)); if l.is_empty(): _no(q, "That is known already"); return
-	for t in l: s.techs[t] = true; s._reached("tech", t)
+	for t in l: s.techs[t] = true; s.market.reached("tech", t)
 	s.fx("research", Vector3.ZERO, str(l[0])); _did(q, Data.TECHS[k].name if k != "" else "%d technologies" % l.size())
 func _do_rank(q: Ask) -> void:
 	var n := _num(q.word(0), 0.0, Data.PROPHECIES.size() - 1.0); if is_nan(n): _usage(q, "rank"); return
 	if int(n) <= s.level: _no(q, "The crew has rank %d already" % s.level); return
 	if s.level < 15 and n >= 15.0 and s.calm(): _no(q, _calm()); return   # it brings a serpent
-	while s.level < int(n): s.rank_up(s.level + 1 == int(n))
+	while s.level < int(n): s.progress.rank_up(s.level + 1 == int(n))
 	_did(q)
 func _do_charter(q: Ask) -> void:
 	var k := pick(table("field"), q.word(0)); if k == "" and q.word(0) != "all": _usage(q, "charter"); return
@@ -275,7 +275,7 @@ func _do_charter(q: Ask) -> void:
 	s.spice.set_claims(s.claims); _did(q, "Charter signed: " + ", ".join(l.map(func(i): return Data.ERGS[i].name)))
 func _do_objective(q: Ask) -> void:
 	var most := Data.OBJECTIVES.size(); var n := minf(s.objective + 2, most + 1) if q.word(0) == "next" else _num(q.word(0), 1.0, most + 1.0); if is_nan(n): _usage(q, "objective"); return
-	s.put_off = ""; s._step_to(int(n) - 1); _did(q, "Step %d of %d" % [int(n), most] if int(n) <= most else "The guide is done")
+	s.put_off = ""; s.progress.step_to(int(n) - 1); _did(q, "Step %d of %d" % [int(n), most] if int(n) <= most else "The guide is done")
 func _do_time(q: Ask) -> void:
 	var n := _num(q.word(0), 0.0, 24.0); if is_nan(n): _usage(q, "time"); return
 	s.clock = fmod(n / 24.0, 1.0); _did(q)
@@ -401,10 +401,10 @@ func _make(d: Dictionary, at: Vector2) -> String:
 	if Data.GIANTS.has(d.sub): return _giant(d.sub, at)
 	if d.kind == "worm":
 		if s.terrain.is_rock(at.x, at.y): return "Serpents need open ground"
-		var w := s.spawn_worm(at, false, false, d.sub, "loudest noise"); w.pos = at; w.state = "emerge"; w.t = 0.0; s.fx("emerge", s.terrain.at(at), w.id); return ""
+		var w := s.serpents.spawn_worm(at, false, false, d.sub, "loudest noise"); w.pos = at; w.state = "emerge"; w.t = 0.0; s.fx("emerge", s.terrain.at(at), w.id); return ""
 	if d.kind == "airlifter":
-		if s.crane(): return "There is a cherub already"
-		if not s._lands(at, 0.0, Data.AIRLIFTER): return "It needs flat, empty rock"
+		if s.air.crane(): return "There is a cherub already"
+		if not s.air.fits(at, 0.0, Data.AIRLIFTER): return "It needs flat, empty rock"
 		var a := s.spawn("airlifter", at); a.state = "idle"; a.y = s.terrain.height(at.x, at.y); return ""
 	if d.kind == "boat":
 		if s.terrain.level - s.terrain.height(at.x, at.y) < Data.BOAT.draft + 0.1: return "It needs deep water"
@@ -418,13 +418,13 @@ func _make(d: Dictionary, at: Vector2) -> String:
 	e.hp = e.maxhp; return ""
 ## It lies there as if the cherub had set it down, and the cherub comes with it.
 func _giant(sub: String, at: Vector2) -> String:
-	var d: Dictionary = Data.GIANTS[sub]; if s.giant(sub): return "There is only one %s" % d.name
+	var d: Dictionary = Data.GIANTS[sub]; if s.crawlers.giant(sub): return "There is only one %s" % d.name
 	var turn := _fits(d, at); if is_nan(turn): return "It needs %d by %d metres of flat rock or open grass" % [d.half.y * 2, d.half.x * 2]
-	if s.crane() == null: s.spawn("airlifter", at).state = "away"
+	if s.air.crane() == null: s.spawn("airlifter", at).state = "away"
 	var e := s.spawn("harvester", at, sub); e.maxhp = d.hp; e.hp = e.maxhp; e.yaw = -turn; _rests(e); return ""
 ## How a giant can lie there, or NAN.
 func _fits(d: Dictionary, at: Vector2, me: Sim.Ent = null) -> float:
-	if not s.terrain.wet(at.x, at.y): for i in 8: if s._lands(at, i * TAU / 16.0, d, s.terrain.is_rock(at.x, at.y), me): return i * TAU / 16.0
+	if not s.terrain.wet(at.x, at.y): for i in 8: if s.air.fits(at, i * TAU / 16.0, d, s.terrain.is_rock(at.x, at.y), me): return i * TAU / 16.0
 	return NAN
 func _rests(e: Sim.Ent) -> void:
 	var d: Dictionary = Data.GIANTS[e.sub]; e.from = e.pos; e.to = e.pos; e.target = e.pos; e.state = "unload" if s.terrain.is_rock(e.pos.x, e.pos.y) else "go"; e.quiet = s.rng.randf_range(d.old[0], d.old[1]); s.fx("landed", s.terrain.at(e.pos), e.id)
@@ -437,9 +437,9 @@ func _ent(q: Ask) -> Sim.Ent:
 func _taken(e: Sim.Ent) -> String:
 	if e.sub in Data.LENT: return "It belongs to a game"
 	if e.kind == "ark": return "The gopher ark stays"
-	if e.driver or not s.held_by(e.id).is_empty(): return "Somebody is on it"
-	if e.kind == "airlifter" and not s.giants().is_empty(): return "The giants need the cherub"   # they come with it, and nothing else brings them home
-	if e.lift > 0.0 or e.call > 0.0 or e.kind == "airlifter" and s.lifted(): return "The cherub is busy with it" if e.kind != "airlifter" else "The cherub is busy"
+	if e.driver or not s.seats.held_by(e.id).is_empty(): return "Somebody is on it"
+	if e.kind == "airlifter" and not s.crawlers.giants().is_empty(): return "The giants need the cherub"   # they come with it, and nothing else brings them home
+	if e.lift > 0.0 or e.call > 0.0 or e.kind == "airlifter" and s.air.lifted(): return "The cherub is busy with it" if e.kind != "airlifter" else "The cherub is busy"
 	return ""
 func _remove(e: Sim.Ent) -> String:
 	var why := _taken(e); if why != "": return why
@@ -474,8 +474,8 @@ func _fire(e: Sim.Ent, to: String, v: float) -> String:
 	if e.sub in Data.LENT or e.kind in ["ark", "chariot", "wreck", "airlifter"] or to in ["start", "stop"] and (e.kind != "harvester" or e.sub != "" or e.driver or e.state == "out"): return "It does not listen to that"
 	match to:
 		"sethealth": e.hp = minf(v, e.maxhp)
-		"hurt" when e.kind == "enemy": s.hurt_enemy(e, v)
-		"hurt" when e.kind == "worm": s.hurt_worm(e, v)
+		"hurt" when e.kind == "enemy": s.fight.hurt_enemy(e, v)
+		"hurt" when e.kind == "worm": s.fight.hurt_worm(e, v)
 		"hurt": e.hp = maxf(1.0, e.hp - v)
 		_: e.auto = to == "start"; e.state = "seek" if e.auto else "idle"; e.dig = false
 	return ""
@@ -492,7 +492,7 @@ func _do_ent_teleport(q: Ask) -> void:
 	else:
 		to = _spot(to, 2.0 if e.kind == "enemy" else 9.0); if not to.is_finite(): why = "There is no room"
 	if why != "": _no(q, why); return
-	e.pos = to; e.yaw = turn; if Sim.lands(e): e.y = s.terrain.height(to.x, to.y)
+	e.pos = to; e.yaw = turn; if SimVehicles.lands(e): e.y = s.terrain.height(to.x, to.y)
 	if e.kind == "wreck": e.hopper = 0.0; s.wrecks[e.home] = [to, turn]
 	if Data.GIANTS.has(e.sub): e.dig = false; _rests(e)
 	elif e.kind == "harvester": e.dig = false; e.state = "seek" if e.auto else "idle"   # it was on its way somewhere, or stood at a mast to unload: there is none here
@@ -521,15 +521,15 @@ func _do_build(q: Ask) -> void:
 	else: for w: Array in Factory.kit(pos, r): if not s.fac.shell.has(Factory.key(w[0], w[1], w[2])) and s.fac.can_place(w[0], w[1], w[2]) == "": _put(q, w[0], w[1], w[2])
 	_did(q, of[k].name)
 func _put(q: Ask, type: String, pos: Vector2i, rot: int) -> void:
-	var b := s.fac.add(type, pos, rot); s.emit.call("badd", [b.id, type, pos, b.rot, b.hp, b.recipe, b.filter], 0); s._clear_ruin(type, pos, b.rot); s._built(b)
-	if b.kind == "bed" and q.p: s.sleeps(q.p.name, b.id)
+	var b := s.fac.add(type, pos, rot); s.emit.call("badd", [b.id, type, pos, b.rot, b.hp, b.recipe, b.filter], 0); s.repair.clear_ruin(type, pos, b.rot); s.construction.built(b)
+	if b.kind == "bed" and q.p: s.construction.sleeps(q.p.name, b.id)
 func _do_build_remove(q: Ask) -> void:
 	var b := _b(q); if b == null: return
-	var why := "The %s stays" % b.def.name.to_lower() if b.type in ["hub", "hatch"] else s.take_down(b); if why != "": _no(q, why); return
+	var why := "The %s stays" % b.def.name.to_lower() if b.type in ["hub", "hatch"] else s.construction.take_down(b); if why != "": _no(q, why); return
 	_did(q, "%s removed" % b.def.name)
 func _do_build_repair(q: Ask) -> void:
 	var l := s.fac.all.values().filter(func(b): return b.hp < b.maxhp) if q.word(0) == "all" else [_b(q)]; if l == [null]: return
-	for b: Factory.B in l: b.hp = b.maxhp; s._upd(b)
+	for b: Factory.B in l: b.hp = b.maxhp; s.construction.update(b)
 	_did(q, "%d mended" % l.size())
 
 func _do_build_raise(q: Ask) -> void:

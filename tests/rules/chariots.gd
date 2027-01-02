@@ -20,7 +20,7 @@ func test_golden_track() -> void:
 	# a lamp takes the place of a tile, and leaves it behind
 	s.request(1, "build", ["beacon", Vector2i(15, 34), 0]); ok(toasts_(heard).back() == "Needs a track", "a lamp needs a track"); s.request(1, "build", ["beacon", Vector2i(15, 30), 0]); var lamp := f.at(Vector2i(15, 30)); ok(lamp.type == "beacon" and f.count.track == 9 and f.rails.mask(15, 30) == 5 and f.rails.block(14, 30) != f.rails.block(16, 30), "a lamp parts it into blocks")
 	s.request(1, "build", ["beacon", Vector2i(15, 30), 0]); ok(toasts_(heard).back() == "Something is already here", "one is enough"); s.request(1, "build", ["belt1", Vector2i(12, 30), 0]); ok(f.at(Vector2i(12, 30)).type == "track", "no stream on a track")
-	heard.clear(); s.request(1, "remove", [lamp.id]); ok(f.at(Vector2i(15, 30)).type == "track" and f.rails.block(14, 30) == f.rails.block(16, 30) and told_(heard, "bdel").size() == 1 and told_(heard, "badd").size() == 1, "without it the track is still there"); s.request(1, "build", ["beacon", Vector2i(15, 30), 0]); f.at(Vector2i(15, 30)).hp = 1.0; s.hurt_building(f.at(Vector2i(15, 30)), 5.0); ok(f.at(Vector2i(15, 30)).type == "track", "nor when it is broken")
+	heard.clear(); s.request(1, "remove", [lamp.id]); ok(f.at(Vector2i(15, 30)).type == "track" and f.rails.block(14, 30) == f.rails.block(16, 30) and told_(heard, "bdel").size() == 1 and told_(heard, "badd").size() == 1, "without it the track is still there"); s.request(1, "build", ["beacon", Vector2i(15, 30), 0]); f.at(Vector2i(15, 30)).hp = 1.0; s.construction.hurt(f.at(Vector2i(15, 30)), 5.0); ok(f.at(Vector2i(15, 30)).type == "track", "nor when it is broken")
 	for x in range(10, 20): s.request(1, "remove", [f.at(Vector2i(x, 30)).id])
 	var lamps: Dictionary = Data.BUILDINGS.beacon.cost; ok(s.storage.steel == had.steel and s.storage.plate == had.plate - lamps.plate and s.storage.wire == had.wire - lamps.wire, "all of it back, but for the lamp that was broken: %d %d" % [had.steel - s.storage.steel, had.plate - s.storage.plate]); ok(not f.rails.has_rail(12, 30) and not f.count.track, "gone")
 	p.pos = s.terrain.at(Vector2(70, 68)); for y in 4: rail(s, Vector2i(5, 26 + y * 2), Vector2i(54, 26 + y * 2))
@@ -87,12 +87,12 @@ func test_chariot_orders() -> void:
 	var q := line(); var s: Sim = q[0]; var heard: Array = q[1]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
 	var a: int = q[4].id; var b: int = q[5].id; var e: Sim.Ent = s.ents[id]; ok(c.stops[a].name == "Bethel" and c.stops[b].name == "Shiloh" and c.of(id).name == "Jehu", "they have names"); ok(e.state == "idle", "it stands until it has a goal"); run(s, 5); ok(e.hopper == 0.0, "still")
 	s.request(1, "chariot_orders", [id, [[a, 2, 5], [b, 2, 5]]]); var t := 0.0; while e.state == "idle" and t < 20.0: s.tick(); t += 0.1
-	ok(absf(t - 5.0) <= 0.25, "leaves after %.1f s" % t); ok(told_(heard, "chariot_way").size() >= 1 and s.welcome(2).parts.chariots.ways.size() == 1, "all know its way"); t = 0.0; while c.of(id).at == 1 and t < 60.0: s.tick(); t += 0.1
+	ok(absf(t - 5.0) <= 0.25, "leaves after %.1f s" % t); ok(told_(heard, "chariot_way").size() >= 1 and s.views.welcome(2).parts.chariots.ways.size() == 1, "all know its way"); t = 0.0; while c.of(id).at == 1 and t < 60.0: s.tick(); t += 0.1
 	ok(t < 30.0 and absf(e.pos.x - 89.0) < 6.0, "there and on again after %.1f s" % t); var way: Array = told_(heard, "chariot_way")[-1][1]; ok(way[0] == id and way[1] == 1 and way[3] is Vector2i and way[4] is PackedByteArray and way[2] == int(e.t) and way[5] == -1.0, "the message: %s" % [way.slice(0, 4)])
 	var many := range(20).map(func(i): return [a if i % 2 else b, 2, 500]) + [[12345, 0, 0]]; s.request(1, "chariot_orders", [id, many]); ok(c.of(id).orders.size() == 12 and c.of(id).orders[0][2] == 120, "no more than 12, none too long"); s.request(1, "chariot_orders", [id, [[a, 7, 0], "x", [a], [b, 1, 0], [777, 0, 0]]]); ok(c.of(id).orders == [[b, 1, 5]], "nonsense is left out: %s" % [c.of(id).orders])
 	# no way, and a stop that is taken down
 	var gap := s.fac.at(Vector2i(30, 40)); run(s, 20); s.request(1, "chariot_orders", [id, [[a, 2, 5]]]); while absf(e.pos.x - 60.0) < 20.0 or e.hopper > 0.0: s.tick()
-	run(s, 10); s._kill_building(gap); s.request(1, "chariot_orders", [id, [[b if e.pos.x < 60.0 else a, 2, 5]]]); run(s, 4); ok(c.of(id).say == "No way to Shiloh" and e.state == "wait", "it says so: %s" % c.of(id).say); heard.clear(); s.request(1, "chariot_orders", [id, [[a, 2, 5], [b, 2, 5]]]); s.request(1, "remove", [b]); run(s, 1.1); ok(c.of(id).orders == [[a, 2, 5]] and not c.stops.has(b), "a stop that is gone leaves the list"); run(s, 1); ok(c.of(id).say == "", "nothing to complain of: %s" % c.of(id).say)
+	run(s, 10); s.construction.destroy(gap); s.request(1, "chariot_orders", [id, [[b if e.pos.x < 60.0 else a, 2, 5]]]); run(s, 4); ok(c.of(id).say == "No way to Shiloh" and e.state == "wait", "it says so: %s" % c.of(id).say); heard.clear(); s.request(1, "chariot_orders", [id, [[a, 2, 5], [b, 2, 5]]]); s.request(1, "remove", [b]); run(s, 1.1); ok(c.of(id).orders == [[a, 2, 5]] and not c.stops.has(b), "a stop that is gone leaves the list"); run(s, 1); ok(c.of(id).say == "", "nothing to complain of: %s" % c.of(id).say)
 	s.request(1, "chariot_name", [id, "  Old\nBess "]); ok(c.of(id).name == "OldBess", "a name: %s" % c.of(id).name); s.request(1, "chariot_name", [id, " "]); s.request(1, "chariot_name", [id, 7]); ok(c.of(id).name == "OldBess", "or none"); s.request(1, "stop_set", [a, "", 5, "nothing"]); ok(c.stops[a].name == "Bethel" and c.stops[a].mode == 0 and c.stops[a].item == "", "a stop bears nonsense")
 	# two on one line, each where the other wants to go
 	q = line(); s = q[0]; c = q[2]; s.request(1, "chariot_orders", [q[3], [[q[4].id, 2, 120]]]); s.request(1, "build", ["beacon", Vector2i(30, 40), 0]); run(s, 1); s.players[1].pos = s.terrain.at(Vector2(80, 88)); s.request(1, "chariot_buy", [q[5].id]); ok(c.list.size() == 2 and c.list[1].name == "Bidkar", "a second one")
@@ -188,21 +188,21 @@ func test_chariot_jonah() -> void:
 	for x in 40: s.fac.add("track", o + Vector2i(x, 0), 0)
 	s.request(1, "chariot_away", [id]); c.take({c = [["Jehu", 2, {}, [], 0, 0.0, o, PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 0]), 17.0]], s = {}}); id = c.list[0].id; var e: Sim.Ent = s.ents[id]; run(s, 1.0); a.pos = s.terrain.at(e.pos + Vector2(0, 3))
 	for seat in [0, 8]:   # on a cart, and at the reins
-		c.list[0].low = 0.0; s.request(1, "chariot_ride", [id, seat]); var worm := serpent(s, e.pos + Vector2(3, 0)); s._bite(worm); s.ents.erase(worm.id)
+		c.list[0].low = 0.0; s.request(1, "chariot_ride", [id, seat]); var worm := serpent(s, e.pos + Vector2(3, 0)); s.jaws.bite(worm); s.ents.erase(worm.id)
 		ok(not s.afoot(a) and a.on == id and a.seat == seat and a.hp == 100.0 and jonah.bites == 0 and jonah._full.is_empty() and jonah._asked.is_empty(), "seat %d: neither bitten nor swallowed" % seat); ok(c.list[0].low == 60.0, "but its fire burns low")
-	s.request(1, "leave_seat", []); run(s, 5.0); a.pos = s.terrain.at(e.pos + Vector2(0, 3)); var w := serpent(s, e.pos + Vector2(3, 0)); s._bite(w); ok(s.in_belly(a) and a.on == w.id, "beside it one is on foot, and swallowed")
+	s.request(1, "leave_seat", []); run(s, 5.0); a.pos = s.terrain.at(e.pos + Vector2(0, 3)); var w := serpent(s, e.pos + Vector2(3, 0)); s.jaws.bite(w); ok(s.seats.in_belly(a) and a.on == w.id, "beside it one is on foot, and swallowed")
 	# from in there nothing reaches a chariot, nor does it reach in
 	s.request(1, "chariot_ride", [id, 0]); ok(a.on == w.id, "nobody climbs out of a belly onto it"); c.list[0].low = 0.0; e.hopper = 9.0; s.request(1, "chariot_hit", [id, true]); ok(a.on == w.id and not c._thrown.has(1), "nor is thrown in there"); e.hopper = 0.0
 	jonah.out(w.id, "wound"); ok(a.on == 0, "out again"); s.ents.erase(w.id)
 	# somebody lies on the track
-	var lies := Vector2(o) * 2.0 + Vector2(41, 1); b.pos = s.terrain.at(lies); a.pos = s.terrain.at(lies + Vector2(0, 9)); s.kill_player(b); ok(s.parts.lazarus.bodies.has(2) and b.p2().distance_to(lies) < 0.1, "a body on the track"); c.list[0].low = 0.0; s.fac.rails.send(id, o.x + 36, o.y); var at := b.pos; var met := false
+	var lies := Vector2(o) * 2.0 + Vector2(41, 1); b.pos = s.terrain.at(lies); a.pos = s.terrain.at(lies + Vector2(0, 9)); s.harm.kill_player(b); ok(s.parts.lazarus.bodies.has(2) and b.p2().distance_to(lies) < 0.1, "a body on the track"); c.list[0].low = 0.0; s.fac.rails.send(id, o.x + 36, o.y); var at := b.pos; var met := false
 	for i in 400: s.tick(); if e.hopper > 1.0 and e.pos.distance_to(b.p2()) < 3.0: met = true; s.request(2, "chariot_hit", [id, true]); s.request(2, "chariot_ride", [id, 0])
 	ok(met and e.pos.x > lies.x + 25.0 and c.list[0].there, "it goes on to where it was sent: %s" % e.pos); ok(b.pos == at and b.on == 0 and s.parts.lazarus.bodies.has(2) and not c._thrown.has(2), "and the body lies where it lay")
 	# with a friend on the shoulder nobody climbs on, and nobody lifts who sits there
 	a.pos = at; s.request(1, "bear", [2]); ok(b.on == -1, "on the shoulder"); a.pos = s.terrain.at(e.pos + Vector2(0, 3)); s.request(1, "chariot_ride", [id, 0]); ok(a.on == 0 and b.on == -1, "set them down first"); s.request(1, "set_down", [a.pos]); b.dead = 0.0; b.hp = 100.0; s.parts.lazarus.risen(b)
 	s.request(1, "chariot_ride", [id, 0]); b.pos = a.pos; s.request(2, "lift", [1]); ok(a.on == id, "whoever sits is not lifted")
 	# falls aboard, from whatever it may be
-	s.kill_player(a); ok(a.on == 0 and s.held_by(id).is_empty() and s.parts.lazarus.bodies.has(1) and s.fac.at(Factory.tile(a.pos)) == null and a.p2().distance_to(e.pos) < 14.0 and absf(a.pos.y - s.terrain.height(a.pos.x, a.pos.z)) < 0.01, "lies beside it, on the ground: %s" % a.pos)
+	s.harm.kill_player(a); ok(a.on == 0 and s.seats.held_by(id).is_empty() and s.parts.lazarus.bodies.has(1) and s.fac.at(Factory.tile(a.pos)) == null and a.p2().distance_to(e.pos) < 14.0 and absf(a.pos.y - s.terrain.height(a.pos.x, a.pos.z)) < 0.01, "lies beside it, on the ground: %s" % a.pos)
 
 ## Where chariots and the land meet.
 func test_chariot_land() -> void:
@@ -230,10 +230,10 @@ func test_chariot_thrown() -> void:
 		before.call(); match no:
 			"fair": b.fair = false
 			"rule": s.rules.pranks = false
-			"seat": ok(s.hold(b, id, 0), "a seat")
+			"seat": ok(s.seats.hold(b, id, 0), "a seat")
 			"far": b.pos += Vector3(0, 0, 40)
 			"dead": b.dead = 5.0
-		s.request(2, "chariot_hit", [id, true]); ok(hits.call().is_empty(), "refused: " + no); b.fair = true; s.rules.pranks = true; s.let_go(b); b.dead = 0.0
+		s.request(2, "chariot_hit", [id, true]); ok(hits.call().is_empty(), "refused: " + no); b.fair = true; s.rules.pranks = true; s.seats.let_go(b); b.dead = 0.0
 	s.request(2, "chariot_hit", ["x"]); s.request(2, "chariot_hit", [999, true]); s.request(2, "chariot_hit", [id, 3])
 	s.request(1, "chariot_orders", [id, []]); run(s, 8); a.pos = s.terrain.at(e.pos); s.request(1, "chariot_ride", [id, 8]); ok(a.on == id and a.seat == 8, "at the reins"); s.request(1, "chariot_pull", [id, 1.0, 0]); run(s, 1.5); if e.hopper < 1.0: s.request(1, "chariot_pull", [id, -1.0, 0]); run(s, 4); s.request(1, "chariot_pull", [id, 1.0, 0]); run(s, 1.5)
 	ok(e.hopper > 1.0 and e.state == "ride", "drives by the reins: %.1f %s" % [e.hopper, e.state]); before.call(); s.request(2, "chariot_hit", [id, true]); ok(hits.call() == ["B was taken by A's chariot"] and heard.told == [["run_over", "A", ["B"]]], "by name: %s" % [hits.call()])
@@ -264,24 +264,24 @@ func test_chariot_wrath() -> void:
 	var q := line(); var s: Sim = q[0]; var told: Array = q[1]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
 	for p: Sim.P in s.players.values(): p.pos = s.terrain.at(Vector2(300, -300))
 	var e: Sim.Ent = s.ents[id]; s.request(1, "chariot_orders", [id, [[q[5].id, 2, 120]]]); var enemy := s.spawn("enemy", Vector2(61, 81), "raider"); enemy.maxhp = 500.0; enemy.hp = 500.0; for i in 200: enemy.pos = Vector2(61, 81); enemy.state = "stagger"; enemy.t = 0.0; s.tick()
-	ok(e.pos.x > 70.0 and enemy.hp == 300.0, "a raider in its way has %.0f left" % enemy.hp); ok(s.noises().is_empty(), "no noise on the rock")
+	ok(e.pos.x > 70.0 and enemy.hp == 300.0, "a raider in its way has %.0f left" % enemy.hp); ok(s.serpents.noises().is_empty(), "no noise on the rock")
 	var o := meadow(s, 40); ok(o != Vector2i.MAX, "a meadow"); if o == Vector2i.MAX: return
 	for x in 40: s.fac.add("track", o + Vector2i(x, 0), 0)
-	s.request(1, "chariot_away", [id]); var at := o + Vector2i(30, 0); var d: Array = [["Jehu", 2, {plate = 77}, [], 0, 0.0, o, PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 0]), 17.0]]; c.take({c = d, s = {}}); id = c.list[0].id; e = s.ents[id]; run(s, 0.1); ok(c.of(id).load == {plate = 77} and s.noises().is_empty(), "it stands in the open, silent")
-	s.fac.rails.send(id, at.x, at.y); run(s, 3); var ns := s.noises(); ok(ns.size() == 1 and ns[0][1] == Data.CHARIOT.noise and ns[0][2] == id and ns[0][0].distance_to(e.pos) < 1.0, "loud while it runs: %s" % [ns]); s.fac.rails.halt(id); run(s, 5); ok(s.noises().is_empty(), "and only then")
-	var heard := Probe_.new(); s.add_part("probe", heard); var worm := s.spawn_worm(e.pos + Vector2(3, 0)); worm.pos = e.pos + Vector2(3, 0); told.clear(); s._bite(worm); s.ents.erase(worm.id); s.tick(); ok(e.state == "low" and "A serpent has bitten Jehu. It stands still for a minute" in toasts_(told) and heard.told.has(["chariot_bitten", "", ["Jehu"]]), "bitten: %s" % e.state); ok(c.of(id).say == "Bitten, 60 s left", c.of(id).say)
-	run(s, 20); worm = s.spawn_worm(e.pos); worm.pos = e.pos; heard.told.clear(); s._bite(worm); s.ents.erase(worm.id); ok(heard.told.filter(func(h): return h[0] == "chariot_bitten").is_empty(), "not again while it is low"); var t := 20.1; while e.state == "low" and t < 90.0: s.tick(); t += 0.1
+	s.request(1, "chariot_away", [id]); var at := o + Vector2i(30, 0); var d: Array = [["Jehu", 2, {plate = 77}, [], 0, 0.0, o, PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 0]), 17.0]]; c.take({c = d, s = {}}); id = c.list[0].id; e = s.ents[id]; run(s, 0.1); ok(c.of(id).load == {plate = 77} and s.serpents.noises().is_empty(), "it stands in the open, silent")
+	s.fac.rails.send(id, at.x, at.y); run(s, 3); var ns := s.serpents.noises(); ok(ns.size() == 1 and ns[0][1] == Data.CHARIOT.noise and ns[0][2] == id and ns[0][0].distance_to(e.pos) < 1.0, "loud while it runs: %s" % [ns]); s.fac.rails.halt(id); run(s, 5); ok(s.serpents.noises().is_empty(), "and only then")
+	var heard := Probe_.new(); s.add_part("probe", heard); var worm := s.serpents.spawn_worm(e.pos + Vector2(3, 0)); worm.pos = e.pos + Vector2(3, 0); told.clear(); s.jaws.bite(worm); s.ents.erase(worm.id); s.tick(); ok(e.state == "low" and "A serpent has bitten Jehu. It stands still for a minute" in toasts_(told) and heard.told.has(["chariot_bitten", "", ["Jehu"]]), "bitten: %s" % e.state); ok(c.of(id).say == "Bitten, 60 s left", c.of(id).say)
+	run(s, 20); worm = s.serpents.spawn_worm(e.pos); worm.pos = e.pos; heard.told.clear(); s.jaws.bite(worm); s.ents.erase(worm.id); ok(heard.told.filter(func(h): return h[0] == "chariot_bitten").is_empty(), "not again while it is low"); var t := 20.1; while e.state == "low" and t < 90.0: s.tick(); t += 0.1
 	ok(absf(t - 60.0) <= 0.25 and c.of(id).load == {plate = 77} and s.ents.has(id), "for %.1f s, with all it carried" % t)
 
 func test_chariot_seats() -> void:
 	var q := line(["A", "B", "C", "D", "E"]); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
 	s.request(1, "chariot_cart", [id, 1]); var e: Sim.Ent = s.ents[id]; for p: Sim.P in s.players.values(): p.pos = s.terrain.at(e.pos + Vector2(6, 2))
 	for i in 4: s.request(i + 1, "chariot_ride", [id, i])
-	ok(s.held_by(id).size() == 4, "4 on two carts"); s.request(5, "chariot_ride", [id, 0]); s.request(5, "chariot_ride", [id, 4]); s.request(5, "chariot_ride", [id, -1]); s.request(5, "chariot_ride", [id, 99]); ok(s.players[5].on == 0, "no fifth"); var a: Vector3 = s.fac.rails.car(id, 1); ok(Vector2(s.players[1].pos.x, s.players[1].pos.z).distance_to(Vector2(a.x, a.y)) < 1.0 and s.players[1].pos.distance_to(s.players[3].pos) > 3.0, "each at their cart")
+	ok(s.seats.held_by(id).size() == 4, "4 on two carts"); s.request(5, "chariot_ride", [id, 0]); s.request(5, "chariot_ride", [id, 4]); s.request(5, "chariot_ride", [id, -1]); s.request(5, "chariot_ride", [id, 99]); ok(s.players[5].on == 0, "no fifth"); var a: Vector3 = s.fac.rails.car(id, 1); ok(Vector2(s.players[1].pos.x, s.players[1].pos.z).distance_to(Vector2(a.x, a.y)) < 1.0 and s.players[1].pos.distance_to(s.players[3].pos) > 3.0, "each at their cart")
 	s.request(1, "chariot_orders", [id, [[q[5].id, 2, 5], [q[4].id, 2, 5]]]); run(s, 6); s.players[5].pos = s.terrain.at(e.pos); s.request(5, "chariot_ride", [id, 8]); ok(e.hopper > 1.0 and s.players[5].on == 0, "nobody takes the reins while it runs"); ok(s.players[2].pos.distance_to(s.terrain.at(e.pos)) < 12.0, "they come with it"); while e.hopper > 0.0: s.tick()
 	s.players[5].pos = s.terrain.at(e.pos + Vector2(0, 40)); s.request(5, "chariot_ride", [id, 8]); ok(s.players[5].on == 0, "nor from 40 m away"); s.players[5].pos = s.terrain.at(e.pos); s.request(5, "chariot_ride", [id, 8]); ok(s.players[5].on == id and s.players[5].seat == 8 and s.players[5].vehicle == 0 and e.driver == 0, "reins"); run(s, 8); ok(e.state == "ride" and e.hopper == 0.0, "it waits for them")
 	s.request(2, "chariot_pull", [id, 1.0, 0]); run(s, 1); ok(e.hopper == 0.0, "only who has them"); s.request(5, "leave_seat", []); ok(s.players[5].on == 0, "let go"); var t := 0.0; while e.state != "go" and t < 9.0: s.tick(); t += 0.1
-	ok(t < 3.0, "on with its orders after %.1f s" % t); s.request(1, "chariot_orders", [id, []]); run(s, 8); s.request(1, "chariot_cart", [id, -1]); ok(s.held_by(id).size() == 2 and c.of(id).carts == 1, "a cart taken off sets its people down"); s.request(1, "chariot_away", [id]); ok(s.held_by(id).is_empty() and s.players[1].on == 0 and s.players[1].pos.is_finite(), "and all, when it goes")
+	ok(t < 3.0, "on with its orders after %.1f s" % t); s.request(1, "chariot_orders", [id, []]); run(s, 8); s.request(1, "chariot_cart", [id, -1]); ok(s.seats.held_by(id).size() == 2 and c.of(id).carts == 1, "a cart taken off sets its people down"); s.request(1, "chariot_away", [id]); ok(s.seats.held_by(id).is_empty() and s.players[1].on == 0 and s.players[1].pos.is_finite(), "and all, when it goes")
 
 ## Two that stand face to face for good: after a while one goes up in a whirlwind, passes over the other and comes down behind it, and both bring what they carry.
 func test_chariot_whirlwind() -> void:
@@ -293,7 +293,7 @@ func test_chariot_whirlwind() -> void:
 	if o.state == "fly": var h = l[0]; l[0] = l[1]; l[1] = h; h = e; e = o; o = h
 	ok(e.state == "fly" and o.state == "wait" and absf(count * Data.TICK + 15.0 - Data.CHARIOT.whirl) < 12.0, "one goes up after %.0f s" % (count * Data.TICK + 15.0)); if e.state != "fly": return
 	var at := e.pos; var rails := f.rails; run(s, 1.1); ok(rails.height(e.id, 0) > 5.0 and e.pos.distance_to(at) < 3.0, "up at once: %.1f m" % rails.height(e.id, 0)); ok(c.seat_at(e, 0).y > s.terrain.height(e.pos.x, e.pos.y) + 5.0, "with who sits on it"); ok(l[0].load.size() == 1 and l[0].say == "", "its load and no word of waiting: %s %s" % [l[0].load, l[0].say])
-	s.players[2].pos = c.seat_at(e, 8) - Vector3(0, 6, 0); s.request(2, "chariot_ride", [e.id, 8]); s.request(2, "chariot_ride", [e.id, 0]); ok(s.players[2].on == 0, "nobody gets on up there"); ok(s.noises().all(func(r): return r[2] != e.id), "no serpent hears it")
+	s.players[2].pos = c.seat_at(e, 8) - Vector3(0, 6, 0); s.request(2, "chariot_ride", [e.id, 8]); s.request(2, "chariot_ride", [e.id, 0]); ok(s.players[2].on == 0, "nobody gets on up there"); ok(s.serpents.noises().all(func(r): return r[2] != e.id), "no serpent hears it")
 	while e.pos.distance_to(o.pos) > 3.0 and count < 4000: s.tick(); count += 1
 	ok(e.pos.distance_to(o.pos) <= 3.0 and e.state == "fly", "over the other one"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var k = t.parts.chariots; ok(k.list.size() == 2 and k.list.all(func(r): return t.fac.rails.height(r.id, 0) == 0.0) and t.ents[k.list[0].id].pos.distance_to(t.ents[k.list[1].id].pos) > 8.0, "a save has it on the track where it would come down")
 	for w: Sim in [s, t]:
@@ -307,9 +307,9 @@ func test_chariot_without_place() -> void:
 	l[0].load = {gear = 33}; l[1].load = {plate = 44}; l[0].orders = [[b.id, 1, 0]]; l[1].orders = [[a.id, 1, 0]]; c._sync(); for x in [a, b]: c.stops[x.id].mode = 1
 	@warning_ignore("integer_division")
 	for i in 4: s.players[i + 1].pos = c.seat_at(s.ents[l[i % 2].id], 2); s.request(i + 1, "chariot_ride", [l[i % 2].id, 2 + i / 2])
-	ok(s.held_by(l[0].id).size() == 2 and s.held_by(l[1].id).size() == 2, "two on each"); var rails := f.rails; var count := 0; while count < 1200 and not l.any(func(r): return rails.hangs(r.id)): s.tick(); count += 1
+	ok(s.seats.held_by(l[0].id).size() == 2 and s.seats.held_by(l[1].id).size() == 2, "two on each"); var rails := f.rails; var count := 0; while count < 1200 and not l.any(func(r): return rails.hangs(r.id)): s.tick(); count += 1
 	var up: int = 0 if rails.hangs(l[0].id) else 1; var id: int = l[up].id; ok(rails.hangs(id), "it goes up without a place"); if not rails.hangs(id): return
-	var p: Sim.P = s.players[up + 1]; var o: Sim.P = s.players[2 - up]; run(s, 1.2); ok(rails.hangs(id) and s.held_by(id).size() == 2 and s.seat_pos(p).y > s.terrain.height(p.pos.x, p.pos.z) + 5.0, "up there with who sits on it"); s.request(up + 3, "leave_seat", []); ok(s.held_by(id) == [p] and s.players[up + 3].hp == Data.PLAYER_HP, "one gets off up there")
+	var p: Sim.P = s.players[up + 1]; var o: Sim.P = s.players[2 - up]; run(s, 1.2); ok(rails.hangs(id) and s.seats.held_by(id).size() == 2 and s.seats.seat_pos(p).y > s.terrain.height(p.pos.x, p.pos.z) + 5.0, "up there with who sits on it"); s.request(up + 3, "leave_seat", []); ok(s.seats.held_by(id) == [p] and s.players[up + 3].hp == Data.PLAYER_HP, "one gets off up there")
 	var kept: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(kept.parts.chariots.c[up][9] == true and kept.parts.chariots.c[1 - up][9] == false, "the save knows who hangs"); var t := Sim.from_save(kept); var k = t.parts.chariots; ok(k.list.size() == 2 and t.fac.rails.hangs(k.list[up].id) and k.list.map(func(r): return r.load) == l.map(func(r): return r.load), "and has it up again with its load")
 	count = 0; while rails.up(id) and count < 1200: s.tick(); count += 1
 	ok(count < 1200 and p.on == id and o.on == l[1 - up].id, "both riders come down with it after %.1f s" % (count * Data.TICK + 1.2)); s.request(up + 1, "leave_seat", []); ok(p.on == 0, "and get off")
@@ -333,26 +333,26 @@ func test_chariot_broken() -> void:
 	var q := line(); var s: Sim = q[0]; var heard: Array = q[1]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
 	var e: Sim.Ent = s.ents[id]; c.of(id).load = {plate = 12}; s.request(1, "chariot_orders", [id, [[q[5].id, 2, 120]]]); while e.hopper < 2.0: s.tick()
 	var built := s.fac.at(Vector2i(floori(e.pos.x * 0.5), floori(e.pos.y * 0.5))); ok(built and built.type == "track", "under way"); heard.clear(); s.request(1, "remove", [built.id]); ok(s.fac.all.has(built.id) and toasts_(heard).back() == "Jehu stands on it", "nobody takes it from under a car")
-	s.hurt_building(built, 1000.0); ok(not s.fac.all.has(built.id), "a raider does"); run(s, 4); ok(e.hopper == 0.0 and e.state == "wait" and c.of(id).load == {plate = 12} and c.of(id).say == "No way to Shiloh", "it stands: %s %s" % [e.state, c.of(id)]); run(s, 5); s.players[1].pos = s.terrain.at(e.pos + Vector2(0, 8)); s._mend(s.players[1]); ok(s.fac.at(built.pos) != null, "mended"); run(s, 5); built = s.fac.at(Vector2i(38, 40)); s.hurt_building(built, 1000.0); run(s, 5); ok(e.hopper == 0.0 and e.pos.x < 76.0 and c.of(id).say == "No way to Shiloh", "nor does it run over a gap: %s" % e.pos); s.players[1].pos = s.terrain.at(Vector2(77, 90)); s._mend(s.players[1]); run(s, 25); ok(absf(e.pos.x - 84.4) < 0.3 and e.hopper == 0.0 and c.of(id).say == "", "and it arrives: %s %s" % [e.pos, c.of(id).say])
+	s.construction.hurt(built, 1000.0); ok(not s.fac.all.has(built.id), "a raider does"); run(s, 4); ok(e.hopper == 0.0 and e.state == "wait" and c.of(id).load == {plate = 12} and c.of(id).say == "No way to Shiloh", "it stands: %s %s" % [e.state, c.of(id)]); run(s, 5); s.players[1].pos = s.terrain.at(e.pos + Vector2(0, 8)); s.repair.mend_around(s.players[1]); ok(s.fac.at(built.pos) != null, "mended"); run(s, 5); built = s.fac.at(Vector2i(38, 40)); s.construction.hurt(built, 1000.0); run(s, 5); ok(e.hopper == 0.0 and e.pos.x < 76.0 and c.of(id).say == "No way to Shiloh", "nor does it run over a gap: %s" % e.pos); s.players[1].pos = s.terrain.at(Vector2(77, 90)); s.repair.mend_around(s.players[1]); run(s, 25); ok(absf(e.pos.x - 84.4) < 0.3 and e.hopper == 0.0 and c.of(id).say == "", "and it arrives: %s %s" % [e.pos, c.of(id).say])
 	# a stop that raiders broke keeps its name and its place in the orders until it is mended
-	s.request(1, "chariot_orders", [id, [[q[4].id, 2, 5], [q[5].id, 2, 5]]]); s.request(1, "stop_set", [q[4].id, "Nain", 1, "plate"]); s.hurt_building(q[4], 1e6); run(s, 3); ok(c.of(id).orders.size() == 2 and c.of(id).say == "Nain is broken", "it waits for the stop: %s" % c.of(id).say); s.players[1].pos = s.terrain.at(Vector2(30, 86)); s._mend(s.players[1]); run(s, 1.5); var b := s.fac.at(Vector2i(12, 36)); ok(b and c.stops.has(b.id) and c.stops[b.id].name == "Nain" and c.stops[b.id].mode == 1 and b.filter == "plate" and c.of(id).orders[0][0] == b.id, "mended, it is the same"); run(s, 40); ok(b.inv.get("plate", 0) == 12, "and served")
+	s.request(1, "chariot_orders", [id, [[q[4].id, 2, 5], [q[5].id, 2, 5]]]); s.request(1, "stop_set", [q[4].id, "Nain", 1, "plate"]); s.construction.hurt(q[4], 1e6); run(s, 3); ok(c.of(id).orders.size() == 2 and c.of(id).say == "Nain is broken", "it waits for the stop: %s" % c.of(id).say); s.players[1].pos = s.terrain.at(Vector2(30, 86)); s.repair.mend_around(s.players[1]); run(s, 1.5); var b := s.fac.at(Vector2i(12, 36)); ok(b and c.stops.has(b.id) and c.stops[b.id].name == "Nain" and c.stops[b.id].mode == 1 and b.filter == "plate" and c.of(id).orders[0][0] == b.id, "mended, it is the same"); run(s, 40); ok(b.inv.get("plate", 0) == 12, "and served")
 
 ## A serpent bites through the fire of a chariot, not through the track beneath it: nobody would come out there to mend that.
 func test_chariot_bite() -> void:
 	var q := line(); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
 	for p: Sim.P in s.players.values(): p.pos = s.terrain.at(Vector2(300, -300))
 	var e: Sim.Ent = s.ents[id]; s.request(1, "chariot_orders", [id, [[q[5].id, 2, 120]]]); while e.pos.x < 50.0: s.tick()
-	var crate := s.fac.add("crate", Vector2i(floori(e.pos.x * 0.5), 42), 0); var count: int = s.fac.count.track; var worm := s.spawn_worm(e.pos); worm.pos = e.pos; s._bite(worm); s._bite(worm); s.ents.erase(worm.id)
+	var crate := s.fac.add("crate", Vector2i(floori(e.pos.x * 0.5), 42), 0); var count: int = s.fac.count.track; var worm := s.serpents.spawn_worm(e.pos); worm.pos = e.pos; s.jaws.bite(worm); s.jaws.bite(worm); s.ents.erase(worm.id)
 	ok(s.fac.count.track == count and crate.hp < crate.maxhp, "%d of %d tiles left" % [s.fac.count.track, count]); run(s, 90); ok(absf(e.pos.x - 84.4) < 0.3 and c.of(id).say == "", "it arrives after that: %s %s" % [e.pos, c.of(id).say])
 
 ## Whatever is asked of one that stands on broken track, it goes on saying that there is no way.
 func test_chariot_says() -> void:
 	var q := line(); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
 	var e: Sim.Ent = s.ents[id]; var go := [[q[5].id, 2, 120]]; s.request(1, "chariot_orders", [id, go]); while e.hopper < 2.0: s.tick()
-	s.hurt_building(s.fac.at(Vector2i(floori(e.pos.x * 0.5), 40)), 1000.0); run(s, 4); ok(c.of(id).say == "No way to Shiloh", "broken: %s" % c.of(id).say)
+	s.construction.hurt(s.fac.at(Vector2i(floori(e.pos.x * 0.5), 40)), 1000.0); run(s, 4); ok(c.of(id).say == "No way to Shiloh", "broken: %s" % c.of(id).say)
 	s.request(1, "chariot_orders", [id, [[q[4].id, 2, 5]]]); run(s, 1); ok(c.of(id).say == "No way to Bethel" and e.state == "wait", "with new orders: %s" % c.of(id).say)
 	s.players[1].pos = s.terrain.at(e.pos); s.request(1, "chariot_ride", [id, 8]); run(s, 1); ok(s.players[1].on == id, "reins"); s.request(1, "leave_seat", []); run(s, 1); ok(c.of(id).say == "No way to Bethel" and e.state == "wait", "after the reins: %s" % c.of(id).say)
-	s.request(1, "chariot_orders", [id, go]); s.players[1].pos = s.terrain.at(e.pos + Vector2(0, 8)); s._mend(s.players[1]); run(s, 60); ok(absf(e.pos.x - 84.4) < 0.3 and c.of(id).say == "", "mended it goes: %s %s" % [e.pos, c.of(id).say])
+	s.request(1, "chariot_orders", [id, go]); s.players[1].pos = s.terrain.at(e.pos + Vector2(0, 8)); s.repair.mend_around(s.players[1]); run(s, 60); ok(absf(e.pos.x - 84.4) < 0.3 and c.of(id).say == "", "mended it goes: %s %s" % [e.pos, c.of(id).say])
 
 ## It says so for as long as it is true: a cart more is a new way for all who see it, but no way to where it should go.
 func test_chariot_no_way() -> void:
@@ -383,7 +383,7 @@ func test_stop_mended() -> void:
 	for i in 10:
 		var q := line(); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
 		s.request(1, "stop_set", [q[4].id, "Nain", 1, "plate"]); s.request(1, "chariot_orders", [id, [[q[5].id, 2, 5], [q[4].id, 2, 5]]]); s.players[1].pos = s.terrain.at(Vector2(30, 86)); for k in i + 1: s.tick()
-		s.hurt_building(q[4], 1e6); s.tick(); s._mend(s.players[1]); run(s, 1.2); var b := s.fac.at(Vector2i(12, 36)); var stop: Dictionary = c.stops.get(b.id, {}) if b else {}
+		s.construction.hurt(q[4], 1e6); s.tick(); s.repair.mend_around(s.players[1]); run(s, 1.2); var b := s.fac.at(Vector2i(12, 36)); var stop: Dictionary = c.stops.get(b.id, {}) if b else {}
 		ok(stop.get("name") == "Nain" and stop.mode == 1 and stop.item == "plate" and b.filter == "plate" and c.stops.size() == 2 and c.of(id).orders == [[q[5].id, 2, 5], [b.id, 2, 5]], "%d ticks in: %s %s" % [i + 1, stop, c.of(id).orders])
 
 ## Until empty: until this stop has nothing more to give, or there is no room for it.
@@ -396,8 +396,8 @@ func test_chariot_empty() -> void:
 func test_lamp_mended() -> void:
 	var at := Vector2i(30, 40)
 	for first in ["beacon", "track"]:
-		var q := crew_(["A"]); var s: Sim = q[0]; s.players[1].pos = s.terrain.at(Vector2(60, 86)); rail(s, Vector2i(26, 40), Vector2i(34, 40)); s.request(1, "build", ["beacon", at, 0]); ok(s.fac.at(at).type == "beacon", "a lamp"); s.hurt_building(s.fac.at(at), 1e4); s.hurt_building(s.fac.at(at), 1e4); ok(s.fac.at(at) == null and s.ruins.size() == 2, "both gone"); if s.ruins[0][0] != first: s.ruins.reverse()
-		var steel: int = s.storage.steel; s.storage.steel = 0; s._mend(s.players[1]); ok(s.ruins.size() == 2, "%s first, no steel: %s" % [first, s.ruins]); s.storage.steel = steel; s._mend(s.players[1]); ok(s.fac.at(at) != null and s.fac.at(at).type == "beacon" and s.ruins.is_empty(), "%s first: %s" % [first, s.ruins])
+		var q := crew_(["A"]); var s: Sim = q[0]; s.players[1].pos = s.terrain.at(Vector2(60, 86)); rail(s, Vector2i(26, 40), Vector2i(34, 40)); s.request(1, "build", ["beacon", at, 0]); ok(s.fac.at(at).type == "beacon", "a lamp"); s.construction.hurt(s.fac.at(at), 1e4); s.construction.hurt(s.fac.at(at), 1e4); ok(s.fac.at(at) == null and s.ruins.size() == 2, "both gone"); if s.ruins[0][0] != first: s.ruins.reverse()
+		var steel: int = s.storage.steel; s.storage.steel = 0; s.repair.mend_around(s.players[1]); ok(s.ruins.size() == 2, "%s first, no steel: %s" % [first, s.ruins]); s.storage.steel = steel; s.repair.mend_around(s.players[1]); ok(s.fac.at(at) != null and s.fac.at(at).type == "beacon" and s.ruins.is_empty(), "%s first: %s" % [first, s.ruins])
 
 func test_chariot_names() -> void:
 	var q := line(); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
@@ -429,21 +429,21 @@ func test_chariot_sabbath() -> void:
 		s.players[2].pos = c.seat_at(s.ents[l[0].id], 2); s.request(2, "chariot_ride", [l[0].id, 2]); s.players[1].pos = c.seat_at(s.ents[l[1].id], 2); s.request(1, "chariot_ride", [l[1].id, 2]); var fly := func() -> bool: return l.any(func(r): return c._aloft(r.id))
 		var what := "%d lamps, %.1f s after it rose" % [room.size(), late]; var count := 0; while count < 1200 and not fly.call() and not (late < 0.0 and count * Data.TICK > 18.0): s.tick(); count += 1
 		run(s, maxf(0.0, late)); s.parts.sabbath.begin(); count = 0; while count < 1200 and (fly.call() or l.any(func(r): return s.ents[r.id].hopper > 0.0)): s.tick(); count += 1
-		ok(count * Data.TICK < 60.0, "%s: down after %.1f s of rest" % [what, count * Data.TICK]); var at := l.map(func(r): return s.ents[r.id].pos); run(s, 60.0); ok(s.resting() and l.map(func(r): return s.ents[r.id].pos) == at and not fly.call(), "%s: then all stand" % what); ok(l.all(func(r): return s.ents[r.id].state == "idle" and r.say == "") and s.held_by(l[0].id).size() == 1, "%s: without a word, and who sits stays" % what)
+		ok(count * Data.TICK < 60.0, "%s: down after %.1f s of rest" % [what, count * Data.TICK]); var at := l.map(func(r): return s.ents[r.id].pos); run(s, 60.0); ok(s.resting() and l.map(func(r): return s.ents[r.id].pos) == at and not fly.call(), "%s: then all stand" % what); ok(l.all(func(r): return s.ents[r.id].state == "idle" and r.say == "") and s.seats.held_by(l[0].id).size() == 1, "%s: without a word, and who sits stays" % what)
 		s.parts.sabbath._end(true); run(s, 180.0); ok(f.nat.fetch(b.id, Data.IDX.gear, 99) == 33 and f.nat.fetch(a.id, Data.IDX.plate, 99) == 44, "%s: and both arrive" % what)
 ## Who sits in a cart, holds the reins or sits beside a driver may play: set down when the game begins, and back there afterwards. In a game nobody is thrown, nor climbs on.
 func test_chariot_games() -> void:
 	var q := line(["A", "B", "C", "D"]); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
-	var g: Games = s.parts.games; var e: Sim.Ent = s.ents[id]; var h := s.spawn("harvester", Vector2(30, 60)); h.maxhp = 1000.0; h.hp = 1000.0; s.players[3].vehicle = h.id; h.driver = 3; ok(s.hold(s.players[4], h.id, 0), "beside the driver"); s.raid_t = 1e9
+	var g: Games = s.parts.games; var e: Sim.Ent = s.ents[id]; var h := s.spawn("harvester", Vector2(30, 60)); h.maxhp = 1000.0; h.hp = 1000.0; s.players[3].vehicle = h.id; h.driver = 3; ok(s.seats.hold(s.players[4], h.id, 0), "beside the driver"); s.raid_t = 1e9
 	for what in ["race", "derby", "hide"]:
 		if not s.resting(): s.parts.sabbath.begin()
 		s.parts.sabbath.time_left = 290.0
-		s.players[1].pos = s.terrain.at(e.pos); s.players[2].pos = s.terrain.at(e.pos); s.request(1, "chariot_ride", [id, 8]); s.request(2, "chariot_ride", [id, 1]); ok(s.held_by(id).size() == 2, "%s: two aboard" % what)
+		s.players[1].pos = s.terrain.at(e.pos); s.players[2].pos = s.terrain.at(e.pos); s.request(1, "chariot_ride", [id, 8]); s.request(2, "chariot_ride", [id, 1]); ok(s.seats.held_by(id).size() == 2, "%s: two aboard" % what)
 		s.request(1, "game_call", [what]); ok(g.phase == "call" and s.players[1].on == id, "%s: called from the reins, who stays there until it begins" % what); s.request(2, "game_join", []); s.request(4, "game_join", []); g.time_left = 0.01; s.tick()
 		ok(g.who.keys() == [1, 2, 4] and [1, 2, 4].all(func(k): return s.players[k].on == 0), "%s: set down, all three play: %s" % [what, g.who.keys()]); run(s, 1.0); ok(not c.of(id).reins, "%s: nobody has its reins" % what)
 		var p: Sim.P = s.players[2]; var was := p.pos; p.pos = s.terrain.at(e.pos); var v := p.vehicle; var w := p.worm; p.vehicle = 0; p.worm = 0; s.request(2, "chariot_ride", [id, 0]); ok(p.on == 0, "%s: nobody climbs on" % what)
 		q[1].clear(); e.hopper = 9.0; c._thrown.clear(); c._run_over(p, c.of(id), e); ok(c._thrown.is_empty() and toasts_(q[1]).is_empty(), "%s: nor is thrown" % what); e.hopper = 0.0; p.vehicle = v; p.worm = w; p.pos = was
-		g._over([]); var far := [1, 2].map(func(k): return s.players[k].p2().distance_to(e.pos)); ok(far.max() < 14.0 and [1, 2, 4].all(func(k): return s.players[k].on == 0 and s.players[k].vehicle == 0 and s.players[k].worm == 0), "%s: back beside it: %s m" % [what, far]); ok(s.players[4].p2().distance_to(h.pos) < 14.0, "%s: and beside the harvester" % what); ok(s.hold(s.players[4], h.id, 0), "again")
+		g._over([]); var far := [1, 2].map(func(k): return s.players[k].p2().distance_to(e.pos)); ok(far.max() < 14.0 and [1, 2, 4].all(func(k): return s.players[k].on == 0 and s.players[k].vehicle == 0 and s.players[k].worm == 0), "%s: back beside it: %s m" % [what, far]); ok(s.players[4].p2().distance_to(h.pos) < 14.0, "%s: and beside the harvester" % what); ok(s.seats.hold(s.players[4], h.id, 0), "again")
 	s.players[2].pos = s.terrain.at(e.pos); e.hopper = 9.0; c._run_over(s.players[2], c.of(id), e); ok(c._thrown.has(2), "out of a game one is thrown as ever")
 
 ## A tablet leaves track, lamps and stops out: the price of a tile hangs on where it lies, a lamp stands on track, and a stop has a name.
@@ -465,14 +465,14 @@ func test_cords() -> void:
 	var q := crew_(["A", "B"]); var s: Sim = q[0]; var heard: Array = q[1]; var c: Cords = s.parts.cords; var had: Dictionary = s.storage.duplicate(); s.tick(); ok(told_(heard, "cords").is_empty(), "nothing is said of none")
 	var a := Vector2i(20, 24); var b := Vector2i(32, 24); var far := Vector2i(26, 44); ok(cord_(s, a) != null and c.ties.is_empty() and had.plate - s.storage.plate == 6 and had.wire - s.storage.wire == 4, "the first hangs alone, and costs 6 and 4")
 	cord_(s, far); ok(tied_(s, a, far), "the second takes it: %s" % [c.ties]); cord_(s, b); ok(tied_(s, a, b) and not tied_(s, b, far) and c.ties.size() == 2, "the third the nearest"); var m: Array = told_(heard, "cords"); ok(m.size() == 2 and m[1][2] == 0 and Cords.read(m[1][1]) == c.ties, "everybody is told, each time")
-	ok(s.welcome(2).parts.cords.ties == Cords.flat(c.ties), "and who joins")
+	ok(s.views.welcome(2).parts.cords.ties == Cords.flat(c.ties), "and who joins")
 	# by hand
 	s.request(1, "cord_tie", [b, far]); ok(tied_(s, b, far), "tied by hand"); s.request(1, "cord_tie", [far, b]); ok(c.ties.size() == 3, "once"); s.request(2, "cord_untie", [far, b]); ok(tied_(s, b, far), "not from the other end of the works" if s.players[2].pos.distance_to(s.terrain.at(Vector2(b) * 2.0)) > 60 else "")
 	s.request(1, "cord_untie", [far, b]); ok(not tied_(s, b, far), "untied, whichever comes first"); run(s, 2.5); ok(not tied_(s, b, far) and c.ties.size() == 2, "and nothing ties it again")
 	for bad in [[], [a], [a, a], [a, "b"], [a, Vector2i(500, 500)], [a, b, far], [null, null], [1, 2], [Vector2(a), Vector2(b)]]: s.request(1, "cord_tie", bad); s.request(1, "cord_untie", bad)
 	ok(c.ties.size() == 2, "nonsense does nothing"); s.players[1].dead = 3.0; s.request(1, "cord_untie", [a, b]); ok(c.ties.size() == 2, "nor do the fallen"); s.players[1].dead = 0.0
 	# one that is taken away takes its cords along, one that is broken gets them back
-	s._kill_building(s.fac.at(a), true); s.tick(); ok(c.ties.is_empty() and c.fallen.size() == 2, "broken: %s %s" % [c.ties, c.fallen]); var o := reopened(s); ok(o.parts.cords.fallen == c.fallen, "kept in mind"); s.players[1].pos = s.terrain.at(Vector2(a) * 2.0 + Vector2(1, 4)); s.request(1, "mend", []); s.tick(); ok(s.fac.at(a) != null and c.ties.size() == 2 and c.fallen.is_empty(), "raised again, tied as before")
+	s.construction.destroy(s.fac.at(a), true); s.tick(); ok(c.ties.is_empty() and c.fallen.size() == 2, "broken: %s %s" % [c.ties, c.fallen]); var o := reopened(s); ok(o.parts.cords.fallen == c.fallen, "kept in mind"); s.players[1].pos = s.terrain.at(Vector2(a) * 2.0 + Vector2(1, 4)); s.request(1, "mend", []); s.tick(); ok(s.fac.at(a) != null and c.ties.size() == 2 and c.fallen.is_empty(), "raised again, tied as before")
 	s.request(1, "remove", [s.fac.at(a).id]); s.tick(); ok(c.ties.is_empty() and c.fallen.is_empty(), "taken down: gone"); run(s, 2.5); ok(c.ties.is_empty(), "those that are left do not look for another"); cord_(s, a); ok(c.ties.size() == 1 and tied_(s, a, b), "a new one ties itself like any other")
 func test_cord_limits() -> void:
 	var q := crew_(["A"]); var s: Sim = q[0]; var heard: Array = q[1]; var c: Cords = s.parts.cords; var m := Vector2i(24, 30); cord_(s, m)
@@ -506,6 +506,6 @@ func test_cords_kept() -> void:
 	s.request(1, "carve", ["Line", Rect2i(20, 24, 11, 1)]); ok(s.parts.tablets.list.size() == 1 and s.parts.tablets.list[0].n == 2, "two posts carved"); var count := c.ties.size(); s.players[1].pos = s.terrain.at(Vector2(-60, 40)); s.request(1, "tablet_lay", [1, Vector2i(-40, 24), 0]); run(s, 1.0); ok(s.fac.at(Vector2i(-40, 24)) != null and s.fac.at(Vector2i(-30, 24)) != null, "it lies: %s" % [toasts_(q[1])])
 	ok(tied_(s, Vector2i(-40, 24), Vector2i(-30, 24)) and c.ties.size() == count + 1, "laid down they are tied to each other: %s" % [c.ties]); s.request(1, "tablet_back", []); run(s, 1.5); ok(s.fac.at(Vector2i(-40, 24)) == null and c.ties.size() == count, "and taken back")
 	# raiders break one
-	s._kill_building(s.fac.at(l[0]), true); s.ruins.clear(); run(s, 1.5); ok(c.ties.is_empty() and c.fallen.is_empty(), "rubble that is cleared away takes its cords with it")
+	s.construction.destroy(s.fac.at(l[0]), true); s.ruins.clear(); run(s, 1.5); ok(c.ties.is_empty() and c.fallen.is_empty(), "rubble that is cleared away takes its cords with it")
 	# whoever hangs on one is not heard on the grass
-	var p: Sim.P = s.players[1]; var at := Data.erg_center(0); p.pos = s.terrain.at(at) + Vector3.UP * 2.0; p.moving = true; p.run = true; p.anim = 0; var loud := s.noises().size(); p.anim = Cords.HANG; ok(s.noises().size() == loud - 1, "serpents do not hear whoever hangs")
+	var p: Sim.P = s.players[1]; var at := Data.erg_center(0); p.pos = s.terrain.at(at) + Vector3.UP * 2.0; p.moving = true; p.run = true; p.anim = 0; var loud := s.serpents.noises().size(); p.anim = Cords.HANG; ok(s.serpents.noises().size() == loud - 1, "serpents do not hear whoever hangs")

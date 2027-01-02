@@ -47,8 +47,8 @@ static func aims(r: Array, b: Factory.B) -> bool:
 # ---------------------------------------------------------------- carving
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
-		"law_carve": if a.size() == 2 and a[0] is int and sound(a[1]) and s._at(p, "law"): _carve(p, a[0], plain(a[1]))
-		"law_break": if a.size() == 1 and a[0] is int and s._at(p, "law"): _break(p, a[0])
+		"law_carve": if a.size() == 2 and a[0] is int and sound(a[1]) and s.economy.station_for(p, "law"): _carve(p, a[0], plain(a[1]))
+		"law_break": if a.size() == 1 and a[0] is int and s.economy.station_for(p, "law"): _break(p, a[0])
 		_: return false
 	return true
 func place(law: int) -> int:

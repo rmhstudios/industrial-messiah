@@ -157,7 +157,7 @@ func test_land_thorns_saved() -> void:
 	fires(s); l.settle(); run(s, 4.0); l._thorn(L[3].id); l._thorn(L[9].id); l.told = true; var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var m: Land = t.parts.land; m._open()
 	ok(m.thorns == l.thorns and m.told and t.fac.hindered == s.fac.hindered and t.fac.hindered.size() == 2, "the same thorns, and they still slow"); ok(m.nat.bytes() == l.nat.bytes(), "the same land"); ok(m.nat.drain(65536).is_empty(), "and nothing to tell"); var u := Sim.from_save(bytes_to_var(var_to_bytes(Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))).to_save()))); u.parts.land._open(); ok(u.parts.land.thorns == l.thorns and u.parts.land.nat.bytes() == l.nat.bytes(), "saved again before its first tick, too")
 	var heard := []; s.emit = func(k, d, _p = 0): if k == "thorns": heard.append(d)
-	s._kill_building(L[3], false); run(s, 1.1); ok(not l.thorns.has(L[3].id) and heard == [[PackedInt32Array(), PackedInt32Array([L[3].id])]] and s.fac.hindered.keys() == [L[9].id], "a stream takes its thorn with it: %s" % [heard])
+	s.construction.destroy(L[3], false); run(s, 1.1); ok(not l.thorns.has(L[3].id) and heard == [[PackedInt32Array(), PackedInt32Array([L[3].id])]] and s.fac.hindered.keys() == [L[9].id], "a stream takes its thorn with it: %s" % [heard])
 	heard.clear(); s.fac.add("belt2", L[9].pos, 0); run(s, 1.1); ok(l.thorns.is_empty() and s.fac.hindered.is_empty() and heard.size() == 1, "and so does one that is laid over it")
 	var good: PackedByteArray = s.to_save().parts.land.life; ok(good.size() == 65536 and good == l.nat.bytes(), "handed over as it is, whoever writes it packs it: %d" % good.size())
 	var earlier: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); earlier.parts.land.life = good.compress(FileAccess.COMPRESSION_ZSTD); var v := Sim.from_save(earlier); v.parts.land._open(); ok(v.parts.land.nat.bytes() == good, "one that packed it itself opens, too")
@@ -168,13 +168,13 @@ func test_land_old_world() -> void:
 	@warning_ignore("integer_division")
 	var s := sim(); s.join(1, "A"); fires(s); for i in 200: s.fac.add("belt1", Vector2i(130 + i % 40, 8 + i / 40), 0)
 	for i in 5: s.fac.add("shrine", Vector2i(-200 + i * 5, 200), 0)
-	run(s, 3.0); var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.parts.erase("land"); var t := Sim.from_save(d); ok(t.pilgrims() == 50, "its shrines are not empty while it opens"); t.join(1, "A"); var hi: Dictionary = t.welcome(1).parts.land; var want := land_of(t); rest(want, t)
+	run(s, 3.0); var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.parts.erase("land"); var t := Sim.from_save(d); ok(t.pilgrims() == 50, "its shrines are not empty while it opens"); t.join(1, "A"); var hi: Dictionary = t.views.welcome(1).parts.land; var want := land_of(t); rest(want, t)
 	var got: PackedByteArray = hi.life.decompress(65536, FileAccess.COMPRESSION_ZSTD); ok(got.size() == 65536 and got == want.bytes() and hi.thorns.is_empty(), "who joins gets land at rest"); ok(t.parts.land.at(Vector2(300, 0)) < 0.25 and t.parts.land.at(Vector2(300, 120)) > 0.65, "withered at the fires and alive elsewhere")
 	run(t, 1.0); ok(t.parts.land.thorns.is_empty() and t.pilgrims() == 50, "no thorn in the first second, pilgrims stay"); ok(is_equal_approx(t.fac.nat.felt(t.fac.of("crafter")[0].id).x, 1.12), "its machines feel it"); ok(t.parts.land.level() == want.level, "water")
 ## What the part says is enough for a guest to know the same land, and it says nothing while nothing changes.
 func test_land_told() -> void:
 	var s := Sim.new(5); s.raid_t = 1e9; s.join(1, "A"); var heard := []; s.emit = func(key_, d, _p = 0): if key_ == "land": heard.append(d[0])
-	run(s, 6.0); ok(heard.is_empty(), "land at rest is not talked about"); var g := NativeLand.new(); g.fill((s.welcome(1).parts.land.life as PackedByteArray).decompress(65536, FileAccess.COMPRESSION_ZSTD)); fires(s); var h := s.spawn("harvester", Vector2(-300, 0)); h.dig = true; h.t = 1.0; h.state = "stage"
+	run(s, 6.0); ok(heard.is_empty(), "land at rest is not talked about"); var g := NativeLand.new(); g.fill((s.views.welcome(1).parts.land.life as PackedByteArray).decompress(65536, FileAccess.COMPRESSION_ZSTD)); fires(s); var h := s.spawn("harvester", Vector2(-300, 0)); h.dig = true; h.t = 1.0; h.state = "stage"
 	run(s, 60.0); for m in heard: g.apply(m)
 	var a: PackedByteArray = s.parts.land.nat.bytes(); var b := g.bytes(); var off := 0; for i in a.size(): off = maxi(off, absi(a[i] - b[i]))
 	ok(heard.size() > 3 and heard.size() <= 30 and off <= 11, "%d messages, no cell off by more than %d of 255" % [heard.size(), off]); ok(g.at(Vector2(300, 0)) < 0.85 and g.at(Vector2(-300, 0)) < 0.85, "smoke and digging: %.2f, %.2f" % [g.at(Vector2(300, 0)), g.at(Vector2(-300, 0))])
@@ -187,20 +187,20 @@ func test_land_told() -> void:
 func test_land_people() -> void:
 	var s := sim(); s.gear = {}; var p := s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; var l: Land = s.parts.land; var open := s.terrain.at(Data.erg_center(0))
 	var hall := Factory.kit(Vector2i(40, 40), 0); for q in hall: s.fac.add(q[0], q[1], q[2])
-	var room := Vector3(83, 0, 83); room.y = s.fac.level_at(Vector2i(41, 41)) + 0.1; p.pos = room; s._suits(); ok(p.inside and p.land == Data.LAND.neither, "a room is a room")
-	var hurt := func(at: Vector3, v: float, hp: float) -> float: l.fix(v); s.clock = 0.0; p.pos = at; p.hp = hp; p.hurt_t = 99.0; s._suits(); run(s, 10.0); return p.hp
+	var room := Vector3(83, 0, 83); room.y = s.fac.level_at(Vector2i(41, 41)) + 0.1; p.pos = room; s.bodies.suits(); ok(p.inside and p.land == Data.LAND.neither, "a room is a room")
+	var hurt := func(at: Vector3, v: float, hp: float) -> float: l.fix(v); s.clock = 0.0; p.pos = at; p.hp = hp; p.hurt_t = 99.0; s.bodies.suits(); run(s, 10.0); return p.hp
 	ok(absf(hurt.call(open, 1.0, 50.0) - 60.0) < 0.2, "living land mends right after a blow"); ok(hurt.call(open, 0.45, 50.0) == 50.0 and hurt.call(open, 0.0, 50.0) == 50.0, "other land does not"); ok(hurt.call(open, 1.0, 99.0) == Data.PLAYER_HP, "no more than whole")
 func test_land_shrines() -> void:
 	var s := sim(); for i in 5: s.fac.add("shrine", Vector2i(100 + i * 4, 40), 0)
 	for q in [[0.45, 50], [1.0, 50], [0.0, 25], [0.45, 50]]: s.parts.land.fix(q[0]); ok(s.pilgrims() == q[1], "%d pilgrims at %.2f" % [s.pilgrims(), q[0]])
-	s.parts.land.fix(0.35); ok(s.pilgrims() in [35, 40], "between, half way: %d" % s.pilgrims()); var count := s.pilgrims(); s._count_buildings(); ok(s.pilgrims() == count, "however often they are counted")
+	s.parts.land.fix(0.35); ok(s.pilgrims() in [35, 40], "between, half way: %d" % s.pilgrims()); var count := s.pilgrims(); s.construction.recount(); ok(s.pilgrims() == count, "however often they are counted")
 	ok(NativeLand.dry(Data.LAND.neither) == 0.0 and NativeLand.green(Data.LAND.neither) == 0.0 and NativeLand.dry(Data.LAND.neither - 0.02) > 0.0 and NativeLand.green(Data.LAND.neither + 0.02) > 0.0, "both know the middle"); ok(is_equal_approx(NativeLand.new().at(Vector2.ZERO), Data.LAND.neither), "and unknown land is there")
 ## An old world whose shrines stand between its smelters: half of the pilgrims stay, the crew hears once what brings the others back, and nobody
 ## gets the achievement for those who are not there.
 func test_land_shrines_smoke() -> void:
 	var s := sim(); for i in 5: s.fac.add("shrine", Vector2i(-200 + i * 7, 200), 0); s.fac.add("smelter", Vector2i(-200 + i * 7, 196), 0); s.fac.add("smelter", Vector2i(-200 + i * 7, 204), 0)
-	s._count_buildings(); var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.parts.erase("land"); var told := []; var heard := func(m, q, _to = 0): if m == "ach" or m == "toast" and "pilgrim" in str(q[0]).to_lower(): told.append(q if m == "ach" else q[0])
-	var t := Sim.from_save(d); t.raid_t = 1e9; t.emit = heard; t.join(1, "A"); t.welcome(1); ok(t.pilgrims() == 25, "from the first moment: %d" % t.pilgrims()); run(t, 6.0); ok(t.pilgrims() == 25, "%d of 50 stay" % t.pilgrims()); ok(told.size() == 1 and "olives" in str(told[0]).to_lower(), "said once: %s" % [told])
+	s.construction.recount(); var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.parts.erase("land"); var told := []; var heard := func(m, q, _to = 0): if m == "ach" or m == "toast" and "pilgrim" in str(q[0]).to_lower(): told.append(q if m == "ach" else q[0])
+	var t := Sim.from_save(d); t.raid_t = 1e9; t.emit = heard; t.join(1, "A"); t.views.welcome(1); ok(t.pilgrims() == 25, "from the first moment: %d" % t.pilgrims()); run(t, 6.0); ok(t.pilgrims() == 25, "%d of 50 stay" % t.pilgrims()); ok(told.size() == 1 and "olives" in str(told[0]).to_lower(), "said once: %s" % [told])
 	var u := Sim.from_save(bytes_to_var(var_to_bytes(t.to_save()))); u.raid_t = 1e9; u.emit = heard; told.clear(); u.join(1, "A"); run(u, 6.0); ok(u.pilgrims() == 25 and told.is_empty(), "and not again after a load: %d, %s" % [u.pilgrims(), told]); u.parts.land.fix(1.0); ok(u.pilgrims() == 50, "all of them on living land"); u.parts.land.fix(0.0); ok(told.filter(func(q): return q != "pilgrims").is_empty(), "nor when they leave again")
 	var w := Sim.from_save(bytes_to_var(var_to_bytes(t.to_save()))); w.fac.remove(w.fac.of("shrine")[0]); ok(w.pilgrims() <= 50, "taken down before it opens")
 ## Cells of a field with manna in them.

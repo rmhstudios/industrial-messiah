@@ -72,7 +72,7 @@ func _hunt(folk: Array, dt: float) -> void:
 		if s.trust: continue
 		var w := KeepWalls.of(s.terrain, "nimrod")
 		for p: Sim.P in folk:
-			if p.p2().distance_to(h[0]) <= 0.9 and p.dodge <= 0.0 and (w == null or w.sees(h[1], part._up(p.p2()))): s.take_hit(p, c.acts.hunt.dmg, Vector2(h[1].x, h[1].z), true, "block" if p.block else "")
+			if p.p2().distance_to(h[0]) <= 0.9 and p.dodge <= 0.0 and (w == null or w.sees(h[1], part._up(p.p2()))): s.harm.take_hit(p, c.acts.hunt.dmg, Vector2(h[1].x, h[1].z), true, "block" if p.block else "")
 	var prey: Sim.P = s.players.get(f.prey)
 	if not f.act in SHOTS or prey == null or not prey in folk: return
 	since_hunt += dt; if since_hunt < c.hunt_wait: return
@@ -122,7 +122,7 @@ func tick(folk: Array, dt: float) -> void:
 	for r: Array in rings.duplicate():
 		if s.time < r[1]: continue
 		rings.erase(r)
-		if not s.trust: for p: Sim.P in folk: if p.p2().distance_to(r[0]) <= c.rain_r and p.dodge <= 0.0: s.take_hit(p, c.acts.rain.dmg, r[0], false, "")
+		if not s.trust: for p: Sim.P in folk: if p.p2().distance_to(r[0]) <= c.rain_r and p.dodge <= 0.0: s.harm.take_hit(p, c.acts.rain.dmg, r[0], false, "")
 func after(folk: Array) -> bool:
 	var c: Dictionary = Data.CAPTAINS.nimrod
 	if f.act == "leap":

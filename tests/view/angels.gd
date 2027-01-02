@@ -11,7 +11,7 @@ func test_angel_views() -> void:
 ## In a world: freed it stands beside you with its light, the sword stands in the way once, fire does no harm, and the stone falls.
 func test_angel_in_world() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9
-	var h := s.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
+	var h := s.views.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
 	var f: Feature = w.feature("angels"); ok(f != null, "the feature is there")
 	var me: String = w.stat(1)[1]; var p: Vector3 = w.player.pos
 	f.state({h = ["agag", "nimrod", "og"], c = "nimrod", w = me, t = 0}); for i in 30: f.step(1.0 / 60.0)

@@ -50,18 +50,12 @@ func update(dt: float) -> void:
 	slip *= exp(-dt * 11.0)
 	if own_part < 1.0:
 		var big: bool = Data.GIANTS.has(player.w.ents.view.get(player.vehicle, {}).get("sub", ""))
-		var foc := (
-				(player.focus if player.focus.is_finite() else player.pos)
-				+ slip
-				+ (
-						Vector3.UP
-						* (
-								1.10 if player.anim & 31 == Figures.SLIDE or player.tools.mime == Figures.REST
-								else 1.58 if player.on >= 0
-								else 0.6
-						)
-				)
-		)
+		var lift := 0.6
+		if player.anim & 31 == Figures.SLIDE or player.tools.mime == Figures.REST:
+			lift = 1.10
+		elif player.on >= 0:
+			lift = 1.58
+		var foc := (player.focus if player.focus.is_finite() else player.pos) + slip + Vector3.UP * lift
 		var distance := player.view.dist
 		var side := _over_shoulder(dt, own_basis.x)
 		var py := player.pitch
@@ -73,18 +67,14 @@ func update(dt: float) -> void:
 					* (Data.GIANTS[player.w.ents.view[player.vehicle].sub].half.y * 0.122 if big else 1.0)
 			)
 			foc.y += 9.0 if big else 0.0
-			_far = move_toward(
-					_far,
-					1.0 if (
-							big and player.w.ents.high(player.w.ents.view[player.vehicle]) > 3.0
-							or (
-									player.w.ents.view[player.vehicle].get("wait", 0.0) > 0.0
-									and player.w.ents.view[player.vehicle].x < 1.5
-							)
+			var rises: bool = (
+					big and player.w.ents.high(player.w.ents.view[player.vehicle]) > 3.0
+					or (
+							player.w.ents.view[player.vehicle].get("wait", 0.0) > 0.0
+							and player.w.ents.view[player.vehicle].x < 1.5
 					)
-					else 0.0,
-					dt * 0.35
 			)
+			_far = move_toward(_far, 1.0 if rises else 0.0, dt * 0.35)
 			distance *= 1.0 + 0.45 * smoothstep(0.0, 1.0, _far)
 			foc.y += 9.0 * smoothstep(0.0, 1.0, _far) * float(big)
 			if player.w.ents.view.get(player.vehicle, {}).get("kind", "") == "airlifter":
@@ -165,13 +155,13 @@ func update(dt: float) -> void:
 			)
 		at += look.z * player.sight.stand_off
 		# out of the hide without a jolt, and never inside it
-		_out = (
-				_out.lerp(
-						player.w.ents.worms.clear(at, lerpf(4.0, 1.6, sit)) - at if player.worm else Vector3.ZERO,
-						1.0 - exp(-dt * 9.0)
-				) if player.worm or sit > 0.01
-				else Vector3.ZERO
-		)
+		if player.worm or sit > 0.01:
+			var pull_out := Vector3.ZERO
+			if player.worm:
+				pull_out = player.w.ents.worms.clear(at, lerpf(4.0, 1.6, sit)) - at
+			_out = _out.lerp(pull_out, 1.0 - exp(-dt * 9.0))
+		else:
+			_out = Vector3.ZERO
 		at += _out
 		if player.worm:
 			at = player.w.ents.worms.clear(at, 0.7)
@@ -186,24 +176,10 @@ func update(dt: float) -> void:
 	if (player.view.glass or player.view.glass_blend > 0.0) and not eyes_now:
 		player.view.glass_blend = move_toward(player.view.glass_blend, float(player.view.glass != null), dt * 1.8)
 		if player.view.glass:
-			var ey: Array = (
-					player
-					.view
-					.glass
-					.eye(
-							player.pos,
-							player.body_yaw + PI + player.view.glass.turned(),
-							1.2
-							+ (
-									0.28
-									* player.sight.free_steps(
-											player.pos + Vector3.UP * 1.5,
-											Basis(Vector3.UP, player.body_yaw + PI + player.view.glass.turned()).z,
-											0.28
-									)
-							)
-					)
-			)
+			var turned: float = player.body_yaw + PI + player.view.glass.turned()
+			var chest := player.pos + Vector3.UP * 1.5
+			var steps: float = player.sight.free_steps(chest, Basis(Vector3.UP, turned).z, 0.28)
+			var ey: Array = player.view.glass.eye(player.pos, turned, 1.2 + 0.28 * steps)
 			player.view.pane = ey
 		var g := smoothstep(0.0, 1.0, player.view.glass_blend)
 		at = at.lerp(player.view.pane[0].origin, g)
@@ -227,14 +203,13 @@ func update(dt: float) -> void:
 		if player.clings():
 			neck -= player.fwd() * 0.17
 		eye = NativeFigures.head(eye, neck, dt)
-		var root := (
-				player.focus if (
-						not eyes_now
-						and player.focus.is_finite()
-						and Vector2(player.focus.x - player.pos.x, player.focus.z - player.pos.z).length() < 0.1
-				)
-				else player.pos
-		)
+		var root := player.pos
+		if (
+				not eyes_now
+				and player.focus.is_finite()
+				and Vector2(player.focus.x - player.pos.x, player.focus.z - player.pos.z).length() < 0.1
+		):
+			root = player.focus
 		var own := root + eye + Vector3.UP * 0.125 + player.fwd() * (0.13 + 0.15 * smoothstep(0.35, 1.2, -player.pitch))
 		own.y = (
 				own.y if player.within
@@ -271,13 +246,12 @@ func update(dt: float) -> void:
 		player.view.rest = 0.0
 		return
 	player.view.rest = player.view.fov
-	player.cam.fov = lerpf(
-			player.cam.fov,
+	var wide: float = (
 			player.view.fov + kick - player.w.tempo.heat() * 9.0 * Settings.v.shake
 			+ (0.0 if want else 18.0) * (1.0 - exp(-maxf(player.ground_speed - 5.0, 0.0) / 15.0))
-			+ (minf(absf(player.vspd), 62.0) * 0.35 if player.vehicle else 0.0),
-			1.0 - exp(-dt * 5.0)
+			+ (minf(absf(player.vspd), 62.0) * 0.35 if player.vehicle else 0.0)
 	)
+	player.cam.fov = lerpf(player.cam.fov, wide, 1.0 - exp(-dt * 5.0))
 	player.cam.far = Settings.v.view * 1.6 + 400.0
 
 

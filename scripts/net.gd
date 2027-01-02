@@ -155,8 +155,8 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 	else: multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	if _saves(): NativeEnd.listen()
 	if not dedicated:
-		var id_ := ""; if who != "" and keeper == null: id_ = word(who, sim.mark(), ""); sim.claim(id_, my_name, sim.folk_key(who))
-		_welcome(1, my_name, id_ if keeper == null else who); if id_ != "": Settings.met(sim.mark(), "", sim.players[1].id, "")
+		var id_ := ""; if who != "" and keeper == null: id_ = word(who, sim.roster.mark(), ""); sim.roster.claim(id_, my_name, sim.roster.folk_key(who))
+		_welcome(1, my_name, id_ if keeper == null else who); if id_ != "": Settings.met(sim.roster.mark(), "", sim.players[1].id, "")
 	if note != "": Note.warn("SAVE", note); sim.toast(note, "bad", 1)
 	return ""
 ## Keeps the world as it is under a name of its own, see Sim.archive. What is never saved has nothing to lose.
@@ -327,7 +327,7 @@ func _said(r: int) -> void:
 	if ready_peers.has(id) or _door.has(id): return
 	var why := misfit(version); if why != "": _turn_away(id, why); return
 	if keeper: keeper.greet(id, version.get_slice(" ", 3)); return
-	_door[id] = [Crypto.new().generate_random_bytes(16), asked.left(40)]; _msg.rpc_id(id, "lock", [_door[id][0], sim.mark()])
+	_door[id] = [Crypto.new().generate_random_bytes(16), asked.left(40)]; _msg.rpc_id(id, "lock", [_door[id][0], sim.roster.mark()])
 	_wait(10.0).connect(func(): if _door.has(id): _turn_away(id, "No answer from you"))
 
 ## Raise it by hand when a message changes, comes or goes and `Sim.PARTS` stays the same. Several builds can carry one version number, and two that
@@ -358,11 +358,11 @@ static func proof(salt: PackedByteArray, spoken: String) -> PackedByteArray: ret
 	var d: Array = _door[id]; _door[id] = []; var id_ := b.slice(1, 9).hex_encode() if b.size() > 9 and b[0] == SAY else ""; b = b.slice(9)
 	if lock == "" and id_ != "" or b.size() == 32 and Crypto.new().constant_time_compare(proof(d[0], lock), b):
 		if id_ == NO_WORD: id_ = ""
-		_door.erase(id); sim.claim(id_, d[1]); _welcome(id, d[1], id_); return
+		_door.erase(id); sim.roster.claim(id_, d[1]); _welcome(id, d[1], id_); return
 	await _wait(1.0); _turn_away(id, "This crew has a password" if b.size() < 2 else "Wrong password")
 ## ---- who is who
 ## A host who heard the same word from us as every other host could take our place with them. So each world hears another one: made of ours (`who`), of its
-## mark (`Sim.mark`) and of the address where we first came to it. Anybody can show a mark. So a world that has moved first shows that it knows us (`ASK`):
+## mark (`Sim.roster.mark`) and of the address where we first came to it. Anybody can show a mark. So a world that has moved first shows that it knows us (`ASK`):
 ## only it and we have been told under what it keeps us. If it does not, it is a new one to us. See "Who is who" in docs/networking/joining.md.
 const SAY := 0; const ASK := 1; const NO_WORD := "0000000000000000"; const CLAIMS := 4
 var _claim := {}   ## as guest, from the door to the welcome: {nonce, mark, from, own, met}
@@ -373,8 +373,8 @@ func _at_door(d: Variant) -> void:
 	if d.size() == 1 and _claim.has("own") and d[0] is PackedByteArray:
 		for q: Array in _claim.met: if proof(_claim.own, q[2]) == d[0]: _say(q[1]); return
 		_say(_joined); return
-	if d.size() != 2 or not d[0] is PackedByteArray or d[0].size() != 16 or Sim.hex_id(d[1]) == "" or not _claim.is_empty(): return
-	_claim = {nonce = d[0], mark = Sim.hex_id(d[1])}; var l: Array = Settings.profile.met.filter(func(q): return q[0] == _claim.mark); var here := l.filter(func(q): return q[3] == _joined)
+	if d.size() != 2 or not d[0] is PackedByteArray or d[0].size() != 16 or SimRoster.hex_id(d[1]) == "" or not _claim.is_empty(): return
+	_claim = {nonce = d[0], mark = SimRoster.hex_id(d[1])}; var l: Array = Settings.profile.met.filter(func(q): return q[0] == _claim.mark); var here := l.filter(func(q): return q[3] == _joined)
 	if who == "" or l.is_empty() or here: _say(here[0][1] if here else _joined); return
 	_claim.met = l.slice(0, CLAIMS); _claim.own = Crypto.new().generate_random_bytes(16); var b := PackedByteArray([ASK]); b.append_array(_claim.own); for q: Array in _claim.met: b.append_array(_hint(q[2]))
 	_answer.rpc_id(1, b)
@@ -398,20 +398,20 @@ func _turn_away(id: int, why: String) -> void:
 ## has started the game twice, and the second one plays as a stranger. So does whoever joins their own game: the host cannot be gone.
 const SILENT := 2000; const LOADING := 20000   ## ms. Nobody speaks while their world is built
 func _again(id_: Variant) -> String:
-	var k := sim.folk_key(id_); if k == "": return ""
+	var k := sim.roster.folk_key(id_); if k == "": return ""
 	for p: Sim.P in sim.players.values():
 		if p.id != k: continue
 		if p.peer == 1 or ms() - p.heard < SILENT: return ""
 		_gone(p.peer, "left without a word"); _lose(p.peer); if _alive(p.peer): multiplayer.multiplayer_peer.disconnect_peer(p.peer)
 	return id_
 func _welcome(id: int, asked: String, id_: Variant = "") -> void:
-	var who_ := _again(id_); var k := sim.folk_key(who_); if sim.players.values().filter(func(q): return k == "" or q.id != k).size() >= Data.MAX_PLAYERS: _turn_away(id, "This crew is full"); return   # their own old self takes no place
+	var who_ := _again(id_); var k := sim.roster.folk_key(who_); if sim.players.values().filter(func(q): return k == "" or q.id != k).size() >= Data.MAX_PLAYERS: _turn_away(id, "This crew is full"); return   # their own old self takes no place
 	sim.join(id, asked, who_); ready_peers[id] = true; _greet(id, false); sim.greeted(id); if dedicated: Note.info("SERVER", "%s joined, %d here" % [sim.players[id].name, sim.players.size()])
 ## over: they come from the garden before this one, on the same line, see `pass_on`.
 func _greet(id: int, over: bool) -> void:
 	_stands.erase(id); _told = {}; _busy = [-1]   # from here on everything anew, for whoever has only the welcome. No machine has this number, so also that none works
 	var p: Sim.P = sim.players[id]; p.fair = false; if not over or ms() - p.heard < SILENT: p.heard = ms() + LOADING   # whose game had crashed by then does not become a stranger when they come back
-	var w := sim.welcome(id); if keeper == null and id != 1: w.know = p.id
+	var w := sim.views.welcome(id); if keeper == null and id != 1: w.know = p.id
 	w.you = id; w.pos = p.pos; w.over = over; _emit("welcome", w, id); if online: _emit("party", party, id)   # fair: until their own word on pranks is here, which their world sends when it stands
 
 # ---------------------------------------------------------------- into the next world
@@ -469,7 +469,7 @@ func _apply_state(id: int, s: Array) -> void:
 	p.arm = sim.parts.arms.sane(p, s[13] if s.size() > 13 else 0); var o: int = s[14] if s.size() > 14 and s[14] is int else 0; p.only = o if o >= Data.SIGN.WAVE and o <= Data.SIGN.REST or p.arm and o > 0 and o < Data.SIGN.WAVE else 0   # the weapon in hand, and what only it does or a sign, which needs none
 	if f & 64 and p.dodge <= 0.0 and p.cd <= 0.0: p.dodge = 0.35
 	if new and deck and p.on == 0: sim.parts.village.board(p, hull, s[0])   # `deck_on` got lost and comes again, but here they are up there. Only the first such word: later ones may be from before they left
-	if deck and deck == p.on and p.seat == Sim.WALKS and p.dead <= 0.0: p.turn = turn; p.deck = s[0].limit_length(60.0); p.pos = sim.seat_pos(p); return   # an old one from before they climbed up, or after, is about something else
+	if deck and deck == p.on and p.seat == Sim.WALKS and p.dead <= 0.0: p.turn = turn; p.deck = s[0].limit_length(60.0); p.pos = sim.seats.seat_pos(p); return   # an old one from before they climbed up, or after, is about something else
 	if p.dead > 0.0 or p.on or deck: return   # what holds them says where they are
 	if p.worm:   # the rider steers on their own machine
 		var m: Sim.Ent = sim.ents.get(p.worm); if sim.trust and m and m.driver == id and s[10] == m.id: var to := (s[5] as Vector2).limit_length(1300.0); m.dist += m.pos.distance_to(to); m.pos = to; m.yaw = s[7]
@@ -546,7 +546,7 @@ func _next(id: int) -> void:
 ## nothing gets lost, so both sides know what the last one was. A guest puts it together again: beyond `_msg` everybody only ever sees a whole `state`.
 var _told := {}; var _whole := {}; var _busy := PackedInt32Array(); var _at_work := {}   ## what everybody was told, what we were told, which machines were at work, and which we were told of
 func _tell_state() -> void:
-	var now := sim.slow_state(); if not dedicated and ready_peers.has(1): _hand("state", now)
+	var now := sim.views.slow_state(); if not dedicated and ready_peers.has(1): _hand("state", now)
 	if ready_peers.size() <= (0 if dedicated else 1): return
 	now = now.merged({players = _by_peer(now.players)}, true)   # by themselves, so that one who changes does not bring everybody along
 	var here := 0 if dedicated else -1; if _told.is_empty(): _emit("state", now, here)
@@ -557,7 +557,7 @@ static func _by_peer(rows: Array) -> Dictionary:
 	return r
 ## Which machines begin to work and which stop. All of them, once somebody is new.
 func _tell_busy() -> void:
-	var now := sim.active_ids(); if now == _busy: return
+	var now := sim.views.active_ids(); if now == _busy: return
 	if not dedicated and ready_peers.has(1): _hand("active", now)
 	if ready_peers.size() > (0 if dedicated else 1):
 		var is_ := {}; for i in now: is_[i] = true
@@ -587,7 +587,7 @@ static func _fits(welcome: Dictionary) -> bool: var k: Array = welcome.get("part
 		msg = "active"; data = PackedInt32Array(_at_work.keys())
 	if msg == "state": quiet = 0.0; data = _whole.duplicate(true); data.players = data.players.values()   # what we do ourselves is shown in it at once, see Guess
 	if msg == "welcome" and not _fits(data): _fail(OTHER); return
-	if msg == "welcome" and who != "" and _claim.has("from") and Sim.hex_id(data.get("know")) != "": Settings.met(_claim.mark, _claim.from, data.know, _joined); _claim = {}
+	if msg == "welcome" and who != "" and _claim.has("from") and SimRoster.hex_id(data.get("know")) != "": Settings.met(_claim.mark, _claim.from, data.know, _joined); _claim = {}
 	if msg in ["passing", "yours", "go", "moved", "folk"]:
 		_word(); if keeper: keeper.told(msg, data)
 		return
@@ -653,17 +653,17 @@ func _process(dt: float) -> void:
 		_said(saver.poll()); _beacon(real); return
 	_still = false
 	if n > 0:   # things the server moves: once per tick, stamped with the tick's time
-		var a := sim.ent_snapshot(); if not dedicated: ents.emit(sim.time, a, 0, 1)
+		var a := sim.views.ent_snapshot(); if not dedicated: ents.emit(sim.time, a, 0, 1)
 		if ready_peers.size() > (0 if dedicated else 1): var parts := Wire.pack_ents(sim.time, a); for id in ready_peers: if _sees(id) and _due(id, "snap"): for b in parts: _snap.rpc_id(id, b)
 	if _nth >= 2: _nth %= 2; _swifts()   # by ticks and not by the clock, so that each packet holds a new step
 	_ta += dt; _tm += dt; _te += dt; _tb += dt; _ts += dt; _tsp += dt; _save_t += real; var remote := ready_peers.size() > (0 if dedicated else 1)
 	if _te >= 0.0333:   # people and what they drive: passed on as fast as they send it
-		_te = fmod(_te, 0.0333); var q := sim.player_snapshot(); if not dedicated: people.emit(q)
+		_te = fmod(_te, 0.0333); var q := sim.views.player_snapshot(); if not dedicated: people.emit(q)
 		if remote: var b := Wire.pack_people(q); for id in ready_peers: if _sees(id) and _due(id, "folk"): _folk.rpc_id(id, b)
 	if _tm >= 0.1:   # your own health and pack, as soon as they change
-		_tm = 0.0; for id in ready_peers: var m := sim.me(id); var h := m.hash(); if _me.get(id) != h: _me[id] = h; _emit("me", m, id)
+		_tm = 0.0; for id in ready_peers: var m := sim.views.me(id); var h := m.hash(); if _me.get(id) != h: _me[id] = h; _emit("me", m, id)
 	if _tb >= 0.2:
-		_tb = 0.0; var b := sim.belt_snapshot(); if not dedicated: belts.emit(b)
+		_tb = 0.0; var b := sim.views.belt_snapshot(); if not dedicated: belts.emit(b)
 		if remote and b.size() > 0: _cast(func(id, c, s): if _due(id, "belts"): _belts.rpc_id(id, c, s), b)
 	Probe.lap("movement")
 	if _ts >= 0.5 or (_soon and _ts >= 0.08): _ts = 0.0; _soon = false; _tell_state(); Probe.lap("state")

@@ -24,12 +24,12 @@ func state(d: Dictionary) -> void:
 
 ## From behind, on broken steps. On yourself while you kneel, unless there is something else to use.
 func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
-	var p := w.player; if n <= 0 or not p.hands() or not Sim.stands(p.on, p.seat) or p.tools.extra or p.tumbling: return {}
+	var p := w.player; if n <= 0 or not p.hands() or not SimSeats.stands(p.on, p.seat) or p.tools.extra or p.tumbling: return {}
 	if p.anim & 31 == Figures.KNEEL: return {} if _own else {use = "pin", peer = w.my_id, text = "Pin the bells on yourself", late = true}
 	if p.anim & 31 != Figures.SNEAK: return {}
 	var best := {}; var near := B.pin as float
 	for who: int in w.ents.people:
-		var a: Dictionary = w.ents.people[who]; if who == w.my_id or not a.has("at") or not Sim.stands(a.on, a.seat) or a.dead or a.vehicle or a.worm or who in worn or w.ents.over.has(who) or not w.may_prank(who): continue
+		var a: Dictionary = w.ents.people[who]; if who == w.my_id or not a.has("at") or not SimSeats.stands(a.on, a.seat) or a.dead or a.vehicle or a.worm or who in worn or w.ents.over.has(who) or not w.may_prank(who): continue
 		var d: float = p.pos.distance_to(a.at); var way: Vector3 = p.pos.direction_to(a.at); if d > near or way.dot(p.fwd()) < 0.6 or Vector3(-sin(a.yaw), 0, -cos(a.yaw)).dot(way) <= B.back: continue
 		near = d; best = {use = "pin", peer = who, text = "Pin the bells"}
 	return best

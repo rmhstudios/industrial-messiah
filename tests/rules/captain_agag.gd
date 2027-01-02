@@ -31,16 +31,16 @@ func test_agag_blows() -> void:
 
 func test_agag_answers_quick_blows() -> void:
 	var s := up_(); var f := f_(s); var e := f.e; ok(shades_(s).size() == 2, "two beside him")
-	f.act = "walk"; f.queue = []; f.rest = 9.0; said.clear(); var h := e.hp; s.hurt_enemy(e, 18.0, 1); ok(is_equal_approx(h - e.hp, 4.5), "the blade takes a quick blow: %.1f" % (h - e.hp)); run(s, 0.1); ok("answer" in acts_(), "and answers it: %s" % [acts_()])
-	f.act = "walk"; f.rest = 9.0; said.clear(); h = e.hp; s.hurt_enemy(e, 18.0, 1); run(s, 0.1); ok(is_equal_approx(h - e.hp, 18.0) and not "answer" in acts_(), "he has lowered it")
-	run(s, 4.1); f.act = "walk"; f.queue = []; f.rest = 9.0; said.clear(); h = e.hp; s.hurt_enemy(e, 42.0, 1); run(s, 0.1); ok(is_equal_approx(h - e.hp, 42.0) and not "answer" in acts_(), "a slow blow goes through")
+	f.act = "walk"; f.queue = []; f.rest = 9.0; said.clear(); var h := e.hp; s.fight.hurt_enemy(e, 18.0, 1); ok(is_equal_approx(h - e.hp, 4.5), "the blade takes a quick blow: %.1f" % (h - e.hp)); run(s, 0.1); ok("answer" in acts_(), "and answers it: %s" % [acts_()])
+	f.act = "walk"; f.rest = 9.0; said.clear(); h = e.hp; s.fight.hurt_enemy(e, 18.0, 1); run(s, 0.1); ok(is_equal_approx(h - e.hp, 18.0) and not "answer" in acts_(), "he has lowered it")
+	run(s, 4.1); f.act = "walk"; f.queue = []; f.rest = 9.0; said.clear(); h = e.hp; s.fight.hurt_enemy(e, 42.0, 1); run(s, 0.1); ok(is_equal_approx(h - e.hp, 42.0) and not "answer" in acts_(), "a slow blow goes through")
 
 func test_agag_shrouded_ones_and_weak_moment() -> void:
 	var s := up_(); var f := f_(s); said.clear(); s.parts.captains._start(f, ["one", "two", "three"], s.players[1]); run(s, 6.0)
 	ok(acts_().slice(0, 5) == ["one", "two", "three", "stuck", "free"], "after the third he stands on one foot: %s" % [acts_()])
 	ok(said.filter(func(q): return q[0] == "captain_x" and q[1][1] == "strike").size() == 2, "and the two strike once each")
-	var a: Sim.Ent = shades_(s)[0]; s.hurt_enemy(a, 18.0, 1); run(s, 0.2); ok(shades_(s).size() == 1, "one blow and a veil falls"); run(s, C.up); ok(shades_(s).size() == 2, "and stands up")
-	f.act = "stuck"; f.t = 0.0; var h := f.e.hp; s.hurt_enemy(f.e, 18.0, 1); ok(is_equal_approx(h - f.e.hp, 27.0), "half as much again, and no answer")
+	var a: Sim.Ent = shades_(s)[0]; s.fight.hurt_enemy(a, 18.0, 1); run(s, 0.2); ok(shades_(s).size() == 1, "one blow and a veil falls"); run(s, C.up); ok(shades_(s).size() == 2, "and stands up")
+	f.act = "stuck"; f.t = 0.0; var h := f.e.hp; s.fight.hurt_enemy(f.e, 18.0, 1); ok(is_equal_approx(h - f.e.hp, 27.0), "half as much again, and no answer")
 
 func test_agag_veils() -> void:
 	var s := up_(); var f := f_(s); var way: CaptainWay = f.way; var p: Sim.P = s.players[1]; var W = load("res://scripts/sim/parts/captains/agag.gd")
@@ -62,7 +62,7 @@ func test_agag_half_and_fall() -> void:
 	ok("rage" in acts_() and s.parts.captains.state().x.agag.three and shades_(s).size() == 2, "three of him: %s" % [acts_()])
 	s.players[1].dead = 100.0; run(s, 0.3); ok(f_(s) == null and shades_(s).is_empty(), "all dead: he sits, nothing stands about")
 	s.players[1].dead = 0.0; put_(s, s.players[1], seat_(s) + toward_(s) * 5.0); run(s, Data.KEEPS.waking + 0.5)
-	s.hurt_enemy(f_(s).e, 1e9, 1); run(s, 0.3); ok(f_(s) == null and s.parts.captains.done(A) and shades_(s).is_empty(), "he falls")
+	s.fight.hurt_enemy(f_(s).e, 1e9, 1); run(s, 0.3); ok(f_(s) == null and s.parts.captains.done(A) and shades_(s).is_empty(), "he falls")
 
 ## A bot with the first sword that guards one and two, parries the third, dashes from the rest, and strikes every half second. One that only stands dies.
 func test_agag_bot() -> void:

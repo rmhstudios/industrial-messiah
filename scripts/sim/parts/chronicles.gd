@@ -30,7 +30,7 @@ func heard(what: String, who: String, data: Array) -> void:
 		"raid_won", "raid_lost": data = _house
 		"horn": _horn = [s.time, who]
 		"eaten": if _horn and s.time - _horn[0] <= Data.CHRONICLE.horn: who = _horn[1]; what = "horn_eaten"; data = []; _log.erase(["horn", who])
-		"removed": if Data.BUILDINGS.get(data[0], {}).get("kind", "") in ["belt", "splitter", "sorter"]: _cuts.append([s.time, who, s.active_ids().size()])
+		"removed": if Data.BUILDINGS.get(data[0], {}).get("kind", "") in ["belt", "splitter", "sorter"]: _cuts.append([s.time, who, s.views.active_ids().size()])
 	_count(what, who, data)
 	if what in Verses.GREAT: s.emit.call("page", [what, Verses.say(what, who, data, 1, today(), _dice(today(), what)), today()], 0)
 func _count(key: String, who: String, data: Array) -> void:
@@ -44,7 +44,7 @@ func _drop() -> void:
 ## The machines stood still soon after a stream was gone: the last who took one away has done it.
 func second() -> void:
 	if _cuts.is_empty() or s.resting(): return   # then all stand still, whoever took what away
-	_cuts = _cuts.filter(func(c): return s.time - c[0] <= Data.CHRONICLE.cut); var n := s.active_ids().size()
+	_cuts = _cuts.filter(func(c): return s.time - c[0] <= Data.CHRONICLE.cut); var n := s.views.active_ids().size()
 	for i in range(_cuts.size() - 1, -1, -1):
 		var c: Array = _cuts[i]; if c[2] < 4 or n * 2 > c[2]: continue
 		_cuts = []; _log.erase(["removed", c[1]]); _count("starved", c[1], []); return

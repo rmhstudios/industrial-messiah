@@ -870,7 +870,7 @@ func finale(d: Dictionary) -> void:
 	for l in [UI.label("It is finished", int(minf(92.0, root.size.x * 0.06)), UI.BONE, "title", 300, 30), UI.label("To dress it, and to keep it. The garden keeps giving.", UI.LEAD, UI.DIM, "body", 300), UI.label("%s in the garden     ◎ %s earned     %s goods made     %d raiders buried" % [UI.clock(d.time), UI.short(d.earned), UI.short(made), d.kills], UI.TEXT)]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 	var r := UI.h(14); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r); r.add_child(UI.button("Keep going", _stay, true, UI.LEAD)); if Net.sim and Net.keeper == null: r.add_child(UI.button("Start a second garden", func(): var n: int = w.planet + 1; var cr := w.crew; var nm := Net.sim.save_name + " II"; var ru: Dictionary = w.st.rules; World.onward(w.st); Net.host({crew = cr, planet = n, name = nm, rules = ru, lock = Net.lock}, Net.online, Net.my_port, Settings.profile.upnp), false, UI.LEAD))
 
-# ---------------------------------------------------------------- stations: reading is free everywhere, doing needs the place. See Sim._at
+# ---------------------------------------------------------------- stations: reading is free everywhere, doing needs the place. See Sim.economy.station_for
 var way := ""   ## the station you asked the way to. The mark in the world leads there until you arrive
 func open_station(b: Factory.B) -> void: open({study = "research", altar = "wonders"}.get(b.type, b.type))
 ## Metres to the closest one: 0 within reach, below 0 if there is none.
@@ -892,7 +892,7 @@ func _place(type: String) -> Button:
 func _goal_is(kind: String, k: String) -> bool: return w.st.get("goals", []).any(func(g): return g[0] == kind and g[1] == k)
 ## Sets a goal or drops it, or moves it to the front.
 func _aim(kind: String, k: String, first := false) -> void:
-	var on := first or not _goal_is(kind, k); var l := Sim.aimed(w.st.get("goals", []), [kind, k, w.my_stat()[1]], on, first)
+	var on := first or not _goal_is(kind, k); var l := SimMarket.aimed(w.st.get("goals", []), [kind, k, w.my_stat()[1]], on, first)
 	Net.send("goal_first" if first else "goal", [kind, k, on]); w.st.goals = l; _pin_now(); _live()
 ## What stands before a goal besides its price, or "".
 func _goal_waits(kind: String, k: String) -> String:

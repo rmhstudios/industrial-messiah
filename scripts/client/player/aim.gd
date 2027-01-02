@@ -98,39 +98,25 @@ func update() -> void:
 			var reach_to: float = player.w.ents.gap(entity, player.p2())
 			if reach_to < Data.OFFER.machine and reach_to < best:
 				best = reach_to
-				player.target = (
-						{
-							use = "",
-							text = "Nobody can fly now",
-						} if entity.kind in Data.FLIES and player.w.mod("flight") <= 0.0
-						else { use = "enter", id = entity.id, text = EntView.offer(entity) }
-				)
+				if entity.kind in Data.FLIES and player.w.mod("flight") <= 0.0:
+					player.target = { use = "", text = "Nobody can fly now" }
+				else:
+					player.target = { use = "enter", id = entity.id, text = EntView.offer(entity) }
 		elif (
 				entity.kind == "wreck"
 				and entity.pos.distance_to(player.p2()) < Data.OFFER.wreck
 				and entity.pos.distance_to(player.p2()) - 4.0 < best
 		):
 			best = entity.pos.distance_to(player.p2()) - 4.0
-			var near: bool = (
-					player
-					.w
-					.ents
-					.view
-					.values()
-					.any(
-							func(other):
-								var hooked: bool = other.pos.distance_to(entity.pos) < Data.TOW.hook
-								return other.kind == "harvester" and other.sub == "" and hooked,
-					)
-			)
-			player.target = (
-					{
-						use = "tow",
-						id = entity.id,
-						text = "Let go of the cable" if entity.hopper else "Hook it to your harvester",
-					} if near or entity.hopper
-					else { use = "", text = "Too heavy. Bring a harvester" }
-			)
+			var beside := func(other):
+				var hooked: bool = other.pos.distance_to(entity.pos) < Data.TOW.hook
+				return other.kind == "harvester" and other.sub == "" and hooked
+			var near: bool = player.w.ents.view.values().any(beside)
+			if near or entity.hopper:
+				var text := "Let go of the cable" if entity.hopper else "Hook it to your harvester"
+				player.target = { use = "tow", id = entity.id, text = text }
+			else:
+				player.target = { use = "", text = "Too heavy. Bring a harvester" }
 		elif (
 				entity.kind == "worm"
 				and entity.state == "circle"
@@ -154,15 +140,9 @@ func update() -> void:
 			if building:
 				break
 	if player.builder.removing and player.builder.cursor.is_finite() and not fly:
-		building = (
-				player
-				.w
-				.fac
-				.at(
-						Vector2i(floori(player.builder.cursor.x * 0.5), floori(player.builder.cursor.z * 0.5))
-				) if building == null
-				else building
-		)
+		if building == null:
+			var under := Vector2i(floori(player.builder.cursor.x * 0.5), floori(player.builder.cursor.z * 0.5))
+			building = player.w.fac.at(under)
 	var shell: Factory.B = player.w.fac.look(origin, direction, 14.0) if not fly else null
 	if player.builder.removing and shell and (building == null or shell.def.layer):
 		building = shell
@@ -219,16 +199,15 @@ func update() -> void:
 	if not player.builder.removing and (building == null or building.def.has("reach")):
 		home = player.w.fac.store_near(player.p2())
 	if home:
-		player.target = (
-				{ use = "deposit", text = "Unload pack" } if player.w.can_unload()
-				else (
-						{
-							use = "hub" if home.type == "hub" else "stores",
-							text = "Open the market" if home.type == "hub" else "Open the stores",
-						} if building or home.center().distance_to(player.p2()) < Data.OFFER.stores
-						else {}
-				)
-		)
+		if player.w.can_unload():
+			player.target = { use = "deposit", text = "Unload pack" }
+		elif building or home.center().distance_to(player.p2()) < Data.OFFER.stores:
+			player.target = {
+				use = "hub" if home.type == "hub" else "stores",
+				text = "Open the market" if home.type == "hub" else "Open the stores",
+			}
+		else:
+			player.target = {}
 	if (
 			not player.builder.removing
 			and (

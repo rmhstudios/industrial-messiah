@@ -13,6 +13,6 @@ func test_works_seen() -> void:
 	var things: Array = w.ents.view.values().filter(func(o): return o.sub == "works"); ok(things.size() == 1 and w.hud.quiet() == w.ents.view.values().all(func(o): return o.kind != "enemy" or o.sub == "works"), "and it is no enemy near")
 	if things:
 		var o: Dictionary = things[0]; var had: float = o.hp; ok(not w.ents.wound(o, 1e9) and w.ents.view.has(o.id) and o.hp == had, "only the host says when it breaks")
-	s.hurt_enemy(s.ents[d.list[0].id], 1e9, 1); r.go.call(1.2)
+	s.fight.hurt_enemy(s.ents[d.list[0].id], 1e9, 1); r.go.call(1.2)
 	ok(f.at[1][0] == 1 and not e.whole.visible and e.broken.visible and e.smoke.emitting and f.round(mid, 0.3) == mid, "broken: smoke, and one walks over it"); var was := wheel.transform; r.go.call(0.3); ok(wheel.transform == was, "and it turns no more")
 	s.parts.strongholds.list[4].broken = true; r.go.call(1.5); ok(not f.at.has(1) and not e.root.visible and not e.smoke.emitting and f.works[2].root.visible, "gone with the stronghold")

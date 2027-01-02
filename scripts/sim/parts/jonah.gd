@@ -16,7 +16,7 @@ var _none := 0.0    ## seconds since the last living player outside a belly was 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
 		"gulped": if a and a[0] is int: _gulped(p, a[0])
-		"writhe": if s.in_belly(p) and s.time - _beat.get(p.peer, -1e9) > J.blow - 0.001: _beat[p.peer] = s.time; s.emit.call("writhe", [p.on, p.peer], 0)
+		"writhe": if s.seats.in_belly(p) and s.time - _beat.get(p.peer, -1e9) > J.blow - 0.001: _beat[p.peer] = s.time; s.emit.call("writhe", [p.on, p.peer], 0)
 		"cough": if a and a[0] is int and p.worm == a[0]: out(p.worm, "rider")   # their machine counted the kneeling
 		_: return false
 	return true
@@ -24,14 +24,14 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 # ---------------------------------------------------------------- in
 func full(eid: int) -> bool: return _full.has(eid)
 ## Whom it swallowed. Those who ride on its back are held by it too.
-func _inside(eid: int) -> Array: return s.held_by(eid).filter(func(p): return Sim.inner(p.seat))
+func _inside(eid: int) -> Array: return s.seats.held_by(eid).filter(func(p): return SimSeats.inner(p.seat))
 func spare(p: Sim.P, n: float, e: Sim.Ent) -> float:
 	if s.time < _grace.get(p.peer, 0.0) - 0.001: return 0.0
-	return 0.0 if n >= BITE and _takes(p, e, s.jaws(e)) else n
+	return 0.0 if n >= BITE and _takes(p, e, s.jaws.maw(e)) else n
 ## Out of a vehicle that it cast down. False: it does not swallow them.
 func sweep(p: Sim.P, e: Sim.Ent) -> bool: return _takes(p, e, 0.0)
 ## The serpent of the bells takes nobody, that would be a cheap prank, and none takes anybody out of a game.
-func _may(p: Sim.P, e: Sim.Ent) -> bool: return e.home == 0 and p.dead <= 0.0 and s.afoot(p) and s.has_friend(p) and not s._safe(p) and not s.parts.games.plays(p)
+func _may(p: Sim.P, e: Sim.Ent) -> bool: return e.home == 0 and p.dead <= 0.0 and s.afoot(p) and s.has_friend(p) and not s.harm.safe(p) and not s.parts.games.plays(p)
 ## True: this blow is no bite. `reach`: 0 if there is no way to roll out of it.
 func _takes(p: Sim.P, e: Sim.Ent, reach: float) -> bool:
 	if not _may(p, e): return false
@@ -47,17 +47,17 @@ func _gulped(p: Sim.P, eid: int) -> void:
 	var bite: Dictionary = _asked[k][1]; _asked.erase(k); if e and _may(p, e): _swallow(p, e, bite)
 func _swallow(p: Sim.P, e: Sim.Ent, bite: Dictionary) -> void:
 	var taken := _inside(e.id).map(func(o): return o.seat); var seat: int = J.seat; while seat in taken: seat += 1
-	s.holder_gone(-p.peer); if not s.hold(p, e.id, seat): return
+	s.seats.holder_gone(-p.peer); if not s.seats.hold(p, e.id, seat): return
 	if not _full.has(e.id): _full[e.id] = {left = J.time, at = e.pos, moved = false, harm = 0.0, horns = _horns()}
 	_count(bite); s.emit.call("swallowed", [p.peer, e.id], 0); s.happen("swallowed", p.name)
 	var horn := "" if s.resting() else " or sound a horn"   # none sounds on the day of rest
-	for o: Sim.P in s.players.values(): if not s.in_belly(o): s.toast("%s is swallowed. Wound it%s" % [p.name, horn], "bad", o.peer)   # whoever is in there can do neither
+	for o: Sim.P in s.players.values(): if not s.seats.in_belly(o): s.toast("%s is swallowed. Wound it%s" % [p.name, horn], "bad", o.peer)   # whoever is in there can do neither
 	s.toast("Wait, or friends wound it%s" % horn, "info", p.peer)
 func _count(bite: Dictionary) -> void: if not bite.told: bite.told = true; bites += 1
 ## A blow from there has hurt them. Whoever rolled out of a bite or turned it aside was not bitten.
 func struck(p: Sim.P, from: Vector2) -> void:
 	var o: Array = _bitten.get(p.peer, []); if o and o[0].is_equal_approx(from): _bitten.erase(p.peer); _count(o[1])
-func safe(p: Sim.P) -> bool: return s.in_belly(p)
+func safe(p: Sim.P) -> bool: return s.seats.in_belly(p)
 func left(p: Sim.P) -> void:
 	for d: Dictionary in [_bitten, _grace, _beat]: d.erase(p.peer)
 	for k: Array in _asked.keys(): if k[0] == p.peer: _asked.erase(k)
@@ -67,7 +67,7 @@ func left(p: Sim.P) -> void:
 ## a belly they wait no longer than somebody alone who fell.
 func tick(dt: float) -> void:
 	for k: Array in _asked.keys(): if not _waits(k): _asked.erase(k)
-	_none = 0.0 if s.players.values().any(func(p): return p.dead <= 0.0 and not s.in_belly(p)) else _none + dt; var nobody := _none > Data.LAZARUS.soon - 0.001
+	_none = 0.0 if s.players.values().any(func(p): return p.dead <= 0.0 and not s.seats.in_belly(p)) else _none + dt; var nobody := _none > Data.LAZARUS.soon - 0.001
 	for eid: int in _full.keys():
 		var b: Dictionary = _full[eid]; var e: Sim.Ent = s.ents.get(eid); var l := _inside(eid)
 		if e == null or l.is_empty(): _full.erase(eid); _leave(e); continue
@@ -85,7 +85,7 @@ func tick(dt: float) -> void:
 		if away: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 1.2)
 ## The nearest grass wide enough to circle on.
 func _field(at: Vector2) -> Vector2:
-	for i in 1200: var q := at + Vector2.from_angle(i * 2.4) * sqrt(i) * 5.0; if range(9).all(func(k): var o := q + Vector2.from_angle(k * TAU / 8.0) * 24.0 * float(k < 8); return Sim._worm_ground(s.terrain, o) and not s.terrain.is_rock(o.x, o.y)): return q
+	for i in 1200: var q := at + Vector2.from_angle(i * 2.4) * sqrt(i) * 5.0; if range(9).all(func(k): var o := q + Vector2.from_angle(k * TAU / 8.0) * 24.0 * float(k < 8); return SimWorms.open_ground(s.terrain, o) and not s.terrain.is_rock(o.x, o.y)): return q
 	return at
 func _horns() -> Dictionary:
 	var r := {}; for b: Factory.B in s.fac.of("thumper"): r[b.id] = b.timer
@@ -101,7 +101,7 @@ func hurt(e: Sim.Ent, n: float) -> void:
 func out(eid: int, how: String) -> void:
 	var l := _inside(eid); var e: Sim.Ent = s.ents.get(eid); _full.erase(eid); if e == null or l.is_empty(): return
 	var f := Vector2(-sin(e.yaw), -cos(e.yaw)); var at := e.pos; var up := 6.9; var flat := sqrt(J.cough * J.cough - up * up)
-	if how == "land": at = _dry(s._shore(e)); f = e.pos.direction_to(at); up = 4.0; flat = 3.0
+	if how == "land": at = _dry(s.crawlers.shore(e)); f = e.pos.direction_to(at); up = 4.0; flat = 3.0
 	else: for k in [6.0, 4.5, 3.0, 1.5]: if _bars(e.pos, e.pos + f * k) < (2 if s.terrain.is_rock(e.pos.x, e.pos.y) else 1): at = e.pos + f * k; break
 	var start := s.terrain.at(at) + Vector3.UP * 3.0; var gone := []
 	for p: Sim.P in l:
@@ -110,7 +110,7 @@ func out(eid: int, how: String) -> void:
 			var a: float = f.angle() + WAYS[i] + 0.25 * (gone.size() - (l.size() - 1) * 0.5)
 			var bar := _bars(at, at + Vector2.from_angle(a) * 9.0); if how == "land": var down := at + Vector2.from_angle(a) * 2.5; bar = 2 if bar == 2 else int(not s.terrain.is_rock(down.x, down.y))   # they are to come down on the rock
 			var n := bar * 2 + int(gone.any(func(o): return absf(angle_difference(o, a)) < 0.249)); if n < least: least = n; best = a
-		gone.append(best); var v := Vector2.from_angle(best) * flat; s.let_go(p, start); _grace[p.peer] = s.time + J.grace; s.emit.call("coughed", [p.peer, start, Vector3(v.x, up, v.y), how], 0)
+		gone.append(best); var v := Vector2.from_angle(best) * flat; s.seats.let_go(p, start); _grace[p.peer] = s.time + J.grace; s.emit.call("coughed", [p.peer, start, Vector3(v.x, up, v.y), how], 0)
 	var who := names(l.map(func(p): return p.name)); if how == "land": s.toast("And it vomited out %s upon the dry land." % who, "faith")
 	else: s.toast("The serpent coughed up %s" % who, "good")
 	for p: Sim.P in l: s.happen("freed", p.name, [how])

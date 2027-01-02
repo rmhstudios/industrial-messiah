@@ -39,7 +39,7 @@ static func foe(sub: String) -> bool: return Data.ENEMIES.has(sub) and sub != "w
 ## Falls ordinary raiders. Of all others it takes a share, and of a captain what `Captains.hurt` leaves of a fixed blow.
 static func harm(sub: String, hp: float, most: float) -> float:
 	if Data.CAPTAINS.has(sub): return W.captain
-	return most * W.great if Sim.steadfast(sub) else hp
+	return most * W.great if SimFight.steadfast(sub) else hp
 static func pause(crew: int) -> float: return W.rest + W.crew * maxi(0, crew - 1)
 func left_(p: Sim.P) -> float: return maxf(0.0, rest.get(p.name, 0.0) - s.time)
 ## What of the price comes out of the stores, after the pack.
@@ -53,28 +53,28 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	return true
 func _call(p: Sim.P, id_: int) -> String:
 	var e: Sim.Ent = s.ents.get(id_)
-	if p.dead > 0.0 or p.vehicle or p.worm or not Sim.stands(p.on, p.seat): return NO_FEET
+	if p.dead > 0.0 or p.vehicle or p.worm or not SimSeats.stands(p.on, p.seat): return NO_FEET
 	if Data.below(p.pos.x): return NO_SKY
-	if e == null or not Sim.on_foot(e) or not foe(e.sub) or e.pos.distance_to(p.p2()) > W.reach + SLACK: return NO_FOE
+	if e == null or not SimFight.on_foot(e) or not foe(e.sub) or e.pos.distance_to(p.p2()) > W.reach + SLACK: return NO_FOE
 	if Data.CAPTAINS.has(e.sub) and _sleeps(e): return SLEEPS
 	if left_(p) > LINE: return "The sword is ready in %d s" % ceili(left_(p))
 	var free := gift.has(p.name)
 	if not free:
-		var c := lacks(p.pack); if not s.can_afford(c): return "The sword needs %d refined manna" % W.cost.refined
+		var c := lacks(p.pack); if not s.economy.can_afford(c): return "The sword needs %d refined manna" % W.cost.refined
 		if not s.parts.dev.gratis(): for k: String in W.cost: var n: int = W.cost[k] - c.get(k, 0); if n: p.pack[k] -= n; if p.pack[k] <= 0: p.pack.erase(k)
-		s.pay(c)
+		s.economy.pay(c)
 	gift.erase(p.name); rest[p.name] = s.time + pause(s.players.size()); falling.append({id = e.id, at = e.pos, peer = p.peer, t = W.fall}); s.emit.call("sword", [e.id, e.pos, p.peer, free], 0); s.happen("sword", p.name, [e.sub]); return ""
 func _sleeps(e: Sim.Ent) -> bool: var f: Variant = s.parts.captains.fights.get(e.sub); return f == null or f.e != e or f.act in ["sit", "rise"]
 func _fall(dt: float) -> void:
 	for f: Dictionary in falling.duplicate():
 		f.t -= dt; var e: Sim.Ent = s.ents.get(f.id); if e: f.at = e.pos
 		if f.t > 0.001: continue
-		falling.erase(f); if e == null or not Sim.on_foot(e): e = _next(f.at)   # somebody else was quicker: it takes who stands next to where he fell
-		if e: f.at = e.pos; s.hurt_enemy(e, harm(e.sub, e.hp, e.maxhp), f.peer if s.players.has(f.peer) else 0)
-		for o: Sim.Ent in s.ents.values(): if o != e and Sim.on_foot(o) and foe(o.sub) and o.pos.distance_to(f.at) <= W.near: Sim.reel(o, false, s.time)
+		falling.erase(f); if e == null or not SimFight.on_foot(e): e = _next(f.at)   # somebody else was quicker: it takes who stands next to where he fell
+		if e: f.at = e.pos; s.fight.hurt_enemy(e, harm(e.sub, e.hp, e.maxhp), f.peer if s.players.has(f.peer) else 0)
+		for o: Sim.Ent in s.ents.values(): if o != e and SimFight.on_foot(o) and foe(o.sub) and o.pos.distance_to(f.at) <= W.near: SimFight.reel(o, false, s.time)
 func _next(at: Vector2) -> Sim.Ent:
 	var best: Sim.Ent = null; var d: float = W.next
-	for e: Sim.Ent in s.ents.values(): if Sim.on_foot(e) and foe(e.sub) and not (Data.CAPTAINS.has(e.sub) and _sleeps(e)) and e.pos.distance_to(at) < d: d = e.pos.distance_to(at); best = e
+	for e: Sim.Ent in s.ents.values(): if SimFight.on_foot(e) and foe(e.sub) and not (Data.CAPTAINS.has(e.sub) and _sleeps(e)) and e.pos.distance_to(at) < d: d = e.pos.distance_to(at); best = e
 	return best
 
 func tick(dt: float) -> void: _pray(dt); _fall(dt)

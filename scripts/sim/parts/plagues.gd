@@ -139,7 +139,7 @@ func _look_after() -> void:
 		if f.by: hands[f.by] = true
 		elif not s.fac.all.has(f.at): _hop(f); moved = true
 	if moved: _changed()
-	for k: int in hands: var p: Sim.P = s.players[k]; if not (_feet(p) or p.dead <= 0.0 and Village.up(p)) or s._safe(p) or _carries(p) or s.parts.games.plays(p): _loose(p)
+	for k: int in hands: var p: Sim.P = s.players[k]; if not (_feet(p) or p.dead <= 0.0 and Village.up(p)) or s.harm.safe(p) or _carries(p) or s.parts.games.plays(p): _loose(p)
 	if now and frogs.is_empty(): finish(true)
 func _carries(p: Sim.P) -> bool: return s.players.values().any(func(q): return q.on == -p.peer)
 ## All clients are told in the same moment: a stream that stands before they know it swallows goods before their eyes.
@@ -168,13 +168,13 @@ func _take(p: Sim.P, i: Variant) -> void:
 	_told(p.peer)   # their machine has it in hand already, and is wrong
 func _head(p: Sim.P, q: Sim.P) -> void:
 	var l := _in_hand(p)
-	if l.is_empty() or q == null or heads.has(q.peer) or not _feet(p) or not s.may_prank(p, q) or s._safe(q) or s.parts.carry.weary(q) or not _reach(p, q.p2(), D.frogs.give): _told(p.peer); return
+	if l.is_empty() or q == null or heads.has(q.peer) or not _feet(p) or not s.may_prank(p, q) or s.harm.safe(q) or s.parts.carry.weary(q) or not _reach(p, q.p2(), D.frogs.give): _told(p.peer); return
 	frogs.erase(l[0]); heads[q.peer] = {i = l[0].i, t = D.frogs.head, by = p.name}; _deed(p.name); _changed(); s.toast("%s set a frog upon the head of %s." % [p.name, q.name]); if frogs.is_empty(): finish(true)
 ## Does a jawbone swung from there that way meet a frog at that place?
 static func struck(from: Vector2, dir: Vector2, at: Vector2) -> bool: return from.distance_to(at) <= D.frogs.fling and Jawbone._way(from, dir, at).dot(dir) > 0.2
 ## Those that somebody struck with the jawbone go for good. Their own machine says which, as they saw them there.
 func _smite(p: Sim.P, ids: Variant) -> void:
-	if not ids is Array or not _is("frogs") or not _feet(p) or not s.has_gear(p, "jawbone"): _told(p.peer); return
+	if not ids is Array or not _is("frogs") or not _feet(p) or not s.economy.has_gear(p, "jawbone"): _told(p.peer); return
 	var l := frogs.filter(func(f): return f.at and f.i in ids and _reach(p, Vector2(f.x, f.z), D.frogs.fling)); if l.is_empty(): _told(p.peer); return
 	for f: Dictionary in l: frogs.erase(f); _deed(p.name)
 	_changed(); if frogs.is_empty(): finish(true)
@@ -262,7 +262,7 @@ func _cut(p: Sim.P, a: Array) -> void:
 	now.cut[t] = true; now.wood[p.name] = _wood(p) + D.blood.wood
 func _buy(p: Sim.P) -> void:
 	if not _room(p) or not s.fac.of("mast").any(func(b): return _reach(p, b.center(), D.blood.mast)): return
-	var c: float = D.blood.price * s.cost_mul(); if s.lacks(p, {}, c): return
+	var c: float = D.blood.price * s.cost_mul(); if s.economy.lacks(p, {}, c): return
 	s.credits -= c; now.wood[p.name] = _wood(p) + D.blood.wood
 func _cast(p: Sim.P, i: Variant) -> void:
 	if not _is("blood") or not _feet(p) or _wood(p) < D.blood.wood or not i is int or i < 0 or i >= now.springs.size(): return

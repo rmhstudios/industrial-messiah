@@ -38,7 +38,7 @@ func test_again() -> void:
 	p.heard = Time.get_ticks_msec() - 2100; ok(Net._again("00000000000000BB") == "00000000000000BB" and not Net.ready_peers.has(2), "silent for 2 s: its place is free, and it hears nothing more"); ok(Net.ears == {1: true}, "no voices either"); ok(Net._again("cccccccccccccccc") == "cccccccccccccccc", "somebody else"); ok(Net._again([5]) == "", "nonsense")
 	Net._welcome(3, "Asher", "00000000000000bb"); ok(not s.players.has(2) and s.players[3].name == "Asher" and s.players[3].heard > Time.get_ticks_msec() + 5000, "taken over. While they load nobody counts them as silent")
 	Net.sim = null; Net.ready_peers = {}; Net.ears = {}
-	var had = Settings.profile.id; Settings.profile.id = "x"; var a: String = Settings.me(); ok(Sim.hex_id(a) == a and a != "" and Settings.me() == a and Settings.profile.id == a, "a machine has one id: made once"); Settings.profile.id = had; Settings._save_in = -1.0
+	var had = Settings.profile.id; Settings.profile.id = "x"; var a: String = Settings.me(); ok(SimRoster.hex_id(a) == a and a != "" and Settings.me() == a and Settings.profile.id == a, "a machine has one id: made once"); Settings.profile.id = had; Settings._save_in = -1.0
 ## The host is gone before the world is all shown: the loading picture lies over the menu and must go, or nobody can click anything any more.
 class Main_ extends "res://scripts/client/main.gd":
 	func _ready() -> void: pass
@@ -72,7 +72,7 @@ func _knock(host: Node, guest: Node, id: String) -> String:
 	host.dedicated = true; host.awake = true; var port: int = Door.open(func(p): return host.host({seed = 5, name = "door"}, true, p), ok); guest.who = id; guest.my_name = "Asher"
 	guest.message.connect(func(m, _d): if m == "welcome": said[0] = "in"); guest.failed.connect(func(t): said[0] = t); guest.join("127.0.0.1", port)
 	var end := Time.get_ticks_msec() + 5000; while said[0] == "" and Time.get_ticks_msec() < end: await get_tree().process_frame
-	if said[0] == "in": var p: Sim.P = host.sim.players.values()[0]; said[0] = "in as %s, %s" % [p.name, "known" if host.sim.folk.has(p.id) and p.id != host.sim.folk_key(id) else "not known"]
+	if said[0] == "in": var p: Sim.P = host.sim.players.values()[0]; said[0] = "in as %s, %s" % [p.name, "known" if host.sim.folk.has(p.id) and p.id != host.sim.roster.folk_key(id) else "not known"]
 	host.stop(); guest.stop(); for q in [host, guest]: q.get_parent().free()
 	return said[0]
 class Slow_ extends Node:
@@ -94,7 +94,7 @@ func test_uneven() -> void:
 ## the state of things is all of it once and then only what is new, and still it always holds the whole.
 func _alike(l: Dictionary, s: Sim) -> bool:
 	var q: Array = l.msgs.filter(func(m): return m[0] == "state"); if q.is_empty(): return false
-	var x: Dictionary = q[-1][1].duplicate(true); var y: Dictionary = bytes_to_var(var_to_bytes(s.slow_state())); for k in ["time", "clock", "players", "raid_t", "threat"]: x.erase(k); y.erase(k)
+	var x: Dictionary = q[-1][1].duplicate(true); var y: Dictionary = bytes_to_var(var_to_bytes(s.views.slow_state())); for k in ["time", "clock", "players", "raid_t", "threat"]: x.erase(k); y.erase(k)
 	return Wire.diff(x, y) == [] and Wire.diff(y, x) == []
 func test_lean() -> void:
 	var was: bool = Settings.temp; Settings.temp = true; var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Lean"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = true; host.awake = true; var port: int = Door.open(func(p): return host.host({seed = 5, name = "lean"}, true, p), ok)
@@ -153,7 +153,7 @@ func test_pass_on() -> void:
 	for g in [host, a, b]: _even(g)
 	for g in [a, b]: g.listen(true); g.send("look", [Look.any(g.my_id())])
 	var walk := func(x: float, clock: float, done: Callable) -> bool: a.send_state(at.call(x, clock)); return done.call()   # again with every picture, as in the game: one packet may get lost
-	ok(await _within(3.0, walk.bind(3.0, 7.0, func(): return host.ears.size() == 2 and old.looks().size() == 2 and old.players[ia].stamp == 7.0 and la.people > 0 and la.ents > 0 and la.msgs.any(func(q): return q[0] == "ears" and q[1].size() == 2))), "both play"); ok(old.players[ib].name == "Asher 2", "one is the second of that name")
+	ok(await _within(3.0, walk.bind(3.0, 7.0, func(): return host.ears.size() == 2 and old.views.looks().size() == 2 and old.players[ia].stamp == 7.0 and la.people > 0 and la.ents > 0 and la.msgs.any(func(q): return q[0] == "ears" and q[1].size() == 2))), "both play"); ok(old.players[ib].name == "Asher 2", "one is the second of that name")
 	# silence
 	old.hush = true; await _within(0.4, no); la.msgs.clear(); la.ents = 0; la.people = 0; la.belts = 0; la.swift = 0; var t0 := old.time; var word: Array = NativeMouth.at(48000.0, 1).feed(_tone(), true, false); var say := func() -> bool:
 		if word.is_empty(): word.append_array(NativeMouth.at(48000.0, 1).feed(_tone(), true, false))
@@ -207,7 +207,7 @@ func test_over() -> void:
 	var many := x.feature("multitude"); ok(many.crowd.count() + many.crowd.leaving() == 0 and many.shrines.is_empty() and many.lead == 0 and not many.alarm and not many._dark and many._behind == 0.0 and many._ate.is_empty() and many._solid.is_empty() and many._now < 30.0 and x.fac.water == -INF, "and none of the pilgrims, nor their time: %.1f" % many._now); ok(Net.sim.parts.multitude.love.is_empty(), "nor what they thought of anybody")
 	ok(is_instance_valid(Crossing.now) and Crossing.now.leaving and not is_instance_valid(Loading.now), "behind the light, and no loading picture"); ok(await _within(4.0, func(): return not is_instance_valid(Crossing.now)), "which fades"); ok(Net.sent == Net.sim.players[1].seq, "every request is counted")
 	# somebody whose machine is so slow that yet another one begins before this one stands
-	var d: Dictionary = Net.sim.welcome(1); d.merge({you = 1, pos = x.player.pos, over = true}); m._on("welcome", d.merged({planet = 3}, true)); await get_tree().process_frame; await get_tree().process_frame; ok(m.next != null and Net.hold and here.call() == 1, "on the way"); m._on("welcome", d.merged({planet = 4}, true)); ok(await _within(20.0, func(): return m.world != null), "stands"); ok(m.world.planet == 4 and here.call() == 1 and m.next == null and not Net.hold, "the last one counts")
+	var d: Dictionary = Net.sim.views.welcome(1); d.merge({you = 1, pos = x.player.pos, over = true}); m._on("welcome", d.merged({planet = 3}, true)); await get_tree().process_frame; await get_tree().process_frame; ok(m.next != null and Net.hold and here.call() == 1, "on the way"); m._on("welcome", d.merged({planet = 4}, true)); ok(await _within(20.0, func(): return m.world != null), "stands"); ok(m.world.planet == 4 and here.call() == 1 and m.next == null and not Net.hold, "the last one counts")
 	m.world.free(); m.world = null; if is_instance_valid(Crossing.now): Crossing.now.free()
 	# from the menu, in the last seconds of a garden: the loading picture stays until the new one stands
 	m.menu = Menu_.new(); m.add_child(m.menu); m.ahead = Read_.new(); m.add_child(m.ahead); d.over = false; m._on("welcome", d); await get_tree().process_frame; await get_tree().process_frame; m._on("welcome", d.merged({over = true, planet = 5}, true)); ok(await _within(20.0, func(): return m.world != null and not Net.hold), "stands"); ok(m.world.planet == 5 and here.call() == 1 and is_instance_valid(Loading.now) and not is_instance_valid(Crossing.now), "one world, one cover")
@@ -242,10 +242,10 @@ func test_word() -> void:
 		else: ok(not c.fair, "the host before their world stands"); host.send("fair", [true])
 		ok(c.fair, "%s: one who takes part" % host_name); var g: Array = await _guest(port, "Abel", id); var of := func() -> Sim.P: return s.players.values().filter(func(q): return q != c)[0]
 		var p: Sim.P = of.call(); var lift := func(q: Sim.P) -> bool: c.pos = q.pos; s.time += 20.0; return s.parts.carry.lift(c, q)
-		ok(g[1] == "in" and not p.fair and not lift.call(p) and p.on == 0, "%s: nobody lifts them while they load" % host_name); ok(s.slow_state().players.filter(func(q): return q[0] == p.peer)[0][10] == false, "and nobody is offered to")
+		ok(g[1] == "in" and not p.fair and not lift.call(p) and p.on == 0, "%s: nobody lifts them while they load" % host_name); ok(s.views.slow_state().players.filter(func(q): return q[0] == p.peer)[0][10] == false, "and nobody is offered to")
 		for word in [false, true]:
 			g[0].send("fair", [word]); var end := Time.get_ticks_msec() + 3000; while (not p.seq or p.fair != word) and Time.get_ticks_msec() < end: await get_tree().process_frame
-			await get_tree().create_timer(0.1).timeout; ok(p.fair == word and lift.call(p) == word, "%s: their word is %s" % [host_name, word]); s.let_go(p)
+			await get_tree().create_timer(0.1).timeout; ok(p.fair == word and lift.call(p) == word, "%s: their word is %s" % [host_name, word]); s.seats.let_go(p)
 		p.heard = Time.get_ticks_msec() - 3000; var back := await _guest(port, "Abel", id); p = of.call(); ok(s.players.size() == 2 and back[1] == "in" and p.name == "Abel" and not p.fair and not lift.call(p), "%s: nor when they come back" % host_name)
 		host.stop(); for q in [g, back]: q[0].stop()
 		for q in [g, back]: q[0].get_parent().free()

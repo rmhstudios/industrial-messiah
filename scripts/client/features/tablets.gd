@@ -84,7 +84,7 @@ func guard(down: bool) -> bool:
 	return true
 func _building() -> bool: return w.player.builder.build != "" or w.player.builder.removing
 ## On your own feet and free to use your hands. Whoever is held by somebody or sits somewhere is not.
-func _afoot() -> bool: var p := w.player; return p.vehicle == 0 and p.worm == 0 and Sim.stands(p.on, p.seat) and not p.dead
+func _afoot() -> bool: var p := w.player; return p.vehicle == 0 and p.worm == 0 and SimSeats.stands(p.on, p.seat) and not p.dead
 ## Where a pattern can be drawn and laid. Not from the back of the Behemoth: it lies far below, and the hull drives on.
 func _aground() -> bool: return _afoot() and not w.player.decked()
 
@@ -590,7 +590,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if mode != NONE: return {use = ""}   # the pattern is in the way, and E does nothing by mistake
 	if up == 0: return {}
 	for k: int in w.ents.people:
-		var q: Dictionary = w.ents.people[k]; if k == w.my_id or q.vehicle or q.worm or q.dead or not Sim.stands(q.on, q.seat) or q.anim >> 5 == STONE or w.player.pos.distance_to(q.pos) > REACH: continue
+		var q: Dictionary = w.ents.people[k]; if k == w.my_id or q.vehicle or q.worm or q.dead or not SimSeats.stands(q.on, q.seat) or q.anim >> 5 == STONE or w.player.pos.distance_to(q.pos) > REACH: continue
 		var a: Vector3 = q.pos + Vector3.UP * 0.2; var g := Geometry3D.get_closest_points_between_segments(o, o + dir * 30.0, a, a + Vector3.UP * 1.7); if g[0].distance_to(g[1]) < WIDE: return {use = "give", id = k, text = "Give %s the tablets" % w.stat(k)[1]}
 	return {}
 func use(t: Dictionary) -> bool:

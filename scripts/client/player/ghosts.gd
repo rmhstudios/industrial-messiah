@@ -71,31 +71,14 @@ func draw_room() -> void:
 		else:
 			for y in mini(absi(tile.y - player.builder.drag.y), 8) + 1:
 				for x in mini(absi(tile.x - player.builder.drag.x), 8) + 1:
-					(
-							player
-							.builder
-							.path
-							.append(
-									[
-										player.builder.drag
-										+ Vector2i(
-												x * signi(tile.x - player.builder.drag.x),
-												y * signi(tile.y - player.builder.drag.y)
-										),
-										0,
-									]
-							)
+					var along := Vector2i(
+							x * signi(tile.x - player.builder.drag.x),
+							y * signi(tile.y - player.builder.drag.y)
 					)
-		var free := (
-				player
-				.builder
-				.path
-				.filter(
-						func(
-								part
-						): return not player.w.fac.shell.has(Factory.key(player.builder.build, part[0], part[1]))
-				)
-		)
+					player.builder.path.append([player.builder.drag + along, 0])
+		var unbuilt := func(part):
+			return not player.w.fac.shell.has(Factory.key(player.builder.build, part[0], part[1]))
+		var free := player.builder.path.filter(unbuilt)
 		if free:
 			player.builder.path = free
 		player.builder.why = player.line.unfit()
@@ -110,13 +93,9 @@ func draw_room() -> void:
 		for i in pieces.size():
 			pieces[i].visible = i < player.builder.path.size()
 			if i < player.builder.path.size():
-				pieces[i].transform = (
-						player
-						.w
-						.builds
-						.piece_at(player.builder.build, player.builder.path[i][0], player.builder.path[i][1])
-						.translated(Vector3.UP * 0.02)
-				)
+				var part: Array = player.builder.path[i]
+				var stands = player.w.builds.piece_at(player.builder.build, part[0], part[1])
+				pieces[i].transform = stands.translated(Vector3.UP * 0.02)
 	if player.builder.why == "":
 		player.builder.why = player.w.cant_afford(cost, count)
 	tint()
@@ -136,11 +115,10 @@ func draw_track() -> void:
 		pieces.pop_back().queue_free()
 	for i in mini(player.builder.path.size(), 80):
 		var tile: Vector2i = player.builder.path[i][0]
-		var has: Array = Factory.DIRS.map(
-				func(direction):
-					var there: Vector2i = tile + direction
-					return plan.has(there) or player.w.fac.rails.has_rail(there.x, there.y),
-		)
+		var beside := func(direction):
+			var there: Vector2i = tile + direction
+			return plan.has(there) or player.w.fac.rails.has_rail(there.x, there.y)
+		var has: Array = Factory.DIRS.map(beside)
 		var piece := Factory.track_shape(has)
 		var shape: String = BuildView.TRACKS[piece.x]
 		if i >= pieces.size():
@@ -228,18 +206,8 @@ func draw() -> void:
 		while at_tile != tile and steps < 80:
 			steps += 1
 			var step := Vector2i(dx, 0) if (xfirst and at_tile.x != tile.x) or at_tile.y == tile.y else Vector2i(0, dz)
-			(
-					player
-					.builder
-					.path
-					.append(
-							[
-								at_tile,
-								Factory.DIRS.find(step) if player.builder.build.begins_with("belt")
-								else player.builder.rot,
-							]
-					)
-			)
+			var facing = Factory.DIRS.find(step) if player.builder.build.begins_with("belt") else player.builder.rot
+			player.builder.path.append([at_tile, facing])
 			at_tile += step
 		player.builder.path.append([tile, player.builder.path.back()[1]])
 		player.builder.rot = player.builder.path.back()[1]
@@ -276,24 +244,10 @@ func draw() -> void:
 	)
 	# over track that is there it goes on for nothing
 	if player.builder.why == "":
-		player.builder.why = player.w.cant_afford(
-				player.w.outlay(
-						player.builder.build,
-						player
-						.w
-						.feature("trowel")
-						.line_cost(
-								player.builder.build,
-								player.builder.path if player.builder.build != "track"
-								else player
-								.builder
-								.path
-								.filter(
-										func(part): return not player.w.fac.rails.has_rail(part[0].x, part[0].y)
-								)
-						)
-				)
-		)
+		var bare := func(part): return not player.w.fac.rails.has_rail(part[0].x, part[0].y)
+		var laid = player.builder.path if player.builder.build != "track" else player.builder.path.filter(bare)
+		var cost = player.w.feature("trowel").line_cost(player.builder.build, laid)
+		player.builder.why = player.w.cant_afford(player.w.outlay(player.builder.build, cost))
 	tint()
 	if rails:
 		return

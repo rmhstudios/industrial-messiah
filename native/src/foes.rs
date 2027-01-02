@@ -1,6 +1,6 @@
 //! What raiders do, one game tick at a time: keep arm's length, choose somebody to strike or something to burn, walk there round what is not worth it.
 //! Some keep a post, some want a thing that is no building, a harvester above all: both are places in their row, and what happens there is the part `wrath`'s.
-//! Whom a blow hurts stays in `Sim._enemy_strike`, and what a blow at them does in `Sim.struck`: the client asks that as well. Tests: tests/rules/fights.gd.
+//! Whom a blow hurts stays in `Sim.raiders.strike`, and what a blow at them does in `SimFight.struck`: the client asks that as well. Tests: tests/rules/fights.gd.
 //! They fight in turns: a few strike at one person, the others go round to the back and wait. Nothing here is thrown with dice: who crouches (`ready`) steps aside
 //! from a slow blow, and who has a guard up is open after it.
 //! At a fortress that stands (`fort.rs`) they go round its walls and through its gates, see nobody behind a wall, and whoever was thrown into one comes out.

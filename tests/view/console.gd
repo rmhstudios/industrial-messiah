@@ -34,7 +34,7 @@ func test_console_benchmark() -> void:
 	DirAccess.remove_absolute(ConCommands.LAP); ConCommands._lap = 999999999; ConCommands._landed(); ok(ConCommands._lap == 0 and "before the end" in Con.log[-1][0], "closed too soon")
 	_put_file(ConCommands.LAP, "60 fps"); ConCommands._lap = 999999999; ConCommands._landed(); ok("60 fps" in Con.log[-2][0], "what it found"); DirAccess.remove_absolute(ConCommands.LAP); console_()
 func test_console_loading() -> void:
-	console_(); var l := Loading.open(get_tree()); await frames(2); await tap_(KEY_QUOTELEFT); ok(Con.shown() and Con.view.layer > l.layer, "over the loading picture"); var w := World.new(); add_child(w); ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var d: Dictionary = Net.sim.welcome(1); d.you = 1; d.pos = Net.sim.players[1].pos; Con.w = w; w.up(d)
+	console_(); var l := Loading.open(get_tree()); await frames(2); await tap_(KEY_QUOTELEFT); ok(Con.shown() and Con.view.layer > l.layer, "over the loading picture"); var w := World.new(); add_child(w); ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var d: Dictionary = Net.sim.views.welcome(1); d.you = 1; d.pos = Net.sim.players[1].pos; Con.w = w; w.up(d)
 	var count := 0; while w.soft: await frames(1); count += 1; if count % 3 == 0: Con.close(); Con.open()
 	ok(count > 5 and Con.shown() and not w.player.control and Pad._free, "opened and closed all the while: %d" % count); Con.close(); ok(w.player.control and not Pad._free, "then you play"); Loading.done(); if is_instance_valid(l): l.queue_free()
 	Con.w = null; leave(w); quiet_()
@@ -294,7 +294,7 @@ func test_con_did() -> void:
 	Con.run("noclip"); ok(d.cheated and ConCommands._cheated.keys() == ["noclip"], "flying is: %s" % [ConCommands._cheated]); Con.run("noclip; noclip; noclip"); ok(ConCommands._cheated.size() == 1, "said once"); d.cheated = false; Con.run("mat_debugdraw unshaded"); await frames(70); ok(d.cheated and ConCommands._cheated.has("mat_debugdraw"), "a variable that leaves its default too")
 	d.cheated = false; await frames(130); ok(not d.cheated, "and not again every second"); Con.run("mat_debugdraw off; r_drawviewmodel 0"); await frames(70); ok(d.cheated, "each by its own name")
 	# such a world gives no deed for the next garden either, by whichever way one goes there
-	var st: Dictionary = Net.sim.welcome(1).stats; ok(st.parts.dev.get("cheated") == true, "the mark is in what a client is told"); var count: int = Settings.profile.planets; Settings.achievements.erase("ng_plus"); World.onward(st); ok(Settings.profile.planets == count and not Settings.achievements.has("ng_plus"), "no deed from a cheated world")
+	var st: Dictionary = Net.sim.views.welcome(1).stats; ok(st.parts.dev.get("cheated") == true, "the mark is in what a client is told"); var count: int = Settings.profile.planets; Settings.achievements.erase("ng_plus"); World.onward(st); ok(Settings.profile.planets == count and not Settings.achievements.has("ng_plus"), "no deed from a cheated world")
 	World.onward({parts = {dev = 5}}); World.onward({}); ok(Settings.profile.planets == count + 2 and Settings.achievements.has("ng_plus"), "an honest one gives it"); Settings.profile.planets = count; Settings.achievements.erase("ng_plus")
 	ok(not FileAccess.get_file_as_string("res://scripts/client/hud.gd").contains("unlock(\"ng_plus\")") and not FileAccess.get_file_as_string("res://scripts/client/main.gd").contains("unlock(\"ng_plus\")"), "and nobody gives it past that"); await uncon_(w)
 func test_con_caught() -> void:

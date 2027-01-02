@@ -138,10 +138,10 @@ func _hand_over(p: Sim.P) -> bool:
 	var item: String = matter.item; var n: int = matter.n
 	if not s.parts.dev.gratis():
 		var lack := ""
-		if item != "" and s.stock(item) < n: lack = "%d %s" % [n - s.stock(item), Data.ITEMS[item].name.to_lower()]
+		if item != "" and s.economy.stock(item) < n: lack = "%d %s" % [n - s.economy.stock(item), Data.ITEMS[item].name.to_lower()]
 		elif item == "" and s.credits < n: lack = "%s talents" % Data.fmt(ceilf(n - s.credits))
 		if lack: s.toast("You need %s more" % lack, "bad", p.peer); return false
-	s.pay({item: n} if item != "" else {}, 0.0 if item != "" else float(n))
+	s.economy.pay({item: n} if item != "" else {}, 0.0 if item != "" else float(n))
 	return true
 
 # ---------------------------------------------------------------- told and kept

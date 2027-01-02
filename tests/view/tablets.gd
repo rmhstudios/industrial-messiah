@@ -12,7 +12,7 @@ func test_tablet_page() -> void:
 func test_guess_tablet() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("tablets"); var part = s.parts.tablets; s.storage.plate = 9000
 	var post := []; s.emit = func(m, d, to = 0): if to in [0, 1]: post.append([m, d])
-	var tell := func() -> void: post.append(["state", bytes_to_var(var_to_bytes(s.slow_state()))]); for q in post: w._on(q[0], q[1])
+	var tell := func() -> void: post.append(["state", bytes_to_var(var_to_bytes(s.views.slow_state()))]); for q in post: w._on(q[0], q[1])
 	var clear := func() -> void: tell.call(); post.clear()
 	for q in [["Many", 20], ["Few", 1]]: part._add(Pattern.sound({name = q[0], size = Vector2i(30, q[1]), rows = range(30 * q[1]).map(func(i): return ["belt1", i % 30, i / 30, 0, "", ""])})[0], "A")
 	clear.call(); for h in part.list: f.bodies[h.id] = Pattern.unpack(part._raw(h))[0]

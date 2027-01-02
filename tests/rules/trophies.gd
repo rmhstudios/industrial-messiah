@@ -40,7 +40,7 @@ func test_trophies_one_of_each_and_moved() -> void:
 		var had: int = s.storage.plate; var b := put(s, type); ok(b != null, "placed: " + type); if b == null: continue
 		ok(type == "trophy_bed" or s.storage.plate == had, "for nothing: " + type)
 		var other := spot_(s, type, b.pos + Vector2i(14, 0)); ok(type == "trophy_bed" or build(s, type, other) == null and s.fac.count[type] == 1, "one at a time: " + type)
-		s.players[1].pos = s.terrain.at(b.center()); ok(s.take_down(b) == "" and s.fac.count.get(type, 0) == 0, "taken down: " + type)
+		s.players[1].pos = s.terrain.at(b.center()); ok(s.construction.take_down(b) == "" and s.fac.count.get(type, 0) == 0, "taken down: " + type)
 		ok((build(s, type, b.pos) if type == "trophy_bed" else put(s, type)) != null, "and set up again: " + type)
 func test_trophies_saved() -> void:
 	var q := world(); var s: Sim = q[0]; all_(s); var at := {}
@@ -54,9 +54,9 @@ func test_trophies_unhurt() -> void:
 	var q := world(); var s: Sim = q[0]; all_(s)
 	for type: String in Data.TROPHIES:
 		var b := put(s, type); if b == null: ok(false, "placed: " + type); continue
-		s.hurt_building(b, 1e9); ok(b.hp == b.maxhp and s.fac.all.has(b.id) and b.def.power == 0, "nothing hurts it: " + type)
+		s.construction.hurt(b, 1e9); ok(b.hp == b.maxhp and s.fac.all.has(b.id) and b.def.power == 0, "nothing hurts it: " + type)
 func test_trophies_four_in_the_bed() -> void:
 	var q := world(); var s: Sim = q[0]; all_(s); var b := put(s, "trophy_bed"); ok(b != null, "placed"); if b == null: return
 	for i in 4: s.players[i + 1].pos = s.terrain.at(b.center()); s.request(i + 1, "bed", [b.id])
 	ok(range(1, 5).all(func(i): return s.beds[s.players[i].name] == b.id), "all four: %s" % [s.beds])
-	ok(range(1, 5).all(func(i): var at := s._arrival(i); return Vector2(at.x, at.z).distance_to(b.center()) < 3.0), "and wake there")
+	ok(range(1, 5).all(func(i): var at := s.roster.arrival(i); return Vector2(at.x, at.z).distance_to(b.center()) < 3.0), "and wake there")

@@ -1,2 +1,2 @@
-What the menu has to say stands in its window
-In red what went wrong, in green what is done, above the buttons and no longer at the bottom of the painting.
+Title menu messages are shown in the open window
+They are above the buttons, errors in red and confirmations in green. Before, they were at the bottom of the screen.

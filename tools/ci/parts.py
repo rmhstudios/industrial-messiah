@@ -28,4 +28,4 @@ def pieces(p):
     add(at, len(b)); assert sum(int(r.split()[1]) for r in rows) == len(b); return '\n'.join(rows)+'\n'
 if __name__ == '__main__':
     if sys.argv[1] == 'store': sys.exit(store(sys.argv[2], sys.argv[3]))
-    for f in sys.argv[2:]: open(f+'.parts', 'w').write(pieces(f))
+    for f in sys.argv[2:]: open(f+'.parts', 'w', newline='\n').write(pieces(f))

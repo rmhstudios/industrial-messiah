@@ -267,10 +267,10 @@ const WIRE := 12
 ## ever. Nor may any of the older ones go or be renamed. See `test_calls`.
 ## What this build can do, as a short word. In the order of the alphabet: the keys are StringNames, and those sort by where they lie in memory.
 static func build() -> String: var k := PackedStringArray(Sim.PARTS.keys()); k.sort(); return ("%d %s" % [WIRE, " ".join(k)]).md5_text().left(8)
-const OTHER := "You and the host both have %s, but not the same build of it. Both should get the newest one" % Data.VERSION
+static var OTHER := "You and the host both have %s, but not the same build of it. Both should get the newest one" % Data.VERSION
 
 ## Why somebody who says this cannot join, or "". A version alone is a build from before there were ids, even with our own number.
-const MISFIT := "Version mismatch: host runs %s" % Data.VERSION
+static var MISFIT := "Version mismatch: host runs %s" % Data.VERSION
 static func misfit(version: String) -> String:
 	var q := version.split(" "); if q[0] != Data.VERSION: return MISFIT
 	if q.size() < 2: return "The host runs a newer build of %s" % Data.VERSION

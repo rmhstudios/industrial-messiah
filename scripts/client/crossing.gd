@@ -14,7 +14,7 @@ static func open(tree: SceneTree) -> Crossing:
 	now = Crossing.new(); now._hold(tree.root); tree.root.add_child(now); return now
 static func say(t: String) -> void:
 	if not lies(): return
-	if now.line == null: now.line = UI.label("", 24, UI.BONE, "slant", 500); now.line.add_theme_color_override("font_outline_color", UI.INK); now.line.add_theme_constant_override("outline_size", 10); now.line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; now.line.anchor_right = 1.0; now.line.anchor_top = 0.86; now.line.anchor_bottom = 0.86; now.all.add_child(now.line)
+	if now.line == null: now.line = UI.label("", UI.TITLE, UI.BONE, "slant", 500); now.line.add_theme_color_override("font_outline_color", UI.INK); now.line.add_theme_constant_override("outline_size", 10); now.line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; now.line.anchor_right = 1.0; now.line.anchor_top = 0.86; now.line.anchor_bottom = 0.86; now.all.add_child(now.line)
 	now.line.text = t
 static func done() -> void: if is_instance_valid(now): now.leaving = true; now.all.mouse_filter = Control.MOUSE_FILTER_IGNORE
 func _hold(from: Viewport) -> void:

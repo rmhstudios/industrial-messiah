@@ -261,6 +261,11 @@ Pages of an illuminated book, not a computer.
 
 `tools/shot.sh OUT 1600x900 ui` shows every situation and every window. `EXTRA="--hud x --only main,map --bg OUT/x.png"` takes a few of them over a picture, which is much quicker. Menu pictures come from `tools/blender/icons.py`, which reads the colours from `Mats`.
 
+### Windows and letters
+
+- **One frame.** `hud._fit` makes a window as large as its page wishes (`Page.size`, `Feature.page_size`) and its content needs, at most as large as there is room. Then the lists in scroll containers give way and scroll. Only what still does not fit is shrunk, and `tests/ui.sh` fails below 0.9 of the set size. So a page states a wish, not a height that must be.
+- **Five sizes of letters:** `UI.NOTE` (15, the smallest), `TEXT`, `LEAD`, `TITLE`, `GREAT`. Colours are named in `ui.gd`. `tools/lint_ui.py` checks both. A figure across the whole picture may be larger and says `# sign`.
+
 ### Words on screen
 
 How words are written, and which word is used for what: `docs/TEXT.md`. Here is which of them to leave out.

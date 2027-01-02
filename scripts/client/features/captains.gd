@@ -152,7 +152,7 @@ func _judge(c: Dictionary) -> void:
 # ---------------------------------------------------------------- the bar
 func _make_bar() -> void:
 	var box := UI.tag(Vector4(14, 2, 14, 5)); box.mouse_filter = Control.MOUSE_FILTER_IGNORE; box.anchor_left = 0.5; box.anchor_right = 0.5; box.offset_left = -210; box.offset_right = 210; box.offset_top = 8; box.offset_bottom = 52
-	var v := UI.v(1); _name = UI.label("", 14, UI.BONE, "body", 700); _name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(_name)
+	var v := UI.v(1); _name = UI.label("", UI.NOTE, UI.BONE, "body", 700); _name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(_name)
 	_life = UI.Gauge.new(UI.Gauge.BAR, Vector2(380, 8), UI.RUST); v.add_child(_life); box.add_child(v); _bar = box; w.hud.overlay.add_child(box)
 func _show_bar(near: Dictionary) -> void:
 	if near.is_empty():

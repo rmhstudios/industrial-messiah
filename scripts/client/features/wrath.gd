@@ -82,7 +82,7 @@ func on_map(m: Control, to_map: Callable, k: float) -> void:
 	for i in range(Data.ERGS.size()).filter(w.spice.bears): var h: int = w.feature("feuds").of(i); Hues.ring(m, to_map.call(Data.erg_center(i)), Data.ERGS[i].r * k + 3.5, Hues.house(h).lightened(0.12), h)
 func map_side(v: VBoxContainer) -> void:
 	var g := UI.grid(4, 12); v.add_child(g)
-	for i in Data.HOUSES.size(): var h := UI.h(8); h.add_child(Hues.legend(i)); h.add_child(UI.label(Data.HOUSES[i].name.trim_prefix("House of "), 13, UI.DIM)); g.add_child(h)
+	for i in Data.HOUSES.size(): var h := UI.h(8); h.add_child(Hues.legend(i)); h.add_child(UI.label(Data.HOUSES[i].name.trim_prefix("House of "), UI.NOTE, UI.DIM)); g.add_child(h)
 
 ## How long until its load is gone, over every harvester but your own: that one says so at the foot of the picture.
 func marks() -> Array:

@@ -40,40 +40,40 @@ func draw_page(c: Control) -> void:
 	if data.is_empty(): return
 	var head := UI.h(28); v.add_child(head)
 	var long := "%d day%s, %s" % [data.days, "" if data.days == 1 else "s", UI.clock(data.time)] if data.days > 0 else UI.clock(data.time)
-	head.add_child(UI.label(long, 22, UI.BONE, "body", 600))
-	if data.to != data.rank: head.add_child(UI.label("%s → %s" % [Data.PROPHECIES[data.rank].title, Data.PROPHECIES[data.to].title], 22, UI.AMBER, "body", 600))
+	head.add_child(UI.label(long, UI.TITLE, UI.BONE, "body", 600))
+	if data.to != data.rank: head.add_child(UI.label("%s → %s" % [Data.PROPHECIES[data.rank].title, Data.PROPHECIES[data.to].title], UI.TITLE, UI.AMBER, "body", 600))
 	var techs: Array = data.techs.filter(func(t): return Data.TECHS.has(t))
 	if techs:
 		var f := _flow(v, "Researched", 16)
 		for t: String in techs:
 			var q := UI.h(6); if ResourceLoader.exists("res://assets/icons/%s.png" % t): q.add_child(UI.icon(t, 28))
-			q.add_child(UI.label(Data.TECHS[t].name, 15, UI.GOOD)); f.add_child(q)
+			q.add_child(UI.label(Data.TECHS[t].name, UI.NOTE, UI.GOOD)); f.add_child(q)
 	for q in [["Built", data.built, UI.BONE], ["Lost", data.lost, UI.BAD]]:
 		var kinds: Array = q[1].keys().filter(func(k): return Data.BUILDINGS.has(k)); if kinds.is_empty(): continue
 		kinds.sort_custom(func(a, b): return q[1][a] > q[1][b]); var f := _flow(v, q[0], 4)
 		for k: String in kinds: f.add_child(_building(k, q[1][k], q[2]))
 	if data.raids[0] + data.raids[1] > 0:
 		var f := _flow(v, "Raids", 24)
-		if data.raids[0]: f.add_child(UI.label("Won %d" % data.raids[0], 15, UI.GOOD))
-		if data.raids[1]: f.add_child(UI.label("Lost %d" % data.raids[1], 15, UI.BAD))
-	for g: String in data.giants: if Data.GIANTS.has(g): v.add_child(UI.label("The %s was lost" % Data.GIANTS[g].name, 15, UI.BAD))
+		if data.raids[0]: f.add_child(UI.label("Won %d" % data.raids[0], UI.NOTE, UI.GOOD))
+		if data.raids[1]: f.add_child(UI.label("Lost %d" % data.raids[1], UI.NOTE, UI.BAD))
+	for g: String in data.giants: if Data.GIANTS.has(g): v.add_child(UI.label("The %s was lost" % Data.GIANTS[g].name, UI.NOTE, UI.BAD))
 	var names: Array = data.by.keys(); if names.is_empty(): return
 	v.add_child(UI.line()); names.sort_custom(func(a, b): return _weight(data.by[a]) > _weight(data.by[b]))
 	for n: String in names: v.add_child(_who(n, data.by[n]))
 ## A row with its name in front, what belongs to it behind, broken where it does not fit.
 static func _flow(v: Control, label_text: String, sep: int) -> HFlowContainer:
-	var r := UI.h(12); v.add_child(r); var l := UI.label(label_text, 15, UI.DIM); l.custom_minimum_size.x = 112; l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; r.add_child(l)
+	var r := UI.h(12); v.add_child(r); var l := UI.label(label_text, UI.NOTE, UI.DIM); l.custom_minimum_size.x = 112; l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; r.add_child(l)
 	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", sep); f.add_theme_constant_override("v_separation", 8); f.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(f); return f
 ## Its picture as the build menu shows it, the number beside it and the name below.
 static func _building(k: String, n: int, tone: Color) -> Control:
-	var b := UI.v(0); b.custom_minimum_size.x = 84; var h := UI.h(2); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(UI.icon(k, 44)); h.add_child(UI.label("×%d" % n, 16, tone, "num", 700)); b.add_child(h)
-	var l := UI.wrap(UI.label(Data.BUILDINGS[k].name, 12, UI.DIM), 84); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_child(l); return b
+	var b := UI.v(0); b.custom_minimum_size.x = 84; var h := UI.h(2); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(UI.icon(k, 44)); h.add_child(UI.label("×%d" % n, UI.TEXT, tone, "num", 700)); b.add_child(h)
+	var l := UI.wrap(UI.label(Data.BUILDINGS[k].name, UI.NOTE, UI.DIM), 84); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_child(l); return b
 static func _weight(d: Dictionary) -> float:
 	var x := 0.0; for k in d: x += d[k] * Data.AWAY.worth.get(k, 0.0)
 	return x
 ## One of the others and the most they did, the greatest first.
 static func _who(who_name: String, d: Dictionary) -> Control:
-	var r := UI.h(20); var l := UI.label(who_name, 16, UI.EYES_PEN, "body", 600); l.custom_minimum_size.x = 220; r.add_child(l)
+	var r := UI.h(20); var l := UI.label(who_name, UI.TEXT, UI.EYES_PEN, "body", 600); l.custom_minimum_size.x = 220; r.add_child(l)
 	var did := d.keys().filter(func(k): return DEEDS.has(k)); did.sort_custom(func(a, b): return d[a] * Data.AWAY.worth.get(a, 0.0) > d[b] * Data.AWAY.worth.get(b, 0.0))
-	for k: String in did.slice(0, Data.AWAY.deeds): r.add_child(UI.label(DEEDS[k] % Data.fmt(d[k]), 15))
+	for k: String in did.slice(0, Data.AWAY.deeds): r.add_child(UI.label(DEEDS[k] % Data.fmt(d[k]), UI.NOTE))
 	return r

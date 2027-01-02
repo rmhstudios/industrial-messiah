@@ -124,16 +124,16 @@ func sheet(c: Control) -> void:
 	var se: Search = w.hud._search(c)
 	var top := UI.h(8); var sub := UI.h(8)
 	for r in [top, sub]: for wide in [14.0, 24.0, NAME]: r.add_child(_room(wide))
-	var last := UI.label("Last minute", 13, UI.DIM, "body", 600); last.custom_minimum_size.x = NUM * 2 + 8; last.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; last.size_flags_vertical = Control.SIZE_SHRINK_CENTER; top.add_child(last)
+	var last := UI.label("Last minute", UI.NOTE, UI.DIM, "body", 600); last.custom_minimum_size.x = NUM * 2 + 8; last.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; last.size_flags_vertical = Control.SIZE_SHRINK_CENTER; top.add_child(last)
 	var mid := CenterContainer.new(); mid.custom_minimum_size.x = NUM * 2 + 8; mid.add_child(UI.tabs(SPANS, span, look)); top.add_child(mid)
-	for t in ["Made", "Used", "Made", "Used"]: sub.add_child(_right(UI.label(t, 13, UI.DIM), NUM))
-	sub.add_child(_right(UI.label("Stored", 13, UI.DIM), STORED))
-	var legend := UI.h(6); legend.custom_minimum_size.x = LINE; for used in [false, true]: var s := Sample.new(); s.used = used; legend.add_child(s); legend.add_child(UI.label("Used" if used else "Made", 13, UI.DIM))
+	for t in ["Made", "Used", "Made", "Used"]: sub.add_child(_right(UI.label(t, UI.NOTE, UI.DIM), NUM))
+	sub.add_child(_right(UI.label("Stored", UI.NOTE, UI.DIM), STORED))
+	var legend := UI.h(6); legend.custom_minimum_size.x = LINE; for used in [false, true]: var s := Sample.new(); s.used = used; legend.add_child(s); legend.add_child(UI.label("Used" if used else "Made", UI.NOTE, UI.DIM))
 	sub.add_child(legend); c.add_child(_line_up(top)); c.add_child(_line_up(sub))
 	var list := UI.v(4); w.hud._scroll(c, list, WIDE - Vector2(0, 50)); se.scroll = w.hud.scroller; list.add_child(se.none); se.group(list, null, false); w.hud.live.append(se.sift)
 	var q := parts(); var rest: Array = q[1]
 	w.hud._rows(q[0] + ([-1] if rest else []) + rest, func(row: int):
-		if row < 0: se.more = UI.fold(UI.label("%d more" % rest.size(), 15), more_open, flip_more, "ledger more"); list.add_child(se.more)
+		if row < 0: se.more = UI.fold(UI.label("%d more" % rest.size(), UI.NOTE), more_open, flip_more, "ledger more"); list.add_child(se.more)
 		else:
 			var l: Array = [_row(row)]; if row == open_id: l.append(_detail(row))
 			for x: Control in l: Search.mark(x, [Data.ITEMS[Data.KEYS[row]].name if row < talents() else "Power" if row == power() else "Talents"]); x.set_meta("fold", not more_open and row in rest); list.add_child(x)
@@ -147,10 +147,10 @@ func _row(row: int) -> Button:
 	var arrow := Down.new(); r.add_child(arrow)
 	if good: r.add_child(UI.Chip.make(k, 24))
 	elif row == power(): r.add_child(UI.icon("turbine", 24))
-	else: var coin := UI.label("◎", 20); coin.custom_minimum_size.x = 24; coin.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(coin)
-	var name_ := UI.label(Data.ITEMS[k].name if good else "Power" if row == power() else "Talents", 15); name_.custom_minimum_size.x = NAME; name_.clip_text = true; name_.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(name_)
-	var nums := []; for i in 4: var l := _right(UI.label("", 14, UI.BONE, "num", 600), NUM); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(l); nums.append(l)
-	var stored := _right(UI.label("", 14, UI.DIM, "num", 600), STORED); stored.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(stored)
+	else: var coin := UI.label("◎", UI.LEAD); coin.custom_minimum_size.x = 24; coin.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(coin)
+	var name_ := UI.label(Data.ITEMS[k].name if good else "Power" if row == power() else "Talents", UI.NOTE); name_.custom_minimum_size.x = NAME; name_.clip_text = true; name_.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(name_)
+	var nums := []; for i in 4: var l := _right(UI.label("", UI.NOTE, UI.BONE, "num", 600), NUM); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(l); nums.append(l)
+	var stored := _right(UI.label("", UI.NOTE, UI.DIM, "num", 600), STORED); stored.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(stored)
 	var trace := Trace.new(); trace.custom_minimum_size = Vector2(LINE, 30); trace.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(trace)
 	var f := func():
 		var v := values(row); var bad := losing(row); var unit := " kW" if row == power() else " / min"; arrow.visible_now(bad)
@@ -165,10 +165,10 @@ func _row(row: int) -> Button:
 
 func _detail(row: int) -> PanelContainer:
 	var p := UI.card(10); var v := UI.v(4); p.add_child(v); var l := machines(row)
-	if l.is_empty(): v.add_child(UI.label("No machine makes this", 14, UI.DIM))
+	if l.is_empty(): v.add_child(UI.label("No machine makes this", UI.NOTE, UI.DIM))
 	for q: Array in l:
-		var r := UI.h(12); r.custom_minimum_size.y = 30; var t := UI.label(q[0], 14); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(t); r.add_child(UI.gap()); v.add_child(r)
-		if q[1]: var bt := UI.button("Show", lead.bind(q[1]), false, 13); bt.set_meta("what", "show" + q[0].get_slice(" ", 1) + q[0].get_slice(":", 1)); r.add_child(bt)
+		var r := UI.h(12); r.custom_minimum_size.y = 30; var t := UI.label(q[0], UI.NOTE); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(t); r.add_child(UI.gap()); v.add_child(r)
+		if q[1]: var bt := UI.button("Show", lead.bind(q[1]), false, UI.NOTE); bt.set_meta("what", "show" + q[0].get_slice(" ", 1) + q[0].get_slice(":", 1)); r.add_child(bt)
 	return p
 
 ## The mark of a row that loses: a point downwards, so that it is not told by colour alone.

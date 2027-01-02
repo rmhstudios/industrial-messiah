@@ -21,17 +21,17 @@ func draw(c: Control) -> void:
 	if Online.world:
 		more.append(["Download this world", _download])
 	for i in range(0, more.size(), 2 if Online.world else 3):
-		c.add_child(_buttons(more.slice(i, i + (2 if Online.world else 3)), 15))
+		c.add_child(_buttons(more.slice(i, i + (2 if Online.world else 3)), UI.NOTE))
 	var others: Array = w.st.players.filter(func(p): return p[0] != w.my_id)
 	var ids := others.map(func(p): return p[0])
 	for player in others:
 		var peer: int = player[0]
 		var row := UI.h(14)
 		row.custom_minimum_size.y = 40
-		row.add_child(UI.label(player[1], 16))
-		var silent := UI.label("Voice off", 14, UI.DIM)
+		row.add_child(UI.label(player[1], UI.TEXT))
+		var silent := UI.label("Voice off", UI.NOTE, UI.DIM)
 		row.add_child(silent)
-		var ping := UI.label("", 15, UI.DIM)
+		var ping := UI.label("", UI.NOTE, UI.DIM)
 		row.add_child(ping)
 		row.add_child(UI.gap())
 		var button := UI.button(

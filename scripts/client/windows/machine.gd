@@ -15,7 +15,7 @@ func draw(c: Control) -> void:
 	var tip: String = building.def.get("panel", building.def.desc)
 	var column := UI.v(8)
 	if tip != "":
-		c.add_child(UI.wrap(UI.label(tip, 14, UI.DIM), 556))
+		c.add_child(UI.wrap(UI.label(tip, UI.NOTE, UI.DIM), 556))
 	w.feature("trowel").window(c, building, hud, UI.band(c))
 	if building.kind == "crafter":
 		for key_ in Writings.beside(building.type):
@@ -34,18 +34,18 @@ func draw(c: Control) -> void:
 			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			bt.add_child(row)
 			for item in recipe.input:
-				row.add_child(UI.label("%d" % recipe.input[item], 14))
+				row.add_child(UI.label("%d" % recipe.input[item], UI.NOTE))
 				row.add_child(UI.Chip.make(item, 24))
-			row.add_child(UI.label("→", 18, UI.DIM))
+			row.add_child(UI.label("→", UI.LEAD, UI.DIM))
 			for item in recipe.output:
-				row.add_child(UI.label("%d" % recipe.output[item], 14))
+				row.add_child(UI.label("%d" % recipe.output[item], UI.NOTE))
 				row.add_child(UI.Chip.make(item, 24))
-			row.add_child(UI.label(recipe.get("name", Data.ITEMS[recipe.output.keys()[0]].name), 14))
+			row.add_child(UI.label(recipe.get("name", Data.ITEMS[recipe.output.keys()[0]].name), UI.NOTE))
 			row.add_child(UI.gap())
 			var faster: float = Data.psalm(w.st.psalms, "skill") if building.tier > 1 else 1.0
 			var speed: float = building.def.get("rate", 1.0) * faster
 			var rate: float = 60.0 / recipe.time * recipe.output.values()[0] * speed
-			row.add_child(UI.label("%.0f / min" % rate, 13, UI.DIM))
+			row.add_child(UI.label("%.0f / min" % rate, UI.NOTE, UI.DIM))
 			bt.pressed.connect(
 					func():
 						w.guess.act("recipe", [building.id, key_])
@@ -80,9 +80,9 @@ func draw(c: Control) -> void:
 			grid.add_child(bt)
 		column.add_child(grid)
 		if building.filter:
-			column.add_child(UI.label(Data.ITEMS[building.filter].name, 14))
+			column.add_child(UI.label(Data.ITEMS[building.filter].name, UI.NOTE))
 		var row := UI.h(12)
-		row.add_child(UI.label("Leaves in your stores", 14))
+		row.add_child(UI.label("Leaves in your stores", UI.NOTE))
 		row.add_child(UI.gap())
 		var field := UI.typed(Factory.keeps(building), Data.PORT_MOST, _leaves.bind(building))
 		row.add_child(field)

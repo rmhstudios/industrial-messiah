@@ -5,20 +5,20 @@ extends Feature
 const WIDE := 256.0; const READ := 0.8   ## READ: seconds it has to be in sight before a digit answers it. Until then a digit is the weapon you meant
 var panel := UI.Plate.new(Vector4(34, 12, 18, 14), {cut = Vector4(0, 16, 16, 0), bar = UI.COPPER, bar_w = 15.0})
 var key := ""; var may := false; var picked := -1; var options: Array = []; var gone: Array = []; var open_: bool: get = _is_open
-var _title: Label; var _rows := []; var _line := Control.new(); var _run := UI.line(); var _pad := UI.Keys.make("{vote}", 15); var _left := 0.0; var _all := 1.0; var _back := [false, false]   ## _back: pointer or controller are at it
+var _title: Label; var _rows := []; var _line := Control.new(); var _run := UI.line(); var _pad := UI.Keys.make("{vote}", UI.NOTE); var _left := 0.0; var _all := 1.0; var _back := [false, false]   ## _back: pointer or controller are at it
 var _won := -1; var _told := []; var _after := 0.0; var _read := 0.0   ## _told: per option the names behind it, once it is over
 
 func _is_open() -> bool: return key != ""
 func _ready() -> void:
-	var c := UI.v(4); panel.add_child(c); _title = UI.wrap(UI.title("", 24), WIDE); _title.add_theme_constant_override("line_spacing", -12); c.add_child(_title)
+	var c := UI.v(4); panel.add_child(c); _title = UI.wrap(UI.title("", UI.GREAT), WIDE); _title.add_theme_constant_override("line_spacing", -12); c.add_child(_title)
 	for i in 9: _rows.append(_row(i)); c.add_child(_rows[i].box)
 	_line.custom_minimum_size = Vector2(WIDE, 4); _line.mouse_filter = Control.MOUSE_FILTER_IGNORE; _run.color = UI.SPICE; _run.size.y = 3.0; _line.add_child(_run); c.add_child(_line); c.add_child(_pad)
 	panel.visible = false; panel.grow_vertical = Control.GROW_DIRECTION_BOTH; w.hud._pin(panel, 0, 0.5, Vector2(-8, 0), Vector2(308, 0), w.hud.root); Pad.changed.connect(_lay)
 func _row(i: int) -> Dictionary:
 	var box := UI.v(0); var b := Button.new(); b.custom_minimum_size = Vector2(WIDE, 32); b.focus_mode = Control.FOCUS_NONE; b.pressed.connect(_choose.bind(i)); box.add_child(b)
 	var h := UI.h(8); h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 0); h.offset_left = 10.0; h.offset_right = -6.0; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(h)
-	var k := UI.Keys.make("{%d}" % (i + 1), 14); h.add_child(k); var l := UI.label("", 18, UI.BONE, "body", 600); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; h.add_child(l)
-	var m := UI.h(0); m.mouse_filter = Control.MOUSE_FILTER_IGNORE; var air := Control.new(); air.custom_minimum_size.x = 12.0; m.add_child(air); var n := UI.wrap(UI.label("", 16, UI.DIM), WIDE - 12.0); m.add_child(n); box.add_child(m)
+	var k := UI.Keys.make("{%d}" % (i + 1), UI.NOTE); h.add_child(k); var l := UI.label("", UI.LEAD, UI.BONE, "body", 600); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; h.add_child(l)
+	var m := UI.h(0); m.mouse_filter = Control.MOUSE_FILTER_IGNORE; var air := Control.new(); air.custom_minimum_size.x = 12.0; m.add_child(air); var n := UI.wrap(UI.label("", UI.TEXT, UI.DIM), WIDE - 12.0); m.add_child(n); box.add_child(m)
 	return {box = box, b = b, h = h, k = k, l = l, n = n, names = m}
 
 func on(m: String, d: Variant) -> bool:

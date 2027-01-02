@@ -11,6 +11,7 @@ for l in \
 	names \
 	note \
 	tests \
+	ui \
 	wire \
 	; do python3 "tools/lint_$l.py" || R=1; done
 [ "${1:-}" = game ] || { python3 tools/lint_text.py || R=1; tools/wiki.sh check || R=1; python3 tools/ci/news.py check || R=1; }

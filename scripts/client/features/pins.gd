@@ -62,7 +62,7 @@ func sheet(t: String, wide := 372.0) -> VBoxContainer:
 	o.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: hud.lift())
 	var mid := CenterContainer.new(); mid.set_anchors_preset(Control.PRESET_FULL_RECT); mid.mouse_filter = Control.MOUSE_FILTER_IGNORE; o.add_child(mid)
 	var p := UI.Plate.new(Vector4(24, 18, 24, 22), {cut = Vector4(18, 18, 18, 18)}); p.mouse_filter = Control.MOUSE_FILTER_STOP; mid.add_child(p); var v := UI.v(14); v.custom_minimum_size.x = wide; p.add_child(v)
-	var h := UI.h(10); v.add_child(h); h.add_child(UI.title(t, 18)); h.add_child(UI.gap()); h.add_child(UI.button("✕", hud.lift)); return v
+	var h := UI.h(10); v.add_child(h); h.add_child(UI.title(t, UI.TITLE)); h.add_child(UI.gap()); h.add_child(UI.button("✕", hud.lift)); return v
 ## Asks what a pin there is to be. i: one that is there already.
 func ask(at: Vector2, i := 0) -> void:
 	var q := row(i); var d := {sign = q[3] if q else "flag", own = q[4] if q else false}; var v := sheet("Pin"); var o: Control = w.hud.over
@@ -91,9 +91,9 @@ func page_size() -> Vector2: return Vector2(860, 560)
 func draw_page(c: Control) -> void:
 	var hud = w.hud; var h := UI.h(8); h.add_child(UI.button("Map", hud.open.bind("map"))); if not Data.apart(w.player.p2().x): h.add_child(UI.button("Pin this place", func(): ask(w.player.p2()), true))   # pins are for the garden
 	hud._head(c, "Pins", h); var v := UI.v(8); hud._scroll(c, v, Vector2(780, 420))
-	if rows.is_empty(): v.add_child(UI.label("Press a place on the map to set one.", 15, UI.DIM))
+	if rows.is_empty(): v.add_child(UI.label("Press a place on the map to set one.", UI.NOTE, UI.DIM))
 	hud._rows(rows.duplicate(true), func(q: Array):
-		var p := UI.card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.mark(q[3], 22.0, tone(q))); var n := UI.label(called(q), 16); r.add_child(_short(n, 230.0))
-		r.add_child(_short(UI.label(q[5] if not q[6] else ("Only me" if q[4] else ""), 14, UI.DIM), 120.0)); r.add_child(UI.gap()); var far := UI.label("", 14, UI.DIM); r.add_child(far); hud.live.append(func(): far.text = "%d m" % w.metres(q[1])); hud.live.back().call(); v.add_child(p)
+		var p := UI.card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.mark(q[3], 22.0, tone(q))); var n := UI.label(called(q), UI.TEXT); r.add_child(_short(n, 230.0))
+		r.add_child(_short(UI.label(q[5] if not q[6] else ("Only me" if q[4] else ""), UI.NOTE, UI.DIM), 120.0)); r.add_child(UI.gap()); var far := UI.label("", UI.NOTE, UI.DIM); r.add_child(far); hud.live.append(func(): far.text = "%d m" % w.metres(q[1])); hud.live.back().call(); v.add_child(p)
 		if q[0] < 0: return   # the host has not given it its number yet
-		var b := UI.button("Stop following" if follow == q[0] else "Follow", chase.bind(q[0]), false, 13); b.custom_minimum_size.x = 128; r.add_child(b); r.add_child(UI.signed("rename", "Change", ask.bind(q[1], q[0]), false, true)); r.add_child(UI.signed("delete", "Remove", drop.bind(q[0]), false, true)))
+		var b := UI.button("Stop following" if follow == q[0] else "Follow", chase.bind(q[0]), false, UI.NOTE); b.custom_minimum_size.x = 128; r.add_child(b); r.add_child(UI.signed("rename", "Change", ask.bind(q[1], q[0]), false, true)); r.add_child(UI.signed("delete", "Remove", drop.bind(q[0]), false, true)))

@@ -3,7 +3,7 @@ extends Page
 
 
 func _aimer(kind: String, k: String) -> Button:
-	var b := UI.button("", hud._aim.bind(kind, k), false, 13)
+	var b := UI.button("", hud._aim.bind(kind, k), false, UI.NOTE)
 	hud.live.append(func(): b.text = "Drop goal" if hud._goal_is(kind, k) else "Set goal")
 	hud.live.back().call()
 	return b
@@ -37,10 +37,11 @@ func _fleet(list: Control, kinds: Array) -> void:
 		row.add_child(UI.icon(kind, 120))
 		var words := UI.v(6)
 		row.add_child(words)
-		words.add_child(UI.label(Data.ware(kind).name, 20, UI.BONE, "body", 600))
-		words.add_child(UI.label(state[1], 14, UI.DIM))
+		words.add_child(UI.label(Data.ware(kind).name, UI.LEAD, UI.BONE, "body", 600))
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var about := UI.label(state[1], UI.NOTE, UI.DIM)
+		words.add_child(UI.wrap(about, 300))
 		words.add_child(UI.cost(cost, w.stock(), price, w.st.credits))
-		row.add_child(UI.gap())
 		list.add_child(card)
 		var at: String = Data.SOLD_AT.get(kind, "")
 		var button := UI.button("", _order.bind(kind, at), true)

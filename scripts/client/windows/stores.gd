@@ -32,7 +32,7 @@ func draw(c: Control) -> void:
 					func(i):
 						tab = i
 						hud._rebuild(),
-					13,
+					UI.NOTE,
 					true
 			)
 	)
@@ -68,11 +68,11 @@ func draw(c: Control) -> void:
 				row.add_child(UI.Chip.make(item, 28))
 				var column := UI.v(0)
 				row.add_child(column)
-				column.add_child(UI.label(Data.ITEMS[item].name, 15))
-				var words := UI.label("", 13, UI.DIM)
+				column.add_child(UI.label(Data.ITEMS[item].name, UI.NOTE))
+				var words := UI.label("", UI.NOTE, UI.DIM)
 				column.add_child(words)
 				row.add_child(UI.gap())
-				var button := UI.button("Take 20", func(): w.guess.act("withdraw", [item, 20]), false, 13)
+				var button := UI.button("Take 20", func(): w.guess.act("withdraw", [item, 20]), false, UI.NOTE)
 				row.add_child(button)
 				hud.live.append(
 						func():
@@ -104,12 +104,12 @@ func _press(c: Control) -> void:
 		cards.add_child(card)
 		var from: String = Data.PRESS[item].keys()[0]
 		for pair in [[from, Data.PRESS[item][from]], [item, Data.PRESS_MAKES]]:
-			row.add_child(UI.label(str(pair[1]), 14))
+			row.add_child(UI.label(str(pair[1]), UI.NOTE))
 			row.add_child(UI.Chip.make(pair[0], 22))
 			if pair[0] == from:
-				row.add_child(UI.label("→", 16, UI.DIM))
+				row.add_child(UI.label("→", UI.TEXT, UI.DIM))
 		row.add_child(UI.gap())
-		var button := UI.button("Press", func(): Net.send("press", [item]), true, 13)
+		var button := UI.button("Press", func(): Net.send("press", [item]), true, UI.NOTE)
 		button.custom_minimum_size.x = 70
 		row.add_child(button)
 		hud.live.append(

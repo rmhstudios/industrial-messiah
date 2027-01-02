@@ -8,7 +8,7 @@ var covered := false   ## a feature lies over the whole picture: nothing under i
 var w: World; var root := Control.new(); var main := Control.new(); var live: Array = []; var win: UI.Plate; var tab := ""; var scroller: ScrollContainer; var machine: Factory.B   ## main: what makes room for a window
 var counter: Label; var rank: Label; var obj_card: UI.Plate; var obj_text: Label; var credits: Label; var clock: Label
 var right: VBoxContainer; const W_ := 200.0   ## width of the column at the right
-var r_hp := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(130, 18), UI.BONE); var r_sh := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(130, 9), UI.EYES, 0, UI.BONE, {parts = 6.0}); var r_pack := UI.Gauge.new(UI.Gauge.HEAP, Vector2(54, 40), UI.SPICE, 16)
+var r_hp := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(130, 18), UI.BONE); var r_sh := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(130, 9), UI.EYES, 0, UI.BONE, {parts = 6.0}); var r_pack := UI.Gauge.new(UI.Gauge.HEAP, Vector2(54, 40), UI.SPICE, UI.TEXT)
 var r_breath := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(84, 15), UI.BAD, 0, UI.BONE, {parts = float(Data.GAIT.breaths)}); var breath: UI.Plate; var _rested := 9.0; var _gasp := 0.0   ## the breaths for a dash, seconds since the last one is back, 1..0 after one was asked for in vain. Not made in BONE: a gauge takes that for the colour it has already, and stays white
 var bare: UI.Keys   ## what the key for more and less on the screen does next
 var bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(150, 10), UI.SPICE, 0, UI.BONE, {parts = 10.0}); var obj_bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(214, 8), UI.SPICE)
@@ -17,7 +17,7 @@ var top: UI.Plate
 var tr: UI.Plate
 var vit: UI.Plate; var hp_box: HBoxContainer; var hp_l: Label; var pw_box: VBoxContainer; var money_box: HBoxContainer; var pw_l: Label; var sign_l: Label; var radar: Control; var disc: ColorRect; var obj_why: Label; var _step := -1; var _tips := []; var _tip: Control; var _why_t := 0.0; var _arc := false; var _whole := false; var _lasts := false; var _dug := false   ## _why_t: seconds the reason of a step is still shown, _lasts: the band has news that lasts
 var owed: HBoxContainer; var _owed := 0   ## the goods the next rank asks for, under the rank, and what they say
-var toasts := UI.v(6); var prompt: UI.Plate; var prompt_l: Label; var prompt_k: Label; var prompt_b := UI.Keys.make("{use}", 15); var prompt_s := UI.Keys.make("", 15); var prompt_g: UI.Gauge; var prompt_c := UI.h(0); var readout: Readout; var _costs := ""; var hint: UI.Keys; var hint_box: UI.Plate; var _sit := ""; var _sit_t := 0.0; var _faded := 1.0; var overlay := Control.new(); var chat: LineEdit; var banner: UI.Plate; var ban_t: Label; var ban_s: Label; var perf: Label; var shown_credits := 0.0; var shown_ext := -1.0; var ach_q: Array = []; var ach_busy := false; var land: ImageTexture; var dead_l: Label; var dead_box: UI.Plate; var silent: UI.Plate
+var toasts := UI.v(6); var prompt: UI.Plate; var prompt_l: Label; var prompt_k: Label; var prompt_b := UI.Keys.make("{use}", UI.NOTE); var prompt_s := UI.Keys.make("", UI.NOTE); var prompt_g: UI.Gauge; var prompt_c := UI.h(0); var readout: Readout; var _costs := ""; var hint: UI.Keys; var hint_box: UI.Plate; var _sit := ""; var _sit_t := 0.0; var _faded := 1.0; var overlay := Control.new(); var chat: LineEdit; var banner: UI.Plate; var ban_t: Label; var ban_s: Label; var perf: Label; var shown_credits := 0.0; var shown_ext := -1.0; var ach_q: Array = []; var ach_busy := false; var land: ImageTexture; var dead_l: Label; var dead_box: UI.Plate; var silent: UI.Plate
 
 ## What is only made anew when its numbers change is made anew for other colours too.
 func _hues() -> void: _pin_key = []
@@ -48,43 +48,43 @@ func _ready() -> void:
 	Settings.hues.connect(_hues)
 	for id: String in WINDOWS: var page: Page = load(WINDOWS[id]).new(); page.hud = self; page.w = w; page.id = id; pages[id] = page
 	layer = 5; root.theme = UI.theme(); for c: Control in [root, overlay, main]: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(root); overlay.draw.connect(_draw_overlay); root.add_child(overlay); root.add_child(main)
+	add_child(root); root.resized.connect(func(): if cur: _fit(cur)); overlay.draw.connect(_draw_overlay); root.add_child(overlay); root.add_child(main)
 	var im := Image.create_from_data(1025, 1025, false, Image.FORMAT_RF, w.terrain.nat.patch(0, 0, 1025).to_byte_array()); im.convert(Image.FORMAT_RH); im.generate_mipmaps(); land = ImageTexture.create_from_image(im)
 	# news comes down from behind the lintel
-	banner = UI.Plate.new(Vector4(36, 8, 36, 0), {cut = Vector4(0, 0, 14, 14), foot = 28.0}); var bv := UI.v(0); banner.add_child(bv); ban_t = UI.label("", 34, UI.BONE, "title", 300, 10); ban_t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bv.add_child(ban_t); ban_s = UI.label("", 15, UI.STAMP, "body", 600); ban_s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ban_s.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ban_s.custom_minimum_size.y = 28; bv.add_child(ban_s); _pin(banner, 0.5, 0, Vector2.ZERO, Vector2.ZERO); banner.grow_horizontal = Control.GROW_DIRECTION_BOTH; banner.visible = false
+	banner = UI.Plate.new(Vector4(36, 8, 36, 0), {cut = Vector4(0, 0, 14, 14), foot = 28.0}); var bv := UI.v(0); banner.add_child(bv); ban_t = UI.label("", UI.GREAT, UI.BONE, "title", 300, 10); ban_t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bv.add_child(ban_t); ban_s = UI.label("", UI.NOTE, UI.STAMP, "body", 600); ban_s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ban_s.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ban_s.custom_minimum_size.y = 28; bv.add_child(ban_s); _pin(banner, 0.5, 0, Vector2.ZERO, Vector2.ZERO); banner.grow_horizontal = Control.GROW_DIRECTION_BOTH; banner.visible = false
 	# the manna strip. The big number: one planet, one counter, everybody watches it climb. Under it only news that lasts
 	top = UI.Plate.new(Vector4(20, 12, 20, 6), {cut = Vector4(0, 0, 12, 12)}); _pin(top, 0.5, 0, Vector2(0, -8), Vector2.ZERO); top.grow_horizontal = Control.GROW_DIRECTION_BOTH; var tv := UI.v(3); top.add_child(tv); var cw := UI.h(10); cw.alignment = BoxContainer.ALIGNMENT_CENTER; tv.add_child(cw)
-	counter = UI.glow(UI.label("0", 22, UI.AMBER, "num", 600)); cw.add_child(counter); cw.add_child(bar); rank = UI.label("", 14, UI.STAMP, "body", 700); rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; rank.visible = false; tv.add_child(rank); owed = UI.h(12); owed.alignment = BoxContainer.ALIGNMENT_CENTER; owed.visible = false; tv.add_child(owed)
+	counter = UI.glow(UI.label("0", UI.TITLE, UI.AMBER, "num", 600)); cw.add_child(counter); cw.add_child(bar); rank = UI.label("", UI.NOTE, UI.STAMP, "body", 700); rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; rank.visible = false; tv.add_child(rank); owed = UI.h(12); owed.alignment = BoxContainer.ALIGNMENT_CENTER; owed.visible = false; tv.add_child(owed)
 	# what to do next, on the left wall
-	obj_card = UI.Plate.new(Vector4(24, 8, 14, 9), {cut = Vector4(0, 12, 12, 0), bar = UI.SPICE, bar_w = 9.0}); _pin(obj_card, 0, 0, Vector2(-8, 14), Vector2.ZERO); var ov := UI.v(4); obj_card.add_child(ov); obj_text = UI.wrap(UI.label("", 15, UI.BONE, "body", 500), 214); ov.add_child(obj_text); obj_why = UI.wrap(UI.label("", 13, UI.DIM), 214); ov.add_child(obj_why); ov.add_child(obj_bar)
+	obj_card = UI.Plate.new(Vector4(24, 8, 14, 9), {cut = Vector4(0, 12, 12, 0), bar = UI.SPICE, bar_w = 9.0}); _pin(obj_card, 0, 0, Vector2(-8, 14), Vector2.ZERO); var ov := UI.v(4); obj_card.add_child(ov); obj_text = UI.wrap(UI.label("", UI.NOTE, UI.BONE, "body", 500), 214); ov.add_child(obj_text); obj_why = UI.wrap(UI.label("", UI.NOTE, UI.DIM), 214); ov.add_child(obj_why); ov.add_child(obj_bar)
 	pin_card = UI.Plate.new(Vector4(24, 7, 14, 8), {cut = Vector4(0, 12, 12, 0), bar = UI.COPPER, bar_w = 9.0}); _pin(pin_card, 0, 0, Vector2(-8, 100), Vector2.ZERO); pin_card.visible = false; _pin_v = UI.v(3); pin_card.add_child(_pin_v)
 	deal_card = UI.Plate.new(Vector4(24, 7, 14, 8), {cut = Vector4(0, 12, 12, 0), bar = UI.AMBER, bar_w = 9.0}); _pin(deal_card, 0, 0, Vector2(-8, 180), Vector2.ZERO); deal_card.visible = false; _deal_v = UI.v(3); deal_card.add_child(_deal_v)
 	for c: Control in [obj_card, pin_card]: c.item_rect_changed.connect(_deal_below); c.visibility_changed.connect(_deal_below)
 	# the compass in the corner with the serpent on its rim, under it money and the hour, and power only when it matters
 	var col := UI.v(6); right = col; _pin(col, 1, 0, Vector2(-W_ - 12.0, 10), Vector2(W_, 0), root); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	radar = Control.new(); radar.custom_minimum_size = RC * 2.0; radar.size_flags_horizontal = Control.SIZE_SHRINK_END; radar.mouse_filter = Control.MOUSE_FILTER_IGNORE; radar.draw.connect(_draw_radar); col.add_child(radar); var across := (RR + RIM + 12.0) * 2.0; disc = _land(Vector2(across, across), false); disc.position = RC - disc.size * 0.5; disc.show_behind_parent = true; radar.add_child(disc)
-	sign_l = UI.label("", 13, UI.BAD, "body", 700); _shadow(sign_l); sign_l.custom_minimum_size.x = RC.x * 2.0; sign_l.size_flags_horizontal = Control.SIZE_SHRINK_END; sign_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; sign_l.visible = false; col.add_child(sign_l)
-	tr = UI.tag(Vector4(12, 5, 14, 6)); tr.size_flags_horizontal = Control.SIZE_SHRINK_END; col.add_child(tr); var rv := UI.v(2); tr.add_child(rv); var mh := UI.h(12); rv.add_child(mh); money_box = UI.h(5); mh.add_child(money_box); money_box.add_child(UI.label("◎", 15, UI.SPICE_PEN)); credits = UI.glow(UI.label("0", 17, UI.AMBER, "num", 600)); money_box.add_child(credits); clock = UI.label("", 15, UI.DIM, "num", 500); clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL; clock.size_flags_vertical = Control.SIZE_SHRINK_CENTER; clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; mh.add_child(clock)
-	pw_box = UI.v(0); rv.add_child(pw_box); pw_l = UI.label("", 13, UI.BONE, "body", 600); pw_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; pw_box.add_child(pw_l); pw_box.visible = false
-	bare = UI.Keys.make("", 13, 1.0); rv.add_child(bare)   # always there: whoever misses a gauge has to find the key without looking for it
+	sign_l = UI.label("", UI.NOTE, UI.BAD, "body", 700); _shadow(sign_l); sign_l.custom_minimum_size.x = RC.x * 2.0; sign_l.size_flags_horizontal = Control.SIZE_SHRINK_END; sign_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; sign_l.visible = false; col.add_child(sign_l)
+	tr = UI.tag(Vector4(12, 5, 14, 6)); tr.size_flags_horizontal = Control.SIZE_SHRINK_END; col.add_child(tr); var rv := UI.v(2); tr.add_child(rv); var mh := UI.h(12); rv.add_child(mh); money_box = UI.h(5); mh.add_child(money_box); money_box.add_child(UI.label("◎", UI.NOTE, UI.SPICE_PEN)); credits = UI.glow(UI.label("0", UI.LEAD, UI.AMBER, "num", 600)); money_box.add_child(credits); clock = UI.label("", UI.NOTE, UI.DIM, "num", 500); clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL; clock.size_flags_vertical = Control.SIZE_SHRINK_CENTER; clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; mh.add_child(clock)
+	pw_box = UI.v(0); rv.add_child(pw_box); pw_l = UI.label("", UI.NOTE, UI.BONE, "body", 600); pw_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; pw_box.add_child(pw_l); pw_box.visible = false
+	bare = UI.Keys.make("", UI.NOTE, 1.0); rv.add_child(bare)   # always there: whoever misses a gauge has to find the key without looking for it
 	# who is speaking, under the compass
 	talk_box = UI.tag(Vector4(10, 5, 12, 6)); talk_box.size_flags_horizontal = Control.SIZE_SHRINK_END; talk_box.visible = false; col.add_child(talk_box); var tb := UI.v(1); talk_box.add_child(tb)
-	for i in 4: var q := UI.h(7); tb.add_child(q); var g := UI.Gauge.new(UI.Gauge.FLAME, Vector2(14, 18), Color("f6b73c")); var n := UI.label("", 13, UI.BONE, "body", 500); var z := UI.label("in tongues", 13, UI.DIM); for c: Control in [g, n, z]: q.add_child(c)
+	for i in 4: var q := UI.h(7); tb.add_child(q); var g := UI.Gauge.new(UI.Gauge.FLAME, Vector2(14, 18), UI.FIRE); var n := UI.label("", UI.NOTE, UI.BONE, "body", 500); var z := UI.label("in tongues", UI.NOTE, UI.DIM); for c: Control in [g, n, z]: q.add_child(c)
 	for q in tb.get_children(): talk_rows.append(q); q.visible = false
 	# behind the sill, and only up while a breath is missing
 	breath = UI.Plate.new(Vector4(14, 8, 14, 8), {cut = Vector4(12, 12, 0, 0)}); breath.add_child(r_breath); _pin(breath, 0.5, 1, Vector2.ZERO, Vector2.ZERO); breath.grow_horizontal = Control.GROW_DIRECTION_BOTH; breath.grow_vertical = Control.GROW_DIRECTION_BEGIN; breath.visible = false; breath.modulate.a = 0.0
 	# the sill: what your body holds
 	vit = UI.Plate.new(Vector4(18, 7, 18, 16), {cut = Vector4(12, 12, 0, 0)}); _pin(vit, 0.5, 1, Vector2(0, 8), Vector2.ZERO); vit.grow_horizontal = Control.GROW_DIRECTION_BOTH; vit.grow_vertical = Control.GROW_DIRECTION_BEGIN; var vh := vitals; vit.add_child(vh)
-	hp_box = UI.h(8); vh.add_child(hp_box); hp_l = UI.label("", 20, UI.BONE, "num", 700); hp_l.custom_minimum_size.x = 40; hp_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hp_box.add_child(hp_l); var hv := UI.v(3); hv.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hp_box.add_child(hv); hv.add_child(r_hp); hv.add_child(r_sh); vh.add_child(r_pack)
+	hp_box = UI.h(8); vh.add_child(hp_box); hp_l = UI.label("", UI.LEAD, UI.BONE, "num", 700); hp_l.custom_minimum_size.x = 40; hp_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hp_box.add_child(hp_l); var hv := UI.v(3); hv.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hp_box.add_child(hv); hv.add_child(r_hp); hv.add_child(r_sh); vh.add_child(r_pack)
 	_pin(toasts, 0, 1, Vector2(-8, -350), Vector2(350, 240), root); toasts.alignment = BoxContainer.ALIGNMENT_END; toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint = UI.Keys.make("", 14, 1.0); hint_box = UI.Plate.new(Vector4(16, 7, 22, 7), {cut = Vector4(12, 0, 0, 12)}); hint_box.add_child(hint); hint_box.grow_vertical = Control.GROW_DIRECTION_BEGIN; _pin(hint_box, 1, 1, Vector2(8, -22), Vector2.ZERO)
-	prompt = UI.tag(Vector4(12, 8, 16, 9)); _pin(prompt, 0.5, 0.5, Vector2(0, 84), Vector2.ZERO); prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH; var pr := UI.h(10); prompt.add_child(pr); prompt_k = UI.label("E", 15, UI.STAMP, "body", 700); prompt_k.add_theme_stylebox_override("normal", UI.box(UI.STONE, 4, Vector2(8, 1))); pr.add_child(prompt_k); pr.add_child(prompt_b); prompt_l = UI.label("", 15, UI.BONE, "body", 500); pr.add_child(prompt_l); pr.add_child(prompt_s); pr.add_child(prompt_c); prompt.visible = false
+	hint = UI.Keys.make("", UI.NOTE, 1.0); hint_box = UI.Plate.new(Vector4(16, 7, 22, 7), {cut = Vector4(12, 0, 0, 12)}); hint_box.add_child(hint); hint_box.grow_vertical = Control.GROW_DIRECTION_BEGIN; _pin(hint_box, 1, 1, Vector2(8, -22), Vector2.ZERO)
+	prompt = UI.tag(Vector4(12, 8, 16, 9)); _pin(prompt, 0.5, 0.5, Vector2(0, 84), Vector2.ZERO); prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH; var pr := UI.h(10); prompt.add_child(pr); prompt_k = UI.label("E", UI.NOTE, UI.STAMP, "body", 700); prompt_k.add_theme_stylebox_override("normal", UI.box(UI.STONE, 4, Vector2(8, 1))); pr.add_child(prompt_k); pr.add_child(prompt_b); prompt_l = UI.label("", UI.NOTE, UI.BONE, "body", 500); pr.add_child(prompt_l); pr.add_child(prompt_s); pr.add_child(prompt_c); prompt.visible = false
 	prompt_g = UI.Gauge.new(UI.Gauge.BAR, Vector2(180, 8), UI.SPICE); _pin(prompt_g, 0.5, 0.5, Vector2(-90, 130), Vector2(180, 8)); prompt_g.visible = false
 	readout = Readout.new(); readout.visible = false; main.add_child(readout)
 	var nr := UI.h(8); nr.add_child(no_sign); nr.add_child(no_l); no_plate.add_child(nr); no_plate.visible = false; main.add_child(no_plate)
-	dead_box = UI.Plate.new(Vector4(44, 16, 44, 18), {cut = Vector4(18, 18, 18, 18)}); dead_l = UI.title("", 36, UI.BAD); dead_box.add_child(dead_l); _pin(dead_box, 0.5, 0.42, Vector2.ZERO, Vector2.ZERO, root); dead_box.grow_horizontal = Control.GROW_DIRECTION_BOTH; dead_box.visible = false
-	silent = UI.tag(Vector4(18, 8, 18, 9), UI.BAD); silent.add_child(UI.label("The host does not answer", 16, UI.BONE, "body", 500)); _pin(silent, 0.5, 0.42, Vector2(0, -14), Vector2.ZERO, root); silent.grow_horizontal = Control.GROW_DIRECTION_BOTH; silent.grow_vertical = Control.GROW_DIRECTION_BEGIN; silent.z_index = 1; silent.visible = false   # over a window too. It hangs from where dead_box begins, upwards
-	chat = UI.edit("", "Say something", func(_t): pass, 420); _pin(chat, 0, 1, Vector2(24, -84), Vector2(420, 40), root); chat.visible = false; chat.text_submitted.connect(func(t): if t.strip_edges() != "": Net.send("chat", [t]); _chat(false)); perf = UI.label("", 14, UI.BONE, "body", 500); _shadow(perf); _pin(perf, 0, 0, Vector2(24, 170), Vector2(400, 60), root)
+	dead_box = UI.Plate.new(Vector4(44, 16, 44, 18), {cut = Vector4(18, 18, 18, 18)}); dead_l = UI.title("", UI.GREAT, UI.BAD); dead_box.add_child(dead_l); _pin(dead_box, 0.5, 0.42, Vector2.ZERO, Vector2.ZERO, root); dead_box.grow_horizontal = Control.GROW_DIRECTION_BOTH; dead_box.visible = false
+	silent = UI.tag(Vector4(18, 8, 18, 9), UI.BAD); silent.add_child(UI.label("The host does not answer", UI.TEXT, UI.BONE, "body", 500)); _pin(silent, 0.5, 0.42, Vector2(0, -14), Vector2.ZERO, root); silent.grow_horizontal = Control.GROW_DIRECTION_BOTH; silent.grow_vertical = Control.GROW_DIRECTION_BEGIN; silent.z_index = 1; silent.visible = false   # over a window too. It hangs from where dead_box begins, upwards
+	chat = UI.edit("", "Say something", func(_t): pass, 420); _pin(chat, 0, 1, Vector2(24, -84), Vector2(420, 40), root); chat.visible = false; chat.text_submitted.connect(func(t): if t.strip_edges() != "": Net.send("chat", [t]); _chat(false)); perf = UI.label("", UI.NOTE, UI.BONE, "body", 500); _shadow(perf); _pin(perf, 0, 0, Vector2(24, 170), Vector2(400, 60), root)
 	for c: Control in [top, obj_card, banner, dead_box]: c.item_rect_changed.connect(_clear); c.visibility_changed.connect(_clear)
 	for c: Control in [top, obj_card, pin_card, deal_card, right, talk_box, breath, vit, hint_box, prompt, readout, no_plate, banner, dead_box, silent, toasts]: c.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED   # what only shows something takes no click from the ground behind it
 	Pad.host = self; Pad.changed.connect(_device); Pad.mouse(Settings.temp or Con.shown()); _state(true)
@@ -155,7 +155,7 @@ func _state(first := false) -> void:
 func _owed_now(offering: Feature) -> void:
 	var a: Dictionary = offering.asks() if offering else {}; var l := a.keys().map(func(k): return [k, offering.got(k), a[k]]); owed.visible = not l.is_empty() and rank.visible and (_dug or whole()); var key := hash(l); if key == _owed: return
 	_owed = key; for c in owed.get_children(): owed.remove_child(c); c.queue_free()
-	for q in l: var b := UI.h(5); owed.add_child(b); b.add_child(w.feature("offering").icon(q[0], 20)); var n := UI.label("%s / %s" % [UI.short(q[1]), UI.short(q[2])], 13, UI.GOOD if q[1] >= q[2] else UI.BONE, "num", 600); n.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.add_child(n)
+	for q in l: var b := UI.h(5); owed.add_child(b); b.add_child(w.feature("offering").icon(q[0], 20)); var n := UI.label("%s / %s" % [UI.short(q[1]), UI.short(q[2])], UI.NOTE, UI.GOOD if q[1] >= q[2] else UI.BONE, "num", 600); n.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.add_child(n)
 
 # ---------------------------------------------------------------- the guide
 ## A gauge appears when it first means something, with one short word about it, and after that only while it matters, see `_show_known`.
@@ -194,7 +194,7 @@ func _say() -> void:
 	if _tips.is_empty(): return
 	var q: Array = _tips.pop_front(); var c: Control = q[2]; await get_tree().process_frame; if not is_instance_valid(c): return
 	if not Settings.profile.has("tips"): Settings.profile.tips = []
-	Settings.profile.tips.append(q[0]); Settings.save(); var g := UI.tag(Vector4(20, 10, 14, 11), UI.SPICE); g.add_child(UI.wrap(UI.label(q[1], 14), 214)); g.mouse_filter = Control.MOUSE_FILTER_IGNORE; _tip = g; root.add_child(g)
+	Settings.profile.tips.append(q[0]); Settings.save(); var g := UI.tag(Vector4(20, 10, 14, 11), UI.SPICE); g.add_child(UI.wrap(UI.label(q[1], UI.NOTE), 214)); g.mouse_filter = Control.MOUSE_FILTER_IGNORE; _tip = g; root.add_child(g)
 	var r := c.get_global_rect(); var s := g.get_combined_minimum_size(); var W := root.size; var on: Node = c.get_parent()
 	while on != root and not on is UI.Plate: on = on.get_parent()
 	if on is UI.Plate: var f := (on as Control).get_global_rect(); r = Rect2(Vector2(minf(r.position.x, f.position.x), f.position.y), Vector2(r.size.x + maxf(0.0, r.position.x - f.position.x), f.size.y)) if f.position.x > W.x * 0.6 else Rect2(r.position.x, f.position.y, r.size.x, f.size.y)   # beside the plate, not on it
@@ -399,7 +399,7 @@ func _frame(dt: float) -> void:
 
 ## Why what is in your hands cannot go where you aim: a plate just under the crosshair, or beside the pointer from above. It stays a moment
 ## when the reason goes, so that it does not flicker while you sweep over the ground. Made once.
-var no_plate := UI.tag(Vector4(12, 6, 14, 7)); var no_l := UI.label("", 15, UI.BAD, "body", 700); var no_sign := UI.mark("choose", 18, UI.BAD)
+var no_plate := UI.tag(Vector4(12, 6, 14, 7)); var no_l := UI.label("", UI.NOTE, UI.BAD, "body", 700); var no_sign := UI.mark("choose", 18, UI.BAD)
 const NO_STAY := 0.15; var _no_t := 0.0; var _jolt := 0.0
 ## It would not go: the plate shakes.
 func jolt() -> void: _jolt = 0.3
@@ -438,10 +438,10 @@ func _draw_overlay() -> void:
 	for e in w.ents.view.values() if not p.within else []:
 		if e.kind == "worm" and not Brood.ours(e.sub) and e.state in ["approach", "emerge"] or e.kind == "enemy" and e.sub != "works" and e.id % 4 == 0 and not w.feature("wrath").hides(e) and not w.feature("strongholds").hides(e):
 			var d: Vector2 = e.pos - Vector2(p.pos.x, p.pos.z); var a := atan2(d.x, d.y) - yaw; var dir := Vector2(sin(a), cos(a)); dir = Vector2(-dir.x, -dir.y) if false else Vector2(d.rotated(yaw).x, d.rotated(yaw).y).normalized(); var col := UI.BAD if e.kind == "enemy" else UI.SPICE; var R := 150.0 if e.kind == "worm" else 170.0; var q := c + dir * R
-			overlay.draw_arc(c, R, dir.angle() - 0.11, dir.angle() + 0.11, 12, Color(col, clampf(1.3 - d.length() / 320.0, 0.15, 0.95)), 3.0 if e.kind == "worm" else 2.0, true); if e.kind == "worm": _word(q + dir * 24 + Vector2(0, 5), "%d m" % d.length(), 14, col)
+			overlay.draw_arc(c, R, dir.angle() - 0.11, dir.angle() + 0.11, 12, Color(col, clampf(1.3 - d.length() / 320.0, 0.15, 0.95)), 3.0 if e.kind == "worm" else 2.0, true); if e.kind == "worm": _word(q + dir * 24 + Vector2(0, 5), "%d m" % d.length(), UI.NOTE, col)
 	if dyes: return   # marks stand on the world and would be taken for its colours
-	var cam := p.cam; for m in _marks(): if not cam.is_position_behind(m[0]): var q := cam.unproject_position(m[0]); if Rect2(Vector2.ZERO, overlay.size).has_point(q): _stake(q, m[2], 4.5); _word(q + Vector2(0, 20), _mark(m), 13, m[2])
-	var ch = w.feature("chariots"); if ch and not p.idle(): for q in ch.says(): if not cam.is_position_behind(q[0]): _word(cam.unproject_position(q[0]), q[1], 14, UI.BAD)
+	var cam := p.cam; for m in _marks(): if not cam.is_position_behind(m[0]): var q := cam.unproject_position(m[0]); if Rect2(Vector2.ZERO, overlay.size).has_point(q): _stake(q, m[2], 4.5); _word(q + Vector2(0, 20), _mark(m), UI.NOTE, m[2])
+	var ch = w.feature("chariots"); if ch and not p.idle(): for q in ch.says(): if not cam.is_position_behind(q[0]): _word(cam.unproject_position(q[0]), q[1], UI.NOTE, UI.BAD)
 	if not p.within: _draw_goal(c); _draw_stuck()
 func _mark(m: Array) -> String: return m[1] if w.player.within else "%s  %d m" % [m[1], m[0].distance_to(w.player.pos)]
 ## Holding the dye: a ring round the pixels it reads, see dye_eye.gd, and over it a drop of what your robe will be.
@@ -481,8 +481,8 @@ func _draw_goal(_c: Vector2) -> void:
 		var f := minf(room.size.x * 0.5 / absf(v.x), room.size.y * 0.5 / maxf(absf(v.y), 0.001)); q = room.get_center() + v * f; overlay.draw_colored_polygon(PackedVector2Array([q + v * 24.0, q + v * 14.0 + v.orthogonal() * 7.0, q + v * 14.0 - v.orthogonal() * 7.0]), UI.SPICE)
 	elif far > 0.0: for k in [[7.0, UI.INK], [3.0, UI.SPICE]]: overlay.draw_line(q, foot, Color(k[1], far * 0.85), k[0], true)
 	var b := fmod(t * 0.7, 1.0); var z := lerpf(1.0, 2.4, far); overlay.draw_arc(q, (7.0 + 12.0 * b) * z, 0, TAU, 32, Color(UI.SPICE, 0.7 * (1.0 - b)), 1.5 * z, true); _stake(q, UI.SPICE, 7.0 * z)
-	var say := "%s  %d m" % [g[1], d]; if g.size() < 3: _word(q + Vector2(0, 32), say, 15, UI.BONE); return
-	var px := int(lerpf(15.0, 24.0, far)); _word(q + Vector2(12.0 * z + UI.font("body", 600).get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5, px * 0.3), say, px, UI.BONE)   # beside it: over it stands the plate, under it the stem
+	var say := "%s  %d m" % [g[1], d]; if g.size() < 3: _word(q + Vector2(0, 32), say, UI.NOTE, UI.BONE); return
+	var px := int(lerpf(UI.NOTE, UI.TITLE, far)); _word(q + Vector2(12.0 * z + UI.font("body", 600).get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5, px * 0.3), say, px, UI.BONE)   # beside it: over it stands the plate, under it the stem
 ## Machines near you that stand still show what they lack.
 func _draw_stuck() -> void:
 	if win != null or w.playing(): return
@@ -492,7 +492,7 @@ func _draw_stuck() -> void:
 		if why > 0: UI.good(overlay, Data.KEYS[why], Rect2(q - Vector2(10, 10.5), Vector2(20, 20)), a)
 		elif why == -1:
 			for i in 3: overlay.draw_rect(Rect2(q + Vector2(-6, -6 + i * 5), Vector2(12, 3)), Color(UI.BONE, a))   # stacked up to the brim
-		else: overlay.draw_string(UI.font("body", 700), q + Vector2(-3 if why == -3 else -7, 6), "?" if why == -3 else ("→" if why == -2 else "…"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(UI.BONE, a))
+		else: overlay.draw_string(UI.font("body", 700), q + Vector2(-3 if why == -3 else -7, 6), "?" if why == -3 else ("→" if why == -2 else "…"), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.TEXT, Color(UI.BONE, a))
 ## Twelve of them at most, those in the picture: [where on screen, how clear, why].
 func signs() -> Array:
 	var cam := w.player.cam; var l := []; var room := Rect2(Vector2.ZERO, overlay.size).grow(20.0)
@@ -542,7 +542,7 @@ func warn(code: String, about := [], at := Vector2.INF) -> void:
 func toast(t: String, kind := "info", at := Vector2.INF) -> void:
 	w.feature("tidings").put(t if kind == "chat" else Pad.say(t), kind, at)
 	if kind != "chat": t = Pad.say(t)
-	var c: Color = {good = UI.GOOD, bad = UI.BAD, worm = UI.SPICE, raid = UI.BAD, faith = UI.EYES}.get(kind, UI.STONE); var g := UI.Plate.new(Vector4(22, 6, 12, 7), {cut = Vector4(0, 9, 9, 0), bar = c, bar_w = 9.0}); var l := UI.label(t, 14, UI.BONE if c == UI.STONE else UI.BONE.lerp(c, 0.45), "body", 500); if l.get_theme_font("font").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > 306.0: UI.wrap(l, 306)
+	var c: Color = {good = UI.GOOD, bad = UI.BAD, worm = UI.SPICE, raid = UI.BAD, faith = UI.EYES}.get(kind, UI.STONE); var g := UI.Plate.new(Vector4(22, 6, 12, 7), {cut = Vector4(0, 9, 9, 0), bar = c, bar_w = 9.0}); var l := UI.label(t, UI.NOTE, UI.BONE if c == UI.STONE else UI.BONE.lerp(c, 0.45), "body", 500); if l.get_theme_font("font").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.NOTE).x > 306.0: UI.wrap(l, 306)
 	g.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; g.add_child(l); toasts.add_child(g); if toasts.get_child_count() > (2 if kind != "chat" else 5): var old := toasts.get_child(0); toasts.remove_child(old); old.queue_free()
 	g.modulate.a = 0.0; var a := g.create_tween(); a.tween_property(g, "modulate:a", 1.0, 0.2); a.tween_interval(5.0 if kind != "chat" else 10.0); a.tween_property(g, "modulate:a", 0.0, 0.6); a.tween_callback(g.queue_free); if kind != "info": Sfx.play({good = "good", bad = "bad"}.get(kind, "note"))
 ## One after the other, each for as long as it needs. now: a warning does not wait, and what it cut off is said again after it.
@@ -570,7 +570,7 @@ func quiet() -> bool:
 func _next_ach() -> void:
 	if ach_q.is_empty(): ach_busy = false; return
 	ach_busy = true; if not _calm(): get_tree().create_timer(3.0).timeout.connect(_next_ach); return
-	Sfx.play("ach"); var d: Dictionary = Data.ACHIEVEMENTS[ach_q.pop_front()]; var g := UI.Plate.new(Vector4(14, 8, 20, 9), {cut = Vector4(11, 11, 11, 11)}); var r := UI.h(10); g.add_child(r); var e := UI.Ring.new(32); e.value = 1.0; e.color = UI.SPICE; e.text = "✦"; r.add_child(e); var c := UI.v(0); r.add_child(c); c.add_child(UI.label(d.name, 15, UI.AMBER, "body", 600)); c.add_child(UI.label(d.desc, 13, UI.DIM)); _deed = g; _pin(g, 0.5, 0, Vector2(0, maxf(top.size.y + 2.0, 68.0) if top.visible else 12.0), Vector2.ZERO); g.grow_horizontal = Control.GROW_DIRECTION_BOTH; UI.appear(g, Vector2(0, -30), 0.4); var t := g.create_tween(); t.tween_interval(4.2); t.tween_property(g, "modulate:a", 0.0, 0.5); t.tween_callback(func(): g.queue_free(); _next_ach())
+	Sfx.play("ach"); var d: Dictionary = Data.ACHIEVEMENTS[ach_q.pop_front()]; var g := UI.Plate.new(Vector4(14, 8, 20, 9), {cut = Vector4(11, 11, 11, 11)}); var r := UI.h(10); g.add_child(r); var e := UI.Ring.new(32); e.value = 1.0; e.color = UI.SPICE; e.text = "✦"; r.add_child(e); var c := UI.v(0); r.add_child(c); c.add_child(UI.label(d.name, UI.NOTE, UI.AMBER, "body", 600)); c.add_child(UI.label(d.desc, UI.NOTE, UI.DIM)); _deed = g; _pin(g, 0.5, 0, Vector2(0, maxf(top.size.y + 2.0, 68.0) if top.visible else 12.0), Vector2.ZERO); g.grow_horizontal = Control.GROW_DIRECTION_BOTH; UI.appear(g, Vector2(0, -30), 0.4); var t := g.create_tween(); t.tween_interval(4.2); t.tween_property(g, "modulate:a", 0.0, 0.5); t.tween_callback(func(): g.queue_free(); _next_ach())
 
 # ---------------------------------------------------------------- windows
 func _unhandled_input(e: InputEvent) -> void:
@@ -722,7 +722,7 @@ func on_build(_t: String) -> void: pass
 ## Windows with hundreds of parts take longer than a frame to make. So they are filled a few rows per frame, and the
 ## big ones are kept when closed and shown again if nothing they depend on has changed.
 const FILL_US := 2000
-var cur := {}; var nxt := {}; var kept := {}; var _making := {}   ## {win, tab, slot, key, live, jobs, scroller, off, y, goes_on}. goes_on: takes the place of `cur` where it is scrolled to. nxt: replaces cur once it is full
+var cur := {}; var nxt := {}; var kept := {}; var _making := {}   ## {win, tab, slot, key, live, jobs, scroller, wish, room, got, off, y, goes_on}. goes_on: takes the place of `cur` where it is scrolled to. nxt: replaces cur once it is full
 func _slot() -> String: var page: Page = pages.get(tab); return page.slot() if page else "%s0" % tab
 func _keeps(t: String) -> bool: return pages.has(t) and pages[t].keeps()
 ## On the back of the Behemoth the build menu is one page of what may stand there.
@@ -744,12 +744,46 @@ func _rebuild(anim := false) -> void:
 		page.draw(c); sz = page.size()
 	elif tab == "likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); e.glass = Likeness.new(); e.glass.in_ = w; root.add_child(e.glass); e.glass.fill(c, e.win, close); w.player.glass = e.glass
 	else: var f := w.feature(tab); if f: sz = f.page_size(); f.draw_page(c)
-	e.scroller = scroller; e.win.custom_minimum_size = sz; _pin(e.win, 0.5, 1.0 if tab == "build" else 0.5, Vector2(-sz.x * 0.5, -sz.y - 24 if tab == "build" else -sz.y * 0.5), sz, root); var k := minf(1.0, minf((root.size.x - 16.0) / sz.x, (root.size.y - 16.0) / sz.y)); e.win.scale = Vector2.ONE * k; e.win.pivot_offset = sz * Vector2(0.5, 1.0 if tab == "build" else 0.5);
-	if tab == "likeness": e.win.pivot_offset.x = sz.x; e.win.anchor_left = 1.0; e.win.anchor_right = 1.0; e.win.offset_left = -sz.x - 24.0; e.win.offset_right = -24.0
-	e.off = [e.win.offset_left, e.win.offset_top, e.win.offset_right, e.win.offset_bottom]
+	e.scroller = scroller; e.wish = sz; e.win.custom_minimum_size = sz; _pin(e.win, 0.5, 1.0 if tab == "build" else 0.5, Vector2.ZERO, sz, root)
+	if tab == "likeness": e.win.anchor_left = 1.0; e.win.anchor_right = 1.0
+	_fit(e); e.win.minimum_size_changed.connect(_fit.bind(e))   # rows that are made later may ask for more
 	var same: bool = not anim and not cur.is_empty() and cur.slot == slot; e.goes_on = same
 	_fill(e, maxi(400, FILL_US - (Time.get_ticks_usec() - t0))); if same and e.jobs: e.win.visible = false; nxt = e   # the old one stays up until this one is complete
 	else: _show(e, anim)
+## The frame of every window. It is as large as its page wishes, and as its content needs, at most as large as there is room: then its lists give way and scroll.
+## Only what still does not fit is shrunk. While it is open it does not become smaller again, so that it holds still when a number in it changes.
+const EDGE := 16.0    ## left free round a window
+const LIST := 120.0   ## the least a list is pressed to
+func _fit(e: Dictionary) -> void:
+	var win_: Control = e.win; var room := root.size - Vector2.ONE * EDGE; var lists := win_.find_children("*", "ScrollContainer", true, false).filter(func(s): return _laid_in(s, win_))
+	for s: ScrollContainer in lists:
+		if not s.has_meta("wish"): s.set_meta("wish", s.custom_minimum_size)
+		s.custom_minimum_size = s.get_meta("wish")
+		if s.has_meta("whole"): s.custom_minimum_size.y = (s.get_child(0) as Control).get_combined_minimum_size().y
+	if e.get("room") != room: e.room = room; e.got = Vector2.ZERO
+	win_.custom_minimum_size = e.wish; var whole_ := win_.get_combined_minimum_size()
+	if whole_.x > room.x or whole_.y > room.y:
+		win_.custom_minimum_size = Vector2.ZERO
+		for s: ScrollContainer in lists:
+			var least: Vector2 = s.custom_minimum_size
+			if whole_.x > room.x: least.x = 0.0
+			if whole_.y > room.y and s.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+				least.y = minf(least.y, LIST); var c: Control = s
+				while c != win_: c.size_flags_vertical |= Control.SIZE_EXPAND_FILL; c = c.get_parent()
+			s.custom_minimum_size = least
+		win_.custom_minimum_size = whole_.min(room)
+	var need := win_.get_combined_minimum_size().max(e.got); e.got = need
+	var k := minf(1.0, minf(room.x / need.x, room.y / need.y)); var low: bool = e.tab == "build"
+	var o := Vector2(-need.x * 0.5, -need.y - 24.0 if low else -need.y * 0.5)
+	if e.tab == "likeness": o.x = -need.x - 24.0
+	var slide: Vector2 = Vector2(win_.offset_left - e.off[0], win_.offset_top - e.off[1]) if e.has("off") else Vector2.ZERO   # it may be on its way in, see `UI.appear`
+	e.off = [o.x, o.y, o.x + need.x, o.y + need.y]; win_.scale = Vector2.ONE * k; win_.pivot_offset = need * Vector2(1.0 if e.tab == "likeness" else 0.5, 1.0 if low else 0.5)
+	win_.offset_left = o.x + slide.x; win_.offset_top = o.y + slide.y; win_.offset_right = o.x + slide.x + need.x; win_.offset_bottom = o.y + slide.y + need.y
+
+## Not in a menu that folds out of the window.
+static func _laid_in(c: Node, top_: Node) -> bool:
+	while c is Control and c != top_: c = c.get_parent()
+	return c == top_
 ## Makes one row per key, now or in the next frames.
 func _rows(keys: Array, make: Callable) -> void: _making.jobs.append([keys, make, 0])
 func _fill(e: Dictionary, us: int) -> void:
@@ -765,8 +799,9 @@ func _show(e: Dictionary, anim: bool) -> void:
 	if _keeps(tab):
 		if kept.has(e.slot) and kept[e.slot].win != e.win: kept[e.slot].win.queue_free()
 		kept[e.slot] = e
-	cur = e; win = e.win; live = e.live; scroller = e.scroller; win.process_mode = Node.PROCESS_MODE_INHERIT; win.visible = true; win.offset_left = e.off[0]; win.offset_top = e.off[1]; win.offset_right = e.off[2]; win.offset_bottom = e.off[3]
+	cur = e; win = e.win; live = e.live; scroller = e.scroller; win.process_mode = Node.PROCESS_MODE_INHERIT; win.visible = true
 	for f in live: f.call()
+	_fit(e)
 	if e.win.has_meta("search"):   # what was typed is for one look through one page
 		var find: LineEdit = e.win.get_meta("search")
 		if said: Search.go_on(find, said)
@@ -784,7 +819,7 @@ func _head(c: Control, t: String, extra: Control = null) -> void:
 	var r := UI.head(c, t); if extra: r.add_child(extra)
 	if UP.has(tab): r.add_child(UI.button("Back", func(): open(UP[tab])))
 	r.add_child(UI.shut(close))
-static func _count(t: String) -> Label: return UI.label(t, 16, UI.STAMP, "body", 600)
+static func _count(t: String) -> Label: return UI.label(t, UI.TEXT, UI.STAMP, "body", 600)
 func _scroll(c: Control, body: Control, sz: Vector2) -> void: scroller = UI.scroll(body, sz); scroller.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(scroller)
 
 ## The search field of the window that is open, or null.
@@ -810,8 +845,8 @@ func _changed(c: Control, now: Array) -> bool: var h := hash([now, Hues.signs]);
 func _fill_cost(co: Control, cost: Dictionary) -> void:
 	if not _changed(co, [cost] + cost.keys().map(func(i): return w.have(i) >= cost[i])): return
 	for q in co.get_children(): q.queue_free()
-	if cost.is_empty(): co.add_child(UI.label("Free", 13, UI.GOOD))
-	for i in cost: co.add_child(UI.Chip.make(i, 14)); co.add_child(UI.label(Hues.lack(str(cost[i]), w.have(i) < cost[i]), 13, UI.BONE if w.have(i) >= cost[i] else UI.BAD))
+	if cost.is_empty(): co.add_child(UI.label("Free", UI.NOTE, UI.GOOD))
+	for i in cost: co.add_child(UI.Chip.make(i, 14)); co.add_child(UI.label(Hues.lack(str(cost[i]), w.have(i) < cost[i]), UI.NOTE, UI.BONE if w.have(i) >= cost[i] else UI.BAD))
 @warning_ignore("unused_private_class_variable")
 var _sure := false
 ## Only on your own feet can you look at yourself.
@@ -832,8 +867,8 @@ func finale(d: Dictionary) -> void:
 	close(); Sfx.play("prophecy"); w.player.control = false; Pad.mouse(true); var bg := ColorRect.new(); last = bg; bg.color = Color(UI.INK, 0.0); bg.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(bg); bg.create_tween().tween_property(bg, "color:a", 0.86, 3.0); for c: Control in [main, right, radar, overlay]: bg.create_tween().tween_property(c, "modulate:a", 0.0, 1.5)
 	var v := UI.v(18); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.set_anchors_preset(Control.PRESET_FULL_RECT); bg.add_child(v)
 	var made := 0; for k in d.made: made += d.made[k]
-	for l in [UI.label("It is finished", int(minf(92.0, root.size.x * 0.06)), UI.BONE, "title", 300, 30), UI.label("To dress it, and to keep it. The garden keeps giving.", 20, UI.DIM, "body", 300), UI.label("%s in the garden     ◎ %s earned     %s goods made     %d raiders buried" % [UI.clock(d.time), UI.short(d.earned), UI.short(made), d.kills], 16)]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
-	var r := UI.h(14); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r); r.add_child(UI.button("Keep going", _stay, true, 17)); if Net.sim and Net.keeper == null: r.add_child(UI.button("Start a second garden", func(): var n: int = w.planet + 1; var cr := w.crew; var nm := Net.sim.save_name + " II"; var ru: Dictionary = w.st.rules; World.onward(w.st); Net.host({crew = cr, planet = n, name = nm, rules = ru, lock = Net.lock}, Net.online, Net.my_port, Settings.profile.upnp), false, 17))
+	for l in [UI.label("It is finished", int(minf(92.0, root.size.x * 0.06)), UI.BONE, "title", 300, 30), UI.label("To dress it, and to keep it. The garden keeps giving.", UI.LEAD, UI.DIM, "body", 300), UI.label("%s in the garden     ◎ %s earned     %s goods made     %d raiders buried" % [UI.clock(d.time), UI.short(d.earned), UI.short(made), d.kills], UI.TEXT)]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
+	var r := UI.h(14); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r); r.add_child(UI.button("Keep going", _stay, true, UI.LEAD)); if Net.sim and Net.keeper == null: r.add_child(UI.button("Start a second garden", func(): var n: int = w.planet + 1; var cr := w.crew; var nm := Net.sim.save_name + " II"; var ru: Dictionary = w.st.rules; World.onward(w.st); Net.host({crew = cr, planet = n, name = nm, rules = ru, lock = Net.lock}, Net.online, Net.my_port, Settings.profile.upnp), false, UI.LEAD))
 
 # ---------------------------------------------------------------- stations: reading is free everywhere, doing needs the place. See Sim._at
 var way := ""   ## the station you asked the way to. The mark in the world leads there until you arrive
@@ -849,7 +884,7 @@ func go_to(type: String) -> void:
 func _off_text(type: String) -> String: var n: String = Data.BUILDINGS[type].name; var d := off(type); return "%s, %d m" % [n, d] if d > 0.0 else "Build %s%s" % ["" if type == "law" else "an " if n[0] == "A" else "a ", n.to_lower()]   # the tables are two
 ## Says where a window's work is done. While you stand there it says nothing, and everybody sees that somebody works at it.
 func _place(type: String) -> Button:
-	var b := UI.button("", go_to.bind(type), true, 13); var last_ := [0]
+	var b := UI.button("", go_to.bind(type), true, UI.NOTE); var last_ := [0]
 	live.append(func():
 		var d := off(type); b.visible = d != 0.0 and (d > 0.0 or Data.knows(Data.BUILDINGS[type], w.st.techs)); if b.visible: b.text = _off_text(type)
 		if d == 0.0 and win != null and Net.ms() - last_[0] > 2500: last_[0] = Net.ms(); Net.send("use", [w.fac.station(type, w.player.p2()).id]))
@@ -876,19 +911,19 @@ func _pin_now() -> void:
 	var kind: String = l[0][0]; var k: String = l[0][1]; var it := w.goal_items(l[0]); var co := w.goal_price(l[0]); var why := _goal_waits(kind, k); var ready_: bool = why == "" and w.cant_afford(it) == "" and w.st.credits >= co; var at: String = "study" if kind == "tech" else Data.SOLD_AT.get(k, "")
 	var key := [root.size.y > 700.0, l, todo, why, ready_, co, w.st.credits >= co, at != "" and w.fac.station(at, w.player.p2()) != null] + it.keys().map(func(i): return mini(w.have(i), it[i])); if key == _pin_key: return
 	_pin_key = key; var v := _pin_v; _pin_clear()
-	var h := UI.h(8); v.add_child(h); h.add_child(UI.label(Data.goal_name(kind, k), 14, UI.BONE, "body", 600)); h.add_child(UI.gap()); if w.st.players.size() > 1: h.add_child(UI.label(l[0][2], 13, UI.DIM))
-	if ready_: v.add_child(UI.wrap(UI.label("Ready to build" if at == "" else "Ready. %s %s" % ["Go to the" if key[6] else "Build %s" % ("an" if Data.BUILDINGS[at].name[0] in "AEIOU" else "a"), Data.BUILDINGS[at].name.to_lower()], 13, UI.GOOD), 214))
-	elif why != "": v.add_child(UI.wrap(UI.label(why, 13, UI.DIM), 214))
+	var h := UI.h(8); v.add_child(h); h.add_child(UI.label(Data.goal_name(kind, k), UI.NOTE, UI.BONE, "body", 600)); h.add_child(UI.gap()); if w.st.players.size() > 1: h.add_child(UI.label(l[0][2], UI.NOTE, UI.DIM))
+	if ready_: v.add_child(UI.wrap(UI.label("Ready to build" if at == "" else "Ready. %s %s" % ["Go to the" if key[6] else "Build %s" % ("an" if Data.BUILDINGS[at].name[0] in "AEIOU" else "a"), Data.BUILDINGS[at].name.to_lower()], UI.NOTE, UI.GOOD), 214))
+	elif why != "": v.add_child(UI.wrap(UI.label(why, UI.NOTE, UI.DIM), 214))
 	else:
-		var g := HFlowContainer.new(); g.add_theme_constant_override("h_separation", 6); g.custom_minimum_size.x = 214; v.add_child(g); if co > 0.0: g.add_child(UI.label(Hues.lack("◎ " + UI.short(co), w.st.credits < co), 13, UI.BONE if w.st.credits >= co else UI.BAD))
-		for i in it: var n: int = mini(w.have(i), it[i]); var pair := UI.h(3); g.add_child(pair); pair.add_child(UI.Chip.make(i, 14)); pair.add_child(UI.label(Hues.lack("%s / %s" % [UI.short(n), UI.short(it[i])], n < it[i]), 13, UI.BONE if n >= it[i] else UI.BAD))
-	if l.size() > 1 and root.size.y > 700.0: v.add_child(UI.wrap(UI.label("Then " + ", ".join(l.slice(1, 4).map(func(g): return Data.goal_name(g[0], g[1]))) + (" and %d more" % (l.size() - 4) if l.size() > 4 else ""), 13, UI.DIM), 214))
+		var g := HFlowContainer.new(); g.add_theme_constant_override("h_separation", 6); g.custom_minimum_size.x = 214; v.add_child(g); if co > 0.0: g.add_child(UI.label(Hues.lack("◎ " + UI.short(co), w.st.credits < co), UI.NOTE, UI.BONE if w.st.credits >= co else UI.BAD))
+		for i in it: var n: int = mini(w.have(i), it[i]); var pair := UI.h(3); g.add_child(pair); pair.add_child(UI.Chip.make(i, 14)); pair.add_child(UI.label(Hues.lack("%s / %s" % [UI.short(n), UI.short(it[i])], n < it[i]), UI.NOTE, UI.BONE if n >= it[i] else UI.BAD))
+	if l.size() > 1 and root.size.y > 700.0: v.add_child(UI.wrap(UI.label("Then " + ", ".join(l.slice(1, 4).map(func(g): return Data.goal_name(g[0], g[1]))) + (" and %d more" % (l.size() - 4) if l.size() > 4 else ""), UI.NOTE, UI.DIM), 214))
 	_pin_tasks(todo)
 func _pin_clear() -> void: for z in _pin_v.get_children(): _pin_v.remove_child(z); z.queue_free()
 ## Under the goals: what you have taken on, a line each.
 func _pin_tasks(l: Array) -> void:
 	for t: String in l:
-		var h := UI.h(7); _pin_v.add_child(h); h.add_child(UI.mark("task", 12.0, UI.BONE)); var n := UI.label(t, 13); n.custom_minimum_size.x = 195; n.clip_text = true; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; h.add_child(n)
+		var h := UI.h(7); _pin_v.add_child(h); h.add_child(UI.mark("task", 12.0, UI.BONE)); var n := UI.label(t, UI.NOTE); n.custom_minimum_size.x = 195; n.clip_text = true; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; h.add_child(n)
 	pin_card.reset_size()
 ## The contracts the crew has accepted, under the goals: what is missing and the time left. Everybody sees them, unless you unpin one
 ## for your own screen. A contract has no id: it is known by house, good and number, and forgotten when it is gone.
@@ -920,5 +955,5 @@ func _deal_lines(l: Array) -> void:
 	for z in _deal_v.get_children(): _deal_v.remove_child(z); z.queue_free()
 	_deal_rows = []
 	for c in l:
-		var r := UI.h(6); r.custom_minimum_size.x = 214; _deal_v.add_child(r); r.add_child(UI.Chip.make(c.item, 14)); var n := UI.label("", 13); r.add_child(n)
-		var ready_ := UI.label("Ready to deliver", 13, UI.GOOD); r.add_child(ready_); r.add_child(UI.gap()); var t := UI.label("", 13); r.add_child(t); _deal_rows.append([n, ready_, t, r])
+		var r := UI.h(6); r.custom_minimum_size.x = 214; _deal_v.add_child(r); r.add_child(UI.Chip.make(c.item, 14)); var n := UI.label("", UI.NOTE); r.add_child(n)
+		var ready_ := UI.label("Ready", UI.NOTE, UI.GOOD); r.add_child(ready_); r.add_child(UI.gap()); var t := UI.label("", UI.NOTE); r.add_child(t); _deal_rows.append([n, ready_, t, r])

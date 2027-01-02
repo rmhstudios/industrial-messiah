@@ -26,7 +26,7 @@ func _ready() -> void:
 	for i in TAGS: var l := _label(13, _root); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.size = Vector2(260, 0); _tags.append(l)
 	var top := UI.v(2); top.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud._pin(top, 0.0, 0.0, Vector2(24, 240), Vector2(420, 0), _root); _fps = _label(15, top); _pos = _label(15, top); _speeds = _label(14, top)
 	var low := UI.v(4); low.mouse_filter = Control.MOUSE_FILTER_IGNORE; low.alignment = BoxContainer.ALIGNMENT_END; w.hud._pin(low, 1.0, 1.0, Vector2(-CURVE * 2 - 24, -330), Vector2(CURVE * 2, 150), _root); _net = _label(14, low); low.add_child(_graph); _graph.visible = false
-	var rows := UI.v(6); for i in Data.MAX_PLAYERS: var l := UI.label("", 16); l.visible = false; _rows.append(l); rows.add_child(l)
+	var rows := UI.v(6); for i in Data.MAX_PLAYERS: var l := UI.label("", UI.TEXT); l.visible = false; _rows.append(l); rows.add_child(l)
 	_crew.visible = false; _crew.grow_horizontal = Control.GROW_DIRECTION_BOTH; _crew.grow_vertical = Control.GROW_DIRECTION_BOTH; _crew.add_child(rows); w.hud._pin(_crew, 0.5, 0.4, Vector2.ZERO, Vector2.ZERO, _root)
 	if w.title: return
 	ConCommands.draw_as(); if DisplayServer.get_name() == "headless": return

@@ -107,7 +107,7 @@ func goal() -> Array: var t := _target(); return [t[0], t[1]] if t else []
 
 # ---------------------------------------------------------------- the card after a raid
 static func _still(c: Control) -> void: c.mouse_filter = Control.MOUSE_FILTER_IGNORE; for q in c.get_children(): if q is Control: _still(q)
-static func _chips(cost: Dictionary, have: Dictionary, wide: float, size := 14) -> HFlowContainer:
+static func _chips(cost: Dictionary, have: Dictionary, wide: float, size := UI.NOTE) -> HFlowContainer:
 	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 10); f.add_theme_constant_override("v_separation", 2); f.custom_minimum_size.x = wide
 	for k in cost: var q := UI.h(4); q.add_child(UI.Chip.make(k, size)); q.add_child(UI.label(Hues.lack(UI.short(cost[k]), have.get(k, 0) < cost[k]), size, UI.BONE if have.get(k, 0) >= cost[k] else UI.BAD)); f.add_child(q)
 	return f
@@ -118,14 +118,14 @@ func _hint_text() -> String:
 ## lost: type -> how many, bill: what raising them costs.
 func _report(lost: Dictionary, bill: Dictionary) -> void:
 	for q in card.get_children(): card.remove_child(q); q.queue_free()
-	var v := UI.v(5); card.add_child(v); v.add_child(UI.label("Broken", 16, UI.BAD, "body", 700))
+	var v := UI.v(5); card.add_child(v); v.add_child(UI.label("Broken", UI.TEXT, UI.BAD, "body", 700))
 	var kinds := lost.keys(); kinds.sort_custom(func(a, b): return lost[a] * worth(Data.cost_in(a, w.covenant)) > lost[b] * worth(Data.cost_in(b, w.covenant)))
 	var r := UI.h(10); v.add_child(r)
-	for t: String in kinds.slice(0, DEAREST): var q := UI.h(3); q.add_child(UI.icon(t, 30)); var l := UI.label("×%d" % lost[t], 15, UI.BONE, "num", 600); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; q.add_child(l); r.add_child(q)
+	for t: String in kinds.slice(0, DEAREST): var q := UI.h(3); q.add_child(UI.icon(t, 30)); var l := UI.label("×%d" % lost[t], UI.NOTE, UI.BONE, "num", 600); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; q.add_child(l); r.add_child(q)
 	var more := 0; for t: String in kinds.slice(DEAREST): more += lost[t]
-	if more: v.add_child(UI.label("and %d %s" % [more, "other" if more == 1 else "others"], 13, UI.DIM))
+	if more: v.add_child(UI.label("and %d %s" % [more, "other" if more == 1 else "others"], UI.NOTE, UI.DIM))
 	if bill: v.add_child(_chips(bill, w.stock(), 236.0))
-	card_hint = UI.Keys.make(_hint_text(), 13); v.add_child(card_hint); _still(card)
+	card_hint = UI.Keys.make(_hint_text(), UI.NOTE); v.add_child(card_hint); _still(card)
 	card_t = CARD; card.visible = true; card.reset_size(); card.modulate.a = 0.0; card.create_tween().tween_property(card, "modulate:a", 1.0, 0.3)
 ## It hangs under what stands in the right hand corner, and never lies on the keys at the bottom. Its time runs only while it is seen.
 func _card(dt: float) -> void:
@@ -153,7 +153,7 @@ func on_map(m: Control, to_map: Callable, k: float) -> void:
 	var fo := UI.font("body", 700)
 	for g: Array in grouped(k):
 		m.draw_set_transform(to_map.call(g[0])); _cross(m, 5.0)
-		if g[1] > 1: m.draw_string_outline(fo, Vector2(6, 9), str(g[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(UI.INK, 0.9)); m.draw_string(fo, Vector2(6, 9), str(g[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UI.BONE)
+		if g[1] > 1: m.draw_string_outline(fo, Vector2(6, 9), str(g[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.NOTE, 4, Color(UI.INK, 0.9)); m.draw_string(fo, Vector2(6, 9), str(g[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.NOTE, UI.BONE)
 	Chart.done(m)
 func _count_broken() -> int:
 	var n := rows.size(); for b: Factory.B in w.fac.all.values(): n += int(hurt(b))
@@ -181,18 +181,18 @@ func rehearse(on_: bool) -> void:
 	else: rows = _real; _sig = ""; _low_of = []
 func draw_page(c: Control) -> void:
 	w.hud._head(c, "Damage"); var l := groups(); _sig = _key()
-	if l.is_empty(): c.add_child(UI.label("Nothing is broken", 16, UI.DIM)); return
-	var top := UI.h(14); c.add_child(top); var t := UI.label("All of it", 15, UI.STAMP, "body", 700); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; top.add_child(t); var all := _chips(total(l), w.stock(), 700.0, 16); all.name = "Total"; top.add_child(all)
+	if l.is_empty(): c.add_child(UI.label("Nothing is broken", UI.TEXT, UI.DIM)); return
+	var top := UI.h(14); c.add_child(top); var t := UI.label("All of it", UI.NOTE, UI.STAMP, "body", 700); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; top.add_child(t); var all := _chips(total(l), w.stock(), 700.0, 16); all.name = "Total"; top.add_child(all)
 	var list := UI.v(4); w.hud._scroll(c, list, Vector2(800, 420))
 	var head := [null]
 	w.hud._rows(l, func(g: Dictionary):
-		if head[0] != g.rubble: head[0] = g.rubble; list.add_child(UI.label("Rubble" if g.rubble else "Damaged", 13, UI.DIM, "body", 700))
+		if head[0] != g.rubble: head[0] = g.rubble; list.add_child(UI.label("Rubble" if g.rubble else "Damaged", UI.NOTE, UI.DIM, "body", 700))
 		list.add_child(_row(g)))
 func _row(g: Dictionary) -> PanelContainer:
 	var p := UI.card(6); var r := UI.h(12); p.add_child(r); r.add_child(UI.icon(g.type, 40))
-	var n := UI.label("%d × %s" % [g.n, Data.BUILDINGS[g.type].name], 15); n.custom_minimum_size.x = 230; n.clip_text = true; n.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(n)
+	var n := UI.label("%d × %s" % [g.n, Data.BUILDINGS[g.type].name], UI.NOTE); n.custom_minimum_size.x = 230; n.clip_text = true; n.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(n)
 	var f := _chips(g.cost, w.stock(), 340.0); f.size_flags_vertical = Control.SIZE_SHRINK_CENTER; f.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(f)
-	var d := UI.label("", 14, UI.DIM, "num", 600); d.custom_minimum_size.x = 60; d.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(d)
-	var b := UI.button("Show", lead.bind(g), false, 13); b.set_meta("what", "show_%s%s" % [g.type, "" if g.rubble else "_hurt"]); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b)
+	var d := UI.label("", UI.NOTE, UI.DIM, "num", 600); d.custom_minimum_size.x = 60; d.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(d)
+	var b := UI.button("Show", lead.bind(g), false, UI.NOTE); b.set_meta("what", "show_%s%s" % [g.type, "" if g.rubble else "_hurt"]); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b)
 	var live_ := func(): d.text = "%d m" % nearest(g)[1]
 	live_.call(); w.hud.live.append(live_); return p

@@ -31,13 +31,13 @@ func draw(c: Control) -> void:
 						UI.label(
 								("✦  " if got else "")
 								+ (info.name if got or not info.has("secret") else "Hidden deed"),
-								15,
+								UI.NOTE,
 								UI.AMBER if got else UI.BONE,
 								"body",
 								600
 						)
 				)
 				if got or not info.has("secret"):
-					column.add_child(UI.wrap(UI.label(info.desc, 13, UI.DIM), 280))
+					column.add_child(UI.wrap(UI.label(info.desc, UI.NOTE, UI.DIM), 280))
 				grid.add_child(card),
 	)

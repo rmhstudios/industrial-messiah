@@ -204,15 +204,15 @@ func _picture(t: TextureRect, k: String) -> void:
 	t.texture = _pics[k]; t.material = null; if not given.has(k): UI.outline(t)
 func _card(k: String) -> Control:
 	var is_own := own() == k; var p := UI.card(10, is_own); p.custom_minimum_size = Vector2(474, 148); var r := UI.h(16); p.add_child(r); var pic: TextureRect = UI.icon("", 128.0); _picture(pic, k); r.add_child(pic); var v := UI.v(3); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(v)
-	if not given.has(k): v.add_child(UI.label("a beast without a name", 15, UI.DIM)); return p
+	if not given.has(k): v.add_child(UI.label("a beast without a name", UI.NOTE, UI.DIM)); return p
 	var q: Array = given[k]
 	if w.chief():
 		var e := UI.edit(q[0], "Its name", func(_text): pass, 220.0); e.max_length = Beasts.LETTERS; e.keep_editing_on_text_submit = true; var put := func(t: String): if t != given.get(k, [""])[0]: Net.send("name_set", [k, t if t.strip_edges() else " "])
 		e.text_submitted.connect(put); e.set_meta("done", put); e.focus_exited.connect(func(): e.text = called(k)); v.add_child(e)
-	else: v.add_child(UI.wrap(UI.title(q[0], 20), 290.0))
-	v.add_child(UI.wrap(UI.label(("by %s, day %d" % [q[1], q[2]]) if q[1] else "Day %d" % q[2], 13, UI.DIM), 290.0)); v.add_child(UI.wrap(UI.label(Data.BEASTS[k].say.get_slice(". ", 1), 15), 290.0)); var b := UI.h(8); v.add_child(b)
-	if w.chief(): b.add_child(UI.button("Take the name away", func(): Net.send("name_set", [k, ""]), false, 13))
-	if is_own: b.add_child(UI.button("Send away", _send_off, false, 13))
+	else: v.add_child(UI.wrap(UI.title(q[0], UI.TITLE), 290.0))
+	v.add_child(UI.wrap(UI.label(("by %s, day %d" % [q[1], q[2]]) if q[1] else "Day %d" % q[2], UI.NOTE, UI.DIM), 290.0)); v.add_child(UI.wrap(UI.label(Data.BEASTS[k].say.get_slice(". ", 1), UI.NOTE), 290.0)); var b := UI.h(8); v.add_child(b)
+	if w.chief(): b.add_child(UI.button("Take the name away", func(): Net.send("name_set", [k, ""]), false, UI.NOTE))
+	if is_own: b.add_child(UI.button("Send away", _send_off, false, UI.NOTE))
 	return p
 
 ## Behind the loading cover: one of each, the field with every letter, and the ring.

@@ -354,7 +354,7 @@ func _again() -> void: if _here(): w.hud._rebuild.call_deferred()
 func _show(what: int) -> void: at = _real.get(what, what); _adding = false; _copying = false; _again()
 func draw_page(c: Control) -> void:
 	_find(); _key = _sign()
-	w.hud._head(c, "Chariots"); if at == 0: c.add_child(UI.label("Lay a golden track and build a chariot stop beside it.", 16, UI.DIM)); return
+	w.hud._head(c, "Chariots"); if at == 0: c.add_child(UI.label("Lay a golden track and build a chariot stop beside it.", UI.TEXT, UI.DIM)); return
 	var r := UI.h(22); r.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(r); var names := UI.v(6); var side := UI.scroll(names, Vector2(214, 470)); r.add_child(side); var v := UI.v(12); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v)
 	for car: int in _sorted(list): names.add_child(_name(car, list[car].name, "chariot"))
 	if list and stops: names.add_child(UI.line())
@@ -365,7 +365,7 @@ func _sorted(d: Dictionary) -> Array: var k := d.keys(); k.sort_custom(func(a, b
 func _known(what: int) -> String: return list[what].name if list.has(what) else _called(what)
 func _name(what: int, text: String, icon: String) -> Button:
 	var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(200, 42); UI.faces(b, what == at); b.pressed.connect(func(): Sfx.play("click"); _show(what)); if what == at: w.hud._making.win.set_meta("first", b)
-	var r := UI.h(9); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 12; r.offset_right = -8; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(r); r.add_child(UI.icon(icon, 26)); var l := UI.label(text, 15, UI.BONE, "body", 600 if what == at else 400); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
+	var r := UI.h(9); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 12; r.offset_right = -8; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(r); r.add_child(UI.icon(icon, 26)); var l := UI.label(text, UI.NOTE, UI.BONE, "body", 600 if what == at else 400); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
 	if list.has(what): w.hud.live.append(func(): l.add_theme_color_override("font_color", UI.BAD if list.has(what) and list[what].say else UI.BONE)); w.hud.live.back().call()
 	return b
 func _title(text: String, set_: Callable) -> LineEdit:
@@ -377,36 +377,36 @@ func _goods(what: Callable, room: Callable) -> Control:
 	w.hud.live.append(func():
 		var d: Dictionary = what.call(); var key := [d.duplicate(), room.call()]; if key == was[0]: return
 		was[0] = key; for q in f.get_children(): f.remove_child(q); q.queue_free()
-		f.add_child(UI.label("%s / %s" % [Data.fmt(_sum(d)), Data.fmt(key[1])], 15, UI.BONE, "body", 600))
-		for k in d: var h := UI.h(4); h.add_child(UI.Chip.make(k, 20)); h.add_child(UI.label(Data.fmt(d[k]), 14)); h.tooltip_text = Data.ITEMS[k].name; f.add_child(h)); w.hud.live.back().call()
+		f.add_child(UI.label("%s / %s" % [Data.fmt(_sum(d)), Data.fmt(key[1])], UI.NOTE, UI.BONE, "body", 600))
+		for k in d: var h := UI.h(4); h.add_child(UI.Chip.make(k, 20)); h.add_child(UI.label(Data.fmt(d[k]), UI.NOTE)); h.tooltip_text = Data.ITEMS[k].name; f.add_child(h)); w.hud.live.back().call()
 	return f
 
 func _stop(v: Control, stop: int) -> void:
 	var q: Array = stops[stop]; var b := _building(stop); var top := UI.h(12); v.add_child(top); top.add_child(_title(_called(stop), func(t): q[0] = t; _ask("stop_set", [stop, t, q[1], q[2]])))
-	top.add_child(UI.gap()); top.add_child(UI.tabs(["Load", "Unload"], q[1], func(i: int): q[1] = i; _ask("stop_set", [stop, q[0], i, q[2]]))); if b == null: v.add_child(UI.label("Broken. It waits to be mended.", 15, UI.BAD)); return
+	top.add_child(UI.gap()); top.add_child(UI.tabs(["Load", "Unload"], q[1], func(i: int): q[1] = i; _ask("stop_set", [stop, q[0], i, q[2]]))); if b == null: v.add_child(UI.label("Broken. It waits to be mended.", UI.NOTE, UI.BAD)); return
 	w.feature("trowel").window(v, b, w.hud, v.get_child(0), 1)
-	if w.fac.stop_tile(b) == Vector2i.MAX: v.add_child(UI.label("There is no track in front of the stop.", 15, UI.BAD))
+	if w.fac.stop_tile(b) == Vector2i.MAX: v.add_child(UI.label("There is no track in front of the stop.", UI.NOTE, UI.BAD))
 	var pick := func(k: String) -> void: q[2] = k; _ask("stop_set", [stop, q[0], q[1], k])
 	var g := HFlowContainer.new(); g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6); g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var any := UI.button("Anything", pick.bind(""), q[2] == ""); any.custom_minimum_size = Vector2(108, 50); g.add_child(any)
 	for k in Data.ITEMS: var bt := UI.button("", pick.bind(k), q[2] == k); bt.custom_minimum_size = Vector2(50, 50); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 28); ch.position = Vector2(11, 11); ch.size = Vector2(28, 28); bt.add_child(ch); g.add_child(bt)
-	v.add_child(g); var row := UI.h(12); v.add_child(row); if q[2]: row.add_child(UI.label(Data.ITEMS[q[2]].name, 15))
+	v.add_child(g); var row := UI.h(12); v.add_child(row); if q[2]: row.add_child(UI.label(Data.ITEMS[q[2]].name, UI.NOTE))
 	var goods := _goods(func(): return stock.get(stop, {}), func(): return b.def.cap); goods.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(goods); v.add_child(UI.gap())
 	var f := UI.h(12); v.add_child(f); var cost := Rules.price(w.mod("build_cost"), w.covenant)
-	var price: float = Data.chariot(w.covenant).price * float(Data.CREWS[w.crew].cost); var buy := UI.button("Buy a chariot", func(): _ask("chariot_buy", [stop]), true); f.add_child(buy); var full := UI.label("%d / %d" % [D.max, D.max], 15, UI.BAD); f.add_child(full); f.add_child(UI.cost(cost, w.stock(), price, w.st.credits)); f.add_child(UI.gap())
+	var price: float = Data.chariot(w.covenant).price * float(Data.CREWS[w.crew].cost); var buy := UI.button("Buy a chariot", func(): _ask("chariot_buy", [stop]), true); f.add_child(buy); var full := UI.label("%d / %d" % [D.max, D.max], UI.NOTE, UI.BAD); f.add_child(full); f.add_child(UI.cost(cost, w.stock(), price, w.st.credits)); f.add_child(UI.gap())
 	w.hud.live.append(func(): buy.disabled = w.fac.stop_tile(b) == Vector2i.MAX or w.st.credits < price or w.cant_afford(cost) != "" or list.size() >= D.max; full.visible = list.size() >= D.max); w.hud.live.back().call()
 	f.add_child(UI.button("Turn", func(): _ask("rotate", [stop]))); f.add_child(UI.button("Take down", func(): w.guess.act("remove", [_real.get(stop, stop)]); w.hud.close()))
 
 func _chariot(v: Control, car: int) -> void:
 	var c: Dictionary = list[car]; var e: Dictionary = w.ents.view.get(car, {}); var carts: int = e.get("house", 1); var top := UI.h(12); v.add_child(top); top.add_child(_title(c.name, func(t): c.name = t; _ask("chariot_name", [car, t])))
-	var say := UI.label("", 15, UI.BAD); say.size_flags_horizontal = Control.SIZE_EXPAND_FILL; say.clip_text = true; say.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; top.add_child(say); w.hud.live.append(func(): say.text = _wrong(car)); w.hud.live.back().call()
+	var say := UI.label("", UI.NOTE, UI.BAD); say.size_flags_horizontal = Control.SIZE_EXPAND_FILL; say.clip_text = true; say.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; top.add_child(say); w.hud.live.append(func(): say.text = _wrong(car)); w.hud.live.back().call()
 	var cargo_row := UI.h(12); v.add_child(cargo_row); var goods := _goods(func(): return list[car].load if list.has(car) else {}, func(): return carts * D.cart); goods.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cargo_row.add_child(goods)
 	if carts < D.carts: var due := Data.scaled(Data.chariot(w.covenant).cart_cost, w.mod("build_cost")); cargo_row.add_child(UI.cost(due, w.stock())); var b := UI.button("Add a cart", func(): Net.send("chariot_cart", [car, 1])); cargo_row.add_child(b); w.hud.live.append(func(): b.disabled = w.cant_afford(due) != "" or speed(car) > 0.0); w.hud.live.back().call()
 	if carts > 1: var b := UI.button("Take a cart off", func(): Net.send("chariot_cart", [car, -1])); cargo_row.add_child(b); w.hud.live.append(func(): b.disabled = speed(car) > 0.0); w.hud.live.back().call()
 	v.add_child(UI.line()); var rows := UI.v(6); var choosing := _adding or _copying
 	var mates := Rules.group(list.values(), c).filter(func(q): return not is_same(q, c)).map(func(q): return q.name)
 	if mates:
-		var h := UI.h(12); v.add_child(h); var l := _clipped("Shared with %s" % ", ".join(mates), UI.EYES_PEN); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.tooltip_text = ", ".join(mates); l.mouse_filter = Control.MOUSE_FILTER_PASS; h.add_child(l); h.add_child(UI.button("Own orders", _own.bind(car), false, 13))
-	if c.orders.is_empty() and not choosing: rows.add_child(UI.label("It waits until you give it a stop.", 15, UI.DIM))
+		var h := UI.h(12); v.add_child(h); var l := _clipped("Shared with %s" % ", ".join(mates), UI.EYES_PEN); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.tooltip_text = ", ".join(mates); l.mouse_filter = Control.MOUSE_FILTER_PASS; h.add_child(l); h.add_child(UI.button("Own orders", _own.bind(car), false, UI.NOTE))
+	if c.orders.is_empty() and not choosing: rows.add_child(UI.label("It waits until you give it a stop.", UI.NOTE, UI.DIM))
 	for i: int in c.orders.size(): rows.add_child(_row(car, c, i))
 	if _adding: rows.add_child(_choose(car, c))
 	var copies: Control = _copies(car) if _copying else null; if copies: rows.add_child(copies)
@@ -445,16 +445,16 @@ func _own(car: int) -> void: list[car].with = 0; Rules.lone(list.values()); _ask
 ## Those that have orders to give to this one: none of those that have the same already because they share them.
 func _givers(car: int) -> Array:
 	var mine_: int = list[car].with; return _sorted(list).filter(func(k): return k != car and list[k].orders and not (mine_ and list[k].with == mine_))
-static func _clipped(t: String, c := UI.BONE, size := 15, weight := 400) -> Label: var l := UI.label(t, size, c, "body", weight); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; return l
+static func _clipped(t: String, c := UI.BONE, size := UI.NOTE, weight := 400) -> Label: var l := UI.label(t, size, c, "body", weight); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; return l
 func _row(car: int, c: Dictionary, i: int) -> Control:
-	var o: Array = c.orders[i]; var p := UI.card(5, i == c.at); var r := UI.h(6); p.add_child(r); r.add_child(Control.new()); var l := UI.label(_called(o[0]) if stops.has(o[0]) else "", 15, UI.BONE, "body", 600 if i == c.at else 400); l.custom_minimum_size.x = 130; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
+	var o: Array = c.orders[i]; var p := UI.card(5, i == c.at); var r := UI.h(6); p.add_child(r); r.add_child(Control.new()); var l := UI.label(_called(o[0]) if stops.has(o[0]) else "", UI.NOTE, UI.BONE, "body", 600 if i == c.at else 400); l.custom_minimum_size.x = 130; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
 	if o[1] == WAIT:
 		for k in [["−", -5], ["", 0], ["+", 5]]:
-			if k[1] == 0: var s := UI.label("%d s" % o[2], 14); s.custom_minimum_size.x = 40; s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(s); continue
-			var b := UI.button(k[0], _put.bind(clampi(o[2] + k[1], D.wait[0], D.wait[1]), 2, car, i), false, 13); b.disabled = o[2] == D.wait[int(k[1] > 0)]; r.add_child(b)
-	r.add_child(UI.tabs(["Until full", "Until empty", "For"], o[1], _put.bind(1, car, i), 12))
-	for k in [["▲", -1], ["▼", 1]]: var b := UI.button(k[0], _edit.bind(car, _trade.bind(i, i + k[1])), false, 12); b.disabled = i + k[1] < 0 or i + k[1] >= c.orders.size(); r.add_child(b)
-	r.add_child(UI.button("✕", _edit.bind(car, func(rows): rows.remove_at(i)), false, 12)); return p
+			if k[1] == 0: var s := UI.label("%d s" % o[2], UI.NOTE); s.custom_minimum_size.x = 40; s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(s); continue
+			var b := UI.button(k[0], _put.bind(clampi(o[2] + k[1], D.wait[0], D.wait[1]), 2, car, i), false, UI.NOTE); b.disabled = o[2] == D.wait[int(k[1] > 0)]; r.add_child(b)
+	r.add_child(UI.tabs(["Until full", "Until empty", "For"], o[1], _put.bind(1, car, i), UI.NOTE))
+	for k in [["▲", -1], ["▼", 1]]: var b := UI.button(k[0], _edit.bind(car, _trade.bind(i, i + k[1])), false, UI.NOTE); b.disabled = i + k[1] < 0 or i + k[1] >= c.orders.size(); r.add_child(b)
+	r.add_child(UI.button("✕", _edit.bind(car, func(rows): rows.remove_at(i)), false, UI.NOTE)); return p
 ## One thing in one order: `k` 1 how long, 2 the seconds.
 func _put(x: int, k: int, car: int, i: int) -> void: _edit(car, func(rows): rows[i][k] = x)
 static func _trade(rows: Array, i: int, k: int) -> void: var o: Array = rows[i]; rows[i] = rows[k]; rows[k] = o
@@ -469,7 +469,7 @@ func _copies(car: int) -> Control:
 	for k: int in _givers(car):
 		var p := UI.card(5); var r := UI.h(8); p.add_child(r); r.add_child(Control.new()); var n := _clipped(list[k].name, UI.BONE, 15, 600); n.custom_minimum_size.x = 170; r.add_child(n)
 		var way := _clipped(", ".join(list[k].orders.map(func(o): return _called(o[0]))), UI.DIM, 14); way.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(way)
-		r.add_child(UI.button("Copy", _copy.bind(car, k, false), false, 13)); r.add_child(UI.button("Share", _copy.bind(car, k, true), false, 13)); v.add_child(p)
+		r.add_child(UI.button("Copy", _copy.bind(car, k, false), false, UI.NOTE)); r.add_child(UI.button("Share", _copy.bind(car, k, true), false, UI.NOTE)); v.add_child(p)
 	return v
 
 ## Seen once behind the loading cover: all seven kinds, the fire of a turn and the lamp, and a page with everything on it.

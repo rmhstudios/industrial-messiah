@@ -11,7 +11,7 @@ func _ready() -> void:
 	_box.alignment = BoxContainer.ALIGNMENT_END; _box.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud._pin(_box, 0.5, 1, Vector2(0, -SILL), Vector2.ZERO); _box.grow_horizontal = Control.GROW_DIRECTION_BOTH; _box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	for i in MOST:
 		var r := UI.tag(Vector4(14, 5, 16, 6)); r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; r.visible = false; var h := UI.h(8); r.add_child(h); var a := Control.new(); a.custom_minimum_size = Vector2(18, 18); a.size_flags_vertical = Control.SIZE_SHRINK_CENTER; a.draw.connect(_arrow.bind(a, i)); h.add_child(a)
-		h.add_child(UI.label("", 16, UI.BONE, "body", 600)); r.set_meta("say", ""); _box.add_child(r); rows.append(r)
+		h.add_child(UI.label("", UI.TEXT, UI.BONE, "body", 600)); r.set_meta("say", ""); _box.add_child(r); rows.append(r)
 	Sfx.heard.connect(_heard)
 func _heard(text: String, at: Variant) -> void:
 	if at is Vector3 and at.distance_to(w.player.pos) > FAR: return

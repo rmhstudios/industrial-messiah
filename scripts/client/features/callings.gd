@@ -54,25 +54,25 @@ func _take(k: String) -> void:
 	if mine[0] != "" and not by_bed(): return
 	mine[0] = k; Net.send("calling", [k]); Sfx.play("research"); _redraw()   # shown at once. The host's word corrects it
 func draw_page(c: Control) -> void:
-	var no := UI.label("Change it at a bed", 16, UI.RUST, "body", 600); w.hud._head(c, "Calling", no)
+	var no := UI.label("Change it at a bed", UI.TEXT, UI.RUST, "body", 600); w.hud._head(c, "Calling", no)
 	w.hud.live.append(func(): no.visible = mine[0] != "" and not by_bed()); w.hud.live.back().call()
-	var g := UI.grid(3, 12); c.add_child(g); for k: String in Data.CALLINGS: g.add_child(_card(k))
-func _card(k: String) -> Control:
+	var wide := clampf(floorf((w.hud.root.size.x - 136.0) / 3.0), 260.0, 324.0); var g := UI.grid(3, 12); c.add_child(UI.yielding(g)); for k: String in Data.CALLINGS: g.add_child(_card(k, wide))
+func _card(k: String, wide: float) -> Control:
 	var d: Dictionary = Data.CALLINGS[k]; var had: float = mine[1].get(k, 0.0); var now: bool = mine[0] == k; var learned: bool = now or mine[1].has(k)
-	var p := UI.card(8, now); p.custom_minimum_size = Vector2(324, 0); p.size_flags_vertical = Control.SIZE_EXPAND_FILL; var v := UI.v(2); p.add_child(v)
+	var p := UI.card(8, now); p.custom_minimum_size = Vector2(wide, 0); p.size_flags_vertical = Control.SIZE_EXPAND_FILL; var v := UI.v(2); p.add_child(v)
 	var head := UI.h(10); v.add_child(head); head.add_child(UI.icon(d.icon, 52.0)); var t := UI.v(0); head.add_child(t)
-	t.add_child(UI.title(Callings.numeral(k, had) if learned else d.name, 17)); var by := _tight(UI.wrap(UI.label(d.by, 13, UI.DIM), 236)); by.custom_minimum_size.y = 34; t.add_child(by)
+	t.add_child(UI.title(Callings.numeral(k, had) if learned else d.name, UI.TITLE)); var by := _tight(UI.wrap(UI.label(d.by, UI.NOTE, UI.DIM), wide - 88.0)); by.custom_minimum_size.y = 34; t.add_child(by)
 	for i in d.gifts.size():
 		var open_: bool = learned and Callings.grade(had) > i; var ink := UI.BONE if open_ else UI.DIM
-		var r := UI.h(6); v.add_child(r); var n := UI.label(STEPS[i], 14, UI.GOOD if open_ else ink, "title", 600); n.custom_minimum_size.x = 22; r.add_child(n)
-		var s := _tight(UI.wrap(UI.label(Callings.says(d.gifts[i]), 14, ink, "body", 700 if open_ else 400), 272)); s.custom_minimum_size.y = 34; r.add_child(s)
+		var r := UI.h(6); v.add_child(r); var n := UI.label(STEPS[i], UI.NOTE, UI.GOOD if open_ else ink, "title", 600); n.custom_minimum_size.x = 22; r.add_child(n)
+		var s := _tight(UI.wrap(UI.label(Callings.says(d.gifts[i]), UI.NOTE, ink, "body", 700 if open_ else 400), wide - 52.0)); s.custom_minimum_size.y = 34; r.add_child(s)
 	v.add_child(UI.gap())
 	var who: Array = w.st.get("players", []).filter(func(q): return q[0] != w.my_id and crew.get(q[0], [""])[0] == k).map(func(q): return "%s %s" % [q[1], STEPS[crew[q[0]][1] - 1]])
-	var names := UI.label(", ".join(who), 13, UI.EYES_PEN, "body", 600); names.clip_text = true; names.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; names.custom_minimum_size = Vector2(300, 18); v.add_child(names)
+	var names := UI.label(", ".join(who), UI.NOTE, UI.EYES_PEN, "body", 600); names.clip_text = true; names.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; names.custom_minimum_size = Vector2(wide - 24.0, 18); v.add_child(names)
 	var bar := UI.h(8); bar.custom_minimum_size.y = 18; v.add_child(bar)
 	if learned and Callings.grade(had) < C.steps.size():
 		var next: int = Callings.grade(had); var from: float = C.steps[next - 1]; var to: float = C.steps[next]
-		var gauge := UI.Gauge.new(UI.Gauge.BAR, Vector2(272, 14), UI.GOOD); gauge.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bar.add_child(gauge); bar.add_child(UI.label(STEPS[next], 14, UI.DIM, "title", 600))
+		var gauge := UI.Gauge.new(UI.Gauge.BAR, Vector2(wide - 52.0, 14), UI.GOOD); gauge.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bar.add_child(gauge); bar.add_child(UI.label(STEPS[next], UI.NOTE, UI.DIM, "title", 600))
 		var at := func() -> float: return clampf((float(mine[1].get(k, 0.0)) - from) / (to - from), 0.0, 1.0)
 		gauge.value = at.call(); gauge.shown = gauge.value; gauge.m.set_shader_parameter("value", gauge.value); w.hud.live.append(func(): gauge.value = at.call())
 	var footer := UI.h(0); footer.custom_minimum_size.y = 34; v.add_child(footer)

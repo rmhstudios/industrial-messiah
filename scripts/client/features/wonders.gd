@@ -14,7 +14,7 @@ var _plates := {}; var _bank := []; var _look := 0.0; var _sign := ""
 func _ready() -> void:
 	view = WonderView.new(w); add_child(view)
 	for k: String in D:
-		var p := UI.Plate.new(Vector4(20, 7, 24, 8), {cut = Vector4(16, 0, 0, 16)}); var h := UI.h(9); p.add_child(h); h.add_child(UI.icon("wonder_" + k, 28.0)); var l := UI.label("", 16, UI.BONE, "num", 600); h.add_child(l)
+		var p := UI.Plate.new(Vector4(20, 7, 24, 8), {cut = Vector4(16, 0, 0, 16)}); var h := UI.h(9); p.add_child(h); h.add_child(UI.icon("wonder_" + k, 28.0)); var l := UI.label("", UI.TEXT, UI.BONE, "num", 600); h.add_child(l)
 		p.size_flags_horizontal = Control.SIZE_SHRINK_END; p.visible = false; p.mouse_filter = Control.MOUSE_FILTER_PASS; p.tooltip_text = D[k].name; w.hud.right.add_child(p); _plates[k] = [p, l]
 func _exit_tree() -> void: view.leave()
 
@@ -94,8 +94,8 @@ func draw_page(c: Control) -> void:
 	var hud = w.hud; hud._head(c, "Signs and wonders", hud._place("altar")); var g := UI.grid(2, 14); c.add_child(g)
 	for k: String in D:
 		var p := UI.card(14, k in ready_); p.custom_minimum_size = Vector2(452, 196); g.add_child(p); var r := UI.h(16); p.add_child(r); r.add_child(UI.icon("wonder_" + k, 92.0)); var v := UI.v(8); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v)
-		v.add_child(UI.label(D[k].name, 18, UI.BONE, "body", 600)); v.add_child(UI.wrap(UI.label(_does(k), 14, UI.DIM), 300)); v.add_child(UI.gap()); var low := UI.h(12); v.add_child(low)
-		if k in spent: low.add_child(UI.label("Called today", 15, UI.EYES_PEN)); continue
+		v.add_child(UI.label(D[k].name, UI.LEAD, UI.BONE, "body", 600)); v.add_child(UI.wrap(UI.label(_does(k), UI.NOTE, UI.DIM), 300)); v.add_child(UI.gap()); var low := UI.h(12); v.add_child(low)
+		if k in spent: low.add_child(UI.label("Called today", UI.NOTE, UI.EYES_PEN)); continue
 		if k in ready_: low.add_child(UI.button("Call it", summon.bind(k), true)); continue
 		var cost := Wonders.price(k, float(Data.CREWS[w.crew].cost)); low.add_child(UI.cost(cost, w.stock())); low.add_child(UI.gap()); var b := UI.button("Offer", offer.bind(k)); low.add_child(b)
 		var see := func() -> void: b.disabled = hud.off("altar") != 0.0 or w.cant_afford(cost) != ""

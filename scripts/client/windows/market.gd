@@ -28,7 +28,7 @@ func draw(c: Control) -> void:
 	var pick := func(i):
 		tab = i
 		hud._rebuild()
-	var pages := UI.tabs(["Sell", "Fleet", "Contracts", "Charters", "Buy parts"], tab, pick, 13, true)
+	var pages := UI.tabs(["Sell", "Fleet", "Contracts", "Charters", "Buy parts"], tab, pick, UI.NOTE, true)
 	hud._head(c, "Market", pages)
 	var list := UI.v(8)
 	var purse := Hud._count("")
@@ -59,7 +59,7 @@ func draw(c: Control) -> void:
 func _sell(list: Control, search: Search) -> void:
 	var years: Feature = w.feature("years")
 	list.add_child(years.card(hud.live))
-	var bare := UI.label("What your machines make is sold here.", 15, UI.DIM)
+	var bare := UI.label("What your machines make is sold here.", UI.NOTE, UI.DIM)
 	list.add_child(bare)
 	hud.live.append(
 			func():
@@ -77,15 +77,15 @@ func _good(list: Control, search: Search, years: Feature, item: String) -> void:
 	var row := UI.h(8)
 	card.add_child(row)
 	row.add_child(UI.Chip.make(item, 26))
-	var title := UI.label(Data.ITEMS[item].name, 15)
+	var title := UI.label(Data.ITEMS[item].name, UI.NOTE)
 	row.add_child(title)
-	var mark := UI.label("", 13)
+	var mark := UI.label("", UI.NOTE)
 	mark.custom_minimum_size.x = 46
 	row.add_child(mark)
-	var stored := UI.label("", 15, UI.DIM)
-	stored.custom_minimum_size.x = 60
+	var stored := UI.label("", UI.NOTE, UI.DIM)
+	stored.custom_minimum_size.x = 54
 	row.add_child(stored)
-	var price := UI.label("", 15)
+	var price := UI.label("", UI.NOTE)
 	price.custom_minimum_size.x = 76
 	row.add_child(price)
 	var gauge := UI.Gauge.new(UI.Gauge.BAR, Vector2(90, 12), UI.GOOD)
@@ -93,7 +93,7 @@ func _good(list: Control, search: Search, years: Feature, item: String) -> void:
 	row.add_child(UI.gap())
 	var sell_button := func(count):
 		var sell := func(): w.guess.act("sell", [item, count])
-		return UI.priced(UI.button(str(count), sell, false, 13), 64)
+		return UI.priced(UI.button(str(count), sell, false, UI.NOTE), 64)
 	var sells: Array = [1, 50, 500].map(sell_button)
 	for button: Button in sells:
 		row.add_child(button)
@@ -102,15 +102,15 @@ func _good(list: Control, search: Search, years: Feature, item: String) -> void:
 	var sell_all := func():
 		hoard.release_focus()
 		w.guess.act("sell", [item, 999999, true])
-	var all := UI.priced(UI.button("All", sell_all, false, 13), 64)
+	var all := UI.priced(UI.button("All", sell_all, false, UI.NOTE), 64)
 	row.add_child(all)
-	row.add_child(UI.label("Keep", 13, UI.DIM))
+	row.add_child(UI.label("Keep", UI.NOTE, UI.DIM))
 	row.add_child(hoard)
 	var also := UI.h(3)
 	also.custom_minimum_size.x = 50
 	also.tooltip_text = "Also kept, for your goals"
 	also.add_child(UI.mark("goal", 14, UI.AMBER))
-	var more := UI.label("", 13, UI.AMBER)
+	var more := UI.label("", UI.NOTE, UI.AMBER)
 	also.add_child(more)
 	row.add_child(also)
 	var retype := func():
@@ -120,7 +120,7 @@ func _good(list: Control, search: Search, years: Feature, item: String) -> void:
 		also.modulate.a = float(aim > 0)
 	hud.live.append(retype)
 	hud.live.back().call()
-	var note := UI.label("", 13, UI.DIM)
+	var note := UI.label("", UI.NOTE, UI.DIM)
 	note.position.y = 12
 	gauge.add_child(note)
 	hud.live.append(func(): _sums(item, sells + [all], note))
@@ -154,7 +154,7 @@ func _contracts(list: Control) -> void:
 				"No offers. A house sends one every few minutes." if state.level >= 2
 				else "No offers yet. Houses send contracts from the rank %s on." % Data.PROPHECIES[2].title
 		)
-		list.add_child(UI.label(none, 15, UI.DIM))
+		list.add_child(UI.label(none, UI.NOTE, UI.DIM))
 	for i in state.contracts.size():
 		_contract(list, i)
 	for i in 4:
@@ -170,8 +170,8 @@ func _contract(list: Control, i: int) -> void:
 	var column := UI.v(2)
 	row.add_child(column)
 	var wants: Array = [Data.HOUSES[deal.house].name, deal.n, Data.ITEMS[deal.item].name.to_lower()]
-	column.add_child(UI.label("%s wants %d %s" % wants, 16))
-	var terms := UI.label("", 14, UI.DIM)
+	column.add_child(UI.label("%s wants %d %s" % wants, UI.TEXT))
+	var terms := UI.label("", UI.NOTE, UI.DIM)
 	column.add_child(terms)
 	var answer := func(): Net.send("deliver" if deal.on else "accept", [i, deal.item, deal.house])
 	var button := UI.button("Deliver" if deal.on else "Accept", answer, true)
@@ -215,9 +215,9 @@ func _charter(list: Control, i: int) -> void:
 	hud.live.back().call()
 	var column := UI.v(2)
 	row.add_child(column)
-	column.add_child(UI.label(info.name, 17, UI.BONE, "body", 600))
+	column.add_child(UI.label(info.name, UI.LEAD, UI.BONE, "body", 600))
 	var size_and_way: Array = [UI.short(w.spice.nat.erg_total(i)), info.dist]
-	column.add_child(UI.label("%s manna, %d m out" % size_and_way, 14, UI.DIM))
+	column.add_child(UI.label("%s manna, %d m out" % size_and_way, UI.NOTE, UI.DIM))
 	row.add_child(UI.gap())
 	var have: bool = state.claims[i]
 	var cost := Data.charter_cost(i, w.crew)
@@ -236,7 +236,7 @@ func _charter(list: Control, i: int) -> void:
 
 
 func _buy(list: Control, search: Search) -> void:
-	list.add_child(UI.label("%d times what they sell for." % Data.BUY_MARKUP, 14, UI.DIM))
+	list.add_child(UI.label("%d times what they sell for." % Data.BUY_MARKUP, UI.NOTE, UI.DIM))
 	hud._rows(Data.BUYABLE, func(item): _part(list, search, item))
 
 
@@ -246,13 +246,13 @@ func _part(list: Control, search: Search, item: String) -> void:
 	var row := UI.h(14)
 	card.add_child(row)
 	row.add_child(UI.Chip.make(item, 28))
-	row.add_child(UI.label(Data.ITEMS[item].name, 16))
+	row.add_child(UI.label(Data.ITEMS[item].name, UI.TEXT))
 	row.add_child(UI.gap())
 	list.add_child(card)
-	row.add_child(UI.label("◎ %.1f each" % (Data.ITEMS[item].value * Data.BUY_MARKUP), 14, UI.DIM))
+	row.add_child(UI.label("◎ %.1f each" % (Data.ITEMS[item].value * Data.BUY_MARKUP), UI.NOTE, UI.DIM))
 	for count in [10, 50, 200]:
 		var buy := func(): w.guess.act("buy", [item, count])
-		row.add_child(UI.button("+%d" % count, buy, false, 13))
+		row.add_child(UI.button("+%d" % count, buy, false, UI.NOTE))
 	Search.mark(card, [Data.ITEMS[item].name])
 	search.sift()
 
@@ -293,29 +293,29 @@ func _house(i: int) -> Control:
 	var names := UI.v(1)
 	names.custom_minimum_size.x = 170
 	row.add_child(names)
-	names.add_child(UI.label(Data.HOUSES[i].name, 15))
+	names.add_child(UI.label(Data.HOUSES[i].name, UI.NOTE))
 	var rival: String = Data.HOUSES[Wrath.rival(i)].name.trim_prefix("House of ")
-	names.add_child(UI.label("Rival: " + rival, 13, UI.DIM))
+	names.add_child(UI.label("Rival: " + rival, UI.NOTE, UI.DIM))
 	var middle := UI.v(5)
-	middle.custom_minimum_size.x = 340
+	middle.custom_minimum_size.x = 300
 	middle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(middle)
-	var gauge := UI.Gauge.new(UI.Gauge.BAR, Vector2(340, 12), UI.AMBER)
+	var gauge := UI.Gauge.new(UI.Gauge.BAR, Vector2(300, 12), UI.AMBER)
 	middle.add_child(gauge)
 	var line := UI.h(8)
 	middle.add_child(line)
-	var standing := UI.label("", 14, UI.BONE, "body", 600)
+	var standing := UI.label("", UI.NOTE, UI.BONE, "body", 600)
 	line.add_child(standing)
 	line.add_child(UI.gap())
-	var reason := UI.label("", 13, UI.DIM)
+	var reason := UI.label("", UI.NOTE, UI.DIM)
 	line.add_child(reason)
 	row.add_child(UI.gap())
-	var truce := UI.label("", 14, UI.GOOD)
+	var truce := UI.label("", UI.NOTE, UI.GOOD)
 	row.add_child(truce)
-	var gift := UI.button("", func(): Net.send("gift", [i]), false, 13)
+	var gift := UI.button("", func(): Net.send("gift", [i]), false, UI.NOTE)
 	row.add_child(gift)
 	var parley: Feature = w.feature("parley")
-	var negotiate := UI.button("Negotiate", func(): parley.open_on(i), false, 13)
+	var negotiate := UI.button("Negotiate", func(): parley.open_on(i), false, UI.NOTE)
 	row.add_child(negotiate)
 	var seal: Control = parley.Mark.new()
 	seal.position = Vector2(-5, -5)

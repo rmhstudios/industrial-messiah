@@ -29,20 +29,20 @@ func _invite(c: Control) -> float:
 		var top := UI.h(14)
 		top.custom_minimum_size.y = 44
 		c.add_child(top)
-		top.add_child(UI.label(code, 26, UI.BONE, "body", 600))
+		top.add_child(UI.label(code, UI.TITLE, UI.BONE, "body", 600))
 		top.add_child(UI.gap())
 		var copy := func():
 			DisplayServer.clipboard_set(OnlineScript.link(code))
 			hud.toast("Link copied", "good")
-		top.add_child(UI.button("Copy link", copy, true, 16))
+		top.add_child(UI.button("Copy link", copy, true, UI.TEXT))
 		if Online.world.get("locked"):
-			c.add_child(UI.label("They need the password too", 15, UI.DIM))
+			c.add_child(UI.label("They need the password too", UI.NOTE, UI.DIM))
 		return 210.0 if Online.world.get("locked") else 175.0
 	if Net.sim == null:
 		var top := UI.h(14)
 		top.custom_minimum_size.y = 44
 		c.add_child(top)
-		top.add_child(UI.label(Net._joined, 22, UI.BONE, "body", 500))
+		top.add_child(UI.label(Net._joined, UI.TITLE, UI.BONE, "body", 500))
 		top.add_child(UI.gap())
 		var copy := func():
 			DisplayServer.clipboard_set(Net._joined)
@@ -62,9 +62,9 @@ func _invite(c: Control) -> float:
 			hud._rebuild()
 		_row(c, "Open to", UI.tabs(["Anyone with the code", "Everybody"], _site.open, choose))
 		_row(c, "Password", _password(_site.lock, func(text): _site.lock = text))
-		var button := UI.button("Put this world online", _go_online, true, 16)
+		var button := UI.button("Put this world online", _go_online, true, UI.TEXT)
 		c.add_child(button)
-		var busy := UI.wrap(UI.label("", 14, UI.DIM), 545)
+		var busy := UI.wrap(UI.label("", UI.NOTE, UI.DIM), 545)
 		c.add_child(busy)
 		tall = 360.0
 		hud.live.append(
@@ -76,13 +76,13 @@ func _invite(c: Control) -> float:
 	elif state == "asking":
 		_row(c, "Go on in your browser", UI.button("Cancel", Account.cancel))
 	else:
-		c.add_child(UI.button("Sign in with RMH Studios", Account.sign_in, true, 16))
+		c.add_child(UI.button("Sign in with RMH Studios", Account.sign_in, true, UI.TEXT))
 		var why: String = Account.error if Account.error != "" else "You get a code to send them"
-		c.add_child(UI.wrap(UI.label(why, 14, UI.DIM), 545))
+		c.add_child(UI.wrap(UI.label(why, UI.NOTE, UI.DIM), 545))
 		tall = 300.0
 	c.add_child(UI.gap())
 	if Net.online:
-		_row(c, "Open to your network", UI.label("They find it under Worlds", 14, UI.DIM))
+		_row(c, "Open to your network", UI.label("They find it under Worlds", UI.NOTE, UI.DIM))
 		return tall
 	var line := UI.h(10)
 	var field: LineEdit = _password(Net.lock, func(text): Net.lock = text)
@@ -102,7 +102,7 @@ func _invite(c: Control) -> float:
 func _row(c: Control, title: String, control: Control) -> void:
 	var line := UI.h(16)
 	line.custom_minimum_size.y = 40
-	line.add_child(UI.label(title, 15))
+	line.add_child(UI.label(title, UI.NOTE))
 	line.add_child(UI.gap())
 	line.add_child(control)
 	c.add_child(line)

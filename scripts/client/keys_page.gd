@@ -41,9 +41,9 @@ func _build() -> void:
 	else:
 		for g: String in Binds.GROUPS:
 			var into := _group(g, g); for a: String in Binds.all(): if Binds.group(a) == g: _row(into, a, Binds.label(a))
-	_none = UI.label("Nothing is called that", 15, UI.DIM); add_child(_none); refresh(); sift()
+	_none = UI.label("Nothing is called that", UI.NOTE, UI.DIM); add_child(_none); refresh(); sift()
 func _group(g: String, heading: String) -> VBoxContainer:
-	var b := UI.fold(UI.caps(heading, 14), true, _flip.bind(g), "group " + g); add_child(b); var into := UI.v(4); add_child(into); groups.append([g, b, into]); return into
+	var b := UI.fold(UI.caps(heading, UI.NOTE), true, _flip.bind(g), "group " + g); add_child(b); var into := UI.v(4); add_child(into); groups.append([g, b, into]); return into
 func _flip(g: String) -> void:
 	if edit.text.strip_edges() != "": return   # all are open
 	if shut.has(g): shut.erase(g)
@@ -77,13 +77,13 @@ static func deeds(g: String, b: String) -> String:
 	return " · ".join(said)
 
 func _row(into: Control, id: String, words: String) -> void:
-	var all := UI.v(4); all.set_meta("id", id); all.set_meta("name", words); into.add_child(all); var box := UI.v(2); var r := UI.h(10); r.custom_minimum_size.y = 40; box.add_child(r); var l := UI.wrap(UI.label(words, 15), 520 if pad else 400); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(l); r.add_child(UI.gap())
-	var back := UI.button("As it was", _one_back.bind(id), false, 13); back.set_meta("what", id + " back"); back.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(back)
+	var all := UI.v(4); all.set_meta("id", id); all.set_meta("name", words); into.add_child(all); var box := UI.v(2); var r := UI.h(10); r.custom_minimum_size.y = 40; box.add_child(r); var l := UI.wrap(UI.label(words, UI.NOTE), 520 if pad else 400); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(l); r.add_child(UI.gap())
+	var back := UI.button("As it was", _one_back.bind(id), false, UI.NOTE); back.set_meta("what", id + " back"); back.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(back)
 	var key := _key(r, id, id, 0, 190 if pad else 150); var key2: Button = null if pad else _key(r, id, id + " 2", 1, 150)
-	var glyph: UI.Keys = null; if pad: glyph = UI.Keys.make("", 16, 0.5); glyph.set_anchors_preset(Control.PRESET_FULL_RECT); key.add_child(glyph)
-	var note := UI.h(10); box.add_child(note); note.add_child(UI.gap()); var says := UI.label("", 14, UI.BAD); note.add_child(says)
-	var swap := UI.button("Swap", _swap, true, 13); swap.set_meta("what", id + " swap"); note.add_child(swap); var no := UI.button("✕", _keep, false, 13); no.set_meta("what", id + " no"); note.add_child(no)
-	var empty := UI.button("Leave empty", _empty, false, 13); empty.set_meta("what", id + " empty"); note.add_child(empty)
+	var glyph: UI.Keys = null; if pad: glyph = UI.Keys.make("", UI.TEXT, 0.5); glyph.set_anchors_preset(Control.PRESET_FULL_RECT); key.add_child(glyph)
+	var note := UI.h(10); box.add_child(note); note.add_child(UI.gap()); var says := UI.label("", UI.NOTE, UI.BAD); note.add_child(says)
+	var swap := UI.button("Swap", _swap, true, UI.NOTE); swap.set_meta("what", id + " swap"); note.add_child(swap); var no := UI.button("✕", _keep, false, UI.NOTE); no.set_meta("what", id + " no"); note.add_child(no)
+	var empty := UI.button("Leave empty", _empty, false, UI.NOTE); empty.set_meta("what", id + " empty"); note.add_child(empty)
 	all.add_child(box); all.add_child(UI.line()); rows[id] = {key = key, key2 = key2, back = back, note = note, says = says, swap = swap, no = no, empty = empty, glyph = glyph}
 func _key(r: Control, id: String, what: String, i: int, wide: int) -> Button:
 	var b := UI.button("", _start.bind(id, i)); b.set_meta("what", what); b.custom_minimum_size = Vector2(wide, 36); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b); return b

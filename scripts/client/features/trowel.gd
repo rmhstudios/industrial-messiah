@@ -232,13 +232,13 @@ func window(c: Control, b: Factory.B, hud: Node, head: Control, slot := 2) -> vo
 	var p := pips_of(b.type, Tiers.at(b.type, b.tier)); head.add_child(p); head.move_child(p, slot); var rows := c.get_child_count()
 	for t: int in Tiers.next(b.type, Tiers.at(b.type, b.tier)):
 		if not Tiers.known(b.type, t, w.st.techs): continue
-		var row := Tiers.row(b.type, t); var r := UI.h(14); r.add_child(UI.label(Tiers.says(b.type, t), 14, UI.DIM)); r.add_child(UI.gap()); var cost := UI.h(6); r.add_child(cost)
+		var row := Tiers.row(b.type, t); var r := UI.h(14); r.add_child(UI.label(Tiers.says(b.type, t), UI.NOTE, UI.DIM)); r.add_child(UI.gap()); var cost := UI.h(6); r.add_child(cost)
 		var btn := UI.button("Raise to %s" % (row.name if Tiers.next(b.type, b.tier).size() > 1 else NUMERAL[Tiers.rank(b.type, t)]), func(): ask([b.id], t); hud._rebuild(), true); r.add_child(btn); c.add_child(r)
 		var f := func() -> void:
 			var pay: Dictionary = {} if w.gratis else Trowel.bill(b, t, w.covenant, w.mod("build_cost"), w.kept())[0]
 			hud._fill_cost(cost, pay); btn.disabled = w.cant_afford(pay) != ""
 		f.call(); hud.live.append(f)
-	if c.get_child_count() > rows: c.add_child(UI.Keys.make("{trowel} raise many at once", 13))
+	if c.get_child_count() > rows: c.add_child(UI.Keys.make("{trowel} raise many at once", UI.NOTE))
 
 # ---------------------------------------------------------------- every frame
 func step(_dt: float) -> void:
@@ -306,11 +306,11 @@ func _show_card() -> void:
 	var key := hash([d, d.pay.keys().map(func(k): return w.have(k) >= d.pay[k])])
 	if key != _card_key:
 		_card_key = key; for c in _rows.get_children(): _rows.remove_child(c); c.queue_free()
-		var head := UI.h(12); head.add_child(UI.label(d.name, 17, UI.BONE, "body", 600)); head.add_child(pips_of(d.type, d.tier)); _rows.add_child(head)
-		if d.says != "": _rows.add_child(UI.label(d.says, 14, UI.DIM))
+		var head := UI.h(12); head.add_child(UI.label(d.name, UI.LEAD, UI.BONE, "body", 600)); head.add_child(pips_of(d.type, d.tier)); _rows.add_child(head)
+		if d.says != "": _rows.add_child(UI.label(d.says, UI.NOTE, UI.DIM))
 		if d.pay or d.back:
 			var row := UI.cost(d.pay, w.stock())
-			for k in d.back: var q := UI.h(4); q.add_child(UI.Chip.make(k, 14)); q.add_child(UI.label("+%d" % d.back[k], 14, UI.GOOD)); row.add_child(q)
+			for k in d.back: var q := UI.h(4); q.add_child(UI.Chip.make(k, 14)); q.add_child(UI.label("+%d" % d.back[k], UI.NOTE, UI.GOOD)); row.add_child(q)
 			_rows.add_child(row)
-		if d.note != "": _rows.add_child(UI.label(d.note, 14, UI.BAD if d.note.contains("can be") else UI.DIM))
+		if d.note != "": _rows.add_child(UI.label(d.note, UI.NOTE, UI.BAD if d.note.contains("can be") else UI.DIM))
 	_card.size = Vector2.ZERO; var room: Vector2 = w.hud.main.size; _card.position = Vector2((room.x - _card.size.x) * 0.5, room.y * 0.5 + 96.0).round()

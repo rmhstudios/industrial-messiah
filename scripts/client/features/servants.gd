@@ -78,12 +78,12 @@ func draw_page(c: Control) -> void:
 	else: _chest(c)
 func _row() -> Array: return houses.get(b.id, [Servants.ALL, 0, 0])
 func _house(c: Control) -> void:
-	var hud: Node = w.hud; var top := UI.h(14); c.add_child(top); var pips := UI.pips(0, C.most); top.add_child(pips); var n := UI.label("", 15); top.add_child(n); top.add_child(UI.gap())
+	var hud: Node = w.hud; var top := UI.h(14); c.add_child(top); var pips := UI.pips(0, C.most); top.add_child(pips); var n := UI.label("", UI.NOTE); top.add_child(n); top.add_child(UI.gap())
 	var cost := UI.h(6); top.add_child(cost); var wake := UI.button("Wake a servant", _wake, true); top.add_child(wake)
-	var jar := UI.h(12); c.add_child(jar); jar.add_child(UI.Chip.make("water", 24)); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(200, 10), Data.ITEMS.water.color); g.size_flags_vertical = Control.SIZE_SHRINK_CENTER; jar.add_child(g); var dry := UI.label("", 14, UI.BAD); jar.add_child(dry)
+	var jar := UI.h(12); c.add_child(jar); jar.add_child(UI.Chip.make("water", 24)); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(200, 10), Data.ITEMS.water.color); g.size_flags_vertical = Control.SIZE_SHRINK_CENTER; jar.add_child(g); var dry := UI.label("", UI.NOTE, UI.BAD); jar.add_child(dry)
 	c.add_child(UI.line())
 	for i in JOBS.size():
-		var r := UI.h(16); r.custom_minimum_size.y = 40; r.add_child(UI.label(JOBS[i], 16)); if i == 0: r.add_child(UI.label("as you set it at each chest", 13, UI.DIM))
+		var r := UI.h(16); r.custom_minimum_size.y = 40; r.add_child(UI.label(JOBS[i], UI.TEXT)); if i == 0: r.add_child(UI.label("as you set it at each chest", UI.NOTE, UI.DIM))
 		r.add_child(UI.gap()); r.add_child(UI.toggle(_row()[0] >> i & 1 == 1, _job.bind(i))); c.add_child(r)
 	var f := func() -> void:
 		var h := _row(); pips.have = h[1]; pips.queue_redraw(); n.text = "%d of %d awake" % [h[1], C.most]; g.value = h[2] / 20.0; dry.text = "They work at half their pace, and crack in the sun on withered land" if h[2] == 0 else ""
@@ -98,12 +98,12 @@ func _keep(h: Array) -> void: houses[b.id] = h; _own[b.id] = [Time.get_ticks_mse
 ## 0: they leave this chest alone, 1: they empty it, 2: they keep something in it.
 func _way() -> int: return 0 if not chests.has(b.id) else 1 if chests[b.id][0] == "" else 2
 func _chest(c: Control) -> void:
-	var way := _way(); var r := UI.h(14); r.add_child(UI.label("Servants of clay", 16)); r.add_child(UI.gap()); r.add_child(UI.tabs(["Leave it alone", "Empty it into the stores", "Keep it filled"], way, _set_way)); c.add_child(r)
+	var way := _way(); var r := UI.h(14); r.add_child(UI.label("Servants of clay", UI.TEXT)); r.add_child(UI.gap()); r.add_child(UI.tabs(["Leave it alone", "Empty it into the stores", "Keep it filled"], way, _set_way)); c.add_child(r)
 	if way != 2: return
 	var m: Array = chests[b.id]; var g := UI.grid(9, 8)
 	for k: String in Data.ITEMS:
 		var bt := UI.button("", _choose.bind([k, m[1]]), m[0] == k); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); bt.add_child(ch); g.add_child(bt)
-	w.hud._scroll(c, g, Vector2(560, 236)); var q := UI.h(12); q.add_child(UI.label(Data.ITEMS[m[0]].name, 16)); q.add_child(UI.gap())
+	w.hud._scroll(c, g, Vector2(560, 236)); var q := UI.h(12); q.add_child(UI.label(Data.ITEMS[m[0]].name, UI.TEXT)); q.add_child(UI.gap())
 	q.add_child(UI.number(m[1], [10, int(b.def.cap), 10], func(x: float) -> String: return str(int(x)), 1.0, _amount)); c.add_child(q)
 func _set_way(i: int) -> void: _choose([[], ["", 0], ["plate", 100]][i])
 func _choose(m: Array) -> void: _tell(m); w.hud._rebuild()

@@ -37,7 +37,7 @@ func rests(b: Factory.B) -> String:
 ## In the window of the machine, above its foot.
 func window(c: Control, b: Factory.B, hud: Node) -> void:
 	if not Switches.may(b) or b.id >= Guess.TEMP: return
-	var r := UI.h(10); var l := UI.label("", 14, UI.AMBER); r.add_child(l); r.add_child(UI.gap()); var many := UI.button("", func(): var wake: bool = w.fac.rested.has(b.id); hud.close(); take(wake)); many.set_meta("what", "switch_many"); r.add_child(many)
+	var r := UI.h(10); var l := UI.label("", UI.NOTE, UI.AMBER); r.add_child(l); r.add_child(UI.gap()); var many := UI.button("", func(): var wake: bool = w.fac.rested.has(b.id); hud.close(); take(wake)); many.set_meta("what", "switch_many"); r.add_child(many)
 	var one := UI.button("", func(): ask([b.id], w.fac.rested.has(b.id)); hud._rebuild()); one.set_meta("what", "switch"); r.add_child(one); c.add_child(r)
 	var f := func() -> void:
 		var off: bool = w.fac.rested.has(b.id); var t := rests(b); l.text = t.left(1).to_upper() + t.substr(1); one.text = "Wake" if off else "Rest"; many.text = "Wake more" if off else "Rest more"
@@ -47,7 +47,7 @@ func signs(c: Control) -> void:
 	for s in marked(c.size):
 		var q: Vector2 = s[1]; var a: float = s[3]; c.draw_circle(q, 15.0, Color(UI.AMBER, a), true, -1, true); c.draw_circle(q, 13.0, Color(UI.PIT, 0.95 * a), true, -1, true)
 		for x in [-5.0, 1.5]: c.draw_rect(Rect2(q + Vector2(x, -6), Vector2(3.5, 12)), Color(UI.BONE, a))
-		if s[4]: w.hud._word(q + Vector2(0, 31), s[2], 13, UI.BONE)
+		if s[4]: w.hud._word(q + Vector2(0, 31), s[2], UI.NOTE, UI.BONE)
 ## [metres, where on screen, who, how clear, whether with the name]
 func marked(size: Vector2) -> Array:
 	var cam := w.player.cam; var l := []; var room := Rect2(Vector2.ZERO, size).grow(20.0); var high := w.player.sky.on(); var to: Vector2 = w.player.sky.point()

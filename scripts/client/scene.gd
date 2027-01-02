@@ -220,7 +220,7 @@ func _screen() -> void:
 	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 110); v.grow_horizontal = Control.GROW_DIRECTION_BOTH; v.grow_vertical = Control.GROW_DIRECTION_BEGIN
 static func _titles(name_: String, line: String) -> Control:
 	var v := UI.v(2); v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for l: Label in [UI.title(name_, 44, UI.INK), UI.label(line, 30, UI.INK, "body", 700)]:   # light letters rimmed dark: they stand on a bright floor as on a dark hall
+	for l: Label in [UI.title(name_, 59, UI.INK), UI.label(line, UI.GREAT, UI.INK, "body", 700)]:   # sign: light letters rimmed dark: they stand on a bright floor as on a dark hall
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_constant_override("outline_size", 14); l.add_theme_color_override("font_outline_color", UI.BONE)
 		l.add_theme_color_override("font_shadow_color", Color(UI.BONE, 0.5)); l.add_theme_constant_override("shadow_offset_x", 0); l.add_theme_constant_override("shadow_offset_y", 3); l.add_theme_constant_override("shadow_outline_size", 26); v.add_child(l)
 	return v

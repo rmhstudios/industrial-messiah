@@ -14,7 +14,7 @@ func _ready() -> void:
 	card = UI.tag(Vector4(12, 7, 14, 8)); card.size_flags_horizontal = Control.SIZE_SHRINK_END; card.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.visible = false; w.hud.right.add_child(card)
 	var g := UI.grid(2, 4); g.add_theme_constant_override("h_separation", 14); g.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.add_child(g)
 	for i in Data.ALERT.pins:
-		var r := UI.h(5); var chip := UI.Chip.make("raw_spice", 18); var n := UI.label("", 15, UI.BONE, "num", 600); n.custom_minimum_size.x = 44; r.add_child(chip); r.add_child(n); r.visible = false; g.add_child(r); _slots.append([r, chip, n])
+		var r := UI.h(5); var chip := UI.Chip.make("raw_spice", 18); var n := UI.label("", UI.NOTE, UI.BONE, "num", 600); n.custom_minimum_size.x = 44; r.add_child(chip); r.add_child(n); r.visible = false; g.add_child(r); _slots.append([r, chip, n])
 
 func hello(d: Dictionary) -> void: limits = (d.get("marks", {}) as Dictionary).duplicate(true)
 func on(m: String, d: Variant) -> bool:
@@ -78,22 +78,22 @@ static func _say(n: int) -> String: return str(n) if n > 0 else ""
 
 func _field(k: String, i: int) -> LineEdit:
 	var e := UI.edit(_say(limits.get(k, [-1, -1])[i]), "", func(_t): pass, FIELD); e.custom_minimum_size.y = 32; e.max_length = 9; e.alignment = HORIZONTAL_ALIGNMENT_RIGHT; e.set_meta("what", "%s%d" % [k, i]); return e
-static func _head(t: String, wide: float) -> Label: var l := UI.label(t, 13, UI.DIM); l.custom_minimum_size.x = wide; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; return l
+static func _head(t: String, wide: float) -> Label: var l := UI.label(t, UI.NOTE, UI.DIM); l.custom_minimum_size.x = wide; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; return l
 ## Fills the window under its title, see windows/stores.gd.
 func sheet(c: Control, se: Search) -> void:
 	var top := UI.h(12); var room := Control.new(); room.custom_minimum_size.x = 10 + 24 + 12 + NAME; top.add_child(room)
 	for q in [["Stored", STORED], ["Low", FIELD], ["High", FIELD], ["On screen", 76.0]]: top.add_child(_head(q[0], q[1]))
 	c.add_child(top); var list := UI.v(4); w.hud._scroll(c, list, WIDE - Vector2(0, 50)); se.scroll = w.hud.scroller; list.add_child(se.none); se.group(list, null, false); var q := parts(); var rest: Array = q[1]
-	if q[0].is_empty() and rest.is_empty(): list.add_child(UI.label("Nothing in the stores yet", 15, UI.DIM))
+	if q[0].is_empty() and rest.is_empty(): list.add_child(UI.label("Nothing in the stores yet", UI.NOTE, UI.DIM))
 	w.hud._rows(q[0] + ([""] if rest else []) + rest, func(k: String):
-		if k == "": se.more = UI.fold(UI.label("%d more" % rest.size(), 15), more_open, flip_more, "marks more"); list.add_child(se.more)
+		if k == "": se.more = UI.fold(UI.label("%d more" % rest.size(), UI.NOTE), more_open, flip_more, "marks more"); list.add_child(se.more)
 		else: var p := _row(k); Search.mark(p, [Data.ITEMS[k].name]); p.set_meta("fold", not more_open and k in rest); list.add_child(p)
 		se.sift())
 func _row(k: String) -> PanelContainer:
 	var p := UI.card(8); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 24))
-	var name_ := UI.label(Data.ITEMS[k].name, 15); name_.custom_minimum_size.x = NAME; name_.clip_text = true; name_.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(name_)
-	var stored := _head("", STORED); stored.add_theme_font_override("font", UI.font("num", 600)); stored.add_theme_font_size_override("font_size", 14); stored.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(stored)
-	var low := _field(k, 0); var high := _field(k, 1); var note := UI.label("", 13, UI.BAD); note.custom_minimum_size.x = NOTE; note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var name_ := UI.label(Data.ITEMS[k].name, UI.NOTE); name_.custom_minimum_size.x = NAME; name_.clip_text = true; name_.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(name_)
+	var stored := _head("", STORED); stored.add_theme_font_override("font", UI.font("num", 600)); stored.add_theme_font_size_override("font_size", UI.NOTE); stored.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(stored)
+	var low := _field(k, 0); var high := _field(k, 1); var note := UI.label("", UI.NOTE, UI.BAD); note.custom_minimum_size.x = NOTE; note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for e: LineEdit in [low, high]:
 		var done := func(_t = "") -> void: put(k, low, high, note)
 		e.set_meta("done", done); e.text_submitted.connect(done); e.focus_exited.connect(done); r.add_child(e)

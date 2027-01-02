@@ -88,10 +88,10 @@ func _mine(list: Control, which: Callable) -> void:
 								ring.value = ent.hopper / cap
 								ring.text = "%d" % (100.0 * ent.hopper / cap),
 					)
-				var doing_l := UI.label("", 14)
+				var doing_l := UI.label("", UI.NOTE)
 				row.add_child(doing_l)
 				row.add_child(UI.gap())
-				var away := UI.label("", 14, UI.DIM)
+				var away := UI.label("", UI.NOTE, UI.DIM)
 				row.add_child(away)
 				var home: Control = w.feature("recall").button(ent)
 				if home:

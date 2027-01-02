@@ -15,7 +15,7 @@ func draw(c: Control) -> void:
 	for k in Data.RULES:
 		var r := UI.h(16)
 		r.custom_minimum_size.y = 43
-		r.add_child(UI.rule(k, 16))
+		r.add_child(UI.rule(k, UI.TEXT))
 		r.add_child(UI.gap())
 		r.add_child(UI.toggle(w.st.rules[k], _rule.bind(k)))
 		c.add_child(r)
@@ -27,7 +27,7 @@ func draw(c: Control) -> void:
 						func(v):
 							_rule(v, k)
 							hud._rebuild(),
-						16
+						UI.TEXT
 				)
 		)
 

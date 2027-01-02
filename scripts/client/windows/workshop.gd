@@ -16,7 +16,7 @@ func keeps() -> bool:
 
 func draw(c: Control) -> void:
 	var head := UI.h(10)
-	var tabs := UI.tabs(["Weapons", "Gear"], Armoury.page, func(i: int): Armoury.page = i, 13, true)
+	var tabs := UI.tabs(["Weapons", "Gear"], Armoury.page, func(i: int): Armoury.page = i, UI.NOTE, true)
 	tabs.set_meta("main", true)
 	head.add_child(tabs)
 	head.add_child(hud._place("workshop"))
@@ -58,12 +58,12 @@ func draw(c: Control) -> void:
 				row.add_child(UI.icon("gear_" + piece, 84))
 				var words := UI.v(5)
 				row.add_child(words)
-				words.add_child(UI.label(info.name, 19, UI.BONE, "body", 600))
-				words.add_child(UI.label(Pad.say(info.say), 14, UI.DIM))
+				words.add_child(UI.label(info.name, UI.LEAD, UI.BONE, "body", 600))
+				words.add_child(UI.label(Pad.say(info.say), UI.NOTE, UI.DIM))
 				row.add_child(UI.gap())
 				gear.add_child(card)
 				if have:
-					row.add_child(UI.label("Owned", 14, UI.GOOD))
+					row.add_child(UI.label("Owned", UI.NOTE, UI.GOOD))
 					return
 				if known_:
 					words.add_child(UI.cost(info.cost, w.stock(), 0.0, w.st.credits))

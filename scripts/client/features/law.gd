@@ -41,7 +41,7 @@ func rests(b: Factory.B) -> String:
 	return ""
 func of_machine(b: Factory.B) -> Control:
 	if b.kind not in ["crafter", "port"] and not D.rest.has(b.type): return null
-	var l := UI.label("", 16, UI.STAMP, "body", 600); w.hud.live.append(func():
+	var l := UI.label("", UI.TEXT, UI.STAMP, "body", 600); w.hud.live.append(func():
 		l.text = rests(b); l.visible = l.text != ""; if l.get_parent(): for o: Control in l.get_parent().get_children(): if o != l: o.visible = not l.visible)   # what the land gives it does not matter meanwhile, and there is no room for both
 	return l
 
@@ -65,17 +65,17 @@ func _refocus(caret: int) -> void: if is_instance_valid(_field) and _field.is_vi
 func _again() -> void: w.hud._rebuild.call_deferred()
 ## Only at the tables.
 func _here(b: Button, also := func(): return true) -> void: w.hud.live.append(func(): b.disabled = w.hud.off("law") != 0.0 or not also.call()); w.hud.live.back().call()
-func _numeral(i: int) -> Label: var l := UI.label(Law.numeral(i), 24, UI.BONE, "title", 600); l.custom_minimum_size.x = 44; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return l
+func _numeral(i: int) -> Label: var l := UI.label(Law.numeral(i), UI.TITLE, UI.BONE, "title", 600); l.custom_minimum_size.x = 44; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return l
 func _row(i: int, l: Array) -> Control:
 	var p := UI.card(8); var r := UI.h(12); p.add_child(r); r.add_child(_numeral(i)); var v := UI.v(0); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(v)
-	v.add_child(UI.wrap(UI.label(Law.says(l[1]), 16), 480)); v.add_child(UI.label(l[2], 13, UI.EYES_PEN))
-	var now := UI.label("In force", 14, UI.GOOD, "body", 600); r.add_child(now); var lit := [null]
+	v.add_child(UI.wrap(UI.label(Law.says(l[1]), UI.TEXT), 480)); v.add_child(UI.label(l[2], UI.NOTE, UI.EYES_PEN))
+	var now := UI.label("In force", UI.NOTE, UI.GOOD, "body", 600); r.add_child(now); var lit := [null]
 	w.hud.live.append(func():
 		var x: bool = l[0] in on_; if x == lit[0]: return
 		lit[0] = x; now.visible = x; p.add_theme_stylebox_override("panel", UI.box(UI.WARM if x else UI.IRON, 9, Vector2(10, 8), "up", UI.SPICE if x else Color.TRANSPARENT))); w.hud.live.back().call()
 	if l[0] == 0: return p   # it has no number of the host's yet
-	var ch := UI.button("Change", func(): _at = l[0]; _r = l[1].duplicate(); _again(), false, 13); ch.size_flags_vertical = Control.SIZE_SHRINK_CENTER; ch.set_meta("what", "change%d" % l[0]); r.add_child(ch); _here(ch)
-	var br := UI.button("Break", func(): pass, false, 13); br.custom_minimum_size.x = 78; br.size_flags_vertical = Control.SIZE_SHRINK_CENTER; br.set_meta("what", "break%d" % l[0]); br.pressed.connect(_break.bind(l[0], br)); r.add_child(br); _here(br); return p
+	var ch := UI.button("Change", func(): _at = l[0]; _r = l[1].duplicate(); _again(), false, UI.NOTE); ch.size_flags_vertical = Control.SIZE_SHRINK_CENTER; ch.set_meta("what", "change%d" % l[0]); r.add_child(ch); _here(ch)
+	var br := UI.button("Break", func(): pass, false, UI.NOTE); br.custom_minimum_size.x = 78; br.size_flags_vertical = Control.SIZE_SHRINK_CENTER; br.set_meta("what", "break%d" % l[0]); br.pressed.connect(_break.bind(l[0], br)); r.add_child(br); _here(br); return p
 func _break(id_: int, b: Button) -> void:
 	if not UI.sure(b, "Break?"): return
 	_ask(id_, []); _again()
@@ -126,7 +126,7 @@ func _builder(i: int, all: Array) -> Control:
 	_field = n; _menus = [what, many, act, aim_]; fill.call(); counts.call(); w.hud._making.win.set_meta("first", what)
 	if _at: var no := UI.button("Cancel", func(): _at = 0; _r = []; _again()); no.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(no)
 	var ok := UI.button("Carve", _carve, true); ok.set_meta("what", "law_carve"); ok.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(ok); _here(ok, func(): return all.all(func(l): return l[1] != _whole())); return p
-func _word(t: String) -> Label: var l := UI.label(t, 16); l.custom_minimum_size = Vector2(84, 38); l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; return l
+func _word(t: String) -> Label: var l := UI.label(t, UI.TEXT); l.custom_minimum_size = Vector2(84, 38); l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; return l
 func _carve() -> void:
 	var r := _whole(); if shown().any(func(l): return l[1] == r): return
 	_ask(_at, r); _at = 0; _r = []; _again()
@@ -157,7 +157,7 @@ func _write() -> void:
 		for l: Label3D in [_num[i], _txt[i]]: _tone(l, there, lit)
 ## Dark, since the light of the painter bleaches thin letters, and at night all that has a light of its own.
 func _tone(l: Label3D, there: bool, lit: bool) -> void:
-	l.modulate = UI.AMBER.darkened(0.78) if lit else UI.BONE.darkened(0.45) if there else UI.DIM; l.outline_modulate = Color("ffd98a").darkened(_night * 0.45) if lit else l.modulate; l.outline_size = GLOW if lit else DEEP; l.shaded = not lit
+	l.modulate = UI.AMBER.darkened(0.78) if lit else UI.BONE.darkened(0.45) if there else UI.DIM; l.outline_modulate = Color("ffd98a").darkened(_night * 0.45) if lit else l.modulate; l.outline_size = GLOW if lit else DEEP; l.shaded = not lit   # world
 ## Every letter once, and once as it glows.
 func warm(stand: Node3D) -> void:
 	for l: Label3D in [_num[0], _txt[0]]: for lit in [false, true]:

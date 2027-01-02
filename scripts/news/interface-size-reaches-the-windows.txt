@@ -1,0 +1,2 @@
+Larger windows and letters at a larger interface size
+Windows now take the room there is and their lists scroll, so the interface size reaches them too. The smallest letters are larger.

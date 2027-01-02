@@ -58,7 +58,7 @@ func _say() -> void:
 	_frame.show_as("Take down %d" % picks.size() if not _many() else "%d / %d" % [picks.size(), Data.CLEAR.pieces], Hues.pick("stuck") if picks else UI.DIM, _many()); var sum := {}
 	for b: Factory.B in picks: var c: Dictionary = w.back(Factory.worth(b, w.covenant)); for k in c: sum[k] = sum.get(k, 0) + c[k]
 	var m := _frame.more; for c in m.get_children(): m.remove_child(c); c.queue_free()
-	for k in sum: var q := UI.h(4); q.add_child(UI.Chip.make(k, 16)); q.add_child(UI.label("+" + UI.short(sum[k]), 14, UI.GOOD)); m.add_child(q)
+	for k in sum: var q := UI.h(4); q.add_child(UI.Chip.make(k, 16)); q.add_child(UI.label("+" + UI.short(sum[k]), UI.NOTE, UI.GOOD)); m.add_child(q)
 	m.visible = not sum.is_empty(); _frame.pin()
 func _light() -> void:
 	for n in _lit: n.queue_free()

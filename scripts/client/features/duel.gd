@@ -108,7 +108,7 @@ func _show(d: Dictionary) -> void:
 func _make_bars() -> void:
 	var h := UI.h(20); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.anchor_left = 0.5; h.anchor_right = 0.5; h.offset_left = -210; h.offset_right = 210; h.offset_top = 76; h.offset_bottom = 120
 	for k in 2:
-		var v := UI.v(4); v.custom_minimum_size.x = 200; var head := UI.h(8); var name_ := UI.label("", 14, UI.BONE, "body", 700); var won := UI.pips(0, 2)
+		var v := UI.v(4); v.custom_minimum_size.x = 200; var head := UI.h(8); var name_ := UI.label("", UI.NOTE, UI.BONE, "body", 700); var won := UI.pips(0, 2)
 		var bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(200, 10), UI.GOOD if k == 0 else UI.RUST)
 		if k: head.alignment = BoxContainer.ALIGNMENT_END; head.add_child(won); head.add_child(name_)
 		else: head.add_child(name_); head.add_child(won)

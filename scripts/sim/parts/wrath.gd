@@ -108,12 +108,12 @@ func house_at(q: Vector2) -> int:
 	return i % 4
 ## What a full measure is for as many as are here.
 func full() -> float: return W.raid * (1.0 + W.more * (maxi(1, s.players.size()) - 1))
-## And for that house: a sworn enemy does not wait for all of it.
-func need(house: int) -> float: return full() * (B.sworn if bond(s.rep[house]) == "sworn" else 1.0)
+## And for that house: a sworn enemy does not wait for all of it, and neither does a bold leader.
+func need(house: int) -> float: return full() * (B.sworn if bond(s.rep[house]) == "sworn" else 1.0) / s.parts.leaders.nerve(house)
 ## A friend is not stirred up by anything, and a house that keeps the peace by nothing at all. Before rank 3 nobody raids, so it stops just short of that. Parties go on.
 func anger(house: int, n: float, ask := {}) -> void:
 	n *= s.mod("raids"); if n <= 0.0 or truce[house] > 0.0 or friendly(house) or _pact(house, "peace"): return
-	full_of[house] += n; grown[house] += n; if s.level < 3: full_of[house] = minf(full_of[house], full() - 1.0)
+	full_of[house] += n; grown[house] += n; if s.level < 3: full_of[house] = minf(full_of[house], need(house) - 1.0)
 	if ask: _ask[house] = ask
 func dug(e: Sim.Ent) -> void:
 	var k := "giant" if Data.GIANTS.has(e.sub) else "dig"; var h := house_at(e.pos); e.wroth = true; if _pact(h, "passage"): return
@@ -155,6 +155,7 @@ func due() -> int:
 func _raids(h: int) -> bool: return hostile(h) and full_of[h] >= need(h) and s.raid_t <= W.warn + (W.raid_rest - B.rest if bond(s.rep[h]) == "sworn" else 0.0)
 ## A raid was sent. What share of the usual salvage it will leave.
 func sent(house: int, great := false) -> float:
+	if not lesson and not great: s.parts.leaders.raided(house)
 	var share := clampf((s.time - _came) / W.fair, 0.0, 1.0); full_of[house] = 0.0; grown[house] = 0.0; coming = -1; lesson = false; _came = s.time
 	s.raid_t = maxf(s.raid_t, W.raid_rest); party_t = maxf(party_t, W.rest); return 1.0 if great else share
 func fighting() -> bool: return bands.values().any(func(b): return b.kind == "party")

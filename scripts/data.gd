@@ -1149,8 +1149,8 @@ const LEADERS := {notice = 3, word = 0.8, nerve = 1.0, broke = Vector2(0.3, 0.8)
 		faithless = {name = "Faithless", text = "He breaks his word as often as he keeps it.", against = "faithful", word = 0.5},
 		vengeful = {name = "Vengeful", text = "Wrongs anger him more and are forgotten slowly.", against = "forgiving", does = {lower = 1.25, heal = 0.5}},
 		forgiving = {name = "Forgiving", text = "Wrongs anger him less and are soon forgotten.", against = "vengeful", does = {lower = 0.75, heal = 2.0}},
-		bold = {name = "Bold", text = "He is quick to go to war.", against = "cautious", nerve = 1.3},
-		cautious = {name = "Cautious", text = "He is slow to go to war.", against = "bold", nerve = 0.7}}}
+		bold = {name = "Bold", text = "His house raids sooner.", against = "cautious", nerve = 1.3},
+		cautious = {name = "Cautious", text = "His house waits longer before it raids.", against = "bold", nerve = 0.7}}}
 ## Why a house thinks what it does, see the part `opinions`. last: a reason, by its key in `Wrath.WHY` -> seconds until it has faded away, good and bad alike. default: for the rest.
 const OPINIONS := {last = {default = 7200.0, dig = 3600.0, load = 3600.0, giant = 3600.0, wreck = 3600.0, charter = 10800.0, gift = 10800.0, filled = 14400.0, bargain = 10800.0,
 	war = 14400.0, treachery = 21600.0, works = 14400.0, stronghold = 14400.0, greeted = 10800.0, slighted = 10800.0, defied = 10800.0, met = 7200.0, refused = 7200.0, silence = 10800.0, captain = 21600.0, broken = 21600.0, told = 7200.0, before = 14400.0}}

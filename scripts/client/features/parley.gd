@@ -87,7 +87,7 @@ func war() -> Feature: return w.feature("war")
 # ---------------------------------------------------------------- what is needed to judge
 func see(h: int) -> Dictionary:
 	var truce: Array = w.feature("wrath").truce
-	return Parley.see(h, w.st.level, Data.CREWS[w.crew].cost, w.st.rep, float(told.fear[h]) if told.fear else 0.0, float(told.purse[h]) / 100.0 if told.purse else 1.0, told.oath, told.pacts, float(truce[h]) if truce else 0.0, war().with(h))
+	return Parley.see(h, w.st.level, Data.CREWS[w.crew].cost, w.st.rep, float(told.fear[h]) if told.fear else 0.0, float(told.purse[h]) / 100.0 if told.purse else 1.0, told.oath, told.pacts, float(truce[h]) if truce else 0.0, war().with(h), w.feature("leaders").after(h))
 func offered(h: int) -> bool: return told.offers.has(h) and not drafts.has(h)
 ## What lies on the table for that house.
 func terms(h: int) -> Dictionary: return drafts[h] if drafts.has(h) else told.offers[h][0] if told.offers.has(h) else Parley.nothing()
@@ -208,8 +208,35 @@ func _left() -> Control:
 	var v := UI.v(0); plate.add_child(v); var top := UI.h(10); v.add_child(top)
 	var who: String = "Steward" if house in told.down else ParleyStage.View.WHO[Parley.CAPTAINS[house]][2]
 	top.add_child(UI.title(who, 16)); var of := UI.label(Data.HOUSES[house].name, 12, UI.DIM, "body", 600); of.size_flags_vertical = Control.SIZE_SHRINK_END; top.add_child(of)
+	var man := UI.h(4); v.add_child(man); _ui.traits = man; _ui.traits_key = "?"
 	var says := UI.wrap(UI.label("", 13, UI.BONE, "slant", 600), STAGE.x - 40.0); v.add_child(says); _ui.says = says
+	var why := UI.v(2); why.position = Vector2(6, 6); why.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(why); _ui.reasons = why; _ui.reasons_key = "?"
 	return c
+## A small plate for a few words, into whose row more can be put.
+static func _chip(in_: Control, words: String, col := UI.BONE) -> HBoxContainer:
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(UI.SUNK, 5, Vector2(6, 0), "down")); var r := UI.h(4); p.add_child(r)
+	r.add_child(UI.label(words, 12, col)); in_.add_child(p); return r
+static func _clear(c: Control) -> void: for q in c.get_children(): c.remove_child(q); q.queue_free()
+## Who the leader is: what he is after, the traits you know, and one "?" for each that you do not.
+func _leader_chips(h: int) -> void:
+	var l := w.feature("leaders"); var aim_: String = l.after(h); var known: Array = l.found(h); var key_ := str([h, aim_, known, l.known.size()])
+	if key_ == _ui.traits_key: return
+	_ui.traits_key = key_; _clear(_ui.traits)
+	if l.known.is_empty(): return
+	var said: Array = [Data.LEADERS.aims[aim_]] if aim_ != "" else []
+	for t: String in known: said.append(Data.LEADERS.traits[t])
+	for q: Dictionary in said: _chip(_ui.traits, q.name).get_parent().tooltip_text = q.text
+	for i in 2 - known.size(): _chip(_ui.traits, "?", UI.DIM).get_parent().tooltip_text = "Gifts, wrongs, pacts and raids can show you this"
+## Why his house thinks of you what it does: each reason with its points and the time until it has faded away.
+func _reason_chips(h: int) -> void:
+	var l: Array = w.feature("opinions").reasons(h); var key_ := str([h, l])
+	if key_ == _ui.reasons_key: return
+	_ui.reasons_key = key_; _clear(_ui.reasons)
+	for q: Array in l:
+		var words: String = Wrath.WHY[q[0]]; var r := _chip(_ui.reasons, words.left(1).to_upper() + words.substr(1))
+		var name_: Label = r.get_child(0); name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_theme_constant_override("separation", 8)
+		var n := UI.label(points(q[1]), 12, UI.GOOD if q[1] > 0 else UI.BAD, "num", 700); n.custom_minimum_size.x = 30; n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; r.add_child(n)
+		var t := UI.label(Tidings.since(int(q[2]) * 60000), 12, UI.DIM, "num"); t.custom_minimum_size.x = 48; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; r.add_child(t)
 
 ## The four houses in their colours, with a mark on one that has made an offer. A controller goes through them with its shoulder buttons.
 func _tabs() -> Control:
@@ -334,7 +361,7 @@ func _refresh() -> void:
 	_ui.at_war.text = "At war" if wars.fighting(h) else "War begins in %s" % UI.clock(wars.soon.get(h, 0.0))
 	_ui.league.visible = not wars.league.is_empty()
 	if wars.league: _ui.league.text = "Against you together: %s  %s" % [", ".join(wars.members().map(func(i): return Data.HOUSES[i].name.trim_prefix("House of "))), UI.clock(wars.league[1])]
-	_run_chips(h)
+	_run_chips(h); _leader_chips(h); _reason_chips(h)
 	if not _ui.has("give"): return   # the question stands where the table was
 	# you give
 	_put(_ui.give, t.give)
@@ -363,8 +390,7 @@ func _refresh() -> void:
 	if key_ != _ui.rows_key:
 		_ui.rows_key = key_; for q in _ui.rows.get_children(): _ui.rows.remove_child(q); q.queue_free()
 		for q: Array in weighed:
-			var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(UI.SUNK, 5, Vector2(6, 0), "down")); var r := UI.h(4); p.add_child(r)
-			r.add_child(UI.label(ROWS.get(q[0], D.pacts.get(q[0], {}).get("name", "")), 12)); r.add_child(UI.label(points(q[1]), 12, UI.GOOD if q[1] > 0.0 else UI.BAD, "num", 700)); _ui.rows.add_child(p)
+			_chip(_ui.rows, ROWS.get(q[0], D.pacts.get(q[0], {}).get("name", ""))).add_child(UI.label(points(q[1]), 12, UI.GOOD if q[1] > 0.0 else UI.BAD, "num", 700))
 	var v := verdict(h); _ui.verdict.text = v[0]; _ui.verdict.add_theme_color_override("font_color", v[1])
 	_ui.needle.put(Parley.sum(weighed), not weighed.is_empty())
 	# the buttons

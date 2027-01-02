@@ -8,7 +8,6 @@ func _ready() -> void:
 	bg.material = m; get_viewport().disable_3d = true; root.add_child(bg)
 	if Settings.profile.name == "": Settings.profile.name = ["Asher", "Ilyra", "Tahn", "Sefa", "Odrin", "Keziah"].pick_random()
 	ip = Settings.profile.last_ip; hud_tools = load("res://scripts/client/hud.gd").new(); lan.bind(Net.LAN_PORT); note = UI.label("", 16, UI.AMBER, "body", 600); note.add_theme_color_override("font_outline_color", UI.INK); note.add_theme_constant_override("outline_size", 8); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; note.anchor_right = 1.0; note.anchor_top = 0.94; note.anchor_bottom = 1.0; root.add_child(note); Pad.host = self; Pad.mouse(true); me.changed.connect(_someone); safe.changed.connect(_moved); get_window().files_dropped.connect(_take_in); go("news" if Settings.updated() else "home"); Sfx.music("title")
-	if Settings.lost != "": notice(Settings.lost); Settings.lost = ""
 func _exit_tree() -> void: lan.close(); _put_away(hud_tools)
 ## Most parts of a HUD are made with it and hang on it only once it is on the screen. This one never was, so nobody else would free them.
 static func _put_away(hud: Node) -> void:
@@ -130,6 +129,7 @@ func go(p: String, anim := true) -> void:
 		g.custom_minimum_size = sz; g.anchor_left = 0.5; g.anchor_right = 0.5; g.anchor_top = 0.5; g.anchor_bottom = 0.5; g.offset_left = -sz.x / 2; g.offset_right = sz.x / 2; g.offset_top = -sz.y / 2; g.offset_bottom = sz.y / 2; g.pivot_offset = sz * 0.5; root.add_child(g)
 		if p == "likeness": g.anchor_left = 1.0; g.anchor_right = 1.0; g.offset_left = -sz.x - 24.0; g.offset_right = -24.0; g.pivot_offset.x = sz.x
 	_fit(); panel.set_meta("slot", p); panel.set_meta("keep", p == "home"); panel.set_meta("back", "" if p == "home" else "back"); if anim: UI.appear(panel)
+	if Settings.lost != "": notice(Settings.lost); Settings.lost = ""
 ## A large interface scale leaves little room: what is up shrinks until all of it can be seen.
 func _fit() -> void:
 	if not is_instance_valid(panel): return

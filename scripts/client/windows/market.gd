@@ -140,6 +140,15 @@ func _good(list: Control, search: Search, years: Feature, item: String) -> void:
 
 func _contracts(list: Control) -> void:
 	var state := w.st
+	var council: Feature = w.feature("council")
+	var ruling := UI.label("", 15, UI.BONE, "body", 700)
+	list.add_child(ruling)
+	hud.live.append(
+			func():
+				ruling.text = council.ruling()
+				ruling.visible = ruling.text != "",
+	)
+	hud.live.back().call()
 	if state.contracts.is_empty():
 		var none: String = (
 				"No offers. A house sends one every few minutes." if state.level >= 2

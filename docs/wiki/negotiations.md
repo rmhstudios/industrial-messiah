@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/parley.gd scripts/sim/parts/war.gd scripts/client/features/parley.gd scripts/client/features/war.gd scripts/sim/parts/demands.gd scripts/client/features/demands.gd scripts/sim/parts/leaders.gd scripts/client/features/leaders.gd scripts/sim/parts/feuds.gd scripts/sim/parts/envoys.gd scripts/client/features/envoys.gd scripts/sim/parts/fealty.gd scripts/client/features/fealty.gd Data.FEALTY Data.ENVOYS Data.PARLEY Data.DEMANDS Data.FEUDS Data.WAR Data.LEADERS -->
+<!-- from: scripts/sim/parts/parley.gd scripts/sim/parts/war.gd scripts/client/features/parley.gd scripts/client/features/war.gd scripts/sim/parts/demands.gd scripts/client/features/demands.gd scripts/sim/parts/leaders.gd scripts/client/features/leaders.gd scripts/sim/parts/feuds.gd scripts/sim/parts/envoys.gd scripts/client/features/envoys.gd scripts/sim/parts/fealty.gd scripts/client/features/fealty.gd scripts/sim/parts/council.gd scripts/client/features/council.gd Data.COUNCIL Data.FEALTY Data.ENVOYS Data.PARLEY Data.DEMANDS Data.FEUDS Data.WAR Data.LEADERS -->
 # Negotiations and war
 
 From rank 2 you can sit down with each of the [four houses](houses-and-raids.md). Whoever speaks for it stands before you, and you agree on pacts, goods and talents. Here you also declare war, which you have to do before you attack a house.
@@ -225,6 +225,53 @@ The table is for an even-tempered leader. His [aim and traits](#the-leader) chan
 The time stands still during a raid, during the rest of the [seventh day](seventh-day.md) and while nobody is in the world. Under the covenant *Swords into plowshares* and during the [flood](flood.md) no house asks anything.
 
 On a controller, View + B opens the house while a matter is open, in place of the tongue of angels. A question to the crew comes first.
+
+## The council of the houses
+
+From rank 6 the houses meet every seventh day, on the day after the [day of rest](seventh-day.md), and the first time one day after you reach the rank. Two rules are put up for the coming week, one good for you and one a burden. Neither is the rule in force now.
+
+A card at the left shows that they sit. Press **F5** (controller: View + B) to see the two rules, or press *Council* in the window of the great houses. While a house [asks something of you](#when-a-house-asks-something-of-you), that comes first and F5 opens it.
+
+- The council is open for 15 minutes, with a warning 2 minutes before it ends. The time stands still during a raid, during the rest of the seventh day, in the [flood](flood.md) and while nobody is in the world.
+- Each of the four houses has one vote and the crew has one. The rule with more votes is in force until the next council. A tie goes to the burden.
+- Alone, press a rule to vote for it. With two or more players, the crew [votes](multiplayer.md#votes) on it. You can change the vote until the time is up.
+- If the crew does not vote, every house thinks 3 less of you.
+- The top of *Contracts* in the market shows the rule in force.
+
+### How a house votes
+
+The window always shows which way each house votes, and why.
+
+| The house | It votes |
+|---|---|
+| Is at war with you, or war is declared | For the burden |
+| Is [sworn to you](#houses-sworn-to-you), or you called in a debt | As you do. With no vote from you it does not vote |
+| Thinks of you less than 20 | For the burden |
+| Thinks of you 60 or more | For the good rule |
+| Otherwise | For the rule its [leader's aim](#what-he-is-after) likes more |
+
+### Calling in a debt
+
+*Call in a debt* uses one [debt](#debts) a house owes you, and it votes as you do in this council. A house at war with you or sworn to you cannot be bought this way. A [gift](trade.md#gifts) buys no vote, but the favour it brings counts.
+
+### The rules
+
+<!-- data:council -->
+
+| Rule | What it does | For you | Hoarder | Landholder | Man of honour | Lover of splendour |
+|---|---|---|--:|--:|--:|--:|
+| **Busy mills** | Machines work 10% faster | Good | 1 | 6 | 5 | 5 |
+| **Cheap learning** | Research costs 15% less | Good | 5 | 2 | 3 | 1 |
+| **Deep spades** | Harvesters, giants and spires dig 15% faster | Good | 3 | 8 | 8 | 3 |
+| **Sharp watch** | Watching eyes, great bows and watchmen strike 20% harder | Good | 7 | 4 | 1 | 7 |
+| **Poor market** | The market pays 15% less | Burden | 2 | 5 | 7 | 4 |
+| **Heavy yoke** | Everything needs 10% more power | Burden | 8 | 3 | 2 | 8 |
+| **Restless serpents** | Serpents come 25% more often | Burden | 6 | 1 | 6 | 6 |
+| **Thin fields** | Manna grows back 20% slower | Burden | 4 | 7 | 4 | 2 |
+
+<!-- /data -->
+
+The numbers under a kind of leader show how much he likes a rule: 1 most. A house that thinks neither very well nor very badly of you votes for the rule of the two with the lower number.
 
 ## Breaking your word
 

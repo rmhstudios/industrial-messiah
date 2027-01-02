@@ -91,7 +91,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | F2 | [recipes](items-and-recipes.md#the-book-of-recipes). Over the picture of a good: that good | / | [search](buildings.md#search-and-favourites) the window that is open. Else the build menu |
 | Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
 | F3 | news | F4 | [this wiki](#the-wiki-in-the-game), on what you look at |
-| F5 | receive a house that [asks something of you](negotiations.md#when-a-house-asks-something-of-you). Else the great houses | | |
+| F5 | receive a house that [asks something of you](negotiations.md#when-a-house-asks-something-of-you), else see the [council](negotiations.md#the-council-of-the-houses) while it sits. Else the great houses | | |
 
 *News* keeps the last 300 lines of news and chat until you quit the game or enter another garden. Pick *News*, *Dangers* or *Chat* to see only those. *Show* on a line about a place puts the mark there, until you arrive or press *Stop*. With a controller it is in the *Journal*.
 

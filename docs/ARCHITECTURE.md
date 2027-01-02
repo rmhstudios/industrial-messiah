@@ -151,6 +151,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `toll` | house | `who` paid a raid to go away |
 | `pact` | house | `who` struck a bargain with that house, see the part `parley` |
 | `demand` | house | `who` answered a greeting, a demand, a tribute or a call for help of that house, see the part `demands` |
+| `council` | rule | The council of the houses passed that rule. Nobody is named, see the part `council` |
 | `war` | house | `who` declared war on that house, see the part `war` |
 | `war_on` | house | That house declared war on the crew, for a tribute refused |
 | `field_taken`, `field_held` | house | The house that won a field from another, or kept it, see the part `feuds` |
@@ -536,6 +537,10 @@ Changing anything else that is saved: raise `Sim.FORMAT`, add the step to `Older
 ## Envoys and debts
 
 `scripts/sim/parts/envoys.gd` keeps where each envoy is and how many debts each house owes, numbers in `Data.ENVOYS`. A debt is spent where it counts: the part `parley` for a bargain (`debt` in the terms), the part `demands` for a demand or a tribute. Whether somebody will be caught is settled as he leaves and never sent. `why_not` is static: host and client ask the same.
+
+## The council of the houses
+
+`scripts/sim/parts/council.gd` puts up two rules of `Data.COUNCIL.rules` on the day after every day of rest. The rule that passes answers `mod(key)` until the next council, so a new rule is a row of keys in `Data.MODS`. `lean` is static: host and client ask the same, so the screen says who votes how before the host does.
 
 ## The console
 

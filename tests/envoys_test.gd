@@ -16,7 +16,7 @@ const D := Data.ENVOYS
 var said: Array = []
 ## A world with one of the crew in it and plenty of talents, where nobody's temper changes a number.
 func world_(rank := 3) -> Sim:
-	var s := Sim.new(5); s.parts.leaders.plain = true; s.parts.opinions.still = true; s.join(1, "A"); s.level = rank; s.storage = {}; s.credits = 1e9; s.parts.demands.greeted = true; s.parts.demands.wait = 1e6; s.parts.feuds.wait = 1e6; said = []
+	var s := Sim.new(5); s.parts.leaders.plain = true; s.parts.opinions.still = true; s.join(1, "A"); s.level = rank; s.storage = {}; s.credits = 1e9; s.parts.demands.greeted = true; s.parts.demands.wait = 1e6; s.parts.council.still = true; s.parts.feuds.wait = 1e6; said = []
 	var heard := said; s.emit = func(m, d, _to = 0): if m == "toast": heard.append(d[0])
 	return s
 func env_(s: Sim) -> Envoys: return s.parts.envoys

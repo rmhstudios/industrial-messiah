@@ -177,3 +177,31 @@ func test_fealty_view() -> void:
 	button_(table, "release").pressed.emit(); await frames(3); ok(not part.sworn(1) and not f.oath.has(1) and button_(table, "fealty").is_visible_in_tree(), "released: %s" % [part.oath])
 	w.st.level = 6; f.step(0.1); await frames(2); ok(not button_(table, "fealty").is_visible_in_tree(), "nothing of it before rank 7")
 	w.hud.close(); leave_(w)
+
+## The council sits, as the client shows it.
+func council_(h: Array, a := "mills", b := "cheap") -> void: var c: Council = h[1].parts.council; c.open = {}; c.meet(a, b); h[0].feature("council").state(c.state())
+
+func test_council_view() -> void:
+	var h: Array = await house_(); var w: World = h[0]; var s: Sim = h[1]; var table = h[4]; var f = w.feature("council"); var part: Council = s.parts.council
+	part.still = true; ok(not f.waiting() and not f.card.visible, "no council")
+	council_(h); await frames(3); ok(f.waiting() and f.card.visible and f._vote.text == "You have not voted" and (f._time.text == "15:00" or f._time.text.begins_with("14:5")), "the card: %s %s" % [f._vote.text, f._time.text])
+	open_(h, "talents", 2, "", 500); await frames(3); ok(not f.card.visible and h[3].card.visible, "a demand comes first")
+	f.command("audience"); ok(w.hud.win == null, "its key too"); h[2].matter = {}; h[3].state({}); await frames(3)
+	f.command("audience"); await frames(3)
+	ok(w.hud.tab == "parley" and table.meeting and not table._ui.has("give") and button_(table, "council_0") != null and words_(w).contains("The council of the houses") and words_(w).contains("Machines work 10% faster") and words_(w).contains("thinks little of you"), "the sheet: %s" % words_(w))
+	ok(f._ui.count.text == "0 to 4" and not button_(table, "sway0").visible, "all against, and nothing to call in: %s" % f._ui.count.text)
+	s.parts.envoys.owed[0] = 1; w.feature("envoys").state(s.parts.envoys.state()); f.step(0.1); await frames(2); ok(button_(table, "sway0").is_visible_in_tree(), "a debt")
+	button_(table, "council_0").pressed.emit(); await frames(3); ok(part.open.crew == 0 and f.open.crew == 0 and f._ui.count.text == "1 to 4" and words_(w).contains("Your vote: Busy mills"), "voted: %s %s" % [part.open, f._ui.count.text])
+	button_(table, "sway0").pressed.emit(); await frames(3); ok(part.open.bought == [0] and f._ui.count.text == "2 to 3" and words_(w).contains("you called in a debt") and not button_(table, "sway0").visible, "bought: %s %s" % [part.open, f._ui.count.text])
+	f.command("audience"); await frames(3); ok(w.hud.win == null, "the key closes it")
+	table.open_on(1); await frames(3); ok(table._ui.has("give") and button_(table, "council").visible, "the great houses as ever, with a way to the council")
+	button_(table, "council").pressed.emit(); await frames(3); button_(table, "council_back").pressed.emit(); await frames(3); ok(not table.meeting and table._ui.has("give"), "there and back")
+	button_(table, "council").pressed.emit(); await frames(3); part.open.left = 1.0; part.still = false; part.second(); f.state(part.state()); await frames(3)
+	ok(not f.waiting() and not f.card.visible and table._ui.has("give") and not button_(table, "council").visible and f.ruling() == "From the council: The market pays 15% less", "over: %s" % f.ruling())
+	w.hud.close(); leave_(w)
+
+func test_council_view_guess() -> void:
+	var h: Array = await house_(); var w: World = h[0]; var s: Sim = h[1]; var f = w.feature("council"); var part: Council = s.parts.council
+	council_(h); s.parts.flood.phase = 1; f.vote(1); ok(f.open.crew == 1 and part.open.crew == -1, "shown at once, though the host does not take it")
+	s.parts.flood.phase = 0; f.state(part.state()); ok(f.open.crew == 1, "believed for a moment"); f.step(f.SURE + 0.1); f.state(part.state()); ok(f.open.crew == -1, "then it is gone")
+	leave_(w)

@@ -43,6 +43,7 @@ const ROWS := {
 	toll = [30, ["And {who} gave {what} that which they asked, and they went, and spake well of {who}.", "A gift in secret pacifieth anger: and this was not in secret, neither was it a gift.", "And {what} went home heavier than they came, and smote no man."]],   # Prov 21:14
 	pact = [35, ["Agree with thine adversary quickly, whiles thou art in the way with him. And {who} agreed, and asked for it in writing.", "And {who} made a covenant with {what}, and they did eat bread together.", "Can two walk together, except they be agreed? And {who} walked with {what} a little way.", "And there was a bargain with {what}, and each went home thinking that he had the better part."]],   # Matt 5:25, Amos 3:3
 	demand = [25, ["And a messenger came from {what}, and went home with an answer, and bread for the road.", "And {what} sent to {who} with a word, and {who} sent a word back.", "And {what} asked, and waited at the door until {who} had answered.", "There came one from {what}, and he went not away until {who} had spoken."]],
+	council = [25, ["And the elders of the houses sat in the gate and spake long, and the end of it was {what}.", "And a decree went out from the council, and it was called {what}.", "And they took counsel together, and at evening they had {what} to show for it."]],
 	war = [45, ["For by wise counsel thou shalt make thy war: and in multitude of counsellors there is safety. And {who} asked no one.", "And {who} sent word unto {what}, that they might make ready.", "To every thing there is a season: and {who} said that this was the season for war.", "And war was proclaimed against {what}, and they sat down to supper early."]],   # Prov 24:6, Eccl 3:1
 	war_on = [45, ["And {what} sent word that there should be war, and asked for no reply.", "For the tribute came not; and {what} took down their swords from the wall.", "And they that had asked for silver said that iron would serve."]],
 	fealty = [50, ["We are thy servants, said {what}. And {who} believed them.", "And {what} made a covenant to serve, and they did eat bread together.", "And {what} brought a gift unto the door, and stayed to supper."]],   # Josh 9:8
@@ -147,6 +148,7 @@ static func what(key: String, data: Array) -> String:
 		"research": return Data.TECHS[x].name if Data.TECHS.has(x) else str(x)
 		"raid", "raid_won", "raid_lost", "party", "party_won", "robbed", "stronghold", "works", "retaken", "toll": return "the men of the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
 		"bearer", "pact", "demand", "war", "war_on", "fealty", "rebels", "field_taken", "field_held", "treachery": return "the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
+		"council": return _low(Data.COUNCIL.rules[x].name) if Data.COUNCIL.rules.has(x) else str(x)
 		"captain": return Data.KEEPS.captains[x] if x is int and x >= 0 and x < Data.KEEPS.captains.size() else "a mighty one"
 		"sold":
 			if not (x is float or x is int): return str(x)

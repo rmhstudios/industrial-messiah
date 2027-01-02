@@ -37,6 +37,7 @@ var said := ""                   ## what the speaker says
 var pending := []                ## [house, "yes" or "no"]: what you have already seen them answer, before the host says so
 var asking := false              ## the window asks whether you mean to declare war on this house
 var sending := false             ## the window shows your envoys, see features/envoys.gd
+var meeting := false             ## the window shows the council, see features/council.gd
 var _ui := {}                    ## the parts of the open window that change
 
 func _ready() -> void: add_child(stage)
@@ -130,7 +131,7 @@ func verdict(h: int) -> Array:
 
 # ---------------------------------------------------------------- what you do
 func open_on(h: int) -> void:
-	asking = false; sending = false; _turn_to(h); w.hud.open("parley")
+	asking = false; sending = false; meeting = false; _turn_to(h); w.hud.open("parley")
 ## The speaker of that house comes forward and greets you.
 func _turn_to(h: int) -> void:
 	house = h; stage.look(h, h in told.down); said = greeting(h); stage.gesture("threat" if war().with(h) or mood(h) == "hostile" else "speak")
@@ -138,11 +139,13 @@ func _turn_to(h: int) -> void:
 func greeting(h: int) -> String: return WAR_VERSE if war().with(h) else GREETS[h][mood(h)]
 func choose(h: int) -> void:
 	if h == house: return
-	asking = false; sending = false; _turn_to(h); w.hud._rebuild()
+	asking = false; sending = false; meeting = false; _turn_to(h); w.hud._rebuild()
 ## Declaring war is asked about first.
-func ask_war(on_: bool) -> void: asking = on_; sending = false; w.hud._rebuild()
+func ask_war(on_: bool) -> void: asking = on_; sending = false; meeting = false; w.hud._rebuild()
 ## Your envoys in place of the table, and back.
-func envoys(on_: bool) -> void: sending = on_; asking = false; w.hud._rebuild()
+func envoys(on_: bool) -> void: sending = on_; asking = false; meeting = false; w.hud._rebuild()
+## The council of the houses in place of the table, and back.
+func sit(on_: bool) -> void: meeting = on_; asking = false; sending = false; w.hud._rebuild()
 func declare_war() -> void:
 	var h := house; asking = false; drafts.erase(h); war().declare(h)
 	if w.feature("fealty").alone(): answer("war")   # else the crew is asked first
@@ -207,6 +210,7 @@ func draw_page(c: Control) -> void:
 	right.add_child(_tabs()); right.add_child(_standing()); right.add_child(_running())
 	if asking: right.add_child(_question(c))
 	elif sending: right.add_child(w.feature("envoys").sheet(c, RIGHT))
+	elif meeting and w.feature("council").waiting(): right.add_child(w.feature("council").sheet(c, RIGHT))
 	elif w.feature("demands").about(house): right.add_child(w.feature("demands").sheet(c, RIGHT))
 	else:
 		right.add_child(w.feature("fealty").row())
@@ -272,6 +276,7 @@ func _standing() -> Control:
 	var k := UI.label("", 14, UI.BONE, "body", 700); t.add_child(k); var u := UI.label("", 13, UI.DIM); u.clip_text = true; u.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.add_child(u)
 	var swords := Swords.new(); swords.size_flags_vertical = Control.SIZE_SHRINK_CENTER; t.add_child(swords); var at := UI.label("", 14, UI.BAD, "body", 800); t.add_child(at)
 	var e := UI.button("Envoys", func(): envoys(not sending), false, 13, Vector2(12, 4)); e.set_meta("what", "envoys"); t.add_child(e); _ui.envoys = e
+	var m := UI.button("Council", func(): sit(not meeting), false, 13, Vector2(12, 4)); m.set_meta("what", "council"); t.add_child(m); _ui.council = m
 	var b := UI.button("Declare war", ask_war.bind(true), false, 13, Vector2(12, 4)); b.set_meta("what", "war"); t.add_child(b)
 	_ui.gauge = g; _ui.bond = k; _ui.note = u; _ui.swords_at = swords; _ui.at_war = at; _ui.war = b
 	return v
@@ -357,7 +362,7 @@ func _balance() -> Control:
 
 func _open() -> bool: return w.hud != null and w.hud.win != null and w.hud.tab == "parley" and not _ui.is_empty() and is_instance_valid(_ui.says)
 func _ui_tick(_dt: float) -> void:
-	if not _open(): asking = false; sending = false
+	if not _open(): asking = false; sending = false; meeting = false
 	elif (house in told.down) != stage.down: w.hud._rebuild()
 ## A figure into a field, unless somebody is typing there.
 static func _put(e: LineEdit, x: float) -> void:
@@ -380,6 +385,7 @@ func _refresh() -> void:
 	_ui.swords_at.on = wars.with(h); _ui.war.visible = not wars.with(h) and not asking; _ui.at_war.visible = wars.with(h)
 	_ui.at_war.text = "At war" if wars.fighting(h) else "War begins in %s" % UI.clock(wars.soon.get(h, 0.0))
 	_ui.envoys.visible = w.st.level >= Data.ENVOYS.ranks[0] and not asking
+	_ui.council.visible = w.feature("council").waiting() and not asking
 	_ui.league.visible = not wars.league.is_empty()
 	if wars.league: _ui.league.text = "Against you together: %s  %s" % [", ".join(wars.members().map(func(i): return Data.HOUSES[i].name.trim_prefix("House of "))), UI.clock(wars.league[1])]
 	_run_chips(h); _leader_chips(h); _reason_chips(h)

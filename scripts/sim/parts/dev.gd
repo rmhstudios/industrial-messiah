@@ -11,7 +11,7 @@ const CMDS := {
 	talents = ["Gives talents to the crew, or takes them if below zero.", C, [""], "<number>"], stock = ["Puts goods into the stores.", C, ["item", ""], "<item | all> [number]"], research = ["Learns without talents or materials.", C, ["tech"], "<technology | all>"],
 	rank = ["Raises the crew to a rank.", C, [""], "<number>"], charter = ["Signs the charter of a field for nothing.", C, ["field"], "<field | all>"], objective = ["Goes to a step of the guide.", C, [""], "<number | next>"], time = ["The hour of the day, 0 to 24.", C, [""], "<hour>"],
 	season = ["Moves on to the first day of the next such season.", C, ["season"], "<spring | summer | autumn | winter>"],
-	storm = ["Begins or ends a whirlwind.", C, [""], "[0 | 1]"], raid = ["Sends raiders, or ends the raid.", C, ["house", ""], "[house | end] [size]"], relation = ["What a house thinks of the crew, -100 to 100.", C, ["house", ""], "<house | all> <number>"], demand = ["A house asks something of the crew now.", C, ["house"], "[house]"], feud = ["A house claims a field of another now.", C, ["house", "house"], "[attacker] [defender]"], envoy = ["Envoys come to the end of their jobs now, and none is caught.", C, [""], ""], fealty = ["A house swears to the crew now.", C, ["house"], "<house>"], loyalty = ["The loyalty of a house that is sworn to you, 0 to 100.", C, ["house", ""], "<house> <number>"], plague = ["Brings a plague, or ends it.", C, ["plague"], "<plague | end>"], vision = ["A light with that vision stands before you, if there is something true to show.", C, ["vision"], "<vision>"], wonder = ["A wonder waits to be called, without an offering and once more today.", C, ["wonder"], "<wonder | all>"], sabbath = ["Begins or ends a day of rest.", C, [""], "[0 | 1]"],
+	storm = ["Begins or ends a whirlwind.", C, [""], "[0 | 1]"], raid = ["Sends raiders, or ends the raid.", C, ["house", ""], "[house | end] [size]"], relation = ["What a house thinks of the crew, -100 to 100.", C, ["house", ""], "<house | all> <number>"], demand = ["A house asks something of the crew now.", C, ["house"], "[house]"], feud = ["A house claims a field of another now.", C, ["house", "house"], "[attacker] [defender]"], envoy = ["Envoys come to the end of their jobs now, and none is caught.", C, [""], ""], fealty = ["A house swears to the crew now.", C, ["house"], "<house>"], loyalty = ["The loyalty of a house that is sworn to you, 0 to 100.", C, ["house", ""], "<house> <number>"], council = ["The houses meet in council now.", C, ["rule", "rule"], "[rule] [rule]"], plague = ["Brings a plague, or ends it.", C, ["plague"], "<plague | end>"], vision = ["A light with that vision stands before you, if there is something true to show.", C, ["vision"], "<vision>"], wonder = ["A wonder waits to be called, without an offering and once more today.", C, ["wonder"], "<wonder | all>"], sabbath = ["Begins or ends a day of rest.", C, [""], "[0 | 1]"],
 	dream = ["You dream of years to come. Again: they come, and pass.", C, ["player"], ""],
 	fruit = ["A gift of the forbidden fruit, without the curse.", C, ["gift"], "<gift | all>"], land_heal = ["All land lives.", C, [], ""], land_wither = ["All land withers.", C, [], ""], manna_regrow = ["Every field is full again.", C, [], ""],
 	ent_create = ["Puts something where you look.", C, ["kind", ""], "<kind> [number]"], npc_create = ["Puts raiders, beasts or serpents where you look.", C, ["npc", ""], "<kind> [number]"],
@@ -70,6 +70,7 @@ static func table(list: String) -> Dictionary:
 		"imbue": return Data.IMBUE
 		"gift": return Data.FRUIT.gifts
 		"plague": return Data.PLAGUE.names
+		"rule": return Data.COUNCIL.rules
 		"wonder": return Data.WONDERS
 		"vision": return VISION
 		"kind": return _kinds()
@@ -334,6 +335,13 @@ func _do_loyalty(q: Ask) -> void:
 	var f: Fealty = s.parts.fealty; var k := pick(table("house"), q.word(0)); var n := _num(q.word(1), 0.0, Data.FEALTY.loyalty, NAN); if k == "" or is_nan(n): _usage(q, "loyalty"); return
 	if not f.sworn(int(k)): _no(q, "They are not sworn to you"); return
 	f.fall(int(k), n - f.oath[int(k)].loyalty); _did(q)
+func _do_council(q: Ask) -> void:
+	var g: Council = s.parts.council; var a := pick(table("rule"), q.word(0)); var b := pick(table("rule"), q.word(1)); if a == "" and q.word(0) != "" or b == "" and q.word(1) != "": _usage(q, "council"); return
+	var why := _calm()
+	if why == "" and not g.open.is_empty(): why = "The houses sit in council already"
+	if why == "" and not g.meet(a, b): why = "Those two cannot be put up together"
+	if why != "": _no(q, why); return
+	_did(q)
 func _do_plague(q: Ask) -> void:
 	var g: Plagues = s.parts.plagues
 	if q.word(0) in ["end", "0"]:

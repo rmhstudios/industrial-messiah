@@ -1180,6 +1180,26 @@ const ENVOYS := {ranks = [3, 6, 9], share = 0.5, time = 1440.0, court = 7.0, cau
 ## when its rival swears too. release: points of favour that letting it go costs. shun: seconds in which a house that broke its oath swears none. Every `day` seconds it pays `share` of a first gift. ask: seconds the crew has for a yes or no.
 const FEALTY := {rank = 7, most = 3, favour = 60.0, gifts = 3.0, loyalty = 100.0, start = 60.0, warn = 25.0, fall = 0.5, rise = {gift = 25.0, filled = 10.0, side = 15.0, debt = 30.0, helped = 5.0},
 	against = -25.0, rival = -15.0, release = -10.0, shun = 7200.0, share = 0.02, day = 1440.0, ask = 30.0}
+## The council of the houses, see the part `council`. From rank `rank` on the houses meet every `every` days, on the day after the day of rest, and the first time one day after the crew reached it.
+## Two rules are put up for `open` seconds of play, one good for the crew and one a burden, with a warning `warn` seconds before the end. vote: seconds the crew has for its question, if it is more than one.
+## A house votes for the burden below a favour of `burden`, for the good rule from `good` on. In between it votes for whichever its leader's aim ranks first in `likes`. silence: favour of every house, if the crew gave no vote.
+## rules: good: for the crew. mods: factors for keys in `MODS`. say: what a player has to know. No two of a pair may name the same key.
+const COUNCIL := {rank = 6, every = SABBATH.every, open = 900.0, warn = 120.0, vote = 30.0, burden = 20.0, good = 60.0, silence = -3.0,
+	rules = {
+		mills = {name = "Busy mills", say = "Machines work 10% faster", good = true, mods = {machines = 1.1}},
+		scribes = {name = "Cheap learning", say = "Research costs 15% less", good = true, mods = {research = 0.85}},
+		spades = {name = "Deep spades", say = "Harvesters, giants and spires dig 15% faster", good = true, mods = {digging = 1.15}},
+		watch = {name = "Sharp watch", say = "Watching eyes, great bows and watchmen strike 20% harder", good = true, mods = {strike = 1.2}},
+		cheap = {name = "Poor market", say = "The market pays 15% less", good = false, mods = {price = 0.85}},
+		yoke = {name = "Heavy yoke", say = "Everything needs 10% more power", good = false, mods = {draw = 1.1}},
+		wild = {name = "Restless serpents", say = "Serpents come 25% more often", good = false, mods = {serpents = 1.25}},
+		barren = {name = "Thin fields", say = "Manna grows back 20% slower", good = false, mods = {regrow = 0.8}},
+	},
+	likes = {
+		hoard = ["mills", "cheap", "spades", "barren", "scribes", "wild", "watch", "yoke"],
+		land = ["wild", "scribes", "yoke", "watch", "cheap", "mills", "barren", "spades"],
+		honour = ["watch", "yoke", "scribes", "barren", "mills", "wild", "cheap", "spades"],
+		splendour = ["scribes", "barren", "spades", "cheap", "mills", "wild", "watch", "yoke"]}}
 ## Bargains with the houses, see the part `parley`. level: rank from which on they listen. gift: points that one first gift is worth, and `take` the same for what they pay. wants: how much more goods they want are worth to them.
 ## pacts: cost: points it costs them, peace by how they stand. last: seconds. from: how they must stand at least. foe: what holding back another house does to its favour. again: share of its time from which on a pact can be renewed.
 ## mood: points for each point of favour. fear: for each fortress held, works broken, their captain down, and the most of it. rival: their rival is your friend. oath: you broke your word, `shame` seconds long, and `broken` is what the one it was given to takes ill.

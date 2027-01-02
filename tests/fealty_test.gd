@@ -16,7 +16,7 @@ const D := Data.FEALTY
 var said: Array = []
 ## A world with so many of the crew and plenty of talents, where nobody's temper changes a number and nothing comes by itself.
 func world_(rank := 7, crew := 1) -> Sim:
-	var s := Sim.new(5); s.parts.leaders.plain = true; s.parts.opinions.still = true; s.parts.demands.still = true; s.parts.feuds.still = true
+	var s := Sim.new(5); s.parts.leaders.plain = true; s.parts.opinions.still = true; s.parts.demands.still = true; s.parts.council.still = true; s.parts.feuds.still = true
 	for i in crew: s.join(i + 1, char(65 + i))
 	s.level = rank; s.storage = {}; s.credits = 1e9; s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.parts.demands.greeted = true; said = []
 	var heard := said; s.emit = func(m, d, _to = 0): if m == "toast": heard.append(d[0])

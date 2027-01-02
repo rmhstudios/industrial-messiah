@@ -2281,6 +2281,7 @@ const UI_WINDOWS := {
 	map_feud = 0,
 	parley = 0,
 	parley_ask = 0,
+	parley_council = 0,
 	parley_demand = 0,
 	parley_envoy = 0,
 	parley_envoy_busy = 0,
@@ -2418,6 +2419,7 @@ const UI_OF := {
 	like4 = "likeness",
 	like5 = "likeness",
 	parley_ask = "parley",
+	parley_council = "parley",
 	parley_demand = "parley",
 	parley_envoy = "parley",
 	parley_envoy_busy = "parley",
@@ -2481,6 +2483,10 @@ func _envoys(s: Sim, house: int, owed: int, job := "") -> void:
 ## That house sworn to the crew with so much loyalty, or nobody at 0. What the host's part keeps is set, so that its next word says the same.
 func _oath(s: Sim, house: int, loyalty: float) -> void:
 	s.parts.fealty.take({oath = {house: {loyalty = loyalty}}}); w.feature("fealty").state(s.parts.fealty.state())
+## The council of the houses with two of the longest rules, your vote in and a debt to call in, or none. What the host's part keeps is set, so that its next word says the same.
+func _council(s: Sim, on_: bool) -> void:
+	var part = s.parts.council; part.open = {id = part.ids + 1, rules = ["watch", "wild"], left = 872.0, crew = 0, bought = [], warned = false} if on_ else {}
+	part.ids += 1; part.rule = "spades" if on_ else ""; s.mods_changed(); w.feature("council").state(part.state()); w.feature("council").step(1.0)
 ## A matter of that house, or none: kind "greeting", "goods", "talents", "tribute" or "side", of so much. A side is claimed from its rival. What the host's part keeps is set, so that its next word says the same.
 func _demand(s: Sim, house: int, kind: String, many := 0) -> void:
 	var part = s.parts.demands; part.matter = {} if kind == "" else {id = part.ids + 1, kind = kind, house = house, left = 512.0 if kind == "greeting" else 872.0, item = Data.HOUSES[house].wants[0] if kind == "goods" else "", n = many, warned = false}
@@ -2660,6 +2666,7 @@ func _ui() -> void:
 			"report": w._on("damage", [{wall = 118, smelter = 24, belt1 = 260, turret = 16, assembler = 3, turbine = 2}, {plate = 98000, steel = 12400, gear = 310, circuit = 96, wire = 4000, motor = 12}])
 		if q.begins_with("parley"): _parley_state(s, 1, "friend" if q == "parley_offer" else "neutral", q == "parley_offer", q != "parley_war" and q != "parley_ask", q == "parley_war"); s.parts.caravan.camps = maxi(1, s.parts.caravan.camps)
 		if q.begins_with("parley_envoy"): _envoys(s, 1, Data.ENVOYS.owed, "sow" if q == "parley_envoy_busy" else ""); s.credits = 0.0; w.st.credits = 0.0
+		if q == "parley_council": _council(s, true); w.feature("envoys").debts = [1, 1, 1, 1]
 		if q in ["parley_greet", "parley_demand"]: _demand(s, 1, "greeting" if q == "parley_greet" else "goods", 99999999)
 		if q in ["parley_side", "parley_tribute"]: _demand(s, 1, q.trim_prefix("parley_"), 99999999)
 		if a.has("reach"): Pad.on = true; Pad.changed.emit()
@@ -2736,6 +2743,7 @@ func _ui() -> void:
 				for frame in 60:
 					await get_tree().process_frame; for l: Label in h.win.find_children("*", "Label", true, false): if l.text == Data.TECHS[a.tip].desc: for sc in h.win.find_children("*", "ScrollContainer", true, false): if sc.is_ancestor_of(l): sc.ensure_control_visible(l.get_parent())
 		if q == "parley_ask": w.feature("parley").ask_war(true)
+		if q == "parley_council": w.feature("parley").sit(true)
 		if q.begins_with("parley_envoy"): w.feature("envoys").foe = 3; w.feature("parley").envoys(true)
 		await get_tree().create_timer(secs).timeout; if q == "early": await get_tree().create_timer(0.5).timeout   # the goal card is still sliding in
 		if q.begins_with("parley"): for x in h.toasts.get_children(): x.free()   # the window is wide: what others say meanwhile is not what is looked at here
@@ -2746,6 +2754,7 @@ func _ui() -> void:
 		if h.win: h.close()
 		if q in ["demand", "demand_side", "demand_tribute", "parley_greet", "parley_demand", "parley_side", "parley_tribute"]: _demand(s, 0, "")
 		if q == "map_feud": s.parts.feuds.take({}); w.feature("feuds").state({})
+		if q == "parley_council": _council(s, false)
 		if q.begins_with("parley"): s.parts.war.take({}); s.parts.parley.pacts = []; s.parts.parley.offers = {}; _envoys(s, 1, 0)   # else a war begins over the windows that follow
 		if q.begins_with("tablets_shelf"): var f := w.feature("tablets"); f._tab = 0; f.shelf = Shelf.new(); Shelf.dir = _shelf_was
 		if q in ["damage", "map_damage", "report"]: var f := w.feature("damage"); f.take([[], f.rows.keys()]); f.card.visible = false

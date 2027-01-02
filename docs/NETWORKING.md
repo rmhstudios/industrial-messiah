@@ -224,7 +224,7 @@ At 256 kbit/s all 8 are in a full world as soon as on a wide line, nobody stands
 
 **Discovery**: the host broadcasts on UDP 24546 every 2 seconds, with the port it listens on.
 
-**The way in.** `Net.reached` says how far a guest has come, and the menu shows it (`Net.way_in`): calling, connected, so many percent of the world here. After 15 s without an answer or 20 s without a word from who answered it gives up and says which of the two it was (`Net._patience`). ENet alone would call for 31 s, and wait for a world without end.
+**The way in.** `Net.reached` says how far a guest has come, and the menu shows it (`Net.way_in`): calling, connected, so many percent of the world here. After 15 s without an answer or 20 s without a word from who answered it gives up and says which of the two it was (`Net._patience`). Only time in which it listened counts: of a frame that takes longer, 100 ms. ENet alone would call for 31 s, and wait for a world without end.
 
 **Getting in from outside.** Players come together by worlds online, see below. A world opened in the menu is for the own network only: no UPnP, and nobody is asked for our address. What follows is for `--host`. `Net.look_out` runs on a thread. It asks two public STUN servers for our address (`Invite.outside`), and with UPnP on, the default, the router to forward the port. The address is shown whether or not the router agreed: it may forward the port by hand, and then says no to us. Nobody can tell from inside whether a port is open, so nothing is promised. The port is `Settings.profile.port`, for servers `--port`. Dedicated servers and tests ask nobody.
 

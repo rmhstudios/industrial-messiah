@@ -178,6 +178,7 @@ func start() -> void:
 	if a.shot == "aloft": _aloft(); return
 	if a.shot == "plagues": _plagues(); return
 	if a.shot == "wonders": _wonders(); return
+	if a.shot == "visions": _visions(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
 	if a.shot == "mirror" and a.has("saint"): Settings.profile.look = Look.to_text(Look.saint(int(a.saint))); w.ents.dress(w.my_id)
@@ -1498,6 +1499,77 @@ func _plagues() -> void:
 	get_tree().quit()
 
 ## `--shot wonders`: the altar and what is called there, a row of pictures: `--only altar,road,rock,cloud,page`. Wants --hud x for the last one.
+## `--shot visions` shows the five of them from behind whoever kneels, one picture each at its best second, `--only bones,wheels,statue,writing,ladder`. `--at 2,5,9`: at these seconds instead.
+## `--eyes 1`: through their own eyes. `--hud 1`. `--only light,stone,jars,host,wall` shows what stands there before and afterwards. `--stay FILE`: goes on with whatever is written into it.
+const VISION := {bones = 7.9, wheels = 8.0, statue = 4.6, writing = 7.0, ladder = 7.5, light = 0.0, stone = 0.0, jars = 0.0, host = 0.0, wall = 0.0}
+## `--shot visions --reel 1`: how it goes. Somebody comes to the light and kneels, sees the wheels, and digs up the jars. Every frame is kept, so with `--fixed-fps 15`.
+## Fifteen pictures to a second: start it with --fixed-fps 15.
+func _visions_reel() -> void:
+	var s := Net.sim; var v: Visions = s.parts.visions; var p := w.player; var cam := p.cam; var out := String(a.out).trim_suffix(".png"); s.level = maxi(s.level, 5); s.raid_t = 1e9; s.storm_t = 1e9; s.parts.dev.still = true; s.clock = 0.86; w.st.clock = 0.86; w.sky.clock = 0.86
+	Settings.profile.look = Look.to_text(Look.any(3)); w.ents.dress(w.my_id); w.hud.visible = true; p.control = false; p.camera_owned = false; p.first_person = false; p._in = 0.0; p.weapon = 0; var me: Sim.P = s.players[w.my_id]; me.pos = w.terrain.at(Vector2(0, 40)); var r := v._dice(int(a.get("dice", "3")))
+	v.last = roundi(v.now()); var at := v._place(r); var d := {place = v._hoard(at, r)}; var way: Vector2 = w.feature("visions")._choose("wheels", at, d); var way3 := Vector3(way.x, 0, way.y); var side := way3.cross(Vector3.UP); p.hop(w.terrain.at(at - way * 8.0)); v.light = {at = at, kind = "wheels", data = d}
+	var n := [0]; var eye := [Vector3.ZERO, Vector3.ZERO]; w.tv.update(p.pos, 0.0); w.garden.update(p.pos, 0.0, true); await _blind(30)
+	var shoot := func(sec: float, walk: float, look: Vector3, back: float, up: float, rise: float, each: Callable) -> void:   # the camera goes after them, softly
+		for i in roundi(sec * 15.0):
+			p.yaw = atan2(-look.x, -look.z); p.body_yaw = p.yaw; p.pitch = rise; if walk > 0.0: _go(p, walk)
+			else: p.ground_speed = 0.0; p.vel = Vector3.ZERO
+			each.call(); me.pos = p.pos; me.stamp = s.time; var o := p.pos - look * back + look.cross(Vector3.UP) * 1.35; o.y = maxf(p.pos.y + up, w.terrain.height(o.x, o.z) + 0.8); var to := p.pos + look * 12.0 + Vector3.UP * (1.2 + 12.0 * tan(rise)); if eye[0] == Vector3.ZERO: eye[0] = o; eye[1] = to
+			eye[0] = eye[0].lerp(o, 0.16); eye[1] = eye[1].lerp(to, 0.10); cam.fov = 62.0; cam.look_at_from_position(eye[0], eye[1])
+			var had := FileAccess.file_exists(out + "_%04d.jpg" % (n[0] + 12)); RenderingServer.render_loop_enabled = not had   # a film that was cut short goes on where it ended
+			if had: await get_tree().process_frame
+			else: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(out + "_%04d.jpg" % n[0], 0.95)
+			n[0] += 1
+			if n[0] % 15 == 0: print("SHOT reel ", n[0], " ", w.feature("visions").kind, " ", snappedf(w.feature("visions").t, 0.1), " ", w.feature("visions")._jars.visible)
+	await shoot.call(2.7, 2.8, way3, 4.6, 2.3, 0.02, func(): pass)
+	await shoot.call(1.2, 0.0, way3, 4.6, 2.2, 0.05, func(): p.kneel_t = 1e9; me.anim = Figures.KNEEL)
+	await shoot.call(Data.VISIONS.time.wheels + 0.8, 0.0, way3, 4.8, 2.0, 0.26, func(): p.kneel_t = 1e9; me.anim = Figures.KNEEL)
+	await shoot.call(1.2, 0.0, way3, 4.6, 2.2, 0.0, func(): p.kneel_t = 0.0; me.anim = 0)
+	var hoard: Vector2 = d.place; way3 = Vector3(hoard.x - at.x, 0, hoard.y - at.y).normalized(); p.hop(w.terrain.at(hoard - Vector2(way3.x, way3.z) * 5.9 + Vector2(way3.z, -way3.x) * 1.7)); me.pos = p.pos;   # the jars come up beside them
+	eye[0] = Vector3.ZERO; w.tv.update(p.pos, 0.0); w.garden.update(p.pos, 0.0, true); await _blind(30)
+	await shoot.call(1.5, 2.8, way3, 4.0, 2.2, -0.12, func(): pass)
+	v.signs.get("wheels", {dug = 0.0}).dug = 2.0; await shoot.call(4.4, 0.0, way3, 4.0, 2.2, -0.16, func(): p.lmb = true; me.mine = true)
+	p.lmb = false; me.mine = false; await shoot.call(3.2, 0.0, way3, 4.2, 2.0, -0.12, func(): p.lmb = false; me.mine = false)
+	print("SHOT visions done"); get_tree().quit()
+func _visions() -> void:
+	if a.has("reel"): await _visions_reel(); return
+	var s := Net.sim; var v: Visions = s.parts.visions; var f := w.feature("visions"); var p := w.player; var cam := p.cam; var out := String(a.out).trim_suffix(".png"); s.level = maxi(s.level, 5); s.raid_t = 1e9; s.parts.dev.still = true; Settings.profile.look = Look.to_text(Look.any(3)); w.ents.dress(w.my_id); w.hud.visible = a.has("hud")
+	s.parts.strongholds._look(); await _blind(6); var seen := 0; var asked := a
+	while true:
+		var only := String(asked.get("only", "")).split(",", false); var eyes := asked.has("eyes")
+		for n: String in VISION:
+			if only and not n in only: continue
+			f._stop(); s.clock = 0.86; w.st.clock = 0.86; w.sky.clock = 0.86; v.signs.clear(); v.light = {}; for e: Sim.Ent in s.ents.values(): if e.sub == "light": s.ents.erase(e.id)
+			var kind: String = {light = "wheels", stone = "ladder", jars = "wheels", host = "bones", wall = "statue"}.get(n, n); var r := v._dice(int(asked.get("dice", "3"))); s.players[1].pos = w.terrain.at(Vector2(0, 40)); var at := v._place(r); if not at.is_finite(): at = _flat(s)
+			var field := 1; var d: Dictionary = {bones = {house = 0, ang = (at - s.home()).angle(), dark = false}, wheels = {place = v._hoard(at, r)}, statue = {field = field}, writing = {what = "power", n = 100}, ladder = {stone = at}}[kind]; var way: Vector2 = f._choose(kind, at, d); var look := Vector3(way.x, 0, way.y); var side := look.cross(Vector3.UP); var here := w.terrain.at(at)
+			match n:
+				"light": v.light = {at = at, kind = kind, data = d}
+				"stone": v.signs.ladder = {stone = at, until = INF}
+				"jars": f.fx("jars", here, 0)
+				"host": v._rise(d.merged({ang = way.angle()})); var i := 0; for e: Sim.Ent in s.ents.values(): if e.sub == "light": e.pos = at + way.orthogonal() * (i - 3.5) * 1.7 + way * 5.0; e.post = e.pos; e.yaw = atan2(way.x, way.y); i += 1
+				"wall": v.signs.statue = {field = field, blows = 0, open = true, until = INF}; at = Forts.out(w.terrain, field, Forts.WEAK[field][0] * 1.7); here = w.terrain.at(at); look = Vector3(w.terrain.outposts[field].x, 0, w.terrain.outposts[field].y) - Vector3(at.x, 0, at.y); look = look.normalized(); side = look.cross(Vector3.UP)
+			if n == "host": for i in 7: var e := s.spawn("guard", at + way.orthogonal() * (i - 3.0) * 1.8 + way * (5.0 + i % 2), "light"); e.house = 0; e.band = 9; e.maxhp = 9e9; e.hp = 9e9; e.state = "idle"; e.post = e.pos; e.yaw = atan2(way.x, way.y)
+			p.control = false; p.camera_owned = eyes; p.first_person = eyes; p._in = float(eyes); p.pos = here; p.vel = Vector3.ZERO; p.weapon = 0; p.yaw = atan2(-look.x, -look.z); p.body_yaw = p.yaw; p.pitch = f.PITCH.get(kind, 0.0); p.kneel_t = 1e9 if VISION[n] > 0.0 else 0.0
+			w.tv.update(here, 0.0); w._on("state", s.slow_state()); w.garden.update(here, 0.0, true); await _blind(8); if VISION[n] > 0.0: f.begin(kind, at, d); w.garden.update(here, 0.0, true)
+			await _blind(20); var times := Array(String(asked.get("at", str(VISION[n]))).split(",", false)) if VISION[n] > 0.0 else [0.0]
+			if asked.has("film"): times = range(int(float(asked.film) * float(Data.VISIONS.time[kind]))).map(func(i): return i / float(asked.film))
+			for i in times.size():
+				var name := out + "_%s%s.%s" % [n, "" if times.size() == 1 else "_%03d" % i, "jpg" if asked.has("film") else "png"]; if FileAccess.file_exists(name) and asked.has("film"): continue
+				for k in 3:
+					if VISION[n] > 0.0: f.t = float(times[i]) - 1.0 / 30.0; f._fade = minf(1.0, float(times[i]) / 1.3) * clampf((Data.VISIONS.time[kind] - float(times[i])) / 1.3, 0.0, 1.0); f._turned[0] = 1.0; p.kneel_t = 1e9
+					p.trauma = 0.0; s.clock = 0.86; w.st.clock = 0.86; p.yaw = atan2(-look.x, -look.z); if not eyes: cam.fov = 62.0; var o := here - look * 4.6 + side * 1.35; o.y = maxf(here.y + 2.15, w.terrain.height(o.x, o.z) + 1.0); cam.look_at_from_position(o, o + look.rotated(side, f.PITCH.get(kind, -0.02) + 0.02) * 10.0)
+					RenderingServer.render_loop_enabled = k > 0; if k == 2: await RenderingServer.frame_post_draw
+					else: await get_tree().process_frame
+				var im := get_viewport().get_texture().get_image(); if asked.has("film"): im.save_jpg(name, 0.95)
+				else: im.save_png(name)
+				print("SHOT visions ", n, " ", times[i], " eye ", w.sky.env.tonemap_exposure)
+			p.kneel_t = 0.0
+		seen += 1; if not a.has("stay"): break
+		while not FileAccess.file_exists(a.stay): OS.delay_msec(500); await get_tree().process_frame
+		asked = JSON.parse_string(FileAccess.get_file_as_string(a.stay)); DirAccess.remove_absolute(a.stay); if asked.has("quit"): break
+		if asked.has("out"): out = asked.out
+		for m: Array in f._mats.values() + [[f._vm, f._bits.pane_mat]]: for q: ShaderMaterial in m: var code := FileAccess.get_file_as_string(q.shader.resource_path); if code != q.shader.code: q.shader.code = code
+		for q: Array in asked.get("set", []): for m: ShaderMaterial in ([f._vm] if q[0] == "veil" else f._mats[q[0]]): m.set_shader_parameter(q[1], Color(q[2]) if q[2] is String else q[2])
+	print("SHOT visions done"); get_tree().quit()
 func _wonders() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; var out := String(a.out).trim_suffix(".png"); var f := w.feature("wonders"); var part: Wonders = s.parts.wonders; var crew_ := []; var only := String(a.get("only", "altar,road,rock,cloud,page")).split(",")
 	s.level = maxi(s.level, 5); s.raid_t = 1e9; s.techs.wonders = true
@@ -1984,6 +2056,7 @@ const PLAYED := [
 	"tiers",
 	"tower",
 	"ui",
+	"visions",
 	"wonders",
 	"works",
 ]

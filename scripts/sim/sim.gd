@@ -87,6 +87,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	boats = "res://scripts/sim/parts/boats.gd",
 	wrath = "res://scripts/sim/parts/wrath.gd",
 	leaders = "res://scripts/sim/parts/leaders.gd",
+	opinions = "res://scripts/sim/parts/opinions.gd",
 	parley = "res://scripts/sim/parts/parley.gd",
 	farm = "res://scripts/sim/parts/farm.gd",
 	fish = "res://scripts/sim/parts/fish.gd",

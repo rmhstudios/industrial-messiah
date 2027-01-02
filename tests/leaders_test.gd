@@ -76,3 +76,41 @@ func test_leaders_saved() -> void:
 	for bad in [{known = 5, seen = "x"}, {known = [5, "x", {}, null], seen = [1, [], "x", null]}, {known = [[1, null, "none", {}] + foreign]}, {seen = [{"none": 2, 7: "x"}, {greedy = "x", proud = 1.5, vengeful = -4}]}, {known = [], seen = []}, {other = 1}]:
 		B.take(bad); ok(B.keep().is_empty(), "a broken save has nothing: %s -> %s" % [bad, B.keep()])
 	var own: String = B.traits(0)[0]; B.take({known = [[own, own, foreign[0]], [], [], [], ["greedy"]], seen = [{own: 2, B.traits(0)[1]: 1 << 40}]}); ok(B.known(0) == [own] and B.seen[0] == {B.traits(0)[1]: 2}, "only what can be: %s %s" % [B.learned, B.seen])
+
+# ---------------------------------------------------------------- bargains
+func test_leaders_deals() -> void:
+	var rows := {hoard = {goods = 1.25, give = 0.85}, splendour = {give = 1.15}, land = {passage = 1.5}, honour = {oath = 1.5}}
+	for aim: String in rows:
+		var t := Parley.nothing().merged({give = 1000.0, item = "glass", n = 10, pacts = ["passage"]}, true)
+		var plain := Parley.weigh(Parley.see(1, 8, 1.0, [0.0, 0.0, 0.0, 0.0], 0.0, 1.0, 5.0, [], 0.0), t); var c := Parley.see(1, 8, 1.0, [0.0, 0.0, 0.0, 0.0], 0.0, 1.0, 5.0, [], 0.0, aim); var his := Parley.weigh(c, t)
+		ok(plain.size() == his.size() and range(plain.size()).all(func(i): return is_equal_approx(his[i][1], plain[i][1] * rows[aim].get(plain[i][0], 1.0))), "%s: %s of %s" % [aim, his, plain])
+		for id in ["peace", "passage", "trade"]:
+			var b := Parley.balanced(c, Parley.nothing().merged({pacts = [id]}, true)); ok(Parley.agrees(c, b), "%s %s: balanced is agreed to: %s" % [aim, id, b])
+			if b.give > 0.0: b.give -= 30.0; ok(not Parley.agrees(c, b), "%s %s: and no less" % [aim, id])
+	var s := Sim.new(5); ok(s.parts.parley.sight(0).aim == s.parts.leaders.aim(0), "the host knows whom it asks"); s.parts.leaders.plain = true; ok(s.parts.parley.sight(0).aim == "", "plain")
+## [sim, house, what it said], with the first leader that has the trait.
+func word_(trait_id: String) -> Array:
+	var q := one_with([trait_id]); var s: Sim = q[0]; var said: Array = q[3]; return [s, q[1], said]
+func sign_(s: Sim, h: int, id: String) -> void: var p: Parley = s.parts.parley; p.pacts.append([h, id, float(Data.PARLEY.pacts[id].last), -1]); s.parts.leaders.struck(h, id)
+func test_leaders_broken_word() -> void:
+	var q := word_("faithless"); var s: Sim = q[0]; var h: int = q[1]; var said: Array = q[2]; var A: Leaders = s.parts.leaders; var p: Parley = s.parts.parley; var last: float = Data.PARLEY.pacts.peace.last
+	var was := s.rng.state; A._dice.seed = 1; var broken := 0
+	for i in 200:
+		sign_(s, h, "peace"); if A.doomed[h].has("peace"): broken += 1; ok(A.doomed[h].peace >= last * 0.2 - 0.01 and A.doomed[h].peace <= last * 0.7 + 0.01, "between: %s" % A.doomed[h].peace)
+		sign_(s, h, "trade"); ok(not A.doomed[h].has("trade"), "never a trade pact"); p.pacts = []
+	ok(broken > 70 and broken < 130 and s.rng.state == was, "half of them, by dice of his own: %d" % broken)
+	while not A.doomed[h].has("peace"): p.pacts = []; sign_(s, h, "peace")
+	var at: float = A.doomed[h].peace; ok(A.state() == {aims = range(4).map(A.aim), known = [[], [], [], []]} and not "peace" in str(p.state().get("doomed", "")), "nobody is told")
+	var a := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(a.parts.leaders.doomed[h] == A.doomed[h], "kept, not drawn again: %s %s" % [a.parts.leaders.doomed, A.doomed])
+	var favour: float = s.rep[h]; said.clear(); var t := 0
+	while p.holds(h, "peace") and t < 4000: p.second(); t += 1
+	ok(t == ceili(last - at) and s.rep[h] == favour and p.oath == 0.0, "broken after %d s of %s, and the crew pays nothing" % [t, last])
+	ok(said.filter(func(m): return m[0] == "toast").size() == 1 and "broke his word" in str(said) and said.any(func(m): return m[0] == "parley" and m[1] == [h, "quit", ["peace"], ""]), "one word about it: %s" % [said])
+	ok(A.known(h) == ["faithless"] and A.doomed[h].is_empty(), "and now it is known: %s" % [A.known(h)])
+	for bad in [{doomed = 5, kept = "x"}, {doomed = [{trade = 5.0, none = 1.0, peace = NAN, passage = -3.0}.merged({4: 1.0}), 5], kept = [-4, 1.5, "a"]}]: A.take(bad); ok(A.keep().is_empty(), "%s -> %s" % [bad, A.keep()])
+func test_leaders_kept_word() -> void:
+	var q := word_("faithful"); var s: Sim = q[0]; var h: int = q[1]; var said: Array = q[2]; var A: Leaders = s.parts.leaders; var p: Parley = s.parts.parley; A._dice.seed = 2
+	for i in 2:
+		ok(A.known(h).is_empty(), "not yet"); sign_(s, h, "passage"); A.doomed[h].erase("passage"); sign_(s, h, "trade"); for k in int(Data.PARLEY.pacts.trade.last): p.second()
+		if i == 0: ok(A.kept[h] == 1 and Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))).parts.leaders.kept[h] == 1, "counted and saved, trade pacts not: %s" % [A.kept])
+	ok(A.known(h) == ["faithful"] and said.any(func(m): return m[0] == "toast" and "Faithful" in m[1][0]), "after two: %s" % [A.known(h)])

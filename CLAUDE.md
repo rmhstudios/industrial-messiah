@@ -207,6 +207,8 @@ How it is written: what to do or know comes first. Second person, short sentence
 - **Red only if something is broken.** Nothing that hangs on luck or on the network. A check that fails without a fault in the game is mended at once. None is allowed to fail.
 - **Every night all of `main` is tested**, most suites three times, and the long ones that no merge waits for: `.github/workflows/nightly.yml`, at 10:00 UTC. It blocks nothing and writes what fails into one issue, *Nightly run: something fails on main*. Whoever sees it open mends that before anything else: a suite that fails once in three is broken, and one that only fails there has too few files in its row. Its page also says how long the builds of the day took.
 - **All of them are in `needs` of `ci-passed`** in `.github/workflows/build.yml`. What may be skipped, and the one reason for it, stands there. No other workflow holds up a merge. `queue.yml` only stops the runs of merge groups that the queue has thrown away.
+- **No test is forgotten.** `tools/lint_tests.py`, part of `tools/check.sh`, fails for a test file that nothing runs, a path in `tests/all.sh` that does not exist, and an action in `Sim.request` that no test asks for. Workflows are checked by `tools/ci/lint.sh`.
+- **Everything from outside has a fixed version.** Actions by the SHA of their commit with the version behind it, Godot and every other download by a checksum (`tools/ci/godot.sha512`), Rust in `native/rust-toolchain.toml`, crates in `Cargo.lock`. Dependabot proposes newer ones once a week. Its pull requests are merged like any other, a new Rust only after `tools/ci/mac_core.sh`.
 
 ## Releases
 

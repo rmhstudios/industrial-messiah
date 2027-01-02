@@ -15,7 +15,7 @@ func host(b) -> void:
 	var e: Dictionary = b.w.ents.view[id]; p.pos = b.w.terrain.at(e.pos + Vector2(0, 3.0)); await b.look_at(b.w.terrain.at(e.pos) + Vector3.UP); await b.press(KEY_E); if not b.ok(p.on == id and p.seat == 8, "at the reins at once"): return
 	var t0: float = b.t; b.key(KEY_W, true); await b.until(func(): return b.w.fac.rails.row(id)[1] > 1.0, 3, "it to go by hand"); b.ok(b.t - t0 < 0.7, "over 1 m/s after %.2f s, on this machine" % (b.t - t0)); b.key(KEY_W, false); await b.press(KEY_E); b.ok(p.on == 0, "off at once")
 	await b.until(func(): return driver_(c, id) == 0 and _speed(b) > 2.0, 25, "it to go on by itself"); await b.until(func(): return c.list[0].there, 30, "it to arrive"); b.ok(true, "it arrived"); b.mark("arrived")
-	await b.wait_mark("thrown", 45); await b.until(func(): return _said("The chariot stayed not for Guest.") == 1, 3, "the word to everybody"); b.ok(s.players[g].hp == Data.PLAYER_HP, "it cost no health")
+	await b.wait_mark("thrown", 45); await b.until(func(): return _said("The chariot did not stop for Guest") == 1, 3, "the word to everybody"); b.ok(s.players[g].hp == Data.PLAYER_HP, "it cost no health")
 func driver_(c, id: int) -> int: var p = c.driver(c.of(id)); return p.peer if p else 0
 ## A row of tiles with room for the track, and for a stop at either end.
 func _ends(s: Sim) -> int:
@@ -33,4 +33,4 @@ func guest(b) -> void:
 	# in its way, where it is fast
 	await b.wait_mark("arrived", 60); var y: float = f._car(id, 0).origin.z; await b.walk_to(Vector2(0, y + 3.0), 1.0, 20); await b.until(func(): return absf(e.pos.x) > 16.0, 20, "it to be away"); await b.walk_to(Vector2(0, y), 0.35, 10); await b.until(func(): return p.tumbling, 40, "the chariot")
 	var base := p.pos.y; var high := [0.0]; t0 = b.t; await b.until(func(): high[0] = maxf(high[0], p.pos.y - base); return p.grounded and not p.tumbling, 6, "ground"); b.ok(high[0] > 1.0 and absf(p.pos.z - y) > 3.0 and b.t - t0 < 3.0, "%.1f m up and %.1f m aside within %.1f s" % [high[0], absf(p.pos.z - y), b.t - t0])
-	await b.until(func(): return _said("The chariot stayed not for Guest.") == 1, 3, "the word to everybody"); b.mark("thrown")
+	await b.until(func(): return _said("The chariot did not stop for Guest") == 1, 3, "the word to everybody"); b.mark("thrown")

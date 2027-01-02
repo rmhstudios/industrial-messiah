@@ -308,8 +308,8 @@ func _hint() -> void:
 		t = "     ".join(k.map(func(q): return q[1]))
 	if t != "" and (p.build != "" or p.removing or f != null and f.id == "trowel"): t = w.feature("undo").hinted(t)
 	if f == null and p.hands() and not w.playing() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: tips.append(tip); t += ("     " if t else "") + tip
-	if Pad.held("more"): t = "{up} research     {right} market     {down} stores" + ("" if p.idle() else "     {gesture} gestures") + ("" if p.idle() else "     {dye} dye     {tablets} tablets     {trowel} trowel") + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
-	var more: bool = Pad.held("more"); hint.only = _keys_seen(t, sit, k, tips) if not (whole() or p.dead or more) else null
+	if Pad.held("more"): t = "{research} research     {market} market     {stores} stores" + ("" if p.idle() else "     {gesture} gestures") + ("" if p.idle() else "     {dye} dye     {tablets} tablets     {trowel} trowel") + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {chat} say something" if Net.online else "")
+	var more: bool = Pad.held("more"); hint.only = _keys_seen(t, sit, k, tips) if not (whole() or p.dead or more) else (Pad.held_row(t) if more else null)
 	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = hint.shows() != "" and not (Pad.on and Pad.root())
 ## What of the keys is to be seen. A row for a situation shows for `SHOW` seconds when its keys change, then only what follows in a
 ## second line, which says how things are. Of the usual row each key stays until it has been used a few times. What is here and now always shows.
@@ -346,7 +346,7 @@ func _frame(dt: float) -> void:
 	overlay.visible = not covered and not still and (win == null or tab != "likeness"); if win and tab == "likeness" and not _foot(): close()
 	if _done_t > 0.0: _done_t -= dt; if _done_t <= 0.0: _card_now(); UI.appear(obj_card, Vector2(-20, 0))
 	if Engine.get_process_frames() % 2 == 0: radar.queue_redraw()
-	bare.text = "{bare} hide all" if Settings.v.hud == 1 else "{bare} show all"
+	bare.text = Pad.held_row("{bare} hide all" if Settings.v.hud == 1 else "{bare} show all")
 	if whole() != _whole: _whole = whole(); _state()
 	if _why_t > 0.0: _why_t -= dt; if _why_t <= 0.0: _unfold()
 	_fade_keys(dt); silent.visible = Net.unanswered(); _talkers(Voice.speaking()); overlay.queue_redraw(); main.visible = win == null and not covered and not still; radar.visible = main.visible; right.visible = main.visible or not still and win and tab != "likeness" and win.size.x * win.scale.x <= root.size.x - 2.0 * W_ + 16.0; dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[4])
@@ -508,7 +508,9 @@ func big(t: String, sub: String, c := UI.BONE, hold := 4.5, now := false, sound 
 var _news: Tween; var _said := []; var _later := []; var _deed: UI.Plate
 func _news_over() -> void:
 	banner.visible = false; _said = []; if _later: big.callv(_later.pop_front())
-func prophecy(l: int) -> void: w.feature("tidings").put("%s. %s" % [Data.PROPHECIES[l].title, Data.PROPHECIES[l].text], "rank"); big(Data.PROPHECIES[l].title, Data.PROPHECIES[l].text, UI.BONE, 6.0, false, "prophecy"); if win: _rebuild.call_deferred()
+func prophecy(l: int) -> void:
+	if l >= Data.SUNG_RANK: Sfx.sing("throne")
+	w.feature("tidings").put("%s. %s" % [Data.PROPHECIES[l].title, Data.PROPHECIES[l].text], "rank"); big(Data.PROPHECIES[l].title, Data.PROPHECIES[l].text, UI.BONE, 6.0, false, "prophecy"); if win: _rebuild.call_deferred()
 func achievement(id: String) -> void: w.feature("tidings").put("%s. %s" % [Data.ACHIEVEMENTS[id].name, Data.ACHIEVEMENTS[id].desc], "deed"); ach_q.append(id); if not ach_busy: _next_ach()
 ## Deeds wait: not in the first ten minutes, not in a fight, not over other news.
 func _calm() -> bool: return w.st.time >= 600.0 and quiet()
@@ -1018,7 +1020,7 @@ func _invite(c: Control) -> float:
 	var state := Account.state; var tall := 270.0; var pw := func(t: String, f: Callable) -> LineEdit: var e := UI.edit(t, "None", f, 300); e.secret = true; e.max_length = 60; return e
 	live.append(func(): if Account.state != state: _rebuild.call_deferred())
 	if state == "in":
-		row.call("Open to", UI.tabs(["Whoever has the code", "Everybody"], _site.open, func(i): _site.open = i; _rebuild())); row.call("Password", pw.call(_site.lock, func(t): _site.lock = t))
+		row.call("Open to", UI.tabs(["Anyone with the code", "Everybody"], _site.open, func(i): _site.open = i; _rebuild())); row.call("Password", pw.call(_site.lock, func(t): _site.lock = t))
 		var b := UI.button("Put this world online", _go_online, true, 16); c.add_child(b); var busy := UI.wrap(UI.label("", 14, UI.DIM), 545); c.add_child(busy); tall = 360.0
 		live.append(func(): b.disabled = _site.busy or Online.busy != ""; busy.text = Online.busy if Online.busy != "" else "This one stays under Continue as it is now"); live.back().call()
 	elif state == "asking": row.call("Go on in your browser", UI.button("Cancel", Account.cancel))

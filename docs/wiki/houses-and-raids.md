@@ -11,10 +11,10 @@ Four houses buy your goods, and the fields are theirs. What you do there changes
 
 | House | Wants | Sends most |
 |---|---|---|
-| **House of Hiddekel** | refined manna, pot of manna, fireforged steel, bread | raider 67 %, champion of wrath 22 %, dart gunner 11 % |
-| **House of Gihon** | glass, circuit, logic core | shrouded duelist 50 %, raider 38 %, saboteur 13 % |
-| **House of Pison** | pot of manna, manna essence, living water, wine | dart gunner 63 %, raider 38 % |
-| **House of Euphrates** | water, serpent gall, motor, honey cake | saboteur 56 %, raider 33 %, shrouded duelist 11 % |
+| **House of Hiddekel** | refined manna, pot of manna, fireforged steel, bread | raider 67%, champion of wrath 22%, dart gunner 11% |
+| **House of Gihon** | glass, circuit, logic core | shrouded duelist 50%, raider 38%, saboteur 13% |
+| **House of Pison** | pot of manna, manna essence, living water, wine | dart gunner 63%, raider 38% |
+| **House of Euphrates** | water, serpent gall, motor, honey cake | saboteur 56%, raider 33%, shrouded duelist 11% |
 
 <!-- /data -->
 
@@ -30,7 +30,7 @@ Each house has one opinion of your crew, from -100 to 100. It begins at 0. The m
 | **Friend** | 20 | No parties, no raids | ×1.15 |
 | **Neutral** | -20 | Parties, but no raids | ×1 |
 | **Hostile** | -60 | Parties and raids | ×1 |
-| **Sworn enemy** | -100 | Parties and raids, sooner and 25 % larger | ×1 |
+| **Sworn enemy** | -100 | Parties and raids, sooner and 25% larger | ×1 |
 
 <!-- /data -->
 
@@ -87,18 +87,18 @@ A party comes out to where you angered a house, at any rank, unless that house i
 
 1. A line tells you which house, and what it saw. The party appears 20 to 40 seconds later, 120 m away, and marches on you. The map and the radar show a banner in its colour. Those who come for a lost harvester lie in wait beside your way home, and nothing shows them.
 2. If they reach the harvester, they lay it in chains. It neither drives nor digs, but nobody damages it, and it calls no serpent.
-3. Fell them all within 3 minutes and it is free with its load. The chains also fall off if a [seraph or cherub](giants-and-flight.md) lifts it out, or if a serpent comes for it. Otherwise they take the load and go.
+3. Defeat them all within 3 minutes and it is free with its load. The chains also fall off if a [seraph or cherub](giants-and-flight.md) lifts it out, or if a serpent comes for it. Otherwise they take the load and go.
 
 - They run at 3.6 to 6 m/s, a harvester drives at 9.5: leave in time and they do not catch you. They give up after 4 minutes, or after 30 seconds in which they find no harvester. Autopilots run for the rock by themselves.
 - For a new charter they come once one of you is within 150 m of the middle of that field.
 - No party follows you onto the rock at home.
-- A party is about a third as strong as a raid for one person, never counts less than 2, and is half as strong again for each further person near. The very first one is two common raiders.
+- A party has at least 2 raiders. It is about a third as strong as a raid on one player, and 50% stronger for each further player near. The very first one is two common raiders.
 - At least 5 minutes lie between two parties. One load you dig at the wheel is enough for the next.
 
 ## When raids come
 
 - The first horn sounds 4 minutes after you reach rank 3, whatever you have done. It is the house that likes you least. Below rank 3 there is no raid.
-- After that only a hostile house or a sworn enemy raids, once you have done enough on its land: some nine loads dug at the wheel, six giants set down or five charters. For a sworn enemy six in ten of that are enough. For every further player it takes 35 % more. A raid begins the count anew. The horn sounds about a minute later, but not while a party is still out in the fields.
+- After that only a hostile house or a sworn enemy raids, once you have done enough on its land: some nine loads dug at the wheel, six giants set down or five charters. For a sworn enemy six in ten of that are enough. For every further player it takes 35% more. A raid begins the count anew. The horn sounds about a minute later, but not while a party is still out in the fields.
 - At least 30 minutes lie between two raids, 20 before one of a sworn enemy.
 - Raise a house to neutral before the horn sounds, and its raid stays away.
 - A raid more than twice as large comes when you reach rank 15, from any of the houses.

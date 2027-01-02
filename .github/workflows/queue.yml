@@ -1,0 +1,22 @@
+name: Queue
+# When a pull request drops out of the merge queue, GitHub builds those behind it anew, but lets the runs of before go on. Nobody asks for their
+# result any more, and they keep the 20 machines that all of us share. So each new run stops those whose branch the queue has thrown away.
+on: merge_group
+permissions: { contents: read, actions: write }
+
+jobs:
+  outdated:
+    name: Stop outdated runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults: { run: { shell: bash } }
+    env: { GH_TOKEN: '${{ github.token }}', R: 'repos/${{ github.repository }}' }
+    steps:
+      # The runs first: a branch is there before its run
+      - run: |
+          for s in queued in_progress; do gh api "$R/actions/runs?event=merge_group&status=$s&per_page=100" --jq '.workflow_runs[] | select(.name == "Build") | "\(.id) \(.head_branch)"'; done > runs.txt
+          gh api "$R/git/matching-refs/heads/gh-readonly-queue?per_page=100" --jq '.[].ref | sub("^refs/heads/"; "")' > there.txt
+          [ -s there.txt ] || { echo "The queue has no branches, which cannot be: this run has one"; exit 1; }
+          while read -r id branch; do
+            if ! grep -qxF "$branch" there.txt; then echo "Stopping $id, $branch is gone" | tee -a "$GITHUB_STEP_SUMMARY"; gh api -X POST "$R/actions/runs/$id/cancel" > /dev/null || echo "It had ended by itself"; fi
+          done < runs.txt

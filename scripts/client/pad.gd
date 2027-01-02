@@ -48,6 +48,7 @@ var on := false; var sony := false; var host: Node; var dev := 0; var view: PadV
 var _ax := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var _rest := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var _down := {}; var _pulled := {}; var _more := false; var _free := true; var _still := 0.0; var _nudge := 0.0; var _boost := 0.0
 var _root := 0; var _slot := ""; var _path: Array = []; var _what := ""; var _rect := Rect2(); var _where := {}; var _fresh := false; var _side := ""; var _next := 0.0; var _reps := 0; var _hum := 0.0; var _hum_t := 0.0; var _busy := 0.0
 
+var _braces := RegEx.create_from_string("\\{(\\w+)\\}")
 static func _with(a: Dictionary, b: Dictionary) -> Dictionary: var r := a.duplicate(); r.merge(b, true); return r
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; view = PadView.new(); add_child(view); Input.joy_connection_changed.connect(_plug); Settings.labels.connect(relabel); relabel()
@@ -104,7 +105,7 @@ func trigger(b: String) -> float: return 0.0 if under(b) != "" and _down.get(b, 
 ## How far to turn in this frame, in radians. Fine near the centre, and a stick held at the rim speeds up.
 func look(dt: float) -> Vector2:
 	if not on: return Vector2.ZERO
-	var v := zone(Vector2(_ax[2], _ax[3]), Settings.v.pad_zone); _boost = move_toward(_boost, float(absf(v.x) > 0.9), dt * 2.5); v *= pow(v.length(), 0.8) * float(Settings.v.pad_sens) * dt; return Vector2(v.x * 2.9 * (1.0 + _boost * 0.6), v.y * (-2.0 if Settings.v.pad_invert else 2.0))
+	var v := zone(Vector2(_ax[2], _ax[3]), Settings.v.pad_zone); _boost = move_toward(_boost, float(absf(v.x) > 0.9), dt * 2.5); v *= pow(v.length(), 0.8) * float(Settings.v.pad_sens) * dt; return Vector2(v.x * 2.9 * (1.0 + _boost * 0.6), v.y * (-2.0 if Settings.v.pad_invert else 2.0) * float(Settings.v.pad_sens_y))
 func held(a: String) -> bool: return on and _down.values().has(a)
 func let_go() -> void: _down.clear(); _more = false; _hum = 0.0; if is_instance_valid(host) and host.has_method("pad_let_go"): host.pad_let_go()
 func _button(b: String, press: bool) -> void:
@@ -140,6 +141,10 @@ func find(a: String) -> Array:
 	for b in FOOT: if FOOT[b] == a: return [Binds.to("foot", b)]
 	for k in MAP: for b in MAP[k]: if MAP[k][b] == a: return [Binds.to(Binds.pad_group(k), b)]   # told on foot about something you do in a vehicle
 	return [a]
+## A row of hints while View is held: only what is pressed together with it, whatever has a button of its own.
+func held_row(t: String) -> String:
+	if held("more"): for m in _braces.search_all(t): t = t.replace(m.get_string(), "{%s}" % find(m.get_string(1))[-1])
+	return t
 ## Fills in {action} in a sentence.
 func say(t: String) -> String:
 	for a in Binds.hints(): if t.contains("{" + a + "}"): t = t.replace("{%s}" % a, " + ".join(find(a).map(func(b): return WORDS.sony[b] if sony else WORDS.xbox[b])) if on else ("LEFT MOUSE" if a == "hit" and Binds.code(a) == MOUSE_BUTTON_LEFT else key_of(a)))
@@ -221,6 +226,7 @@ func _go(s: String) -> void:
 	var r := root(); var d: Vector2 = SIDES[s]; if not is_instance_valid(at): _focus(_first(r)); return
 	if at.has_meta("carry") and at.get_meta("carry").call(d): _rect = at.get_global_rect(); return   # a row in the hand, see DragList
 	if d.x != 0.0 and _adjust(int(d.x)): return
+	if d.y > 0.0 and at.has_meta("down") and at.get_meta("down").is_visible_in_tree(): _focus(at.get_meta("down")); Sfx.play("click", null, 0.3); return   # where what lies below could not be got to otherwise
 	var a := at.get_global_rect(); var sc := _box(at); var seen := sc == null or sc.get_global_rect().intersects(a)
 	var near: Control = null; var best := INF
 	for pass_ in 2:   # the list you are in comes first, then the rest of the window. Outside of one all are alike: buttons below a list do not hide it
@@ -231,7 +237,7 @@ func _go(s: String) -> void:
 			if not seen or v.dot(d) < 4.0: continue
 			var gap := (maxf(b.position.y - a.end.y, a.position.y - b.end.y) if d.y != 0.0 else maxf(b.position.x - a.end.x, a.position.x - b.end.x)); var side := maxf(0.0, maxf(b.position.x - a.end.x, a.position.x - b.end.x) if d.y != 0.0 else maxf(b.position.y - a.end.y, a.position.y - b.end.y))
 			if gap < -6.0 or d.x != 0.0 and side > 0.0: continue
-			var cost := maxf(gap, 0.0) * 2.0 + side + absf(v.x if d.y != 0.0 else v.y) * 0.25; if cost < best: best = cost; near = c
+			var cost := maxf(gap, 0.0) * (20.0 if pass_ == 1 and sc != null and d.y != 0.0 else 2.0) + side + absf(v.x if d.y != 0.0 else v.y) * 0.25; if cost < best: best = cost; near = c
 		if not near and not seen and pass_ == 0:   # nothing to pick on this part of the page: back to the closest thing in the list, not out to the close button
 			for c: Control in _targets(sc): var far := absf(c.get_global_rect().get_center().y - sc.get_global_rect().get_center().y) + absf(c.get_global_rect().get_center().x - a.get_center().x) * 0.25; if far < best: best = far; near = c
 		if near: break
@@ -250,12 +256,9 @@ func _roll(v: Vector2) -> void:
 	var sc := _list(); if sc == null: return
 	if sc.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED: sc.scroll_horizontal += roundi(v.x if v.x != 0.0 else v.y)
 	else: sc.scroll_vertical += roundi(v.y)
-## Left and right change a slider, a list or a switch.
+## Left and right change a slider or a list. A switch is turned by its button alone, so that what stands beside it can be reached.
 func _adjust(d: int) -> bool:
 	if at is Slider: var step := maxf(at.step, snappedf((at.max_value - at.min_value) / 100.0, at.step)) * (1.0 if _reps < 12 else 4.0); at.value += d * step; return true
-	if at is UI.Switch and at.sure: return false
-	if at is UI.Switch: if at.on != (d > 0): at.flip()
-	if at is UI.Switch: return true
 	if at is OptionButton: _pick(clampi(at.selected + d, 0, at.item_count - 1)); return true
 	return false
 func _pick(i: int) -> void: if not at.disabled and i != at.selected: at.select(i); at.item_selected.emit(i); Sfx.play("click")
@@ -268,6 +271,7 @@ func _menu(b: String) -> void:
 		"y": if is_instance_valid(at) and at.is_visible_in_tree() and at.has_meta("mark"): at.get_meta("mark").call(); view.pulse()
 		"lb": _tab(-1)
 		"rb": _tab(1)
+		"l3": var e := search(); if e: view.pulse(); type(e)
 		"lt": if host.has_method("pad_turn"): host.pad_turn(-1)
 		"rt": if host.has_method("pad_turn"): host.pad_turn(1)
 		"back": if host.has_method("pad_do"): host.pad_do("map", true)
@@ -287,5 +291,9 @@ func tabs() -> Control:
 func _tab(d: int) -> void:
 	var t := tabs(); if t == null: return
 	var l: Array = t.get_child(0).get_children(); _fresh = true; l[posmod(int(t.get_meta("i")) + d, l.size())].pressed.emit()
+## The field that searches the window you are in, if it has one. Its button is the left stick, pressed in.
+func search() -> LineEdit:
+	var r := root(); if r and r != view.board: for e: LineEdit in get_tree().get_nodes_in_group("search"): if r.is_ancestor_of(e) and e.is_visible_in_tree(): return e
+	return null
 ## Opens the letters for a text field. Without `done` the text just stays in the field.
 func type(e: LineEdit, done := Callable(), no := Callable()) -> void: view.open(e, done, no)

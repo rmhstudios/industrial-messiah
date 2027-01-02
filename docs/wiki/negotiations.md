@@ -10,7 +10,7 @@ Open the market (P), choose *Contracts* and press *Negotiate* beside a house, or
 ## Making a bargain
 
 1. Choose what you want: a pact, talents from them, or both.
-2. Put talents or goods under *You give*. They only take goods from [their own list](houses-and-raids.md#the-four-houses), and value them 30 % above the base price.
+2. Put talents or goods under *You give*. They only take goods from [their own list](houses-and-raids.md#the-four-houses), and value them 30% above the base price.
 3. Look at the line below. It says at once whether they agree, and what speaks for and against it. *Balance it* fills in the talents that are just enough.
 4. Press *Propose*.
 

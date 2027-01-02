@@ -45,6 +45,8 @@ func second() -> void:
 	for n: String in sash.keys(): if s.day() > sash[n][1] or s.day() == sash[n][1] and s.clock >= Data.SABBATH.clock: sash.erase(n); _tell()
 func left(p: Sim.P) -> void: if bears(p.peer): _drop(p)
 
+func renamed(from: String, to: String, shared: bool) -> void:
+	if not shared: Part.pass_on(sash, from, to)
 ## Another machine takes over: it lies at home over there until whoever bore it is back.
 func luggage(p: Sim.P) -> Dictionary: return {bore = true} if bears(p.peer) else {}
 func unpack(p: Sim.P, d: Dictionary) -> void: if d.get("bore") is bool and d.bore and house >= 0 and who == 0: who = p.peer; _tell()

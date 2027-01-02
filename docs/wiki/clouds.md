@@ -45,6 +45,6 @@ Streams of every speed, partings of waters, discerning eyes, burrows, treasure c
 - Wind flowers give twice as much, great sunflowers the same as below.
 - Nothing there harms the [land](land.md).
 
-The [flood](flood.md) does not reach the clouds, but the gopher ark does not wait for whoever stays there.
+The [flood](flood.md) does not reach the clouds, but the gopher ark does not wait for anyone who stays there.
 
 [All pages](README.md) · [Factory](factory.md) · [Manna and ranks](manna-and-ranks.md) · [Caverns](caverns.md) · [Moving about](movement.md)

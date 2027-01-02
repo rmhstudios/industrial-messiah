@@ -37,14 +37,14 @@ The banner stands in the middle, and the main gate faces the field.
 | Fortress | What it is like | Ways in |
 |---|---|---|
 | Gihon | Two round walls, one within the other, with hangings and short walls between them that hide what is behind | The gate towards the field, and a hidden way folded into the outer wall further round. The inner gate is on the far side |
-| Pison | A square with four towers and a market. Its archers keep to their posts and shoot whoever they see | The two passages of the toll house at the front, and a small door at the back |
+| Pison | A square with four towers and a market. Its archers keep to their posts and shoot at everyone they see | The two passages of the toll house at the front, and a small door at the back |
 | Euphrates | A ruin with leaning walls, halls of reeds and water through the yard | The gate, and two gaps broken into the wall |
 
 ## Taking it
 
 1. **Come near.** They keep to their posts until one of them sees you, at 26 m with no wall between. On tiptoe you get within 12 m, on the [seventh day](seventh-day.md) within 10 m. Then all of them come at once. A blow from out of sight wakes them, too. Tents and stakes stand in their way as in yours, and they come round them.
 2. **Fell them all.** They follow no further than 45 m from the banner. As in a raid, no more than two strike at one person at a time, and two shoot. Back at their posts for 10 seconds, the living are whole again. The fallen stay away until nobody of you has been within 90 m for 10 minutes.
-3. **Cut the banner.** Look at it from within 3 m and hold E for 3 seconds, on foot. While anyone of the camp lives it says how many still hold it. Whoever falls or steps away begins anew. The banner falls, and a camp of squatters or a fortress comes down with it. A house's banner can then be [taken up](combat.md#the-banner).
+3. **Cut the banner.** Look at it from within 3 m and hold E for 3 seconds, on foot. While anyone of the camp lives it says how many still hold it. If you die or step away, you begin again. The banner falls, and a camp of squatters or a fortress comes down with it. A house's banner can then be [taken up](combat.md#the-banner).
 
 Before you attack a fortress, [declare war](negotiations.md#declaring-war) on its house, or it is [treachery](negotiations.md#treachery). Breaking it [angers the house](houses-and-raids.md#what-angers-them) in any case. As long as you hold it, the raids of that house are a fifth smaller, and the [field beside it](manna-and-ranks.md#fertile-ground) gives its full yield. Squatters have nobody to avenge them. Each raider there is worth a fifth of what one in a raid pays.
 
@@ -73,7 +73,7 @@ A house that holds the rock beside a field digs and refines manna there. Its wor
 
 1. **Go there.** A few guards stand round them, more on later fields. They wake and follow like [those of the camp](#taking-it), and there are more of them for each further person.
 2. **Break them.** Strike them with a blade, or anything else of yours that hurts a raider. Your watching eyes and watchmen leave them alone. They do not strike back.
-3. **Take the store.** It goes straight into your stores. It is full the first time, and after that it takes 40 minutes to fill, so whoever comes back early finds little.
+3. **Take the store.** It goes straight into your stores. It is full the first time, and after that it takes 40 minutes to fill, so there is little to find if you come back early.
 
 <!-- data:works -->
 
@@ -94,7 +94,7 @@ A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) finds twice
 While works lie broken:
 
 - the house takes no share of what you dig on [that field](manna-and-ranks.md#fertile-ground), though its camp still stands;
-- its raids are 15 % smaller for each of its works that is broken. With the fifth for each camp you hold, a raid never drops below a fifth of its size.
+- its raids are 15% smaller for each of its works that is broken. With the fifth for each camp you hold, a raid never drops below a fifth of its size.
 
 Declare war on the house first, or it is [treachery](negotiations.md#treachery). Then it thinks 6 worse of you, and is stirred up enough to send a [party](houses-and-raids.md#parties) for its works. Its rival is not pleased by it.
 

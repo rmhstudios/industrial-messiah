@@ -1,7 +1,7 @@
 <!-- from: scripts/client/player.gd scripts/client/ents.gd scripts/sim/sim.gd scripts/sim/parts/jawbone.gd scripts/sim/parts/duel.gd scripts/client/features/duel.gd scripts/sim/parts/bearer.gd scripts/client/features/bearer.gd Data.DUEL Data.BEARER native/src/strokes.rs native/src/tempo.rs native/src/foes.rs Data.LIGHT_DMG Data.HEAVY_DMG Data.JAWBONE Data.ENEMIES Data.FIGHT Data.WEAPONS -->
 # Combat
 
-You fight raiders and serpents with a sword, by timing your blows and your guard. Whoever only swings wins the first raid and loses most later ones. Watch what each enemy does and answer it.
+You fight raiders and serpents with a sword, by timing your blows and your guard. If you only swing, you win the first raid and lose most later ones. Watch what each enemy does and answer it.
 
 ![One pilgrim with a sword before a group of raiders](img/fight.jpg)
 
@@ -24,7 +24,7 @@ Every blow hits everybody in front of you, up to about 70° to each side.
 
 ## Guard, parry and dash
 
-- **Guard:** hold the right mouse button and face the blow. Only a quarter of the damage gets through. You walk at about half speed.
+- **Guard:** hold the right mouse button, or [press it once](controls.md) if you choose so, and face the blow. Only a quarter of the damage gets through. You walk at about half speed.
 - **Parry:** raise the guard no more than 0.28 s before the blow lands. You take nothing, and the attacker staggers and cannot strike for 2.5 s. It works on darts and on the bite of a serpent too.
 - **Dash:** press Ctrl. You dash 8 m the way you are walking, or backwards if you stand still. Nothing hits you for the first 0.42 s. It costs one of three charges of [stamina](movement.md#stamina).
 - **Step aside:** a raider's aim is fixed once he draws back. Out of his reach, the blow misses. Walls stop darts.
@@ -99,8 +99,8 @@ Friends may cross blades when both wish it: in a duel, over the banner of a hous
 |---|---|
 | Numbers | The same for everybody: tier and imbuements do not count. With the sword 10 quick blows or 4 heavy ones end it |
 | Guard | Block, parry and dash work as against raiders |
-| The end | Whoever has nothing left yields, kneels for 4 seconds and stands again. Nothing is lost and no death is counted |
-| The ring | Whoever leaves it has lost |
+| The end | A player with no health left yields, kneels for 4 seconds and stands again. Nothing is lost and no death is counted |
+| The ring | If you leave it, you lose |
 | Best of three | When the same two meet again within a minute |
 | Broken off | Without a loser when a raider or a serpent comes within 30 m, or one of you falls, drives off, is carried or leaves |
 
@@ -113,10 +113,10 @@ When you [cut down the banner of a house](held-ground.md#taking-it) and at least
 | | |
 |---|---|
 | Who fights | The bearer and everybody with Blades on. The others are no foes of each other |
-| Passing on | Whoever strikes the bearer down bears it on. It costs the fallen nothing, as in a duel |
+| Passing on | Strike the bearer down and you bear it. They lose nothing else, as in a duel |
 | Falling | It lies for 60 seconds when the bearer dies, boards a vehicle or serpent, is carried, turns Blades off or leaves |
 | Time | 5 minutes of bearing, over all who had it. The time stops while it lies |
-| The sash | Whoever has it when the time is over wears a sash in the house's colour until the next seventh day |
+| The sash | The player who has it when the time is over wears a sash in the house's colour until the next seventh day |
 
 The line at the top says who bears it and how long is left. The bearer cannot duel. There is only one banner in the world at a time.
 

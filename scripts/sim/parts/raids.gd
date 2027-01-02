@@ -95,7 +95,8 @@ func _ask() -> bool:
 	var r := s.raid; r.price = price(r.house); r.t = R.toll + R.warn; if not s.parts.votes.ask(KEY, "The %s demands %s talents" % [Data.HOUSES[r.house].name, Data.fmt(r.price)], ["Pay", "Let them come"], s.players.keys(), R.toll, _answered, 1, 0, 0, _pay): r.erase("price"); r.t = R.warn; return false
 	_purse(); return true
 func _pay(peer: int) -> bool:
-	var r := s.raid; if not r.has("price") or s.credits < r.price: s.toast("Not enough talents", "bad", peer); return false
+	var r := s.raid; if not r.has("price"): return false
+	if s.credits < r.price: s.toast(s.missing({}, r.price), "bad", peer); return false
 	s.credits -= r.price; return true
 ## Nobody is offered to pay what is not there. What is sold meanwhile counts.
 func _purse() -> void: var v: Vote = s.parts.votes.of(KEY); if v and v == s.parts.votes.now(): v.bar(0, s.credits < s.raid.price)

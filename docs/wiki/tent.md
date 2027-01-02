@@ -5,7 +5,7 @@
 
 Pitch a **Tent** from the [build menu](buildings.md) on any flat rock, however far from your landing. It needs no research.
 
-- Whoever pitches it wakes before it after they die, and when they join. Others press **E** at it: *Wake here*.
+- The player who pitches it wakes beside it after they die, and when they join. Others press **E** at it: *Wake here*.
 - The crew has one. Pitching it again moves it, and the old one gives its price back. Those who woke at it wake at the new one.
 - Your bed at home stays yours. Make a bed yours (**E**) and you give up the tent.
 - When it is gone, everybody wakes in the bed they had before.

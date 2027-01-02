@@ -86,6 +86,8 @@ func _lands(at_: Vector2) -> void:
 
 func state() -> Dictionary: return {h = have.duplicate(), c = chosen, w = who, t = tower, d = ceili(down), r = ceili(ready), n = _blows.duplicate()} if have else {}
 func hello(_p: Sim.P) -> Dictionary: return state()
+func renamed(from: String, to: String, shared: bool) -> void:
+	if not shared and who == from: who = to
 func keep() -> Dictionary: return {have = have.duplicate(), chosen = chosen, who = who, tower = tower, down = down, ready = ready} if have else {}
 func take(d: Dictionary) -> void:
 	var l: Variant = d.get("have"); have = []; if l is Array: for x in l: if x is String and x in Keeps.IDS and not x in have: have.append(x)

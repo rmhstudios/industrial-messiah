@@ -29,6 +29,7 @@ flowchart LR
 | [Looks and dye](looks-and-dye.md) | Choosing your likeness, dyeing your robe |
 | [Camera for pictures](camera.md) | A free view with your choice of hour, lens and focus |
 | [Settings](settings.md) | Options, saves, updates, what your machine needs |
+| [Songs](songs.md) | The two songs with words: when they are sung, what they say |
 | [Console](console.md) | Commands, cheats, keys of your own |
 
 ## The factory

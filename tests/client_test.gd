@@ -14,7 +14,7 @@ func seconds(x: float) -> void: var e := now() + int(x * 1000.0); while now() < 
 func frames(k: int) -> void: for i in k: await get_tree().process_frame
 ## A world as a host has it. `late`: with everything learnt, and stores full.
 func world(late := false) -> World:
-	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.parts.leaders.plain = true; s.parts.opinions.still = true; s.raid_t = 1e9; s.parts.strongholds._look()   # nobody comes, so nobody holds any ground
+	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.parts.leaders.plain = true; s.parts.opinions.still = true; s.parts.demands.still = true; s.raid_t = 1e9; s.parts.strongholds._look()   # nobody comes, so nobody holds any ground
 	if late:
 		s.old_hub(); s.level = Data.PROPHECIES.size() - 1; s.credits = 1e8; for t in Data.TECHS.keys() + Data.TROPHIES.keys(): s.techs[t] = true
 		for k in Data.ITEMS: s.storage[k] = 200

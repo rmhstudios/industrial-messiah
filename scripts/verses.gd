@@ -40,6 +40,7 @@ const ROWS := {
 	lost = [9, ["And there was smoke where {what} had been.", "And they counted what was left, and it was soon done.", "And, lo, the smoke of the country went up as the smoke of a furnace."]],   # Gen 19:28
 	toll = [30, ["And {who} gave {what} that which they asked, and they went, and spake well of {who}.", "A gift in secret pacifieth anger: and this was not in secret, neither was it a gift.", "And {what} went home heavier than they came, and smote no man."]],   # Prov 21:14
 	pact = [35, ["Agree with thine adversary quickly, whiles thou art in the way with him. And {who} agreed, and asked for it in writing.", "And {who} made a covenant with {what}, and they did eat bread together.", "Can two walk together, except they be agreed? And {who} walked with {what} a little way.", "And there was a bargain with {what}, and each went home thinking that he had the better part."]],   # Matt 5:25, Amos 3:3
+	demand = [25, ["And a messenger came from {what}, and went home with an answer, and bread for the road.", "And {what} sent to {who} with a word, and {who} sent a word back.", "And {what} asked, and waited at the door until {who} had answered.", "There came one from {what}, and he went not away until {who} had spoken."]],
 	raid = [7, ["And {what} stood afar off, and sharpened that which they had.", "And a noise was heard, and {what} were behind it.", "And {what} came uninvited, as is their way."]],
 	party = [8, ["And {what} met them in the way, and asked not after their health.", "And {what} looked over the hill, and saw that which belonged to others.", "Go not forth hastily to strive: and they had gone forth, and here was the strife."]],   # Prov 25:8
 	party_won = [12, ["And {what} came for a harvester, and went home without their sandals.", "And {what} came few, and went home fewer.", "And they strove in the field, and the field was theirs that ploughed it."]],
@@ -124,7 +125,7 @@ static func _tidy(name: String) -> String:
 static func _low(name: String) -> String: return name.left(1).to_lower() + name.substr(1)   # the names after it, Babel and Gilead, stay large
 ## The thing it was about, in words. Whatever it does not know stands for itself.
 static func what(key: String, data: Array) -> String:
-	if data.is_empty(): return "strangers" if key.begins_with("raid") or key.begins_with("party") or key in ["robbed", "stronghold", "works", "retaken", "toll", "pact", "bearer"] else "a thing without a name"
+	if data.is_empty(): return "strangers" if key.begins_with("raid") or key.begins_with("party") or key in ["robbed", "stronghold", "works", "retaken", "toll", "pact", "demand", "bearer"] else "a thing without a name"
 	var x: Variant = data[-1]
 	match key:
 		"built", "removed", "lost":
@@ -136,7 +137,7 @@ static func what(key: String, data: Array) -> String:
 		"rank": return Data.PROPHECIES[x].title if x is int and x >= 0 and x < Data.PROPHECIES.size() else str(x)
 		"research": return Data.TECHS[x].name if Data.TECHS.has(x) else str(x)
 		"raid", "raid_won", "raid_lost", "party", "party_won", "robbed", "stronghold", "works", "retaken", "toll": return "the men of the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
-		"bearer", "pact": return "the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
+		"bearer", "pact", "demand": return "the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
 		"captain": return Data.KEEPS.captains[x] if x is int and x >= 0 and x < Data.KEEPS.captains.size() else "a mighty one"
 		"sold":
 			if not (x is float or x is int): return str(x)

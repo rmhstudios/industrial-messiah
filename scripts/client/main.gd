@@ -13,7 +13,8 @@ func _ready() -> void:
 	while i < u.size():
 		if u[i].begins_with("--"): var v := u[i + 1] if i + 1 < u.size() and not u[i + 1].begins_with("--") else ""; args[u[i].trim_prefix("--")] = v
 		i += 1
-	_introduce()
+	_introduce(); if DisplayServer.get_name() != "headless": DisplayServer.window_set_title(ProjectSettings.get_setting("application/config/name"))   # a build that reports errors puts "(DEBUG)" behind it
+	if args.has("fault"): _fault()
 	Net.message.connect(_on); Net.failed.connect(_failed); Online.main = self
 	if Discord.app_id() != "" and not args.has("server") and not args.has("shot") and not args.has("trailer"): var dc := Discord.new(); dc.main = self; add_child(dc)
 	if args.has("watch"): var wa = load("res://scripts/client/watch.gd").new(); wa.every = float(args.watch); wa.blind = args.has("blind"); add_child(wa)
@@ -78,6 +79,8 @@ func _introduce() -> void:
 func _exit_tree() -> void:
 	if Report.runs(): Tell.errors()
 	Report.end()
+## `--fault`: a mistake in a script, made on purpose. tests/one.sh looks whether an early build writes it down.
+func _fault() -> void: var none: Object = null; none.call("x")
 var _was := ""
 func _preset() -> void:
 	var t: String = (Settings.PRESETS[Settings.preset] if Settings.preset >= 0 else "Custom") + (", automatic" if Settings.auto else ""); if t != _was: _was = t; Note.info("GAME", "preset " + t)

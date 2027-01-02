@@ -10,7 +10,8 @@ const CALLED := {sworn = "a sworn enemy", friend = "a friend", ally = "an ally"}
 const WHY := {works = "a works broken", dig = "a load dug by hand", giant = "a giant on its land", load = "loads of the autopilot", charter = "a charter on its land", wreck = "a lost harvester taken", stronghold = "a stronghold broken", failed = "a contract failed",
 	filled = "a contract filled", bargain = "a bargain struck", beg = "talents for nothing", broken = "a pact broken", quit = "a pact ended", held = "held back by a bargain", war = "war declared", glad = "war on its rival", treachery = "treachery", gift = "a gift", rival = "a favour to its rival", heal = "left in peace", fade = "old favours are forgotten", before = "how you stood before", captain = "its captain fell", told = "somebody said so",
 	greeted = "a greeting returned", slighted = "a greeting thrown back", defied = "you defied its rival", met = "a demand met", refused = "a demand refused", silence = "silence taken as an insult",
-	stood = "you stood with them", against = "you stood against them", aside = "you stood aside", won = "a fight won with your help"}
+	stood = "you stood with them", against = "you stood against them", aside = "you stood aside", won = "a fight won with your help",
+	courted = "your envoy at their court", caught = "your envoy caught spying"}
 var last := [[], [], [], []]          ## what moved each relationship last, and by how much: [key of WHY, change]
 var dear := [0.0, 0.0, 0.0, 0.0]      ## seconds until a gift to that house costs what the first did
 var truce := [0.0, 0.0, 0.0, 0.0]     ## seconds of peace that are left after its captain fell

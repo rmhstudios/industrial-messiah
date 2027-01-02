@@ -92,7 +92,7 @@ From rank 3, after the first raid of all, a house claims a field of another. The
 - They fight for 3 minutes after your answer, or after the time to answer has run out.
 - The one that claims wins 5 times in 10. Your help adds 3 to the side you take, and takes them from the other. For every two fields it holds more than the other house it gains 1 more. It always wins at least once in 10 and at most 9 times.
 - If it wins, the field is its land from then on: digging and a charter there anger it now, and the map rings the field in its colour.
-- If the side you helped wins, that house thinks 6 better of you and gives you the [right to dig](negotiations.md#pacts) on its fields for 1 hour, free. Not if you are at war with it by then.
+- If the side you helped wins, that house thinks 6 better of you and gives you the [right to dig](negotiations.md#pacts) on its fields for 1 hour, free. It also owes you a [debt](negotiations.md#debts). Not if you are at war with it by then.
 - A house never holds fewer than 1 field or more than 4. A house with 3 or more [asks for tribute](negotiations.md#when-a-house-asks-something-of-you).
 - A house claims its rival twice as often as another house. A [bold leader](negotiations.md#his-traits) claims more often than a cautious one.
 - Fortresses, manna works and keeps stay with the house that built them, whoever the field belongs to now.

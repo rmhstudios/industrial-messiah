@@ -222,6 +222,8 @@ request duel_offer: 1
 request duel_take: 1
 request duel_took: 2
 request egg: 1
+request envoy: 3
+request envoy_home: 1
 request fair: 1
 request feast: 1
 request feed: 1

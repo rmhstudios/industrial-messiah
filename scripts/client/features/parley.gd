@@ -5,7 +5,7 @@ extends Feature
 
 const D := Data.PARLEY
 const PACTS := ["peace", "passage", "trade", "aid", "hold"]
-const ROWS := {give = "Your talents", goods = "Your goods", take = "What they give", mood = "How they feel", fear = "They fear you", rival = "Their rival is your friend", oath = "You broke your word"}
+const ROWS := {give = "Your talents", goods = "Your goods", take = "What they give", mood = "How they feel", debt = "They owe you", fear = "They fear you", rival = "Their rival is your friend", oath = "You broke your word"}
 const STAGE := Vector2(520, 580)
 const RIGHT := 1112.0 - STAGE.x - 16.0   ## what is left beside him for the table
 ## What is said, each letter for letter out of the King James Bible. For each house: when it is your enemy, when it is neither, when it is your friend.
@@ -36,6 +36,7 @@ var drafts := {}                 ## house -> terms that you have laid out yourse
 var said := ""                   ## what the speaker says
 var pending := []                ## [house, "yes" or "no"]: what you have already seen them answer, before the host says so
 var asking := false              ## the window asks whether you mean to declare war on this house
+var sending := false             ## the window shows your envoys, see features/envoys.gd
 var _ui := {}                    ## the parts of the open window that change
 
 func _ready() -> void: add_child(stage)
@@ -87,7 +88,7 @@ func war() -> Feature: return w.feature("war")
 # ---------------------------------------------------------------- what is needed to judge
 func see(h: int) -> Dictionary:
 	var truce: Array = w.feature("wrath").truce
-	return Parley.see(h, w.st.level, Data.CREWS[w.crew].cost, w.st.rep, float(told.fear[h]) if told.fear else 0.0, float(told.purse[h]) / 100.0 if told.purse else 1.0, told.oath, told.pacts, float(truce[h]) if truce else 0.0, war().with(h), w.feature("leaders").after(h))
+	return Parley.see(h, w.st.level, Data.CREWS[w.crew].cost, w.st.rep, float(told.fear[h]) if told.fear else 0.0, float(told.purse[h]) / 100.0 if told.purse else 1.0, told.oath, told.pacts, float(truce[h]) if truce else 0.0, war().with(h), w.feature("leaders").after(h), w.feature("envoys").owed(h))
 func offered(h: int) -> bool: return told.offers.has(h) and not drafts.has(h)
 ## What lies on the table for that house.
 func terms(h: int) -> Dictionary: return drafts[h] if drafts.has(h) else told.offers[h][0] if told.offers.has(h) else Parley.nothing()
@@ -129,7 +130,7 @@ func verdict(h: int) -> Array:
 
 # ---------------------------------------------------------------- what you do
 func open_on(h: int) -> void:
-	asking = false; _turn_to(h); w.hud.open("parley")
+	asking = false; sending = false; _turn_to(h); w.hud.open("parley")
 ## The speaker of that house comes forward and greets you.
 func _turn_to(h: int) -> void:
 	house = h; stage.look(h, h in told.down); said = greeting(h); stage.gesture("threat" if war().with(h) or mood(h) == "hostile" else "speak")
@@ -137,9 +138,11 @@ func _turn_to(h: int) -> void:
 func greeting(h: int) -> String: return WAR_VERSE if war().with(h) else GREETS[h][mood(h)]
 func choose(h: int) -> void:
 	if h == house: return
-	asking = false; _turn_to(h); w.hud._rebuild()
+	asking = false; sending = false; _turn_to(h); w.hud._rebuild()
 ## Declaring war is asked about first.
-func ask_war(on_: bool) -> void: asking = on_; w.hud._rebuild()
+func ask_war(on_: bool) -> void: asking = on_; sending = false; w.hud._rebuild()
+## Your envoys in place of the table, and back.
+func envoys(on_: bool) -> void: sending = on_; asking = false; w.hud._rebuild()
 func declare_war() -> void:
 	var h := house; asking = false; drafts.erase(h); war().declare(h); answer("war"); w.hud._rebuild()
 ## He answers: a gesture, a sound, and a verse, where there is one to say.
@@ -158,7 +161,9 @@ func answer(what: String, ids: Array = []) -> void:
 func propose() -> void:
 	var h := house; if why_not_send(h) != "": return
 	var t: Dictionary = terms(h).duplicate(true); var yes := Parley.agrees(see(h), t)
-	pending = [h, "yes" if yes else "no"]; answer(pending[1], t.pacts); Net.send("parley", [h, t]); _refresh()
+	pending = [h, "yes" if yes else "no"]; answer(pending[1], t.pacts); Net.send("parley", [h, t])
+	if yes and t.get("debt", false): w.feature("envoys").spent(h)
+	_refresh()
 func reply(yes: bool) -> void:
 	var h := house; if not told.offers.has(h): return
 	if yes and short_of(told.offers[h][0]) != "": return
@@ -172,6 +177,7 @@ func set_pact(id: String, on_: bool) -> void:
 	elif not on_: t.pacts.erase(id)
 	if id == "hold": t.foe = -1
 	_refresh()
+func set_debt(on_: bool) -> void: draft(house).debt = on_; _refresh()
 func set_foe(h: int) -> void: var t := draft(house); t.foe = h; if not "hold" in t.pacts: t.pacts.append("hold")
 func set_item(k: String) -> void:
 	var t := draft(house)
@@ -198,6 +204,7 @@ func draw_page(c: Control) -> void:
 	var row := UI.h(16); c.add_child(row); row.add_child(_left()); var right := UI.v(8); right.custom_minimum_size.x = RIGHT; row.add_child(right)
 	right.add_child(_tabs()); right.add_child(_standing()); right.add_child(_running())
 	if asking: right.add_child(_question(c))
+	elif sending: right.add_child(w.feature("envoys").sheet(c, RIGHT))
 	elif w.feature("demands").about(house): right.add_child(w.feature("demands").sheet(c, RIGHT))
 	else:
 		var table := UI.h(12); right.add_child(table); var money := UI.v(4); table.add_child(money); money.add_child(_yours()); money.add_child(_theirs()); table.add_child(_treaty())
@@ -261,6 +268,7 @@ func _standing() -> Control:
 	var v := UI.v(3); var g := Needle.new(); g.full = 100.0; g.dot = false; g.custom_minimum_size = Vector2(RIGHT, 12); v.add_child(g); var t := UI.h(10); t.custom_minimum_size.y = 28; v.add_child(t)
 	var k := UI.label("", 14, UI.BONE, "body", 700); t.add_child(k); var u := UI.label("", 13, UI.DIM); u.clip_text = true; u.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.add_child(u)
 	var swords := Swords.new(); swords.size_flags_vertical = Control.SIZE_SHRINK_CENTER; t.add_child(swords); var at := UI.label("", 14, UI.BAD, "body", 800); t.add_child(at)
+	var e := UI.button("Envoys", func(): envoys(not sending), false, 13, Vector2(12, 4)); e.set_meta("what", "envoys"); t.add_child(e); _ui.envoys = e
 	var b := UI.button("Declare war", ask_war.bind(true), false, 13, Vector2(12, 4)); b.set_meta("what", "war"); t.add_child(b)
 	_ui.gauge = g; _ui.bond = k; _ui.note = u; _ui.swords_at = swords; _ui.at_war = at; _ui.war = b
 	return v
@@ -328,6 +336,7 @@ func _treaty() -> Control:
 func _theirs() -> Control:
 	var v := _column("They give", 164.0); var r := UI.h(6); v.add_child(r); r.add_child(UI.label("◎", 18)); var e := _field("take", 136.0); r.add_child(e); _ui.take = e
 	var most := UI.wrap(UI.label("", 13, UI.DIM), 164.0); v.add_child(most); _ui.most = most
+	var owe := UI.h(8); v.add_child(owe); var s: UI.Switch = UI.toggle(false, set_debt); s.set_meta("what", "parley_debt"); owe.add_child(s); var l := UI.label("Call in a debt", 14, UI.BONE, "body", 700); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; owe.add_child(l); _ui.debt = owe; _ui.debt_switch = s
 	return v
 ## The rows of `weigh`, what they come to, and the buttons. Under them, why it cannot be done.
 func _balance() -> Control:
@@ -344,7 +353,7 @@ func _balance() -> Control:
 
 func _open() -> bool: return w.hud != null and w.hud.win != null and w.hud.tab == "parley" and not _ui.is_empty() and is_instance_valid(_ui.says)
 func _ui_tick(_dt: float) -> void:
-	if not _open(): asking = false
+	if not _open(): asking = false; sending = false
 	elif (house in told.down) != stage.down: w.hud._rebuild()
 ## A figure into a field, unless somebody is typing there.
 static func _put(e: LineEdit, x: float) -> void:
@@ -359,11 +368,14 @@ func _refresh() -> void:
 	for i in 4:   # the swords at the end of its tab, and further in where a seal has that place
 		var seal: bool = told.offers.has(i) or demands.about(i); _ui.marks[i].on = seal; _ui.swords[i].on = wars.with(i); var in_ := 23.0 if seal else 6.0; _ui.swords[i].offset_left = -in_ - 14.0; _ui.swords[i].offset_right = -in_
 	_ui.gauge.put(x, true, w.hud.pages.market.bond_tone(k)); _ui.bond.text = Data.BONDS.names[k]; _ui.bond.add_theme_color_override("font_color", w.hud.pages.market.bond_tone(k))
-	var notes := []; if c.truce > 0.0: notes.append("Truce " + UI.clock(c.truce))
+	var debts: int = c.owed; var notes := []
+	if debts > 0: notes.append("They owe you a debt" if debts == 1 else "They owe you %d debts" % debts)
+	if c.truce > 0.0: notes.append("Truce " + UI.clock(c.truce))
 	if told.oath > 0.0: notes.append("Your broken word is held against you " + UI.clock(told.oath))
 	_ui.note.text = "   ".join(notes)
 	_ui.swords_at.on = wars.with(h); _ui.war.visible = not wars.with(h) and not asking; _ui.at_war.visible = wars.with(h)
 	_ui.at_war.text = "At war" if wars.fighting(h) else "War begins in %s" % UI.clock(wars.soon.get(h, 0.0))
+	_ui.envoys.visible = w.st.level >= Data.ENVOYS.ranks[0] and not asking
 	_ui.league.visible = not wars.league.is_empty()
 	if wars.league: _ui.league.text = "Against you together: %s  %s" % [", ".join(wars.members().map(func(i): return Data.HOUSES[i].name.trim_prefix("House of "))), UI.clock(wars.league[1])]
 	_run_chips(h); _leader_chips(h); _reason_chips(h)
@@ -373,6 +385,8 @@ func _refresh() -> void:
 	for q: String in _ui.goods: UI.faces(_ui.goods[q], t.item == q, 5.0)
 	_ui.item.text = Data.ITEMS[t.item].name if t.item != "" else ""; _ui.count_row.modulate.a = 1.0 if t.item != "" else 0.0; _ui.n.editable = t.item != ""; _ui.n.mouse_filter = Control.MOUSE_FILTER_STOP if t.item != "" else Control.MOUSE_FILTER_IGNORE; _put(_ui.n, t.n)
 	_ui.have.text = "of %s" % UI.short(w.have(t.item)) if t.item != "" else ""
+	var owe: bool = t.get("debt", false); _ui.debt.visible = debts > 0 or owe
+	var knob: UI.Switch = _ui.debt_switch; if knob.on != owe: knob.on = owe; knob.k = float(owe); knob.queue_redraw()
 	# treaty
 	var can_hold := Parley.why_not(c, "hold", -1)
 	for id: String in PACTS:

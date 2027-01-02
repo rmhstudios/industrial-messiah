@@ -111,3 +111,55 @@ func test_demands_view_tribute() -> void:
 	button_(f, "demand_refuse").pressed.emit(); await frames(3)
 	ok(s.parts.war.soon.has(1) and table.said == table.WAR_VERSE and not f.waiting(), "war: %s %s" % [s.parts.war.soon, table.said])
 	w.hud.close(); leave_(w)
+
+
+func test_envoys_view_send_and_recall() -> void:
+	var h: Array = await house_(); var w: World = h[0]; var s: Sim = h[1]; var table = h[4]; var e = w.feature("envoys"); var part: Envoys = s.parts.envoys
+	s.credits = 1e9; w.st.credits = 1e9; table.open_on(1); await frames(3); button_(table, "envoys").pressed.emit(); await frames(3)
+	ok(table.sending and not table._ui.has("give") and button_(table, "envoy_court") != null and words_(w).contains("Envoys to the House of Gihon") and words_(w).contains("Free: 3 of 3"), "the sheet: %s" % words_(w))
+	ok(words_(w).contains("+7 favour") and words_(w).contains("Caught 2 times in 10: −10 favour") and words_(w).contains("A job takes 24 minutes"), "what each brings: %s" % words_(w))
+	ok(Pad._first(Pad.root()).get_meta("what", "") == "envoy_back" if Pad.on else true, "a controller starts at Back")
+	ok(button_(table, "envoy_sow").disabled and words_(w).contains("Choose a house"), "a foe first: %s" % words_(w))
+	button_(table, "envoy_foe2").pressed.emit(); await frames(3)
+	ok(e.foe == 2 and (button_(table, "envoy_sow").disabled == (e.why_not(1, "sow") != "")), "chosen: %s" % e.why_not(1, "sow"))
+	button_(table, "envoy_court").pressed.emit(); await frames(3)
+	ok(part.out.get(1, {}).get("job") == "court" and e.out.has(1) and button_(table, "envoy_court") == null and button_(table, "envoy_home") != null and words_(w).contains("Time left 2") and words_(w).contains("Free: 2 of 3"), "sent: %s %s" % [part.out, words_(w)])
+	e.state(part.state()); e.step(30.0); ok(absf(e.out[1].left - 1410.0) < 2.0, "counted down: %s" % e.out[1].left)
+	button_(table, "envoy_home").pressed.emit(); await frames(3)
+	ok(part.out.is_empty() and e.out.is_empty() and button_(table, "envoy_court") != null, "home: %s" % [part.out])
+	button_(table, "envoy_back").pressed.emit(); await frames(3); ok(not table.sending and table._ui.has("give"), "Back returns to the table")
+	button_(table, "envoys").pressed.emit(); await frames(2); button_(table, "envoys").pressed.emit(); await frames(2); ok(not table.sending, "and so does Envoys")
+	w.hud.close(); leave_(w)
+
+func test_envoys_view_guess() -> void:
+	var h: Array = await house_(); var w: World = h[0]; var s: Sim = h[1]; var e = w.feature("envoys"); var part: Envoys = s.parts.envoys
+	s.credits = 0.0; w.st.credits = 1e9; e.send(0, "court"); ok(e.out.has(0) and part.out.is_empty(), "shown at once, though the host has too little")
+	e.state(part.state()); ok(e.out.has(0), "believed for a moment"); e.step(e.SURE + 0.1); e.state(part.state()); ok(not e.out.has(0), "then it is gone")
+	s.credits = 1e9; e.send(0, "court"); e.state(part.state()); e.recall(0); ok(not e.out.has(0), "recalled")
+	part.out = {0: {job = "court", foe = -1, left = 100.0, caught = 0.0}}; e.state(part.state()); ok(not e.out.has(0), "an old word does not bring him back")
+	part.owed = [2, 0, 0, 0]; e.state(part.state()); e.spent(0); e.state(part.state()); ok(e.owed(0) == 1, "a debt called in shows at once")
+	e.step(e.SURE + 0.1); e.state(part.state()); ok(e.owed(0) == 2, "and is back if the host did not take it")
+	w.st.level = 2; ok(e.why_not(1, "court").begins_with("Envoys go out once"), "rank 3: %s" % e.why_not(1, "court"))
+	leave_(w)
+
+func test_envoys_view_debt_table() -> void:
+	var h: Array = await house_(); var w: World = h[0]; var s: Sim = h[1]; var p: Parley = s.parts.parley; var table = h[4]; var e = w.feature("envoys"); var part: Envoys = s.parts.envoys
+	table.open_on(1); await frames(3); ok(not table._ui.debt.visible and not words_(w).contains("debt"), "nothing owed, nothing shown")
+	part.owed[1] = 1; e.state(part.state()); table._refresh(); await frames(2)
+	ok(table._ui.debt.visible and words_(w).contains("They owe you a debt") and words_(w).contains("Call in a debt"), "one: %s" % words_(w))
+	part.owed[1] = 2; e.state(part.state()); table._refresh(); ok(words_(w).contains("They owe you 2 debts"), "two: %s" % words_(w))
+	table.set_pact("passage", true); table._ui.debt_switch.flip(); await frames(2)
+	ok(table.terms(1).debt and str(Parley.weigh(table.see(1), table.terms(1))) == str(Parley.weigh(p.sight(1), table.terms(1))) and words_(w).contains("They owe you"), "both weigh alike: %s" % [Parley.weigh(table.see(1), table.terms(1))])
+	table.balance(); table.propose(); await frames(3)
+	ok(p.holds(1, "passage") and part.owed[1] == 1 and e.owed(1) == 1, "struck: %s %s" % [part.owed, p.pacts])
+	w.hud.close(); leave_(w)
+
+func test_envoys_view_remind() -> void:
+	var h: Array = await house_(); var w: World = h[0]; var s: Sim = h[1]; var f = h[3]; var table = h[4]; var e = w.feature("envoys"); var part: Envoys = s.parts.envoys
+	s.credits = 1e9; w.st.credits = 1e9; open_(h, "tribute", 1, "", 900); f.command("audience"); await frames(3)
+	ok(button_(f, "demand_debt") == null, "nothing owed")
+	part.owed[1] = 1; e.state(part.state()); await frames(3)
+	ok(button_(f, "demand_debt") != null and words_(w).contains("Uses the debt they owe you"), "comes into the open window: %s" % words_(w))
+	var had: float = s.rep[1]; button_(f, "demand_debt").pressed.emit(); await frames(3)
+	ok(h[2].matter.is_empty() and part.owed[1] == 0 and e.owed(1) == 0 and s.rep[1] == had and s.credits == 1e9 and not s.parts.war.at_war(1) and not f.waiting(), "settled: %s %s" % [part.owed, s.rep])
+	w.hud.close(); leave_(w)

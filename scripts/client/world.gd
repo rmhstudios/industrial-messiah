@@ -49,6 +49,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	war = "res://scripts/client/features/war.gd",
 	demands = "res://scripts/client/features/demands.gd",
 	feuds = "res://scripts/client/features/feuds.gd",
+	envoys = "res://scripts/client/features/envoys.gd",
 	leaders = "res://scripts/client/features/leaders.gd",
 	opinions = "res://scripts/client/features/opinions.gd",
 	strongholds = "res://scripts/client/features/strongholds.gd",

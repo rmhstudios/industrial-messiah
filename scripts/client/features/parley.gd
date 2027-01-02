@@ -1,0 +1,355 @@
+extends Feature
+## Bargaining with the great houses, as it is seen: whoever speaks for a house stands at the left (`ParleyStage`), the table at the right. The rules and the sum
+## are in scripts/sim/parts/parley.gd: this side asks the same `Parley.weigh` as the host, so that the balance answers at once.
+## `told` is what the part says, its seconds counted down here. `drafts` is what you have laid on the table yourself, by house.
+
+const D := Data.PARLEY
+const PACTS := ["peace", "passage", "trade", "aid", "hold"]
+const ROWS := {give = "Your talents", goods = "Your goods", take = "What they give", mood = "How they feel", fear = "They fear you", rival = "Their rival is your friend", oath = "You broke your word"}
+const STAGE := Vector2(460, 580)
+## What is said, each letter for letter out of the King James Bible. For each house: when it is your enemy, when it is neither, when it is your friend.
+const GREETS := [
+	{hostile = "Come to me, and I will give thy flesh unto the fowls of the air",   # 1 Samuel 17:44
+		neutral = "Art thou for us, or for our adversaries?",   # Joshua 5:13
+		friend = "Is thine heart right, as my heart is with thy heart?"},   # 2 Kings 10:15
+	{hostile = "The night cometh, when no man can work.",   # John 9:4
+		neutral = "Surely the bitterness of death is past.",   # 1 Samuel 15:32
+		friend = "Stolen waters are sweet, and bread eaten in secret is pleasant."},   # Proverbs 9:17
+	{hostile = "Is not the whole land before thee? separate thyself, I pray thee, from me",   # Genesis 13:9
+		neutral = "What will ye give me",   # Matthew 26:15
+		friend = "A friend loveth at all times, and a brother is born for adversity."},   # Proverbs 17:17
+	{hostile = "Every tree that bringeth not forth good fruit is hewn down, and cast into the fire.",   # Matthew 7:19
+		neutral = "Can two walk together, except they be agreed?",   # Amos 3:3
+		friend = "Iron sharpeneth iron; so a man sharpeneth the countenance of his friend."},   # Proverbs 27:17
+]
+const AGREES := "Behold, I would it might be according to thy word."   # Genesis 30:34
+const REFUSES := "It is naught, it is naught"   # Proverbs 20:14
+const NO_PEACE := "What hast thou to do with peace? turn thee behind me."   # 2 Kings 9:18
+const BROKEN := "The words of his mouth were smoother than butter, but war was in his heart"   # Psalm 55:21
+
+var stage := ParleyStage.new()
+var house := 0                   ## whose hall the window shows
+var told := {fear = [], purse = [], down = [], pacts = [], offers = {}, oath = 0.0}
+var drafts := {}                 ## house -> terms that you have laid out yourself. None: theirs, if they made an offer, else nothing
+var said := ""                   ## what the speaker says
+var pending := []                ## [house, "yes" or "no"]: what you have already seen them answer, before the host says so
+var _ui := {}                    ## the parts of the open window that change
+
+func _ready() -> void: add_child(stage)
+
+# ---------------------------------------------------------------- what the host says
+## The seconds of the host are whole minutes, rounded up. What is counted here stays as long as it fits with them.
+static func _run(was: float, now: float) -> float: return was if was > 0.0 and was <= now and now - was < 60.0 else now
+func state(d: Dictionary) -> void:
+	var was_offer := {}; for h: int in told.offers: was_offer[h] = told.offers[h][0]
+	var pacts: Array = []
+	for q: Array in d.get("pacts", []): pacts.append([q[0], q[1], _run(Parley.time_left(told.pacts, q[0], q[1]), float(q[2])), q[3]])
+	var offers := {}
+	for h: int in d.get("offers", {}):
+		var q: Array = d.offers[h]; var t := Parley.read(q[0]); if t.is_empty(): continue
+		var same: bool = was_offer.has(h) and was_offer[h] == t
+		offers[h] = [t, _run(told.offers[h][1] if same else 0.0, float(q[1]))]
+		if not same and drafts.get(h) == Parley.nothing(): drafts.erase(h)
+	told = {fear = d.get("fear", []), purse = d.get("purse", []), down = d.get("down", []), pacts = pacts, offers = offers, oath = _run(told.oath, float(d.get("oath", 0.0)))}
+func step(dt: float) -> void:
+	told.oath = maxf(0.0, told.oath - dt)
+	for q: Array in told.pacts.duplicate(): q[2] -= dt; if q[2] <= 0.0: told.pacts.erase(q)
+	for h: int in told.offers.keys(): told.offers[h][1] -= dt; if told.offers[h][1] <= 0.0: told.offers.erase(h)
+	_ui_tick(dt)
+
+## emit("parley", [house, what, pact ids, who spoke]): yes, no, offer, broken, quit.
+func on(m: String, d: Variant) -> bool:
+	if m != "parley": return false
+	var h: int = d[0]; var what: String = d[1]; var mine: bool = w.my_id >= 0 and d[3] == w.my_stat()[1]
+	var seen: bool = mine and pending == [h, what]
+	if mine and what in ["yes", "no"]:
+		pending = []
+		if what == "yes": drafts.erase(h)
+	if what == "offer" and drafts.get(h) == Parley.nothing(): drafts.erase(h)
+	if not seen and h == house: answer(what, d[2])
+	_refresh(); return true
+
+# ---------------------------------------------------------------- what is needed to judge
+func see(h: int) -> Dictionary:
+	var truce: Array = w.feature("wrath").truce
+	return Parley.see(h, w.st.level, Data.CREWS[w.crew].cost, w.st.rep, float(told.fear[h]) if told.fear else 0.0, float(told.purse[h]) / 100.0 if told.purse else 1.0, told.oath, told.pacts, float(truce[h]) if truce else 0.0)
+func offered(h: int) -> bool: return told.offers.has(h) and not drafts.has(h)
+## What lies on the table for that house.
+func terms(h: int) -> Dictionary: return drafts[h] if drafts.has(h) else told.offers[h][0] if told.offers.has(h) else Parley.nothing()
+## The draft, to change it: what they had offered is where it starts.
+func draft(h: int) -> Dictionary:
+	if not drafts.has(h): drafts[h] = terms(h).duplicate(true)
+	return drafts[h]
+## Why nobody talks with that house at all right now, or "".
+func shut_(h: int) -> String:
+	if w.st.level < D.level: return "They listen once you are a %s" % Data.PROPHECIES[D.level].title
+	if not w.fac.trading(): return "Raise a trade mast first"
+	var raid: Dictionary = w.st.get("raid", {})
+	if not raid.is_empty() and raid.get("house", -1) == h: return "Their raid is on the field"
+	return ""
+## What you would have to hand over and have not got, or "".
+func short_of(t: Dictionary) -> String:
+	if t.give > w.st.credits: return "You have only %s talents" % Data.fmt(floorf(w.st.credits))
+	if t.item != "" and t.n > w.have(t.item): return "Missing: %s %s" % [Data.fmt(t.n - w.have(t.item)), Data.ITEMS[t.item].name.to_lower()]
+	return ""
+## Why Propose is off, or "".
+func why_not_send(h: int) -> String:
+	var why := shut_(h); if why != "": return why
+	var t := terms(h)
+	if t == Parley.nothing(): return "Put something on the table"
+	if t.item != "" and t.n == 0: return "Say how many"
+	why = Parley.refuses(see(h), t); if why != "": return why
+	return short_of(t)
+func mood(h: int) -> String: var k := Wrath.bond(w.st.rep[h]); return "hostile" if k in ["sworn", "hostile"] else "friend" if k in ["friend", "ally"] else "neutral"
+static func points(x: float) -> String: var n := roundi(x); return "+%d" % n if n > 0 else "−%d" % -n if n < 0 else "+0"
+## [words, colour] of how they stand to what is on the table.
+func verdict(h: int) -> Array:
+	var t := terms(h); var c := see(h)
+	if t == Parley.nothing() or shut_(h) != "": return ["", UI.DIM]
+	if offered(h): return ["Their offer stands %s" % UI.clock(told.offers[h][1]), UI.BONE]
+	if Parley.agrees(c, t): return ["They agree", UI.GOOD]
+	var x := Parley.sum(Parley.weigh(c, t))
+	if x <= -10.0: return ["They refuse", UI.BAD]
+	return ["Not yet", UI.AMBER]
+
+# ---------------------------------------------------------------- what you do
+func open_on(h: int) -> void:
+	_turn_to(h); w.hud.open("parley")
+## The speaker of that house comes forward and greets you.
+func _turn_to(h: int) -> void:
+	house = h; said = GREETS[h][mood(h)]; stage.look(h, h in told.down); stage.gesture("threat" if mood(h) == "hostile" else "speak")
+func choose(h: int) -> void:
+	if h == house: return
+	_turn_to(h); w.hud._rebuild()
+## He answers: a gesture, a sound, and a verse.
+func answer(what: String, ids: Array = []) -> void:
+	match what:
+		"yes": stage.gesture("yes"); said = AGREES; Sfx.play("bell3", null, 0.35)
+		"no": stage.gesture("no"); said = NO_PEACE if "peace" in ids else REFUSES; Sfx.play("bell1", null, 0.3)
+		"offer": stage.gesture("speak"); said = GREETS[house][mood(house)]; Sfx.play("bell4", null, 0.3)
+		"broken": stage.gesture("threat"); said = BROKEN; Sfx.play("horn", null, 0.3)
+		"quit": stage.gesture("no"); said = GREETS[house][mood(house)]
+func propose() -> void:
+	var h := house; if why_not_send(h) != "": return
+	var t: Dictionary = terms(h).duplicate(true); var yes := Parley.agrees(see(h), t)
+	pending = [h, "yes" if yes else "no"]; answer(pending[1], t.pacts); Net.send("parley", [h, t]); _refresh()
+func reply(yes: bool) -> void:
+	var h := house; if not told.offers.has(h): return
+	if yes and short_of(told.offers[h][0]) != "": return
+	pending = [h, "yes" if yes else "no"]; answer(pending[1]); Net.send("parley_answer", [h, yes]); told.offers.erase(h); drafts.erase(h); _refresh()
+func balance() -> void:
+	var h := house; var q := Parley.balanced(see(h), terms(h)); drafts[h] = q; _refresh()
+func quit_pact(id: String) -> void: Net.send("parley_quit", [house, id]); _refresh()
+func set_pact(id: String, on_: bool) -> void:
+	var t := draft(house)
+	if on_ and not id in t.pacts: t.pacts.append(id)
+	elif not on_: t.pacts.erase(id)
+	if id == "hold": t.foe = -1
+	_refresh()
+func set_foe(h: int) -> void: var t := draft(house); t.foe = h; if not "hold" in t.pacts: t.pacts.append("hold")
+func set_item(k: String) -> void:
+	var t := draft(house)
+	if t.item == k: t.item = ""; t.n = 0
+	else: t.item = k; t.n = 0
+	_refresh()
+func set_number(key: String, s: String) -> void:
+	var t := draft(house); var x := minf(float(s), Parley.MOST)
+	if key == "n": t.n = int(minf(x, 1e9))
+	else: t[key] = x
+	_refresh()
+
+# ---------------------------------------------------------------- the window
+func page() -> Array: return ["parley", "The great houses"] if w.st.level >= D.level else []
+func page_size() -> Vector2: return Vector2(1192, 690)
+func warm(_stand: Node3D) -> void: stage.warm()
+func rehearse(on_: bool) -> void:
+	if not on_: said = ""
+
+func draw_page(c: Control) -> void:
+	w.hud._head(c, "The great houses"); _ui = {}
+	if said == "": said = GREETS[house][mood(house)]
+	stage.look(house, house in told.down)
+	var row := UI.h(16); c.add_child(row); row.add_child(_left()); var right := UI.v(8); right.custom_minimum_size.x = 1112.0 - STAGE.x - 16.0; row.add_child(right)
+	right.add_child(_tabs()); right.add_child(_standing()); right.add_child(_running())
+	var table := UI.h(12); right.add_child(table); table.add_child(_yours()); table.add_child(_treaty()); table.add_child(_theirs())
+	right.add_child(UI.gap()); right.add_child(_balance())
+	w.hud.live.append(_refresh); _refresh()
+
+## The speaker, and over his feet who he is and what he says.
+func _left() -> Control:
+	var c := Control.new(); c.custom_minimum_size = STAGE; c.clip_contents = true
+	var f := stage.face(); f.set_anchors_preset(Control.PRESET_FULL_RECT); c.add_child(f)
+	var plate := PanelContainer.new(); plate.add_theme_stylebox_override("panel", UI.box(Color(UI.INK, 0.92), 10, Vector2(16, 10), "up", Hues.house(house))); plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); plate.grow_vertical = Control.GROW_DIRECTION_BEGIN; plate.offset_left = 10; plate.offset_right = -10; plate.offset_top = -10; plate.offset_bottom = -10; c.add_child(plate)
+	var v := UI.v(2); plate.add_child(v); var top := UI.h(10); v.add_child(top)
+	var who: String = "Steward" if house in told.down else ParleyStage.View.WHO[Parley.CAPTAINS[house]][2]
+	top.add_child(UI.title(who, 19)); var of := UI.label(Data.HOUSES[house].name, 14, UI.DIM, "body", 600); of.size_flags_vertical = Control.SIZE_SHRINK_END; top.add_child(of)
+	var says := UI.wrap(UI.label("", 16, UI.BONE, "slant", 600), STAGE.x - 56.0); v.add_child(says); _ui.says = says
+	return c
+
+## The four houses in their colours, with a mark on one that has made an offer. A controller goes through them with its shoulder buttons.
+func _tabs() -> Control:
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(UI.SUNK, 8, Vector2(4, 4), "down")); var r := UI.h(2); p.add_child(r)
+	p.set_meta("i", house); p.set_meta("main", true); p.add_to_group("tabs"); _ui.marks = []
+	for h in 4:
+		var on_ := h == house; var b := UI.button(Data.HOUSES[h].name.trim_prefix("House of "), choose.bind(h), on_, 14, Vector2(10, 6)); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.set_meta("what", "house%d" % h); r.add_child(b)
+		var col := Hues.house(h)
+		for k: String in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, UI.box(UI.INK if on_ else UI.SUNK, 6, Vector2(10, 6), "up" if on_ else "flat", col, Vector2.ZERO))
+		var chip := Swatch.new(); chip.house = h; chip.position = Vector2(9, 9); b.add_child(chip)
+		var mark := Mark.new(); mark.set_anchors_preset(Control.PRESET_CENTER_RIGHT); mark.offset_left = -22; mark.offset_right = -8; mark.offset_top = -7; mark.offset_bottom = 7; b.add_child(mark); _ui.marks.append(mark)
+	return p
+## How it stands with this house.
+func _standing() -> Control:
+	var v := UI.v(3); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(1112.0 - STAGE.x - 16.0, 12), UI.AMBER); v.add_child(g); var t := UI.h(12); v.add_child(t)
+	var k := UI.label("", 14, UI.BONE, "body", 700); t.add_child(k); t.add_child(UI.gap()); var u := UI.label("", 13, UI.DIM); t.add_child(u); _ui.gauge = g; _ui.bond = k; _ui.note = u
+	return v
+## Pacts that run with this house, each with its time and a way out.
+func _running() -> Control:
+	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 6); f.add_theme_constant_override("v_separation", 4); f.custom_minimum_size = Vector2(1112.0 - STAGE.x - 16.0, 28); _ui.running = f; _ui.chips = []; _ui.running_key = "?"
+	return f
+func _column(title_: String, wide: float) -> VBoxContainer:
+	var v := UI.v(6); v.custom_minimum_size.x = wide; v.add_child(UI.label(title_, 15, UI.DIM, "body", 800)); return v
+func _field(key: String, wide: float) -> LineEdit:
+	var e := UI.edit("", "0", func(_s): pass, wide); e.custom_minimum_size.y = 32; e.max_length = 12; e.alignment = HORIZONTAL_ALIGNMENT_RIGHT; e.context_menu_enabled = false; e.set_meta("what", "parley_" + key); e.set_meta("done", func(_t): e.release_focus())
+	e.text_changed.connect(func(s: String):
+		var d := ""; for ch in s: if ch >= "0" and ch <= "9": d += ch
+		if d != s: var at := e.caret_column; e.text = d; e.caret_column = maxi(0, at - s.length() + d.length())
+		set_number(key, d))
+	return e
+## You give: talents, and one of the goods the house wants.
+func _yours() -> Control:
+	var v := _column("You give", 168.0); var r := UI.h(6); v.add_child(r); r.add_child(UI.label("◎", 18)); var e := _field("give", 136.0); r.add_child(e); _ui.give = e
+	var g := UI.grid(4, 6); v.add_child(g); _ui.goods = {}
+	for k: String in Data.HOUSES[house].wants:
+		var b := Button.new(); b.custom_minimum_size = Vector2(37, 37); b.focus_mode = Control.FOCUS_NONE; b.tooltip_text = Data.ITEMS[k].name; b.set_meta("what", "good_" + k); UI.faces(b, false, 5.0)
+		var chip := UI.Chip.make(k, 24); chip.mouse_filter = Control.MOUSE_FILTER_IGNORE; chip.position = Vector2(6.5, 6.5); chip.size = Vector2(24, 24); b.add_child(chip); b.pressed.connect(func(): Sfx.play("click"); set_item(k)); g.add_child(b); _ui.goods[k] = b
+	var name_ := UI.label("", 14); name_.clip_text = true; name_.custom_minimum_size.x = 168; v.add_child(name_); _ui.item = name_
+	var n := _field("n", 88.0); var have := UI.label("", 13, UI.DIM); have.size_flags_vertical = Control.SIZE_SHRINK_CENTER; var q := UI.h(8); q.add_child(n); q.add_child(have); v.add_child(q); _ui.n = n; _ui.have = have; _ui.count_row = q
+	return v
+## The five pacts, each with what it does or why it cannot be had.
+func _treaty() -> Control:
+	var wide := 300.0; var v := _column("Treaty", wide); _ui.pacts = {}
+	for id: String in PACTS:
+		var r := UI.h(8); v.add_child(r); var s: UI.Switch = UI.toggle(false, func(x: bool): set_pact(id, x)); s.set_meta("what", "pact_" + id); s.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; r.add_child(s)
+		var t := UI.v(0); r.add_child(t); var name_ := UI.label(D.pacts[id].name, 14, UI.BONE, "body", 700); t.add_child(name_); var d := UI.wrap(UI.label("", 12, UI.DIM), wide - 56.0); t.add_child(d)
+		_ui.pacts[id] = {row = r, switch = s, name = name_, desc = d}
+	var foes := UI.h(4); v.add_child(foes); _ui.foes = {}; _ui.foe_row = foes
+	for h in 4:
+		if h == house: continue
+		var b := UI.button(Data.HOUSES[h].name.trim_prefix("House of "), func(): set_foe(h); _refresh(), false, 12, Vector2(8, 3)); b.set_meta("what", "foe%d" % h); foes.add_child(b); _ui.foes[h] = b
+	return v
+func _theirs() -> Control:
+	var v := _column("They give", 130.0); var r := UI.h(6); v.add_child(r); r.add_child(UI.label("◎", 18)); var e := _field("take", 106.0); r.add_child(e); _ui.take = e
+	var most := UI.wrap(UI.label("", 13, UI.DIM), 130.0); v.add_child(most); _ui.most = most
+	return v
+## The rows of `weigh`, what they come to, and the buttons.
+func _balance() -> Control:
+	var wide := 1112.0 - STAGE.x - 16.0; var v := UI.v(6)
+	var flow := HFlowContainer.new(); flow.add_theme_constant_override("h_separation", 6); flow.add_theme_constant_override("v_separation", 4); flow.custom_minimum_size = Vector2(wide, 52); v.add_child(flow); _ui.rows = flow; _ui.rows_key = ""
+	var head := UI.h(12); v.add_child(head); var needle := Needle.new(); needle.custom_minimum_size = Vector2(240, 18); needle.size_flags_vertical = Control.SIZE_SHRINK_CENTER; head.add_child(needle); _ui.needle = needle
+	var say := UI.label("", 17, UI.BONE, "body", 800); head.add_child(say); _ui.verdict = say
+	var foot := UI.h(10); foot.custom_minimum_size.y = 36; v.add_child(foot)
+	var why := UI.wrap(UI.label("", 13, UI.BAD), wide - 300.0); why.size_flags_vertical = Control.SIZE_SHRINK_CENTER; why.size_flags_horizontal = Control.SIZE_EXPAND_FILL; foot.add_child(why); _ui.why = why
+	var bal := UI.button("Balance it", balance, false, 14); bal.set_meta("what", "balance"); foot.add_child(bal); _ui.balance = bal
+	var send := UI.button("Propose", propose, true, 15, Vector2(22, 8)); send.set_meta("what", "propose"); foot.add_child(send); _ui.propose = send
+	var no := UI.button("Refuse", func(): reply(false), false, 14); no.set_meta("what", "refuse"); foot.add_child(no); _ui.refuse = no
+	var yes := UI.button("Accept", func(): reply(true), true, 15, Vector2(22, 8)); yes.set_meta("what", "accept"); foot.add_child(yes); _ui.accept = yes
+	return v
+
+func _open() -> bool: return w.hud != null and w.hud.win != null and w.hud.tab == "parley" and not _ui.is_empty() and is_instance_valid(_ui.says)
+func _ui_tick(_dt: float) -> void:
+	if _open() and (house in told.down) != stage.down: w.hud._rebuild()
+## A figure into a field, unless somebody is typing there.
+static func _put(e: LineEdit, x: float) -> void:
+	var s := "" if x <= 0.0 else "%.0f" % x
+	if e.text != s and not e.has_focus(): e.text = s
+## Brings the open window up to date, and builds nothing anew that somebody may be using.
+func _refresh() -> void:
+	if _ui.is_empty() or not is_instance_valid(_ui.says): return
+	var h := house; var c := see(h); var t := terms(h); var x: float = w.st.rep[h]; var k := Wrath.bond(x); var closed := shut_(h); var theirs := offered(h)
+	_ui.says.text = said
+	for i in 4: _ui.marks[i].on = told.offers.has(i)
+	_ui.gauge.value = (x + 100.0) / 200.0; _ui.gauge.color = w.hud.bond_tone(k); _ui.bond.text = Data.BONDS.names[k]; _ui.bond.add_theme_color_override("font_color", w.hud.bond_tone(k))
+	var notes := []; if c.truce > 0.0: notes.append("Truce " + UI.clock(c.truce))
+	if told.oath > 0.0: notes.append("Your broken word is held against you " + UI.clock(told.oath))
+	_ui.note.text = "   ".join(notes)
+	_run_chips(h)
+	# you give
+	_put(_ui.give, t.give)
+	for q: String in _ui.goods: UI.faces(_ui.goods[q], t.item == q, 5.0)
+	_ui.item.text = Data.ITEMS[t.item].name if t.item != "" else ""; _ui.count_row.modulate.a = 1.0 if t.item != "" else 0.0; _ui.n.editable = t.item != ""; _ui.n.mouse_filter = Control.MOUSE_FILTER_STOP if t.item != "" else Control.MOUSE_FILTER_IGNORE; _put(_ui.n, t.n)
+	_ui.have.text = "of %s" % UI.short(w.have(t.item)) if t.item != "" else ""
+	# treaty
+	var can_hold := Parley.why_not(c, "hold", -1)
+	for id: String in PACTS:
+		var q: Dictionary = _ui.pacts[id]; var on_: bool = id in t.pacts; var why := Parley.why_not(c, id, t.foe if id == "hold" else -1)
+		if id == "hold" and why == "Choose a house": why = ""
+		var off := why != "" and not on_
+		if q.switch.on != on_: q.switch.on = on_; q.switch.k = float(on_); q.switch.queue_redraw()
+		q.switch.mouse_filter = Control.MOUSE_FILTER_IGNORE if off else Control.MOUSE_FILTER_STOP; q.row.modulate.a = 0.55 if off else 1.0
+		q.desc.text = why if why != "" else D.pacts[id].desc; q.desc.add_theme_color_override("font_color", UI.BAD if why != "" and on_ else UI.DIM)
+		if off: q.switch.f = func(_x): q.switch.on = false; q.switch.k = 0.0; Sfx.play("bad", null, 0.5)
+		else: q.switch.f = func(v: bool): set_pact(id, v)
+	_ui.foe_row.visible = "hold" in t.pacts or can_hold == "Choose a house"
+	for i: int in _ui.foes:
+		var b: Button = _ui.foes[i]; var bad: bool = Parley.why_not(c, "hold", i) != "" and t.foe != i; b.disabled = bad or can_hold != "Choose a house" and t.foe != i
+		b.add_theme_stylebox_override("normal", UI.box(UI.SPICE if t.foe == i else UI.INK, 6, Vector2(8, 3), "up" if not b.disabled else "down"))
+	# they give
+	_put(_ui.take, t.take); _ui.most.text = "They can spare %s" % Data.fmt(Parley.most(c)); _ui.most.add_theme_color_override("font_color", UI.BAD if t.take > Parley.most(c) else UI.DIM)
+	# the balance
+	var weighed := [] if t == Parley.nothing() else Parley.weigh(c, t); var key_ := str(weighed.map(func(q): return [q[0], roundi(q[1])]))
+	if key_ != _ui.rows_key:
+		_ui.rows_key = key_; for q in _ui.rows.get_children(): _ui.rows.remove_child(q); q.queue_free()
+		for q: Array in weighed:
+			var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(UI.SUNK, 5, Vector2(8, 2), "down")); var r := UI.h(6); p.add_child(r)
+			r.add_child(UI.label(ROWS.get(q[0], D.pacts.get(q[0], {}).get("name", "")), 13)); r.add_child(UI.label(points(q[1]), 13, UI.GOOD if q[1] > 0.0 else UI.BAD, "num", 700)); _ui.rows.add_child(p)
+	var v := verdict(h); _ui.verdict.text = v[0]; _ui.verdict.add_theme_color_override("font_color", v[1])
+	_ui.needle.put(Parley.sum(weighed), not weighed.is_empty())
+	# the buttons
+	var why := closed
+	if why == "": why = short_of(t) if theirs else why_not_send(h)
+	if why == "Put something on the table": why = ""
+	_ui.why.text = why
+	_ui.accept.visible = theirs; _ui.refuse.visible = theirs; _ui.propose.visible = not theirs; _ui.balance.visible = not theirs
+	_ui.accept.disabled = closed != "" or short_of(t) != ""; _ui.refuse.disabled = closed != ""
+	_ui.propose.disabled = why_not_send(h) != ""
+	var even := Parley.balanced(c, t); _ui.balance.disabled = closed != "" or t.pacts.is_empty() and t.take <= 0.0 or even.give == t.give
+func _run_chips(h: int) -> void:
+	var l: Array = told.pacts.filter(func(q): return q[0] == h); var key_ := str(l.map(func(q): return [q[1], q[3]]))
+	if key_ != _ui.running_key:
+		_ui.running_key = key_; for q in _ui.running.get_children(): _ui.running.remove_child(q); q.queue_free()
+		_ui.chips = []
+		if l.is_empty(): _ui.running.add_child(UI.label("No pact with them", 13, UI.DIM))
+		for q: Array in l:
+			var b := UI.button("", quit_pact.bind(q[1]), false, 12, Vector2(10, 3)); b.tooltip_text = "End it. They think %d less of you" % int(-D.quit); b.set_meta("what", "quit_" + q[1]); _ui.running.add_child(b); _ui.chips.append([b, q[1], q[3]])
+	for q: Array in _ui.chips:
+		var name_: String = D.pacts[q[1]].name
+		if q[1] == "hold" and q[2] >= 0: name_ = "Hold back " + Data.HOUSES[q[2]].name.trim_prefix("House of ")
+		q[0].text = "%s  %s   ✕" % [name_, UI.clock(Parley.time_left(told.pacts, h, q[1]))]
+
+## The pattern and colour of a house, before its name.
+class Swatch extends Control:
+	var house := 0
+	func _init() -> void: custom_minimum_size = Vector2(12, 12); size = custom_minimum_size; mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void: Hues.fill(self, Hues.square(size * 0.5, 6.0), house, Hues.house(house))
+## An offer waits: a seal with a mark of exclamation.
+class Mark extends Control:
+	var on := false: set = _set_on
+	func _init() -> void: custom_minimum_size = Vector2(14, 14); mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false
+	func _set_on(x: bool) -> void: on = x; visible = x
+	func _draw() -> void:
+		var c := size * 0.5; draw_circle(c, 7.0, UI.SPICE, true, -1, true); draw_circle(c, 7.0, UI.BONE, false, 1.4, true); draw_line(c + Vector2(0, -3.8), c + Vector2(0, 0.8), UI.BONE, 2.0, true); draw_circle(c + Vector2(0, 3.6), 1.2, UI.BONE, true, -1, true)
+## Where the sum stands: from -20 at the left over nothing in the middle to +20.
+class Needle extends Control:
+	var at := 0.0; var shown := 0.0; var on := false
+	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func put(x: float, is_on: bool) -> void: at = clampf(x / 20.0, -1.0, 1.0); on = is_on; queue_redraw()
+	func _process(dt: float) -> void: if absf(shown - at) > 0.002: shown = lerpf(shown, at, 1.0 - exp(-dt * 9.0)); queue_redraw()
+	func _draw() -> void:
+		var h := size.y; var mid := size.x * 0.5
+		draw_style_box(UI.box(UI.SUNK, 4, Vector2.ZERO, "down"), Rect2(0, h * 0.5 - 5, size.x, 10))
+		if not on: return
+		var x := mid + shown * (mid - 5.0); var col := UI.GOOD if at >= 0.0 else UI.BAD
+		draw_rect(Rect2(minf(mid, x), h * 0.5 - 4, absf(x - mid), 8), col)
+		draw_line(Vector2(mid, 0), Vector2(mid, h), UI.BONE, 2.0)
+		draw_circle(Vector2(x, h * 0.5), 6.5, col, true, -1, true); draw_circle(Vector2(x, h * 0.5), 6.5, UI.BONE, false, 1.5, true)

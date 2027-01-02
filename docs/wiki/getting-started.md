@@ -121,7 +121,7 @@ The card at the top left names the next step, with a marker and a dotted way to 
 | 2 | Walk to the golden field |  |
 | 3 | Hold left mouse to sift manna |  |
 | 4 | Unload at your cottage with E |  |
-| 5 | Raise a trade mast with B | Without one nobody buys from you |
+| 5 | Build a trade mast with B | Without one nobody buys from you |
 | 6 | Sell the manna with P |  |
 | 7 | Hold left mouse on the iron vein |  |
 | 8 | Place an ore miner on the vein with B |  |

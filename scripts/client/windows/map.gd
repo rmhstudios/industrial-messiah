@@ -81,15 +81,15 @@ func draw(c: Control) -> void:
 			words.add_child(UI.label(claim, 13, UI.DIM))
 	side.add_child(UI.gap())
 	for entry in [
-		["Crew", UI.EYES],
-		["Harvester", UI.SPICE],
-		["Serpent or raider", UI.BAD],
-		["Deep grass", UI.WATER],
-	].filter(func(entry): return not deep or entry[0] == "Crew"):
+		["crew", "Crew", UI.EYES],
+		["harvester", "Harvester", UI.SPICE],
+		["foe", "Serpent or raider", UI.BAD],
+		["deep", "Deep grass", UI.WATER],
+	].filter(func(entry): return not deep or entry[0] == "crew"):
 		var line := UI.h(8)
-		var mark: Control = _legend(entry[0], entry[1])
+		var mark: Control = _legend(entry[0], entry[2])
 		line.add_child(mark)
-		line.add_child(UI.label(entry[0], 13, UI.DIM))
+		line.add_child(UI.label(entry[1], 13, UI.DIM))
 		side.add_child(line)
 	for f: Feature in [w.features[there]] if deep else w.features.values():
 		f.map_side(side)
@@ -97,9 +97,9 @@ func draw(c: Control) -> void:
 
 func _legend(what: String, col: Color) -> Control:
 	var shape: int = {
-		"Harvester": Hues.SHAPES.square,
-		"Serpent or raider": Hues.SHAPES.diamond,
-		"Crew": Hues.SHAPES.round,
+		"harvester": Hues.SHAPES.square,
+		"foe": Hues.SHAPES.diamond,
+		"crew": Hues.SHAPES.round,
 	}.get(what, -1)
 	if not Hues.signs or shape < 0:
 		var d := ColorRect.new()
@@ -260,8 +260,8 @@ func _map_buttons(sheet: Control) -> void:
 	var step := func(by: float) -> void:
 		hud.chart.closer(by)
 		hud._redraw_map()
-	tell.call(UI.signed("closer", "", step.bind(1.5), false, true), "Closer", "map_in")
-	tell.call(UI.signed("farther", "", step.bind(1.0 / 1.5), false, true), "Farther", "map_out")
+	tell.call(UI.signed("closer", "", step.bind(1.5), false, true), "Zoom in", "map_in")
+	tell.call(UI.signed("farther", "", step.bind(1.0 / 1.5), false, true), "Zoom out", "map_out")
 	tell.call(
 			UI.signed(
 					"me",

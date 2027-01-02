@@ -341,12 +341,10 @@ func test_put_back() -> void:
 	var s := Sim.new(5); s.trust = true; s.days = 6; s.clock = 0.4; var a := s.join(1, "A"); s.join(2, "B"); var w := Hall.new(); w.terrain = s.terrain; w.fac = s.fac; w.ents.w = w; w.player.w = w; w.nat.setup(8); var p := w.player; Net.sim = s; s.parts.sabbath.begin()
 	s.emit = func(m, d, to = 0):
 		if to == 1 and m == "held": p.told(d)
-		elif to == 1 and m == "ride" and d[0] and p.worm != d[0]: p.ride(d[0])
-		elif to == 1 and m == "ride" and d[0] == 0 and p.worm == d[1]: p.ride(0)
-		elif to == 1 and m == "drive" and d[0] and p.vehicle != d[0]: p.enter(d[0], d[1], d[2])
-		elif to == 1 and m == "drive" and d[0] == 0 and p.vehicle == d[3]: p.enter(0, d[1], d[2])
+		elif to == 1 and m == "ride": p.ridden(d)
+		elif to == 1 and m == "drive": p.driven(d)
 	for id in ["race", "derby", "hide"]:
-		var at := s.terrain.at(Vector2(70, 70)); a.pos = at; p.pos = at; p.bound = true; p.manner = Figures.TUMBLE; p.tumbling = true; p._asked = 99; s.request(1, "game_call", [id]); s.request(2, "game_join", []); for i in 31: s.tick()
+		var at := s.terrain.at(Vector2(70, 70)); a.pos = at; p.pos = at; p.bound = true; p.manner = Figures.TUMBLE; p.tumbling = true; p._asked = 99; p._steered = 99; s.request(1, "game_call", [id]); s.request(2, "game_join", []); for i in 31: s.tick()
 		var g: Games = s.parts.games; ok(g.phase == "set" and p.worm == a.worm and p.vehicle == a.vehicle and p.worm + p.vehicle == g.who[1].ent and not p.bound, "%s: on what is lent" % id); if id == "hide": ok(p.pos == a.pos and p.pos != at and not p.tumbling and p.manner == 0, "on your own feet, elsewhere")
 		p.pos = Vector3(300, 50, 300); s.request(2, "game_leave", []); ok(g.phase == "" and p.worm == 0 and p.vehicle == 0 and p.pos == at and p.vel == Vector3.ZERO, "%s: back where you stood: %s" % [id, p.pos])
 	Net.sim = null; s.emit = func(_m, _d, _p = 0): pass
@@ -388,6 +386,26 @@ func test_seats() -> void:
 	b.worm = 0; s.let_go(c); s.hold(b, h.id, 0); s.hold(c, -2, 0); folk.call(); draw.call(); up = v.people[3].at - v.people[2].at; ok(up.y > 1.2 and up.y < 1.8 and v.people[2].at.y > at.y + 4.0, "on a seat: %s" % up)
 	Net.sim = null; Net.sent = 0; s.emit = func(_m, _d, _p = 0): pass
 	n3.free(); v.free(); p.free()
+
+## In and out again within one round trip: the answer to the first comes when you have long done the second, and must not undo it.
+func test_late_wheel() -> void:
+	var s := Sim.new(5); s.trust = true; var a := s.join(1, "A"); var w := Hall.new(); w.terrain = s.terrain; w.fac = s.fac; w.ents.w = w; w.player.w = w; w.nat.setup(8); var p := w.player; Net.sim = s; Net.sent = 0; p.control = true
+	var post := []; s.emit = func(m, d, to = 0): if to == 1 and m in ["drive", "ride"]: post.append([m, d])
+	var mail := func(far: bool) -> bool:   # far: whether what you showed by yourself stands after every single one
+		var at := [p.vehicle, p.worm]; var kept := true
+		while post: var q: Array = post.pop_front(); if q[0] == "drive": p.driven(q[1]) else: p.ridden(q[1]); kept = kept and (not far or [p.vehicle, p.worm] == at)
+		return kept and p.vehicle == a.vehicle and p.worm == a.worm
+	var h := s.spawn("harvester", Vector2(75, 70)); var at := s.terrain.at(Vector2(70, 70)); a.pos = at; p.pos = at; var n := Node3D.new(); n.position = s.terrain.at(h.pos); w.ents.view[h.id] = {id = h.id, kind = "harvester", sub = "", pos = h.pos, yaw = 0.0, x = 0.0, node = n, driver = 0, track = NativeTrack.new()}
+	var into := func(): p.enter(h.id, h.pos, h.yaw); p._steer("enter", [h.id])
+	var out := func(): p._steer("exit", [p.vpos, p.vy, p.vyaw]); p.enter(0, p.vpos, p.vyaw)
+	into.call(); out.call(); ok(post.size() == 2 and mail.call(true) and p.vehicle == 0, "in and out: you stay out")
+	into.call(); out.call(); into.call(); ok(post.size() == 3 and mail.call(true) and p.vehicle == h.id, "and in again: you stay in")
+	s._exit(a); ok(mail.call(false) and p.vehicle == 0, "what the host does on its own counts"); h.driver = 7; into.call(); ok(mail.call(false) and p.vehicle == 0, "and that somebody else was quicker"); h.driver = 0
+	p.ride(77); p._steer("mount", [77]); ok(mail.call(false) and p.worm == 0, "no such serpent: you stand")
+	p.ride(77); p._steer("mount", [77]); p._steer("dismount"); p.ride(0); p.ride(77); p._steer("mount", [77]); var last: Array = post.pop_back(); while post: p.ridden(post.pop_front()[1])
+	ok(p.worm == 77, "the no to the first does not throw you off the second time"); p.ridden(last[1]); ok(p.worm == 0, "the last one does")
+	Net.sim = null; Net.sent = 0; s.emit = func(_m, _d, _p = 0): pass
+	n.free(); w.ents.free(); p.free()
 
 ## An illuminated page: its file, its name, and that everything the chronicle may say has room on it.
 func test_leaf() -> void:

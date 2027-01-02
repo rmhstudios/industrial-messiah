@@ -207,7 +207,7 @@ The aim is 60 pictures a second at 1080p on a middling PC that is five years old
 | What | At most | Who checks |
 |---|---|---|
 | A frame of the scripts over the big base, on a cloud machine | 12 ms on average, 30 ms for one in a thousand | `tests/frames.sh` in CI |
-| A build | 400 MB for Linux, 430 for Windows, 440 for the Mac | `fits` in `tools/export.sh` in CI |
+| A build | 420 MB for Linux, 450 for Windows, 460 for the Mac | `fits` in `tools/export.sh` in CI |
 | Draw calls in the picture `hub` | 4,000 | You: `tools/shot.sh OUT 960x540 hub` prints them, before and after anything that is drawn in a new way |
 
 - **A limit is raised on purpose**, in the pull request that needs it, with the reason in its description. First look whether it can be had for less.

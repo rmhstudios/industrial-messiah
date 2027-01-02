@@ -39,6 +39,8 @@ A raid has a size, and each raider uses up a part of it. The table shows how muc
 
 Health grows by 7% and damage by 4.5% with every rank. How to fight each of them is in [Combat](combat.md).
 
+Use the time after the horn to [pray](prayer-and-sword.md).
+
 ## How each house attacks
 
 Your first raid is a plain one, no matter which house sends it. From the second on, every house fights in its own way.

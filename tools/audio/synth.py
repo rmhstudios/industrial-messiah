@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|feathers|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|beasts|choir|murmur|flood|cord|steps|birds|arms|visions|farm]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|feathers|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|beasts|choir|murmur|flood|cord|steps|birds|arms|glory|visions|farm]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -536,6 +536,14 @@ def arms():
     out('fang_draw', mix(.75, (0, breathe(.55, 3200, 9000, .7)*.8), (.30, brass(.45, 1174.7, 7)*.22), (.31, brass(.4, 1760, 9)*.12), (.33, wood(.12, 440, 60, 54)*.35)), .36)
     R = keep
 
+def glory():
+    """The sword of light: it comes down as a breath with voices in it, and strikes as a great bell over a drum. And a prayer that is heard: three small bells going up."""
+    global R; keep, R = R, np.random.default_rng(77)
+    d = .62; t = T(d); up = (t/d)**2.2; tail = np.clip((d - t)/.03, 0, 1)
+    save('light_fall', (filt(noise(d), 900, 5200)*up*.8 + sum(np.sin(TAU*f*t*(1 + .12*(1 - t/d)))*g for f, g in ((587.3, .5), (880, .4), (1174.7, .3), (1760, .18)))*up*.5)*tail, .5)
+    save('light_strike', verb(mix(2.6, (0, thump(.9, 120, 32)*1.4), (0, filt(noise(.12), 900, 7000)*env(.12, .001, .1, 3)*1.1), (0, metal(2.4, 293.7, 9, 2.6, 71)*.55), (.01, brass(2.3, 587.3, 2.2)*.35), (.02, brass(2.0, 880, 2.6)*.2)), 1.8, .3, 5200).mean(1), .85)
+    save('prayed', verb(mix(2.4, (0, brass(1.8, 587.3, 2.4)*.5), (.16, brass(1.8, 880, 2.4)*.45), (.34, brass(1.9, 1174.7, 2.2)*.4)), 2.2, .4, 5200).mean(1), .5); R = keep
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, clay=clay, drum=drum, fight=fight, wings=wings, feathers=feathers, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur, flood=flood, cord=cord, steps=steps, birds=birds, arms=arms, visions=visions, farm=farm)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, clay=clay, drum=drum, fight=fight, wings=wings, feathers=feathers, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur, flood=flood, cord=cord, steps=steps, birds=birds, arms=arms, glory=glory, visions=visions, farm=farm)[a]()

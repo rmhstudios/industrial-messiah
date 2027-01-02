@@ -1234,6 +1234,12 @@ const FIGHT := {firm = 4.0, guard = 2, up = 1.1, open = 0.9, aside = 2.4, again 
 const RAIDS := {lead = 5, way = ["wall", "hunt", "shoot", "sap"], toll = 60.0, price = 1.5, ally = 20.0, allies = Vector2i(2, 4), warn = 45.0, front = 0.4, behind = 4, covers = 4,
 	near = 60.0, low = 12.0, dim = 32.0, night = Vector2(0.78, 0.10), dawn = 0.25, wait = 1200.0, off = 38.0, few = 0.6, ambush = 0.75, leave = 20.0}
 ## Raiders' worth of trouble for one person at a rank. Two come to look at a newcomer, three at rank 3, a finished planet draws two dozen.
+## The prayer before a raid, see the part `prayer`. hold: seconds on the knees, near: metres from home, late: seconds of an ambush in which one still can. ward: how much less
+## harm, might: how much harder a blow, more: what each friend who prayed adds to both, most: all of them together.
+const PRAYER := {hold = 8.0, near = 120.0, late = 20.0, ward = 0.15, might = 0.1, more = 0.03, most = 0.09}
+## The sword of light. rest: seconds until the same player can call it again, crew: more of them for every friend. reach: metres. fall: seconds from the call to the blow. great: the
+## share it takes of the health of champions, leaders and shields on wheels, captain: a blow against a captain. near: metres in which others lose their footing, next: in which it takes another when he fell before it.
+const SWORD := {cost = {refined = 10}, rest = 30.0, crew = 4.0, reach = 45.0, fall = 0.55, great = 0.35, captain = 120.0, near = 4.0, next = 8.0}
 static func raid_size(rank: int) -> float: return 3.0 + (rank - 3) * (1.6 if rank > 3 else 0.5)
 ## Serpents that nobody called and that want your buildings: from which rank on, and seconds from one to the next.
 const ROGUE := {rank = 4, every = Vector2(1500, 2400)}

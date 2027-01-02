@@ -202,6 +202,7 @@ func tame(p: Sim.P) -> bool:
 	var who: Array = s.players.values().filter(func(q: Sim.P): return fought.has(q.name))
 	if who.is_empty(): who = [p]
 	s.parts.brood.tamed(who.map(func(q: Sim.P): return q.name)); tamed = true; s.happen("serpent_tamed", p.name)
+	if s.parts.has("boons"): s.parts.boons.win("crooked")
 	for q: Sim.P in who: s.ach("worm_kill", q.peer)
 	fought.clear(); _do(""); return true
 

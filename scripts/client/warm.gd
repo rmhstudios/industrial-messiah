@@ -19,6 +19,7 @@ func _ready() -> void:
 	w.player.cab.rehearse(stand); Player.rehearse(stand); var sp := MeshInstance3D.new(); sp.mesh = w.tv.spray_mesh(); sp.scale = Vector3.ONE * 0.05; stand.add_child(sp)
 	var b := w.ents._bubble(Color.WHITE); if b.get_parent(): b.reparent(stand)
 	else: stand.add_child(b)
+	Goods.warm()
 	for f: Feature in w.features.values(): f.warm(stand)
 func _page(t: String) -> void:
 	var f: Feature = w.feature(t); if f: f.rehearse(true)

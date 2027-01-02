@@ -197,6 +197,7 @@ A vote ends when everybody has answered or the time is up. Then you see for 6 se
 - A name has up to 20 letters. A second player of the same name gets a number behind it. Online you have the name of your account.
 - When you leave, your pack goes into the stores.
 - Your gear and bed stay yours. Online your account tells who you are, elsewhere your computer and name.
+- Change your name, and what is yours comes along: gear, weapons, bed, tamed beast, watchmen. If another player goes by the old name too, you take copies of your gear and weapons, and the rest stays with that name.
 - If the host of a world on their own computer leaves, it ends for everybody. An online world [goes on](#when-the-host-leaves).
 - If a line breaks, the game notices after 20 to 40 seconds.
 - Come back after a while, and a page tells you [what happened without you](while-you-were-away.md).

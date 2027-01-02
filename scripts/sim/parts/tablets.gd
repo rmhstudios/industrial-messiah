@@ -249,6 +249,11 @@ func unload(r: Dictionary) -> void:
 		var d := {next = next, list = list + [t.merged({id = 0}, true)]}; take(d)
 
 # ---------------------------------------------------------------- saved
+## What they were having laid and may still take back. Who carved a tablet is only told, and stays: whose it is goes by `own`.
+func renamed(from: String, to: String, shared: bool) -> void:
+	if shared: return
+	for j: Dictionary in jobs: if not j.has("back") and j.name == from: j.name = to
+	Part.pass_on(last, from, to, func(a, b): return a if a.until > b.until else b)
 func keep() -> Dictionary:
 	var debt := {}; for j in jobs: var o := _owed(j); for k in o: debt[k] = debt.get(k, 0) + o[k]
 	return {next = next, list = list.map(func(t): return t.duplicate()), debt = debt} if list or debt else {}

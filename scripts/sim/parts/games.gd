@@ -293,6 +293,10 @@ func _tell() -> void: s.emit.call("game", [_said()], 0)
 func hello(_p: Sim.P) -> Dictionary: return {game = _said(), best = best}
 func state() -> Dictionary: return {wreaths = wreaths.keys()} if wreaths else {}
 func second() -> void: for n: String in wreaths.keys(): if s.day() > wreaths[n] or s.day() == wreaths[n] and s.clock >= Data.SABBATH.clock: wreaths.erase(n)
+## The wreath that lasts longer and the better time.
+func renamed(from: String, to: String, shared: bool) -> void:
+	if shared: return
+	Part.pass_on(wreaths, from, to, func(a, b): return maxi(a, b)); Part.pass_on(best, from, to, func(a, b): return minf(a, b))
 func keep() -> Dictionary: return {wreaths = wreaths, best = best} if wreaths or best else {}
 func take(d: Dictionary) -> void:
 	if phase: _over([])

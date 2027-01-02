@@ -82,11 +82,11 @@ func _rename(p: Sim.P, kind: String, text: String) -> void:
 	if p != s.chief() or not kind in KINDS: return
 	var was := given.get(kind, ["", "", s.day()]) as Array
 	if text == "":
-		if given.erase(kind): _told(kind, p); s.parts.chronicles.renamed(was[0], "")
+		if given.erase(kind): _told(kind, p); s.parts.chronicles.beast_renamed(was[0], "")
 		return
 	var name := clean(text); var no := _wrong(kind, name); if no != "": s.toast(no, "bad", p.peer); return
 	if was[0] == name: return
-	asks.erase(kind); given[kind] = [name, "", was[2]]; _told(kind, p); s.parts.chronicles.renamed(was[0], name)
+	asks.erase(kind); given[kind] = [name, "", was[2]]; _told(kind, p); s.parts.chronicles.beast_renamed(was[0], name)
 ## Names go out here and in `hello`, not in every `state`. p: whose doing it was.
 func _told(kind: String, p: Sim.P) -> void: var g: Array = given.get(kind, ["", "", 0]); s.emit.call("named", [kind, g[0], p.name, g[1], g[2]], 0)
 
@@ -120,6 +120,11 @@ func _tame(p: Sim.P, id: int) -> void:
 func _forget(p: Sim.P) -> void: for d: Dictionary in [mine, _sent, _abed, _looked, _roared, _heard]: d.erase(p.peer)
 func joined(p: Sim.P) -> void:
 	if tame.has(p.name): _open(); var id := herd.spawn(KINDS.find(tame[p.name]), p.p2() + Vector2(sin(p.yaw), cos(p.yaw)) * 2.0, 1); herd.tame(id, p.peer); mine[p.peer] = id
+## One beast each: who has one under the new name already keeps that one. Who gave a beast its name is only told, and stays.
+func renamed(from: String, to: String, shared: bool) -> void:
+	if shared: return
+	if Part.pass_on(tame, from, to): _found.erase(to); Part.pass_on(_found, from, to)
+	Part.pass_on(_shuns, from, to, func(a, _b): return a)
 func left(p: Sim.P) -> void:
 	if p.out: _shuns[p.name] = true; if _shuns.size() > Sim.FOLK: _shuns.erase(_shuns.keys()[0])
 	if p.fair: _shuns.erase(p.name)

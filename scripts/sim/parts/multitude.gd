@@ -187,6 +187,10 @@ func _tell() -> void:
 	_told = now; s.emit.call("multi", m, 0)
 ## way: only while they follow somebody, or their rows would stand elsewhere than on the other machines
 func hello(_p: Sim.P) -> Dictionary: _gather(); return {m = _multi(), way = _way} if lead else {m = _multi()}
+func renamed(from: String, to: String, shared: bool) -> void:
+	if shared: return
+	for d: Dictionary in [love, _tally]: Part.pass_on(d, from, to, func(a, b): return maxf(a, b))
+	if _goat == from: _goat = to
 func keep() -> Dictionary: return {love = love.duplicate(), home = home} if love or home else {}
 func take(d: Dictionary) -> void:
 	love = {}; if d.get("love") is Dictionary: for n in d.love: var v: Variant = d.love[n]; if (n is String or n is StringName) and n != "" and (v is float or v is int) and is_finite(v): love[str(n)] = clampf(float(v), -M.top, M.top)

@@ -221,6 +221,9 @@ static func _stacks(item: String) -> Dictionary: return {item: 2 * int(Data.ITEM
 ## As it is on the last day: somebody may have learned another verse of it. What is no longer there goes as it was when it came aboard.
 func _look_over() -> void:
 	for r in rows: if s.parts.has(r.part): for q: Dictionary in s.parts[r.part].cargo(): if q.id == r.id: r.merge(q, true)
+## Who is told when what they put in is taken out.
+func renamed(from: String, to: String, shared: bool) -> void:
+	if not shared: for r: Dictionary in rows: if r.who == from: r.who = to
 ## What belongs to nobody else.
 func cargo() -> Array:
 	var l := []; var add := func(kind: String, k: String, name: String, icon: String) -> void: l.append({kind = kind, id = k, name = name, icon = icon, data = null})

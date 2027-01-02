@@ -73,6 +73,10 @@ func _eat(p: Sim.P, b: Factory.B) -> void:
 func second() -> void:
 	_count(); for id in tables.keys(): tables[id].t -= 1.0; if tables[id].t <= 0.0 or not s.fac.all.has(id): tables.erase(id)
 	if not s.resting(): for k: String in fed.keys(): fed[k] -= 1.0; if fed[k] <= 0.0: fed.erase(k)
+func renamed(from: String, to: String, shared: bool) -> void:
+	if shared: return
+	Part.pass_on(fed, from, to, func(a, b): return maxf(a, b))
+	for t: Dictionary in tables.values(): if from in t.who: t.who.erase(from); if not to in t.who: t.who.append(to)
 func might(p: Sim.P) -> float: return T.might if fed.has(p.name) else 1.0
 
 # ---------------------------------------------------------------- told and kept

@@ -332,7 +332,7 @@ func _hint() -> void:
 		t = "     ".join(k.map(func(q): return q[1]))
 	if t != "" and (p.build != "" or p.removing or f != null and f.id == "trowel"): t = w.feature("undo").hinted(t)
 	if f == null and p.hands() and not w.playing() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: tips.append(tip); t += ("     " if t else "") + tip
-	if Pad.held("more"): t = "{research} research     {market} market     {stores} stores" + ("" if p.idle() else "     {gesture} gestures") + ("" if p.idle() else "     {dye} dye     {tablets} tablets     {trowel} trowel") + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {chat} say something" if Net.online else "")
+	if Pad.held("more"): t = "{research} research     {market} market     {stores} stores" + ("" if p.idle() else "     {gesture} gestures") + ("" if p.idle() else "     {dye} dye     {tablets} tablets     {trowel} trowel") + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else "     {audience} answer the house" if w.feature("demands").waiting() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {chat} say something" if Net.online else "")
 	var more: bool = Pad.held("more"); hint.only = _keys_seen(t, sit, k, tips) if not (whole() or p.dead or more) else (Pad.held_row(t) if more else null)
 	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = hint.shows() != "" and not (Pad.on and Pad.root())
 ## What of the keys is to be seen. A row for a situation shows for `SHOW` seconds when its keys change, then only what follows in a
@@ -562,7 +562,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if win and _shelf() and Favourites.digit(e) >= 0: _shelf().press(Favourites.digit(e)); return
 	var deed := Binds.action(e)
 	match deed:
-		"build", "research", "market", "map", "stores", "deeds", "tidings", "tongue", "chat", "bare", "picture", "find", "recipes": command(deed)
+		"audience", "build", "research", "market", "map", "stores", "deeds", "tidings", "tongue", "chat", "bare", "picture", "find", "recipes": command(deed)
 		"map_turn": if win and tab == "map" and not is_instance_valid(over): _turn_map()
 		_: if Pad.EXTRA.has(deed) and Pad.EXTRA[deed][2]: command(deed)
 	if e is InputEventKey: match e.physical_keycode:
@@ -614,6 +614,7 @@ func pad_do(a: String, press: bool, b := "") -> void:
 		if press: cm.pad(a)
 		return
 	if a == "tongue" and press and w.feature("votes").command("vote"): return   # the same button, while there is something to answer. It leads to a plate, as the others lead to a window
+	if a == "tongue" and press and w.feature("demands").waiting() and w.command("audience"): return   # or while a house waits for an answer
 	var mine := a in ORDER or a in ["chat", "bare", "picture", "pause", "talk", "tongue"]
 	if not mine: w.player.pad_do(a, press, b); return
 	if not press: return

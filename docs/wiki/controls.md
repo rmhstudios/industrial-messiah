@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/lens.gd scripts/client/features/wiki.gd scripts/client/wiki_view.gd scripts/wiki.gd Data.DIG_LEAVE -->
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/demands.gd scripts/client/features/lens.gd scripts/client/features/wiki.gd scripts/client/wiki_view.gd scripts/wiki.gd Data.DIG_LEAVE -->
 # Controls
 
 Every key and every controller button, by situation, as the game comes. Hints on screen follow the device you used last, and your own keys.
@@ -98,6 +98,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | F2 | [recipes](items-and-recipes.md#the-book-of-recipes). Over the picture of a good: that good | / | [search](buildings.md#search-and-favourites) the window that is open. Else the build menu |
 | Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
 | F3 | news | F4 | [this wiki](#the-wiki-in-the-game), on what you look at |
+| F5 | receive a house that [asks something of you](negotiations.md#when-a-house-asks-something-of-you). Else the great houses | | |
 
 *News* keeps the last 300 lines of news and chat until you quit the game or enter another garden. Pick *News*, *Dangers* or *Chat* to see only those. *Show* on a line about a place puts the mark there, until you arrive or press *Stop*. With a controller it is in the *Journal*.
 
@@ -218,7 +219,7 @@ Tapped alone, View opens the map. Held, it also shows everything on the [screen]
 | D-pad down | stores | LT | cherub |
 | D-pad left (hold) | [gestures](multiplayer.md#gestures) | RT (hold) | talk |
 | A | write to the crew | Left stick press | tablets |
-| B | tongue of angels, or answer a question | Right stick press | games |
+| B | tongue of angels, answer a question, or [receive a house](negotiations.md#when-a-house-asks-something-of-you) | Right stick press | games |
 | X (hold) | dye your robe | Y | as F1: everything on screen, then nothing |
 | Menu | the [trowel](tiers.md) | | |
 

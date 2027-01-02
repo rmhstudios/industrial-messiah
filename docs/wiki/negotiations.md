@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/parley.gd scripts/sim/parts/war.gd scripts/client/features/parley.gd scripts/client/features/war.gd scripts/sim/parts/leaders.gd scripts/client/features/leaders.gd Data.PARLEY Data.WAR Data.LEADERS -->
+<!-- from: scripts/sim/parts/parley.gd scripts/sim/parts/war.gd scripts/client/features/parley.gd scripts/client/features/war.gd scripts/sim/parts/demands.gd scripts/client/features/demands.gd scripts/sim/parts/leaders.gd scripts/client/features/leaders.gd Data.PARLEY Data.DEMANDS Data.WAR Data.LEADERS -->
 # Negotiations and war
 
 From rank 2 you can sit down with each of the [four houses](houses-and-raids.md). Whoever speaks for it stands before you, and you agree on pacts, goods and talents. Here you also declare war, which you have to do before you attack a house.
@@ -94,9 +94,41 @@ They agree when all of it together comes to 0 or more. What the first [gift](tra
 - A house gives out talents worth one and a half gifts at most, and has as much again after 2 hours.
 - A bargain with a pact in it raises their favour by 3, at most once in 30 minutes. If you only take talents, it costs you 5.
 
-## When they come to you
+## Their offers
 
 Every 15 to 25 minutes a house makes an offer of its own, a tenth cheaper than what it would agree to otherwise. An enemy sells peace, a neutral house a trade pact or the right to dig, a friend its help. The offer stands for 10 minutes. *Accept* it, *Refuse* it, or change the terms and propose that instead.
+
+## When a house asks something of you
+
+A house also sends word unasked: first a greeting, later demands. A card at the left shows which house it is, what you have of what it asks, and the time left. Press **F5** to receive its leader (controller: View + B), and answer in the window of the great houses. You need no trade mast. The first answer of anybody in the crew counts, and one matter is open at a time.
+
+![Agag asks for 120 glass: what you have, the time left, Give and Refuse with the favour each brings, and what silence costs](img/demand.jpg)
+
+- **The greeting:** once in a garden, 20 seconds after you become a Gleaner, the leader of the House of Hiddekel greets you.
+- **Demands:** from rank 2 (Husbandman). The first comes 5 to 10 minutes after you reach it, each further one 25 to 35 minutes after the last was settled.
+- A demand is worth half of what a first [gift](trade.md#gifts) costs at your rank. It asks for talents, or, every second time, for one of the [goods the house wants](houses-and-raids.md#the-four-houses), if you have made more than 30 of it.
+- A neutral house is twice as likely to ask as any other. A house makes no demand while you are at war with it or war is declared, during the truce for its captain, while its raid is on the field or on the way, or under a pact of peace.
+- *Give* takes all of it at once from your stores or talents. With too little you cannot give, and the demand stays open.
+- A warning comes 2 minutes before the time is up. No answer counts as an insult.
+
+<!-- data:demands -->
+
+| The house | Your answer | Favour | Time to answer |
+|---|---|--:|--:|
+| Greets you | *Honour* | +10, and -5 with its rival | 10 min |
+|  | *Greet* | +3 |  |
+|  | *Defy* | -10, and +5 with its rival |  |
+| Demands goods or talents | *Give* | +8 | 15 min |
+|  | *Refuse* | -6 |  |
+| Either | none | -12 |  |
+
+<!-- /data -->
+
+The table is for an even-tempered leader. His [aim and traits](#the-leader) change the numbers. The window counts in those you know.
+
+The time stands still during a raid, during the rest of the [seventh day](seventh-day.md) and while nobody is in the world. Under the covenant *Swords into plowshares* and during the [flood](flood.md) no house asks anything.
+
+On a controller, View + B opens the house while a matter is open, in place of the tongue of angels. A question to the crew comes first.
 
 ## Breaking your word
 

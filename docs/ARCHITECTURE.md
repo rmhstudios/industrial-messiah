@@ -150,6 +150,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `raid`, `raid_won`, `raid_lost` | house, nothing, nothing | Raiders who flee at dawn have lost, though nobody is paid for it |
 | `toll` | house | `who` paid a raid to go away |
 | `pact` | house | `who` struck a bargain with that house, see the part `parley` |
+| `demand` | house | `who` answered a greeting or a demand of that house, see the part `demands` |
 | `war` | house | `who` declared war on that house, see the part `war` |
 | `treachery` | house | That house was struck without a war. Nobody is named |
 | `works` | house | `who` broke the manna works of a house, `""` if nobody can say |

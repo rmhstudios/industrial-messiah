@@ -85,7 +85,7 @@ func test_raid_ambush() -> void:
 		if s.raid: others += int(s.raid.house != 1); low += int(s.slow_state().parts.get("raids", {}).has("low")); if s.raid.state == "fight": came = s.time - t0; break
 		ok(s.slow_state().raid.is_empty(), "nothing is told"); if fails > bad: break
 	ok(came > 0.0 and s.clock > Raids.R.night.x and s.clock < 0.90, "they come after dark: %.2f" % s.clock); ok(others == 0, "and nobody before them"); ok(low > 100 and low < 125, "lamps burn low for %d ticks" % low); ok(came - first > 55.0 and s.raid_t > 1700.0, "half an hour until the next: %.0f" % s.raid_t)
-	ok(told_(said, "toast").filter(func(x): return "struck first" in x[1][0]).size() == 1, "and with that it is war"); var loud := told_(said, "toast").filter(func(x): return "Gihon" in x[1][0] and not "struck first" in x[1][0]); ok(loud.size() == 1 and loud[0][1][1] == "raid" and loud[0][0] == "toast", "one word, when they are there: %s" % [loud]); ok(not told_(said, "fx").any(func(x): return x[1][0] == "horn"), "no horn")
+	ok(told_(said, "toast").filter(func(x): return "struck first" in x[1][0]).size() == 1, "and with that it is war"); var loud := told_(said, "warn"); ok(loud.size() == 1 and loud[0][1] == ["raid_sudden", [1]], "one word, when they are there: %s" % [loud]); ok(not told_(said, "fx").any(func(x): return x[1][0] == "horn"), "no horn")
 	ok(band_(s).all(func(e): return e.pos.distance_to(s.players[1].p2()) < 50.0 and e.pos.distance_to(s.players[1].p2()) > 20.0), "around the one they hunt")
 	# they flee at dawn
 	for e in band_(s): e.maxhp = 1e9; e.hp = 1e9

@@ -255,6 +255,7 @@ var _pil := 0
 func pilgrims() -> int: return _pil
 func sunlight() -> float: return clampf(sin((clock - 0.25) * TAU) * 1.6, 0.0, 1.0) * (1.0 - storm * 0.7) * mod("sun")
 ## at: where it happened, if it is worth going there.
+func warn(code: String, about := [], peer := 0, at := Vector2.INF) -> void: emit.call("warn", [code, about, at] if at.is_finite() else [code, about], peer)   ## a danger everybody has to see. `Warning` has the words
 func toast(text: String, kind := "info", peer := 0, at := Vector2.INF) -> void: emit.call("toast", [text, kind, at] if at.is_finite() else [text, kind], peer)
 func ach(id: String, peer := 0) -> void: if not parts.has("dev") or not (parts.dev.cheated or parts.dev.busy): emit.call("ach", id, peer)
 func fx(name: String, p: Vector3, extra = 0) -> void: emit.call("fx", [name, p, extra], 0)
@@ -1558,8 +1559,12 @@ func spawn_worm(at: Vector2, rogue := false, called := false, sub := "", prey :=
 		if absf(from.x) < 930.0 and absf(from.y) < 930.0 and not terrain.is_rock(from.x, from.y): break
 		a += 0.6; from = at + Vector2(cos(a), sin(a)) * far
 	var e := spawn("worm", from, sub); e.home = home; e.rogue = rogue; e.target = at; e.state = "approach"; e.maxhp = worm_hp(sub); e.hp = e.maxhp; e.yaw = atan2(-(at.x - from.x), -(at.y - from.y))
-	fx("wormsign", terrain.at(from), e.id); if home: toast("SERPENT", "worm", home, at); return e
-	toast((("SERPENT" if sub == "" else "OLD SERPENT: it comes for the " + prey) if not called else "SERPENT: The ram's horn called it. Stand well clear") if not rogue else "ROGUE SERPENT: it comes for the base", "worm", 0, at); return e
+	fx("wormsign", terrain.at(from), e.id); if home: warn("serpent", [], home, at); return e
+	if rogue: warn("serpent_rogue", [], 0, at)
+	elif called: warn("serpent_called", [], 0, at)
+	elif sub != "": warn("serpent_old", [prey], 0, at)
+	else: warn("serpent", [], 0, at)
+	return e
 func worm_hp(sub := "") -> float: return Data.WORM_HP * (1.0 + level * 0.12) * lerpf(1.0, float(crew_def().raid), 0.7) * (Data.OLD_WORM.hp if sub == "old" else 1.0)
 func _open_side(at: Vector2, a: float) -> float:
 	var best := a; var least := 999

@@ -216,6 +216,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 
 **News that can be read again.** Whatever `HUD.toast`, `prophecy` or `achievement` shows goes into `Tidings.lines` too. A toast about a place names it: `toast(text, kind, peer, at)`, and the line then leads there.
 
+**Large warnings.** `Sim.warn(code, about, peer, at)` tells of a danger by a code and what it is about, never by a sentence. `scripts/client/warning.gd` has the words: with `big` they stand large under the lintel, without it at the side. A new one gets a row there.
+
 **Captions.** A sound that warns needs a row in `Sfx.CAPTIONS`. `Sfx.play` tells `heard` of it, also with the sound off, and the feature `captions` shows it.
 
 **Before a storm.** `Sim.storm_in()` is told as `omen` for the last `Data.STORM_WARN` seconds. `World.omen` goes from 0 to 1 with it: the sky, the way cloth blows (`Figures.turned`), the singing of pilgrims and `World.birdsong()` follow it.

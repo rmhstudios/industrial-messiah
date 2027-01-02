@@ -11,9 +11,9 @@ const MOST := 1e15
 static func nothing() -> Dictionary: return {give = 0.0, item = "", n = 0, take = 0.0, pacts = [], foe = -1}
 ## Talents that a first gift costs: what everything on the table is measured by.
 static func unit(level: int, mul: float) -> float: return Wrath.price_at(level, mul, 0)
-## What `weigh` has to know of a house. rep: of all four. pacts: [[house, id, seconds, foe], ...]. truce: seconds, of that house.
-static func see(house: int, level: int, mul: float, rep: Array, fear: float, purse: float, oath: float, pacts: Array, truce: float, aim := "") -> Dictionary:
-	return {aim = aim, house = house, unit = unit(level, mul), level = level, rep = rep, fear = fear, purse = purse, oath = oath, pacts = pacts, truce = truce}
+## What `weigh` has to know of a house. rep: of all four. pacts: [[house, id, seconds, foe], ...]. truce: seconds, of that house. war: declared or begun, with that house.
+static func see(house: int, level: int, mul: float, rep: Array, fear: float, purse: float, oath: float, pacts: Array, truce: float, war := false, aim := "") -> Dictionary:
+	return {aim = aim, house = house, unit = unit(level, mul), level = level, rep = rep, fear = fear, purse = purse, oath = oath, pacts = pacts, truce = truce, war = war}
 static func time_left(pacts: Array, house: int, id: String) -> float:
 	for q: Array in pacts: if q[0] == house and q[1] == id: return q[2]
 	return 0.0
@@ -22,10 +22,11 @@ static func held_back(pacts: Array, house: int) -> bool: return pacts.any(func(q
 ## Why that pact cannot be had now, in words for players, or "". foe counts for "hold" only, -1: nobody is chosen yet.
 static func why_not(c: Dictionary, id: String, foe := -1) -> String:
 	var p: Dictionary = D.pacts[id]; var rep: float = c.rep[c.house]; var k := Wrath.bond(rep)
+	if c.war and id != "peace": return "You are at war with them"
 	if time_left(c.pacts, c.house, id) > p.last * D.again: return "This pact already holds"
 	if rep < Data.BONDS.levels[p.from]: return "They must be a friend first" if p.from == "friend" else "They must be neutral first"
 	match id:
-		"peace": if k in ["friend", "ally"] or c.truce > 0.0: return "They keep the peace already"
+		"peace": if not c.war and (k in ["friend", "ally"] or c.truce > 0.0): return "They keep the peace already"
 		"aid": if k == "ally": return "An ally helps without a pact"
 		"hold":
 			if foe < 0: return "Choose a house"
@@ -33,7 +34,7 @@ static func why_not(c: Dictionary, id: String, foe := -1) -> String:
 			if held_back(c.pacts.filter(func(q): return q[0] != c.house), foe) or time_left(c.pacts, foe, "peace") > 0.0: return "That house keeps the peace already"   # one's own may be renewed
 	return ""
 ## What a pact costs them, in points. Below 0: they want it themselves.
-static func cost(c: Dictionary, id: String) -> float: var x: Variant = D.pacts[id].cost; return x.get(Wrath.bond(c.rep[c.house]), 0.0) if x is Dictionary else x
+static func cost(c: Dictionary, id: String) -> float: var x: Variant = D.pacts[id].cost; return (x.get(Wrath.bond(c.rep[c.house]), 0.0) if x is Dictionary else x) + (Data.WAR.peace if c.war and id == "peace" else 0.0)
 static func worth(c: Dictionary, item: String, n: int) -> float: return n * float(Data.ITEMS[item].value) * D.wants / c.unit * D.gift if item != "" else 0.0
 ## [[key, points], ...] in the order they are shown, and what is not worth a word left out. Keys: give, goods, take, the pacts by their ids, mood, fear, rival, oath.
 static func weigh(c: Dictionary, t: Dictionary) -> Array:
@@ -99,9 +100,12 @@ func emit_(house: int, what: String, ids: Array, who: String) -> void: s.emit.ca
 func fear(house: int) -> float:
 	var w: Wrath = s.parts.wrath; var works: Part = s.parts.get("diggings"); var keeps: Part = s.parts.get("keep")
 	var r: float = D.fear.fort * w.held[house] + (D.fear.works * works.broken_of(house) if works else 0.0)
-	if keeps and house < keeps.list.size() and keeps.list[house].fallen: r += D.fear.captain
+	if keeps is KeepRules and house < keeps.list.size() and keeps.list[house].fallen: r += D.fear.captain
 	return minf(r, D.fear.most)
-func sight(house: int) -> Dictionary: return see(house, s.level, s.cost_mul(), s.rep, fear(house), purse[house], oath, pacts, s.parts.wrath.truce[house], s.parts.leaders.bargains(house))
+func sight(house: int) -> Dictionary: return see(house, s.level, s.cost_mul(), s.rep, fear(house), purse[house], oath, pacts, s.parts.wrath.truce[house], _war(house), s.parts.leaders.bargains(house))
+func _war(house: int) -> bool: var p: Part = s.parts.get("war"); return p != null and p.at_war(house)
+## Every pact with them is over, and their offer with it. Nobody's word is broken, see `War`.
+func drop(house: int) -> void: pacts = pacts.filter(func(q): return q[0] != house); offers.erase(house)
 
 # ---------------------------------------------------------------- what is asked
 func request(p: Sim.P, act: String, a: Array) -> bool:
@@ -144,6 +148,7 @@ func _strike(p: Sim.P, h: int, t: Dictionary) -> void:
 	for id: String in t.pacts:
 		pacts = pacts.filter(func(q): return q[0] != h or q[1] != id); pacts.append([h, id, float(D.pacts[id].last), t.foe if id == "hold" else -1]); s.parts.leaders.struck(h, id)
 	if "passage" in t.pacts and w._ask[h].get("what", "") in ["dig", "load"]: w._ask[h] = {}
+	if "peace" in t.pacts and s.parts.has("war"): s.parts.war.over(h)
 	if "peace" in t.pacts: _call_off(h); w.full_of[h] = 0.0; w.grown[h] = 0.0; w._ask[h] = {}
 	if "hold" in t.pacts: _call_off(t.foe); w.move(t.foe, s.rep[t.foe] + D.foe, "held")
 	if not t.pacts.is_empty():
@@ -186,7 +191,7 @@ func offerable() -> Array:
 	for h in 4:
 		if offers.has(h) or s.raid.get("house", -1) == h: continue
 		var c := sight(h); var k := Wrath.bond(s.rep[h])
-		for id: String in ["peace"] if k in ["sworn", "hostile"] else ["trade", "passage"] if k == "neutral" else ["aid", "hold"]:
+		for id: String in ["peace"] if c.war or k in ["sworn", "hostile"] else ["trade", "passage"] if k == "neutral" else ["aid", "hold"]:
 			if holds(h, id): continue
 			var foe := -1
 			if id == "hold":
@@ -210,7 +215,7 @@ func state() -> Dictionary:
 	if s.level < D.level: return {}
 	var d := {purse = purse.map(func(x): return roundi(x * 100.0))}
 	var f := range(4).map(fear); if f.max() > 0.0: d.fear = f
-	var keeps: Part = s.parts.get("keep"); var down := range(4).filter(func(h): return keeps != null and h < keeps.list.size() and keeps.list[h].fallen); if down: d.down = down
+	var keeps: Part = s.parts.get("keep"); var down := range(4).filter(func(h): return keeps is KeepRules and h < keeps.list.size() and keeps.list[h].fallen); if down: d.down = down
 	if pacts: d.pacts = pacts.map(func(q): return [q[0], q[1], _minutes(q[2]), q[3]])
 	if offers:
 		d.offers = {}; for h: int in offers: d.offers[h] = [offers[h].terms.duplicate(true), _minutes(offers[h].left)]

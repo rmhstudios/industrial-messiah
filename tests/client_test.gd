@@ -46,7 +46,7 @@ func test_sounds_there() -> void:
 	for s: String in all: ok(have.has(s), "%s plays %s" % [all[s], s])
 	for s: String in Sfx.LOOPS: ok(have.has(s), "loop " + s)
 	for s: String in ["wind", "storm", "birds"]: ok(have.has(s), s)
-	for s in ["battle", "night", "work", "calm", "title"]: ok(ResourceLoader.exists("res://assets/audio/music_%s.ogg" % s), "music " + s)
+	for s in ["battle", "night", "work", "calm", "title"] + Sfx.NIGHTS + Sfx.SONGS.keys(): ok(ResourceLoader.exists("res://assets/audio/music_%s.ogg" % s), "music " + s)
 ## What one side says the other must know.
 func test_heard() -> void:
 	var client := ""; for f in scripts("res://scripts/client") + PackedStringArray(["res://scripts/net.gd"]): client += FileAccess.get_file_as_string(f)
@@ -187,6 +187,14 @@ func test_settings() -> void:
 		ok(inside.call(d[3]), k + " starts inside its range"); ok(d[5].size() in [0, Settings.PRESETS.size()], k + ": a value for every preset"); for v in d[5]: ok(inside.call(v), "%s: preset value %s" % [k, v])
 	for i in Settings.PRESETS.size(): Settings.use_preset(i); for k in Settings.DEFS: if Settings.DEFS[k][5]: ok(Settings.v[k] == Settings.DEFS[k][5][i], "%s at %s" % [k, Settings.PRESETS[i]])
 	Settings.v = kept; Settings.preset = was; Settings.apply()
+## Nights take turns with the sung one. A great rank has a song that nothing but a fight cuts short.
+func test_songs() -> void:
+	var was := [Sfx.track, Sfx._hold, Sfx._night]; Sfx.track = "calm"; Sfx._hold = 0.0; Sfx._night = 0
+	ok(Sfx.nightly() == "blessed", "the first night is sung"); Sfx.track = "blessed"; ok(Sfx.nightly() == "blessed" and Sfx.nightly() == "blessed", "and stays so till morning")
+	Sfx.track = "work"; Sfx._hold = 9.0; ok(Sfx.nightly() == "blessed", "it does not change its mind while the day still plays"); Sfx._hold = 0.0; ok(Sfx.nightly() == "night", "the next is not sung")
+	Sfx.track = "battle"; Sfx.sing("throne"); ok(Sfx._hold == 0.0, "nobody sings in a fight"); Sfx.track = "calm"; Sfx.sing("throne"); ok(Sfx._hold == Sfx.SONGS.throne, "the song is let finish")
+	for n: String in Sfx.SONGS: var s: AudioStream = load("res://assets/audio/music_%s.ogg" % n); ok(absf(s.get_length() - Sfx.SONGS[n]) < 1.0, "%s lasts %.1f s" % [n, s.get_length()])
+	ok(Data.SUNG_RANK < Data.PROPHECIES.size(), "there is a rank for it"); Sfx.track = was[0]; Sfx._hold = was[1]; Sfx._night = was[2]
 ## In the background the game falls silent for whoever wants that, the crew does not. 100 % is half as loud to the ear as the files are.
 func test_hush() -> void:
 	var kept := Settings.v.duplicate(); var was: bool = Settings.away; var bus := func(b: String) -> Array: var i := AudioServer.get_bus_index(b); return [AudioServer.get_bus_volume_db(i), AudioServer.is_bus_mute(i)]
@@ -464,6 +472,31 @@ func test_press_once() -> void:
 	Settings.v.run_press = 1; Settings.v.kneel_press = 1; press.call(KEY_SHIFT); ok(p.held("run"), "pressed once"); press.call(KEY_SHIFT); ok(not p.held("run"), "and once more"); press.call(KEY_SHIFT); p.latch(1.0, false); ok(p.held("run"), "it waits for you to go"); p.latch(0.5, true); p.latch(0.1, false); ok(p.held("run"), "a change of key is no stop"); p.latch(0.3, false); ok(not p.held("run"), "it ends when you stop")
 	press.call(KEY_ALT); ok(p.held("kneel"), "on your knees"); p.latch(0.1, false); ok(p.held("kneel"), "still"); p.latch(0.1, true); ok(not p.held("kneel"), "until you go"); press.call(KEY_ALT); press.call(KEY_ALT); ok(not p.held("kneel"), "or press again"); press.call(KEY_ALT); p.command("jump"); p.latch(0.1, true); ok(not p.held("kneel"), "or jump")
 	press.call(KEY_SHIFT); press.call(KEY_ALT); p.pad_let_go(); ok(not p.held("run") and not p.held("kneel"), "a window ends both"); Settings.v.run_press = 0; Settings.v.kneel_press = 0; Pad.on = pad_; leave(w)
+## Digging by hand and guarding can be held or pressed once, like running.
+func test_press_dig_guard() -> void:
+	var w := world(); await frames(3); var p := w.player; var pad_: bool = Pad.on; Pad.on = false; p.control = true; await frames(30)
+	var down := func(b: int, d: bool): var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = d; p._unhandled_input(e)
+	var press := func(b: int): down.call(b, true); await frames(3); down.call(b, false); await frames(3)
+	await press.call(MOUSE_BUTTON_LEFT); ok(not p.lmb, "held, as ever")
+	Settings.v.dig_press = 1; await press.call(MOUSE_BUTTON_LEFT); ok(p.lmb and p.anim & 31 == Figures.MINE, "pressed once, you dig"); await press.call(MOUSE_BUTTON_LEFT); ok(not p.lmb, "and once more, you stop")
+	await press.call(MOUSE_BUTTON_LEFT); p.pos.x += 0.5; await frames(3); ok(p.lmb, "a step is nothing"); p.pos.x += Data.DIG_LEAVE; await frames(3); ok(not p.lmb, "gone from it, it ends")
+	await press.call(MOUSE_BUTTON_LEFT); w._on("hurt", [1, p.pos]); ok(not p.lmb, "a blow ends it")
+	await press.call(MOUSE_BUTTON_LEFT); p._take(1); await frames(3); ok(not p.lmb and p.weapon == 1, "a blade ends it")
+	await press.call(MOUSE_BUTTON_RIGHT); ok(not p.rmb, "guard held, as ever"); down.call(MOUSE_BUTTON_LEFT, true); await frames(30); down.call(MOUSE_BUTTON_LEFT, false); ok(p.act == Figures.HEAVY, "a held blow is still the slow blade"); await frames(90)
+	Settings.v.guard_press = 1; await press.call(MOUSE_BUTTON_RIGHT); ok(p.rmb and p.shields(), "pressed once, the guard is up"); await press.call(MOUSE_BUTTON_RIGHT); ok(not p.rmb, "and once more, down")
+	down.call(MOUSE_BUTTON_RIGHT, true); await frames(3); ok(p.guard(p.p2() + Vector2(-sin(p.yaw), -cos(p.yaw)) * 2.0) == "parry", "the first moment of it parries"); down.call(MOUSE_BUTTON_RIGHT, false)
+	await press.call(MOUSE_BUTTON_LEFT); ok(not p.rmb and p.act == Figures.LIGHT, "your own blow ends it"); await frames(90)
+	await press.call(MOUSE_BUTTON_RIGHT); p.command("roll"); await frames(3); ok(not p.rmb, "a dash ends it"); await frames(60)
+	await press.call(MOUSE_BUTTON_RIGHT); p._take(0); await frames(3); ok(not p.rmb, "the blade away, too"); p._take(1); await frames(3)
+	p.pad_do("guard", true, "lt"); p.pad_do("guard", false); await frames(3); ok(p.rmb, "by a controller"); p.pad_do("guard", true, "lt"); p.pad_do("guard", false); ok(not p.rmb, "and down"); p.pad_do("guard", true, "lt"); p.pad_let_go(); ok(not p.rmb, "a window ends it")
+	p._take(2); p.pad_do("hit", true, "rt"); p.pad_do("hit", false); await frames(3); ok(p.lmb, "a trigger digs on"); p.control = false; await frames(3); ok(not p.lmb, "a window ends it")
+	Settings.v.dig_press = 0; Settings.v.guard_press = 0; Pad.on = pad_; leave(w)
+## Looking up and down has a measure of its own.
+func test_look_up_down() -> void:
+	var w := world(); await frames(3); var p := w.player; var turned := func() -> Vector2: p.yaw = 0.0; p.pitch = 0.0; p.turn_by(Vector2(40, 40)); return Vector2(p.yaw, p.pitch)
+	var was: Vector2 = turned.call(); Settings.v.sens_y = 2.0; var now: Vector2 = turned.call(); ok(is_equal_approx(now.x, was.x) and is_equal_approx(now.y, was.y * 2.0), "the mouse: %s, %s" % [was, now]); Settings.v.sens_y = 1.0
+	var pad_: bool = Pad.on; var ax := Pad._ax.duplicate(); Pad.on = true; Pad._ax[2] = 0.6; Pad._ax[3] = 0.6; was = Pad.look(0.1); Settings.v.pad_sens_y = 0.5; now = Pad.look(0.1); ok(is_equal_approx(now.x, was.x) and is_equal_approx(now.y, was.y * 0.5), "the stick: %s, %s" % [was, now])
+	Settings.v.pad_sens_y = 1.0; Pad._ax = ax; Pad.on = pad_; leave(w)
 ## How hard the world is can be chosen when it begins and later in its rules, and everybody pays what the host says.
 func test_measures_chosen() -> void:
 	var press := func(at: Node, row: String, word: String) -> bool:
@@ -727,7 +760,7 @@ func test_farm() -> void:
 	ok(hive.data.full == 0.0 and f.hum(w.terrain.at(hive.center())).is_empty(), "they stay at home")
 	# a feast
 	p.pos = w.terrain.at(table.center() + Vector2(0, 4)); w.st.storage.merge({bread = 1, wine = 5, honey = 5, fish = 0}, true); ok(f.offer(table) == {text = "Feast table   needs 2 bread"}, "too little: %s" % f.offer(table)); w.st.storage.bread = 5; t = f.offer(table); ok(t.get("use", "") == "feast" and t.text == "Eat" and t.cost == Data.FEAST.cost, "there is enough")
-	t.b = table; f.use(t); ok(w.st.storage.bread == 3 and w.st.storage.wine == 4 and w.st.storage.honey == 4, "out of the stores at once: %s" % w.st.storage.bread); ok(f.offer(table) == {text = "You have eaten"}, "one meal each"); Net.sim = s; Net.multiplayer.multiplayer_peer = line
+	t.b = table; f.use(t); ok(w.st.storage.bread == 3 and w.st.storage.wine == 4 and w.st.storage.honey == 4, "out of the stores at once: %s" % w.st.storage.bread); ok(f.offer(table) == {text = "You have already eaten here"}, "one meal each"); Net.sim = s; Net.multiplayer.multiplayer_peer = line
 	var me: String = w.my_stat()[1]; ok(f.pace() == 1.0 and f.might() == 1.0 and not f._gauge.visible, "not yet"); ok(f.on("feast", [me, table.id, 1]) and table.data.full == 1.0, "the table is laid"); f.state({fed = {me: 600.0, "B": 9.0}, tables = [table.id]}); f.step(0.5)
 	ok(f._gauge.visible and w.hud.keep_vitals and f._left.text == "9:59" and f.pace() == Data.FEAST.pace and f.might() == Data.FEAST.might, "it does you good: %s" % f._left.text); f.state({fed = {me: 750.0}, tables = [table.id]}); f.step(0.0); ok(is_equal_approx(f._ring.value, 1.0), "more with a friend")
 	w.feature("fruit").state({curses = {toil = 50.0}}); w.feature("fruit").step(0.1); f.state({}); f.step(0.1); ok(not f._gauge.visible and w.hud.keep_vitals and f.pace() == 1.0 and table.data.full == 0.0, "over, the curse stays"); w.feature("fruit").state({}); w.feature("fruit").step(0.1); f.step(0.1); ok(not w.hud.keep_vitals, "nothing left on the sill")
@@ -791,7 +824,7 @@ func test_merchants() -> void:
 	s.glut.refined = s.depth("refined"); w.st = s.slow_state(); pack.call({refined = 25, plate = 30}); var t: Dictionary = look.call(); var now := s.price("refined"); var to: float = Caravan.lifted(now, s.value("refined"), s.cost_mul(), 1)
 	ok(t.get("use", "") == "sample" and t.get("item", "") == "refined" and t.text == "Give 20 refined manna  ◎ %.2f → %.2f" % [now, to] and to > now, "the one with the most to gain: %s" % t)
 	ok(f.aim(p.pos + Vector3.UP * 1.65, Vector3.UP).is_empty(), "not while you look away"); f.last = "refined"; pack.call({refined = 25}); ok(look.call() == {use = "", text = "They have refined manna. Bring another thing"}, "the same again: %s" % look.call()); f.last = ""
-	w.st.price.refined = s.value("refined") * Data.CARAVAN.high; ok(look.call().get("text", "") == "Nothing you carry can rise", "at its best: %s" % look.call()); w.st = s.slow_state(); pack.call({refined = 25})
+	w.st.price.refined = s.value("refined") * Data.CARAVAN.high; ok(look.call().get("text", "") == "Nothing you carry can rise in price", "at its best: %s" % look.call()); w.st = s.slow_state(); pack.call({refined = 25})
 	front.call(at, 8.0); ok(look.call().is_empty(), "too far"); front.call(at, 4.0)
 	# as a guest: at once, and only once
 	var line = Net.multiplayer.multiplayer_peer; Net.multiplayer.multiplayer_peer = null; Net.sim = null; t = look.call(); f.use(t); ok(w.my_stat()[3] == {refined = 5}, "out of the pack at once: %s" % [w.my_stat()[3]]); ok(look.call().is_empty(), "they have had it"); w.my_stat()[3] = {refined = 45}; f.use(t); ok(w.my_stat()[3] == {refined = 45}, "a second press does nothing")
@@ -1843,8 +1876,8 @@ func _told_why(w: World, f, id: int) -> void:
 	var kept: Array = [f.list.duplicate(true), f.stops.duplicate(true)]; var asked: int = f._asked; f._asked = 1 << 40; var stop: int = f.stops.keys()[0]; for k: int in f.stops: f.stops[k][1] = 0
 	var c: Dictionary = f.list[id]; c.say = ""; c.load = {plate = Data.CHARIOT.cart * 4}; c.orders = f.stops.keys().slice(0, 2).map(func(k): return [k, 0, 30]); c.at = 0; f.open(id); await frames(3); ok(says.call("No stop unloads"), "full, and nowhere to leave it")
 	c.load = {plate = 1}; await get_tree().create_timer(0.7).timeout; ok(not says.call("No stop unloads"), "not while it fills"); c.load = {plate = 800}; f.stops[f.stops.keys()[1]][1] = 1; await get_tree().create_timer(0.7).timeout; ok(not says.call("No stop unloads"), "nor with a stop that unloads")
-	c.say = "Burns low, 9 s"; for k: int in f.stops: f.stops[k][1] = 0
-	await get_tree().create_timer(0.7).timeout; ok(says.call("Burns low, 9 s"), "what the host says comes first"); var many := "%d / %d" % [Data.CHARIOT.max, Data.CHARIOT.max]
+	c.say = "Bitten, 9 s left"; for k: int in f.stops: f.stops[k][1] = 0
+	await get_tree().create_timer(0.7).timeout; ok(says.call("Bitten, 9 s left"), "what the host says comes first"); var many := "%d / %d" % [Data.CHARIOT.max, Data.CHARIOT.max]
 	f.open(stop); await frames(3); ok(not says.call(many), "room for more"); for i in Data.CHARIOT.max: f.list[-100 - i] = {name = "X", load = {}, orders = [], at = 0, with = 0, say = ""}
 	await get_tree().create_timer(0.7).timeout; ok(says.call(many), "why there are no more"); w.hud.close(); f.list.clear(); f.list.merge(kept[0]); f.stops.clear(); f.stops.merge(kept[1]); f._asked = asked
 	var was := Pad.on; for on: bool in [false, true]:
@@ -1955,7 +1988,7 @@ func test_wrath_maps() -> void:
 	ok(f.chained.is_empty() and f._mm.multimesh.visible_instance_count == 0, "gone"); Net.set_process(true); leave(w)
 ## The market shows how each house thinks of the crew, and the gift on the button costs what the host takes for it.
 func test_wrath_market() -> void:
-	var w := world(true); await frames(2); var s: Sim = Net.sim; var wr: Wrath = s.parts.wrath; s.level = 6; s.fac.add("mast", Vector2i(60, 60), 0); s.contracts = []; s.rep = [64.0, -30.0, 10.0, 0.0]; wr.last[1] = ["dig", -3]; wr.captain(3); var one := s.gift_cost(); s.credits = one * 3.0; Net.set_process(false)
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var wr: Wrath = s.parts.wrath; s.level = 6; s.fac.add("mast", Vector2i(60, 60), 0); s.contracts = []; s.rep = [64.0, -30.0, 10.0, 0.0]; wr.last[1] = ["dig", -3]; s.parts.war.take({at = [3]}); wr.captain(3); var one := s.gift_cost(); s.credits = one * 3.0; Net.set_process(false)
 	var tell := func() -> void: w.st = s.slow_state(); w.feature("wrath").state(w.st.parts.get("wrath", {})); w.hud._state(); await frames(40)
 	var texts := func(kind: String) -> Array: return w.hud.win.find_children("*", kind, true, false).filter(func(l): return l.is_visible_in_tree() and not l.is_queued_for_deletion()).map(func(l): return l.text)
 	var gifts := func() -> Array: return w.hud.win.find_children("*", "Button", true, false).filter(func(l): return l.text.begins_with("Send gift") and not l.is_queued_for_deletion())
@@ -2452,6 +2485,11 @@ func test_console_world() -> void:
 	w.feature("beasts")._open("hart"); await frames(2); Con.open(); await frames(2); await words_("x"); ok(Con.view.entry.text == "x" and w.feature("beasts").edit.text == "", "a name that is asked for waits: \"%s\"" % Con.view.entry.text); await tap_(KEY_ESCAPE); ok(w.feature("beasts").open_ and not Con.shown() and free.call(), "Escape was for the console"); w.feature("beasts").drop()
 	# the world goes, and another one comes
 	await frames(2); Con.open(); leave(w); await frames(2); ok(Con.shown() and Con._playing() == false, "the world is gone, the console is not"); Con.run("echo still"); ok(Con.log[-1][0] == "still", "and answers"); w = world(); Con.w = w; await frames(3); ok(Con.shown() and not w.player.control and Pad._free, "over the next one"); Con.close(); ok(w.player.control and not Pad._free, "which is yours when it closes"); Con.w = null; leave(w); Con.open(); Con.close(); ok(Pad._free, "without a world the pointer is free"); quiet_()
+## `benchmark` starts a game of its own, so never beside a garden, and brings back what that one wrote.
+func test_console_benchmark() -> void:
+	console_(); var w := world(); Con.w = w; await frames(2); Con.run("benchmark"); ok(ConCommands._lap == 0 and "Only from the menu" in Con.log[-1][0], "not beside a garden: %s" % [Con.log]); leave(w); await frames(2)
+	DirAccess.remove_absolute(ConCommands.LAP); ConCommands._lap = 999999999; ConCommands._landed(); ok(ConCommands._lap == 0 and "before the end" in Con.log[-1][0], "closed too soon")
+	_put(ConCommands.LAP, "60 fps"); ConCommands._lap = 999999999; ConCommands._landed(); ok("60 fps" in Con.log[-2][0], "what it found"); DirAccess.remove_absolute(ConCommands.LAP); console_()
 func test_console_loading() -> void:
 	console_(); var l := Loading.open(get_tree()); await frames(2); await tap_(KEY_QUOTELEFT); ok(Con.shown() and Con.view.layer > l.layer, "over the loading picture"); var w := World.new(); add_child(w); ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var d: Dictionary = Net.sim.welcome(1); d.you = 1; d.pos = Net.sim.players[1].pos; Con.w = w; w.up(d)
 	var n := 0; while w.soft: await frames(1); n += 1; if n % 3 == 0: Con.close(); Con.open()
@@ -2789,7 +2827,7 @@ func test_harbour() -> void:
 	Ships.set_process(false); var w := world(true); await frames(2); var s: Sim = Net.sim; var h: Harbour = s.parts.harbour; var f = w.feature("harbour"); for k in Data.ITEMS: s.storage[k] = 2000
 	w.st.storage = s.storage.duplicate(); Stage.harbour(s); var b: Factory.B = s.fac.of("harbour")[0]; s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""], 0); w.player.unbind(); w.player.pos = w.terrain.at(b.center()) + Vector3.UP; await seconds(1.0); h.settle("own"); Stage.trade(s); h.tell(); await seconds(0.8); f._of = Vector3i.MAX; await frames(2)   # as for somebody who comes in
 	ok(f.friends.size() == 3 and f.voyages.size() == 4 and w.hud.off("harbour") == 0.0, "it knows how things stand, and you stand there"); w.hud.open("harbour"); await frames(3); var says := func(t: String) -> bool: return w.hud.win != null and w.hud.win.find_children("*", "Label", true, false).any(func(l): return l.text == t)
-	for t in ["Harbour", "From Havilah", "At the quay", "To Land of Nod", "They name another price", "FIG-TREE-42"]: ok(says.call(t), "it says " + t)
+	for t in ["Harbour", "From Havilah", "At the quay", "To Land of Nod", "They have made a new offer", "FIG-TREE-42"]: ok(says.call(t), "it says " + t)
 	# the ship: a friend's, afloat, with goods. Nobody walks through it
 	ok(f._ship.visible and f._which == h.known.voyages[0].id and f._goods.all(func(g): return g.visible), "the friend's ship lies there"); var o: Vector3 = f._berth.origin; ok(w.terrain.wet(o.x, o.z) and absf(f._ship.position.y - w.terrain.level) < 0.2, "in the water"); var q: Vector2 = f.round(Vector2(o.x, o.z), 0.4); ok(q.distance_to(Vector2(o.x, o.z)) > 1.4 and f.round(q, 0.4).is_equal_approx(q), "one goes round it")
 	ok(absf(f._berth.basis.x.dot(Vector3(Factory.DIRS[b.rot].x, 0, Factory.DIRS[b.rot].y))) < 0.01, "along the quay"); var said := h.say.size()
@@ -2822,7 +2860,7 @@ func test_temple_rises() -> void:
 	ok(await till.call(func(): return f._firm == [0, 2, true]), "firm so far: %s" % [f._firm]); var top := -INF; var o: Vector3 = b.data.xf.origin; for x in range(-14, 15): for z in range(-14, 15): var g: float = w.solid.ground(o + Vector3(x, 90, z), 0.0).x; if g < o.y + f._high(0.5) + 0.02: top = maxf(top, g)
 	ok(absf(top - o.y - f._high(0.5)) < 0.05, "as high as half of it: %.2f of %.2f" % [top - o.y, f._high(0.5)]); ok(f.bodies().size() == 1, "rays see the scaffolding")
 	# somebody stands on the site as the floor comes
-	var in_: Vector3 = b.data.xf * Vector3(0, 0, 4); ok(f.word(b) == "%s  %d %%" % [Data.TEMPLE.stages[0].name, floori(f.share() * 100.0)], f.word(b)); put_(w, in_); p.pos.y = w.solid.ground(in_ + Vector3.UP * 9.0, 0.0).x; p.grounded = true; p.feet.loose = 0
+	var in_: Vector3 = b.data.xf * Vector3(0, 0, 4); ok(f.word(b) == "%s  %d%%" % [Data.TEMPLE.stages[0].name, floori(f.share() * 100.0)], f.word(b)); put_(w, in_); p.pos.y = w.solid.ground(in_ + Vector3.UP * 9.0, 0.0).x; p.grounded = true; p.feet.loose = 0
 	t.next = "feet"; for k in c: t.have[k] = c[k]
 	t._look(); ok(t.stage == 1, "it stands"); ok(f.stage == 1 and f._joy, "told at once"); told.call(); ok(await till.call(func(): return f._up.size() == 1 and f._firm == [1, 0, false]), "drawn and firm: %s" % [f._firm]); ok(not f._works.visible and f._at == 1, "its scaffolding is gone")
 	await seconds(1.0); ok(p.feet.loose == 0 and p.surface(p.pos).size() == 2 and p.pos.y > in_.y + 0.4, "who stood there stands on it: %.2f %d" % [p.pos.y - in_.y, p.feet.loose]); ok(b.data.stays and w.fac.held(b) != "", "and it stays"); ok(f.bodies()[0][0] == "temple1", "rays see it")
@@ -3790,18 +3828,18 @@ func test_search_lists() -> void:
 	type_.call("granary"); await frames(3); var by: String = Data.TECHS[Data.BUILDINGS.silo.tech].name; ok(e.text == "granary" and h.win == win and h.tab == "research" and by in shown.call() and shown.call().size() < 4, "found by what it teaches to build, and no key of the game: %s %s" % [e.text, shown.call()])
 	ok(not Data.PROPHECIES[5].title in caps.call() or Data.TECHS[Data.BUILDINGS.silo.tech].level == 5, "headings without a hit are gone")
 	_tap(KEY_ESCAPE); _tap(KEY_ESCAPE, false); await frames(2); ok(h.win == win and e.text == "" and shown.call().size() == all, "Escape empties first")
-	type_.call("zzzz"); await frames(2); ok(shown.call().is_empty() and none.call() == "Nothing is called that", "%s" % none.call()); Search.wipe(e)
-	var q: Search = e.get_parent(); q.pay.flip(); await frames(2); ok(shown.call().is_empty() and none.call() == "Nothing you can pay for now", "with empty stores: %s" % [shown.call()])
+	type_.call("zzzz"); await frames(2); ok(shown.call().is_empty() and none.call() == "Nothing found", "%s" % none.call()); Search.wipe(e)
+	var q: Search = e.get_parent(); q.pay.flip(); await frames(2); ok(shown.call().is_empty() and none.call() == "Nothing you can pay for yet", "with empty stores: %s" % [shown.call()])
 	var k: String = Data.TECHS.keys().filter(func(t): return Data.TECHS[t].level == 1)[0]; s.storage = w.tech_items(k).duplicate(); s.credits = w.tech_cost(k); await tell.call(); var can: Array = shown.call(); ok(Data.TECHS[k].name in can and can.size() < all and none.call() == "", "what the stores pay for: %s" % [can])
 	for t in Data.TECHS: if Data.TECHS[t].name in can: ok(w.cant_afford(w.tech_items(t)) == "" and w.st.credits >= w.tech_cost(t) and Data.TECHS[t].level <= 3, t + " can be paid")
-	e.text = "zzzz"; e.text_changed.emit("zzzz"); ok(none.call() == "Nothing is called that", "no such name: %s" % none.call()); Search.wipe(e); ok(not q.pay.on and shown.call().size() == all, "Escape ends the filter too")
+	e.text = "zzzz"; e.text_changed.emit("zzzz"); ok(none.call() == "Nothing found", "no such name: %s" % none.call()); Search.wipe(e); ok(not q.pay.on and shown.call().size() == all, "Escape ends the filter too")
 	q.pay.flip(); Search.type_in(e); type_.call("a"); var had: Array = shown.call(); h.kept.clear(); h.cur.key = "old"; await tell.call(); await seconds(0.5); e = h._field(); q = e.get_parent(); ok(h.win != win and e.text == "a" and e.is_editing() and e.caret_column == 1 and q.pay.on and shown.call() == had, "made anew under your hands: %s %s" % [e.text, shown.call()])
 	h.close(); await frames(2); h.open("research"); ok(h._field().text == "" and not h._field().get_parent().pay.on, "gone with the window"); h._field().text = "granary"; Search.go_on(h._field(), ["granary", false, 0, false]); await seconds(0.6); ok(by in shown.call() and shown.call().size() < 4, "rows that come later obey: %s" % [shown.call()]); h.close()
 	w.feature("callings").mine = ["scribe", {scribe = 400.0}, 0.0]; s.storage = w.tech_items(k).duplicate(); s.credits = w.learn_cost(k); await tell.call(); h.open("research"); await seconds(0.5); h._field().get_parent().pay.flip(); await frames(2)
 	ok(w.learn_cost(k) < w.tech_cost(k) and Data.TECHS[k].name in shown.call(), "a scribe pays less, and the list knows: %s" % [shown.call()]); w.feature("callings").mine = ["", {}, 0.0]; h.close()
 	s.storage = {plate = 40, gear = 5, wire = 3}; await tell.call(); h.open("market"); h.market_tab = 0; h._rebuild(); await seconds(0.5); e = h._field(); var held: Array = shown.call(); ok(held.size() == 3, "what you have: %s" % [held])
 	while not h.cur.jobs.is_empty(): await frames(1)
-	e.text = "iron"; e.text_changed.emit("iron"); ok(shown.call() == ["Iron plate"], "no ore that you have none of: %s" % [shown.call()]); e.text = "ore"; e.text_changed.emit("ore"); ok(shown.call().is_empty() and none.call() == "None in your stores", "there is such a thing: %s" % none.call()); e.text = "zzz"; e.text_changed.emit("zzz"); ok(none.call() == "Nothing is called that", "%s" % none.call()); e.text = "iron"; e.text_changed.emit("iron"); await tell.call(); ok(shown.call() == ["Iron plate"], "and it stays so")
+	e.text = "iron"; e.text_changed.emit("iron"); ok(shown.call() == ["Iron plate"], "no ore that you have none of: %s" % [shown.call()]); e.text = "ore"; e.text_changed.emit("ore"); ok(shown.call().is_empty() and none.call() == "None in your stores", "there is such a thing: %s" % none.call()); e.text = "zzz"; e.text_changed.emit("zzz"); ok(none.call() == "Nothing found", "%s" % none.call()); e.text = "iron"; e.text_changed.emit("iron"); await tell.call(); ok(shown.call() == ["Iron plate"], "and it stays so")
 	h.market_tab = 4; h._rebuild(); await seconds(0.5); e = h._field(); ok(e.text == "" and shown.call().size() == Data.BUYABLE.size(), "another page, an empty field: %s" % [shown.call()]); e.text = "gl"; e.text_changed.emit("gl"); ok(shown.call() == ["Glass"], "buy parts: %s" % [shown.call()])
 	h.market_tab = 0; h._rebuild(); await seconds(0.3); ok(h._field().text == "" and shown.call() == held, "and back, empty: %s" % [shown.call()]); h.market_tab = 2; h._rebuild(); await seconds(0.3); ok(h._field() == null, "contracts have none"); h.close()
 	h.stores_tab = 0; h.open("stores"); await seconds(0.5); e = h._field(); e.text = "gear"; e.text_changed.emit("gear"); ok(shown.call() == ["Gearset"], "stores: %s" % [shown.call()])

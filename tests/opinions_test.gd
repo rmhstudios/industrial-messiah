@@ -58,7 +58,7 @@ func test_opinions_forgiving() -> void:
 func test_opinions_clamps() -> void:
 	var s := world_(); var w: Wrath = s.parts.wrath; var o := op_(s)
 	# a truce: the good fades no further than neutral
-	s.rep[0] = 10.0; o.second(); w.move(0, -90.0, "dig"); w.captain(0); ok(s.rep[0] == 0.0 and o.why[0].is_empty(), "the slate is wiped: %s %s" % [s.rep, o.why[0]])
+	s.rep[0] = 10.0; o.second(); w.move(0, -90.0, "dig"); s.parts.war.take({at = [0]}); w.captain(0); ok(s.rep[0] == 0.0 and o.why[0].is_empty(), "the slate is wiped: %s %s" % [s.rep, o.why[0]])
 	w.move(0, 30.0, "filled"); w.move(0, B.levels.neutral, "dig"); pass_(s, 3600.0); ok(is_equal_approx(s.rep[0], B.levels.neutral + 50.0) or s.rep[0] >= B.levels.neutral, "never under: %s" % s.rep[0])
 	s.rep[0] = B.levels.neutral; o.why[0] = {filled = [30.0, 100.0], dig = [-50.0, 100000.0]}; pass_(s, 50.0); ok(s.rep[0] >= B.levels.neutral and o.why[0].filled == [30.0, 100.0], "it waits: %s %s" % [s.rep[0], o.why[0]])
 	w.truce[0] = 0.0; pass_(s, 50.0); ok(s.rep[0] < B.levels.neutral and o.why[0].filled[1] == 50.0, "and goes on after: %s %s" % [s.rep[0], o.why[0]])

@@ -24,7 +24,7 @@ func command(a: String) -> bool:
 
 func take(b: Factory.B) -> void:
 	if b.type in ["hub", "hatch"]: w.hud.toast("Nobody builds that", "bad"); return
-	if not w.may_build(b.type): var d: Dictionary = Data.BUILDINGS[b.type]; w.hud.toast("%s has to be won first" % d.name if d.has("writ") else "%s has to be learned first" % Data.TECHS[d.tech].name, "bad"); return
+	if not w.may_build(b.type): var d: Dictionary = Data.BUILDINGS[b.type]; w.hud.toast("%s has to be won first" % d.name if d.has("writ") else "Research %s first" % Data.TECHS[d.tech].name, "bad"); return
 	var deck := w.player.decked()
 	if Tiers.OF.has(b.type): w.feature("trowel").chosen[b.type] = b.tier
 	if _hand(b.type, [] if deck else _settings(b)): w.player.rot = b.rot

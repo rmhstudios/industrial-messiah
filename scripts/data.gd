@@ -2,7 +2,7 @@ class_name Data
 extends RefCounted
 ## Every number that shapes the game lives here.
 
-const VERSION := "0.6.3"
+static var VERSION := FileAccess.get_file_as_string("res://VERSION").strip_edges()   ## the file VERSION beside project.godot, which every export carries along. A release changes nothing but that
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
@@ -21,6 +21,7 @@ const DRUM_TIME := 180.0             ## seconds a drumstake runs once wound
 const DRUM_CALL := 12                ## seconds of drumming until a worm answers
 const WORM_TURN := 0.9; const WORM_RIDE := 21.0; const WORM_TIRE := 150.0   ## rad/s, m/s, seconds until it throws you off
 ## What feet can do, in metres and seconds, read by native/src/gait.rs and `Player`. A speed is never capped, only what each move adds.
+const DIG_LEAVE := 1.5   ## metres: digging that was only pressed for ends when you get this far from where it began, see Settings.v.dig_press
 const GAIT := {
 	fall = 19.0,                                       ## the pull of the ground, `Player.G`
 	friction = 6.5, stop = 2.0, accel = 11.0,          ## share of its speed a foot loses in a second; below `stop` it loses as much as there. How many times its top speed it gains in one
@@ -667,6 +668,7 @@ const BUILDINGS := {
 const CATS := ["Base", "Logistics", "Production", "Farming", "Manna", "Power", "Trade", "Serpents", "Defence", "Faith"]
 
 ## The campaign's spine. pct = spice taken as a share of what the planet held at the start. After the last one come `LEGEND` steps, for ever.
+const SUNG_RANK := 9   ## from this rank on each new one is answered by the song of the throne, see docs/wiki/songs.md
 const PROPHECIES := [
 	{pct = 0.0, title = "Dust of the Ground", text = "Nobody knows your name. The lilies do not care."},
 	{pct = 0.000012, title = "Gleaner", text = "You have learned what the garden is worth."},
@@ -1126,12 +1128,10 @@ const WRATH := {works = 12.0, dig = 16.0, giant = 25.0, load = 0.5, loads = 60.0
 ## What a house thinks of the crew, -100 to 100, `Sim.rep`. levels: from which number on each begins. gift: what one adds, dearer: how much more the next one to that house costs,
 ## cool: seconds until that falls back by a step. rival: what is good for one takes this from its rival.
 ## pays: contracts of a friend and of an ally, of the usual. sworn: how full the measure has to be for a sworn enemy, rest: seconds between two of their raids, large: how much larger they are.
-## truce: seconds of peace after a captain has fallen. betray: breaking works or a stronghold of a friend or an ally costs this many times as much, by how it stood before.
-## fallen: where the fall of its captain puts a friend or an ally, and that brings no truce. held: how much smaller a raid is for each stronghold taken from them. A share of these is spent in `Wrath`.
+## truce: seconds of peace after a captain has fallen. held: how much smaller a raid is for each stronghold taken from them. A share of these is spent in `Wrath`.
 const BONDS := {levels = {sworn = -100.0, hostile = -60.0, neutral = -20.0, friend = 20.0, ally = 60.0}, names = {sworn = "Sworn enemy", hostile = "Hostile", neutral = "Neutral", friend = "Friend", ally = "Ally"},
 	works = -6.0, dig = -3.0, giant = -5.0, load = -1.0, loads = 300.0, charter = -8.0, wreck = -4.0, stronghold = -12.0, failed = -8.0, filled = 10.0, gift = 15.0, rival = -8.0, dearer = 2.0, cool = 3600.0,
-	pays = {friend = 1.15, ally = 1.3}, sworn = 0.6, rest = 1200.0, large = 1.25, truce = 10800.0, held = 0.2,
-	betray = {friend = 2.0, ally = 3.0}, fallen = {friend = -30.0, ally = -70.0}}
+	pays = {friend = 1.15, ally = 1.3}, sworn = 0.6, rest = 1200.0, large = 1.25, truce = 10800.0, held = 0.2}
 ## Who leads each house, see the part `leaders`. Each has one of the `aims`, all four different in one garden, and two `traits`, never both of a pair (`against`), which nobody knows at first.
 ## does: a key of BONDS -> how many times that counts with him, "lower" stands for every deed that lowers what he thinks of you. word: chance that he keeps his word, nerve: how willing he is to go to war,
 ## each as given here unless a trait says another. In `does`, "heal" is how fast wrongs are forgotten, see OPINIONS. deals: a row of `Parley.weigh` -> how many times it is worth to him.
@@ -1153,7 +1153,7 @@ const LEADERS := {notice = 3, word = 0.8, nerve = 1.0, broke = Vector2(0.3, 0.8)
 		cautious = {name = "Cautious", text = "He is slow to go to war.", against = "bold", nerve = 0.7}}}
 ## Why a house thinks what it does, see the part `opinions`. last: a reason, by its key in `Wrath.WHY` -> seconds until it has faded away, good and bad alike. default: for the rest.
 const OPINIONS := {last = {default = 7200.0, dig = 3600.0, load = 3600.0, giant = 3600.0, wreck = 3600.0, charter = 10800.0, gift = 10800.0, filled = 14400.0, bargain = 10800.0,
-	works = 14400.0, stronghold = 14400.0, greeted = 10800.0, slighted = 10800.0, defied = 10800.0, met = 7200.0, refused = 7200.0, silence = 10800.0, captain = 21600.0, broken = 21600.0, told = 7200.0, before = 14400.0}}
+	war = 14400.0, treachery = 21600.0, works = 14400.0, stronghold = 14400.0, greeted = 10800.0, slighted = 10800.0, defied = 10800.0, met = 7200.0, refused = 7200.0, silence = 10800.0, captain = 21600.0, broken = 21600.0, told = 7200.0, before = 14400.0}}
 ## What the houses ask of the crew unasked, see the part `demands`. The greeting: `greet` seconds after rank `from`, `answer` seconds to answer it, counted as done in a world that is above rank `done` without one.
 ## Demands from rank `level` on: `first` seconds until the first, `every` from the end of one to the next, `time` to answer, a warning `warn` seconds before the end, `retry` if no house can ask.
 ## share: what is asked is worth, of a first gift. goods: share of demands that ask for goods, of which more than `made` were ever made. neutral: how much likelier a neutral house is to ask.

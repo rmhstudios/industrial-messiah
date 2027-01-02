@@ -47,8 +47,8 @@ func title() -> void:
 	check("highlight starts in the list", Pad._box(Pad.at) != null); check("shoulders turn the pages", await _tab("Controls", m.hud_tools))
 	var was: float = Settings.v.sens; await press("right"); check("right raises a slider: %.2f to %.2f" % [was, Settings.v.sens], Settings.v.sens > was)
 	ev("right", true); await wait(1.0); ev("right", false); await frames(2); check("and goes on while held: %.2f" % Settings.v.sens, Settings.v.sens > was + 0.2); Settings.v.sens = 1.0
-	await press("down"); await press("a"); check("A throws a switch", Settings.v.invert); await press("left"); await press("right"); check("left and right leave it", Settings.v.invert); await press("a"); check("A switches it off", not Settings.v.invert)
-	await times("down", 7); check("reach the button labels", Pad.at is OptionButton); await times("right", 2); check("right picks the next: PlayStation", Pad.sony and Pad.say("{hit}") == "R2"); await times("left", 2)
+	await times("down", 2); await press("a"); check("A throws a switch", Settings.v.invert); await press("left"); await press("right"); check("left and right leave it", Settings.v.invert); await press("a"); check("A switches it off", not Settings.v.invert)
+	await times("down", 10); check("reach the button labels", Pad.at is OptionButton); await times("right", 2); check("right picks the next: PlayStation", Pad.sony and Pad.say("{hit}") == "R2"); await times("left", 2)
 	for i in 6: await press("rb"); await press("down"); if Pad.at == null: check("highlight lost on page %d" % i, false)
 	await press("b"); check("B goes back, to where you were: %s" % words(Pad.at), m.page == "home" and words(Pad.at) == "Settings")
 	var site = load("res://tests/site_double.gd").new(); var real := [m.me, m.there]; m.me = site; m.there = site; site.be("in"); await go("Worlds", "up"); await press("a"); await wait(0.2); check("the worlds", m.page == "worlds" and shows("The Long River"))

@@ -85,7 +85,7 @@ func pad(a: String) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if not active: return
 	if e is InputEventMouseMotion:
-		if _turning: _turn(e.relative * 0.0024 * Settings.v.sens * Vector2(1.0, -1.0 if Settings.v.invert else 1.0))
+		if _turning: _turn(e.relative * 0.0024 * Settings.v.sens * Vector2(1.0, float(Settings.v.sens_y) * (-1.0 if Settings.v.invert else 1.0)))
 		get_viewport().set_input_as_handled(); return
 	if not (e is InputEventKey or e is InputEventMouseButton): return
 	if e is InputEventKey and e.physical_keycode in [KEY_QUOTELEFT, KEY_F11]: return   # the console and the window
@@ -174,7 +174,7 @@ func save() -> void:
 func _show() -> void:
 	if w.hour < 0.0: _rows.hour[0].set_value_no_signal(w.sky.clock * 24.0)
 	var t := int(roundf(_rows.hour[0].value * 60.0)) % 1440; _rows.hour[1].text = "%02d:%02d" % [t / 60, t % 60]
-	_rows.lens[1].text = "%d mm" % roundf(mm); _rows.focus[1].text = "%.1f m" % dist if dist < 10.0 else "%d m" % roundf(dist); _rows.blur[1].text = "%d %%" % roundf(blur * 100.0)
+	_rows.lens[1].text = "%d mm" % roundf(mm); _rows.focus[1].text = "%.1f m" % dist if dist < 10.0 else "%d m" % roundf(dist); _rows.blur[1].text = "%d%%" % roundf(blur * 100.0)
 	panel.visible = not _bare; _hints.visible = not _bare; _mark.visible = not _bare and blur > 0.0; if _mark.visible: _mark.queue_redraw()
 	_keys.text = "{walk} move     {rs} look     {rt} up     {lt} down     {back} hide     {b} leave" if Pad.on else "{walk} move     {jump} up     {sneak} down     {run} faster     hold {guard} to turn     {hit} focus     {bare} hide     {picture} save     ESC leave"
 	_keys.room = _root.size.x - 80.0

@@ -82,7 +82,7 @@ func test_leaders_deals() -> void:
 	var rows := {hoard = {goods = 1.25, give = 0.85}, splendour = {give = 1.15}, land = {passage = 1.5}, honour = {oath = 1.5}}
 	for aim: String in rows:
 		var t := Parley.nothing().merged({give = 1000.0, item = "glass", n = 10, pacts = ["passage"]}, true)
-		var plain := Parley.weigh(Parley.see(1, 8, 1.0, [0.0, 0.0, 0.0, 0.0], 0.0, 1.0, 5.0, [], 0.0), t); var c := Parley.see(1, 8, 1.0, [0.0, 0.0, 0.0, 0.0], 0.0, 1.0, 5.0, [], 0.0, aim); var his := Parley.weigh(c, t)
+		var plain := Parley.weigh(Parley.see(1, 8, 1.0, [0.0, 0.0, 0.0, 0.0], 0.0, 1.0, 5.0, [], 0.0), t); var c := Parley.see(1, 8, 1.0, [0.0, 0.0, 0.0, 0.0], 0.0, 1.0, 5.0, [], 0.0, false, aim); var his := Parley.weigh(c, t)
 		ok(plain.size() == his.size() and range(plain.size()).all(func(i): return is_equal_approx(his[i][1], plain[i][1] * rows[aim].get(plain[i][0], 1.0))), "%s: %s of %s" % [aim, his, plain])
 		for id in ["peace", "passage", "trade"]:
 			var b := Parley.balanced(c, Parley.nothing().merged({pacts = [id]}, true)); ok(Parley.agrees(c, b), "%s %s: balanced is agreed to: %s" % [aim, id, b])

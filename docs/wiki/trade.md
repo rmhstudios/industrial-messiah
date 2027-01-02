@@ -11,7 +11,7 @@ Raise one trade mast and press P anywhere, or E at the mast: buying and selling 
 |---|---|
 | Sell | 1, 50, 500 or all of what lies in your stores |
 | Fleet | What harvesters, wheels of eyes and giants cost. You buy them at the Ark and the landing flower |
-| Contracts | [Contracts](#contracts), and [your gifts](#gifts), and [how the houses think of you](houses-and-raids.md) |
+| Contracts | [Contracts](#contracts), [your gifts](#gifts), [negotiations](negotiations.md), and [how the houses think of you](houses-and-raids.md) |
 | Charters | [Fields](manna-and-ranks.md#fields) |
 | Buy parts | 10, 50 or 200 at a time, see [Buying](#buying) |
 
@@ -103,17 +103,17 @@ An accepted contract shows below your [goals](research.md#goals), on everybody's
 - A contract pays 1.6 times the full price of the goods, 15% more from a friend and 30% more from an ally. It does not lower the market price. For a flooded good that is much more than the market gives.
 - Each house asks for goods from [its own list](houses-and-raids.md#the-four-houses) of which you have made more than 30. If there are none, it asks for plates or gearsets.
 - It wants 20 pieces and 6% of all you ever made of that, but never more than half the depth in the [list of items](items-and-recipes.md#items).
-- Filled, it raises you by 10 with the house and lowers you by 5 with its rival. Accepted and not filled, it lowers you by 8. All you delivered comes back, even into full stores.
+- Filled, it raises you by 10 with the house and lowers you by 8 with its rival. Accepted and not filled, it lowers you by 8. All you delivered comes back, even into full stores.
 
 ## Gifts
 
-*Send gift* under *Contracts* raises you by 15 with one house and lowers you by 5 with its rival. The first costs 200 talents at the start and 2.1 times as much with every rank up to rank 12:
+*Send gift* under *Contracts* raises you by 15 with one house and lowers you by 8 with its rival. The first costs 200 talents at the start and 2.1 times as much with every rank up to rank 12:
 
 | Rank | 0 | 3 | 6 | 9 | 12 and later |
 |---|--:|--:|--:|--:|--:|
 | Talents | 200 | 1,850 | 17,150 | 158,860 | 1,471,170 |
 
-A world that has grown pays twice that. Each further gift to the same house costs twice the last, and the price falls back by one step in every hour of play. The button shows what the next one costs. A gift also calms a house that has been stirred up, so that its next party or raid is further off.
+A world that has grown pays twice that. Each further gift to the same house costs twice the last, and the price falls back by one step in every hour of play. The button shows what the next one costs. A gift also calms a house that has been stirred up, so that its next party or raid is further off. A house [at war](negotiations.md#declaring-war) with you takes none.
 
 What a house does at each level: [Houses and raids](houses-and-raids.md#how-they-think-of-you).
 

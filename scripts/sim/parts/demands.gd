@@ -45,7 +45,7 @@ func second() -> void:
 ## Who may ask something just now.
 func _askers() -> Array:
 	var w: Wrath = s.parts.wrath
-	return range(4).filter(func(h): return w.truce[h] <= 0.0 and s.raid.get("house", -1) != h and w.coming != h and not s.parts.parley.holds(h, "peace"))
+	return range(4).filter(func(h): return w.truce[h] <= 0.0 and s.raid.get("house", -1) != h and w.coming != h and not s.parts.war.at_war(h) and not s.parts.parley.holds(h, "peace"))
 ## A demand now, of that house or of one drawn, a neutral one rather than another. False if a matter is open or nobody can ask.
 func call_now(house := -1) -> bool:
 	if not matter.is_empty(): return false

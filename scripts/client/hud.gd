@@ -508,7 +508,9 @@ func big(t: String, sub: String, c := UI.BONE, hold := 4.5, now := false, sound 
 var _news: Tween; var _said := []; var _later := []; var _deed: UI.Plate
 func _news_over() -> void:
 	banner.visible = false; _said = []; if _later: big.callv(_later.pop_front())
-func prophecy(l: int) -> void: w.feature("tidings").put("%s. %s" % [Data.PROPHECIES[l].title, Data.PROPHECIES[l].text], "rank"); big(Data.PROPHECIES[l].title, Data.PROPHECIES[l].text, UI.BONE, 6.0, false, "prophecy"); if win: _rebuild.call_deferred()
+func prophecy(l: int) -> void:
+	if l >= Data.SUNG_RANK: Sfx.sing("throne")
+	w.feature("tidings").put("%s. %s" % [Data.PROPHECIES[l].title, Data.PROPHECIES[l].text], "rank"); big(Data.PROPHECIES[l].title, Data.PROPHECIES[l].text, UI.BONE, 6.0, false, "prophecy"); if win: _rebuild.call_deferred()
 func achievement(id: String) -> void: w.feature("tidings").put("%s. %s" % [Data.ACHIEVEMENTS[id].name, Data.ACHIEVEMENTS[id].desc], "deed"); ach_q.append(id); if not ach_busy: _next_ach()
 ## Deeds wait: not in the first ten minutes, not in a fight, not over other news.
 func _calm() -> bool: return w.st.time >= 600.0 and quiet()
@@ -901,7 +903,7 @@ func _house(i: int) -> Control:
 	var parley: Feature = w.feature("parley"); var z := UI.button("Negotiate", func(): parley.open_on(i), false, 13); r.add_child(z); var seal: Control = parley.Mark.new(); seal.position = Vector2(-5, -5); z.add_child(seal)
 	live.append(func():
 		var x: float = w.st.rep[i]; var n := Wrath.bond(x); var q: Array = f.why[i] if f.why else []; var c: float = f.gift_price(i); g.value = (x + 100.0) / 200.0; g.color = bond_tone(n); k.text = Data.BONDS.names[n]
-		y.text = "%s  %+d" % [Wrath.WHY[q[0]], q[1]] if q else ""; u.text = "Truce " + UI.clock(f.truce[i]) if f.truce and f.truce[i] > 0 else ""; o.text = "Send gift  ◎ " + UI.short(c); o.disabled = w.st.credits < c or x >= 100.0; z.visible = w.st.level >= Data.PARLEY.level; seal.on = parley.told.offers.has(i))
+		y.text = "%s  %+d" % [Wrath.WHY[q[0]], q[1]] if q else ""; u.text = "Truce " + UI.clock(f.truce[i]) if f.truce and f.truce[i] > 0 else ""; o.text = "Send gift  ◎ " + UI.short(c); o.disabled = w.st.credits < c or x >= 100.0 or w.feature("war").with(i); z.visible = w.st.level >= Data.PARLEY.level; seal.on = parley.told.offers.has(i))
 	live.back().call(); return p
 const STORES := ["", "ledger", "alerts", "idle"]   ## whose page each tab is, the first is made here
 func _stores(c: Control) -> void:
@@ -1018,7 +1020,7 @@ func _invite(c: Control) -> float:
 	var state := Account.state; var tall := 270.0; var pw := func(t: String, f: Callable) -> LineEdit: var e := UI.edit(t, "None", f, 300); e.secret = true; e.max_length = 60; return e
 	live.append(func(): if Account.state != state: _rebuild.call_deferred())
 	if state == "in":
-		row.call("Open to", UI.tabs(["Whoever has the code", "Everybody"], _site.open, func(i): _site.open = i; _rebuild())); row.call("Password", pw.call(_site.lock, func(t): _site.lock = t))
+		row.call("Open to", UI.tabs(["Anyone with the code", "Everybody"], _site.open, func(i): _site.open = i; _rebuild())); row.call("Password", pw.call(_site.lock, func(t): _site.lock = t))
 		var b := UI.button("Put this world online", _go_online, true, 16); c.add_child(b); var busy := UI.wrap(UI.label("", 14, UI.DIM), 545); c.add_child(busy); tall = 360.0
 		live.append(func(): b.disabled = _site.busy or Online.busy != ""; busy.text = Online.busy if Online.busy != "" else "This one stays under Continue as it is now"); live.back().call()
 	elif state == "asking": row.call("Go on in your browser", UI.button("Cancel", Account.cancel))

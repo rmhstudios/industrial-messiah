@@ -94,14 +94,13 @@ func test_parley_purse() -> void:
 	ask_(s, {take = floorf(c.unit)}); ok(s.credits == had + floorf(c.unit), "the purse is nearly empty"); var left_: float = P.purse[1]; pass_(s, D.refill * 0.5); ok(absf(P.purse[1] - minf(1.0, left_ + 0.5)) < 0.01, "it fills"); pass_(s, D.refill); ok(P.purse[1] == 1.0, "and no further")
 	s.rep[1] = 30.0; ask_(s, {take = floorf(c.unit * 0.1), pacts = ["trade"]}); ok(s.rep[1] == 30.0 + D.kind, "a pact raises their favour: %s" % s.rep[1]); strike_(s, 1, ["passage"]); ok(s.rep[1] == 30.0 + D.kind and P.holds(1, "passage"), "once in half an hour")
 func test_parley_word() -> void:
-	var s := world_(); var w: Wrath = s.parts.wrath; var P := pl_(s); strike_(s, 1, ["passage"]); strike_(s, 1, ["trade"]); s.rep[1] = 0.0; said.clear(); w.broke(1, "works", Vector2.ZERO)
-	ok(P.pacts.is_empty() and s.rep[1] == Data.BONDS.works + D.broken and P.oath == D.shame, "works: %s %s" % [P.pacts, s.rep[1]]); ok(told_() == [[1, "broken", ["passage", "trade"], ""]] and toasts_().any(func(x): return "broke your word" in x), "%s" % [told_()])
-	ok(Parley.weigh(P.sight(2), fair_(s, 2, ["trade"])).any(func(q): return q[0] == "oath"), "every house holds it against you"); w.broke(1, "works", Vector2.ZERO); ok(s.rep[1] == 2 * Data.BONDS.works + D.broken, "only once")
+	var s := world_(); var w: Wrath = s.parts.wrath; var P := pl_(s); var W: War = s.parts.war; strike_(s, 1, ["passage"]); strike_(s, 1, ["trade"]); s.rep[1] = 0.0; said.clear(); w.broke(1, "works", Vector2.ZERO)
+	ok(P.pacts.is_empty() and s.rep[1] == Data.WAR.treachery + D.broken and P.oath == D.shame, "works: %s %s" % [P.pacts, s.rep[1]]); ok(told_() == [[1, "broken", ["passage", "trade"], ""]] and toasts_().any(func(x): return "broke your word" in x), "%s" % [told_()])
+	ok(Parley.weigh(P.sight(2), fair_(s, 2, ["trade"])).any(func(q): return q[0] == "oath"), "every house holds it against you"); w.broke(1, "works", Vector2.ZERO); ok(s.rep[1] == Data.BONDS.works + Data.WAR.treachery + D.broken, "only once")
 	pass_(s, D.shame); ok(P.oath == 0.0, "forgotten in the end")
-	strike_(s, 2, ["passage"]); s.rep[2] = 0.0; w.stronghold(2, Vector2.ZERO); ok(P.pacts.is_empty() and s.rep[2] == Data.BONDS.stronghold + D.broken, "a fortress: %s" % s.rep[2])
-	strike_(s, 3, ["passage"]); s.rep[3] = 0.0; w.captain(3); ok(P.pacts.is_empty() and s.rep[3] == D.broken and w.truce[3] > 0.0, "their captain: %s" % s.rep[3])
-	s.rep[0] = 30.0; strike_(s, 0, ["aid"]); s.rep[0] = 30.0; w.captain(0); ok(P.pacts.is_empty() and s.rep[0] == Data.BONDS.fallen.friend + D.broken, "a friend's captain: %s" % s.rep[0])
-	s = world_(); w = s.parts.wrath; w.captain(1); strike_(s, 1, ["trade"]); var rep: float = s.rep[1]; w.captain(1); ok(pl_(s).pacts.is_empty() and s.rep[1] == rep + D.broken, "felled again under a truce and a pact")
+	for h in [2, 3]: W.take({}); s.rep = [0.0, 0.0, 0.0, 0.0]; strike_(s, h, ["passage"]); s.rep[h] = 0.0; w.captain(h) if h == 3 else w.stronghold(h, Vector2.ZERO); ok(not P.holds(h, "passage") and s.rep[h] == Data.WAR.treachery + D.broken and P.oath == D.shame, "a fortress and a captain: %s" % s.rep[h]); P.oath = 0.0
+	# a declared war ends the pacts, and no word is broken
+	W.take({}); s.rep = [0.0, 0.0, 0.0, 0.0]; strike_(s, 1, ["trade"]); P.oath = 0.0; s.request(1, "war", [1]); ok(P.pacts.is_empty() and P.oath == 0.0 and s.rep[1] == Data.WAR.declared, "declared: %s %s" % [P.pacts, s.rep[1]])
 func test_parley_quit() -> void:
 	var s := world_(); strike_(s, 1, ["passage"]); strike_(s, 1, ["trade"]); var rep: float = s.rep[1]; var had := s.credits; said.clear()
 	for bad: Array in [[1, "peace"], [1, 5], [2, "trade"], [1]]: s.request(1, "parley_quit", bad)

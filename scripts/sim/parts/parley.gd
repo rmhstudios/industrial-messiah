@@ -12,8 +12,8 @@ static func nothing() -> Dictionary: return {give = 0.0, item = "", n = 0, take 
 ## Talents that a first gift costs: what everything on the table is measured by.
 static func unit(level: int, mul: float) -> float: return Wrath.price_at(level, mul, 0)
 ## What `weigh` has to know of a house. rep: of all four. pacts: [[house, id, seconds, foe], ...]. truce: seconds, of that house. war: declared or begun, with that house.
-static func see(house: int, level: int, mul: float, rep: Array, fear: float, purse: float, oath: float, pacts: Array, truce: float, war := false) -> Dictionary:
-	return {house = house, unit = unit(level, mul), level = level, rep = rep, fear = fear, purse = purse, oath = oath, pacts = pacts, truce = truce, war = war}
+static func see(house: int, level: int, mul: float, rep: Array, fear: float, purse: float, oath: float, pacts: Array, truce: float, war := false, aim := "") -> Dictionary:
+	return {aim = aim, house = house, unit = unit(level, mul), level = level, rep = rep, fear = fear, purse = purse, oath = oath, pacts = pacts, truce = truce, war = war}
 static func time_left(pacts: Array, house: int, id: String) -> float:
 	for q: Array in pacts: if q[0] == house and q[1] == id: return q[2]
 	return 0.0
@@ -39,7 +39,7 @@ static func worth(c: Dictionary, item: String, n: int) -> float: return n * floa
 ## [[key, points], ...] in the order they are shown, and what is not worth a word left out. Keys: give, goods, take, the pacts by their ids, mood, fear, rival, oath.
 static func weigh(c: Dictionary, t: Dictionary) -> Array:
 	var r := []; var k := Wrath.bond(c.rep[c.house])
-	var add := func(key: String, x: float) -> void: if absf(x) >= 0.05: r.append([key, x])
+	var add := func(key: String, x: float) -> void: x *= Leaders.deal(c.get("aim", ""), key); if absf(x) >= 0.05: r.append([key, x])
 	add.call("give", t.give / c.unit * D.gift); add.call("goods", worth(c, t.item, t.n)); add.call("take", -t.take / c.unit * D.take)
 	for id: String in t.pacts: add.call(id, -cost(c, id))
 	var bought := 0.0; for id: String in t.pacts: bought += maxf(0.0, cost(c, id))
@@ -61,7 +61,7 @@ static func refuses(c: Dictionary, t: Dictionary) -> String:
 static func agrees(c: Dictionary, t: Dictionary) -> bool: return refuses(c, t) == "" and sum(weigh(c, t)) >= -0.001
 ## The same terms with so many talents from you that they just agree. What they pay stays as it is.
 static func balanced(c: Dictionary, t: Dictionary) -> Dictionary:
-	var q := t.duplicate(true); q.give = 0.0; var x := sum(weigh(c, q)); if x < 0.0: q.give = ceilf(-x / D.gift * c.unit / 10.0) * 10.0
+	var q := t.duplicate(true); q.give = 0.0; var x := sum(weigh(c, q)); if x < 0.0: q.give = ceilf(-x / (D.gift * Leaders.deal(c.get("aim", ""), "give")) * c.unit / 10.0) * 10.0
 	return q
 ## Terms from another machine or an old save, or {} if they make no sense.
 static func read(x: Variant) -> Dictionary:
@@ -102,7 +102,7 @@ func fear(house: int) -> float:
 	var r: float = D.fear.fort * w.held[house] + (D.fear.works * works.broken_of(house) if works else 0.0)
 	if keeps is KeepRules and house < keeps.list.size() and keeps.list[house].fallen: r += D.fear.captain
 	return minf(r, D.fear.most)
-func sight(house: int) -> Dictionary: return see(house, s.level, s.cost_mul(), s.rep, fear(house), purse[house], oath, pacts, s.parts.wrath.truce[house], _war(house))
+func sight(house: int) -> Dictionary: return see(house, s.level, s.cost_mul(), s.rep, fear(house), purse[house], oath, pacts, s.parts.wrath.truce[house], _war(house), s.parts.leaders.bargains(house))
 func _war(house: int) -> bool: var p: Part = s.parts.get("war"); return p != null and p.at_war(house)
 ## Every pact with them is over, and their offer with it. Nobody's word is broken, see `War`.
 func drop(house: int) -> void: pacts = pacts.filter(func(q): return q[0] != house); offers.erase(house)
@@ -146,7 +146,7 @@ func _strike(p: Sim.P, h: int, t: Dictionary) -> void:
 	if t.take > 0.0: s.credits += t.take; purse[h] = maxf(0.0, purse[h] - t.take / (D.purse * unit(s.level, s.cost_mul())))
 	offers.erase(h)
 	for id: String in t.pacts:
-		pacts = pacts.filter(func(q): return q[0] != h or q[1] != id); pacts.append([h, id, float(D.pacts[id].last), t.foe if id == "hold" else -1])
+		pacts = pacts.filter(func(q): return q[0] != h or q[1] != id); pacts.append([h, id, float(D.pacts[id].last), t.foe if id == "hold" else -1]); s.parts.leaders.struck(h, id)
 	if "passage" in t.pacts and w._ask[h].get("what", "") in ["dig", "load"]: w._ask[h] = {}
 	if "peace" in t.pacts and s.parts.has("war"): s.parts.war.over(h)
 	if "peace" in t.pacts: _call_off(h); w.full_of[h] = 0.0; w.grown[h] = 0.0; w._ask[h] = {}
@@ -178,7 +178,8 @@ func second() -> void:
 	oath = maxf(0.0, oath - 1.0)
 	for h in 4: calm[h] = maxf(0.0, calm[h] - 1.0); purse[h] = minf(1.0, purse[h] + 1.0 / D.refill)
 	for q: Array in pacts.duplicate():
-		q[2] -= 1.0; if q[2] <= 0.0: pacts.erase(q); s.toast("The pact with the %s has run out: %s" % [Data.HOUSES[q[0]].name, D.pacts[q[1]].name], "bad")
+		q[2] -= 1.0; if s.parts.leaders.ran(q): pacts.erase(q); continue
+		if q[2] <= 0.0: pacts.erase(q); s.toast("The pact with the %s has run out: %s" % [Data.HOUSES[q[0]].name, D.pacts[q[1]].name], "bad")
 	for h: int in offers.keys(): offers[h].left -= 1.0; if offers[h].left <= 0.0: offers.erase(h)
 	if s.level < D.level or s.players.is_empty() or not s.fac.trading() or s.ending(): return
 	if wait <= 0.0: _draw_wait()
@@ -205,7 +206,7 @@ func offer_now() -> void:
 	t.give = snappedf(balanced(c, t).give * (1.0 - D.cheap), 10.0)
 	var goods: Array = Data.HOUSES[h].wants.filter(func(w): return s.fac.made.get(w, 0) > D.made)
 	if t.give > 0.0 and not goods.is_empty() and _rng.randf() < D.goods:
-		t.item = goods[_rng.randi() % goods.size()]; t.n = maxi(1, ceili(t.give / (float(Data.ITEMS[t.item].value) * D.wants))); t.give = 0.0
+		t.item = goods[_rng.randi() % goods.size()]; t.n = maxi(1, ceili(t.give * Leaders.deal(c.aim, "give") / (float(Data.ITEMS[t.item].value) * D.wants * Leaders.deal(c.aim, "goods")))); t.give = 0.0
 	offers[h] = {terms = t, left = float(D.stands)}; emit_(h, "offer", t.pacts, ""); s.toast("The %s has an offer for you" % Data.HOUSES[h].name)
 
 # ---------------------------------------------------------------- told and kept

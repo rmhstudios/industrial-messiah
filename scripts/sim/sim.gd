@@ -86,6 +86,8 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	harbour = "res://scripts/sim/parts/harbour.gd",
 	boats = "res://scripts/sim/parts/boats.gd",
 	wrath = "res://scripts/sim/parts/wrath.gd",
+	leaders = "res://scripts/sim/parts/leaders.gd",
+	opinions = "res://scripts/sim/parts/opinions.gd",
 	parley = "res://scripts/sim/parts/parley.gd",
 	war = "res://scripts/sim/parts/war.gd",
 	farm = "res://scripts/sim/parts/farm.gd",
@@ -371,6 +373,7 @@ func _obj(id: String, n: float) -> void:
 func _obj_at(n: float) -> void:
 	var was := obj_n; obj_n = n
 	if obj_n >= Data.OBJECTIVES[objective].goal:
+		parts.tally.step(Data.OBJECTIVES[objective].id)
 		credits += 15.0 * (objective + 1); fx("objective", Vector3.ZERO); _step_to(Data.step(put_off) if put_off != "" else objective + 1); put_off = ""; _obj_look()
 	elif int(obj_n) != int(was): emit.call("obj", [objective, obj_n], 0)
 ## `put_off`: where the guide goes on after a step it came back to, or "".

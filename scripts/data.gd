@@ -1427,13 +1427,13 @@ const KEEPS := {garrison = [16, 20, 23, 26], crew = 0.35, keeper = 1.6, pay = 0.
 	spoils = {blade_shard = 4, shroud = 4, quill = 4, ember = 4, seal = 2},
 	parts = [{steel = 80, circuit = 40}, {steel = 120, circuit = 60, motor = 10}, {steel = 160, circuit = 100, motor = 25}, {steel = 220, circuit = 140, motor = 40}]}
 ## What beating a captain or the crooked serpent gives the crew for good, see the part `boons`. key: which of MODS, gain: what the first win adds to it or takes from it,
-## say: how that is said. later: how much of `gain` every further win adds on top. health: how much more of it a captain has who is called back, for each win over him.
+## say: how that is said, short: beside the map. later: how much of `gain` every further win adds on top. health: how much more of it a captain has who is called back, for each win over him.
 const BOONS := {later = 0.25, health = 0.25, of = {
-	og = {key = "stores", gain = 0.20, say = "Stores hold %d%% more"},
-	agag = {key = "draw", gain = -0.15, say = "Everything needs %d%% less power"},
-	nimrod = {key = "digging", gain = 0.10, say = "Harvesters and spires dig %d%% faster"},
-	tubal = {key = "machines", gain = 0.10, say = "Machines work %d%% faster"},
-	crooked = {key = "regrow", gain = 0.25, say = "Fields grow back %d%% faster"}}}
+	og = {key = "stores", gain = 0.20, say = "Stores hold %d%% more", short = "Stores +%d%%"},
+	agag = {key = "draw", gain = -0.15, say = "Everything needs %d%% less power", short = "Power need -%d%%"},
+	nimrod = {key = "digging", gain = 0.10, say = "Harvesters and spires dig %d%% faster", short = "Digging +%d%%"},
+	tubal = {key = "machines", gain = 0.10, say = "Machines work %d%% faster", short = "Machines +%d%%"},
+	crooked = {key = "regrow", gain = 0.25, say = "Fields grow back %d%% faster", short = "Regrowth +%d%%"}}}
 ## The fights of the captains, see the part `captains`. hp: for one person, crew: share more for each further one. step: m/s, turn: rad/s, size: metres round him that walls
 ## and posts keep clear. acts: len: seconds, hit: after its beginning, shape: ["arc", metres, half angle] | ["line", metres, half width] | ["ring", metres, m/s] |
 ## ["spot", metres], high: what gets under or over it, guard, parry: whether that holds it, next: seconds to the following one of the row, step: metres he comes nearer

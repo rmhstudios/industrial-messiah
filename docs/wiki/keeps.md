@@ -146,7 +146,7 @@ Every victory over a captain strengthens the whole crew's works, and so does [ta
 
 <!-- /data -->
 
-The large map shows what the next victory would give, beside every keep that stands and is not yours, and so does the altar. What you have won goes along into the [next garden](flood.md#the-next-garden), where each victory adds to it.
+The list beside the large map names who can still be beaten and what the next victory gives. The altar says it too. What you have won goes along into the [next garden](flood.md#the-next-garden), where each victory adds to it.
 
 ## Where there are none
 

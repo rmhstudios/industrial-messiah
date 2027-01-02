@@ -3046,6 +3046,7 @@ func test_boons_hud() -> void:
 	w.hud.close(); var o: Offering = s.parts.offering; o.given(); o._given = s.offer(10).duplicate(); s.emit.call("offered", [o._given.duplicate(), 10], 0); await seconds(1.5); w.hud.refresh()
 	ok(w.hud.rank.text.contains("captain") and w.hud.obj_text.text.begins_with("Defeat\u0020a captain"), "on the line and the card: %s / %s" % [w.hud.rank.text, w.hud.obj_text.text])
 	var g: Array = w.hud.goal(); ok(not g.is_empty() and g[1] in Data.KEEPS.captains, "and the mark leads to a keep: %s" % [g])
+	w.hud.open("map"); await frames(30); var l: Array = texts.call(); ok("Og of Bashan" in l and "Stores +20%" in l and "Crooked serpent" in l and "Regrowth +25%" in l, "who can be beaten stands beside the map: %s" % [l]); w.hud.close()
 	Settings.v.guide = was; leave(w)
 func test_offering_guess() -> void:
 	var h: Array = await giver_(); var w: World = h[0]; var f = h[3]

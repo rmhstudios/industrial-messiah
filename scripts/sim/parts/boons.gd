@@ -13,7 +13,7 @@ static func factor(id: String, n: int) -> float:
 	if n <= 0: return 1.0
 	var gain: float = B.of[id].gain; var steps: float = 1.0 + B.later * (n - 1)
 	return pow(1.0 + gain, steps) if gain < 0.0 else 1.0 + gain * steps
-static func says(id: String, n: int) -> String: return B.of[id].say % roundi(absf(factor(id, n) - 1.0) * 100.0)
+static func says(id: String, n: int, how := "say") -> String: return B.of[id][how] % roundi(absf(factor(id, n) - 1.0) * 100.0)
 ## Seals that calling a captain back costs, and how much more health he then has.
 static func price(n: int) -> int: return Data.KEEPS.seals * maxi(1, n)
 static func health(n: int) -> float: return 1.0 + B.health * n

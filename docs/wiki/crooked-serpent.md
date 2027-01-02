@@ -51,6 +51,6 @@ A guard or a parry does not help against it. A dash does.
 
 At the end of its health it lays down its head, and serpent scales and gall go into your stores. With a shepherd's crook, hold E by its head for 3 seconds. Everybody who fought and is still there has then tamed it, and its brood will carry them. It is not fought a second time in the same garden.
 
-Taming it also makes fields grow back 25% faster for good, see [what beating them gives](keeps.md#what-beating-them-gives-for-good). The large map shows this while it is not tamed.
+Taming it also makes fields grow back 25% faster for good, see [what beating them gives](keeps.md#what-beating-them-gives-for-good). The list beside the large map says so while it is not tamed.
 
 [All pages](README.md) · [Keeps](keeps.md) · [Combat](combat.md) · [Weapons](weapons.md) · [Serpents](serpents.md)

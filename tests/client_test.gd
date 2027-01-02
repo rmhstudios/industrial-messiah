@@ -1930,7 +1930,7 @@ func test_wrath_maps() -> void:
 	ok(f.chained.is_empty() and f._mm.multimesh.visible_instance_count == 0, "gone"); Net.set_process(true); leave(w)
 ## The market shows how each house thinks of the crew, and the gift on the button costs what the host takes for it.
 func test_wrath_market() -> void:
-	var w := world(true); await frames(2); var s: Sim = Net.sim; var wr: Wrath = s.parts.wrath; s.level = 6; s.fac.add("mast", Vector2i(60, 60), 0); s.contracts = []; s.rep = [64.0, -30.0, 10.0, 0.0]; wr.last[1] = ["dig", -3]; wr.captain(3); var one := s.gift_cost(); s.credits = one * 3.0; Net.set_process(false)
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var wr: Wrath = s.parts.wrath; s.level = 6; s.fac.add("mast", Vector2i(60, 60), 0); s.contracts = []; s.rep = [64.0, -30.0, 10.0, 0.0]; wr.last[1] = ["dig", -3]; s.parts.war.take({at = [3]}); wr.captain(3); var one := s.gift_cost(); s.credits = one * 3.0; Net.set_process(false)
 	var tell := func() -> void: w.st = s.slow_state(); w.feature("wrath").state(w.st.parts.get("wrath", {})); w.hud._state(); await frames(40)
 	var texts := func(kind: String) -> Array: return w.hud.win.find_children("*", kind, true, false).filter(func(l): return l.is_visible_in_tree() and not l.is_queued_for_deletion()).map(func(l): return l.text)
 	var gifts := func() -> Array: return w.hud.win.find_children("*", "Button", true, false).filter(func(l): return l.text.begins_with("Send gift") and not l.is_queued_for_deletion())

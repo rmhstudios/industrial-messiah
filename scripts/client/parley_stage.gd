@@ -11,27 +11,29 @@ const LENGTH := {speak = 2.8, yes = 2.2, no = 2.4, threat = 2.8}   ## seconds of
 const STEWARD := 1.06   ## how much larger than a man the steward is
 ## For each house. turn: how far he stands from facing you, in radians. shift: how far aside he stands. low and high: what of him fills the picture, as parts of
 ## his own height (`c`, times a man). light: of the fire in his hall, dark: of what lies behind everything, lit: how much the hall is seen,
-## eye: how high you look from, 0 at the bottom of the picture and 1 at its top.
+## eye: how high you look from, 0 at the bottom of the picture and 1 at its top. face: a lamp before his face. wall: the colour the hall is seen in. rim: of
+## the light on his edges, where it is not the house's own. The halls are all as dark as each other: what differs is who stands in them.
 ## set: [model, x, y, z, turned in quarters, size], all in metres, him at 0 and you towards +z. What a keep lays on a wall looks to -z: two quarters.
 const HALL := [
-	{turn = -0.55, shift = 0.08, low = 0.18, high = 2.16, eye = 0.62, light = Color("ff9a4a"), dark = Color("1e1018"), floor = "keeps/floor_a", lit = 0.5,
+	{turn = -0.30, shift = 0.05, low = 0.92, high = 2.10, eye = 0.20, face = 0.6, sun = 0.95, white = 0.66, light = Color("ff9a4a"), dark = Color("150c12"), wall = Color("8a5a70"), floor = "keeps/floor_a", lit = 0.14,
 		set = [["keeps/wall_a", -6.0, 0.0, -6.7, 2, 1.3], ["keeps/wall_a", -3.4, 0.0, -6.7, 2, 1.3], ["keeps/wall_b", -0.8, 0.0, -6.9, 2, 1.3], ["keeps/wall_a", 1.8, 0.0, -6.7, 2, 1.3], ["keeps/wall_c", 4.4, 0.0, -6.7, 2, 1.3],
-			["keeps/pillar", -3.9, 0.0, -3.0, 0, 1.25], ["keeps/pillar", 3.9, 0.0, -3.0, 0, 1.25], ["keeps/hanging", -1.9, 1.2, -6.7, 2, 1.6], ["keeps/shield", 2.2, 0.8, -6.3, 2, 1.4], ["keeps/horn", -5.2, 0.0, -2.0, 1, 0.8], ["camps/banner", 2.9, 0.0, -2.6, 0, 1.15],
+			["keeps/wall_a", -3.4, 2.9, -7.1, 2, 1.3], ["keeps/wall_a", -0.8, 2.9, -7.1, 2, 1.3], ["keeps/wall_a", 1.8, 2.9, -7.1, 2, 1.3],
+			["keeps/pillar", -3.9, 0.0, -3.0, 0, 1.25], ["keeps/pillar", 3.9, 0.0, -3.0, 0, 1.25], ["keeps/hanging", -1.9, 2.3, -6.7, 2, 1.6], ["keeps/shield", 2.2, 0.8, -6.3, 2, 1.4], ["keeps/horn", -5.2, 0.0, -2.0, 1, 0.8], ["camps/banner", 2.9, 0.0, -2.6, 0, 1.15],
 			["camps/brazier", -3.3, 0.0, -1.3, 0, 1.0], ["keeps/bones", 2.3, 0.0, -0.6, 0, 1.2]], flames = [Vector3(-3.3, 2.6, -1.3)]},
-	{turn = -0.52, shift = 0.02, low = 0.20, high = 2.22, eye = 0.3, light = Color("ffc87a"), dark = Color("101634"), floor = "keeps/agag_floor_a", lit = 0.2,
+	{turn = -0.52, shift = 0.02, low = 0.20, high = 2.22, eye = 0.3, face = 0.4, sun = 1.15, haze = 7.5, light = Color("ffc87a"), dark = Color("0c0f22"), wall = Color("46508c"), floor = "keeps/agag_floor_a", lit = 0.04,
 		set = [["keeps/agag_wall_a", -4.0, 0.0, -5.0, 2, 1.0], ["keeps/agag_wall_b", -2.0, 0.0, -5.0, 2, 1.0], ["keeps/agag_wall_a", 0.0, 0.0, -5.0, 2, 1.0], ["keeps/agag_wall_b", 2.0, 0.0, -5.0, 2, 1.0], ["keeps/agag_wall_a", 4.0, 0.0, -5.0, 2, 1.0],
-			["keeps/agag_pillar", -2.5, 0.0, -1.9, 0, 0.9], ["keeps/agag_pillar", 2.5, 0.0, -1.9, 0, 0.9], ["keeps/agag_veil", -3.0, -0.2, -2.6, 0, 0.95], ["keeps/agag_veil", 3.1, -0.2, -2.6, 0, 0.95], ["forts/gihon_banner", 0.9, -0.2, -2.2, 0, 0.75],
+			["keeps/agag_pillar", -2.5, 0.0, -1.9, 0, 0.9], ["keeps/agag_pillar", 2.5, 0.0, -1.9, 0, 0.9], ["keeps/agag_veil", -3.2, -0.2, -4.2, 0, 0.95], ["keeps/agag_veil", 3.3, -0.2, -4.2, 0, 0.95], ["forts/gihon_banner", 0.9, -0.2, -2.2, 0, 0.75],
 			["keeps/agag_censer", -1.7, 0.0, -0.9, 0, 0.75], ["forts/gihon_lamp", 1.8, 0.0, -1.0, 0, 0.8]], flames = [Vector3(-1.7, 1.75, -0.9), Vector3(1.8, 2.35, -1.0)]},
-	{turn = 0.50, shift = -0.06, low = 0.20, high = 2.24, eye = 0.3, light = Color("ffd8a0"), dark = Color("10141c"), floor = "keeps/nimrod_floor_a", lit = 0.1,
+	{turn = 0.50, shift = -0.06, low = 0.20, high = 2.24, eye = 0.3, face = 0.8, haze = 6.0, light = Color("ffd8a0"), dark = Color("0b120d"), wall = Color("3f5c46"), rim = Color("7fa8ff"), floor = "keeps/nimrod_floor_a", lit = 0.05,
 		set = [["keeps/nimrod_wall_a", -4.0, 0.0, -4.8, 2, 1.0], ["keeps/nimrod_wall_b", -2.0, 0.0, -4.8, 2, 1.0], ["keeps/nimrod_wall_a", 0.0, 0.0, -4.8, 2, 1.0], ["keeps/nimrod_wall_c", 2.0, 0.0, -4.8, 2, 1.0], ["keeps/nimrod_wall_a", 4.0, 0.0, -4.8, 2, 1.0],
 			["keeps/nimrod_hides", -1.4, 0.2, -2.4, 0, 0.85], ["keeps/nimrod_pillar", 2.8, 0.0, -2.0, 0, 0.9], ["forts/pison_banner", 1.3, -0.6, -2.3, 0, 0.85], ["keeps/nimrod_torch", -2.5, -0.2, -2.2, 0, 1.2], ["forts/pison_chests", -3.2, 0.0, -1.4, 0, 0.75],
 			["forts/pison_lamp", 2.0, 0.0, -0.9, 0, 0.9]], flames = [Vector3(-2.5, 3.1, -1.4), Vector3(2.0, 2.25, -0.9)]},
-	{turn = -0.55, shift = 0.05, low = 0.16, high = 2.14, eye = 0.3, light = Color("ff7a2e"), dark = Color("0d1a10"), floor = "keeps/tubal_floor_a", lit = 1.1,
+	{turn = -0.55, shift = 0.05, low = 0.16, high = 2.14, eye = 0.3, face = 0.6, light = Color("ff7a2e"), dark = Color("0a130d"), wall = Color("5f8a66"), floor = "keeps/tubal_floor_a", lit = 0.5,
 		set = [["keeps/tubal_wall_a", -4.0, 0.0, -5.2, 2, 1.0], ["keeps/tubal_wall_b", -2.0, 0.0, -5.2, 2, 1.0], ["keeps/tubal_wall_a", 2.0, 0.0, -5.2, 2, 1.0], ["keeps/tubal_wall_a", 4.0, 0.0, -5.2, 2, 1.0], ["keeps/tubal_furnace", 1.7, 0.0, -3.9, 0, 0.7],
 			["keeps/tubal_pillar", -2.7, 0.0, -2.0, 0, 1.0], ["forts/euphrates_standard", 2.3, 0.0, -1.9, 0, 0.75], ["keeps/tubal_anvil", -1.9, 0.0, -1.0, 0, 0.8], ["keeps/tubal_crucible", 2.2, 0.0, -0.9, 0, 0.7]], flames = [Vector3(2.2, 1.2, -0.9), Vector3(-1.9, 1.4, -1.0)]},
 ]
 
-var vp := SubViewport.new(); var cam := Camera3D.new(); var env := Environment.new(); var key := DirectionalLight3D.new(); var rim := DirectionalLight3D.new(); var back := DirectionalLight3D.new(); var dusk := DirectionalLight3D.new()
+var vp := SubViewport.new(); var cam := Camera3D.new(); var env := Environment.new(); var key := DirectionalLight3D.new(); var rim := DirectionalLight3D.new(); var back := DirectionalLight3D.new(); var dusk := DirectionalLight3D.new(); var lamp := OmniLight3D.new()   ## before his face
 const BEHIND := 2   ## the layer of the hall. He has lights of his own, so that it stays in the half dark behind him
 var shown: Control             ## the face that is looked at, or null
 var house := 0; var down := false; var act := "hear"; var t := 0.0
@@ -56,18 +58,26 @@ func make() -> void:
 	back.rotation = Vector3(-0.30, PI + 0.95, 0.0); back.light_energy = 1.4; vp.add_child(back)
 	for l: DirectionalLight3D in [key, rim, back]: l.light_cull_mask = 1
 	dusk.rotation = Vector3(-0.9, -0.5, 0.0); dusk.light_cull_mask = BEHIND; vp.add_child(dusk)
+	lamp.light_color = Color("ffe6c8"); lamp.omni_range = 4.0; lamp.omni_attenuation = 1.0; lamp.light_cull_mask = 1; lamp.light_specular = 0.25; vp.add_child(lamp)
 	var q := QuadMesh.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/ink.gdshader"); m.set_shader_parameter("noise_t", Mats.tex("noise")); m.set_shader_parameter("amount", float(Settings.v.post)); m.render_priority = -128; q.material = m; _ink.mesh = q; _ink.extra_cull_margin = 16384.0; _ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _ink.position.z = -1.0; _ink.visible = Settings.v.post > 0.0; cam.add_child(_ink)
-	for h in HALL.size(): halls.append(_hall(h)); var a: Node3D = View.new(Parley.CAPTAINS[h]); a.visible = false; vp.add_child(a); actors.append(a)
+	for h in HALL.size(): halls.append(_hall(h)); var a: Node3D = View.new(Parley.CAPTAINS[h]); a.visible = false; vp.add_child(a); actors.append(a); _tone(a, HALL[h].get("white", 1.0))
 	_steward()
 	look(house, down)
 
+## His white things, turned down: Og's beard would swallow the light that is meant for his face. The materials are this figure's own.
+func _tone(a: Node3D, k: float) -> void:
+	if k >= 1.0: return
+	for mm: MultiMeshInstance3D in a._body:
+		for i in mm.multimesh.mesh.get_surface_count():
+			var m := mm.multimesh.mesh.surface_get_material(i) as ShaderMaterial; var c: Variant = m.get_shader_parameter("tint")
+			if c is Color and (c as Color).get_luminance() > 0.9: m.set_shader_parameter("tint", Color((c as Color).r * k, (c as Color).g * k, (c as Color).b * k))
 func _hall(h: int) -> Node3D:
 	var r := Node3D.new(); r.visible = false; vp.add_child(r); var u: Dictionary = HALL[h]
 	for x in range(-5, 6): for z in range(-3, 4): _piece(r, h, u.floor, Vector3(x * 2.0, 0.0, z * 2.0), 0, 1.0)
 	for q: Array in u.set: _piece(r, h, q[0], Vector3(q[1], q[2], q[3]), q[4], q[5])
 	for at: Vector3 in u.flames:
 		_piece(r, h, "keeps/fire", at - Vector3.UP * 0.25, 0, 0.55)
-		var o := OmniLight3D.new(); o.position = at + Vector3(0, 0.4, 0.35); o.light_color = u.light; o.light_energy = 2.2; o.omni_range = 6.5; o.omni_attenuation = 1.2; r.add_child(o)
+		var o := OmniLight3D.new(); o.position = at + Vector3(0, 0.4, 0.35); o.light_color = u.light; o.light_energy = 1.2; o.omni_range = 5.0; o.omni_attenuation = 1.2; r.add_child(o)
 	return r
 ## One model of the game, its cloth in the colour of the house.
 func _piece(into: Node3D, h: int, model: String, at: Vector3, quarters: int, size: float) -> void:
@@ -107,10 +117,10 @@ func look(h: int, fallen: bool) -> void:
 	var other := h != house or fallen != down; house = h; down = fallen
 	if halls.is_empty(): return
 	var u: Dictionary = HALL[h]; var col := Hues.house(h)
-	env.background_color = u.dark; env.fog_light_color = (u.dark as Color).lerp(col, 0.22); rim.light_color = col.lightened(0.45); dusk.light_color = (u.light as Color).lerp(col, 0.5); dusk.light_energy = u.lit; back.light_color = (u.light as Color).lerp(col.lightened(0.2), 0.35)
+	env.background_color = u.dark; env.fog_light_color = (u.dark as Color).lerp(col, 0.08); rim.light_color = u.get("rim", col.lightened(0.45)); dusk.light_color = u.wall; dusk.light_energy = u.lit; back.light_color = (u.light as Color).lerp(col.lightened(0.2), 0.35)
 	for i in halls.size(): halls[i].visible = i == h; actors[i].visible = i == h and not fallen
 	figs.visible = fallen; if fallen: _dress(h)
-	if other or _again: act = "hear"; t = 0.0; _again = true
+	if other: act = "hear"; t = 0.0; _again = true
 	_frame()
 ## How many times a man whoever stands there is.
 func height() -> float: return STEWARD if down else actors[house].c
@@ -118,7 +128,8 @@ func _frame() -> void:
 	var u: Dictionary = HALL[house]; var c := height(); var lo: float = (0.30 if down else u.low) * c; var hi: float = (2.05 if down else u.high) * c
 	var mid := (lo + hi) * 0.5; var far := (hi - lo) * 0.5 / tan(deg_to_rad(FOV) * 0.5)
 	cam.position = Vector3(0.0, lerpf(lo, hi, 0.4 if down else u.eye), far); cam.look_at_from_position(cam.position, Vector3(0.0, mid, 0.0))
-	env.fog_depth_begin = far + 1.2; env.fog_depth_end = far + 14.0
+	env.fog_depth_begin = far + 0.5; env.fog_depth_end = far + u.get("haze", 9.0); key.light_energy = u.get("sun", 1.45)
+	lamp.position = Vector3(u.shift * c - 0.35 * c, 1.75 * c, 1.1 * c); lamp.omni_range = 3.0 * c; lamp.light_energy = 0.6 if down else u.face
 	_turn = u.turn
 
 ## One of `hear`, `speak`, `yes`, `no`, `threat`.

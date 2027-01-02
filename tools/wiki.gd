@@ -136,7 +136,6 @@ func _bonds() -> Array:
 func _favour() -> Array:
 	var B := Data.BONDS; var what := {gift = "Send a gift", filled = "Deliver a contract", load = "Loads that autopilots bring home, all together", dig = "Dig a load with a [harvester](harvesters.md) you drive", wreck = "Tie a lost harvester to yours", giant = "Set a [giant](giants-and-flight.md) digging", charter = "Buy a [charter](manna-and-ranks.md#fields)", works = "Break [manna works](held-ground.md#manna-works)", stronghold = "Break a [fortress](held-ground.md#the-fortresses)", failed = "Miss the time of a contract you accepted"}
 	var whose := {gift = "the house you send it to, and its rival %s" % _num(B.rival), filled = "the house that made the offer, and its rival %s" % _num(B.rival), failed = "the house that made the offer", wreck = "the house of the nearest field", works = "the house whose works they are", stronghold = "the house that holds it"}
-	for k: String in ["works", "stronghold"]: what[k] += ", ×%s for a friend, ×%s for an ally" % [_num(B.betray.friend), _num(B.betray.ally)]
 	return _table(["What you do", ">Change", "With whom"], what.keys().map(func(k): return [what[k], ("+" if B[k] > 0.0 else "") + _num(B[k]) + (", once in %d minutes at most" % roundi(B.loads / 60.0) if k == "load" else ""), whose.get(k, "the house of the field")]))
 ## What broken manna works give with a full store, by field.
 func _works() -> Array:

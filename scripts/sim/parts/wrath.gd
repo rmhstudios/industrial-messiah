@@ -9,7 +9,7 @@ const OLD := 0.3                      ## what a point of wrath in a world from b
 const CALLED := {sworn = "a sworn enemy", friend = "a friend", ally = "an ally"}   ## a level in a sentence, where its id will not do
 ## What moved a relationship, in words for players.
 const WHY := {works = "a works broken", dig = "a load dug by hand", giant = "a giant on its land", load = "loads of the autopilot", charter = "a charter on its land", wreck = "a lost harvester taken", stronghold = "a stronghold broken", failed = "a contract failed",
-	filled = "a contract filled", bargain = "a bargain struck", beg = "talents for nothing", broken = "a pact broken", quit = "a pact ended", held = "held back by a bargain", gift = "a gift", rival = "a favour to its rival", heal = "left in peace", captain = "its captain fell", told = "somebody said so"}
+	filled = "a contract filled", bargain = "a bargain struck", beg = "talents for nothing", broken = "a pact broken", quit = "a pact ended", held = "held back by a bargain", war = "war declared", glad = "war on its rival", treachery = "treachery", gift = "a gift", rival = "a favour to its rival", heal = "left in peace", captain = "its captain fell", told = "somebody said so"}
 var last := [[], [], [], []]          ## what moved each relationship last, and by how much: [key of WHY, change]
 var dear := [0.0, 0.0, 0.0, 0.0]      ## seconds until a gift to that house costs what the first did
 var truce := [0.0, 0.0, 0.0, 0.0]     ## seconds of peace that are left after its captain fell
@@ -42,26 +42,24 @@ func hostile(house: int) -> bool: return truce[house] <= 0.0 and not _still(hous
 ## What was bargained, see the part `parley`.
 func _still(house: int) -> bool: var p: Part = s.parts.get("parley"); return p != null and p.still(house)
 func _pact(house: int, id: String) -> bool: var p: Part = s.parts.get("parley"); return p != null and p.holds(house, id)
-## With any pact of theirs running, it is your word that is broken.
-func _word(house: int) -> float: var p: Part = s.parts.get("parley"); return Data.PARLEY.broken if p != null and p.broke_word(house) else 0.0
+## A blow without a war: then `War` has taken the price of it already.
+func _struck(house: int) -> bool: var p: Part = s.parts.get("war"); return p != null and p.struck(house)
+func _war(house: int) -> bool: var p: Part = s.parts.get("war"); return p != null and p.at_war(house)
 ## The one place where a relationship changes. In a truce it stays neutral at least, and next to a friend its rival is neutral at most.
 func move(house: int, to: float, why: String, loud := true) -> void:
 	var was: float = s.rep[house]; to = clampf(to, B.levels.neutral if truce[house] > 0.0 else -100.0, B.levels.friend - 1.0 if friendly(rival(house)) else 100.0); if to == was: return
 	s.rep[house] = to; last[house] = [why, roundi(to - was)]; var k := bond(to)
 	if loud and k != bond(was): s.toast("%s is now %s: %s" % [Data.HOUSES[house].name, CALLED.get(k, k), WHY[why]], "good" if to > was else "bad")
+	if to > was and to >= B.levels.neutral: var war: Part = s.parts.get("war"); if war: war.ease(house)   # back at neutral: the war is over
 ## Something done to a house, or for it. What is good for one is first of all bad for its rival.
 func deed(house: int, what: String) -> void:
 	var n: float = B[what]; if n < 0.0: quiet[house] = 0.0
 	else: move(rival(house), s.rep[rival(house)] + B.rival, "rival"); anger(rival(house), W.filled)
 	move(house, s.rep[house] + n, what)
-## Works or a stronghold of theirs are broken. Done to a friend or an ally it is betrayal: it costs more, and stirs them up all the same.
+## Works or a stronghold of theirs are broken. In a war it costs what it costs, without one it is treachery, see `War.struck`.
 func broke(house: int, what: String, at: Vector2) -> void:
-	var was: float = s.rep[house]; var times: float = B.betray.get(bond(was), 1.0); var betrayal := times > 1.0; quiet[house] = 0.0
-	move(house, was + B[what] * times + _word(house), what, not betrayal); if betrayal: _betrayal(house, was)
-	anger(house, W[what], {what = what, at = at}, betrayal)
-## The one word about it, in place of that of a new level.
-func _betrayal(house: int, was: float) -> void:
-	var k := bond(s.rep[house]); s.toast("%s calls it betrayal (%d)" % [Data.HOUSES[house].name, roundi(s.rep[house] - was)] + ("" if k == bond(was) else " and is now " + CALLED.get(k, k)), "bad")
+	quiet[house] = 0.0; if not _struck(house): move(house, s.rep[house] + B[what], what)
+	anger(house, W[what], {what = what, at = at})
 ## What a gift costs whoever has that rank and size of crew. `step`: how many of the last ones that house still remembers.
 static func price_at(rank: int, mul: float, step: int) -> float: return snappedf(200.0 * pow(2.1, minf(rank, 12)) * mul, 10.0) * pow(B.dearer, step)
 func step_of(house: int) -> int: return ceili(dear[house] / B.cool)
@@ -75,20 +73,18 @@ func failed(house: int) -> void: deed(house, "failed"); anger(house, W.failed)
 ## `Raids` and the keeps tell when they break one. As long as you hold it their raids are smaller.
 func stronghold(house: int, at: Vector2) -> void: held[house] += 1; broke(house, "stronghold", at)
 func regained(house: int) -> void: held[house] = maxi(0, held[house] - 1)
-## The captain in the keep of that house has fallen. Whoever calls him back and fells him again while they keep the peace changes nothing about it.
-## A friend or an ally takes it for betrayal, and there is no peace.
+## The captain in the keep of that house has fallen. In a war they keep the peace for a while and the war is over. Without one it is treachery, and there is no peace.
 func captain(house: int) -> void:
-	var word := _word(house)
-	if truce[house] > 0.0: if word: move(house, s.rep[house] + word, "broken")
+	if _struck(house): anger(house, W.stronghold); return
 	if truce[house] > 0.0: return
-	var was: float = s.rep[house]
-	if B.fallen.has(bond(was)): quiet[house] = 0.0; move(house, B.fallen[bond(was)] + word, "captain", false); _betrayal(house, was); anger(house, W.stronghold, {}, true); return
-	truce[house] = B.truce; full_of[house] = 0.0; grown[house] = 0.0; _ask[house] = {}; move(house, word, "captain", false); s.toast("%s keeps the peace for %d hours: you felled its captain" % [Data.HOUSES[house].name, roundi(B.truce / 3600.0)], "good")
+	truce[house] = B.truce; full_of[house] = 0.0; grown[house] = 0.0; _ask[house] = {}; move(house, 0.0, "captain", false)
+	var war: Part = s.parts.get("war"); if war: war.over(house)
+	s.toast("%s keeps the peace for %d hours: you felled its captain" % [Data.HOUSES[house].name, roundi(B.truce / 3600.0)], "good")
 ## What a contract with that house pays, of the usual.
 func pays(house: int) -> float: return B.pays.get(bond(s.rep[house]), 1.0) * (Data.PARLEY.pays if _pact(house, "trade") else 1.0)
 ## Another house is at the walls: who sends fighters to help, or -1. The best friend of those who are allies, or who promised their help.
 func ally_for(foe: int) -> int:
-	var best := -1; for h in 4: if h != foe and (s.rep[h] >= B.levels.ally or _pact(h, "aid")) and (best < 0 or s.rep[h] > s.rep[best]): best = h
+	var best := -1; for h in 4: if h != foe and (s.rep[h] >= B.levels.ally or _pact(h, "aid")) and not _war(h) and (best < 0 or s.rep[h] > s.rep[best]): best = h
 	return best
 ## How large a raid of that house is, of the usual.
 func might(house: int) -> float: var works: Part = s.parts.get("diggings"); return (B.large if bond(s.rep[house]) == "sworn" else 1.0) * maxf(0.2, 1.0 - B.held * held[house] - (Data.DIGGINGS.less * works.broken_of(house) if works else 0.0))
@@ -113,9 +109,9 @@ func house_at(q: Vector2) -> int:
 func full() -> float: return W.raid * (1.0 + W.more * (maxi(1, s.players.size()) - 1))
 ## And for that house: a sworn enemy does not wait for all of it.
 func need(house: int) -> float: return full() * (B.sworn if bond(s.rep[house]) == "sworn" else 1.0)
-## A friend is not stirred up by anything but a betrayal, and a house that keeps the peace by nothing at all. Before rank 3 nobody raids, so it stops just short of that. Parties go on.
-func anger(house: int, n: float, ask := {}, betrayed := false) -> void:
-	n *= s.mod("raids"); if n <= 0.0 or truce[house] > 0.0 or not betrayed and (friendly(house) or _pact(house, "peace")): return
+## A friend is not stirred up by anything, and a house that keeps the peace by nothing at all. Before rank 3 nobody raids, so it stops just short of that. Parties go on.
+func anger(house: int, n: float, ask := {}) -> void:
+	n *= s.mod("raids"); if n <= 0.0 or truce[house] > 0.0 or friendly(house) or _pact(house, "peace"): return
 	full_of[house] += n; grown[house] += n; if s.level < 3: full_of[house] = minf(full_of[house], full() - 1.0)
 	if ask: _ask[house] = ask
 func dug(e: Sim.Ent) -> void:

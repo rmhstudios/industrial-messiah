@@ -42,12 +42,14 @@ func start(house: int, scale: float) -> void: _begin(house, scale)
 func _begin(house: int, scale: float, great := false, share := -1.0) -> void:
 	if not s.raid.is_empty(): return
 	if house < 0: house = s.parts.wrath.angriest()
-	var w: Wrath = s.parts.wrath; var ang := s.rng.randf() * TAU; var how := style(house); _wait = {}; _at.clear()
+	var w: Wrath = s.parts.wrath; var lesson := w.lesson; var ang := s.rng.randf() * TAU; var how := style(house); _wait = {}; _at.clear()
 	s.raid = {house = house, state = "warn", t = R.warn, ang = ang, budget = size() * scale * w.might(house), lost = 0, n = 0, band = 0, share = w.sent(house, scale > 1.0) if share < 0.0 else share, style = how}
+	if great or lesson: s.raid.joined = -1   # nobody else comes along to these
 	if how == "hunt" and not great: s.raid.hush = true; s.raid.t = R.near; s.raid.dark = _dark(); s.happen("raid", "", [house]); return
 	if how == "shoot" and not great and _ask(): return
 	_announce()
-func _announce() -> void: var d: Dictionary = Data.HOUSES[s.raid.house]; s.toast("%s approaches. \"%s\"" % [d.name, d.motto], "raid", 0, Vector2.from_angle(s.raid.ang) * 215.0); s.fx("horn", Vector3.ZERO); s.happen("raid", "", [s.raid.house])
+func _announce() -> void: _struck_first(); var d: Dictionary = Data.HOUSES[s.raid.house]; s.toast("%s approaches. \"%s\"" % [d.name, d.motto], "raid", 0, Vector2.from_angle(s.raid.ang) * 215.0); s.fx("horn", Vector3.ZERO); s.happen("raid", "", [s.raid.house])
+func _struck_first() -> void: var war: Part = s.parts.get("war"); if war: war.raided(s.raid.house)
 func _dark() -> bool: return s.clock >= R.night.x or s.clock < R.night.y
 func _day() -> bool: return s.clock >= R.dawn and s.clock < 0.75
 ## Once a second.
@@ -67,6 +69,7 @@ func pace() -> void:
 		if r.state == "fight" and r.get("dark", false) and _day(): r.state = "leave"; r.t = R.leave; r.more = false; s.toast("Day breaks, and they flee", "good")
 		if r.get("more", false) and (r.n == 0 or r.t <= LAST - Data.WRATH.wave): r.more = false; w.wave(); _fit(0); _ways(); r.n = men().size()
 		if r.state == "fight" and not r.has("helped") and r.t <= LAST - R.ally: _call()
+		if r.state == "fight" and not r.has("joined") and r.t <= LAST - Data.WAR.after and s.parts.has("war"): s.parts.war.join_raid(r)
 		if r.n == 0: end(true)
 		elif r.t <= 0.0: end(false)
 ## They come in the dark. By day only if the night does not come for so long.
@@ -130,7 +133,7 @@ func _come() -> void:
 	elif r.style == "shoot": _covers(far, covers)
 	_fit(0); _ways(); r.n = men().size()
 	for e: Sim.Ent in men(): while s._tile(e.pos) and e.pos.distance_to(far) > 2.0: e.pos = e.pos.move_toward(far, 1.0); e.post = e.pos   # nobody rises out of a wall
-	if r.get("hush", false): var d: Dictionary = Data.HOUSES[r.house]; s.toast("%s is upon you. \"%s\"" % [d.name, d.motto], "raid")
+	if r.get("hush", false): _struck_first(); var d: Dictionary = Data.HOUSES[r.house]; s.toast("%s is upon you. \"%s\"" % [d.name, d.motto], "raid")
 ## They rise out of the dark around those they hunt, up to three at once. Whoever stands together is hunted together.
 func _around(hunted: Array) -> Array:
 	var l := []; var out := []

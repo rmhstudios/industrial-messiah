@@ -17,17 +17,17 @@ func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS; _layer.layer = 6; _layer.visible = false; add_child(_layer)
 	_root.theme = UI.theme(); _root.set_anchors_preset(Control.PRESET_FULL_RECT); _root.mouse_filter = Control.MOUSE_FILTER_IGNORE; _layer.add_child(_root)
 	_mark.set_anchors_preset(Control.PRESET_FULL_RECT); _mark.mouse_filter = Control.MOUSE_FILTER_IGNORE; _mark.draw.connect(_cross); _root.add_child(_mark)
-	panel = UI.Plate.new(Vector4(18, 10, 18, 16), {cut = Vector4(16, 16, 16, 16)}); var v := UI.v(8); panel.add_child(v); v.add_child(UI.title("Camera", 22, UI.STAMP))
+	panel = UI.Plate.new(Vector4(18, 10, 18, 16), {cut = Vector4(16, 16, 16, 16)}); var v := UI.v(8); panel.add_child(v); v.add_child(UI.title("Camera", UI.GREAT, UI.STAMP))
 	_row(v, "hour", "Hour", [0.0, 24.0, 0.05], func(x: float): w.hour = fposmod(x / 24.0, 1.0))
 	_row(v, "lens", "Lens", [0.0, 1.0, 0.002], func(x: float): mm = _log(x, _widest, MM.y))
 	_row(v, "focus", "Focus", [0.0, 1.0, 0.002], func(x: float): dist = _log(x, NEAREST, FARTHEST))
 	_row(v, "blur", "Blur", [0.0, 1.0, 0.01], func(x: float): blur = x)
 	v.add_child(UI.button("Focus on middle", focus)); v.add_child(UI.button("Save", save, true)); v.add_child(UI.button("Done", stop))
-	_note = UI.label("", 13, UI.DIM); _note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _note.custom_minimum_size.y = 18; v.add_child(_note)
+	_note = UI.label("", UI.NOTE, UI.DIM); _note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _note.custom_minimum_size.y = 18; v.add_child(_note)
 	w.hud._pin(panel, 1, 0.5, Vector2(-12, 0), Vector2.ZERO, _root); panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_keys = UI.Keys.make("", 14, 0.5); _hints = UI.tag(Vector4(16, 7, 16, 7)); _hints.add_child(_keys); w.hud._pin(_hints, 0.5, 1.0, Vector2(0, -12), Vector2.ZERO, _root); _hints.grow_horizontal = Control.GROW_DIRECTION_BOTH; _hints.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_keys = UI.Keys.make("", UI.NOTE, 0.5); _hints = UI.tag(Vector4(16, 7, 16, 7)); _hints.add_child(_keys); w.hud._pin(_hints, 0.5, 1.0, Vector2(0, -12), Vector2.ZERO, _root); _hints.grow_horizontal = Control.GROW_DIRECTION_BOTH; _hints.grow_vertical = Control.GROW_DIRECTION_BEGIN
 func _row(v: VBoxContainer, key: String, name_: String, r: Array, f: Callable) -> void:
-	var head := UI.h(10); head.add_child(UI.label(name_, 15)); head.add_child(UI.gap()); var says := UI.label("", 15, UI.DIM, "num", 600); head.add_child(says); v.add_child(head)
+	var head := UI.h(10); head.add_child(UI.label(name_, UI.NOTE)); head.add_child(UI.gap()); var says := UI.label("", UI.NOTE, UI.DIM, "num", 600); head.add_child(says); v.add_child(head)
 	var s := UI.slider(r[0], r, f, 210.0); s.set_meta("what", key); v.add_child(s); _rows[key] = [s, says]
 func _exit_tree() -> void: stop()
 func page() -> Array: return ["lens", "Camera", start]

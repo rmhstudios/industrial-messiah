@@ -91,13 +91,13 @@ func lacking(q: Dictionary) -> Dictionary:
 	return short
 func section(into: VBoxContainer) -> void:
 	_drawn = _seen(); var all := shown(); if all.is_empty(): return
-	into.add_child(UI.caps("Plans", 15, UI.AMBER))
+	into.add_child(UI.caps("Plans", UI.TEXT, UI.AMBER))
 	for q: Dictionary in all: into.add_child(_card(q, q == all[0]))
 func _card(q: Dictionary, top: bool) -> Control:
 	var job: int = q.id; var p := UI.card(12); var v := UI.v(8); p.add_child(v); var r := UI.h(12); v.add_child(r)
-	var name_ := UI.label(q.name, 17, UI.BONE, "body", 600); name_.custom_minimum_size.x = 150; name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL; name_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; name_.clip_text = true; r.add_child(name_)
-	var by := UI.label(q.by, 14, UI.EYES_PEN); by.custom_minimum_size.x = 80; by.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; by.clip_text = true; r.add_child(by)
-	var count := UI.label("", 14, UI.DIM, "num"); count.custom_minimum_size.x = 92; count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; r.add_child(count)
+	var name_ := UI.label(q.name, UI.LEAD, UI.BONE, "body", 600); name_.custom_minimum_size.x = 150; name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL; name_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; name_.clip_text = true; r.add_child(name_)
+	var by := UI.label(q.by, UI.NOTE, UI.EYES_PEN); by.custom_minimum_size.x = 80; by.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; by.clip_text = true; r.add_child(by)
+	var count := UI.label("", UI.NOTE, UI.DIM, "num"); count.custom_minimum_size.x = 92; count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; r.add_child(count)
 	var bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(140, 10), UI.SPICE); r.add_child(bar)
 	bar.value = float(q.had - q.open.size()) / maxi(q.had, 1); bar.shown = bar.value; bar.m.set_shader_parameter("value", bar.value)   # not from full each time the page is built anew
 	var kinds := _kinds(q); var first := UI.choice(["Nothing first"] + kinds.map(func(k): return "%s first" % k), kinds.find(q.first) + 1, func(i): _first(job, "" if i == 0 else kinds[i - 1]), 170); first.set_meta("what", "plan %d first" % job); r.add_child(first)
@@ -111,7 +111,7 @@ func _card(q: Dictionary, top: bool) -> Control:
 		had.a = s; for c in short.get_children(): c.queue_free()
 		short.visible = not s.is_empty(); if s: short.add_child(UI.cost(s, {}))
 	live.call(); w.hud.live.append(live); return p
-func _button(t: String, f: Callable, what: String) -> Button: var b := UI.button(t, f, false, 13); b.set_meta("what", what); return b
+func _button(t: String, f: Callable, what: String) -> Button: var b := UI.button(t, f, false, UI.NOTE); b.set_meta("what", what); return b
 ## Each shows at once. The host's word on the plans corrects it.
 func _up(job: int) -> void:
 	var q := find(job); var i := list.find(q); if i > 0: list.remove_at(i); list.insert(i - 1, q)

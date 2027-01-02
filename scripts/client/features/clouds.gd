@@ -217,4 +217,4 @@ func on_map(m: Control, to: Callable, k: float) -> void:
 func map_side(v: VBoxContainer) -> void:
 	var l := [["Drift of manna", Color(Data.ITEMS.raw_spice.color).lightened(0.25)]] if above else [["Cloud overhead", Color(0.80, 0.88, 0.86)]] if w.st.techs.has("ladder") else []
 	if w.fac.of("jacob"): l.push_front(["Jacob's ladder", UI.AMBER])
-	for q in l: var h := UI.h(8); var d := ColorRect.new(); d.color = q[1]; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(d); h.add_child(UI.label(q[0], 13, UI.DIM)); v.add_child(h)
+	for q in l: var h := UI.h(8); var d := ColorRect.new(); d.color = q[1]; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(d); h.add_child(UI.label(q[0], UI.NOTE, UI.DIM)); v.add_child(h)

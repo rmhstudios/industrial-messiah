@@ -2796,6 +2796,7 @@ func _ui() -> void:
 		if q.begins_with("parley_envoy"): w.feature("envoys").foe = 3; w.feature("parley").envoys(true)
 		await get_tree().create_timer(secs).timeout; if q == "early": await get_tree().create_timer(0.5).timeout   # the goal card is still sliding in
 		if q.begins_with("parley"): for x in h.toasts.get_children(): x.free()   # the window is wide: what others say meanwhile is not what is looked at here
+		if h.win and h.win.scale.x < 0.899 and not h.tab in ["map", "parley"]: print("UI %s: shrunk to %d %% of its set size" % [q, roundi(h.win.scale.x * 100.0)])   # the interface size has to reach the large windows too
 		w.feature("votes").step(0.0); w.feature("damage").step(0.0); for l in [] if a.has("reach") else _misfits(h, h.over if is_instance_valid(h.over) else h.root) if not q.begins_with("console") else _misfits(h, Con.view.root): print("UI %s: %s" % [q, l])
 		if UI_WINDOWS.has(q) and h.win and _blank(h.win): print("UI %s: a window without any letters" % q)
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))

@@ -7,7 +7,7 @@ const SHOWN := 3.0    ## seconds it stays at least, so that it does not flicker
 var tag: UI.Plate; var _text: Label; var _feel := Narrow.new(); var _t := 0.0; var _left := 0.0
 func _ready() -> void:
 	tag = UI.tag(Vector4(12, 7, 14, 8), UI.BAD); tag.size_flags_horizontal = Control.SIZE_SHRINK_END; tag.mouse_filter = Control.MOUSE_FILTER_IGNORE; tag.visible = false
-	_text = UI.label("", 15, UI.BONE, "body", 600); tag.add_child(_text); w.hud.right.add_child(tag)
+	_text = UI.label("", UI.NOTE, UI.BONE, "body", 600); tag.add_child(_text); w.hud.right.add_child(tag)
 func step(dt: float) -> void:
 	_left -= dt; _t += dt; if _t < 0.5: return
 	_t = 0.0; feel(Net.ping(), Time.get_ticks_msec() * 0.001)

@@ -22,12 +22,12 @@ func _init() -> void:
 	var top := UI.h(14); add_child(top)
 	_list = UI.v(4); _list.custom_minimum_size.x = 250; top.add_child(_list)
 	var card := UI.card(10); card.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(card); var v := UI.v(6); card.add_child(v)
-	var h := UI.h(12); v.add_child(h); _name = UI.label("", 22, UI.BONE, "body", 600); h.add_child(_name); _kind = UI.label("", 14, UI.DIM); h.add_child(_kind); h.add_child(UI.gap()); _pips = UI.h(0); h.add_child(_pips)
+	var h := UI.h(12); v.add_child(h); _name = UI.label("", UI.TITLE, UI.BONE, "body", 600); h.add_child(_name); _kind = UI.label("", UI.NOTE, UI.DIM); h.add_child(_kind); h.add_child(UI.gap()); _pips = UI.h(0); h.add_child(_pips)
 	_view = View.new(); _view.custom_minimum_size = Vector2(0, 136); v.add_child(_view)
-	_line = UI.label("", 14); v.add_child(_line)
+	_line = UI.label("", UI.NOTE); v.add_child(_line)
 	_act = UI.h(10); _act.custom_minimum_size.y = 36; v.add_child(_act)
 	_places = UI.h(8); v.add_child(_places)
-	_tiles = UI.grid(4, 4); add_child(_tiles)
+	_tiles = UI.grid(3, 4); add_child(_tiles)
 	_foot = UI.h(12); _foot.custom_minimum_size.y = 36; add_child(_foot)
 
 # ---------------------------------------------------------------- what is known
@@ -84,22 +84,22 @@ func _draw_list() -> void:
 		var t := tier(n); var q := _plate("arm_" + n, pick == n, Vector2(250, 52), _choose.bind(n)); var h: HBoxContainer = q[1]; _list.add_child(q[0])
 		var pic := UI.icon("arm_" + n, 50); h.add_child(_quiet(pic)); if t == 0 and not known(n): pic.modulate = SHADE
 		var v := UI.v(1); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(v)
-		v.add_child(_quiet(UI.label(title(n, t), 15, UI.BONE if t else UI.DIM, "body", 600))); if t: v.add_child(_quiet(UI.pips(t, 5)))
-		h.add_child(UI.gap()); var at := hold.find(n); if at >= 0: h.add_child(_quiet(UI.label("%d" % (at + 1), 17, UI.SPICE_PEN, "body", 800)))
+		v.add_child(_quiet(UI.label(title(n, t), UI.NOTE, UI.BONE if t else UI.DIM, "body", 600))); if t: v.add_child(_quiet(UI.pips(t, 5)))
+		h.add_child(UI.gap()); var at := hold.find(n); if at >= 0: h.add_child(_quiet(UI.label("%d" % (at + 1), UI.LEAD, UI.SPICE_PEN, "body", 800)))
 
 ## Harm of a quick and of a slow blow at a tier.
 static func _harm(n: String, t: int) -> String: return "%d, slow %d" % [roundi(Arms.hit(n, t, 0)), roundi(Arms.hit(n, t, 3))]
 func _draw_weapon() -> void:
 	var n := pick; var d: Dictionary = Data.WEAPONS[n]; var t := tier(n)
 	_name.text = title(n, t); _kind.text = "%s, %s" % [String(d["class"]).capitalize(), "two hands" if d.two else "one hand"]
-	_clear(_pips); if t: _pips.add_child(_quiet(UI.label(Data.ARM_TIERS[t - 1].name, 14, UI.DIM))); var gap := Control.new(); gap.custom_minimum_size.x = 8; _pips.add_child(gap); _pips.add_child(UI.pips(t, 5))
+	_clear(_pips); if t: _pips.add_child(_quiet(UI.label(Data.ARM_TIERS[t - 1].name, UI.NOTE, UI.DIM))); var gap := Control.new(); gap.custom_minimum_size.x = 8; _pips.add_child(gap); _pips.add_child(UI.pips(t, 5))
 	_view.put(n, maxi(t, 1), ImbueFx.pair(ImbueFx.acting(n, row().own[n])) if t else Vector2i.ZERO); _view.self_modulate = SHADE if t == 0 and not known(n) else Color.WHITE
 	var next := t + 1 if t else Arms.start_tier(_best())
 	_line.text = "Harm %s" % _harm(n, t if t else next) + ("   →   %s %s" % [Data.ARM_TIERS[next - 1].name, _harm(n, next)] if t and t < 5 else "")
 	_clear(_act)
 	if t == 0 and not known(n):
 		var where: String = "Rank %d" % Data.ERGS[int(d.pattern) - 3].level if w.mod("raids") <= 0.0 else "Its pattern lies in the stronghold of the %s field" % HOLDS[int(d.pattern) - 4]
-		_act.add_child(_quiet(UI.label(where, 15, UI.SPICE_PEN))); _places_row(n, t); return
+		_act.add_child(_quiet(UI.label(where, UI.NOTE, UI.SPICE_PEN))); _places_row(n, t); return
 	if t < 5:
 		var cost := Arms.make_cost(n, next) if t == 0 else Arms.raise_cost(n, next); var rank: Dictionary = Data.ARM_TIERS[next - 1]
 		var why := ""
@@ -127,14 +127,14 @@ func _places_row(n: String, t: int) -> void:
 func _draw_imbues() -> void:
 	_clear(_tiles); var r := row()
 	for id: String in Data.IMBUE:
-		var def: Dictionary = Data.IMBUE[id]; var owned: bool = id in r.have; var q := _plate("imbue_" + id, mark == id, Vector2(206, 34), _mark.bind(id)); var h: HBoxContainer = q[1]; _tiles.add_child(q[0])
+		var def: Dictionary = Data.IMBUE[id]; var owned: bool = id in r.have; var q := _plate("imbue_" + id, mark == id, Vector2(280, 34), _mark.bind(id)); var h: HBoxContainer = q[1]; _tiles.add_child(q[0])
 		var pic := UI.icon("imbue_" + id, 26); h.add_child(_quiet(pic)); if def.get("won", false) and not owned: pic.modulate = SHADE
-		h.add_child(_quiet(UI.label("?" if def.get("won", false) and not owned else def.name, 13, UI.BONE if owned else UI.DIM, "body", 600)))
+		h.add_child(_quiet(UI.label("?" if def.get("won", false) and not owned else def.name, UI.NOTE, UI.BONE if owned else UI.DIM, "body", 600)))
 		h.add_child(UI.gap()); var sits_at := _sits(id); if sits_at: h.add_child(_quiet(UI.icon("arm_" + sits_at, 32)))
-		elif owned: h.add_child(_quiet(UI.label("Owned", 12, UI.GOOD)))
+		elif owned: h.add_child(_quiet(UI.label("Owned", UI.NOTE, UI.GOOD)))
 	_clear(_foot); var d: Dictionary = Data.IMBUE[mark]; var got: bool = mark in r.have; var here: bool = w.hud.off("workshop") == 0.0
-	if d.get("won", false) and not got: _foot.add_child(_quiet(UI.label("A captain has it", 14, UI.DIM))); return
-	_foot.add_child(_quiet(UI.label(d.say, 14)))
+	if d.get("won", false) and not got: _foot.add_child(_quiet(UI.label("A captain has it", UI.NOTE, UI.DIM))); return
+	_foot.add_child(_quiet(UI.label(d.say, UI.NOTE)))
 	_foot.add_child(UI.gap())
 	if not got:
 		var c := UI.cost(d.goods, w.stock()); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _foot.add_child(c)
@@ -145,7 +145,7 @@ func _draw_imbues() -> void:
 	var why := "Already in the Flaming sword" if mark == "coal" and pick == "sword" and t >= 5 else "Tier 3" if t and t < 3 else "No free place" if t and free.is_empty() else ""
 	if t and free and d.get("won", false): var other: String = row().own[pick][1][1 - free[0]]; if other and Data.IMBUE[other].get("won", false): why = "A weapon can hold only one of the captains' gifts"
 	if t == 0: return
-	if why: _foot.add_child(_quiet(UI.label(why, 14, UI.DIM))); return
+	if why: _foot.add_child(_quiet(UI.label(why, UI.NOTE, UI.DIM))); return
 	_foot.add_child(_button("Set", "imbue", _place.bind(pick, free[0], mark), true))
 
 # ---------------------------------------------------------------- doing

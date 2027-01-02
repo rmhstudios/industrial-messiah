@@ -55,18 +55,18 @@ func _pilots() -> void:
 func draw_page(c: Control) -> void:
 	var top := UI.h(8); if w.st.techs.has("autopilot") and fleet(): var all := UI.button("All on autopilot", _pilots); top.add_child(all); w.hud.live.append(func(): all.disabled = _waiting().is_empty()); w.hud.live.back().call()
 	top.add_child(UI.button("Map", w.hud.open.bind("map"))); w.hud._head(c, "Harvesters", top); _key = _now(); _lists.clear(); var v := UI.v(8); w.hud._scroll(c, v, Vector2(976, 520))
-	if not w.st.techs.has("autopilot"): v.add_child(UI.label("Only an autopilot keeps to orders. Research it from rank %d on." % Data.TECHS.autopilot.level, 15, UI.DIM))
-	v.add_child(UI.caps("Open fields", 15)); var g := UI.grid(3, 8); v.add_child(g); for i: int in fields(): g.add_child(_field(i))
-	v.add_child(UI.gap()); var l := fleet(); if l.is_empty(): v.add_child(UI.label("Buy a harvester at the %s." % Data.BUILDINGS.garage.name, 15, UI.DIM))
+	if not w.st.techs.has("autopilot"): v.add_child(UI.label("Only an autopilot keeps to orders. Research it from rank %d on." % Data.TECHS.autopilot.level, UI.NOTE, UI.DIM))
+	v.add_child(UI.caps("Open fields", UI.TEXT)); var g := UI.grid(3, 8); v.add_child(g); for i: int in fields(): g.add_child(_field(i))
+	v.add_child(UI.gap()); var l := fleet(); if l.is_empty(): v.add_child(UI.label("Buy a harvester at the %s." % Data.BUILDINGS.garage.name, UI.NOTE, UI.DIM))
 	w.hud._rows(range(l.size()), func(i): v.add_child(_card(l[i], i + 1)))
 func _field(i: int) -> Control:
-	var p := UI.card(8); p.custom_minimum_size.x = 306; var r := UI.h(12); p.add_child(r); r.add_child(UI.label(Data.ERGS[i].name, 15)); r.add_child(UI.gap()); var t: UI.Switch = UI.toggle(not i in shut, func(open): _close(i, open)); t.set_meta("what", "field%d" % i); r.add_child(t)
+	var p := UI.card(8); p.custom_minimum_size.x = 306; var r := UI.h(12); p.add_child(r); r.add_child(UI.label(Data.ERGS[i].name, UI.NOTE)); r.add_child(UI.gap()); var t: UI.Switch = UI.toggle(not i in shut, func(open): _close(i, open)); t.set_meta("what", "field%d" % i); r.add_child(t)
 	w.hud.live.append(func(): var open := not i in shut; if t.on != open: t.on = open; t.k = float(open); t.queue_redraw()); return p
 func _card(e: Dictionary, n: int) -> Control:
 	var big: bool = Data.GIANTS.has(e.sub); var p := UI.card(12); var r := UI.h(14); p.add_child(r); var ring := UI.Ring.new(40); ring.color = UI.SPICE; r.add_child(ring); var t := UI.v(0); t.custom_minimum_size.x = 230; r.add_child(t)
-	t.add_child(UI.label(Data.GIANTS[e.sub].name if big else "Harvester %d" % n, 16, UI.BONE, "body", 600)); var say := UI.label("", 13, UI.DIM); t.add_child(say); r.add_child(UI.gap())
+	t.add_child(UI.label(Data.GIANTS[e.sub].name if big else "Harvester %d" % n, UI.TEXT, UI.BONE, "body", 600)); var say := UI.label("", UI.NOTE, UI.DIM); t.add_child(say); r.add_child(UI.gap())
 	if w.st.techs.has("autopilot"):
-		r.add_child(UI.label("Autopilot", 14, UI.DIM)); var sw: UI.Switch = UI.toggle(auto(e), func(flying): _pilot(e, flying)); sw.set_meta("what", "auto%d" % e.id); r.add_child(sw)
+		r.add_child(UI.label("Autopilot", UI.NOTE, UI.DIM)); var sw: UI.Switch = UI.toggle(auto(e), func(flying): _pilot(e, flying)); sw.set_meta("what", "auto%d" % e.id); r.add_child(sw)
 		w.hud.live.append(func(): var flying := auto(e); sw.modulate.a = 1.0 if _free(e) else 0.35; if sw.on != flying: sw.on = flying; sw.k = float(flying); sw.queue_redraw()); w.hud.live.back().call()
 	var fs := fields(); _list(r, "of%d" % e.id, ["Any field"] + fs.map(func(i): return Data.ERGS[i].name), [-1] + fs, func(): return row(e)[0], func(x): _tell(e, x, row(e)[1]), 220.0)
 	if big: var none := Control.new(); none.custom_minimum_size.x = 230; r.add_child(none)   # so that the fields stand under each other

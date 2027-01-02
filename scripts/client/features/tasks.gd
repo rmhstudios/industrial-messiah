@@ -92,10 +92,10 @@ func _lay_bar() -> void:
 		if is_instance_valid(_bar): _bar.queue_free(); _bar = null
 		return
 	if is_instance_valid(_bar) or not is_instance_valid(_map) or not _map.is_inside_tree(): return
-	var tag := UI.tag(Vector4(14, 7, 14, 8)); _bar = tag; var r := UI.h(12); tag.add_child(r); var l := UI.label("Press where the task is", 14, UI.BONE, "body", 600); r.add_child(l)
+	var tag := UI.tag(Vector4(14, 7, 14, 8)); _bar = tag; var r := UI.h(12); tag.add_child(r); var l := UI.label("Press where the task is", UI.NOTE, UI.BONE, "body", 600); r.add_child(l)
 	var mid: Button
-	if Pad.lit(): l.text = "Where is the task?"; mid = UI.button("Here in the middle", func(): touched(w.hud.chart.place(Vector2.ONE * Chart.SIDE * 0.5)), true, 13); r.add_child(mid)
-	r.add_child(UI.button("Cancel", unpick, false, 13)); _map.add_child(tag); tag.position = Vector2(10, 10); _point = mid
+	if Pad.lit(): l.text = "Where is the task?"; mid = UI.button("Here in the middle", func(): touched(w.hud.chart.place(Vector2.ONE * Chart.SIDE * 0.5)), true, UI.NOTE); r.add_child(mid)
+	r.add_child(UI.button("Cancel", unpick, false, UI.NOTE)); _map.add_child(tag); tag.position = Vector2(10, 10); _point = mid
 
 # ---------------------------------------------------------------- on the map
 ## A square, where a pin is a drop. Those you are on are filled, with a tick.
@@ -119,8 +119,8 @@ func _sheet(t: String) -> VBoxContainer: return w.feature("pins").sheet(t, 420.0
 ## A press on its mark: what it says, and what you can do about it there.
 func peek(i: int) -> void:
 	var q := row(i); if q.is_empty(): return
-	var v := _sheet("Task"); v.add_child(UI.wrap(UI.label(q[1], 16), 420.0))
-	if _named() and q[4]: v.add_child(UI.wrap(UI.label(", ".join(q[4]), 14, UI.DIM), 420.0))
+	var v := _sheet("Task"); v.add_child(UI.wrap(UI.label(q[1], UI.TEXT), 420.0))
+	if _named() and q[4]: v.add_child(UI.wrap(UI.label(", ".join(q[4]), UI.NOTE, UI.DIM), 420.0))
 	var r := UI.h(8); v.add_child(r); r.add_child(UI.button("Put down" if q[5] else "Take on", func(): take_on(i, not q[5]); w.hud.lift(); w.hud._redraw_map(), not q[5]))
 	r.add_child(UI.button("Done", func(): tick_off(i, true); w.hud.lift(); w.hud._redraw_map())); r.add_child(UI.gap()); r.add_child(UI.button("Change", ask.bind(i)))
 ## A new one, or with `i` one that is there already.
@@ -148,7 +148,7 @@ func _where(h: Control, d: Dictionary, e: LineEdit) -> void:
 		elif d.here: d.at = w.player.p2()
 		elif not deep: d.text = e.text; pick(d); return
 		_where(h, d, e)))
-	if at != null and not here: h.add_child(UI.label("%d m" % w.metres(at), 14, UI.DIM))
+	if at != null and not here: h.add_child(UI.label("%d m" % w.metres(at), UI.NOTE, UI.DIM))
 
 # ---------------------------------------------------------------- the page
 func page() -> Array: return [id, "Tasks"]
@@ -167,20 +167,20 @@ func draw_page(c: Control) -> void:
 ## With none written yet: what they are for, and the first in the middle of the page.
 func _first(c: Control) -> void:
 	var m := UI.v(14); m.size_flags_vertical = Control.SIZE_EXPAND_FILL; m.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(m)
-	var t := UI.label("Note what is to be done, and where. Your crew sees it and can take it on." if _named() else "Note what is to be done, and where, and follow the mark there.", 16, UI.DIM); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; m.add_child(t)
-	var b := UI.button("Write the first one", func(): ask(), true, 17); b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; m.add_child(b); w.hud._making.win.set_meta("first", b)   # on a controller: what there is to do
+	var t := UI.label("Note what is to be done, and where. Your crew sees it and can take it on." if _named() else "Note what is to be done, and where, and follow the mark there.", UI.TEXT, UI.DIM); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; m.add_child(t)
+	var b := UI.button("Write the first one", func(): ask(), true, UI.LEAD); b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; m.add_child(b); w.hud._making.win.set_meta("first", b)   # on a controller: what there is to do
 func _line(q: Array) -> Control:
 	var hud = w.hud; var done: bool = q[6] > 0.0; var p := UI.card(10, q[5] and not done); var r := UI.h(10); p.add_child(r)
 	var tick := UI.signed("check" if done else "task", "Open again" if done else "Done", tick_off.bind(q[0], not done), false, true); tick.custom_minimum_size = Vector2(40, 36); tick.disabled = q[0] < 0; r.add_child(tick)
-	var t := UI.wrap(UI.label(q[1], 16, UI.DIM if done else UI.BONE), 300.0); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(t)
-	var who: Array = ([q[7]] if done else q[4]) if _named() else []; var n := UI.label(", ".join(who), 14, UI.DIM); n.custom_minimum_size.x = 140; n.clip_text = true; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; r.add_child(n)
-	var far := UI.label("", 14, UI.DIM); far.custom_minimum_size.x = 52; far.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; r.add_child(far)
+	var t := UI.wrap(UI.label(q[1], UI.TEXT, UI.DIM if done else UI.BONE), 300.0); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(t)
+	var who: Array = ([q[7]] if done else q[4]) if _named() else []; var n := UI.label(", ".join(who), UI.NOTE, UI.DIM); n.custom_minimum_size.x = 140; n.clip_text = true; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; r.add_child(n)
+	var far := UI.label("", UI.NOTE, UI.DIM); far.custom_minimum_size.x = 52; far.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; r.add_child(far)
 	if q[2] != null: hud.live.append(func(): far.text = "%d m" % w.metres(q[2])); hud.live.back().call()
 	if q[0] < 0: return p   # the host has not given it its number yet
 	if done: p.modulate.a = 0.7
 	else:
-		var b := UI.button("Put down" if q[5] else "Take on", take_on.bind(q[0], not q[5]), false, 13); b.custom_minimum_size.x = 92; r.add_child(b)
-		if q[2] != null: var f := UI.button("Stop following" if follow == q[0] else "Follow", chase.bind(q[0]), false, 13); f.custom_minimum_size.x = 124; r.add_child(f)
+		var b := UI.button("Put down" if q[5] else "Take on", take_on.bind(q[0], not q[5]), false, UI.NOTE); b.custom_minimum_size.x = 92; r.add_child(b)
+		if q[2] != null: var f := UI.button("Stop following" if follow == q[0] else "Follow", chase.bind(q[0]), false, UI.NOTE); f.custom_minimum_size.x = 124; r.add_child(f)
 		else: var room := Control.new(); room.custom_minimum_size.x = 124; r.add_child(room)
 		r.add_child(UI.signed("rename", "Change", ask.bind(q[0]), false, true))
 	r.add_child(UI.signed("delete", "Remove", drop.bind(q[0]), false, true))

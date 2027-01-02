@@ -2187,14 +2187,14 @@ func test_contract_card() -> void:
 	s.contracts = [{house = 0, item = "gear", n = 20, pay = 5.0, left = 500.0, on = false}, {house = 1, item = "plate", n = 50, pay = 5.0, left = 1000.0, on = true, got = 10}, {house = 2, item = "wire", n = 30, pay = 5.0, left = 250.0, on = true}]
 	var tell := func() -> void: w.st = s.slow_state().duplicate(true); h._state(); await frames(3)
 	var words := func() -> Array: return h.deal_card.find_children("*", "Label", true, false).filter(func(label_): return label_.visible).map(func(label_): return label_.text)
-	await tell.call(); ok(h.deal_card.visible and words.call() == ["10 / 40", UI.clock(1000.0), "30 / 30", "Ready to deliver", UI.clock(250.0)], "both accepted, not the offer: %s" % [words.call()])
+	await tell.call(); ok(h.deal_card.visible and words.call() == ["10 / 40", UI.clock(1000.0), "30 / 30", "Ready", UI.clock(250.0)], "both accepted, not the offer: %s" % [words.call()])
 	var l: Array = h.deal_card.find_children("*", "Label", true, false); var tone := func(i: int) -> Color: return l[i].get_theme_color("font_color")
 	ok(tone.call(0) == UI.BAD and tone.call(2) == UI.BONE and tone.call(3) == UI.GOOD and tone.call(5) == UI.BAD, "missing, time, ready, short of time")
 	s.goals = [["build", "smelter", "Ada"]]; await tell.call(); ok(h.deal_card.position.y >= h.pin_card.position.y + h.pin_card.size.y, "below the goals")
 	s.goals = []; await tell.call(); ok(not h.pin_card.visible and h.deal_card.position.y <= maxf(14.0, h.obj_card.position.y + h.obj_card.size.y + 8.0) + 0.5, "in their place")
 	h.crowded = true; ok(h.deal_card.modulate.a == 0.0, "makes way"); h.crowded = false
 	h.open("market"); h.pages.market.tab = 2; h._rebuild(); await frames(40); var buttons := func(t: String) -> Array: return h.win.find_children("*", "Button", true, false).filter(func(q): return q.text == t)
-	ok(buttons.call("Unpin").size() == 2, "only what is accepted"); buttons.call("Unpin")[0].pressed.emit(); ok(buttons.call("Pin").size() == 1 and words.call() == ["30 / 30", "Ready to deliver", UI.clock(250.0)], "unpinned: %s" % [words.call()])
+	ok(buttons.call("Unpin").size() == 2, "only what is accepted"); buttons.call("Unpin")[0].pressed.emit(); ok(buttons.call("Pin").size() == 1 and words.call() == ["30 / 30", "Ready", UI.clock(250.0)], "unpinned: %s" % [words.call()])
 	await tell.call(); ok(words.call().size() == 3, "it stays so"); buttons.call("Pin")[0].pressed.emit(); ok(words.call().size() == 5, "pinned again"); buttons.call("Unpin")[0].pressed.emit()
 	var gone: Dictionary = s.contracts[1]; s.contracts.remove_at(1); await tell.call(); ok(h.unpinned.is_empty(), "forgotten with it: %s" % [h.unpinned]); s.contracts.append(gone); await tell.call(); ok(words.call().size() == 5, "a new one is pinned")
 	s.contracts = []; await tell.call(); ok(not h.deal_card.visible, "none left"); h.close(); leave(w)

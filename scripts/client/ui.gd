@@ -13,6 +13,7 @@ const SOILS := [BONE, AMBER, SPICE, STONE]   ## the grades of `Data.FERTILE` on 
 const STAMP := Color("3a2349"); const RUST := Color("c22b4e")   ## letters on the band of a window, and a warning there
 const WARM := Color("ffe9bd"); const SUNK := Color("f6eef8"); const OFF := Color("efe7ee")   ## chosen or pointed at, a field to fill in, not to be used now
 const HINT := Color("766489")   ## what a field asks for while it is empty: paler than what is typed
+const FIRE := Color("f6b73c"); const SLIP := Color("fff3d6")   ## the flame of a burning bush, a card of paper that is pulled along
 const MARK := Color("fff3a8")   ## behind marked text: as light as SUNK, so that every tone of SAYS stays readable on it
 static var _f := {}
 ## body: Nunito, to read. title: Forum, the letters of the name of the game, cut like Roman stone. It has one weight, so a heavier one is made. num: Nunito with figures of one width.
@@ -25,10 +26,16 @@ static func font(kind := "body", weight := 400, track := 0) -> Font:
 		if kind == "num": face.opentype_features = {ts.name_to_tag("tnum"): 1}
 		_f[k] = face
 	return _f[k]
-static func label(t: String, size := 15, c := BONE, kind := "body", weight := 400, track := 0) -> Label:
+## The five sizes of letters. Nothing that is to be read is smaller than NOTE, which is 18 pixels on a screen of 1080 lines.
+const NOTE := 15    ## beside and below other things, and what stands in a table
+const TEXT := 16    ## to be read, and the name of a row
+const LEAD := 18    ## what a card or a group is called, and the figure that matters
+const TITLE := 24   ## a window or a page
+const GREAT := 32   ## alone on the screen
+static func label(t: String, size := NOTE, c := BONE, kind := "body", weight := 400, track := 0) -> Label:
 	var l := Label.new(); l.text = t; l.add_theme_font_override("font", font(kind, weight, track)); l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", c); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; return l
-static func title(t: String, size := 22, c := BONE) -> Label: return label(t, int(size * 1.35), c, "title", 600)
-static func caps(t: String, size := 13, c := DIM) -> Label: return label(t, int(size * 1.12), c, "body", 800)
+static func title(t: String, size := TITLE, c := BONE) -> Label: return label(t, size, c, "title", 600)
+static func caps(t: String, size := NOTE, c := DIM) -> Label: return label(t, size, c, "body", 800)
 static func wrap(l: Label, w: float) -> Label: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = w; return l
 static func glow(l: Label) -> Label: l.add_theme_color_override("font_shadow_color", Color(1.0, 0.86, 0.55, 0.55)); l.add_theme_constant_override("shadow_offset_x", 0); l.add_theme_constant_override("shadow_offset_y", 0); l.add_theme_constant_override("shadow_outline_size", 10); return l
 ## Words that come and go over the picture, hidden until there are some: centred, `wide` across, `at` of the way down the screen and `down` from there.
@@ -51,7 +58,7 @@ static func frame() -> Plate: return Plate.new(Vector4(SIDE, AIR, SIDE, 34), {cu
 ## What stands on the band: the title, and at its right end whatever is added to the row this gives. That end goes on past the page below, as near to the side as to the top.
 static func head(c: Control, t: String) -> HBoxContainer:
 	var m := MarginContainer.new(); m.add_theme_constant_override("margin_right", int(AIR - SIDE)); c.add_child(m); var r := h(14); r.custom_minimum_size.y = HEAD - 2.0 * AIR; r.add_to_group("bands"); m.add_child(r)
-	var g := Control.new(); g.custom_minimum_size.x = 20; g.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(g); var l := title(t, 27, STAMP); var n := MarginContainer.new(); n.mouse_filter = Control.MOUSE_FILTER_IGNORE; n.add_child(l); r.add_child(n); r.add_child(gap())
+	var g := Control.new(); g.custom_minimum_size.x = 20; g.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(g); var l := title(t, TITLE, STAMP); var n := MarginContainer.new(); n.mouse_filter = Control.MOUSE_FILTER_IGNORE; n.add_child(l); r.add_child(n); r.add_child(gap())
 	for q in ["margin_top", "margin_bottom"]: n.add_theme_constant_override(q, -ceili(maxf(0.0, font("title", 600).get_height(l.get_theme_font_size("font_size")) - r.custom_minimum_size.y) * 0.5))   # its line is higher than the band has room for, its letters are not
 	var s := Control.new(); s.custom_minimum_size.y = AIR; s.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(s); return r
 ## The row `head` made on this page.
@@ -109,7 +116,7 @@ class Fold extends Control:
 		set(x): open = x; queue_redraw()
 	func _init() -> void: custom_minimum_size = Vector2(14, 14); size_flags_vertical = Control.SIZE_SHRINK_CENTER; mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void: draw_colored_polygon(PackedVector2Array([Vector2(1, 3), Vector2(13, 3), Vector2(7, 12)] if open else [Vector2(3, 1), Vector2(12, 7), Vector2(3, 13)]), UI.BONE)
-static func button(t: String, f: Callable, primary := false, size := 14, pad := Vector2(14, 8)) -> Button:
+static func button(t: String, f: Callable, primary := false, size := NOTE, pad := Vector2(14, 8)) -> Button:
 	var b := Button.new(); b.text = t; b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_override("font", font("body", 600, 1)); b.add_theme_font_size_override("font_size", size); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var c := SPICE if primary else INK; var ink := BONE; for q in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]: b.add_theme_color_override(q, ink)
 	b.add_theme_color_override("font_disabled_color", FADED); b.add_theme_stylebox_override("normal", box(c, 6, pad)); b.add_theme_stylebox_override("hover", box(c.lightened(0.22) if primary else Color("ffe9bd"), 6, pad)); b.add_theme_stylebox_override("pressed", box(c.darkened(0.10) if primary else Color("ffd98f"), 6, pad)); b.add_theme_stylebox_override("disabled", box(OFF, 6, pad, "down"))
@@ -120,14 +127,14 @@ static func sure(b: Button, ask: String) -> bool:
 	b.set_meta("asked", true); b.text = ask; return false
 ## A button with what it brings under its word, smaller and dimmer: `b.get_meta("sum").text`.
 static func priced(b: Button, wide: float) -> Button:
-	for q in [["normal", INK, "up"], ["hover", Color("ffe9bd"), "up"], ["pressed", Color("ffd98f"), "up"], ["disabled", OFF, "down"]]: b.add_theme_stylebox_override(q[0], box(q[1], 6, Vector2(4, 2), q[2], Color.TRANSPARENT, Vector2.ZERO, 16.0))
-	var l := label("", 13, DIM); l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); l.offset_top = -19.0; l.offset_bottom = -2.0; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_child(l); b.set_meta("sum", l); b.custom_minimum_size.x = wide; return b
+	for q in [["normal", INK, "up"], ["hover", Color("ffe9bd"), "up"], ["pressed", Color("ffd98f"), "up"], ["disabled", OFF, "down"]]: b.add_theme_stylebox_override(q[0], box(q[1], 6, Vector2(4, 2), q[2], Color.TRANSPARENT, Vector2.ZERO, 18.0))
+	var l := label("", NOTE, DIM); l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); l.offset_top = -21.0; l.offset_bottom = -2.0; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_child(l); b.set_meta("sum", l); b.custom_minimum_size.x = wide; return b
 ## What the engine draws by itself: notes at the mouse pointer.
 static var _th: Theme
 ## Without a plate of its own: for a sign that lies on something larger.
 static func box_free(b: Button) -> void: for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, clear_box(Vector2(4, 4)) if k == "normal" else box(WARM, 6, Vector2(4, 4)))
 static func theme() -> Theme:
-	if _th == null: _th = Theme.new(); _th.default_font = font(); _th.set_stylebox("panel", "TooltipPanel", box(INK, 6, Vector2(12, 8))); _th.set_font("font", "TooltipLabel", font()); _th.set_font_size("font_size", "TooltipLabel", 14); _th.set_color("font_color", "TooltipLabel", BONE)
+	if _th == null: _th = Theme.new(); _th.default_font = font(); _th.set_stylebox("panel", "TooltipPanel", box(INK, 6, Vector2(12, 8))); _th.set_font("font", "TooltipLabel", font()); _th.set_font_size("font_size", "TooltipLabel", NOTE); _th.set_color("font_color", "TooltipLabel", BONE)
 	return _th
 static func v(sep := 10) -> VBoxContainer: var c := VBoxContainer.new(); c.add_theme_constant_override("separation", sep); return c
 static func h(sep := 10) -> HBoxContainer: var c := HBoxContainer.new(); c.add_theme_constant_override("separation", sep); return c
@@ -136,6 +143,8 @@ static func gap() -> Control: var c := Control.new(); c.size_flags_horizontal = 
 static func line() -> ColorRect: var c := ColorRect.new(); c.color = FAINT; c.custom_minimum_size = Vector2(1, 1); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
 static func scroll(c: Control, sz: Vector2) -> ScrollContainer:
 	var s := ScrollContainer.new(); s.custom_minimum_size = sz; s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.add_child(c); bars(s); return s
+## A part of a window that has no list of its own: it stands as it is while there is room, and scrolls when there is not, see `hud._fit`.
+static func yielding(c: Control) -> ScrollContainer: var s := scroll(c, Vector2.ZERO); s.set_meta("whole", true); s.size_flags_vertical = Control.SIZE_EXPAND_FILL; return s
 static func bars(s: Control) -> void:
 	for bar: ScrollBar in [s.get_v_scroll_bar(), s.get_h_scroll_bar()] if s is ScrollContainer else [s.get_v_scroll_bar()]: thin(bar)
 static func thin(bar: ScrollBar) -> void:
@@ -148,7 +157,7 @@ static func icon(n: String, s := 56.0) -> Control:
 ## The outline of a picture in one tone: something nobody knows yet.
 static func outline(c: Control) -> Control: var m := ShaderMaterial.new(); m.shader = load("res://shaders/outline.gdshader"); m.set_shader_parameter("tone", Color(BONE, 0.5)); c.material = m; return c
 static func edit(t: String, hint: String, f: Callable, w := 260.0) -> LineEdit:
-	var e := LineEdit.new(); e.text = t; e.placeholder_text = hint; e.custom_minimum_size = Vector2(w, 38); e.add_theme_font_override("font", font()); e.add_theme_font_size_override("font_size", 15); e.add_theme_color_override("font_color", BONE); e.add_theme_color_override("font_placeholder_color", HINT); e.add_theme_color_override("font_uneditable_color", FADED);
+	var e := LineEdit.new(); e.text = t; e.placeholder_text = hint; e.custom_minimum_size = Vector2(w, 38); e.add_theme_font_override("font", font()); e.add_theme_font_size_override("font_size", NOTE); e.add_theme_color_override("font_color", BONE); e.add_theme_color_override("font_placeholder_color", HINT); e.add_theme_color_override("font_uneditable_color", FADED);
 	for q in [["normal", SUNK], ["focus", Color("fffdf8")], ["read_only", OFF]]: e.add_theme_stylebox_override(q[0], box(q[1], 6, Vector2(12, 6), "field"))
 	e.add_theme_color_override("caret_color", AMBER); e.add_theme_color_override("selection_color", Color(SPICE, 0.45)); e.text_changed.connect(f); if hint == "Search": e.add_to_group("search")   # a controller has a button for it, see Pad.search
 	return e
@@ -159,13 +168,13 @@ static func answers(e: LineEdit, done: Callable, gone: Callable) -> void:
 	if not Pad.on: e.grab_focus(); e.caret_column = e.text.length()
 ## Rows that can be marked and copied, with figures and columns under each other, to stand in `lit`. SAYS: its tones, all of them readable on SUNK.
 static var SAYS := {"": BONE, "echo": DIM, "warn": AMBER, "bad": BAD, "good": GOOD, "dev": DIM}
-static func journal(size := 14) -> RichTextLabel:
+static func journal(size := NOTE) -> RichTextLabel:
 	var r := RichTextLabel.new(); r.selection_enabled = true; r.context_menu_enabled = false; r.deselect_on_focus_loss_enabled = false; r.scroll_following = true; r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; r.size_flags_vertical = Control.SIZE_EXPAND_FILL; r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.tab_stops = PackedFloat32Array([180, 144, 140, 100, 100, 100, 100, 100, 100, 100, 100, 100])   # how wide each column is, not where it stands: a name, a value, what it is
 	r.add_theme_font_override("normal_font", font("num", 500)); r.add_theme_font_size_override("normal_font_size", size); r.add_theme_color_override("default_color", BONE); r.add_theme_color_override("selection_color", MARK); r.add_theme_constant_override("line_separation", 0)
 	for k in ["normal", "focus"]: r.add_theme_stylebox_override(k, clear_box(Vector2.ZERO))
 	bars(r); return r
 ## Running text with links and marks in BBCode, as tall as it needs to be.
-static func prose(t: String, w: float, size := 15) -> RichTextLabel:
+static func prose(t: String, w: float, size := NOTE) -> RichTextLabel:
 	var r := RichTextLabel.new(); r.bbcode_enabled = true; r.fit_content = true; r.scroll_active = false; r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; r.custom_minimum_size.x = w; r.mouse_filter = Control.MOUSE_FILTER_PASS; r.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	for q in [["normal", "body", 600], ["bold", "body", 800], ["italics", "slant", 600], ["bold_italics", "slant", 800], ["mono", "num", 700]]: r.add_theme_font_override(q[0] + "_font", font(q[1], q[2])); r.add_theme_font_size_override(q[0] + "_font_size", size)
 	r.add_theme_color_override("default_color", BONE); for k in ["normal", "focus"]: r.add_theme_stylebox_override(k, clear_box(Vector2.ZERO))
@@ -177,11 +186,11 @@ class Grip extends Control:
 	func _light(x: bool) -> void: _over = x; queue_redraw()
 	func _draw() -> void: for i in 3: var d := 6.0 + 5.0 * i; draw_line(size - Vector2(18.0, 18.0 + d), size - Vector2(18.0 + d, 18.0), Color(BONE, 0.9 if _over else 0.5), 1.6, true)
 ## The name of a rule of the world, and below it what the word alone does not say.
-static func rule(k: String, size := 15) -> Control:
-	var column := VBoxContainer.new(); column.add_theme_constant_override("separation", 0); column.alignment = BoxContainer.ALIGNMENT_CENTER; column.add_child(label(Data.RULES[k], size)); if Data.RULE_HELP.has(k): column.add_child(label(Data.RULE_HELP[k], 13, DIM))
+static func rule(k: String, size := NOTE) -> Control:
+	var column := VBoxContainer.new(); column.add_theme_constant_override("separation", 0); column.alignment = BoxContainer.ALIGNMENT_CENTER; column.add_child(label(Data.RULES[k], size)); if Data.RULE_HELP.has(k): column.add_child(label(Data.RULE_HELP[k], NOTE, DIM))
 	return column
 ## How hard the world is in one way, see `Data.MEASURES`, with its steps to choose from. f: gets the name of the step.
-static func measure(k: String, now: String, f: Callable, size := 15) -> Control:
+static func measure(k: String, now: String, f: Callable, size := NOTE) -> Control:
 	var m: Dictionary = Data.MEASURES[k]; var l: Array = m.steps.keys(); var r := h(16); r.custom_minimum_size.y = 43; r.add_child(label(m.name, size)); r.add_child(gap()); r.add_child(tabs(l.map(func(w): return w.capitalize()), l.find(now), func(i): f.call(l[i]))); return r
 static func toggle(on: bool, f: Callable) -> Control: var t := Switch.new(); t.on = on; t.k = float(on); t.f = f; return t
 static var _knob: ImageTexture
@@ -197,7 +206,7 @@ static func slider(val: float, r: Array, f: Callable, w := 200.0) -> HSlider:
 ## A slider with its value beside it. Double-click either one to type a number. `show` turns a value into text,
 ## `unit` is what one typed unit is worth: 0.01 for percentages.
 static func number(val: float, r: Array, show: Callable, unit: float, f: Callable) -> HBoxContainer:
-	var line_box := h(16); var l := label(show.call(val), 14, DIM); l.custom_minimum_size = Vector2(64, 30); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.mouse_filter = Control.MOUSE_FILTER_STOP; l.mouse_default_cursor_shape = Control.CURSOR_IBEAM; l.tooltip_text = "Double-click to type"
+	var line_box := h(16); var l := label(show.call(val), NOTE, DIM); l.custom_minimum_size = Vector2(64, 30); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.mouse_filter = Control.MOUSE_FILTER_STOP; l.mouse_default_cursor_shape = Control.CURSOR_IBEAM; l.tooltip_text = "Double-click to type"
 	var s := slider(val, r, func(x): l.text = show.call(x); f.call(x)); var e := edit("", "", func(_t): pass, 64); e.custom_minimum_size.y = 30; e.alignment = HORIZONTAL_ALIGNMENT_RIGHT; e.visible = false; for q in ["normal", "focus"]: var b := box(Color("fffdf8"), 4, Vector2(6, 2), "field"); e.add_theme_stylebox_override(q, b)
 	var start := func(): e.text = String.num(s.value / unit, 2); l.visible = false; e.visible = true; e.grab_focus(); e.select_all()
 	var stop := func(keep: bool):
@@ -228,18 +237,18 @@ static func typed(n: int, most: int, f: Callable, w := 64.0) -> LineEdit:
 static func retype(e: LineEdit, n: int) -> void: if e.get_meta("n") != n and not e.has_focus(): e.set_meta("n", n); e.text = str(n)
 static func choice(opts: Array, i: int, f: Callable, w := 200.0) -> OptionButton:
 	var o := OptionButton.new(); for t in opts: o.add_item(t)
-	o.selected = i; o.custom_minimum_size = Vector2(w, 34); o.focus_mode = Control.FOCUS_NONE; o.add_theme_font_override("font", font()); o.add_theme_font_size_override("font_size", 14); o.add_theme_color_override("font_color", BONE); o.add_theme_color_override("font_disabled_color", FADED); for k in ["normal", "hover", "pressed", "disabled"]: o.add_theme_stylebox_override(k, box(OFF if k == "disabled" else (INK if k == "normal" else WARM), 6))
+	o.selected = i; o.custom_minimum_size = Vector2(w, 34); o.focus_mode = Control.FOCUS_NONE; o.add_theme_font_override("font", font()); o.add_theme_font_size_override("font_size", NOTE); o.add_theme_color_override("font_color", BONE); o.add_theme_color_override("font_disabled_color", FADED); for k in ["normal", "hover", "pressed", "disabled"]: o.add_theme_stylebox_override(k, box(OFF if k == "disabled" else (INK if k == "normal" else WARM), 6))
 	var p := o.get_popup(); p.add_theme_stylebox_override("panel", box(INK, 8, Vector2(8, 8))); p.add_theme_stylebox_override("hover", box(WARM, 4, Vector2(6, 4))); p.add_theme_font_override("font", font()); p.add_theme_color_override("font_color", BONE); p.transparent_bg = true; o.item_selected.connect(f); return o
 ## low: for the band of a window, which has no room for higher ones.
 const LOW := Vector2(14, 4)
-static func tabs(names: Array, i: int, f: Callable, size := 13, low := false) -> Control:
+static func tabs(names: Array, i: int, f: Callable, size := NOTE, low := false) -> Control:
 	var pad := LOW if low else Vector2(14, 8); var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", box(SUNK, 8, Vector2(4, 4), "down")); var r := h(2); p.add_child(r)
 	for k in names.size(): var b := button(names[k], f.bind(k), k == i, size, pad); r.add_child(b); if k != i: b.add_theme_stylebox_override("normal", clear_box(pad))
 	p.set_meta("i", i); p.add_to_group("tabs"); return p
 static func cost(items: Dictionary, have: Dictionary, solars := 0.0, credits := 0.0) -> HBoxContainer:
 	var r := h(10)
-	if solars > 0.0: r.add_child(label(Hues.lack("◎ " + short(solars), credits < solars), 14, BONE if credits >= solars else BAD))
-	for k in items: var q := h(4); q.add_child(Chip.make(k, 14)); q.add_child(label(Hues.lack(short(items[k]), have.get(k, 0) < items[k]), 14, BONE if have.get(k, 0) >= items[k] else BAD)); q.tooltip_text = Data.ITEMS[k].name; r.add_child(q)
+	if solars > 0.0: r.add_child(label(Hues.lack("◎ " + short(solars), credits < solars), NOTE, BONE if credits >= solars else BAD))
+	for k in items: var q := h(4); q.add_child(Chip.make(k, 14)); q.add_child(label(Hues.lack(short(items[k]), have.get(k, 0) < items[k]), NOTE, BONE if have.get(k, 0) >= items[k] else BAD)); q.tooltip_text = Data.ITEMS[k].name; r.add_child(q)
 	return r
 static func short(n: float) -> String:
 	if absf(n) >= 1e6: return "%.2fM" % (n / 1e6)
@@ -248,7 +257,8 @@ static func short(n: float) -> String:
 @warning_ignore("integer_division")
 static func clock(sec: float) -> String: var s := int(maxf(0.0, sec)); return "%d:%02d" % [s / 60, s % 60] if s < 3600 else "%dh %02dm" % [s / 3600, s / 60 % 60]
 static func appear(c: Control, from := Vector2(0, 14), t := 0.28) -> void:
-	c.modulate.a = 0.0; var p := c.position; c.position = p + from; var w := c.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); w.tween_property(c, "modulate:a", 1.0, t); w.tween_property(c, "position", p, t)
+	c.modulate.a = 0.0; c.position += from; var left := [from]; var w := c.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); w.tween_property(c, "modulate:a", 1.0, t)
+	w.tween_method(func(q: Vector2): c.position += q - left[0]; left[0] = q, from, Vector2.ZERO, t)   # by steps: what is laid anew on the way stays where it is put
 
 ## The tiers of a thing: how high it stands, of how high it goes.
 static func pips(have: int, of: int) -> Pips: var p := Pips.new(); p.of = of; p.have = have; p.custom_minimum_size = Vector2(14.0 * of, 14); p.size = p.custom_minimum_size; p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; return p
@@ -338,7 +348,7 @@ class Ring extends Control:
 	func _draw() -> void:
 		var c := size * 0.5; var r := size.x * 0.5; var v := PackedVector2Array(); var co := PackedColorArray(); var ix := PackedInt32Array(); draw_circle(c, r, Color(UI.INK, 0.9), true, -1.0, true)
 		for i in n: var a := -PI / 2 + TAU * (i + 0.13) / n; var b := -PI / 2 + TAU * (i + 0.87) / n; var p := v.size(); v.append_array([c + Vector2.from_angle(a) * (r - 2.0), c + Vector2.from_angle(b) * (r - 2.0), c + Vector2.from_angle(b) * r * 0.74, c + Vector2.from_angle(a) * r * 0.74]); var q := color if i < shown * n - 0.25 else Color("e3d6ec"); co.append_array([q, q, q, q]); ix.append_array([p, p + 1, p + 2, p, p + 2, p + 3])
-		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), ix, v, co); var fo := UI.font("num", 600); var fs := int(size.x * 0.27); var sz := fo.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs); draw_string(fo, c + Vector2(-sz.x * 0.5, fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.BONE)
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), ix, v, co); var fo := UI.font("num", 600); var fs := maxi(UI.NOTE, int(size.x * 0.27)); var sz := fo.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs); draw_string(fo, c + Vector2(-sz.x * 0.5, fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.BONE)
 ## An instrument of the main view, see shaders/gauge.gdshader. It is only touched when its value moves.
 class Gauge extends Control:
 	enum {BLOCKS = 1, HEAP, PAPER, BAR, FLAME, FEATHER}
@@ -385,8 +395,8 @@ class Keys extends Control:
 	const GAP := "     "
 	var text := "": set = _set_text
 	var only: Variant = null: set = _set_only   ## a String: that is drawn, and `text` still says all
-	var px := 14; var align := 0.0; var room := 0.0: set = _set_room; var _rows: Array = []; static var _re: RegEx
-	static func make(t: String, px_size := 14, side := 0.0) -> Keys: var k := Keys.new(); k.px = px_size; k.align = side; k.text = t; k.mouse_filter = Control.MOUSE_FILTER_IGNORE; k.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return k
+	var px := NOTE; var align := 0.0; var room := 0.0: set = _set_room; var _rows: Array = []; static var _re: RegEx
+	static func make(t: String, px_size := NOTE, side := 0.0) -> Keys: var k := Keys.new(); k.px = px_size; k.align = side; k.text = t; k.mouse_filter = Control.MOUSE_FILTER_IGNORE; k.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return k
 	func _ready() -> void: Pad.changed.connect(_fit)
 	func _set_text(t: String) -> void: if t != text: text = t; _fit()
 	func _set_only(t: Variant) -> void: if typeof(t) != typeof(only) or t != only: only = t; _fit()
@@ -394,7 +404,7 @@ class Keys extends Control:
 	func _set_room(x: float) -> void: if absf(x - room) > 1.0: room = x; _fit()   ## where a long row breaks in two, between keys. 0: never
 	func _gh() -> float: return px * 1.45
 	func _lh() -> float: return maxf(UI.font("body", 500).get_height(px), _gh()) + 5.0
-	func _cap_w(q: String) -> float: return maxf(_gh(), UI.font("body", 700).get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, px - 1).x + px * 0.8)
+	func _cap_w(q: String) -> float: return maxf(_gh(), UI.font("body", 700).get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + px * 0.8)
 	func _fit() -> void:
 		if _re == null: _re = RegEx.create_from_string("\\{(\\w+)\\}|[^{]+")
 		_rows.clear(); var W := 0.0; var fo := UI.font("body", 500)
@@ -417,6 +427,6 @@ class Keys extends Control:
 			var x0: float = (size.x - r[1]) * align; var mid := y + (lh - 5.0) * 0.5
 			for q in r[0]:
 				if q[0] == 1: UI.glyph(self, q[1], Vector2(x0 + q[2], mid), _gh())
-				elif q[0] == 2: var bo := UI.font("body", 700); var cw := _cap_w(q[1]); draw_style_box(UI.box(UI.STONE, 4, Vector2.ZERO), Rect2(x0 + q[2], mid - _gh() * 0.5, cw, _gh())); draw_string(bo, Vector2(x0 + q[2] + (cw - bo.get_string_size(q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px - 1).x) * 0.5, mid + (bo.get_ascent(px) - bo.get_descent(px)) * 0.5 - 0.5), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px - 1, UI.STAMP)
+				elif q[0] == 2: var bo := UI.font("body", 700); var cw := _cap_w(q[1]); draw_style_box(UI.box(UI.STONE, 4, Vector2.ZERO), Rect2(x0 + q[2], mid - _gh() * 0.5, cw, _gh())); draw_string(bo, Vector2(x0 + q[2] + (cw - bo.get_string_size(q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) * 0.5, mid + (bo.get_ascent(px) - bo.get_descent(px)) * 0.5 - 0.5), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px, UI.STAMP)
 				else: draw_string(fo, Vector2(x0 + q[2], mid + (fo.get_ascent(px) - fo.get_descent(px)) * 0.5), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px, UI.BONE, 3, TextServer.DIRECTION_LTR)   # a name in Hebrew stands in an English line
 			y += lh

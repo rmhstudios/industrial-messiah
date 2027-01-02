@@ -27,11 +27,11 @@ static func sheet(c: Control, text: String, of: String, choice: Dictionary, then
 	if of != "":
 		var row := UI.h(16)
 		row.custom_minimum_size.y = 40
-		row.add_child(UI.label("Add the save of %s" % of, 15))
+		row.add_child(UI.label("Add the save of %s" % of, UI.NOTE))
 		row.add_child(UI.gap())
 		row.add_child(UI.toggle(choice.save, func(x): choice.save = x))
 		c.add_child(row)
-	c.add_child(UI.label("GitHub is public. Everybody can read what you attach there.", 15, UI.AMBER))
+	c.add_child(UI.label("GitHub is public. Everybody can read what you attach there.", UI.NOTE, UI.AMBER))
 	c.add_child(UI.gap())
 	var button := UI.signed("export", "Save it and open GitHub", then, true)
 	c.add_child(button)
@@ -43,7 +43,7 @@ static func lines(list: Control, text: String) -> void:
 	var all := text.split("\n")
 	var i := 0
 	while i < all.size() and is_instance_valid(list):
-		list.add_child(UI.wrap(UI.label("\n".join(all.slice(i, i + 40)), 13), 650))
+		list.add_child(UI.wrap(UI.label("\n".join(all.slice(i, i + 40)), UI.NOTE), 650))
 		i += 40
 		await (Engine.get_main_loop() as SceneTree).process_frame
 

@@ -8,13 +8,16 @@ const LIST := 262.0; const SIDE := 282.0; const PAGE := 772.0; const US := 3000;
 static var here := ["getting-started", "", ""]   ## [page, heading, row of a table]: where you read last
 static var past: Array = []                      ## where you were before, [page, metres scrolled]
 var _find := UI.edit("", "Search", _look, SIDE); var _side := UI.v(0); var _list: ScrollContainer; var _rows := {}
-var _head := UI.h(12); var _name := UI.title("", 20); var _back: Button; var _body := UI.v(9); var _upper: VBoxContainer; var _lower: VBoxContainer; var _into: VBoxContainer; var _aside := Control.new(); var _page: ScrollContainer
+var _head := UI.h(12); var _name := UI.title("", UI.TITLE); var _back: Button; var _body := UI.v(9); var _upper: VBoxContainer; var _lower: VBoxContainer; var _into: VBoxContainer; var _aside := Control.new(); var _page: ScrollContainer
 var _jobs: Array[Callable] = []; var _to: Control; var _down := 0.0; var _wait := 0; var _seen := false; var _open := {}; var _marks := PackedStringArray(); var _cold: Array = []   ## _to: what to scroll to once it is made, _down: or how far. _seen: the page shows. _wait: frames until all of it has its size. _open: spoilers asked for. _cold: pages not read yet
 
-func _init(tall: float) -> void:
+var page := PAGE   ## of what is read, less where the window has less room
+
+func _init(tall: float, less := 0.0) -> void:
+	page -= less
 	add_theme_constant_override("separation", 20); var l := UI.v(10); add_child(l); l.add_child(_find); _list = UI.scroll(_side, Vector2(SIDE, tall - 48.0)); l.add_child(_list); _find.gui_input.connect(_typed); _find.text_submitted.connect(func(_t): _first())
-	var r := UI.v(10); add_child(r); _head.custom_minimum_size.y = 38; r.add_child(_head); _back = UI.button("Previous page", back, false, 13); _back.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _head.add_child(_name); _head.add_child(UI.gap()); _head.add_child(_back)
-	_page = UI.scroll(_body, Vector2(PAGE + 20.0, tall - 48.0)); r.add_child(_page)
+	var r := UI.v(10); add_child(r); _head.custom_minimum_size.y = 38; r.add_child(_head); _back = UI.button("Previous page", back, false, UI.NOTE); _back.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _head.add_child(_name); _head.add_child(UI.gap()); _head.add_child(_back)
+	_page = UI.scroll(_body, Vector2(page + 20.0, tall - 48.0)); r.add_child(_page)
 	_aside.modulate.a = 0.0; _aside.clip_contents = true; _aside.mouse_filter = Control.MOUSE_FILTER_IGNORE; _find.add_child(_aside)   # there no controller finds it, and no container moves it
 	for g in Wiki.groups(): _cold.append_array(g[1])
 	_contents(); _show()
@@ -32,16 +35,16 @@ static func _wipe(c: Control) -> void: for q in c.get_children(): c.remove_child
 func _contents() -> void:
 	_wipe(_side); _rows.clear()
 	for g: Array in Wiki.groups():
-		var t := UI.label(g[0], 15, UI.AMBER, "body", 700); t.custom_minimum_size.y = 34; t.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; _side.add_child(t)
+		var t := UI.label(g[0], UI.NOTE, UI.AMBER, "body", 700); t.custom_minimum_size.y = 34; t.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; _side.add_child(t)
 		for id: String in g[1]: var b := _row(30.0, go.bind(id)); _rows[id] = b; UI.row(b, id == here[0]); b.set_meta("what", id); b.text = Wiki.page(id).title; b.tooltip_text = Wiki.page(id).says; _side.add_child(b)
 func _row(tall: float, f: Callable) -> Button:
-	var b := UI.button("", f, false, 15); b.custom_minimum_size = Vector2(LIST, tall); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.clip_text = true; b.set_meta("beside", _page); UI.row(b); return b
+	var b := UI.button("", f, false, UI.NOTE); b.custom_minimum_size = Vector2(LIST, tall); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.clip_text = true; b.set_meta("beside", _page); UI.row(b); return b
 func _look(t: String) -> void:
 	t = t.strip_edges(); _list.scroll_vertical = 0
 	if t.length() < 2: if _marks: _marks = []; _contents(); _show()
 	if t.length() < 2: return
 	_marks = PackedStringArray(Array(t.to_lower().split(" ", false)).filter(func(q): return q.length() > 1)); _wipe(_side); _rows.clear(); var l := Wiki.search(t)
-	if l.is_empty(): _side.add_child(UI.label("Nothing found", 15, UI.DIM))
+	if l.is_empty(): _side.add_child(UI.label("Nothing found", UI.NOTE, UI.DIM))
 	for r: Dictionary in l:
 		var b := _row(0.0, go.bind(r.page, r.slug)); var v := UI.v(0); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.position = Vector2(14, 6); b.add_child(v)
 		for q in [[r.head if r.head else r.title, 15, UI.BONE, 700], [r.title if r.head else "", 13, UI.AMBER, 600], [r.say, 13, UI.DIM, 500]]: if q[0]: v.add_child(UI.wrap(UI.label(q[0], q[1], q[2], "body", q[3]), LIST - 28.0))
@@ -102,8 +105,8 @@ func _parts(heads: Array) -> void: _flow(heads.map(func(b): return [Wiki.plain(b
 func _reach(slug: String) -> void: go(here[0], slug)
 func _foot(l: Array) -> void: _into.add_child(UI.line()); _flow(l.map(func(q): return [q[0], _follow.bind(q[1])]))
 func _flow(l: Array) -> void:
-	var f := HFlowContainer.new(); f.custom_minimum_size.x = PAGE; f.add_theme_constant_override("h_separation", 6); f.add_theme_constant_override("v_separation", 6); _into.add_child(f)
-	for q in l: f.add_child(UI.button(q[0], q[1], false, 13))
+	var f := HFlowContainer.new(); f.custom_minimum_size.x = page; f.add_theme_constant_override("h_separation", 6); f.add_theme_constant_override("v_separation", 6); _into.add_child(f)
+	for q in l: f.add_child(UI.button(q[0], q[1], false, UI.NOTE))
 func _veil(h: String) -> void:
 	var k: String = here[0] + h; if _open.has(k): return
 	var b := UI.button(h, func(): _open[k] = true; here = [here[0], "", ""]; _show(maxf(1.0, _page.scroll_vertical))); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; _into.add_child(b)
@@ -111,13 +114,13 @@ func _block(b: Dictionary) -> void:
 	match b.k:
 		"h":
 			var air := Control.new(); air.custom_minimum_size.y = 6.0 if b.level == 2 else 0.0; _into.add_child(air)
-			var t := UI.title(Wiki.plain(b.runs), 17) if b.level == 2 else UI.label(Wiki.plain(b.runs), 17, UI.AMBER, "body", 700); _into.add_child(UI.wrap(t, PAGE)); if b.slug == here[1] and not is_instance_valid(_to): _to = air
-		"p": _into.add_child(_words(b.runs, PAGE, 16))
+			var t := UI.title(Wiki.plain(b.runs), UI.TITLE) if b.level == 2 else UI.label(Wiki.plain(b.runs), UI.LEAD, UI.AMBER, "body", 700); _into.add_child(UI.wrap(t, page)); if b.slug == here[1] and not is_instance_valid(_to): _to = air
+		"p": _into.add_child(_words(b.runs, page, 16))
 		"li":
-			var r := UI.h(8); var n := UI.label("%d." % b.n if b.n else "•", 16, UI.AMBER, "num", 700); n.custom_minimum_size.x = 24; n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; n.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; r.add_child(n); r.add_child(_words(b.runs, PAGE - 32.0, 16)); _into.add_child(r)
-		"img": _into.add_child(_picture(b.src)); _into.add_child(UI.wrap(UI.label(b.alt, 14, UI.DIM), PAGE))
-		"code": var c := UI.lit(Vector2(14, 10)); c.add_child(UI.wrap(UI.label(b.text, 14, UI.BONE, "num", 600), PAGE - 28.0)); _into.add_child(c)
-		"flow": _into.add_child(Flow.make(b.nodes, b.edges, PAGE))
+			var r := UI.h(8); var n := UI.label("%d." % b.n if b.n else "•", UI.TEXT, UI.AMBER, "num", 700); n.custom_minimum_size.x = 24; n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; n.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; r.add_child(n); r.add_child(_words(b.runs, page - 32.0, 16)); _into.add_child(r)
+		"img": _into.add_child(_picture(b.src)); _into.add_child(UI.wrap(UI.label(b.alt, UI.NOTE, UI.DIM), page))
+		"code": var c := UI.lit(Vector2(14, 10)); c.add_child(UI.wrap(UI.label(b.text, UI.NOTE, UI.BONE, "num", 600), page - 28.0)); _into.add_child(c)
+		"flow": _into.add_child(Flow.make(b.nodes, b.edges, page))
 
 ## A piece of text. Plain words are a Label, which costs less.
 func _words(runs: Array, wide: float, px: int, right := false) -> Control:
@@ -165,7 +168,7 @@ static func widths(b: Dictionary, wide: float) -> Array:
 	if c >= wide: return least.map(func(x): return floorf(x * wide / c))
 	return range(n).map(func(i): return floorf(least[i] + (most[i] - least[i]) * (wide - c) / (a - c)))
 func _table(b: Dictionary, row: String) -> void:
-	var w := []; _jobs.append(func(): w.append_array(widths(b, PAGE - 16.0 - 14.0 * (maxi(b.head.size(), b.right.size()) - 1))))
+	var w := []; _jobs.append(func(): w.append_array(widths(b, page - 16.0 - 14.0 * (maxi(b.head.size(), b.right.size()) - 1))))
 	if b.head: _jobs.append(func(): _line(b.head, w, b.right, "", true))
 	for r: Array in b.rows: _jobs.append(func(): _line(r, w, b.right, row))
 func _line(row: Array, w: Array, right: Array, seek: String, head := false) -> void:
@@ -178,7 +181,7 @@ func _line(row: Array, w: Array, right: Array, seek: String, head := false) -> v
 static var _loads: Array = []   ## [task, box for the picture, the frame it goes into]. A task has to be waited for, also when the page is gone
 static func _load(src: String, box: Array) -> void: box.append(Wiki.picture(src))
 func _picture(src: String) -> Control:
-	var t := TextureRect.new(); t.custom_minimum_size = Vector2(PAGE, PAGE * Wiki.shape(src)); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var t := TextureRect.new(); t.custom_minimum_size = Vector2(page, page * Wiki.shape(src)); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var box := []; _loads.append([WorkerThreadPool.add_task(_load.bind(src, box)), box, weakref(t)]); return t
 static func _reap() -> void:
 	for l: Array in _loads.duplicate():
@@ -190,13 +193,13 @@ static func _reap() -> void:
 ## What is made of what, from left to right.
 class Flow extends Control:
 	const BOX := Vector2(106, 40); const AIR := 12.0
-	var _at := {}; var _names := {}; var _ways: Array = []
+	var _at := {}; var _names := {}; var _ways: Array = []; var _k := 1.0   ## smaller where there is no room for boxes and ways
 	static func make(nodes: Dictionary, edges: Array, wide: float) -> Flow:
 		var f := Flow.new(); f._names = nodes; f._ways = edges; f.mouse_filter = Control.MOUSE_FILTER_IGNORE; var deep := {}; for k in nodes: deep[k] = 0
 		for i in nodes.size(): for e in edges: deep[e[1]] = mini(maxi(deep[e[1]], deep[e[0]] + 1), nodes.size())   # each behind all it is made of
 		for k in nodes: var l := edges.filter(func(e): return e[0] == k).map(func(e): return deep[e[1]] - 1); if l and not edges.any(func(e): return e[1] == k): deep[k] = l.min()   # and what comes out of the ground right before its use
 		var cols := []; for i in (deep.values().max() as int) + 1: cols.append(nodes.keys().filter(func(k): return deep[k] == i))
-		var most: int = cols.map(func(c): return c.size()).max(); var tall := most * (BOX.y + AIR); f.custom_minimum_size = Vector2(wide, tall)
+		var most: int = cols.map(func(c): return c.size()).max(); var tall := most * (BOX.y + AIR); f._k = minf(1.0, wide / (cols.size() * (BOX.x + 20.0) - 20.0)); f.custom_minimum_size = Vector2(wide, tall * f._k); wide /= f._k
 		for turn in 8:   # each beside those it hangs together with
 			for c: Array in cols:
 				var mean := {}
@@ -204,7 +207,7 @@ class Flow extends Control:
 				c.sort_custom(func(x, y): return mean[x] < mean[y]); for i in c.size(): f._at[c[i]] = Vector2(cols.find(c) * (wide - BOX.x) / maxf(1.0, cols.size() - 1.0), (i + 0.5) * tall / c.size() - BOX.y * 0.5)
 		return f
 	func _draw() -> void:
-		var f := UI.font("body", 700)
+		var f := UI.font("body", 700); draw_set_transform(Vector2.ZERO, 0.0, Vector2(_k, _k))
 		for e in _ways:
 			var a: Vector2 = _at[e[0]] + Vector2(BOX.x, BOX.y * 0.5); var b: Vector2 = _at[e[1]] + Vector2(-1.0, BOX.y * 0.5); var m := maxf(14.0, (b.x - a.x) * 0.5); var l := PackedVector2Array(); for i in 17: l.append(a.bezier_interpolate(a + Vector2(m, 0), b - Vector2(m, 0), b, i / 16.0))
 			draw_polyline(l, UI.COPPER.darkened(0.15), 1.8, true); draw_colored_polygon(PackedVector2Array([b, b + Vector2(-7, -4), b + Vector2(-7, 4)]), UI.DIM)

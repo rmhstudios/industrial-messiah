@@ -14,7 +14,7 @@ func _init() -> void:
 	super(Vector4(14, 8, 14, 9), {cut = Vector4(13, 13, 13, 13), bar_w = 0.0})
 	var v := UI.v(4); add_child(v)
 	for c: Control in [_make, _bar, _held, _power, _fuel, _slow]: c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(c)
-static func _line(c := UI.BONE) -> Label: var l := UI.label("", 14, c, "num", 600); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; return l
+static func _line(c := UI.BONE) -> Label: var l := UI.label("", UI.NOTE, c, "num", 600); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; return l
 
 ## What the host says of a machine: [id, gauge, inside, out, held].
 func take(d: Array) -> void: if _b and d[0] == _b.id: _d = d; _due = true
@@ -92,9 +92,9 @@ func _row(r: HBoxContainer, goods: Array, nums: Array, tail := "", bad: Array = 
 		for c in r.get_children(): r.remove_child(c); c.queue_free()
 		var labels: Array = []
 		for k: String in goods:
-			if k == "": r.add_child(UI.label("→", 16, UI.DIM)); labels.append(null); continue
-			var q := UI.h(4); var n := UI.label("", 14, UI.BONE, "num", 600); q.add_child(n); q.add_child(UI.Chip.make(k, 18)); r.add_child(q); labels.append(n)
-		var amount := UI.label("", 14, UI.BONE, "num", 600); r.add_child(amount); labels.append(amount); made = [goods.duplicate(), labels]; _made[r] = made
+			if k == "": r.add_child(UI.label("→", UI.TEXT, UI.DIM)); labels.append(null); continue
+			var q := UI.h(4); var n := UI.label("", UI.NOTE, UI.BONE, "num", 600); q.add_child(n); q.add_child(UI.Chip.make(k, 18)); r.add_child(q); labels.append(n)
+		var amount := UI.label("", UI.NOTE, UI.BONE, "num", 600); r.add_child(amount); labels.append(amount); made = [goods.duplicate(), labels]; _made[r] = made
 	var l: Array = made[1]
 	for i in goods.size():
 		if l[i] == null: continue

@@ -22,7 +22,7 @@ var _ring := UI.Ring.new(54.0)
 func _ready() -> void:
 	for k in Keeps.IDS: var v := KeepView.new(); add_child(v); v.build(w.terrain, k); v.visible = false; keeps[k] = v; _rooms[k] = KeepView.chambers(k); _seen[k] = {}
 	for i in LAMPS[0] + LAMPS[1]: var l := OmniLight3D.new(); l.visible = false; l.omni_attenuation = 1.1; l.light_specular = 0.4; l.shadow_enabled = i < LAMPS[0]; l.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID; l.distance_fade_enabled = true; l.distance_fade_begin = LIT; l.distance_fade_shadow = SHADOWED; add_child(l); _slots.append([l, [], 0.0])
-	var k_ := UI.Keys.make("{use}", 16, 0.5); k_.set_anchors_preset(Control.PRESET_FULL_RECT); k_.size_flags_vertical = Control.SIZE_FILL; _ring.add_child(k_); _ring.color = UI.SPICE; _ring.visible = false; w.hud.main.add_child(_ring)
+	var k_ := UI.Keys.make("{use}", UI.TEXT, 0.5); k_.set_anchors_preset(Control.PRESET_FULL_RECT); k_.size_flags_vertical = Control.SIZE_FILL; _ring.add_child(k_); _ring.color = UI.SPICE; _ring.visible = false; w.hud.main.add_child(_ring)
 	Settings.changed.connect(_opts); _opts()
 func _opts() -> void: for i in LAMPS[0]: _slots[i][0].shadow_enabled = Settings.v.shadow > 0
 ## Every mesh that any keep shows, once, and a lamp that casts shadows.
@@ -113,7 +113,7 @@ func draw_page(c: Control) -> void:
 	if f & 1:
 		if f & 32 and not f & 64: add.call("Let it stand", "stand", true); add.call("Let it fall", "fall", true)
 		elif f & 64: add.call("Let it fall", "fall", true)
-	if f & 32 and rows[k][6] == 3: c.add_child(UI.label("Beat him again: %s" % boons.next(k), 15, UI.GOOD))
+	if f & 32 and rows[k][6] == 3: c.add_child(UI.label("Beat him again: %s" % boons.next(k), UI.NOTE, UI.GOOD))
 
 # ---------------------------------------------------------------- every frame
 func step(dt: float) -> void:

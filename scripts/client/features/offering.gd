@@ -52,21 +52,21 @@ static func icon(k: String, s: float) -> Control: return UI.icon(k, s) if Resour
 func card(v: Control, hud: Node) -> void:
 	var a := asks(); if a.is_empty(): return
 	var p := UI.card(14); var q := UI.v(10); p.add_child(q); Search.mark(p, a.keys().map(func(k): return Data.ITEMS[k].name)); v.add_child(p); var head := UI.h(12); q.add_child(head)
-	head.add_child(UI.label("Offering for %s" % Data.PROPHECIES[w.st.level + 1].title, 17, UI.BONE, "body", 600)); head.add_child(UI.gap())
+	head.add_child(UI.label("Offering for %s" % Data.PROPHECIES[w.st.level + 1].title, UI.LEAD, UI.BONE, "body", 600)); head.add_child(UI.gap())
 	if a.size() > 1:
-		var all := UI.button("Give all", give.bind(""), true, 13); head.add_child(all)
+		var all := UI.button("Give all", give.bind(""), true, UI.NOTE); head.add_child(all)
 		var f := func() -> void: all.visible = waits(); all.disabled = hud.off("study") != 0.0 or can().is_empty()
 		f.call(); hud.live.append(f)
 	var row := UI.h(24); q.add_child(row)
-	var fight := UI.label("", 15, UI.AMBER); q.add_child(fight)
+	var fight := UI.label("", UI.NOTE, UI.AMBER); q.add_child(fight)
 	var told := func() -> void: var x := foe(w.st.level + 1); fight.visible = not x.is_empty(); fight.text = Offering.task(x) if x else ""
 	told.call(); hud.live.append(told)
 	for k: String in a:
 		var c := UI.h(12); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(c); var pic := icon(k, 56); pic.custom_minimum_size.x = 56; c.add_child(pic)
-		var t := UI.v(3); c.add_child(t); t.add_child(UI.label(Data.ITEMS[k].name, 15)); var box_row := UI.h(10); t.add_child(box_row)
-		var n := UI.label("", 17, UI.AMBER, "num", 600); box_row.add_child(n); var have := UI.label("", 13, UI.DIM); have.size_flags_vertical = Control.SIZE_SHRINK_CENTER; box_row.add_child(have)
+		var t := UI.v(3); c.add_child(t); t.add_child(UI.label(Data.ITEMS[k].name, UI.NOTE)); var box_row := UI.h(10); t.add_child(box_row)
+		var n := UI.label("", UI.LEAD, UI.AMBER, "num", 600); box_row.add_child(n); var have := UI.label("", UI.NOTE, UI.DIM); have.size_flags_vertical = Control.SIZE_SHRINK_CENTER; box_row.add_child(have)
 		var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(200, 10), Data.ITEMS[k].color); t.add_child(g)
-		var b := UI.button("Give", give.bind(k), a.size() == 1, 13); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; c.add_child(b)
+		var b := UI.button("Give", give.bind(k), a.size() == 1, UI.NOTE); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; c.add_child(b)
 		var f := func() -> void:
 			var had := got(k); var done: bool = had >= a[k]; n.text = "%s / %s" % [Data.fmt(had), Data.fmt(a[k])]; n.add_theme_color_override("font_color", UI.GOOD if done else UI.AMBER)
 			have.text = "" if done else "%s in stores" % Data.fmt(w.st.storage.get(k, 0)); g.value = had / float(a[k]); b.visible = not done; b.disabled = hud.off("study") != 0.0 or can(k).is_empty()

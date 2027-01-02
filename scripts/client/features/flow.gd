@@ -61,20 +61,20 @@ func fill(v: Control, b: Factory.B) -> void:
 static func high(b: Factory.B) -> float: return 504.0 if b.kind in ["crafter", "sorter", "port"] else 418.0 if b.kind in ["splitter", "belt"] else 244.0
 func _eye(v: Control, b: Factory.B) -> void:
 	var but := b.filter.begins_with(Factory.BUT); var l := Factory.picks(b.filter); var put := func(yes: bool, items: Array) -> void: _choose(b, (Factory.BUT if yes else "") + ",".join(items))
-	var r := UI.h(12); r.add_child(UI.label("Straight on", 14)); r.add_child(UI.tabs(["Only these", "All but these"], int(but), func(i: int): put.call(i == 1, l))); r.add_child(UI.gap()); r.add_child(UI.label("%d / %d" % [l.size(), Data.EYE_MOST], 14, UI.DIM)); v.add_child(r)
+	var r := UI.h(12); r.add_child(UI.label("Straight on", UI.NOTE)); r.add_child(UI.tabs(["Only these", "All but these"], int(but), func(i: int): put.call(i == 1, l))); r.add_child(UI.gap()); r.add_child(UI.label("%d / %d" % [l.size(), Data.EYE_MOST], UI.NOTE, UI.DIM)); v.add_child(r)
 	var g := UI.grid(9, 8); v.add_child(g)
 	for k: String in Data.ITEMS:
 		var picked := k in l; var bt := UI.button("", func(): put.call(but, l.filter(func(q): return q != k) if picked else l + [k]), picked); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; bt.disabled = not picked and l.size() >= Data.EYE_MOST; g.add_child(bt)
 		var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); ch.size = Vector2(30, 30); ch.modulate.a = 0.4 if bt.disabled else 1.0; bt.add_child(ch)
-	if l: v.add_child(UI.wrap(UI.label(", ".join(l.map(func(k): return Data.ITEMS[k].name)), 14), 546))
+	if l: v.add_child(UI.wrap(UI.label(", ".join(l.map(func(k): return Data.ITEMS[k].name)), UI.NOTE), 546))
 ## The tile from above, up is where you look. A press on the side that is first already makes them equal again.
 func _sides(v: Control, b: Factory.B) -> void:
 	var bits: int = w.fac.nat.sides_of(b.id); var first := Factory.first(b.filter); var f := w.player.fwd(); var ahead: int = range(4).reduce(func(x, y): return y if BuildView.dirv(y).dot(f) > BuildView.dirv(x).dot(f) else x)
 	var g := UI.grid(3, 8); g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(g)
 	for i in 9:
-		var at: int = [-1, 0, -1, 3, -1, 1, -1, 2, -1][i]; var side := posmod(ahead + at - b.rot, 4); if at < 0 or not (bits >> side & 1) and side != first: var c := UI.label(b.def.name if i == 4 else "", 14, UI.DIM); c.custom_minimum_size = Vector2(172, 54); c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; g.add_child(c); continue
+		var at: int = [-1, 0, -1, 3, -1, 1, -1, 2, -1][i]; var side := posmod(ahead + at - b.rot, 4); if at < 0 or not (bits >> side & 1) and side != first: var c := UI.label(b.def.name if i == 4 else "", UI.NOTE, UI.DIM); c.custom_minimum_size = Vector2(172, 54); c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; g.add_child(c); continue
 		var o: Factory.B = w.fac.at(b.pos + Factory.DIRS[(ahead + at) % 4]); var arrow: String = ARROWS[at if b.kind == "splitter" else (at + 2) % 4]
 		var bt := UI.button("%s  %s" % [arrow, o.def.name if o else "Nothing"], func(): _choose(b, "" if side == first else str(side)), side == first); bt.clip_text = true; bt.custom_minimum_size = Vector2(172, 54); g.add_child(bt)
 ## Who gets power before whom, for the foot of the window.
 func power(b: Factory.B) -> Control:
-	var r := UI.h(10); r.add_child(UI.label("Power", 14)); r.add_child(UI.tabs(["First", "Normal", "Last"], Factory.group(b), func(i: int): _choose(b, Data.POWER.groups[i]))); r.tooltip_text = "When power is short, the last slow down first."; return r
+	var r := UI.h(10); r.add_child(UI.label("Power", UI.NOTE)); r.add_child(UI.tabs(["First", "Normal", "Last"], Factory.group(b), func(i: int): _choose(b, Data.POWER.groups[i]))); r.tooltip_text = "When power is short, the last slow down first."; return r

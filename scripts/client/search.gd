@@ -27,7 +27,7 @@ static func fits(name_: String, t: String) -> int:
 	var n := name_.to_lower(); return 0 if n.begins_with(t) else 1 if n.contains(" " + t) else 2 if n.contains(t) else -1
 
 # ---------------------------------------------------------------- the row and what it narrows
-var edit: LineEdit; var pay: UI.Switch; var none := UI.label("", 15, UI.DIM); var scroll: ScrollContainer; var jobs: Array = []   ## jobs: rows that are still to be made
+var edit: LineEdit; var pay: UI.Switch; var none := UI.label("", UI.NOTE, UI.DIM); var scroll: ScrollContainer; var jobs: Array = []   ## jobs: rows that are still to be made
 var more: Control   ## the row that unfolds the rest of a list, gone while searching
 var _groups := []
 
@@ -35,7 +35,7 @@ var _groups := []
 func _init(close: Callable, filter := false) -> void:
 	add_theme_constant_override("separation", 10); edit = field(_typed, close); add_child(edit); none.visible = false
 	if filter:
-		pay = UI.toggle(false, func(_on): _typed("")); edit.set_meta("pay", pay); add_child(pay); var l := UI.label("Can pay now", 15); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; add_child(l)
+		pay = UI.toggle(false, func(_on): _typed("")); edit.set_meta("pay", pay); add_child(pay); var l := UI.label("Can pay now", UI.NOTE); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; add_child(l)
 func _typed(_t: String) -> void: sift(); if scroll: scroll.scroll_vertical = 0
 ## The cards of `box` are narrowed. vanish: with nothing left to show, the box and its heading go too.
 func group(box: Control, heading: Control = null, vanish := true) -> void: _groups.append([box, heading, vanish])

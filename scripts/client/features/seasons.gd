@@ -41,8 +41,8 @@ func draw_page(c: Control) -> void:
 	w.hud._head(c, "Seasons")
 	for k: String in Y.rows:
 		if left == 0 and k != now: continue
-		var q: Dictionary = Y.rows[k]; var p := UI.card(10); c.add_child(p); var v := UI.v(2); p.add_child(v); var r := UI.h(12); v.add_child(r); r.add_child(UI.label(q.name, 18, UI.STAMP if k == now else UI.BONE, "body", 700)); r.add_child(UI.gap())
-		var t := UI.label("", 14, UI.STAMP, "num", 600); r.add_child(t); v.add_child(UI.wrap(UI.label(q.say, 14, UI.DIM), 640))
+		var q: Dictionary = Y.rows[k]; var p := UI.card(10); c.add_child(p); var v := UI.v(2); p.add_child(v); var r := UI.h(12); v.add_child(r); r.add_child(UI.label(q.name, UI.LEAD, UI.STAMP if k == now else UI.BONE, "body", 700)); r.add_child(UI.gap())
+		var t := UI.label("", UI.NOTE, UI.STAMP, "num", 600); r.add_child(t); v.add_child(UI.wrap(UI.label(q.say, UI.NOTE, UI.DIM), 640))
 		if k != now: continue
 		var f := func() -> void: t.text = "" if left == 0 else "Ends at midnight" if left == 1 else "%d days left" % left
 		f.call(); w.hud.live.append(f)

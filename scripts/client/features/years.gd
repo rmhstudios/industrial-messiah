@@ -7,7 +7,7 @@ const NAMES := {fat = "Seven fat years", lean = "Seven lean years"}; const WORDS
 var sleep := false                                          ## a dream waits for whoever lies down
 var phase := ""; var left := 0.0; var thin := 1.0; var who := ""; var goods: Array = []; var signs: Array = []   ## as `Years` has them
 var _dream := ""; var _t := -1.0                            ## what is still to be seen, and seconds into it, below 0: not begun
-var _veil := ColorRect.new(); var _label := UI.title("", 25); var _tight := false
+var _veil := ColorRect.new(); var _label := UI.title("", UI.GREAT); var _tight := false
 
 func _ready() -> void:
 	_veil.color = UI.INK; _veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; _veil.set_anchors_preset(Control.PRESET_FULL_RECT); _veil.visible = false; w.hud.root.add_child(_veil); w.hud.root.move_child(_veil, 0)
@@ -49,12 +49,12 @@ func _hide() -> void: _t = -1.0; _label.visible = false; _veil.visible = false; 
 ## Between the gauges on the right and as much on the left.
 func _begin() -> void:
 	var hud = w.hud; var room: float = hud.root.size.x - 32.0; if hud.right.is_visible_in_tree(): room = minf(room, hud.root.size.x - 2.0 * (hud.right.size.x + 40.0))
-	var wide := clampf(room, 320.0, WIDE); _label.add_theme_font_size_override("font_size", 34 if wide > 560.0 else 24); _tight = wide < WIDE; _label.offset_left = -wide * 0.5; _label.offset_right = wide * 0.5; _label.offset_top = maxf(0.0, hud.top.size.y + 16.0 - TOP * hud.root.size.y) if hud.top.visible else 0.0; _label.offset_bottom = _label.offset_top; _label.text = _dream; _label.modulate.a = 0.0; _veil.color.a = 0.0; _label.visible = true; _veil.visible = true; _t = 0.0; Sfx.play("vesper")
+	var wide := clampf(room, 320.0, WIDE); _label.add_theme_font_size_override("font_size", UI.GREAT if wide > 560.0 else UI.TITLE); _tight = wide < WIDE; _label.offset_left = -wide * 0.5; _label.offset_right = wide * 0.5; _label.offset_top = maxf(0.0, hud.top.size.y + 16.0 - TOP * hud.root.size.y) if hud.top.visible else 0.0; _label.offset_bottom = _label.offset_top; _label.text = _dream; _label.modulate.a = 0.0; _veil.color.a = 0.0; _label.visible = true; _veil.visible = true; _t = 0.0; Sfx.play("vesper")
 
 # ---------------------------------------------------------------- in the market
 ## On top of what is sold: what was dreamed, and once it has begun which years these are and how long they last. Out of sight while there is nothing.
 func card(live: Array) -> Control:
-	var p := UI.card(12); var v := UI.v(4); p.add_child(v); var r := UI.h(12); v.add_child(r); var t := UI.label("", 16, UI.BONE, "body", 600); r.add_child(t); r.add_child(UI.gap()); var l := UI.label("", 15); r.add_child(l); var say := UI.wrap(UI.label("", 14, UI.DIM), 900); v.add_child(say)
+	var p := UI.card(12); var v := UI.v(4); p.add_child(v); var r := UI.h(12); v.add_child(r); var t := UI.label("", UI.TEXT, UI.BONE, "body", 600); r.add_child(t); r.add_child(UI.gap()); var l := UI.label("", UI.NOTE); r.add_child(l); var say := UI.wrap(UI.label("", UI.NOTE, UI.DIM), 900); v.add_child(say)
 	var f := func() -> void:
 		p.visible = phase != ""; if phase == "": return
 		var on_ := NAMES.has(phase); var told := Verses.dream(goods, signs); t.text = NAMES[phase] if on_ else "%s dreamed" % who; l.text = "%s left" % UI.clock(left) if on_ else ""; say.text = "%s dreamed: %s" % [who, told] if on_ else told

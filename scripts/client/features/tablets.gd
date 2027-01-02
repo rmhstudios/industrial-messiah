@@ -278,8 +278,8 @@ func _make_card() -> void:
 	_card = UI.card(10); _card.mouse_filter = Control.MOUSE_FILTER_IGNORE; var v := UI.v(5); _card.add_child(v); var used := {}; for k in Data.BUILDINGS: used.merge(Data.BUILDINGS[k].cost)
 	for k in Data.ITEMS:
 		if not used.has(k): continue
-		var h := UI.h(8); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(UI.Chip.make(k, 18)); var l := [h, UI.label("", 14), UI.label("", 14, UI.BAD, "body", 600)]; h.add_child(l[1]); h.add_child(l[2]); v.add_child(h); _lines[k] = l
-	_lower = UI.label("", 14, UI.DIM); v.add_child(_lower); _as_plan = UI.label("As a plan", 14, UI.EYES_PEN, "body", 600); v.add_child(_as_plan); _offer = UI.Keys.make("{swap} lays it as a plan", 14); v.add_child(_offer); w.hud._pin(_card, 0.5, 0.5, Vector2(84, 0), Vector2.ZERO); _card.grow_vertical = Control.GROW_DIRECTION_BOTH; _card.visible = false
+		var h := UI.h(8); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(UI.Chip.make(k, 18)); var l := [h, UI.label("", UI.NOTE), UI.label("", UI.NOTE, UI.BAD, "body", 600)]; h.add_child(l[1]); h.add_child(l[2]); v.add_child(h); _lines[k] = l
+	_lower = UI.label("", UI.NOTE, UI.DIM); v.add_child(_lower); _as_plan = UI.label("As a plan", UI.NOTE, UI.EYES_PEN, "body", 600); v.add_child(_as_plan); _offer = UI.Keys.make("{swap} lays it as a plan", UI.NOTE); v.add_child(_offer); w.hud._pin(_card, 0.5, 0.5, Vector2(84, 0), Vector2.ZERO); _card.grow_vertical = Control.GROW_DIRECTION_BOTH; _card.visible = false
 func _show_card() -> void:
 	var dry := false
 	for k in _lines:
@@ -375,9 +375,9 @@ func draw_page(c: Control) -> void:
 	if not none: var e := _field(_query, "Search", "search", 236); e.text_changed.connect(_search); e.gui_input.connect(_escape.bind(e)); row.add_child(e)
 	_nothing = null
 	if _tab == 1: _draw_shelf(c, none)
-	elif none and _new.size.x == 0: c.add_child(UI.label("Carve what you have built, and build it again.", 16, UI.DIM))
+	elif none and _new.size.x == 0: c.add_child(UI.label("Carve what you have built, and build it again.", UI.TEXT, UI.DIM))
 	if _tab == 1 or none and plans.shown().is_empty(): return
-	_plans.clear(); var body := UI.v(12); hud._scroll(c, body, Vector2(976, 340)); plans.section(body); _nothing = UI.label("Nothing found", 15, UI.DIM); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); var all := heads.duplicate(); all.reverse(); _filter(); hud._rows(_soon.map(func(s): return s.tablet) + all, func(h): _slabbed(g, _grey(h) if h is Dictionary else _tablet(h), h.name if h is Dictionary else h[1], ""))
+	_plans.clear(); var body := UI.v(12); hud._scroll(c, body, Vector2(976, 340)); plans.section(body); _nothing = UI.label("Nothing found", UI.NOTE, UI.DIM); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); var all := heads.duplicate(); all.reverse(); _filter(); hud._rows(_soon.map(func(s): return s.tablet) + all, func(h): _slabbed(g, _grey(h) if h is Dictionary else _tablet(h), h.name if h is Dictionary else h[1], ""))
 func _turn_to(i: int) -> void:
 	_tab = i; _query = ""; _moving = ""; _new = Rect2i()
 	if i == 1: shelf.look()
@@ -419,8 +419,8 @@ func _name_it(c: Control) -> void:
 func _name_done(t: Dictionary) -> void:
 	var r := _new; _new = Rect2i(); t.name = Pattern.clean(_name); _expect(t); Net.send("carve", [_name, r]); _redraw()
 func _expect(t: Dictionary) -> void: if heads.size() < Data.TABLET.list: _soon.append({t = 5.0, tablet = t})
-func _pieces_of(n: int) -> Label: return UI.label("1 piece" if n == 1 else "%d pieces" % n, 14, UI.DIM)
-func _name_of(t: String) -> Label: var l := UI.label(t, 17, UI.BONE, "body", 600); l.custom_minimum_size.x = 268; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; return l
+func _pieces_of(n: int) -> Label: return UI.label("1 piece" if n == 1 else "%d pieces" % n, UI.NOTE, UI.DIM)
+func _name_of(t: String) -> Label: var l := UI.label(t, UI.LEAD, UI.BONE, "body", 600); l.custom_minimum_size.x = 268; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; return l
 ## The name as a field that renames. It is done when you press Enter or go elsewhere, and an empty one stays as it was.
 func _title(title_text: String, which: String, set_: Callable) -> LineEdit:
 	var e := _field(title_text, "", which, 268); e.max_length = Data.TABLET.letters
@@ -432,21 +432,21 @@ func _title(title_text: String, which: String, set_: Callable) -> LineEdit:
 	e.text_submitted.connect(func(_t): e.release_focus()); e.focus_exited.connect(done); e.set_meta("done", func(_t): done.call()); return e
 func _slab(n: Control, pieces: int, by: String, plan: Plan) -> Array:
 	var p := UI.card(12); p.custom_minimum_size = Vector2(476, 0); var r := UI.h(14); p.add_child(r); r.add_child(plan); var v := UI.v(6); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v)
-	v.add_child(n); var h := UI.h(12); v.add_child(h); h.add_child(_pieces_of(pieces)); if by: h.add_child(UI.label(by, 14, UI.EYES_PEN))
+	v.add_child(n); var h := UI.h(12); v.add_child(h); h.add_child(_pieces_of(pieces)); if by: h.add_child(UI.label(by, UI.NOTE, UI.EYES_PEN))
 	v.add_child(UI.gap()); var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 8); f.add_theme_constant_override("v_separation", 8); v.add_child(f); return [p, v, f]
 func _grey(t: Dictionary) -> Control: var q := _slab(_name_of(t.name), t.rows.size(), w.my_stat()[1], Plan.of(t)); q[0].modulate.a = 0.5; return q[0]
 func _tablet(h: Array) -> Control:
 	@warning_ignore("incompatible_ternary")
 	var k: int = h[0]; _plans[k] = Plan.of(bodies.get(k, {})); var q := _slab(_title(h[1], "name%d" % k, _call.bind(k)) if h[8] else _name_of(h[1]), h[5], h[2], _plans[k]); var a: Control = q[2]
 	var lay := _do("Lay", hang.bind(k), true); lay.disabled = not _aground(); a.add_child(lay); if h == heads[-1] and not _win.has_meta("first"): _win.set_meta("first", lay)
-	if h[7] and h[7] != w.my_id: a.add_child(UI.label("In %s's hands" % w.stat(h[7])[1], 14, UI.DIM))
+	if h[7] and h[7] != w.my_id: a.add_child(UI.label("In %s's hands" % w.stat(h[7])[1], UI.NOTE, UI.DIM))
 	elif up == k: a.add_child(_do("Put it down", _put_down))
 	else: a.add_child(_do("Take it up", _take_up.bind(k)) if h[6] else _do("Carve the stone again", _kneel.bind(k)))
-	var keep := UI.button("Keep", func(): pass, false, 13); keep.pressed.connect(func(): _need(k, _keep.bind(k, keep))); a.add_child(keep); w.hud.live.append(_kept.bind(k, keep)); _kept(k, keep)
-	var copy := UI.button("Copy text", func(): pass, false, 13); copy.pressed.connect(func(): _need(k, _copy.bind(k, copy))); a.add_child(copy)
-	var again := UI.button("Redraw", _carve_anew.bind(k), false, 13); again.disabled = not h[8] or not _aground(); a.add_child(again)
-	var gone := UI.button("Erase", func(): pass, false, 13); gone.disabled = not h[8]; gone.pressed.connect(_erase.bind(k, gone)); a.add_child(gone); return q[0]
-func _do(t: String, f: Callable, first := false) -> Button: var b := UI.button(t, f, first, 13); b.disabled = not _afoot(); return b
+	var keep := UI.button("Keep", func(): pass, false, UI.NOTE); keep.pressed.connect(func(): _need(k, _keep.bind(k, keep))); a.add_child(keep); w.hud.live.append(_kept.bind(k, keep)); _kept(k, keep)
+	var copy := UI.button("Copy text", func(): pass, false, UI.NOTE); copy.pressed.connect(func(): _need(k, _copy.bind(k, copy))); a.add_child(copy)
+	var again := UI.button("Redraw", _carve_anew.bind(k), false, UI.NOTE); again.disabled = not h[8] or not _aground(); a.add_child(again)
+	var gone := UI.button("Erase", func(): pass, false, UI.NOTE); gone.disabled = not h[8]; gone.pressed.connect(_erase.bind(k, gone)); a.add_child(gone); return q[0]
+func _do(t: String, f: Callable, first := false) -> Button: var b := UI.button(t, f, first, UI.NOTE); b.disabled = not _afoot(); return b
 func _call(title_text: String, tablet: int) -> void:
 	var h := _head_of(tablet); if h.is_empty(): return
 	h[1] = title_text; if bodies.has(tablet): bodies[tablet].name = title_text
@@ -474,26 +474,26 @@ func _paste() -> void:
 func _shown() -> Array: return shelf.all().filter(func(e): return _folder == "" or e.folder == _folder)
 func _draw_shelf(c: Control, none: bool) -> void:
 	var folders := shelf.folders(); if not _folder in folders: _folder = ""
-	if shelf.reading() and none: c.add_child(UI.label("Reading your shelf", 16, UI.DIM)); return
-	if none: c.add_child(UI.label("Keep a tablet of any garden, or paste one here.", 16, UI.DIM)); return
+	if shelf.reading() and none: c.add_child(UI.label("Reading your shelf", UI.TEXT, UI.DIM)); return
+	if none: c.add_child(UI.label("Keep a tablet of any garden, or paste one here.", UI.TEXT, UI.DIM)); return
 	if folders:
 		var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 6); f.add_theme_constant_override("v_separation", 6); c.add_child(f)
-		for n: String in [""] + folders: f.add_child(UI.button(Pattern.seen(n) if n else "All", _open_folder.bind(n), n == _folder, 13))
-	var body := UI.v(12); w.hud._scroll(c, body, Vector2(976, 300)); _nothing = UI.label("Nothing found", 15, UI.DIM); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); _filter()
+		for n: String in [""] + folders: f.add_child(UI.button(Pattern.seen(n) if n else "All", _open_folder.bind(n), n == _folder, UI.NOTE))
+	var body := UI.v(12); w.hud._scroll(c, body, Vector2(976, 300)); _nothing = UI.label("Nothing found", UI.NOTE, UI.DIM); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); _filter()
 	w.hud._rows(_shown().map(func(e): return e.file), func(file): var e := shelf.find(file); if e: _slabbed(g, _mine_slab(e), e.name, e.folder))
 func _open_folder(n: String) -> void: _folder = n; _moving = ""; w.hud._rebuild()
 func _mine_slab(e: Dictionary) -> Control:
 	var file: String = e.file; var t: Dictionary = e.tablet
 	var q := _slab(_title(e.name, file, _call_mine.bind(file)), t.rows.size(), Pattern.seen(e.folder) if _folder == "" else "", Plan.of(t)); var a: Control = q[2]
 	var lay := _do("Lay", _lay_mine.bind(file), true); lay.disabled = not _aground(); a.add_child(lay); if not _win.has_meta("first"): _win.set_meta("first", lay)
-	var here := UI.button("Carve here", _carve_here.bind(file), false, 13); a.add_child(here); w.hud.live.append(_there.bind(t, here)); _there(t, here)
-	a.add_child(UI.button("Move", _open_move.bind(file), _moving == file, 13))
-	var copy := UI.button("Copy text", func(): pass, false, 13); copy.pressed.connect(func(): _copied(t, copy)); a.add_child(copy)
-	var gone := UI.button("Erase", func(): pass, false, 13); gone.pressed.connect(_erase_mine.bind(file, gone)); a.add_child(gone)
+	var here := UI.button("Carve here", _carve_here.bind(file), false, UI.NOTE); a.add_child(here); w.hud.live.append(_there.bind(t, here)); _there(t, here)
+	a.add_child(UI.button("Move", _open_move.bind(file), _moving == file, UI.NOTE))
+	var copy := UI.button("Copy text", func(): pass, false, UI.NOTE); copy.pressed.connect(func(): _copied(t, copy)); a.add_child(copy)
+	var gone := UI.button("Erase", func(): pass, false, UI.NOTE); gone.pressed.connect(_erase_mine.bind(file, gone)); a.add_child(gone)
 	if _moving == file:
 		var m := HFlowContainer.new(); m.add_theme_constant_override("h_separation", 6); m.add_theme_constant_override("v_separation", 6); q[1].add_child(UI.line()); q[1].add_child(m)
-		for n: String in shelf.folders(): if n != e.folder: m.add_child(UI.button(Pattern.seen(n), _move.bind(file, n), false, 13))
-		if e.folder: m.add_child(UI.button("No folder", _move.bind(file, ""), false, 13))
+		for n: String in shelf.folders(): if n != e.folder: m.add_child(UI.button(Pattern.seen(n), _move.bind(file, n), false, UI.NOTE))
+		if e.folder: m.add_child(UI.button("No folder", _move.bind(file, ""), false, UI.NOTE))
 		var into := _field("", "New folder", "folder", 160); into.max_length = Data.TABLET.letters; m.add_child(into)
 		into.text_submitted.connect(func(x): if x.strip_edges(): _move(file, x)); into.set_meta("done", func(x): if x.strip_edges(): _move(file, x))
 	return q[0]

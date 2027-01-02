@@ -139,7 +139,7 @@ func map(c: Control, at: Callable) -> void:
 func on_map(m: Control, to: Callable, _k: float) -> void:
 	if below: for o in w.terrain.ores: if Data.below(o.pos.x) and not unseen(o.pos): var q: Vector2 = to.call(o.pos); m.draw_circle(q, 6.5, UI.INK, true, -1, true); m.draw_circle(q, 5.0, Color(Data.ITEMS[o.item].color).lightened(0.25), true, -1, true)
 func map_side(v: VBoxContainer) -> void:
-	for q in [["Shaft", UI.AMBER]] + (["sapphire", "onyx"].map(func(k): return [Data.ITEMS[k].name, Color(Data.ITEMS[k].color).lightened(0.25)]) if below else []): if below or w.fac.of("shaft"): var h := UI.h(8); var d := ColorRect.new(); d.color = q[1]; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(d); h.add_child(UI.label(q[0], 13, UI.DIM)); v.add_child(h)
+	for q in [["Shaft", UI.AMBER]] + (["sapphire", "onyx"].map(func(k): return [Data.ITEMS[k].name, Color(Data.ITEMS[k].color).lightened(0.25)]) if below else []): if below or w.fac.of("shaft"): var h := UI.h(8); var d := ColorRect.new(); d.color = q[1]; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(d); h.add_child(UI.label(q[0], UI.NOTE, UI.DIM)); v.add_child(h)
 func _exit_tree() -> void: if below: _go(false)
 func _share(c: Vector3) -> void:
 	var l := []

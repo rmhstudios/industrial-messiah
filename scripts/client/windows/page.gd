@@ -43,7 +43,7 @@ func keeps() -> bool:
 
 
 ## A row of buttons of one size: [text, what it does].
-static func _buttons(list: Array, text_size := 16, tall := 44) -> HBoxContainer:
+static func _buttons(list: Array, text_size := UI.TEXT, tall := 44) -> HBoxContainer:
 	var r := UI.h(12)
 	for q in list:
 		var b := UI.button(q[0], q[1], false, text_size)

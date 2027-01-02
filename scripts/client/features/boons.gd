@@ -19,5 +19,5 @@ func left() -> Array:
 func list(at: VBoxContainer, mark: Callable) -> void:
 	var v := UI.v(1); at.add_child(v)
 	for q: Array in left():
-		var r := UI.h(9); r.add_child(Hues.legend(q[2]) if q[2] >= 0 else mark.call("Deep grass", UI.WATER)); r.add_child(UI.label(q[1], 13)); r.add_child(UI.gap())
-		r.add_child(UI.label(Boons.says(q[0], wins(q[0]) + 1, "short"), 13, UI.GOOD)); v.add_child(r)
+		var r := UI.h(9); r.add_child(Hues.legend(q[2]) if q[2] >= 0 else mark.call("Deep grass", UI.WATER)); r.add_child(UI.label(q[1], UI.NOTE)); r.add_child(UI.gap())
+		r.add_child(UI.label(Boons.says(q[0], wins(q[0]) + 1, "short"), UI.NOTE, UI.GOOD)); v.add_child(r)

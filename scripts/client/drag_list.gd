@@ -7,7 +7,7 @@ signal dropped(moved: bool)   ## nothing is in the hand any more, and the childr
 const GAP := 6.0; const START := 6.0; const EDGE := 50.0
 var held: Control                  ## the row that is in the hand
 var fixed := false                 ## nothing can be moved, for only some of the rows are here
-var _pressed: Control; var _at := 0.0; var _from := 0; var _easing := false; var _by_pad := false; var _paper := UI.box(Color("fff3d6"), 8)
+var _pressed: Control; var _at := 0.0; var _from := 0; var _easing := false; var _by_pad := false; var _paper := UI.box(UI.SLIP, 8)
 
 func _init() -> void: size_flags_horizontal = Control.SIZE_EXPAND_FILL; set_process(false)
 func put(row: Control, grip: Button) -> void:

@@ -19,8 +19,8 @@ var _took := -1.0; var _brought := -1.0; var _barred := 0.0   ## the contest as 
 var _flags := []; var _friends := []                               ## the two banners, and the small ones on the backs of those of each side
 var _want := ""; var _until := 0.0; var _left := 0.0                              ## the game you asked for, and until when that counts though the host has not said so. _left: the same for leaving
 var _gates := []; var _lamp := []; var _reeds := []; var _at := PackedVector2Array(); var _grown := 0.0; var _next := -1; var _r := 0.0; var _from := 0.0; var _walk := 9.0
-var _plate := UI.tag(Vector4(24, 8, 24, 9)); var _score_ := UI.h(8); var _us := UI.label("", 28, UI.BONE, "num", 600); var _them := UI.label("", 28, UI.BONE, "num", 600); var _a := UI.label("", 28, UI.BONE, "num", 600); var _b := UI.label("", 28, UI.AMBER, "num", 600); var _count := UI.glow(UI.label("", 100, UI.AMBER, "num", 600)); var _said := 0
-var _dark := ColorRect.new(); var _dark_n := UI.label("", 90, UI.AMBER, "num", 500); var _eye := Control.new()
+var _plate := UI.tag(Vector4(24, 8, 24, 9)); var _score_ := UI.h(8); var _us := UI.label("", UI.GREAT, UI.BONE, "num", 600); var _them := UI.label("", UI.GREAT, UI.BONE, "num", 600); var _a := UI.label("", UI.GREAT, UI.BONE, "num", 600); var _b := UI.label("", UI.GREAT, UI.AMBER, "num", 600); var _count := UI.glow(UI.label("", 100, UI.AMBER, "num", 600)); var _said := 0   # sign: counts down across the picture
+var _dark := ColorRect.new(); var _dark_n := UI.label("", 90, UI.AMBER, "num", 500); var _eye := Control.new()   # sign: counts in the dark
 var _leave := UI.tag(Vector4(10, 6, 18, 7)); var _ring := UI.use_ring(50.0); var _held := false; var _hold := 0.0; var _linger := 0.0
 
 # ---------------------------------------------------------------- who asks from outside
@@ -66,12 +66,12 @@ func _ready() -> void:
 	for k in 2:
 		_flags.append(Seen.Many.new("flag%d" % k, Seen._banner(), 1)); _friends.append(Seen.Many.new("side%d" % k, Seen._banner(), Data.MAX_PLAYERS)); add_child(_flags[k]); add_child(_friends[k])
 	worn = Crowns.new(w, "wreath"); add_child(worn); _gates = _many("gate", G.race.gates, "body"); _lamp = _many("gate", 1, "light", 7.0); _reeds = _many("pennon", REEDS)
-	var h := UI.h(22); _plate.add_child(h); h.add_child(_a); h.add_child(_score_); _score_.add_child(_us); _score_.add_child(UI.label(":", 28, UI.DIM, "num", 600)); _score_.add_child(_them); h.add_child(_b); w.hud._pin(_plate, 0.5, 0, Vector2(0, 160), Vector2.ZERO); _plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var h := UI.h(22); _plate.add_child(h); h.add_child(_a); h.add_child(_score_); _score_.add_child(_us); _score_.add_child(UI.label(":", UI.GREAT, UI.DIM, "num", 600)); _score_.add_child(_them); h.add_child(_b); w.hud._pin(_plate, 0.5, 0, Vector2(0, 160), Vector2.ZERO); _plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	w.hud._shadow(_count); w.hud._pin(_count, 0.5, 0.58, Vector2.ZERO, Vector2.ZERO); _count.grow_horizontal = Control.GROW_DIRECTION_BOTH; _count.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_dark.color = UI.INK; _dark.set_anchors_preset(Control.PRESET_FULL_RECT); var v := UI.v(10); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.alignment = BoxContainer.ALIGNMENT_CENTER; _dark.add_child(v); w.hud.root.add_child(_dark)
-	var t := UI.title(G.hide.name, 46); for l: Label in [t, _dark_n]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
+	var t := UI.title(G.hide.name, 62); for l: Label in [t, _dark_n]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)   # sign
 	_eye.set_anchors_preset(Control.PRESET_FULL_RECT); _eye.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud.main.add_child(_eye); _eye.draw.connect(func(): _eye.draw_arc(_eye.size * 0.5, lerpf(34.0, 13.0, _look / G.hide.look), 0, TAU, 48, UI.SPICE, 2.0, true))
-	var r := UI.h(10); _leave.add_child(r); r.add_child(_ring); r.add_child(UI.label("Hold to leave", 16, UI.BONE, "body", 500))
+	var r := UI.h(10); _leave.add_child(r); r.add_child(_ring); r.add_child(UI.label("Hold to leave", UI.TEXT, UI.BONE, "body", 500))
 	w.hud._pin(_leave, 0.5, 0.5, Vector2(0, 84), Vector2.ZERO); _leave.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	for c: Control in [_plate, _count, _dark, _eye, _leave]: c.visible = false; c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 ## One MultiMesh per surface of a model: [[MultiMesh, where the part sits in the model]].
@@ -148,12 +148,12 @@ func command(a: String) -> bool:
 func tip() -> String: return "{games} games" if w.resting() and not playing() else ""
 func _redraw() -> void: if w.hud.win and w.hud.tab == "games": w.hud._rebuild.call_deferred()
 func draw_page(c: Control) -> void:
-	var hud = w.hud; var left := UI.label("", 20, UI.STAMP, "num", 600); hud._head(c, "Games", left); hud.live.append(func(): left.text = UI.clock(w.feature("sabbath").rest)); c.add_theme_constant_override("separation", 4)   # four of them, also on a small picture
+	var hud = w.hud; var left := UI.label("", UI.LEAD, UI.STAMP, "num", 600); hud._head(c, "Games", left); hud.live.append(func(): left.text = UI.clock(w.feature("sabbath").rest)); c.add_theme_constant_override("separation", 4)   # four of them, also on a small picture
 	for g: String in ORDER:
-		var p := UI.card(6); var r := UI.h(16); p.add_child(r); var v := UI.v(0); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v); var n := UI.h(14); v.add_child(n); n.add_child(UI.label(G[g].name, 20, UI.BONE, "body", 600))
-		var mine: float = best.get(w.my_stat()[1], 0.0) if g == "race" else 0.0; if mine > 0.0: var b := UI.label("Your best " + tenths(mine), 15, UI.AMBER, "body", 600); b.size_flags_vertical = Control.SIZE_SHRINK_END; n.add_child(b)
-		v.add_child(UI.wrap(UI.label(HOW[g], 15, UI.DIM), 560)); var q := UI.button("Call", _ask.bind(g)); q.custom_minimum_size = Vector2(130, 38); q.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(q); c.add_child(p); hud.live.append(_label.bind(q, g)); _label(q, g)
-	var f := UI.h(16); c.add_child(f); if w.st.rules.pranks: f.add_child(UI.wrap(UI.label("Pranks are always allowed in games.", 14, UI.DIM), 480))
+		var p := UI.card(6); var r := UI.h(16); p.add_child(r); var v := UI.v(0); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v); var n := UI.h(14); v.add_child(n); n.add_child(UI.label(G[g].name, UI.LEAD, UI.BONE, "body", 600))
+		var mine: float = best.get(w.my_stat()[1], 0.0) if g == "race" else 0.0; if mine > 0.0: var b := UI.label("Your best " + tenths(mine), UI.NOTE, UI.AMBER, "body", 600); b.size_flags_vertical = Control.SIZE_SHRINK_END; n.add_child(b)
+		v.add_child(UI.wrap(UI.label(HOW[g], UI.NOTE, UI.DIM), 560)); var q := UI.button("Call", _ask.bind(g)); q.custom_minimum_size = Vector2(130, 38); q.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(q); c.add_child(p); hud.live.append(_label.bind(q, g)); _label(q, g)
+	var f := UI.h(16); c.add_child(f); if w.st.rules.pranks: f.add_child(UI.wrap(UI.label("Pranks are always allowed in games.", UI.NOTE, UI.DIM), 480))
 	f.add_child(UI.gap()); var on_ := UI.button("Work on", func(): Net.send("work_on"); hud.close()); f.add_child(on_); var late := func(): on_.disabled = w.feature("sabbath").rest <= Data.SABBATH.late
 	hud.live.append(late); late.call()
 func _label(q: Button, g: String) -> void:

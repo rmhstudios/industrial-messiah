@@ -57,15 +57,15 @@ func draw(c: Control) -> void:
 					card.add_child(body)
 					var line := UI.h()
 					body.add_child(line)
-					line.add_child(UI.label(info.name, 15, UI.GOOD if done else UI.BONE, "body", 600))
+					line.add_child(UI.label(info.name, UI.NOTE, UI.GOOD if done else UI.BONE, "body", 600))
 					var pp: UI.Pips = w.feature("trowel").fleet_pips(tech)
 					if pp:
 						line.add_child(pp)
 					line.add_child(UI.gap())
 					if done:
-						line.add_child(UI.label("Researched", 13, UI.GOOD))
+						line.add_child(UI.label("Researched", UI.NOTE, UI.GOOD))
 					if info.desc != "":
-						body.add_child(UI.wrap(UI.label(info.desc, 13, UI.DIM), 276))
+						body.add_child(UI.wrap(UI.label(info.desc, UI.NOTE, UI.DIM), 276))
 					body.add_child(UI.gap())
 					if not done:
 						var it := w.tech_items(tech)
@@ -75,7 +75,7 @@ func draw(c: Control) -> void:
 						var holder := UI.h(0)
 						row.add_child(holder)
 						row.add_child(UI.gap())
-						var button := UI.button("Research", _learn.bind(tech, it, co), true, 13)
+						var button := UI.button("Research", _learn.bind(tech, it, co), true, UI.NOTE)
 						if open_:
 							row.add_child(button)
 						for update in [_fill_tech.bind(holder, button, it, co), _learner.bind(button, it, co, tech)]:
@@ -90,18 +90,18 @@ func draw(c: Control) -> void:
 				if count == 0:
 					return
 				var hd := UI.h(12)
-				hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 15, UI.AMBER if w.st.level >= lv else UI.DIM))
+				hd.add_child(UI.caps(Data.PROPHECIES[lv].title, UI.TEXT, UI.AMBER if w.st.level >= lv else UI.DIM))
 				if w.st.level < lv:
 					var asks := w.offer(lv)
 					var opens := "opens at %s manna"
 					if asks:
 						opens += " and an offering of"
-					hd.add_child(UI.label(opens % Data.fmt(ceilf(Data.PROPHECIES[lv].pct * w.st.reserve)), 14, UI.DIM))
+					hd.add_child(UI.label(opens % Data.fmt(ceilf(Data.PROPHECIES[lv].pct * w.st.reserve)), UI.NOTE, UI.DIM))
 					if asks:
 						hd.add_child(UI.cost(asks, asks))
 					var fight: Dictionary = w.feature("offering").foe(lv)
 					if fight:
-						hd.add_child(UI.label(Offering.besides(fight), 14, UI.DIM))
+						hd.add_child(UI.label(Offering.besides(fight), UI.NOTE, UI.DIM))
 				column.add_child(hd)
 				column.add_child(grid)
 				se.group(grid, hd)
@@ -139,18 +139,18 @@ func _psalms(list: Control, se: Search) -> void:
 		card.add_child(body)
 		var line := UI.h()
 		body.add_child(line)
-		line.add_child(UI.label(info.name, 15, UI.BONE, "body", 600))
+		line.add_child(UI.label(info.name, UI.NOTE, UI.BONE, "body", 600))
 		line.add_child(UI.gap())
 		if had:
-			line.add_child(UI.label("%d" % had, 15, UI.GOOD, "body", 600))
-		body.add_child(UI.wrap(UI.label(info.desc % roundi(info.gain * (had + 1) * 100.0), 13, UI.DIM), 276))
+			line.add_child(UI.label("%d" % had, UI.NOTE, UI.GOOD, "body", 600))
+		body.add_child(UI.wrap(UI.label(info.desc % roundi(info.gain * (had + 1) * 100.0), UI.NOTE, UI.DIM), 276))
 		body.add_child(UI.gap())
 		var row := UI.h(8)
 		body.add_child(row)
 		var holder := UI.h(0)
 		row.add_child(holder)
 		row.add_child(UI.gap())
-		var button := UI.button("Learn", func(): Net.send("psalm", [psalm]), true, 13)
+		var button := UI.button("Learn", func(): Net.send("psalm", [psalm]), true, UI.NOTE)
 		row.add_child(button)
 		var update := func():
 			_fill_tech(holder, button, it, co)
@@ -205,14 +205,14 @@ func _aims(list: Control) -> Control:
 					var row := UI.h(8)
 					card.add_child(row)
 					row.add_child(UI.mark("goal", 15, UI.AMBER if place == 0 else UI.DIM))
-					var title := UI.label(Data.goal_name(goal[0], goal[1]), 15)
+					var title := UI.label(Data.goal_name(goal[0], goal[1]), UI.NOTE)
 					title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 					title.clip_text = true
 					title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 					row.add_child(title)
 					if place > 0:
-						row.add_child(UI.button("First", hud._aim.bind(goal[0], goal[1], true), false, 13))
-					row.add_child(UI.button("Drop", hud._aim.bind(goal[0], goal[1]), false, 13))
+						row.add_child(UI.button("First", hud._aim.bind(goal[0], goal[1], true), false, UI.NOTE))
+					row.add_child(UI.button("Drop", hud._aim.bind(goal[0], goal[1]), false, UI.NOTE))
 					Search.mark(card, [Data.goal_name(goal[0], goal[1])])
 					grid.add_child(card),
 	)

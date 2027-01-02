@@ -44,7 +44,7 @@ func step(_dt: float) -> void:
 	if chosen != was: ring.queue_redraw()
 
 func _draw_ring() -> void:
-	var mid := Vector2.ONE * (WIDE + OUT); var font := UI.font("body", 700); var size := 19
+	var mid := Vector2.ONE * (WIDE + OUT); var font := UI.font("body", 700); var size := UI.LEAD
 	for i in 6:
 		var a := -PI * 0.5 + i * TAU / 6.0; var lit := i == chosen; var off := Vector2.from_angle(a) * (OUT if lit else 0.0); var p := PackedVector2Array()
 		var half := TAU / 12.0 - 0.025

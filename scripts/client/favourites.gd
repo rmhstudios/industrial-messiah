@@ -47,7 +47,7 @@ static func search(among: Array, text: String, may: Callable) -> Array:
 # ---------------------------------------------------------------- the row
 var h; var edit: LineEdit; var found := UI.h(8); var list := []                ## h: the HUD. list: what fits now, `found`: their cards
 var _tab: Control; var _among := []; var _make: Callable; var _entry: Dictionary; var _asked := {}; var _cards := {}   ## _entry: the window as the HUD keeps it. _asked: cards that are made or will be
-var _slots := []; var _nums := []; var _say := UI.label("", 14, UI.DIM); var _none := UI.label("Nothing found", 15, UI.DIM); var _had := 0
+var _slots := []; var _nums := []; var _say := UI.label("", UI.NOTE, UI.DIM); var _none := UI.label("Nothing found", UI.NOTE, UI.DIM); var _had := 0
 
 ## tab: the cards of the chosen kind, which make way. make: puts one card into a box and returns it.
 func _init(hud, tab: Control, among: Array, make: Callable) -> void:
@@ -60,7 +60,7 @@ func holder() -> Control:
 	var r := UI.h(0); for c: Control in [_tab, found, _none]: r.add_child(c)
 	return r
 func _number(b: Control) -> Label:
-	var l := UI.label("", 11, UI.STAMP, "body", 700); l.add_theme_stylebox_override("normal", UI.box(UI.STONE, 3, Vector2(4, 0))); l.position = Vector2(3, 3); b.add_child(l); return l
+	var l := UI.label("", UI.NOTE, UI.STAMP, "body", 700); l.add_theme_stylebox_override("normal", UI.box(UI.STONE, 3, Vector2(4, 0))); l.position = Vector2(3, 3); b.add_child(l); return l
 ## Right click, or Y on a controller: keep it or let it go.
 func _marks(b: Control, which: Callable) -> void:
 	var f := _flip_it.bind(which)

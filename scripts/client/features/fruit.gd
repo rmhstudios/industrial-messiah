@@ -15,18 +15,18 @@ var curses := {}                        ## curse -> seconds left, counted down h
 var hold := 0.0                         ## seconds it has been held
 var _tree: Node3D; var _fruit := Node3D.new(); var _star := MeshInstance3D.new(); var _shine := ShaderMaterial.new(); var _lamp := OmniLight3D.new(); var _row: Array; var _bare: Array
 var _on := false; var _bit := -1; var _bit_t := 0.0; var _gone := -1; var _only := 0; var _new := true; var _t := 0.0   ## _bit: the rank whose fruit you bit into, _gone: whose is eaten for certain
-var _plate := UI.Plate.new(Vector4(20, 10, 22, 13), {cut = Vector4(14, 14, 14, 14)}); var _name := UI.title("", 22, UI.GOOD); var _say := UI.wrap(UI.label("", 15), 180); var _ring := UI.use_ring(); var _marks := {}; var _all := UI.h(8); var _behind := 0
+var _plate := UI.Plate.new(Vector4(20, 10, 22, 13), {cut = Vector4(14, 14, 14, 14)}); var _name := UI.title("", UI.GREAT, UI.GOOD); var _say := UI.wrap(UI.label("", UI.NOTE), 180); var _ring := UI.use_ring(); var _marks := {}; var _all := UI.h(8); var _behind := 0
 
 func _ready() -> void:
 	_fruit.visible = false; add_child(_fruit); var f := Mats.node("forbidden"); f.scale = Vector3.ONE * BIG; f.rotation.y = 0.25; _fruit.add_child(f); for m: MeshInstance3D in f.get_children(): m.layers = 2   # its own lamp hangs so near that it would only bleach it
 	_shine.shader = load("res://shaders/ripe.gdshader"); var sheet := QuadMesh.new(); sheet.material = _shine; _star.mesh = sheet; _star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _star.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2.0); _fruit.add_child(_star)
 	_lamp.light_color = Color(1.0, 0.36, 0.20); _lamp.omni_range = 13.0; _lamp.shadow_enabled = false; _lamp.light_cull_mask = 1; _lamp.position = HEART + Vector3(0, 0, 0.45); _fruit.add_child(_lamp)
-	var b := UI.v(1); _plate.add_child(b); for l: Label in [_name, _say, UI.label("and a curse", 15, UI.BAD, "slant", 500)]: b.add_child(l)
+	var b := UI.v(1); _plate.add_child(b); for l: Label in [_name, _say, UI.label("and a curse", UI.NOTE, UI.BAD, "slant", 500)]: b.add_child(l)
 	_plate.visible = false; _plate.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud._pin(_plate, 0.5, 0.5, Vector2(62, -20), Vector2.ZERO); _plate.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_ring.visible = false; w.hud.main.add_child(_ring); _all.visible = false; w.hud.vitals.add_child(_all)
 	for c: String in Data.FRUIT.curses:
 		var q := UI.h(3); q.size_flags_vertical = Control.SIZE_SHRINK_CENTER; q.visible = false; var r := UI.Ring.new(34.0); r.color = UI.BAD; var i := UI.icon("curse_" + c, 20.0); i.set_anchors_preset(Control.PRESET_FULL_RECT); for s in 4: i.set_offset(s, 7.0 if s < 2 else -7.0)
-		r.add_child(i); var l := UI.label("", 13, UI.BONE, "num", 700); q.add_child(r); q.add_child(l); _all.add_child(q); _marks[c] = [q, r, l]
+		r.add_child(i); var l := UI.label("", UI.NOTE, UI.BONE, "num", 700); q.add_child(r); q.add_child(l); _all.add_child(q); _marks[c] = [q, r, l]
 
 # ---------------------------------------------------------------- what the host tells
 func hello(d: Dictionary) -> void: state(d); _new = false

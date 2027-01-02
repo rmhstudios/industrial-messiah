@@ -164,7 +164,7 @@ func draws(boat: Vector2) -> Vector2:
 	for k: int in lines: if NativeFish.great(lines[k][0]) and boat.distance_to(lines[k][1]) < F.away: var i := nat.find(lines[k][0]); if i >= 0 and lines[k][1].distance_to(nat.at(i)) > 0.01: return lines[k][1]
 	return Vector2.INF
 func _bar(name_: String, col: Color) -> UI.Gauge:
-	var v := UI.v(4); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(200, 10), col); v.add_child(UI.label(name_, 14, UI.BONE, "body", 700)); v.add_child(g); _bars.add_child(v); return g
+	var v := UI.v(4); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(200, 10), col); v.add_child(UI.label(name_, UI.NOTE, UI.BONE, "body", 700)); v.add_child(g); _bars.add_child(v); return g
 func _show_bars() -> void:
 	var f := fights(); if _bars == null and f:
 		var h := UI.h(20); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud._pin(h, 0.5, 0.74, Vector2.ZERO, Vector2.ZERO, w.hud.overlay); h.grow_horizontal = Control.GROW_DIRECTION_BOTH; _bars = h

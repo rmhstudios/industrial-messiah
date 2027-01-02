@@ -7,7 +7,7 @@ const FAILED_SAID := "This page could not be written"; const SMALL := 0.12; cons
 var days: Array = []       ## [day, lines], newest last, as Chronicles.days
 var pages: Array = []      ## {key, line, day, tex, kept}, newest first. kept: 1 is being written, 2 is written
 static var _shelf := [0, []]   ## [world, its pages]: who leaves and comes back finds them again
-var _lines: Array = []; var _t := -1.0; var _tight := false; var _label := UI.title("", 26)             ## what waits to be read, seconds into the first of them
+var _lines: Array = []; var _t := -1.0; var _tight := false; var _label := UI.title("", UI.GREAT)             ## what waits to be read, seconds into the first of them
 var _due: Array = []; var _seen := {}; var _stage := ""; var _now := {}; var _task := -1; var _out := []; var _flash := ColorRect.new(); var _eye := Eye.new(Vector2i(Leaf.PIC.size)); var _wide := Eye.new(Saves.VIEW * 2)
 var _keeps: Array = []; var _writing := -1; var _said := []; var _press := Press.new(Leaf.SIZE); var _leaf := Leaf.new(); var _stale := false; var _failed := false   ## the last one that was to be kept could not be written
 
@@ -160,17 +160,17 @@ func _fresh() -> void:
 	_stale = is_instance_valid(w.hud.over); if not _stale: w.hud._rebuild()
 func draw_page(c: Control) -> void:
 	w.hud._head(c, "Chronicles"); _stale = false; var both := UI.h(20); both.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(both)
-	var l := UI.v(18); var s := UI.scroll(l, Vector2(530, 500)); both.add_child(s); w.hud.scroller = s; if days.is_empty(): l.add_child(UI.wrap(UI.label("The first evening is yet to come.", 16, UI.DIM), 500))
-	var g := UI.grid(2, 12); var side := UI.v(10); both.add_child(side); var r := UI.scroll(g, Vector2(410, 300)); r.size_flags_vertical = Control.SIZE_EXPAND_FILL; side.add_child(r); _place(side); if pages.is_empty(): g.columns = 1; g.add_child(UI.wrap(UI.label("Great moments are painted here and stay until you close the game.", 16, UI.DIM), 380))
+	var l := UI.v(18); var s := UI.scroll(l, Vector2(530, 500)); both.add_child(s); w.hud.scroller = s; if days.is_empty(): l.add_child(UI.wrap(UI.label("The first evening is yet to come.", UI.TEXT, UI.DIM), 500))
+	var g := UI.grid(2, 12); var side := UI.v(10); both.add_child(side); var r := UI.scroll(g, Vector2(410, 300)); r.size_flags_vertical = Control.SIZE_EXPAND_FILL; side.add_child(r); _place(side); if pages.is_empty(): g.columns = 1; g.add_child(UI.wrap(UI.label("Great moments are painted here and stay until you close the game.", UI.TEXT, UI.DIM), 380))
 	w.hud._rows(pages, func(p): g.add_child(_thumb(p)))
 	var back := days.duplicate(); back.reverse(); w.hud._rows(back, func(q): l.add_child(_day(q)))   # after the pages: a controller goes to the first thing to press on, and that must be there at once
 ## Where the kept ones are, or that it went wrong.
 func _place(side: Control) -> void:
-	if _failed: side.add_child(UI.wrap(UI.label(FAILED_SAID, 15, UI.BAD), 400))
+	if _failed: side.add_child(UI.wrap(UI.label(FAILED_SAID, UI.NOTE, UI.BAD), 400))
 	if not pages.any(func(p): return p.kept == 2): return
-	var at := ProjectSettings.globalize_path("user://pages"); side.add_child(UI.wrap(UI.label(at, 14, UI.DIM), 400)); side.add_child(UI.button("Open folder", func(): OS.shell_open(at)))
+	var at := ProjectSettings.globalize_path("user://pages"); side.add_child(UI.wrap(UI.label(at, UI.NOTE, UI.DIM), 400)); side.add_child(UI.button("Open folder", func(): OS.shell_open(at)))
 func _day(q: Array) -> Control:
-	var v := UI.v(5); v.add_child(UI.title("The %s day" % Verses.ordinal(q[0]), 20)); for t in q[1]: v.add_child(UI.wrap(UI.label(t, 16), 500))
+	var v := UI.v(5); v.add_child(UI.title("The %s day" % Verses.ordinal(q[0]), UI.TITLE)); for t in q[1]: v.add_child(UI.wrap(UI.label(t, UI.TEXT), 500))
 	return v
 func _thumb(p: Dictionary) -> Control:
 	var v := UI.v(6); var b := _sheet(p, SMALL); b.pressed.connect(_large.bind(p)); v.add_child(b); var k := UI.button("Kept" if p.kept == 2 else "Keep", keep.bind(p)); k.disabled = p.kept != 0; k.pressed.connect(func(): k.disabled = p.kept != 0); v.add_child(k); return v
@@ -187,5 +187,5 @@ func _large(p: Dictionary) -> void:
 func warm(_stand: Node3D) -> void:
 	var all := ""; for i in range(32, 127): all += char(i)
 	var v := UI.v(0); for px in Leaf.SIZES + [Leaf.FOOT]: v.add_child(UI.label(all, px, UI.BONE, "title", 600))
-	var aloud := UI.title(all, 26); w.hud._shadow(aloud); v.add_child(aloud); v.add_child(UI.title(all, 20)); v.add_child(UI.label(all.substr(33, 26), Leaf.CAPITAL, UI.BONE, "title", 600)); _press.add_child(v); _press.go(); _due.append({key = "", t = 0.0}); for i in 4: await get_tree().process_frame
+	var aloud := UI.title(all, UI.GREAT); w.hud._shadow(aloud); v.add_child(aloud); v.add_child(UI.title(all, UI.TITLE)); v.add_child(UI.label(all.substr(33, 26), Leaf.CAPITAL, UI.BONE, "title", 600)); _press.add_child(v); _press.go(); _due.append({key = "", t = 0.0}); for i in 4: await get_tree().process_frame
 	v.queue_free()

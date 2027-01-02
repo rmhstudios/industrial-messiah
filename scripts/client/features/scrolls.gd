@@ -177,9 +177,9 @@ func _measure(c: Control, o: Vector2, start: Vector2) -> void:
 	var p: Vector2 = w.hud.chart.place(px); if p.distance_to(start) < Riddles.STEP * 0.5: return
 	c.draw_dashed_line(o, px, UI.INK, 3.0, 9.0, true); c.draw_dashed_line(o, px, UI.BONE, 1.4, 9.0, true); c.draw_circle(px, 3.0, UI.INK, true, -1, true)
 	var say := [Riddles.WAYS[Riddles.way(start, p)], Riddles.cubits(Riddles.far(start, p))]; var f := UI.font("body", 600, 1); var y := px.y + (22.0 if px.y < 60.0 else -36.0)
-	var wide := maxf(f.get_string_size(say[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, f.get_string_size(say[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x) * 0.5 + 6.0; c.draw_rect(Rect2(clampf(px.x, wide, maxf(wide, c.size.x - wide)) - wide, y - 15.0, wide * 2.0, 37.0), UI.STONE)   # over the names of fields
+	var wide := maxf(f.get_string_size(say[0], HORIZONTAL_ALIGNMENT_LEFT, -1, UI.NOTE).x, f.get_string_size(say[1], HORIZONTAL_ALIGNMENT_LEFT, -1, UI.NOTE).x) * 0.5 + 6.0; c.draw_rect(Rect2(clampf(px.x, wide, maxf(wide, c.size.x - wide)) - wide, y - 15.0, wide * 2.0, 37.0), UI.STONE)   # over the names of fields
 	for i in 2:
-		var half := f.get_string_size(say[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x * 0.5 + 6.0; w.hud._name(c, Vector2(clampf(px.x, half, maxf(half, c.size.x - half)), y + i * 16.0), say[i], 13, UI.BONE)
+		var half := f.get_string_size(say[i], HORIZONTAL_ALIGNMENT_LEFT, -1, UI.NOTE).x * 0.5 + 6.0; w.hud._name(c, Vector2(clampf(px.x, half, maxf(half, c.size.x - half)), y + i * 16.0), say[i], 13, UI.BONE)
 func on_map(m: Control, _to_map: Callable, _k: float) -> void: _map = m
 ## The map is drawn anew while the pointer moves over it, or the line would stay behind.
 func _follow() -> void:
@@ -192,7 +192,7 @@ func map_side(v: VBoxContainer) -> void:
 	for q in [["Jar", "◆", not _found().is_empty()], ["Measure from", "✕", from().is_finite()], ["It lies in here", "◌", not ring.is_empty()]]:
 		if not q[2] or i >= left.size(): continue
 		var h: HBoxContainer = left[i]; i += 1; h.get_child(1).custom_minimum_size.x = 130
-		var s := UI.label(q[1], 13, UI.BONE if q[1] == "✕" else UI.AMBER); s.custom_minimum_size.x = 12; h.add_child(s); h.add_child(UI.label(q[0], 13, UI.DIM))
+		var s := UI.label(q[1], UI.NOTE, UI.BONE if q[1] == "✕" else UI.AMBER); s.custom_minimum_size.x = 12; h.add_child(s); h.add_child(UI.label(q[0], UI.NOTE, UI.DIM))
 ## A press on a mark opens the page.
 func spots() -> Array:
 	var see: Callable = w.hud.open.bind(id); var l := _found().map(func(q): return [q[0], "The lost treasury" if q[1] == TREASURY else "Opened jar", see])
@@ -214,10 +214,10 @@ func _sheet(pad: float) -> Array:
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(UI.STONE, 9, Vector2(pad + 6, pad))); var v := UI.v(int(pad * 0.5)); p.add_child(v); return [p, v]
 func _riddle(i: int, large: bool) -> Control:
 	var q: Array = rows[i]; var said := Riddles.verse(q[0], q[1]); var s := _sheet(20.0 if large else 10.0); var v: VBoxContainer = s[1]
-	var verse := UI.title(said[0], 21 if large else 13); v.add_child(UI.wrap(verse, 730))
-	v.add_child(UI.label(said[1], 14 if large else 12, UI.DIM))
-	v.add_child(UI.wrap(UI.label(_words(i), 18 if large else 14, UI.BONE, "body", 600 if large else 500), 730))
-	if not large and i + 1 < rows.size() and rows[i + 1][5] != "": v.add_child(UI.label("Found by %s" % rows[i + 1][5], 13, UI.AMBER))
+	var verse := UI.title(said[0], UI.TITLE if large else UI.NOTE); v.add_child(UI.wrap(verse, 730))
+	v.add_child(UI.label(said[1], UI.NOTE, UI.DIM))
+	v.add_child(UI.wrap(UI.label(_words(i), UI.LEAD if large else UI.NOTE, UI.BONE, "body", 600 if large else 500), 730))
+	if not large and i + 1 < rows.size() and rows[i + 1][5] != "": v.add_child(UI.label("Found by %s" % rows[i + 1][5], UI.NOTE, UI.AMBER))
 	return s[0]
 func draw_page(c: Control) -> void:
 	var hud = w.hud; var show_: Button = UI.button("Show on the map", show_on_map) if from().is_finite() else null
@@ -225,10 +225,10 @@ func draw_page(c: Control) -> void:
 	if rows.is_empty(): return
 	var last := rows.size() - 1
 	if open:
-		var s := _sheet(20.0); var in_: VBoxContainer = s[1]; v.add_child(s[0]); in_.add_child(UI.title("The treasury lies open", 21))
-		for t: String in treasure(): in_.add_child(UI.label(t, 17, UI.BONE, "body", 600))
+		var s := _sheet(20.0); var in_: VBoxContainer = s[1]; v.add_child(s[0]); in_.add_child(UI.title("The treasury lies open", UI.GREAT))
+		for t: String in treasure(): in_.add_child(UI.label(t, UI.LEAD, UI.BONE, "body", 600))
 	else:
-		v.add_child(_riddle(last, true)); v.add_child(UI.label("A hundred cubits are %d metres" % Riddles.STEP, 13, UI.DIM))
+		v.add_child(_riddle(last, true)); v.add_child(UI.label("A hundred cubits are %d metres" % Riddles.STEP, UI.NOTE, UI.DIM))
 	for i in range(last if open else last - 1, -1, -1): v.add_child(_riddle(i, false))
 
 ## Behind the loading cover: a waiting riddle and a found one, so that every control is made then.

@@ -4,8 +4,8 @@ extends CanvasLayer
 ## mouse would get by pointing, and for a controller letters to type with. None of it shows while the mouse is in use.
 
 const LOW := ["1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm.:-"]; const HIGH := ["!?,;()/+&@", "QWERTYUIOP", "ASDFGHJKL\"", "ZXCVBNM.:_"]
-var block := Control.new(); var pen := Control.new(); var bar := UI.tag(); var keys := UI.Keys.make("", 14); var tip := UI.tag(); var tip_l := UI.label("", 14)
-var board := UI.Plate.new(Vector4(24, 20, 24, 22), {cut = Vector4(18, 18, 18, 18)}); var line := UI.label("", 18, UI.AMBER, "body", 500); var edit: LineEdit; var _done: Callable; var _no: Callable; var _was := ""; var _up := false; var _btns: Array = []
+var block := Control.new(); var pen := Control.new(); var bar := UI.tag(); var keys := UI.Keys.make("", UI.NOTE); var tip := UI.tag(); var tip_l := UI.label("", UI.NOTE)
+var board := UI.Plate.new(Vector4(24, 20, 24, 22), {cut = Vector4(18, 18, 18, 18)}); var line := UI.label("", UI.LEAD, UI.AMBER, "body", 500); var edit: LineEdit; var _done: Callable; var _no: Callable; var _was := ""; var _up := false; var _btns: Array = []
 var _r := Rect2(); var _beat := 0.0
 
 func _ready() -> void:
@@ -13,8 +13,8 @@ func _ready() -> void:
 	block.set_anchors_preset(Control.PRESET_FULL_RECT); block.visible = false; add_child(block)   # the hidden mouse pointer must not light up buttons
 	pen.set_anchors_preset(Control.PRESET_FULL_RECT); pen.mouse_filter = Control.MOUSE_FILTER_IGNORE; pen.draw.connect(_ring)
 	var c := UI.v(8); board.add_child(c); var top := UI.h(8); c.add_child(top); line.custom_minimum_size = Vector2(528, 30); line.clip_text = true; line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; var lw := UI.lit(Vector2(12, 6)); lw.add_child(line); top.add_child(lw)
-	for i in 4: var row := UI.h(8); c.add_child(row); for k in 10: var b := UI.button(LOW[i][k], _type.bind(i, k), false, 16); b.custom_minimum_size = Vector2(48, 40); row.add_child(b); _btns.append(b)
-	var r := UI.h(8); c.add_child(r); for q in [["Shift", _shift, 104], ["Space", _put.bind(" "), 216], ["Delete", _del, 104], ["Done", shut.bind(true), 104, true]]: var b := UI.button(q[0], q[1], q.size() > 3, 14); b.custom_minimum_size = Vector2(q[2], 40); r.add_child(b)
+	for i in 4: var row := UI.h(8); c.add_child(row); for k in 10: var b := UI.button(LOW[i][k], _type.bind(i, k), false, UI.TEXT); b.custom_minimum_size = Vector2(48, 40); row.add_child(b); _btns.append(b)
+	var r := UI.h(8); c.add_child(r); for q in [["Shift", _shift, 104], ["Space", _put.bind(" "), 216], ["Delete", _del, 104], ["Done", shut.bind(true), 104, true]]: var b := UI.button(q[0], q[1], q.size() > 3, UI.NOTE); b.custom_minimum_size = Vector2(q[2], 40); r.add_child(b)
 	board.set_meta("slot", "board"); board.set_meta("first", _btns[10]); board.visible = false; tip.add_child(tip_l); bar.add_child(keys)
 	for n in [board, bar, tip]: n.mouse_filter = Control.MOUSE_FILTER_IGNORE; n.visible = false; add_child(n)
 	add_child(pen)

@@ -11,7 +11,7 @@ var _grab := Vector2.INF; var _fade: Tween
 func _ready() -> void:
 	layer = 110; process_mode = Node.PROCESS_MODE_ALWAYS; process_priority = 1000; root.theme = UI.theme(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); root.add_child(win); root.resized.connect(_lay)
 	var v := UI.v(12); win.add_child(v); UI.head(v, "Console").add_child(UI.shut(con.close))
-	var field := UI.lit(Vector2(12, 8)); field.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(field); var inner := MarginContainer.new(); field.add_child(inner); inner.add_child(text); inner.add_child(spare); spare.visible = false; var r := UI.h(10); v.add_child(r); entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL; entry.custom_minimum_size.x = 100; entry.context_menu_enabled = false; entry.keep_editing_on_text_submit = true; entry.add_theme_font_override("font", UI.font("num", 500)); entry.add_theme_font_size_override("font_size", 14); r.add_child(entry); r.add_child(UI.button("Submit", submit, true))
+	var field := UI.lit(Vector2(12, 8)); field.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(field); var inner := MarginContainer.new(); field.add_child(inner); inner.add_child(text); inner.add_child(spare); spare.visible = false; var r := UI.h(10); v.add_child(r); entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL; entry.custom_minimum_size.x = 100; entry.context_menu_enabled = false; entry.keep_editing_on_text_submit = true; entry.add_theme_font_override("font", UI.font("num", 500)); entry.add_theme_font_size_override("font_size", UI.NOTE); r.add_child(entry); r.add_child(UI.button("Submit", submit, true))
 	field.resized.connect(func(): inner.add_theme_constant_override("margin_top", int(fmod(field.size.y - 16.0, UI.font("num", 500).get_height(14)))))   # whole rows, or the first would be cut through
 	for c: Control in [r, entry]: c.item_rect_changed.connect(func(): if list.visible: _put_list())
 	win.gui_input.connect(_move); grip.gui_input.connect(_pull); root.add_child(grip); root.add_child(list); list.gui_input.connect(_wheel); var side := UI.h(0); list.add_child(side); var l := UI.v(0); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; side.add_child(l)
@@ -19,14 +19,14 @@ func _ready() -> void:
 	for i in ROWS:
 		var b := UI.button("", _click.bind(i)); b.custom_minimum_size.y = ROW; l.add_child(b); _btns.append(b)
 		for q in [[_names, UI.BONE], [_worth, UI.DIM]]:
-			var n := UI.label("", 14, q[1], "num", 500); n.set_anchors_preset(Control.PRESET_FULL_RECT); n.clip_text = true; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; n.offset_left = 14.0; n.offset_right = -10.0; b.add_child(n); q[0].append(n)
+			var n := UI.label("", UI.NOTE, q[1], "num", 500); n.set_anchors_preset(Control.PRESET_FULL_RECT); n.clip_text = true; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; n.offset_left = 14.0; n.offset_right = -10.0; b.add_child(n); q[0].append(n)
 		_worth[i].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _worth[i].anchor_left = 1.0
 	_see(false)
 func _see(x: bool) -> void: root.visible = x; list.visible = false
 ## Shown once so faintly that nobody sees it, while the menu comes up: its letters are drawn by the time a key asks for them.
 func warm() -> void:
 	var all := ""; for i in range(32, 127): all += char(i)
-	var l := UI.label(all + "✕…", 14, UI.BONE, "num", 500); root.add_child(l); _see(true); root.modulate.a = 0.01; _lay(); for i in 3: await get_tree().process_frame
+	var l := UI.label(all + "✕…", UI.NOTE, UI.BONE, "num", 500); root.add_child(l); _see(true); root.modulate.a = 0.01; _lay(); for i in 3: await get_tree().process_frame
 	l.queue_free(); if not up: _see(false); root.modulate.a = 1.0
 ## Its keys come from Con. `_was`: who had them before.
 var _was: Control
@@ -143,7 +143,7 @@ func _slide(d: float) -> void: _part += d; var n := int(_part); _part -= n; _top
 func _put_list(follow := false) -> void:
 	list.visible = up and not _rows.is_empty(); if not list.visible: return
 	var o := entry.global_position; var n := mini(mini(ROWS, _rows.size()), int((o.y - 6.0 - EDGE - 16.0) / ROW)); if follow: _top = clampi(_top, _pick - n + 1, _pick)
-	_top = clampi(_top, 0, _rows.size() - n); var fo := UI.font("num", 500); var long := func(t: String) -> float: return ceilf(fo.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 1.0
+	_top = clampi(_top, 0, _rows.size() - n); var fo := UI.font("num", 500); var long := func(t: String) -> float: return ceilf(fo.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.NOTE).x) + 1.0
 	bar.visible = n < _rows.size(); bar.set_block_signals(true); bar.max_value = _rows.size(); bar.page = n; bar.value = _top; bar.set_block_signals(false)
 	var beside := 16.0 + (bar.get_combined_minimum_size().x if bar.visible else 0.0)
 	if not is_same(_of, _rows):

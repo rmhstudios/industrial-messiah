@@ -111,7 +111,7 @@ func go(p: String, anim := true) -> void:
 			"worlds": sz = Vector2(760, 664) if me.state == "in" else Vector2(632, 520); _worlds(c)
 			"address": _top(c, "By address", "worlds"); _address(c, true)
 			"found": _found(c)
-			"own": sz.y = 470.0 if pick.get("mine") else 220.0; _own(c)
+			"own": sz = Vector2(652, 470) if pick.get("mine") else Vector2(sz.x, 284); _own(c)
 			"stored": sz = Vector2(700, 480); _top(c, "Earlier saves", "own"); _shelf = UI.v(6); _shelf.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.add_child(UI.scroll(_shelf, Vector2(620, 360))); _fetch()
 			"drop":
 				sz.y = 280.0; _ask(c, "Delete this world?", "own", "%s and all its saves are deleted for everybody who plays there. You cannot undo this." % _cut(pick.get("name", "")), [UI.signed("import", "Save a copy first", _copy), UI.signed("delete", "Delete", _drop, true)])

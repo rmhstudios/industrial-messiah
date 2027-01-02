@@ -22,33 +22,33 @@ func go(i: int) -> void: tab = i; zoom = 1.0; _page()
 func _page() -> void:
 	for q in body.get_children(): body.remove_child(q); q.queue_free()
 	var r := UI.head(body, "Your likeness"); r.add_theme_constant_override("separation", 8); _undo = UI.button("Undo", undo); _undo.disabled = _back.is_empty(); r.add_child(_undo); r.add_child(UI.button("Surprise me", _any)); r.add_child(UI.button("Done", done, true))
-	var t := UI.tabs(TABS, tab, go, 15); t.set_meta("main", true); for b: Control in t.get_child(0).get_children(): b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(t)
+	var t := UI.tabs(TABS, tab, go, UI.NOTE); t.set_meta("main", true); for b: Control in t.get_child(0).get_children(): b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(t); var under := UI.v(body.get_theme_constant("separation")); body.add_child(UI.yielding(under))
 	match tab:
 		0:
-			_said("Begin from", ""); var g := UI.grid(3, 8); body.add_child(g)
+			_said(under, "Begin from", ""); var g := UI.grid(3, 8); under.add_child(g)
 			for i in Look.SAINTS.size():
-				var b := _picture(Look.SIZE, i, "", look == Look.saint(i), _become.bind(i), Vector2(173, 170)); (b.get_child(0) as Control).offset_bottom = -30; var n := UI.label(Look.SAINTS[i][0], 15, UI.BONE, "body", 600); n.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); n.offset_top = -32; n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; n.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(n); g.add_child(b)
-			_colours("Skin", Look.SKIN); _slider("Height", Look.TALL); _slider("Build", Look.BROAD)
-		1: for q in [["Width", Look.WIDE], ["Jaw", Look.JAW], ["Chin", Look.CHIN], ["Cheeks", Look.CHEEK], ["Nose", Look.NOSE], ["Eyes", Look.EYES], ["Lips", Look.LIPS], ["Brow", Look.BROW]]: _slider(q[0], q[1])
+				var b := _picture(Look.SIZE, i, "", look == Look.saint(i), _become.bind(i), Vector2(173, 170)); (b.get_child(0) as Control).offset_bottom = -30; var n := UI.label(Look.SAINTS[i][0], UI.NOTE, UI.BONE, "body", 600); n.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); n.offset_top = -32; n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; n.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(n); g.add_child(b)
+			_colours(under, "Skin", Look.SKIN); _slider(under, "Height", Look.TALL); _slider(under, "Build", Look.BROAD)
+		1: for q in [["Width", Look.WIDE], ["Jaw", Look.JAW], ["Chin", Look.CHIN], ["Cheeks", Look.CHEEK], ["Nose", Look.NOSE], ["Eyes", Look.EYES], ["Lips", Look.LIPS], ["Brow", Look.BROW]]: _slider(under, q[0], q[1])
 		2:
-			_choices("Hair", Look.HAIR, 5); _colours("Colour", Look.HAIRC); var h: Array = Look.HAIRS[look[Look.HAIR]]
-			if h[0]: _slider("Fullness", Look.VOLUME)
-			if h[3] > 0.0: _slider("Length", Look.LENGTH)
+			_choices(under, "Hair", Look.HAIR, 5); _colours(under, "Colour", Look.HAIRC); var h: Array = Look.HAIRS[look[Look.HAIR]]
+			if h[0]: _slider(under, "Fullness", Look.VOLUME)
+			if h[3] > 0.0: _slider(under, "Length", Look.LENGTH)
 		3:
-			_choices("Beard", Look.BEARD, 5); _colours("Colour", Look.HAIRC); if Look.BEARDS[look[Look.BEARD]][0]: _slider("Length", Look.BEARDL)
+			_choices(under, "Beard", Look.BEARD, 5); _colours(under, "Colour", Look.HAIRC); if Look.BEARDS[look[Look.BEARD]][0]: _slider(under, "Length", Look.BEARDL)
 		4:
-			_choices("Raiment", Look.ROBE); _choices("Hem", Look.TRIM); _choices("Cloak", Look.CLOAK); _colours("Linen", Look.LINEN); if look[Look.ROBE] != 1: _colours("Wool", Look.WOOL)
-			_colours("Cord", Look.CORD); if look[Look.TRIM]: _colours("Hem", Look.TRIMC)
-			if look[Look.CLOAK] and not look[Look.DYE]: _colours("Cloak", Look.CLOAKC)
+			_choices(under, "Raiment", Look.ROBE); _choices(under, "Hem", Look.TRIM); _choices(under, "Cloak", Look.CLOAK); _colours(under, "Linen", Look.LINEN); if look[Look.ROBE] != 1: _colours(under, "Wool", Look.WOOL)
+			_colours(under, "Cord", Look.CORD); if look[Look.TRIM]: _colours(under, "Hem", Look.TRIMC)
+			if look[Look.CLOAK] and not look[Look.DYE]: _colours(under, "Cloak", Look.CLOAKC)
 		5:
-			_choices("Crown", Look.CROWN); if look[Look.CROWN] >= 5 and not look[Look.DYE]: _colours("Cloth", Look.BANDC)   # dyed, it goes with the robe
-			elif look[Look.CROWN] == 1: _colours("Cord", Look.CORD)
-			_choices("Light", Look.LIGHT); if Look.LIGHTS[look[Look.LIGHT]][0]: _colours("Colour", Look.LIGHTC)
-func _said(t: String, of: String) -> Label:
-	var r := UI.h(10); r.custom_minimum_size.y = 24; r.add_child(UI.label(t, 15, UI.BONE, "body", 700)); var l := UI.label(of, 15, UI.DIM); r.add_child(l); body.add_child(r); return l
-func _choices(t: String, i: int, across := 7) -> void:
-	var l: Array = Look.CHOICES[i]; var said := _said(t, l[look[i]][1]); var g := UI.grid(across, 6); body.add_child(g); var s := floorf((536.0 - 6.0 * (across - 1)) / across)
+			_choices(under, "Crown", Look.CROWN); if look[Look.CROWN] >= 5 and not look[Look.DYE]: _colours(under, "Cloth", Look.BANDC)   # dyed, it goes with the robe
+			elif look[Look.CROWN] == 1: _colours(under, "Cord", Look.CORD)
+			_choices(under, "Light", Look.LIGHT); if Look.LIGHTS[look[Look.LIGHT]][0]: _colours(under, "Colour", Look.LIGHTC)
+func _said(to: Control, t: String, of: String) -> Label:
+	var r := UI.h(10); r.custom_minimum_size.y = 24; r.add_child(UI.label(t, UI.NOTE, UI.BONE, "body", 700)); var l := UI.label(of, UI.NOTE, UI.DIM); r.add_child(l); to.add_child(r); return l
+func _choices(to: Control, t: String, i: int, across := 7) -> void:
+	var l: Array = Look.CHOICES[i]; var said := _said(to, t, l[look[i]][1]); var g := UI.grid(across, 6); to.add_child(g); var s := floorf((536.0 - 6.0 * (across - 1)) / across)
 	for k in l.size():
 		if not _locked(i, k): g.add_child(_picture(i, k, l[k][1], look[i] == k, _choose.bind(i, k), Vector2(s, s))); continue
 		# Not to be had yet: it can be pointed at and pressed, with a controller too, and says why
@@ -61,11 +61,11 @@ func _locked(i: int, k: int) -> bool: var a: String = Look.LOCKED.get(i, {}).get
 func _picture(i: int, k: int, t: String, on: bool, f: Callable, s: Vector2) -> Button:
 	var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = s; b.tooltip_text = t; b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; UI.faces(b, on); b.pressed.connect(func(): Sfx.play("click"); f.call())
 	var p := TextureRect.new(); p.texture = Look.picture(i, k); p.set_anchors_preset(Control.PRESET_FULL_RECT); p.offset_left = 4; p.offset_top = 4; p.offset_right = -4; p.offset_bottom = -4; p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(p); return b
-func _colours(t: String, i: int) -> void:
-	var l: Array = Look.COLOURS[i]; var r := UI.h(12); body.add_child(r); var n := UI.label(t, 15); n.custom_minimum_size.x = 60; r.add_child(n); var g := UI.h(0); r.add_child(g)
+func _colours(to: Control, t: String, i: int) -> void:
+	var l: Array = Look.COLOURS[i]; var r := UI.h(12); to.add_child(r); var n := UI.label(t, UI.NOTE); n.custom_minimum_size.x = 60; r.add_child(n); var g := UI.h(0); r.add_child(g)
 	for k in l.size(): var s := Swatch.new(); s.color = Color(l[k] as String); s.on = look[i] == k and not (look[Look.DYE] and i == Look.robe(look)); s.pressed.connect(func(): Sfx.play("click"); _choose(i, k)); g.add_child(s)
-func _slider(t: String, i: int) -> void:
-	var r := UI.h(12); r.custom_minimum_size.y = 46 if tab == 1 else 38; var n := UI.label(t, 15); n.custom_minimum_size.x = 100; r.add_child(n); var s := UI.slider(look[i] - Look.MID, [-Look.MID, Look.MID, 1.0], func(x: float): _put(i, int(x) + Look.MID, true), 380); s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(s); body.add_child(r)
+func _slider(to: Control, t: String, i: int) -> void:
+	var r := UI.h(12); r.custom_minimum_size.y = 46 if tab == 1 else 38; var n := UI.label(t, UI.NOTE); n.custom_minimum_size.x = 100; r.add_child(n); var s := UI.slider(look[i] - Look.MID, [-Look.MID, Look.MID, 1.0], func(x: float): _put(i, int(x) + Look.MID, true), 380); s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(s); to.add_child(r)
 
 ## A drop of colour.
 class Swatch extends BaseButton:

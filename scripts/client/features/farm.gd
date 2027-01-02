@@ -12,7 +12,7 @@ var fed := 0.0; var tables := []         ## seconds a feast still does you good,
 var _all := T.time                       ## how long that was when it began
 var _moves := {}; var _done := {}; var _ate := {}   ## id -> how high it is to stand. Tended just now: id -> seconds. Tables you ate at -> since when
 var _near := {}; var _t := 0.0   ## hive -> blossoms, as long as nothing that blossoms comes or goes
-var _gauge := UI.v(1); var _ring := UI.Ring.new(54.0); var _left := UI.label("", 14, UI.BONE, "num", 700); var _behind := false
+var _gauge := UI.v(1); var _ring := UI.Ring.new(54.0); var _left := UI.label("", UI.NOTE, UI.BONE, "num", 700); var _behind := false
 
 func _ready() -> void:
 	_gauge.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _gauge.visible = false; _ring.color = UI.GOOD; var i := UI.icon("feast", 34.0); i.set_anchors_preset(Control.PRESET_FULL_RECT); for s in 4: i.set_offset(s, 10.0 if s < 2 else -10.0)

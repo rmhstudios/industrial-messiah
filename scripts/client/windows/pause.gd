@@ -46,7 +46,7 @@ func _pause(c: Control) -> float:
 		["Crew", hud.open.bind("crew")],
 		["Settings", hud.open.bind("settings")],
 	]:
-		var button := UI.button(entry[0], entry[1], entry.size() > 2, 17)
+		var button := UI.button(entry[0], entry[1], entry.size() > 2, UI.LEAD)
 		button.custom_minimum_size.y = 48
 		c.add_child(button)
 	c.add_child(UI.gap())
@@ -54,11 +54,11 @@ func _pause(c: Control) -> float:
 			_buttons(
 					([["Save now", Net.save.bind(true)]] if Net.sim else [])
 					+ [["Leave world", _go.bind(false)], ["Quit to desktop", _go.bind(true)]],
-					14,
+					UI.NOTE,
 					40
 			)
 	)
-	c.add_child(_buttons([["Report a problem", hud.open.bind("problem")]], 14, 40))
+	c.add_child(_buttons([["Report a problem", hud.open.bind("problem")]], UI.NOTE, 40))
 	return 444.0
 
 

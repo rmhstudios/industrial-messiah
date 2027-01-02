@@ -99,6 +99,10 @@ static func button(t: String, f: Callable, primary := false, size := 14, pad := 
 	var c := SPICE if primary else INK; var ink := BONE; for q in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]: b.add_theme_color_override(q, ink)
 	b.add_theme_color_override("font_disabled_color", Color(DIM, 0.5)); b.add_theme_stylebox_override("normal", box(c, 6, pad)); b.add_theme_stylebox_override("hover", box(c.lightened(0.22) if primary else Color("ffe9bd"), 6, pad)); b.add_theme_stylebox_override("pressed", box(c.darkened(0.10) if primary else Color("ffd98f"), 6, pad)); b.add_theme_stylebox_override("disabled", box(OFF, 6, pad, "down"))
 	b.pressed.connect(func(): Sfx.play("click"); f.call()); return b
+## Asked once more before something final: the first press only changes the word on the button to `ask`. True from the second one on.
+static func sure(b: Button, ask: String) -> bool:
+	if b.has_meta("asked"): return true
+	b.set_meta("asked", true); b.text = ask; return false
 ## A button with what it brings under its word, smaller and dimmer: `b.get_meta("sum").text`.
 static func priced(b: Button, wide: float) -> Button:
 	for q in [["normal", INK, "up"], ["hover", Color("ffe9bd"), "up"], ["pressed", Color("ffd98f"), "up"], ["disabled", OFF, "down"]]: b.add_theme_stylebox_override(q[0], box(q[1], 6, Vector2(4, 2), q[2], Color.TRANSPARENT, Vector2.ZERO, 16.0))

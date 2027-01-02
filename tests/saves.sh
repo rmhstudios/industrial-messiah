@@ -20,7 +20,7 @@ rain() { ( [ -z "$LIMIT" ] || ulimit -f "$LIMIT"; exec "$G" --headless --path . 
 trap '' XFSZ; R=$(LIMIT=1 rain); trap - XFSZ; [[ $R == "RAIN 0 The old garden could not be kept"* ]] && [ "$(kept)" = 0 ] && [ "$(look)" = "$L" ]; say $? "no rain falls while the disk is full, and the save is untouched"
 R=$(rain); [[ $R == "RAIN 1 "* ]] && [ "$(kept)" = 1 ] && [ "$(look)" = "$L" ]; say $? "it falls once the old garden is kept under a name of its own"; rain > /dev/null; [ "$(kept)" = 2 ]; say $? "and a second one beside the first"
 T=$(timeout -k 5 60 "$G" --headless --path . -s tests/saves_close.gd 2>&1 | grep '^CLOSE'); [[ $T == *"stays, Could not save"*"then ends"* ]] && [[ $T == *"saved and ends"* ]]; say $? "a closed window waits once when the world cannot be saved"; echo "$T" | sed "s/^/       /"
-U=$(echo "$D"/data/godot/app_userdata/*); printf '[options]\nmaster=0.5\n[me]\nname="Ada"\n' > "$U/settings.cfg.bak"; printf '[opti\0\0' > "$U/settings.cfg"; look | grep -q "name Ada"; say $? "damaged settings come back from their copy"
+U=$(echo "$D"/data/godot/app_userdata/*); printf '[options]\nmaster=0.5\n[me]\nname="Ada"\n' > "$U/settings.cfg.bak"; printf '[opti\0\0' > "$U/settings.cfg"; O=$("$G" --headless --path . -s tests/saves_look.gd 2>&1); grep -q "^LOOK.*name Ada" <<< "$O"; say $? "damaged settings come back from their copy"; grep -q "ERROR DISK Your settings were damaged" <<< "$O"; say $? "and the log says so"
 rm -f "$D"/data/godot/app_userdata/*/saves/*.sav; up; grep -q '^SAVE .*missing' "$D/log" && [ "$A" = "$(seed)" ]; say $? "file deleted: continues from a copy"; kill -TERM $S; wait $S
 grep -h 'SCRIPT ERROR' "$D"/log* && F=1
 [ $F = 0 ] && { rm -rf "$D"; echo "SAVES OK"; } || echo "SAVES FAILED, see $D"; exit $F

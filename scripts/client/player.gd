@@ -387,16 +387,16 @@ func _use() -> void:
 		if g: Net.send("hook", [g.id]); return
 		if vy - maxf(w.terrain.height(vpos.x, vpos.y), water(Vector3(vpos.x, 0, vpos.y))) > 2.0: return   # it is a long way down
 	if vehicle:
-		Net.send("exit", [vpos, vy, vyaw]); if vehicle: enter(0, vpos, vyaw)   # the host of this very machine has put you out already
+		_steer("exit", [vpos, vy, vyaw]); if vehicle: enter(0, vpos, vyaw)   # the host of this very machine has put you out already
 		return
-	if worm: Net.send("dismount"); ride(0); return
+	if worm: _steer("dismount"); ride(0); return
 	if not stands():
 		if aboard(): climb("leave_seat", [], 0, 0, _off())
 		return
 	if target.get("use", "") in ["deposit", "hub", "panel", "station", "thump", "tow"]: gesture(Figures.USE)
 	match target.get("use", ""):
-		"enter": var e: Dictionary = w.ents.view[target.id]; enter(e.id, e.pos, e.yaw); Net.send("enter", [e.id])
-		"mount": var id: int = target.id; ride(id); Net.send("mount", [id])
+		"enter": var e: Dictionary = w.ents.view[target.id]; enter(e.id, e.pos, e.yaw); _steer("enter", [e.id])
+		"mount": var id: int = target.id; ride(id); _steer("mount", [id])
 		"deposit": w.guess.act("deposit"); Sfx.play("drop", pos)
 		"hub": w.hud.open("market")
 		"panel": w.hud.open_machine(target.b)
@@ -853,6 +853,18 @@ func told(d: Array) -> void:
 	if d[3] < _asked: return
 	be_held(d[0], d[1], pos if d[0] == 0 and not dead and (sat and aboard() or decked()) and pos.distance_to(d[2]) < NEAR else d[2]); sat = on != 0   # the host knows only about where your seat was, so you let go right there. The dead do not fall: they lie where it says
 const NEAR := 40.0
+## The same for the wheel and the back of a serpent. What the host says mostly confirms what you did yourself, else it puts you in or throws you out. An
+## answer to something you have done differently since would do that too. A last word more than usual: a game seats you, whatever you are in the middle of.
+var _steered := 0
+func _steer(act: String, args := []) -> void: _steered = Net.sent + 1; Net.send(act, args)
+func driven(d: Array) -> void:
+	if d[4] < _steered and d.size() < 6: return
+	if d[0] and vehicle != d[0]: enter(d[0], d[1], d[2])
+	elif d[0] == 0 and vehicle == d[3]: enter(0, d[1], d[2])
+func ridden(d: Array) -> void:
+	if d[2] < _steered and d.size() < 4: return
+	if d[0] and worm != d[0]: ride(d[0])
+	elif d[0] == 0 and worm == d[1]: ride(0)
 ## The host puts you there whatever you are in the middle of: a game begins or is over.
 func _put(at: Vector3) -> void:
 	_asked = 0; if vehicle: enter(0, vpos, vyaw)
@@ -918,8 +930,12 @@ func _drive(dt: float) -> void:
 		var ch = w.feature("wrath"); if ch.holds(vehicle): _chained(e, ch.place(e), dt); return
 		var big: bool = Data.GIANTS.has(e.sub); var way := Vector2(-sin(vyaw), -cos(vyaw)) * (signf(th) if th else signf(vspd)); var free := true
 		var h: Vector2 = Data.GIANTS[e.sub].half if big else Vector2.ZERO; var nose := h.y - 1.0 if big else 5.0
-		for x in ([h.x * -0.64, 0.0, h.x * 0.64] if big else [0.0]): var ahead: Vector2 = vpos + way * nose + way.orthogonal() * x; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5))); free = free and (b == null or b.kind == "belt" or b.kind in Factory.RAILS or b.kind == "pad" and not big) and not w.feature("forts").bars(ahead)
+		for x in ([h.x * -0.64, 0.0, h.x * 0.64] if big else [0.0]): free = free and not w.feature("forts").bars(vpos + way * nose + way.orthogonal() * x)   # what the crew built is met below
 		r = w.ents.ride.crawl(th, st, (Sim.pace(e.sub, e.hp) * (1.0 if not dig else 0.35)) if big else (4.2 if dig else (float(Data.TOW.speed) if w.ents.pulls(vehicle) else 9.5)) * (w.gift("drive") if e.sub == "" else 1.0), free, nose, dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
+		var met := Tracks.step(w.fac.roads(), vpos, vyaw, Vector2(r[0], r[1]), r[2], Tracks.half(e.kind, e.sub), big, w.ents.hulls(vehicle)) if e.sub not in Data.LENT else [Vector2.ZERO, 0.0, 1.0]
+		if met[2] < 1.0 or e.sub not in Data.LENT and met[1] != r[2]:
+			if absf(r[3]) * (1.0 - float(met[2])) > 2.5: trauma = maxf(trauma, 0.3)
+			w.ents.ride.bump(met[0], met[1], met[2]); r = PackedFloat32Array([met[0].x, met[0].y, met[1], r[3] * met[2]])
 		if halt and absf(r[3]) < 0.4: r = PackedFloat32Array([vpos.x, vpos.y, vyaw, 0.0]); w.ents.ride.take(vpos, vyaw, 0.0)   # and does not creep down a slope
 	elif e.kind == "airlifter" and w.ents.docking(e, dt): return
 	elif e.kind == "boat": r = w.feature("boats").row(th, st, dt); vy = r[4]

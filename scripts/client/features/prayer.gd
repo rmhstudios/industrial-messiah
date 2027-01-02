@@ -117,7 +117,7 @@ func _why(e: Dictionary) -> String:
 	return "" if _name() in gift else w.cant_afford(PART.lacks(w.my_stat()[3]))
 func command(a: String) -> bool:
 	var pad: bool = a == "remove" and Pad.on; if a != "smite" and not pad: return false
-	if pad and (w.player.weapon != 1 or w.player.removing or w.player.build != ""): return false
+	if pad and (w.player.weapon != 1 or w.player.builder.removing or w.player.builder.build != ""): return false
 	if not _able(): return a == "smite"
 	var e := aimed(); if pad and e.is_empty(): return false   # nobody there: the button does what it always does
 	var no := _why(e); if no: w.hud.toast(no, "bad"); Sfx.play("bad"); return true

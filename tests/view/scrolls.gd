@@ -23,7 +23,7 @@ func test_scrolls_seen() -> void:
 	s.players[1].pos = w.terrain.at(q + Vector2(100, 0)); f.use(t); ok(not f.there[q].shut and f.aim(p.pos, Vector3.FORWARD).is_empty() and c.opened.is_empty(), "open at once")
 	for i in 40: f.step(0.1)
 	ok(f.there[q].shut and f.aim(p.pos, Vector3.FORWARD).get("use") == "unseal", "nothing heard: shut again")
-	s.players[1].pos = p.pos; p._aim(); ok(p.target.get("use") == "unseal", "the player has it under the key: %s" % [p.target]); p.command("use")
+	s.players[1].pos = p.pos; p.aim.update(); ok(p.target.get("use") == "unseal", "the player has it under the key: %s" % [p.target]); p.deeds.command("use")
 	ok(c.opened.size() == 1 and f.rows.size() == 2 and f.there[q].shut == false and f.at[1] != q, "opened, and the next one waits: %s" % [f.at]); r.go.call(0.3)
 	ok(f.there.size() == 2 and f.there[q].node.find_children("*", "MeshInstance3D", true, false).size() > 0 and not f.there[q].shut and f.spots().size() == 2, "the opened one stays: %s %s" % [f.there.keys(), f.spots()])
 	w.hud.open("scrolls"); ok(_words(w.hud.win).contains("Found by Ada"), "and who found it"); w.hud.close()
@@ -33,7 +33,7 @@ func test_scrolls_seen_places() -> void:
 	var q := _lake(s); ok(q.is_finite(), "a lake"); c.rows = [[Riddles.LAKE, 0, 0, 3, Vector2.ZERO, ""]]; c.at = [Riddles.LAKE, q, 0.0]; c.order = c.plan(); c._hold(); c._tell()
 	ok(f.there.has(q) and f.there[q].node.position.y < s.terrain.level - 2.0, "on the bed")
 	p.pos = w.terrain.at(q) + Vector3(0.5, 0.4, 0); p.swims = true; p.grounded = true; s.players[1].pos = p.pos; ok(not p.able(), "somebody swimming is not able")
-	p._aim(); ok(p.target.get("use") == "unseal", "offered under water: %s" % [p.target]); p.command("use"); ok(c.opened.size() == 1 and f.there[q].shut == false, "and the key opens it there"); p.swims = false
+	p.aim.update(); ok(p.target.get("use") == "unseal", "offered under water: %s" % [p.target]); p.deeds.command("use"); ok(c.opened.size() == 1 and f.there[q].shut == false, "and the key opens it there"); p.swims = false
 	# a place in the caverns is only seen from below
 	var deep := Data.across(Vector2(60, 90)); var rows: Array = [[Riddles.CAVERN, 0, 0, 3, Vector2.ZERO, ""]]; f.take({rows = rows, at = [Riddles.CAVERN, deep, 0.0]}); f.step(0.02)
 	ok(f.there.keys() == [deep] and not f.there[deep].node.visible and not f._light.visible, "not seen from above")

@@ -10,19 +10,19 @@ func test_press_dig_guard() -> void:
 	Settings.v.dig_press = 1; await press.call(MOUSE_BUTTON_LEFT); ok(p.lmb and p.anim & 31 == Figures.MINE, "pressed once, you dig"); await press.call(MOUSE_BUTTON_LEFT); ok(not p.lmb, "and once more, you stop")
 	await press.call(MOUSE_BUTTON_LEFT); p.pos.x += 0.5; await frames(3); ok(p.lmb, "a step is nothing"); p.pos.x += Data.DIG_LEAVE; await frames(3); ok(not p.lmb, "gone from it, it ends")
 	await press.call(MOUSE_BUTTON_LEFT); w._on("hurt", [1, p.pos]); ok(not p.lmb, "a blow ends it")
-	await press.call(MOUSE_BUTTON_LEFT); p._take(1); await frames(3); ok(not p.lmb and p.weapon == 1, "a blade ends it")
+	await press.call(MOUSE_BUTTON_LEFT); p.blade.take(1); await frames(3); ok(not p.lmb and p.weapon == 1, "a blade ends it")
 	await press.call(MOUSE_BUTTON_RIGHT); ok(not p.rmb, "guard held, as ever"); down.call(MOUSE_BUTTON_LEFT, true); await frames(30); down.call(MOUSE_BUTTON_LEFT, false); ok(p.act == Figures.HEAVY, "a held blow is still the slow blade"); await frames(90)
-	Settings.v.guard_press = 1; await press.call(MOUSE_BUTTON_RIGHT); ok(p.rmb and p.shields(), "pressed once, the guard is up"); await press.call(MOUSE_BUTTON_RIGHT); ok(not p.rmb, "and once more, down")
-	down.call(MOUSE_BUTTON_RIGHT, true); await frames(3); ok(p.guard(p.p2() + Vector2(-sin(p.yaw), -cos(p.yaw)) * 2.0) == "parry", "the first moment of it parries"); down.call(MOUSE_BUTTON_RIGHT, false)
+	Settings.v.guard_press = 1; await press.call(MOUSE_BUTTON_RIGHT); ok(p.rmb and p.blade.shields(), "pressed once, the guard is up"); await press.call(MOUSE_BUTTON_RIGHT); ok(not p.rmb, "and once more, down")
+	down.call(MOUSE_BUTTON_RIGHT, true); await frames(3); ok(p.blade.guard(p.p2() + Vector2(-sin(p.yaw), -cos(p.yaw)) * 2.0) == "parry", "the first moment of it parries"); down.call(MOUSE_BUTTON_RIGHT, false)
 	await press.call(MOUSE_BUTTON_LEFT); ok(not p.rmb and p.act == Figures.LIGHT, "your own blow ends it"); await frames(90)
-	await press.call(MOUSE_BUTTON_RIGHT); p.command("roll"); await frames(3); ok(not p.rmb, "a dash ends it"); await frames(60)
-	await press.call(MOUSE_BUTTON_RIGHT); p._take(0); await frames(3); ok(not p.rmb, "the blade away, too"); p._take(1); await frames(3)
-	p.pad_do("guard", true, "lt"); p.pad_do("guard", false); await frames(3); ok(p.rmb, "by a controller"); p.pad_do("guard", true, "lt"); p.pad_do("guard", false); ok(not p.rmb, "and down"); p.pad_do("guard", true, "lt"); p.pad_let_go(); ok(not p.rmb, "a window ends it")
-	p._take(2); p.pad_do("hit", true, "rt"); p.pad_do("hit", false); await frames(3); ok(p.lmb, "a trigger digs on"); p.control = false; await frames(3); ok(not p.lmb, "a window ends it")
+	await press.call(MOUSE_BUTTON_RIGHT); p.deeds.command("roll"); await frames(3); ok(not p.rmb, "a dash ends it"); await frames(60)
+	await press.call(MOUSE_BUTTON_RIGHT); p.blade.take(0); await frames(3); ok(not p.rmb, "the blade away, too"); p.blade.take(1); await frames(3)
+	p.gamepad.pad_do("guard", true, "lt"); p.gamepad.pad_do("guard", false); await frames(3); ok(p.rmb, "by a controller"); p.gamepad.pad_do("guard", true, "lt"); p.gamepad.pad_do("guard", false); ok(not p.rmb, "and down"); p.gamepad.pad_do("guard", true, "lt"); p.gamepad.pad_let_go(); ok(not p.rmb, "a window ends it")
+	p.blade.take(2); p.gamepad.pad_do("hit", true, "rt"); p.gamepad.pad_do("hit", false); await frames(3); ok(p.lmb, "a trigger digs on"); p.control = false; await frames(3); ok(not p.lmb, "a window ends it")
 	Settings.v.dig_press = 0; Settings.v.guard_press = 0; Pad.on = pad_; leave(w)
 ## Looking up and down has a measure of its own.
 func test_look_up_down() -> void:
-	var w := world(); await frames(3); var p := w.player; var turned := func() -> Vector2: p.yaw = 0.0; p.pitch = 0.0; p.turn_by(Vector2(40, 40)); return Vector2(p.yaw, p.pitch)
+	var w := world(); await frames(3); var p := w.player; var turned := func() -> Vector2: p.yaw = 0.0; p.pitch = 0.0; p.view.turn_by(Vector2(40, 40)); return Vector2(p.yaw, p.pitch)
 	var was: Vector2 = turned.call(); Settings.v.sens_y = 2.0; var turn: Vector2 = turned.call(); ok(is_equal_approx(turn.x, was.x) and is_equal_approx(turn.y, was.y * 2.0), "the mouse: %s, %s" % [was, turn]); Settings.v.sens_y = 1.0
 	var pad_: bool = Pad.on; var ax := Pad._ax.duplicate(); Pad.on = true; Pad._ax[2] = 0.6; Pad._ax[3] = 0.6; was = Pad.look(0.1); Settings.v.pad_sens_y = 0.5; turn = Pad.look(0.1); ok(is_equal_approx(turn.x, was.x) and is_equal_approx(turn.y, was.y * 0.5), "the stick: %s, %s" % [was, turn])
 	Settings.v.pad_sens_y = 1.0; Pad._ax = ax; Pad.on = pad_; leave(w)
@@ -44,7 +44,7 @@ func test_keys_moved() -> void:
 	ok(Pad.say("{walk}") == " ".join(["forward", "left", "back", "right"].map(Binds.name_of)) and Pad.say("{beat}") == Binds.name_of("climb") and Pad.say("{stoop}") == Binds.name_of("descend"), "several in one: " + Pad.say("{walk}"))
 	for a: String in Binds.HELD:
 		key_(given[a], true); await frames(1); ok(Binds.down(a), "%s is held by its new key" % a); key_(given[a], false); await frames(1)
-	key_(given.forward, true); await frames(2); ok(p.wish().length() > 0.5, "walks by it"); key_(given.forward, false); key_(KEY_W, true); await frames(2); ok(p.wish() == Vector3.ZERO, "and no more by W"); key_(KEY_W, false)
+	key_(given.forward, true); await frames(2); ok(p.walk.wish().length() > 0.5, "walks by it"); key_(given.forward, false); key_(KEY_W, true); await frames(2); ok(p.walk.wish() == Vector3.ZERO, "and no more by W"); key_(KEY_W, false)
 	await tap_(given.build); ok(h.win != null and h.tab == "build", "its window opens: %s by %s" % [h.tab if h.win else "none", Binds.text(given.build)]); h.close(); await tap_(KEY_B); ok(h.win == null, "B is a letter like any other")
 	await tap_(given.sword); ok(p.weapon == 1, "the sword"); await tap_(given.hands); ok(p.weapon == 0, "and away")
 	var c := ConfigFile.new(); Binds.write(c); ok(c.get_section_keys("keys").size() == given.size() and not c.has_section("pad"), "what was moved is written: %d" % c.get_section_keys("keys").size())
@@ -86,7 +86,7 @@ func test_keys_mouse() -> void:
 func test_keys_second() -> void:
 	var was := Pad.on; Pad.on = false; Binds.as_it_was(); var w := world(); await frames(3); var p := w.player; var h = w.hud; p.control = true
 	Binds.put("forward", KEY_UP, 1); Binds.put("build", KEY_F6, 1); Binds.put("hit", KEY_F7, 1); Binds.put("guard", KEY_F8, 1)
-	for k: Key in [KEY_W, KEY_UP]: key_(k, true); await frames(2); ok(p.wish().length() > 0.5, "walks by %d" % k); key_(k, false); await frames(2); ok(p.wish() == Vector3.ZERO, "and stops")
+	for k: Key in [KEY_W, KEY_UP]: key_(k, true); await frames(2); ok(p.walk.wish().length() > 0.5, "walks by %d" % k); key_(k, false); await frames(2); ok(p.walk.wish() == Vector3.ZERO, "and stops")
 	await tap_(KEY_F6); ok(h.win != null and h.tab == "build", "the second key builds"); h.close(); await tap_(KEY_B); ok(h.win != null and h.tab == "build", "as the first does"); h.close(); await frames(3)
 	p.weapon = 0; key_(KEY_F7, true); await frames(2); ok(p.lmb, "a key strikes"); key_(KEY_F7, false); await frames(2); ok(not p.lmb, "until it is let go")
 	key_(KEY_F8, true); await frames(2); ok(p.rmb, "a key guards"); key_(KEY_SHIFT, true); var up := InputEventKey.new(); up.physical_keycode = KEY_F8; up.keycode = KEY_F8; up.shift_pressed = true; Input.parse_input_event(up); await frames(2); ok(not p.rmb, "let go with something else held"); key_(KEY_SHIFT, false)
@@ -100,8 +100,8 @@ func test_keys_second() -> void:
 	Binds.put("hit", KEY_F10); Con.run("+attack"); await frames(4); ok(p.lmb and Input.is_physical_key_pressed(KEY_F10), "+attack follows the key"); Con.run("-attack"); await frames(4); ok(not p.lmb and not Input.is_physical_key_pressed(KEY_F10), "and lets go"); Binds.as_it_was()
 	# the wheel moves to another action
 	ok(Binds.clash("map", MOUSE_BUTTON_WHEEL_UP) == "closer" and Binds.can_swap("map", MOUSE_BUTTON_WHEEL_UP), "the wheel is the camera's"); Binds.swap("map", MOUSE_BUTTON_WHEEL_UP); ok(Binds.code("closer") == KEY_M and Binds.code("map") == MOUSE_BUTTON_WHEEL_UP, "they change places")
-	var far := p.dist; var turn := InputEventMouseButton.new(); turn.button_index = MOUSE_BUTTON_WHEEL_UP; turn.pressed = true; p._unhandled_input(turn); h._unhandled_input(turn); ok(p.dist == far and h.win != null and h.tab == "map", "and the wheel opens the map"); h.close(); await frames(3)
-	turn.button_index = MOUSE_BUTTON_WHEEL_DOWN; p.dist = 4.4; p._unhandled_input(turn); ok(p.dist > 4.4, "the other way is still the camera's"); Binds.as_it_was(); Pad.on = was; leave(w)
+	var far := p.view.dist; var turn := InputEventMouseButton.new(); turn.button_index = MOUSE_BUTTON_WHEEL_UP; turn.pressed = true; p._unhandled_input(turn); h._unhandled_input(turn); ok(p.view.dist == far and h.win != null and h.tab == "map", "and the wheel opens the map"); h.close(); await frames(3)
+	turn.button_index = MOUSE_BUTTON_WHEEL_DOWN; p.view.dist = 4.4; p._unhandled_input(turn); ok(p.view.dist > 4.4, "the other way is still the camera's"); Binds.as_it_was(); Pad.on = was; leave(w)
 ## Two keys of one action change places, a key that is taken can be taken over, and nothing is ever on two.
 func test_keys_two() -> void:
 	var was := Pad.on; Pad.on = false; Binds.as_it_was()
@@ -134,9 +134,9 @@ func test_keys_changed_places() -> void:
 ## Ctrl+Z takes back what was built and throws nobody.
 func test_dash_or_undo() -> void:
 	var w := world(); var p := w.player; p.unbind(); p.pos = w.terrain.at(Vector2(40, 84)); p.vehicle = 0; p.on = 0; p.dead = false; p.control = true; p.grounded = true; p.gait.spend(-9.0); await frames(2)
-	var key := func(k: Key, down: bool, ctrl := false) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = down; e.ctrl_pressed = ctrl; p._pressed(e)
-	p.set_build("crate"); key.call(KEY_CTRL, true); key.call(KEY_Z, true, true); key.call(KEY_Z, false, true); key.call(KEY_CTRL, false); ok(not p.gait.dashing(), "with another key it is no dash")
-	key.call(KEY_CTRL, true); ok(not p.gait.dashing(), "who builds waits"); key.call(KEY_CTRL, false); ok(p.gait.dashing(), "until it is let go"); p.unbind(); p.set_build(""); p.gait.spend(-9.0); key.call(KEY_CTRL, true); ok(p.gait.dashing(), "with free hands at once"); key.call(KEY_CTRL, false); leave(w)
+	var key := func(k: Key, down: bool, ctrl := false) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = down; e.ctrl_pressed = ctrl; p.input.pressed(e)
+	p.builder.set_build("crate"); key.call(KEY_CTRL, true); key.call(KEY_Z, true, true); key.call(KEY_Z, false, true); key.call(KEY_CTRL, false); ok(not p.gait.dashing(), "with another key it is no dash")
+	key.call(KEY_CTRL, true); ok(not p.gait.dashing(), "who builds waits"); key.call(KEY_CTRL, false); ok(p.gait.dashing(), "until it is let go"); p.unbind(); p.builder.set_build(""); p.gait.spend(-9.0); key.call(KEY_CTRL, true); ok(p.gait.dashing(), "with free hands at once"); key.call(KEY_CTRL, false); leave(w)
 ## The page of the keys: found by name or by key, and parts that shut.
 func test_keys_page_search() -> void:
 	var was := Pad.on; Pad.on = false; Binds.as_it_was(); KeysPage.shut = {}; var w := world(); await frames(3); var h = w.hud; h.pages.settings.tab = 6; h.open("settings"); await frames(3)

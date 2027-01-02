@@ -44,10 +44,10 @@ static func covers(type: String, b: Factory.B) -> bool:
 ## [what it belongs to, type, tier, the middle, the id of the building or 0], or [] for none.
 func _whose() -> Array:
 	var p := w.player; if w.title or w.playing() or p.dead or not p.control: return []
-	if p.build != "":
-		if not p.build in KINDS or p.path.is_empty() or not p.cursor.is_finite(): return []
-		var last: Array = p.path.back(); var at: Vector2 = _on_deck(p.build, last[0], last[1]) if p.decked() else (Vector2(last[0]) + Vector2.ONE * Data.BUILDINGS[p.build].size * 0.5) * Data.TILE
-		return [p.build, p.build, w.feature("trowel").build_tier(p.build), at, 0]
+	if p.builder.build != "":
+		if not p.builder.build in KINDS or p.builder.path.is_empty() or not p.builder.cursor.is_finite(): return []
+		var last: Array = p.builder.path.back(); var at: Vector2 = _on_deck(p.builder.build, last[0], last[1]) if p.decked() else (Vector2(last[0]) + Vector2.ONE * Data.BUILDINGS[p.builder.build].size * 0.5) * Data.TILE
+		return [p.builder.build, p.builder.build, w.feature("trowel").build_tier(p.builder.build), at, 0]
 	var b: Factory.B = p.target.get("b"); if b == null or not b.type in KINDS: return []
 	var deck := p.decked()
 	return [("^%d" if deck else "#%d") % b.id, b.type, b.tier, _on_deck(b.type, b.pos, b.rot) if deck else b.center(), 0 if deck else b.id]

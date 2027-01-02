@@ -163,7 +163,7 @@ var _wheel := []
 func _back_in() -> void:
 	if not ents.view.has(_wheel[0]): return
 	var q := _wheel; _wheel = []; if player.vehicle or my_stat()[4] > 0.0: return
-	player.enter(q[0], q[1], q[2]); if ents.view[q[0]].kind in Data.FLIES: player.vy = q[3]; ents.ride.take(q[1], q[2], q[3])
+	player.riding.enter(q[0], q[1], q[2]); if ents.view[q[0]].kind in Data.FLIES: player.vy = q[3]; ents.ride.take(q[1], q[2], q[3])
 ## Bodies meet a building where it is drawn. What stands on streams, rails and rooms has no shape.
 func _firm(b: Factory.B, there: bool) -> void:
 	if b.kind in Solid.NONE: return
@@ -202,7 +202,7 @@ func drift() -> void:
 ## Strokes on things are as large as the view at rest asks for. What widens it for a moment, speed or a blow, would otherwise change dabs all over the picture.
 func _lens() -> void:
 	var c := get_viewport().get_camera_3d(); if c == null: return
-	var now := tan(deg_to_rad(c.fov) * 0.5); var calm := tan(deg_to_rad(player.rest) * 0.5) if player.camera_owned and player.rest > 0.0 else now; sky.lens = calm
+	var now := tan(deg_to_rad(c.fov) * 0.5); var calm := tan(deg_to_rad(player.view.rest) * 0.5) if player.camera_owned and player.view.rest > 0.0 else now; sky.lens = calm
 	if not is_equal_approx(calm / now, _calm): _calm = calm / now; RenderingServer.global_shader_parameter_set("strokes_lens", _calm)
 var _calm := 0.0   ## as told last. 0: not yet, so that a new world does not go on with what the one before it said
 func _opts() -> void:
@@ -230,7 +230,7 @@ func busy() -> Feature:
 	if not title: for f: Feature in features.values(): if f.busy(): return f
 	return null
 ## Does a feature need both your hands? Asked many times a frame.
-func full() -> bool: return player.armful != 0
+func full() -> bool: return player.tools.armful != 0
 func blow(at: Vector3, way: Vector3, most := 1) -> void:
 	if not title: for f: Feature in features.values(): f.blow(at, way, most)
 func of_machine(b: Factory.B) -> Control:
@@ -238,9 +238,9 @@ func of_machine(b: Factory.B) -> Control:
 	return r
 ## What the features say of the place where you are about to build, see `Feature.ghost_word`.
 func ghost_word() -> String:
-	var t := ""; if player.path.is_empty(): return t
-	var n: int = Data.BUILDINGS[player.build].size; var at: Vector2 = (Vector2(player.path.back()[0]) + Vector2(n, n) * 0.5) * Data.TILE
-	for f: Feature in features.values(): var s := f.ghost_word(player.build, at); if s: t += "   " + s
+	var t := ""; if player.builder.path.is_empty(): return t
+	var n: int = Data.BUILDINGS[player.builder.build].size; var at: Vector2 = (Vector2(player.builder.path.back()[0]) + Vector2(n, n) * 0.5) * Data.TILE
+	for f: Feature in features.values(): var s := f.ghost_word(player.builder.build, at); if s: t += "   " + s
 	return t
 func _fair() -> void: Net.send("fair", [Settings.v.pranked])
 ## The mirror of Sim.may_prank for you and somebody else. Your own option counts from the moment you change it.
@@ -258,7 +258,7 @@ func chief() -> bool: var l: Array = st.get("players", []); return not l.is_empt
 ## The middle of all that is drawn finer or thicker close by. From behind that is you and not the camera: else the thick grass would end at your feet,
 ## the trees around you would be plain ones, and every change between your own eyes and the view from behind would plant everything anew.
 func middle() -> Vector3:
-	var p := player; if title or not p.camera_owned or p.puppet or p.dead or p.inside() or p.glass or p.focus.is_finite(): return cam_pos()
+	var p := player; if title or not p.camera_owned or p.puppet or p.dead or p.view.inside() or p.view.glass or p.focus.is_finite(): return cam_pos()
 	var at := p.pos + Vector3.UP * 1.6; if not p.sky.on() or not p.sky.at.is_finite(): return at
 	var off := Vector2(p.sky.at.x - at.x, p.sky.at.z - at.z); off = off.limit_length(maxf(off.length() - 24.0, 0.0)); return Vector3(at.x + off.x, terrain.height(at.x + off.x, at.z + off.y) + 1.6, at.z + off.y) if off else at   # it follows the free camera, but not before that is away from you
 ## How far it is over the ground, also from the caverns and the clouds.
@@ -464,11 +464,11 @@ func _on(m: String, d: Variant) -> void:
 				b.recipe = d[3]; b.filter = d[4]; builds.touch(b); builds.around(b.pos)
 		"bdel":
 			guess.lost(d[0]); gone(d[0], d[1])
-		"drive": player.driven(d)
-		"ride": player.ridden(d)
-		"held": player.told(d)
+		"drive": player.riding.driven(d)
+		"ride": player.riding.ridden(d)
+		"held": player.seating.told(d)
 		"strike": blows.append(d)   # you see enemies a moment late, so the blow lands when its swing does
-		"hurt": player.stop_dig(); tempo.strike(4); hurt = minf(1.0, hurt + d[0] * 0.02); shake(0.35); Sfx.play("hurt", player.pos); Pad.buzz(0.5, clampf(0.25 + d[0] * 0.02, 0.3, 1.0), 0.22)
+		"hurt": player.deeds.stop_dig(); tempo.strike(4); hurt = minf(1.0, hurt + d[0] * 0.02); shake(0.35); Sfx.play("hurt", player.pos); Pad.buzz(0.5, clampf(0.25 + d[0] * 0.02, 0.3, 1.0), 0.22)
 		"died": player.fall()
 		"spawn": player.dead = false; player.pos = d; player.vel = Vector3.ZERO; player.yaw = atan2(-d.x, -d.z)
 		"obj": obj = d
@@ -497,7 +497,7 @@ func gone(id: int, violent: bool, quiet := false) -> void:
 const LATE := 1.5; var _stood := []
 func _stand() -> void:
 	var t: float = ents.beat.t; if _stood and t < _stood[-1][0]: _stood.clear()
-	_stood.append([t, player.p2(), player.dodge_t > 0.0, player.yaw, player.block_t if player.shields() else -1.0]); while _stood[0][0] < t - LATE: _stood.pop_front()
+	_stood.append([t, player.p2(), player.dodge_t > 0.0, player.yaw, player.block_t if player.blade.shields() else -1.0]); while _stood[0][0] < t - LATE: _stood.pop_front()
 ## How you stood when that moment of the host was on screen. null: it is still to come. []: too long ago to be held against anybody.
 func stood(when: float) -> Variant:
 	if _stood.is_empty() or _stood[-1][0] < when: return null
@@ -512,8 +512,8 @@ func _struck(d: Array, then := []) -> void:
 	if then.is_empty(): _stand(); then = _stood[-1]
 	if ward == 2 or player.idle() or player.below() or d[3] and not ents.view.has(d[3]) and d[4] > 0.0: return   # it fell before its swing landed
 	if then[2] or d[4] > 0.0 and d[3] and (ents.view[d[3]].pos as Vector2 if is_same(then, _stood[-1]) else d[1] as Vector2).distance_to(then[1]) > d[4] + 1.0: return
-	var how := Player.met(d[1], then[1], then[3], then[4]); if d.size() > 7: how = Captains.answer(d[6], d[7], how)   # not every blow of a captain can be held
-	if how == "parry": player.parried_at = ents.now   # the thrust of the sword answers it
+	var how := PlayerBlade.met(d[1], then[1], then[3], then[4]); if d.size() > 7: how = Captains.answer(d[6], d[7], how)   # not every blow of a captain can be held
+	if how == "parry": player.blade.parried_at = ents.now   # the thrust of the sword answers it
 	var n: float = d[0]; var me_ := my_stat()
 	var angel = feature("angels"); if d.size() > 7 and d[7] == "fire" and angel.fireproof(): return
 	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); tempo.strike(3); _fx("parry", player.pos, 0); ents.parried(d[1]); n = 0.0
@@ -613,7 +613,7 @@ func _process(dt: float) -> void:
 	_land()
 	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); for i in strides: player.tick(dt / strides)
 	_stand()
-	Probe.lap("player"); var c := cam_pos(); depths.update(dt, c); Probe.lap("depths"); builds.dark = 1.0 if Data.below(c.x) else sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.close = 0.0 if title or player.inside() or player.puppet else c.distance_to(player.pos) + 1.0; figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); Probe.lap("figures"); pool.update(dt * slow, middle()); Probe.lap("water"); for f: Feature in features.values(): f.step(dt)
+	Probe.lap("player"); var c := cam_pos(); depths.update(dt, c); Probe.lap("depths"); builds.dark = 1.0 if Data.below(c.x) else sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.close = 0.0 if title or player.view.inside() or player.puppet else c.distance_to(player.pos) + 1.0; figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); Probe.lap("figures"); pool.update(dt * slow, middle()); Probe.lap("water"); for f: Feature in features.values(): f.step(dt)
 	Probe.lap("features"); tv.update(c, dt); Probe.lap("terrain"); garden.update(middle(), dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
 	ambient.emitting = sky.storm > 0.02 and not player.within and not Data.apart(c.x) and depths.under == 0.0; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); drift(); _lens()
 	if not title: Sfx.scene(self, dt)

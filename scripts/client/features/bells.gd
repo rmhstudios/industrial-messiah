@@ -24,7 +24,7 @@ func state(d: Dictionary) -> void:
 
 ## From behind, on broken steps. On yourself while you kneel, unless there is something else to use.
 func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
-	var p := w.player; if n <= 0 or not p.hands() or not Sim.stands(p.on, p.seat) or p.extra or p.tumbling: return {}
+	var p := w.player; if n <= 0 or not p.hands() or not Sim.stands(p.on, p.seat) or p.tools.extra or p.tumbling: return {}
 	if p.anim & 31 == Figures.KNEEL: return {} if _own else {use = "pin", peer = w.my_id, text = "Pin the bells on yourself", late = true}
 	if p.anim & 31 != Figures.SNEAK: return {}
 	var best := {}; var near := B.pin as float
@@ -36,7 +36,7 @@ func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
 func use(t: Dictionary) -> bool:
 	if t.get("use", "") != "pin": return false
 	n -= 1; worn.append(t.peer); _pinned[t.peer] = _now + 1.0; if t.peer == w.my_id: _own = true
-	w.player.gesture(Figures.PLACE); Net.send("pin_bells", [t.peer]); return true
+	w.player.tools.gesture(Figures.PLACE); Net.send("pin_bells", [t.peer]); return true
 
 # ---------------------------------------------------------------- how they ring and look
 func foot(fig: int, at: Vector3) -> void:

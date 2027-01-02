@@ -28,7 +28,7 @@ func foes(q: int) -> bool: return w.st.rules.get("blades", false) and mine().is_
 func _name(peer: int) -> String: var p: Array = w.stat(peer); return String(p[1]).replace("{", "").replace("}", "") if p.size() > 1 else ""
 func _other(d: Dictionary) -> int: return d.b if d.a == w.my_id else d.a
 ## A weapon of the five in hand.
-func _drawn() -> bool: return w.player.arm() != 0
+func _drawn() -> bool: return w.player.blade.arm() != 0
 func _facing(at: Vector3) -> bool: var to := at - w.player.pos; return Vector2(to.x, to.z).normalized().dot(Vector2(-sin(w.player.yaw), -cos(w.player.yaw))) > 0.6
 
 func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
@@ -52,12 +52,12 @@ func blow(_at: Vector3, _way: Vector3, _most: int) -> void:
 	for q: int in ([_other(d)] if d else w.ents.people.keys().filter(func(o): return o != w.my_id and foes(o))): _met(q)
 func _met(q: int) -> void:
 	var p := w.player; var a: Dictionary = w.ents.people.get(q, {}); if not a.has("at") or absf(a.at.y - p.pos.y) > 2.0: return
-	var n: String = p.wielded(); var b := 3 if p.act == Figures.HEAVY else mini(p.stage, 2)
+	var n: String = p.blade.wielded(); var b := 3 if p.act == Figures.HEAVY else mini(p.blade.stage, 2)
 	if not Arms.met(n, b, p.p2(), p.yaw, Vector2(a.at.x, a.at.z)): return
 	_foe = q; Net.send("duel_hit", [q, b, int(Data.WEAPONS[n].num)]); w.tempo.land(int(Data.WEAPONS[n].num), mini(b, 3)); w.fx.sparks(a.at + Vector3.UP * 1.2, 6); Pad.buzz(0.5, 0.9 if b >= 3 else 0.45, 0.1)
 ## Their blade reached you, by their eyes. What you did against it is yours to say.
 func _struck(by: int, from: Vector2, blow_: int) -> void:
-	var p := w.player; var how := "dodge" if p.dodge_t > 0.0 else p.guard(from)
+	var p := w.player; var how := "dodge" if p.dodge_t > 0.0 else p.blade.guard(from)
 	_foe = by; Net.send("duel_took", [by, how])
 	if how == "dodge": return
 	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); w.tempo.strike(3); w._fx("parry", p.pos, 0); return
@@ -83,7 +83,7 @@ func step(dt: float) -> void:
 	var kneel: bool = not d.is_empty() and d.phase == "kneel" and d.lost == w.my_id or _kneels(w.my_id)
 	if kneel != _knelt:
 		_knelt = kneel
-		if kneel: p.unbind(); p.set_build(""); p.pad_let_go(); p.drop_deeds(); p.bound = true; p.pace = 0.0; p.manner = Figures.KNEEL; Sfx.play("cloth", p.pos)
+		if kneel: p.unbind(); p.builder.set_build(""); p.gamepad.pad_let_go(); p.drop_deeds(); p.bound = true; p.pace = 0.0; p.manner = Figures.KNEEL; Sfx.play("cloth", p.pos)
 		else: p.unbind()
 	_lay(d if d else (duels[0] if duels else {})); _show(d if d or not (fray.has(w.my_id) or fray.has(_foe)) or w.ents.people.get(_foe, {}).is_empty() else {a = w.my_id, b = _foe, hp = [w.my_id, _foe].map(func(q): return fray[q][0] if fray.has(q) else D.hp), won = [0, 0], of = 1})
 func _the_ring() -> UI.Ring:

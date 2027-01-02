@@ -25,7 +25,7 @@ Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per
 | `Figures` | Posed people. Rust writes joints to a texture, a shader bends one welded mesh. Capes are cloth in `native/src/cloth.rs` |
 | `Fx`, `Sfx` | Pooled dust, sparks, beams, sound |
 | `SkyView` | Sun, moons, haze, day cycle. The only place that decides light colours |
-| `Player` | Camera, movement and collision against the height map, the walls of rooms and the shapes of buildings. There is no physics engine. Vehicles are solved in `native/src/ride.rs`. To move one from outside, also call `ents.ride.take(pos, yaw, speed)`, or it drives back |
+| `Player` | Camera, movement and collision against the height map, the walls of rooms and the shapes of buildings, each subject in a part of its own in `scripts/client/player/`. There is no physics engine. Vehicles are solved in `native/src/ride.rs`. To move one from outside, also call `ents.ride.take(pos, yaw, speed)`, or it drives back |
 | `Solid` | What of a building is in the way, see "Buildings are solid where their models are" in `docs/architecture/solid-buildings.md` |
 | `SkyEye` | The free camera, one for looking from above, carving and laying tablets. The body stays, the pointer is free. Whatever asks what is pointed at takes `Player.sky.ray()`, never the middle of the camera. A feature that wants the view from above calls `sky.show(true)`, see `Tablets._rise` |
 | `AreaFrame` | The frame around tiles that is drawn from above, for tablets and for taking down an area. `follow` says when it lies around something else |

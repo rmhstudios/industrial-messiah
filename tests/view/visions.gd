@@ -12,7 +12,7 @@ func _dusk(names: Array, kind: String) -> Dictionary:
 	else: var why: String = r.v.force(kind, at); ok(why == "", "%s: %s" % [kind, why])
 	r.go.call(0.3); return r
 func _to(r: Dictionary, at: Vector2) -> void: var p: Player = r.p; var q: Vector3 = r.w.terrain.at(at); p.hop(q); p.pos = q; p.vel = Vector3.ZERO; r.s.players[1].pos = q
-func _kneel(r: Dictionary, on: bool) -> void: r.p.kneel_t = 1e9 if on else 0.0; r.s.players[1].anim = 15 if on else 0
+func _kneel(r: Dictionary, on: bool) -> void: r.p.tools.kneel_t = 1e9 if on else 0.0; r.s.players[1].anim = 15 if on else 0
 func _seen(kind: String) -> void:
 	var r := await _dusk(["Ada", "Ben"], kind); var f = r.f; var p: Player = r.p; var w: World = r.w; ok(f._light.visible and f._spots().size() > 0 and f.marks().size() == 1, "%s: a light, and marked" % kind)
 	_to(r, r.v.light.at + Vector2(1, 0)); r.go.call(0.3); ok("kneel" in f.tip() and f.marks().is_empty(), "%s: it says how" % kind); _kneel(r, true); r.go.call(1.4); ok(f.kind == kind and f._set.visible and f._veil.visible and not f._light.visible and f._all[kind].visible, "%s: it is seen" % kind); var bare: int = f._bare.size(); ok(bare > 0, "%s: no plants before it: %d" % [kind, bare])

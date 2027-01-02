@@ -4,7 +4,7 @@ extends "res://tests/view_spec.gd"
 func _toasts(w: World) -> Array: return w.hud.find_children("*", "Label", true, false).map(func(l): return l.text)
 ## A raider who stands still ten metres in front of the eyes.
 func _before(r: Dictionary, sub := "raider", far := 10.0) -> Sim.Ent:
-	var p: Player = r.p; p.first_person = true; p._in = 1.0; p.yaw = 0.0; p.body_yaw = 0.0; p.pitch = 0.0; var e: Sim.Ent = r.s.spawn("enemy", p.p2() + Vector2(0, -far), sub); e.house = 0; e.maxhp = 1e4 if sub == "champion" else 60.0; e.hp = e.maxhp; e.state = "stagger"; e.t = -1e6; r.go.call(0.4)
+	var p: Player = r.p; p.view.first_person = true; p.view.own_blend = 1.0; p.yaw = 0.0; p.body_yaw = 0.0; p.pitch = 0.0; var e: Sim.Ent = r.s.spawn("enemy", p.p2() + Vector2(0, -far), sub); e.house = 0; e.maxhp = 1e4 if sub == "champion" else 60.0; e.hp = e.maxhp; e.state = "stagger"; e.t = -1e6; r.go.call(0.4)
 	var at: Vector3 = r.w.terrain.at(e.pos) + Vector3.UP; var o: Vector3 = p.cam.global_position; p.pitch = atan2(at.y - o.y, Vector2(at.x - o.x, at.z - o.z).length()); r.go.call(0.1); return e
 func test_prayer_seen() -> void:
 	var r: Dictionary = await _rest(["Ada", "Ben"]); var s: Sim = r.s; var w: World = r.w; var f = w.feature("prayer"); var P: Prayer = s.parts.prayer; r.go.call(0.6); ok(f.praying() == 0 and not f._rings[0].visible and f.might() == 1.0, "nobody prays")
@@ -22,5 +22,5 @@ func test_sword_called() -> void:
 	f.on("sword_no", e.id); f._call(e.id, e.pos, true); f.on("sword_no", e.id); ok(f._fall.is_empty(), "the host said no: it never was"); f.on("sword", [e.id, e.pos, 2, false]); r.go.call(0.2); ok(f._fall.size() == 1, "one of a friend"); _leave(r)
 ## On a controller the button that takes down does it while a blade is in hand and somebody is there, and is itself otherwise.
 func test_sword_pad() -> void:
-	var r: Dictionary = await _rest(["Ada"]); var s: Sim = r.s; var w: World = r.w; var f = w.feature("prayer"); var p: Player = r.p; p.weapon = 1; s.storage.refined = 50; var was: bool = Pad.on; Pad.on = true; r.go.call(0.6); p.command("remove"); ok(p.removing and f._fall.is_empty(), "nobody there: it takes down"); p.command("remove"); ok(not p.removing, "and back")
-	var e := _before(r); p.command("remove"); ok(f._fall.size() == 1 and not p.removing, "the sword"); r.go.call(1.0); ok(not s.ents.has(e.id), "it fell"); p.weapon = 0; e = _before(r); f.ready_in = 0.0; p.command("remove"); ok(p.removing, "with empty hands it takes down"); Pad.on = was; _leave(r)
+	var r: Dictionary = await _rest(["Ada"]); var s: Sim = r.s; var w: World = r.w; var f = w.feature("prayer"); var p: Player = r.p; p.weapon = 1; s.storage.refined = 50; var was: bool = Pad.on; Pad.on = true; r.go.call(0.6); p.deeds.command("remove"); ok(p.builder.removing and f._fall.is_empty(), "nobody there: it takes down"); p.deeds.command("remove"); ok(not p.builder.removing, "and back")
+	var e := _before(r); p.deeds.command("remove"); ok(f._fall.size() == 1 and not p.builder.removing, "the sword"); r.go.call(1.0); ok(not s.ents.has(e.id), "it fell"); p.weapon = 0; e = _before(r); f.ready_in = 0.0; p.deeds.command("remove"); ok(p.builder.removing, "with empty hands it takes down"); Pad.on = was; _leave(r)

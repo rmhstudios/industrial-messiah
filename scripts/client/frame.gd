@@ -15,12 +15,12 @@ func _ready() -> void:
 	visible = false; plate = UI.tag(Vector4(14, 6, 14, 7)); plate.mouse_filter = Control.MOUSE_FILTER_IGNORE; words = UI.label("", UI.NOTE, UI.BONE, "num", 600); more = UI.grid(6, 8); var v := UI.v(4); v.add_child(words); v.add_child(more); plate.add_child(v); more.visible = false; plate.visible = false; w.hud._pin(plate, 0, 0, Vector2.ZERO, Vector2.ZERO)
 ## False: the pointer is on nothing within reach.
 func begin() -> bool:
-	if not w.player.cursor.is_finite(): return false
-	_from = Factory.tile(w.player.cursor); drawn = true; rect = Rect2i(); return true
+	if not w.player.builder.cursor.is_finite(): return false
+	_from = Factory.tile(w.player.builder.cursor); drawn = true; rect = Rect2i(); return true
 func away() -> void: visible = false; plate.visible = false; drawn = false; rect = Rect2i()
 ## Every frame. True: it lies around something else now, and `show_as` has to be told what that is.
 func follow() -> bool:
-	var c := w.player.cursor; if not c.is_finite() and not drawn: visible = false; return false
+	var c := w.player.builder.cursor; if not c.is_finite() and not drawn: visible = false; return false
 	var new := false
 	if c.is_finite():
 		var to := Factory.tile(c); var a := _from if drawn else to; if side: var far := Vector2i.ONE * (side - 1); to = a + (to - a).clamp(-far, far)

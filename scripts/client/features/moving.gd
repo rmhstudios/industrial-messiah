@@ -24,10 +24,10 @@ func hint() -> String:
 	if held: return "{hit} set down     {turn} turn     {mirror} mirror     {done} leave it"
 	return "{hit} pick up     {guard} let it stand" if _frame.drawn and not _one() else "{hit} pick up, drag: an area     {swap} take down     {done} done"
 func _may() -> bool:
-	var p := w.player; return p.hands() and p.stands() and p.on == 0 and p.vehicle == 0 and p.worm == 0 and not p.dead and not p.bound and not p.swims and not p.idle() and p.build == "" and not p.removing and not w.feature("trowel").out and not w.playing()
+	var p := w.player; return p.hands() and p.stands() and p.on == 0 and p.vehicle == 0 and p.worm == 0 and not p.dead and not p.bound and not p.swims and not p.idle() and p.builder.build == "" and not p.builder.removing and not w.feature("trowel").out and not w.playing()
 ## l: what is in your hand at once. Without it the frame comes first.
 func take(l := []) -> void:
-	w.player.set_build(""); if not _may(): return
+	w.player.builder.set_build(""); if not _may(): return
 	away(); out = true; if w.busy() != self: out = false; return
 	if not w.player.overview: _rose = true; w.player.sky.show(true)
 	_once = not l.is_empty(); if l: _hold(l)
@@ -42,10 +42,10 @@ func window(f: Control, b: Factory.B, hud: Node) -> void:
 func command(a: String) -> bool:
 	var p := w.player
 	if not out:
-		if a != "swap" or not p.removing or p.decked(): return false
+		if a != "swap" or not p.builder.removing or p.decked(): return false
 		take(); return true
 	match a:
-		"swap": if held.is_empty(): _rose = false; away(); p.command("remove")
+		"swap": if held.is_empty(): _rose = false; away(); p.deeds.command("remove")
 		"turn", "turn_back": if held and not _wants: turns = Pattern.turned(turns, 1 if a == "turn" else -1)
 		"mirror": if held and not _wants: _mirror()
 		_: return false
@@ -67,7 +67,7 @@ func _unhandled_input(e: InputEvent) -> void:
 func _aim() -> Factory.B: var r := w.player.sky.ray(); var b: Factory.B = w.feature("copy").under(r[0], r[1]); return b if b and b.id < Guess.TEMP else null
 func _under() -> int: var b := _aim(); return b.id if b else 0
 func _single(b: Factory.B) -> Array: var l := super(b) if Moving.may(b) else []; return l if l.all(Moving.may) else []
-func _area() -> Array: return Region.clear(w.fac, _frame.rect, w.player.p2(), Player.ARM, Guess.TEMP, Moving.may).filter(Moving.may)
+func _area() -> Array: return Region.clear(w.fac, _frame.rect, w.player.p2(), Data.BUILD_REACH, Guess.TEMP, Moving.may).filter(Moving.may)
 func _do(one: bool, many: bool, l: Array) -> void:
 	if many: _most()
 	elif l: _hold(l); Sfx.play("cloth"); w.hud.refresh()
@@ -105,10 +105,10 @@ func _stand(corner: Vector2i, k: int) -> Transform3D:
 func _follow(dt: float) -> void:
 	if w.builds.changes != _seen:
 		_seen = w.builds.changes; _late = true; if held.any(func(b): return w.fac.all.get(b.id) != b): _drop(); return   # somebody took it down
-	var c := w.player.cursor
+	var c := w.player.builder.cursor
 	if not _wants:
 		if not c.is_finite(): _g.visible = false; return
-		at = w.player.tile_at(c) - _way(turns).size / 2
+		at = w.player.builder.tile_at(c) - _way(turns).size / 2
 	BuildView.glide(_g, _stand(at, turns), dt); _g.visible = true; _ask(); if _wants and _i == held.size(): _put()
 ## A slice of the question whether there is room, as `tablets` asks it, but with what is in your hand thought away.
 func _ask() -> void:
@@ -123,7 +123,7 @@ func _ask() -> void:
 	if _i == rows.size(): _red = rows.size() - _states.count(Pattern.FREE);
 func _put() -> void:
 	_wants = false; if _red > 0: w.hud.jolt(); Sfx.play("bad"); return
-	var ids := held.map(func(b): return b.id); var to := [ids, at, turns]; var same := at == _home and turns == 0; var once := _once; w.player.gesture(Figures.PLACE); _drop(); if not same: w.guess.act("move", to)
+	var ids := held.map(func(b): return b.id); var to := [ids, at, turns]; var same := at == _home and turns == 0; var once := _once; w.player.tools.gesture(Figures.PLACE); _drop(); if not same: w.guess.act("move", to)
 	if once: away()
 
 # ---------------------------------------------------------------- what stands elsewhere now

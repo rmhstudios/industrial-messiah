@@ -25,7 +25,7 @@ func _ready() -> void:
 ## Behind the lid: you are down there. The lanterns give the light, not the crew.
 func enter(at: Vector2, yaw: float, rows: Array) -> void:
 	in_ = true; visible = true; transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, DEEP, at.y)); stow(rows)
-	var p := w.player; p.within = true; p._in = 1.0; p._eye = Vector3.UP * 1.1; p.overview = false; p.weapon = 0; p.act = 0; var s := seat(p.seat); p.pos = s.origin; p.body_yaw = s.basis.get_euler().y; p.yaw = first_look(p.seat); p.pitch = 0.0; w.aura.shine(0.3); w.sky.dim = 0.07
+	var p := w.player; p.within = true; p.view.own_blend = 1.0; p.camera.eye = Vector3.UP * 1.1; p.overview = false; p.weapon = 0; p.act = 0; var s := seat(p.seat); p.pos = s.origin; p.body_yaw = s.basis.get_euler().y; p.yaw = first_look(p.seat); p.pitch = 0.0; w.aura.shine(0.3); w.sky.dim = 0.07
 func leave() -> void:
 	if not in_: return
 	in_ = false; visible = false; w.player.within = false; w.aura.shine(1.0); w.sky.dim = 1.0

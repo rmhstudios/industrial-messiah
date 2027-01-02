@@ -152,7 +152,7 @@ func start() -> void:
 		RenderingServer.global_shader_parameter_set("strokes", 0.0)
 	if S.has("wrath"): w.sky.mat.set_shader_parameter("wrath", S.wrath); w._pm.set_shader_parameter("wrath", S.wrath); w.aura.multimesh.mesh.material.set_shader_parameter("strength", 1.0 - 0.72 * S.wrath)
 	if S.get("ride"): var e: Sim.Ent = tag.worm; e.state = "ride"; e.driver = 1; s.players[1].worm = e.id; w.player.worm = e.id
-	if S.has("eyes") or S.has("stroll") or S.has("wade"): w.player.puppet = false; w.player.camera_owned = true; w.player.first_person = true; w.player._in = 1.0; w.player.weapon = 0 if S.has("stroll") else 1; cam.attributes = null; return
+	if S.has("eyes") or S.has("stroll") or S.has("wade"): w.player.puppet = false; w.player.camera_owned = true; w.player.view.first_person = true; w.player.view.own_blend = 1.0; w.player.weapon = 0 if S.has("stroll") else 1; cam.attributes = null; return
 	cam.attributes = _dof(S.dof) if S.has("dof") else null; _aim()
 func _dof(far: float) -> CameraAttributesPractical: var c := CameraAttributesPractical.new(); c.dof_blur_far_enabled = true; c.dof_blur_far_distance = far; c.dof_blur_far_transition = far * 2.5; c.dof_blur_amount = 0.05; return c
 func _aim() -> void:

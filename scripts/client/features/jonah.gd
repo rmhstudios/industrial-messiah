@@ -48,10 +48,10 @@ func _close(of: int, reach: float, at: Vector2, then: Array) -> void:
 func _swallow(of: int) -> void:
 	var p := w.player; if p.dead or w.playing() or p.vehicle or p.worm or not w.ents.view.has(of): p.unbind(); return
 	var taken := w.ents.people.values().filter(func(o): return o.on == of).map(func(o): return o.seat); var place: int = J.seat; while place in taken: place += 1
-	_sure = false; _from = p.pos; p.climb("gulped", [of], of, place, p.pos); _enter(of)
+	_sure = false; _from = p.pos; p.seating.climb("gulped", [of], of, place, p.pos); _enter(of)
 ## Behind the lid: the room, and you in it.
 func _enter(of: int) -> void:
-	var p := w.player; var h := _open(of); _in = of; _wait = 0.0; _pound = 0.0; p.within = true; p._in = 1.0; p._eye = Vector3.UP * 1.1; p.overview = false; p.manner = Figures.SIT; h.k = maxf(h.k, 0.01)
+	var p := w.player; var h := _open(of); _in = of; _wait = 0.0; _pound = 0.0; p.within = true; p.view.own_blend = 1.0; p.camera.eye = Vector3.UP * 1.1; p.overview = false; p.manner = Figures.SIT; h.k = maxf(h.k, 0.01)
 	var s := seat(of, p.seat); p.pos = s.origin; p.yaw = s.basis.get_euler().y; p.body_yaw = p.yaw; p.pitch = -0.05; _room.visible = true; w.sky.dim = 0.10; Sfx.inner = 1.0; w.hud.big("SWALLOWED", "The waters compassed me about, even to the soul.", UI.STAMP)
 func _leave() -> void: _in = 0; w.player.within = false; _room.visible = false; w.sky.dim = 1.0; Sfx.inner = 0.0
 func _open(worm: int) -> Dictionary:
@@ -90,7 +90,7 @@ func _coughed(who: int, from: Vector3, v: Vector3) -> void:
 	var worm: int = _where.get(who, 0); if _full.has(worm) and _full[worm].run < 0.0: _full[worm].run = 0.0; Sfx.play("cough", from)
 	w.fx.burst("splash", from); w.fx.burst("splash", from + v * 0.05); _slime[who] = [J.slime, 0.0]; w.figs.soil(who, true); if who != w.my_id: return
 	_then = Callable(); if _in: _leave(); _shut = 1.0
-	w.player.fling(v, from); w.player.yaw = atan2(-v.x, -v.z); w.player.pitch = -0.1; w.shake(0.4); Pad.buzz(1.0, 0.8, 0.3)
+	w.player.flight.fling(v, from); w.player.yaw = atan2(-v.x, -v.z); w.player.pitch = -0.1; w.shake(0.4); Pad.buzz(1.0, 0.8, 0.3)
 
 func step(dt: float) -> void:
 	_t += dt; for j: Array in _jaws.duplicate(): var then: Variant = w.stood(j[2]); if then != null: _jaws.erase(j); if then: _close(j[0], j[1], j[3], then)
@@ -107,7 +107,7 @@ func step(dt: float) -> void:
 	if _me() and _in and p.on != _in: _enter(p.on)
 	if _in:
 		_wait += dt; _pound = maxf(0.0, _pound - dt); p.overview = false; if _me(): p.manner = Figures.POUND if _pound > 0.05 else Figures.SIT
-		if not _sure and _wait > 1.5: p.be_held(0, 0, _from)
+		if not _sure and _wait > 1.5: p.seating.be_held(0, 0, _from)
 		if not _me(): _shut = 1.0; _leave(); if not p.dead and not p.tumbling and not w.playing() and (not _sure or p.pos.y < w.terrain.height(p.pos.x, p.pos.z) - 1.0): p.hop(_from)   # the host did not see it so
 	if _then.is_valid():
 		_shut = minf(1.0, _shut + dt / SHUT); if _shut >= 1.0: var f := _then; _then = Callable(); f.call()
@@ -137,7 +137,7 @@ func _stick(dt: float) -> void:
 	for who: int in _slime.keys():
 		var q: Array = _slime[who]; q[0] -= dt; q[1] -= dt; var a: Dictionary = w.ents.people.get(who, {}); if q[0] <= 0.0 or a.is_empty(): _slime.erase(who); w.figs.soil(who, false); continue
 		if q[1] <= 0.0 and q[0] > J.slime - J.drip and a.has("at"): q[1] = 0.25; w.fx.burst("drip", a.at + Vector3(randf_range(-0.25, 0.25), randf_range(0.5, 1.5) if not EntView.lies(a) else 0.2, randf_range(-0.2, 0.2)))
-## Whoever rides one with somebody in it kneels on its neck until it coughs. Here, because Player._aim offers riders nothing.
+## Whoever rides one with somebody in it kneels on its neck until it coughs. Here, because PlayerAim.update offers riders nothing.
 func _rider(dt: float) -> void:
 	var p := w.player; if not p.worm or not full(p.worm) or not p.held("kneel"): _kneel = 0.0; _asked = false; return
 	if _asked: return

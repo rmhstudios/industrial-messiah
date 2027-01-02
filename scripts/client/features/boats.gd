@@ -25,7 +25,7 @@ func hint() -> String:
 	return t + "{use} get out"
 
 func high() -> float: return maxf(w.garden.level, w.fac.water)
-## One frame of the one you row, for Player._drive.
+## One frame of the one you row, for PlayerRiding.drive.
 func row(throttle: float, steer: float, dt: float) -> PackedFloat32Array:
 	var p := w.player; if w.terrain.frozen(p.vpos): throttle = 0.0; steer = 0.0   # it lies fast in the ice
 	var to: Vector2 = w.feature("fish").draws(p.vpos); if to.is_finite():   # the great fish draws the boat after it
@@ -44,7 +44,7 @@ func step(dt: float) -> void: _t += dt; _have = w.feature("fish").beside() if bu
 func draw(e: Dictionary, dt: float) -> void:
 	var n: Node3D = e.node; var at := Vector3(e.pos.x, high(), e.pos.y); var turn := angle_difference(e.get("ly", e.yaw), e.yaw) / maxf(dt, 0.001); e.ly = e.yaw; e.lean = lerpf(e.get("lean", 0.0), clampf(turn * e.spd * 0.05, -0.16, 0.16), 1.0 - exp(-dt * 3.0))
 	var own: float = e.id * 1.7; at.y += 0.035 * sin(_t * 1.3 + own); n.transform = Transform3D(Basis.from_euler(Vector3(0.018 * sin(_t * 1.1 + own) + minf(e.spd, 6.0) * 0.006, e.yaw, e.lean + 0.022 * sin(_t * 0.9 + own * 2.0))), at)
-	var works: float = maxf(absf(w.player.helm.y), absf(w.player.helm.x) * 0.6) if e.id == w.player.vehicle else clampf(e.spd / 2.5 + absf(turn), 0.0, 1.0) if e.driver else 0.0
+	var works: float = maxf(absf(w.player.riding.helm.y), absf(w.player.riding.helm.x) * 0.6) if e.id == w.player.vehicle else clampf(e.spd / 2.5 + absf(turn), 0.0, 1.0) if e.driver else 0.0
 	e.oar = move_toward(e.get("oar", 0.0), works, dt * 2.0); var was: float = e.get("beat", 0.0); e.beat = fmod(was + dt * STROKE * (0.7 + 0.8 * e.oar) * float(e.oar > 0.02) * TAU / 3.0, TAU)
 	for s: float in [-1.0, 1.0]:   # drawn through the water, lifted, and brought forward again. At rest they lie on its sides
 		var o: Node3D = n.get_node("oar_r" if s > 0.0 else "oar_l"); o.basis = Basis(Vector3.UP, s * (0.55 * cos(e.beat) * e.oar + 0.95 * (1.0 - e.oar))) * Basis(Vector3.BACK, s * (0.20 * sin(e.beat) * e.oar + 0.10 * (1.0 - e.oar)))

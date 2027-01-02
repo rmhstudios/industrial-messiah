@@ -14,7 +14,7 @@ func _at(w: World, field: int, q: Vector2) -> Vector3:
 	var c: Vector2 = w.terrain.outposts[field]; var way := Data.erg_center(field) - c; return w.terrain.at(c + q.rotated(-atan2(-way.x, -way.y)))
 func _in(w: World, field: int, p: Vector3) -> Vector2:
 	var c: Vector2 = w.terrain.outposts[field]; var way := Data.erg_center(field) - c; return (Vector2(p.x, p.z) - c).rotated(atan2(-way.x, -way.y))
-func _put(p: Player, at: Vector3) -> void: p.hop(at); p.pos = at; p.vel = Vector3.ZERO; p.grounded = true; p.feet.loose = 0; p.gait.still(); p._over = []
+func _put(p: Player, at: Vector3) -> void: p.hop(at); p.pos = at; p.vel = Vector3.ZERO; p.grounded = true; p.feet.loose = 0; p.gait.still(); p.climbing.way_over = []
 func _face(p: Player, to: Vector3) -> void: p.yaw = atan2(-(to.x - p.pos.x), -(to.z - p.pos.z)); p.body_yaw = p.yaw
 func _inside(house: int, q: Vector2) -> bool:
 	return maxf(absf(q.x), absf(q.y)) < 25.0 and minf(absf(q.x), absf(q.y)) < 15.0 or maxf(absf(q.x), absf(q.y)) < 18.0 if house == 2 else q.length() < (27.0 if house == 1 else 25.5)
@@ -30,9 +30,9 @@ func _walls(field: int) -> void:
 		tried += 1; _put(p, _at(w, field, Forts.at(deg, 38.0))); var to := _at(w, field, Vector2.ZERO)
 		var least := 99.0
 		for i in 60:
-			_face(p, to); if i % 13 == 5: p._jump()
-			if i % 37 == 20: p._dash()
-			p._features(); p._physics(STEP); least = minf(least, _in(w, field, p.pos).length())
+			_face(p, to); if i % 13 == 5: p.walk.jump()
+			if i % 37 == 20: p.walk.dash()
+			p.input.watch(); p.walk.physics(STEP); least = minf(least, _in(w, field, p.pos).length())
 			if _inside(house, _in(w, field, p.pos)) and p.feet.loose == 0: got.append([snappedf(deg, 1.0), _in(w, field, p.pos), p.pos.y - to.y]); break
 		far.append(roundi(least))
 	r.key.call(KEY_W, false); r.key.call(KEY_SHIFT, false); ok(far.size() == tried and far.max() < 36, "house %d: they came up to the walls: %s" % [house, far]); ok(tried >= 10 and got.is_empty(), "house %d: nobody gets in from %d sides: %s" % [house, tried, got]); _leave(r); w.free()
@@ -63,7 +63,7 @@ func test_fort_gate() -> void:
 		for i in 1500:
 			var q := _in(w, field, p.pos); while k < path.size() - 1 and q.distance_to(path[k]) < 0.8: k += 1
 			if q.distance_to(path[-1]) < 1.0: break
-			_face(p, _at(w, field, path[mini(k + 1, path.size() - 1)])); p._features(); p._physics(STEP)
+			_face(p, _at(w, field, path[mini(k + 1, path.size() - 1)])); p.input.watch(); p.walk.physics(STEP)
 		r.key.call(KEY_W, false); ok(_in(w, field, p.pos).distance_to(path[-1]) < 1.5, "house %d: walks to the banner, ends at %s" % [field, _in(w, field, p.pos)])
 	_leave(r); w.free()
 
@@ -79,7 +79,7 @@ func test_fort_falls() -> void:
 	for i in range(-33, 34, 1): for j in range(-33, 34, 1): if w.solid.ground(_at(w, 1, Vector2(i, j)), 9.0).x > -1e9: left += 1
 	ok(left == 0, "nothing solid is left, at once: %d" % left); r.go.call(4.0); ok(one.fall.all(func(m): return not m.visible) and not f.bars(Vector2(wall.x, wall.z)), "gone")
 	_put(p, wall); h.broken = false; part._fence(h); r.go.call(0.3); ok(one.up and one.near.all(func(count): return count.visible) and w.solid.ground(wall, 0.55).y > 0.0, "it stands again")
-	var from := p.pos; r.key.call(KEY_W, true); for i in 90: p._features(); p._physics(STEP)
+	var from := p.pos; r.key.call(KEY_W, true); for i in 90: p.input.watch(); p.walk.physics(STEP)
 	r.key.call(KEY_W, false); ok(Vector2(p.pos.x - from.x, p.pos.z - from.z).length() > 3.0 and w.solid.ground(p.pos, 0.55).y == 0.0 and p.feet.loose == 0, "whoever was inside a wall walks out: %s" % [_in(w, 1, p.pos)]); _leave(r); w.free()
 
 ## Far off the plain shapes, near the whole ones, lamps at night, and nothing of a fortress that is down.

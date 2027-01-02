@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/demands.gd scripts/client/features/lens.gd scripts/client/features/wiki.gd scripts/client/wiki_view.gd scripts/wiki.gd Data.DIG_LEAVE -->
+<!-- from: scripts/client/player.gd scripts/client/player/input.gd scripts/client/player/deeds.gd scripts/client/player/gamepad.gd scripts/client/player/view.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/demands.gd scripts/client/features/lens.gd scripts/client/features/wiki.gd scripts/client/wiki_view.gd scripts/wiki.gd Data.DIG_LEAVE -->
 # Controls
 
 Every key and every controller button, by situation, as the game comes. Hints on screen follow the device you used last, and your own keys.

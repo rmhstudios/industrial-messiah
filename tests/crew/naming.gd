@@ -74,7 +74,7 @@ func _trip(b) -> float: return 0.0 if b.w.my_id == 1 else b.multiplayer.multipla
 ## 20 m away with it. The 5 m are those of a line that costs nothing, and on none are more than 7 allowed.
 func _lead(b) -> void:
 	var p: Player = b.w.player; var from := p.p2(); var far := [0.0]; p.yaw = PI if b.w.my_id == 1 else 0.0; await b.wait_mark("look"); b.key(KEY_W, true)
-	await b.until(func(): far[0] = maxf(far[0], _gap(b, b.w.my_id)); return p.p2().distance_to(from) > 20.0, 9, "20 m on foot"); b.key(KEY_W, false); var most: float = minf(5.0 + Player.WALK * _trip(b), 7.0); b.ok(far[0] <= most, "never further behind than %.1f m, of %.1f" % [far[0], most]); b.mark("led"); await b.wait_mark("seen", 5)
+	await b.until(func(): far[0] = maxf(far[0], _gap(b, b.w.my_id)); return p.p2().distance_to(from) > 20.0, 9, "20 m on foot"); b.key(KEY_W, false); var most: float = minf(5.0 + Data.PACE.walk * _trip(b), 7.0); b.ok(far[0] <= most, "never further behind than %.1f m, of %.1f" % [far[0], most]); b.mark("led"); await b.wait_mark("seen", 5)
 func _watch(b, who: int) -> void:
 	await b.wait_mark("tame", 25); await b.until(func(): return _gap(b, who) < 5.0, 3, "the hart beside them"); var from: Vector3 = b.w.ents.people[who].at; var far := [0.0]; b.mark("look")
 	await b.until(func(): far[0] = maxf(far[0], _gap(b, who)); return b.heard("led"), 12, "them to walk"); await b.wait_mark("led"); var way: float = b.w.ents.people[who].at.distance_to(from); b.ok(way > 18.0 and far[0] <= 5.0, "%.0f m with them, never further behind than %.1f m" % [way, far[0]]); b.mark("seen")

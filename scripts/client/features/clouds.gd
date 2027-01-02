@@ -179,7 +179,7 @@ func use(t: Dictionary) -> bool:
 func _climb(b: Factory.B) -> void:
 	var p := w.player; if p.dead or p.on or p.vehicle or p.worm or not w.fac.all.has(b.id): return
 	var d := Vector2(Factory.DIRS[b.rot]); var c := Data.skyward(b.center()) + d * 1.3 if not Data.above(p.pos.x) else b.center() + d * (b.size + 0.9)
-	p.set_build(""); p.vel = Vector3.ZERO; p.hop(w.terrain.at(c)); p.yaw = atan2(-d.x, -d.y); p.body_yaw = p.yaw; p.grounded = true; Sfx.play("step_rock", p.pos)
+	p.builder.set_build(""); p.vel = Vector3.ZERO; p.hop(w.terrain.at(c)); p.yaw = atan2(-d.x, -d.y); p.body_yaw = p.yaw; p.grounded = true; Sfx.play("step_rock", p.pos)
 ## Where a ladder could stand is hard to tell from the ground.
 func ghost_word(type: String, at: Vector2) -> String:
 	if type != "jacob" or Data.apart(at.x): return ""

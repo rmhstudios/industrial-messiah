@@ -8,7 +8,7 @@ var _struck := {}         ## peer you struck -> until when the host may not know
 var _now := 0.0; var _holds := false; var _due := false   ## _due: this swing has yet to arrive
 var _said := ""           ## who sent you flying, while you fly
 
-func _in_hand() -> bool: var p := w.player; return p.weapon == Figures.JAWBONE and p.hands() and (p.on == 0 or p.aboard()) and p.extra == 0 and p.build == "" and not p.removing
+func _in_hand() -> bool: var p := w.player; return p.weapon == Figures.JAWBONE and p.hands() and (p.on == 0 or p.aboard()) and p.tools.extra == 0 and p.builder.build == "" and not p.builder.removing
 func busy() -> bool: return _in_hand() or _said != "" and w.player.tumbling
 func hint() -> String: return "{hit} swing     {roll} dash     {swap} put away" if _in_hand() else ""
 ## On a controller the button that goes through the tools says it, see HUD._hint.
@@ -16,7 +16,7 @@ func tip() -> String: return "{jawbone} jawbone" if not Pad.on and w.has_gear("j
 func aim(_o: Vector3, _dir: Vector3) -> Dictionary: return {text = _said} if _said and w.player.tumbling else {}
 func command(a: String) -> bool:
 	if a != "jawbone": return false
-	var p := w.player; if not p.hands() or p.on and not p.aboard() or p.build != "" or p.removing: return true
+	var p := w.player; if not p.hands() or p.on and not p.aboard() or p.builder.build != "" or p.builder.removing: return true
 	if w.has_gear("jawbone"): p.weapon = Figures.JAWBONE; Sfx.play("cloth", p.pos)
 	elif w.st.techs.has("blade2"): w.hud.toast("Make a jawbone at a carpenter's shop first", "bad")
 	return true
@@ -57,8 +57,8 @@ func on(m: String, d: Variant) -> bool:
 ## Somebody's jawbone reached you. `back`: it was yours, turned upon you. That is neither parried again nor answered.
 func _smitten(by: int, from: Vector2, v: Vector3, back: bool) -> void:
 	var p := w.player; if p.dead or p.vehicle or p.worm or not Sim.stands(p.on, p.seat) or p.below() or w.ents.over.get(w.my_id, [0]).is_empty(): return   # you were on something before it arrived: you did not fly, and nobody hears that you did
-	if not back and p.guard(from) == "parry": Pad.buzz(1.0, 0.7, 0.16); w.tempo.strike(3); w._fx("parry", p.pos, 0); Net.send("smitten_as", [by, "parry"]); return
-	p.fling(v); Sfx.play("smite", p.pos + Vector3.UP); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.4); w.tempo.strike(2)
+	if not back and p.blade.guard(from) == "parry": Pad.buzz(1.0, 0.7, 0.16); w.tempo.strike(3); w._fx("parry", p.pos, 0); Net.send("smitten_as", [by, "parry"]); return
+	p.flight.fling(v); Sfx.play("smite", p.pos + Vector3.UP); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.4); w.tempo.strike(2)
 	_said = ("%s turned it upon you" if back else "%s smote you") % String(w.stat(by)[1]).replace("{", "").replace("}", "")
 	if not back: Net.send("smitten_as", [by, ""])
 func state(d: Dictionary) -> void:

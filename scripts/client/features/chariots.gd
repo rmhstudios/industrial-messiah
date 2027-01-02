@@ -121,13 +121,13 @@ func _car(car: int, n: int) -> Transform3D:
 ## Beside it, on the side with room.
 func beside(car: int, n: int) -> Vector3:
 	var s := seat(car, n); var p := w.player
-	for k: float in [2.1, -2.1] if n % 2 else [-2.1, 2.1]: var q := s.origin + s.basis.x * k; if p.surface(q).size() < 3: return Vector3(q.x, maxf(s.origin.y - 0.4, p.surface(q)[0]), q.z)
+	for k: float in [2.1, -2.1] if n % 2 else [-2.1, 2.1]: var q := s.origin + s.basis.x * k; if p.ground.surface(q).size() < 3: return Vector3(q.x, maxf(s.origin.y - 0.4, p.ground.surface(q)[0]), q.z)
 	return s.origin
 
 # ---------------------------------------------------------------- what you see and press
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	var p := w.player; if p.tumbling: return {text = _said} if _said else {}
-	if p.extra or p.on or not p.able() or list.is_empty(): return {}
+	if p.tools.extra or p.on or not p.able() or list.is_empty(): return {}
 	var best := {}; var near := INF; o += dir * maxf(0.0, (p.pos - o).dot(dir)); var far := dir * (REACH + 1.5)
 	for car: int in list:
 		var e: Dictionary = w.ents.view.get(car, {}); if e.is_empty() or e.pos.distance_to(p.p2()) > 40.0: continue
@@ -148,7 +148,7 @@ func _seat(car: int, n: int, e: Dictionary) -> int:
 	return -1
 func use(t: Dictionary) -> bool:
 	if t.get("use", "") != "chariot": return false
-	Sfx.play("cloth", w.player.pos); w.player.climb("chariot_ride", [t.id, t.seat], t.id, t.seat, w.player.pos); return true
+	Sfx.play("cloth", w.player.pos); w.player.seating.climb("chariot_ride", [t.id, t.seat], t.id, t.seat, w.player.pos); return true
 func busy() -> bool: return mine() != 0 or _said != "" and w.player.tumbling
 func press() -> bool: return true
 func guard(down: bool) -> bool: return down
@@ -178,12 +178,12 @@ func _meet(dt: float) -> void:
 	var t := _rails().touch(p.p2(), 0.35); if t.is_empty(): return
 	var car := int(t[0]); var yaw := _rails().car(car, int(t[1])).z; var out := Vector3(cos(yaw), 0, -sin(yaw)) * (1.0 if t[2] > -0.02 else -1.0); var by := driver(car)
 	if t[1] < 0.5 and t[4] > FAST and not w.playing() and _now > _free and _now - _thrown >= D.again and not w.feature("carry").weary(w.my_id) and _may(by): _throw(car, by, out)
-	else: p.pos = p.slid(p.pos, out * ASIDE * dt)[0]
+	else: p.pos = p.walls.slid(p.pos, out * ASIDE * dt)[0]
 func _may(by: int) -> bool: return w.may_prank(by) if by else w.st.rules.pranks and Settings.v.pranked and w.my_stat().size() > 10 and w.my_stat()[10]
 func _throw(car: int, by: int, out: Vector3) -> void:
 	var p := w.player; var c := w.feature("carry"); _thrown = _now; c.chain.get_or_add(w.my_id, [c._now, 0, 0.0])[2] = c._now + Data.CARRY.rest
 	var whose := String(w.stat(by)[1]) if by else ""; _said = "%s's chariot took you" % whose.replace("{", "").replace("}", "") if by else "The chariot did not stop for you"
-	p.fling(out * D.out + Vector3.UP * D.up); Net.send("chariot_hit", [car, true]); Sfx.play("chariot_hit", p.pos); w.fx.burst("land", p.pos); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.5)
+	p.flight.fling(out * D.out + Vector3.UP * D.up); Net.send("chariot_hit", [car, true]); Sfx.play("chariot_hit", p.pos); w.fx.burst("land", p.pos); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.5)
 
 # ---------------------------------------------------------------- every frame
 func step(dt: float) -> void:

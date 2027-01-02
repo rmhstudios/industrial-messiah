@@ -38,7 +38,7 @@ func watch(dt: float) -> void:
 	if p.vehicle or p.worm or p.dead or p.pos.distance_to(seen.spot) > 8.0: seen.left = 0.0
 	if p.vehicle or p.worm or p.dead: return
 	var job := ""
-	if p.kneel_t > 0.5 and p._stake.x == 9999: job = "mend"   # pushing a drumstake in ends with the same movement
+	if p.tools.kneel_t > 0.5 and p.tools.stake.x == 9999: job = "mend"   # pushing a drumstake in ends with the same movement
 	elif p.anim & 31 == Figures.MINE: var q := p.p2() + Vector2(-sin(p.yaw), -cos(p.yaw)) * 1.2; job = w.terrain.ore_at(q); if job == "" and w.spice.amount_at(q) > 0.0: job = "spice"
 	if job != "": seen.work = job; seen.left = LINGER; seen.spot = p.pos
 
@@ -89,8 +89,8 @@ static func doing(w: World, shown: Dictionary) -> Array:
 	var worm: Dictionary = {}; for o in w.ents.view.values(): if o.kind == "worm" and o.state == "circle" and w.feature("brood").answers(o) and o.driver == 0 and o.pos.distance_to(here) < 70.0: worm = o
 	if worm and w.has_gear("hooks") and not home: return ["Waiting to climb a serpent %s" % at, "worm", "", ""]
 	if w.terrain.deep_at(here) >= 0: for b: Factory.B in w.fac.machines: if b.kind == "thumper" and w.builds.active.has(b.id) and b.center().distance_to(here) < 90.0: return ["Calling a serpent %s" % at, "worm", "thumper", "Ram's horn"]
-	if p.build != "": return ["Building %s" % at, "factory", p.build, Data.BUILDINGS[p.build].name]
-	if p.removing: return ["Dismantling %s" % at, "factory", "", ""]
+	if p.builder.build != "": return ["Building %s" % at, "factory", p.builder.build, Data.BUILDINGS[p.builder.build].name]
+	if p.builder.removing: return ["Dismantling %s" % at, "factory", "", ""]
 	if shown.open > READ and w.hud.win:
 		if w.hud.tab == "machine" and w.hud.machine: return ["Setting up a machine %s" % at, "factory", w.hud.machine.type, w.hud.machine.def.name]
 		if WINDOWS.has(w.hud.tab): var q: Array = WINDOWS[w.hud.tab]; return [q[0], "factory" if home else "desert", q[1], q[0]]

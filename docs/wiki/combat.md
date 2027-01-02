@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd scripts/client/ents.gd scripts/sim/sim.gd scripts/sim/parts/jawbone.gd scripts/sim/parts/duel.gd scripts/client/features/duel.gd scripts/sim/parts/bearer.gd scripts/client/features/bearer.gd Data.DUEL Data.BEARER native/src/strokes.rs native/src/tempo.rs native/src/foes.rs Data.LIGHT_DMG Data.HEAVY_DMG Data.JAWBONE Data.ENEMIES Data.FIGHT Data.WEAPONS -->
+<!-- from: scripts/client/player.gd scripts/client/player/blade.gd scripts/client/player/deeds.gd scripts/client/ents.gd scripts/sim/sim.gd scripts/sim/parts/jawbone.gd scripts/sim/parts/duel.gd scripts/client/features/duel.gd scripts/sim/parts/bearer.gd scripts/client/features/bearer.gd Data.DUEL Data.BEARER native/src/strokes.rs native/src/tempo.rs native/src/foes.rs Data.LIGHT_DMG Data.HEAVY_DMG Data.JAWBONE Data.ENEMIES Data.FIGHT Data.WEAPONS -->
 # Combat
 
 You fight raiders and serpents with a sword, by timing your blows and your guard. If you only swing, you win the first raid and lose most later ones. Watch what each enemy does and answer it.

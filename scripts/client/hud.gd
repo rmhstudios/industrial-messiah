@@ -124,7 +124,7 @@ func _breathe(dt: float) -> void:
 	var on := _rested < 0.4; breath.modulate.a = move_toward(breath.modulate.a, float(on), dt * (8.0 if on else 1.6)) if p.stands() and not (p.dead or p.vehicle or p.worm or p.within) else 0.0; var name_: Control = w.feature("beasts").plate; breath.visible = breath.modulate.a > 0.0 and not (name_.visible and name_.get_global_rect().intersects(breath.get_global_rect())); if not breath.visible: return   # a large interface on a small screen has no room for all
 	var x := sin(_gasp * 26.0) * 5.0 * _gasp; breath.offset_left = x; breath.offset_right = x; breath.offset_bottom = vit.position.y + 2.0 - main.size.y if vit.visible else 8.0; r_breath.color = UI.BONE.lerp(UI.BAD, minf(_gasp * 2.0, 1.0))
 ## A dash or a jump in the air was asked for and did not come. Is breath all that is missing?
-func gasps() -> void: var p := w.player; if (p.able() or p.dives()) and p.stands() and not p.idle() and not p.guide.is_valid() and not p.launched and not p._over and p.dodge_t <= 0.0 and p.gait.breaths() < 1.0 and not p.heavy(): _gasp = 1.0
+func gasps() -> void: var p := w.player; if (p.able() or p.dives()) and p.stands() and not p.idle() and not p.guide.is_valid() and not p.flight.launched and not p.climbing.way_over and p.dodge_t <= 0.0 and p.gait.breaths() < 1.0 and not p.heavy(): _gasp = 1.0
 func _state(first := false) -> void:
 	var s := w.st; var offering: Feature = w.features.get("offering"); var there: bool = offering != null and s.ext >= Data.climb(s.level, s.ext, s.reserve)[1]
 	var goods: bool = there and offering.waits()   # the manna is there, goods are not
@@ -172,7 +172,7 @@ func at_step(id: String) -> bool: return not Settings.v.guide or w.obj[0] >= Dat
 func _show_known(first: bool) -> void:
 	var all := whole(); var me := w.my_stat(); var armed: bool = w.player.weapon == 1; var crowned: bool = w.features.values().any(func(f): return f.crowns())
 	var parts := {pack = r_pack, money = money_box, count = top, power = pw_box}
-	var matters := {pack = all or w.pack_load() > 0, money = true, count = not crowned, power = all or w.st.sat < 1.0 or w.player.build != ""}
+	var matters := {pack = all or w.pack_load() > 0, money = true, count = not crowned, power = all or w.st.sat < 1.0 or w.player.builder.build != ""}
 	for g in parts:
 		var c: Control = parts[g]; var on: bool = known(g) and matters[g]
 		if on and not c.visible and not first: _tell(g, c)
@@ -323,15 +323,15 @@ func _lift_hint(e: Dictionary) -> String:
 const RIDING := "Look to steer     {rein} hold it back     {use} leap off"   ## also with somebody in its belly, see Jonah
 func _hint() -> void:
 	var p := w.player; var t := ""; var sit := true; var k := []; var tips := []
-	var f := w.busy(); if f and (p.build == "" and not p.removing or f.id in ["copy", "clear"]): t = f.hint()
+	var f := w.busy(); if f and (p.builder.build == "" and not p.builder.removing or f.id in ["copy", "clear"]): t = f.hint()
 	if t != "" or w.playing() or p.within: pass
 	elif p.dead: t = "     ".join([["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"]].filter(func(q): return at_step(q[0]) and not (Pad.on and q[1] != "map")).map(func(q): return "{%s} %s" % [q[1], q[1]]))   # what others go on with
 	elif p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
-	elif p.build != "": t = "{hit} place     {turn} rotate     %s{done} done%s%s\n%s" % [w.feature("trowel").build_hint(), "     {favourite} favourites" if Favourites.some() and not Pad.on else "", w.feature("trowel").hand_hint(), Data.BUILDINGS[p.build].name + w.ghost_word()]
-	elif p.removing: t = "{hit} take down     %s{remove} done" % ("" if p.decked() else "{swap} pick up     ")
+	elif p.builder.build != "": t = "{hit} place     {turn} rotate     %s{done} done%s%s\n%s" % [w.feature("trowel").build_hint(), "     {favourite} favourites" if Favourites.some() and not Pad.on else "", w.feature("trowel").hand_hint(), Data.BUILDINGS[p.builder.build].name + w.ghost_word()]
+	elif p.builder.removing: t = "{hit} take down     %s{remove} done" % ("" if p.decked() else "{swap} pick up     ")
 	elif p.sky.on(): t = "%s     {build} build     {remove} take down     {overview} back" % ("{ls} fly     {jump} up     {sneak} down" if Pad.on else "{walk} fly     {jump} up     {descend} down     hold {tilt} look around")
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
-	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nRests for another " + UI.clock(w.feature("sabbath").rest)
+	elif p.vehicle and p.riding.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nRests for another " + UI.clock(w.feature("sabbath").rest)
 	elif p.vehicle and w.feature("wrath").holds(p.vehicle): var left: float = w.feature("wrath").left(p.vehicle); t = "{use} get out" + ("\nChains " + UI.clock(left) if left < INF else "")
 	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     %s%s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{auto} autopilot     " if w.st.techs.has("autopilot") else "", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land")
 	elif p.worm: t = RIDING
@@ -345,8 +345,8 @@ func _hint() -> void:
 			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores", "tablets"]): k.append([q[1], "{%s} %s" % [q[1], {overview = "from above", swap = "jawbone" if Pad.on and p.weapon == 2 and w.has_gear("jawbone") else "sword"}.get(q[1], q[1])]])
 		if w.st.techs.has("thumpers") and p.on == 0 and (w.fac.horn_anywhere or not w.terrain.is_rock(p.pos.x, p.pos.z)): k.append(["plant", "{plant} ram's horn"])
 		t = "     ".join(k.map(func(q): return q[1]))
-	if t != "" and (p.build != "" or p.removing or f != null and f.id == "trowel"): t = w.feature("undo").hinted(t)
-	if f == null and p.hands() and not w.playing() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: tips.append(tip); t += ("     " if t else "") + tip
+	if t != "" and (p.builder.build != "" or p.builder.removing or f != null and f.id == "trowel"): t = w.feature("undo").hinted(t)
+	if f == null and p.hands() and not w.playing() and p.builder.build == "" and not p.builder.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: tips.append(tip); t += ("     " if t else "") + tip
 	if Pad.held("more"): t = "{research} research     {market} market     {stores} stores" + ("" if p.idle() else "     {gesture} gestures") + ("" if p.idle() else "     {dye} dye     {tablets} tablets     {trowel} trowel") + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else "     {audience} answer the house" if w.feature("demands").waiting() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {chat} say something" if Net.online else "")
 	var more: bool = Pad.held("more")
 	if not (whole() or p.dead or more): hint.only = _keys_seen(t, sit, k, tips)
@@ -383,8 +383,8 @@ func _frame(dt: float) -> void:
 	if _late and not _pressed() and not _boarded(): var here: bool = _late == tab and win != null; _late = ""; if here: _rebuild()
 	if nxt: _fill(nxt, FILL_US); if nxt.jobs.is_empty() and not _pressed(): var e := nxt; nxt = {}; _show(e, false)
 	var s := w.st; shown_ext = lerpf(shown_ext, s.ext, 1.0 - exp(-dt * 3.0)); shown_credits = lerpf(shown_credits, s.credits, 1.0 - exp(-dt * 6.0)); counter.text = Data.fmt(roundf(shown_ext)); credits.text = UI.short(shown_credits) if shown_credits > 99999 else Data.fmt(shown_credits)
-	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); prompt_g.visible = prompt.visible and t.has("bar"); if prompt_g.visible: prompt_g.value = t.bar
-	if prompt.visible: var keys: bool = t.text.contains("{"); prompt_l.visible = not keys; prompt_s.visible = keys; prompt_l.text = "" if keys else t.text; prompt_s.text = t.text if keys else ""; var can: bool = t.has("use") and t.use != "" or w.player.box_t > 0.0; prompt_k.text = Binds.name_of("use"); prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on; _cost(t.get("cost", {}))
+	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.builder.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); prompt_g.visible = prompt.visible and t.has("bar"); if prompt_g.visible: prompt_g.value = t.bar
+	if prompt.visible: var keys: bool = t.text.contains("{"); prompt_l.visible = not keys; prompt_s.visible = keys; prompt_l.text = "" if keys else t.text; prompt_s.text = t.text if keys else ""; var can: bool = t.has("use") and t.use != "" or w.player.signs.box_t > 0.0; prompt_k.text = Binds.name_of("use"); prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on; _cost(t.get("cost", {}))
 	var shift := beside(prompt, Vector2(0, 44)) if w.player.sky.points() else Vector2(0, 84); prompt.offset_left = shift.x; prompt.offset_right = shift.x; prompt.offset_top = shift.y; prompt.offset_bottom = shift.y; prompt_g.position = main.size * 0.5 + shift + Vector2(-90, 46)
 	readout.frame(self, shift, dt); _no(dt)
 	overlay.visible = not covered and not still and (win == null or tab != "likeness"); if win and tab == "likeness" and not _foot(): close()
@@ -405,10 +405,10 @@ const NO_STAY := 0.15; var _no_t := 0.0; var _jolt := 0.0
 func jolt() -> void: _jolt = 0.3
 func _no(dt: float) -> void:
 	var p := w.player; var f: Feature = w.busy(); var t := ""
-	if p.build != "": t = p.why
+	if p.builder.build != "": t = p.builder.why
 	elif f: t = f.refusal()
 	_jolt = maxf(0.0, _jolt - dt)
-	if p.dead or p.build == "" and f == null: _no_t = 0.0   # nothing in your hands: it goes at once
+	if p.dead or p.builder.build == "" and f == null: _no_t = 0.0   # nothing in your hands: it goes at once
 	elif t != "":
 		_no_t = NO_STAY
 		if t != no_l.text: no_l.text = t
@@ -416,7 +416,7 @@ func _no(dt: float) -> void:
 	no_plate.visible = _no_t > 0.0; if not no_plate.visible: return
 	no_sign.modulate = UI.BAD; var s := no_plate.get_combined_minimum_size(); var at := main.size * 0.5 + Vector2(-s.x * 0.5, 24)   # under the middle of the ghost
 	if p.sky.points(): at = p.sky.point() + Vector2(22, -s.y * 0.5)
-	var card: Control = f.refusal_card() if f and p.build == "" else null; if card and Rect2(at, s).intersects(Rect2(card.position, card.size)): at = Vector2(card.position.x, card.position.y + card.size.y + 6.0)
+	var card: Control = f.refusal_card() if f and p.builder.build == "" else null; if card and Rect2(at, s).intersects(Rect2(card.position, card.size)): at = Vector2(card.position.x, card.position.y + card.size.y + 6.0)
 	no_plate.size = s; no_plate.position = at.clamp(Vector2(8, 8), (main.size - s - Vector2(8, 8)).max(Vector2(8, 8))).round() + Vector2(sin(_jolt * 60.0) * 5.0 * _jolt / 0.3, 0)
 
 ## What it takes, behind the words of a prompt.
@@ -432,7 +432,7 @@ func beside(c: Control, by: Vector2) -> Vector2:
 	return Vector2(clampf(o.x, x - mid.x + 8.0, maxf(mid.x + x - s.x - 8.0, x - mid.x + 8.0)), clampf(o.y, y - mid.y + 8.0, maxf(mid.y + y - s.y - 8.0, y - mid.y + 8.0)))
 func _draw_overlay() -> void:
 	var c := overlay.size * 0.5; var p := w.player; var dye = w.feature("dye"); var dyes: bool = dye != null and dye.held; if dyes: _draw_dye(c, dye)
-	elif win == null and not p.dead and not p.vehicle and not (p.sky.points() and not p.sky.turns): var o := p.sky.point(); overlay.draw_circle(o, 3.4, Color(UI.INK, 0.45), true, -1, true); overlay.draw_circle(o, 2.0, UI.BONE, true, -1, true); if p.lmb or p.weapon == 1 or p.build != "" or p.removing: overlay.draw_arc(o, 9, 0, TAU, 32, Color(UI.BONE, 0.18 if not p.lmb else 0.6), 1.2, true)
+	elif win == null and not p.dead and not p.vehicle and not (p.sky.points() and not p.sky.turns): var o := p.sky.point(); overlay.draw_circle(o, 3.4, Color(UI.INK, 0.45), true, -1, true); overlay.draw_circle(o, 2.0, UI.BONE, true, -1, true); if p.lmb or p.weapon == 1 or p.builder.build != "" or p.builder.removing: overlay.draw_arc(o, 9, 0, TAU, 32, Color(UI.BONE, 0.18 if not p.lmb else 0.6), 1.2, true)
 	if p.lmb and p.weapon == 1 and not dyes: overlay.draw_arc(c, 13, -PI / 2, -PI / 2 + TAU * clampf(p.lmb_t / 0.24, 0, 1), 32, UI.SPICE, 2.0, true)
 	var yaw := p.yaw
 	for e in w.ents.view.values() if not p.within else []:
@@ -587,7 +587,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_ESCAPE:
 			if lift() or w.feature("tasks").unpick(): return
 			if win: close()
-			elif w.player.build != "" or w.player.removing or w.feature("trowel").out: w.player.set_build("")
+			elif w.player.builder.build != "" or w.player.builder.removing or w.feature("trowel").out: w.player.builder.set_build("")
 			else: open("pause")
 		KEY_F11: Settings.put("window", 0 if Settings.v.window else 1)
 func command(a: String) -> bool:
@@ -624,8 +624,8 @@ func _lens() -> Feature: var f: Feature = w.features.get("lens"); return f if f 
 
 # ---------------------------------------------------------------- controller, see pad.gd
 const ORDER := ["build", "research", "market", "map", "stores", "deeds"]
-func pad_mode() -> String: return w.player.pad_mode()
-func pad_let_go() -> void: w.player.pad_let_go()
+func pad_mode() -> String: return w.player.gamepad.pad_mode()
+func pad_let_go() -> void: w.player.gamepad.pad_let_go()
 func pad_do(a: String, press: bool, b := "") -> void:
 	var cm := _lens()
 	if cm:
@@ -634,7 +634,7 @@ func pad_do(a: String, press: bool, b := "") -> void:
 	if a == "tongue" and press and w.feature("votes").command("vote"): return   # the same button, while there is something to answer. It leads to a plate, as the others lead to a window
 	if a == "tongue" and press and w.feature("demands").waiting() and w.command("audience"): return   # or while a house waits for an answer
 	var mine := a in ORDER or a in ["chat", "bare", "picture", "pause", "talk", "tongue"]
-	if not mine: w.player.pad_do(a, press, b); return
+	if not mine: w.player.gamepad.pad_do(a, press, b); return
 	if not press: return
 	if a != "pause": command(a)
 	elif win: close()
@@ -742,7 +742,7 @@ func _rebuild(anim := false) -> void:
 	if page:
 		if page.back() != "": e.win.set_meta("back", page.back())
 		page.draw(c); sz = page.size()
-	elif tab == "likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); e.glass = Likeness.new(); e.glass.in_ = w; root.add_child(e.glass); e.glass.fill(c, e.win, close); w.player.glass = e.glass
+	elif tab == "likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); e.glass = Likeness.new(); e.glass.in_ = w; root.add_child(e.glass); e.glass.fill(c, e.win, close); w.player.view.glass = e.glass
 	else: var f := w.feature(tab); if f: sz = f.page_size(); f.draw_page(c)
 	e.scroller = scroller; e.wish = sz; e.win.custom_minimum_size = sz; _pin(e.win, 0.5, 1.0 if tab == "build" else 0.5, Vector2.ZERO, sz, root)
 	if tab == "likeness": e.win.anchor_left = 1.0; e.win.anchor_right = 1.0
@@ -809,7 +809,7 @@ func _show(e: Dictionary, anim: bool) -> void:
 	if anim: UI.appear(win)
 	if e.y > 0 and scroller: scroller.set_deferred("scroll_vertical", e.y); e.y = 0
 func _put_away(e: Dictionary) -> void:
-	if e.has("glass"): w.player.glass = null; e.glass.queue_free()
+	if e.has("glass"): w.player.view.glass = null; e.glass.queue_free()
 	if kept.has(e.slot) and kept[e.slot].win == e.win: e.win.visible = false; e.win.process_mode = Node.PROCESS_MODE_DISABLED
 	else: e.win.queue_free()
 ## While loading: makes a window completely, so that its letters and pictures are ready.
@@ -838,7 +838,7 @@ func take(k: String) -> void:
 	if not may_here(k): toast("That cannot stand on the Behemoth", "bad"); return
 	if win: close()
 	else: Sfx.play("click")
-	w.player.set_build(k); w.feature("copy").chose()
+	w.player.builder.set_build(k); w.feature("copy").chose()
 
 ## Runs twice a second for every card, so it does nothing until what you can afford changes.
 func _changed(c: Control, now: Array) -> bool: var h := hash([now, Hues.signs]); var y: bool = c.get_meta("had", 0) != h; c.set_meta("had", h); return y
@@ -850,7 +850,7 @@ func _fill_cost(co: Control, cost: Dictionary) -> void:
 @warning_ignore("unused_private_class_variable")
 var _sure := false
 ## Only on your own feet can you look at yourself.
-func _foot() -> bool: return not w.player.dead and not w.player.only_eyes() and w.player.vehicle == 0 and w.player.worm == 0 and w.player.stands()
+func _foot() -> bool: return not w.player.dead and not w.player.view.only_eyes() and w.player.vehicle == 0 and w.player.worm == 0 and w.player.stands()
 func _live() -> void: if cur: for f in cur.live: f.call()
 ## What a mark on the maps is by its shape, while signs are on: crew round, harvesters square, watchmen three-cornered, the enemy a diamond.
 func _shape(kind: String) -> int: return Hues.SHAPES.square if kind in FRIENDS else Hues.SHAPES.triangle if kind == "guard" else Hues.SHAPES.diamond
@@ -879,7 +879,7 @@ func off(type: String) -> float:
 	var d := Factory.gap(b, w.player.p2()); return 0.0 if d <= Factory.use(b) else d
 ## Shows the way there, or puts it in your hand if nobody has built it yet.
 func go_to(type: String) -> void:
-	close(); if off(type) < 0.0: w.player.set_build(type); w.feature("copy").chose()
+	close(); if off(type) < 0.0: w.player.builder.set_build(type); w.feature("copy").chose()
 	elif off(type) > 0.0: way = type
 func _off_text(type: String) -> String: var n: String = Data.BUILDINGS[type].name; var d := off(type); return "%s, %d m" % [n, d] if d > 0.0 else "Build %s%s" % ["" if type == "law" else "an " if n[0] == "A" else "a ", n.to_lower()]   # the tables are two
 ## Says where a window's work is done. While you stand there it says nothing, and everybody sees that somebody works at it.

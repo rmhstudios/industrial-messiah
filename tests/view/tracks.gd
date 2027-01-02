@@ -11,11 +11,11 @@ func test_burrow() -> void:
 		r.go.call(0.3)
 		for eyes in [true, false]: for pitch in [-0.1, -0.5]:
 			if f.drift: f._stand(Vector3.ZERO)
-			p.first_person = eyes; p._in = float(eyes); p.dist = 4.4; p.pitch = pitch; p.yaw = -PI * 0.5; p.body_yaw = p.yaw; p.pos = s.terrain.at((Vector2(O) + Vector2(0.6, 0.5)) * 2.0) + Vector3.UP * 0.4; p.vel = Vector3.ZERO; r.go.call(0.6); f._into(true); r.go.call(0.3, Callable(), 1.0 / 60.0)
+			p.view.first_person = eyes; p.view.own_blend = float(eyes); p.view.dist = 4.4; p.pitch = pitch; p.yaw = -PI * 0.5; p.body_yaw = p.yaw; p.pos = s.terrain.at((Vector2(O) + Vector2(0.6, 0.5)) * 2.0) + Vector3.UP * 0.4; p.vel = Vector3.ZERO; r.go.call(0.6); f._into(true); r.go.call(0.3, Callable(), 1.0 / 60.0)
 			var saw := {last = p.cam.global_position, most = 0.0, where = 0.0, low = INF, within = 0, deep = 0}; var mouth := (O.x + 4.5) * 2.0
 			while f.drift and p.pos.x < mouth + 14.0:
 				r.go.call(1.0 / 60.0, Callable(), 1.0 / 60.0); var c: Vector3 = p.cam.global_position; var d: float = c.distance_to(saw.last); saw.last = c; if d > saw.most: saw.most = d; saw.where = p.pos.x - mouth
-				saw.low = minf(saw.low, c.y - s.terrain.height(c.x, c.z)); saw.within += int(p.surface(c, 0.0).size() > 2); saw.deep += int(f.drift != null and f.drift.under)
+				saw.low = minf(saw.low, c.y - s.terrain.height(c.x, c.z)); saw.within += int(p.ground.surface(c, 0.0).size() > 2); saw.deep += int(f.drift != null and f.drift.under)
 			var fast: float = Data.BUILDINGS[q[0]].speed * 20.0 / 60.0; var what := "%s%s, eyes %s, looking %.1f" % [q[0], " under a machine" if q[1] else "", eyes, pitch]
 			ok(saw.deep > 5 and saw.most < fast + 0.4, "%s: %.2f m in a frame at %.1f m from the mouth" % [what, saw.most, saw.where]); ok(saw.low > 0.2 and saw.within == 0, "%s: %.2f m above the ground, %d frames inside something" % [what, saw.low, saw.within])
 	_leave(r); r.w.queue_free(); await get_tree().process_frame
@@ -191,14 +191,14 @@ func under_(w: World, p: Player, a: Vector2i, b: Vector2i, u: float) -> void:
 const LINE: Array[Vector2i] = [Vector2i(18, 24), Vector2i(38, 24), Vector2i(38, 42)]
 func test_cord_ride() -> void:
 	var h: Array = await cords_(LINE); var w: World = h[0]; var p: Player = h[1]; var f = h[2]; ok(Cords.HANG == Figures.HANG, "the rules know the same number"); var go := func(sec: float, dt := 1.0 / 60.0) -> void: for i in roundi(sec / dt): p.tick(dt); f.step(dt)
-	under_(w, p, LINE[0], LINE[1], 0.3); go.call(0.05); ok(p.target.get("use", "") == "cord_hold" and p.target.text == "Take hold", "under a cord: %s" % [p.target]); var from := p.pos; p.command("use"); ok(p.bound and p.manner == Figures.HANG and p.guide.is_valid() and f.busy(), "it takes hold at once"); p.tick(1.0 / 60.0); ok(p.pos.distance_to(from) < 0.5, "and is drawn up, not thrown: %.2f" % p.pos.distance_to(from))
+	under_(w, p, LINE[0], LINE[1], 0.3); go.call(0.05); ok(p.target.get("use", "") == "cord_hold" and p.target.text == "Take hold", "under a cord: %s" % [p.target]); var from := p.pos; p.deeds.command("use"); ok(p.bound and p.manner == Figures.HANG and p.guide.is_valid() and f.busy(), "it takes hold at once"); p.tick(1.0 / 60.0); ok(p.pos.distance_to(from) < 0.5, "and is drawn up, not thrown: %.2f" % p.pos.distance_to(from))
 	go.call(0.6); var c: Vector3 = f.near(p.pos + Vector3.UP * 1.2)[2]; ok(absf(c.y - p.pos.y - Data.CORD.hang) < 0.1 + f._legs and p.anim & 31 == Figures.HANG, "hangs below it: %.2f" % (c.y - p.pos.y)); ok(p.vel.x > 11.0 and p.ground_speed > 11.0 and absf(p.vel.z) < 0.5, "goes the way it looks: %s" % p.vel); go.call(0.5); ok(absf(p.ground_speed - 14.0) < 1.5, "at 14 m/s: %.1f" % p.ground_speed)
 	# over the post onto the next one, looking there
 	p.yaw = atan2(0.0, -1.0); var worst := 0.0; var bend := 0.0; var was := p.pos; var post := Vector2(LINE[1]) * 2.0 + Vector2.ONE; var close := INF
 	for i in 150: p.tick(1.0 / 60.0); f.step(1.0 / 60.0); worst = maxf(worst, p.pos.distance_to(was)); bend = maxf(bend, absf(p.pos.y - was.y)); was = p.pos; close = minf(close, Vector2(p.pos.x, p.pos.z).distance_to(post)); if p.pos.z > post.y + 12.0: break
 	ok(f._key == Cords.key(LINE[1], LINE[2]) and p.vel.z > 11.0, "it goes over to the other cord: %s" % p.vel); ok(worst < 0.5 and bend < 0.12, "without a jump: %.2f, %.2f up or down" % [worst, bend]); ok(close > 0.3, "and round the post: %.2f" % close)
 	# letting go keeps it all
-	var v := p.vel; p.command("jump"); ok(not p.bound and p.manner == 0 and not p.guide.is_valid() and not f.busy(), "a leap ends it"); ok(Vector2(p.vel.x - v.x, p.vel.z - v.z).length() < 0.01 and is_equal_approx(p.vel.y, maxf(v.y, 0.0) + Data.CORD.leap) and not p.grounded, "with all the speed: %s, %s" % [v, p.vel]); p.tick(1.0 / 60.0); f.step(1.0 / 60.0); ok(p.target.get("use", "") != "cord_hold", "nor is it offered in the same breath")
+	var v := p.vel; p.deeds.command("jump"); ok(not p.bound and p.manner == 0 and not p.guide.is_valid() and not f.busy(), "a leap ends it"); ok(Vector2(p.vel.x - v.x, p.vel.z - v.z).length() < 0.01 and is_equal_approx(p.vel.y, maxf(v.y, 0.0) + Data.CORD.leap) and not p.grounded, "with all the speed: %s, %s" % [v, p.vel]); p.tick(1.0 / 60.0); f.step(1.0 / 60.0); ok(p.target.get("use", "") != "cord_hold", "nor is it offered in the same breath")
 	go.call(0.3); ok(p.target.get("use", "") == "cord_hold" or p.grounded, "but soon, also in the air"); go.call(2.0)
 	# at the last post, or with nothing ahead, one flies on
 	under_(w, p, LINE[1], LINE[2], 0.7); f.hold(Cords.key(LINE[1], LINE[2]), 0.7 if LINE[1] < LINE[2] else 0.3); for i in 200: p.tick(1.0 / 60.0); f.step(1.0 / 60.0); if not p.bound: break
@@ -213,15 +213,15 @@ func test_cord_ends() -> void:
 	var h: Array = await cords_(LINE); var w: World = h[0]; var p: Player = h[1]; var f = h[2]; var rules: Cords = h[3]; var go := func(sec: float) -> void: for i in roundi(sec * 60.0): p.tick(1.0 / 60.0); f.step(1.0 / 60.0)
 	var k := Cords.key(LINE[0], LINE[1]); var up := func() -> void: under_(w, p, LINE[0], LINE[1], 0.2); f.hold(k, 0.2); go.call(0.5)
 	up.call(); ok(p.bound, "rides"); var v := p.vel; w._on("cords", Cords.flat({Cords.key(LINE[1], LINE[2]): true})); f.step(0.0); p.tick(1.0 / 60.0); ok(not p.bound and p.manner == 0 and p.vel.x > 10.0 and absf(p.vel.y - v.y) < 1.0, "the cord is gone, the speed is not: %s" % p.vel); go.call(1.5); w._on("cords", Cords.flat(rules.ties)); f.step(0.0)
-	up.call(); p.fling(Vector3(0, 6, 9)); go.call(0.1); ok(f._key == Vector4i.ZERO and p.tumbling and p.bound, "whoever is thrown falls off"); go.call(3.0); ok(not p.tumbling and not p.bound, "and lands")
+	up.call(); p.flight.fling(Vector3(0, 6, 9)); go.call(0.1); ok(f._key == Vector4i.ZERO and p.tumbling and p.bound, "whoever is thrown falls off"); go.call(3.0); ok(not p.tumbling and not p.bound, "and lands")
 	up.call(); p.fall(); go.call(0.1); ok(f._key == Vector4i.ZERO and not p.guide.is_valid() and p.dead, "whoever falls lets go"); p.dead = false
-	up.call(); p.be_held(0, 0, p.pos); p.on = 0; p.unbind(); go.call(0.1); ok(not f.busy(), "whoever is taken somewhere else too")
+	up.call(); p.seating.be_held(0, 0, p.pos); p.on = 0; p.unbind(); go.call(0.1); ok(not f.busy(), "whoever is taken somewhere else too")
 	# a post that is taken down
 	up.call(); w.gone(w.fac.at(LINE[1]).id, true); f.step(0.0); p.tick(1.0 / 60.0); ok(not p.bound and f.lines.is_empty(), "the post is gone"); w.placed([Net.sim.fac.at(LINE[1]).id, "cord", LINE[1], 0, 80.0, "", ""], false); f.step(0.0); go.call(2.0)
 	# full hands
-	under_(w, p, LINE[0], LINE[1], 0.5); go.call(0.05); ok(p.target.get("use", "") == "cord_hold", "with empty hands"); p.armful = 7; f.hold(k, 0.5); ok(not p.bound and f.aim(p.cam.global_position, p.fwd()).is_empty(), "not with full ones"); p.armful = 0; p.extra = 3; ok(f.aim(p.cam.global_position, p.fwd()).is_empty(), "nor with a load"); p.extra = 0
+	under_(w, p, LINE[0], LINE[1], 0.5); go.call(0.05); ok(p.target.get("use", "") == "cord_hold", "with empty hands"); p.tools.armful = 7; f.hold(k, 0.5); ok(not p.bound and f.aim(p.cam.global_position, p.fwd()).is_empty(), "not with full ones"); p.tools.armful = 0; p.tools.extra = 3; ok(f.aim(p.cam.global_position, p.fwd()).is_empty(), "nor with a load"); p.tools.extra = 0
 	# from the water
-	p.swims = true; ok(f.aim(p.cam.global_position, p.fwd()).get("use", "") == "cord_hold", "but out of the water"); f.hold(k, 0.5); ok(p.bound, "it takes you"); go.call(0.3); ok(p.bound, "and you ride"); p.command("use"); ok(not p.bound, "the use key lets go as well"); ok(not p.swims, "and out of the water nobody swims")
+	p.swims = true; ok(f.aim(p.cam.global_position, p.fwd()).get("use", "") == "cord_hold", "but out of the water"); f.hold(k, 0.5); ok(p.bound, "it takes you"); go.call(0.3); ok(p.bound, "and you ride"); p.deeds.command("use"); ok(not p.bound, "the use key lets go as well"); ok(not p.swims, "and out of the water nobody swims")
 	# a machine in the way: over a low one with the legs drawn up, before a high one one drops
 	var low := Vector2i(28, 24); w.placed([900001, "port", low, 0, 80.0, "", ""], false); up.call(); var clear := true; var over := false
 	for i in 90: p.tick(1.0 / 60.0); f.step(1.0 / 60.0); if Factory.tile(p.pos) == low: over = true; clear = clear and p.pos.y >= w.fac.at(low).data.xf.origin.y + Data.TOP.port
@@ -242,16 +242,16 @@ func test_cord_smooth() -> void:
 	ok(not p.bound and p.vel.length() > 45.0 and p.vel.z > 45.0, "60 m/s, round a corner and off its end: %s" % p.vel); Net.set_process(true); leave(w)
 ## With the key ahead held, and the one for jumping: off the end of a ride, letting go anywhere near a post and falling past one, nobody climbs onto the thin air above it.
 func test_cord_posts() -> void:
-	var h: Array = await cords_(LINE); var w: World = h[0]; var p: Player = h[1]; var f = h[2]; var k := Cords.key(LINE[1], LINE[2]); var end := Vector2(LINE[2]) * 2.0 + Vector2.ONE; var over := []; key_(KEY_W, true); key_(KEY_SPACE, true); Input.flush_buffered_events(); ok(p.wish().length() > 0.9, "the keys are down")
+	var h: Array = await cords_(LINE); var w: World = h[0]; var p: Player = h[1]; var f = h[2]; var k := Cords.key(LINE[1], LINE[2]); var end := Vector2(LINE[2]) * 2.0 + Vector2.ONE; var over := []; key_(KEY_W, true); key_(KEY_SPACE, true); Input.flush_buffered_events(); ok(p.walk.wish().length() > 0.9, "the keys are down")
 	for i in 12:
 		under_(w, p, LINE[1], LINE[2], 0.6); f.hold(k, 0.6 if LINE[1] < LINE[2] else 0.4)
 		for j in 260:
-			p.tick(1.0 / 60.0); f.step(1.0 / 60.0); if p._over: over.append(["ride", i, p.pos]); break
+			p.tick(1.0 / 60.0); f.step(1.0 / 60.0); if p.climbing.way_over: over.append(["ride", i, p.pos]); break
 			if p.bound and i and p.pos.z > end.y - i * 0.4: f.let_go(i % 2 == 0)
 			if not p.bound and p.pos.z > end.y + 3.0: break
 	for i in 60:   # past it, falling
 		var d := Vector2.from_angle(i * 0.7); under_(w, p, LINE[1], LINE[2], 0.6); var c := end - d * (0.6 + i % 3 * 0.3); p.pos = Vector3(c.x, w.terrain.height(end.x, end.y) + 1.6 + i % 10 * 0.25, c.y); p.vel = Vector3(d.x * 3.0, -2.0, d.y * 3.0); p.grounded = false; p.yaw = atan2(-d.x, -d.y)
-		for j in 30: p.tick(1.0 / 60.0); if p._over: over.append(["fall", i, p.pos]); break
+		for j in 30: p.tick(1.0 / 60.0); if p.climbing.way_over: over.append(["fall", i, p.pos]); break
 	key_(KEY_W, false); key_(KEY_SPACE, false); ok(over.is_empty(), "there is nothing to stand on: %d, %s" % [over.size(), over.slice(0, 5)]); Net.set_process(true); leave(w)
 ## At 60 m/s and few pictures a second a wall across the cord stops whoever hangs on it as at 14. A horn that was about to be planted is forgotten.
 func test_cord_wall() -> void:
@@ -262,7 +262,7 @@ func test_cord_wall() -> void:
 		if p.pos.x > t.x * 2.0: through.append([fast, fps, i, p.pos.x - t.x * 2.0])
 		f.let_go(false)
 	ok(through.is_empty(), "nobody through a wall: %d, %s" % [through.size(), through.slice(0, 6)])
-	under_(w, p, LINE[0], LINE[1], 0.1); p._stake = Vector2i(20, 25); p.kneel_t = 0.9; p._due = 0.3; p.do_t = 0.4; p.dodge_t = 0.3; f.hold(k, 0.1); ok(p._stake.x == 9999 and p.kneel_t == 0.0 and p._due < 0.0 and p.do_t == 0.0 and p.dodge_t == 0.0, "the hands are full"); f.let_go(false); Net.set_process(true); leave(w)
+	under_(w, p, LINE[0], LINE[1], 0.1); p.tools.stake = Vector2i(20, 25); p.tools.kneel_t = 0.9; p.blade.due = 0.3; p.tools.do_t = 0.4; p.dodge_t = 0.3; f.hold(k, 0.1); ok(p.tools.stake.x == 9999 and p.tools.kneel_t == 0.0 and p.blade.due < 0.0 and p.tools.do_t == 0.0 and p.dodge_t == 0.0, "the hands are full"); f.let_go(false); Net.set_process(true); leave(w)
 ## Up and down a slope.
 func test_cord_slope() -> void:
 	var w := world(true); await frames(2); var t := w.terrain; var pair := []
@@ -279,15 +279,15 @@ func test_cord_slope() -> void:
 ## Tying by hand, and what a guest sees of it before the host has said a word.
 func test_cord_tie() -> void:
 	var h: Array = await cords_(LINE); var w: World = h[0]; var p: Player = h[1]; var f = h[2]; var rules: Cords = h[3]; var s := Net.sim; var tile := func(t: Vector2i) -> void: var q := w.terrain.at(Vector2(t) * 2.0 + Vector2(1.0, 3.2)); p.pos = q; s.players[1].pos = q; p.vel = Vector3.ZERO; p.grounded = true; p.yaw = 0.0; p.pitch = -0.35; for i in 4: p.tick(1.0 / 60.0); f.step(1.0 / 60.0)
-	p._in = 1.0; tile.call(LINE[0]); ok(p.target.get("use", "") == "cord_from" and p.target.text == "Tie a cord", "at the foot of a post: %s" % [p.target]); p.command("use"); ok(f.busy() and f.hint() != "", "a cord in the hand"); f.step(0.0); ok(f._dream.multimesh.visible_instance_count == 1, "it is seen")
-	tile.call(LINE[0]); ok(p.target.get("use", "") == "cord_end", "at the same one it can be left"); tile.call(LINE[2]); ok(p.target.get("use", "") == "cord_tie", "at another it can be tied: %s" % [p.target]); p.command("use"); f.step(0.0); ok(rules.ties.size() == 3 and f.lines.size() == 3 and not f.busy(), "and is")
-	tile.call(LINE[2]); p.command("use"); ok(f.busy(), "from the other end"); tile.call(LINE[0]); ok(p.target.get("use", "") == "cord_untie", "the same way it comes off: %s" % [p.target]); p.command("use"); f.step(0.0); ok(rules.ties.size() == 2 and f.lines.size() == 2, "untied")
-	tile.call(LINE[0]); p.command("use"); ok(f.busy(), "again"); p._press(); ok(not f.busy(), "a click lets it lie"); p._release()
+	p.view.own_blend = 1.0; tile.call(LINE[0]); ok(p.target.get("use", "") == "cord_from" and p.target.text == "Tie a cord", "at the foot of a post: %s" % [p.target]); p.deeds.command("use"); ok(f.busy() and f.hint() != "", "a cord in the hand"); f.step(0.0); ok(f._dream.multimesh.visible_instance_count == 1, "it is seen")
+	tile.call(LINE[0]); ok(p.target.get("use", "") == "cord_end", "at the same one it can be left"); tile.call(LINE[2]); ok(p.target.get("use", "") == "cord_tie", "at another it can be tied: %s" % [p.target]); p.deeds.command("use"); f.step(0.0); ok(rules.ties.size() == 3 and f.lines.size() == 3 and not f.busy(), "and is")
+	tile.call(LINE[2]); p.deeds.command("use"); ok(f.busy(), "from the other end"); tile.call(LINE[0]); ok(p.target.get("use", "") == "cord_untie", "the same way it comes off: %s" % [p.target]); p.deeds.command("use"); f.step(0.0); ok(rules.ties.size() == 2 and f.lines.size() == 2, "untied")
+	tile.call(LINE[0]); p.deeds.command("use"); ok(f.busy(), "again"); p.deeds.press(); ok(not f.busy(), "a click lets it lie"); p.deeds.release()
 	# a guest: seen at once, taken back when the host says no
 	Net.sim = null; f._want(Cords.key(LINE[0], LINE[2]), true); f.step(0.0); ok(f.lines.size() == 3, "seen before it is true"); w.my_stat()[7] = Net.sent; f.state({}); for i in 40: f.step(1.0 / 60.0)
 	ok(f.lines.size() == 2 and f._wish.is_empty(), "and gone when the host has done nothing about it"); f._want(Cords.key(LINE[0], LINE[1]), false); f.step(0.0); ok(f.lines.size() == 1, "the same for one that is untied"); f._wish.clear(); f._due = true; f.step(0.0)
 	w.placed([Guess.TEMP + 5, "cord", Vector2i(28, 34), 0, 80.0, "", ""], false); f.step(0.0); ok(f.lines.size() == 3, "a post of yours is tied at once"); w.gone(Guess.TEMP + 5, false, true); f.step(0.0); ok(f.lines.size() == 2, "and goes with its cord"); Net.sim = s
 	# the ghost says to which
-	f._wish.clear(); p.pos = w.terrain.at(Vector2(57, 74)); p.build = "cord"; p.why = ""; p.path = [[Vector2i(28, 34), 0]]; f._dreams(); ok(f._dream.multimesh.visible_instance_count == 1, "a ghost cord"); p.path = [[Vector2i(-200, 34), 0]]; f._dreams(); ok(f._dream.multimesh.visible_instance_count == 0, "none where there is nobody to tie to"); p.build = ""
+	f._wish.clear(); p.pos = w.terrain.at(Vector2(57, 74)); p.builder.build = "cord"; p.builder.why = ""; p.builder.path = [[Vector2i(28, 34), 0]]; f._dreams(); ok(f._dream.multimesh.visible_instance_count == 1, "a ghost cord"); p.builder.path = [[Vector2i(-200, 34), 0]]; f._dreams(); ok(f._dream.multimesh.visible_instance_count == 0, "none where there is nobody to tie to"); p.builder.build = ""
 	# nobody walks through it
 	var c := Vector2(LINE[0]) * 2.0 + Vector2.ONE; ok(f.round(c + Vector2(0.1, 0), 0.3).distance_to(c) > 0.45 and f.round(c + Vector2(0.9, 0), 0.3) == c + Vector2(0.9, 0), "round the stem"); Net.set_process(true); leave(w)

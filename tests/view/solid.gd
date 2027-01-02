@@ -14,7 +14,7 @@ func test_hulls() -> void:
 	var h := s.spawn("harvester", c + Vector2(0.5, 20)); h.maxhp = 600.0; h.hp = 600.0; h.state = "idle"; var o := s.spawn("harvester", c + Vector2(12, 24)); o.maxhp = 600.0; o.hp = 600.0; o.state = "idle"; s.players[1].pos = s.terrain.at(h.pos + Vector2(5, 0)); p.pos = s.players[1].pos
 	for i in 200: if not (w.ents.view.has(h.id) and w.ents.view.has(o.id)): await get_tree().process_frame
 
-	s.request(1, "enter", [h.id]); await seconds(0.3); if p.vehicle != h.id: p.enter(h.id, h.pos, 0.0)
+	s.request(1, "enter", [h.id]); await seconds(0.3); if p.vehicle != h.id: p.riding.enter(h.id, h.pos, 0.0)
 	var run := func(keys: Array, secs: float) -> float:
 		var worst := 0.0; for k in keys: press.call(k, true)
 		var t0 := Time.get_ticks_msec(); while Time.get_ticks_msec() - t0 < secs * 1000.0: await get_tree().process_frame; worst = maxf(worst, w.fac.roads().depth(p.vpos, p.vyaw, Vector2(3.5, 6.5), false, w.ents.hulls(h.id)))
@@ -43,7 +43,7 @@ func away_(w: World, mid: Vector3, rng: RandomNumberGenerator, most := 600) -> i
 	var p := w.player; var d := (p.pos - mid) * Vector3(1, 0, 1); d = d.normalized() if d.length() > 0.1 else Vector3.RIGHT; var was := p.pos; var left := 8
 	for i in most:
 		if free_(w): return i
-		pace_(w, d * Player.WALK, left == 3); left -= 1; if left > 0: continue
+		pace_(w, d * Data.PACE.walk, left == 3); left -= 1; if left > 0: continue
 		if Vector2(p.pos.x - was.x, p.pos.z - was.z).length() < 0.5: d = Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU)
 		was = p.pos; left = 8
 	return -1
@@ -63,12 +63,12 @@ func test_solid_fast() -> void:
 	var w := await shapes_(); var bad := []; var p := w.player; var hits := 0; var rng := RandomNumberGenerator.new(); rng.seed = 5
 	for steep in [false, true]:
 		var site := site_(w, 6, steep)
-		for k: String in Solid.kinds(): for fast: float in [Player.RUN, 22.0, 60.0]:
+		for k: String in Solid.kinds(): for fast: float in [Data.PACE.run, 22.0, 60.0]:
 			var b := stand_(w, k, site, rng.randi() % 4); var mid := w.terrain.at(b.center())
 			for i in 24:
 				var d := Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU); var at := mid - d * (b.size + 4.0) + d.cross(Vector3.UP) * rng.randf_range(-0.9, 0.9) * b.size; put_(w, w.terrain.at(Vector2(at.x, at.z))); var hit := false
 				for j in 24:
-					var was := p.pos; var shut: bool = w.solid.pent(was, p._low_at(was), Solid.HOP); pace_(w, d * fast, j % 8 == 7); hit = hit or Vector2(p.pos.x - was.x, p.pos.z - was.z).length() < fast * 0.025
+					var was := p.pos; var shut: bool = w.solid.pent(was, p.ground.low_at(was), Solid.HOP); pace_(w, d * fast, j % 8 == 7); hit = hit or Vector2(p.pos.x - was.x, p.pos.z - was.z).length() < fast * 0.025
 					if w.solid.caught(p.pos, Solid.STEP) and p.feet.loose == 0 or p.feet.loose and not shut: bad.append([k, steep, fast, was - mid, p.pos - mid])
 					if p.feet.loose or not bad.is_empty() and bad[-1][4] == p.pos - mid: break
 				hits += int(hit)
@@ -95,13 +95,13 @@ func test_solid_onto() -> void:
 	for k: String in Solid.kinds():
 		for i in 8:
 			var s: int = Data.BUILDINGS[k].size; var at := Vector2(site) * 2.0 + Vector2.ONE * s; put_(w, w.terrain.at(at)); for j in 3: pace_(w, Vector3.ZERO)
-			var b := stand_(w, k, site); var in_: bool = w.solid.caught(p.pos, 0.55); caught += int(in_); var way := Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 8.0) * Player.WALK; var count := 0; while not free_(w) and count < 120: pace_(w, way, count % 12 == 11); count += 1
+			var b := stand_(w, k, site); var in_: bool = w.solid.caught(p.pos, 0.55); caught += int(in_); var way := Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 8.0) * Data.PACE.walk; var count := 0; while not free_(w) and count < 120: pace_(w, way, count % 12 == 11); count += 1
 			if count == 120 and (in_ or away_(w, w.terrain.at(at), rng) < 0): bad.append([k, i, p.pos - w.terrain.at(at)])   # who stands under it may meet a column, but finds a way
 			w.gone(b.id, false)
 	@warning_ignore("integer_division")
 	ok(bad.is_empty() and caught > 150, "out on every side: %s, %d in something solid" % [bad.slice(0, 12), caught]); var l := []; for i in 9: l.append(stand_(w, "crate", site + Vector2i(i % 3, i / 3) * 2))
 	for i in 8:
-		put_(w, w.terrain.at(Vector2(site) * 2.0 + Vector2.ONE * 6.0)); var count := 0; while not free_(w) and count < 120: pace_(w, Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 8.0) * Player.WALK); count += 1
+		put_(w, w.terrain.at(Vector2(site) * 2.0 + Vector2.ONE * 6.0)); var count := 0; while not free_(w) and count < 120: pace_(w, Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 8.0) * Data.PACE.walk); count += 1
 		ok(count < 120, "out of the middle of nine crates, %d" % i)
 	ok(p.feet.loose == 1, "still loose on the last step"); pace_(w, Vector3.ZERO); ok(p.feet.loose == 0, "and solid again on free ground"); leave(w)
 ## Between round buildings, where nothing is solid and nothing leads out.
@@ -113,7 +113,7 @@ func test_solid_pockets() -> void:
 		put_(w, mid); ok(not w.solid.caught(mid, 0.55), "there is room between four of %s" % k); var t := away_(w, mid + Vector3(0.3, 0, 0.1), rng); ok(t >= 0 and t < 200, "%s: out after %d" % [k, t]); for b: Factory.B in l: w.gone(b.id, false)
 	var pen := stand_(w, "worm_pen", site)
 	for i in 6: put_(w, mid + Vector3(3, 0, 0).rotated(Vector3.UP, i)); var t := away_(w, mid, rng); ok(t >= 0 and t < 200, "out of the basket after %d" % t)
-	put_(w, mid + Vector3(9, 0, 0)); for i in 60: pace_(w, Vector3.LEFT * Player.WALK)
+	put_(w, mid + Vector3(9, 0, 0)); for i in 60: pace_(w, Vector3.LEFT * Data.PACE.walk)
 	ok(w.player.pos.x > mid.x + 4.5 and w.player.feet.loose == 0, "but not into it: %.1f" % (w.player.pos.x - mid.x)); w.gone(pen.id, false); leave(w)
 ## From high up onto the roof, never through it, in pictures however long.
 func test_solid_falls() -> void:
@@ -134,7 +134,7 @@ func test_solid_under() -> void:
 	for k: String in Solid.kinds():
 		var b := stand_(w, k, site); var s: int = b.size; var mid := w.terrain.at(b.center())
 		for z in s * 4: for x in s * 4:
-			var at := w.terrain.at(Vector2(site) * 2.0 + Vector2(x + 0.5, z + 0.5) * 0.5); var g: Array = p.surface(at); if g.size() > 2: continue
+			var at := w.terrain.at(Vector2(site) * 2.0 + Vector2(x + 0.5, z + 0.5) * 0.5); var g: Array = p.ground.surface(at); if g.size() > 2: continue
 			at.y = g[0]; var h: float = w.solid.head(at); if h == INF or w.solid.pent(at, at.y, 1.05): continue
 			if h - at.y < Player.G * 0.17: under[k] = under.get(k, 0) + 1
 			put_(w, at); pace_(w, Vector3.ZERO); var hit := 9.0; for i in 30: pace_(w, Vector3.ZERO, i == 0); hit = minf(hit, w.solid.head(p.pos) - p.pos.y - Solid.TALL)
@@ -152,53 +152,53 @@ func test_solid_rooms() -> void:
 			@warning_ignore("integer_division")
 			var b := stand_(w, k, site + Vector2i(r % 2, r / 2) * (4 - s), r); var from := site + Vector2i(3 - 3 * (r % 2), 3 - 3 * (r / 2)); put_(w, w.terrain.at((Vector2(from) + Vector2.ONE * 0.5) * 2.0)); var d := Vector3.ZERO
 			for i in 400:
-				if i % 10 == 0: d = (w.terrain.at(b.center()) - p.pos).normalized().rotated(Vector3.UP, rng.randf_range(-1.6, 1.6)) * Player.RUN
+				if i % 10 == 0: d = (w.terrain.at(b.center()) - p.pos).normalized().rotated(Vector3.UP, rng.randf_range(-1.6, 1.6)) * Data.PACE.run
 				pace_(w, d, i % 30 == 5); if not area.grow(-0.2).has_point(Vector2(p.pos.x, p.pos.z)): bad.append([k, r, i, p.pos - w.terrain.at(area.get_center())]); break
 			w.gone(b.id, false)
 	ok(bad.is_empty(), "nobody through the wall: %s" % [bad.slice(0, 12)])
 	# nothing but furniture between four walls, and no door
 	var t := site + Vector2i(1, 1); for l in [[t, 0], [t + Vector2i(1, 0), 0], [t, 1], [t + Vector2i(0, 1), 1]]: stand_(w, "panel", l[0], l[1])
-	var bed := stand_(w, "crate" if Data.BUILDINGS.crate.size == 1 else "port", t); put_(w, w.terrain.at(bed.center())); var count := 0; while Factory.tile(p.pos) == t and count < 200: pace_(w, Vector3(Player.WALK, 0, 0.3)); count += 1
+	var bed := stand_(w, "crate" if Data.BUILDINGS.crate.size == 1 else "port", t); put_(w, w.terrain.at(bed.center())); var count := 0; while Factory.tile(p.pos) == t and count < 200: pace_(w, Vector3(Data.PACE.walk, 0, 0.3)); count += 1
 	ok(count < 200, "walled in with it: out after %d" % count); leave(w)
 ## What the eye sees is what stops you: the Tower of Babel from its four sides, and close by the trade mast.
 func test_solid_true() -> void:
 	var w := await shapes_(); var site := site_(w, 6); var p := w.player; var b := stand_(w, "seller", site); var mid := w.terrain.at(b.center())
 	for i in 4:
-		var d := Vector3.RIGHT.rotated(Vector3.UP, i * PI * 0.5); put_(w, mid + d * 8.0); var least := 9.0; for j in 80: pace_(w, d * -Player.RUN, j % 20 == 10); least = minf(least, Vector2(p.pos.x - mid.x, p.pos.z - mid.z).length())
+		var d := Vector3.RIGHT.rotated(Vector3.UP, i * PI * 0.5); put_(w, mid + d * 8.0); var least := 9.0; for j in 80: pace_(w, d * -Data.PACE.run, j % 20 == 10); least = minf(least, Vector2(p.pos.x - mid.x, p.pos.z - mid.z).length())
 		ok(least > 2.6 and least < 4.3, "outside the tower and close to it: %.2f" % least)
 	w.gone(b.id, false); b = stand_(w, "mast", site); mid = w.terrain.at(b.center())
 	for i in 4:
-		var d := Vector3.RIGHT.rotated(Vector3.UP, i * PI * 0.5); var side := d.cross(Vector3.UP); put_(w, mid - d * 3.0 + side * 0.8); var off := 0.0; for j in 40: pace_(w, d * Player.WALK, false, 0.033); off = maxf(off, absf((p.pos - mid).dot(side) - 0.8))
+		var d := Vector3.RIGHT.rotated(Vector3.UP, i * PI * 0.5); var side := d.cross(Vector3.UP); put_(w, mid - d * 3.0 + side * 0.8); var off := 0.0; for j in 40: pace_(w, d * Data.PACE.walk, false, 0.033); off = maxf(off, absf((p.pos - mid).dot(side) - 0.8))
 		ok(off < 0.05 and (p.pos - mid).dot(d) > 2.5, "past the mast, %.2f aside, %.1f on" % [off, (p.pos - mid).dot(d)])
-	put_(w, mid + Vector3(3, 0, 0)); for j in 60: pace_(w, Vector3.LEFT * Player.WALK)
+	put_(w, mid + Vector3(3, 0, 0)); for j in 60: pace_(w, Vector3.LEFT * Data.PACE.walk)
 	ok(p.pos.x > mid.x + 0.3, "not through its pole: %.2f" % (p.pos.x - mid.x)); w.gone(b.id, false)
 	# the camera
-	b = stand_(w, "silo", site); mid = w.terrain.at(b.center()); var eye := mid + Vector3(6, 1.6, 0); ok(p._room(eye, Vector3.LEFT, 0.4) < 9 and p._room(eye, Vector3.LEFT, 0.4) > 3, "the camera stops at a granary: %d" % p._room(eye, Vector3.LEFT, 0.4)); ok(p._room(eye + Vector3.UP * 9.0, Vector3.LEFT, 0.4) == 12, "and goes over it"); leave(w)
+	b = stand_(w, "silo", site); mid = w.terrain.at(b.center()); var eye := mid + Vector3(6, 1.6, 0); ok(p.sight.free_steps(eye, Vector3.LEFT, 0.4) < 9 and p.sight.free_steps(eye, Vector3.LEFT, 0.4) > 3, "the camera stops at a granary: %d" % p.sight.free_steps(eye, Vector3.LEFT, 0.4)); ok(p.sight.free_steps(eye + Vector3.UP * 9.0, Vector3.LEFT, 0.4) == 12, "and goes over it"); leave(w)
 ## From behind the camera stays as far off as it was set, whatever stands between, unless one always wants to see oneself. It never stands in anything.
 func test_camera_past_things() -> void:
 	var w := await shapes_(); var site := site_(w, 6); var p := w.player; var was: bool = Settings.v.seen; var b := stand_(w, "silo", site + Vector2i(2, 2)); var mid := w.terrain.at(b.center())
 	var eye := mid + Vector3(-5, 1.6, 0); var back := Vector3.RIGHT; var wide := 0.0; var near := INF
 	for d: float in [3.0, 4.4, 5.5, 7.0, 9.0, 12.0]:
-		var at := p._farthest(eye, back, d); var q := eye + back * at; near = minf(near, at); wide = maxf(wide, at)
-		ok(at <= d and at > 2.0 and not p.solid.fills(q, 0.25) and p.surface(q, 0.0)[0] + 0.3 < q.y, "%.1f m asked, %.2f m, not in anything" % [d, at])
-	ok(p._farthest(eye, back, 12.0) == 12.0 and p._stand_off(eye, back, 12.0, false) == 12.0, "past the granary"); ok(p._stand_off(eye, back, 12.0, true) < 5.0, "and before it for who always wants to see themselves")
-	ok(p._farthest(eye, Vector3.DOWN, 12.0) < 1.6, "not in the ground")
-	p.puppet = false; p.control = false; p.camera_owned = true; p.first_person = false; p._in = 0.0; Settings.v.cab = false; p.pos = mid + Vector3(-5, 0, 0); p.vel = Vector3.ZERO; p.yaw = PI * 0.5; p.body_yaw = p.yaw; p.pitch = 0.0; p.dist = 12.0
+		var at := p.sight.farthest(eye, back, d); var q := eye + back * at; near = minf(near, at); wide = maxf(wide, at)
+		ok(at <= d and at > 2.0 and not p.solid.fills(q, 0.25) and p.ground.surface(q, 0.0)[0] + 0.3 < q.y, "%.1f m asked, %.2f m, not in anything" % [d, at])
+	ok(p.sight.farthest(eye, back, 12.0) == 12.0 and p.sight.free_way(eye, back, 12.0, false) == 12.0, "past the granary"); ok(p.sight.free_way(eye, back, 12.0, true) < 5.0, "and before it for who always wants to see themselves")
+	ok(p.sight.farthest(eye, Vector3.DOWN, 12.0) < 1.6, "not in the ground")
+	p.puppet = false; p.control = false; p.camera_owned = true; p.view.first_person = false; p.view.own_blend = 0.0; Settings.v.cab = false; p.pos = mid + Vector3(-5, 0, 0); p.vel = Vector3.ZERO; p.yaw = PI * 0.5; p.body_yaw = p.yaw; p.pitch = 0.0; p.view.dist = 12.0
 	var off := func() -> float:
-		for i in 40: p._camera(0.05)
-		return p.cam.global_position.distance_to(p._pivot)
-	Settings.v.seen = false; var far: float = off.call(); ok(far > 11.5, "the picture is taken from behind it: %.2f m" % far); var g := p.gaze(); ok(g[0].distance_to(p._pivot) < 0.1, "and one points from beside the head"); ok((g[0] - mid).dot(-back) > 3.0, "so never at the granary behind")
-	Settings.v.seen = true; far = off.call(); ok(far < 5.0, "before it: %.2f m" % far); ok(p.gaze()[0] == p.cam.global_position, "and one points from the camera"); Settings.v.seen = was; leave(w)
+		for i in 40: p.camera.update(0.05)
+		return p.cam.global_position.distance_to(p.sight.pivot)
+	Settings.v.seen = false; var far: float = off.call(); ok(far > 11.5, "the picture is taken from behind it: %.2f m" % far); var g := p.sight.gaze(); ok(g[0].distance_to(p.sight.pivot) < 0.1, "and one points from beside the head"); ok((g[0] - mid).dot(-back) > 3.0, "so never at the granary behind")
+	Settings.v.seen = true; far = off.call(); ok(far < 5.0, "before it: %.2f m" % far); ok(p.sight.gaze()[0] == p.cam.global_position, "and one points from the camera"); Settings.v.seen = was; leave(w)
 ## Whatever puts somebody down beside or in a building lets them go on: the palm catapult, a seat, a friend's place in bed.
 func test_solid_out() -> void:
 	var w := await shapes_(); var site := site_(w, 6); var p := w.player; var rng := RandomNumberGenerator.new(); rng.seed = 2
 	for r in 4:
-		var b := stand_(w, "catapult", site, r); var middle := w.terrain.at(b.center()); p.launch(b); var v := p.vel; for i in 20: pace_(w, Vector3(v.x, 0, v.z), false, 0.02)
+		var b := stand_(w, "catapult", site, r); var middle := w.terrain.at(b.center()); p.flight.launch(b); var v := p.vel; for i in 20: pace_(w, Vector3(v.x, 0, v.z), false, 0.02)
 		ok((p.pos - middle).dot(BuildView.dirv(r)) > 14.0 and p.pos.y > middle.y + 7.0, "off the catapult, turned %d: %s" % [r, p.pos - middle]); w.gone(b.id, false)
 	var bed := stand_(w, "bed", site); put_(w, w.terrain.at(bed.center())); ok(away_(w, p.pos, rng) >= 0, "up from the bed"); w.gone(bed.id, false)
 	var l := [stand_(w, "garage", site), stand_(w, "hub", site + Vector2i(6, 0))]; var mid := w.terrain.at(l[0].center()); p.vehicle = 0
 	for i in 8:
-		p.vpos = l[0].center() + Vector2.from_angle(i * TAU / 8.0) * 7.0; p.vyaw = i * 0.7; var at := p._beside(); ok(p.surface(at).size() < 3, "beside a machine, never in it"); put_(w, at); ok(away_(w, mid, rng) >= 0, "and on from there, %d" % i)
+		p.vpos = l[0].center() + Vector2.from_angle(i * TAU / 8.0) * 7.0; p.vyaw = i * 0.7; var at := p.riding.beside(); ok(p.ground.surface(at).size() < 3, "beside a machine, never in it"); put_(w, at); ok(away_(w, mid, rng) >= 0, "and on from there, %d" % i)
 	leave(w)
 ## The same on the back of the Behemoth.
 func test_deck_solid() -> void:

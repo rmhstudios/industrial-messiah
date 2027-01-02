@@ -71,7 +71,7 @@ func wanted() -> Dictionary:
 func give() -> void:
 	var g := wanted(); if g.is_empty(): return
 	var at := stage; for k in g: g[k] += int(have.get(k, 0))
-	Sfx.play("drop"); w.player.gesture(Figures.USE); w.guess.act("temple_give"); _do(at, "give", g)
+	Sfx.play("drop"); w.player.tools.gesture(Figures.USE); w.guess.act("temple_give"); _do(at, "give", g)
 ## Your pack once that is out of it.
 func rest() -> Dictionary:
 	var p: Dictionary = w.my_stat()[3].duplicate(); var g := wanted(); for k in g: p[k] -= g[k]; if p[k] <= 0: p.erase(k)
@@ -147,7 +147,7 @@ func _mould(now := false) -> void:
 ## The building stands there with its new shape. Whoever stood on the ground where a floor is now stands on that. If there is no room they walk out, see `Solid`.
 func _stand() -> void:
 	var b := site(); if b == null: return
-	var p := w.player; var there: bool = Rect2i(b.pos, Vector2i.ONE * b.size).has_point(Factory.tile(p.pos)) and p._legs() and p.on == 0 and p.feet.loose == 0 and not w.solid.caught(p.pos, Solid.STEP)
+	var p := w.player; var there: bool = Rect2i(b.pos, Vector2i.ONE * b.size).has_point(Factory.tile(p.pos)) and p.legs() and p.on == 0 and p.feet.loose == 0 and not w.solid.caught(p.pos, Solid.STEP)
 	b.data.firm = w.solid.put(b.id, b.type, b.pos, b.size, b.data.xf); if not there or not w.solid.caught(p.pos, Solid.STEP): return
 	for i in range(1, 13): var q := p.pos + Vector3.UP * i * 0.25; if not w.solid.caught(q, Solid.STEP) and w.solid.ground(q, Solid.STEP).y == 0.0 and w.solid.head(q) > q.y + Solid.TALL: p.hop(q); return
 ## On a worker: all of these, and of `some` what is below a height, closed there.

@@ -53,9 +53,13 @@ const IMBUE := {
 ## leap: every so many blows, share of the blow, metres. water: health. swarm: blows, seconds. blossom: metres, health. gall: share left, seconds.
 ## shorn: seconds a halo is out. wave: share of the blow, metres. eye: more a blow and most. fury: share of the fallen one's health, metres. after: seconds after a parry
 ## or a dash in which the blow counts. venom: drops, within seconds, seconds they take `sick` times as much. set: metres a spear set against the ground stops at, beyond its reach.
+## parry: seconds after raising the blade in which a blow is parried, guard_arc: radians to either side it is met. hold: seconds the button is held for the slow
+## blow, wind: from then on others see it coming. thrust_wait: seconds a stroke of its own adds to a slow blow, chain: seconds past a blow in which the next
+## follows on. lunge: m/s above a run that a blow carries you at most. quick, quick_fang: quick blows in a row before it begins anew.
 const ARMS := {coal = 0.16, burn = 4.0, chill = 0.08, chill_most = 0.4, chilled = 4.0, leap = 4, leapt = 0.3, leap_far = 6.0, water = 8.0, swarm = 3, swarmed = 2.0,
 	blossom = 5.0, healed = 6.0, gall = 0.75, galled = 5.0, shorn = 6.0, wave = 0.6, wave_far = 6.0, eye = 0.1, eye_most = 0.4, fury = 0.25, fury_far = 4.0,
-	after = 0.5, stepped = 1.2, venom = 5, venom_in = 6.0, sick = 4.0 / 3.0, sick_for = 4.0, line = 1.2}
+	after = 0.5, stepped = 1.2, venom = 5, venom_in = 6.0, sick = 4.0 / 3.0, sick_for = 4.0, line = 1.2,
+	parry = 0.28, guard_arc = 1.3, hold = 0.24, wind = 0.20, thrust_wait = 0.24, chain = 0.5, lunge = 1.4, quick = 3, quick_fang = 5}
 const PLAYER_HP := 100.0
 const LIGHT_DMG := 18.0
 const HEAVY_DMG := 42.0

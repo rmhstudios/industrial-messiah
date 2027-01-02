@@ -4,14 +4,14 @@ extends "res://tests/view_spec.gd"
 ## A line or a field is as good as its worst tile, not as its first.
 func test_line() -> void:
 	var s := Sim.new(5); s.fac.keep_out = [[Vector2(41, 41), 7.0]]; var w := Hall.new(); w.fac = s.fac; w.terrain = s.terrain; var p := w.player; p.w = w; var no := "Nothing may stand by the tree"
-	p.build = "belt1"; p.path = []; for x in range(14, 28): p.path.append([Vector2i(x, 20), 0])
-	ok(s.fac.can_place("belt1", Vector2i(14, 20)) == "" and p._blocked() == no, "a stream drawn past the tree: \"%s\"" % p._blocked()); p.path = p.path.slice(0, 3); ok(p._blocked() == "", "beside it: \"%s\"" % p._blocked())
-	s.fac.add("belt1", Vector2i(15, 20), 0); ok(p._blocked() == "", "over a stream that runs the same way"); s.fac.add("crate", Vector2i(16, 20), 0); ok(p._blocked() == "Something is in the way", "not through a chest"); s.fac.remove(s.fac.at(Vector2i(16, 20)))
-	p.build = "floor"; p.path = []; for y in 2: for x in range(10, 19): p.path.append([Vector2i(x, 14 + y * 4), 0])
-	ok(s.fac.can_place("floor", Vector2i(10, 14)) == "" and p._unfit() == no, "a floor into its square: \"%s\"" % p._unfit()); p.path = p.path.filter(func(q): return q[0].x < 17); ok(p._unfit() == "", "and outside: \"%s\"" % p._unfit())
+	p.builder.build = "belt1"; p.builder.path = []; for x in range(14, 28): p.builder.path.append([Vector2i(x, 20), 0])
+	ok(s.fac.can_place("belt1", Vector2i(14, 20)) == "" and p.line.blocked() == no, "a stream drawn past the tree: \"%s\"" % p.line.blocked()); p.builder.path = p.builder.path.slice(0, 3); ok(p.line.blocked() == "", "beside it: \"%s\"" % p.line.blocked())
+	s.fac.add("belt1", Vector2i(15, 20), 0); ok(p.line.blocked() == "", "over a stream that runs the same way"); s.fac.add("crate", Vector2i(16, 20), 0); ok(p.line.blocked() == "Something is in the way", "not through a chest"); s.fac.remove(s.fac.at(Vector2i(16, 20)))
+	p.builder.build = "floor"; p.builder.path = []; for y in 2: for x in range(10, 19): p.builder.path.append([Vector2i(x, 14 + y * 4), 0])
+	ok(s.fac.can_place("floor", Vector2i(10, 14)) == "" and p.line.unfit() == no, "a floor into its square: \"%s\"" % p.line.unfit()); p.builder.path = p.builder.path.filter(func(q): return q[0].x < 17); ok(p.line.unfit() == "", "and outside: \"%s\"" % p.line.unfit())
 	for y in range(8, 11): for x in range(8, 11): s.fac.add("floor", Vector2i(x, y), 0)
-	s.fac.add("panel", Vector2i(8, 8), 0); p.build = "roof"; p.path = []; for y in range(8, 11): for x in range(8, 11): p.path.append([Vector2i(x, y), 0])
-	ok(p._unfit() == "", "a roof rests on what is laid before it: \"%s\"" % p._unfit()); p.path.append([Vector2i(11, 8), 0]); ok(p._unfit() == "Needs a mosaic floor", "not over nothing: \"%s\"" % p._unfit()); p.free()
+	s.fac.add("panel", Vector2i(8, 8), 0); p.builder.build = "roof"; p.builder.path = []; for y in range(8, 11): for x in range(8, 11): p.builder.path.append([Vector2i(x, y), 0])
+	ok(p.line.unfit() == "", "a roof rests on what is laid before it: \"%s\"" % p.line.unfit()); p.builder.path.append([Vector2i(11, 8), 0]); ok(p.line.unfit() == "Needs a mosaic floor", "not over nothing: \"%s\"" % p.line.unfit()); p.free()
 
 ## In a garden with a covenant, with something from the ark: what you see at once is what the host will say.
 func test_guess_covenant() -> void:
@@ -52,14 +52,14 @@ func test_dream_bed() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("years"); var p := w.player; var y: Part = s.parts.years; y.wait = 1e9
 	var c := Vector2i(60, 60); while s.fac.at(c) or not s.terrain.is_rock(c.x * 2.0 + 1.0, c.y * 2.0 + 1.0): c.x -= 1
 	s.request(1, "build", ["bed", c, 0]); await frames(4); if w.fac.at(c) == null: var b: Factory.B = s.fac.add("bed", c, 0); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false)
-	var at := Vector2(c) * 2.0 + Vector2.ONE; p.control = true; p.dead = false; p.weapon = 0; p.build = ""
+	var at := Vector2(c) * 2.0 + Vector2.ONE; p.control = true; p.dead = false; p.weapon = 0; p.builder.build = ""
 	var look := func() -> String:
 		for i in 6: p.pos = w.terrain.at(at + Vector2(0, 2.2)); p.yaw = 0.0; p.pitch = -0.75; await get_tree().process_frame
 		return p.target.get("text", "")
 	var said: String = await look.call(); ok(said.begins_with("Make this bed yours"), "as ever: %s" % said)
 	s.fac.load_made({glass = 1000, gear = 1000, plate = 1000})
 	y.wait = 0.0; f.state(y.state()); ok(f.sleep, "the host says that one waits: %s" % y.state()); said = await look.call(); ok(said.begins_with("Sleep here"), "a dream waits: %s" % said)
-	p.command("use"); await seconds(2.5); ok(y.phase == "told" and f.phase == "told", "and it is dreamed: %s, %s" % [y.phase, f.phase]); ok(f._dream != "", "by you"); said = await look.call(); ok(said.begins_with("Take up a calling"), "once, and the bed is yours now: %s" % said); leave(w)
+	p.deeds.command("use"); await seconds(2.5); ok(y.phase == "told" and f.phase == "told", "and it is dreamed: %s, %s" % [y.phase, f.phase]); ok(f._dream != "", "by you"); said = await look.call(); ok(said.begins_with("Take up a calling"), "once, and the bed is yours now: %s" % said); leave(w)
 ## The market says who dreamed what, then which years these are, and marks the two goods. No bar grows past its end.
 func test_market_years() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; s.fac.add("mast", Vector2i(60, 60), 0); var y: Part = s.parts.years; var f = w.feature("years"); y.goods = ["glass", "steel"]; y.signs = [0, 1]; y.who = "Dana"
@@ -125,7 +125,7 @@ func test_thorn_underfoot() -> void:
 	await frames(4); var c := mid.center(); p.control = true; p.weapon = 1
 	for heavy: bool in [false, true]: for look: float in [0.0, PI * 0.5, PI]: for past: float in [0.0, 0.4, 0.9]:
 		l._thorn(mid.id); w._on("thorns", [PackedInt32Array([mid.id]), PackedInt32Array()]); p.pos = w.terrain.at(c + Vector2(-sin(look), -cos(look)) * past); p.vel = Vector3.ZERO; p.act = 0; p.yaw = look; p.body_yaw = look; p.grounded = true
-		await frames(2); p.attack(heavy); var t := now(); while f.stands(mid.id) and now() - t < 1500: await frames(1)
+		await frames(2); p.blade.attack(heavy); var t := now(); while f.stands(mid.id) and now() - t < 1500: await frames(1)
 		ok(not f.stands(mid.id), "%s blow, looking %.1f, %.1f m past its middle" % ["a slow" if heavy else "a quick", look, past]); await frames(3); ok(not l.thorns.has(mid.id), "and the host knows"); l.clear([mid.id]); w._on("thorns", [PackedInt32Array(), PackedInt32Array([mid.id])])
 	leave(w)
 ## A fast stream carries whoever stands on it metres on before the blade lands: what stood before them when they swung goes all the same.
@@ -134,15 +134,15 @@ func test_thorn_carried() -> void:
 	for i in 9: var b := s.fac.add("belt2", Vector2i(-10, 10 + i), 1); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false); if i == 2: mid = b
 	await frames(4); var c := mid.center(); p.control = true; p.weapon = 1; var far := 0.0
 	for heavy: bool in [false, true]: for from: float in [1.2, 1.8, 2.4]:
-		l._thorn(mid.id); w._on("thorns", [PackedInt32Array([mid.id]), PackedInt32Array()]); p.pos = w.terrain.at(c + Vector2(0, from)); p.vel = Vector3.ZERO; p.act = 0; p.yaw = 0.0; p.body_yaw = 0.0; p.grounded = true; p.attack(heavy)
-		while p._due >= 0.0: await frames(1)
+		l._thorn(mid.id); w._on("thorns", [PackedInt32Array([mid.id]), PackedInt32Array()]); p.pos = w.terrain.at(c + Vector2(0, from)); p.vel = Vector3.ZERO; p.act = 0; p.yaw = 0.0; p.body_yaw = 0.0; p.grounded = true; p.blade.attack(heavy)
+		while p.blade.due >= 0.0: await frames(1)
 		far = maxf(far, p.p2().distance_to(c)); await frames(3); ok(not f.stands(mid.id) and not l.thorns.has(mid.id), "%s blow from %.1f m, landed at %.1f m" % ["a slow" if heavy else "a quick", from, p.p2().distance_to(c)]); l.clear([mid.id])
 	ok(far > Data.LAND.thorn.reach, "it did carry them out of reach: %.1f m" % far); leave(w)
 ## A thorn on a stream that lies hidden under another, as in worlds of older versions, and one the host knows nothing of: whatever is seen can be cut, and stays away.
 func test_thorn_hidden() -> void:
 	var w := world(); await frames(4); var s: Sim = Net.sim; var l: Land = s.parts.land; var f = w.feature("land"); var p := w.player; var at := Vector2i(-10, 14); var none := PackedInt32Array(); p.control = true; p.weapon = 1
 	var lay := func(type: String) -> Factory.B: var b := s.fac.add(type, at, 0); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false); return b
-	var swing := func() -> void: p.pos = w.terrain.at(Vector2(at) * 2.0 + Vector2(1.0, 2.4)); p.vel = Vector3.ZERO; p.act = 0; p.yaw = 0.0; p.body_yaw = 0.0; p.grounded = true; await frames(2); p.attack(false); await seconds(0.8)
+	var swing := func() -> void: p.pos = w.terrain.at(Vector2(at) * 2.0 + Vector2(1.0, 2.4)); p.vel = Vector3.ZERO; p.act = 0; p.yaw = 0.0; p.body_yaw = 0.0; p.grounded = true; await frames(2); p.blade.attack(false); await seconds(0.8)
 	var low: Factory.B = lay.call("belt1"); var over: Factory.B = lay.call("crate"); ok(s.fac.all.has(low.id) and s.fac.at(at) == over, "a stream under a crate"); s._kill_building(over, false); await frames(2); var top: Factory.B = lay.call("belt1"); await frames(2)
 	ok(s.fac.at(at) == top and w.fac.at(at).id == top.id and w.fac.all.has(low.id), "and then under another stream"); l._thorn(low.id); w._on("thorns", [PackedInt32Array([low.id]), none]); await frames(2); ok(f._row.has(low.id), "its thorn is seen")
 	await swing.call(); ok(not f._row.has(low.id) and not l.thorns.has(low.id), "one blow clears it"); await seconds(f.TRUST + 0.5); ok(f._row.is_empty(), "for good")
@@ -160,9 +160,9 @@ func test_wonders_road() -> void:
 	var w := world(true); var s: Sim = Net.sim; s.worm_cd = 1e9; await frames(3); var p := w.player; var f = w.feature("wonders"); var part: Wonders = s.parts.wonders; var k := _bank(w); ok(not k.is_empty(), "a river"); if not k: leave(w); return
 	p.control = true; p.dead = false; p.vel = Vector3.ZERO; p.pos = w.terrain.at(k[0]); p.yaw = k[1]; s.players[1].pos = p.pos; await frames(2); ok(f.aim(p.pos, p.fwd()).is_empty(), "nothing waits, nothing is offered on the bank")
 	part.ready.waters = true; f.state(part.state()); await seconds(0.4); ok(f.aim(p.pos, p.fwd()).get("text", "") == "Part the waters", "it says so on the bank"); p.yaw += PI; await seconds(0.4); ok(f.aim(p.pos, p.fwd()).is_empty(), "not with your back to it"); p.yaw = k[1]
-	var m: Vector2 = (k[2][0] + k[2][1]) * 0.5; var bed := w.terrain.at(m); var eye := bed + Vector3.UP; var plane: Mesh = w.garden.water.mesh; ok(w.depths.covers(eye) and p.water(bed) == w.garden.level, "deep water before")
-	s.players[1].pos = p.pos; f.summon("waters"); await seconds(2.5); ok(part.on.has("waters") and f.on_.has("waters") and f.view.open == Data.WONDERS.waters.wide and w.dry(bed), "it is open: %s" % f.view.open); ok(not w.depths.covers(eye) and p.water(bed) == -INF and w.garden.water.mesh != plane, "no water there, and a hole in the river")
-	var side: Vector2 = (k[2][1] - k[2][0]).normalized().orthogonal() * 6.0; ok(w.depths.covers(w.terrain.at(m + side) + Vector3.UP * 0.3) and p.water(w.terrain.at(m + side)) == w.garden.level, "beside it stands the river")
+	var m: Vector2 = (k[2][0] + k[2][1]) * 0.5; var bed := w.terrain.at(m); var eye := bed + Vector3.UP; var plane: Mesh = w.garden.water.mesh; ok(w.depths.covers(eye) and p.swim.water(bed) == w.garden.level, "deep water before")
+	s.players[1].pos = p.pos; f.summon("waters"); await seconds(2.5); ok(part.on.has("waters") and f.on_.has("waters") and f.view.open == Data.WONDERS.waters.wide and w.dry(bed), "it is open: %s" % f.view.open); ok(not w.depths.covers(eye) and p.swim.water(bed) == -INF and w.garden.water.mesh != plane, "no water there, and a hole in the river")
+	var side: Vector2 = (k[2][1] - k[2][0]).normalized().orthogonal() * 6.0; ok(w.depths.covers(w.terrain.at(m + side) + Vector3.UP * 0.3) and p.swim.water(w.terrain.at(m + side)) == w.garden.level, "beside it stands the river")
 	p.pos = bed; p.vel = Vector3.ZERO; await seconds(1.0); ok(not p.swims and p.grounded and absf(p.pos.y - w.terrain.height(p.pos.x, p.pos.z)) < 0.1 and p.p2().distance_to(m) < 0.2, "dry feet on the bed, and no current"); ok(w.pool.deep(p.pos) == 0.0, "the living water knows"); ok(s.tide(m) == -INF, "and the host")
 	ok(f._plates.waters[0].visible and f._plates.waters[1].text.begins_with("0:"), "how long it lasts: %s" % f._plates.waters[1].text); ok(not f.view.heard(p.pos).is_empty(), "it is heard")
 	part.on.waters.t = 0.2; await seconds(4.0); ok(f.view.open == 0.0 and w.road.is_empty() and w.garden.water.mesh == plane and w.garden.water.position.x == 0.0 and w.depths.roof.mesh != w.garden.water.mesh and not f._plates.waters[0].visible, "all as it was"); ok(p.swims and w.garden.level - p.pos.y < 2.0, "and you swim: %.2f" % (w.garden.level - p.pos.y)); leave(w)
@@ -294,14 +294,14 @@ func test_temple_rises() -> void:
 	var in_: Vector3 = b.data.xf * Vector3(0, 0, 4); ok(f.word(b) == "%s  %d%%" % [Data.TEMPLE.stages[0].name, floori(f.share() * 100.0)], f.word(b)); put_(w, in_); p.pos.y = w.solid.ground(in_ + Vector3.UP * 9.0, 0.0).x; p.grounded = true; p.feet.loose = 0
 	t.next = "feet"; for k in c: t.have[k] = c[k]
 	t._look(); ok(t.stage == 1, "it stands"); ok(f.stage == 1 and f._joy, "told at once"); told.call(); ok(await till.call(func(): return f._up.size() == 1 and f._firm == [1, 0, false]), "drawn and firm: %s" % [f._firm]); ok(not f._works.visible and f._at == 1, "its scaffolding is gone")
-	await seconds(1.0); ok(p.feet.loose == 0 and p.surface(p.pos).size() == 2 and p.pos.y > in_.y + 0.4, "who stood there stands on it: %.2f %d" % [p.pos.y - in_.y, p.feet.loose]); ok(b.data.stays and w.fac.held(b) != "", "and it stays"); ok(f.bodies()[0][0] == "temple1", "rays see it")
+	await seconds(1.0); ok(p.feet.loose == 0 and p.ground.surface(p.pos).size() == 2 and p.pos.y > in_.y + 0.4, "who stood there stands on it: %.2f %d" % [p.pos.y - in_.y, p.feet.loose]); ok(b.data.stays and w.fac.held(b) != "", "and it stays"); ok(f.bodies()[0][0] == "temple1", "rays see it")
 	for k: String in Data.TEMPLE.gifts: if k not in t.given: t.next = k; t.have = Data.temple_cost(t.stage, s.crew); t._look()
 	told.call(); ok(t.done() and f._joy, "all of it"); ok(await till.call(func(): return f._firm == [7, 0, false] and f._joy.is_empty(), 25.0), "stands and was praised: %s" % [f._firm]); ok(f._rise == null and f._works == null and f._up.size() == 7 and f.bodies().size() == 7, "nothing is left of the work")
 	f.state({}); f.step(0.0); ok(not f.visible and f.bodies().is_empty(), "and a world without one shows none"); leave(w)   # at once, for the host goes on telling of it
 func test_temple_plans() -> void:
-	var w: World = await temple_(2); var s: Sim = Net.sim; var f := w.feature("temple"); var p := w.player; var t: Temple = s.parts.temple; var b: Factory.B = f.site(); var h = w.hud; p.control = true; p.first_person = true; p._in = 1.0
+	var w: World = await temple_(2); var s: Sim = Net.sim; var f := w.feature("temple"); var p := w.player; var t: Temple = s.parts.temple; var b: Factory.B = f.site(); var h = w.hud; p.control = true; p.view.first_person = true; p.view.own_blend = 1.0
 	var at := Temple.desk(b); var from := at + (at - b.center()).normalized() * 2.2; p.pos = w.terrain.at(from); s.players[1].pos = p.pos; await frames(3); var d := (Vector3(at.x, b.data.xf.origin.y + 1.1, at.y) - p.cam.global_position).normalized(); p.yaw = atan2(-d.x, -d.z); p.pitch = asin(d.y); await frames(3)
-	ok(p.target.get("text", "") == "Read the plans", "at the desk: %s" % p.target); p.command("use"); ok(h.win != null and h.tab == "temple", "its window"); if h.win == null: leave(w); return
+	ok(p.target.get("text", "") == "Read the plans", "at the desk: %s" % p.target); p.deeds.command("use"); ok(h.win != null and h.tab == "temple", "its window"); if h.win == null: leave(w); return
 	var says := func(x: String) -> Array: return h.win.find_children("*", "Label", true, false).filter(func(l): return l.text == x and l.is_visible_in_tree())
 	var card := func(k: String) -> Button: return h.win.find_children("*", "Button", true, false).filter(func(q): return q.get_meta("what", "") == k)[0]
 	var give: Button = h.win.find_children("*", "Button", true, false).filter(func(q): return q.text == "Hand over your pack")[0]; var c := Data.temple_cost(2, s.crew); await frames(4)
@@ -319,7 +319,7 @@ func test_temple_plans() -> void:
 func through_(w: World, x: Transform3D, way: Array) -> String:
 	var p := w.player; put_(w, x * (way[0] as Vector3)); p.pos.y = w.terrain.height(p.pos.x, p.pos.z) if way[0].y == 0.0 else x.origin.y + way[0].y; for i in 4: pace_(w, Vector3.ZERO)
 	for q: Vector3 in way.slice(1):
-		var to := x * q; var count := 0; while count < 260 and Vector2(to.x - p.pos.x, to.z - p.pos.z).length() > 0.35: count += 1; pace_(w, (to - p.pos) * Vector3(1, 0, 1) / maxf(0.01, Vector2(to.x - p.pos.x, to.z - p.pos.z).length()) * Player.WALK)
+		var to := x * q; var count := 0; while count < 260 and Vector2(to.x - p.pos.x, to.z - p.pos.z).length() > 0.35: count += 1; pace_(w, (to - p.pos) * Vector3(1, 0, 1) / maxf(0.01, Vector2(to.x - p.pos.x, to.z - p.pos.z).length()) * Data.PACE.walk)
 		var at := x.affine_inverse() * p.pos; if count == 260 or absf(at.y - q.y) > 0.3: return "to %s, but came to %s" % [q, at.snappedf(0.01)]
 	return ""
 func test_temple_walks() -> void:
@@ -338,6 +338,6 @@ func test_temple_walks() -> void:
 			f.hello(t.state()); ok(f._firm == [i, 2 if of > 0.0 else 0, of > 0.0], "%d and %.1f: %s" % [i, of, f._firm])
 			for count: String in done_: if of == 0.0 or not count in WAYS[2] and not count in WAYS[3]: var bad := through_(w, x, done_[count]); ok(bad == "", "%d stand, %.1f of the next: %s %s" % [i, of, count, bad])
 	# inside, seen from behind: the picture stays between the walls
-	p.first_person = false; for q: Vector3 in [Vector3(0, H, 3), Vector3(0, H, 9.6), Vector3(0, H, -3), Vector3(-13.6, C, 3)]:
+	p.view.first_person = false; for q: Vector3 in [Vector3(0, H, 3), Vector3(0, H, 9.6), Vector3(0, H, -3), Vector3(-13.6, C, 3)]:
 		for yaw in 8: put_(w, x * q + Vector3.UP * 0.05); p.yaw = yaw * TAU / 8.0; p.pitch = -0.1; await frames(12); var cam := x.affine_inverse() * p.cam.global_position; var side := p.cam.global_basis.x; ok(cam.y > q.y and [0.0, 0.6, -0.6].any(func(k: float) -> bool: var eye := p.pos + Vector3.UP * 1.5 + side * k; var way := p.cam.global_position - eye; return w.solid.reach(eye, way, way.length()) >= way.length() - 0.02), "from %s, %d: picture from %s" % [q, yaw, cam.snappedf(0.1)])
 	leave(w)

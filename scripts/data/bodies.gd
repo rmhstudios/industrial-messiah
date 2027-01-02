@@ -39,6 +39,19 @@ const SWIM := {
 	head = 1.7,                                        ## water deeper than this closes over a raider, who then strikes nobody
 	eye = 0.12, cross = 0.08,                          ## metres no eye comes nearer to the surface, seconds from one side of it to the other
 }
+## How fast legs go, read by `Player`. walk, run, sneak: m/s. sand, guarded, laden, spear_set: share of that speed left on loose ground, with the guard up or
+## a blow under way, during a heavy blow, panning or kneeling, and behind a set spear. wading: share that knee-deep water takes. river: share of a river's
+## push that reaches the body. belt: times a stream's speed it pushes. uphill: how much a metre of rise within the next metre slows.
+const PACE := {walk = 4.6, run = 8.2, sneak = 2.1, sand = 0.88, wading = 0.42, river = 0.6, belt = 10.0, uphill = 1.1,
+	guarded = 0.55, laden = 0.25, spear_set = 0.1}
+const CATAPULT := {ahead = 40.0, up = 26.0}   ## m/s the palm catapult throws you with
+const DISMOUNT := {ahead = 11.0, up = 7.0}    ## m/s one leaps off a serpent with
+const CRAWL := {road = 9.5, digging = 4.2, giant_digging = 0.35}   ## m/s a harvester drives and digs, and what is left of a giant's pace while it digs
+const PLANT := {ahead = 1.7, kneel = 1.05, stands = 0.42, mend = 0.9}   ## a ram's horn goes in so many metres ahead. Seconds of the kneeling, what is left of it when the horn stands, and of kneeling to mend
+const BUILD_REACH := 60.0   ## metres from your body to where you may build, as Sim._build has it
+## Metres within which something is offered: a machine to get into, a wreck, a serpent (times its girth), the stores at home, and how far the eye reaches.
+const OFFER := {machine = 5.0, wreck = 9.0, serpent = 24.0, stores = 6.0, sight = 140.0}
+const EGG := {rhythm = 60.0, box = 20.0}   ## seconds of two secrets
 ## How tall a building is to someone walking into it.
 const TOP := {
 	airfield = 0.3,

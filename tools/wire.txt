@@ -182,7 +182,7 @@ request bed: 1
 request bite: 1
 request blades: 1
 request bond: 1
-request build: * or 3
+request build: 3
 request buy: 2
 request call: 1
 request calling: 1
@@ -249,7 +249,6 @@ request law_carve: 2
 request lay: 0
 request ledger: 2
 request lifter: 1
-request line: *
 request look: 1
 request loose: 1
 request mend: 0

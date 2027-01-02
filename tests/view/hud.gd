@@ -165,11 +165,11 @@ func test_pause_word() -> void:
 ## Why a thing cannot go where you aim stands on a plate under the crosshair, and no longer in the line of keys.
 func test_why_plate() -> void:
 	var h: Array = await masons_(); var w: World = h[0]; var p: Player = h[2]; var put: Callable = h[5]; var hud = w.hud
-	var smelter: Factory.B = await put.call("smelter", Vector2i(43, 39)); p.set_build("smelter")
+	var smelter: Factory.B = await put.call("smelter", Vector2i(43, 39)); p.builder.set_build("smelter")
 	for i in 12: var d := w.terrain.at(smelter.center()) - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = asin(clampf(d.normalized().y, -1.0, 1.0)); await frames(1)   # at the ground below it, which is where the ghost goes
 	await frames(3); var mid: Vector2 = hud.main.size * 0.5
-	ok(p.why != "" and hud.no_plate.is_visible_in_tree() and hud.no_l.text == p.why, "it says why: %s, %s" % [p.why, hud.no_l.text]); ok(hud.no_plate.position.y > mid.y and absf(hud.no_plate.position.x + hud.no_plate.size.x * 0.5 - mid.x) < 2.0, "just under the crosshair: %s" % hud.no_plate.position)
-	hud._hint(); ok(not hud.hint.text.contains(p.why) and hud.hint.text.ends_with(Data.BUILDINGS.smelter.name), "the keys name the building only: %s" % hud.hint.text)
-	var why := p.why; p.set_physics_process(false); p.set_process(false); p.why = ""; hud._no(0.1); ok(hud.no_plate.visible and hud.no_l.text == why, "it stays a moment"); hud._no(0.1); ok(not hud.no_plate.visible, "and goes with the reason")
-	p.why = why; hud._no(0.0); hud.command("bare"); hud.command("bare"); ok(hud.no_plate.visible and not hud.no_plate.is_visible_in_tree(), "F1 hides it with all else"); hud.command("bare")
-	p.set_build(""); hud._no(0.0); ok(not hud.no_plate.visible, "nothing in hand, nothing said"); leave(w)
+	ok(p.builder.why != "" and hud.no_plate.is_visible_in_tree() and hud.no_l.text == p.builder.why, "it says why: %s, %s" % [p.builder.why, hud.no_l.text]); ok(hud.no_plate.position.y > mid.y and absf(hud.no_plate.position.x + hud.no_plate.size.x * 0.5 - mid.x) < 2.0, "just under the crosshair: %s" % hud.no_plate.position)
+	hud._hint(); ok(not hud.hint.text.contains(p.builder.why) and hud.hint.text.ends_with(Data.BUILDINGS.smelter.name), "the keys name the building only: %s" % hud.hint.text)
+	var why := p.builder.why; p.set_physics_process(false); p.set_process(false); p.builder.why = ""; hud._no(0.1); ok(hud.no_plate.visible and hud.no_l.text == why, "it stays a moment"); hud._no(0.1); ok(not hud.no_plate.visible, "and goes with the reason")
+	p.builder.why = why; hud._no(0.0); hud.command("bare"); hud.command("bare"); ok(hud.no_plate.visible and not hud.no_plate.is_visible_in_tree(), "F1 hides it with all else"); hud.command("bare")
+	p.builder.set_build(""); hud._no(0.0); ok(not hud.no_plate.visible, "nothing in hand, nothing said"); leave(w)

@@ -1,7 +1,7 @@
 class_name Favourites extends HBoxContainer
 ## The row under the title of the build menu: a field to search all buildings, and nine of them to keep on the keys 1 to 9.
 ## What is kept belongs to the player and not to a world, see `Settings.profile`. While something is being placed the same keys take it, see
-## `Player._unhandled_input`.
+## `PlayerInput.take_event`.
 
 const SLOTS := 9
 const GIVES := {miner = ["ore_fe", "ore_cu"], sandpump = ["sand"], windtrap = ["water"], derrick = ["raw_spice"]}   ## what comes out of machines that have no recipe

@@ -9,7 +9,7 @@ func _ready() -> void:
 	for f in ResourceLoader.list_directory("res://shaders"): if f.ends_with(".gdshader"): var m := ShaderMaterial.new(); m.shader = load("res://shaders/" + f); _put(f.get_basename(), m)
 	# what is only shown later: everything that is warmed up behind the loading cover, and the stage of the menu
 	var stand := Node3D.new(); add_child(stand); for f: Feature in w.features.values(): f.warm(stand)
-	w.player.cab.rehearse(stand); Player.rehearse(stand); add_child(Booth.new()); await get_tree().process_frame
+	w.player.cab.rehearse(stand); PlayerGhosts.rehearse(stand); add_child(Booth.new()); await get_tree().process_frame
 	_look(get_tree().root); var ps := PackedScene.new(); ps.pack(letters); ResourceSaver.save(ps, TO + "letters.tscn")
 	var at := TO + "letters.tscn"; var t := FileAccess.get_file_as_string(at); var x := RegEx.create_from_string(' unique_id=\\d+'); var out := FileAccess.open(at, FileAccess.WRITE); out.store_string(x.sub(t, "", true)); out.close()   # another number every time: two branches would conflict
 	print("READY ", seen.size()); get_tree().quit()

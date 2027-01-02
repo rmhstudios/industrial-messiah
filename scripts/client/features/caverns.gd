@@ -107,7 +107,7 @@ func _climb(b: Factory.B) -> void:
 	var p := w.player; if p.dead or p.on or p.vehicle or p.worm: return
 	var c := b.center(); if not Data.below(p.pos.x): c = Data.across(c) + Vector2(0, 0.4)
 	else: c += Vector2(0, b.size + 0.7)
-	p.set_build(""); p.vel = Vector3.ZERO; p.hop(w.terrain.at(c)); p.yaw = PI; p.body_yaw = PI; p.grounded = true; Sfx.play("step_rock", p.pos)
+	p.builder.set_build(""); p.vel = Vector3.ZERO; p.hop(w.terrain.at(c)); p.yaw = PI; p.body_yaw = PI; p.grounded = true; Sfx.play("step_rock", p.pos)
 
 func step(dt: float) -> void:
 	var p := w.player; var b := Data.below(w.cam_pos().x); if b != below: _go(b)

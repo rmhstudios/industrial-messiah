@@ -46,7 +46,7 @@ func _below(b) -> Array:
 func _seated(b, id: int) -> bool: return b.w.player.on == id and b.w.ents.people[b.friend()].on == id and _ark(b).hold.in_ and (b.sim == null or b.sim.players.values().all(func(q): return q.on == id))
 ## Nobody gets up in there and no window opens, whatever they press.
 func _stay(b, id: int) -> void:
-	for k: Key in [KEY_E, KEY_SPACE, KEY_B, KEY_M, KEY_I]: await b.press(k); b.ok(_seated(b, id) and b.w.hud.win == null and b.w.player.build == "", "%s does nothing in the hold" % OS.get_keycode_string(k))
+	for k: Key in [KEY_E, KEY_SPACE, KEY_B, KEY_M, KEY_I]: await b.press(k); b.ok(_seated(b, id) and b.w.hud.win == null and b.w.player.builder.build == "", "%s does nothing in the hold" % OS.get_keycode_string(k))
 ## In the next garden, once its world stands.
 func _ashore(b, vow: Array) -> void:
 	await b.until(func(): return b.w != null and b.w.planet == 2 and not Crossing.lies() and b.friend() != 0 and b.w.ents.people.get(b.friend(), {}).has("at"), 60, "the next garden, and the other one in it")
@@ -58,8 +58,8 @@ func _ashore(b, vow: Array) -> void:
 	await b.until(func(): return flat(q.at, there) > 5.0, 10, "the other one to walk as well")
 ## From the build menu to the ground before you.
 func _build(b, tab: String, what: String, type: String) -> void:
-	var p: Player = b.w.player; await b.press(KEY_B); await b.click_on(tab); await b.click_on(what); b.ok(p.build == type and not _open_window(b), "in hand"); var tile: Vector2i = b.nearest(type, Factory.tile(p.pos + p.fwd() * 6.0)); var n: int = Data.BUILDINGS[type].size
-	await b.look_at(b.w.terrain.at((Vector2(tile) + Vector2(n, n) * 0.5) * 2.0)); await b.until(func(): return p.why == "" and not p.path.is_empty(), 2, "a place for it"); await b.click(); await b.until(func(): return b.w.fac.count.get(type, 0) == 1, 2, "it to stand"); await b.press(KEY_ESCAPE)
+	var p: Player = b.w.player; await b.press(KEY_B); await b.click_on(tab); await b.click_on(what); b.ok(p.builder.build == type and not _open_window(b), "in hand"); var tile: Vector2i = b.nearest(type, Factory.tile(p.pos + p.fwd() * 6.0)); var n: int = Data.BUILDINGS[type].size
+	await b.look_at(b.w.terrain.at((Vector2(tile) + Vector2(n, n) * 0.5) * 2.0)); await b.until(func(): return p.builder.why == "" and not p.builder.path.is_empty(), 2, "a place for it"); await b.click(); await b.until(func(): return b.w.fac.count.get(type, 0) == 1, 2, "it to stand"); await b.press(KEY_ESCAPE)
 	if _open_window(b): await b.press(KEY_ESCAPE)
 
 # ---------------------------------------------------------------- each

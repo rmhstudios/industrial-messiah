@@ -28,9 +28,9 @@ func warm(stand: Node3D) -> void: _air.global_position = stand.global_position; 
 # ---------------------------------------------------------------- flying
 ## The bird you fly, or {}.
 func bird() -> Dictionary: var e: Dictionary = w.ents.view.get(w.player.vehicle, {}); return e if e and Data.BIRDS.has(e.kind) else {}
-## One frame of it, called by Player._drive. -> as NativeRide.soar says, but at 3 the speed along its path: over the ground a stoop would seem slow.
+## One frame of it, called by PlayerRiding.drive. -> as NativeRide.soar says, but at 3 the speed along its path: over the ground a stoop would seem slow.
 func soar(e: Dictionary, dt: float) -> PackedFloat32Array:
-	var p := w.player; var h: Vector3 = p.helm; p.yaw = wrapf(p.yaw + h.x * float(Data.BIRDS[e.kind].turn) * 0.5 * dt, -PI, PI)   # A and D take the eyes along, or the bird would stop where they look
+	var p := w.player; var h: Vector3 = p.riding.helm; p.yaw = wrapf(p.yaw + h.x * float(Data.BIRDS[e.kind].turn) * 0.5 * dt, -PI, PI)   # A and D take the eyes along, or the bird would stop where they look
 	var fold := maxf(-h.z, 0.0); var brake := maxf(-h.y, 0.0); var beat := maxf(h.z, 0.0); var light := maxf(h.y, 0.0)
 	var ride: Variant = w.ents.ride; var r: PackedFloat32Array = ride.soar(_rows[e.kind], beat, light, fold, brake, h.x, p.yaw, p.pitch, _floor(e.pos), dt)
 	if r.size() < 12: return PackedFloat32Array([p.vpos.x, p.vpos.y, p.vyaw, 0.0, p.vy, 0.0, 0.0])   # the core has no land yet

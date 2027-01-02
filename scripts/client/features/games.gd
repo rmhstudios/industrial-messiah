@@ -178,7 +178,7 @@ func _banners() -> void:
 func _on(who: int, k: float) -> Variant:
 	var at: Vector3; var yaw: float
 	if who == w.my_id:
-		if w.player.inside(): return null
+		if w.player.view.inside(): return null
 		at = w.player.pos; yaw = w.player.yaw
 	else:
 		var a: Dictionary = w.ents.people.get(who, {}); if not a.has("at") or a.dead: return null

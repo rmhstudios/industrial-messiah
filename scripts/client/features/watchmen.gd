@@ -29,5 +29,5 @@ func use(t: Dictionary) -> bool:
 	if t.get("use", "") != "watch": return false
 	if with.get(_name(), 0) == t.id: with.erase(_name())
 	else: with[_name()] = t.id
-	Net.send("watch", [t.id]); Sfx.play("cloth", w.player.pos); w.player.gesture(Figures.USE)
+	Net.send("watch", [t.id]); Sfx.play("cloth", w.player.pos); w.player.tools.gesture(Figures.USE)
 	return true

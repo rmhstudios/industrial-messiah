@@ -105,7 +105,7 @@ static func filled(chest: Dictionary) -> int: return chest.values().reduce(func(
 
 ## The shapes of what stands there, in the frame of its tiles, on a client. null on the host, whose rules only need boxes.
 var solid: NativeSolid
-## As Player.surface on the ground: [height, what stands there, whether it is in the way].
+## As Player.ground.surface on the ground: [height, what stands there, whether it is in the way].
 func surface(q: Vector3, step := STEP) -> Array:
 	var p := q - AT; var k := fac.deck(p, step); if is_nan(k): return [-INF, null]
 	var b := fac.at(Factory.tile(p)); if solid: var s := solid.ground(p, step); k = maxf(k, s.x); return [k, b, true] if s.y > 0.0 else [k, b]

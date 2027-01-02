@@ -97,7 +97,7 @@ func shoving(p: Vector3, want: Vector3) -> Array:
 func _push(dt: float) -> void:
 	push_t -= dt
 	if push_t > 0.0 or w.player.dead or Scene.running(): return
-	var a := shoving(w.player.pos, w.player.wish()); if a: push_t = 0.1; ask(["push"] + a)
+	var a := shoving(w.player.pos, w.player.walk.wish()); if a: push_t = 0.1; ask(["push"] + a)
 ## The arrows of the hunters: the hatch opens, the arrow comes, and this machine judges whether it met you.
 func _process(dt: float) -> void:
 	for h: Array in hunts.duplicate():

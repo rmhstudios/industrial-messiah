@@ -191,7 +191,7 @@ func _holding(dt: float) -> void:
 	var c: Dictionary = camps.get(_hold, {})
 	if c.is_empty() or c.broken or c.live > 0 or w.player.dead or w.player.p2().distance_to(Vector2(c.at.x, c.at.z)) > H.reach + 0.3: released("use"); return
 	_t += dt; var r := _the_ring(); r.visible = true; r.position = w.hud.overlay.size * 0.5 + Vector2(-32, 26); r.value = _t / H.hold; r.shown = r.value; r.queue_redraw()
-	if _t >= H.hold: Net.send("banner", [_hold]); w.player.gesture(Figures.USE); released("use")
+	if _t >= H.hold: Net.send("banner", [_hold]); w.player.tools.gesture(Figures.USE); released("use")
 func _the_ring() -> UI.Ring:
 	if _ring == null: _ring = UI.Ring.new(64); _ring.color = UI.SPICE; _ring.visible = false; _ring.size = Vector2(64, 64); w.hud.overlay.add_child(_ring)
 	return _ring

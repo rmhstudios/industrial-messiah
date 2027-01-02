@@ -3,7 +3,7 @@ extends Feature
 ## stone in somebody's hands. Whether a piece can stand is asked here with the same functions the host uses, see Pattern.
 
 enum {NONE, CARVE, HANG}
-## The light of a piece that can lie and of one that cannot, as Player._ghost has them. The second would be lost over what stands there, so it covers it (2, see the shader).
+## The light of a piece that can lie and of one that cannot, as PlayerGhosts.draw has them. The second would be lost over what stands there, so it covers it (2, see the shader).
 static func can() -> Color: return Hues.pick("free")
 static func taken() -> Color: return Color(Hues.pick("stuck"), 2.0)
 const STONE := Figures.TABLETS
@@ -69,7 +69,7 @@ func press() -> bool:
 	match mode:
 		NONE: hang(up)
 		CARVE: _frame.begin()
-		HANG: w.player.gesture(Figures.PLACE); _wants = _g.visible; _lay()
+		HANG: w.player.tools.gesture(Figures.PLACE); _wants = _g.visible; _lay()
 	return true
 func release() -> void:
 	if not _frame.drawn: return
@@ -82,7 +82,7 @@ func guard(down: bool) -> bool:
 	if mode != NONE: unhang()
 	else: _put_down()
 	return true
-func _building() -> bool: return w.player.build != "" or w.player.removing
+func _building() -> bool: return w.player.builder.build != "" or w.player.builder.removing
 ## On your own feet and free to use your hands. Whoever is held by somebody or sits somewhere is not.
 func _afoot() -> bool: var p := w.player; return p.vehicle == 0 and p.worm == 0 and Sim.stands(p.on, p.seat) and not p.dead
 ## Where a pattern can be drawn and laid. Not from the back of the Behemoth: it lies far below, and the hull drives on.
@@ -92,7 +92,7 @@ func step(dt: float) -> void:
 	var p := w.player
 	if mode != NONE and (_building() or not _aground()): unhang()
 	if up and (not (_afoot() or p.on < 0 and not p.dead) or p.weapon != _weapon): _put_down()   # on a shoulder you hold on to it
-	var hold: int = STONE if up else (Figures.LAMP if mode != NONE else 0); if hold != _hold: if p.extra == _hold or hold: p.extra = hold
+	var hold: int = STONE if up else (Figures.LAMP if mode != NONE else 0); if hold != _hold: if p.tools.extra == _hold or hold: p.tools.extra = hold
 	_hold = hold
 	if mode == HANG: _follow(dt)
 	elif mode == CARVE: _outline()
@@ -164,7 +164,7 @@ func hang(tablet: int) -> void:
 	if not _aground(): return
 	unhang(bodies.has(tablet)); if w.hud.win and w.hud.tab == "tablets": w.hud.close()
 	if not bodies.has(tablet): _need(tablet, hang.bind(tablet)); return
-	w.player.set_build(""); _rise(); mode = HANG; _what = tablet; planned = false; turns = 0; _ways = []; _ways.resize(Pattern.WAYS); _turned = _ways.duplicate(); _turned[0] = bodies[tablet]; _asked_of = []; _red = 0; _lowered = 0; _cost = {}; _show_card()
+	w.player.builder.set_build(""); _rise(); mode = HANG; _what = tablet; planned = false; turns = 0; _ways = []; _ways.resize(Pattern.WAYS); _turned = _ways.duplicate(); _turned[0] = bodies[tablet]; _asked_of = []; _red = 0; _lowered = 0; _cost = {}; _show_card()
 	_g = _side(0)
 ## Ends hanging and carving.
 func unhang(stay := false) -> void:
@@ -204,11 +204,11 @@ func _get_ready() -> void:
 func _stand(corner: Vector2i, k: int) -> Transform3D:
 	var s: Vector2i = bodies[_what].size; var o: Vector2i = corner + [Vector2i.ZERO, Vector2i(s.y, 0), s, Vector2i(0, s.x)][k & 3]; return Transform3D(Basis(Vector3.UP, (k & 3) * -PI * 0.5), Vector3(o.x, 0, o.y) * 2.0)
 func _follow(dt: float) -> void:
-	var c := w.player.cursor
+	var c := w.player.builder.cursor
 	if not _wants:   # what you have laid stays where it is until all of it is asked
 		var o: Vector2 = w.hud.beside(_card, Vector2(28, 0)) if w.player.sky.points() else Vector2(84, 0); _card.offset_left = o.x; _card.offset_right = o.x; _card.offset_top = o.y; _card.offset_bottom = o.y
 		_card.visible = c.is_finite(); if not c.is_finite(): _g.visible = false; return
-		at = w.player.tile_at(c) - _way(turns).size / 2
+		at = w.player.builder.tile_at(c) - _way(turns).size / 2
 	BuildView.glide(_g, _stand(at, turns), dt); _g.visible = true
 	_ask(); _lay()
 	if _i == _g.rows.size(): _get_ready()
@@ -294,7 +294,7 @@ func _shake_on(dt: float) -> void:
 var _frame: AreaFrame; var _n := 0; var _new := Rect2i()   ## _n: pieces in it. _new: waits for its name
 var _rose := false   ## the view from above is there only for the pattern and goes with it
 func _rise() -> void: if not w.player.overview: _rose = true; w.player.sky.show(true)
-func _carve() -> void: unhang(true); w.hud.close(); w.player.set_build(""); _rise(); mode = CARVE; _frame.rect = Rect2i(); _n = 0
+func _carve() -> void: unhang(true); w.hud.close(); w.player.builder.set_build(""); _rise(); mode = CARVE; _frame.rect = Rect2i(); _n = 0
 ## Carving again what one of the garden's holds. Esc or the right button leaves it as it is.
 func _carve_anew(tablet: int) -> void: _carve(); _redraw_id = tablet
 func _outline() -> void:
@@ -313,7 +313,7 @@ func _hear(now: Array) -> void:
 	for h in now: if not had.has(h[0]) and _soon and h[2] == w.my_stat()[1]: var s: Dictionary = _soon.pop_front(); bodies[h[0]] = s.tablet; _loose[h[0]] = true; if s.get("lay", false): lay = h[0]   # its plan stays in sight until the real one is here
 	heads = now; for k in bodies.keys(): if _head_of(k).is_empty(): bodies.erase(k); _loose.erase(k); if _hangs(k): unhang()
 	for h in heads: if bodies.has(h[0]) and bodies[h[0]].name != h[1]: bodies[h[0]].name = h[1]
-	if lay and mode == NONE and w.player.build == "" and (w.hud.win == null or w.hud.tab == "tablets"): hang.call_deferred(lay)
+	if lay and mode == NONE and w.player.builder.build == "" and (w.hud.win == null or w.hud.tab == "tablets"): hang.call_deferred(lay)
 	_redraw()
 ## Somebody carved it anew: what you knew of it is no more. What you carved yourself is in sight already, and is read once more.
 func _anew(tablet: int) -> void:
@@ -594,7 +594,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 		var a: Vector3 = q.pos + Vector3.UP * 0.2; var g := Geometry3D.get_closest_points_between_segments(o, o + dir * 30.0, a, a + Vector3.UP * 1.7); if g[0].distance_to(g[1]) < WIDE: return {use = "give", id = k, text = "Give %s the tablets" % w.stat(k)[1]}
 	return {}
 func use(t: Dictionary) -> bool:
-	if t.use == "give": w.player.gesture(Figures.USE); _hands(0, "tablet_give", [t.id]); Sfx.play("cloth", w.player.pos)
+	if t.use == "give": w.player.tools.gesture(Figures.USE); _hands(0, "tablet_give", [t.id]); Sfx.play("cloth", w.player.pos)
 	return true
 ## Whoever comes down hard with the stone breaks it. The host is told, and tells everybody.
 func _slip() -> void:
@@ -604,12 +604,12 @@ func _slip() -> void:
 ## A broken one is carved anew on your knees. Whoever moves or jumps has to begin again, and it ends when a friend was quicker.
 func _kneel(tablet: int) -> void:
 	w.hud.close(); if up: _put_down()
-	w.player.set_build(""); _knees = {id = tablet, at = w.player.pos, t = 0.0, tick = 0.0}; Net.send("tablet_kneel", [tablet])
+	w.player.builder.set_build(""); _knees = {id = tablet, at = w.player.pos, t = 0.0, tick = 0.0}; Net.send("tablet_kneel", [tablet])
 func _kneel_on(dt: float) -> void:
 	if _knees.is_empty(): return
-	var p := w.player; _knees.t += dt; _knees.tick -= dt; var h := _head_of(_knees.id); if h.is_empty() or h[6] or not _afoot() or not p.grounded or p.act or p.pos.distance_to(_knees.at) > 1.0: p.kneel_t = 0.0; _knees = {}; return
-	p.kneel_t = 0.2; if _knees.tick <= 0.0: _knees.tick = 1.1; Sfx.play("tablet_carve", p.pos); w.fx.burst("puff", p.pos + p.fwd() * 0.5 + Vector3.UP * 0.4)
-	if _knees.t >= Data.TABLET.kneel: var k: int = _knees.id; _knees = {}; p.kneel_t = 0.0; h[6] = true; _take_up(k)
+	var p := w.player; _knees.t += dt; _knees.tick -= dt; var h := _head_of(_knees.id); if h.is_empty() or h[6] or not _afoot() or not p.grounded or p.act or p.pos.distance_to(_knees.at) > 1.0: p.tools.kneel_t = 0.0; _knees = {}; return
+	p.tools.kneel_t = 0.2; if _knees.tick <= 0.0: _knees.tick = 1.1; Sfx.play("tablet_carve", p.pos); w.fx.burst("puff", p.pos + p.fwd() * 0.5 + Vector3.UP * 0.4)
+	if _knees.t >= Data.TABLET.kneel: var k: int = _knees.id; _knees = {}; p.tools.kneel_t = 0.0; h[6] = true; _take_up(k)
 func _break(at_: Vector3, yaw: float) -> void:
 	var from := at_ + Vector3(-sin(yaw) * 0.35, 1.15, -cos(yaw) * 0.35); Sfx.play("tablet_break", from); w.fx.burst("land", from); _shards[_next].fall(from, yaw); _next = (_next + 1) % POOL
 const POOL := 3; var _shards: Array[Shards] = []; var _next := 0

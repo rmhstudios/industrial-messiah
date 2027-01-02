@@ -24,7 +24,7 @@ func test_calling_taken_up() -> void:
 	f.mine[0] = "pilot"; Net.send("calling", ["pilot"]); await frames(10); ok(f.mine[0] == "smith" and s.parts.callings.now(me) == "smith", "and the host would not: %s" % [f.mine])
 	put(h, "bed", Vector2(3, 0)); await frames(40); ok(f.by_bed() and not button.call("pilot").disabled and not said.call("Change it at a bed"), "by a bed it can")
 	button.call("pilot").pressed.emit(); await frames(10); ok(s.parts.callings.now(me) == "pilot" and f.mine[0] == "pilot" and said.call("Pilot I"), "changed: %s" % [f.mine])
-	hud.close(); w.player.target = {use = "calling"}; w.player._use(); ok(hud.tab == "callings" and hud.win != null and f.bed_text() == "Change your calling", "the bed opens the window")
+	hud.close(); w.player.target = {use = "calling"}; w.player.use.now(); ok(hud.tab == "callings" and hud.win != null and f.bed_text() == "Change your calling", "the bed opens the window")
 	be(h, "pilot", 400.0); await frames(10); ok(said.call("Pilot III") and w.gift("hull") == 0.5, "it grows: %s" % [f.mine])
 	leave(w)
 func test_calling_scribe_pays_less() -> void:

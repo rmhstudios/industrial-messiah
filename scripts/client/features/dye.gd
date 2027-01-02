@@ -17,7 +17,7 @@ func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS
 func _may() -> bool: var p := w.player; return p.control and not p.dead and not p.tumbling and not p.guide.is_valid() and (p.on == 0 or p.aboard())
 func command(a: String) -> bool:
 	if a != "dye" or not _may(): return false
-	if w.player.build != "" or w.player.removing: w.player.set_build("")   # the plan would lie on what you look at
+	if w.player.builder.build != "" or w.player.builder.removing: w.player.builder.set_build("")   # the plan would lie on what you look at
 	var t := w.feature("tablets"); if t and t.mode: t.unhang()   # so would a tablet
 	held = true; known = false; _t = 0.0; _next = 0.0; _frames = 0; _since = _asked; eye.open(); return true
 func released(_a: String) -> void:
@@ -36,7 +36,7 @@ func step(dt: float) -> void:
 	_t += dt; _next -= dt; _frames += 1; if _next <= 0.0: _look()
 
 func _look() -> void:
-	var g := w.player.gaze(); var o := g[0]; var d := g[1]; var who := person(o, d)
+	var g := w.player.sight.gaze(); var o := g[0]; var d := g[1]; var who := person(o, d)
 	if who: _next = EVERY; _since = _asked; _found(Look.robe_of(Look.clean(w.looks.get(who)))); return
 	if not DyeEye.sees(): _next = EVERY; _found(_guess(o, d)); return
 	if _frames > DyeEye.CLEAR: _next = EVERY; _asked += 1; eye.ask(_seen.bind(_asked))

@@ -29,7 +29,7 @@ func _steps(b, yaw: float, far: float) -> void:
 	var p: Player = b.w.player; var from := p.p2(); p.yaw = yaw; p.pitch = 0.0; b.key(KEY_W, true); await b.until(func(): return p.p2().distance_to(from) > far, 8, "to walk %.0f m" % far); b.key(KEY_W, false)
 	await b.until(func(): return p.grounded and p.vel.length() < 0.1, 4, "to stand")
 func _granary(b) -> Factory.B: var l: Array = b.w.fac.all.values().filter(func(x): return x.type == "silo"); return l[0] if l else null
-func _inside(b) -> bool: var p: Player = b.w.player; var s := p.surface(p.pos); return s.size() > 2 and s[1].type == "silo"
+func _inside(b) -> bool: var p: Player = b.w.player; var s := p.ground.surface(p.pos); return s.size() > 2 and s[1].type == "silo"
 
 # ---------------------------------------------------------------- 1. who may
 func _host_may(b) -> void:
@@ -71,8 +71,8 @@ func _guest_flight(b) -> void:
 	b.key(KEY_SPACE, true); await b.until(func(): return p.pos.y > floor_ + HIGH, 6, "%.0f m up" % HIGH); b.key(KEY_SPACE, false); await b.until(func(): return p.vel.length() < 0.01, 3, "to hang there"); await b.wait(0.3); b.get_tree().process_frame.disconnect(note)
 	var back := 0.0; for i in range(1, trail.size()): back = maxf(back, trail[i][1].distance_to(trail[i - 1][1]) - PACE * (trail[i][0] - trail[i - 1][0]))
 	b.ok(back < 0.05, "nobody puts them anywhere: %.3f m" % back); b.keep("flight", trail); b.keep("top", p.pos); var had := _hp(b); b.mark("up"); await _cheats(b, false); await _feet(b); b.ok(absf(p.pos.y - b.w.terrain.height(p.pos.x, p.pos.z)) < 0.1 and _hp(b) == had, "on the ground, unharmed: %.0f" % _hp(b)); await _steps(b, 0.0, 3.0); b.keep("stand", p.pos); b.mark("landed")
-	await _cheats(b, true); Con.run("noclip"); Con.run("setpos %f %f %f" % [mid.x, mid.y, floor_ + 1.5]); b.ok(_dev(b)._flies() and _inside(b), "inside of the granary"); await b.wait(0.3); b.keep("mid", p.pos); b.mark("inside"); await _cheats(b, false); await _feet(b); var s := p.surface(p.pos)
-	b.ok(s.size() == 2 and s[1] == _granary(b) and p.pos.y > floor_ + 4.0, "on its roof, %.1f m up" % (p.pos.y - floor_)); b.keep("roof", p.pos); b.mark("roof"); await b.wait_mark("down"); await _steps(b, 0.0, 7.0); b.ok(p.surface(p.pos)[1] == null and absf(p.pos.y - b.w.terrain.height(p.pos.x, p.pos.z)) < 0.1, "and down from it"); b.keep("stand", p.pos); b.mark("grass"); await _cheats(b, true)
+	await _cheats(b, true); Con.run("noclip"); Con.run("setpos %f %f %f" % [mid.x, mid.y, floor_ + 1.5]); b.ok(_dev(b)._flies() and _inside(b), "inside of the granary"); await b.wait(0.3); b.keep("mid", p.pos); b.mark("inside"); await _cheats(b, false); await _feet(b); var s := p.ground.surface(p.pos)
+	b.ok(s.size() == 2 and s[1] == _granary(b) and p.pos.y > floor_ + 4.0, "on its roof, %.1f m up" % (p.pos.y - floor_)); b.keep("roof", p.pos); b.mark("roof"); await b.wait_mark("down"); await _steps(b, 0.0, 7.0); b.ok(p.ground.surface(p.pos)[1] == null and absf(p.pos.y - b.w.terrain.height(p.pos.x, p.pos.z)) < 0.1, "and down from it"); b.keep("stand", p.pos); b.mark("grass"); await _cheats(b, true)
 func _feet(b) -> void:
 	var p: Player = b.w.player; await b.until(func(): return not p.guide.is_valid(), 1, "nobody to lead them any more"); await b.until(func(): return p.grounded, 8, "ground under your feet"); b.ok(not _dev(b)._on and p.control and p.hands() and not _inside(b), "free, and nothing around them")
 
@@ -95,7 +95,7 @@ func _guest_open(b) -> void:
 	var from := p.pos; var lines := [];
 	var hear := func(m: String, d: Variant) -> void: if m == "chat" and not String(d[1]).begins_with("crew:"): lines.append(d[1])
 	Net.message.connect(hear); b.key(KEY_W, true); b.mark("open"); await b.until(func(): return _hp(b) < Data.PLAYER_HP and lines.has("Lift up thine eyes"), 5, "a blow, and what the host says"); b.key(KEY_W, false); await _type(b, "wasdbmec "); await b.press(KEY_SPACE); await b.wait(0.3)
-	b.ok(Con.shown() and Con.view.entry.text.begins_with("wasdbmec") and b.w.hud.win == null and p.build == "" and not p.control and p.grounded and p.pos.distance_to(from) < 0.05, "only the console has heard the keys: \"%s\"" % Con.view.entry.text); b.mark("typed"); await b.wait_mark("shut"); Net.message.disconnect(hear)
+	b.ok(Con.shown() and Con.view.entry.text.begins_with("wasdbmec") and b.w.hud.win == null and p.builder.build == "" and not p.control and p.grounded and p.pos.distance_to(from) < 0.05, "only the console has heard the keys: \"%s\"" % Con.view.entry.text); b.mark("typed"); await b.wait_mark("shut"); Net.message.disconnect(hear)
 	await b.press(KEY_ESCAPE); if Con.shown(): await b.press(KEY_ESCAPE)   # the first one shuts the list, if there is one
 	b.ok(not Con.shown() and p.control and b.w.hud.win == null, "shut, and you have control"); Con.deaf = true; await _steps(b, p.yaw, 2.0); await b.press(KEY_B); b.ok(b.w.hud.win != null, "B builds"); await b.press(KEY_ESCAPE); b.ok(b.w.hud.win == null and p.control, "and Escape shuts it"); Con.run("sethealth 100"); b.mark("walks")
 

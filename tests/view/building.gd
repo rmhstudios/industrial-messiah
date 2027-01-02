@@ -16,25 +16,25 @@ func test_red_stream() -> void:
 	var w := world(); await frames(3); var s := Net.sim; var p := w.player; s.storage.plate = 500; s.raid_t = 1e9; s.storm_t = 1e9; w.set_process(false); var o := Factory.tile(p.pos) + Vector2i(4, 4)
 	for y in 3: Net.send("build", ["belt1", o + Vector2i(2, y - 1), 1])
 	await frames(3); var across: Factory.B = s.fac.at(o + Vector2i(2, 0)); ok(across != null and across.rot == 1 and w.fac.at(across.pos) != null, "a stream runs across"); if across == null: leave(w); return
-	var draw := func(row: int) -> void: p.build = "belt1"; p.drag = o; p.cursor = w.terrain.at(Vector2(o) * 2.0); p.path = range(5).map(func(x): return [o + Vector2i(x, row), 0]); p._release()
+	var draw := func(row: int) -> void: p.builder.build = "belt1"; p.builder.drag = o; p.builder.cursor = w.terrain.at(Vector2(o) * 2.0); p.builder.path = range(5).map(func(x): return [o + Vector2i(x, row), 0]); p.deeds.release()
 	var count := s.fac.all.size(); draw.call(0); await frames(3); ok(across.rot == 1 and s.fac.at(across.pos) == across and s.fac.all.size() == count and w.fac.at(across.pos).rot == 1, "nothing turns and nothing is laid: %d of %d" % [s.fac.all.size(), count])
-	ok(w.hud.toasts.get_child_count() > 0 and p.drag.x == 9999 and p.path.is_empty(), "it says why, and the next one can be drawn")
+	ok(w.hud.toasts.get_child_count() > 0 and p.builder.drag.x == 9999 and p.builder.path.is_empty(), "it says why, and the next one can be drawn")
 	draw.call(4); await frames(3); ok(s.fac.all.size() == count + 5, "where nothing is in the way it lies: %d" % s.fac.all.size())
 	# whoever starts on a stream turns that tile: one that ended beside a machine has turned into it, and has to lead on from there
-	p.build = "belt1"; p.path = [[o + Vector2i(2, 0), 0], [o + Vector2i(3, 0), 0]]; p.drag = o; p.cursor = w.terrain.at(Vector2(o) * 2.0); ok(p._blocked() != "" and p._blocked(false) == "", "a warning, no more"); p._release(); await frames(3); ok(across.rot == 0 and s.fac.at(o + Vector2i(3, 0)) != null, "the line leads on from there"); count = s.fac.all.size()
-	p.path = range(4).map(func(y): return [o + Vector2i(3, y - 3), 1]); p.drag = o; p._release(); await frames(3); ok(s.fac.at(o + Vector2i(3, 0)).rot == 0 and s.fac.all.size() == count, "but not into it from the side"); p.set_build(""); leave(w)
+	p.builder.build = "belt1"; p.builder.path = [[o + Vector2i(2, 0), 0], [o + Vector2i(3, 0), 0]]; p.builder.drag = o; p.builder.cursor = w.terrain.at(Vector2(o) * 2.0); ok(p.line.blocked() != "" and p.line.blocked(false) == "", "a warning, no more"); p.deeds.release(); await frames(3); ok(across.rot == 0 and s.fac.at(o + Vector2i(3, 0)) != null, "the line leads on from there"); count = s.fac.all.size()
+	p.builder.path = range(4).map(func(y): return [o + Vector2i(3, y - 3), 1]); p.builder.drag = o; p.deeds.release(); await frames(3); ok(s.fac.at(o + Vector2i(3, 0)).rot == 0 and s.fac.all.size() == count, "but not into it from the side"); p.builder.set_build(""); leave(w)
 ## The same once burrows are learned: the line goes under, and says so before you let go.
 func test_dive_drawn() -> void:
 	var h: Array = await copiers_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var aim: Callable = h[4]; var o := Vector2i(38, 37); w.feature("trowel").chosen.clear()
 	for y in 3: s.request(1, "build", ["belt1", o + Vector2i(3, y - 1), 1])
 	await frames(2); var at := func(x: int) -> Vector3: return w.terrain.at((Vector2(o + Vector2i(x, 0)) + Vector2(0.5, 0.5)) * Data.TILE)
-	p.set_build("belt1"); await aim.call(at.call(0)); p._press(); ok(p.drag == o, "it begins: %s" % p.drag); await aim.call(at.call(6)); ok(p.path.size() == 6 and p.under == [[o + Vector2i(3, 0), 0]] and p.why == "", "under the stream: %s %s" % [p.path, p.why])
-	ok(p._ghosts.slice(0, 6).map(func(g): return g.get_meta("shape")) == ["belt1", "belt1", "tunnel", "tunnel", "belt1", "belt1"] and p._dives.multimesh.visible_instance_count == 1, "both ends are seen, and the way below")
-	ok(absf(p._ghosts[3].position.x - at.call(4).x) < 0.01, "where they will stand"); var cost: Dictionary = w.feature("trowel").line_cost("belt1", p.path); ok(cost == {plate = 4 + 12, gear = 2}, "with their price: %s" % cost)
-	var sim: Sim = Net.sim; Net.sim = null; p._release(); ok(w.fac.at(o + Vector2i(2, 0)).type == "tunnel" and w.fac.at(o + Vector2i(4, 0)).type == "tunnel" and w.fac.at(o + Vector2i(3, 0)).rot == 1, "it lies at once"); Net.sim = sim
-	await frames(2); ok(p.under.is_empty() and p._dives.multimesh.visible_instance_count == 0, "let go"); w.guess.caught_up(1 << 40); ok(w.fac.at(o + Vector2i(2, 0)) == null, "the host has not heard of it")
-	await aim.call(at.call(0)); p._press(); await aim.call(at.call(6)); p._release(); await frames(2); ok(s.fac.count.get("tunnel", 0) == 2 and s.fac.at(o + Vector2i(6, 0)) != null and w.fac.at(o + Vector2i(4, 0)).type == "tunnel", "it lies at the host's")
-	s.request(1, "undo", []); s.techs.erase("sorting"); w.st.techs = w.st.techs.filter(func(t): return String(t) != "sorting"); await aim.call(at.call(0)); p._press(); await aim.call(at.call(6)); ok(p.why == "Another stream is in the way" and p.under.is_empty(), "not before that is learned: %s" % p.why); p.set_build(""); leave(w)
+	p.builder.set_build("belt1"); await aim.call(at.call(0)); p.deeds.press(); ok(p.builder.drag == o, "it begins: %s" % p.builder.drag); await aim.call(at.call(6)); ok(p.builder.path.size() == 6 and p.builder.under == [[o + Vector2i(3, 0), 0]] and p.builder.why == "", "under the stream: %s %s" % [p.builder.path, p.builder.why])
+	ok(p.ghosts.pieces.slice(0, 6).map(func(g): return g.get_meta("shape")) == ["belt1", "belt1", "tunnel", "tunnel", "belt1", "belt1"] and p.ghosts.arrows_below.multimesh.visible_instance_count == 1, "both ends are seen, and the way below")
+	ok(absf(p.ghosts.pieces[3].position.x - at.call(4).x) < 0.01, "where they will stand"); var cost: Dictionary = w.feature("trowel").line_cost("belt1", p.builder.path); ok(cost == {plate = 4 + 12, gear = 2}, "with their price: %s" % cost)
+	var sim: Sim = Net.sim; Net.sim = null; p.deeds.release(); ok(w.fac.at(o + Vector2i(2, 0)).type == "tunnel" and w.fac.at(o + Vector2i(4, 0)).type == "tunnel" and w.fac.at(o + Vector2i(3, 0)).rot == 1, "it lies at once"); Net.sim = sim
+	await frames(2); ok(p.builder.under.is_empty() and p.ghosts.arrows_below.multimesh.visible_instance_count == 0, "let go"); w.guess.caught_up(1 << 40); ok(w.fac.at(o + Vector2i(2, 0)) == null, "the host has not heard of it")
+	await aim.call(at.call(0)); p.deeds.press(); await aim.call(at.call(6)); p.deeds.release(); await frames(2); ok(s.fac.count.get("tunnel", 0) == 2 and s.fac.at(o + Vector2i(6, 0)) != null and w.fac.at(o + Vector2i(4, 0)).type == "tunnel", "it lies at the host's")
+	s.request(1, "undo", []); s.techs.erase("sorting"); w.st.techs = w.st.techs.filter(func(t): return String(t) != "sorting"); await aim.call(at.call(0)); p.deeds.press(); await aim.call(at.call(6)); ok(p.builder.why == "Another stream is in the way" and p.builder.under.is_empty(), "not before that is learned: %s" % p.builder.why); p.builder.set_build(""); leave(w)
 
 # ---------------------------------------------------------------- the keeps, as seen. What the host says is made up here, the rules have tests of their own
 func test_keep_view() -> void:
@@ -84,52 +84,52 @@ func test_keep_sight() -> void:
 func test_trowel_raise() -> void:
 	var h: Array = await masons_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var f = h[3]; var look: Callable = h[4]; var put: Callable = h[5]
 	var smelter: Factory.B = await put.call("smelter", Vector2i(43, 39)); ok(smelter != null, "a fire stands")
-	p.command("trowel"); ok(f.out and f.busy() and p.extra == Figures.LAMP and p.pad_mode() == "trowel", "in hand"); ok(Pad.MAP.more.start == "trowel", "View and Menu"); p.pad_do("trowel", true); ok(not f.out, "the same button puts it away"); p.pad_do("trowel", true); await look.call(smelter); ok(f.here == smelter and p.target.is_empty(), "what you look at: %s" % [f.here])
+	p.deeds.command("trowel"); ok(f.out and f.busy() and p.tools.extra == Figures.LAMP and p.gamepad.pad_mode() == "trowel", "in hand"); ok(Pad.MAP.more.start == "trowel", "View and Menu"); p.gamepad.pad_do("trowel", true); ok(not f.out, "the same button puts it away"); p.gamepad.pad_do("trowel", true); await look.call(smelter); ok(f.here == smelter and p.target.is_empty(), "what you look at: %s" % [f.here])
 	var c: Dictionary = f.card(); ok(c.name == Data.BUILDINGS.smelter.name and c.tier == 2 and c.says == Tiers.says("smelter", 2) and c.pay == Tiers.step("smelter", 1, 2), "the card: %s" % [c]); ok(f.hint().contains("{swap}"), "and the line below")
 	# nothing waits for the line
-	var had: Dictionary = w.st.storage.duplicate(); var sim: Sim = Net.sim; Net.sim = null; p._press(); p._release()
+	var had: Dictionary = w.st.storage.duplicate(); var sim: Sim = Net.sim; Net.sim = null; p.deeds.press(); p.deeds.release()
 	var step := Tiers.step("smelter", 1, 2); var k: String = step.keys()[0]; ok(smelter.tier == 2 and w.st.storage[k] == had[k] - step[k], "raised and paid at once: %d, %d of %d" % [smelter.tier, w.st.storage[k], had[k]])
 	w._on("raised", [[[smelter.id, 2]], w.my_id, Net.sent]); ok(smelter.tier == 2 and w.st.storage[k] == had[k] - step[k], "the host says the same")
 	s.fac.refit(s.fac.all[smelter.id], 2); w.guess.caught_up(Net.sent)
 	# refused: all of it is back
-	await look.call(smelter); had = w.st.storage.duplicate(); p._press(); p._release(); ok(smelter.tier == 3, "the next one: %d" % smelter.tier); w._on("raised", [[], w.my_id, Net.sent]); ok(smelter.tier == 2 and w.st.storage == had and w.guess._spent.is_empty(), "taken back: %d" % smelter.tier)
-	p._press(); p._release(); w.guess.caught_up(Net.sent); ok(smelter.tier == 2 and f._asked.is_empty(), "never answered: taken back as well"); Net.sim = sim
+	await look.call(smelter); had = w.st.storage.duplicate(); p.deeds.press(); p.deeds.release(); ok(smelter.tier == 3, "the next one: %d" % smelter.tier); w._on("raised", [[], w.my_id, Net.sent]); ok(smelter.tier == 2 and w.st.storage == had and w.guess._spent.is_empty(), "taken back: %d" % smelter.tier)
+	p.deeds.press(); p.deeds.release(); w.guess.caught_up(Net.sent); ok(smelter.tier == 2 and f._asked.is_empty(), "never answered: taken back as well"); Net.sim = sim
 	# with the host here it is paid once
-	await seconds(0.7); await look.call(smelter); had = s.storage.duplicate(); p._press(); p._release(); ok(smelter.tier == 3 and s.fac.all[smelter.id].tier == 3 and had.goldwork - s.storage.goldwork == Tiers.step("smelter", 2, 3).goldwork, "once: %d" % (had.goldwork - s.storage.goldwork))
-	p.command("remove"); ok(not f.out and p.removing and p.extra == 0, "taking down puts it away"); p.command("trowel"); ok(f.out and not p.removing, "and back"); p._guard(true); ok(not f.out and not p.rmb, "the other button too"); leave(w)
+	await seconds(0.7); await look.call(smelter); had = s.storage.duplicate(); p.deeds.press(); p.deeds.release(); ok(smelter.tier == 3 and s.fac.all[smelter.id].tier == 3 and had.goldwork - s.storage.goldwork == Tiers.step("smelter", 2, 3).goldwork, "once: %d" % (had.goldwork - s.storage.goldwork))
+	p.deeds.command("remove"); ok(not f.out and p.builder.removing and p.tools.extra == 0, "taking down puts it away"); p.deeds.command("trowel"); ok(f.out and not p.builder.removing, "and back"); p.deeds.raise_guard(true); ok(not f.out and not p.rmb, "the other button too"); leave(w)
 func test_trowel_draw() -> void:
 	var h: Array = await masons_(); var w: World = h[0]; var p: Player = h[2]; var f = h[3]; var look: Callable = h[4]; var put: Callable = h[5]
 	var row := []; for i in 5: row.append(await put.call("belt1", Vector2i(38 + i, 43), 1))
 	var other: Factory.B = await put.call("smelter", Vector2i(44, 39))
-	p.command("trowel"); await look.call(row[0]); ok(f.here == row[0], "a stream: %s" % [f.here]); await seconds(0.3)
-	var had: Dictionary = w.st.storage.duplicate(); var step := Tiers.step("belt1", 1, 2); var sim: Sim = Net.sim; Net.sim = null; p._press(); await look.call(row[4]); await look.call(other)
+	p.deeds.command("trowel"); await look.call(row[0]); ok(f.here == row[0], "a stream: %s" % [f.here]); await seconds(0.3)
+	var had: Dictionary = w.st.storage.duplicate(); var step := Tiers.step("belt1", 1, 2); var sim: Sim = Net.sim; Net.sim = null; p.deeds.press(); await look.call(row[4]); await look.call(other)
 	ok(f.marked.size() == 5 and f.card().note == "5 marked", "all that was drawn over, and no fire among them: %s" % [f.marked.size()]); for k in step: ok(f.card().pay[k] == step[k] * 5, "the price of all: %s" % [f.card().pay])
 	var k0: String = step.keys()[0]; w.st.storage[k0] = step[k0] * 3; ok(f.card().note == "3 of 5 can be paid for", "%s" % f.card().note); w.st.storage[k0] = had[k0]
-	p._release(); ok(row.all(func(b): return b.type == "belt2"), "raised: %s" % [row.map(func(b): return b.type)]); for k in step: ok(had[k] - w.st.storage[k] == step[k] * 5, "paid: %d of %s" % [had[k] - w.st.storage[k], k])
+	p.deeds.release(); ok(row.all(func(b): return b.type == "belt2"), "raised: %s" % [row.map(func(b): return b.type)]); for k in step: ok(had[k] - w.st.storage[k] == step[k] * 5, "paid: %d of %s" % [had[k] - w.st.storage[k], k])
 	w._on("raised", [[[row[0].id, 2], [row[1].id, 2]], w.my_id, Net.sent]); ok(row.map(func(b): return b.type) == ["belt2", "belt2", "belt1", "belt1", "belt1"], "the host did two: %s" % [row.map(func(b): return b.type)]); for k in step: ok(had[k] - w.st.storage[k] == step[k] * 2, "two are paid: %d" % (had[k] - w.st.storage[k]))
 	Net.sim = sim; leave(w)
 func test_trowel_cycle() -> void:
 	var h: Array = await masons_(); var w: World = h[0]; var p: Player = h[2]; var f = h[3]; var look: Callable = h[4]; var put: Callable = h[5]
-	var eye: Factory.B = await put.call("turret", Vector2i(42, 40)); p.command("trowel"); await look.call(eye); ok(f.here == eye and f.card().tier == 2, "the next step first")
+	var eye: Factory.B = await put.call("turret", Vector2i(42, 40)); p.deeds.command("trowel"); await look.call(eye); ok(f.here == eye and f.card().tier == 2, "the next step first")
 	ok(f.options("turret", 1) == [2, 3, 4] and f.options("turret", 2) == [3, 4, 1] and f.options("turret", 3) == [0, 1, 2, 4], "%s %s %s" % [f.options("turret", 1), f.options("turret", 2), f.options("turret", 3)])
-	var seen := []; for i in 3: p.command("swap"); seen.append(f.card().tier)
+	var seen := []; for i in 3: p.deeds.command("swap"); seen.append(f.card().tier)
 	ok(seen == [3, 4, 2] and f.to == 0 and p.weapon == 0, "Q goes through all and round: %s" % [seen])
-	w.st.techs = w.st.techs.filter(func(t): return String(t) != "watch2"); ok(f.options("turret", 1) == [2], "only what is known, and the next one: %s" % [f.options("turret", 1)]); var had: Dictionary = w.st.storage.duplicate(); p._press(); p._release(); ok(eye.tier == 1 and w.st.storage == had and f.refusal() != "", "nothing not learned: %s" % f.refusal()); leave(w)
+	w.st.techs = w.st.techs.filter(func(t): return String(t) != "watch2"); ok(f.options("turret", 1) == [2], "only what is known, and the next one: %s" % [f.options("turret", 1)]); var had: Dictionary = w.st.storage.duplicate(); p.deeds.press(); p.deeds.release(); ok(eye.tier == 1 and w.st.storage == had and f.refusal() != "", "nothing not learned: %s" % f.refusal()); leave(w)
 func test_trowel_build() -> void:
 	var h: Array = await masons_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var f = h[3]
-	f.chosen.clear(); p.set_build("smelter"); ok(p.pad_mode() == "plan" and f.build_tier("smelter") == 1 and f.build_cost("smelter") == w.build_cost("smelter"), "the first one, unless you ask")
-	p.command("swap"); ok(f.build_tier("smelter") == 2 and f.build_cost("smelter") == Tiers.price("smelter", 2), "Q: %d" % f.build_tier("smelter")); p.set_build("belt1"); ok(p.pad_mode() == "place" and f.more("belt1").is_empty(), "streams are three things"); p.set_build("smelter"); ok(f.build_tier("smelter") == 2 and f.card().tier == 2, "remembered")
+	f.chosen.clear(); p.builder.set_build("smelter"); ok(p.gamepad.pad_mode() == "plan" and f.build_tier("smelter") == 1 and f.build_cost("smelter") == w.build_cost("smelter"), "the first one, unless you ask")
+	p.deeds.command("swap"); ok(f.build_tier("smelter") == 2 and f.build_cost("smelter") == Tiers.price("smelter", 2), "Q: %d" % f.build_tier("smelter")); p.builder.set_build("belt1"); ok(p.gamepad.pad_mode() == "place" and f.more("belt1").is_empty(), "streams are three things"); p.builder.set_build("smelter"); ok(f.build_tier("smelter") == 2 and f.card().tier == 2, "remembered")
 	var at := Vector2i(43, 39); for i in 12: var d := w.terrain.at((Vector2(at) + Vector2.ONE) * 2.0) - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = asin(clampf(d.normalized().y, -1.0, 1.0)); await frames(1)
-	ok(p.why == "" and p.path.size() == 1, "a plan: %s %s" % [p.why, p.path]); at = p.path[0][0]
-	var had: Dictionary = w.st.storage.duplicate(); var sim: Sim = Net.sim; Net.sim = null; p._press(); p._release(); var b: Factory.B = w.fac.at(at)
+	ok(p.builder.why == "" and p.builder.path.size() == 1, "a plan: %s %s" % [p.builder.why, p.builder.path]); at = p.builder.path[0][0]
+	var had: Dictionary = w.st.storage.duplicate(); var sim: Sim = Net.sim; Net.sim = null; p.deeds.press(); p.deeds.release(); var b: Factory.B = w.fac.at(at)
 	ok(b != null and b.tier == 2, "at once, and higher"); for k in Tiers.price("smelter", 2): ok(had[k] - w.st.storage[k] == Tiers.price("smelter", 2)[k], "at its price: %d of %s" % [had[k] - w.st.storage[k], k])
 	w.guess.caught_up(Net.sent); ok(w.fac.at(at) == null and w.guess._spent.is_empty(), "refused: gone again"); Net.sim = sim; await frames(3)
-	had = s.storage.duplicate(); p._press(); p._release(); b = s.fac.at(at); ok(b != null and b.tier == 2 and w.fac.at(at).tier == 2, "the host builds it"); for k in Tiers.price("smelter", 2): ok(had[k] - s.storage[k] == Tiers.price("smelter", 2)[k], "for the same: %d of %s" % [had[k] - s.storage[k], k])
+	had = s.storage.duplicate(); p.deeds.press(); p.deeds.release(); b = s.fac.at(at); ok(b != null and b.tier == 2 and w.fac.at(at).tier == 2, "the host builds it"); for k in Tiers.price("smelter", 2): ok(had[k] - s.storage[k] == Tiers.price("smelter", 2)[k], "for the same: %d of %s" % [had[k] - s.storage[k], k])
 	had = s.storage.duplicate(); for bad in [99, "2", 0, -1, 2.0]: s.request(1, "build", ["smelter", at + Vector2i(0, 4), 0, bad])
 	s.request(1, "build", ["belt1", at + Vector2i(0, 4), 0, 2]); s.gifts.smelter = 1; s.request(1, "build", ["smelter", at + Vector2i(0, 4), 0, 2]); s.gifts.erase("smelter"); s.techs.erase("works2"); s.request(1, "build", ["smelter", at + Vector2i(0, 4), 0, 2]); s.techs.works2 = true; ok(s.fac.at(at + Vector2i(0, 4)) == null and s.storage == had, "nothing that may not be")
 	s.request(1, "line", ["wall", [[at + Vector2i(0, 6), 0], [at + Vector2i(1, 6), 0]], 3]); ok(s.fac.at(at + Vector2i(1, 6)).tier == 3 and had.goldwork - s.storage.goldwork == 2 * Tiers.price("wall", 3).goldwork, "a line of them")
 	# the window of a machine
-	p.set_build(""); await frames(2); b = w.fac.at(at); w.hud.open_machine(b); await frames(3); var press := func(t: String) -> bool:
+	p.builder.set_build(""); await frames(2); b = w.fac.at(at); w.hud.open_machine(b); await frames(3); var press := func(t: String) -> bool:
 		for q: Button in w.hud.win.find_children("*", "Button", true, false): if q.text == t and not q.disabled: q.pressed.emit(); return true
 		return false
 	ok(w.hud.win.find_children("*", "Control", true, false).any(func(q): return q is UI.Pips), "pips beside its name"); ok(press.call("Raise to III") and b.tier == 3 and s.fac.all[b.id].tier == 3, "one button: %d" % b.tier); await frames(3); ok(press.call("Raise to IV") and b.tier == 4, "and the next"); w.hud.close()
@@ -162,8 +162,8 @@ func test_strongholds() -> void:
 ## Who has a keyboard or a controller hears of the trowel.
 func test_trowel_told() -> void:
 	var h: Array = await masons_(); var w: World = h[0]; var p: Player = h[2]; var put: Callable = h[5]
-	var smelter: Factory.B = await put.call("smelter", Vector2i(43, 39)); p.set_build("belt1"); w.hud._hint(); ok(w.hud.hint.text.contains("{trowel}"), "while you place: %s" % w.hud.hint.text)
-	p.set_build(""); w.hud.open_machine(smelter); await frames(3); var keys := func() -> bool: return w.hud.win.find_children("*", "Control", true, false).any(func(q): return q is UI.Keys and q.text.contains("{trowel}"))
+	var smelter: Factory.B = await put.call("smelter", Vector2i(43, 39)); p.builder.set_build("belt1"); w.hud._hint(); ok(w.hud.hint.text.contains("{trowel}"), "while you place: %s" % w.hud.hint.text)
+	p.builder.set_build(""); w.hud.open_machine(smelter); await frames(3); var keys := func() -> bool: return w.hud.win.find_children("*", "Control", true, false).any(func(q): return q is UI.Keys and q.text.contains("{trowel}"))
 	ok(keys.call(), "and in the window of what can be raised"); w.hud.close()
 	w.st.techs = {}; ok(w.feature("trowel").hand_hint() == "", "not before anything can be"); leave(w)
 ## Taking back: the host's own game does it, and a guest sees it before the host has answered. The host's word wins.
@@ -172,16 +172,16 @@ func test_undo() -> void:
 	var row := func(x: int) -> Array: return range(4).map(func(i): return [Vector2i(x + i, 36), 0])
 	ok(f.hinted("done") == "done", "nothing to take back, nothing offered"); w.guess.act("line", ["wall", row.call(36)]); await seconds(0.4)
 	ok(f.deeds.size() == 1 and f.deeds[0][0] == "built" and f.deeds[0][1].size() == 4, "told of it: %s" % [f.deeds]); ok(f.hinted("done\nWall") == "done     {undo} undo\nWall", "offered: %s" % f.hinted("done\nWall"))
-	var had: int = s.storage.values().reduce(func(a, count): return a + count, 0); p.command("undo"); await seconds(0.4)
+	var had: int = s.storage.values().reduce(func(a, count): return a + count, 0); p.deeds.command("undo"); await seconds(0.4)
 	ok(w.fac.at(Vector2i(36, 36)) == null and s.fac.at(Vector2i(36, 36)) == null and f.deeds.is_empty() and s.storage.values().reduce(func(a, count): return a + count, 0) > had, "taken back: %s" % [f.deeds])
 	# as a guest
 	w.guess.act("line", ["wall", row.call(36)]); await seconds(0.4); var told := []; var ids: Array = f.deeds[-1][1].duplicate(); s.emit = func(m, d, _to = 0): told.append([m, d])
-	var plate: int = w.st.storage.plate; Net.sim = null; p.command("undo"); ok(ids.all(func(id): return not w.fac.all.has(id)) and w.st.storage.plate > plate and f.deeds.is_empty(), "gone at once, and paid back")
+	var plate: int = w.st.storage.plate; Net.sim = null; p.deeds.command("undo"); ok(ids.all(func(id): return not w.fac.all.has(id)) and w.st.storage.plate > plate and f.deeds.is_empty(), "gone at once, and paid back")
 	w._on("undo", [Net.sent, [], []]); ok(ids.all(func(id): return w.fac.all.has(id)) and w.fac.at(Vector2i(39, 36)) != null, "the host kept them: there again")
-	Net.sim = s; w._on("undo", [Net.sent, [["built", ids, Undo.REACH]], null]); Net.sim = null; p.command("undo"); w._on("undo", [Net.sent, [], ids]); ok(ids.all(func(id): return not w.fac.all.has(id)) and f._kept.is_empty(), "the host took them: they stay gone")
+	Net.sim = s; w._on("undo", [Net.sent, [["built", ids, Undo.REACH]], null]); Net.sim = null; p.deeds.command("undo"); w._on("undo", [Net.sent, [], ids]); ok(ids.all(func(id): return not w.fac.all.has(id)) and f._kept.is_empty(), "the host took them: they stay gone")
 	# what is still on its way is left to the host: nothing older disappears in its place
 	w._on("undo", [Net.sent, [["built", [], Undo.REACH], ["built", [ids[0]], Undo.REACH]], null]); w.placed([ids[0], "wall", Vector2i(36, 36), 0, 100.0, "", ""], false)
-	w.guess.act("build", ["wall", Vector2i(40, 40), 0]); var temp: int = w.fac.at(Vector2i(40, 40)).id; p.command("undo"); ok(w.fac.all.has(ids[0]) and w.fac.all.has(temp) and f.deeds.size() == 2, "waits for the host"); w._on("badd", [9001, "wall", Vector2i(40, 40), 0, 100.0, "", ""]); w._on("bdel", [9001, false]); w._on("undo", [Net.sent, [["built", [], Undo.REACH]], [9001]]); w.guess.caught_up(Net.sent)
+	w.guess.act("build", ["wall", Vector2i(40, 40), 0]); var temp: int = w.fac.at(Vector2i(40, 40)).id; p.deeds.command("undo"); ok(w.fac.all.has(ids[0]) and w.fac.all.has(temp) and f.deeds.size() == 2, "waits for the host"); w._on("badd", [9001, "wall", Vector2i(40, 40), 0, 100.0, "", ""]); w._on("bdel", [9001, false]); w._on("undo", [Net.sent, [["built", [], Undo.REACH]], [9001]]); w.guess.caught_up(Net.sent)
 	ok(w.fac.at(Vector2i(40, 40)) == null and w.fac.all.has(ids[0]) and f.deeds.size() == 1 and w.guess._spent.is_empty(), "and then it is gone, with no guess left: %s" % [f.deeds])
 	Net.sim = s; leave(w)
 # ---------------------------------------------------------------- take one like it
@@ -190,12 +190,12 @@ func test_clear_area() -> void:
 	var hit := func(b: MouseButton, down: bool) -> void: var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = down; p._unhandled_input(e)
 	var to := func(at: Vector2) -> void: var e := InputEventMouseMotion.new(); e.position = get_viewport().get_final_transform() * p.cam.unproject_position(w.terrain.at(at)); e.global_position = e.position; Input.parse_input_event(e); Input.flush_buffered_events(); await frames(2)
 	s.request(1, "line", ["belt1", range(5).map(func(i): return [Vector2i(i, 15), 0])]); s.request(1, "build", ["smelter", Vector2i(1, 17), 0]); await seconds(0.3); var many := w.fac.all.size()
-	p.command("remove"); ok(not f.busy(), "on foot it is as ever"); p.command("remove"); p.command("overview"); await seconds(0.6); p.command("remove"); ok(f.busy() and w.hud.tab == "", "from above the frame waits")
+	p.deeds.command("remove"); ok(not f.busy(), "on foot it is as ever"); p.deeds.command("remove"); p.deeds.command("overview"); await seconds(0.6); p.deeds.command("remove"); ok(f.busy() and w.hud.tab == "", "from above the frame waits")
 	await to.call(Vector2(5, 31)); await frames(2); ok(f.picks == [w.fac.at(Vector2i(2, 15))] and f._lit.size() > 0, "what a press would take glows: %s" % [f.picks]); await to.call(Vector2(-9, 31)); await frames(2); ok(f.picks.is_empty() and f._lit.is_empty(), "and nothing on bare ground")
 	await to.call(Vector2(-3, 29)); hit.call(MOUSE_BUTTON_LEFT, true); await to.call(Vector2(11, 39)); await frames(2); ok(f.picks.size() == 6 and f._lit.size() > 1 and f._frame.plate.visible and f._frame.words.text == "Take down 6" and f._frame.more.get_child_count() > 0, "%d glow, and it says what comes back: %s" % [f.picks.size(), f._frame.words.text])
-	hit.call(MOUSE_BUTTON_RIGHT, true); hit.call(MOUSE_BUTTON_RIGHT, false); ok(p.removing and not f._frame.drawn and f.picks.is_empty() and not f._frame.plate.visible, "the right button lets it stand"); hit.call(MOUSE_BUTTON_LEFT, false); await seconds(0.2); ok(w.fac.all.size() == many, "nothing is gone")
-	await to.call(Vector2(-3, 29)); hit.call(MOUSE_BUTTON_LEFT, true); await to.call(Vector2(11, 39)); hit.call(MOUSE_BUTTON_LEFT, false); await seconds(0.4); ok(w.fac.all.size() == many - 6 and s.fac.at(Vector2i(2, 15)) == null and s.fac.at(Vector2i(1, 17)) == null and p.removing, "all six gone: %d of %d" % [w.fac.all.size(), many])
-	p.command("undo"); await seconds(0.4); ok(w.fac.all.size() == many and s.fac.at(Vector2i(1, 17)) != null, "one undo brings them back")
+	hit.call(MOUSE_BUTTON_RIGHT, true); hit.call(MOUSE_BUTTON_RIGHT, false); ok(p.builder.removing and not f._frame.drawn and f.picks.is_empty() and not f._frame.plate.visible, "the right button lets it stand"); hit.call(MOUSE_BUTTON_LEFT, false); await seconds(0.2); ok(w.fac.all.size() == many, "nothing is gone")
+	await to.call(Vector2(-3, 29)); hit.call(MOUSE_BUTTON_LEFT, true); await to.call(Vector2(11, 39)); hit.call(MOUSE_BUTTON_LEFT, false); await seconds(0.4); ok(w.fac.all.size() == many - 6 and s.fac.at(Vector2i(2, 15)) == null and s.fac.at(Vector2i(1, 17)) == null and p.builder.removing, "all six gone: %d of %d" % [w.fac.all.size(), many])
+	p.deeds.command("undo"); await seconds(0.4); ok(w.fac.all.size() == many and s.fac.at(Vector2i(1, 17)) != null, "one undo brings them back")
 	# a guest sees it at once, and what the host keeps stands again
 	var ids: Array = [w.fac.at(Vector2i(0, 15)).id, w.fac.at(Vector2i(1, 17)).id]; var had: Dictionary = w.st.storage.duplicate(); Net.sim = null; w.guess.act("clear", [ids]); ok(ids.all(func(id): return not w.fac.all.has(id)) and w.st.storage != had, "gone at once, and paid back")
 	w._on("cleared", [Net.sent, PackedInt32Array([ids[0]])]); ok(not w.fac.all.has(ids[0]) and w.fac.all.has(ids[1]) and w.feature("undo")._kept.is_empty(), "the host kept one"); Net.sim = s; leave(w)
@@ -204,15 +204,15 @@ func test_moving_hand() -> void:
 	var hit := func(button: MouseButton, down: bool) -> void: var e := InputEventMouseButton.new(); e.button_index = button; e.pressed = down; p._unhandled_input(e)
 	var to := func(at: Vector2) -> void: var e := InputEventMouseMotion.new(); e.position = get_viewport().get_final_transform() * p.cam.unproject_position(w.terrain.at(at)); e.global_position = e.position; Input.parse_input_event(e); Input.flush_buffered_events(); await frames(3)
 	s.request(1, "line", ["belt1", range(5).map(func(i): return [Vector2i(i, 15), 0])]); s.request(1, "build", ["smelter", Vector2i(1, 17), 0]); await seconds(0.3); var many := w.fac.all.size(); var b: Factory.B = w.fac.at(Vector2i(1, 17)); s.fac.at(Vector2i(1, 17)).inv = {plate = 3}
-	p.command("overview"); await seconds(0.6); p.command("remove"); p.command("swap"); ok(f.busy() and not p.removing and w.busy() == f, "Q goes over to picking up"); p.command("swap"); ok(not f.busy() and p.removing and p.sky.on(), "and back, still from above"); p.command("swap")
+	p.deeds.command("overview"); await seconds(0.6); p.deeds.command("remove"); p.deeds.command("swap"); ok(f.busy() and not p.builder.removing and w.busy() == f, "Q goes over to picking up"); p.deeds.command("swap"); ok(not f.busy() and p.builder.removing and p.sky.on(), "and back, still from above"); p.deeds.command("swap")
 	await to.call(Vector2(3, 36)); ok(f.picks == [b] and f._lit.size() > 0, "it glows: %s" % [f.picks]); hit.call(MOUSE_BUTTON_LEFT, true); hit.call(MOUSE_BUTTON_LEFT, false); ok(f.held == [b] and w.fac.at(Vector2i(1, 17)) == b, "in the hand, and still there")
-	await to.call(Vector2(-9, 37)); ok(f._g.visible and f._red == 0, "there is room"); p.command("turn"); await frames(2); hit.call(MOUSE_BUTTON_LEFT, true); hit.call(MOUSE_BUTTON_LEFT, false); await frames(3)
+	await to.call(Vector2(-9, 37)); ok(f._g.visible and f._red == 0, "there is room"); p.deeds.command("turn"); await frames(2); hit.call(MOUSE_BUTTON_LEFT, true); hit.call(MOUSE_BUTTON_LEFT, false); await frames(3)
 	ok(f.held.is_empty() and f.busy() and w.fac.at(Vector2i(1, 17)) == null and b.rot == 1 and b.pos.x < -3 and w.fac.at(b.pos) == b and b.data.has("vk") and s.fac.at(b.pos) != null and s.fac.at(b.pos).inv == {plate = 3}, "set down, turned: %s" % b.pos)
 	# an area, and no room for it
 	await to.call(Vector2(-1, 29)); hit.call(MOUSE_BUTTON_LEFT, true); await to.call(Vector2(11, 33)); ok(f._frame.words.text == "Pick up 5", f._frame.words.text); hit.call(MOUSE_BUTTON_LEFT, false); await frames(2); ok(f.held.size() == 5, "five: %d" % f.held.size())
 	await to.call((Vector2(b.pos) + Vector2.ONE * 1.5) * 2.0); ok(f._red > 0 and w.hud.no_plate.visible and w.hud.no_l.text == "%d cannot stand here" % f._red, "red over what stands there: %d, %s" % [f._red, w.hud.no_l.text]); ok(not p.sky.points() or w.hud.no_plate.position.x > p.sky.point().x, "beside the pointer from above: %s to %s" % [w.hud.no_plate.position, p.sky.point()]); hit.call(MOUSE_BUTTON_LEFT, true); hit.call(MOUSE_BUTTON_LEFT, false); await frames(2); ok(f.held.size() == 5, "and it stays in the hand")
-	p.command("mirror"); await frames(2); ok(f._g.visible and f.turns >= 4, "mirrored"); hit.call(MOUSE_BUTTON_RIGHT, true); hit.call(MOUSE_BUTTON_RIGHT, false); ok(f.held.is_empty() and f.busy() and w.fac.at(Vector2i(2, 15)) != null, "left where it was"); hit.call(MOUSE_BUTTON_RIGHT, true); hit.call(MOUSE_BUTTON_RIGHT, false); ok(not f.busy(), "done")
-	ok(w.fac.all.size() == many, "none more, none fewer"); p.command("undo"); await seconds(0.3); ok(b.pos == Vector2i(1, 17) and b.rot == 0, "one undo")
+	p.deeds.command("mirror"); await frames(2); ok(f._g.visible and f.turns >= 4, "mirrored"); hit.call(MOUSE_BUTTON_RIGHT, true); hit.call(MOUSE_BUTTON_RIGHT, false); ok(f.held.is_empty() and f.busy() and w.fac.at(Vector2i(2, 15)) != null, "left where it was"); hit.call(MOUSE_BUTTON_RIGHT, true); hit.call(MOUSE_BUTTON_RIGHT, false); ok(not f.busy(), "done")
+	ok(w.fac.all.size() == many, "none more, none fewer"); p.deeds.command("undo"); await seconds(0.3); ok(b.pos == Vector2i(1, 17) and b.rot == 0, "one undo")
 	# out of the window, for this one alone
 	p.sky.show(false); await seconds(0.3); f.take([b]); ok(f.held == [b] and p.overview, "from the window"); hit.call(MOUSE_BUTTON_RIGHT, true); hit.call(MOUSE_BUTTON_RIGHT, false); ok(not f.busy() and not p.overview, "and the view goes with it")
 	# a guest sees it at once, and what the host will not do goes back
@@ -224,17 +224,17 @@ func test_reach() -> void:
 	var h: Array = await copiers_(); var w: World = h[0]; var p: Player = h[2]; var aim: Callable = h[4]; var f = w.feature("reach"); var id := [6000]
 	var put := func(type: String, at: Vector2i) -> Factory.B: id[0] += 1; w.placed([id[0], type, at, 0, float(Data.BUILDINGS[type].hp), "", ""], false); return w.fac.all[id[0]]
 	var lit := func(b: Factory.B) -> bool: return f._slot.has(b.id) and b.center().distance_to(f._at) <= f._far
-	var ground := w.terrain.at(Vector2(83, 75)); await aim.call(ground); p.set_build("smelter"); await seconds(0.3); ok(f._of == "" and not f._ring.visible, "a furnace reaches nowhere")
+	var ground := w.terrain.at(Vector2(83, 75)); await aim.call(ground); p.builder.set_build("smelter"); await seconds(0.3); ok(f._of == "" and not f._ring.visible, "a furnace reaches nowhere")
 	var near: Factory.B = put.call("smelter", Vector2i(46, 38)); var stream: Factory.B = put.call("belt1", Vector2i(46, 42)); var away: Factory.B = put.call("crate", Vector2i(75, 38)); var vine: Factory.B = put.call("vineyard", Vector2i(36, 34))
 	for type: String in f.KINDS: ok(f.far(type) > 0.0, type); for t in range(1, (Tiers.count(type) if Tiers.OF.has(type) else 1) + 1): ok(f.far(type, t) >= f.far(type) - 0.01, "%s %d: %.0f m" % [type, t, f.far(type, t)])
-	w.feature("trowel").chosen.clear(); p.set_build("turret"); await seconds(0.8); ok(f._of == "turret" and f._ring.visible and f._shown == 1.0 and f._laid.z == 26.0, "an eye in the hand: %s" % f._laid)
-	ok(f._at.distance_to((Vector2(p.path[0][0]) + Vector2(0.5, 0.5)) * Data.TILE) < 0.02, "round the tile it would stand on: %s" % f._at); ok(lit.call(near) and not lit.call(stream) and f._slot.has(away.id) and not lit.call(away), "a furnace is covered, a stream needs no eye, and the far chest lies outside")
+	w.feature("trowel").chosen.clear(); p.builder.set_build("turret"); await seconds(0.8); ok(f._of == "turret" and f._ring.visible and f._shown == 1.0 and f._laid.z == 26.0, "an eye in the hand: %s" % f._laid)
+	ok(f._at.distance_to((Vector2(p.builder.path[0][0]) + Vector2(0.5, 0.5)) * Data.TILE) < 0.02, "round the tile it would stand on: %s" % f._at); ok(lit.call(near) and not lit.call(stream) and f._slot.has(away.id) and not lit.call(away), "a furnace is covered, a stream needs no eye, and the far chest lies outside")
 	var high: PackedFloat32Array = f._mat.get_shader_parameter("high"); var e: Vector2 = f._at + Vector2(0, 26); ok(absf(high[f.N / 4] - maxf(w.garden.level, w.terrain.height(e.x, e.y))) < 0.01, "it lies on the ground")
 	w.st.mods = {sight = 0.5}; f.step(0.0); ok(f._laid.z == 13.0, "in the dark it sees half as far"); w.st.mods = {}
-	p.command("swap"); await frames(2); ok(f._laid.z == f.far("turret", 2), "the tier in your hand"); w.feature("trowel").chosen.clear()
-	p.set_build("grove"); await seconds(0.4); ok(lit.call(stream) and not lit.call(near), "a grove keeps streams"); p.set_build("hive"); await seconds(0.4); ok(lit.call(vine) and not lit.call(near), "bees go to what blossoms"); p.set_build("repair"); await seconds(0.4); ok(lit.call(stream) and lit.call(near), "a balm mends all")
+	p.deeds.command("swap"); await frames(2); ok(f._laid.z == f.far("turret", 2), "the tier in your hand"); w.feature("trowel").chosen.clear()
+	p.builder.set_build("grove"); await seconds(0.4); ok(lit.call(stream) and not lit.call(near), "a grove keeps streams"); p.builder.set_build("hive"); await seconds(0.4); ok(lit.call(vine) and not lit.call(near), "bees go to what blossoms"); p.builder.set_build("repair"); await seconds(0.4); ok(lit.call(stream) and lit.call(near), "a balm mends all")
 	var late: Factory.B = put.call("crate", Vector2i(45, 36)); await frames(2); ok(lit.call(late), "what comes meanwhile"); w.gone(late.id, false, true); await frames(2); ok(not f._slot.has(late.id), "and goes")
-	p.set_build(""); await seconds(0.5); ok(f._of == "" and not f._ring.visible and f._slot.is_empty(), "put away")
+	p.builder.set_build(""); await seconds(0.5); ok(f._of == "" and not f._ring.visible and f._slot.is_empty(), "put away")
 	var pot: Factory.B = put.call("potter", Vector2i(41, 36)); var chest: Factory.B = put.call("crate", Vector2i(48, 36)); await aim.call(spot_(w, pot)); await seconds(0.6); ok(f._of == "potter" and f._laid.z == Data.CLAY.reach and lit.call(chest) and not lit.call(near) and not f._slot.has(pot.id), "one that stands, when you look at it: %s" % f._of)
 	for b: Factory.B in w.fac.all.values(): if f._slot.has(b.id) and b.type == "crate": ok(lit.call(b) == Servants.reaches(pot, b.center()), "as its servants have it")
 	var one: Factory.B = put.call("turret", Vector2i(39, 40)); var two: Factory.B = put.call("turret", Vector2i(42, 40)); await aim.call(spot_(w, one)); await seconds(0.5); ok(f._key == "#%d" % one.id and lit.call(two) and not f._slot.has(one.id), "an eye: %s" % f._key)
@@ -250,35 +250,35 @@ func test_copy_every() -> void:
 		for tier in range(1, (Tiers.count(type) if Tiers.OF.has(type) else 1) + 1):
 			id += 1; var rot := id % 2 if d.get("layer", 0) == 2 else id % 4; var at := Vector2i(41, 37)
 			w.placed([id, type, at, rot, float(d.hp), "", ""], false); var b: Factory.B = w.fac.all[id]; if tier > 1: t._fit(id, tier, false)
-			p.set_build(""); t.chosen.clear(); await aim.call(spot_(w, b)); p.command("copy"); seen += 1
-			ok(p.build == type and p.rot == b.rot and t.build_tier(type) == tier, "%s %d turned %d: %s %d %d" % [type, tier, b.rot, p.build, p.rot, t.build_tier(type)])
-			p.set_build(""); w.gone(id, false, true); await frames(1)
+			p.builder.set_build(""); t.chosen.clear(); await aim.call(spot_(w, b)); p.deeds.command("copy"); seen += 1
+			ok(p.builder.build == type and p.builder.rot == b.rot and t.build_tier(type) == tier, "%s %d turned %d: %s %d %d" % [type, tier, b.rot, p.builder.build, p.builder.rot, t.build_tier(type)])
+			p.builder.set_build(""); w.gone(id, false, true); await frames(1)
 	ok(seen > 40, "all of them: %d" % seen); leave(w)
 func test_copy_last() -> void:
 	var h: Array = await copiers_(); var w: World = h[0]; var p: Player = h[2]; var f = h[3]; var aim: Callable = h[4]; var ground := w.terrain.at(Vector2(75, 74))
-	await aim.call(ground); p.command("copy"); ok(p.build == "", "nothing was in hand yet")
+	await aim.call(ground); p.deeds.command("copy"); ok(p.builder.build == "", "nothing was in hand yet")
 	w.placed([6001, "assembler", Vector2i(41, 37), 1, 100.0, "frame", ""], false); await aim.call(spot_(w, w.fac.all[6001]))
-	var had: Dictionary = w.st.storage.duplicate(); p.command("trowel"); p.command("copy"); ok(p.build == "assembler" and not w.feature("trowel").out and w.st.storage == had, "in hand, the trowel is put away, and nothing is paid")
+	var had: Dictionary = w.st.storage.duplicate(); p.deeds.command("trowel"); p.deeds.command("copy"); ok(p.builder.build == "assembler" and not w.feature("trowel").out and w.st.storage == had, "in hand, the trowel is put away, and nothing is paid")
 	ok(f.more("assembler") == [1, "frame", ""] and f.ghost_word("assembler", Vector2.ZERO) == Data.ITEMS.frame.name, "it comes along: %s %s" % [f.more("assembler"), f.ghost_word("assembler", Vector2.ZERO)])
-	await frames(2); p.set_build("belt1"); await frames(2); ok(f.along.is_empty(), "something else in hand")
-	p.set_build(""); await aim.call(ground); p.command("copy"); ok(p.build == "belt1", "the last one: %s" % p.build)
-	p.set_build(""); w.gone(6001, false, true); w.placed([6002, "assembler", Vector2i(41, 37), 1, 100.0, "frame", ""], false); await aim.call(spot_(w, w.fac.all[6002])); p.command("copy")
-	p.set_build(""); await aim.call(ground); w.gone(6002, false, true); await frames(1); p.command("copy"); ok(p.build == "assembler" and p.rot == 1 and f.more("assembler") == [1, "frame", ""], "with its settings: %s %d %s" % [p.build, p.rot, f.more("assembler")])
-	p.command("remove"); p.command("copy"); ok(p.build == "assembler" and not p.removing, "also while taking down")
-	f.chose(); p.set_build("assembler"); ok(f.more("assembler").is_empty(), "chosen in the menu: a fresh one")
+	await frames(2); p.builder.set_build("belt1"); await frames(2); ok(f.along.is_empty(), "something else in hand")
+	p.builder.set_build(""); await aim.call(ground); p.deeds.command("copy"); ok(p.builder.build == "belt1", "the last one: %s" % p.builder.build)
+	p.builder.set_build(""); w.gone(6001, false, true); w.placed([6002, "assembler", Vector2i(41, 37), 1, 100.0, "frame", ""], false); await aim.call(spot_(w, w.fac.all[6002])); p.deeds.command("copy")
+	p.builder.set_build(""); await aim.call(ground); w.gone(6002, false, true); await frames(1); p.deeds.command("copy"); ok(p.builder.build == "assembler" and p.builder.rot == 1 and f.more("assembler") == [1, "frame", ""], "with its settings: %s %d %s" % [p.builder.build, p.builder.rot, f.more("assembler")])
+	p.deeds.command("remove"); p.deeds.command("copy"); ok(p.builder.build == "assembler" and not p.builder.removing, "also while taking down")
+	f.chose(); p.builder.set_build("assembler"); ok(f.more("assembler").is_empty(), "chosen in the menu: a fresh one")
 	# what cannot be taken
-	p.set_build(""); w.st.techs = w.st.techs.filter(func(q): return String(q) != Data.BUILDINGS.smelter.get("tech", "")); w.placed([6003, "turret", Vector2i(41, 37), 0, 100.0, "", ""], false); w.st.techs = []
-	await aim.call(spot_(w, w.fac.all[6003])); p.command("copy"); ok(p.build == "", "not learned"); w.gone(6003, false, true)
-	w.placed([6004, "hub", Vector2i(39, 33), 0, 100.0, "", ""], false); await aim.call(spot_(w, w.fac.all[6004])); p.command("copy"); ok(p.build == "", "nobody builds a temple"); leave(w)
+	p.builder.set_build(""); w.st.techs = w.st.techs.filter(func(q): return String(q) != Data.BUILDINGS.smelter.get("tech", "")); w.placed([6003, "turret", Vector2i(41, 37), 0, 100.0, "", ""], false); w.st.techs = []
+	await aim.call(spot_(w, w.fac.all[6003])); p.deeds.command("copy"); ok(p.builder.build == "", "not learned"); w.gone(6003, false, true)
+	w.placed([6004, "hub", Vector2i(39, 33), 0, 100.0, "", ""], false); await aim.call(spot_(w, w.fac.all[6004])); p.deeds.command("copy"); ok(p.builder.build == "", "nobody builds a temple"); leave(w)
 func test_copy_settings() -> void:
 	var h: Array = await copiers_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var aim: Callable = h[4]; var at := Vector2i(41, 37)
 	for q in [["assembler", "frame", "", "frame", ""], ["sorter", "", "glass", "", "glass"]]:
-		w.placed([7001, q[0], at, 0, 100.0, q[1], q[2]], false); var b: Factory.B = w.fac.all[7001]; await aim.call(spot_(w, b)); p.command("copy"); w.gone(7001, false, true)
-		var sim: Sim = Net.sim; await aim.call(w.terrain.at(b.center())); ok(p.why == "" and p.path.size() == 1, "a plan: %s %s" % [p.why, p.path]); var spot: Vector2i = p.path[0][0]
-		Net.sim = null; p._press(); p._release(); var mine: Factory.B = w.fac.at(spot); ok(mine != null and mine.recipe == q[3] and mine.filter == q[4], "%s at once on a guest: %s %s" % [q[0], mine.recipe if mine else "-", mine.filter if mine else "-"])
-		w.guess.caught_up(Net.sent); Net.sim = sim; await frames(2); p._press(); p._release(); var theirs: Factory.B = s.fac.at(spot)
+		w.placed([7001, q[0], at, 0, 100.0, q[1], q[2]], false); var b: Factory.B = w.fac.all[7001]; await aim.call(spot_(w, b)); p.deeds.command("copy"); w.gone(7001, false, true)
+		var sim: Sim = Net.sim; await aim.call(w.terrain.at(b.center())); ok(p.builder.why == "" and p.builder.path.size() == 1, "a plan: %s %s" % [p.builder.why, p.builder.path]); var spot: Vector2i = p.builder.path[0][0]
+		Net.sim = null; p.deeds.press(); p.deeds.release(); var mine: Factory.B = w.fac.at(spot); ok(mine != null and mine.recipe == q[3] and mine.filter == q[4], "%s at once on a guest: %s %s" % [q[0], mine.recipe if mine else "-", mine.filter if mine else "-"])
+		w.guess.caught_up(Net.sent); Net.sim = sim; await frames(2); p.deeds.press(); p.deeds.release(); var theirs: Factory.B = s.fac.at(spot)
 		ok(theirs != null and theirs.recipe == q[3] and theirs.filter == q[4] and w.fac.at(spot).recipe == q[3], "%s on the host: %s %s" % [q[0], theirs.recipe if theirs else "-", theirs.filter if theirs else "-"])
-		p.set_build(""); if theirs: s.request(1, "remove", [theirs.id]); await frames(2)
+		p.builder.set_build(""); if theirs: s.request(1, "remove", [theirs.id]); await frames(2)
 	# a port keeps both its item and how many of it stay
 	var count := str(Data.PORT_KEEP[3]); s.request(1, "build", ["port", at, 0, 1, count, "glass"]); var port: Factory.B = s.fac.at(at); ok(port != null and port.filter == "glass" and Factory.keeps(port) == Data.PORT_KEEP[3], "a port: %s %s" % [port.recipe if port else "-", port.filter if port else "-"]); s.request(1, "remove", [port.id])
 	for bad in [["sword", "nothing"], [99, 99], [{}, []], ["plate", ""], ["", ""]]:
@@ -287,27 +287,27 @@ func test_copy_settings() -> void:
 
 ## The wheel of gestures: held, the mouse and the stick choose and the view stays, let go makes it. It ends by itself, by walking, and never starts where it has no place.
 func test_gestures() -> void:
-	var w := world(true); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; var p := w.player; var f: Gestures = w.feature("gestures"); p.unbind(); p.pos = w.terrain.at(Vector2(40, 84)); p.control = true; p.weapon = 1; await seconds(1.0); ok(p.grounded and p.tool() == 1, "on your feet, the blade in hand")
+	var w := world(true); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; var p := w.player; var f: Gestures = w.feature("gestures"); p.unbind(); p.pos = w.terrain.at(Vector2(40, 84)); p.control = true; p.weapon = 1; await seconds(1.0); ok(p.grounded and p.tools.tool() == 1, "on your feet, the blade in hand")
 	var key := func(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
-	key.call(KEY_9, true); await frames(2); ok(f.open and f.ring.visible and p.picking and f.chosen == -1, "held, it is there"); var yaw := p.yaw; var pitch := p.pitch
-	p.turn_by(Vector2(0, 80)); await frames(2); ok(f.chosen == 3 and p.yaw == yaw and p.pitch == pitch, "the mouse moves the choice and not the view: %d" % f.chosen)
-	p.turn_by(Vector2(0, -200)); await frames(2); ok(f.chosen == 0, "and back up: %d" % f.chosen)
-	key.call(KEY_9, false); await frames(2); ok(not f.open and not f.ring.visible and p.mime == Figures.WAVE and p.pose_only() == Figures.WAVE and p.tool() == 0, "let go: a wave with an empty hand, %d" % p.pose_only())
-	await seconds(Data.GESTURES.time[0] + 0.3); ok(p.mime == 0 and p.pose_only() == 0 and p.tool() == 1, "it ends by itself, and the blade is back")
-	key.call(KEY_9, true); await frames(2); key.call(KEY_9, false); await frames(2); ok(not f.open and p.mime == 0, "nothing chosen, nothing made")
-	key.call(KEY_9, true); await frames(2); key.call(KEY_6, true); key.call(KEY_6, false); await frames(2); ok(not f.open and p.mime == Figures.REST, "a number chooses at once: %d" % p.mime); key.call(KEY_9, false)
-	await seconds(3.0); ok(p.mime == Figures.REST, "you stay sitting"); key.call(KEY_W, true); await seconds(0.4); key.call(KEY_W, false); ok(p.mime == 0, "until you walk")
-	await seconds(1.0); p.make_mime(Figures.WAVE); key.call(KEY_W, true); await seconds(0.3); key.call(KEY_W, false); ok(p.mime == Figures.WAVE, "a wave goes along"); p.drop_deeds()
-	await seconds(1.0); p.swims = true; p.make_mime(Figures.BOW); ok(p.mime == 0, "not in the water"); p.swims = false
-	p.dead = true; p.make_mime(Figures.BOW); ok(p.mime == 0, "not dead"); p.dead = false
-	p.armful = 7; p.make_mime(Figures.BOW); ok(p.mime == 0, "not with your arms full"); p.armful = 0
-	p.make_mime(Figures.BOW); ok(p.mime == Figures.BOW, "else it does"); p.drop_deeds()
+	key.call(KEY_9, true); await frames(2); ok(f.open and f.ring.visible and p.tools.picking and f.chosen == -1, "held, it is there"); var yaw := p.yaw; var pitch := p.pitch
+	p.view.turn_by(Vector2(0, 80)); await frames(2); ok(f.chosen == 3 and p.yaw == yaw and p.pitch == pitch, "the mouse moves the choice and not the view: %d" % f.chosen)
+	p.view.turn_by(Vector2(0, -200)); await frames(2); ok(f.chosen == 0, "and back up: %d" % f.chosen)
+	key.call(KEY_9, false); await frames(2); ok(not f.open and not f.ring.visible and p.tools.mime == Figures.WAVE and p.tools.pose_only() == Figures.WAVE and p.tools.tool() == 0, "let go: a wave with an empty hand, %d" % p.tools.pose_only())
+	await seconds(Data.GESTURES.time[0] + 0.3); ok(p.tools.mime == 0 and p.tools.pose_only() == 0 and p.tools.tool() == 1, "it ends by itself, and the blade is back")
+	key.call(KEY_9, true); await frames(2); key.call(KEY_9, false); await frames(2); ok(not f.open and p.tools.mime == 0, "nothing chosen, nothing made")
+	key.call(KEY_9, true); await frames(2); key.call(KEY_6, true); key.call(KEY_6, false); await frames(2); ok(not f.open and p.tools.mime == Figures.REST, "a number chooses at once: %d" % p.tools.mime); key.call(KEY_9, false)
+	await seconds(3.0); ok(p.tools.mime == Figures.REST, "you stay sitting"); key.call(KEY_W, true); await seconds(0.4); key.call(KEY_W, false); ok(p.tools.mime == 0, "until you walk")
+	await seconds(1.0); p.tools.make_mime(Figures.WAVE); key.call(KEY_W, true); await seconds(0.3); key.call(KEY_W, false); ok(p.tools.mime == Figures.WAVE, "a wave goes along"); p.drop_deeds()
+	await seconds(1.0); p.swims = true; p.tools.make_mime(Figures.BOW); ok(p.tools.mime == 0, "not in the water"); p.swims = false
+	p.dead = true; p.tools.make_mime(Figures.BOW); ok(p.tools.mime == 0, "not dead"); p.dead = false
+	p.tools.armful = 7; p.tools.make_mime(Figures.BOW); ok(p.tools.mime == 0, "not with your arms full"); p.tools.armful = 0
+	p.tools.make_mime(Figures.BOW); ok(p.tools.mime == Figures.BOW, "else it does"); p.drop_deeds()
 	# a controller: the stick chooses, the view stays, and a stick that springs back keeps its choice
 	var axis := func(a: JoyAxis, v: float) -> void: var ev := InputEventJoypadMotion.new(); ev.device = 0; ev.axis = a; ev.axis_value = v; Input.parse_input_event(ev); Input.flush_buffered_events()
 	var push := func(b: JoyButton, down: bool) -> void: var ev := InputEventJoypadButton.new(); ev.device = 0; ev.button_index = b; ev.pressed = down; Input.parse_input_event(ev); Input.flush_buffered_events()
 	push.call(JOY_BUTTON_BACK, true); push.call(JOY_BUTTON_DPAD_LEFT, true); await frames(3); ok(f.open, "View and D-pad left"); yaw = p.yaw
 	axis.call(JOY_AXIS_RIGHT_X, 0.87); axis.call(JOY_AXIS_RIGHT_Y, 0.5); await seconds(0.3); axis.call(JOY_AXIS_RIGHT_X, 0.0); axis.call(JOY_AXIS_RIGHT_Y, 0.0); await frames(3); ok(f.chosen == 2 and p.yaw == yaw, "the right stick: %d" % f.chosen)
-	push.call(JOY_BUTTON_DPAD_LEFT, false); push.call(JOY_BUTTON_BACK, false); await frames(3); ok(not f.open and p.mime == Figures.BOW, "let go: %d" % p.mime); p.drop_deeds(); Pad.on = false; Pad.changed.emit()
+	push.call(JOY_BUTTON_DPAD_LEFT, false); push.call(JOY_BUTTON_BACK, false); await frames(3); ok(not f.open and p.tools.mime == Figures.BOW, "let go: %d" % p.tools.mime); p.drop_deeds(); Pad.on = false; Pad.changed.emit()
 	# the host takes a sign, and nothing else that only looks like one
 	var me: Sim.P = s.players[1]; var say := func(o: Variant) -> int: Net._apply_state(1, [p.pos, 0.0, 0.0, 0, 0, Vector2.ZERO, 0.0, 0.0, false, s.time + 100.0, 0, 0.0, 0, 0, o]); return me.only
 	ok(say.call(Figures.CHEER) == Figures.CHEER and say.call(Figures.REST) == Figures.REST, "a sign without any weapon"); ok(say.call(200) == 0 and say.call(1) == 0 and say.call("wave") == 0 and say.call(Figures.REST + 1) == 0, "nothing else")
@@ -323,7 +323,7 @@ func test_beckon_look() -> void:
 	var point := func() -> Dictionary: f.command("beckon"); await frames(2); var entry: Dictionary = f.aimed.duplicate(); f.released("beckon"); return entry
 	await aim.call(ground); var d: Dictionary = await point.call(); ok(d.get("what") == part.PLACE and d.pos.distance_to(ground) < 1.5, "the ground: %s" % [d]); ok(f.stood.size() == 1 and part.marks.get(1, {}).get("what") == part.PLACE, "a light here and at the host")
 	ok(f.marks().size() == 1 and f.marks()[0][1].begins_with(String(w.my_stat()[1])), "named: %s" % [f.marks()]); await seconds(0.3); ok(f._lights[0].visible and f._lights[0].global_position.distance_to(d.pos) < 0.1, "and it stands there")
-	p.command("beckon"); await frames(2); ok(not f.holding and f.marks().size() == 1, "a key that is let go at once")
+	p.deeds.command("beckon"); await frames(2); ok(not f.holding and f.marks().size() == 1, "a key that is let go at once")
 	f.command("beckon"); await frames(2); f.dropped("beckon"); ok(not f.holding and part.marks[1].what == part.PLACE, "taken away, nothing is sent")
 	f._said.clear(); f.command("beckon"); w.hud.open("map"); await frames(3); var was: Vector3 = part.marks[1].pos; f.released("beckon"); ok(not f.holding and part.marks[1].pos == was, "a window cancels"); w.hud.close(); await frames(3)
 	# a chest, and a machine that waits

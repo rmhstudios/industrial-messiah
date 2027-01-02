@@ -50,7 +50,7 @@ func guest(b) -> void:
 	for k: int in f.frogs: if i == 0 or f.frogs[k].pos.distance_to(p.pos) < f.frogs[i].pos.distance_to(p.pos): i = k
 	var at: int = f.frogs[i].at; await b.walk_to(f.frogs[i].pos + Vector3(-1.8, 0, 0), 0.7); await b.look_at(f.frogs[i].pos); await b.until(func(): return p.target.get("id", 0) == i, 2, "the prompt"); b.ok(p.target.text == "Take the frog", p.target.text)
 	await b.press(KEY_E); await b.until(func(): return f.hands(), 0.1, "it in your hands"); for k in 2: await b.get_tree().process_frame
-	b.ok(p.armful == Figures.ARMFUL, "held in both arms"); b.mark("took"); await b.until(func(): return not f._stand.has(at), 1, "its stream to move")
+	b.ok(p.tools.armful == Figures.ARMFUL, "held in both arms"); b.mark("took"); await b.until(func(): return not f._stand.has(at), 1, "its stream to move")
 	await b.press(KEY_Q); await b.wait(0.3); b.ok(p.weapon == 0 and f.hands(), "no blade with a frog in hand")
 	var a: Dictionary = b.w.ents.people[h]; await b.walk_to(a.at + (p.pos - a.at).normalized() * 1.6, 0.6); await b.look_at(a.at + Vector3.UP * 1.3); await b.until(func(): return p.target.get("use", "") == "head", 2, "the prompt"); b.ok(p.target.text == "Set a frog on Host's head", p.target.text)
 	await b.press(KEY_E); await b.until(func(): return not f.hands(), 0.1, "empty hands"); await b.until(func(): return f.frogs.values().any(func(o): return o.head and o.by == h), 1, "it on the head"); await b.until(func(): return "Guest set a frog upon the head of Host." in toasts, 1, "the line"); await b.wait_mark("crowned")

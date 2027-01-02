@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/sim/parts/village.gd scripts/sim/parts/recall.gd scripts/client/player.gd scripts/client/hud.gd scripts/client/windows/build.gd scripts/client/windows/fleet.gd scripts/client/windows/wares.gd Data.GIANTS Data.AIRLIFTER Data.THOPTER Data.VILLAGE Data.HOMES Data.HOMING Data.FERTILE -->
+<!-- from: scripts/sim/sim.gd scripts/sim/parts/village.gd scripts/sim/parts/recall.gd scripts/client/player.gd scripts/client/player/riding.gd scripts/client/player/seating.gd scripts/client/hud.gd scripts/client/windows/build.gd scripts/client/windows/fleet.gd scripts/client/windows/wares.gd Data.GIANTS Data.AIRLIFTER Data.THOPTER Data.VILLAGE Data.HOMES Data.HOMING Data.FERTILE -->
 # Giants and flight
 
 The Behemoth and the Leviathan each do the work of many harvesters, and a cherub carries them between field and base. The wheel of eyes carries you. The first things that fly are the [silver dove and the great eagle](birds.md).

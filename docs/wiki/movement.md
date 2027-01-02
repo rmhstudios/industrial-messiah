@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd native/src/gait.rs Data.GAIT Data.SWIM scripts/client/depths.gd -->
+<!-- from: scripts/client/player.gd scripts/client/player/walk.gd scripts/client/player/walls.gd scripts/client/player/ground.gd scripts/client/player/climb.gd scripts/client/player/swim.gd scripts/client/player/flight.gd native/src/gait.rs Data.GAIT Data.SWIM Data.PACE Data.CATAPULT scripts/client/depths.gd -->
 # Moving fast
 
 Walking is 4.6 m/s, running 8.2 m/s. Everything above that you win by how you move, and there is no limit to it. What you win you keep until your feet stay on the ground, or until you hit something.

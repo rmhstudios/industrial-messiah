@@ -57,7 +57,7 @@ func _root(q: Vector2, turn: float) -> void:
 
 # ---------------------------------------------------------------- eating
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
-	if not _fruit.visible or w.player.on or not w.player.hands() or w.player.extra or w.player.p2().distance_to(Vector2(_fruit.position.x, _fruit.position.z)) > NEAR or dir.angle_to(_fruit.transform * HEART - o) > deg_to_rad(CONE): return {}
+	if not _fruit.visible or w.player.on or not w.player.hands() or w.player.tools.extra or w.player.p2().distance_to(Vector2(_fruit.position.x, _fruit.position.z)) > NEAR or dir.angle_to(_fruit.transform * HEART - o) > deg_to_rad(CONE): return {}
 	return {use = "", text = "Only the host may eat"} if _only and _only != w.my_id else {use = "bite", text = "Eat (hold)"}
 func use(target: Dictionary) -> bool:
 	if target.get("use", "") == "bite" and not _on: _on = true; hold = 0.0

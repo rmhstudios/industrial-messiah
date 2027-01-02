@@ -81,7 +81,7 @@ func _post(o: Vector3, dir: Vector3, high: float) -> Vector2i:
 	return best
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	var p := _me(); if _key != Vector4i.ZERO: return {use = "cord_off", text = "Let go"} if _t < LOOK.shown else {use = "cord_off"}
-	if posts.is_empty() or p.on or p.extra or not (p.hands() or p.swims and _may()): return {}
+	if posts.is_empty() or p.on or p.tools.extra or not (p.hands() or p.swims and _may()): return {}
 	var t := NONE if p.swims else _post(o, dir, LOOK.foot if _from == NONE else D.hook + 0.2)
 	if _from != NONE:
 		if t == NONE: return {}
@@ -98,14 +98,14 @@ func _bars(a: Vector2i, b: Vector2i) -> String:
 func use(t: Dictionary) -> bool:
 	var p := _me()
 	match t.get("use", ""):
-		"cord_from": _from = t.tile; p.set_build(""); p.gesture(Figures.USE); Sfx.play("cloth", p.pos)
+		"cord_from": _from = t.tile; p.builder.set_build(""); p.tools.gesture(Figures.USE); Sfx.play("cloth", p.pos)
 		"cord_end": _leave()
 		"cord_tie": Net.send("cord_tie", Cords.ends(t.key) as Array); _want(t.key, true); _tied()
 		"cord_untie": Net.send("cord_untie", Cords.ends(t.key) as Array); _want(t.key, false); _tied()
 		"cord_hold": hold(t.key, t.u)
 		"cord_off": let_go(true)
 	return true
-func _tied() -> void: _from = NONE; _me().gesture(Figures.USE); Sfx.play("cord_take", _me().pos)
+func _tied() -> void: _from = NONE; _me().tools.gesture(Figures.USE); Sfx.play("cord_take", _me().pos)
 func _leave() -> void: _from = NONE; Sfx.play("cloth", _me().pos)
 func busy() -> bool: return _from != NONE or _key != Vector4i.ZERO
 func press() -> bool:
@@ -152,7 +152,7 @@ func hold(k: Vector4i, u: float) -> void:
 	if (l * (1.0 - u) if there else l * u) < 3.0 and _next(e[1] if there else e[0], k, flat if there else -flat).is_empty(): there = not there   # who takes hold at the last post looking out goes back along it, or would fall off at once
 	_from = NONE; _key = k; _to = e[1] if there else e[0]; _a = a if there else b; _b = b if there else a; _s = l * (u if there else 1.0 - u); if not there: d = -d
 	_pace = maxf(D.speed, came.dot(d)); _v = maxf(D.slow, came.dot(d)); _t = 0.0; _side = Vector3.ZERO; _legs = _legs_at(Cords.along(_a, _b, _s / l)); if _legs == INF: _legs = 0.0
-	p.unbind(); p.set_build(""); p.pad_let_go(); p.launched = false; p.swims = false; p.grounded = false; p.bound = true; p.manner = Figures.HANG; p.guide = _glide
+	p.unbind(); p.builder.set_build(""); p.gamepad.pad_let_go(); p.flight.launched = false; p.swims = false; p.grounded = false; p.bound = true; p.manner = Figures.HANG; p.guide = _glide
 	_off = p.pos - _body(); _ease = lerpf(EASE.x, EASE.y, clampf(_off.length() / D.grab, 0.0, 1.0)); Sfx.play("cord_take", p.pos); Pad.buzz(0.3, 0.2, 0.10)
 ## Where your feet are when you hang there.
 func _body() -> Vector3: return Cords.along(_a, _b, _s / _a.distance_to(_b)) + Vector3.UP * (_legs - D.hang) + _side
@@ -160,7 +160,7 @@ func _glide(dt: float) -> void: var n := maxi(1, ceili(_v * dt / Player.PIECE));
 func _piece(dt: float) -> void:
 	var p := _me(); if p.dead: return
 	if not tied(_key): let_go(false); return
-	_t += dt; var l := _a.distance_to(_b); var way := Cords.way(_a, _b, _s / l); var flat := Vector3(way.x, 0, way.z).normalized(); var wd := p.wish()
+	_t += dt; var l := _a.distance_to(_b); var way := Cords.way(_a, _b, _s / l); var flat := Vector3(way.x, 0, way.z).normalized(); var wd := p.walk.wish()
 	if wd.length() > 0.5 and wd.normalized().dot(flat) < -0.6:   # pulls the other way: brakes, stops and turns round
 		_v -= D.brake * dt; _pace = D.speed; if _v <= 0.0: _turn_back(); way = -way; flat = -flat; _v = 1.0
 	else:   # a weight on a slope that comes back to its pace, worked out whole, so that the number of pictures does not matter
@@ -177,7 +177,7 @@ func _piece(dt: float) -> void:
 		elif up < INF: soon = maxf(soon, up)
 	_speed(dt, flat, way); if here == INF or _shut(was + Vector3.UP, _body() + _off * _left() + Vector3.UP): let_go(false); return   # nobody goes through a machine: who comes against one drops before it
 	_legs = maxf(here, move_toward(_legs, maxf(here, soon), dt * 7.0)); p.pos = _body() + _off * _left(); var g: float = w.terrain.height(p.pos.x, p.pos.z); p.pos.y = maxf(p.pos.y, g)
-	if p.water() > p.pos.y + D.hang * 0.8: let_go(false)   # the water is up to your neck
+	if p.swim.water() > p.pos.y + D.hang * 0.8: let_go(false)   # the water is up to your neck
 func _speed(dt: float, flat: Vector3, way: Vector3) -> void:
 	var p := _me(); p.vel = way * _v; p.ground_speed = Vector2(p.vel.x, p.vel.z).length(); p.grounded = false; p.body_yaw = lerp_angle(p.body_yaw, atan2(-flat.x, -flat.z), 1.0 - exp(-dt * 11.0))
 ## How much is left of the way from where you took hold.
@@ -203,7 +203,7 @@ func step(dt: float) -> void:
 	if _due: _fresh()
 	var p := _me()
 	if _key != Vector4i.ZERO and (p.guide != _glide or p.dead): _key = Vector4i.ZERO   # something else has your body now
-	if _from != NONE and (not posts.has(_from) or not p.hands() or p.on or p.build != "" or p.removing or p.pos.distance_to(posts[_from]) > D.reach + 8.0): _from = NONE
+	if _from != NONE and (not posts.has(_from) or not p.hands() or p.on or p.builder.build != "" or p.builder.removing or p.pos.distance_to(posts[_from]) > D.reach + 8.0): _from = NONE
 	_dreams()
 	for who: int in w.ents.people:
 		var a: Dictionary = w.ents.people[who]; var hangs: bool = who != w.my_id and a.get("act", 0) == Figures.HANG; if hangs == _hung.has(who): continue
@@ -212,8 +212,8 @@ func step(dt: float) -> void:
 ## The cords that are not there yet: from the post you would put up, and the one in your hand.
 func _dreams() -> void:
 	var p := _me(); var l := []
-	if p.build == "cord" and p.why == "" and p.path and not _asleep():
-		var t: Vector2i = p.path.back()[0]; if _seen.is_empty() or _seen[0] != t or _seen[1] != _turn: _seen = [t, _turn, Cords.pick(w.fac, w.terrain, posts.keys(), _all(), t)]
+	if p.builder.build == "cord" and p.builder.why == "" and p.builder.path and not _asleep():
+		var t: Vector2i = p.builder.path.back()[0]; if _seen.is_empty() or _seen[0] != t or _seen[1] != _turn: _seen = [t, _turn, Cords.pick(w.fac, w.terrain, posts.keys(), _all(), t)]
 		if _seen[2] != NONE: l.append([Cords.ring(w.fac, t), posts[_seen[2]]])
 	if _from != NONE:
 		var to: Vector2i = Cords.other(p.target.key, _from) if p.target.get("use", "") in ["cord_tie", "cord_untie"] else NONE; l.append([posts[_from], posts[to] if to != NONE else p.pos + Vector3.UP * 1.15 + p.fwd() * 0.45 + p.fwd().cross(Vector3.UP) * 0.25])

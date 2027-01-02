@@ -53,7 +53,7 @@ func _reach() -> float: return Data.VILLAGE.arm if w.player.decked() else Trowel
 
 # ---------------------------------------------------------------- what you ask, shown before the host has heard of it
 func ask(ids: Array, tier: int) -> void:
-	w.player.gesture(Figures.PLACE); w.guess.act("deck_raise" if w.player.decked() else "raise", [ids, tier]); w.hud.refresh()
+	w.player.tools.gesture(Figures.PLACE); w.guess.act("deck_raise" if w.player.decked() else "raise", [ids, tier]); w.hud.refresh()
 ## For Guess, on the machine of a guest: request `q` asks for [ids, tier].
 func guess(q: int, d: Array, above := false) -> void:
 	var r := reckon(d[0], d[1]); if r.rows.is_empty(): return
@@ -133,7 +133,7 @@ func command(a: String) -> bool:
 			if out:
 				if here: _turn(); Sfx.play("click")
 				return true
-			var t := w.player.build; if not choosable(t): return false
+			var t := w.player.builder.build; if not choosable(t): return false
 			var l := range(1, Tiers.count(t) + 1).filter(func(q): return Tiers.known(t, q, w.st.techs))
 			chosen[t] = l[(l.find(build_tier(t)) + 1) % l.size()]; Sfx.play("click"); return true
 	return false
@@ -141,12 +141,12 @@ func _may() -> bool:
 	var p := w.player; return p.stands() and (p.on == 0 or p.decked()) and p.vehicle == 0 and p.worm == 0 and not p.bound and not p.swims and not p.idle() and not w.full() and not w.playing()
 func take() -> void:
 	if not _may(): return
-	var p := w.player; p.set_build(""); p.extra = Figures.LAMP; out = true; to = 0; _family = ""
+	var p := w.player; p.builder.set_build(""); p.tools.extra = Figures.LAMP; out = true; to = 0; _family = ""
 	if w.busy() != self: away()   # the hands are somebody else's
 	else: Sfx.play("draw", p.pos)
 func away() -> void:
 	if not out: return
-	out = false; drawing = false; marked.clear(); here = null; if w.player.extra == Figures.LAMP: w.player.extra = 0
+	out = false; drawing = false; marked.clear(); here = null; if w.player.tools.extra == Figures.LAMP: w.player.tools.extra = 0
 func guard(down: bool) -> bool:
 	if not out: return false
 	if down: away()
@@ -211,7 +211,7 @@ func line_cost(t: String, path: Array) -> Dictionary:
 	if build_tier(t) < 2 and not w.player.decked(): return w.line_cost(t, path)
 	var c := build_cost(t); var r := {}; for k in c: r[k] = c[k] * path.size()
 	return r
-func build_hint() -> String: return "{swap} tier     " if choosable(w.player.build) else ""
+func build_hint() -> String: return "{swap} tier     " if choosable(w.player.builder.build) else ""
 ## Behind the keys while you place: the trowel, once something can be raised with it.
 func hand_hint() -> String: return "     {trowel} trowel" if Tiers.OF.keys().any(func(t): return range(2, Tiers.count(t) + 1).any(func(q): return Tiers.known(t, q, w.st.techs))) else ""
 
@@ -247,15 +247,15 @@ func step(_dt: float) -> void:
 	_light(); _show_card(); _dress()
 ## The ghost of the build menu wears the trim of the tier it would have. It is hung on a ghost once, not every frame.
 func _dress() -> void:
-	var t := w.player.build; if t == "": return
+	var t := w.player.builder.build; if t == "": return
 	var q := build_tier(t)
-	for g: Node3D in w.player._ghosts: if g and g.get_meta("tier", 1) != q: _hang(g, t, q)
+	for g: Node3D in w.player.ghosts.pieces: if g and g.get_meta("tier", 1) != q: _hang(g, t, q)
 func _hang(g: Node3D, t: String, q: int) -> void:
 	g.set_meta("tier", q)
 	for c in g.get_children(): if c.has_meta("trim"): c.queue_free()
 	var trim := "trim_%s_%d" % [t, q]; if q < 2 or not ResourceLoader.exists("res://assets/models/%s.glb" % trim): return
 	for part in Mats.model(trim):
-		var m := MeshInstance3D.new(); m.mesh = part.mesh; m.transform = part.xf; m.material_override = w.player.ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.set_meta("trim", true); g.add_child(m)
+		var m := MeshInstance3D.new(); m.mesh = part.mesh; m.transform = part.xf; m.material_override = w.player.ghosts.ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.set_meta("trim", true); g.add_child(m)
 ## What would be raised glows, gold where it can be and red where it cannot.
 func _light() -> void:
 	var l := []; var ok := {}
@@ -284,10 +284,10 @@ func _light() -> void:
 ## What the card under the crosshair says: {name, type, tier, says, pay, back, note}, or {} for none.
 func card() -> Dictionary:
 	var p := w.player
-	if p.build != "":
-		if not choosable(p.build): return {}
-		var grade := build_tier(p.build); var cost := line_cost(p.build, p.path) if p.path.size() > 1 else build_cost(p.build)
-		return {name = Tiers.row(p.build, grade).name, type = p.build, tier = grade, says = Tiers.says(p.build, grade) if grade > 1 else "", pay = cost, back = {}, note = ""}
+	if p.builder.build != "":
+		if not choosable(p.builder.build): return {}
+		var grade := build_tier(p.builder.build); var cost := line_cost(p.builder.build, p.builder.path) if p.builder.path.size() > 1 else build_cost(p.builder.build)
+		return {name = Tiers.row(p.builder.build, grade).name, type = p.builder.build, tier = grade, says = Tiers.says(p.builder.build, grade) if grade > 1 else "", pay = cost, back = {}, note = ""}
 	if not out: return {}
 	var b := here if here and _there(here.id) else null; if b == null and marked.is_empty(): return {}
 	if b == null: b = _there(marked.keys()[0]); if b == null: return {}

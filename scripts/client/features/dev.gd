@@ -88,8 +88,8 @@ func does(n: String, a: PackedStringArray, _raw: String) -> bool:
 			var v := _numbers(a, 2, 3); if v.is_empty(): Con.say("Usage:  setang pitch yaw <roll optional>"); return false
 			p.pitch = clampf(deg_to_rad(-v[0]), -1.45, 1.3); p.yaw = wrapf(deg_to_rad(v[1]), -PI, PI)
 		"getpos": Con.say("setpos %.4f %.4f %.4f;setang %.4f %.4f 0.0000" % [p.pos.x, p.pos.z, p.pos.y, rad_to_deg(-p.pitch), rad_to_deg(p.yaw)])
-		"thirdperson": p.see(false)
-		"firstperson": p.see(true)
+		"thirdperson": p.view.see(false)
+		"firstperson": p.view.see(true)
 		"shake": var v := _numbers(a, 0, 1); w.shake(clampf(v[0], 0.0, 1.0) if v else 0.8)
 		"fadein", "fadeout":
 			var v := _numbers(a, 0, 5); if a and v.is_empty(): Con.say("Usage:  %s <time> <r g b>" % n); return false
@@ -113,9 +113,9 @@ func _tint(to: float, time: float) -> void:
 func _loose() -> bool: var p := w.player; return p.stands() and p.vehicle == 0 and p.worm == 0 and not p.idle() and not p.puppet
 func _flies() -> bool: return _on and w.player.guide == _fly
 func _off_deck() -> void: if w.player.decked(): w.feature("village")._leave()
-func _lift() -> void: var p := w.player; _off_deck(); p.unbind(); p.swims = false; p.launched = false; p.vel = Vector3.ZERO; p.grounded = false; p.guide = _fly; _on = true
+func _lift() -> void: var p := w.player; _off_deck(); p.unbind(); p.swims = false; p.flight.launched = false; p.vel = Vector3.ZERO; p.grounded = false; p.guide = _fly; _on = true
 func _fly(dt: float) -> void:
-	var p := w.player; var l := p.wish().rotated(Vector3.UP, -p.yaw); var way := Basis.from_euler(Vector3(p.pitch, p.yaw, 0)) * l
+	var p := w.player; var l := p.walk.wish().rotated(Vector3.UP, -p.yaw); var way := Basis.from_euler(Vector3(p.pitch, p.yaw, 0)) * l
 	way.y += float(p.key("jump") or p.control and Pad.held("jump")) - float(p.held("sneak")); p.vel = p.vel.lerp(way.limit_length(1.0) * (QUICK if p.held("run") else PACE), 1.0 - exp(-dt * 12.0))
 	var to := (p.pos + p.vel * dt).clamp(Vector3(-EDGE, -EDGE, -EDGE), Vector3(EDGE, EDGE, EDGE)); to.y = maxf(to.y, w.terrain.height(to.x, to.z) - DEEP); p.pos = to; p.grounded = false; p.ground_speed = 0.0; p.body_yaw = lerp_angle(p.body_yaw, p.yaw, 1.0 - exp(-dt * 10.0))
 func _land() -> void:
@@ -123,14 +123,14 @@ func _land() -> void:
 	p.vel = Vector3.ZERO; p.grounded = false; _free_()
 ## Inside of something solid or under the ground: on top of it.
 func _free_() -> void:
-	var p := w.player; var s := p.surface(p.pos); if p.pos.y >= w.terrain.height(p.pos.x, p.pos.z) - 0.02 and s.size() < 3: return
-	p.hop(Vector3(p.pos.x, p.surface(Vector3(p.pos.x, EDGE, p.pos.z))[0], p.pos.z)); p.grounded = true
+	var p := w.player; var s := p.ground.surface(p.pos); if p.pos.y >= w.terrain.height(p.pos.x, p.pos.z) - 0.02 and s.size() < 3: return
+	p.hop(Vector3(p.pos.x, p.ground.surface(Vector3(p.pos.x, EDGE, p.pos.z))[0], p.pos.z)); p.grounded = true
 
 # ---------------------------------------------------------------- every frame
 func step(dt: float) -> void:
 	if w.title or _sham: return
 	if _on and w.player.idle() and w.player.guide == _fly: w.player.unbind()   # swallowed or shut in without anybody leading them there: nobody flies about in a belly
-	if _on and w.player.guide != _fly: _on = false; if w.player.dead and w.player.on == 0: var p := w.player; p.vel = Vector3.ZERO; p.pos.y = p.surface(p.pos)[0]; _free_()   # something else has you. Whoever fell up there lies on the ground
+	if _on and w.player.guide != _fly: _on = false; if w.player.dead and w.player.on == 0: var p := w.player; p.vel = Vector3.ZERO; p.pos.y = p.ground.surface(p.pos)[0]; _free_()   # something else has you. Whoever fell up there lies on the ground
 	var c := Con.c; var real := dt / maxf(Engine.time_scale, 0.01); _avg = lerpf(_avg, real, 0.05); _t += real; var now := _t >= 0.1; if now: _t = 0.0
 	var fps := int(c.num("cl_showfps")); _fps.visible = fps > 0; if fps == 1 and now: _fps.text = "%d fps" % roundi(1.0 / maxf(real, 0.0001))
 	if fps == 2 and now: _fps.text = "%d fps   %.1f ms" % [roundi(1.0 / maxf(_avg, 0.0001)), _avg * 1000.0]
@@ -163,7 +163,7 @@ func _tell_speeds(real: float) -> void:
 	_speak = 0.0; var l := _spent.keys(); l.sort_custom(func(a, b): return _spent[a] > _spent[b]); _speeds.text = "\n".join(l.slice(0, 10).map(func(k): return "%.2f ms  %s" % [_spent[k], k]))
 ## Behind the picture while it is not wanted, in first person only: from outside it is no longer your hands but you.
 func _hands(x: bool) -> void:
-	var hide_: bool = not x and w.player.inside() and w.player._in > 0.5; if hide_ and not w.ents.over.has(w.my_id): w.ents.over[w.my_id] = []; _hid = true
+	var hide_: bool = not x and w.player.view.inside() and w.player.view.own_blend > 0.5; if hide_ and not w.ents.over.has(w.my_id): w.ents.over[w.my_id] = []; _hid = true
 	elif not hide_ and _hid: _hid = false; if w.ents.over.get(w.my_id) == []: w.ents.over.erase(w.my_id)
 func _show_crew(x: bool) -> void:
 	_crew.visible = x; if not x: return

@@ -53,7 +53,7 @@ func look(dt: float) -> bool:
 	var sh: float = p.trauma * p.trauma * calm * 0.45; var shake := Vector3(sin(_t * 23.0) * 0.022, sin(_t * 19.0 + 2.0) * 0.022, sin(_t * 15.0) * 0.03) * sh
 	eye = Transform3D(level * Basis.from_euler(Vector3(_tip.x, 0, _tip.y)) * turn * Basis.from_euler(shake + Vector3(0, 0, _lean.x * -0.35)), hull * (c.at + at))
 	_values(e, dt, push); var strain: float = _x.power.x; global_transform = Transform3D(hull.basis, hull * (c.at + Vector3(sin(_t * 13.7), sin(_t * 17.3 + 1.0), sin(_t * 11.1)) * 0.0011 * calm * (0.25 + strain)))
-	_move(tilt, hy, dt, push); _new = false; var cam: Camera3D = p.cam; cam.near = 0.035; cam.global_transform = eye; var fov: float = p._fov + minf(absf(p.vspd), 75.0) * 0.10; cam.fov = fov if _shut > 0.9 else lerpf(cam.fov, fov, 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
+	_move(tilt, hy, dt, push); _new = false; var cam: Camera3D = p.cam; cam.near = 0.035; cam.global_transform = eye; var fov: float = p.view.fov + minf(absf(p.vspd), 75.0) * 0.10; cam.fov = fov if _shut > 0.9 else lerpf(cam.fov, fov, 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
 	var night: float = 1.0 - smoothstep(0.05, 0.45, w.sky.sun_dir().y); _lamp.light_energy = c.lamp[2] * lerpf(0.4, 0.8, night)   # by day it stands for the light that comes back from the sand
 	return true
 
@@ -66,12 +66,12 @@ func _enter(e: Dictionary) -> void:
 func _leave() -> void:
 	if not on: return
 	on = false; _shut = 1.0; _cab.visible = false; _lamp.visible = false; _clouds(0.4); if is_instance_valid(_body): for i in _body.get_surface_override_material_count(): _body.set_surface_override_material(i, null)
-	p._in = float(p.vehicle == 0 and p.first_person); p._eye = Vector3.UP * 1.55
+	p.view.own_blend = float(p.vehicle == 0 and p.view.first_person); p.camera.eye = Vector3.UP * 1.55
 func _clouds(near: float) -> void: for k in ["soft", "thin", "smoke", "spice"]: w.fx._dust[k].set_shader_parameter("near", near)
 
 ## What the glasses should show and where the levers should stand.
 func _values(e: Dictionary, dt: float, push: Vector3) -> void:
-	var c: Dictionary = CABS[kind]; var st: float = p.helm.x; var th: float = p.helm.y; var up: float = p.helm.z; var air: bool = e.kind in Data.FLIES; var top: float = c.top if e.kind != "harvester" or Data.GIANTS.has(e.sub) or not p.dig else 9.5; if e.kind == "harvester" and e.sub == "": top *= w.gift("drive")
+	var c: Dictionary = CABS[kind]; var st: float = p.riding.helm.x; var th: float = p.riding.helm.y; var up: float = p.riding.helm.z; var air: bool = e.kind in Data.FLIES; var top: float = c.top if e.kind != "harvester" or Data.GIANTS.has(e.sub) or not p.dig else 9.5; if e.kind == "harvester" and e.sub == "": top *= w.gift("drive")
 	var g: Dictionary = w.ents.view.get(int(e.hopper), {}) if e.kind == "airlifter" else {}
 	var by: Dictionary = g if g else e; var cap: float = (Data.GIANTS[by.sub] if Data.GIANTS.has(by.sub) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]).cap if by.kind == "harvester" else 1.0; var full: float = clampf(by.hopper / cap, 0.0, 1.0) if by.kind == "harvester" else 0.0; var nose: Vector2 = p.vpos + Vector2(-sin(p.vyaw), -cos(p.vyaw)) * (Data.GIANTS[e.sub].half.y - 6.0 if Data.GIANTS.has(e.sub) else 5.0)
 	var near := 0.0; for o in w.ents.view.values(): if o.kind == "worm" and not Brood.ours(o.sub) and o.state != "pen": near = maxf(near, 1.0 - o.pos.distance_to(p.vpos) / (520.0 if o.sub == "old" else 340.0))

@@ -111,14 +111,14 @@ func _seat(i: int, q: Dictionary, me: Dictionary) -> Variant:
 	if not q.by: return Transform3D(Basis(Vector3.UP, me.yaw), q.pos)
 	var p: Dictionary = w.ents.people.get(q.by, {}); if p.is_empty() or p.fig < 0 or p.get("vehicle", 0) or not p.has("at"): return null
 	if q.head:
-		if q.by == w.my_id and w.player.inside(): return null
+		if q.by == w.my_id and w.player.view.inside(): return null
 		var seated := Crowns.seat(w.figs, p.fig, w.figs.look_of(p.fig)); return Transform3D(seated.basis.orthonormalized() * Basis(Vector3.BACK, deg_to_rad(12.0)), seated * Vector3(0.0, 0.185, 0.0)).scaled_local(Vector3.ONE * WORN)
 	var n := 0
 	for j: int in f.frogs:
 		if j == i: break
 		if f.frogs[j].by == q.by and not f.frogs[j].head: n += 1
 	var s := -1.0 if n % 2 else 1.0
-	if q.by == w.my_id and w.player.inside():   # in a row below the middle of the picture, and they look back at you
+	if q.by == w.my_id and w.player.view.inside():   # in a row below the middle of the picture, and they look back at you
 		var cam: Transform3D = w.player.cam.global_transform; return Transform3D(cam.basis * Basis(Vector3.UP, PI - s * (0.50 if n < 2 else 0.25)), cam * Vector3(s * (0.34 if n < 2 else 0.12) , -0.60 if n < 2 else -0.52, -1.05 if n < 2 else -1.30)).scaled_local(Vector3.ONE * HELD)
 	var x: Transform3D = w.figs.nat.shown(p.fig, 9 if s > 0.0 else 5); var along := 0.98 if n < 2 else 0.30
 	var b := Basis(Vector3.UP, p.yaw + s * (0.30 if n < 2 else -0.25))
@@ -217,7 +217,7 @@ static func _sees(best: float) -> float: return lerpf(D.darkness.sight, D.darkne
 ## Sight begins at the person. The way there from a camera that stands behind them, or behind what they drive, comes on top of it,
 ## and with a giant the way from its middle to its bow.
 func _behind(c: Vector3) -> float:
-	var p := w.player; if p.inside() or p.cab.on: return 0.0
+	var p := w.player; if p.view.inside() or p.cab.on: return 0.0
 	var sub: String = w.ents.view.get(p.vehicle, {}).get("sub", ""); return c.distance_to(p.pos + Vector3.UP * 1.6) + (Data.GIANTS[sub].half.y if Data.GIANTS.has(sub) else 0.0)
 ## You have lit one: it shows with the next picture.
 func kindle(id: int) -> void: _find = 0.0; _kindled[id] = 0.0; var at: Vector3 = f.stand_at(id) + Vector3.UP * FLAME; if at.is_finite(): w.fx.sparks(at, 8); Sfx.play("kindle", at)
@@ -272,7 +272,7 @@ func cast(i: int, from: Vector3) -> void: _spots = f.seen.springs; _done[i] = tr
 func _packs() -> void:
 	if not f.here("blood"): return
 	for id: int in w.ents.people:
-		var p: Dictionary = w.ents.people[id]; var much: int = f.wood() if id == w.my_id else f.seen.get("wood", {}).get(id, 0); if much < D.blood.wood or p.fig < 0 or p.get("vehicle", 0) or id == w.my_id and w.player.inside(): continue
+		var p: Dictionary = w.ents.people[id]; var much: int = f.wood() if id == w.my_id else f.seen.get("wood", {}).get(id, 0); if much < D.blood.wood or p.fig < 0 or p.get("vehicle", 0) or id == w.my_id and w.player.view.inside(): continue
 		var x: Transform3D = w.figs.nat.shown(p.fig, 1)
 		@warning_ignore("integer_division")
 		for j in mini(3, much / int(D.blood.wood)): _wood.put(PACKS + _wood.of(id, w.ents.people) * 3 + j, x * Transform3D(Basis(Vector3.BACK, 0.9 + 0.35 * j) * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3.ONE * 0.85), Vector3(0.0, 0.22 + 0.03 * j, 0.25 + 0.05 * j)))

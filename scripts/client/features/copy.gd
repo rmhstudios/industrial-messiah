@@ -19,7 +19,7 @@ func command(a: String) -> bool:
 	var p := w.player; if not p.hands() or not p.stands() or w.playing(): return true
 	var b: Factory.B = w.feature("village").pointed(Data.VILLAGE.reach) if p.decked() else under(p.sky.ray()[0], p.sky.ray()[1])
 	if b: take(b)
-	elif last != "" and (not p.decked() or last in Data.DECK_MAY): if _hand(last, along): p.rot = _rot
+	elif last != "" and (not p.decked() or last in Data.DECK_MAY): if _hand(last, along): p.builder.rot = _rot
 	return true
 
 func take(b: Factory.B) -> void:
@@ -27,9 +27,9 @@ func take(b: Factory.B) -> void:
 	if not w.may_build(b.type): var d: Dictionary = Data.BUILDINGS[b.type]; w.hud.toast("%s has to be won first" % d.name if d.has("writ") else "Research %s first" % Data.TECHS[d.tech].name, "bad"); return
 	var deck := w.player.decked()
 	if Tiers.OF.has(b.type): w.feature("trowel").chosen[b.type] = b.tier
-	if _hand(b.type, [] if deck else _settings(b)): w.player.rot = b.rot
+	if _hand(b.type, [] if deck else _settings(b)): w.player.builder.rot = b.rot
 func _hand(type: String, with: Array) -> bool:
-	w.player.set_build(type); if w.player.build != type: return false
+	w.player.builder.set_build(type); if w.player.builder.build != type: return false
 	last = type; along = with; Sfx.play("click"); return true
 ## What was set on it, without the marks of a gift, see `Factory.mark`.
 func _settings(b: Factory.B) -> Array:
@@ -57,15 +57,15 @@ func _near(b: Factory.B) -> Factory.B: return b if Factory.gap(b, w.player.p2())
 func chose() -> void: along = []
 func step(_dt: float) -> void:
 	var p := w.player
-	if p.build != "":
-		if p.build != last: last = p.build; along = []
-		_rot = p.rot
+	if p.builder.build != "":
+		if p.builder.build != last: last = p.builder.build; along = []
+		_rot = p.builder.rot
 	_here = _aim() if _can() else null
 	if painting:
 		if _can(): _paint(_here)
 		else: painting = false
 	if _here or painting:   # nothing is built here, so neither a picture of it nor its price. The trowel has had its turn this frame
-		for g: Node3D in p._ghosts: g.visible = false
+		for g: Node3D in p.ghosts.pieces: g.visible = false
 		w.feature("trowel")._card.visible = false
 	_light()
 
@@ -76,8 +76,8 @@ func _says() -> bool:
 	if along[1] != "": return true
 	return along[0] != "" and not (Data.BUILDINGS[last].kind == "port" and along[0] == str(Data.PORT_KEEP[1]))
 func _can() -> bool:
-	var p := w.player; return p.build != "" and p.build == last and _says() and p.hands() and p.stands() and p.on == 0 and not w.playing()
-func _aim() -> Factory.B: var r := w.player.sky.ray(); var b := under(r[0], r[1]); return b if b and b.type == w.player.build else null
+	var p := w.player; return p.builder.build != "" and p.builder.build == last and _says() and p.hands() and p.stands() and p.on == 0 and not w.playing()
+func _aim() -> Factory.B: var r := w.player.sky.ray(); var b := under(r[0], r[1]); return b if b and b.type == w.player.builder.build else null
 func busy() -> bool: return painting or _here != null and w.fac.all.get(_here.id) == _here and _can()
 func hint() -> String: return "{hit} paint, drag for more     {done} done" if busy() else ""
 func press() -> bool:
@@ -91,7 +91,7 @@ func _paint(b: Factory.B) -> void:
 	if along[1] != "" and b.filter.trim_prefix(Factory.GIFT) != along[1]: w.guess.act("filter", [b.id, along[1]]); w.fac.set_filter(b, along[1]); sent = true
 	# a new item brings its own number to keep, so the number follows it
 	if along[0] != "" and (str(Factory.keeps(b)) != along[0] or sent if b.kind == "port" else b.recipe != along[0]): w.guess.act("recipe", [b.id, along[0]]); w.fac.set_recipe(b, along[0]); sent = true
-	if sent: w.player.gesture(Figures.PLACE); Sfx.play("click"); w.hud.refresh()
+	if sent: w.player.tools.gesture(Figures.PLACE); Sfx.play("click"); w.hud.refresh()
 ## The machine under the crosshair glows while a press would paint it.
 func _light() -> void:
 	var b := _here if _here and w.fac.all.get(_here.id) == _here and _here.data.has("xf") else null

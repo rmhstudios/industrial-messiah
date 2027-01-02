@@ -53,7 +53,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	return {use = "", text = "They have %s. Bring another thing" % Data.ITEMS[last].name.to_lower() if enough.size() == 1 and enough[0] == last else "Nothing you carry can rise in price"}
 func use(target: Dictionary) -> bool:
 	if target.get("use", "") != "sample" or not here(): return true
-	_given = WAIT; w.player.gesture(Figures.USE); Sfx.play("silver", _camp.transform * Vector3(0, 1, 0)); w.guess.act("sample", [target.item]); return true
+	_given = WAIT; w.player.tools.gesture(Figures.USE); Sfx.play("silver", _camp.transform * Vector3(0, 1, 0)); w.guess.act("sample", [target.item]); return true
 func step(dt: float) -> void:
 	_given = maxf(0.0, _given - dt); if stands != at and w.player.p2().distance_to(stands) > LEAVE: _pitch(at)
 	if _camp: _lamp.light_energy = 1.1 * w.sky.dark; _lamp.visible = w.sky.dark > 0.02

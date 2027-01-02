@@ -79,7 +79,7 @@ func begin(name_: String, at_: Transform3D, folk: Array = []) -> bool:
 	t = maxf(float(d.len) - AGAIN, 0.0) if again else 0.0
 	who = int(folk[0]) if folk else _captain()
 	_held = 0.0; _free = false; _leave = -1.0; _eye = Vector3.INF; _at_pos = w.player.pos; _hurt = w.hurt; _dark = false; _g = 0.0
-	var p := w.player; p.pad_let_go(); p.control = false; p.filmed = true; p.film = self; _fov = p.cam.fov
+	var p := w.player; p.gamepad.pad_let_go(); p.control = false; p.filmed = true; p.film = self; _fov = p.cam.fov
 	var c := _captains(); if c and who: c.hold(who, true)
 	for q: Array in d.cues: if q[0] <= t: _cue(q, true)
 	_screen()

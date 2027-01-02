@@ -58,7 +58,7 @@ func test_marks_pins() -> void:
 ## A row of fires, one hall, and the eye on them.
 func row_() -> Array:
 	var w := world(); await frames(3); var s: Sim = Net.sim; var p := w.player
-	p.pos = w.terrain.at(Vector2(81, 81)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos; p.first_person = true; await seconds(0.7)
+	p.pos = w.terrain.at(Vector2(81, 81)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos; p.view.first_person = true; await seconds(0.7)
 	var put := func(kind: String, at: Vector2i) -> Factory.B: s.request(1, "build", [kind, at, 0]); await frames(2); return w.fac.at(at)
 	var aim := func(at: Vector3) -> void:
 		for i in 12: var d := at - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = asin(clampf(d.normalized().y, -1.0, 1.0)); await frames(1)
@@ -69,32 +69,32 @@ func test_paint_row() -> void:
 	var h: Array = await row_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var f = h[3]; var put: Callable = h[4]; var aim: Callable = h[5]
 	var fires := []; for i in 5: fires.append(await put.call("smelter", Vector2i(34 + i * 3, 36)))
 	var hall: Factory.B = await put.call("assembler", Vector2i(49, 36)); ok(fires.all(func(b): return b != null) and hall != null, "five fires and a hall: %s" % [s.fac.all.values().map(func(b): return b.type)])
-	s.request(1, "recipe", [fires[0].id, "wire"]); await frames(3); await aim.call(spot(w, fires[0])); p.command("copy"); ok(p.build == "smelter" and f.along == ["wire", ""], "in hand: %s %s" % [p.build, f.along])
+	s.request(1, "recipe", [fires[0].id, "wire"]); await frames(3); await aim.call(spot(w, fires[0])); p.deeds.command("copy"); ok(p.builder.build == "smelter" and f.along == ["wire", ""], "in hand: %s %s" % [p.builder.build, f.along])
 	await aim.call(spot(w, fires[1])); ok(f.busy() and w.busy() == f, "aimed at another"); w.hud._hint(); ok(w.hud.hint.text.begins_with("{hit} paint, drag for more"), "said: %s" % w.hud.hint.text)
-	ok(f._glow.size() > 0 and p._ghosts.all(func(g): return not g.visible), "it glows, and no ghost stands in it"); ok(not w.feature("trowel")._card.visible, "nor the price of one")
-	var built := s.fac.all.size(); p._press(); ok(f.painting and w.fac.all[fires[1].id].recipe == "wire", "at once")
+	ok(f._glow.size() > 0 and p.ghosts.pieces.all(func(g): return not g.visible), "it glows, and no ghost stands in it"); ok(not w.feature("trowel")._card.visible, "nor the price of one")
+	var built := s.fac.all.size(); p.deeds.press(); ok(f.painting and w.fac.all[fires[1].id].recipe == "wire", "at once")
 	await aim.call(spot(w, fires[2])); await aim.call(spot(w, hall)); await aim.call(spot(w, fires[3])); await aim.call(spot(w, fires[4])); await frames(3)
 	ok(fires.all(func(b): return s.fac.all[b.id].recipe == "wire"), "the row is painted: %s" % [fires.map(func(b): return s.fac.all[b.id].recipe)])
 	ok(s.fac.all[hall.id].recipe == Data.recipes_for("assembler")[0], "another type is left alone")
 	s.request(1, "recipe", [fires[1].id, "plate"]); await frames(2); await aim.call(spot(w, fires[1])); await frames(3); ok(s.fac.all[fires[1].id].recipe == "plate", "once a press each")
-	p._release(); ok(not f.painting and s.fac.all.size() == built, "nothing was built")
+	p.deeds.release(); ok(not f.painting and s.fac.all.size() == built, "nothing was built")
 	# as a guest, with a controller
-	await aim.call(spot(w, fires[1])); var sim: Sim = Net.sim; Net.sim = null; p.pad_do("hit", true); ok(w.fac.all[fires[1].id].recipe == "wire", "a guest sees it at once"); p.pad_do("hit", false); ok(not f.painting, "let go"); Net.sim = sim
+	await aim.call(spot(w, fires[1])); var sim: Sim = Net.sim; Net.sim = null; p.gamepad.pad_do("hit", true); ok(w.fac.all[fires[1].id].recipe == "wire", "a guest sees it at once"); p.gamepad.pad_do("hit", false); ok(not f.painting, "let go"); Net.sim = sim
 	# nothing differs, nothing sent
-	await frames(3); var sent := Net.sent; await aim.call(spot(w, fires[2])); p._press(); p._release(); ok(Net.sent == sent, "nothing to say: %d %d" % [sent, Net.sent])
+	await frames(3); var sent := Net.sent; await aim.call(spot(w, fires[2])); p.deeds.press(); p.deeds.release(); ok(Net.sent == sent, "nothing to say: %d %d" % [sent, Net.sent])
 	# building goes on beside it
-	await aim.call(w.terrain.at(Vector2(73, 80))); ok(not f.busy() and p.why == "" and p.path.size() == 1, "a plan on open ground: %s %s %s" % [f.busy(), p.why, p.path]); var at: Vector2i = p.path[0][0]; p._press(); p._release(); await frames(3)
+	await aim.call(w.terrain.at(Vector2(73, 80))); ok(not f.busy() and p.builder.why == "" and p.builder.path.size() == 1, "a plan on open ground: %s %s %s" % [f.busy(), p.builder.why, p.builder.path]); var at: Vector2i = p.builder.path[0][0]; p.deeds.press(); p.deeds.release(); await frames(3)
 	ok(s.fac.at(at) != null and s.fac.at(at).type == "smelter" and s.fac.at(at).recipe == "wire", "built as ever")
-	p.set_build(""); ok(not f.busy() and f.hint() == "", "empty hands"); f.chose(); p.set_build("smelter"); await aim.call(spot(w, fires[0])); ok(not f.busy(), "a fresh one from the menu paints nothing")
+	p.builder.set_build(""); ok(not f.busy() and f.hint() == "", "empty hands"); f.chose(); p.builder.set_build("smelter"); await aim.call(spot(w, fires[0])); ok(not f.busy(), "a fresh one from the menu paints nothing")
 	leave(w)
 
 func test_paint_ports() -> void:
 	var h: Array = await row_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var f = h[3]; var put: Callable = h[4]; var aim: Callable = h[5]
 	var ports := []; for i in 3: ports.append(await put.call("port", Vector2i(36 + i * 3, 37)))
 	var keep := str(Data.PORT_KEEP[3]); s.request(1, "filter", [ports[0].id, "glass"]); s.request(1, "recipe", [ports[0].id, keep]); s.request(1, "filter", [ports[2].id, "plate"]); await frames(3)
-	var bare: Factory.B = w.fac.all[ports[1].id]; await aim.call(spot(w, bare)); p.command("copy"); p._press(); ok(not f.busy(), "one never set gives nothing"); p._release(); p.set_build("")
-	await aim.call(spot(w, w.fac.all[ports[0].id])); p.command("copy"); ok(f.along == [keep, "glass"], "in hand: %s" % [f.along])
-	await aim.call(spot(w, w.fac.all[ports[1].id])); p._press(); await aim.call(spot(w, w.fac.all[ports[2].id])); p._release(); await frames(3)
+	var bare: Factory.B = w.fac.all[ports[1].id]; await aim.call(spot(w, bare)); p.deeds.command("copy"); p.deeds.press(); ok(not f.busy(), "one never set gives nothing"); p.deeds.release(); p.builder.set_build("")
+	await aim.call(spot(w, w.fac.all[ports[0].id])); p.deeds.command("copy"); ok(f.along == [keep, "glass"], "in hand: %s" % [f.along])
+	await aim.call(spot(w, w.fac.all[ports[1].id])); p.deeds.press(); await aim.call(spot(w, w.fac.all[ports[2].id])); p.deeds.release(); await frames(3)
 	for i in [1, 2]: var b: Factory.B = s.fac.all[ports[i].id]; ok(b.filter == "glass" and Factory.keeps(b) == Data.PORT_KEEP[3], "port %d: %s %s" % [i, b.filter, b.recipe])
 	leave(w)
 

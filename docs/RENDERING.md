@@ -34,7 +34,7 @@ Forward+ on Vulkan (Metal on Mac). `SkyView` sets light and haze, all other code
 
 See "Garden" in `docs/ART_GUIDE.md`. All movement is in the vertex shaders. The processor only moves loose leaves and the water near the viewer. For that see "Moving water" there: a shallow water simulation in Rust, 320 x 320 cells of 12.5 cm, read by the shaders as one small texture.
 
-**Thick grass, flowers and full trees stand around `World.middle()`**, not around the camera: from behind that is you. The shaders read it as the global `middle`. A change from your own eyes to the view from behind therefore plants nothing anew. `Player._away` lets the camera go 60 m off, `Garden.BACK` allows for that.
+**Thick grass, flowers and full trees stand around `World.middle()`**, not around the camera: from behind that is you. The shaders read it as the global `middle`. A change from your own eyes to the view from behind therefore plants nothing anew. `PlayerView.zoom` lets the camera go 60 m off, `Garden.BACK` allows for that.
 
 ## Levels of detail
 

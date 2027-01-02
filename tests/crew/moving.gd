@@ -18,5 +18,5 @@ func host(b) -> void:
 func guest(b) -> void:
 	var w: World = b.w; await b.wait_mark("built"); await b.until(func(): return b.kept("ids").all(func(i): return w.fac.all.has(i)), 5, "them to stand here"); var ids: Array = b.kept("ids"); await b.wait(0.3)
 	w.guess.act("move", [ids, TO, 0]); b.ok(_at(b, TO), "at once"); await b.until(func(): return w.feature("moving")._was.is_empty(), 3, "the host's word"); b.ok(_at(b, TO) and w.fac.all[ids[0]].tier == 2, "and there they stay"); await b.wait_mark("seen")
-	await b.until(func(): return w.feature("undo").deeds.size() == 1, 3, "the deed"); w.player.command("undo"); b.ok(_at(b, FROM), "taken back at once"); await b.wait_mark("barred"); b.ok(_at(b, FROM), "and it stays so")
+	await b.until(func(): return w.feature("undo").deeds.size() == 1, 3, "the deed"); w.player.deeds.command("undo"); b.ok(_at(b, FROM), "taken back at once"); await b.wait_mark("barred"); b.ok(_at(b, FROM), "and it stays so")
 	w.guess.act("move", [ids, TO, 0]); b.ok(_at(b, TO), "it does not know better"); await b.until(func(): return _at(b, FROM), 3, "it to go back"); b.ok(w.feature("moving")._was.is_empty(), "nothing is left open"); b.mark("refused")

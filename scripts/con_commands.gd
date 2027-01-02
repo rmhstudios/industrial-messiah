@@ -395,7 +395,7 @@ const DRAWS := ["off", "unshaded", "lighting", "overdraw", "normals", "shadow_at
 const DRAW_AS := [Viewport.DEBUG_DRAW_DISABLED, Viewport.DEBUG_DRAW_UNSHADED, Viewport.DEBUG_DRAW_LIGHTING, Viewport.DEBUG_DRAW_OVERDRAW, Viewport.DEBUG_DRAW_NORMAL_BUFFER, Viewport.DEBUG_DRAW_DIRECTIONAL_SHADOW_ATLAS, Viewport.DEBUG_DRAW_SSAO, Viewport.DEBUG_DRAW_SSIL]
 static func _views() -> void:
 	for n: String in HERE: c.add_cmd(n, _there.bind(n), HERE[n][0], HERE[n][1])
-	c.add_var("cam_idealdist", "4.4", "Metres from the camera to you in third person.", 0, {low = 2.2, high = 60.0, read = func(): var w := world(); return str(snappedf(w.player.dist, 0.01)) if w else "4.4", write = func(x): var w := world(); if w: w.player.dist = x.to_float()})
+	c.add_var("cam_idealdist", "4.4", "Metres from the camera to you in third person.", 0, {low = 2.2, high = 60.0, read = func(): var w := world(); return str(snappedf(w.player.view.dist, 0.01)) if w else "4.4", write = func(x): var w := world(); if w: w.player.view.dist = x.to_float()})
 	c.add_var("cl_drawhud", "1", "Enable the rendering of the hud.", 0, {options = ["0", "1"], read = func(): var w := world(); return str(int(w.hud == null or w.hud.root.visible)) if w else "1", write = func(x): var w := world(); if w and w.hud: w.hud.root.visible = x == "1"})
 	c.add_var("cl_showpos", "0", "Draw current position at top of screen.", 0, {options = ["0", "1"]}); c.add_var("cl_showfps", "0", "Draw fps meter at top of screen (1 = fps, 2 = smooth fps).", 0, {low = 0, high = 2})
 	c.add_var("net_graph", "0", "Frame times. 2 also the line to the others, 3 also the host's own work.", 0, {low = 0, high = 3}); c.add_var("host_speeds", "0", "Show main loop execution times.", 0, {options = ["0", "1"]})

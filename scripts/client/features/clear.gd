@@ -14,7 +14,7 @@ func _ready() -> void:
 	process_priority = 95; _frame = AreaFrame.new(w, Data.CLEAR.side); _frame.process_priority = 95; add_child(_frame)   # after Between
 	_mat.shader = load("res://shaders/ghost.gdshader"); Hues.ghost(_mat, hue); _mat.set_shader_parameter("body", 0.7)
 
-func busy() -> bool: var p := w.player; return p.removing and p.sky.on() and not p.decked()
+func busy() -> bool: var p := w.player; return p.builder.removing and p.sky.on() and not p.decked()
 func hint() -> String: return "{hit} take down     {guard} let it stand" if _frame.drawn and not _one() else "{hit} take down, drag: an area     {swap} pick up     {remove} done"
 func press() -> bool:
 	if not busy() or not _frame.begin(): return false
@@ -30,12 +30,12 @@ func release() -> void:
 func _do(one: bool, many: bool, l: Array) -> void:
 	var p := w.player
 	if one:
-		if p.target.has("b"): w.guess.act("remove", [p.target.b.id]); p.gesture(Figures.PLACE)
+		if p.target.has("b"): w.guess.act("remove", [p.target.b.id]); p.tools.gesture(Figures.PLACE)
 	elif many: _most()
-	elif l: w.guess.act("clear", [l.map(func(b): return b.id)]); p.gesture(Figures.PLACE)
+	elif l: w.guess.act("clear", [l.map(func(b): return b.id)]); p.tools.gesture(Figures.PLACE)
 func _most() -> void: w.hud.toast("At most %d at once" % Data.CLEAR.pieces, "bad")
 func _single(b: Factory.B) -> Array: return Region.one(w.fac, b)
-func _area() -> Array: return Region.clear(w.fac, _frame.rect, w.player.p2(), Player.ARM, Guess.TEMP)
+func _area() -> Array: return Region.clear(w.fac, _frame.rect, w.player.p2(), Data.BUILD_REACH, Guess.TEMP)
 func _under() -> int: return w.player.target.b.id if w.player.target.has("b") else 0
 ## Not drawn: still on the tile or the building where it began.
 func _one() -> bool: return _frame.rect.size.x * _frame.rect.size.y <= 1 or _first != 0 and _under() == _first
@@ -51,7 +51,7 @@ func step(_dt: float) -> void:
 	_key = key; _above = false; picks = ([] if _first == 0 or not w.fac.all.has(_first) else _single(w.fac.all[_first])) if one else _area(); _light(); _say()
 ## Not drawn, or not yet: what one press would take.
 func _point() -> void:
-	var p := w.player; var b: Factory.B = p.target.b if p.removing and p.control and not w.playing() and p.target.has("b") else null; var above := p.decked()
+	var p := w.player; var b: Factory.B = p.target.b if p.builder.removing and p.control and not w.playing() and p.target.has("b") else null; var above := p.decked()
 	var key := hash([b.id, b.type, b.tier, b.pos, b.rot, b.data.get("xf"), above, w.fac.shell.size()]) if b else 0; if key == _key: return
 	_key = key; _above = above; picks = [] if b == null else [b] if above else Region.one(w.fac, b); _light()
 func _say() -> void:

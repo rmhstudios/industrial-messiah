@@ -5,12 +5,12 @@ extends "res://tests/view_spec.gd"
 func test_deck_below() -> void:
 	var r := await _shore(Vector2(61, 121)); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var a: Sim.P = s.players[1]; var c = r.f; var v = w.feature("village"); s.raid_t = 1e9; s.worm_cd = 1e9; for t in Data.TECHS: s.techs[t] = true
 	for x in 8: r.put.call("belt1", Vector2i(30 + x, 60))
-	p.pos = s.terrain.at(Vector2(63, 121)); r.go.call(0.4); ok(c._wet(p.pos), "in the water"); c._dry = 0.0; c._down(); ok(c.drift != null, "which takes whoever lands in it"); p.command("jump"); r.go.call(1.0); p.pos = s.terrain.at(Vector2(63, 121)); p.vel = Vector3.ZERO; a.pos = p.pos
+	p.pos = s.terrain.at(Vector2(63, 121)); r.go.call(0.4); ok(c._wet(p.pos), "in the water"); c._dry = 0.0; c._down(); ok(c.drift != null, "which takes whoever lands in it"); p.deeds.command("jump"); r.go.call(1.0); p.pos = s.terrain.at(Vector2(63, 121)); p.vel = Vector3.ZERO; a.pos = p.pos
 	var e := s.spawn("harvester", Vector2(63, 119), "behemoth"); e.quiet = 1e9; e.state = "idle"; var see := func(sec: float) -> void: r.go.call(sec, func(): w.ents.snapshot(s.time, s.ent_snapshot(), 0, 1))
 	see.call(0.5); s.hold(a, e.id, 255); v.put(e.id, Vector3(0, Deck.Y, 2)); see.call(0.3); v.q = on_deck_(w, e, Vector3(63, p.pos.y, 121)) * Vector3(1, 0, 1) + Vector3(0, Deck.Y, 0); see.call(0.3); var at := p.pos; ok(p.decked() and c._wet(at) and at.y > w.terrain.height(at.x, at.z) + 12.0, "on the deck, over the stream: %s" % at)
-	c._dry = 0.0; c._down(); ok(c.drift == null, "nobody swims up there"); p.fling(Vector3(0, 5, 0)); see.call(2.0); ok(c.drift == null and p.decked() and p.manner == 0 and p.grounded, "nor after a throw")
+	c._dry = 0.0; c._down(); ok(c.drift == null, "nobody swims up there"); p.flight.fling(Vector3(0, 5, 0)); see.call(2.0); ok(c.drift == null and p.decked() and p.manner == 0 and p.grounded, "nor after a throw")
 	# a friend who was thrown and has come down there
-	var b := s.join(2, "Benjamin"); b.fair = true; a.fair = true; s.rules.pranks = true; v.put(e.id, Vector3(-3, Deck.Y, 2)); p.yaw = -PI * 0.5; b.deck = Vector3(-2, Deck.Y, 2); s.hold(b, e.id, 255); see.call(0.6); s.hold(b, -1, 0); see.call(0.2); p._press(); ok(b.on == 0 and c._air.has(2), "thrown along it"); var swam := false; for i in 30: see.call(0.05); swam = swam or w.ents.people[2].act == Figures.FLOAT
+	var b := s.join(2, "Benjamin"); b.fair = true; a.fair = true; s.rules.pranks = true; v.put(e.id, Vector3(-3, Deck.Y, 2)); p.yaw = -PI * 0.5; b.deck = Vector3(-2, Deck.Y, 2); s.hold(b, e.id, 255); see.call(0.6); s.hold(b, -1, 0); see.call(0.2); p.deeds.press(); ok(b.on == 0 and c._air.has(2), "thrown along it"); var swam := false; for i in 30: see.call(0.05); swam = swam or w.ents.people[2].act == Figures.FLOAT
 	ok(not swam, "nor does a friend: %s" % on_deck_(w, e, w.ents.people[2].at)); s.hold(b, e.id, 255)
 	# thorns
 	var land = w.feature("land"); var under := Vector2(at.x, at.z); var belt := w.fac.at(Vector2i((under / 2.0).floor())); ok(belt != null, "a stream below"); w._on("thorns", [PackedInt32Array([belt.id]), PackedInt32Array()]); see.call(0.1); ok(land.stands(belt.id), "with a thorn")
@@ -37,7 +37,7 @@ func _streams(count: int) -> void:
 		else: r.put.call("crate", O + Vector2i(l - 2, 2)); r.put.call("crate", O + Vector2i(l + 2, 0))
 		r.go.call(0.3); var c := (Vector2(O) + Vector2(l - 0.5, 0.5)) * 2.0; var far := 0.0
 		for k in [KEY_NONE, KEY_W, KEY_S, KEY_A, KEY_D]:
-			p.unbind(); p.pos = r.s.terrain.at(c) + Vector3(-6, 0.3, 0); p.vel = Vector3.ZERO; p.yaw = PI * 0.5; r.go.call(0.1); p.fling(Vector3(8, 7, 0), p.pos); if k: r.key.call(k, true)   # as a throw comes in on their own machine
+			p.unbind(); p.pos = r.s.terrain.at(c) + Vector3(-6, 0.3, 0); p.vel = Vector3.ZERO; p.yaw = PI * 0.5; r.go.call(0.1); p.flight.fling(Vector3(8, 7, 0), p.pos); if k: r.key.call(k, true)   # as a throw comes in on their own machine
 			var saw := {spat = 0, was = true, free = 0.0, least = INF, all = 0.0, afloat = false}
 			r.go.call(5.0 if k else 14.0, func():
 				if p.tumbling and not saw.was: saw.spat += 1
@@ -50,5 +50,5 @@ func _streams(count: int) -> void:
 		ok(far > 5.0, "%s: walking gets them away, %.1f m" % [what, far])
 	# but a stream still takes whoever falls into it later, and whoever lies down in it
 	if count < 4: _leave(r); r.w.queue_free(); await get_tree().process_frame; return
-	var there: Vector3 = r.s.terrain.at((Vector2(5 + 14, 57 + 9) + Vector2(0.5, 0.5)) * 2.0); r.go.call(2.1); p.unbind(); p.fling(Vector3(0, 5, 0), there); r.go.call(1.0); ok(f.drift != null, "2 s later it takes them again"); f._spit(); r.go.call(1.0); p.unbind(); p.pos = there + Vector3.UP * 0.4; p.vel = Vector3.ZERO; r.key.call(KEY_ALT, true); r.go.call(0.7); r.key.call(KEY_ALT, false); ok(f.drift != null, "and by your own wish at any time")
+	var there: Vector3 = r.s.terrain.at((Vector2(5 + 14, 57 + 9) + Vector2(0.5, 0.5)) * 2.0); r.go.call(2.1); p.unbind(); p.flight.fling(Vector3(0, 5, 0), there); r.go.call(1.0); ok(f.drift != null, "2 s later it takes them again"); f._spit(); r.go.call(1.0); p.unbind(); p.pos = there + Vector3.UP * 0.4; p.vel = Vector3.ZERO; r.key.call(KEY_ALT, true); r.go.call(0.7); r.key.call(KEY_ALT, false); ok(f.drift != null, "and by your own wish at any time")
 	_leave(r); r.w.queue_free(); await get_tree().process_frame

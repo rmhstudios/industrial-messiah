@@ -242,7 +242,7 @@ func _holding(dt: float) -> void:
 	_hold = _hold + dt if holding else -1.0; _ring.visible = holding
 	if not holding: return
 	var long: float = WAKE_HOLD if _what == "serpent_wake" else D.tame; _ring.value = _hold / long; _ring.position = _ring.get_parent_control().size * 0.5 + Vector2(36, -27)
-	if _hold >= long: Net.send(_what, [t.horn] if _what == "serpent_wake" else []); w.player.gesture(Figures.USE); _hold = -1.0; _ring.visible = false
+	if _hold >= long: Net.send(_what, [t.horn] if _what == "serpent_wake" else []); w.player.tools.gesture(Figures.USE); _hold = -1.0; _ring.visible = false
 
 # ---------------------------------------------------------------- the rest
 func _bar() -> void:

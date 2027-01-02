@@ -31,7 +31,7 @@ func bear(fig: int, who: int, arm: int, only: int) -> void:
 ## The key of the weapon, see Pad.EXTRA.
 func command(a: String) -> bool:
 	if a != "only": return false
-	w.player.only_press(); return true
+	w.player.blade.only_press(); return true
 func bench(type: String, v: Control) -> void: if type == "workshop": Armoury.lay(w, v)
 ## Every model and its surfaces once, behind the cover, drawn as they are drawn later.
 func warm(stand: Node3D) -> void:

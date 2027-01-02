@@ -46,7 +46,7 @@ func _grow(bid: int) -> void: thorns[bid] = true; _show(bid); w.builds.hinder(bi
 func stands(bid: int) -> bool: return thorns.has(bid) and not _cut.has(bid) and w.fac.all.has(bid)
 func blow(at: Vector3, way: Vector3, most: int) -> void:
 	if thorns.is_empty(): return
-	var p := w.player; var ids := _reach(p.swung, way, most) if p.act in [Figures.LIGHT, Figures.HEAVY] else []   # first what you aimed at, though the stream has carried you off since
+	var p := w.player; var ids := _reach(p.blade.swung, way, most) if p.act in [Figures.LIGHT, Figures.HEAVY] else []   # first what you aimed at, though the stream has carried you off since
 	for bid in _reach(at, way, most): if ids.size() < most and not bid in ids: ids.append(bid)
 	if ids.is_empty(): return
 	for bid in ids: var o: Vector3 = (_row[bid][1] if _row.has(bid) else _place(bid)).origin + Vector3.UP * 0.4; _cut[bid] = _now + TRUST; _young.erase(bid); _hide(bid); w.fx.burst("step", o); Sfx.play("thorn", o)

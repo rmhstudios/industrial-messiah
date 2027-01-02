@@ -11,7 +11,7 @@ func host(b) -> void:
 	var s: Sim = b.sim; Stage.rich(s, 13, false); s.techs.ladder = true; var f: Feature = b.w.feature("clouds"); var t := Vector2i.MAX
 	for i in 1500: var q := Vector2i(8, 8) + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); if t == Vector2i.MAX and s.fac.can_place("jacob", q) == "": t = q
 	s.request(1, "build", ["jacob", t, 0]); var x := s.fac.at(t); if not b.ok(x and x.kind == "jacob", "a ladder is raised"): return
-	b.keep("ladder", t); b.mark("raised"); await _climb(b, x, true); await b.wait(0.4); b.ok(f.above and not b.w.tv.visible and b.w.player.inside() and f._heads.has(x.id), "the garden is out of sight, the head of the ladder is there")
+	b.keep("ladder", t); b.mark("raised"); await _climb(b, x, true); await b.wait(0.4); b.ok(f.above and not b.w.tv.visible and b.w.player.view.inside() and f._heads.has(x.id), "the garden is out of sight, the head of the ladder is there")
 	await b.until(func(): return Data.above(b.w.ents.people[b.friend()].at.x), 10, "to see the guest up there"); var there: Vector3 = b.w.ents.people[b.friend()].at; b.ok(absf(there.y - s.terrain.height(there.x, there.z)) < 0.3, "the guest stands on the cloud")
 	await b.wait_mark("built", 15); var pot := s.fac.at(b.kept("pot")); b.ok(pot != null and pot.type == "pot" and s.fac.of("rod").size() == 1, "their pot and rod stand")
 	var l := s.terrain.nat.islands(); var e := Factory.tile(Vector3(l[0].x, 0, l[0].z)); while s.terrain.nat.cloud(e + Vector2i(1, 0)): e += Vector2i(1, 0)

@@ -999,7 +999,7 @@ func let_go(p: P, pos := Vector3.INF) -> void:
 	var by: P = players.get(-p.on); if not pos.is_finite() and by and by.on > 0 and by.seat == WALKS and parts.village.set_down(p, by): return   # their friend stands up there, so do they
 	p.pos = (_unbuilt(pos) if p.dead > 0.0 else pos) if pos.is_finite() else _footing(p); p.on = 0; p.seat = 0; p.left = time; _held(p)
 ## With the number of the last request this takes in, so that their machine can tell an old answer from a new one. Their own request
-## `seated` asks for it after every climbing on or off, see Player.climb: that way a refusal is heard, whoever refused and why.
+## `seated` asks for it after every climbing on or off, see Player.seating.climb: that way a refusal is heard, whoever refused and why.
 func _held(p: P) -> void: emit.call("held", [p.on, p.seat, p.pos, p.seq], p.peer)
 func held_by(on: int) -> Array: return players.values().filter(func(p: P): return p.on == on)
 ## It vanished, fell or left. What simply disappears from `ents` is noticed within a tick.

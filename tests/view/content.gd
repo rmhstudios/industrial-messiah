@@ -66,8 +66,8 @@ func test_press_once() -> void:
 	var press := func(k: int): for d in [true, false]: var e := InputEventKey.new(); e.physical_keycode = k as Key; e.pressed = d; p._unhandled_input(e)
 	Settings.v.run_press = 0; Settings.v.kneel_press = 0; press.call(KEY_SHIFT); press.call(KEY_ALT); ok(not p.held("run") and not p.held("kneel"), "held, as ever")
 	Settings.v.run_press = 1; Settings.v.kneel_press = 1; press.call(KEY_SHIFT); ok(p.held("run"), "pressed once"); press.call(KEY_SHIFT); ok(not p.held("run"), "and once more"); press.call(KEY_SHIFT); p.latch(1.0, false); ok(p.held("run"), "it waits for you to go"); p.latch(0.5, true); p.latch(0.1, false); ok(p.held("run"), "a change of key is no stop"); p.latch(0.3, false); ok(not p.held("run"), "it ends when you stop")
-	press.call(KEY_ALT); ok(p.held("kneel"), "on your knees"); p.latch(0.1, false); ok(p.held("kneel"), "still"); p.latch(0.1, true); ok(not p.held("kneel"), "until you go"); press.call(KEY_ALT); press.call(KEY_ALT); ok(not p.held("kneel"), "or press again"); press.call(KEY_ALT); p.command("jump"); p.latch(0.1, true); ok(not p.held("kneel"), "or jump")
-	press.call(KEY_SHIFT); press.call(KEY_ALT); p.pad_let_go(); ok(not p.held("run") and not p.held("kneel"), "a window ends both"); Settings.v.run_press = 0; Settings.v.kneel_press = 0; Pad.on = pad_; leave(w)
+	press.call(KEY_ALT); ok(p.held("kneel"), "on your knees"); p.latch(0.1, false); ok(p.held("kneel"), "still"); p.latch(0.1, true); ok(not p.held("kneel"), "until you go"); press.call(KEY_ALT); press.call(KEY_ALT); ok(not p.held("kneel"), "or press again"); press.call(KEY_ALT); p.deeds.command("jump"); p.latch(0.1, true); ok(not p.held("kneel"), "or jump")
+	press.call(KEY_SHIFT); press.call(KEY_ALT); p.gamepad.pad_let_go(); ok(not p.held("run") and not p.held("kneel"), "a window ends both"); Settings.v.run_press = 0; Settings.v.kneel_press = 0; Pad.on = pad_; leave(w)
 ## Every gauge tells its shader its colour from the start, also one in the colour that a gauge has anyway. Without one the shader draws white, and a full gauge looks empty.
 func test_gauge_colour() -> void:
 	for c: Color in [UI.BONE, UI.SPICE]:

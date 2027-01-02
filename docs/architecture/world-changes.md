@@ -13,8 +13,8 @@ A part that makes something faster, dearer or impossible for everybody does not 
 | `strike` | How hard eyes, bows and watchmen strike | `_towers`, `_guard` |
 | `sight` | How far eyes see | `_towers` |
 | `market` | Goods sold before the price falls | `Sim.depth`, `Guess` |
-| `pace` | Walking and running | Client: `Player._physics` |
-| `run` | 0: nobody runs | Client: `Player._physics`, `Player.tick` |
+| `pace` | Walking and running | Client: `PlayerWalk.physics` |
+| `run` | 0: nobody runs | Client: `PlayerWalk.physics`, `Player.tick` |
 | `stores` | What stores hold | `Sim.hub_cap` |
 | `regrow` | Manna that falls again | `_progress` |
 | `research` | Talents a technology costs. Items, psalms and charters stay | `Sim.tech_cost`, `World.tech_cost` |
@@ -25,8 +25,8 @@ A part that makes something faster, dearer or impossible for everybody does not 
 | `heal` | How fast health comes back by itself. Living land heals as always | `_players` |
 | `wane` | How fast curses pass. 0: they neither pass nor act | The part `fruit` |
 | `sun` | Light for sunflowers | `Sim.sunlight` |
-| `halo` | 0: no player's halo works. Raiders keep theirs | `_players`, request `shield`, `Player.command` |
-| `flight` | 0: nobody flies. Whoever is aloft has `Data.FOLD` seconds to come down | Request `enter`, `Sim._wings`, `Player._aim` |
+| `halo` | 0: no player's halo works. Raiders keep theirs | `_players`, request `shield`, `PlayerDeeds.command` |
+| `flight` | 0: nobody flies. Whoever is aloft has `Data.FOLD` seconds to come down | Request `enter`, `Sim._wings`, `PlayerAim.update` |
 | `build_cost` | Materials to build, chariots and carts among them, rounded up, never below the usual price because taking down gives that back. Mending stays | `Sim.cost_of`, `_build_room`, `World.build_cost`, the part `chariots` |
 | `land_heal` | How fast withered land heals | The part `land` |
 | `dry_gift` | What withered land gives machines. 0: it makes none faster | The part `land` |
@@ -48,6 +48,6 @@ What differs from place to place or from recipe to recipe is not a mod. The feat
 
 **A tree of a feature**: `w.garden.root(where, thickness, side)` makes its trunk solid and keeps grass and trees off a square of `side` tiles, `unroot` takes that back. The feature draws it, and adds `[model, transform]` to `w.statics` for the rays.
 
-**A way through the water**: `Sim.tide(at)` says on the host how high the water stands at a place, `Player.water(at)` on clients. Both know the dry road of the part `wonders`, so ask them and never `Terrain.level` or `Factory.water` when somebody might stand there. What is drawn follows `World.road`, which is as wide as the walls of water stand apart at that moment: `Depths.covers` asks it, `NativeGarden.part` tells the living water, and the river's plane and its underside get a hole there (`WonderView._cut`). Whoever calls a wonder sees it at once, the host answers `wonder` to all or `wonder_no` to them.
+**A way through the water**: `Sim.tide(at)` says on the host how high the water stands at a place, `Player.swim.water(at)` on clients. Both know the dry road of the part `wonders`, so ask them and never `Terrain.level` or `Factory.water` when somebody might stand there. What is drawn follows `World.road`, which is as wide as the walls of water stand apart at that moment: `Depths.covers` asks it, `NativeGarden.part` tells the living water, and the river's plane and its underside get a hole there (`WonderView._cut`). Whoever calls a wonder sees it at once, the host answers `wonder` to all or `wonder_no` to them.
 
 **Before a storm.** `Sim.storm_in()` is told as `omen` for the last `Data.STORM_WARN` seconds. `World.omen` goes from 0 to 1 with it: the sky, the way cloth blows (`Figures.turned`), the singing of pilgrims and `World.birdsong()` follow it.

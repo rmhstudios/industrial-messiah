@@ -113,7 +113,7 @@ func cut(heavy: bool, yaw: float, weapon := "sword", blow := -1) -> Array:
 	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []; turned = []
 	var arms: Feature = w.feature("arms"); var tier: int = arms.tier(w.my_id, weapon); var num: int = Data.WEAPONS[weapon].num
 	var floor_y: float = w.player.pos.y - Data.VILLAGE.below; var dmg: float = Arms.hit(weapon, tier, blow) * w.feature("scapegoat").might() * w.feature("farm").might() * w.feature("prayer").might() * w.gift("might")
-	var ctx := {from = o, run = w.player.ground_speed > 4.0, parried = now - w.player.parried_at <= Data.ARMS.after, imbues = arms.imbues(w.my_id, weapon)}
+	var ctx := {from = o, run = w.player.ground_speed > 4.0, parried = now - w.player.blade.parried_at <= Data.ARMS.after, imbues = arms.imbues(w.my_id, weapon)}
 	for e in view.values():
 		var d: Vector2 = e.pos - o; var width: float = Data.ENEMIES[e.sub].get("girth", 0.0) if e.kind == "enemy" else 0.0; var far := d.length() - width
 		if e.kind == "worm" and e.state in ["circle", "emerge"] and far < 13.0: ids.append(e.id); w._fx("hit", w.terrain.at(o + d.limit_length(3.0)) + Vector3.UP * 1.2, e.id)
@@ -658,7 +658,7 @@ const ASIDE := Vector3(-0.28, 0.16, -0.42)     ## through your own eyes: out, up
 func seat_at(on: int, place: int, who := 0) -> Transform3D:
 	var by: Dictionary = people.get(-on, {}) if on < 0 else {}; var e: Dictionary = view.get(on, {}) if on > 0 else {}
 	if by and by.fig >= 0 and not by.get("vehicle", 0):
-		var at: Vector3 = w.figs.nat.joint(by.fig, 1) * SHOULDER; if on == -w.my_id: at += Basis(Vector3.UP, w.player.yaw) * ASIDE * smoothstep(0.0, 1.0, w.player._in)
+		var at: Vector3 = w.figs.nat.joint(by.fig, 1) * SHOULDER; if on == -w.my_id: at += Basis(Vector3.UP, w.player.yaw) * ASIDE * smoothstep(0.0, 1.0, w.player.view.own_blend)
 		return Transform3D(Basis(Vector3.UP, by.yaw + PI), at)
 	if e and Data.BIRDS.has(e.kind) and place == Data.CLAWS.seat: return Flyer.grip(e)
 	if e and e.kind == "chariot": return w.feature("chariots").seat(on, place)
@@ -683,7 +683,7 @@ var over := {}   ## peer -> [pos, yaw, look, action] to draw instead of what the
 func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	var me: bool = id == w.my_id; var pl = w.player
 	if me and not pl.puppet: p.vehicle = pl.vehicle; p.worm = pl.worm; p.dead = pl.dead; p.on = pl.on; p.seat = pl.seat
-	if me: p.pos = pl.pos; p.yaw = pl.body_yaw; p.pitch = pl.pitch; p.look = pl.yaw if not pl.puppet else pl.body_yaw; p.anim = pl.anim; p.spd = minf(pl.ground_speed, 14.0); p.vel = pl.vel; p.only = pl.pose_only()
+	if me: p.pos = pl.pos; p.yaw = pl.body_yaw; p.pitch = pl.pitch; p.look = pl.yaw if not pl.puppet else pl.body_yaw; p.anim = pl.anim; p.spd = minf(pl.ground_speed, 14.0); p.vel = pl.vel; p.only = pl.tools.pose_only()
 	elif p.frame: _walker(p, dt)
 	else:
 		var o: Vector3 = p.pos; var played: Vector4 = (p.track as NativeTrack).play(dt); p.pos = Vector3(played.x, played.y, played.z); p.yaw = played.w; p.spd = lerpf(p.spd, minf(Vector2(p.pos.x - o.x, p.pos.z - o.z).length() / maxf(dt, 0.001), 14.0), 1.0 - exp(-dt * 8.0))
@@ -697,26 +697,26 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	if p.on < 0: an = Figures.CARRIED; wp = wp if wp == Figures.TABLETS else 0   # fallen or not, and whether or not they know it yet. What they hold hangs down with the hands
 	elif p.on > 0 and p.seat == Data.CLAWS.seat and view.get(p.on, {}).get("kind", "") == "eagle": an = Figures.CARRIED; wp = 0
 	elif p.dead:
-		an = Figures.DEAD; var top: float = pl.water(at); if Flood.swims(top - maxf(ground(Vector2(at.x, at.z)), at.y - 0.4), false): an = Figures.FLOAT; wp = 0; at.y = top - 0.06   # where friends can see them
+		an = Figures.DEAD; var top: float = pl.swim.water(at); if Flood.swims(top - maxf(ground(Vector2(at.x, at.z)), at.y - 0.4), false): an = Figures.FLOAT; wp = 0; at.y = top - 0.06   # where friends can see them
 	elif p.on > 0 and Sim.inner(p.seat) and an != Figures.POUND: an = Figures.SIT; wp = 0
 	elif p.on > 0 and p.seat < Sim.BELLY and an == Figures.IDLE and POSES.has(view.get(p.on, {}).get("kind", "")): an = POSES[view[p.on].kind]; wp = 0 if an == Figures.RIDE else wp
 	elif an in [Figures.CLIMB, Figures.HANG]: wp = 0   # both hands are needed
-	elif me and an == Figures.WIND and pl.inside(): an = Figures.IDLE   # through your own eyes the blade stays in the picture until it is swung
-	if me and pl.glass: an = Figures.IDLE; wp = 0; p.look = p.yaw + clampf(wrapf(pl.glass.turned(), -PI, PI), -0.55, 0.55) * float(absf(wrapf(pl.glass.turned(), -PI, PI)) < 2.0)
+	elif me and an == Figures.WIND and pl.view.inside(): an = Figures.IDLE   # through your own eyes the blade stays in the picture until it is swung
+	if me and pl.view.glass: an = Figures.IDLE; wp = 0; p.look = p.yaw + clampf(wrapf(pl.view.glass.turned(), -PI, PI), -0.55, 0.55) * float(absf(wrapf(pl.view.glass.turned(), -PI, PI)) < 2.0)
 	if over.has(id):
 		var o: Array = over[id]; if o: at = o[0]; p.yaw = o[1]; p.look = o[2]; an = o[3]; wp = 0; p.spd = 0.0
 		else: unseen = true
 	if frame(p.on, p.seat) or p.has("hull"): _borne(p)
 	if not me: _heard(p, an, wp, at)
 	var arms: Feature = w.feature("arms")
-	if arms: arms.bear(p.fig, id, (pl.arm() if me else p.get("arm", 0)) if wp == 1 else 0, p.get("only", 0))
+	if arms: arms.bear(p.fig, id, (pl.blade.arm() if me else p.get("arm", 0)) if wp == 1 else 0, p.get("only", 0))
 	w.figs.nat.put(p.fig, at if not unseen else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.0, 0.0)
-	if an == Figures.SWIM: w.figs.nat.meet(p.fig, maxf(pl.water(at) - at.y, 0.0))   # on top or below: a body in a river goes downhill without diving
-	elif an in [Figures.WALL_L, Figures.WALL_R] and not unseen: w.figs.nat.meet(p.fig, pl._gap if me and pl.gait.mode() == NativeGait.WALL else _wall_by(at, p.yaw, an == Figures.WALL_L))
-	elif me and an == Figures.VAULT and pl._over: w.figs.nat.meet(p.fig, pl._over[1].y - at.y)
-	if me: w.figs.nat.eyes(p.fig, pl.inside() and pl._in > 0.5, pl.yaw, pl.pitch)
+	if an == Figures.SWIM: w.figs.nat.meet(p.fig, maxf(pl.swim.water(at) - at.y, 0.0))   # on top or below: a body in a river goes downhill without diving
+	elif an in [Figures.WALL_L, Figures.WALL_R] and not unseen: w.figs.nat.meet(p.fig, pl.walls.wall_gap if me and pl.gait.mode() == NativeGait.WALL else _wall_by(at, p.yaw, an == Figures.WALL_L))
+	elif me and an == Figures.VAULT and pl.climbing.way_over: w.figs.nat.meet(p.fig, pl.climbing.way_over[1].y - at.y)
+	if me: w.figs.nat.eyes(p.fig, pl.view.inside() and pl.view.own_blend > 0.5, pl.yaw, pl.pitch)
 	if p.sh and not unseen: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))
-	if p.shield: p.shield.visible = p.sh and not unseen and not w.hidden(id) and not (me and pl._in > 0.5); p.shield.position = at + Vector3.UP
+	if p.shield: p.shield.visible = p.sh and not unseen and not w.hidden(id) and not (me and pl.view.own_blend > 0.5); p.shield.position = at + Vector3.UP
 	p.at = at; p.act = an
 ## What a friend's weapon sounds like: when it comes to hand and when it moves. Your own you hear from `Player` without waiting.
 func _heard(p: Dictionary, an: int, wp: int, at: Vector3) -> void:
@@ -736,11 +736,11 @@ func ring(kind: String, at: Vector3, id := 0) -> void:
 		var best := 2.5
 		for i: int in people: var d: float = (people[i].pos as Vector3).distance_to(at); if d < best: best = d; id = i
 	if not people.has(id): return
-	var n := Arms.named((w.player.arm() if id == w.my_id else people[id].get("arm", 0)) & 31); if n: Sfx.play(n + "_" + kind, at)
+	var n := Arms.named((w.player.blade.arm() if id == w.my_id else people[id].get("arm", 0)) & 31); if n: Sfx.play(n + "_" + kind, at)
 ## Metres from a friend who runs along a wall to that wall, so that the feet are on it. 0: nobody knows.
 func _wall_by(at: Vector3, yaw: float, left: bool) -> float:
 	var far: float = Data.GAIT.reach; var o: Vector4 = w.terrain.nat.wall(at, far, Data.GAIT.ramp); var room := o.y if o.w > 0.0 else far; var s: Vector3 = w.solid.beside(at, room); if s: room = s.y
-	if not w.fac.shell.is_empty(): var r := Vector3(cos(yaw), 0, -sin(yaw)) * (-1.0 if left else 1.0); room = minf(room, w.player.panel(at, Vector3(signf(r.x), 0, 0) if absf(r.x) > absf(r.z) else Vector3(0, 0, signf(r.z))))
+	if not w.fac.shell.is_empty(): var r := Vector3(cos(yaw), 0, -sin(yaw)) * (-1.0 if left else 1.0); room = minf(room, w.player.walls.panel(at, Vector3(signf(r.x), 0, 0) if absf(r.x) > absf(r.z) else Vector3(0, 0, signf(r.z))))
 	return room if room < far else 0.0
 ## The middle of a body and its face. Whoever is carried or floats lies where they are, all others stand on it.
 func middle(p: Dictionary) -> Vector3: return p.at + Vector3.UP * (0.08 if lies(p) else 0.42 if low(p) else 0.98)

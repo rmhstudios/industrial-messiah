@@ -15,7 +15,7 @@ const NEXT := [110.0, 320.0]
 const GRASS := {0: [0.625, 0.62, "tuft", Vector2(18, 28)], 1: [0.8, 0.66, "tuftfar", Vector2(22, 46)], 2: [1.6, 1.12, "tuftfar", Vector2(80, 125)], 7: [3.2, 2.0, "tuftfar", Vector2(150, 230)]}
 const SHADE := 0.88      ## how big that shape is beside the crown, so that the outer leaves stay in the light
 const PER_FRAME := 5
-const BACK := 60.0       ## metres the camera may be away from the middle, see Player._away
+const BACK := 60.0       ## metres the camera may be away from the middle, see PlayerView.zoom
 const LOOSE := 1100.0    ## leaves that lie about or fall at the same time
 const BOLE := {olive = 0.42, cypress = 0.26, pomegranate = 0.30, deadtree = 0.34}   ## how thick a trunk is, metres from the middle
 const GIANT := {harvester = Vector2(4.2, 8.0), leviathan = Vector2(13.0, 24.0), behemoth = Vector2(16.6, 34.0), worm = Vector2(5.0, 9.0)}   ## half its width and length

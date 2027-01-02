@@ -98,7 +98,7 @@ func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
 func use(target: Dictionary) -> bool:
 	if target.get("use", "") != "unseal" or not near(): return true
 	var p: Vector2 = at[1]; var kind: int = at[0]; _pend = {at = p, t = WAIT}; _mine = _clock; _sync()
-	w.player.gesture(Figures.USE); _opening(there[p].node.position, kind); Net.send("unseal"); return true
+	w.player.tools.gesture(Figures.USE); _opening(there[p].node.position, kind); Net.send("unseal"); return true
 ## Dust and gold, and the sound of it.
 func _opening(q: Vector3, kind: int) -> void:
 	var top := q + Vector3.UP * (1.2 if kind == TREASURY else 0.55)

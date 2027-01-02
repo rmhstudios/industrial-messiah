@@ -103,7 +103,7 @@ func _playing() -> bool: return is_instance_valid(w) and w.hud != null and w.hud
 func open() -> void:
 	if shown() or not may(): return
 	_make(); if Pad.on: Pad._switch(false)
-	view.rise(); hold(); if is_instance_valid(w): w.player.pad_let_go()
+	view.rise(); hold(); if is_instance_valid(w): w.player.gamepad.pad_let_go()
 	Sfx.play("open")
 ## While it is up the keys are its own and the pointer is free, whatever closes, opens or arrives below.
 func hold() -> void:

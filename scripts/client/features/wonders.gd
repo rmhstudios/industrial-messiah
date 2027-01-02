@@ -41,7 +41,7 @@ func _tell(k: String) -> void: w.hud.big(D[k].name, VERSE[k], UI.EYES_PEN, 4.5, 
 func offer(k: String) -> void:
 	if k in ready_ or k in spent: return
 	if not Net.sim: _gave[k] = HOLD; ready_.append(k)
-	Sfx.play("kindle", w.player.pos); w.player.gesture(Figures.PLACE); w.guess.act("wonder_offer", [k]); _redraw()
+	Sfx.play("kindle", w.player.pos); w.player.tools.gesture(Figures.PLACE); w.guess.act("wonder_offer", [k]); _redraw()
 func summon(k: String) -> void:
 	var p := w.player; if not k in ready_ or k in spent: return
 	if not p.able() or p.on: w.hud.toast("Stand on your feet to call it", "bad"); return
@@ -54,7 +54,7 @@ func summon(k: String) -> void:
 		"cloud": r.at = p.p2(); r.by = w.my_id
 	if k in ["waters", "rock"]: a.append_array([p.pos.x, p.pos.z, p.yaw])
 	if w.hud.win: w.hud.close()
-	p.gesture(Figures.PLACE); if not Net.sim and k != "sun": _mine[k] = HOLD; ready_ = _less(ready_, k); spent.append(k); on_[k] = r; _tell(k)   # whether there is a sun only the host knows
+	p.tools.gesture(Figures.PLACE); if not Net.sim and k != "sun": _mine[k] = HOLD; ready_ = _less(ready_, k); spent.append(k); on_[k] = r; _tell(k)   # whether there is a sun only the host knows
 	Net.send("wonder", a)
 func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
 	if _bank.is_empty() or not "waters" in ready_ or not w.player.able() or w.player.on: return {}

@@ -36,7 +36,7 @@ func _lie(t: float) -> void:
 	for m: MeshInstance3D in shed.get_children(): m.transparency = gone
 
 func step(dt: float) -> void:
-	worn.step(); own.visible = who != "" and w.player.inside() and w.player._in > 0.5 and who == w.my_stat()[1]
+	worn.step(); own.visible = who != "" and w.player.view.inside() and w.player.view.own_blend > 0.5 and who == w.my_stat()[1]
 	if own.visible: own.position = Vector3(0, NEAR * tan(deg_to_rad(w.player.cam.fov) * 0.5) + PEEP, -NEAR)
 	if _fell < 90.0: _fell += dt; _lie(_fell); if not shed.visible: _fell = 99.0
 ## A pair that fades is drawn another way than one that does not.

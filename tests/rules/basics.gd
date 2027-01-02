@@ -147,6 +147,7 @@ func test_features() -> void:
 	var read := func(f: String) -> String: return FileAccess.get_file_as_string("res://scripts/client/%s.gd" % f)
 	var pad: String = read.call("pad"); var keys: String = read.call("keys"); var P := GDScript.new(); P.source_code = keys.substr(keys.find("const FOOT := 1"), keys.find("static var own") - keys.find("const FOOT := 1")).replace("const FOOT := 1", "const ON_FOOT := 1").replace(", FOOT, KEY", ", ON_FOOT, KEY").replace("const SEAT := 2", "const ON_SEAT := 2").replace(", SEAT, KEY", ", ON_SEAT, KEY") + pad.substr(pad.find("const FOOT"), pad.find("static func extra") - pad.find("const FOOT")) + pad.substr(pad.find("static func _with")).get_slice("\n", 0); ok(P.reload() == OK, "tables read")   # the scripts themselves need the settings, which are not up yet
 	var more: Dictionary = P.MAP.more; var src: String = read.call("player") + read.call("hud")
+	for f in DirAccess.get_files_at("res://scripts/client/player"): if f.ends_with(".gd"): src += read.call("player/" + f.trim_suffix(".gd"))
 	ok(more.get("rt") == "talk" and more.get("b") == "tongue" and P.ACTIONS.talk[3] == KEY_N and P.ACTIONS.tongue[3] == KEY_K, "the voices")
 	for a in more.values(): ok(more.values().count(a) == 1, "one button for %s" % a)
 	for m in P.MAP: for a in P.MAP[m].values(): ok(a in ["", "walk", "throttle", "climb", "descend", "rein", "wings", "beat", "stoop"] or src.contains('\t"%s"' % a) or src.contains(', "%s"' % a) or P.EXTRA.has(a), "somebody answers %s" % a)   # these are read straight from sticks and triggers. Those of features come below

@@ -20,7 +20,7 @@ func command(a: String) -> bool:
 	var p := w.player; if p.dead or p.decked() or w.playing(): return true
 	if Net.sim: deeds = Net.sim.parts.undo.summary(w.my_id)
 	if (Net.sim != null or _fresh()) and deeds:
-		p.gesture(Figures.PLACE); if deeds[-1][0] != "built": Sfx.play("unbuild", p.pos)   # what goes makes its own noise
+		p.tools.gesture(Figures.PLACE); if deeds[-1][0] != "built": Sfx.play("unbuild", p.pos)   # what goes makes its own noise
 	w.guess.act("undo"); w.hud.refresh(); return true
 ## Whether what was last told still is your newest: not while something you did since is on its way, and a tablet may be.
 func _fresh() -> bool: return asked <= maxi(_seen, w.my_stat()[7]) and w.feature("tablets")._asked.is_empty()

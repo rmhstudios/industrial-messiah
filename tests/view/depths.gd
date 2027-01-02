@@ -45,7 +45,7 @@ func test_depths_ways_out() -> void:
 	var clear := func(how: String) -> void: ok(d.under == 0.0 and not d.roof.visible and not ears("Effects") and not ears("Music") and w.sky.sunk == 0.0 and same(air(), was), "nothing stays " + how)
 	eye(low, 12); eye(high, 12); clear.call("above"); eye(lake + Vector3(90, 40, 0)); eye(lake + Vector3(90, 40, 0)); clear.call("after a leap to a bed or into a vehicle")
 	eye(low, 12); ok(d.under == 1.0, "and under again"); w.player.within = true; eye(low, 12); clear.call("in a belly"); w.player.within = false; eye(low, 12); w.garden.level = -99.0; eye(low, 12); clear.call("when the water is gone"); w.garden.level = w.terrain.level
-	w.player.dead = true; w.player._camera(0.1); eye(w.player.cam.global_position + Vector3.UP * 30.0, 12); w.player.dead = false; eye(low, 12); ok(Sfx.sunk == 1.0, "under once more"); close()
+	w.player.dead = true; w.player.camera.update(0.1); eye(w.player.cam.global_position + Vector3.UP * 30.0, 12); w.player.dead = false; eye(low, 12); ok(Sfx.sunk == 1.0, "under once more"); close()
 	ok(Sfx.sunk == 0.0 and not ears("Effects") and not ears("Music"), "and leaving the world down there opens the ears"); if not had: for b in ["Effects", "Music"]: AudioServer.remove_bus(AudioServer.get_bus_index(b))
 	open(); ok(d.under == 0.0 and w.sky.sunk == 0.0, "the next world begins in the air"); close()
 
@@ -65,7 +65,7 @@ func test_depths_bodies() -> void:
 
 ## A real body, with real keys: in through its own eyes and out again. Every crossing is seen and heard once, and resting at the top is no crossing.
 func test_depths_swims() -> void:
-	open(); var lake := wet(4.0, 9.0); var p := w.player; p.control = true; p.first_person = true; p._in = 1.0; p.yaw = 0.0; p._yaw = 0.0; p.pos = lake - Vector3(0, Data.SWIM.eyes, 0); p.vel = Vector3.ZERO; p.grounded = false; var x := {turns = 0, was = false, flat = 0}
+	open(); var lake := wet(4.0, 9.0); var p := w.player; p.control = true; p.view.first_person = true; p.view.own_blend = 1.0; p.yaw = 0.0; p.walk.yaw_was = 0.0; p.pos = lake - Vector3(0, Data.SWIM.eyes, 0); p.vel = Vector3.ZERO; p.grounded = false; var x := {turns = 0, was = false, flat = 0}
 	var press := func(k: Key, on: bool) -> void: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = on; Input.parse_input_event(e); Input.flush_buffered_events()
 	var go := func(sec: float) -> void: for i in roundi(sec * 60.0): p.tick(1.0 / 60.0); d.update(1.0 / 60.0, w.cam_pos()); x.turns += int(d._wet != x.was); x.was = d._wet; x.flat = 0 if d.under in [0.0, 1.0] else x.flat + 1
 	go.call(2.0); ok(p.swims and d.under == 0.0 and x.turns == 0, "resting at the top one is in the air: %d" % x.turns); press.call(KEY_C, true); go.call(1.5); press.call(KEY_C, false); ok(d.under == 1.0 and x.turns == 1 and d.roof.visible, "dived: once through it, %d" % x.turns)

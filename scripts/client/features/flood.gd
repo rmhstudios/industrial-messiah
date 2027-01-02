@@ -143,10 +143,10 @@ func aim(o: Vector3, d: Vector3) -> Dictionary:
 func use(q: Dictionary) -> bool:
 	var p := w.player
 	match q.get("use", ""):
-		"rain": p.gesture(Figures.USE); Net.send("rain")
+		"rain": p.tools.gesture(Figures.USE); Net.send("rain")
 		"ark_hold": w.hud.open(id)
-		"ark_in": if _id: Sfx.play("cloth", p.pos); p.climb("ark_in", [], _id, _free(), p.pos)
-		"ark_out": var at := Flood.beside(w.fac, ship.at, ship.yaw); willing.erase(w.my_id); p.climb("ark_out", [], 0, 0, Vector3(at.x, p._shore(w.terrain.at(at)), at.y) if at.is_finite() else p.pos)
+		"ark_in": if _id: Sfx.play("cloth", p.pos); p.seating.climb("ark_in", [], _id, _free(), p.pos)
+		"ark_out": var at := Flood.beside(w.fac, ship.at, ship.yaw); willing.erase(w.my_id); p.seating.climb("ark_out", [], 0, 0, Vector3(at.x, p.riding.shore(w.terrain.at(at)), at.y) if at.is_finite() else p.pos)
 		_: return false
 	return true
 ## The seat the host will give you.

@@ -45,7 +45,7 @@ func step(dt: float) -> float:
 	if n < 2:
 		if Settings.v.gen > 0: _judge()   # resting: it is still watched
 		return dt
-	_sum += dt; _k += 1; w.player.turn(dt); if sub.size != wide(get_viewport().size): _k = n
+	_sum += dt; _k += 1; w.player.gamepad.turn(dt); if sub.size != wide(get_viewport().size): _k = n
 	fresh = _k >= n; if not fresh: return -1.0
 	_k = 0; _judge(); _yaw = w.player.yaw; var all := _sum; _sum = 0.0; return all
 ## Once for each drawn picture, by the clock on the wall: `dt` is slowed and hurried by `Engine.time_scale`. See `Pace`.
@@ -68,7 +68,7 @@ func _process(dt: float) -> void:
 	else: _follow(c, dt)
 func _draw(c: Camera3D, dt: float) -> void:
 	var size := wide(get_viewport().size); if sub.size != size: sub.size = size
-	_span = maxf(_since + dt, 0.001); _since = 0.0; _was = _at; _at = c.global_transform; var p := w.player; _carry = angle_difference(_yaw, p.yaw); _look_was = _look; _look = Basis.from_euler(Vector3(p.pitch, p.yaw, 0)); _hub_was = _hub; _hub = p.hub(_at.origin)
+	_span = maxf(_since + dt, 0.001); _since = 0.0; _was = _at; _at = c.global_transform; var p := w.player; _carry = angle_difference(_yaw, p.yaw); _look_was = _look; _look = Basis.from_euler(Vector3(p.pitch, p.yaw, 0)); _hub_was = _hub; _hub = p.view.hub(_at.origin)
 	if _was.origin.distance_to(_at.origin) > 6.0 or absf(_carry) > 0.5: _was = _at; _look_was = _look; _hub_was = _hub; _carry = 0.0   # a jump, not a movement
 	eye.global_transform = _at; eye.fov = c.fov; eye.near = c.near; eye.far = c.far; eye.keep_aspect = c.keep_aspect; eye.cull_mask = c.cull_mask; eye.environment = c.environment; eye.attributes = c.attributes
 	var list: Array = c.compositor.compositor_effects.duplicate() if c.compositor else []; list.append(fx); if eye.compositor.compositor_effects != list: eye.compositor.compositor_effects = list
@@ -78,7 +78,7 @@ func _follow(c: Camera3D, dt: float) -> void:
 	if not fx.tex.texture_rd_rid.is_valid(): return   # nothing noted yet: the last painting stays
 	if mat.get_shader_parameter("flow") == null: mat.set_shader_parameter("flow", fx.tex)
 	_since += dt; var k := minf(_since / _span, 1.0); var now := ahead(_was, _at, k); var guess := now; var p := w.player
-	if p.steers():   # what the mouse did since is known. Only what the ground and the vehicle do is a guess
+	if p.view.steers():   # what the mouse did since is known. Only what the ground and the vehicle do is a guess
 		var free := Transform3D(_at.basis * _look.inverse(), Vector3.ZERO); var tilt := ahead(Transform3D(_was.basis * _look_was.inverse(), Vector3.ZERO), free, k).basis
 		var to := tilt * Basis.from_euler(Vector3(p.pitch, p.yaw + _carry * k, 0)); now = Transform3D(to.orthonormalized(), _hub + (_hub - _hub_was) * k + to * _at.basis.inverse() * (_at.origin - _hub))
 	c.global_transform = now; w.drift(); mat.set_shader_parameter("ahead", maxf(k, 0.001)); mat.set_shader_parameter("turn", Projection(now.affine_inverse() * _at)); mat.set_shader_parameter("guess", Projection(guess.affine_inverse() * _at)); mat.set_shader_parameter("lens", Vector4(fx.lens.x, fx.lens.y, fx.lens.x, fx.lens.y))

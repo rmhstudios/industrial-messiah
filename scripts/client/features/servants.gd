@@ -65,7 +65,7 @@ func _said(at: Factory.B) -> String:
 	var m: Array = chests[at.id]; return "servants empty it" if m[0] == "" else "servants keep %d %s here" % [m[1], String(Data.ITEMS[m[0]].name).to_lower()]
 func use(t: Dictionary) -> bool:
 	if t.get("use", "") != "clay": return false
-	b = t.b; w.player.gesture(Figures.USE); w.hud.open(id); return true
+	b = t.b; w.player.tools.gesture(Figures.USE); w.hud.open(id); return true
 
 # ---------------------------------------------------------------- the window
 func page_size() -> Vector2: return Vector2(620, 420) if b == null or b.kind == "potter" else Vector2(620, 480 if _way() == 2 else 170)

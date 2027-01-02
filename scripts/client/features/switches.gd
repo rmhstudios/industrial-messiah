@@ -62,9 +62,9 @@ func busy() -> bool: return out
 func pad_mode() -> String: return "trowel" if out else ""
 func hint() -> String: return ("{hit} wake, drag for more     {swap} rest" if on_ else "{hit} rest, drag for more     {swap} wake") + "     {done} done"
 func _may() -> bool:
-	var p := w.player; return p.hands() and p.stands() and p.on == 0 and p.vehicle == 0 and p.worm == 0 and not p.bound and not p.swims and not p.idle() and p.build == "" and not p.removing and not w.feature("trowel").out and not w.playing()
+	var p := w.player; return p.hands() and p.stands() and p.on == 0 and p.vehicle == 0 and p.worm == 0 and not p.bound and not p.swims and not p.idle() and p.builder.build == "" and not p.builder.removing and not w.feature("trowel").out and not w.playing()
 func take(wake: bool) -> void:
-	w.player.set_build(""); if not _may(): return
+	w.player.builder.set_build(""); if not _may(): return
 	out = true; on_ = wake; _done = {}; if w.busy() != self: away()
 func away() -> void: out = false; _drawing = false; _here = null; _light()
 func command(a: String) -> bool:
@@ -82,7 +82,7 @@ func release() -> void: _drawing = false
 func _aim() -> Factory.B: var r := w.player.sky.ray(); var b: Factory.B = w.feature("copy").under(r[0], r[1]); return b if b and b.id < Guess.TEMP and Switches.may(b) else null
 func _paint(b: Factory.B) -> void:
 	if b == null or _done.has(b.id): return
-	_done[b.id] = true; if w.fac.rested.has(b.id) == on_: ask([b.id], on_); w.player.gesture(Figures.PLACE)
+	_done[b.id] = true; if w.fac.rested.has(b.id) == on_: ask([b.id], on_); w.player.tools.gesture(Figures.PLACE)
 func step(_dt: float) -> void:
 	if not out: return
 	if not _may(): away(); return

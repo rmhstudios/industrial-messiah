@@ -1,5 +1,5 @@
 class_name Gestures extends Feature
-## A sign to the others without a word: hold the key, point the mouse or the right stick at it, let go. No Part: it goes with the pose, see `Player.mime`, and
+## A sign to the others without a word: hold the key, point the mouse or the right stick at it, let go. No Part: it goes with the pose, see `PlayerTools.mime`, and
 ## the pilgrims who follow you copy it, see `Multitude.act_of`.
 
 const G := Data.GESTURES
@@ -12,10 +12,10 @@ func _ready() -> void:
 	if w.title: return
 	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE; ring.visible = false; w.hud._pin(ring, 0.5, 0.5, -Vector2.ONE * (WIDE + OUT), Vector2.ONE * (WIDE + OUT) * 2.0); ring.pivot_offset = Vector2.ONE * (WIDE + OUT); ring.draw.connect(_draw_ring)
 
-func may() -> bool: var p := w.player; return p.control and w.hud.win == null and not w.title and not p.puppet and p._may_stay() and p.grounded
+func may() -> bool: var p := w.player; return p.control and w.hud.win == null and not w.title and not p.puppet and p.tools.may_stay() and p.grounded
 func command(a: String) -> bool:
 	if a != "gesture" or not may(): return false
-	open = true; chosen = -1; w.player.picking = true; w.player.picked = Vector2.ZERO; var k := minf(1.0, w.hud.root.size.y / 560.0); ring.scale = Vector2(k, k); ring.visible = true; ring.queue_redraw(); return true
+	open = true; chosen = -1; w.player.tools.picking = true; w.player.tools.picked = Vector2.ZERO; var k := minf(1.0, w.hud.root.size.y / 560.0); ring.scale = Vector2(k, k); ring.visible = true; ring.queue_redraw(); return true
 func released(_a: String) -> void:
 	if open: take(chosen)
 ## A window, the controller gone: nothing is made.
@@ -24,8 +24,8 @@ func dropped(_a: String) -> void: _shut()
 func take(i: int) -> void:
 	if not open: return
 	var go := may(); _shut()
-	if i >= 0 and go: w.player.make_mime(Figures.WAVE + i)
-func _shut() -> void: open = false; chosen = -1; ring.visible = false; w.player.picking = false
+	if i >= 0 and go: w.player.tools.make_mime(Figures.WAVE + i)
+func _shut() -> void: open = false; chosen = -1; ring.visible = false; w.player.tools.picking = false
 ## The mouse or the stick has the hands while it is open: nothing is struck, and the other button puts it away.
 func busy() -> bool: return open
 func press() -> bool: return open
@@ -40,7 +40,7 @@ func step(_dt: float) -> void:
 	if not may(): _shut(); return
 	var was := chosen; var stick := Pad.aim()
 	if stick.length() > 0.5: chosen = sector(stick)   # a stick that springs back keeps what it pointed at
-	elif not Pad.on: chosen = sector(w.player.picked) if w.player.picked.length() >= G.least else -1
+	elif not Pad.on: chosen = sector(w.player.tools.picked) if w.player.tools.picked.length() >= G.least else -1
 	if chosen != was: ring.queue_redraw()
 
 func _draw_ring() -> void:

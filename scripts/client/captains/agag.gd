@@ -53,7 +53,7 @@ func blow(at: Vector3, way: Vector3) -> void:
 	for k in Keeps.things("agag", "agag_veil").size():
 		if down.has(k): continue
 		var q: Array = Way.ends(w.terrain, k); var near := Geometry2D.get_closest_point_to_segment(p, q[0], q[1])
-		if near.distance_to(p) < 2.6 and fwd.dot((near - p).normalized()) > 0.4: ask(["veil", k, w.player.wielded()]); return
+		if near.distance_to(p) < 2.6 and fwd.dot((near - p).normalized()) > 0.4: ask(["veil", k, w.player.blade.wielded()]); return
 func on(a: Array) -> void:
 	match a[0]:
 		"others": _place(a[1], a[2])

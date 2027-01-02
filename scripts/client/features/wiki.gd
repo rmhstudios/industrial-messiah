@@ -21,7 +21,7 @@ func command(a: String) -> bool:
 func subject() -> Array:
 	var h = w.hud; var good := UI.Chip.under(get_viewport()); if good: return Wiki.about("item", good)
 	if h.win: return _of_window(h)
-	var p := w.player; if p.build != "": return Wiki.about("building", p.build)
+	var p := w.player; if p.builder.build != "": return Wiki.about("building", p.builder.build)
 	if w.feature("trowel").out: return ["tiers", "the-trowel", ""]
 	if p.vehicle or p.worm: return _thing(p.vehicle if p.vehicle else p.worm)
 	var t: Dictionary = p.target; if t.get("b") is Factory.B: return Wiki.about("building", t.b.type)

@@ -90,7 +90,7 @@ func _lay() -> void:
 	for i: int in _wish:
 		if not _wish[i][1]: frogs.erase(i)
 		elif _said.has(i): frogs[i] = _wish[i][1]
-	mine = frogs.keys().filter(func(i): return frogs[i].by == w.my_id and not frogs[i].head); turns += 1; if w.player: w.player.armful = Figures.ARMFUL if mine else 0
+	mine = frogs.keys().filter(func(i): return frogs[i].by == w.my_id and not frogs[i].head); turns += 1; if w.player: w.player.tools.armful = Figures.ARMFUL if mine else 0
 ## Number of a request, for whoever compares it with those the host has handled. On your own machine it is handled already.
 func _ask(act: String, args := []) -> int: var q := Net.send(act, args); return q if Net.sim == null else 0
 func _do(act: String, args: Array, l: Array, how: Dictionary) -> void:
@@ -99,7 +99,7 @@ func _do(act: String, args: Array, l: Array, how: Dictionary) -> void:
 
 # ---------------------------------------------------------------- what you see and press
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
-	var p := w.player; if not p.able() or p.on and not p.decked() or p.extra or p.tumbling or _cutting or seen.is_empty() or w.ents.load_(): return {}
+	var p := w.player; if not p.able() or p.on and not p.decked() or p.tools.extra or p.tumbling or _cutting or seen.is_empty() or w.ents.load_(): return {}
 	o += dir * maxf(0.0, (p.pos - o).dot(dir))   # from where you stand on, not from the camera behind you
 	if here("darkness"): var i := _wick(o, dir); if i: return {use = "light", id = i, text = "Light the lampstand"}
 	if p.on: return {}   # up there nothing else of it can be reached
@@ -158,28 +158,28 @@ func _tree(o: Vector3, dir: Vector3) -> Vector2:
 func use(t: Dictionary) -> bool:
 	var p := w.player
 	match t.get("use", ""):
-		"frog": p.drop_work(); p.gesture(Figures.PLACE); Sfx.play("cloth", p.pos); _do("frog_take", [t.id], [t.id], {at = 0, by = w.my_id, head = false, pos = p.pos})
+		"frog": p.deeds.drop_work(); p.tools.gesture(Figures.PLACE); Sfx.play("cloth", p.pos); _do("frog_take", [t.id], [t.id], {at = 0, by = w.my_id, head = false, pos = p.pos})
 		"free": _let_go()
 		"head":
-			var i: int = mine[0]; p.gesture(Figures.PLACE); Sfx.play("cloth", p.pos); _do("frog_head", [t.id], [i], {at = 0, by = t.id, head = true, pos = p.pos})
-		"light": _lit[t.id] = _ask("lamp_light", [t.id]); p.gesture(Figures.PLACE); view.kindle(t.id)
-		"cut": _cutting = {at = t.at, t = 0.0, from = p.p2(), tool = p.weapon}; p.extra = Figures.PICK; p.gesture(Figures.PLACE)
-		"cast": _wood.append([_ask("wood_cast", [t.id]), -int(D.blood.wood), t.id]); p.gesture(Figures.PLACE); view.cast(t.id, p.pos + Vector3.UP * 1.2 + p.fwd() * 0.4)
+			var i: int = mine[0]; p.tools.gesture(Figures.PLACE); Sfx.play("cloth", p.pos); _do("frog_head", [t.id], [i], {at = 0, by = t.id, head = true, pos = p.pos})
+		"light": _lit[t.id] = _ask("lamp_light", [t.id]); p.tools.gesture(Figures.PLACE); view.kindle(t.id)
+		"cut": _cutting = {at = t.at, t = 0.0, from = p.p2(), tool = p.weapon}; p.tools.extra = Figures.PICK; p.tools.gesture(Figures.PLACE)
+		"cast": _wood.append([_ask("wood_cast", [t.id]), -int(D.blood.wood), t.id]); p.tools.gesture(Figures.PLACE); view.cast(t.id, p.pos + Vector3.UP * 1.2 + p.fwd() * 0.4)
 		"buy":
 			if w.st.credits < _price(): w.hud.toast("Missing: %s talents" % Data.fmt(ceilf(_price() - w.st.credits)), "bad"); return true
 			var q := _ask("wood_buy"); _wood.append([q, int(D.blood.wood), -1]); if q: w.guess._spend(q, {}, _price()); w.hud.refresh()
-			p.gesture(Figures.PLACE); Sfx.play("silver", p.pos)
+			p.tools.gesture(Figures.PLACE); Sfx.play("silver", p.pos)
 	return true
 ## Where you stand. In the water or beyond the edge that is the end of them, anywhere else they hop back to a stream.
 func _let_go() -> void:
 	if mine.is_empty() or w.player.decked() and not w.player.dead: return
-	var p := w.player; var gone := _away(p.p2()); if not p.dead: p.gesture(Figures.PLACE); Sfx.play("splash" if gone else "cloth", p.pos)
+	var p := w.player; var gone := _away(p.p2()); if not p.dead: p.tools.gesture(Figures.PLACE); Sfx.play("splash" if gone else "cloth", p.pos)
 	_do("frog_free", [p.pos.x, p.pos.z], mine.duplicate(), {} if gone else {at = 0, by = 0, head = false, pos = w.terrain.at(p.p2())})
 
 ## With the jawbone: whatever frogs you see before you go for good.
 func blow(at: Vector3, way: Vector3, _most: int) -> void:
 	if w.player.on: return   # from up there no blade reaches them
-	var o := Vector2(at.x, at.z); if cloud and cloud.t * D.locusts.speed >= cloud.from.distance_to(cloud.to) and w.player.mine_t == 0.0 and o.distance_to(cloud.to) <= D.locusts.wide: view.stir(at + way * 1.6)
+	var o := Vector2(at.x, at.z); if cloud and cloud.t * D.locusts.speed >= cloud.from.distance_to(cloud.to) and w.player.tools.mine_t == 0.0 and o.distance_to(cloud.to) <= D.locusts.wide: view.stir(at + way * 1.6)
 	if w.player.weapon != Figures.JAWBONE or not here("frogs"): return
 	var f := Vector2(way.x, way.z).normalized(); var l := frogs.keys().filter(func(i): var q: Dictionary = frogs[i]; return q.at and Plagues.struck(o, f, Vector2(q.pos.x, q.pos.z)))
 	for i: int in l: w.fx.burst("puff", frogs[i].pos)
@@ -198,15 +198,15 @@ func step(dt: float) -> void:
 ## Two blows, and at the second the wood falls.
 func _chop(dt: float) -> void:
 	var p := w.player; var was: float = _cutting.t; _cutting.t += dt; var at: Vector2 = _cutting.at
-	var other: bool = p.act or p.build != "" or p.removing or p.kneel_t > 0.0 or p.extra != Figures.PICK or p.weapon != _cutting.tool or w.ents.load_()   # the hands do something else
+	var other: bool = p.act or p.builder.build != "" or p.builder.removing or p.tools.kneel_t > 0.0 or p.tools.extra != Figures.PICK or p.weapon != _cutting.tool or w.ents.load_()   # the hands do something else
 	if other or not p.able() or p.on or not here("blood") or p.p2().distance_to(_cutting.from) > HAND: _put_away(); return
-	for beat: float in [BEAT, BEAT * 2.0]: if was < beat and _cutting.t >= beat: var c := w.terrain.at(at) + Vector3.UP; w.fx.burst("step", c); Sfx.play("chip", c); Pad.buzz(0.35, 0.2, 0.08); if beat == BEAT: p.gesture(Figures.PLACE)
+	for beat: float in [BEAT, BEAT * 2.0]: if was < beat and _cutting.t >= beat: var c := w.terrain.at(at) + Vector3.UP; w.fx.burst("step", c); Sfx.play("chip", c); Pad.buzz(0.35, 0.2, 0.08); if beat == BEAT: p.tools.gesture(Figures.PLACE)
 	if _cutting.t >= BEAT * 2.0: var q := _ask("wood_cut", [at.x, at.y]); _cut[_tile(at)] = q; _wood.append([q, int(D.blood.wood), -1]); _put_away()
 ## Lampstands near home that you have lit and the host does not count yet.
 func _new() -> int: return _lit.keys().filter(func(i): return _unlit.has(i) and _counts(i)).size()
 func _counts(i: int) -> bool: var h: Factory.B = w.fac.home(); return Plagues.counts(w.fac.all.get(i), h.center() if h else Vector2.ZERO)
 func _put_away() -> void:
-	_cutting = {}; if w.player.extra == Figures.PICK: w.player.extra = 0
+	_cutting = {}; if w.player.tools.extra == Figures.PICK: w.player.tools.extra = 0
 
 # ---------------------------------------------------------------- the way there
 ## One field of trees with every frame, so nobody waits for a look at all of them.

@@ -125,16 +125,16 @@ func stands_(s: Sim, count: int, fields: bool, seed_: int) -> Array:
 func set_(h: Array, to: Array) -> void:
 	var w: World = h[0]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var v: Dictionary = w.ents.view[e.id]; e.pos = to[0]; e.yaw = to[1]; e.to = to[0]; v.pos = to[0]; v.yaw = to[1]; w.ents.ride.forget(e.id); v.node.transform = w.ents.ride.sit(e.id, to[0], to[1], w.ents.TRACKS.behemoth.feet, 0.016)
 	h[5]._hull = 0; h[5]._long = 0.0; if p.on: Net.sim.let_go(h[4], p.pos)
-	p.be_held(0, 0, p.pos); behind_(h, 4.0)
+	p.seating.be_held(0, 0, p.pos); behind_(h, 4.0)
 func behind_(h: Array, far: float) -> void:
 	var p: Player = h[3]; var x: Transform3D = h[0].ents.view[h[2].id].node.transform; var tie := x * Deck.LADDER; var yaw := x.basis.get_euler().y; var q := Deck.LADDER; while q.z > 20.0 and tie.y < h[0].terrain.height(tie.x, tie.z): q.z -= 0.2; q.y = Deck.stair_y(q); tie = x * q
 	p.pos = tie + Vector3(sin(yaw), 0, cos(yaw)) * far; p.pos.y = h[0].terrain.height(p.pos.x, p.pos.z); p.vel = Vector3.ZERO; p.grounded = true; p.yaw = yaw; h[5]._shy = 0.0; h[4].pos = p.pos
 var _id := 1 << 21
 func stand_(w: World, type: String, at: Vector2i, rot := 0) -> Factory.B: _id += 1; w.placed([_id, type, at, rot, 1.0, "", ""], false); return w.fac.all[_id]
-## One picture of a body on foot that wants to go that way, as Player._physics has it. -> does it stand?
+## One picture of a body on foot that wants to go that way, as PlayerWalk.physics has it. -> does it stand?
 func pace_(w: World, way: Vector3, jump := false, dt := 0.05) -> bool:
 	var p := w.player; w.ents.now += dt; if p.grounded and jump: p.vel.y = 6.8; p.grounded = false
-	p.vel = Vector3(way.x, p.vel.y - Player.G * dt, way.z); p._slide(way * dt); var step := p._rise(p.vel.y * dt); var f: float = p.surface(p.pos, step)[0]
+	p.vel = Vector3(way.x, p.vel.y - Player.G * dt, way.z); p.walls.slide(way * dt); var step := p.walls.rise(p.vel.y * dt); var f: float = p.ground.surface(p.pos, step)[0]
 	p.grounded = p.pos.y <= f or p.grounded and p.pos.y - f < 0.45 and p.vel.y <= 0.0; if p.grounded: p.pos.y = f; p.vel.y = 0.0
 	return p.grounded
 func put_(w: World, at: Vector3) -> void: var p := w.player; p.pos = at; p.vel = Vector3.ZERO; p.grounded = false; p.feet.loose = 0; p.feet._ask = -1e9
@@ -158,7 +158,7 @@ func con_(cheats := false) -> World:
 ## You stand on open ground with full stores, eyes on what you are told to.
 func masons_() -> Array:
 	var w := world(true); await frames(3); var s: Sim = Net.sim; var p := w.player; for k in Data.ITEMS: s.storage[k] = 500
-	p.pos = w.terrain.at(Vector2(81, 81)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos; p.first_person = true; await seconds(0.7)
+	p.pos = w.terrain.at(Vector2(81, 81)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos; p.view.first_person = true; await seconds(0.7)
 	var look := func(b: Factory.B) -> void:
 		for i in 12: var d := w.terrain.at(b.center()) + Vector3.UP * (0.15 if Factory.beltlike(b) else 0.8) - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = asin(clampf(d.normalized().y, -1.0, 1.0)); await frames(1)
 	var put := func(type: String, at: Vector2i, rot := 0) -> Factory.B: s.request(1, "build", [type, at, rot]); await frames(1); return w.fac.at(at)

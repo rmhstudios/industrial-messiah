@@ -94,7 +94,7 @@ func _seat(b: Factory.B) -> Dictionary:
 	return {use = "feast", by = id, text = "Join the feast" if b.id in tables else "Eat", cost = Farm.meal(w.st.storage)}
 func use(t: Dictionary) -> bool:
 	if not t.get("use", "") in ["tend", "feast"] or w.player.idle(): return false
-	var b: Factory.B = t.b; w.player.gesture(Figures.USE); if t.use == "feast": _ate[b.id] = _t; Sfx.play("feast", _top(b, 1.0)); w.guess.act("feast", [b.id]); return true
+	var b: Factory.B = t.b; w.player.tools.gesture(Figures.USE); if t.use == "feast": _ate[b.id] = _t; Sfx.play("feast", _top(b, 1.0)); w.guess.act("feast", [b.id]); return true
 	var n := mini(b.data.get("ripe", 0), w.pack_max() - w.pack_load()); var at := _hand(b); var leaf: bool = n > 0 and b.type in ["field", "vineyard"]
 	if leaf: Sfx.play("reap", at); w.fx.burst("nibble", at)
 	elif _lacks(b) == "wheat": Sfx.play("cloth", at)

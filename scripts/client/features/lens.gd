@@ -49,9 +49,9 @@ func start() -> void:
 	if not may(): return
 	var p := w.player; var hud = w.hud; var cam := p.cam; if hud.win: hud.close()
 	if Pad.host != hud: return
-	_was = {into = p._in, near = cam.near, root = hud.root.visible, hp = float(w.my_stat()[2]), on = p.on, vehicle = p.vehicle, worm = p.worm, hidden = []}
+	_was = {into = p.view.own_blend, near = cam.near, root = hud.root.visible, hp = float(w.my_stat()[2]), on = p.on, vehicle = p.vehicle, worm = p.worm, hidden = []}
 	eye = cam.global_position; var e := cam.global_basis.get_euler(); yaw = e.y; pitch = e.x; vel = Vector3.ZERO; _under = eye.y < w.terrain.height(eye.x, eye.z)
-	p.set_build(""); p.pad_let_go(); p.sky.let_go(); p.cab._leave(); p.camera_owned = false; p.filmed = true; p._in = 0.0; p.target = {}
+	p.builder.set_build(""); p.gamepad.pad_let_go(); p.sky.let_go(); p.cab._leave(); p.camera_owned = false; p.filmed = true; p.view.own_blend = 0.0; p.target = {}
 	for c in cam.get_children(): if c != w.ink_quad and c is Node3D and c.visible: _was.hidden.append(c); c.visible = false   # what hangs before your eyes
 	mm = mm_of(Settings.v.fov); _widest = minf(MM.x, mm); blur = 0.0; var body := eye.distance_to(p.pos + Vector3.UP * 1.3); cam.fov = fov_of(mm); dist = clampf(body if body > 1.0 else aimed(), NEAREST, FARTHEST)
 	cam.attributes = _attr; active = true; _bare = false; _turning = false; _said = 0.0; _note.text = ""; w.hour = -1.0
@@ -61,7 +61,7 @@ func start() -> void:
 func stop() -> void:
 	if not active: return
 	active = false; _layer.visible = false; var p := w.player; var hud = w.hud; var cam := p.cam
-	cam.attributes = null; cam.near = _was.near; cam.fov = Settings.v.fov; p.camera_owned = true; p.filmed = false; p._in = _was.into
+	cam.attributes = null; cam.near = _was.near; cam.fov = Settings.v.fov; p.camera_owned = true; p.filmed = false; p.view.own_blend = _was.into
 	for c in _was.hidden: if is_instance_valid(c): c.visible = true
 	if w.between: w.between.process_mode = PROCESS_MODE_INHERIT
 	if w.hour >= 0.0: w.hour = -1.0; w.sky.clock = w.st.clock; w.sky.update(); w.tv.clock = w.sky.clock

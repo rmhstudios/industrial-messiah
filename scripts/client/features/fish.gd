@@ -67,7 +67,7 @@ func _on(p: Vector2) -> Vector3: return Vector3(p.x, _sea, p.y)
 func _room() -> int: return w.pack_max() - w.pack_load()
 
 # ---------------------------------------------------------------- what a hand can do
-func _able() -> bool: var p := w.player; return knows() and (p.hands() and p.on == 0 and not p.extra or w.feature("boats").aboard() and not p.dead) and not w.playing() and not w.feature("flood").now != Flood.NONE
+func _able() -> bool: var p := w.player; return knows() and (p.hands() and p.on == 0 and not p.tools.extra or w.feature("boats").aboard() and not p.dead) and not w.playing() and not w.feature("flood").now != Flood.NONE
 ## The nearest shoal to a place on the water, or -1.
 func _shoal(q: Vector2) -> int:
 	var best := -1; var near: float = F.near; for i in nat.near(q, F.near): var d := nat.at(i).distance_to(q); if d < near: near = d; best = i
@@ -107,7 +107,7 @@ func guard(down: bool) -> bool:
 
 # ---------------------------------------------------------------- a net
 func _net(i: int, at: Vector2) -> void:
-	_out = FLY + SINK; w.player.gesture(Figures.USE); Sfx.play("cloth", w.player.pos); _throw(w.my_id, at, _fell.bind(i, at))
+	_out = FLY + SINK; w.player.tools.gesture(Figures.USE); Sfx.play("cloth", w.player.pos); _throw(w.my_id, at, _fell.bind(i, at))
 func _fell(i: int, at: Vector2) -> void:
 	var n := mini(mini(nat.under(i, at, F.wide), F.haul), mini(many(i), _room())); nat.scare(i); _catch(i, n, at, false)
 func _catch(i: int, n: int, at: Vector2, by_line: bool) -> void:
@@ -131,15 +131,15 @@ func _hand(peer: int) -> Vector3:
 
 # ---------------------------------------------------------------- a line
 func _cast(i: int, at: Vector2) -> void:
-	_line = {i = i, cell = nat.cell(i), at = at, t = 0.0, wait = 0.0, bite = 0.0}; _rest(); w.player.gesture(Figures.USE); Sfx.play("cord_take", w.player.pos); Net.send("angle", [_line.cell, at])
+	_line = {i = i, cell = nat.cell(i), at = at, t = 0.0, wait = 0.0, bite = 0.0}; _rest(); w.player.tools.gesture(Figures.USE); Sfx.play("cord_take", w.player.pos); Net.send("angle", [_line.cell, at])
 func _rest() -> void: _line.bite = 0.0; var of := Fish.sort(_line.cell); var b: Vector2 = of.bite; _line.wait = CAST + randf_range(b.x, b.y) * sqrt(float(of.full) / maxf(1.0, many(_line.i)))
 func _take_in() -> void: _line = {}; _pulls = false; Sfx.play("cloth", w.player.pos); Net.send("angle")
 func pull() -> void:
 	if _line.is_empty(): return
 	if _line.has("tug"): _pulls = true; return
 	if _line.bite <= 0.0: _take_in(); return
-	if NativeFish.great(_line.cell): _line.tug = {force = 1.0, strain = 0.0, runs = true, left = 1.5}; _line.bite = 1.0; _pulls = true; _told = 0.0; w.player.gesture(Figures.USE); return
-	w.player.gesture(Figures.USE); _catch(_line.i, mini(1, mini(many(_line.i), _room())), _line.at, true); if many(_line.i) > 0 and _room() > 0: _rest()
+	if NativeFish.great(_line.cell): _line.tug = {force = 1.0, strain = 0.0, runs = true, left = 1.5}; _line.bite = 1.0; _pulls = true; _told = 0.0; w.player.tools.gesture(Figures.USE); return
+	w.player.tools.gesture(Figures.USE); _catch(_line.i, mini(1, mini(many(_line.i), _room())), _line.at, true); if many(_line.i) > 0 and _room() > 0: _rest()
 	else: _take_in()
 func _angle(dt: float) -> void:
 	if _line.is_empty(): return

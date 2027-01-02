@@ -120,7 +120,7 @@ func step(dt: float) -> void:
 	var all := PackedVector3Array(); var me: Dictionary = w.me(); if me and _afoot(me): all.append(me.at)
 	for who: int in w.ents.people: if who != w.my_id and _afoot(w.ents.people[who]): all.append(w.ents.people[who].at)
 	var at := Vector3.INF; var yaw := 0.0; var act := 0; var p: Dictionary = w.ents.people.get(lead, {})
-	if p and _afoot(p): at = p.at; yaw = p.yaw; act = act_of(p.anim, p.spd, at.y - float(w.player.surface(at)[0]), p.get("only", 0))
+	if p and _afoot(p): at = p.at; yaw = p.yaw; act = act_of(p.anim, p.spd, at.y - float(w.player.ground.surface(at)[0]), p.get("only", 0))
 	@warning_ignore("incompatible_ternary")
 	crowd.step(dt, _now, at, yaw, act, all); _show(); _glow(dt, crowd.choirs() if w.sky.dark > 0.02 else [])
 ## The water rises to them. When they leave hangs on when the rain began, by their clock, and so whoever joins sees them on their way as everybody does.
@@ -168,7 +168,7 @@ func aim(_o: Vector3, dir: Vector3) -> Dictionary:
 	return {use = "feed", what = b.id, text = "Feed the pilgrims", cost = {canned = M.feed}}
 func use(t: Dictionary) -> bool:
 	if t.use != "feed": return false
-	w.player.gesture(Figures.USE); w.guess.act("feed", [t.what]); _ate[t.what] = _t + 3.0; return true   # until the host has said so
+	w.player.tools.gesture(Figures.USE); w.guess.act("feed", [t.what]); _ate[t.what] = _t + 3.0; return true   # until the host has said so
 
 ## One of each kind of movement, all with what they can have in their hands, and the light they sing by.
 func warm(stand: Node3D) -> void:

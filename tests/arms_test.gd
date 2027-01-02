@@ -44,10 +44,10 @@ func _only() -> void:
 func _dash() -> void:
 	var P: GDScript = load("res://scripts/client/player.gd")
 	for num in range(1, 6):
-		var p = P.new(); p._beat = NativeTempo.beats(num, 3, 1); p.act = 5
-		var bound: float = p._beat[3]; var free: float = p._beat[4]
+		var p = P.new(); p.blade.beat = NativeTempo.beats(num, 3, 1); p.act = 5
+		var bound: float = p.blade.beat[3]; var free: float = p.blade.beat[4]
 		ok(bound < free, "%d heavy never has you: %.2f to %.2f" % [num, bound, free])
 		for q: Array in [[bound - 0.02, false], [(bound + free) * 0.5, true], [free + 0.02, false]]:
-			p.act_t = q[0]; ok(p._bound() == q[1], "%d heavy at %.2f: held %s" % [num, q[0], not q[1]])
-		p.act = 0; p.act_t = (bound + free) * 0.5; ok(not p._bound(), "%d: held by a blow that is over" % num)
+			p.act_t = q[0]; ok(p.blade.holds_you() == q[1], "%d heavy at %.2f: held %s" % [num, q[0], not q[1]])
+		p.act = 0; p.act_t = (bound + free) * 0.5; ok(not p.blade.holds_you(), "%d: held by a blow that is over" % num)
 		p.free()

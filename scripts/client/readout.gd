@@ -21,7 +21,7 @@ func take(d: Array) -> void: if _b and d[0] == _b.id: _d = d; _due = true
 
 func frame(hud: Object, off: Vector2, dt: float) -> void:
 	var w: World = hud.w; var b: Factory.B = w.player.target.get("b") if hud.prompt.visible else null
-	if b and (w.fac.all.get(b.id) != b or b.id >= Guess.TEMP or Factory.beltlike(b) or b.kind == "hub" or w.player.removing): b = null
+	if b and (w.fac.all.get(b.id) != b or b.id >= Guess.TEMP or Factory.beltlike(b) or b.kind == "hub" or w.player.builder.removing): b = null
 	if b != _b: _b = b; _d = []; _wait = 0.0; _bar.shown = 0.0
 	if b == null: visible = false; return
 	_wait -= dt; if _wait <= 0.0: _wait = ASK; _due = true; Net.send("flow", [b.id])

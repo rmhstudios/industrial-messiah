@@ -214,15 +214,17 @@ static func replace(n: String, b: PackedByteArray, hold := false) -> String:
 	var why := "" if not hold or not FileAccess.file_exists(file(n)) or NativeSaves.seal(_os(file(n)), _os(shelf(n))) else "No second copy could be written. Free some space on this disk and try again"
 	if why == "": w._disk.start(_os(file(n)), _os(shelf(n)), r[0], r[1], r[2], gap); why = w._disk.finish()
 	w.release(); return why
+## The save as it lies there stays for good among the copies. False if there is none or the disk does not take it.
+static func hold(n: String) -> bool: return FileAccess.file_exists(file(n)) and NativeSaves.seal(_os(file(n)), _os(shelf(n)))
 ## Such bytes among the copies of a save, for good. at: when they were written. False if the disk does not take them.
 static func shelve(n: String, b: PackedByteArray, at: int) -> bool: return NativeSaves.shelve(b, _os(shelf(n)), at)
 static func _open(f: String) -> Dictionary:
 	var bad := {newer = false}; var r := NativeSaves.read(_os(f)); if r.size() < 3 or r[0] <= 0 or r[0] > 1 << 28: return bad
 	var b: PackedByteArray = r[2].decompress(r[0], FileAccess.COMPRESSION_ZSTD); if b.size() != r[0]: return bad
 	var d = bytes_to_var(b); if d is Dictionary and d.get("format") is int and (d.format > Sim.FORMAT or Sim.strange(d)): return {newer = true}
-	var why := Sim.fault(d); var lost := []; var s = Sim.from_save(d, lost) if why == "" else null; var m = bytes_to_var(r[1]) if r[1].size() >= 4 else {}
+	var why := Sim.fault(d); var was: int = d.format if why == "" else 0; var lost := []; var s = Sim.from_save(d, lost) if why == "" else null; var m = bytes_to_var(r[1]) if r[1].size() >= 4 else {}
 	if not s is Sim: return {newer = false, refused = why if why != "" else "no world came of it"}
-	return {sim = s, note = "", lost = lost, newer = false, format = d.get("format", 0), v = m.get("v", "") if m is Dictionary else ""}
+	return {sim = s, note = "", lost = lost, newer = false, format = was, v = m.get("v", "") if m is Dictionary else ""}
 
 ## A time of day for today, with the date for older ones.
 static func when(at: int) -> String:

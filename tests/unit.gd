@@ -1056,8 +1056,8 @@ func test_trust() -> void:
 	var p := s.join(1, "A"); p.pos = Vector3(30, 5, 0); var e := s.spawn("enemy", Vector2(30, -2), "raider"); e.maxhp = 60; e.hp = 60; e.cd = 99
 	s.hurt_player(p, 20, Vector2(30, -2)); ok(p.hp == 100 and got.size() == 1 and got[0][0] == "strike", "a blow is only announced"); s.request(1, "took", [20.0, Vector2(30, -2), true, ""]); ok(p.hp == 80, "the player reports it: %.0f" % p.hp)
 	s.request(1, "took", [20.0, Vector2(30, -2), true, "parry"]); ok(p.hp == 80 and e.state == "stagger", "a parry staggers"); s.request(1, "attack", [false, 0.0, []]); ok(e.hp == 60, "a miss is a miss"); s.request(1, "attack", [false, PI, [e.id]]); ok(e.hp < 60, "a hit is a hit")
-	got.clear(); s.request(1, "enter", [999]); ok(got[0] == ["drive", [0, Vector2.ZERO, 0.0, 999], 1], "a refused seat is answered"); var h := s.spawn("harvester", Vector2(60, 0)); s.request(1, "enter", [h.id]); ok(p.vehicle == h.id, "enters from 30 m, as seen on a slow line"); s.request(1, "exit", [Vector2(66, 0), 0.0, 1.0]); ok(h.pos.x == 66.0 and p.vehicle == 0, "leaves it where the driver did")
-	var w := s.spawn_worm(Data.erg_center(0)); w.sub = "brood"; w.state = "circle"; w.t = 0.0; p.pos = s.terrain.at(w.pos); s.request(1, "mount", [w.id]); var at := w.pos; run(s, 1); ok(p.worm == w.id and w.pos == at, "a ridden serpent waits for its rider"); got.clear(); s.request(1, "dismount", []); ok(got[0] == ["ride", [0, w.id], 1], "lets go")
+	got.clear(); s.request(1, "enter", [999]); ok(got[0] == ["drive", [0, Vector2.ZERO, 0.0, 999, p.seq], 1], "a refused seat is answered"); var h := s.spawn("harvester", Vector2(60, 0)); s.request(1, "enter", [h.id]); ok(p.vehicle == h.id, "enters from 30 m, as seen on a slow line"); s.request(1, "exit", [Vector2(66, 0), 0.0, 1.0]); ok(h.pos.x == 66.0 and p.vehicle == 0, "leaves it where the driver did")
+	var w := s.spawn_worm(Data.erg_center(0)); w.sub = "brood"; w.state = "circle"; w.t = 0.0; p.pos = s.terrain.at(w.pos); s.request(1, "mount", [w.id]); var at := w.pos; run(s, 1); ok(p.worm == w.id and w.pos == at, "a ridden serpent waits for its rider"); got.clear(); s.request(1, "dismount", []); ok(got[0] == ["ride", [0, w.id, p.seq], 1], "lets go")
 	var b := s.fac.add("belt1", Vector2i(20, 20), 0); got.clear(); s.request(1, "rotate", [b.id]); ok(got[0][1][5] == 1 and got[0][1][6] == p.seq, "changes name who asked")
 
 ## What no game can mean never reaches the rules: it would stay in the world, and in its save.
@@ -1576,6 +1576,11 @@ func test_chariot_tablets() -> void:
 	ok(s.fac.count.track == n and s.fac.count.beacon == 1 and s.fac.count.crate == 1 and s.fac.at(Vector2i(25, 40)).type == "track", "laid over the track it leaves the track alone"); s.request(1, "chariot_orders", [id, [[q[5].id, 2, 5]]]); run(s, 25); ok(s.ents[id].pos.x > 80.0, "and the chariot runs")
 
 ## The quick copy for saves holds the same as asking every building.
+## A fault in the Rust core is an error and not the end of the game.
+func test_core_fault() -> void:
+	var was := NativeFaults.count(); var f := sim().fac; var n_ := f.all.size(); f.add("crate", Vector2i(3, 3), 0); Engine.print_error_messages = false; var back: Array = []; for i in 3: _at_fault(back)
+	Engine.print_error_messages = true; ok(NativeFaults.count() == was + 3, "three were counted: %d" % (NativeFaults.count() - was)); ok(f.add("crate", Vector2i(9, 9), 0) != null and f.all.size() == n_ + 2, "and what was there goes on")
+func _at_fault(back: Array) -> void: back.append(NativeFaults.cause())
 func test_save_copy() -> void:
 	var s := Sim.new(3, 1); Stage.rich(s); Stage.base(s); for i in 200: s.tick(0.1)
 	s.fac.capture(); var hurt: Factory.B = s.fac.all.values()[7]; hurt.hp *= 0.5; s.fac.remove(s.fac.all.values()[9]); for b: Factory.B in s.fac.machines: b.timer += 0.37; if b.kind == "sorter": b.filter = "gear"
@@ -1668,9 +1673,9 @@ func test_mods_people() -> void:
 	s.request(1, "shield", [true]); run(s, 1.0); ok(p.shield and p.shield_hp > 0.0, "a halo"); t.m = {halo = 0.0}; s.mods_changed(); s.tick(); ok(not p.shield and p.shield_hp == 0.0, "gone within a tick"); said.clear(); s.request(1, "shield", [true]); ok(not p.shield and said == [["Halos do not work now", 1]], "and none again: %s" % [said])
 	said.clear(); s.request(1, "shield", [false]); ok(said.is_empty(), "putting it out is no question"); t.m = {}; s.mods_changed(); s.request(1, "shield", [true]); s.tick(); ok(p.shield, "until it works again"); s.request(1, "shield", [false])
 	var e := s.spawn("thopter", Vector2(30, 30)); e.hp = 200; e.maxhp = 200; e.y = s.terrain.height(30, 30); e.state = "idle"; p.pos = s.terrain.at(Vector2(33, 30)); t.m = {flight = 0.0}; s.mods_changed(); got.clear(); said.clear(); s.request(1, "enter", [e.id])
-	ok(p.vehicle == 0 and e.driver == 0 and got == [["drive", [0, Vector2.ZERO, 0.0, e.id], 1]] and said == [["Nobody can fly now", 1]], "nobody climbs in: %s %s" % [got, said]); var h := s.spawn("harvester", Vector2(36, 30)); h.hp = 9; h.maxhp = 9; s.request(1, "enter", [h.id]); ok(p.vehicle == h.id, "wheels on the ground still turn"); s.request(1, "exit", []); s.ents.erase(h.id)
+	ok(p.vehicle == 0 and e.driver == 0 and got == [["drive", [0, Vector2.ZERO, 0.0, e.id, p.seq], 1]] and said == [["Nobody can fly now", 1]], "nobody climbs in: %s %s" % [got, said]); var h := s.spawn("harvester", Vector2(36, 30)); h.hp = 9; h.maxhp = 9; s.request(1, "enter", [h.id]); ok(p.vehicle == h.id, "wheels on the ground still turn"); s.request(1, "exit", []); s.ents.erase(h.id)
 	t.m = {}; s.mods_changed(); s.request(1, "enter", [e.id]); ok(p.vehicle == e.id, "in the air"); e.y = s.terrain.height(30, 30) + 30.0; run(s, 2.0); t.m = {flight = 0.0}; s.mods_changed(); said.clear(); got.clear(); var hp := p.hp
-	run(s, 15.0); ok(p.vehicle == e.id and said.size() == 1 and said[0] == ["Wings fold in 20 s. Come down", 1], "told once, with time to land: %s" % [said]); run(s, 6.05); ok(p.vehicle == 0 and e.driver == 0 and e.state == "land" and ["drive", [0, Vector2.ZERO, 0.0, e.id], 1] in got, "then out")
+	run(s, 15.0); ok(p.vehicle == e.id and said.size() == 1 and said[0] == ["Wings fold in 20 s. Come down", 1], "told once, with time to land: %s" % [said]); run(s, 6.05); ok(p.vehicle == 0 and e.driver == 0 and e.state == "land" and ["drive", [0, Vector2.ZERO, 0.0, e.id, p.seq], 1] in got, "then out")
 	run(s, 39.0); ok(e.state == "idle" and absf(e.y - s.terrain.height(e.pos.x, e.pos.y)) < 0.1 and p.hp == hp and p.dead == 0.0, "it stands on the ground and nobody is hurt: %s, %.1f" % [e.state, e.y])
 	var roof := s.fac.add("smelter", Vector2i(20, 25), 0); t.m = {}; s.mods_changed(); p.pos = s.terrain.at(e.pos); s.request(1, "enter", [e.id]); e.pos = roof.center(); e.y += 30.0; t.m = {flight = 0.0}; s.mods_changed(); run(s, 10.0); t.m = {}; s.mods_changed(); run(s, 1.0); t.m = {flight = 0.0}; s.mods_changed(); run(s, 15.0); ok(p.vehicle == e.id, "a new ban is a new 20 seconds"); run(s, 50.0); ok(p.vehicle == 0 and e.state == "idle" and s._tile(e.pos) == null, "never down into a building")
 	t.m = {}; s.mods_changed(); s.request(1, "enter", [e.id]); p.pos = s.terrain.at(e.pos); s.request(1, "enter", [e.id]); t.m = {flight = 0.0}; s.mods_changed(); run(s, 5.0); s.request(1, "exit", []); run(s, 1.0); ok(s._fold.is_empty(), "whoever got out in time is not waited for")
@@ -3030,6 +3035,15 @@ func test_new_name() -> void:
 	# back and forth, saved and opened in between
 	s.leave(1); s = Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); p = s.join(1, "Ada", NAMED_A)
 	ok(p.name == "Ada" and s.gear == {Ada = ["shield"]} and s.parts.arms.row("Ada") == before and s.parts.beasts.tame == {Ada = "fox"} and s.beds.keys() == ["Ada"] and s.parts.brood.folk == {Ada = "Coil"} and s.parts.watchmen.with.keys() == ["Ada"], "all of it back: %s %s" % [s.gear, s.parts.beasts.tame])
+## Who was in a world from before there was a word for each is found by name, once, and keeps all there is of them.
+func test_claimed_by_name() -> void:
+	var s := sim(); s.salt = "00000000000000ff"; var old := s.folk_key("00000000000000aa"); s.join(1, "Asher", "00000000000000aa"); s.join(2, "Eve", "00000000000000bb"); var eve := s.folk_key("00000000000000bb"); s.stays[old] = [500.0, 1.0]; s.leave(1)
+	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.erase("kin"); var t := Sim.from_save(d); var A := "1111111111111111"; var E := "2222222222222222"; var X := "3333333333333333"
+	t.claim(A, " asher "); ok(t.folk_key(A) == old and t.join(3, "asher", A).id == old and t.stays[old][0] >= 500.0, "found by name"); t.claim(X, "Asher"); ok(t.folk_key(X) != old, "but only once"); t.join(4, "Asher", X); ok(t.players[4].name == "Asher 2" and t.folk.size() == 3, "the next one is somebody else")
+	t.claim(E, "Nobody", eve); ok(t.folk_key(E) == eve, "or by what they were called, if that is known"); t.leave(4); var u := Sim.from_save(bytes_to_var(var_to_bytes(t.to_save()))); ok(u.kin == t.kin and u.kin.size() == 3 and u.folk_key(A) == old and u.mark() == t.mark(), "saved: %s" % [u.kin])
+	u.gear = {"Asher": ["hooks"]}; ok(u.join(5, "Bea", A).id == old and u.gear == {"Bea": ["hooks"]}, "and another name takes their things along: %s" % [u.gear])
+	s.claim(E, "Eve"); ok(s.folk_key(E) != eve, "nobody takes the place of one who is here")
+	for x in [5, {5: 5}, {A: "zz"}, {A: X}, {A: old, E: old}]: d.kin = x; var v := Sim.from_save(d.duplicate(true)); ok(v.kin.size() == int(x is Dictionary and x.get(A) == old), "strange: %s" % [x])
 ## Another goes by the old name, or by the new one.
 func test_new_name_shared() -> void:
 	for here: bool in [false, true]:   # the other one is another machine that is away, or one without an id that is here now
@@ -5364,7 +5378,9 @@ func test_land_speed() -> void:
 		for id in all.slice(0, floori(streams * float(Data.LAND.thorn.most))): l._thorn(id)
 		var row := []; row.resize(20); row.fill(1 << 40); bases.append([s, l, l.thorns.size()]); parts.append(row)
 	var big: Land = bases[1][1]; var s: Sim = bases[1][0]; var whole := NativeLand.new(); whole.grove = big.nat.grove; whole.setup(s.terrain.nat, s.seed); var look := 1 << 40; var land := 1 << 40
-	for turn in 12:   # of each part of a round the quickest, or the neighbours on this machine decide
+	var fit := func(whole_land: int, whole_look: int) -> bool: return parts[0].max() < whole_land * 0.5 and range(20).map(func(i): return parts[1][i] - parts[0][i]).max() < whole_look * 0.3 and parts[1].max() < 1500
+	for turn in 60:   # of each part of a round the quickest, or the neighbours on this machine decide. On a busy one twelve turns are too few for all twenty parts to be left alone once. Work that is really too dear stays so in every turn
+		if turn >= 12 and fit.call(land, look): break
 		var t := Time.get_ticks_usec(); big._streams(); look = mini(look, Time.get_ticks_usec() - t)
 		t = Time.get_ticks_usec(); whole.settle(s.spice.nat, s.fac.nat, s.spice.fraction(), big._digs); land = mini(land, Time.get_ticks_usec() - t)
 		for i in 20: for k in 2:

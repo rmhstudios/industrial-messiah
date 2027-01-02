@@ -35,8 +35,8 @@ func _of_window(h) -> Array:
 	if h.tab == id: return []
 	if h.tab == "machine" and h.machine: return Wiki.about("building", h.machine.type)
 	if h.tab == "build" and h._shelf() and h._shelf().pointed(): return Wiki.about("building", h._shelf().pointed())
-	var to := Wiki.about("window", h.tab); var parts: Array = TABS.get(h.tab, []); var i: int = h.market_tab if h.tab == "market" else h.stores_tab; var part: String = parts[i] if i < parts.size() else ""
-	if h.tab == "market" and h.market_tab == 3: return ["manna-and-ranks", "fields", ""]
+	var to := Wiki.about("window", h.tab); var parts: Array = TABS.get(h.tab, []); var i: int = h.pages.market.tab if h.tab == "market" else h.pages.stores.tab; var part: String = parts[i] if i < parts.size() else ""
+	if h.tab == "market" and h.pages.market.tab == 3: return ["manna-and-ranks", "fields", ""]
 	if part: to[1] = part
 	return to
 func _thing(i: int) -> Array:

@@ -6,7 +6,7 @@
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; N=${JOBS:-$(nproc)}; D=$(mktemp -d); mkdir "$D/taken" "$D/log"; T0=$SECONDS
 go() { local n=$1 step=; shift; [[ $* != *tests/client.gd* ]] || step="--fixed-fps 60"; timeout -k 5 "${LIMIT:-150}" "$G" --headless $step --path . "$@" > "$D/log/$n" 2>&1 || echo "NONZERO $n" >> "$D/log/$n"; }
 OWN="keep_test captains_test captain_agag_test captain_nimrod_test captain_tubal_test angels_test serpent_test brood_test trophies_test scrolls_test plans_test damage_test alerts_test callings_test old_worlds_test"   # files that run by themselves
-for p in $OWN; do declare "$p=tests/$p.gd"; done; unit="tests/unit.gd tests/fights.gd tests/raids.gd tests/diggings.gd tests/works_test.gd tests/forts_test.gd tests/duel_test.gd tests/servants_test.gd"; client="tests/cockpit_test.gd tests/captains_view_test.gd tests/captain_agag_view_test.gd tests/captain_nimrod_view_test.gd tests/captain_tubal_view_test.gd tests/angels_view_test.gd tests/keep_walls_test.gd tests/armoury_test.gd tests/imbue_test.gd tests/client_test.gd tests/gait_test.gd tests/depths_test.gd tests/fights_client.gd tests/raids_client.gd tests/servants_client.gd tests/diggings_client.gd tests/forts_client.gd tests/scene_test.gd tests/serpent_view_test.gd tests/plans_client.gd tests/alerts_client.gd tests/damage_client.gd tests/scrolls_view_test.gd tests/callings_client.gd"   # works_test.gd extends raids.gd, which extends fights.gd, which extends unit.gd: it runs all four
+for p in $OWN; do declare "$p=tests/$p.gd"; done; unit="tests/unit.gd tests/fights.gd tests/raids.gd tests/diggings.gd tests/works_test.gd tests/forts_test.gd tests/duel_test.gd tests/servants_test.gd tests/visions_test.gd"; client="tests/cockpit_test.gd tests/captains_view_test.gd tests/captain_agag_view_test.gd tests/captain_nimrod_view_test.gd tests/captain_tubal_view_test.gd tests/angels_view_test.gd tests/keep_walls_test.gd tests/armoury_test.gd tests/imbue_test.gd tests/client_test.gd tests/gait_test.gd tests/depths_test.gd tests/fights_client.gd tests/raids_client.gd tests/servants_client.gd tests/diggings_client.gd tests/forts_client.gd tests/scene_test.gd tests/serpent_view_test.gd tests/plans_client.gd tests/alerts_client.gd tests/damage_client.gd tests/scrolls_view_test.gd tests/callings_client.gd tests/visions_client.gd"   # works_test.gd extends raids.gd, which extends fights.gd, which extends unit.gd: it runs all four
 PART=${PART:-unit client}; HALF=${HALF:-}; [[ " $PART " != *" unit "* ]] || PART+=" $OWN"
 [[ $HALF == "" || $HALF == [12] ]] || { echo "HALF is 1 or 2"; echo "TESTS FAILED"; exit 1; }
 every() { local f=; for p in $PART; do f+=" ${!p}"; done; grep -hoE '^func test_[a-z_0-9]+' $f | cut -c6- | sort; }
@@ -17,12 +17,12 @@ client+=" tests/lens_test.gd"
 client+=" tests/settings_test.gd"
 if [ $# -gt 0 ]; then
 	U=(); C=(); for t in "$@"; do mine=; for p in $OWN; do if grep -q "^func $t(" "${!p}"; then mine=$p; echo "$t" >> "$D/$p"; break; fi; done; [ -z "$mine" ] || continue; if grep -qh "^func $t(" $unit; then U+=("$t"); else C+=("$t"); fi; done
-	for p in $OWN; do [ ! -f "$D/$p" ] || go "$p" -s "${!p}" -- $(cat "$D/$p") & done; [ ${#U[@]} = 0 ] || go unit -s tests/servants_test.gd -- "${U[@]}" & [ ${#C[@]} = 0 ] || go client -s tests/client.gd -- "${C[@]}" & wait; W=$(printf '%s\n' "$@" | sort)
+	for p in $OWN; do [ ! -f "$D/$p" ] || go "$p" -s "${!p}" -- $(cat "$D/$p") & done; [ ${#U[@]} = 0 ] || go unit -s tests/visions_test.gd -- "${U[@]}" & [ ${#C[@]} = 0 ] || go client -s tests/client.gd -- "${C[@]}" & wait; W=$(printf '%s\n' "$@" | sort)
 else
 	[ -z "$HALF" ] || for t in $(half $((3 - HALF))); do mkdir "$D/taken/$t"; done   # the other machine has those
 	if [[ $PART == *client* && $HALF != 2 ]]; then for i in line goodbye arms_test; do go $i -s tests/$i.gd & done; fi   # these mostly wait
 	P=($PART); for i in $(seq "$N"); do
-		{ for j in "${!P[@]}"; do p=${P[$(((i + j) % ${#P[@]}))]}; go $p$i -s tests/$([ $p = unit ] && echo servants_test || echo $p).gd -- pool "$D/taken"; done; } &
+		{ for j in "${!P[@]}"; do p=${P[$(((i + j) % ${#P[@]}))]}; go $p$i -s tests/$([ $p = unit ] && echo visions_test || echo $p).gd -- pool "$D/taken"; done; } &
 	done; wait; W=$(want)
 fi
 for t in $(every | uniq -d); do echo "NONZERO two tests are called $t" >> "$D/log/names"; done

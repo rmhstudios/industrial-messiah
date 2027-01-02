@@ -2,15 +2,15 @@
 
 [ext_resource type="FontFile" path="res://assets/fonts/Nunito.ttf" id="1_kyhdj"]
 
-[node name="Letters" type="Node3D" unique_id=1690968224]
+[node name="Letters" type="Node3D"]
 
-[node name="43c21f8f" type="Label3D" parent="." unique_id=1392969017]
+[node name="43c21f8f" type="Label3D" parent="."]
 
-[node name="22b49d8c" type="Label3D" parent="." unique_id=152922275]
+[node name="22b49d8c" type="Label3D" parent="."]
 shaded = true
 double_sided = false
 font = ExtResource("1_kyhdj")
 
-[node name="aeb0a9e5" type="Label3D" parent="." unique_id=431857333]
+[node name="aeb0a9e5" type="Label3D" parent="."]
 double_sided = false
 font = ExtResource("1_kyhdj")

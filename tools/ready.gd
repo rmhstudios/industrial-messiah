@@ -11,6 +11,7 @@ func _ready() -> void:
 	var stand := Node3D.new(); add_child(stand); for f: Feature in w.features.values(): f.warm(stand)
 	w.player.cab.rehearse(stand); Player.rehearse(stand); add_child(Booth.new()); await get_tree().process_frame
 	_look(get_tree().root); var ps := PackedScene.new(); ps.pack(letters); ResourceSaver.save(ps, TO + "letters.tscn")
+	var at := TO + "letters.tscn"; var t := FileAccess.get_file_as_string(at); var x := RegEx.create_from_string(' unique_id=\\d+'); var out := FileAccess.open(at, FileAccess.WRITE); out.store_string(x.sub(t, "", true)); out.close()   # another number every time: two branches would conflict
 	print("READY ", seen.size()); get_tree().quit()
 func _put(n: String, m: Material) -> void: seen[n] = true; ResourceSaver.save(m, TO + n + ".tres")
 ## Like _plain: the switches of a label make its shader.

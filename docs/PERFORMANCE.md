@@ -81,7 +81,7 @@ It aims at the rate of the screen, 60 to 120. Apple's driver does not say how lo
 
 ## The engine
 
-Measured with a layer under Vulkan that lets the driver drop all drawing, so that only the processor's part is left: the benchmark at High, about 2000 draw calls, one slow cloud core.
+Measured with a layer under Vulkan that lets the driver drop all drawing, so that only the processor's part is left: the benchmark at High, about 2000 draw calls at that time, one slow cloud core. The picture `hub` has 3600 today.
 
 | Part of a frame | ms |
 |---|---|
@@ -129,7 +129,7 @@ The rules alone, in a late game with 2200 buildings and a raid of 60, part by pa
 godot --headless --path . -s tests/late.gd
 ```
 
-A tick took 6.8 ms on average and 85 at worst before raiders moved to Rust and buildings got lists, now 0.5 and 3.5.
+A tick took 6.8 ms on average and 85 at worst before raiders moved to Rust and buildings got lists, now 1.4 and, at the worst, 11 to 16.
 
 For numbers to compare, the benchmark flies one lap over a full base with a battle in it:
 

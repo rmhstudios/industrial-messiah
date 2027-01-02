@@ -1,7 +1,7 @@
 <!-- from: scripts/sim/parts/serpent.gd scripts/sim/parts/boons.gd Data.SERPENT Data.BOONS -->
 # The crooked serpent
 
-One serpent, far larger than the others, sleeps under the most open of the deeps. It never leaves that place. It is not killed: whoever overcomes it makes it bow. It is the hardest fight of the garden, and early on you cannot win it.
+One serpent, far larger than the others, sleeps under the most open of the deeps. It never leaves that place. It is not killed: whoever overcomes it makes it bow. It is the hardest fight of the garden, and early on you cannot win it. The [last rank](manna-and-ranks.md#fights-that-ranks-ask-for) asks for it to be tamed.
 
 ## Waking it
 

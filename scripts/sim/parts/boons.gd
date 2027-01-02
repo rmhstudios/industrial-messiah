@@ -17,8 +17,8 @@ static func says(id: String, n: int) -> String: return B.of[id].say % roundi(abs
 ## Seals that calling a captain back costs, and how much more health he then has.
 static func price(n: int) -> int: return Data.KEEPS.seals * maxi(1, n)
 static func health(n: int) -> float: return 1.0 + B.health * n
-## For the captain of that keep who wakes now: only one who was called back at the altar is hardier.
-func tough(id: String) -> float: return health(wins(id)) if s.parts.has("keep") and s.parts.keep.called(id) else 1.0
+## For the captain of that keep who wakes now. The first fight in a garden is as ever. One who has fallen here before is hardier, called back or risen.
+func tough(id: String) -> float: return health(wins(id)) if s.parts.has("keep") and id in s.parts.keep.felled() else 1.0
 
 func win(id: String) -> void:
 	if not B.of.has(id): return

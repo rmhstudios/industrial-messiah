@@ -667,6 +667,8 @@ const BUILDINGS := {
 const CATS := ["Base", "Logistics", "Production", "Farming", "Manna", "Power", "Trade", "Serpents", "Defence", "Faith"]
 
 ## The campaign's spine. pct = spice taken as a share of what the planet held at the start. After the last one come `LEGEND` steps, for ever.
+## pct: of what the garden first held, taken out. offer: goods it asks for besides. captains: how many of the captains must have fallen in this garden, any of them. serpent: the crooked
+## serpent must be tamed, unless fewer than so many captains can be fought there. What asks for a fight asks for no more than the garden can give, see `Offering.foe`.
 const PROPHECIES := [
 	{pct = 0.0, title = "Dust of the Ground", text = "Nobody knows your name. The lilies do not care."},
 	{pct = 0.000012, title = "Gleaner", text = "You have learned what the garden is worth."},
@@ -678,13 +680,13 @@ const PROPHECIES := [
 	{pct = 0.0148, offer = {brass = 500, motor = 60}, title = "Baron of Streams", text = "Four houses have sworn to stop you. That is flattering."},
 	{pct = 0.0278, offer = {brass = 2000, canned = 400}, title = "Firstfruits", text = "The birds have stopped singing when you pass."},
 	{pct = 0.0475, offer = {brass = 6000, frame = 100}, title = "Voice in the Wilderness", text = "Pilgrims come. They ask about the refiner's fires."},
-	{pct = 0.0752, offer = {goldwork = 2500}, title = "Prophet of Throughput", text = "It is written: the factory must grow."},
+	{pct = 0.0752, offer = {goldwork = 2500}, captains = 1, title = "Prophet of Throughput", text = "It is written: the factory must grow."},
 	{pct = 0.121, offer = {goldwork = 8000}, title = "Divider of Waters", text = "They send champions now."},
-	{pct = 0.19, offer = {goldwork = 13000, core = 150}, title = "Rider of the Whirlwind", text = "Half the garden is in cans."},
+	{pct = 0.19, offer = {goldwork = 13000, core = 150}, captains = 2, title = "Rider of the Whirlwind", text = "Half the garden is in cans."},
 	{pct = 0.29, offer = {cunning = 2000, brass = 12000}, title = "The Awaited", text = "The old serpent stirs in the Land of Nod."},
-	{pct = 0.44, offer = {cunning = 6000}, title = "Shadow of the Messiah", text = "Your shadow falls on every hill."},
+	{pct = 0.44, offer = {cunning = 6000}, captains = 3, title = "Shadow of the Messiah", text = "Your shadow falls on every hill."},
 	{pct = 0.68, offer = {cunning = 14000}, title = "The Last Harvest", text = "All houses. All serpents. One final field."},
-	{pct = 1.0, offer = {cunning = 20000}, title = "Keeper of Eden", text = "To dress it, and to keep it. The garden keeps giving."},
+	{pct = 1.0, offer = {cunning = 20000}, serpent = 3, title = "Keeper of Eden", text = "To dress it, and to keep it. The garden keeps giving."},
 ]
 
 ## share must sum to 1. ang in degrees, dist and r in metres. level = prophecy needed for the charter.

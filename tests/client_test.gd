@@ -3011,6 +3011,17 @@ func test_offering_hud() -> void:
 	ok(w.hud._lack(o[0]) == 0.0 and w.hud._owes(o[0]) and w.hud.obj_text.text == "Make what the offering asks for", "the guide: %s" % w.hud.obj_text.text)
 	s.storage[a.keys()[0]] = 500; w.hud.refresh(); await seconds(0.7); ok(w.hud.obj_text.text == "Give the offering at the scriptorium" and w.hud.goal()[1] == Data.BUILDINGS.study.name, "and shows the way: %s %s" % [w.hud.obj_text.text, w.hud.goal()])
 	f.give(a.keys()[0]); await seconds(0.7); ok(w.hud.bar.value > 0.0 and says.call()[0] == "%s / %s" % [UI.short(a.values()[0]), UI.short(a.values()[0])], "given: %s" % [says.call()]); leave(w)
+## What a rank asks for in a fight stands where its goods do, and the guide leads there.
+func test_boons_hud() -> void:
+	var h: Array = await giver_(); var w: World = h[0]; var s: Sim = h[1]; var f = h[3]; s.raid_t = 900.0; s.level = 9; s._step_to(Data.step("captain"))
+	var was: bool = Settings.v.guide; Settings.v.guide = true; s.spice.nat.extracted = s.spice.reserve * Data.PROPHECIES[10].pct * 1.01; await seconds(1.5)
+	var texts := func() -> Array: return w.hud.win.find_children("*", "Label", true, false).filter(func(q): return q.is_visible_in_tree()).map(func(q): return q.text)
+	ok(f.foe(10) == {captains = 1} and f.waits(), "told by the host: %s" % [f.foe(10)])
+	w.hud.open("research"); await frames(30); ok("Defeat a captain in his keep" in texts.call() and "and a captain defeated" in texts.call(), "on the card and in the list: %s" % [texts.call().filter(func(x): return x.contains("captain"))])
+	w.hud.close(); var o: Offering = s.parts.offering; o.given(); o._given = s.offer(10).duplicate(); s.emit.call("offered", [o._given.duplicate(), 10], 0); await seconds(1.5); w.hud.refresh()
+	ok(w.hud.rank.text.contains("captain") and w.hud.obj_text.text.begins_with("Defeat\u0020a captain"), "on the line and the card: %s / %s" % [w.hud.rank.text, w.hud.obj_text.text])
+	var g: Array = w.hud.goal(); ok(not g.is_empty() and g[1] in Data.KEEPS.captains, "and the mark leads to a keep: %s" % [g])
+	Settings.v.guide = was; leave(w)
 func test_offering_guess() -> void:
 	var h: Array = await giver_(); var w: World = h[0]; var f = h[3]
 	var a: Dictionary = f.asks(); var had: Dictionary = w.st.storage.duplicate(); var sim: Sim = Net.sim; Net.sim = null   # as a guest

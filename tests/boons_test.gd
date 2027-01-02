@@ -99,3 +99,75 @@ func test_boons_guide() -> void:
 	s.objective = Data.step("serpent"); ok(again(s).objective == Data.step("serpent"), "also beyond it")
 	s.objective = i; fell(s, "og"); s._obj_look(); ok(s.objective > i, "a captain beaten")
 	var t: Sim = world("swords")[0]; t.objective = i; t.obj_n = 0.0; t._obj_look(); ok(t.objective > i, "where nobody fights, it counts as done")
+
+# ---------------------------------------------------------------- the ranks that ask for a fight
+const ASKS := {10: 1, 12: 2, 14: 3}
+## At the rank before, with all the goods and the manna that the next one asks. told: what the crew has heard of it since.
+func ready_(s: Sim, rank: int) -> void:
+	s.level = rank - 1; s.spice.nat.extracted = s.spice.reserve * (Data.PROPHECIES[rank].pct + 0.000001)
+	var o: Offering = s.parts.offering; o.given(); o._given = s.offer(rank).duplicate()
+## Keeps that this world never gets.
+func never_(s: Sim, n: int) -> void: s.parts.keep._fill(); for i in n: var k: KeepRules.Held = s.parts.keep.list[i]; k.never = true; k.stood = false; k.stands = false
+func up_(s: Sim) -> bool: var was := s.level; s._progress(); return s.level == was + 1
+## Any of them, in the order of `ids`.
+func beaten_(s: Sim, ids: Array) -> void: for id: String in ids: fell(s, id)
+func test_boons_gate_each_rank() -> void:
+	for order: Array in [["og", "agag", "nimrod", "tubal"], ["tubal", "nimrod", "agag", "og"], ["agag", "tubal", "og", "nimrod"]]:
+		for rank: int in ASKS:
+			var s: Sim = world()[0]; ready_(s, rank)
+			for i in ASKS[rank]:
+				ok(not up_(s) and s.parts.offering.wanted(rank) == {captains = ASKS[rank] - i}, "rank %d wants more after %d: %s" % [rank, i, s.parts.offering.wanted(rank)])
+				fell(s, order[i])
+			ok(up_(s), "rank %d with %d captains, %s first" % [rank, ASKS[rank], order[0]])
+	for rank in range(2, Data.PROPHECIES.size()): ok(Data.PROPHECIES[rank].has("captains") == (rank in ASKS) and Data.PROPHECIES[rank].has("serpent") == (rank == 16), "rank %d" % rank)
+func test_boons_gate_the_same_one_twice_is_one() -> void:
+	var s: Sim = world()[0]; beaten_(s, ["og", "og", "og"]); ready_(s, 12); ok(not up_(s) and s.parts.offering.wanted(12) == {captains = 1}, "only distinct ones")
+func test_boons_gate_never_a_fourth_then_the_serpent() -> void:
+	var s: Sim = world()[0]; beaten_(s, ["og", "agag", "nimrod"])
+	for rank in range(2, 16): ok(s.parts.offering.wanted(rank).is_empty(), "three are enough for rank %d" % rank)
+	ready_(s, 15); ok(up_(s), "rank 15 asks for none"); ready_(s, 16); ok(not up_(s) and s.parts.offering.wanted(16) == {serpent = true}, "the last wants the serpent")
+	s.parts.serpent.tamed = true; ok(up_(s), "tamed")
+	var t: Sim = world()[0]; t.parts.serpent.tamed = true; ready_(t, 16); ok(up_(t), "and only the serpent")
+func test_boons_gate_without_fights() -> void:
+	var s: Sim = world("swords")[0]; ok(s.parts.keep.foes() == 0, "none to fight"); for rank in [10, 12, 14, 16]: ready_(s, rank); ok(up_(s), "under the covenant: rank %d" % rank)
+	var t: Sim = world()[0]; t.raid_t = 1e9; run(t, 0.3); ready_(t, 14); ok(up_(t), "where nobody ever comes")
+func test_boons_gate_keeps_that_never_rise() -> void:
+	for gone in 5:
+		var s: Sim = world()[0]; never_(s, gone); var can: int = 4 - gone; ok(s.parts.keep.foes() == can, "%d to fight" % can)
+		for rank: int in ASKS:
+			var n: int = mini(ASKS[rank], can); ok(s.parts.offering.wanted(rank) == ({captains = n} if n else {}), "%d never, rank %d: %s" % [gone, rank, s.parts.offering.wanted(rank)])
+		ok(s.parts.offering.wanted(16) == ({serpent = true} if can >= 3 else {}), "%d never, the serpent: %s" % [gone, s.parts.offering.wanted(16)])
+		s.objective = Data.step("captain"); s.obj_n = 0.0; s._obj_look(); ok((s.objective > Data.step("captain")) == (can == 0), "%d never: the captain step" % gone)
+		s.objective = Data.step("serpent"); s.obj_n = 0.0; s._obj_look(); ok((s.objective > Data.step("serpent")) == (can < 3), "%d never: the serpent step" % gone)
+		var ids := Keeps.IDS.slice(gone, gone + mini(3, can)); beaten_(s, ids); ready_(s, 14); ok(up_(s), "%d never: rank 14 with all that can be" % gone)
+		if gone == 2: var u := again(s); ok(u.parts.keep.foes() == 2, "known again after loading: %d" % u.parts.keep.foes())
+func test_boons_gate_no_slipping_through_the_flood() -> void:
+	var s: Sim = world()[0]; s.parts.flood.phase = 1; run(s, 0.3); ok(s.parts.keep.state().is_empty() and s.parts.offering.wanted(10) == {captains = 1}, "nothing is waived because they are gone for a while")
+	var t := again(world()[0]); ok(t.parts.offering.wanted(14) == {captains = 3}, "nor just after loading, before anybody is there: %s" % t.parts.offering.wanted(14))
+func test_boons_gate_old_saves() -> void:
+	for at in [9, 13, 15]:
+		var s: Sim = world()[0]; s.level = at; var d := s.to_save(); d.parts.erase("boons"); d.parts.erase("offering")
+		var t := Sim.from_save(bytes_to_var(var_to_bytes(d))); t.join(1, "A"); t.raid_t = 0.0; run(t, 1.2); ok(t.level == at, "the rank stays: %d" % t.level)
+		ready_(t, at + 1); var want := {9: {captains = 1}, 13: {captains = 3}, 15: {serpent = true}}
+		ok(not up_(t) and t.parts.offering.wanted(at + 1) == want[at], "only the next asks at %d: %s" % [at, t.parts.offering.wanted(at + 1)])
+func test_boons_gate_next_garden() -> void:
+	var s: Sim = world()[0]; beaten_(s, ["og", "agag", "nimrod"]); s.parts.serpent.tamed = true; var t := s.parts.flood.heir() as Sim; t.join(1, "A"); t.raid_t = 0.0; run(t, 1.2)
+	ok(t.parts.offering.wanted(10) == {captains = 1} and t.parts.offering.wanted(16) == {serpent = true}, "what was won before does not count: %s" % t.parts.offering.wanted(10))
+func test_boons_gate_rank_follows_at_once_and_is_told_once() -> void:
+	var q := world(); var s: Sim = q[0]; ready_(s, 10); run(s, 3.5); ok(s.level == 9, "waits"); var line := "Next rank: %s. Defeat a captain in his keep" % Data.PROPHECIES[10].title
+	ok(toasts(q[1]).count(line) == 1, "told once: %s" % [toasts(q[1])]); ok(again(s).parts.offering.told_foe == 10, "and not again after loading")
+	fell(s, "nimrod"); run(s, 1.1); ok(s.level == 10, "follows within a second: %d" % s.level)
+	# goods first, then the fight, each said once
+	var w := world(); var t: Sim = w[0]; ready_(t, 12); t.parts.offering._given = {}; run(t, 2.5); ok(toasts(w[1]).filter(func(x): return x.begins_with("Next rank")).size() == 1 and toasts(w[1]).any(func(x): return x.ends_with("scriptorium")), "goods first: %s" % [toasts(w[1])])
+	t.parts.offering._given = t.offer(12).duplicate(); run(t, 2.5); ok(toasts(w[1]).count("Next rank: %s. Defeat 2 captains in their keeps" % Data.PROPHECIES[12].title) == 1, "then the fight: %s" % [toasts(w[1])])
+func test_boons_gate_what_the_clients_hear() -> void:
+	var s: Sim = world()[0]; never_(s, 1); beaten_(s, ["agag"])
+	var want := {can = 3, felled = ["agag"], tamed = false}; ok(s.parts.offering.state() == want and s.slow_state().parts.offering == want, "said: %s" % s.parts.offering.state())
+	var h: Dictionary = s.parts.offering.hello(s.players[1]); ok(h.can == 3 and h.felled == ["agag"] and h.has("given"), "and to who joins")
+	for rank in Data.PROPHECIES.size() + 1: ok(Offering.foe(rank, h.felled.size(), h.can, h.tamed) == s.parts.offering.wanted(rank), "judged the same from what was said: rank %d" % rank)
+
+# ---------------------------------------------------------------- hardier
+func test_boons_risen_keep_is_hardier_too() -> void:
+	var s: Sim = world()[0]; fell(s, "og"); var k := k_(s, "og"); s.parts.keep._raise(k); s.parts.captains.wake("og")
+	ok(not k.called and near(s.parts.captains.fights.og.e.maxhp, Data.CAPTAINS.og.hp * s.difficulty * 1.25), "risen, not called: %s" % s.parts.captains.fights.og.e.maxhp)
+	var t := s.parts.flood.heir() as Sim; t.join(1, "A"); t.raid_t = 0.0; run(t, 1.2); t.parts.captains.wake("og"); ok(near(t.parts.captains.fights.og.e.maxhp, Data.CAPTAINS.og.hp * t.difficulty), "the first in a new garden is as ever")

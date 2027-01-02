@@ -121,13 +121,18 @@ The altar in the court asks whether the keep shall fall or stand. Everybody has 
 At the altar, seals of wrath call the captain back, alone. The keep stays as it is when he falls again.
 
 - The price is 5 seals for each time you have beaten him: 5, then 10, then 15.
-- A captain who is called back has 25% more health for each time you have beaten him.
 
 The first time, each captain leaves something for your home, see [Trophies](trophies.md), and one or two second recipes, see [Writings](writings.md).
 
+## Fighting him again
+
+The first fight with a captain in a garden is always the same. Once he has fallen there, every further fight with him is harder, whether you call him back or the keep has risen again: 25% more health for each time you have beaten him, in any garden.
+
+[Some ranks](manna-and-ranks.md#fights-that-ranks-ask-for) ask for captains to be beaten.
+
 ## What beating them gives for good
 
-Every victory over a captain strengthens the whole crew's works, and so does [taming the crooked serpent](crooked-serpent.md#when-it-bows). The first victory gives all of it, each further one a quarter of it on top. Captains called back and those of a keep that rose again count too, also a friend's or an ally's.
+Every victory over a captain strengthens the whole crew's works, and so does [taming the crooked serpent](crooked-serpent.md#when-it-bows). The first victory gives all of it, each further one a quarter of it on top. Captains called back and those of a keep that rose again count too, also a friend's or an ally's. A captain of a keep that rose again costs no seals.
 
 <!-- data:boons -->
 

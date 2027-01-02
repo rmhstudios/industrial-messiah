@@ -344,8 +344,12 @@ func _captain(k: Held, dt: float) -> void:
 func _call(k: Held) -> void: k.cap = WAKING; k.waking = K.waking; s.parts.captains.wake(k.id)
 func _still(k: Held) -> void:
 	k.shut = false; k.called = false; k.cap = DOWN if k.fallen else SLEEPS; _show(k); if s.parts.has("captains") and s.parts.captains.has_method("sleep"): s.parts.captains.sleep(k.id)
-## Was the captain of that keep called back at the altar, and is that fight on?
-func called(id: String) -> bool: var k := _find(id); return k != null and k.called
+## Which captains have fallen in this garden, and how many it can give to fight at all. That is for good: a flood takes none away, and a keep that
+## has not been decided on yet counts.
+func felled() -> Array: return list.filter(func(k): return k.given).map(func(k): return k.id)
+func foes() -> int:
+	if s.promise().get("mods", {}).get("raids", 1.0) <= 0.0 or s.raid_t > Data.WRATH.never: return 0
+	return Keeps.IDS.size() - list.filter(func(k): return k.never).size()
 ## From the part `captains`. folk: peers or players who were in the court, the one who struck last first.
 func fallen(id: String, folk: Array) -> void:
 	var k := _find(id); if k == null or not k.cap in [WAKING, FIGHTS]: return

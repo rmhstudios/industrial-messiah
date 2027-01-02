@@ -36,11 +36,11 @@ func props(k: String) -> KeepView: return keeps.get(k)
 func flags(k: String) -> int: return rows[k][1] if rows.has(k) else 0
 func stands(k: String) -> bool: return flags(k) & 1 != 0
 func own(k: String) -> bool: return flags(k) & 64 != 0
-## [place, a word] of the nearest keep that stands and is not the crew's, for the guide. []: none, or you are in it.
-func nearest() -> Array:
+## [place, a word] of the nearest keep that stands and is not the crew's, for the guide, leaving out those of `but`. []: none, or you are in it.
+func nearest(but := []) -> Array:
 	var best := []; var far := INF; var p := w.player.p2()
 	for k: String in rows:
-		if not stands(k) or own(k): continue
+		if not stands(k) or own(k) or k in but: continue
 		var d := Keeps.middle(w.terrain, k).distance_to(p)
 		if d < far: far = d; best = [] if Keeps.here(w.terrain, p) == k else [Keeps.frame(w.terrain, k) * (Keeps.pairs(k, "G")[0][0] as Vector2), Data.KEEPS.captains[Keeps.IDS.find(k)]]
 	return best

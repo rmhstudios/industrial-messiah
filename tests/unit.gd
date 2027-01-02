@@ -413,10 +413,13 @@ func test_wonder_save() -> void:
 	u.take({called = {sun = 99}}); ok(u.called.sun == t.day(), "no day to come"); ok(u.keep().called.sun == t.day() and Wonders.new().keep().is_empty(), "nothing is saved when nothing was")
 ## Gives whatever the next ranks ask for, at the hub of an old world, until none waits for goods any more.
 func offer_all(s: Sim) -> void:
-	for i in Data.PROPHECIES.size():
-		var l: Dictionary = s.parts.offering.lacks(); if l.is_empty(): return
+	for i in Data.PROPHECIES.size() * 2:
+		var l: Dictionary = s.parts.offering.lacks(); if l.is_empty() and s.parts.offering.wanted(s.level + 1).is_empty(): return
+		if l.is_empty(): fought(s); s._progress(); continue   # the fight that some ranks ask for, see tests/boons_test.gd
 		for k in l: s.storage[k] = l[k]
 		s.players[1].pos = s.terrain.at(s.home()); s.request(1, "offer", [""]); s._progress()
+## Every captain has fallen in this garden and the crooked serpent is tamed.
+func fought(s: Sim) -> void: s.parts.keep._fill(); for k in s.parts.keep.list: k.given = true; s.parts.serpent.tamed = true
 ## Puts the manna of a rank out of the ground, and lets the sim notice.
 func dug(s: Sim, rank: int) -> void: s.spice.nat.extracted = s.spice.reserve * (Data.PROPHECIES[rank].pct + 0.000001); s._progress()
 ## From rank 5 on a rank asks for goods besides manna, given at the scriptorium in any portions.
@@ -431,7 +434,7 @@ func test_offering() -> void:
 	p.dead = 3.0; s.request(1, "offer", [""]); ok(o.given().is_empty(), "the fallen give nothing"); p.dead = 0.0
 	said.clear(); s.request(1, "offer", ["gear"]); ok(o.given() == {gear = 100} and s.storage.gear == 0 and o.lacks() == {gear = 50} and told_(said, "offered")[0].slice(1) == [[{gear = 100}, 5], 0], "a part of it: %s" % [told_(said, "offered")])
 	said.clear(); s.request(1, "offer", [""]); ok(toasts_(said) == ["Nothing in the stores to give"], "%s" % [toasts_(said)]); s._progress(); ok(s.level == 4, "not yet")
-	ok(s.welcome(1).parts.offering == {given = {gear = 100}}, "who joins hears what is given")
+	ok(s.welcome(1).parts.offering.given == {gear = 100}, "who joins hears what is given")
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.offering.given() == {gear = 100} and t.level == 4 and t.parts.offering.told == 5, "kept in the save")
 	var bad: Dictionary = s.to_save(); bad.parts.offering = {given = {gear = 9000, plate = 5, x = 1, steel = "a"}, level = 5, told = "x"}; t = Sim.from_save(bad); ok(t.parts.offering.given() == {gear = 150}, "capped at what is asked: %s" % [t.parts.offering.given()])
 	bad.parts.offering = {given = 7, level = "x"}; ok(Sim.from_save(bad).parts.offering.given().is_empty(), "nonsense is nothing")

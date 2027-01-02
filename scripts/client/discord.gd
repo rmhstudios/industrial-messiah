@@ -49,14 +49,15 @@ func activity() -> Dictionary:
 	var w: World = main.world; if (w != null) != _was_in: _was_in = w != null; _began = int(Time.get_unix_time_from_system())
 	var a := {type = 0, timestamps = {start = _began}, assets = {large_image = ART + "docs/discord/desert.jpg", large_text = "Industrial Messiah"}, buttons = [{label = "Get the game", url = GAME + "/releases"}], instance = false}
 	if w == null or w.st.is_empty(): a.details = "At the title screen"; return a
-	var d := doing(w, seen); a.details = _fit(d[0] + danger(w, d[0])); a.state = _fit(rank(w.st, w.feature("offering").waits())); a.assets.large_image = ART + "docs/discord/%s.jpg" % d[1]; a.assets.large_text = _fit(works(w))
+	var d := doing(w, seen); a.details = _fit(d[0] + danger(w, d[0])); a.state = _fit(rank(w.st, w.feature("offering").waits(), w.feature("offering").foe(w.st.level + 1))); a.assets.large_image = ART + "docs/discord/%s.jpg" % d[1]; a.assets.large_text = _fit(works(w))
 	if d[2] != "" and ResourceLoader.exists("res://assets/icons/%s.png" % d[2]): a.assets.small_image = ART + "assets/icons/%s.png" % d[2]; a.assets.small_text = _fit(d[3])
 	if Net.online and Net.party.id != "": a.party = {id = Net.party.id, size = [clampi(w.st.players.size(), 1, Data.MAX_PLAYERS), Data.MAX_PLAYERS]}   # Discord writes "(3 of 8)" behind the state
 	return a
 ## Rank and the way to the next one.
-static func rank(s: Dictionary, goods := false) -> String:   ## goods: the next one asks for some that are not all given
+static func rank(s: Dictionary, goods := false, fight := {}) -> String:   ## goods: the next one asks for some that are not all given, fight: and for one still to be won
 	var c := Data.climb(s.level, s.ext, s.reserve); var last: bool = s.level + 1 >= Data.PROPHECIES.size()
 	if goods and s.ext >= c[1]: return "%s, gathering the offering for %s" % [Data.title(s.level, s.ext, s.reserve), Data.PROPHECIES[s.level + 1].title]
+	if fight and s.ext >= c[1]: return "%s, a fight stands before %s" % [Data.title(s.level, s.ext, s.reserve), Data.PROPHECIES[s.level + 1].title]
 	return "%s, %d %% to %s" % [Data.title(s.level, s.ext, s.reserve), clampi(floori((s.ext - c[0]) / (c[1] - c[0]) * 100.0), 0, 99), "the next step" if last else Data.PROPHECIES[s.level + 1].title]
 ## What the crew owns.
 static func works(w: World) -> String:

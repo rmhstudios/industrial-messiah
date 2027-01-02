@@ -63,12 +63,12 @@ func _card(k: String) -> Control:
 	var head := UI.h(10); v.add_child(head); head.add_child(UI.icon(d.icon, 52.0)); var t := UI.v(0); head.add_child(t)
 	t.add_child(UI.title(Callings.numeral(k, had) if learned else d.name, 17)); var by := _tight(UI.wrap(UI.label(d.by, 13, UI.DIM), 236)); by.custom_minimum_size.y = 34; t.add_child(by)
 	for i in d.gifts.size():
-		var open_: bool = learned and Callings.grade(had) > i; var ink := UI.BONE if open_ else Color(UI.DIM, 0.85)
+		var open_: bool = learned and Callings.grade(had) > i; var ink := UI.BONE if open_ else UI.DIM
 		var r := UI.h(6); v.add_child(r); var n := UI.label(STEPS[i], 14, UI.GOOD if open_ else ink, "title", 600); n.custom_minimum_size.x = 22; r.add_child(n)
 		var s := _tight(UI.wrap(UI.label(Callings.says(d.gifts[i]), 14, ink, "body", 700 if open_ else 400), 272)); s.custom_minimum_size.y = 34; r.add_child(s)
 	v.add_child(UI.gap())
 	var who: Array = w.st.get("players", []).filter(func(q): return q[0] != w.my_id and crew.get(q[0], [""])[0] == k).map(func(q): return "%s %s" % [q[1], STEPS[crew[q[0]][1] - 1]])
-	var names := UI.label(", ".join(who), 13, UI.EYES, "body", 600); names.clip_text = true; names.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; names.custom_minimum_size = Vector2(300, 18); v.add_child(names)
+	var names := UI.label(", ".join(who), 13, UI.EYES_PEN, "body", 600); names.clip_text = true; names.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; names.custom_minimum_size = Vector2(300, 18); v.add_child(names)
 	var bar := UI.h(8); bar.custom_minimum_size.y = 18; v.add_child(bar)
 	if learned and Callings.grade(had) < C.steps.size():
 		var next: int = Callings.grade(had); var from: float = C.steps[next - 1]; var to: float = C.steps[next]

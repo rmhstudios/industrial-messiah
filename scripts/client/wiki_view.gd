@@ -49,7 +49,7 @@ func _look(t: String) -> void:
 func _typed(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and e.physical_keycode == KEY_ESCAPE and _find.text != "": _find.accept_event(); _find.text = ""; _look("")
 func _first() -> void: for b in _side.get_children(): if b is Button: b.pressed.emit(); return
-func type() -> void: if not Pad.on: _find.grab_focus(); _find.edit()
+func type() -> void: if not Pad.lit(): _find.grab_focus(); _find.edit()
 
 # ---------------------------------------------------------------- which page
 func go(id: String, slug := "", row := "") -> void:

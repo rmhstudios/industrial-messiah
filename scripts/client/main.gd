@@ -51,7 +51,7 @@ func _ready() -> void:
 		return
 	if args.has("join"): Net.my_name = args.get("name", "Worker"); Net.key = args.get("password", ""); Net.join(args.join); return
 	_menu()
-	if args.get("bot", "") == "pad": add_child(load("res://tests/pad_bot.gd").new()); return   # starts in the menu and lands by itself
+	if args.get("bot", "") in ["pad", "keys"]: add_child(load("res://tests/%s_bot.gd" % args.bot).new()); return   # they start in the menu and land by themselves
 	if args.get("bot", "") == "online": add_child(load("res://tests/online_bot.gd").new()); return   # tests/online.sh tells it what to do
 	if args.get("bot", "") == "title": add_child(load("res://tests/title_bot.gd").new()); return
 	if args.has("past"): menu.own = Cloud.rows().filter(func(q): return q.title == args.past)[0]
@@ -119,7 +119,7 @@ func _on(m: String, d: Variant) -> void:
 	if film: film.w = world; world.director = film; world.add_child(film); film.start()
 	if args.has("shot"): var dr := Director.new(); dr.w = world; dr.a = args; world.director = dr; world.add_child(dr); dr.start()
 func _bot() -> void:
-	if not args.has("bot") or args.bot in ["pad", "title", "crew", "online"]: return
+	if not args.has("bot") or args.bot in ["pad", "keys", "title", "crew", "online"]: return
 	var code = load("res://tests/client_bot.gd"); if not code.can_instantiate(): get_tree().quit(1); return
 	var bot = code.new(); bot.w = world; bot.mode = args.bot; bot.out = args.get("out", ""); world.add_child(bot)
 ## From the menu into a game: the loading picture comes first, then whatever is still on the disk, then the world, piece by piece.

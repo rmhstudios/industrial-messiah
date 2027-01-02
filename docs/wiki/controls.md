@@ -35,6 +35,24 @@ The [console](console.md#keys) can put commands on keys as well. Your keys are k
 
 ## Keyboard and mouse
 
+### Menus and windows by keys
+
+In the title menu, and while a window or a question of the game is open, an arrow key or Tab lights one control, as a controller does. Move the mouse or click, and it is gone. With no window open the keys do what they always do.
+
+| Key | |
+|---|---|
+| Arrows | to the control beside, above or below. Left and right change a slider or a choice |
+| Tab, Shift + Tab | next, previous |
+| Enter, Space | press it. On a text field: start typing |
+| Shift + Enter | on a card of the build menu: set it as a [goal](research.md#goals), or drop it |
+| 1 to 9 | on a card of the build menu: make it a [favourite](buildings.md#search-and-favourites), or take it out |
+| Ctrl + Tab, Ctrl + Shift + Tab | next tab, previous tab |
+| Page Up, Page Down, Home, End | scroll the list |
+
+- In a text field the keys type. Tab or Esc leaves it.
+- A key that already does something in the open window keeps doing it, such as the key that closes the window. Enter writes to the crew only while nothing is lit.
+- On the [map](#on-the-map) the keys that move it go on moving it. Tab gets to its buttons.
+
 ### On foot
 
 | Key | |

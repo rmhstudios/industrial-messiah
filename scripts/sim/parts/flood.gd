@@ -260,7 +260,7 @@ func _vowed(i: int, v: Vote, l: Array) -> void: if phase == LIGHT and not v.vote
 func heir() -> Sim:
 	var to := _seed(); var n := Sim.new(to, s.crew, s.planet + 1, chosen if chosen != "" else offered(to)[0])
 	n.take_rules(s.rules)
-	n.salt = s.salt; n.folk = s.folk.duplicate(true)   # who was away when they left is still known when they come
+	n.salt = s.salt; n.folk = s.folk.duplicate(true); n.kin = s.kin.duplicate()   # who was away when they left is still known when they come
 	for k in n.parts: if s.parts.has(k): n.parts[k].follow(s.parts[k])
 	for r in rows:
 		if n.parts.has(r.part): n.parts[r.part].unload(r.duplicate(true))

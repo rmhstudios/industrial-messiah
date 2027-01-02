@@ -145,8 +145,8 @@ func opening() -> bool:
 	ok = step("place smelter", await place("smelter", out_t + Vector2i(6, -1), 0)) and ok; ok = step("place turbine", await place("turbine", out_t + Vector2i(0, 4), 0)) and ok; ok = step("second turbine", await place("turbine", out_t + Vector2i(4, 4), 0)) and ok
 	done = await until(func(): return s.fac.made.get("plate", 0) >= 3, 120.0); ok = step("factory smelted %d plates" % s.fac.made.get("plate", 0), done) and ok; ok = step("client belt view matches server (%d)" % w.fac.belts, w.fac.belts == s.fac.belts) and ok
 	for win in [[KEY_B, "build"], [KEY_T, "research"], [KEY_M, "map"], [KEY_I, "stores"], [KEY_J, "deeds"]]: await tap(win[0]); await wait(0.7); ok = step("window " + win[1], w.hud.win != null and w.hud.tab == win[1]) and ok; await tap(KEY_ESCAPE)
-	for i in 5: w.hud.market_tab = i; w.hud.open("market"); await wait(0.6)
-	w.hud.close(); for i in 5: w.hud.set_tab = i; w.hud.open("settings"); await wait(0.2)
+	for i in 5: w.hud.pages.market.tab = i; w.hud.open("market"); await wait(0.6)
+	w.hud.close(); for i in 5: w.hud.pages.settings.tab = i; w.hud.open("settings"); await wait(0.2)
 	w.hud.close(); w.hud.open_machine(w.fac.at(out_t + Vector2i(6, -1))); await wait(0.6); ok = step("machine window", w.hud.win != null) and ok; w.hud.close()
 	# a room: walls stop you, the doorway does not, a bunk goes in and what breaks can be mended
 	await walk(Vector2(-10, -20), 3.0); var rt := Vector2i(-7, -16); p.set_build("room"); p.rot = 1; await look(w.terrain.at((Vector2(rt) + Vector2(1.5, 1.5)) * 2.0)); mouse(true); await wait(0.1); mouse(false); await wait(0.5); p.set_build(""); ok = step("place a whole room: %d pieces" % w.fac.shell.size(), w.fac.shell.size() == 30) and ok
@@ -302,7 +302,7 @@ func tow() -> bool:
 func _do_wreck(_g: Array) -> void:
 	var s := Net.sim; var p := w.player; var lost: Dictionary = {}; for e in w.ents.view.values(): if e.kind == "wreck" and (lost.is_empty() or e.pos.length() < lost.pos.length()): lost = e
 	if not p.vehicle: await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4)
-	var car := p.vehicle; var gate := Data.erg_center(0).normalized() * 95.0; track.clear(); await steer(gate, 12.0); await steer(lost.pos, 12.0); var back := track.duplicate(); back.reverse(); await tap(KEY_E); await wait(0.5); await walk(lost.pos, 5.5); await wait(0.3); note("        at the wreck: %s, harvester %.0f m away" % [p.target.get("text", "nothing"), w.ents.view[car].pos.distance_to(lost.pos)]); await tap(KEY_E); await wait(0.4)
+	var car := p.vehicle; var gate := Data.erg_center(0).normalized() * 95.0; track.clear(); await steer(gate, 12.0); await steer(lost.pos, 15.0); var back := track.duplicate(); back.reverse(); await tap(KEY_E); await wait(0.5); await walk(lost.pos, 5.5); await wait(0.3); note("        at the wreck: %s, harvester %.0f m away" % [p.target.get("text", "nothing"), w.ents.view[car].pos.distance_to(lost.pos)]); await tap(KEY_E); await wait(0.4)
 	note("        hooked: %s, %.0f m from home, serpent %.0f" % [w.ents.pulls(car), p.p2().length(), s.threat]); await walk(w.ents.view[car].pos, 6.5); await wait(0.2)
 	if p.target.get("use", "") != "enter": await walk(w.ents.view[car].pos, 4.5)
 	await tap(KEY_E); await wait(0.4); var n := 0; for q in back: await steer(q, 9.0)
@@ -421,7 +421,7 @@ func _big() -> Dictionary:
 func _board() -> bool:
 	var s := Net.sim; var ok := true; var p := w.player; await wait(1.0); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.level = 14; s.techs[big] = true; s.credits = 1e6; ok = step("pitch the shack", await place("shack", Vector2i(-2, -2))) and ok
 	for k in Data.GIANTS[big].cost: s.storage[k] = 100
-	await wait(0.6); w.hud.market_tab = 2; w.hud.open("market"); await wait(0.4); w.hud.close(); await field(); await tap(KEY_E); await wait(0.4); ok = step("the airfield has a window", w.hud.win != null and w.hud.tab == "airfield") and ok; w.hud.close(); Net.send(big); ok = step("bought", await until(func(): return s.giant(big) != null and not _big().is_empty(), 3.0)) and ok
+	await wait(0.6); w.hud.pages.market.tab = 2; w.hud.open("market"); await wait(0.4); w.hud.close(); await field(); await tap(KEY_E); await wait(0.4); ok = step("the airfield has a window", w.hud.win != null and w.hud.tab == "airfield") and ok; w.hud.close(); Net.send(big); ok = step("bought", await until(func(): return s.giant(big) != null and not _big().is_empty(), 3.0)) and ok
 	var e := s.giant(big); if e == null: return false
 	ok = step("lands %.0f m from the shack" % e.to.distance_to(s.home()), await until(func(): return e.lift <= 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y), 40.0)) and ok; await wait(1.5)
 	var side := Vector2(cos(e.yaw), -sin(e.yaw)); if side.dot(p.p2() - e.pos) < 0.0: side = -side
@@ -588,7 +588,7 @@ func feel() -> bool:
 		for i in 2: Net.send("harvester")
 		await walk(Vector2(30, 20), 2.0, 8.0); key(KEY_W, true); key(KEY_SHIFT, true); var e := t + 12.0
 		while t < e: p.yaw += 0.35 * dt.call(); await get_tree().process_frame
-		key(KEY_W, false); key(KEY_SHIFT, false); var h := _nearest(); await walk(h.pos, 7.0, 15.0); await wait(0.2); p._use(); await until(func(): return p.vehicle != 0, 3.0); key(KEY_W, true); key(KEY_A, true); await wait(14.0); key(KEY_A, false); key(KEY_W, false)
+		key(KEY_W, false); key(KEY_SHIFT, false); var h := _nearest(); await walk(h.pos, 7.0, 15.0); await wait(0.2); p._use(); await until(func(): return p.vehicle != 0, 3.0); key(KEY_W, true); key(KEY_A, true); await wait(3.0); key(KEY_A, false); await wait(3.5); key(KEY_A, true); await wait(8.5); key(KEY_A, false); key(KEY_W, false)
 	else:
 		await wait(6.0); var id: int = w.ents.people.keys().filter(func(k): return k != w.my_id)[0]; r.walk = await _even(func(): var q: Vector3 = w.ents.people[id].pos; return Vector2(q.x, q.z), 8.0)
 		var b := Vector2i((p.p2() * 0.5).floor()); b += [Vector2i(3, 3), Vector2i(-3, 3), Vector2i(3, -3), Vector2i(-3, -3), Vector2i(-6, 0)].filter(func(q): return w.fac.can_place("belt1", b + q) == "")[0]; p.set_build("belt1"); await look(w.terrain.at((Vector2(b) + Vector2(0.5, 0.5)) * 2.0)); r.build = await _time(func(): b = p.path[0][0]; mouse(true); mouse(false); return w.fac.at(b) == null, func(): return w.fac.at(p.tile_at(p.cursor)) != null); p.set_build("")   # every world has its tree somewhere else

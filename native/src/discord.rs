@@ -21,7 +21,10 @@ mod pipe {
     use std::os::unix::net::UnixStream;
     pub type Pipe = UnixStream;
     pub fn open() -> Option<Pipe> {
-        let base = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"].iter().find_map(|k| std::env::var(k).ok()).unwrap_or_else(|| "/tmp".into());
+        let base = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]
+            .iter()
+            .find_map(|k| std::env::var(k).ok())
+            .unwrap_or_else(|| "/tmp".into());
         for inside in ["", "app/com.discordapp.Discord/", "snap.discord/"] {
             for i in 0..10 {
                 if let Ok(p) = UnixStream::connect(format!("{}/{inside}discord-ipc-{i}", base.trim_end_matches('/'))) {
@@ -38,7 +41,14 @@ mod pipe {
         match p.read(first) {
             Ok(0) => Err(io::ErrorKind::UnexpectedEof.into()),
             Ok(_) => Ok(true),
-            Err(e) if matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted) => Ok(false),
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
+                ) =>
+            {
+                Ok(false)
+            }
             Err(e) => Err(e),
         }
     }
@@ -50,16 +60,35 @@ mod pipe {
     pub type Pipe = std::fs::File;
     #[link(name = "kernel32")]
     extern "system" {
-        fn PeekNamedPipe(h: *mut std::ffi::c_void, buf: *mut u8, size: u32, read: *mut u32, avail: *mut u32, left: *mut u32) -> i32;
+        fn PeekNamedPipe(
+            h: *mut std::ffi::c_void,
+            buf: *mut u8,
+            size: u32,
+            read: *mut u32,
+            avail: *mut u32,
+            left: *mut u32,
+        ) -> i32;
     }
     pub fn open() -> Option<Pipe> {
-        (0..10).find_map(|i| std::fs::OpenOptions::new().read(true).write(true).open(format!(r"\\.\pipe\discord-ipc-{i}")).ok())
+        (0..10).find_map(|i| {
+            std::fs::OpenOptions::new().read(true).write(true).open(format!(r"\\.\pipe\discord-ipc-{i}")).ok()
+        })
     }
     /// A read on this kind of pipe would block every write, so look first.
     pub fn waiting(p: &mut Pipe, first: &mut [u8; 1]) -> io::Result<bool> {
         let mut n = 0u32;
         // SAFETY: the handle is open for as long as `p` lives, and every pointer is null or valid for the call.
-        if unsafe { PeekNamedPipe(p.as_raw_handle().cast(), std::ptr::null_mut(), 0, std::ptr::null_mut(), &mut n, std::ptr::null_mut()) } == 0 {
+        if unsafe {
+            PeekNamedPipe(
+                p.as_raw_handle().cast(),
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                &mut n,
+                std::ptr::null_mut(),
+            )
+        } == 0
+        {
             return Err(io::Error::last_os_error());
         }
         if n == 0 {
@@ -87,7 +116,14 @@ fn fill(p: &mut Pipe, b: &mut [u8]) -> io::Result<()> {
         match p.read(&mut b[at..]) {
             Ok(0) => return Err(io::ErrorKind::UnexpectedEof.into()),
             Ok(n) => at += n,
-            Err(e) if matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted) && tries < 50 => tries += 1,
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
+                ) && tries < 50 =>
+            {
+                tries += 1
+            }
             Err(e) => return Err(e),
         }
     }
@@ -109,7 +145,14 @@ fn get(p: &mut Pipe) -> io::Result<Option<(u32, Vec<u8>)>> {
     fill(p, &mut b)?;
     Ok(Some((op, b)))
 }
-fn talk(p: &mut Pipe, id: &str, stop: &AtomicBool, ready: &AtomicBool, out: &Receiver<String>, back: &Sender<String>) -> io::Result<()> {
+fn talk(
+    p: &mut Pipe,
+    id: &str,
+    stop: &AtomicBool,
+    ready: &AtomicBool,
+    out: &Receiver<String>,
+    back: &Sender<String>,
+) -> io::Result<()> {
     put(p, HELLO, format!("{{\"v\":1,\"client_id\":\"{id}\"}}").as_bytes())?;
     while !stop.load(Relaxed) {
         match get(p)? {

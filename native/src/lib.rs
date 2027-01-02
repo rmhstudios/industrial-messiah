@@ -2,10 +2,11 @@
 //! per item, it lives here. Decisions that happen once a second stay in GDScript.
 use godot::prelude::*;
 
-mod clay;
 mod arms;
-mod caverns;
 mod belts;
+mod captain;
+mod caverns;
+mod clay;
 mod cloth;
 mod clouds;
 mod crooked;
@@ -17,13 +18,12 @@ mod faults;
 mod fertile;
 mod figures;
 mod fish;
-mod captain;
 mod foes;
 mod fort;
 mod gait;
 mod garden;
-mod ice;
 mod herd;
+mod ice;
 mod imbue;
 mod install;
 mod keep;
@@ -58,6 +58,16 @@ struct Messiah;
 #[gdextension]
 unsafe impl ExtensionLibrary for Messiah {
     // No min_level() for this: the engine calls every stage in a normal start, and a library that asks for an early one cannot be reloaded.
-    fn on_stage_init(stage: InitStage) { if stage == InitStage::Servers { faults::enter(); swift::enter(); } }
-    fn on_stage_deinit(stage: InitStage) { if stage == InitStage::Servers { swift::leave(); faults::leave(); } }
+    fn on_stage_init(stage: InitStage) {
+        if stage == InitStage::Servers {
+            faults::enter();
+            swift::enter();
+        }
+    }
+    fn on_stage_deinit(stage: InitStage) {
+        if stage == InitStage::Servers {
+            swift::leave();
+            faults::leave();
+        }
+    }
 }

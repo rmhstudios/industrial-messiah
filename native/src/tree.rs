@@ -46,7 +46,8 @@ pub fn plant(boxes: &[Bounds], nodes: &mut Vec<Node>, order: &mut Vec<u32>) -> u
 /// The way back from the world into a mesh. m: x, y, z axis and origin.
 pub fn invert(m: &[f32]) -> [f32; 12] {
     let (x, y, z) = ([m[0], m[1], m[2]], [m[3], m[4], m[5]], [m[6], m[7], m[8]]);
-    let cross = |a: [f32; 3], b: [f32; 3]| [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    let cross =
+        |a: [f32; 3], b: [f32; 3]| [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let rows = [cross(y, z), cross(z, x), cross(x, y)];
     let k = 1.0 / dot(x, rows[0]);
@@ -79,7 +80,12 @@ mod tests {
             s = s.wrapping_mul(747796405).wrapping_add(2891336453);
             (s >> 16) as f32 / 65536.0 * 90.0
         };
-        let boxes: Vec<Bounds> = (0..1000).map(|_| { let p = [r(), r(), r()]; [p, p.map(|x| x + 1.0)] }).collect();
+        let boxes: Vec<Bounds> = (0..1000)
+            .map(|_| {
+                let p = [r(), r(), r()];
+                [p, p.map(|x| x + 1.0)]
+            })
+            .collect();
         let (mut n, mut o) = (vec![], vec![9, 9]);
         let root = plant(&boxes, &mut n, &mut o);
         let (mut todo, mut seen) = (vec![root], vec![0; 1000]);

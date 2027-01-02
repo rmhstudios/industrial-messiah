@@ -6,7 +6,9 @@ impl Dice {
     }
     /// Those of a place: the same for everybody who asks about it.
     pub fn at(seed: i64, x: i64, z: i64) -> Self {
-        let mut h = (seed as u32).wrapping_mul(0x9e37_79b9) ^ (x as u32).wrapping_mul(0x27d4_eb2d) ^ (z as u32).wrapping_mul(0x1656_67b1);
+        let mut h = (seed as u32).wrapping_mul(0x9e37_79b9)
+            ^ (x as u32).wrapping_mul(0x27d4_eb2d)
+            ^ (z as u32).wrapping_mul(0x1656_67b1);
         h = (h ^ (h >> 15)).wrapping_mul(0x85eb_ca77);
         Self::new(h ^ (h >> 13))
     }

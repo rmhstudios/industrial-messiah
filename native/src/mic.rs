@@ -93,7 +93,15 @@ mod mac {
     type Heard = extern "C" fn(*mut c_void, *mut c_void, *mut Buffer, *const c_void, u32, *const c_void);
     #[link(name = "AudioToolbox", kind = "framework")]
     extern "C" {
-        fn AudioQueueNewInput(f: *const Format, heard: Heard, user: *mut c_void, runloop: *const c_void, mode: *const c_void, flags: u32, out: *mut *mut c_void) -> Status;
+        fn AudioQueueNewInput(
+            f: *const Format,
+            heard: Heard,
+            user: *mut c_void,
+            runloop: *const c_void,
+            mode: *const c_void,
+            flags: u32,
+            out: *mut *mut c_void,
+        ) -> Status;
         fn AudioQueueAllocateBuffer(q: *mut c_void, bytes: u32, out: *mut *mut Buffer) -> Status;
         fn AudioQueueEnqueueBuffer(q: *mut c_void, b: *mut Buffer, n: u32, packets: *const c_void) -> Status;
         fn AudioQueueSetProperty(q: *mut c_void, what: u32, data: *const c_void, bytes: u32) -> Status;
@@ -103,7 +111,14 @@ mod mac {
     }
     #[link(name = "CoreAudio", kind = "framework")]
     extern "C" {
-        fn AudioObjectGetPropertyData(o: u32, p: *const Property, n: u32, q: *const c_void, bytes: *mut u32, data: *mut c_void) -> Status;
+        fn AudioObjectGetPropertyData(
+            o: u32,
+            p: *const Property,
+            n: u32,
+            q: *const c_void,
+            bytes: *mut u32,
+            data: *mut c_void,
+        ) -> Status;
     }
     #[link(name = "CoreFoundation", kind = "framework")]
     extern "C" {
@@ -180,7 +195,9 @@ mod mac {
             let e = unsafe { AudioObjectGetPropertyData(o, &p, 0, null(), &mut n, v.as_mut_ptr().cast()) };
             v[..if e == 0 { n as usize / 4 } else { 0 }].to_vec()
         };
-        list(1, b"dev#", b"glob").into_iter().find(|&o| read::<u32>(o, b"tran") == Some(code(b"bltn")) && !list(o, b"stm#", b"inpt").is_empty())
+        list(1, b"dev#", b"glob")
+            .into_iter()
+            .find(|&o| read::<u32>(o, b"tran") == Some(code(b"bltn")) && !list(o, b"stm#", b"inpt").is_empty())
     }
     extern "C" fn heard(user: *mut c_void, q: *mut c_void, b: *mut Buffer, _: *const c_void, _: u32, _: *const c_void) {
         // SAFETY: `run` keeps Shared alive until the queue is gone. The buffer belongs to us until it is given back.
@@ -207,7 +224,17 @@ mod mac {
             if before == 1 || before == 2 {
                 return s.state.store(2, Relaxed);
             }
-            let f = Format { rate: 16000.0, id: code(b"lpcm"), flags: 1 | 8, packet_bytes: 4, packet_frames: 1, frame_bytes: 4, channels: 1, bits: 32, none: 0 };
+            let f = Format {
+                rate: 16000.0,
+                id: code(b"lpcm"),
+                flags: 1 | 8,
+                packet_bytes: 4,
+                packet_frames: 1,
+                frame_bytes: 4,
+                channels: 1,
+                bits: 32,
+                none: 0,
+            };
             let mut q = null_mut();
             // SAFETY: the queue is made, fed, stopped and thrown away here. Dispose waits for the last call of `heard`.
             unsafe {
@@ -225,7 +252,16 @@ mod mac {
                     }
                 }
                 let e = AudioQueueStart(q, null()); // the first time, macOS asks the player now
-                s.state.store(if e != 0 { 3 } else if before == 3 { 1 } else { 0 }, Relaxed);
+                s.state.store(
+                    if e != 0 {
+                        3
+                    } else if before == 3 {
+                        1
+                    } else {
+                        0
+                    },
+                    Relaxed,
+                );
                 while e == 0 && !s.stop.load(Relaxed) && (before == 3 || allowed() == 0) {
                     sleep(Duration::from_millis(20));
                 }

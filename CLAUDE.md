@@ -12,6 +12,7 @@ tools/ready.sh                 # after adding a shader or kind of material: writ
 tools/check.sh                 # parse every script, plus lints for the dangling else trap, lines that go past the log and redundant on-screen text. ~2 s. Run after every edit. A GDScript warning is an error, set in `project.godot`, see "Traps"
 tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side, or some by name. With --mine those that CI will run for your branch: before every pull request, see "Pull requests"
 cargo clippy --manifest-path native/Cargo.toml --release --locked --all-targets -- -D warnings  # after a change in native/src. What is allowed everywhere: native/Cargo.toml
+cargo fmt --manifest-path native/Cargo.toml   # writes native/src as native/rustfmt.toml says, which the suite `rust` of tests/all.sh checks
 ruff check                     # after a change to a Python script. Only mistakes, not style: ruff.toml
 shellcheck -S warning $(git ls-files '*.sh')   # after a change to a shell script
 tools/wiki.sh                 # after a change to a number, name or rule: writes the tables in docs/wiki, finds dead links and rules that no page tells of. 2 s. tools/check.sh only checks

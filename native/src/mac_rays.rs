@@ -27,13 +27,42 @@ impl MacRays {
     }
     /// All meshes in shared buffers. geos: for each mesh how many parts, then first index and index count of each part.
     #[func]
-    fn load(&mut self, pos: PackedByteArray, nrm: PackedByteArray, idx: PackedByteArray, mats: PackedByteArray, geos: PackedInt32Array, most: i64) -> GString {
-        said(self.gpu.load(pos.as_slice(), nrm.as_slice(), idx.as_slice(), mats.as_slice(), geos.as_slice(), most as usize))
+    fn load(
+        &mut self,
+        pos: PackedByteArray,
+        nrm: PackedByteArray,
+        idx: PackedByteArray,
+        mats: PackedByteArray,
+        geos: PackedInt32Array,
+        most: i64,
+    ) -> GString {
+        said(self.gpu.load(
+            pos.as_slice(),
+            nrm.as_slice(),
+            idx.as_slice(),
+            mats.as_slice(),
+            geos.as_slice(),
+            most as usize,
+        ))
     }
     /// at: twelve floats for every instance, x y z axis and origin. ids: mesh, first material, mask. tex: depth, normals, light out, reflections out.
     #[func]
-    fn trace(&mut self, cfg: PackedByteArray, at: PackedFloat32Array, ids: PackedInt32Array, tex: PackedInt64Array, size: Vector2i) -> GString {
-        said(self.gpu.trace(cfg.as_slice(), at.as_slice(), ids.as_slice(), tex.as_slice(), size.x as usize, size.y as usize))
+    fn trace(
+        &mut self,
+        cfg: PackedByteArray,
+        at: PackedFloat32Array,
+        ids: PackedInt32Array,
+        tex: PackedInt64Array,
+        size: Vector2i,
+    ) -> GString {
+        said(self.gpu.trace(
+            cfg.as_slice(),
+            at.as_slice(),
+            ids.as_slice(),
+            tex.as_slice(),
+            size.x as usize,
+            size.y as usize,
+        ))
     }
     /// How long the graphics chip took for the last finished trace, in milliseconds.
     #[func]
@@ -146,26 +175,71 @@ mod gpu {
             }
             let opt = MTLCompileOptions::new();
             opt.setLanguageVersion(MTLLanguageVersion::Version3_0);
-            let lib = dev.newLibraryWithSource_options_error(&NSString::from_str(&format!("{}{CODE}", if soft.is_some() { "#define SOFT\n" } else { "" })), Some(&opt)).map_err(|e| e.localizedDescription().to_string())?;
+            let lib = dev
+                .newLibraryWithSource_options_error(
+                    &NSString::from_str(&format!("{}{CODE}", if soft.is_some() { "#define SOFT\n" } else { "" })),
+                    Some(&opt),
+                )
+                .map_err(|e| e.localizedDescription().to_string())?;
             let f = some(lib.newFunctionWithName(&NSString::from_str("trace")), "the shader")?;
-            let pipe = dev.newComputePipelineStateWithFunction_error(&f).map_err(|e| e.localizedDescription().to_string())?;
+            let pipe =
+                dev.newComputePipelineStateWithFunction_error(&f).map_err(|e| e.localizedDescription().to_string())?;
             let event = some(dev.newEvent(), "an event")?;
-            Ok(Self { soft, dev, queue, pipe, event, tick: 0, bufs: vec![], blas: vec![], all: None, scene: None, scratch: None, placed: vec![], sent: vec![None; FRAMES], most: 0, frame: 0, ms: 0.0, late: 0 })
+            Ok(Self {
+                soft,
+                dev,
+                queue,
+                pipe,
+                event,
+                tick: 0,
+                bufs: vec![],
+                blas: vec![],
+                all: None,
+                scene: None,
+                scratch: None,
+                placed: vec![],
+                sent: vec![None; FRAMES],
+                most: 0,
+                frame: 0,
+                ms: 0.0,
+                late: 0,
+            })
         }
         fn buffer(&self, b: &[u8]) -> Result<R<dyn MTLBuffer>, String> {
             let p = NonNull::new(b.as_ptr() as *mut _).filter(|_| !b.is_empty()).ok_or("an empty mesh list")?;
             // SAFETY: Metal copies b.len() bytes from a slice that long.
-            some(unsafe { self.dev.newBufferWithBytes_length_options(p, b.len(), MTLResourceOptions::StorageModeShared) }, "meshes")
+            some(
+                unsafe {
+                    self.dev.newBufferWithBytes_length_options(p, b.len(), MTLResourceOptions::StorageModeShared)
+                },
+                "meshes",
+            )
         }
         fn private(&self, n: usize) -> Result<R<dyn MTLBuffer>, String> {
             some(self.dev.newBufferWithLength_options(n.max(256), MTLResourceOptions::StorageModePrivate), "building")
         }
 
-        pub fn load(&mut self, pos: &[u8], nrm: &[u8], idx: &[u8], mats: &[u8], geos: &[i32], most: usize) -> Result<(), String> {
+        pub fn load(
+            &mut self,
+            pos: &[u8],
+            nrm: &[u8],
+            idx: &[u8],
+            mats: &[u8],
+            geos: &[i32],
+            most: usize,
+        ) -> Result<(), String> {
             let (vb, ib) = (self.buffer(pos)?, self.buffer(idx)?);
             self.most = most;
             self.placed = (0..FRAMES)
-                .map(|_| some(self.dev.newBufferWithLength_options(most * size_of::<MTLAccelerationStructureUserIDInstanceDescriptor>(), MTLResourceOptions::StorageModeShared), "the scene"))
+                .map(|_| {
+                    some(
+                        self.dev.newBufferWithLength_options(
+                            most * size_of::<MTLAccelerationStructureUserIDInstanceDescriptor>(),
+                            MTLResourceOptions::StorageModeShared,
+                        ),
+                        "the scene",
+                    )
+                })
                 .collect::<Result<_, _>>()?;
             if self.soft.is_some() {
                 self.soft = Some(self.grow_trees(pos, idx, geos, vb)?);
@@ -176,7 +250,9 @@ mod gpu {
             while at < geos.len() {
                 let n = geos[at] as usize;
                 let parts: Vec<_> = geos[at + 1..at + 1 + n * 2]
-                    .as_chunks::<2>().0.iter()
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
                     .map(|g| {
                         let d = MTLAccelerationStructureTriangleGeometryDescriptor::descriptor();
                         d.setVertexBuffer(Some(&vb));
@@ -200,12 +276,16 @@ mod gpu {
             // Build them all at once, each in its own piece of scratch memory.
             let sizes: Vec<_> = plans.iter().map(|p| self.dev.accelerationStructureSizesWithDescriptor(p)).collect();
             let scratch = self.private(sizes.iter().map(|s| round(s.buildScratchBufferSize)).sum())?;
-            let small = some(self.dev.newBufferWithLength_options(plans.len() * 4, MTLResourceOptions::StorageModeShared), "sizes")?;
+            let small = some(
+                self.dev.newBufferWithLength_options(plans.len() * 4, MTLResourceOptions::StorageModeShared),
+                "sizes",
+            )?;
             let cb = some(self.queue.commandBuffer(), "commands")?;
             let e = some(cb.accelerationStructureCommandEncoder(), "commands")?;
             let (mut big, mut off) = (vec![], 0);
             for (p, s) in plans.iter().zip(&sizes) {
-                let a = some(self.dev.newAccelerationStructureWithSize(s.accelerationStructureSize.max(256)), "meshes")?;
+                let a =
+                    some(self.dev.newAccelerationStructureWithSize(s.accelerationStructureSize.max(256)), "meshes")?;
                 e.buildAccelerationStructure_descriptor_scratchBuffer_scratchBufferOffset(&a, p, &scratch, off);
                 off += round(s.buildScratchBufferSize);
                 big.push(a);
@@ -234,20 +314,27 @@ mod gpu {
             self.all = Some(NSArray::from_retained_slice(&self.blas));
             self.bufs = vec![self.buffer(nrm)?, ib, self.buffer(mats)?];
             let s = self.dev.accelerationStructureSizesWithDescriptor(&self.plan(0, most));
-            self.scene = Some(some(self.dev.newAccelerationStructureWithSize(s.accelerationStructureSize), "the scene")?);
+            self.scene =
+                Some(some(self.dev.newAccelerationStructureWithSize(s.accelerationStructureSize), "the scene")?);
             self.scratch = Some(self.private(s.buildScratchBufferSize)?);
             Ok(())
         }
         fn grow_trees(&self, pos: &[u8], idx: &[u8], geos: &[i32], vb: R<dyn MTLBuffer>) -> Result<Soft, String> {
             let word = |b: &[u8], i: usize| -> [u8; 4] { b[i * 4..i * 4 + 4].try_into().unwrap() };
-            let spot = |i: usize| -> [f32; 3] { let v = u32::from_ne_bytes(word(idx, i)) as usize; std::array::from_fn(|k| f32::from_ne_bytes(word(pos, v * 3 + k))) };
+            let spot = |i: usize| -> [f32; 3] {
+                let v = u32::from_ne_bytes(word(idx, i)) as usize;
+                std::array::from_fn(|k| f32::from_ne_bytes(word(pos, v * 3 + k)))
+            };
             let (mut nodes, mut faces, mut roots, mut bounds, mut at) = (vec![], vec![], vec![], vec![], 0);
             while at < geos.len() {
                 let n = geos[at] as usize;
                 let (mut boxes, mut names) = (vec![], vec![]);
                 for (part, g) in geos[at + 1..at + 1 + n * 2].as_chunks::<2>().0.iter().enumerate() {
                     for f in 0..g[1] as usize / 3 {
-                        boxes.push((0..3).fold(NOTHING, |b, k| { let p = spot(g[0] as usize + f * 3 + k); grow(b, [p, p]) }));
+                        boxes.push((0..3).fold(NOTHING, |b, k| {
+                            let p = spot(g[0] as usize + f * 3 + k);
+                            grow(b, [p, p])
+                        }));
                         names.push([part as u32, f as u32]);
                     }
                 }
@@ -259,7 +346,10 @@ mod gpu {
                 bounds.push(boxes.iter().fold(NOTHING, |a, &b| grow(a, b)));
                 at += 1 + n * 2;
             }
-            Ok(Soft { bufs: vec![self.buffer(bytes(&nodes))?, self.buffer(bytes(&faces))?, self.buffer(bytes(&roots))?, vb], bounds })
+            Ok(Soft {
+                bufs: vec![self.buffer(bytes(&nodes))?, self.buffer(bytes(&faces))?, self.buffer(bytes(&roots))?, vb],
+                bounds,
+            })
         }
         fn finish(&self, cb: &R<dyn MTLCommandBuffer>) -> Result<(), String> {
             cb.commit();
@@ -277,7 +367,15 @@ mod gpu {
             d
         }
 
-        pub fn trace(&mut self, cfg: &[u8], at: &[f32], ids: &[i32], tex: &[i64], w: usize, h: usize) -> Result<(), String> {
+        pub fn trace(
+            &mut self,
+            cfg: &[u8],
+            at: &[f32],
+            ids: &[i32],
+            tex: &[i64],
+            w: usize,
+            h: usize,
+        ) -> Result<(), String> {
             if self.bufs.is_empty() {
                 return Err("no meshes yet".into());
             }
@@ -305,12 +403,18 @@ mod gpu {
                 }
             }
             // SAFETY: the buffer holds `most` of these, and the frame that read it last is over.
-            let out = unsafe { std::slice::from_raw_parts_mut(self.placed[slot].contents().as_ptr() as *mut MTLAccelerationStructureUserIDInstanceDescriptor, count) };
+            let out = unsafe {
+                std::slice::from_raw_parts_mut(
+                    self.placed[slot].contents().as_ptr() as *mut MTLAccelerationStructureUserIDInstanceDescriptor,
+                    count,
+                )
+            };
             for ((o, m), id) in out.iter_mut().zip(at.as_chunks::<12>().0).zip(ids.as_chunks::<3>().0) {
                 let col = |i: usize| MTLPackedFloat3 { x: m[i], y: m[i + 1], z: m[i + 2] };
                 *o = MTLAccelerationStructureUserIDInstanceDescriptor {
                     transformationMatrix: MTLPackedFloat4x3 { columns: [col(0), col(3), col(6), col(9)] },
-                    options: MTLAccelerationStructureInstanceOptions::DisableTriangleCulling | MTLAccelerationStructureInstanceOptions::Opaque,
+                    options: MTLAccelerationStructureInstanceOptions::DisableTriangleCulling
+                        | MTLAccelerationStructureInstanceOptions::Opaque,
                     mask: id[2] as u32,
                     intersectionFunctionTableOffset: 0,
                     accelerationStructureIndex: id[0] as u32,
@@ -319,7 +423,14 @@ mod gpu {
             }
             let mut extra = vec![];
             if let Some(s) = &self.soft {
-                let boxes: Vec<Bounds> = at.as_chunks::<12>().0.iter().zip(ids.as_chunks::<3>().0).take(count).map(|(m, id)| moved(s.bounds[id[0] as usize], m)).collect();
+                let boxes: Vec<Bounds> = at
+                    .as_chunks::<12>()
+                    .0
+                    .iter()
+                    .zip(ids.as_chunks::<3>().0)
+                    .take(count)
+                    .map(|(m, id)| moved(s.bounds[id[0] as usize], m))
+                    .collect();
                 let back: Vec<[f32; 12]> = at.as_chunks::<12>().0.iter().take(count).map(|m| invert(m)).collect();
                 let (mut top, mut order) = (vec![], vec![]);
                 plant(&boxes, &mut top, &mut order);
@@ -336,7 +447,12 @@ mod gpu {
             cb.encodeWaitForEvent_value(&self.event, self.tick);
             if let (Some(scene), Some(scratch)) = (&self.scene, &self.scratch) {
                 let e = some(cb.accelerationStructureCommandEncoder(), "commands")?;
-                e.buildAccelerationStructure_descriptor_scratchBuffer_scratchBufferOffset(scene, &self.plan(slot, count), scratch, 0);
+                e.buildAccelerationStructure_descriptor_scratchBuffer_scratchBufferOffset(
+                    scene,
+                    &self.plan(slot, count),
+                    scratch,
+                    0,
+                );
                 e.endEncoding();
             }
             let e = some(cb.computeCommandEncoder(), "commands")?;
@@ -362,7 +478,10 @@ mod gpu {
                 e.useResource_usage(P::from_ref(&**b), MTLResourceUsage::Read);
             }
             let half = f32::from_ne_bytes(cfg[204..208].try_into().unwrap()) > 0.5; // sun_col.w
-            e.dispatchThreads_threadsPerThreadgroup(MTLSize { width: if half { w.div_ceil(2) } else { w }, height: h, depth: 1 }, MTLSize { width: 8, height: 8, depth: 1 });
+            e.dispatchThreads_threadsPerThreadgroup(
+                MTLSize { width: if half { w.div_ceil(2) } else { w }, height: h, depth: 1 },
+                MTLSize { width: 8, height: 8, depth: 1 },
+            );
             e.endEncoding();
             self.tick += 1;
             cb.encodeSignalEvent_value(&self.event, self.tick);

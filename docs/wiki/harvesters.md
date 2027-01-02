@@ -39,6 +39,7 @@ The two [giants](giants-and-flight.md) dig as well.
 ## Driving and digging
 
 - E gets you in and out, the left mouse button starts and stops digging.
+- When you run into a wall or another vehicle, steer: it turns away on the spot, forwards or backwards.
 - It drives at 9.5 m/s and digs at 4.2 m/s. It takes up manna within 9 m of it.
 - It digs only on fields your crew holds the charter for. See [Manna and ranks](manna-and-ranks.md).
 - The digging speeds above are those where Good ground begins. On Rich [ground](manna-and-ranks.md#fertile-ground) it takes about one and a half times as much a minute, on Stony ground less than three quarters.

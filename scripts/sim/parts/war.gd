@@ -25,11 +25,16 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	return true
 ## Whatever they thought of you and whatever was agreed: it is all over now, and nobody calls that breaking your word.
 func declare(house: int, who: String) -> void:
-	var w: Wrath = s.parts.wrath; var rival := Wrath.rival(house)
-	w.truce[house] = 0.0; _drop(house)
-	w.move(house, minf(s.rep[house], D.declared), "war", false); w.move(rival, s.rep[rival] + D.glad, "glad")
-	soon[house] = float(D.arm); _tell(house, "declared")
+	var rival := Wrath.rival(house); _arm(house); s.parts.wrath.move(rival, s.rep[rival] + D.glad, "glad")
 	s.toast("%s declared war on the %s. It begins in %s" % [who, Data.HOUSES[house].name, _span(D.arm)], "bad"); s.happen("war", who, [house])
+## The house declares it on the crew, for a tribute refused. No rival is glad of it: nobody of the crew chose this.
+func declared_by(house: int) -> void:
+	if at_war(house): return
+	_arm(house); s.toast("The %s declares war on you. It begins in %s" % [Data.HOUSES[house].name, _span(D.arm)], "bad"); s.happen("war_on", "", [house])
+func _arm(house: int) -> void:
+	var w: Wrath = s.parts.wrath; w.truce[house] = 0.0; _drop(house)
+	w.move(house, minf(s.rep[house], D.declared), "war", false)
+	soon[house] = float(D.arm); _tell(house, "declared")
 ## A raid of a hostile house has come upon the base: they struck first. The first raid of all and the great one may be of a house that is not, and mean no war.
 func raided(house: int) -> void:
 	var w: Wrath = s.parts.wrath; if fair(house) or not w.hostile(house): return

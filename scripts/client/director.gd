@@ -2205,11 +2205,14 @@ const UI_WINDOWS := {
 	charters = 3,
 	buy = 4,
 	map = 0,
+	map_feud = 0,
 	parley = 0,
 	parley_ask = 0,
 	parley_demand = 0,
 	parley_greet = 0,
 	parley_offer = 0,
+	parley_side = 0,
+	parley_tribute = 0,
 	parley_war = 0,
 	stores = 0,
 	ledger = 0,
@@ -2343,6 +2346,8 @@ const UI_OF := {
 	parley_demand = "parley",
 	parley_greet = "parley",
 	parley_offer = "parley",
+	parley_side = "parley",
+	parley_tribute = "parley",
 	parley_war = "parley",
 	recipes_long = "recipes",
 	recipes_spoil = "recipes",
@@ -2362,7 +2367,7 @@ const UI_OF := {
 	workshop_gear = "workshop",
 	workshop_hidden = "workshop",
 }
-const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "place_no", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "omen", "captions", "gestures", "signs", "raid", "worm", "rank", "dead", "chat", "demand", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "dream", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "report", "console", "console_small", "fed", "tend"]
+const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "place_no", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "omen", "captions", "gestures", "signs", "raid", "worm", "rank", "dead", "chat", "demand", "demand_side", "demand_tribute", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "dream", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "report", "console", "console_small", "fed", "tend"]
 ## The table of the houses as it is at a given moment: how `house` stands (`mood`: hostile, neutral, friend), `offer`: it has made one. `full`: with all there can be on it at once,
 ## for the room it takes. What the host's part keeps is set, so that its next word says the same.
 func _parley_state(s: Sim, house: int, mood: String, offer: bool, full: bool, war := false) -> void:
@@ -2391,12 +2396,13 @@ func _parley_state(s: Sim, house: int, mood: String, offer: bool, full: bool, wa
 	f.state(part.state()); if full: f.told.fear = [15.0, 15.0, 15.0, 15.0]
 	if war: f.drafts[house] = {give = 48000.0, item = "", n = 0, take = 0.0, pacts = ["peace"], foe = -1}
 	if not offer and not full and not war: f.drafts[house] = {give = 0.0, item = "", n = 0, take = 0.0, pacts = [{hostile = "peace", neutral = "trade", friend = "aid"}[mood]], foe = -1}; f.balance()
-## A matter of that house, or none: kind "greeting", "goods" or "talents", of so much. What the host's part keeps is set, so that its next word says the same.
+## A matter of that house, or none: kind "greeting", "goods", "talents", "tribute" or "side", of so much. A side is claimed from its rival. What the host's part keeps is set, so that its next word says the same.
 func _demand(s: Sim, house: int, kind: String, many := 0) -> void:
 	var part = s.parts.demands; part.matter = {} if kind == "" else {id = part.ids + 1, kind = kind, house = house, left = 512.0 if kind == "greeting" else 872.0, item = Data.HOUSES[house].wants[0] if kind == "goods" else "", n = many, warned = false}
+	if kind == "side": part.matter.foe = Wrath.rival(house); part.matter.field = s.parts.feuds.owner.find(Wrath.rival(house))
 	part.ids += 1; w.feature("demands").state(part.state()); w.feature("demands").step(1.0)   # faded in
 ## `--shot parley`: the window of the houses. `--house 0,1,2,3` takes one picture each, `--mood hostile`, `neutral` or `friend`, `--offer` lays their offer on the table,
-## `--down` has the captain defeated, `--matter greeting`, `goods` or `talents` has the house ask something, `--act speak,yes` catches him in those gestures, `--at` seconds into one.
+## `--down` has the captain defeated, `--matter greeting`, `goods`, `talents`, `tribute` or `side` has the house ask something, `--act speak,yes` catches him in those gestures, `--at` seconds into one.
 func _parley() -> void:
 	var s := Net.sim; var p := w.player; cam = p.cam; p.control = false; p.camera_owned = false; p.pos = w.terrain.at(Vector2(10, 262)); cam.fov = 60; cam.look_at_from_position(w.terrain.at(Vector2(60, 235)) + Vector3.UP * 2.0, w.terrain.at(Vector2(-40, 300)) + Vector3.UP * 2.0)
 	w.hud.visible = false; for i in 8: await get_tree().process_frame
@@ -2534,6 +2540,7 @@ func _ui() -> void:
 			"dead", "dead_silent": p.dead = true; m[2] = 0.0; m[4] = 7.0; if q == "dead_silent": Net.quiet = 99.0
 			"chat": h.toast("Ilyra   The harvester is full, I bring it home", "chat"); h.toast("Tahn   Serpent at the second field", "chat"); h._chat(true); h.chat.text = "On my way"
 			"demand": _demand(s, 1, "goods", 99999)
+			"demand_side", "demand_tribute": _demand(s, 1, q.trim_prefix("demand_"), 99999999)
 			"ask", "work_on": w._on("vote", ["ui", Sabbath.question() if q == "ask" else Sabbath.work_on(), ["Yes", "No"], 45.0, true]); w.feature("votes").step(9.0)
 			"rain_ask": w._on("vote", [Flood.KEY, "%s asks: shall the rain come?" % "W".repeat(20), ["Let it rain", "Not yet"], 60.0, true]); w.feature("votes").step(9.0)
 			"covenant": var l := Data.COVENANTS.keys(); l.sort_custom(func(x, y): return Data.COVENANTS[x].say.length() > Data.COVENANTS[y].say.length()); w.feature("flood")._vows = l.slice(0, 3); w._on("vote", [Flood.VOW, "What shall be the covenant?", l.slice(0, 3).map(func(k): return Data.COVENANTS[k].name), 30.0, true]); w.feature("votes").step(9.0)
@@ -2564,6 +2571,7 @@ func _ui() -> void:
 			"report": w._on("damage", [{wall = 118, smelter = 24, belt1 = 260, turret = 16, assembler = 3, turbine = 2}, {plate = 98000, steel = 12400, gear = 310, circuit = 96, wire = 4000, motor = 12}])
 		if q.begins_with("parley"): _parley_state(s, 1, "friend" if q == "parley_offer" else "neutral", q == "parley_offer", q != "parley_war" and q != "parley_ask", q == "parley_war"); s.parts.caravan.camps = maxi(1, s.parts.caravan.camps)
 		if q in ["parley_greet", "parley_demand"]: _demand(s, 1, "greeting" if q == "parley_greet" else "goods", 99999999)
+		if q in ["parley_side", "parley_tribute"]: _demand(s, 1, q.trim_prefix("parley_"), 99999999)
 		if a.has("reach"): Pad.on = true; Pad.changed.emit()
 		if UI_WINDOWS.has(q):
 			var i: int = UI_WINDOWS[q]; h.cat = i; h.market_tab = i; h.set_tab = i; h.stores_tab = {ledger = 1, marks = 2, idle = 3, idle_none = 3}.get(q, 0)
@@ -2586,6 +2594,7 @@ func _ui() -> void:
 			elif q == "ledger": await _ledger_page(s)
 			elif q in ["idle", "idle_none"]: _idle_page(q == "idle"); h.open("stores")
 			elif q == "marks": w.feature("alerts").limits = {plate = [2000, -1], wire = [-1, 1000]}; Settings.profile.pins = ["plate", "wire", "sand"]; h.open("stores"); w.feature("alerts").limits.sand = [90000, 99999]
+			elif q == "map_feud": var d: Feuds = s.parts.feuds; d.owner[4] = 1; d.fight = {attacker = 0, defender = 1, field = 5, left = 90.0, side = -1}; w.feature("feuds").state(d.state()); h.open("map")
 			elif q == "map_damage": h.open("map")
 			elif q == "map_land": Settings.v.map_turn = true; h.open("map"); h.chart.find(p.p2()); w.feature("land").light(true)   # closer and turned
 			elif q == "map_idle": _idle_page(true); Settings.profile.hidden = []; h.open("map"); h.chart.zoom = 7.0; h.chart.at = w.fac.machines[0].center(); h.chart.fit()
@@ -2644,7 +2653,8 @@ func _ui() -> void:
 		if a.has("reach") and h.win: await _dpad(q)
 		if q.begins_with("console"): Con.close(); Con.wipe(); Con.place = Rect2(); p.control = false
 		if h.win: h.close()
-		if q in ["demand", "parley_greet", "parley_demand"]: _demand(s, 0, "")
+		if q in ["demand", "demand_side", "demand_tribute", "parley_greet", "parley_demand", "parley_side", "parley_tribute"]: _demand(s, 0, "")
+		if q == "map_feud": s.parts.feuds.take({}); w.feature("feuds").state({})
 		if q.begins_with("parley"): s.parts.war.take({}); s.parts.parley.pacts = []; s.parts.parley.offers = {}   # else a war begins over the windows that follow
 		if q.begins_with("tablets_shelf"): var f := w.feature("tablets"); f._tab = 0; f.shelf = Shelf.new(); Shelf.dir = _shelf_was
 		if q in ["damage", "map_damage", "report"]: var f := w.feature("damage"); f.take([[], f.rows.keys()]); f.card.visible = false

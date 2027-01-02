@@ -18,7 +18,7 @@ var said: Array = []
 func run(s: Sim, sec: float) -> void: for i in int(round(sec / Data.TICK)): s.tick()
 func again_(s: Sim) -> Sim: return Sim.from_save(bytes_to_var(var_to_bytes(s.to_save())))
 func world_(crew := 1) -> Sim:
-	var s := Sim.new(5); s.parts.leaders.plain = true; s.parts.opinions.still = true; s.parts.demands.still = true; s.old_hub(); for k in Data.ITEMS: s.storage[k] = 100000
+	var s := Sim.new(5); s.parts.leaders.plain = true; s.parts.opinions.still = true; s.parts.demands.still = true; s.parts.feuds.still = true; s.old_hub(); for k in Data.ITEMS: s.storage[k] = 100000
 	s.credits = 1e9; s.level = 8; s.raids_won = 1; s.parts.wrath.parties = 1; s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.contract_t = 1e9; s.worm_cd = 1e9; s.rules.plagues = false
 	said = []; var heard := said; s.emit = func(m, d, to = 0): heard.append([m, d, to])
 	for i in crew: s.join(i + 1, char(65 + i)).pos = s.terrain.at(Vector2(i * 2, 24))

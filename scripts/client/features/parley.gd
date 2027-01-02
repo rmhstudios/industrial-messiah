@@ -451,7 +451,9 @@ class Swords extends Control:
 	var on := false: set = _set_on
 	func _init() -> void: custom_minimum_size = Vector2(14, 14); size = custom_minimum_size; mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false
 	func _set_on(x: bool) -> void: on = x; visible = x
-	func _draw() -> void:
+	func _draw() -> void: blades(self, size * 0.5)
+	## The two of them about a point, for the map as well.
+	static func blades(c: CanvasItem, at: Vector2) -> void:
 		for side: float in [-1.0, 1.0]:
-			var hilt := size * 0.5 + Vector2(-side * 6.0, 6.0); var tip := size * 0.5 + Vector2(side * 6.5, -6.5); var way := (tip - hilt).normalized(); var over := Vector2(-way.y, way.x)
-			draw_line(hilt, tip, UI.BAD, 2.2, true); draw_line(hilt + way * 3.6 - over * 3.2, hilt + way * 3.6 + over * 3.2, UI.BAD, 1.8, true)
+			var hilt := at + Vector2(-side * 6.0, 6.0); var tip := at + Vector2(side * 6.5, -6.5); var way := (tip - hilt).normalized(); var over := Vector2(-way.y, way.x)
+			c.draw_line(hilt, tip, UI.BAD, 2.2, true); c.draw_line(hilt + way * 3.6 - over * 3.2, hilt + way * 3.6 + over * 3.2, UI.BAD, 1.8, true)

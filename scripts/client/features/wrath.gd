@@ -79,7 +79,7 @@ func _banner(c: Control, q: Vector2, house: int, col := Hues.house(house)) -> vo
 	c.draw_line(q, top, Color(UI.INK, 0.9), 5.0, true); c.draw_polyline(PackedVector2Array([l[0], l[1], l[2], l[0]]), Color(UI.INK, 0.9), 4.0, true); c.draw_line(q, top, UI.BONE, 1.8, true); Hues.fill(c, l, house, col)
 ## A field wears the colour of the house whose land it is, for whoever wants to know beforehand whom they will anger there.
 func on_map(m: Control, to_map: Callable, k: float) -> void:
-	for i in range(Data.ERGS.size()).filter(w.spice.bears): Hues.ring(m, to_map.call(Data.erg_center(i)), Data.ERGS[i].r * k + 3.5, Hues.house(i % 4).lightened(0.12), i % 4)
+	for i in range(Data.ERGS.size()).filter(w.spice.bears): var h: int = w.feature("feuds").of(i); Hues.ring(m, to_map.call(Data.erg_center(i)), Data.ERGS[i].r * k + 3.5, Hues.house(h).lightened(0.12), h)
 func map_side(v: VBoxContainer) -> void:
 	var g := UI.grid(4, 12); v.add_child(g)
 	for i in Data.HOUSES.size(): var h := UI.h(8); h.add_child(Hues.legend(i)); h.add_child(UI.label(Data.HOUSES[i].name.trim_prefix("House of "), 13, UI.DIM)); g.add_child(h)

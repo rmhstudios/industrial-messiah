@@ -1,4 +1,4 @@
-<!-- from: Data.HOUSES Data.WRATH Data.BONDS Data.OPINIONS scripts/sim/parts/wrath.gd scripts/sim/parts/opinions.gd scripts/client/features/opinions.gd scripts/client/features/wrath.gd -->
+<!-- from: Data.HOUSES Data.WRATH Data.BONDS Data.OPINIONS Data.FEUDS scripts/sim/parts/wrath.gd scripts/sim/parts/feuds.gd scripts/client/features/feuds.gd scripts/sim/parts/opinions.gd scripts/client/features/opinions.gd scripts/client/features/wrath.gd -->
 # Houses and raids
 
 Four houses buy your goods, and the fields are theirs. What you do there changes how they think of you. They send a party after your harvester, and when one of them has had enough, a raid on your base.
@@ -52,6 +52,8 @@ A contract pays 1.6 times the base price, more from a friend or an ally, whateve
 
 Every field belongs to a house, and what you do there costs you its favour. Nobody comes without a reason, except for the raids at ranks 3 and 15.
 
+This is whose the fields are when a garden begins. [Houses at war with each other](#houses-at-war-with-each-other) take them from one another.
+
 | House | Its fields |
 |---|---|
 | Hiddekel | First Meadow, Vale of Siddim |
@@ -82,6 +84,21 @@ The map (M) rings each field in the colour of its house, and with [patterns](set
 - Attacking works, a fortress or a captain without [declaring war](negotiations.md#declaring-war) is [treachery](negotiations.md#treachery). It costs far more than this table says, and other houses may turn on you too.
 - Whatever costs you its favour also stirs a house up. That sends its parties, and its raids once it is hostile. A friend is not stirred up, and neither is a house under a pact of peace.
 - Sifting by hand, building, buying and selling anger nobody.
+
+## Houses at war with each other
+
+From rank 3, after the first raid of all, a house claims a field of another. The first claim comes 10 to 20 minutes after that, each further one 40 to 60 minutes after the last was decided. Both houses [ask you to take a side](negotiations.md#when-a-house-asks-something-of-you). While they ask and while they fight, two crossed swords stand on that field on the map (M).
+
+- They fight for 3 minutes after your answer, or after the time to answer has run out.
+- The one that claims wins 5 times in 10. Your help adds 3 to the side you take, and takes them from the other. For every two fields it holds more than the other house it gains 1 more. It always wins at least once in 10 and at most 9 times.
+- If it wins, the field is its land from then on: digging and a charter there anger it now, and the map rings the field in its colour.
+- If the side you helped wins, that house thinks 6 better of you and gives you the [right to dig](negotiations.md#pacts) on its fields for 1 hour, free. Not if you are at war with it by then.
+- A house never holds fewer than 1 field or more than 4. A house with 3 or more [asks for tribute](negotiations.md#when-a-house-asks-something-of-you).
+- A house claims its rival twice as often as another house. A [bold leader](negotiations.md#his-traits) claims more often than a cautious one.
+- Fortresses, manna works and keeps stay with the house that built them, whoever the field belongs to now.
+- If you are at war with both houses, neither asks you. They fight it out alone.
+
+The time stands still during a raid, during the rest of the [seventh day](seventh-day.md) and while nobody is in the world. Under the covenant *Swords into plowshares* and during the [flood](flood.md) no house claims anything. The next garden begins with the fields as above.
 
 ## Parties
 

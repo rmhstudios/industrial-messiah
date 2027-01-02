@@ -11,7 +11,7 @@ const CMDS := {
 	talents = ["Gives talents to the crew, or takes them if below zero.", C, [""], "<number>"], stock = ["Puts goods into the stores.", C, ["item", ""], "<item | all> [number]"], research = ["Learns without talents or materials.", C, ["tech"], "<technology | all>"],
 	rank = ["Raises the crew to a rank.", C, [""], "<number>"], charter = ["Signs the charter of a field for nothing.", C, ["field"], "<field | all>"], objective = ["Goes to a step of the guide.", C, [""], "<number | next>"], time = ["The hour of the day, 0 to 24.", C, [""], "<hour>"],
 	season = ["Moves on to the first day of the next such season.", C, ["season"], "<spring | summer | autumn | winter>"],
-	storm = ["Begins or ends a whirlwind.", C, [""], "[0 | 1]"], raid = ["Sends raiders, or ends the raid.", C, ["house", ""], "[house | end] [size]"], relation = ["What a house thinks of the crew, -100 to 100.", C, ["house", ""], "<house | all> <number>"], demand = ["A house asks something of the crew now.", C, ["house"], "[house]"], plague = ["Brings a plague, or ends it.", C, ["plague"], "<plague | end>"], wonder = ["A wonder waits to be called, without an offering and once more today.", C, ["wonder"], "<wonder | all>"], sabbath = ["Begins or ends a day of rest.", C, [""], "[0 | 1]"],
+	storm = ["Begins or ends a whirlwind.", C, [""], "[0 | 1]"], raid = ["Sends raiders, or ends the raid.", C, ["house", ""], "[house | end] [size]"], relation = ["What a house thinks of the crew, -100 to 100.", C, ["house", ""], "<house | all> <number>"], demand = ["A house asks something of the crew now.", C, ["house"], "[house]"], feud = ["A house claims a field of another now.", C, ["house", "house"], "[attacker] [defender]"], plague = ["Brings a plague, or ends it.", C, ["plague"], "<plague | end>"], wonder = ["A wonder waits to be called, without an offering and once more today.", C, ["wonder"], "<wonder | all>"], sabbath = ["Begins or ends a day of rest.", C, [""], "[0 | 1]"],
 	dream = ["You dream of years to come. Again: they come, and pass.", C, ["player"], ""],
 	fruit = ["A gift of the forbidden fruit, without the curse.", C, ["gift"], "<gift | all>"], land_heal = ["All land lives.", C, [], ""], land_wither = ["All land withers.", C, [], ""], manna_regrow = ["Every field is full again.", C, [], ""],
 	ent_create = ["Puts something where you look.", C, ["kind", ""], "<kind> [number]"], npc_create = ["Puts raiders, beasts or serpents where you look.", C, ["npc", ""], "<kind> [number]"],
@@ -306,6 +306,14 @@ func _do_demand(q: Ask) -> void:
 	var why := _calm()
 	if why == "" and not d.matter.is_empty(): why = "A house waits for an answer already"
 	if why == "" and not d.call_now(int(k) if k != "" else -1): why = "No house can ask anything now"
+	if why != "": _no(q, why); return
+	_did(q)
+func _do_feud(q: Ask) -> void:
+	var d: Feuds = s.parts.feuds; var a := pick(table("house"), q.word(0)); var b := pick(table("house"), q.word(1)); if a == "" and q.word(0) != "" or b == "" and q.word(1) != "": _usage(q, "feud"); return
+	var why := _calm()
+	if why == "" and not s.parts.demands.matter.is_empty(): why = "A house waits for an answer already"
+	if why == "" and not d.fight.is_empty(): why = "Two houses fight already"
+	if why == "" and not d.call_now(int(a) if a != "" else -1, int(b) if b != "" else -1): why = "No such claim can be made now"
 	if why != "": _no(q, why); return
 	_did(q)
 func _do_plague(q: Ask) -> void:

@@ -73,3 +73,41 @@ func test_demands_view_keys() -> void:
 	ok(w.hud.tab == "parley" and table.house == 2, "F5 receives the house that asks: %s %d" % [w.hud.tab, table.house]); w.hud.close()
 	Pad.on = true; ok(Pad.say("{audience}") == Pad.say("{tongue}"), "the controller's button: " + Pad.say("{audience}")); w.hud.pad_do("tongue", true); await frames(3)
 	ok(w.hud.win != null and w.hud.tab == "parley" and table.house == 2, "it opens the window"); w.hud.close(); Pad.on = was; leave_(w)
+
+## Gihon claims the field of Euphrates.
+func side_(h: Array) -> void: h[2].matter = {}; h[2].ask_side(1, 3, 3); h[3].state(h[2].state())
+
+func test_demands_view_side_card() -> void:
+	var h: Array = await house_(); var w: World = h[0]; var f = h[3]; var lands = w.feature("feuds")
+	ok(lands.owners == Feuds.defaults() and lands.fought() == -1, "as it begins")
+	side_(h); await frames(3); ok(f.about(1) and f.about(3) and not f.about(0) and f.card.visible and f._title.text == "Gihon and Euphrates fight" and f._have.text == Data.ERGS[3].name and not f._chip.visible, "the card: %s %s" % [f._title.text, f._have.text])
+	ok(lands.fought() == 3, "swords on the map while they ask")
+	h[2].matter = {}; f.state(h[2].state()); lands.state({owner = [0, 1, 2, 1, 0, 1, 2, 3], fight = {attacker = 1, defender = 3, field = 7, left = 100}}); ok(lands.of(3) == 1 and lands.fought() == 7, "the host's word: %s" % [lands.owners])
+	lands.state({}); ok(lands.of(3) == 3 and lands.fought() == -1, "and back")
+	leave_(w)
+
+func test_demands_view_side() -> void:
+	var h: Array = await house_(); var w: World = h[0]; var s: Sim = h[1]; var f = h[3]; var table = h[4]
+	s.credits = 0.0; w.st.credits = 0.0; side_(h); f.command("audience"); await frames(3)
+	ok(w.hud.tab == "parley" and table.house == 1, "the one who claims is received")
+	ok(words_(w).contains("The House of Gihon claims the %s from the House of Euphrates" % Data.ERGS[3].name) and words_(w).contains("if you stand aside") and words_(w).contains("50% if you stand aside, 80% if you help Gihon, 20% if you help Euphrates"), "what is said: %s" % words_(w))
+	ok(button_(f, "demand_attacker").disabled and button_(f, "demand_defender").disabled and not button_(f, "demand_aside").disabled and f._ui.why.text.begins_with("You have only"), "no talents: %s" % f._ui.why.text)
+	ok(table._ui.marks[1].on and table._ui.marks[3].on and not table._ui.marks[0].on, "a mark on both")
+	table.choose(3); await frames(3); ok(button_(f, "demand_aside") != null and not table._ui.has("give"), "the other has the same sheet")
+	table.choose(0); await frames(3); ok(button_(f, "demand_aside") == null and table._ui.has("give"), "the rest keep their table"); table.choose(3); await frames(3)
+	f.command("audience"); await frames(3); ok(w.hud.win == null, "the key closes it from either")
+	s.credits = 1e9; w.st.credits = 1e9; s.parts.war.declare(3, "Ada"); w.feature("war").state(s.parts.war.state()); f.command("audience"); await frames(3)
+	ok(not button_(f, "demand_attacker").disabled and button_(f, "demand_defender").disabled and f._ui.why.text == "You are at war with the House of Euphrates", "no help for an enemy: %s" % f._ui.why.text)
+	f.reply("defender"); ok(f.waiting() and not h[2].matter.is_empty(), "nothing is sent")
+	var had: float = s.rep[1]; button_(f, "demand_attacker").pressed.emit(); await frames(3)
+	ok(s.rep[1] == had + Data.FEUDS.stood and h[2].matter.is_empty() and s.parts.feuds.fight.side == 1 and not f.waiting() and not f.card.visible, "helped: %s %s" % [s.rep, s.parts.feuds.fight])
+	w.hud.close(); leave_(w)
+
+func test_demands_view_tribute() -> void:
+	var h: Array = await house_(); var w: World = h[0]; var s: Sim = h[1]; var f = h[3]; var table = h[4]
+	s.credits = 1e9; w.st.credits = 1e9; open_(h, "tribute", 1, "", 900); await frames(3); ok(f._title.text == "Gihon asks tribute", "the card: %s" % f._title.text)
+	f.command("audience"); await frames(3)
+	ok(words_(w).contains("They ask a tribute of 900 talents") and words_(w).contains("War. It begins in 2 minutes, and their favour falls to −30") and words_(w).contains("No answer in time means war"), "said plainly: %s" % words_(w))
+	button_(f, "demand_refuse").pressed.emit(); await frames(3)
+	ok(s.parts.war.soon.has(1) and table.said == table.WAR_VERSE and not f.waiting(), "war: %s %s" % [s.parts.war.soon, table.said])
+	w.hud.close(); leave_(w)

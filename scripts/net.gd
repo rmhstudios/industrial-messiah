@@ -295,7 +295,7 @@ func _said(r: int) -> void:
 	var why := misfit(version); if why != "": _turn_away(id, why); return
 	if keeper: keeper.greet(id, version.get_slice(" ", 3)); return
 	_door[id] = [Crypto.new().generate_random_bytes(16), name.left(40)]; _msg.rpc_id(id, "lock", [_door[id][0], sim.mark()])
-	_wait(10.0).connect(func(): if _door.has(id): _turn_away(id, "No answer from you"))
+	await _wait(10.0); if _door.has(id): _turn_away(id, "No answer from you")
 
 ## Raise it by hand when a message changes, comes or goes and `Sim.PARTS` stays the same. Several builds can carry one version number, and two that
 ## speak differently must not play together: the older one would miss buildings without a word.
@@ -355,7 +355,11 @@ func _show(b: PackedByteArray) -> PackedByteArray:
 	return PackedByteArray()
 
 ## Seconds on the wall. `host_timescale` is about the world: a line is as slow as it was, and guessing a password must not get ten times quicker.
-func _wait(sec: float) -> Signal: return get_tree().create_timer(sec, true, false, true).timeout
+## A timer counts the frame in which it is made in full, and that one may have taken 10 s: a host draws their world for the first time and hears only then who
+## has called. So the clock decides, else a guest who has just said hello is turned away in the same frame.
+func _wait(sec: float) -> void:
+	var end := Time.get_ticks_msec() + int(sec * 1000.0)
+	while Time.get_ticks_msec() < end: await get_tree().create_timer((end - Time.get_ticks_msec()) * 0.001, true, false, true).timeout
 func _turn_away(id: int, why: String) -> void:
 	_door.erase(id); if sim == null or not _alive(id): return
 	if dedicated: Note.info("SERVER", "turned someone away: " + why)

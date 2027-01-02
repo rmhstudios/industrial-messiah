@@ -7,7 +7,7 @@ var n := 0; var fails := 0
 func ok(c: bool, what: String) -> void: n += 1; if not c: fails += 1; print("  FAIL ", what)
 func _initialize() -> void:
 	await process_frame; var set_: Node = root.get_node("Settings"); set_.temp = true
-	await _slow_loading(); await _slow_host(); await _left_alone(); await _standstill(); await _silent(); print("%d checks, %d failed" % [n, fails]); quit(1 if fails or n < 34 else 0)
+	await _slow_loading(); await _slow_host(); await _in_full(); await _left_alone(); await _standstill(); await _silent(); print("%d checks, %d failed" % [n, fails]); quit(1 if fails or n < 35 else 0)
 
 ## The far side. still: it stands still until then. here: somebody is at the other end.
 ## worst: the longest round trip it believed in, which is about what it waits before it sends a lost packet again.
@@ -32,6 +32,11 @@ func _slow_loading() -> void:
 	ok(await _wait(func(): return far.here, 5.0), "in"); await create_timer(1.5).timeout; far.worst = 0.0; var heard := []; var build := func(m, _d): heard.append(m); OS.delay_msec(2500)
 	net.message.connect(build); net._msg("welcome", {parts = load("res://scripts/sim/sim.gd").PARTS}); net.message.disconnect(build); await _wait(func(): return false, 0.5)
 	ok(heard == ["welcome"], "the world is built once"); ok(far.here and far.worst < 100.0, "the host hears from a guest who is loading. It took the line for one of %.0f ms" % far.worst); net.stop(); far.stop()
+
+## Whoever says hello while the host draws for long has all the time to answer: the frame that took long is not counted as theirs.
+func _in_full() -> void:
+	await process_frame; OS.delay_msec(1500); await process_frame; var t := Time.get_ticks_msec(); await root.get_node("Net")._wait(1.0)
+	ok(Time.get_ticks_msec() - t > 900, "a second is a second: %d ms" % (Time.get_ticks_msec() - t))
 
 ## A `Net` of its own beside ours, in which others can be.
 func _hall(name: String, alone: bool) -> Array:

@@ -2036,7 +2036,7 @@ func test_wrath_maps() -> void:
 	ok(f.chained.is_empty() and f._mm.multimesh.visible_instance_count == 0, "gone"); Net.set_process(true); leave(w)
 ## The market shows how each house thinks of the crew, and the gift on the button costs what the host takes for it.
 func test_wrath_market() -> void:
-	var w := world(true); await frames(2); var s: Sim = Net.sim; var wr: Wrath = s.parts.wrath; s.level = 6; s.fac.add("mast", Vector2i(60, 60), 0); s.contracts = []; s.rep = [64.0, -30.0, 10.0, 0.0]; wr.last[1] = ["dig", -3]; wr.captain(3); var one := s.gift_cost(); s.credits = one * 3.0; Net.set_process(false)
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var wr: Wrath = s.parts.wrath; s.level = 6; s.fac.add("mast", Vector2i(60, 60), 0); s.contracts = []; s.rep = [64.0, -30.0, 10.0, 0.0]; wr.last[1] = ["dig", -3]; s.parts.war.take({at = [3]}); wr.captain(3); var one := s.gift_cost(); s.credits = one * 3.0; Net.set_process(false)
 	var tell := func() -> void: w.st = s.slow_state(); w.feature("wrath").state(w.st.parts.get("wrath", {})); w.hud._state(); await frames(40)
 	var texts := func(kind: String) -> Array: return w.hud.win.find_children("*", kind, true, false).filter(func(l): return l.is_visible_in_tree() and not l.is_queued_for_deletion()).map(func(l): return l.text)
 	var gifts := func() -> Array: return w.hud.win.find_children("*", "Button", true, false).filter(func(l): return l.text.begins_with("Send gift") and not l.is_queued_for_deletion())
@@ -2044,7 +2044,9 @@ func test_wrath_market() -> void:
 	ok(["Ally", "Hostile", "Neutral"].all(func(x): return x in l) and "a load dug by hand  -3" in l and "Truce 3h 00m" in l and l.count("Rival: Pison") == 1, "how it stands: %s" % [l]); var b: Array = gifts.call(); ok(b.size() == 4 and b.all(func(x): return x.text == "Send gift  ◎ " + UI.short(one) and not x.disabled), "%s" % [b.map(func(x): return x.text)])
 	b[1].pressed.emit(); s.request(1, "gift", [1]); if s.credits == one * 3.0 or s.credits < one * 2.0: Net._process(0.05)
 	ok(s.credits in [0.0, one * 2.0] and s.rep[1] >= -15.0, "sent: %s, %s left" % [s.rep, s.credits / one]); wr.dear.fill(0.0); wr.dear[1] = 3600.0; s.credits = one * 1.5; await tell.call(); b = gifts.call()
-	ok(b.size() == 4 and b[1].text == "Send gift  ◎ " + UI.short(wr.price(1)) and wr.price(1) == one * 2.0 and b[1].disabled and not b[0].disabled, "the next one is dearer: %s" % [b.map(func(x): return [x.text, x.disabled])]); ok("Neutral" in texts.call("Label") and "a gift  +15" in texts.call("Label"), "without opening it again"); w.hud.close(); Net.set_process(true); leave(w)
+	ok(b.size() == 4 and b[1].text == "Send gift  ◎ " + UI.short(wr.price(1)) and wr.price(1) == one * 2.0 and b[1].disabled and not b[0].disabled, "the next one is dearer: %s" % [b.map(func(x): return [x.text, x.disabled])]); ok("Neutral" in texts.call("Label") and "a gift  +15" in texts.call("Label"), "without opening it again")
+	var war := w.feature("war"); war.state({at = [0], soon = {2: 60}}); await tell.call(); b = gifts.call(); ok(b.size() == 4 and b[0].disabled and b[2].disabled and not b[3].disabled, "no gifts to a house at war, or one it is declared on: %s" % [b.map(func(x): return x.disabled)])
+	war.state({}); await tell.call(); ok(not gifts.call()[0].disabled, "after the war they take them again"); w.hud.close(); Net.set_process(true); leave(w)
 ## Accepted contracts stand below the goals, or in their place, with what is missing and the time. The market unpins and pins them, for this screen only.
 func test_contract_card() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; s.contract_t = 1e9; s.fac.add("mast", Vector2i(60, 60), 0); s.storage = {plate = 10, wire = 90}; s.goals = []; var h = w.hud

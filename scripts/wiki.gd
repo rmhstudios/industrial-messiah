@@ -152,6 +152,7 @@ const WINDOWS := {
 	market = "trade#prices",
 	nest = "birds#the-nest",
 	orders = "harvesters#orders",
+	parley = "negotiations",
 	pins = "staying-alive#pins",
 	recipes = "items-and-recipes#the-book-of-recipes",
 	research = "research#how-to-learn",

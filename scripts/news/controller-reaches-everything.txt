@@ -1,2 +1,2 @@
-A controller reaches everything
-In windows A flips a switch, and left and right go on to what stands beside it. Press the left stick to search a long list.
+Full controller support in windows
+A flips a switch. Left and right move to the next control. Press the left stick to search a long list.

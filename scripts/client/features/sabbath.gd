@@ -14,7 +14,7 @@ func state(d: Dictionary) -> void:
 	var was := rest > 0.0; rest = d.get("rest", 0.0); days = d.get("days", 0); var now := rest > 0.0; w.builds.belt_view.hush(now)
 	plate.visible = days > 0; _left.text = "%d day%s" % [days, "" if days == 1 else "s"]
 	if _new: w.sky.gold = float(now)   # whoever comes in the middle of it finds it so
-	elif now and not was: w.hud.big("The seventh day", "All machines stand still for %d minutes" % ceili(rest / 60.0), UI.SPICE, 4.0, false, "rest")
+	elif now and not was: w.hud.big("The seventh day", "All machines stand still for %d minutes" % ceili(rest / 60.0), UI.SPICE_PEN, 4.0, false, "rest")
 	elif was and not now: w.hud.toast("You are rested. Machines run %d%% faster for a week" % Sabbath.faster() if days > 0 else "They went back to work", "good" if days > 0 else "info")
 	_new = false
 func step(dt: float) -> void:

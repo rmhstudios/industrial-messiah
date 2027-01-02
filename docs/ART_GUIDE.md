@@ -248,7 +248,7 @@ Winter is a feast for the eye, never grey: snow is blue in the shade with a rose
 Pages of an illuminated book, not a computer.
 
 - **Paper carries, plum writes.** `UI.INK` is the paper and `UI.BONE` the ink: the names are older than the look. Coral marks what is chosen, and always carries dark letters.
-- **Orange letters are a figure that matters**: the counter, money, a title. Use `UI.AMBER`. `UI.SPICE` is too light to write with.
+- **Orange letters are a figure that matters**: the counter, money, a title. Use `UI.AMBER`. `UI.SPICE` and `UI.EYES` are too light to write with on paper: letters take `UI.SPICE_PEN` and `UI.EYES_PEN`. Disabled letters and the line round a field are `UI.FADED`. `tests/hues_test.gd` holds the pairs.
 - Manna is grain in a hopper. The serpent is an arc that comes round the compass. Health is a tally of blocks. See `UI.Gauge`.
 - **A thing is on screen only while it matters.** Health while hurt or armed, a key until it is known. F1 shows everything (`HUD.whole`). A new gauge or plate says when it matters, in `_show_known`.
 - **Plates hang from the edges**, never float. News comes down from the top. The middle of the view stays free. While a window is open the plates step aside.

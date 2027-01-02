@@ -279,7 +279,7 @@ func _make_card() -> void:
 	for k in Data.ITEMS:
 		if not used.has(k): continue
 		var h := UI.h(8); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(UI.Chip.make(k, 18)); var l := [h, UI.label("", 14), UI.label("", 14, UI.BAD, "body", 600)]; h.add_child(l[1]); h.add_child(l[2]); v.add_child(h); _lines[k] = l
-	_lower = UI.label("", 14, UI.DIM); v.add_child(_lower); _as_plan = UI.label("As a plan", 14, UI.EYES, "body", 600); v.add_child(_as_plan); _offer = UI.Keys.make("{swap} lays it as a plan", 14); v.add_child(_offer); w.hud._pin(_card, 0.5, 0.5, Vector2(84, 0), Vector2.ZERO); _card.grow_vertical = Control.GROW_DIRECTION_BOTH; _card.visible = false
+	_lower = UI.label("", 14, UI.DIM); v.add_child(_lower); _as_plan = UI.label("As a plan", 14, UI.EYES_PEN, "body", 600); v.add_child(_as_plan); _offer = UI.Keys.make("{swap} lays it as a plan", 14); v.add_child(_offer); w.hud._pin(_card, 0.5, 0.5, Vector2(84, 0), Vector2.ZERO); _card.grow_vertical = Control.GROW_DIRECTION_BOTH; _card.visible = false
 func _show_card() -> void:
 	var dry := false
 	for k in _lines:
@@ -431,7 +431,7 @@ func _title(name: String, which: String, set_: Callable) -> LineEdit:
 	e.text_submitted.connect(func(_t): e.release_focus()); e.focus_exited.connect(done); e.set_meta("done", func(_t): done.call()); return e
 func _slab(n: Control, pieces: int, by: String, plan: Plan) -> Array:
 	var p := UI.card(12); p.custom_minimum_size = Vector2(476, 0); var r := UI.h(14); p.add_child(r); r.add_child(plan); var v := UI.v(6); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v)
-	v.add_child(n); var h := UI.h(12); v.add_child(h); h.add_child(_pieces_of(pieces)); if by: h.add_child(UI.label(by, 14, UI.EYES))
+	v.add_child(n); var h := UI.h(12); v.add_child(h); h.add_child(_pieces_of(pieces)); if by: h.add_child(UI.label(by, 14, UI.EYES_PEN))
 	v.add_child(UI.gap()); var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 8); f.add_theme_constant_override("v_separation", 8); v.add_child(f); return [p, v, f]
 func _grey(t: Dictionary) -> Control: var q := _slab(_name_of(t.name), t.rows.size(), w.my_stat()[1], Plan.of(t)); q[0].modulate.a = 0.5; return q[0]
 func _tablet(h: Array) -> Control:

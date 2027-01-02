@@ -15,7 +15,7 @@ func _ready() -> void:
 ## What a save knows may be spoken of. One of our own is safe on this disk. A world of the site is opened from there next time, so there it has to be.
 func _look() -> void:
 	var p: Harbour = _of.parts.harbour
-	if not Net._saves(): p.kept = p.serial
+	if not Net.saves(): p.kept = p.serial
 	elif _down > p.kept and not (Online.is_host() and Online.owes()): p.kept = _down
 func _process(dt: float) -> void:
 	var s := Net.sim
@@ -55,6 +55,6 @@ func _hear(s: Sim, p: Harbour, r: Dictionary) -> void:
 	if not r.has("error"): _since = 0.0; p.hear(r); return
 	_wait = 15.0; _since = INF; if p.trouble != r.error: p.trouble = r.error; p.tell()
 func _ask(p: Harbour, more: String, d: Dictionary, how := HTTPClient.METHOD_POST) -> Dictionary:
-	if Online.is_host(): d.epoch = Online._epoch
+	if Online.is_host(): d.epoch = Online.host_epoch
 	return await Account.api(how, PATH + p.mark + more, d)
 static func _name(s: Sim) -> String: var n := s.save_name.strip_edges().left(60); return n if n != "" else "A garden"

@@ -6,7 +6,7 @@
 
 A tier belongs to one building: `Factory.B.tier`. Its `type` stays, and `b.def` is `Tiers.row(type, tier)`. Whoever asks for a type never has to know of tiers. Whoever wants a number of a standing building asks `b.def`, never `Data.BUILDINGS`, and for its price `Factory.price` or `Factory.worth`. `Factory.refit` changes it in place and `NativeFactory.refit` the numbers in Rust.
 
-The part `trowel` answers `raise [ids, tier]` and tells everybody `raised [[[id, tier], ...], who, which request]`. It saves the tiers itself, so the rows of buildings in a save are as before. Who builds a higher one at once and has been paid calls `set_tier`, or `_said` for many. On the deck of the Behemoth `Village` answers `deck_raise` with `draised` through the same `Trowel.work`, and the tier is the sixth element of a row in `Deck.rows`.
+The part `trowel` answers `raise [ids, tier]` and tells everybody `raised [[[id, tier], ...], who, which request]`. It saves the tiers itself, so the rows of buildings in a save are as before. Who builds a higher one at once and has been paid calls `set_tier`, or `tell_raised` for many. On the deck of the Behemoth `Village` answers `deck_raise` with `draised` through the same `Trowel.work`, and the tier is the sixth element of a row in `Deck.rows`.
 
 A ruin keeps the tier as a seventh entry. So does a row of a tablet, and only above the first. Packed it sits above the two bits of the turn, so a tablet without tiers is the same bytes as ever, and bits that are no tier stay in the turn, where `Pattern.sound` drops the row. `Pattern.pick` says at which tiers a tablet is laid, for the host and for the preview alike.
 

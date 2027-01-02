@@ -73,13 +73,13 @@ func _look() -> void:
 	var c := s.home(); var a0 := fposmod(s.seed * 2.399963, TAU); var r: float = Data.FRUIT.away + _next / RING * 2.0
 	for i in 8:
 		var q := c + Vector2.from_angle(a0 + _next % RING * TAU / RING) * r; _next += 1
-		if _free(q): var d := c - q; turn = wrapf(atan2(d.x, d.y) - atan2(BOUGH.x, BOUGH.y) + ASIDE, -PI, PI); _next = -1; _root(q)
+		if is_free(q): var d := c - q; turn = wrapf(atan2(d.x, d.y) - atan2(BOUGH.x, BOUGH.y) + ASIDE, -PI, PI); _next = -1; _root(q)
 		else: continue
 		if s.level > 0 and hang.is_empty() and eaten.is_empty(): _ripen(s.level)   # its ranks are behind it: without this a finished world has a tree that never bears
 		return
 	if r + 2.0 > Data.FRUIT.far and _next % RING == 0: _next = -1
 func _root(q: Vector2) -> void: at = q; _bare = [q, Data.FRUIT.room]; s.fac.keep_out.append(_bare)
-func _free(q: Vector2) -> bool:
+func is_free(q: Vector2) -> bool:
 	var lo := INF; var hi := -INF
 	for o: Vector2 in [Vector2.ZERO, Vector2(3, 0), Vector2(-3, 0), Vector2(0, 3), Vector2(0, -3)]: var h := s.terrain.bed_height(q.x + o.x, q.y + o.y); lo = minf(lo, h); hi = maxf(hi, h); if not s.terrain.is_rock(q.x + o.x, q.y + o.y): return false
 	if hi - lo >= 1.2 or s.players.values().any(func(p): return p.p2().distance_to(q) < 3.0): return false   # nobody is grown over

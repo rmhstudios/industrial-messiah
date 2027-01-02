@@ -29,7 +29,7 @@ func test_flood_archive() -> void:
 	ok(FileAccess.get_file_as_bytes(Saves.file("Eden before the flood")) == bytes and Saves.exists("Eden before the flood 2"), "a name that is taken stays whose it is"); var r := Saves.open("Eden before the flood 2"); ok(r.has("sim") and r.note == "" and r.sim.credits == 9.0 and r.sim.parts.flood.phase == 0 and r.sim.finished and r.sim.fac.count.get("hatch", 0) == 0, "the garden as it was, dry")
 	ok(Saves.open("Eden").sim.credits == 5.0, "the running save has its own name, and nobody wrote to it")
 	var dated := func(at: String, sec: int) -> void: OS.execute("python3", ["-c", "import os,sys;os.utime(sys.argv[1],(int(sys.argv[2]),)*2)", ProjectSettings.globalize_path(at), str(sec)])
-	var there := func(world_name: String) -> Array: return Saves.copies(world_name).map(func(q): return Saves._open(q.file).sim.credits)
+	var there := func(world_name: String) -> Array: return Saves.copies(world_name).map(func(q): return Saves.open_file(q.file).sim.credits)
 	var count := "Eden before the flood 2"; var on: Sim = r.sim; var w := Saves.new(); ok(w.claim(count), "played on"); var now := int(Time.get_unix_time_from_system())
 	for i in 24: dated.call(Saves.file(count), now + i * 90000 - 30 * 90000); on.credits = 100.0 + i; w.start(on, count); ok(w.finish() == "", "saved"); if i % 3 == 0: NativeSaves.pin(ProjectSettings.globalize_path(Saves.file(count)), ProjectSettings.globalize_path(Saves.shelf(count)))
 	w.release(); ok(there.call(count).has(9.0), "days of play and more kept on purpose than there is room for, and the garden before the flood is still there: %s" % [there.call(count)]); ok(there.call(count).size() < 24, "the others are thinned out"); ok(not there.call("Eden").has(5.0), "only that one")
@@ -47,7 +47,7 @@ func test_flood_agree() -> void:
 	s = ended(); pour(s, [0, -1]); s.leave(1); s.leave(2); run(s, 61); ok(s.parts.flood.phase == 0, "nobody is there")
 	# what is begun ends first
 	s = ended(); heard = []; s.emit = func(m, d, _p = 0): if m == "toast": heard.append(d[0])
-	s.parts.sabbath.begin(); pour(s); ok(s.parts.flood.phase == 0 and heard.back() == "Not on the day of rest", "day of rest"); s.parts.sabbath._end(false); s.rules.plagues = true; s.parts.plagues.begin("darkness", true); pour(s); ok(s.parts.flood.phase == 0 and heard.back() == "Not during a raid or a plague", "a plague is announced"); s.parts.plagues.finish(false); s.rules.plagues = false
+	s.parts.sabbath.begin(); pour(s); ok(s.parts.flood.phase == 0 and heard.back() == "Not on the day of rest", "day of rest"); s.parts.sabbath.finish(false); s.rules.plagues = true; s.parts.plagues.begin("darkness", true); pour(s); ok(s.parts.flood.phase == 0 and heard.back() == "Not during a raid or a plague", "a plague is announced"); s.parts.plagues.finish(false); s.rules.plagues = false
 	s.start_raid(0); pour(s); ok(s.parts.flood.phase == 0 and heard.back() == "Not during a raid or a plague", "a raid"); s.raid = {}
 	pour(s, [0, -1]); s.start_raid(0); run(s, 0.2); ok(s.parts.votes.of("rain") == null and s.parts.flood.phase == 0, "a raid takes the question back"); s.raid = {}; run(s, 7)
 	pour(s, [0, -1]); s.parts.plagues.begin("darkness", true); s.request(2, "vote", ["rain", 0]); run(s, 0.3); ok(s.parts.flood.phase == 0, "asked again when all have spoken"); s.parts.plagues.finish(false)
@@ -222,7 +222,7 @@ func test_arrivals() -> void:
 		var s := sim(); if built != "nothing": s.fac.add("shack", Vector2i(-2, -2), 0)
 		var r := RandomNumberGenerator.new(); r.seed = 3; if built == "a few things": for i in 60: var at := Vector2i(r.randi_range(-11, 10), r.randi_range(-11, 10)); if s.fac.can_place("crate", at) == "": s.fac.add("crate", at, 0)
 		for i in 8: s.join(1 + i * 8, "P%d" % i)
-		ok(apart.call(s) > 0.9, "%s: %.2f m apart" % [built, apart.call(s)]); ok(s.players.values().all(func(p): return not s.fac.kept(p.p2()) and s._tile(p.p2()) == null), "%s: in the open" % built)
+		ok(apart.call(s) > 0.9, "%s: %.2f m apart" % [built, apart.call(s)]); ok(s.players.values().all(func(p): return not s.fac.kept(p.p2()) and s.building_at(p.p2()) == null), "%s: in the open" % built)
 		var free: Vector3 = s.players[17].pos; s.leave(17); ok(s.join(800, "Late").pos == free, "%s: whoever comes next gets the place that is free" % built); ok(s.players[9].pos == s.roster.arrival(9), "%s: and everybody keeps theirs" % built)
 		var world := Sim.new(6, 0, 2); for p: Sim.P in s.players.values(): world.join(p.peer, p.name, "", p)
 		ok(world.players.size() == 8 and apart.call(world) > 0.9, "%s: ashore together, %.2f m apart" % [built, apart.call(world)])
@@ -234,12 +234,12 @@ func test_arrivals_full() -> void:
 			var out := Data.erg_center(0).angle(); var open := []
 			for i in 57:
 				@warning_ignore("integer_division")
-				var q := s.home() + Vector2.from_angle(out + (i + 1) / 2 * (0.11 if i % 2 else -0.11)) * r; if s.fac.kept(q) or s._tile(q) != null: continue
+				var q := s.home() + Vector2.from_angle(out + (i + 1) / 2 * (0.11 if i % 2 else -0.11)) * r; if s.fac.kept(q) or s.building_at(q) != null: continue
 				var at := Vector2i((q * 0.5).floor()); if at in open: continue
 				if open.size() < left: open.append(at)
 				else: s.fac.add("crate", at, 0)
 			for i in 8: s.join(1 + i * 8, "P%d" % i)
-			var bad := s.players.values().filter(func(p): return s._tile(p.p2()) != null); ok(s.fac.of("crate").size() > 10 and bad.is_empty(), "%d places free, %s: %d of 8 stand in a building" % [left, "a hub" if hub else "no hub", bad.size()])
+			var bad := s.players.values().filter(func(p): return s.building_at(p.p2()) != null); ok(s.fac.of("crate").size() > 10 and bad.is_empty(), "%d places free, %s: %d of 8 stand in a building" % [left, "a hub" if hub else "no hub", bad.size()])
 			var far: float = s.players.values().map(func(p): return absf(p.p2().distance_to(s.home()) - r)).max(); ok(far < 10.0, "near the others: %.1f m" % far); ok(s.players.values().all(func(p): return absf(p.pos.y - s.terrain.height(p.pos.x, p.pos.z) - 1.0) < 0.01), "on the ground")
 ## The deck stays with the old world: its pieces, its beds and its chests.
 func test_flood_deck_stays() -> void:
@@ -249,11 +249,11 @@ func test_flood_deck_stays() -> void:
 ## The keel is laid elsewhere than under a deck, even where that is the only free ground and everything else has to make room.
 func test_flood_deck_keel() -> void:
 	for full in [false, true]:
-		var s := ended(); var f: Flood = s.parts.flood; var below := func(k: Array, h: Vector2) -> bool: return Rect2(Flood._tiles(k[0], k[1])).intersects(Rect2(h / Data.TILE - Vector2.ONE * 4.0, Vector2.ONE * 8.0))
+		var s := ended(); var f: Flood = s.parts.flood; var below := func(k: Array, h: Vector2) -> bool: return Rect2(Flood.tiles(k[0], k[1])).intersects(Rect2(h / Data.TILE - Vector2.ONE * 4.0, Vector2.ONE * 8.0))
 		if full: for x in range(-62, 62, 3): for y in range(-62, 62, 3): if s.fac.can_place("crate", Vector2i(x, y)) == "": s.fac.add("rack", Vector2i(x, y), 0)   # dearer to clear than anything
 		if full: f._far = 110.0
 		var a := f._keel(); ok(not a.is_empty(), "a place"); if a.is_empty(): continue
-		if full: f._clear(Flood._tiles(a[0], a[1])); ok(f._keel() == a, "the free one")
+		if full: f._clear(Flood.tiles(a[0], a[1])); ok(f._keel() == a, "the free one")
 		var e := hull_(s, a[0]); var b := f._keel(); ok(not b.is_empty() and not below.call(b, e.pos), "%s: not under it: %s, %s" % ["full" if full else "wide", a, b])
 		e.to = b[0]; e.lift = 0.5; e.pos = Vector2(0, 600); var c := f._keel(); ok(not c.is_empty() and not below.call(c, e.to), "nor where one comes down")
 

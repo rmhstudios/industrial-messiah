@@ -53,12 +53,12 @@ func test_damage_card() -> void:
 	var r: Array = await _game(); var w: World = r[1]; var f = w.feature("damage")
 	ok(not f.card.visible, "no card yet")
 	var lost := {"wall": 9, "smelter": 2, "belt1": 6, "turret": 3, "assembler": 1, "bed": 1}; var bill := {"plate": 40, "gear": 7}
-	w._on("damage", [lost, bill]); await get_tree().create_timer(0.6).timeout; var texts: Array = f.card.find_children("*", "Label", true, false).map(func(q): return q.text)
+	w.on_message("damage", [lost, bill]); await get_tree().create_timer(0.6).timeout; var texts: Array = f.card.find_children("*", "Label", true, false).map(func(q): return q.text)
 	ok(f.card.visible and "Broken" in texts and "40" in texts and "7" in texts, "a card: %s" % [texts]); var others: Array = texts.filter(func(t): return t.begins_with("and ")); ok(others.size() == 1, "and others: %s" % [texts])
 	ok(f.card.find_children("*", "Control", true, false).all(func(c): return c.mouse_filter == Control.MOUSE_FILTER_IGNORE) and f.card.mouse_filter == Control.MOUSE_FILTER_IGNORE, "it blocks nothing")
 	ok(f.card.get_global_rect().end.x <= w.hud.root.size.x and f.card.position.y > w.hud.right.position.y, "at the side: %s" % f.card.get_global_rect())
 	f.step(f.CARD - 1.0); ok(f.card.visible, "still"); f.step(1.5); ok(not f.card.visible, "gone")
-	w._on("damage", [{"wall": 1}, {}]); await frames(3); ok(f.card.visible, "again, without a bill")
+	w.on_message("damage", [{"wall": 1}, {}]); await frames(3); ok(f.card.visible, "again, without a bill")
 	# with a key of its own in `Pad.EXTRA` the card names it, and the key opens the page. Without one it sends you to the map
 	var had: bool = Pad.EXTRA.has("damage"); if not had: ok(f.card_hint.text.begins_with("{map}"), "no key: %s" % f.card_hint.text); Pad.EXTRA.damage = [KEY_8, "", true, "Damage report"]
 	f.step(0.1); ok(f.card_hint.text.begins_with("{damage}"), "a key: %s" % f.card_hint.text); ok(w.command("damage") == f, "it is heard"); await frames(10); ok(w.hud.win != null and w.hud.tab == "damage", "and opens the page")

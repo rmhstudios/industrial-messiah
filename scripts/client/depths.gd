@@ -31,21 +31,21 @@ func _through(speed: float) -> void:
 
 func _show(c: Vector3, was: float) -> void:
 	Sfx.sink(under); roof.visible = under > 0.0
-	if under <= 0.0: w.sky.sink(0.0); w._pm.set_shader_parameter("sunk", 0.0); RenderingServer.global_shader_parameter_set("sunk", Vector4.ZERO); return
+	if under <= 0.0: w.sky.sink(0.0); w.post_material.set_shader_parameter("sunk", 0.0); RenderingServer.global_shader_parameter_set("sunk", Vector4.ZERO); return
 	var s := w.sky; var top: float = w.garden.level; var deep := clampf((top - c.y) / DUSK, 0.0, 1.0); var sun := s.sun.light_color.srgb_to_linear() * s.sun.light_energy; var to := s.sun.global_basis.z
-	if was == 0.0: roof.position.y = top; mat.set_shader_parameter("flow_t", w.garden._wet.get_shader_parameter("flow_t")); w.fx._dust.bubble.set_shader_parameter("level", top)
-	elif roof.position.y != top: roof.position.y = top; w.fx._dust.bubble.set_shader_parameter("level", top)
+	if was == 0.0: roof.position.y = top; mat.set_shader_parameter("flow_t", w.garden.wet_material.get_shader_parameter("flow_t")); w.fx.dust_for.bubble.set_shader_parameter("level", top)
+	elif roof.position.y != top: roof.position.y = top; w.fx.dust_for.bubble.set_shader_parameter("level", top)
 	var red: float = maxf(w.feature("plagues").view.red_at(Vector2(c.x, c.z)), smoothstep(0.62, 0.15, w.garden.nat.life_at(Vector2(c.x, c.z))) if w.fac.water == -INF else 0.0); var night := maxf(s.dark, s.gloom * 0.9); var hue := _hue(0, deep).lerp(_hue(1, deep), night).lerp(_hue(2, deep) * lerpf(1.0, 0.30, night), red)
 	var lit := (1.0 - 0.75 * night) * (1.0 - 0.7 * maxf(s.rain, s.storm)); s.sink(under, hue, lerpf(SIGHT, SIGHT * 0.55, red), top, lerpf(0.85, 0.45, deep), Color(0.62, 1.0, 0.92).lerp(Color(1.0, 0.20, 0.16), red), Color(0.46, 0.74, 0.76).lerp(Color(0.80, 0.10, 0.10), red) * lerpf(1.0, 0.13, night))
 	var e: float = s.env.background_energy_multiplier * lerpf(1.25, 1.0, night); var veil := Color.WHITE.lerp(Color(1.0, 0.16, 0.18), red); for q in [["zenith", s.zn_c.srgb_to_linear() * veil * e], ["horizon", s.hz_c.srgb_to_linear() * veil * e], ["sun", sun * veil * (1.0 - s.rain)], ["dusk", hue.srgb_to_linear()], ["sun_dir", to]]: mat.set_shader_parameter(q[0], q[1] if q[1] is Vector3 else Vector3(q[1].r, q[1].g, q[1].b))
-	mat.set_shader_parameter("rain", w.garden._drops); RenderingServer.global_shader_parameter_set("sunk", Vector4(under, top, lit, 0.0)); _beams(to, lit)
+	mat.set_shader_parameter("rain", w.garden.drops); RenderingServer.global_shader_parameter_set("sunk", Vector4(under, top, lit, 0.0)); _beams(to, lit)
 static func _hue(i: int, deep: float) -> Color: return (HUES[i][0] as Color).lerp(HUES[i][1], sqrt(deep))
 ## What post.gdshader needs for the light that falls in from above: every place of the picture as a direction seen along the light, which is bent steeper by the water.
 func _beams(sun: Vector3, lit: float) -> void:
 	var cam := get_viewport().get_camera_3d(); if cam == null: return
 	var l := Vector3(sun.x * 0.6, maxf(sun.y, 0.35), sun.z * 0.6).normalized(); var x := l.cross(Vector3(0, 0, 1)).normalized(); var y := l.cross(x); var b := cam.global_basis; var h := tan(deg_to_rad(cam.fov) * 0.5); var s := get_viewport().get_visible_rect().size; var v := h * s.x / maxf(s.y, 1.0)
 	var of := func(d: Vector3) -> Vector3: return Vector3(d.dot(x), d.dot(y), d.dot(l))
-	w._pm.set_shader_parameter("sunk", under); w._pm.set_shader_parameter("beams", lit); w._pm.set_shader_parameter("sight", Basis(of.call(b.x * v), of.call(b.y * h), of.call(-b.z)))
+	w.post_material.set_shader_parameter("sunk", under); w.post_material.set_shader_parameter("beams", lit); w.post_material.set_shader_parameter("sight", Basis(of.call(b.x * v), of.call(b.y * h), of.call(-b.z)))
 
 ## Whoever is below: their shape for the river's shader while you look down on them, and their bubbles while you are there too. Known from their pose and place alone.
 func _bodies(dt: float, c: Vector3) -> void:
@@ -57,7 +57,7 @@ func _bodies(dt: float, c: Vector3) -> void:
 		if under <= 0.0:
 			if a.size() < ROWS and head.y < top - 0.12: var hips: Vector3 = nat.joint(p.fig, HIPS).origin; var feet: Vector3 = ((nat.joint(p.fig, SHINS[0]) * Vector3(0, -0.3, 0)) + (nat.joint(p.fig, SHINS[1]) * Vector3(0, -0.3, 0))) * 0.5; a.append_array([_row(hips, 0.24), _row(head, 0.17), _row(hips, 0.24), _row(feet, 0.10)])
 		elif head.distance_squared_to(c) < NEAR * NEAR: _breathe(id, head, act == Figures.DODGE, dt)
-	if a.size() or _rows: _rows = a.size(); w.garden._wet.set_shader_parameter("divers", _rows); if _rows: a.resize(ROWS); w.garden._wet.set_shader_parameter("diver", a)
+	if a.size() or _rows: _rows = a.size(); w.garden.wet_material.set_shader_parameter("divers", _rows); if _rows: a.resize(ROWS); w.garden.wet_material.set_shader_parameter("diver", a)
 static func _row(at: Vector3, wide: float) -> Vector4: return Vector4(at.x, at.y, at.z, wide)
 func _breathe(id: int, head: Vector3, dash: bool, dt: float) -> void:
 	if not _heads.has(id): _heads[id] = [head, randf_range(0.3, 2.0), 0.0]; w.fx.burst("bubbles", head); return   # they have just come down through the surface, or you have

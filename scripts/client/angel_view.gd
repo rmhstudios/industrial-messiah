@@ -8,7 +8,7 @@ const View := preload("res://scripts/client/captain_view.gd")
 enum { BODY, TORSO, HEAD, ARML = 4, FOREL, ARMR = 8, FORER }
 
 var one := "og"; var loosed := true; var c := 1.0; var house := 1
-var _pivot: PackedVector3Array; var _img: Image; var _tex: ImageTexture; var _body: MultiMeshInstance3D
+var _pivot: PackedVector3Array; var _img: Image; var _tex: ImageTexture; var body: MultiMeshInstance3D
 var _worn: Array = []   ## [node, joint, where on it, how turned, size]
 var _things := {}       ## model -> [node, where, how turned, size]
 var root := Transform3D.IDENTITY
@@ -18,7 +18,7 @@ func _init(one_ := "og", free_ := true) -> void:
 	_img = Image.create_empty(55, 1, false, Image.FORMAT_RGBAF); _tex = ImageTexture.create_from_image(_img)
 	var me: Mesh = Mats.model("captains/" + n, true)[0].mesh.duplicate()
 	for i in me.get_surface_count(): var s: ShaderMaterial = me.surface_get_material(i).duplicate(); s.set_shader_parameter("joints", _tex); me.surface_set_material(i, s)
-	_body = Mats.multi(me, 1); _body.multimesh.set_instance_custom_data(0, Color(0, house, 0, 0)); _body.multimesh.visible_instance_count = 1; _body.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 200, 2200)); add_child(_body)
+	body = Mats.multi(me, 1); body.multimesh.set_instance_custom_data(0, Color(0, house, 0, 0)); body.multimesh.visible_instance_count = 1; body.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 200, 2200)); add_child(body)
 	_wear(n + ("_wings" if loosed else "_shut"), TORSO, Vector3(0, 1.36, 0.10))
 	match one:
 		"og": if loosed: _thing("angel_stone", Vector3(0, 3.32, 0.0), Vector3(0.25, 0, 0))
@@ -57,7 +57,7 @@ func put(at: Vector3, yaw: float, t: float) -> void:
 		m[j] = x if j == 0 else m[PARENT[j]] * x
 	for j in 16: _write(j * 3, m[j])
 	_write(49, m[FORER]); _write(52, m[FOREL]); _tex.update(_img)
-	root = Transform3D(Basis(Vector3.UP, yaw), at); _body.multimesh.set_instance_transform(0, root * Transform3D(Basis.from_scale(Vector3.ONE * c), Vector3.ZERO))
+	root = Transform3D(Basis(Vector3.UP, yaw), at); body.multimesh.set_instance_transform(0, root * Transform3D(Basis.from_scale(Vector3.ONE * c), Vector3.ZERO))
 	for w: Array in _worn: var j: int = w[1]; w[0].transform = root * Transform3D(m[j].basis * Basis.from_euler(w[3]), m[j] * (w[2] as Vector3) * c)
 	for k: String in _things: var q: Array = _things[k]; q[0].transform = root * Transform3D(Basis.from_euler(q[2]) * Basis.from_scale(q[3]), q[1])
 func _write(at: int, x: Transform3D) -> void: for a in 3: _img.set_pixel(at + a, 0, Color(x.basis.x[a], x.basis.y[a], x.basis.z[a], x.origin[a]))

@@ -27,7 +27,7 @@ func yielded(by: Sim.P, on: Sim.P) -> void:
 func request(p: Sim.P, act: String, _a: Array) -> bool:
 	if act != "bearer_take": return false
 	var du: Duel = s.parts.duel
-	if house >= 0 and who == 0 and du.wants(p.peer) and du._stands(p) and not du.kneels(p.peer) and du.of(p.peer).is_empty() and p.p2().distance_to(at) <= D.reach + D.slack: who = p.peer; _tell()
+	if house >= 0 and who == 0 and du.wants(p.peer) and du.stands(p) and not du.kneels(p.peer) and du.of(p.peer).is_empty() and p.p2().distance_to(at) <= D.reach + D.slack: who = p.peer; _tell()
 	return true
 func tick(dt: float) -> void:
 	if house < 0: return
@@ -35,7 +35,7 @@ func tick(dt: float) -> void:
 		lie -= dt; if lie <= 0.0: house = -1; _tell()
 		return
 	var p: Sim.P = s.players.get(who)
-	if p == null or not s.parts.duel._stands(p) or s.parts.carry.gone.has(who) or not s.parts.duel.wants(who): _drop(p); return
+	if p == null or not s.parts.duel.stands(p) or s.parts.carry.gone.has(who) or not s.parts.duel.wants(who): _drop(p); return
 	time_left -= dt; if time_left <= 0.0: _done(p)
 func _done(p: Sim.P) -> void:
 	var day: int = s.parts.sabbath.next_day(); sash[p.name] = [house, day if day > s.day() else day + Data.SABBATH.every]

@@ -27,7 +27,7 @@ var towed := []                       ## numbers in Data.WRECKS that somebody ha
 ## id -> {kind: "party", "raid" or "hold", house, at, from: where they came from, t: seconds of `state`, after: what they want, or 0, ...}. A party's state is
 ## "gather" (nobody is there yet), "lie" (in wait), "go" or "leave". hold: {id, at, yaw, left}, the harvester in their chains.
 var bands := {}
-var _ids := 1; var _ask := [{}, {}, {}, {}]; var _fleet := 1.0; var _came := -1e9   ## _ask: the last decision against each house that has a place: {what, id or at, sure}. _fleet: points that autopilots may still bring. _came: when the last raid was sent
+var next_id := 1; var demands := [{}, {}, {}, {}]; var _fleet := 1.0; var _came := -1e9   ## demands: the last decision against each house that has a place: {what, id or at, sure}. _fleet: points that autopilots may still bring. _came: when the last raid was sent
 
 # ---------------------------------------------------------------- how it stands with whom
 ## "sworn", "hostile", "neutral", "friend" or "ally".
@@ -81,7 +81,7 @@ func regained(house: int) -> void: held[house] = maxi(0, held[house] - 1)
 func captain(house: int) -> void:
 	if _struck(house): anger(house, W.stronghold); return
 	if truce[house] > 0.0: return
-	truce[house] = B.truce; full_of[house] = 0.0; grown[house] = 0.0; _ask[house] = {}; move(house, 0.0, "captain", false); s.parts.opinions.only(house, "captain")
+	truce[house] = B.truce; full_of[house] = 0.0; grown[house] = 0.0; demands[house] = {}; move(house, 0.0, "captain", false); s.parts.opinions.only(house, "captain")
 	var war: Part = s.parts.get("war"); if war: war.over(house)
 	s.toast("%s keeps the peace for %d hours: you defeated its captain" % [Data.HOUSES[house].name, roundi(B.truce / 3600.0)], "good")
 ## What a contract with that house pays, of the usual.
@@ -115,7 +115,7 @@ func need(house: int) -> float: return full() * (B.sworn if bond(s.rep[house]) =
 func anger(house: int, n: float, ask := {}) -> void:
 	n *= s.mod("raids"); if n <= 0.0 or truce[house] > 0.0 or friendly(house) or _pact(house, "peace"): return
 	full_of[house] += n; grown[house] += n; if s.level < 3: full_of[house] = minf(full_of[house], need(house) - 1.0)
-	if ask: _ask[house] = ask
+	if ask: demands[house] = ask
 func dug(e: Sim.Ent) -> void:
 	var k := "giant" if Data.GIANTS.has(e.sub) else "dig"; var h := house_at(e.pos); e.wroth = true; if _pact(h, "passage"): return
 	deed(h, k); anger(h, W[k], {what = "dig", id = e.id})
@@ -167,23 +167,23 @@ func fighting() -> bool: return bands.values().any(func(b): return b.kind == "pa
 func second() -> void:
 	_bonds_second(); var k := s.mod("raids"); _fleet = minf(1.0, _fleet + 1.0 / W.loads); party_t = maxf(0.0, party_t - k)
 	if k <= 0.0 or party_t > 0.0 or coming >= 0 or not s.raid.is_empty() or s.raid_t > W.never: return
-	var best := -1; for h in 4: if not at_peace(h) and (grown[h] >= W.step or _ask[h].has("sure")) and (best < 0 or grown[h] > grown[best]) and _there(h): best = h
+	var best := -1; for h in 4: if not at_peace(h) and (grown[h] >= W.step or demands[h].has("sure")) and (best < 0 or grown[h] > grown[best]) and _there(h): best = h
 	if best >= 0: _set_out(best)
 ## Can the last thing that angered them still be found where it was done? Somebody digs there, tows it, or is about in the new field.
 func _there(h: int) -> bool:
-	var q: Dictionary = _ask[h]; if q.has("at"): return _crew(q.at) != null
-	var e: Sim.Ent = s.ents.get(q.get("id", 0)); if e == null: _ask[h] = {}; return false
+	var q: Dictionary = demands[h]; if q.has("at"): return _crew(q.at) != null
+	var e: Sim.Ent = s.ents.get(q.get("id", 0)); if e == null: demands[h] = {}; return false
 	if e.kind == "wreck": return s.ents.has(int(e.hopper)) and _half(e.pos) >= W.lie
 	return e.dig and e.t > 0.0 and e.lift <= 0.0 and _open(e.pos) and house_at(e.pos) == h
 ## Metres to the middle of the way from there to the rock of home.
 func _half(q: Vector2) -> float: return (q.length() - Data.PLATEAU_R) * 0.5
 func _set_out(h: int) -> void:
-	var q: Dictionary = _ask[h]; _ask[h] = {}; grown[h] = 0.0; party_t = W.rest; var e: Sim.Ent = s.ents.get(q.get("id", 0)); var lie: bool = q.what == "wreck"
+	var q: Dictionary = demands[h]; demands[h] = {}; grown[h] = 0.0; party_t = W.rest; var e: Sim.Ent = s.ents.get(q.get("id", 0)); var lie: bool = q.what == "wreck"
 	bands[_new()] = {kind = "party", house = h, at = e.pos if e else q.at, from = Vector2.ZERO, state = "gather", t = 0.0 if lie else s.rng.randf_range(W.delay.x, W.delay.y), after = e.id if e else 0, lie = lie, idle = 0.0, hold = {}}
 	var say: String = W.say[q.what]; var name: String = Data.HOUSES[h].name; s.toast(say % ([name, e.sub if e.sub else "harvester"] if q.what == "dig" else [name]), "bad", 0, e.pos if e else q.at); s.happen("party", "", [h])
 
 # ---------------------------------------------------------------- bands
-func _new() -> int: _ids += 1; return _ids - 1
+func _new() -> int: next_id += 1; return next_id - 1
 func of_band(band: int) -> Array[Sim.Ent]:
 	var l: Array[Sim.Ent] = []; for e: Sim.Ent in s.ents.values(): if e.kind == "enemy" and e.band == band: l.append(e)
 	return l
@@ -206,7 +206,7 @@ func muster(kind: String, house: int, at: Vector2, budget: float, opts := {}) ->
 ## All of them are gone, and nothing is said about it.
 func drop(band: int) -> void:
 	if not bands.has(band): return
-	_free(bands[band]); for e in of_band(band): s.ents.erase(e.id)
+	release(bands[band]); for e in of_band(band): s.ents.erase(e.id)
 	bands.erase(band)
 ## The more friends stand at the walls, the more come behind the first. Gives how many.
 func wave() -> int:
@@ -264,7 +264,7 @@ func _party(band: int, b: Dictionary, dt: float) -> void:
 		b.t -= dt; if at_peace(b.house): bands.erase(band)
 		elif b.t <= 0.0: _come(band, b)
 		return
-	var L := of_band(band); if L.is_empty(): _free(b, true); bands.erase(band); s.happen("party_won", "", [b.house]); return
+	var L := of_band(band); if L.is_empty(): release(b, true); bands.erase(band); s.happen("party_won", "", [b.house]); return
 	var on := L.filter(SimFight.on_foot); if on: b.at = on.reduce(func(sum, e): return sum + e.pos, Vector2.ZERO) / on.size()   # not where an eagle bears one of them
 	if b.state == "leave":
 		b.t -= dt; for e in L: e.goal = b.from; e.reach = 3.0
@@ -303,11 +303,11 @@ func _hold(q: Dictionary) -> void:
 	var e: Sim.Ent = s.ents[q.id]; if e.lift > 0.0: return
 	e.pos = q.at; e.yaw = q.yaw; e.dig = false; var p: Sim.P = s.players.get(e.driver); if p and p.vehicle == e.id: p.pos = s.terrain.at(e.pos)
 func _held(b: Dictionary, h: Sim.Ent, dt: float) -> void:
-	if h == null or h.id != b.hold.id: _free(b); return   # lifted out, or a serpent comes for it
+	if h == null or h.id != b.hold.id: release(b); return   # lifted out, or a serpent comes for it
 	b.hold.left -= dt; if b.hold.left > 0.0: return
-	var n := h.hopper; h.hopper = 0.0; h.wroth = false; _free(b); b.state = "leave"; b.t = W.away
+	var n := h.hopper; h.hopper = 0.0; h.wroth = false; release(b); b.state = "leave"; b.t = W.away
 	s.toast("They took %s manna and left" % Data.fmt(n) if n >= 1.0 else "They found nothing and left", "bad", 0, h.pos); if n >= 1.0: s.happen("robbed", "", [b.house])
-func _free(b: Dictionary, say := false) -> void:
+func release(b: Dictionary, say := false) -> void:
 	var e: Sim.Ent = s.ents.get(b.hold.get("id", 0)); b.hold = {}; if e == null: return
 	e.chain = 0; if say: s.toast("The chains have come off", "good", 0, e.pos)
 
@@ -343,13 +343,13 @@ func keep() -> Dictionary:
 	if eased > 0.0: d.eased = eased
 	if d or s.rep.any(func(x): return x != 0.0): d.bonds = 1
 	return d
-static func _num(x: Variant, lo: float, hi: float, other: float) -> float: return clampf(x, lo, hi) if (x is float or x is int) and is_finite(x) else other
-static func _four(x: Variant, lo: float, hi: float) -> Array: return range(4).map(func(i): return _num(x[i], lo, hi, 0.0)) if x is Array and x.size() == 4 else [0.0, 0.0, 0.0, 0.0]
+static func num(x: Variant, lo: float, hi: float, other: float) -> float: return clampf(x, lo, hi) if (x is float or x is int) and is_finite(x) else other
+static func four(x: Variant, lo: float, hi: float) -> Array: return range(4).map(func(i): return num(x[i], lo, hi, 0.0)) if x is Array and x.size() == 4 else [0.0, 0.0, 0.0, 0.0]
 func take(d: Dictionary) -> void:
 	for band: int in bands.keys(): drop(band)
-	_ask = [{}, {}, {}, {}]; _fleet = 1.0
-	full_of = _four(d.get("w"), 0.0, 1e6); grown = _four(d.get("grown"), -W.gift, 1e6); dear = _four(d.get("dear"), 0.0, B.cool * 20.0); truce = _four(d.get("truce"), 0.0, B.truce)
-	held = _four(d.get("held"), 0.0, 4.0).map(func(x): return int(x)); eased = _num(d.get("eased"), 0.0, B.loads, 0.0); lesson = d.get("lesson") is bool and d.lesson
-	last = range(4).map(func(i): return [d.why[i][0], roundi(_num(d.why[i][1], -200.0, 200.0, 0.0))] if d.get("why") is Array and d.why.size() == 4 and d.why[i] is Array and d.why[i].size() == 2 and d.why[i][0] is String and WHY.has(d.why[i][0]) else [])
-	party_t = _num(d.get("rest"), 0.0, W.rest, 0.0); coming = int(_num(d.get("coming"), -1.0, 3.0, -1.0)); parties = int(_num(d.get("parties"), 0.0, 1e6, 0.0)); _came = _num(d.get("came"), -1e9, s.time, -1e9)
-	s.rep = _four(s.rep, -100.0, 100.0); _pairs(); towed = d.towed.filter(func(i): return i is int and i >= 0 and i < Data.WRECKS.size()) if d.get("towed") is Array else []
+	demands = [{}, {}, {}, {}]; _fleet = 1.0
+	full_of = four(d.get("w"), 0.0, 1e6); grown = four(d.get("grown"), -W.gift, 1e6); dear = four(d.get("dear"), 0.0, B.cool * 20.0); truce = four(d.get("truce"), 0.0, B.truce)
+	held = four(d.get("held"), 0.0, 4.0).map(func(x): return int(x)); eased = num(d.get("eased"), 0.0, B.loads, 0.0); lesson = d.get("lesson") is bool and d.lesson
+	last = range(4).map(func(i): return [d.why[i][0], roundi(num(d.why[i][1], -200.0, 200.0, 0.0))] if d.get("why") is Array and d.why.size() == 4 and d.why[i] is Array and d.why[i].size() == 2 and d.why[i][0] is String and WHY.has(d.why[i][0]) else [])
+	party_t = num(d.get("rest"), 0.0, W.rest, 0.0); coming = int(num(d.get("coming"), -1.0, 3.0, -1.0)); parties = int(num(d.get("parties"), 0.0, 1e6, 0.0)); _came = num(d.get("came"), -1e9, s.time, -1e9)
+	s.rep = four(s.rep, -100.0, 100.0); _pairs(); towed = d.towed.filter(func(i): return i is int and i >= 0 and i < Data.WRECKS.size()) if d.get("towed") is Array else []

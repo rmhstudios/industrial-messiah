@@ -59,7 +59,7 @@ func test_herd_follow() -> void:
 		p = beast_at(herd, ident); graze(herd, s, 1.0, [[7, p.x + 40.0, p.y, 0]]); ok(beast_at(herd, ident).distance_to(p) < 0.5 and herd.row(ident)[4] == 4.0, "%s waits lying while you drive" % kind); p = open_ground(s, o + Vector2(0, 300)); graze(herd, s, 1.0, [[7, p.x, p.y, 1]]); ok(beast_at(herd, ident).distance_to(p) <= 10.0, "and is there again: %.1f m" % beast_at(herd, ident).distance_to(p))
 	# round a row of machines, and through a room without a way
 	var h := herd_of(s); var id := h.spawn(0, o + Vector2(0, -6), 1); h.tame(id, 7); for x in 6: s.fac.add("smelter", Vector2i((o / 2.0).floor()) + Vector2i(x * 2 - 6, 0), 0)
-	var into := [0]; graze(h, s, 6.0, [[7, o.x, o.y + 9.0, 1]], 0.5, [], func(): into[0] += int(s._tile(beast_at(h, id)) != null)); ok(beast_at(h, id).distance_to(o + Vector2(0, 9)) <= 4.0 and into[0] == 0, "round a row of fires: %.1f m, %d steps inside" % [beast_at(h, id).distance_to(o + Vector2(0, 9)), into[0]])
+	var into := [0]; graze(h, s, 6.0, [[7, o.x, o.y + 9.0, 1]], 0.5, [], func(): into[0] += int(s.building_at(beast_at(h, id)) != null)); ok(beast_at(h, id).distance_to(o + Vector2(0, 9)) <= 4.0 and into[0] == 0, "round a row of fires: %.1f m, %d steps inside" % [beast_at(h, id).distance_to(o + Vector2(0, 9)), into[0]])
 	var t := sim(); for q in Factory.kit(Vector2i(20, 20), 0): t.fac.add(q[0], q[1], q[2])
 	h = herd_of(t); id = h.spawn(beast("ass"), Vector2(36, 43), 1); h.tame(id, 7); graze(h, t, 4.0, [[7, 43, 43, 1]]); var p2 := beast_at(h, id); ok(p2.distance_to(Vector2(43, 43)) <= 4.0 and Rect2(40, 40, 6, 6).has_point(p2), "into a room after 4 s: %s" % p2)
 	# an errand, and a bed
@@ -239,7 +239,7 @@ func test_beast_waits() -> void:
 func test_beast_chariot() -> void:
 	var q := line(["A", "B"]); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; var b: Beasts = s.parts.beasts; ok(id > 0, "a chariot"); if not id: return
 	s.storm_t = 1e9; s.rogue_t = 1e9; s.request(1, "chariot_orders", [id, [[q[5].id, 2, 5], [q[4].id, 2, 5]]]); var most := 0.0; var below := 0; var met := 0; var p: Sim.P = s.players[1]; s.players[2].pos = s.terrain.at(Vector2(600, 600)); p.pack = {}
-	b._open(); var pet := b.bring("ass", Vector2(56, 81), 1); b.given.ass = ["Bill", "A", 1]; p.pos = s.terrain.at(Vector2(56, 83)); p.pack = {raw_spice = 5}; s.request(1, "tame", [pet]); ok(b.mine.get(1) == pet, "somebody's ass on the track")
+	b.open(); var pet := b.bring("ass", Vector2(56, 81), 1); b.given.ass = ["Bill", "A", 1]; p.pos = s.terrain.at(Vector2(56, 83)); p.pack = {raw_spice = 5}; s.request(1, "tame", [pet]); ok(b.mine.get(1) == pet, "somebody's ass on the track")
 	var i := 0; for t in 600:
 		var place := Vector2(48 + i * 3, 81); if t > i * 60 and place.distance_to(s.ents[id].pos) > 25.0: b.herd.spawn(i % 8, place, 1); i += 1
 		p.stamp = s.time; s.tick(); var e: Sim.Ent = s.ents[id]; if absf(e.hopper) < 0.5: continue
@@ -261,11 +261,11 @@ func test_beast_sabbath() -> void:
 	run(s, 60.0); ok(b._found.A == 299.0 and p.pack.is_empty() and told_(heard, "toast").is_empty(), "the fox rests, too: %s %s" % [b._found, p.pack]); ok(s.pack_max(s.players[2]) == 180, "and the ass carries what it carried")
 	ok(wild.any(func(i): return b.herd.row(i) and beast_at(b.herd, i).distance_to(from[i]) > 2.0), "the others walk and graze"); p.pos += Vector3(20, 0, 0); run(s, 6.0); ok(beast_at(b.herd, fox).distance_to(p.p2()) < 6.0, "and their own come along")
 	var one := b.bring("lamb", s.players[2].p2() + Vector2(0, 2), 1); s.request(2, "send_off", []); s.request(2, "name_ask", [one]); s.request(2, "name_give", ["lamb", "Kevin"]); s.players[2].pack = {raw_spice = 5}; s.request(2, "tame", [one]); ok(b.given.lamb[0] == "Kevin" and b.tame.B == "lamb", "named and tamed on the seventh day: %s" % [b.tame])
-	s.parts.sabbath._end(true); run(s, 3.0); ok(p.load() >= 3, "after the rest it finds what it was about to find: %s" % [p.pack])
+	s.parts.sabbath.finish(true); run(s, 3.0); ok(p.load() >= 3, "after the rest it finds what it was about to find: %s" % [p.pack])
 ## Who plays has nothing from their beast, and it says nothing about them: it waits where they left it, until they stand there again.
 func test_beast_games() -> void:
 	for g: String in ["race", "derby", "hide"]:
-		var s := seventh(3); s.storm_t = 1e9; s.raid_t = 1e9; var b: Beasts = s.parts.beasts; b._open(); var o := open_ground(s, Vector2(200, 0), 30.0); for p: Sim.P in s.players.values(): p.pos = s.terrain.at(o + Vector2(p.peer * 2, 0))
+		var s := seventh(3); s.storm_t = 1e9; s.raid_t = 1e9; var b: Beasts = s.parts.beasts; b.open(); var o := open_ground(s, Vector2(200, 0), 30.0); for p: Sim.P in s.players.values(): p.pos = s.terrain.at(o + Vector2(p.peer * 2, 0))
 		var hart := own_(s, 1, "hart", "Bucky"); own_(s, 2, "lamb", "Kevin"); var wild := b.bring("ass", s.players[3].p2() + Vector2(0, 2), 1); run(s, 3.0); s.request(3, "name_ask", [wild]); ok(b.asks.has("ass"), "C is finding a name")
 		var was := {}; for q in b.mine: was[q] = beast_at(b.herd, b.mine[q])
 		var at := places_(s); var games := play(s, g); ok(b.asks.is_empty(), g + ": the field is gone"); run(s, 3.0); ok(s.players[1].p2().distance_to(o) > 60.0, "far away"); ok(b.mine.keys().all(func(q): return beast_at(b.herd, b.mine[q]).distance_to(was[q]) < 4.0), "%s: they wait where they were" % g)

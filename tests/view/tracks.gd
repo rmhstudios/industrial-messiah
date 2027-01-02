@@ -116,7 +116,7 @@ func test_chariot_reins_rest() -> void:
 	var id: int = c.list[0].id; p.pos = f.seat(id, 8).origin + Vector3(0, 0, 2.5); s.players[1].pos = p.pos; f.use({use = "chariot", id = id, seat = 8}); await pump.call(10); ok(f.mine() == id and s.players[1].seat == 8, "at the reins")
 	for why in ["rest", "low"]:
 		if why == "rest": s.parts.sabbath.begin()
-		else: s.parts.sabbath._end(false); c.list[0].low = 50.0
+		else: s.parts.sabbath.finish(false); c.list[0].low = 50.0
 		await pump.call(30); await frames(2); var at: float = f._rails().row(id)[0]; var held := InputEventKey.new(); held.physical_keycode = KEY_W; held.keycode = KEY_W; held.pressed = true; Input.parse_input_event(held); await get_tree().create_timer(1.2).timeout; await pump.call(10); await frames(3)
 		ok(f._pull[0] == 1.0, "%s: pulled: %s" % [why, f._pull]); var row_now: PackedFloat32Array = f._rails().row(id); ok(absf(row_now[0] - at) < 0.1 and row_now[1] == 0.0, "%s: it stands: %.2f m on, %.1f m/s" % [why, row_now[0] - at, row_now[1]]); ok(("Rests for another" in f.hint()) == (why == "rest"), "%s: %s" % [why, f.hint()])
 		held = held.duplicate(); held.pressed = false; Input.parse_input_event(held); await frames(2)
@@ -136,7 +136,7 @@ func test_chariots_seen() -> void:
 	p.pos = f.seat(id, 8).origin + Vector3(0, 0, 2.5); s.players[1].pos = p.pos; ok(f.use({use = "chariot", id = id, seat = 8}) and p.on == id and f.mine() == id, "at the reins at once"); await pump.call(6); ok(p.on == id, "and the host agrees")
 	ok(f.command("auto") and w.hud.tab == "chariots" and f.at == id, "its page"); await frames(3); f._adding = true; f._again(); await frames(3); ok(is_instance_valid(w.hud.win), "choosing a stop"); f._show(f.stops.keys()[0]); await frames(3); ok(is_instance_valid(w.hud.win) and f.at != id, "the stop's page"); w.hud.close()
 	var had: Array = s.fac.all.keys(); Net.send("build", ["stop", from + Vector2i(12, -4), 1]); var new: int = s.fac.all.keys().filter(func(q): return not had.has(q))[0]; for i in 20: if not w.fac.all.has(new): await pump.call(1)
-	Net.hold = true; f.stops.erase(new); f.open(new); await frames(3); Net.hold = false; ok(f.at == new and is_instance_valid(w.hud.win) and w.hud._making.win.get_meta("first").get_child(0).get_child(1).text == Data.BUILDINGS.stop.name, "a stop that has no name yet shows its own page"); await pump.call(30); ok(f.at == new and f.stops[new][0] in Data.STOP_NAMES, "and keeps it: %s" % f.stops); w.hud.close()
+	Net.hold = true; f.stops.erase(new); f.open(new); await frames(3); Net.hold = false; ok(f.at == new and is_instance_valid(w.hud.win) and w.hud.making.win.get_meta("first").get_child(0).get_child(1).text == Data.BUILDINGS.stop.name, "a stop that has no name yet shows its own page"); await pump.call(30); ok(f.at == new and f.stops[new][0] in Data.STOP_NAMES, "and keeps it: %s" % f.stops); w.hud.close()
 	await _asked_early(w, s, f, new, pump)
 	await _told_why(w, f, id)
 	var knew := [f.list.size(), f.stops.size(), f.at]; f.rehearse(true); ok(f.list.size() == 1 and f.stops.size() == 1 and f._sham != null, "something to show behind the loading cover"); w.hud.rehearse("chariots"); f.rehearse(false); ok(knew == [f.list.size(), f.stops.size(), f.at] and f._sham == null and w.hud.win == null, "and nothing of it stays: %s" % [knew])
@@ -212,7 +212,7 @@ func test_cord_ride() -> void:
 func test_cord_ends() -> void:
 	var h: Array = await cords_(LINE); var w: World = h[0]; var p: Player = h[1]; var f = h[2]; var rules: Cords = h[3]; var go := func(sec: float) -> void: for i in roundi(sec * 60.0): p.tick(1.0 / 60.0); f.step(1.0 / 60.0)
 	var k := Cords.key(LINE[0], LINE[1]); var up := func() -> void: under_(w, p, LINE[0], LINE[1], 0.2); f.hold(k, 0.2); go.call(0.5)
-	up.call(); ok(p.bound, "rides"); var v := p.vel; w._on("cords", Cords.flat({Cords.key(LINE[1], LINE[2]): true})); f.step(0.0); p.tick(1.0 / 60.0); ok(not p.bound and p.manner == 0 and p.vel.x > 10.0 and absf(p.vel.y - v.y) < 1.0, "the cord is gone, the speed is not: %s" % p.vel); go.call(1.5); w._on("cords", Cords.flat(rules.ties)); f.step(0.0)
+	up.call(); ok(p.bound, "rides"); var v := p.vel; w.on_message("cords", Cords.flat({Cords.key(LINE[1], LINE[2]): true})); f.step(0.0); p.tick(1.0 / 60.0); ok(not p.bound and p.manner == 0 and p.vel.x > 10.0 and absf(p.vel.y - v.y) < 1.0, "the cord is gone, the speed is not: %s" % p.vel); go.call(1.5); w.on_message("cords", Cords.flat(rules.ties)); f.step(0.0)
 	up.call(); p.flight.fling(Vector3(0, 6, 9)); go.call(0.1); ok(f._key == Vector4i.ZERO and p.tumbling and p.bound, "whoever is thrown falls off"); go.call(3.0); ok(not p.tumbling and not p.bound, "and lands")
 	up.call(); p.fall(); go.call(0.1); ok(f._key == Vector4i.ZERO and not p.guide.is_valid() and p.dead, "whoever falls lets go"); p.dead = false
 	up.call(); p.seating.be_held(0, 0, p.pos); p.on = 0; p.unbind(); go.call(0.1); ok(not f.busy(), "whoever is taken somewhere else too")

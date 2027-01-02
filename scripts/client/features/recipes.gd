@@ -19,12 +19,12 @@ func ask(k := "") -> void:
 	item = k; amount = ""; w.hud.open("recipes")
 
 func draw_page(c: Control) -> void:
-	w.hud._head(c, "Recipes"); var h := UI.h(18); c.add_child(h); var l := UI.v(0); _rows.clear()
+	w.hud.header(c, "Recipes"); var h := UI.h(18); c.add_child(h); var l := UI.v(0); _rows.clear()
 	for k: String in Data.ITEMS:
 		var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(212, 32); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; b.set_meta("what", k); UI.row(b, k == item); b.pressed.connect(choose.bind(k))
 		var r := UI.h(9); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 14; r.offset_right = -6; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(r); r.add_child(UI.Chip.make(k, 22)); var n := UI.label(Data.ITEMS[k].name, UI.NOTE); n.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(n); l.add_child(b); _rows[k] = b
 	_list = UI.scroll(l, Vector2(236, TALL)); h.add_child(_list); _page = UI.v(10); _side = UI.scroll(_page, Vector2(WIDE, TALL)); h.add_child(_side)
-	w.hud._making.win.set_meta("first", _rows[item]); _was = _now(); _fill(); _reach()
+	w.hud.making.win.set_meta("first", _rows[item]); _was = _now(); _fill(); _reach()
 	w.hud.live.append(func(): var x := _now(); if x != _was: var learnt: bool = x[2] != _was[2]; _was = x; if learnt: _fill() else: _reckon())
 func choose(k: String) -> void:
 	if not Data.ITEMS.has(k): return

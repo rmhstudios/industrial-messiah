@@ -22,10 +22,10 @@ func on(m: String, d: Variant) -> bool:
 func mine() -> Dictionary:
 	for d: Dictionary in duels: if w.my_id in [d.a, d.b]: return d
 	return {}
-func _kneels(q: int) -> bool: return fray.has(q) and fray[q][2] > 0.0
+func kneels(q: int) -> bool: return fray.has(q) and fray[q][2] > 0.0
 ## May you strike them, though you have no duel with them? The mirror of Duel._fray.
-func foes(q: int) -> bool: return w.st.rules.get("blades", false) and mine().is_empty() and not _kneels(q) and not _kneels(w.my_id) and Duel.FRAYS.any(func(k): return w.feature(k).foes(q))
-func _name(peer: int) -> String: var p: Array = w.stat(peer); return String(p[1]).replace("{", "").replace("}", "") if p.size() > 1 else ""
+func foes(q: int) -> bool: return w.st.rules.get("blades", false) and mine().is_empty() and not kneels(q) and not kneels(w.my_id) and Duel.FRAYS.any(func(k): return w.feature(k).foes(q))
+func name_of(peer: int) -> String: var p: Array = w.stat(peer); return String(p[1]).replace("{", "").replace("}", "") if p.size() > 1 else ""
 func _other(d: Dictionary) -> int: return d.b if d.a == w.my_id else d.a
 ## A weapon of the five in hand.
 func _drawn() -> bool: return w.player.blade.arm() != 0
@@ -34,12 +34,12 @@ func _facing(at: Vector3) -> bool: var to := at - w.player.pos; return Vector2(t
 func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
 	if not w.st.rules.get("blades", false) or not Settings.v.blades: return {}
 	var p := w.player; if mine() or p.vehicle or p.worm or p.on or p.dead or w.feature("bearer").who() == w.my_id: return {}
-	if offers.has(w.my_id): var o: Array = offers[w.my_id]; return {text = "{guard} meet %s's blade" % _name(o[0]), bar = o[1] / D.answer}
+	if offers.has(w.my_id): var o: Array = offers[w.my_id]; return {text = "{guard} meet %s's blade" % name_of(o[0]), bar = o[1] / D.answer}
 	if not _drawn(): return {}
 	for q: int in w.ents.people:
 		var a: Dictionary = w.ents.people[q]; if q == w.my_id or q == w.feature("bearer").who() or not a.has("at") or a.dead or a.vehicle or a.worm or a.on or p.pos.distance_to(a.at) > D.ask or not _facing(a.at): continue
-		if offers.has(q): return {text = "Waiting for %s" % _name(q)} if offers[q][0] == w.my_id else {}
-		return {use = "duel", id = q, text = "Hold to challenge %s" % _name(q)}
+		if offers.has(q): return {text = "Waiting for %s" % name_of(q)} if offers[q][0] == w.my_id else {}
+		return {use = "duel", id = q, text = "Hold to challenge %s" % name_of(q)}
 	return {}
 func use(t: Dictionary) -> bool:
 	if t.get("use", "") != "duel": return false
@@ -60,10 +60,10 @@ func _struck(by: int, from: Vector2, blow_: int) -> void:
 	var p := w.player; var how := "dodge" if p.dodge_t > 0.0 else p.blade.guard(from)
 	_foe = by; Net.send("duel_took", [by, how])
 	if how == "dodge": return
-	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); w.tempo.strike(3); w._fx("parry", p.pos, 0); return
+	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); w.tempo.strike(3); w.effect("parry", p.pos, 0); return
 	Sfx.play("smite" if blow_ >= 3 and how == "" else "swing_heavy", p.pos + Vector3.UP); Pad.buzz(0.4 if how else 0.9, 0.4 if how else 0.9, 0.14)
 	if how == "": w.shake(0.3 if blow_ >= 3 else 0.14); w.fx.sparks(p.pos + Vector3.UP * 1.2, 10)
-	else: w._fx("block", p.pos, 0)
+	else: w.effect("block", p.pos, 0)
 
 func step(dt: float) -> void:
 	var p := w.player
@@ -80,7 +80,7 @@ func step(dt: float) -> void:
 		if _took != from and a.has("at") and _facing(a.at): _took = from; Net.send("duel_take", [from])
 	if not offers.has(w.my_id): _took = 0
 	var d := mine()
-	var kneel: bool = not d.is_empty() and d.phase == "kneel" and d.lost == w.my_id or _kneels(w.my_id)
+	var kneel: bool = not d.is_empty() and d.phase == "kneel" and d.lost == w.my_id or kneels(w.my_id)
 	if kneel != _knelt:
 		_knelt = kneel
 		if kneel: p.unbind(); p.builder.set_build(""); p.gamepad.pad_let_go(); p.drop_deeds(); p.bound = true; p.pace = 0.0; p.manner = Figures.KNEEL; Sfx.play("cloth", p.pos)
@@ -104,7 +104,7 @@ func _show(d: Dictionary) -> void:
 	var i := 0 if d.a == w.my_id else 1
 	for k in 2:
 		var j := i if k == 0 else 1 - i; var row: Array = _made[k]
-		row[0].text = _name(d.a if j == 0 else d.b); row[1].value = d.hp[j] / D.hp; row[2].visible = d.of == 3; row[2].put(d.won[j])
+		row[0].text = name_of(d.a if j == 0 else d.b); row[1].value = d.hp[j] / D.hp; row[2].visible = d.of == 3; row[2].put(d.won[j])
 func _make_bars() -> void:
 	var h := UI.h(20); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.anchor_left = 0.5; h.anchor_right = 0.5; h.offset_left = -210; h.offset_right = 210; h.offset_top = 76; h.offset_bottom = 120
 	for k in 2:

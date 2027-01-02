@@ -8,13 +8,13 @@ var drift: Drift               ## the way down the stream you lie in, or null
 var _t := 0.0; var _lie := false; var _bend := 0.0; var _slide := Vector3.ZERO   ## seconds in it, was it your own wish, until the next splash, what a turned stream has yet to make good
 var _was := 0                  ## what you hung on a frame ago
 var _bore := 0                 ## whom you carried a frame ago
-var _kneel := 0.0; var _hurt := 0.0; var _dry := 0.0   ## _dry: until when no stream takes you, on `_now`. INF: a machine spat you out and you are still in the air
-var rest := {}                 ## peer -> until when the host lets nobody lift them, on `_now`
-var chain := {}                ## peer -> [first lift, kicks, when it is forgotten], on `_now`: one prank, however often they are caught. See the rules
+var _kneel := 0.0; var _hurt := 0.0; var _dry := 0.0   ## _dry: until when no stream takes you, on `clock`. INF: a machine spat you out and you are still in the air
+var rest := {}                 ## peer -> until when the host lets nobody lift them, on `clock`
+var chain := {}                ## peer -> [first lift, kicks, when it is forgotten], on `clock`: one prank, however often they are caught. See the rules
 var gone := {}                 ## peer who was sold -> until when they are hidden at most
 var _shop := 0; var _shop_t := 0.0   ## the Tower you floated into, and how long you have waited for its answer
 var _air := {}                 ## peer you threw -> their flight as you see it, see _fly
-var _now := 0.0
+var clock := 0.0
 
 func _ready() -> void: w.player.came_down.connect(_down)
 func _me() -> Player: return w.player
@@ -41,9 +41,9 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 		near = d; best = {use = "lift", id = who, text = "Carry %s" % w.stat(who)[1], late = true, aside = not there}   # who wants to drive off does not lift whoever stands in the way
 	return best
 ## The host would refuse: free from the last prank, or this one has lasted long enough.
-func weary(q: int) -> bool: var c: Array = chain.get(q, [_now, 0, 0.0]); return rest.get(q, 0.0) > _now or _now < c[2] and _now - c[0] >= C.most
+func weary(q: int) -> bool: var c: Array = chain.get(q, [clock, 0, 0.0]); return rest.get(q, 0.0) > clock or clock < c[2] and clock - c[0] >= C.most
 ## How much of the prank with you is over, 0 to 1.
-func _spent() -> float: var c: Array = chain.get(w.my_id, [_now, 0, 0.0]); return maxf(float(c[1]) / C.kicks, (_now - c[0]) / C.most)
+func _spent() -> float: var c: Array = chain.get(w.my_id, [clock, 0, 0.0]); return maxf(float(c[1]) / C.kicks, (clock - c[0]) / C.most)
 static func _off(o: Vector3, way: Vector3, at: Vector3) -> float: var l := Geometry3D.get_closest_points_between_segments(o, o + way, at, at + Vector3.UP * 1.8); return l[0].distance_to(l[1])
 func use(t: Dictionary) -> bool:
 	match t.get("use", ""):
@@ -72,7 +72,7 @@ func take_up(q: int, act: String, how: float, place := 0) -> void:
 	var p := _me(); p.unbind(); p.builder.set_build(""); p.gamepad.pad_let_go(); p.act = 0; w.ents.claim(q, -w.my_id, place); p.pace = how; p.bound = true; p.manner = Figures.CARRY; _bore = q; Sfx.play("cloth", p.pos); Net.send(act, [q])
 func _put(at: Vector3) -> void:
 	var q := w.ents.load_(); if q == 0: return
-	if w.ents.people[q].seat == 0: rest[q] = _now + C.rest; chain.erase(q)
+	if w.ents.people[q].seat == 0: rest[q] = clock + C.rest; chain.erase(q)
 	_down_at(q, at); _empty(); Sfx.play("cloth", at); Net.send("set_down", [_told(at)])
 ## A place as the host wants it: up on the Behemoth in the frame of its hull.
 func _told(at: Vector3) -> Vector3: return w.feature("village").on_deck(at) if _me().decked() else at
@@ -119,7 +119,7 @@ static func _astray(a: Dictionary, at: Vector3) -> bool:
 # ---------------------------------------------------------------- being carried
 func _kick() -> void:
 	var p := _me(); if p.seat != 0 or p.dead: return
-	var c: Array = chain.get_or_add(w.my_id, [_now, 0, _now + C.rest]); c[1] += 1; Sfx.play("cloth", p.pos); if w.me(): w.figs.nat.restart(w.me().fig)
+	var c: Array = chain.get_or_add(w.my_id, [clock, 0, clock + C.rest]); c[1] += 1; Sfx.play("cloth", p.pos); if w.me(): w.figs.nat.restart(w.me().fig)
 	if c[1] < C.kicks: Net.send("kick"); return
 	var by: Dictionary = w.ents.people.get(-p.on, {}); var at := p.pos; if by: var side := Basis(Vector3.UP, by.yaw) * Vector3(-0.5, 0, 0); if p.ground.surface(at + side).size() < 3: at += side
 	_was = 0; chain.erase(w.my_id); p.seating.climb("kick", [], 0, 0, at)   # free at once, and the host is asked how it sees that
@@ -139,14 +139,14 @@ func _level(b: Factory.B, at: Vector2, along: Vector2) -> float:
 	var deck := w.fac.level_at(b.pos); if not is_nan(deck): return deck + 0.30
 	var c := b.center(); var d := along if along else Vector2(Factory.DIRS[b.rot]); return lerpf(w.terrain.height(c.x - d.x, c.y - d.y), w.terrain.height(c.x + d.x, c.y + d.y), clampf((at - c).dot(d) * 0.5 + 0.5, 0.0, 1.0)) + 0.30
 func _into(wish: bool) -> void:
-	if _now < _dry and not wish: return
+	if clock < _dry and not wish: return
 	var p := _me(); drift = Drift.start(w.fac, p.p2()); if drift == null: return
 	p.unbind(); p.builder.set_build(""); p.gamepad.pad_let_go(); p.act = 0; p.dodge_t = 0.0; p.manner = Figures.FLOAT; p.bound = true; p.guide = _float; p.ground_speed = 0.0; _t = 0.0; _bend = 1.2; _slide = Vector3.ZERO; _lie = wish; _hurt = w.hurt
 	p.hop(_afloat()); _splash(); if wish: Net.send("lay")
 func _afloat() -> Vector3: var b: Factory.B = w.fac.at(Factory.tile(Vector3(drift.at.x, 0, drift.at.y))); return Vector3(drift.at.x, _level(b, drift.at, drift.dir) if b and Factory.beltlike(b) else _me().pos.y, drift.at.y)
-func tip() -> String: return "hold {kneel} lie down" if _can_lie() else ""
+func tip() -> String: return "hold {kneel} lie down" if can_lie() else ""
 ## On your own feet in running water.
-func _can_lie() -> bool: var p := _me(); return p.on == 0 and p.grounded and p.hands() and p.builder.build == "" and not busy() and _wet(p.pos) and w.feature("lazarus").beside() == 0
+func can_lie() -> bool: var p := _me(); return p.on == 0 and p.grounded and p.hands() and p.builder.build == "" and not busy() and _wet(p.pos) and w.feature("lazarus").beside() == 0
 func _splash() -> void: var p := _me().pos; w.fx.burst("splash", p); Sfx.play("splash", p, 0.5)
 func _float(dt: float) -> void:
 	var p := _me(); _t += dt; if _t > C.stand and p.walk.wish().length() > 0.3 and not drift.under: _stand(Vector3.UP * 2.0); return
@@ -187,7 +187,7 @@ func _wait(dt: float) -> void:
 func _refused() -> void:
 	_shop = 0; _show(w.my_id); if drift: _spit()
 	else: _me().unbind()
-func _hide(q: int) -> void: gone[q] = _now + C.gone + 1.0; w.ents.over[q] = []; _air.erase(q)
+func _hide(q: int) -> void: gone[q] = clock + C.gone + 1.0; w.ents.over[q] = []; _air.erase(q)
 func _show(q: int) -> void:
 	gone.erase(q); if w.ents.over.get(q, [0]).is_empty(): w.ents.over.erase(q)
 
@@ -195,7 +195,7 @@ func on(m: String, d: Variant) -> bool:
 	match m:
 		"kicked": if d[0] != w.my_id and w.ents.people.has(d[0]): w.figs.nat.restart(w.ents.people[d[0]].fig); Sfx.play("cloth", w.ents.people[d[0]].get("at", Vector3.ZERO))
 		"loose": chain.erase(d[0]); _never(d[0])
-		"rests": rest[d[0]] = _now + d[1]; chain.erase(d[0])   # exactly so long: in a game it gets shorter
+		"rests": rest[d[0]] = clock + d[1]; chain.erase(d[0])   # exactly so long: in a game it gets shorter
 		"missed": _never(d[0])
 		"thrown":
 			_show(d[0]); if d[0] == w.my_id: _thrown(d[1], d[2], d[3])
@@ -217,8 +217,8 @@ func _clear(from: Vector3) -> Vector3:
 	return Vector3.ZERO
 ## Who is resting and who is gone, for those who missed the message or whose message went astray.
 func state(d: Dictionary) -> void:
-	for q: Array in d.get("rest", []): rest[q[0]] = maxf(rest.get(q[0], 0.0), _now + q[1])
-	var own: Array = chain.get(w.my_id, []); chain.clear(); for q: Array in d.get("chain", []): chain[q[0]] = [_now - q[1], q[2], _now + q[3]]
+	for q: Array in d.get("rest", []): rest[q[0]] = maxf(rest.get(q[0], 0.0), clock + q[1])
+	var own: Array = chain.get(w.my_id, []); chain.clear(); for q: Array in d.get("chain", []): chain[q[0]] = [clock - q[1], q[2], clock + q[3]]
 	if own and _me().on < 0:   # your own kicks are ahead of what the host has counted, unless it counts another prank
 		var c: Array = chain.get_or_add(w.my_id, own); if absf(c[0] - own[0]) < C.rest * 0.5: own[1] = maxi(own[1], c[1]); own[2] = c[2]; chain[w.my_id] = own
 	for q: int in d.get("gone", []): if not gone.has(q) and q != w.my_id: _hide(q)
@@ -227,12 +227,12 @@ func state(d: Dictionary) -> void:
 func _down() -> void: if not _asleep() and _me().on == 0 and _me().walk.wish().length() <= 0.3 and _wet(_me().pos): _into(false)
 
 func step(dt: float) -> void:
-	_now += dt; for q in _air.keys(): _fly(q, dt)
+	clock += dt; for q in _air.keys(): _fly(q, dt)
 	for q in gone.keys():   # nobody stays hidden, whatever message was lost
-		var b: Dictionary = w.ents.people.get(q, {}); if _now > gone[q] or b.is_empty() or b.dead or b.vehicle or b.worm or b.on: _show(q)
+		var b: Dictionary = w.ents.people.get(q, {}); if clock > gone[q] or b.is_empty() or b.dead or b.vehicle or b.worm or b.on: _show(q)
 	for q in w.ents.over.keys(): if not w.ents.people.has(q): w.ents.over.erase(q); _air.erase(q)
 	if _asleep(): return
-	var p := _me(); var mine := w.ents.load_(); if _dry == INF and not p.tumbling: _dry = _now + C.dry
+	var p := _me(); var mine := w.ents.load_(); if _dry == INF and not p.tumbling: _dry = clock + C.dry
 	# whom you carry
 	if mine and (p.dead or p.vehicle or p.worm or not p.stands() or p.tumbling): _down_at(mine); mine = 0
 	if mine and _bore == 0: p.unbind(); p.builder.set_build(""); p.gamepad.pad_let_go(); p.bound = true; p.manner = Figures.CARRY; p.pace = C.pace if w.ents.people[mine].seat == 0 else C.help   # the host's doing
@@ -240,8 +240,8 @@ func step(dt: float) -> void:
 	_bore = mine
 	# who carries you
 	if p.on < 0 and p.seat == 0:
-		if not chain.has(w.my_id) or _was != p.on and _now >= chain[w.my_id][2]: chain[w.my_id] = [_now, 0, 0.0]
-		chain[w.my_id][2] = _now + C.rest
+		if not chain.has(w.my_id) or _was != p.on and clock >= chain[w.my_id][2]: chain[w.my_id] = [clock, 0, 0.0]
+		chain[w.my_id][2] = clock + C.rest
 	elif p.on < 0: pass
 	elif _was < 0 and not p.tumbling and not p.dead and p.on == 0 and _wet(p.pos): _into(false)   # laid down there
 	_was = p.on
@@ -251,7 +251,7 @@ func step(dt: float) -> void:
 	if drift and not drift.under and not _shop and w.hurt > _hurt + 0.001: _stand(Vector3.UP * 2.0)
 	_hurt = w.hurt
 	# lying down by yourself
-	_kneel = _kneel + dt if p.held("kneel") and _can_lie() else 0.0
+	_kneel = _kneel + dt if p.held("kneel") and can_lie() else 0.0
 	if _kneel > 0.5: _kneel = 0.0; _into(true)
 
 ## The four poses need nothing of their own but the bodies, which are there. What they do to cloaks and hair is seen here once.

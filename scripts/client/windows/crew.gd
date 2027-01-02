@@ -12,9 +12,9 @@ func back() -> String:
 
 ## The others, and whose voice you do not want to hear. It lasts until you leave.
 func draw(c: Control) -> void:
-	hud._head(c, "Crew")
+	hud.header(c, "Crew")
 	var more := [["Invite friends", hud.open.bind("invite")]]
-	if hud._foot():
+	if hud.on_foot():
 		more.append(["Your likeness", hud.open.bind("likeness")])
 	if w.chief() and Data.RULES:
 		more.append(["World rules", hud.open.bind("rules")])
@@ -38,7 +38,7 @@ func draw(c: Control) -> void:
 				"",
 				func():
 					Voice.mute(peer, not Voice.muted.has(peer))
-					hud._live(),
+					hud.run_live(),
 		)
 		button.custom_minimum_size.x = 110
 		row.add_child(button)
@@ -65,7 +65,7 @@ func draw(c: Control) -> void:
 			func():
 				var now: Array = w.st.players.filter(func(p): return p[0] != w.my_id).map(func(p): return p[0])
 				if now != ids or now.map(Online.who) != known:
-					hud._rebuild.call_deferred(),
+					hud.rebuild.call_deferred(),
 	)
 
 

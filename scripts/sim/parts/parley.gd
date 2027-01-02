@@ -114,7 +114,7 @@ func _war(house: int) -> bool: var p: Part = s.parts.get("war"); return p != nul
 func grant(house: int, which: String) -> void:
 	pacts = pacts.filter(func(q): return q[0] != house or q[1] != which); pacts.append([house, which, float(D.pacts[which].last), -1]); s.parts.leaders.struck(house, which)
 	var w: Wrath = s.parts.wrath
-	if which == "passage" and w._ask[house].get("what", "") in ["dig", "load"]: w._ask[house] = {}
+	if which == "passage" and w.demands[house].get("what", "") in ["dig", "load"]: w.demands[house] = {}
 ## Every pact with them is over, and their offer with it. Nobody's word is broken, see `War`.
 func drop(house: int) -> void: pacts = pacts.filter(func(q): return q[0] != house); offers.erase(house)
 
@@ -159,9 +159,9 @@ func _strike(p: Sim.P, h: int, t: Dictionary) -> void:
 	if t.get("debt", false): s.parts.envoys.spend(h)
 	for which: String in t.pacts:
 		pacts = pacts.filter(func(q): return q[0] != h or q[1] != which); pacts.append([h, which, float(D.pacts[which].last), t.foe if which == "hold" else -1]); s.parts.leaders.struck(h, which)
-	if "passage" in t.pacts and w._ask[h].get("what", "") in ["dig", "load"]: w._ask[h] = {}
+	if "passage" in t.pacts and w.demands[h].get("what", "") in ["dig", "load"]: w.demands[h] = {}
 	if "peace" in t.pacts and s.parts.has("war"): s.parts.war.over(h)
-	if "peace" in t.pacts: _call_off(h); w.full_of[h] = 0.0; w.grown[h] = 0.0; w._ask[h] = {}
+	if "peace" in t.pacts: _call_off(h); w.full_of[h] = 0.0; w.grown[h] = 0.0; w.demands[h] = {}
 	if "hold" in t.pacts: _call_off(t.foe); w.move(t.foe, s.rep[t.foe] + D.foe, "held")
 	if not t.pacts.is_empty():
 		if calm[h] <= 0.0: calm[h] = D.calm; w.move(h, s.rep[h] + D.kind, "bargain")
@@ -175,7 +175,7 @@ func _call_off(h: int) -> void:
 	for which: int in w.bands.keys():
 		var b: Dictionary = w.bands[which]; if b.house != h or b.kind != "party": continue
 		if b.state == "gather": w.bands.erase(which)
-		elif b.state != "leave": w._free(b); b.state = "leave"; b.t = Data.WRATH.away
+		elif b.state != "leave": w.release(b); b.state = "leave"; b.t = Data.WRATH.away
 	if s.raid.get("house", -1) == h and s.parts.raids.told().is_empty(): s.raid = {}
 	if w.coming != h: return
 	var other: int = w.angriest() if w.lesson else -1   # the first raid comes all the same, from somebody else
@@ -247,17 +247,17 @@ static func _house(x: Variant) -> bool: return x is int and x >= 0 and x < 4
 ## Of a world from before, or a broken save: nothing runs, and every purse is full.
 func take(d: Dictionary) -> void:
 	pacts = []; offers = {}
-	var x: Variant = d.get("purse"); purse = range(4).map(func(i): return Wrath._num(x[i], 0.0, 1.0, 1.0) if x is Array and x.size() == 4 else 1.0)
-	calm = Wrath._four(d.get("calm"), 0.0, D.calm); oath = Wrath._num(d.get("oath"), 0.0, D.shame, 0.0); wait = Wrath._num(d.get("wait"), 0.0, D.offers.y, 0.0)
+	var x: Variant = d.get("purse"); purse = range(4).map(func(i): return Wrath.num(x[i], 0.0, 1.0, 1.0) if x is Array and x.size() == 4 else 1.0)
+	calm = Wrath.four(d.get("calm"), 0.0, D.calm); oath = Wrath.num(d.get("oath"), 0.0, D.shame, 0.0); wait = Wrath.num(d.get("wait"), 0.0, D.offers.y, 0.0)
 	x = d.get("pacts")
 	if x is Array:
 		for q: Variant in x:
 			if not (q is Array and q.size() == 4 and _house(q[0]) and q[1] is String and D.pacts.has(q[1]) and q[3] is int) or holds(q[0], q[1]): continue
 			if q[1] == "hold" and (not _house(q[3]) or q[3] == q[0]): continue
-			var left_: float = Wrath._num(q[2], 0.0, D.pacts[q[1]].last, 0.0); if left_ > 0.0: pacts.append([q[0], q[1], left_, q[3] if q[1] == "hold" else -1])
+			var left_: float = Wrath.num(q[2], 0.0, D.pacts[q[1]].last, 0.0); if left_ > 0.0: pacts.append([q[0], q[1], left_, q[3] if q[1] == "hold" else -1])
 	x = d.get("offers")
 	if x is Dictionary:
 		for h: Variant in x:
 			if not (_house(h) and x[h] is Array and x[h].size() == 2): continue
-			var t := read(x[h][0]); var left_: float = Wrath._num(x[h][1], 0.0, D.stands, 0.0)
+			var t := read(x[h][0]); var left_: float = Wrath.num(x[h][1], 0.0, D.stands, 0.0)
 			if not t.is_empty() and not t.pacts.is_empty() and left_ > 0.0 and (t.item == "" or t.item in Data.HOUSES[h].wants): offers[h] = {terms = t, left = left_}

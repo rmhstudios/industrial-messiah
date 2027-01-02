@@ -20,7 +20,7 @@ func joined(p: Sim.P) -> void: _since[p.peer] = s.time
 func luggage(p: Sim.P) -> Dictionary: return {here = s.time - _since.get(p.peer, s.time)}
 func unpack(p: Sim.P, d: Dictionary) -> void: _since[p.peer] = s.time - Passing.num(d.get("here"), 0.0, D.here, 0.0)
 func left(p: Sim.P) -> void: _loose(p); _since.erase(p.peer); if heads.erase(p.peer): _told()
-func _is(kind: String) -> bool: return not now.is_empty() and now.on and now.kind == kind
+func is_plague(kind: String) -> bool: return not now.is_empty() and now.on and now.kind == kind
 ## On the ground, and free.
 static func _feet(p: Sim.P) -> bool: return p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and p.on == 0
 ## Online the host sees a person where they were a moment ago.
@@ -46,10 +46,10 @@ func _waiting() -> void:
 	if wait < 0.0: wait = _draw()
 	if s.parts.sabbath.phase != "": wait = maxf(wait, D.omen)   # they are asked whether they rest: no omen over that, nor in the minute after the rest
 	wait = maxf(0.0, wait - 1.0); if wait > 0.0 or not s.raid.is_empty(): return
-	var l := D.names.keys().filter(func(k): return k != last and _can(k)); if l.is_empty(): wait = _draw(); return
+	var l := D.names.keys().filter(func(k): return k != last and can_come(k)); if l.is_empty(): wait = _draw(); return
 	begin(l[s.rng.randi() % l.size()], true)
 func _draw() -> float: return s.rng.randf_range(D.every.x, D.every.y)
-func _can(kind: String) -> bool:
+func can_come(kind: String) -> bool:
 	match kind:
 		"frogs": return s.fac.nat.laden().size() >= D.frogs.streams
 		"locusts": return not _food().is_empty()
@@ -57,7 +57,7 @@ func _can(kind: String) -> bool:
 	return true
 ## Announced a minute ago. The streams may have been taken away since.
 func _come() -> void:
-	if _can(now.kind): begin(now.kind); return
+	if can_come(now.kind): begin(now.kind); return
 	s.emit.call("plague", [now.kind, 2, 0.0, []], 0); now = {}; wait = _draw()
 func begin(kind: String, omen := false) -> void:
 	if not D.names.has(kind) or kind == "blood" and _waters().is_empty(): return
@@ -97,8 +97,8 @@ func _apply() -> void:
 		"blood": for b: Factory.B in s.fac.of("windtrap"): if not Data.apart(b.center().x): on[b.id] = why
 	for bid: int in _held: if on.get(bid) != _held[bid]: s.fac.hinder(bid, _held[bid], 1.0)
 	for bid: int in on: if not s.fac.slowed(bid, why): s.fac.hinder(bid, why, D.locusts.gives if why == "locusts" else 0.0)
-	_held = on; s.fac.nat.forbid(Data.IDX.water, _is("blood")); s.fac.horn_anywhere = _is("locusts")
-	if _dark != _is("darkness"): _dark = not _dark; s.mods_changed()
+	_held = on; s.fac.nat.forbid(Data.IDX.water, is_plague("blood")); s.fac.horn_anywhere = is_plague("locusts")
+	if _dark != is_plague("darkness"): _dark = not _dark; s.mods_changed()
 func mod(key: String) -> float:
 	if not _dark: return 1.0
 	return {sun = 0.0, raids = 0.0, sight = D.darkness.eyes}.get(key, 1.0)
@@ -115,8 +115,8 @@ func tick(dt: float) -> void:
 		heads.erase(k); _told()
 	if now.is_empty(): return
 	if not s.rules.plagues or s.level < D.level: finish(false); return
-	if _is("frogs"): _look_after()
-	elif _is("locusts") and not s.resting(): _swarm(dt)
+	if is_plague("frogs"): _look_after()
+	elif is_plague("locusts") and not s.resting(): _swarm(dt)
 
 # ---------------------------------------------------------------- frogs
 func _streams() -> PackedInt32Array: return PackedInt32Array(frogs.map(func(f): return f.at))
@@ -171,10 +171,10 @@ func _head(p: Sim.P, q: Sim.P) -> void:
 	if l.is_empty() or q == null or heads.has(q.peer) or not _feet(p) or not s.may_prank(p, q) or s.harm.safe(q) or s.parts.carry.weary(q) or not _reach(p, q.p2(), D.frogs.give): _told(p.peer); return
 	frogs.erase(l[0]); heads[q.peer] = {i = l[0].i, t = D.frogs.head, by = p.name}; _deed(p.name); _changed(); s.toast("%s set a frog upon the head of %s." % [p.name, q.name]); if frogs.is_empty(): finish(true)
 ## Does a jawbone swung from there that way meet a frog at that place?
-static func struck(from: Vector2, dir: Vector2, at: Vector2) -> bool: return from.distance_to(at) <= D.frogs.fling and Jawbone._way(from, dir, at).dot(dir) > 0.2
+static func struck(from: Vector2, dir: Vector2, at: Vector2) -> bool: return from.distance_to(at) <= D.frogs.fling and Jawbone.way_of(from, dir, at).dot(dir) > 0.2
 ## Those that somebody struck with the jawbone go for good. Their own machine says which, as they saw them there.
 func _smite(p: Sim.P, ids: Variant) -> void:
-	if not ids is Array or not _is("frogs") or not _feet(p) or not s.economy.has_gear(p, "jawbone"): _told(p.peer); return
+	if not ids is Array or not is_plague("frogs") or not _feet(p) or not s.economy.has_gear(p, "jawbone"): _told(p.peer); return
 	var l := frogs.filter(func(f): return f.at and f.i in ids and _reach(p, Vector2(f.x, f.z), D.frogs.fling)); if l.is_empty(): _told(p.peer); return
 	for f: Dictionary in l: frogs.erase(f); _deed(p.name)
 	_changed(); if frogs.is_empty(): finish(true)
@@ -182,7 +182,7 @@ func heard(what: String, who: String, data: Array) -> void:
 	if now.is_empty(): return
 	match what:
 		"swung": for p: Sim.P in s.players.values(): if p.name == who: blow(p); return
-		"built": if _is("darkness") and data and data[0] == "lampstand" and counts(s.fac.of("lampstand").reduce(func(x, y): return y if y.id > x.id else x), s.home()) and s.players.values().any(func(p): return p.name == who and not Village.up(p)): _deed(who)   # the newest is the one
+		"built": if is_plague("darkness") and data and data[0] == "lampstand" and counts(s.fac.of("lampstand").reduce(func(x, y): return y if y.id > x.id else x), s.home()) and s.players.values().any(func(p): return p.name == who and not Village.up(p)): _deed(who)   # the newest is the one
 
 # ---------------------------------------------------------------- locusts
 func _food() -> Array: return (s.fac.of("turbine") + s.fac.of("solar") + s.fac.of("windtrap") + s.fac.of("field") + s.fac.of("vineyard")).filter(func(b): return not Data.apart(b.center().x))   # none fly up to the clouds
@@ -224,7 +224,7 @@ func _driven(who: String) -> void:
 	var way := s.home().direction_to(at); _fly(at, at + (way if way else Vector2.RIGHT) * D.locusts.away); now.cloud.back = true   # nothing but those flowers: off some way, and back to them
 ## Anybody struck with any blade.
 func blow(p: Sim.P) -> void:
-	if not _is("locusts") or p.on or not _settled() or p.p2().distance_to(now.cloud.at) > D.locusts.wide: return
+	if not is_plague("locusts") or p.on or not _settled() or p.p2().distance_to(now.cloud.at) > D.locusts.wide: return
 	now.blows += 1; if now.blows == D.locusts.swings: now.fourth = p.name
 	if now.blows >= D.locusts.swings: _drive_look()
 
@@ -236,8 +236,8 @@ func _lamps() -> int: var h := s.home(); return s.fac.of("lampstand").filter(fun
 func _out(bid: int) -> bool: return now and now.out.has(bid)
 ## By hand. With no power it burns as soon as there is some.
 func _light(p: Sim.P, bid: Variant) -> void:
-	if not _is("darkness") or not bid is int or not _out(bid): return
-	if bid < 0 and p.dead <= 0.0 and Village.up(p) and s.parts.village.lamp(-bid) and s.parts.village._piece(p, [-bid], D.darkness.reach + (4.0 if s.trust else 0.0)): now.out.erase(bid)
+	if not is_plague("darkness") or not bid is int or not _out(bid): return
+	if bid < 0 and p.dead <= 0.0 and Village.up(p) and s.parts.village.lamp(-bid) and s.parts.village.piece_of(p, [-bid], D.darkness.reach + (4.0 if s.trust else 0.0)): now.out.erase(bid)
 	if bid < 0 or not _feet(p): return
 	var b: Factory.B = s.fac.all.get(bid); if b and _reach(p, b.center(), D.darkness.reach): now.out.erase(bid); if counts(b, s.home()): _deed(p.name)
 
@@ -253,7 +253,7 @@ func _waters() -> Array:
 		r += 6.0
 	return _springs
 func _wood(p: Sim.P) -> int: return now.wood.get(p.name, 0)
-func _room(p: Sim.P) -> bool: return _is("blood") and _feet(p) and _wood(p) + D.blood.wood <= D.blood.carry
+func _room(p: Sim.P) -> bool: return is_plague("blood") and _feet(p) and _wood(p) + D.blood.wood <= D.blood.carry
 ## Two numbers from a client, INF when they are none.
 static func _place(a: Array) -> Vector2: return Vector2(a[0], a[1]) if a.size() > 1 and a.slice(0, 2).all(func(v): return (v is float or v is int) and is_finite(v)) else Vector2.INF
 func _cut(p: Sim.P, a: Array) -> void:
@@ -265,7 +265,7 @@ func _buy(p: Sim.P) -> void:
 	var c: float = D.blood.price * s.cost_mul(); if s.economy.lacks(p, {}, c): return
 	s.credits -= c; now.wood[p.name] = _wood(p) + D.blood.wood
 func _cast(p: Sim.P, i: Variant) -> void:
-	if not _is("blood") or not _feet(p) or _wood(p) < D.blood.wood or not i is int or i < 0 or i >= now.springs.size(): return
+	if not is_plague("blood") or not _feet(p) or _wood(p) < D.blood.wood or not i is int or i < 0 or i >= now.springs.size(): return
 	var q: Array = now.springs[i]; if q[2] or not _reach(p, Vector2(q[0], q[1]), D.blood.reach): return
 	q[2] = true; now.wood[p.name] -= D.blood.wood; _deed(p.name); if now.springs.all(func(o): return o[2]): finish(true)
 
@@ -297,7 +297,7 @@ func state() -> Dictionary:
 	return r
 func hello(_p: Sim.P) -> Dictionary:
 	var r := state(); if frogs or heads: r.frogs = _list()
-	if _is("locusts"): r.cloud = [now.cloud.at, now.cloud.to, now.driven]
+	if is_plague("locusts"): r.cloud = [now.cloud.at, now.cloud.to, now.driven]
 	if now: r["say" if now.on else "omen"] = WORDS[now.kind][2] if now.on else WORDS[now.kind].slice(0, 2)
 	return r
 

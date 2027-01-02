@@ -97,7 +97,7 @@ func _set_rock(at: Vector2, r: Dictionary) -> void:
 		if rock == null: rock = Mats.node("horeb"); add_child(rock)
 		rock.transform = Transform3D(Basis(Vector3.UP, r.yaw + PI), w.terrain.at(at) + Vector3.UP * 0.07); _row = ["horeb", rock.transform]; w.statics.append(_row); _bare = [at, D.rock.room, "Nothing may stand by the rock"]; w.fac.keep_out.append(_bare); w.garden.root(at, 0.0, 3); _rose = 1.0 if r.t < D.rock.last - 5.0 else 0.0
 		if _rose < 1.0: Sfx.play("thunder", rock.position, 0.6); w.fx.burst("land", rock.position)
-	if w.rt: w.rt._rocks.clear(); w.rt._key = []   # what stands still is told to the rays only once
+	if w.rt: w.rt.rocks.clear(); w.rt.told = []   # what stands still is told to the rays only once
 ## Where somebody of radius r ends up who comes to p.
 func round(p: Vector2, r: float) -> Vector2:
 	if not _stands.is_finite(): return p

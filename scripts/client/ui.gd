@@ -40,7 +40,7 @@ static func wrap(l: Label, w: float) -> Label: l.autowrap_mode = TextServer.AUTO
 static func glow(l: Label) -> Label: l.add_theme_color_override("font_shadow_color", Color(1.0, 0.86, 0.55, 0.55)); l.add_theme_constant_override("shadow_offset_x", 0); l.add_theme_constant_override("shadow_offset_y", 0); l.add_theme_constant_override("shadow_outline_size", 10); return l
 ## Words that come and go over the picture, hidden until there are some: centred, `wide` across, `at` of the way down the screen and `down` from there.
 static func subtitle(hud: Object, l: Label, at: float, down: float, wide: float) -> void:
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.add_theme_constant_override("line_spacing", 0); l.visible = false; hud._shadow(l); hud._pin(l, 0.5, at, Vector2(-wide * 0.5, down), Vector2(wide, 0), hud.root)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.add_theme_constant_override("line_spacing", 0); l.visible = false; hud.outline(l); hud.anchor(l, 0.5, at, Vector2(-wide * 0.5, down), Vector2(wide, 0), hud.root)
 static func cast_tex() -> Texture2D: return load("res://assets/textures/ui_cast.png")
 
 ## A sheet of paper. `o` sets anything in shaders/plate.gdshader.

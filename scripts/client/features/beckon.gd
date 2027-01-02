@@ -56,7 +56,7 @@ func _put(peer: int, what: int, id_: int, pos: Vector3) -> void:
 ## As far as this machine shows the world, and no more than the cap.
 func reach() -> float: return minf(B.reach, float(Settings.v.view))
 ## How far along a way of length `far` one sees before ground, a wall, a roof or a building is in it, and the piece of a room that is, or null.
-func _blocked(o: Vector3, d: Vector3, far: float) -> Array:
+func blocked(o: Vector3, d: Vector3, far: float) -> Array:
 	var hit: Vector3 = w.terrain.nat.raycast(o, d, far); if hit.is_finite(): far = o.distance_to(hit)
 	far = minf(far, KeepWalls.reach_at(w.terrain, o, d, far))
 	var t := 0.0
@@ -79,13 +79,13 @@ func _blocked(o: Vector3, d: Vector3, far: float) -> Array:
 func sees(from: Vector3, to: Vector3) -> bool:
 	var v := to - from; var far := v.length() - 0.5
 	if not KeepWalls.between(w.terrain, from + Vector3.DOWN * 1.2, to + Vector3.DOWN * 1.2): return false   # `between` asks from the eyes of who stands there
-	return far <= 0.0 or _blocked(from, v.normalized(), far)[0] >= far - 0.01
+	return far <= 0.0 or blocked(from, v.normalized(), far)[0] >= far - 0.01
 
 ## {what, id, pos} for what you look at, or {} for the sky.
 func pick() -> Dictionary:
 	var p := w.player; return along(p.sky.ray()[0], p.sky.ray()[1])
 func along(o: Vector3, d: Vector3) -> Dictionary:
-	var max_ := reach() + o.distance_to(w.player.pos); var s := _blocked(o, d, max_); var far: float = s[0]
+	var max_ := reach() + o.distance_to(w.player.pos); var s := blocked(o, d, max_); var far: float = s[0]
 	var best := {}; var least := INF
 	for c: Array in _things():   # [what, id, feet, height, girth]
 		var feet: Vector3 = c[2]; var near := Geometry3D.get_closest_points_between_segments(o, o + d * max_, feet, feet + Vector3.UP * float(c[3]))

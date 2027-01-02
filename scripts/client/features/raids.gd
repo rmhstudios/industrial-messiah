@@ -10,7 +10,7 @@ var low: Array = []; var _k := 0.0; var _was: Array = []; var _t := 0.0   ## pla
 var flag: Many; var pennon: Many; var cover: Many
 
 func _ready() -> void:
-	flag = Many.new("chief", _banner(), 2); pennon = Many.new("friend", _banner(), 8); cover = Many.new("cover", _shield(), 16)
+	flag = Many.new("chief", banner(), 2); pennon = Many.new("friend", banner(), 8); cover = Many.new("cover", _shield(), 16)
 	for m: Many in [flag, pennon, cover]: add_child(m)
 func state(d: Dictionary) -> void: low = d.get("low", []); if low: _was = low
 
@@ -34,10 +34,10 @@ func _dim(dt: float) -> void:
 	for q: Dictionary in w.builds.lamps:
 		if not q.l.visible: continue
 		for at: Vector2 in _was: if Vector2(q.l.position.x, q.l.position.z).distance_to(at) < Data.RAIDS.dim: q.l.light_energy *= lerpf(1.0, LOW * (1.0 + 0.6 * sin(_t * 11.0 + q.id) * sin(_t * 4.7)), _k); break
-func warm(stand: Node3D) -> void: for l: Array in [_banner(), _shield()]: var m := Many.new("", l, 1); stand.add_child(m); m.show_([Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.01), Vector3.ZERO)], 0)
+func warm(stand: Node3D) -> void: for l: Array in [banner(), _shield()]: var m := Many.new("", l, 1); stand.add_child(m); m.show_([Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.01), Vector3.ZERO)], 0)
 
 # ---------------------------------------------------------------- what they are made of
-static func _banner() -> Array:
+static func banner() -> Array:
 	var r := []; for q in Mats.model("camps/banner"): for i in q.mesh.get_surface_count(): var n := Mats.kind(q.mesh.surface_get_material(i)); if n in STAFF: r.append([n, q.mesh, i, q.xf, 25 if q.name == "cloth" else 0])
 	return r
 ## Of hide over a frame, as high as a man, on two wheels. Its front looks to -Z.

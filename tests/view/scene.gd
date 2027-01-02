@@ -74,7 +74,7 @@ func test_scene_cut_short() -> void:
 	key[0] = true; ok(_play("og_gate"), "begins with the key down"); for i in 90: await get_tree().process_frame
 	ok(Scene.running(), "a key held from before skips nothing"); key[0] = false; c.stop()
 	var cuts := {
-		hit = func(): w._on("hurt", [3.0, w.player.p2()]), window = func(): w.hud.open("pause"), raid = func(): w.st["raid"] = {state = "on"},
+		hit = func(): w.on_message("hurt", [3.0, w.player.p2()]), window = func(): w.hud.open("pause"), raid = func(): w.st["raid"] = {state = "on"},
 		death = func(): w.player.dead = true, riding = func(): w.player.worm = 99, moved = func(): w.player.pos += Vector3(30, 0, 0),
 		off = func(): Settings.v.scenes = false, friend = func(): w.ents.people[2] = {dead = true, at = w.player.pos, fig = -1},
 		enemy = func(): w.ents.view[5] = {kind = "enemy", sub = "raider", pos = w.player.p2() + Vector2(3, 0)}}

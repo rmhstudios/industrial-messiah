@@ -3,7 +3,7 @@ extends Node3D
 ## Harvesters, wheels of eyes, worms, raiders, guards and other players. NativeTrack plays back what others move.
 
 const WR := 5.34   ## how thick a worm is
-var w; var _waves: Array[Vector4] = []; var view := {}; var people := {}; var worm_mm: MultiMeshInstance3D; var worms := NativeWorms.new(); var stamp_t := 0.0; var corpses: Array = []; var now := 0.0; var beat := NativeBeat.new(); var fallen := {}; var _stamp := -1.0; var _parts := 0; var _seen := {}   ## beat: the server's clock. fallen: enemies you cut down before the server said so
+var w; var _waves: Array[Vector4] = []; var view := {}; var people := {}; var worm_mm: MultiMeshInstance3D; var worms := NativeWorms.new(); var stamp_t := 0.0; var corpses: Array = []; var now := 0.0; var beat := NativeBeat.new(); var fallen := {}; var last_stamp := -1.0; var _parts := 0; var _seen := {}   ## beat: the server's clock. fallen: enemies you cut down before the server said so
 
 var _cranes := {}   ## flying cranes that wait for work
 var ride := NativeRide.new()   ## how vehicles move and hang on their springs
@@ -13,13 +13,13 @@ func _ready() -> void:
 
 ## Things the server moves, once per tick. A big raid comes in several parts.
 func snapshot(stamp: float, es: Array, _part: int, parts: int) -> void:
-	beat.heard(stamp); var steered_id: int = steered(); if stamp != _stamp: _stamp = stamp; _parts = 0; _seen = {}
+	beat.heard(stamp); var steered_id: int = steered(); if stamp != last_stamp: last_stamp = stamp; _parts = 0; _seen = {}
 	_parts += 1
 	for a in es:
 		var id: int = a[0]; _seen[id] = true; if fallen.has(id): continue
-		var e: Dictionary = view.get(id, {}); if e.is_empty(): e = _make(a); view[id] = e; e.track = NativeTrack.new(); e.track.seat(beat, _p3(a), a[5])
+		var e: Dictionary = view.get(id, {}); if e.is_empty(): e = make(a); view[id] = e; e.track = NativeTrack.new(); e.track.seat(beat, _p3(a), a[5])
 		e.srv = Vector2(a[3], a[4]); e.srv_yaw = a[5]; e.hp = a[8]; e.driver = a[9]; e.hopper = a[10]; e.flag = a[12]; e.auto = a[14]; e.house = a[13]; e.route = a[7]; e.fresh = true; if id != steered_id or e.kind == "harvester":
-			if id == steered_id and not aloft(e) and a[11] > 0.0 and a[11] <= 1.0: e.track.seat(beat, _at3(e), e.yaw)
+			if id == steered_id and not aloft(e) and a[11] > 0.0 and a[11] <= 1.0: e.track.seat(beat, place_of(e), e.yaw)
 			e.x = a[11]
 		if a[6] == "thrown": _flown(e, a[7], stamp)
 		elif e.has("flew") and not e.has("down"): e.down = stamp
@@ -28,11 +28,11 @@ func snapshot(stamp: float, es: Array, _part: int, parts: int) -> void:
 			e.driver = w.my_id; if e.kind == "worm": e.state = "ride"
 		elif e.get("hold", 0.0) > 0.0 and a[9] == w.my_id: e.driver = 0   # you let go, the server does not know yet
 		elif _by_player(e): pass
-		else: e.hold = 0.0; e.track.follow(beat, _at3(e), e.yaw); e.track.push(stamp, _p3(a), a[5])
-	if _parts == parts: for id in view.keys(): if not _seen.has(id): _drop(view[id]); view.erase(id)
+		else: e.hold = 0.0; e.track.follow(beat, place_of(e), e.yaw); e.track.push(stamp, _p3(a), a[5])
+	if _parts == parts: for id in view.keys(): if not _seen.has(id): drop_view(view[id]); view.erase(id)
 	for id in fallen.keys(): if now > fallen[id]: fallen.erase(id)
 func _p3(a: Array) -> Vector3: return Vector3(a[3], a[11] if a[1] in Data.FLIES or a[6] == "seized" else (SimAirlift.rise(a[2], a[11]) if a[1] == "harvester" else (w.terrain.height(a[3], a[4]) if a[1] == "enemy" else 0.0)), a[4])   # a raider can be lifted off the ground
-func _at3(e: Dictionary) -> Vector3: return Vector3(e.pos.x, e.x if e.kind in Data.FLIES else (e.get("up", ground(e.pos)) if e.kind == "enemy" else e.get("air", 0.0)), e.pos.y)
+func place_of(e: Dictionary) -> Vector3: return Vector3(e.pos.x, e.x if e.kind in Data.FLIES else (e.get("up", ground(e.pos)) if e.kind == "enemy" else e.get("air", 0.0)), e.pos.y)
 ## How far somebody on foot is from the side of a vehicle.
 func gap(e: Dictionary, p: Vector2) -> float: return SimCrawlers.gap(e.kind, e.sub, e.pos, e.get("yaw", 0.0), p)
 ## Every other vehicle on the ground that the one of this id could run into, for `Tracks.step`.
@@ -62,7 +62,7 @@ func _by_player(e: Dictionary) -> bool:
 	if e.driver == 0 or aloft(e): return false
 	var p: Dictionary = people.get(e.driver, {}); return not p.is_empty() and p.stamp > 0.0 and e.id in [p.vehicle, p.worm]
 ## You let go of a vehicle or worm: from here on it moves as the server says, starting where you left it.
-func release(id: int) -> void: var e: Dictionary = view.get(id, {}); if e: e.hold = 3.0; e.driver = 0; e.track.seat(beat, _at3(e), e.yaw)
+func release(id: int) -> void: var e: Dictionary = view.get(id, {}); if e: e.hold = 3.0; e.driver = 0; e.track.seat(beat, place_of(e), e.yaw)
 
 var hull := 0   ## the Behemoth, there is one at most
 ## What the track of somebody counts from: the hull they walk about on, or 0 for the ground.
@@ -89,7 +89,7 @@ func crowd(ps: Array) -> void:
 		if id == w.my_id or a[9] <= 0.0 or late: continue
 		p.beat.heard(a[9]); if frame(a[13], a[14]) == p.frame: p.track.push(a[9], a[1], a[2])   # else it is from before they changed over
 		var e: Dictionary = view.get(p.vehicle if p.vehicle else p.worm, {})
-		if e and e.id != steered_id and e.driver == id and _by_player(e): e.track.follow(p.beat, _at3(e), e.yaw); e.track.push(a[9], Vector3(a[10].x, a[10].y if e.kind in Data.FLIES else 0.0, a[10].z), a[11])
+		if e and e.id != steered_id and e.driver == id and _by_player(e): e.track.follow(p.beat, place_of(e), e.yaw); e.track.push(a[9], Vector3(a[10].x, a[10].y if e.kind in Data.FLIES else 0.0, a[10].z), a[11])
 	for id in people.keys(): if not seen.has(id): _let(people[id].fig); if people[id].shield: people[id].shield.queue_free()
 	for id in people.keys(): if not seen.has(id): people.erase(id)
 
@@ -116,13 +116,13 @@ func cut(heavy: bool, yaw: float, weapon := "sword", blow := -1) -> Array:
 	var ctx := {from = o, run = w.player.ground_speed > 4.0, parried = now - w.player.blade.parried_at <= Data.ARMS.after, imbues = arms.imbues(w.my_id, weapon)}
 	for e in view.values():
 		var d: Vector2 = e.pos - o; var width: float = Data.ENEMIES[e.sub].get("girth", 0.0) if e.kind == "enemy" else 0.0; var far := d.length() - width
-		if e.kind == "worm" and e.state in ["circle", "emerge"] and far < 13.0: ids.append(e.id); w._fx("hit", w.terrain.at(o + d.limit_length(3.0)) + Vector3.UP * 1.2, e.id)
+		if e.kind == "worm" and e.state in ["circle", "emerge"] and far < 13.0: ids.append(e.id); w.effect("hit", w.terrain.at(o + d.limit_length(3.0)) + Vector3.UP * 1.2, e.id)
 		if e.kind != "enemy" or ground(e.pos) < floor_y or e.state == "seized" or not KeepWalls.clear(w.terrain, w.player.pos, e.pos) or not Arms.met(weapon, blow, o, yaw, e.pos, width): continue
 		ids.append(e.id); var at: Vector3 = w.terrain.at((e.pos as Vector2).move_toward(o, width)) + Vector3.UP * 1.2
 		e.heart = 0.0 if e.flag else 1.0; var was: String = e.state; var by := Arms.meet(e, weapon, blow, ctx, was == "guard", now); if e.state != was: e.sure = now + 0.4
-		if by == "guard": turned.append(e.id); w._fx("block", w.terrain.at(e.pos), 0); Sfx.play(weapon + "_block", at); w.tempo.strike(0); continue
-		if by: w._fx("shield", at, 0); continue
-		w._fx("hit", at, e.id)
+		if by == "guard": turned.append(e.id); w.effect("block", w.terrain.at(e.pos), 0); Sfx.play(weapon + "_block", at); w.tempo.strike(0); continue
+		if by: w.effect("shield", at, 0); continue
+		w.effect("hit", at, e.id)
 		var flesh: bool = e.sub not in ["", "drone", "cover", "works"] and not e.sub in CAPTAINS; if flesh: e.pos += f * (0.55 if heavy else 0.22)   # driven back
 		var down := wound(e, dmg)
 		if not flesh: continue
@@ -136,7 +136,7 @@ func wound(e: Dictionary, dmg: float) -> bool:
 	if e.sub in CAPTAINS: e.flash = 1.0; return false   # only the host says that one has fallen
 	var tough: float = Data.KEEPS.keeper if e.sub == "champion" and Keeps.here(w.terrain, e.pos) != "" else 1.0   # a keeper takes more than his sort, and he is not told apart from it
 	e.hp -= dmg / (Data.ENEMIES[e.sub].hp * tough * (1.0 + w.st.level * 0.07) * (1.0 + 0.35 * (w.planet - 1))); e.flash = 1.0; if e.hp > 0.001: return false
-	w._fx("death", w.terrain.at(e.pos), [e.id, e.sub, e.yaw]); fallen[e.id] = now + 1.5; _drop(e); view.erase(e.id); return true
+	w.effect("death", w.terrain.at(e.pos), [e.id, e.sub, e.yaw]); fallen[e.id] = now + 1.5; drop_view(e); view.erase(e.id); return true
 ## A raider you struck with the jawbone: off to there, before the host has heard of it.
 func toss(e: Dictionary, to: Vector2) -> void: e.state = "thrown"; e.t = 0.0; e.sure = now + Data.JAWBONE.air + 0.5; e.way = [e.pos, to]; e.toss = 0.0; e.mine = true; for k in ["next", "flew", "down", "high"]: e.erase(k)
 ## The host has them in the air, since `t` seconds. A second throw is the same state as the first, only the moment it began tells them apart.
@@ -180,7 +180,7 @@ func _leaps(e: Dictionary, dt: float) -> void:
 	if l[2] >= LEAP and (there.distance_to(l[1]) < 0.6 or l[2] > LEAP + 0.5) or e.state in ["thrown", "stagger"]: e.erase("leap"); e.slip = e.pos - there; e.pos = there   # `slip` puts them back and lets go
 
 const CAPTAINS := ["og", "agag", "agag_shade", "nimrod", "tubal"]   ## not figures of the crowd
-func _make(a: Array) -> Dictionary:
+func make(a: Array) -> Dictionary:
 	var e := {id = a[0], kind = a[1], sub = a[2], state = "", t = 0.0, pos = Vector2(a[3], a[4]), yaw = a[5], house = a[13], fig = -1, firm = -1e9, row = 0, row_t = -1e9, heart = 1.0, cd = 0.0, owes = false, auto = false, flag = false, step = 0.0, flash = 0.0, spd = 0.0, node = null}
 	match e.kind:
 		"harvester":
@@ -201,11 +201,11 @@ func _make(a: Array) -> Dictionary:
 			e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), (1.18 if Figures.KIND.get(e.sub, 0) == 2 else 1.0) * (0.96 + 0.08 * fposmod(e.id * 0.618, 1.0)))
 			if e.kind == "guard" and e.sub == "light": w.figs.wear(e.fig, Look.light(), "light")
 			elif e.kind == "guard": _brother(e.fig, e.id)
-			if e.kind == "enemy" and Data.ENEMIES[e.sub].shield: e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
+			if e.kind == "enemy" and Data.ENEMIES[e.sub].shield: e.shield = bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
 	return e
 ## How large a serpent of that kind is.
 static func girth(sub: String) -> float: return Brood.girth(sub)
-func _bubble(c: Color) -> MeshInstance3D:
+func bubble(c: Color) -> MeshInstance3D:
 	var m: MeshInstance3D = MeshInstance3D.new(); m.mesh = Mats.model("shield")[0].mesh.duplicate(); var s := ShaderMaterial.new(); s.shader = load("res://shaders/shield.gdshader"); s.set_shader_parameter("noise_t", Mats.tex("noise")); s.set_shader_parameter("col", c); s.set_shader_parameter("power", 0.45); m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.scale = Vector3(0.62, 1.05, 0.62); add_child(m); return m
 func _harvester(e: Dictionary) -> void:
 	e.node = Mats.node("harvester"); add_child(e.node); e.vel = 0.0; e.odo = 0.0; _units(e)
@@ -276,9 +276,9 @@ func _giant(e: Dictionary) -> void:
 	for q in [e.dust, e.trail, e.smoke]: e.node.add_child(q); q.visibility_aabb = AABB(Vector3(-70, -25, -70), Vector3(140, 90, 140))
 	for x in [-1.0, 1.0]: var l := SpotLight3D.new(); l.position = d.lamp * Vector3(x, 1, 1); l.rotation_degrees = Vector3(-11, 0, 0); l.spot_range = 95.0; l.spot_angle = 36.0; l.light_color = Color(1.0, 0.78, 0.5); l.light_energy = 0.0; l.spot_attenuation = 1.1; l.distance_fade_enabled = true; l.distance_fade_begin = 320.0; e.node.add_child(l); e.lamps.append(l)
 	_tracks(e)
-func _drop(e: Dictionary) -> void:
+func drop_view(e: Dictionary) -> void:
 	if e.kind == "worm" and e.state != "approach" and not e.has("gone") and worms.known(e.id): e.gone = 0.0; if e.state != "leave": e.state = "leave"; e.t = 0.0   # no serpent dies: it goes back into the ground
-	if e.has("gone") and e.gone == 0.0: _going.append(e); return
+	if e.has("gone") and e.gone == 0.0: going.append(e); return
 	if e.sub == "lent" and e.node: w.fx.burst("land", e.node.position); w.fx.burst("petals", e.node.position + Vector3.UP * 2.0)
 	if _taken(e): e.node = null
 	ride.forget(e.id); worms.forget(e.id)
@@ -306,7 +306,7 @@ func update(dt: float) -> void:
 		else: _one(e, dt, night, stamping)
 	_see_off(dt, stamping)
 	var rings := worms.count(); worm_mm.multimesh.visible_instance_count = rings; if rings > 0: worm_mm.multimesh.buffer = worms.buffer()
-	var seen: bool = not w.player.within; worm_mm.visible = seen; for e: Dictionary in view.values() + _going: if e.kind == "worm" and e.node.visible != seen: for n: Node3D in [e.node, e.dust, e.pour]: n.visible = seen   # that room hangs where they pass on their way up and down
+	var seen: bool = not w.player.within; worm_mm.visible = seen; for e: Dictionary in view.values() + going: if e.kind == "worm" and e.node.visible != seen: for n: Node3D in [e.node, e.dust, e.pour]: n.visible = seen   # that room hangs where they pass on their way up and down
 	var wn := _waves.size(); w.tv.mat.set_shader_parameter("wave_n", wn)
 	if wn > 0: _waves.resize(4); w.tv.mat.set_shader_parameter("wave", _waves)
 	for id in people: if id != w.my_id and not people[id].on: _up_person(id, people[id], dt)
@@ -542,11 +542,11 @@ static func wings(node: Node3D, open: float, flap: float, t: float, glide := 0.0
 		node.get_node("wing%d" % i).basis = Basis(d.cross(Vector3.BACK).normalized(), (1.0 - open) * 1.36 + flap * sin(ph)) * Basis(Vector3.BACK, s * (flap * 0.8 * cos(ph) + droop))
 
 ## Worms the simulation is done with: they crawl on until the tail is under, or sink where they died.
-var _going: Array = []
+var going: Array = []
 func _see_off(dt: float, stamping: bool) -> void:
-	for i in range(_going.size() - 1, -1, -1):
-		var e: Dictionary = _going[i]; e.t += dt; e.gone += dt; if e.state == "leave": e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 12.0 * dt
-		_up_worm(e, dt, stamping); if e.gone > 30.0 or e.gone > 0.5 and worms.under(e.id): _going.remove_at(i); _drop(e)
+	for i in range(going.size() - 1, -1, -1):
+		var e: Dictionary = going[i]; e.t += dt; e.gone += dt; if e.state == "leave": e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 12.0 * dt
+		_up_worm(e, dt, stamping); if e.gone > 30.0 or e.gone > 0.5 and worms.under(e.id): going.remove_at(i); drop_view(e)
 
 ## What worms do to harvesters: the ground lifts them, the body shoves them aside, and one that will not survive is thrown.
 var _lost: Array = []   ## [node, where it stood, seconds, giant, worm]
@@ -715,7 +715,7 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	elif an in [Figures.WALL_L, Figures.WALL_R] and not unseen: w.figs.nat.meet(p.fig, pl.walls.wall_gap if me and pl.gait.mode() == NativeGait.WALL else _wall_by(at, p.yaw, an == Figures.WALL_L))
 	elif me and an == Figures.VAULT and pl.climbing.way_over: w.figs.nat.meet(p.fig, pl.climbing.way_over[1].y - at.y)
 	if me: w.figs.nat.eyes(p.fig, pl.view.inside() and pl.view.own_blend > 0.5, pl.yaw, pl.pitch)
-	if p.sh and not unseen: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))
+	if p.sh and not unseen: if p.shield == null: p.shield = bubble(Color(0.25, 0.6, 1.0))
 	if p.shield: p.shield.visible = p.sh and not unseen and not w.hidden(id) and not (me and pl.view.own_blend > 0.5); p.shield.position = at + Vector3.UP
 	p.at = at; p.act = an
 ## What a friend's weapon sounds like: when it comes to hand and when it moves. Your own you hear from `Player` without waiting.

@@ -30,9 +30,9 @@ func on(m: String, d: Variant) -> bool:
 		"tablet_held": _told = d[0]; if Net.sim or w.my_stat()[7] >= _said: _have(d[0])   # else it answers something older than what you did since
 		"tablet_broke": if d[0] != w.my_id or _slipped <= 0.0: _break(d[1], w.ents.people.get(d[0], {}).get("yaw", 0.0))
 		"tablet_laid": _laid(d)
-		"tablet_planned": _drop_asked(d[0], d[1]); _redraw(); if d[3] > 0: w.hud.toast("%d have no room" % d[3])
+		"tablet_planned": _drop_asked(d[0], d[1]); redraw(); if d[3] > 0: w.hud.toast("%d have no room" % d[3])
 		"tablet_short": _drop_asked(d[0], d[2]); if mode == HANG: _shake = 0.3; Sfx.play("bad")
-		"tablet_paid": for a in _asked: if a.id == d[0] and a.where == d[1]: w.guess.paid(a.owed); a.owed = null; break
+		"tablet_paid": for a in asked: if a.id == d[0] and a.where == d[1]: w.guess.paid(a.owed); a.owed = null; break
 		"blay": _pieces(d)
 		"bunlay":
 			var first: Factory.B = null; for id_ in d[0]: first = w.fac.all.get(id_); if first: break
@@ -45,7 +45,7 @@ func busy() -> bool: return mode != NONE or up != 0
 func pad_mode() -> String: return ["", "place", "hang"][mode]   # with only the stone in hand you jump, run and use things as ever
 func hint() -> String:
 	match mode:
-		HANG: return ("{hit} lay the plan     {turn} turn     {mirror} mirror     {swap} at once" if planned else "{hit} lay     {turn} turn     {mirror} mirror     {swap} as a plan") + "     {done} done%s\n" % ("     {tablets} take back" if _back > 0.0 else "") + String(bodies[_what].name).replace("{", "(").replace("}", ")")   # braces would be read as keys
+		HANG: return ("{hit} lay the plan     {turn} turn     {mirror} mirror     {swap} at once" if planned else "{hit} lay     {turn} turn     {mirror} mirror     {swap} as a plan") + "     {done} done%s\n" % ("     {tablets} take back" if back_left > 0.0 else "") + String(bodies[_what].name).replace("{", "(").replace("}", ")")   # braces would be read as keys
 		CARVE: return "{hit} drag to carve     {done} done"
 	return ("{hit} lay     " if _aground() else "") + "{guard} put down" if up else ""
 func command(a: String) -> bool:
@@ -98,14 +98,14 @@ func step(dt: float) -> void:
 	elif mode == CARVE: _outline()
 	elif _new.size.x and w.hud.win == null: _new = Rect2i()   # the page was closed without a name
 	if not shelf.begun: shelf.look()
-	if shelf.poll() and _tab == 1: _redraw()
+	if shelf.poll() and _tab == 1: redraw()
 	_refocus()
-	_slip(); _kneel_on(dt); _read_on(dt); _shake_on(dt); _slipped -= dt; _pasted -= dt; _back -= dt
+	_slip(); _kneel_on(dt); _read_on(dt); _shake_on(dt); _slipped -= dt; _pasted -= dt; back_left -= dt
 	for q in _shards: q.step(dt)
-	for a in _asked.duplicate(): a.t -= dt; if a.t <= 0.0: _let_go(a)
+	for a in asked.duplicate(): a.t -= dt; if a.t <= 0.0: _let_go(a)
 	if _came: _came = false
 	else: Plan.paint()
-	for s in _soon.duplicate(): s.t -= dt; if s.t <= 0.0: _soon.erase(s); _redraw()
+	for s in _soon.duplicate(): s.t -= dt; if s.t <= 0.0: _soon.erase(s); redraw()
 var _hold := 0; var _weapon := 0
 
 func warm(stand: Node3D) -> void:
@@ -230,45 +230,45 @@ func _add_up() -> void:
 	var rows: Array = _way(turns).carved; _red = _states.count(Pattern.TAKEN) + _states.count(Pattern.UNKNOWN); _lowered = 0
 	if planned:   # a plan raises each piece as far as is learnt when its turn comes, whatever the stores hold now
 		var high := PackedByteArray(); high.resize(rows.size()); for i in rows.size(): high[i] = Pattern.learnt(rows[i][0], Pattern.tier(rows[i]), w.st.techs)
-		_cost = Pattern.cost(rows, _states, _price, high); _show_card(); return
-	var fit := Pattern.pick(rows, _states, w.st.techs, w.stock(), _price); _cost = fit[0]
+		_cost = Pattern.cost(rows, _states, price, high); _show_card(); return
+	var fit := Pattern.pick(rows, _states, w.st.techs, w.stock(), price); _cost = fit[0]
 	for i in rows.size(): if _states[i] == Pattern.FREE and fit[1][i] < Pattern.tier(rows[i]): _lowered += 1
 	_show_card()
 ## Whether all of it was asked, about this way of laying it.
 func _asked_all() -> bool: return not _asked_of.is_empty() and _i == _g.rows.size()
-## What one piece costs here. The mirror of `_price` in the part, and the only line to change when prices do.
-func _price(type: String, tier := 1) -> Dictionary: return Pattern.price(type, tier, w.covenant, w.mod("build_cost"))
+## What one piece costs here. The mirror of `price` in the part, and the only line to change when prices do.
+func price(type: String, tier := 1) -> Dictionary: return Pattern.price(type, tier, w.covenant, w.mod("build_cost"))
 
 # ---------------------------------------------------------------- laying it
-var _asked: Array = []   ## what you laid and the host has not built yet: {id, g, where: corner and way, at: place -> row, t, owed: what the host has not been paid yet, see Guess.owe}
+var asked: Array = []   ## what you laid and the host has not built yet: {id, g, where: corner and way, at: place -> row, t, owed: what the host has not been paid yet, see Guess.owe}
 static func _spot(type: String, pos: Vector2i, rot: int) -> Vector3i: return Factory.key(type, pos, rot) if Pattern.layer(type) >= 0 else Vector3i(pos.x, pos.y, 9)
 var _wants := false   ## you pressed, and some of it is not asked yet. That takes a few frames for the largest, in one it would be a hitch
 func _lay() -> void:
 	if not _wants or _i < _g.rows.size(): return
 	if _asked_all(): _add_up()
-	var p := w.player; _wants = false; for a in _asked: if a.id == _what and a.where == [at, turns]: return   # pressed twice: it is on its way
-	if _asked.size() >= Data.TABLET.wait or _states.count(Pattern.FREE) == 0 or not planned and w.cant_afford(_cost) != "": Sfx.play("click"); _shake = 0.3; return
+	var p := w.player; _wants = false; for a in asked: if a.id == _what and a.where == [at, turns]: return   # pressed twice: it is on its way
+	if asked.size() >= Data.TABLET.wait or _states.count(Pattern.FREE) == 0 or not planned and w.cant_afford(_cost) != "": Sfx.play("click"); _shake = 0.3; return
 	Sfx.play("tablet_lay", p.pos); var g := _g.twin(); g.transform = _stand(at, turns); var cells := {}; var rows: Array = _way(turns).rows
 	for i in rows.size(): var r: Array = rows[i]; if _states[i] == Pattern.FREE: cells[_spot(r[0], at + Vector2i(r[1], r[2]), r[3])] = r[6]
 	for i in rows.size(): if _states[i] != Pattern.FREE: g.hide_piece(rows[i][6])
 	g.send(); add_child(g)
-	_asked.append({id = _what, g = g, where = [at, turns], at = cells, t = 15.0, owed = null if planned else w.guess.owe(_cost)}); Net.send("tablet_lay", [_what, at, turns, true] if planned else [_what, at, turns]); w.hud.refresh()
-func _let_go(a: Dictionary) -> void: _asked.erase(a); a.g.queue_free(); w.guess.spare(a.owed)
+	asked.append({id = _what, g = g, where = [at, turns], at = cells, t = 15.0, owed = null if planned else w.guess.owe(_cost)}); Net.send("tablet_lay", [_what, at, turns, true] if planned else [_what, at, turns]); w.hud.refresh()
+func _let_go(a: Dictionary) -> void: asked.erase(a); a.g.queue_free(); w.guess.spare(a.owed)
 ## The host is through with this one, or will not lay it after all: too dear, too far, nothing free, the tablet gone.
-func _drop_asked(tablet: int, where: Array) -> void: for a in _asked: if a.id == tablet and a.where == where: _let_go(a); return
+func _drop_asked(tablet: int, where: Array) -> void: for a in asked: if a.id == tablet and a.where == where: _let_go(a); return
 ## d: laid, left out, seconds to take it back, which one, and where. Nothing laid and nothing left out: it was taken back before it was done.
 func _laid(d: Array) -> void:
 	_drop_asked(d[3], d[4])
-	_back = d[2]; _redraw(); if d[1] > 0: w.hud.toast("%d laid, %d left out" % [d[0], d[1]])
+	back_left = d[2]; redraw(); if d[1] > 0: w.hud.toast("%d laid, %d left out" % [d[0], d[1]])
 func _pieces(d: Array) -> void:
 	var rows: Variant = bytes_to_var((d[0] as PackedByteArray).decompress(mini(d[1], 1 << 20), FileAccess.COMPRESSION_DEFLATE)); if not rows is Array or rows.is_empty(): return
 	for r in rows:
 		var b := [r[0], r[1], r[2], r[3], float(Data.BUILDINGS[r[1]].hp), r[4], r[5]]; w.guess.confirm(b); w.placed(b, false); var s := _spot(r[1], r[2], r[3])
-		for a in _asked: if a.at.has(s): a.g.hide_piece(a.at[s])
-	for a in _asked: a.g.send()
+		for a in asked: if a.at.has(s): a.g.hide_piece(a.at[s])
+	for a in asked: a.g.send()
 	var f: Factory.B = w.fac.all[rows[0][0]]; Sfx.play("build", w.terrain.at(f.center()))
-var _back := 0.0   ## seconds in which what you laid last can be taken back
-func _take_back() -> void: _back = 0.0; Net.send("tablet_back"); _redraw()
+var back_left := 0.0   ## seconds in which what you laid last can be taken back
+func _take_back() -> void: back_left = 0.0; Net.send("tablet_back"); redraw()
 
 # ---------------------------------------------------------------- what it costs, beside the crosshair
 func refusal() -> String: return "%d cannot stand here" % _red if mode == HANG and _red > 0 and _card.visible else ""
@@ -279,7 +279,7 @@ func _make_card() -> void:
 	for k in Data.ITEMS:
 		if not used.has(k): continue
 		var h := UI.h(8); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(UI.Chip.make(k, 18)); var l := [h, UI.label("", UI.NOTE), UI.label("", UI.NOTE, UI.BAD, "body", 600)]; h.add_child(l[1]); h.add_child(l[2]); v.add_child(h); _lines[k] = l
-	_lower = UI.label("", UI.NOTE, UI.DIM); v.add_child(_lower); _as_plan = UI.label("As a plan", UI.NOTE, UI.EYES_PEN, "body", 600); v.add_child(_as_plan); _offer = UI.Keys.make("{swap} lays it as a plan", UI.NOTE); v.add_child(_offer); w.hud._pin(_card, 0.5, 0.5, Vector2(84, 0), Vector2.ZERO); _card.grow_vertical = Control.GROW_DIRECTION_BOTH; _card.visible = false
+	_lower = UI.label("", UI.NOTE, UI.DIM); v.add_child(_lower); _as_plan = UI.label("As a plan", UI.NOTE, UI.EYES_PEN, "body", 600); v.add_child(_as_plan); _offer = UI.Keys.make("{swap} lays it as a plan", UI.NOTE); v.add_child(_offer); w.hud.anchor(_card, 0.5, 0.5, Vector2(84, 0), Vector2.ZERO); _card.grow_vertical = Control.GROW_DIRECTION_BOTH; _card.visible = false
 func _show_card() -> void:
 	var dry := false
 	for k in _lines:
@@ -314,14 +314,14 @@ func _hear(now: Array) -> void:
 	heads = now; for k in bodies.keys(): if _head_of(k).is_empty(): bodies.erase(k); _loose.erase(k); if _hangs(k): unhang()
 	for h in heads: if bodies.has(h[0]) and bodies[h[0]].name != h[1]: bodies[h[0]].name = h[1]
 	if lay and mode == NONE and w.player.builder.build == "" and (w.hud.win == null or w.hud.tab == "tablets"): hang.call_deferred(lay)
-	_redraw()
+	redraw()
 ## Somebody carved it anew: what you knew of it is no more. What you carved yourself is in sight already, and is read once more.
 func _anew(tablet: int) -> void:
 	if _hangs(tablet): unhang()
 	if _reading == tablet: _reading = 0
 	if tablet == _redrawn: _redrawn = 0; _loose[tablet] = true
 	else: bodies.erase(tablet); _loose.erase(tablet)
-	_redraw()
+	redraw()
 	if _reading == 0 and (not bodies.has(tablet) or _loose.has(tablet)) and not _head_of(tablet).is_empty(): _read(tablet)
 func _drawn_anew(tablet: int, rect: Rect2i) -> void:
 	var h := _head_of(tablet); if h.is_empty(): return
@@ -348,7 +348,7 @@ func _body(d: Array) -> void:
 
 func page() -> Array: return ["tablets", "Tablets"]
 func page_size() -> Vector2: return Vector2(1056, 660)
-func _redraw() -> void: if w.hud.win and w.hud.tab == "tablets" and _new.size.x == 0: w.hud._rebuild()
+func redraw() -> void: if w.hud.win and w.hud.tab == "tablets" and _new.size.x == 0: w.hud.rebuild()
 var _plans := {}; var _win: Control   ## id -> Plan on the page, and the window it is on
 static var _tab := 0; static var _folder := ""   ## which tab was open, and the folder of the shelf, while the game runs. "": all
 var shelf := Shelf.new(); var _query := ""; var _moving := ""; var _redraw_id := 0; var _redrawn := 0   ## _moving: the file whose folders are shown
@@ -362,13 +362,13 @@ func draw_page(c: Control) -> void:
 		if _tab == 1: shelf.look()   # files may have been dropped in
 	else: _hold_typing()
 	_win = c.get_parent(); _slabs = []; _again = null
-	if _back > 0.0:
-		var b := UI.button("Take back   %d" % ceilf(_back), _take_back, true); r.add_child(b)
-		hud.live.append(func(): b.text = "Take back   %d" % ceilf(_back); b.visible = _back > 0.0)
+	if back_left > 0.0:
+		var b := UI.button("Take back   %d" % ceilf(back_left), _take_back, true); r.add_child(b)
+		hud.live.append(func(): b.text = "Take back   %d" % ceilf(back_left); b.visible = back_left > 0.0)
 	var carve: Button = null
 	if _tab == 0: carve = UI.button("Carve new", _carve); carve.disabled = not _aground(); r.add_child(carve)
 	r.add_child(UI.button("Paste", _paste if _tab == 0 else _paste_shelf))
-	r.add_child(hud._count("%d / %d" % ([heads.size(), Data.TABLET.list] if _tab == 0 else [shelf.all().size(), Data.TABLET.shelf]))); hud._head(c, "Tablets", r); if _new.size.x and _tab == 0: _name_it(c)
+	r.add_child(hud.count_label("%d / %d" % ([heads.size(), Data.TABLET.list] if _tab == 0 else [shelf.all().size(), Data.TABLET.shelf]))); hud.header(c, "Tablets", r); if _new.size.x and _tab == 0: _name_it(c)
 	var plans: Feature = w.feature("plans"); var none := heads.is_empty() and _soon.is_empty() if _tab == 0 else shelf.all().is_empty()
 	if none and _tab == 0 and _new.size.x == 0: _win.set_meta("first", carve)   # on a controller: what there is to do
 	var row := UI.h(10); c.add_child(row); var tabs := UI.tabs(["This garden", "Your shelf"], _tab, _turn_to); tabs.set_meta("main", true); row.add_child(tabs); row.add_child(UI.gap())
@@ -377,11 +377,11 @@ func draw_page(c: Control) -> void:
 	if _tab == 1: _draw_shelf(c, none)
 	elif none and _new.size.x == 0: c.add_child(UI.label("Carve what you have built, and build it again.", UI.TEXT, UI.DIM))
 	if _tab == 1 or none and plans.shown().is_empty(): return
-	_plans.clear(); var body := UI.v(12); hud._scroll(c, body, Vector2(976, 340)); plans.section(body); _nothing = UI.label("Nothing found", UI.NOTE, UI.DIM); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); var all := heads.duplicate(); all.reverse(); _filter(); hud._rows(_soon.map(func(s): return s.tablet) + all, func(h): _slabbed(g, _grey(h) if h is Dictionary else _tablet(h), h.name if h is Dictionary else h[1], ""))
+	_plans.clear(); var body := UI.v(12); hud.add_scroll(c, body, Vector2(976, 340)); plans.section(body); _nothing = UI.label("Nothing found", UI.NOTE, UI.DIM); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); var all := heads.duplicate(); all.reverse(); _filter(); hud.fill_rows(_soon.map(func(s): return s.tablet) + all, func(h): _slabbed(g, _grey(h) if h is Dictionary else _tablet(h), h.name if h is Dictionary else h[1], ""))
 func _turn_to(i: int) -> void:
 	_tab = i; _query = ""; _moving = ""; _new = Rect2i()
 	if i == 1: shelf.look()
-	w.hud._rebuild()
+	w.hud.rebuild()
 # ---------------------------------------------------------------- searching and typing
 ## A field of this page: it keeps what is typed in it when the page is made anew.
 func _field(text: String, ghost: String, which: String, wide: float) -> LineEdit:
@@ -417,7 +417,7 @@ func _name_it(c: Control) -> void:
 	var h := UI.h(10); v.add_child(h); var e := _field("", "Name", "new", 380); e.max_length = Data.TABLET.letters; e.text_changed.connect(func(x): _name = x); h.add_child(e); _name = e.text; var done := func(_x := "") -> void: _name_done(t)
 	e.text_submitted.connect(done); h.add_child(UI.button("Carve", done, true)); _win.set_meta("first", e); if not Pad.on: e.grab_focus.call_deferred()
 func _name_done(t: Dictionary) -> void:
-	var r := _new; _new = Rect2i(); t.name = Pattern.clean(_name); _expect(t); Net.send("carve", [_name, r]); _redraw()
+	var r := _new; _new = Rect2i(); t.name = Pattern.clean(_name); _expect(t); Net.send("carve", [_name, r]); redraw()
 func _expect(t: Dictionary) -> void: if heads.size() < Data.TABLET.list: _soon.append({t = 5.0, tablet = t})
 func _pieces_of(n: int) -> Label: return UI.label("1 piece" if n == 1 else "%d pieces" % n, UI.NOTE, UI.DIM)
 func _name_of(t: String) -> Label: var l := UI.label(t, UI.LEAD, UI.BONE, "body", 600); l.custom_minimum_size.x = 268; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; return l
@@ -450,7 +450,7 @@ func _do(t: String, f: Callable, first := false) -> Button: var b := UI.button(t
 func _call(title_text: String, tablet: int) -> void:
 	var h := _head_of(tablet); if h.is_empty(): return
 	h[1] = title_text; if bodies.has(tablet): bodies[tablet].name = title_text
-	Net.send("tablet_name", [tablet, title_text]); _redraw.call_deferred()
+	Net.send("tablet_name", [tablet, title_text]); redraw.call_deferred()
 func _keep(tablet: int, b: Button) -> void:
 	if not shelf.put(bodies[tablet], _folder): _not_kept()
 	if is_instance_valid(b): _kept(tablet, b)
@@ -468,7 +468,7 @@ func _erase(tablet: int, b: Button) -> void:
 func _paste() -> void:
 	if _pasted > 0.0: return
 	var x := DisplayServer.clipboard_get(); var t: Dictionary = Pattern.from_text(x)[0]; if t.is_empty(): w.hud.toast("This text is not a tablet", "bad"); return
-	_pasted = Data.TABLET.paste + 0.3; _expect(t); Net.send("tablet_paste", [x]); _redraw()   # the host takes one a second
+	_pasted = Data.TABLET.paste + 0.3; _expect(t); Net.send("tablet_paste", [x]); redraw()   # the host takes one a second
 
 # ---------------------------------------------------------------- your shelf
 func _shown() -> Array: return shelf.all().filter(func(e): return _folder == "" or e.folder == _folder)
@@ -479,9 +479,9 @@ func _draw_shelf(c: Control, none: bool) -> void:
 	if folders:
 		var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 6); f.add_theme_constant_override("v_separation", 6); c.add_child(f)
 		for n: String in [""] + folders: f.add_child(UI.button(Pattern.seen(n) if n else "All", _open_folder.bind(n), n == _folder, UI.NOTE))
-	var body := UI.v(12); w.hud._scroll(c, body, Vector2(976, 300)); _nothing = UI.label("Nothing found", UI.NOTE, UI.DIM); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); _filter()
-	w.hud._rows(_shown().map(func(e): return e.file), func(file): var e := shelf.find(file); if e: _slabbed(g, _mine_slab(e), e.name, e.folder))
-func _open_folder(n: String) -> void: _folder = n; _moving = ""; w.hud._rebuild()
+	var body := UI.v(12); w.hud.add_scroll(c, body, Vector2(976, 300)); _nothing = UI.label("Nothing found", UI.NOTE, UI.DIM); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); _filter()
+	w.hud.fill_rows(_shown().map(func(e): return e.file), func(file): var e := shelf.find(file); if e: _slabbed(g, _mine_slab(e), e.name, e.folder))
+func _open_folder(n: String) -> void: _folder = n; _moving = ""; w.hud.rebuild()
 func _mine_slab(e: Dictionary) -> Control:
 	var file: String = e.file; var t: Dictionary = e.tablet
 	var q := _slab(_title(e.name, file, _call_mine.bind(file)), t.rows.size(), Pattern.seen(e.folder) if _folder == "" else "", Plan.of(t)); var a: Control = q[2]
@@ -497,22 +497,22 @@ func _mine_slab(e: Dictionary) -> Control:
 		var into := _field("", "New folder", "folder", 160); into.max_length = Data.TABLET.letters; m.add_child(into)
 		into.text_submitted.connect(func(x): if x.strip_edges(): _move(file, x)); into.set_meta("done", func(x): if x.strip_edges(): _move(file, x))
 	return q[0]
-func _open_move(file: String) -> void: _moving = "" if _moving == file else file; w.hud._rebuild()
+func _open_move(file: String) -> void: _moving = "" if _moving == file else file; w.hud.rebuild()
 func _move(file: String, folder: String) -> void:
 	if not shelf.move(file, folder): _not_kept()
-	_moving = ""; _redraw.call_deferred()
+	_moving = ""; redraw.call_deferred()
 func _call_mine(title_text: String, file: String) -> void:
 	if not shelf.rename(file, title_text): _not_kept()
-	_redraw.call_deferred()
+	redraw.call_deferred()
 func _erase_mine(file: String, b: Button) -> void:
 	if not UI.sure(b, "Erase?"): return
 	if not shelf.erase(file): w.hud.toast("Could not erase it: %s" % shelf.trouble, "bad")
-	_redraw()
+	redraw()
 func _paste_shelf() -> void:
 	var q := Pattern.from_text(DisplayServer.clipboard_get()); if q[0].is_empty(): w.hud.toast("This text is not a tablet", "bad"); return
 	if not shelf.put(q[0], _folder): _not_kept(); return
 	if q[1]: w.hud.toast("1 unknown piece left out" if q[1] == 1 else "%d unknown pieces left out" % q[1])
-	_redraw()
+	redraw()
 ## The one of the garden's that is the very same as this one, or 0. A head that fits is read, if it has not been.
 func _in_garden(t: Dictionary) -> int:
 	for h in heads:
@@ -531,7 +531,7 @@ func _carve_here(file: String, lay := false) -> void:
 	var e := shelf.find(file); if e.is_empty() or _pasted > 0.0 or w.player.dead: return
 	if heads.size() + _soon.size() >= Data.TABLET.list: w.hud.toast("%d tablets are carved. Erase one first" % Data.TABLET.list, "bad"); return
 	_pasted = Data.TABLET.paste + 0.3; var t: Dictionary = e.tablet.duplicate(); _expect(t); if lay: _soon[-1].lay = true
-	Net.send("tablet_paste", [Pattern.to_text(t)]); _redraw.call_deferred()
+	Net.send("tablet_paste", [Pattern.to_text(t)]); redraw.call_deferred()
 ## Hangs the garden's own if it is there, else carves it here first and hangs it as soon as the host has told of it.
 func _lay_mine(file: String) -> void:
 	var e := shelf.find(file); if e.is_empty(): return
@@ -577,7 +577,7 @@ class Plan extends Control:
 var _said := 0; var _told := -1; var _slipped := 0.0; var _fell := 0.0; var _stood := true; var _knees := {}   ## _said: the last request about your hands, _told: the host's last word on them
 func _have(tablet: int) -> void:
 	_told = -1; if tablet and tablet != up: _weapon = w.player.weapon
-	if up != tablet: up = tablet; _redraw()
+	if up != tablet: up = tablet; redraw()
 ## Your hands change now, whatever the line does.
 func _hands(tablet: int, act: String, a := []) -> void:
 	for h in heads: if h[7] == w.my_id: h[7] = 0

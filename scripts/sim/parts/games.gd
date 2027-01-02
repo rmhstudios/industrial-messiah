@@ -32,7 +32,7 @@ func spare(p: Sim.P, n: float, _e: Sim.Ent) -> float: return 0.0 if plays(p) els
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
 		"game_call": if a and a[0] is String and G.get(a[0]) is Dictionary: _call(p, a[0])
-		"game_join": if phase == "call" and not who.has(p.peer) and _can(p): _add(p); _tell()
+		"game_join": if phase == "call" and not who.has(p.peer) and can_play(p): _add(p); _tell()
 		"game_leave": _leave(p)
 		"gate": if a.size() > 1 and a[0] is int and (a[1] is float or a[1] is int): _gate(p, a[0], a[1])
 		"derby_out": if game == "derby" and phase == "run" and who.has(p.peer) and not who[p.peer].out: _marks[who[p.peer].ent].out = true
@@ -42,10 +42,10 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	return true
 ## Seconds since they found them, by their own machine: over a line that stood still two may be far apart again.
 static func _ago(a: Array, i := 1) -> float: return clampf(a[i], 0.0, 10.0) if a.size() > i and a[i] is float and is_finite(a[i]) else 0.0
-func _can(p: Sim.P) -> bool: return p.dead <= 0.0 and not s.harm.safe(p)   # on a seat or a shoulder one may: they are set down when it begins
+func can_play(p: Sim.P) -> bool: return p.dead <= 0.0 and not s.harm.safe(p)   # on a seat or a shoulder one may: they are set down when it begins
 func _add(p: Sim.P) -> void: who[p.peer] = {name = p.name, score = 0, t = 0.0, out = false, back = Vector3.ZERO, ent = 0, was = best.get(p.name, INF), at = Vector2.INF, when = 0.0, stamp = 0.0, by = {}, hull = 0, deck = Vector3.ZERO}
 func _call(p: Sim.P, g: String) -> void:
-	if phase != "" or not s.resting() or s.parts.sabbath.time_left <= G.call or not _can(p): return
+	if phase != "" or not s.resting() or s.parts.sabbath.time_left <= G.call or not can_play(p): return
 	if s.players.size() < G[g].get("least", 1): s.toast(ALONE[g], "info", p.peer); return
 	if g == "contest" and not s.rules.blades: return
 	var hook: Array = s.parts.sabbath.on_end; if not _rest_over in hook: hook.append(_rest_over)

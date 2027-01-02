@@ -45,7 +45,7 @@ func test_parley_read() -> void:
 # ---------------------------------------------------------------- the pacts in the world
 func test_parley_peace() -> void:
 	var s := world_(); var w: Wrath = s.parts.wrath; var at := Vector2(300, 0); s.players[1].pos = s.terrain.at(at); s.rep[1] = -40.0; s.raid_t = 100.0
-	w._ask[1] = {what = "charter", at = at}; w.grown[1] = 100.0; w.second(); var gathering := w.bands.keys(); ok(gathering.size() == 1 and w.bands[gathering[0]].state == "gather", "a party gathers")
+	w.demands[1] = {what = "charter", at = at}; w.grown[1] = 100.0; w.second(); var gathering := w.bands.keys(); ok(gathering.size() == 1 and w.bands[gathering[0]].state == "gather", "a party gathers")
 	var out: int = w.muster("party", 1, at + Vector2(50, 0), 3.0); w.bands[out].state = "go"; var e := s.spawn("harvester", at + Vector2(50, 2), ""); w._cast(out, w.bands[out], e); ok(e.chain == out, "a harvester in their chains")
 	w.coming = 1; s.raid_t = 30.0; w.full_of[1] = 500.0; var had := s.credits; said.clear(); strike_(s, 1, ["peace"])
 	ok(pl_(s).holds(1, "peace") and s.credits < had, "struck and paid: %s" % [all_toasts_()]); ok(w.at_peace(1) and not w.hostile(1), "at peace, though they do not like you")
@@ -140,7 +140,7 @@ func test_parley_saved() -> void:
 	var s := world_(); var P := pl_(s); s.level = 1; ok(P.state().is_empty(), "nothing told before the rank"); s.level = 8; ok(P.state() == {purse = [100, 100, 100, 100]} and P.keep().is_empty(), "%s %s" % [P.state(), P.keep()])
 	strike_(s, 1, ["trade"]); s.request(1, "parley", [2, Parley.balanced(P.sight(2), Parley.nothing().merged({take = floorf(P.sight(2).unit), pacts = ["passage"]}, true))]); P.offers = {3: {terms = fair_(s, 3, ["passage"]), left = 90.0}}; P.oath = 61.0; s.parts.wrath.held[0] = 1; pass_(s, 1.0); var d := P.state()
 	ok(d.fear == [D.fear.fort, 0.0, 0.0, 0.0] and d.pacts[0] == [1, "trade", 5400, -1] and d.offers[3][1] == 120 and d.oath == 60 and d.purse[2] < 100 and not d.has("down") and Wire.sane(d), "%s" % d)
-	s.parts.keep._fill(); s.parts.keep.list[3].fallen = true; ok(P.state().down == [3] and P.fear(3) == D.fear.captain, "a captain who is down")
+	s.parts.keep.fill(); s.parts.keep.list[3].fallen = true; ok(P.state().down == [3] and P.fear(3) == D.fear.captain, "a captain who is down")
 	var a := again_(s); var Q := pl_(a); ok(Q.pacts == P.pacts and Q.purse == P.purse and Q.calm == P.calm and Q.oath == P.oath and Q.offers == P.offers and Q.wait == P.wait, "there again: %s %s" % [Q.pacts, Q.offers]); ok(not a.parts.wrath.hostile(1) and a.parts.wrath.pays(1) > 1.0, "and holds")
 	var old := s.to_save(); old.parts.erase("parley"); var b := Sim.from_save(bytes_to_var(var_to_bytes(old))); ok(pl_(b).pacts.is_empty() and pl_(b).purse == [1.0, 1.0, 1.0, 1.0] and pl_(b).offers.is_empty(), "a world from before")
 	b.parts.erase("parley"); b.parts.wrath.broke(1, "works", Vector2.ZERO); ok(b.parts.wrath.at_peace(1) == false, "and without the part the houses go on")

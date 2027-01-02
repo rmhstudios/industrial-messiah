@@ -14,7 +14,7 @@ func court_(players_ := 1) -> Sim:
 	var k: KeepRules.Held = s.parts.keep.list[Keeps.IDS.find(O)]; k.bars = 3; for c: int in KeepRules.plan(O).chambers: k.living[c] = []
 	for p: Sim.P in s.players.values(): put_(s, p, seat_(s) + toward_(s) * 6.0 + Vector2(p.peer - 1, 0))
 	run(s, 0.2); return s
-func seat_(s: Sim) -> Vector2: return s.parts.captains._seat(O)
+func seat_(s: Sim) -> Vector2: return s.parts.captains.seat(O)
 func toward_(s: Sim) -> Vector2: return ((Keeps.frame(s.terrain, O) * (Keeps.pairs(O, "I")[0][0] as Vector2)) - seat_(s)).normalized()
 func put_(s: Sim, p: Sim.P, at: Vector2, air := 0.0) -> void: p.pos = Vector3(at.x, Keeps.floor_y(s.terrain, O) + air, at.y)
 func f_(s: Sim) -> Captains.Fight: return s.parts.captains.fights.get(O)
@@ -52,11 +52,11 @@ func test_tubal_heats_burns_and_rings() -> void:
 	s.trust = true; put_(s, p, w.anvil() - w._east() * 2.0); s.request(1, "captain", [O, "water"]); ok(w.wet > 19.0 and w.hot == 0.0 and w.poured == {1: 1}, "water on the anvil")
 	s.parts.dev.god[1] = true; run(s, 25.0); ok(w.hot == 0.0 or w.wet == 0.0, "none while it is wet")
 	# cold, and the anvil before him
-	s = up_(); p = s.players[1]; f = f_(s); w = f.way; f.e.pos = w.anvil() - w._east() * 3.0; f.e.yaw = Captains._yaw(w._east()); f.queue = []; put_(s, p, seat_(s) + toward_(s) * 12.0)
-	s.parts.captains._begin(f, "beat4"); var rang := false
+	s = up_(); p = s.players[1]; f = f_(s); w = f.way; f.e.pos = w.anvil() - w._east() * 3.0; f.e.yaw = Captains.yaw_of(w._east()); f.queue = []; put_(s, p, seat_(s) + toward_(s) * 12.0)
+	s.parts.captains.begin(f, "beat4"); var rang := false
 	for i in 60: s.tick(); rang = rang or f.act == "rung"
 	ok(rang, "a cold hammer on the anvil rings: %s" % f.act)
-func part_walk_(s: Sim) -> void: s.parts.captains._begin(f_(s), "walk")
+func part_walk_(s: Sim) -> void: s.parts.captains.begin(f_(s), "walk")
 
 func test_tubal_water_runs_out() -> void:
 	var s := up_(2); var w: CaptainWay = f_(s).way; var by: Vector2 = w.anvil() - w._east() * 2.0; for p: Sim.P in s.players.values(): put_(s, p, by)
@@ -72,13 +72,13 @@ func test_tubal_anvil_breaks() -> void:
 	for i in int(T.knocks) - 2: s.time += 0.5; s.request(1, "captain", [O, "strike"])
 	ok(not w.smashed() and w.pace() == 1.0 and w.hot > 0.0, "seven are not enough")
 	s.time += 0.5; s.request(1, "captain", [O, "strike"]); ok(w.smashed() and w.hot == 0.0 and said.filter(func(q): return q[0] == "captain_x" and q[1][1] == "knock").size() == int(T.knocks), "the eighth breaks it")
-	f.queue = []; s.parts.captains._begin(f, "beat1"); var t := f.t; s.tick(); ok(is_equal_approx(f.t - t, Data.TICK * 1.2), "his beat is a fifth quicker: %.4f" % (f.t - t))
-	s.parts.captains._begin(f, "walk"); w.wait = 0.0; said.clear(); run(s, 20.0); ok(not "fetch" in acts_() and not "heat" in acts_() and w.hot == 0.0, "and never heated again")
-	s.parts.captains._begin(f, "walk"); w.begun("rage"); ok(w.hot == 0.0, "not by the broken floor either")
+	f.queue = []; s.parts.captains.begin(f, "beat1"); var t := f.t; s.tick(); ok(is_equal_approx(f.t - t, Data.TICK * 1.2), "his beat is a fifth quicker: %.4f" % (f.t - t))
+	s.parts.captains.begin(f, "walk"); w.wait = 0.0; said.clear(); run(s, 20.0); ok(not "fetch" in acts_() and not "heat" in acts_() and w.hot == 0.0, "and never heated again")
+	s.parts.captains.begin(f, "walk"); w.begun("rage"); ok(w.hot == 0.0, "not by the broken floor either")
 
 func test_tubal_half_and_fall() -> void:
 	var s := up_(2); var f := f_(s); var e := f.e; var w: CaptainWay = f.way; ok(is_equal_approx(e.maxhp, T.hp * 1.75 * s.difficulty), "more for two")
-	e.hp = e.maxhp * 0.4; said.clear(); f.queue = []; s.parts.captains._begin(f, "walk"); f.rest = 0.0; w.wait = 99.0
+	e.hp = e.maxhp * 0.4; said.clear(); f.queue = []; s.parts.captains.begin(f, "walk"); f.rest = 0.0; w.wait = 99.0
 	for i in 200: s.tick()
 	ok("rage" in acts_() and w.broken and w.hot > 100.0 and w.fires.size() > 10, "the floor opens: %s" % [acts_()])
 	ok(said.any(func(q): return q[0] == "captain_x") and s.parts.captains.state().x.tubal.f.size() == w.fires.size(), "told, and to who joins")
@@ -89,9 +89,9 @@ func test_tubal_bot() -> void:
 	var s := court_(); var p: Sim.P = s.players[1]; run(s, Data.KEEPS.waking); var t := 0.0; var struck := 0.0; var air := 0.0
 	while f_(s) != null and p.dead <= 0.0 and t < 420.0:
 		var f := f_(s); var e := f.e; var at := p.p2()
-		var want := e.pos + toward_(s).rotated(t * 0.1) * 2.6; if not s.parts.captains._in_court(O, want): want = e.pos + (seat_(s) - e.pos).limit_length(2.6)
+		var want := e.pos + toward_(s).rotated(t * 0.1) * 2.6; if not s.parts.captains.in_court(O, want): want = e.pos + (seat_(s) - e.pos).limit_length(2.6)
 		for q: Array in f.way.fires: var off := want - Vector2(q[0], q[1]); if off.length() < q[2] + 0.5: want = Vector2(q[0], q[1]) + off.normalized() * (q[2] + 0.7)
-		var next := at.move_toward(want, 5.0 * Data.TICK); if s.parts.captains._in_court(O, next): at = next
+		var next := at.move_toward(want, 5.0 * Data.TICK); if s.parts.captains.in_court(O, next): at = next
 		p.dodge = 0.0; air = 0.0
 		for w: float in Captains.when(O, f.act, at.distance_to(e.pos)):
 			if absf(f.t - w) <= 0.2 and Captains.meets(O, f.act, w, e.pos, e.yaw, Vector3(at.x, 0, at.y), {}):
@@ -99,7 +99,7 @@ func test_tubal_bot() -> void:
 				else: p.dodge = 0.35
 		put_(s, p, at, air); struck -= Data.TICK
 		if struck <= 0.0 and air == 0.0 and p.dodge <= 0.0 and at.distance_to(e.pos) < 3.2:
-			struck = 0.5; p.cd = 0.0; p.yaw = Captains._yaw(e.pos - at); s.request(1, "attack", [false, p.yaw, [], null, 1, 0])
+			struck = 0.5; p.cd = 0.0; p.yaw = Captains.yaw_of(e.pos - at); s.request(1, "attack", [false, p.yaw, [], null, 1, 0])
 		s.tick(); t += Data.TICK
 	print("  the bot: %.0f s, health %.0f, %s" % [t, p.hp, "he fell" if s.parts.captains.done(O) else "he stands"])
 	ok(s.parts.captains.done(O) and p.dead <= 0.0 and t > 120.0 and t < 360.0, "the bot wins in 2 to 6 minutes: %.0f s" % t)

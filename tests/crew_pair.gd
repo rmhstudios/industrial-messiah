@@ -102,7 +102,7 @@ func _clear() -> void:
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close()   # both go at once, so nobody waits for a goodbye
 	Net.stop(false); Con.close(); if Con.view: Con.view.free(); Con.view = null
 	Engine.time_scale = 1.0; get_tree().paused = false; for k in ["v", "profile", "achievements"]: Settings.set(k, _kept[k])
-	for k in ["_acc", "_te", "_tb", "_ts", "_tsp", "_ta", "_tm", "_save_t", "_nth"]: Net.set(k, 0)   # how far it is on the way to the next word of each kind: a scene is the same after any other
+	for k in ["_acc", "_te", "_tb", "_ts", "_tsp", "_ta", "_tm", "save_t", "_nth"]: Net.set(k, 0)   # how far it is on the way to the next word of each kind: a scene is the same after any other
 	var l := _all(); for i in l.size(): for c in _wires(l[i]): if not c in _kept.wires[i] and _of_scene(c[1].get_object()): (l[i] as Object).disconnect(c[0], c[1])
 ## What a scene has connected to something that outlives it. Nodes of the world are gone, and with them what they had connected.
 func _of_scene(o: Object) -> bool: return o == null or o is CrewScene or o is Script

@@ -51,7 +51,7 @@ func _say(b: Factory.B) -> String:
 ## Two streams meet on it, or it parts them: one side can come first.
 func forks(b: Factory.B) -> bool: return b.kind == "splitter" or b.kind == "belt" and b.id < Guess.TEMP and (b.filter != "" or _count(w.fac.nat.sides_of(b.id)) > 1)
 static func _count(bits: int) -> int: return range(4).reduce(func(n, k): return n + (bits >> k & 1), 0)
-func _choose(b: Factory.B, to: String) -> void: w.guess.act("filter", [b.id, to]); w.fac.set_filter(b, to); w.builds.touch(b); w.hud._rebuild()
+func _choose(b: Factory.B, to: String) -> void: w.guess.act("filter", [b.id, to]); w.fac.set_filter(b, to); w.builds.touch(b); w.hud.rebuild()
 ## The middle of the window.
 func fill(v: Control, b: Factory.B) -> void:
 	match b.kind:

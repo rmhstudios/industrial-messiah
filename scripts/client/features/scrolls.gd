@@ -105,7 +105,7 @@ func _opening(q: Vector3, kind: int) -> void:
 	w.fx.burst("land", q + Vector3.UP * 0.2); w.fx.sparks(top, 30); w.fx.flash(top, Color(1.0, 0.82, 0.40), 5.0, 9.0, 0.8)
 	if kind == TREASURY: Sfx.play("rise", q, 1.0, 0.8); Sfx.play("research", null, 0.7)
 	else: Sfx.play("clay_break", q, 0.9); Sfx.play("silver", q + Vector3.UP, 0.8)
-## The host's effect `scroll_jar` or `treasury`, see `World._fx`.
+## The host's effect `scroll_jar` or `treasury`, see `World.effect`.
 func burst(name_: String, q: Vector3) -> void:
 	var kind := TREASURY if name_ == "treasury" else 0
 	if _clock - _mine < WAIT and w.player.pos.distance_to(q) < C.reach + C.slack: _mine = -10.0
@@ -179,7 +179,7 @@ func _measure(c: Control, o: Vector2, start: Vector2) -> void:
 	var say := [Riddles.WAYS[Riddles.way(start, p)], Riddles.cubits(Riddles.far(start, p))]; var f := UI.font("body", 600, 1); var y := px.y + (22.0 if px.y < 60.0 else -36.0)
 	var wide := maxf(f.get_string_size(say[0], HORIZONTAL_ALIGNMENT_LEFT, -1, UI.NOTE).x, f.get_string_size(say[1], HORIZONTAL_ALIGNMENT_LEFT, -1, UI.NOTE).x) * 0.5 + 6.0; c.draw_rect(Rect2(clampf(px.x, wide, maxf(wide, c.size.x - wide)) - wide, y - 15.0, wide * 2.0, 37.0), UI.STONE)   # over the names of fields
 	for i in 2:
-		var half := f.get_string_size(say[i], HORIZONTAL_ALIGNMENT_LEFT, -1, UI.NOTE).x * 0.5 + 6.0; w.hud._name(c, Vector2(clampf(px.x, half, maxf(half, c.size.x - half)), y + i * 16.0), say[i], 13, UI.BONE)
+		var half := f.get_string_size(say[i], HORIZONTAL_ALIGNMENT_LEFT, -1, UI.NOTE).x * 0.5 + 6.0; w.hud.draw_name(c, Vector2(clampf(px.x, half, maxf(half, c.size.x - half)), y + i * 16.0), say[i], 13, UI.BONE)
 func on_map(m: Control, _to_map: Callable, _k: float) -> void: _map = m
 ## The map is drawn anew while the pointer moves over it, or the line would stay behind.
 func _follow() -> void:
@@ -205,7 +205,7 @@ func page_size() -> Vector2: return Vector2(860, 600)
 ## The map, at the place one measures from.
 func show_on_map() -> void:
 	var p := _here(from()); if not p.is_finite(): return
-	w.hud.open("map"); var ch: Chart = w.hud.chart; ch.with_me = false; ch.at = p; ch.zoom = maxf(ch.zoom, Chart.ME); ch.fit(); w.hud._redraw_map()
+	w.hud.open("map"); var ch: Chart = w.hud.chart; ch.with_me = false; ch.at = p; ch.zoom = maxf(ch.zoom, Chart.ME); ch.fit(); w.hud.redraw_map()
 ## What lay in the treasury, in the words of its makers.
 func treasure() -> Array:
 	return [Data.BUILDINGS.get(C.relic, {}).get("name", ""), Data.RECIPES.get(C.writ, {}).get("name", ""), "A crown of pure gold"].filter(func(s): return s != "")
@@ -221,7 +221,7 @@ func _riddle(i: int, large: bool) -> Control:
 	return s[0]
 func draw_page(c: Control) -> void:
 	var hud = w.hud; var show_: Button = UI.button("Show on the map", show_on_map) if from().is_finite() else null
-	hud._head(c, "Scrolls", show_); var v := UI.v(10); hud._scroll(c, v, Vector2(786, 480))
+	hud.header(c, "Scrolls", show_); var v := UI.v(10); hud.add_scroll(c, v, Vector2(786, 480))
 	if rows.is_empty(): return
 	var last := rows.size() - 1
 	if open:

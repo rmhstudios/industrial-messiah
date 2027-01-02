@@ -27,7 +27,7 @@ func test_covenants() -> void:
 		ok(is_equal_approx(cash - s.credits, Data.CHARIOT.price * s.cost_mul() * (0.5 if id == "narrow" else 1.0)) and had2.steel - s.storage.steel == (13 if id == "narrow" else 25), "it costs %.0f and %d steel" % [cash - s.credits, had2.steel - s.storage.steel]); s.request(1, "chariot_cart", [c[0].id, 1]); s.request(1, "chariot_cart", [c[0].id, -1]); s.parts.chariots.sell(c[0]); ok(s.storage == had2, "and gives back what it took")
 		for q in line_ + [[b.pos, 0]]: s.request(1, "remove", [s.fac.at(q[0]).id])
 		ok(s.storage == had, "so does all the rest"); s.gifts = {belt1 = 1}; s.request(1, "line", ["belt1", line_.slice(0, 3)]); ok(had.plate - s.storage.plate == (4 if id == "narrow" else 2), "one is a gift")
-		ok(s.parts.tablets._price("belt1") == {plate = 2 if id == "narrow" else 1}, "a tablet pays the same")
+		ok(s.parts.tablets.price("belt1") == {plate = 2 if id == "narrow" else 1}, "a tablet pays the same")
 	for id: String in ["", "giants", "first"]:
 		var s := under(id); s.level = 0; var first := INF; var near := INF; var away: Sim.P = s.players[1]; away.pos = s.terrain.at(Vector2(0, 5)); var many := {}; var there := {}
 		for i in 36000: s.tick(); for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.sub == "old": first = minf(first, i * 0.1); near = minf(near, e.pos.distance_to(s.home())); many[e.id] = true; there[e.state] = true
@@ -64,12 +64,12 @@ func test_aboard_alone() -> void:
 		if k != "reactor": count.fac.add("generator", Vector2i(-30, 4), 0).inv = {fuel = 20}
 		count.construction.recount(); run(count, 1.0); var spot := Vector2i.MAX; for mid: Vector2 in [Vector2(60, 0), Data.erg_center(0)]: for x in range(-20, 20): for y in range(-20, 20): if spot == Vector2i.MAX: var t := Vector2i(mid * 0.5) + Vector2i(x, y); if count.fac.can_place(k, t) == "": spot = t
 		ok(spot != Vector2i.MAX, k + " has a place"); if spot == Vector2i.MAX: continue
-		p.pos = count.terrain.at(Vector2(spot) * 2.0); var had := {gen = count.fac.gen, cap = count._cap, credits = count.credits, life = count.parts.land.at(Vector2(spot) * 2.0)}; count.request(1, "build", [k, spot, 0]); var b := count.fac.at(spot); ok(b != null and Factory.given(b) and not count.economy.has_tech(d), k + " stands, and nobody knows how"); if b == null: continue
+		p.pos = count.terrain.at(Vector2(spot) * 2.0); var had := {gen = count.fac.gen, cap = count.cap, credits = count.credits, life = count.parts.land.at(Vector2(spot) * 2.0)}; count.request(1, "build", [k, spot, 0]); var b := count.fac.at(spot); ok(b != null and Factory.given(b) and not count.economy.has_tech(d), k + " stands, and nobody knows how"); if b == null: continue
 		ok(_works(count, b, had), k + " does what it is for")
 func _works(world: Sim, b: Factory.B, had: Dictionary) -> bool:
 	var c := b.center(); var made := func(r: String, of: Dictionary) -> bool: world.request(1, "recipe", [b.id, r]); b.inv = of; run(world, 30.0); return world.fac.made.get(r, 0) > 0
 	match b.type:
-		"silo": run(world, 1.0); return world._cap > had.cap
+		"silo": run(world, 1.0); return world.cap > had.cap
 		"derrick", "sandpump", "windtrap": var e := b.pos + Vector2i(b.size, 0); world.fac.add("belt1", e, 0); var full := world.fac.add("crate", e + Vector2i(1, 0), 0); run(world, 30.0); return full != null and not full.inv.is_empty()
 		"grove": world.parts.land.fix(0.5); world.parts.land.fix(-1.0); run(world, 120.0); return world.parts.land.at(c) > 0.55
 		"refinery": return made.call("refined", {raw_spice = 30})

@@ -1,6 +1,6 @@
 extends Feature
 ## Tasks: the page in the journal, the sheet one is written on, their marks on the radar and the map, and the one you follow. Those you have taken on
-## stand under the crew's goals, see `HUD._pin_now`. The host has them, see scripts/sim/parts/tasks.gd, but what you do to one shows at once.
+## stand under the crew's goals, see `HUD.show_pinned`. The host has them, see scripts/sim/parts/tasks.gd, but what you do to one shows at once.
 
 const C := Data.TASKS
 const SIDE := 9.0; const LARGE := 1.5   ## of a mark: the side of its square, and so many times that on the large map
@@ -18,7 +18,7 @@ func on(m: String, d: Variant) -> bool:
 	return true
 func _take(l: Array) -> void:
 	rows = l; _stale = true; var q := row(follow); if q.is_empty() or q[2] == null or q[6] > 0.0: follow = 0
-	if w.hud: w.hud._pin_now()
+	if w.hud: w.hud.show_pinned()
 func row(i: int) -> Array:
 	for q: Array in rows: if q[0] == i and i != 0: return q
 	return []
@@ -37,7 +37,7 @@ func _named() -> bool: return Net.online or w.st.players.size() > 1
 
 # ---------------------------------------------------------------- what you do
 func put(i: int, text: String, at: Variant) -> void:
-	text = Tasks._clean(text); if text == "": return
+	text = Tasks.clean_text(text); if text == "": return
 	var l := rows.duplicate(true); var q := []; for x: Array in l: if x[0] == i and i != 0: q = x
 	if q: q[1] = text; q[2] = at
 	else: l.append([-1, text, at, w.my_stat()[1], [], false, 0.0, ""])   # the host gives it its number
@@ -60,7 +60,7 @@ func _send(act: String, a: Array, l: Array) -> void:
 ## One mark leads you at a time: a pin, a piece of news or a station you asked for gives way.
 func chase(i: int) -> void:
 	follow = 0 if follow == i else i; _stale = true
-	if follow: w.feature("pins").follow = 0; w.feature("pins")._stale = true; w.feature("tidings")._to = []; w.hud.way = ""
+	if follow: w.feature("pins").follow = 0; w.feature("pins").stale = true; w.feature("tidings").lead_to = []; w.hud.way = ""
 
 func goal() -> Array:
 	if follow == 0 or w.hud.way != "" or w.feature("pins").follow or w.playing(): return []
@@ -71,7 +71,7 @@ func step(_dt: float) -> void:
 	if follow and not w.player.dead: var q := row(follow); if q and w.player.p2().distance_to(q[2]) <= C.near: follow = 0; _stale = true; Sfx.play("bell3", null, 0.35)
 	if _pick and (w.hud.win == null or w.hud.tab != "map"): _pick = {}   # you went elsewhere
 	_lay_bar()
-	if is_instance_valid(_point) and w.hud.win and Pad._root == w.hud.win.get_instance_id(): Pad._focus(_point); _point = null   # only once the controller has seen the window, else it takes its first button
+	if is_instance_valid(_point) and w.hud.win and Pad.window_id == w.hud.win.get_instance_id(): Pad.focus(_point); _point = null   # only once the controller has seen the window, else it takes its first button
 	if _stale and not is_instance_valid(w.hud.over): _stale = false; if w.hud.win and w.hud.tab == "tasks": w.hud.renew()
 
 # ---------------------------------------------------------------- choosing a place
@@ -79,7 +79,7 @@ func choosing() -> bool: return not _pick.is_empty()
 func pick(d: Dictionary) -> void:
 	w.hud.lift(); w.hud.open("map"); _pick = d
 	if Pad.lit(): w.hud.chart.closer(3.0); w.hud.chart.find(d.at if d.at is Vector2 else w.player.p2())   # there is no pointer: the middle of the map is it, so it has to move
-	w.hud._redraw_map()
+	w.hud.redraw_map()
 func touched(at: Vector2) -> bool:
 	if _pick.is_empty(): return false
 	_pick.at = at.clamp(-Vector2.ONE * Tasks.EDGE, Vector2.ONE * Tasks.EDGE); unpick(); return true
@@ -108,7 +108,7 @@ func map(c: Control, at: Callable) -> void:
 		c.draw_rect(box.grow(1.8), UI.INK); c.draw_rect(box, UI.AMBER if q[5] else UI.BONE)
 		if q[5]: c.draw_polyline(PackedVector2Array([o + Vector2(-0.3, 0.0) * SIDE * z, o + Vector2(-0.08, 0.22) * SIDE * z, o + Vector2(0.3, -0.2) * SIDE * z]), UI.INK, 1.6 * z, true)
 		else: c.draw_rect(box.grow(-2.2 * z), UI.INK)
-		if large: w.hud._name(c, o + Vector2(0, 14), _clip(q[1]), 11, UI.AMBER if q[5] else UI.BONE)
+		if large: w.hud.draw_name(c, o + Vector2(0, 14), _clip(q[1]), 11, UI.AMBER if q[5] else UI.BONE)
 	if large and _pick and Pad.lit():
 		var m := Vector2.ONE * Chart.SIDE * 0.5; for k in [[4.0, UI.INK], [1.8, UI.BONE]]: c.draw_line(m - Vector2(12, 0), m + Vector2(12, 0), k[1], k[0]); c.draw_line(m - Vector2(0, 12), m + Vector2(0, 12), k[1], k[0])
 func spots() -> Array:
@@ -121,8 +121,8 @@ func peek(i: int) -> void:
 	var q := row(i); if q.is_empty(): return
 	var v := _sheet("Task"); v.add_child(UI.wrap(UI.label(q[1], UI.TEXT), 420.0))
 	if _named() and q[4]: v.add_child(UI.wrap(UI.label(", ".join(q[4]), UI.NOTE, UI.DIM), 420.0))
-	var r := UI.h(8); v.add_child(r); r.add_child(UI.button("Put down" if q[5] else "Take on", func(): take_on(i, not q[5]); w.hud.lift(); w.hud._redraw_map(), not q[5]))
-	r.add_child(UI.button("Done", func(): tick_off(i, true); w.hud.lift(); w.hud._redraw_map())); r.add_child(UI.gap()); r.add_child(UI.button("Change", ask.bind(i)))
+	var r := UI.h(8); v.add_child(r); r.add_child(UI.button("Put down" if q[5] else "Take on", func(): take_on(i, not q[5]); w.hud.lift(); w.hud.redraw_map(), not q[5]))
+	r.add_child(UI.button("Done", func(): tick_off(i, true); w.hud.lift(); w.hud.redraw_map())); r.add_child(UI.gap()); r.add_child(UI.button("Change", ask.bind(i)))
 ## A new one, or with `i` one that is there already.
 func ask(i := 0) -> void:
 	var q := row(i); _write({id = i, text = q[1] if q else "", at = q[2] if q else null})
@@ -160,15 +160,15 @@ func rehearse(on_: bool) -> void:
 	_stale = false
 func page_size() -> Vector2: return Vector2(1040, 600)
 func draw_page(c: Control) -> void:
-	var hud = w.hud; hud._head(c, "Tasks", UI.button("New task", func(): ask(), true))
+	var hud = w.hud; hud.header(c, "Tasks", UI.button("New task", func(): ask(), true))
 	if rows.is_empty(): _first(c); return
-	var v := UI.v(8); hud._scroll(c, v, Vector2(976, 460))
-	hud._rows(listed(), func(q: Array): v.add_child(_line(q)))
+	var v := UI.v(8); hud.add_scroll(c, v, Vector2(976, 460))
+	hud.fill_rows(listed(), func(q: Array): v.add_child(_line(q)))
 ## With none written yet: what they are for, and the first in the middle of the page.
 func _first(c: Control) -> void:
 	var m := UI.v(14); m.size_flags_vertical = Control.SIZE_EXPAND_FILL; m.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(m)
 	var t := UI.label("Note what is to be done, and where. Your crew sees it and can take it on." if _named() else "Note what is to be done, and where, and follow the mark there.", UI.TEXT, UI.DIM); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; m.add_child(t)
-	var b := UI.button("Write the first one", func(): ask(), true, UI.LEAD); b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; m.add_child(b); w.hud._making.win.set_meta("first", b)   # on a controller: what there is to do
+	var b := UI.button("Write the first one", func(): ask(), true, UI.LEAD); b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; m.add_child(b); w.hud.making.win.set_meta("first", b)   # on a controller: what there is to do
 func _line(q: Array) -> Control:
 	var hud = w.hud; var done: bool = q[6] > 0.0; var p := UI.card(10, q[5] and not done); var r := UI.h(10); p.add_child(r)
 	var tick := UI.signed("check" if done else "task", "Open again" if done else "Done", tick_off.bind(q[0], not done), false, true); tick.custom_minimum_size = Vector2(40, 36); tick.disabled = q[0] < 0; r.add_child(tick)

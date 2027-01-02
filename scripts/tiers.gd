@@ -79,7 +79,7 @@ static func best(type: String, techs: Variant) -> int:
 ## All that it cost to get there, as a crew with this covenant pays it.
 static func price(type: String, tier: int, covenant := "") -> Dictionary:
 	if type in ROADS or tier < 2: return Data.cost_in(become(type, tier)[0], covenant)
-	return Data.share(row(type, tier).cost, Data._less(type, covenant))
+	return Data.share(row(type, tier).cost, Data.cost_factor(type, covenant))
 ## What has to be paid to make the one out of the other. Below zero is given back.
 static func step(type: String, was: int, to: int, covenant := "") -> Dictionary:
 	var r := price(type, to, covenant).duplicate(); var a := price(type, was, covenant); for k in a: r[k] = r.get(k, 0) - a[k]

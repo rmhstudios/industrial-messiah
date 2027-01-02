@@ -42,7 +42,7 @@ def said():
         s = re.sub(r'(?m)(^|\s)#.*$', '', open(f, encoding='utf-8').read())
         if f == 'scripts/net.gd':
             for m in re.finditer(r'@rpc\((.*?)\)\s*func (\w+)\((.*?)\) ->', s): put('call', m[2], ', '.join(re.findall(r':\s*(\w+)', m[3])) + ' | ' + m[1].replace('"', ''))
-        for pattern, kind in ((r'\bemit\.call(?=\()', 'message'), (r'(?<![\w.])(?:Net\.)?_emit(?=\()', 'message'), (r'\bNet\.send(?=\()', 'request'), (r'\bguess\.act(?=\()', 'request')):
+        for pattern, kind in ((r'\bemit\.call(?=\()', 'message'), (r'(?<![\w.])(?:Net\.)?emit_message(?=\()', 'message'), (r'\bNet\.send(?=\()', 'request'), (r'\bguess\.act(?=\()', 'request')):
             for m in re.finditer(pattern, s):
                 a = args(s, m.end())
                 for name in re.findall(r'^"(\w+)"$', a[0]) if a else []: put(kind, name, many(a[1]) if len(a) > 1 else '0')

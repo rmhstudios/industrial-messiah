@@ -430,7 +430,7 @@ func test_chariot_sabbath() -> void:
 		var what := "%d lamps, %.1f s after it rose" % [room.size(), late]; var count := 0; while count < 1200 and not fly.call() and not (late < 0.0 and count * Data.TICK > 18.0): s.tick(); count += 1
 		run(s, maxf(0.0, late)); s.parts.sabbath.begin(); count = 0; while count < 1200 and (fly.call() or l.any(func(r): return s.ents[r.id].hopper > 0.0)): s.tick(); count += 1
 		ok(count * Data.TICK < 60.0, "%s: down after %.1f s of rest" % [what, count * Data.TICK]); var at := l.map(func(r): return s.ents[r.id].pos); run(s, 60.0); ok(s.resting() and l.map(func(r): return s.ents[r.id].pos) == at and not fly.call(), "%s: then all stand" % what); ok(l.all(func(r): return s.ents[r.id].state == "idle" and r.say == "") and s.seats.held_by(l[0].id).size() == 1, "%s: without a word, and who sits stays" % what)
-		s.parts.sabbath._end(true); run(s, 180.0); ok(f.nat.fetch(b.id, Data.IDX.gear, 99) == 33 and f.nat.fetch(a.id, Data.IDX.plate, 99) == 44, "%s: and both arrive" % what)
+		s.parts.sabbath.finish(true); run(s, 180.0); ok(f.nat.fetch(b.id, Data.IDX.gear, 99) == 33 and f.nat.fetch(a.id, Data.IDX.plate, 99) == 44, "%s: and both arrive" % what)
 ## Who sits in a cart, holds the reins or sits beside a driver may play: set down when the game begins, and back there afterwards. In a game nobody is thrown, nor climbs on.
 func test_chariot_games() -> void:
 	var q := line(["A", "B", "C", "D"]); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return

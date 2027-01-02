@@ -35,7 +35,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	for bid in Array(a[0]).slice(0, MOST): if bid is int and not seen.has(bid): seen[bid] = true; var b: Factory.B = s.fac.all.get(bid); if b and Factory.gap(b, p.p2()) <= REACH: l.append(b)
 	l.sort_custom(func(x, y): return x.center().distance_squared_to(p.p2()) < y.center().distance_squared_to(p.p2()))
 	var done := work(p, s.fac, l, a[1])
-	if done: _said(done, p.peer, p.seq); s.happen("raised", p.name, [done.size()])
+	if done: tell_raised(done, p.peer, p.seq); s.happen("raised", p.name, [done.size()])
 	else: s.emit.call("raised", [[], p.peer, p.seq], p.peer)   # so that whoever showed it already takes it back
 	return true
 ## Raises those of `l`, which stand in `fac`, in this order, as far as there are goods, and says what stood in the way. -> [[id, tier], ...]
@@ -53,14 +53,14 @@ func work(p: Sim.P, fac: Factory, l: Array, tier: int) -> Array:
 	if short: s.toast(s.economy.missing(short), "bad", p.peer)
 	elif done.is_empty() and no: s.toast(no, "bad", p.peer)
 	return done
-func _said(rows: Array, by := 0, nth := 0) -> void: s.emit.call("raised", [rows, by, nth], 0); s.construction.recount(); s.parts.land.forget_balms()
+func tell_raised(rows: Array, by := 0, nth := 0) -> void: s.emit.call("raised", [rows, by, nth], 0); s.construction.recount(); s.parts.land.forget_balms()
 ## Whether one may be built at this tier at once: the build menu asks for it with what it sends.
 func may(type: String, tier: Variant, gifted := true) -> bool:
 	return tier is int and (tier == 1 or Tiers.OF.has(type) and tier > 1 and tier <= Tiers.count(type) and not (gifted and s.gifts.has(type)) and Tiers.known(type, tier, s.techs))
 ## For whoever builds one of a higher tier at once and has been paid: mending, tablets, the build menu.
 func set_tier(b: Factory.B, to: int) -> void:
 	if to < 2 or not Tiers.has(b.type) or to > Tiers.count(b.type): return
-	s.fac.refit(b, to); _said([[b.id, to]])
+	s.fac.refit(b, to); tell_raised([[b.id, to]])
 
 func hello(_p: Sim.P) -> Dictionary: return {tiers = s.fac.raised} if s.fac.raised else {}
 func keep() -> Dictionary: return {tiers = s.fac.raised.duplicate()} if s.fac.raised else {}

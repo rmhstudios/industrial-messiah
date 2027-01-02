@@ -22,7 +22,7 @@ func guest(b) -> void:
 	await _page(b); await b.click_on("Lay"); await b.until(func(): return f.mode == f.HANG, 3, "it to hang"); await b.press(KEY_Q); b.ok(f.planned and f.hint().contains("{swap} at once"), "as a plan")
 	var free := func() -> bool: return f._g != null and f._i == MANY and f._states.count(Pattern.FREE) == MANY
 	for at in [Vector2(16, 24), Vector2(20, 18), Vector2(-20, 24), Vector2(24, 32), Vector2(-26, 14), Vector2(0, 40), Vector2(30, -20)]: await b.look_at(b.w.terrain.at(at)); await b.wait(0.2); if free.call(): break
-	b.ok(free.call(), "room for all of it"); b.mouse(true); b.mouse(false); b.ok(f._asked.size() == 1 and f._asked[0].owed == null, "its light stays until the host has it")
-	await b.until(func(): return f._asked.is_empty() and plans.list.size() == 1, 3, "the plan"); b.ok(b.w.st.storage.get("plate", 0) == 0, "nothing was paid"); f.unhang(); b.mark("laid")
+	b.ok(free.call(), "room for all of it"); b.mouse(true); b.mouse(false); b.ok(f.asked.size() == 1 and f.asked[0].owed == null, "its light stays until the host has it")
+	await b.until(func(): return f.asked.is_empty() and plans.list.size() == 1, 3, "the plan"); b.ok(b.w.st.storage.get("plate", 0) == 0, "nothing was paid"); f.unhang(); b.mark("laid")
 	await b.until(func(): return _stand(b) >= 3, 10, "the first pieces"); await _page(b); await b.click_on("Hold"); b.ok(plans.list[0].hold, "held at once"); b.mark("held"); await b.wait_mark("still")
 	await b.click_on("Go on"); await b.until(func(): return plans.list.is_empty(), 12, "it to be finished"); await b.wait(0.1); b.ok(_stand(b) == MANY and plans.get_child_count() == 0, "all of it stands, no light is left: %d" % _stand(b)); b.mark("done")

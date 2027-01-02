@@ -71,18 +71,18 @@ func on(m: String, d: Variant) -> bool:
 		if what == "yes": drafts.erase(h)
 	if what == "offer" and drafts.get(h) == Parley.nothing(): drafts.erase(h)
 	if not seen and h == house: answer(what, d[2])
-	_refresh(); return true
+	refresh(); return true
 
 ## What the host says of a war, handed on by features/war.gd. others: who joins the league.
 func on_war(h: int, what: String, others: Array) -> void:
-	if asking and h == house and what != "over": asking = false; w.hud._rebuild()
+	if asking and h == house and what != "over": asking = false; w.hud.rebuild()
 	if what == "over":
 		if h == house and said in [WAR_VERSE, BROKEN]: said = GREETS[h][mood(h)]; stage.gesture("speak")
 	elif what == "treachery":
 		if h == house: answer("broken")
 		elif house in others: answer("war")
 	elif h == house and said != WAR_VERSE: answer("war")
-	_refresh()
+	refresh()
 func war() -> Feature: return w.feature("war")
 
 # ---------------------------------------------------------------- what is needed to judge
@@ -138,13 +138,13 @@ func _turn_to(h: int) -> void:
 func greeting(h: int) -> String: return WAR_VERSE if war().with(h) else GREETS[h][mood(h)]
 func choose(h: int) -> void:
 	if h == house: return
-	asking = false; sending = false; _turn_to(h); w.hud._rebuild()
+	asking = false; sending = false; _turn_to(h); w.hud.rebuild()
 ## Declaring war is asked about first.
-func ask_war(on_: bool) -> void: asking = on_; sending = false; w.hud._rebuild()
+func ask_war(on_: bool) -> void: asking = on_; sending = false; w.hud.rebuild()
 ## Your envoys in place of the table, and back.
-func envoys(on_: bool) -> void: sending = on_; asking = false; w.hud._rebuild()
+func envoys(on_: bool) -> void: sending = on_; asking = false; w.hud.rebuild()
 func declare_war() -> void:
-	var h := house; asking = false; drafts.erase(h); war().declare(h); answer("war"); w.hud._rebuild()
+	var h := house; asking = false; drafts.erase(h); war().declare(h); answer("war"); w.hud.rebuild()
 ## He answers: a gesture, a sound, and a verse, where there is one to say.
 func answer(what: String, ids: Array = []) -> void:
 	match what:
@@ -163,32 +163,32 @@ func propose() -> void:
 	var t: Dictionary = terms(h).duplicate(true); var yes := Parley.agrees(see(h), t)
 	pending = [h, "yes" if yes else "no"]; answer(pending[1], t.pacts); Net.send("parley", [h, t])
 	if yes and t.get("debt", false): w.feature("envoys").spent(h)
-	_refresh()
+	refresh()
 func reply(yes: bool) -> void:
 	var h := house; if not told.offers.has(h): return
 	if yes and short_of(told.offers[h][0]) != "": return
-	pending = [h, "yes" if yes else "no"]; answer(pending[1]); Net.send("parley_answer", [h, yes]); told.offers.erase(h); drafts.erase(h); _refresh()
+	pending = [h, "yes" if yes else "no"]; answer(pending[1]); Net.send("parley_answer", [h, yes]); told.offers.erase(h); drafts.erase(h); refresh()
 func balance() -> void:
-	var h := house; var q := Parley.balanced(see(h), terms(h)); drafts[h] = q; _refresh()
-func quit_pact(which: String) -> void: Net.send("parley_quit", [house, which]); _refresh()
+	var h := house; var q := Parley.balanced(see(h), terms(h)); drafts[h] = q; refresh()
+func quit_pact(which: String) -> void: Net.send("parley_quit", [house, which]); refresh()
 func set_pact(which: String, on_: bool) -> void:
 	var t := draft(house)
 	if on_ and not which in t.pacts: t.pacts.append(which)
 	elif not on_: t.pacts.erase(which)
 	if which == "hold": t.foe = -1
-	_refresh()
-func set_debt(on_: bool) -> void: draft(house).debt = on_; _refresh()
+	refresh()
+func set_debt(on_: bool) -> void: draft(house).debt = on_; refresh()
 func set_foe(h: int) -> void: var t := draft(house); t.foe = h; if not "hold" in t.pacts: t.pacts.append("hold")
 func set_item(k: String) -> void:
 	var t := draft(house)
 	if t.item == k: t.item = ""; t.n = 0
 	else: t.item = k; t.n = 0
-	_refresh()
+	refresh()
 func set_number(key: String, s: String) -> void:
 	var t := draft(house); var x := minf(float(s), Parley.MOST)
 	if key == "n": t.n = int(minf(x, 1e9))
 	else: t[key] = x
-	_refresh()
+	refresh()
 
 # ---------------------------------------------------------------- the window
 func page() -> Array: return ["parley", "The great houses"] if w.st.level >= D.level else []
@@ -198,7 +198,7 @@ func rehearse(on_: bool) -> void:
 	if not on_: said = ""
 
 func draw_page(c: Control) -> void:
-	w.hud._head(c, "The great houses"); _ui = {}
+	w.hud.header(c, "The great houses"); _ui = {}
 	if said == "": said = greeting(house)
 	stage.look(house, house in told.down)
 	var row := UI.h(16); c.add_child(row); row.add_child(_left()); var right := UI.v(8); right.custom_minimum_size.x = RIGHT; row.add_child(right)
@@ -209,7 +209,7 @@ func draw_page(c: Control) -> void:
 	else:
 		var table := UI.h(12); right.add_child(table); var money := UI.v(4); table.add_child(money); money.add_child(_yours()); money.add_child(_theirs()); table.add_child(_treaty())
 		right.add_child(UI.gap()); right.add_child(_balance())
-	w.hud.live.append(_refresh); _refresh()
+	w.hud.live.append(refresh); refresh()
 
 ## The speaker, and over his feet who he is and what he says.
 func _left() -> Control:
@@ -331,7 +331,7 @@ func _treaty() -> Control:
 	var foes := UI.h(4); v.add_child(foes); _ui.foes = {}; _ui.foe_row = foes
 	for h in 4:
 		if h == house: continue
-		var b := UI.button(Data.HOUSES[h].name.trim_prefix("House of "), func(): set_foe(h); _refresh(), false, 12, Vector2(8, 3)); b.set_meta("what", "foe%d" % h); foes.add_child(b); _ui.foes[h] = b
+		var b := UI.button(Data.HOUSES[h].name.trim_prefix("House of "), func(): set_foe(h); refresh(), false, 12, Vector2(8, 3)); b.set_meta("what", "foe%d" % h); foes.add_child(b); _ui.foes[h] = b
 	return v
 func _theirs() -> Control:
 	var v := _column("They give", 164.0); var r := UI.h(6); v.add_child(r); r.add_child(UI.label("◎", 18)); var e := _field("take", 136.0); r.add_child(e); _ui.take = e
@@ -354,13 +354,13 @@ func _balance() -> Control:
 func _open() -> bool: return w.hud != null and w.hud.win != null and w.hud.tab == "parley" and not _ui.is_empty() and is_instance_valid(_ui.says)
 func _ui_tick(_dt: float) -> void:
 	if not _open(): asking = false; sending = false
-	elif (house in told.down) != stage.down: w.hud._rebuild()
+	elif (house in told.down) != stage.down: w.hud.rebuild()
 ## A figure into a field, unless somebody is typing there.
 static func _put(e: LineEdit, x: float) -> void:
 	var s := "" if x <= 0.0 else Data.fmt(x)
 	if e.text != s and not e.has_focus(): e.text = s
 ## Brings the open window up to date, and builds nothing anew that somebody may be using.
-func _refresh() -> void:
+func refresh() -> void:
 	if _ui.is_empty() or not is_instance_valid(_ui.says): return
 	var h := house; var c := see(h); var t := terms(h); var x: float = w.st.rep[h]; var k := Wrath.bond(x); var closed := shut_(h); var theirs := offered(h)
 	_ui.says.text = said

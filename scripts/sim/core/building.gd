@@ -197,9 +197,9 @@ func built(building: Factory.B, count := true) -> void:
 
 
 func recount(known := true) -> void:
-	sim._pil = sim.parts.land.pilgrims() + sim.parts.multitude.home
-	sim._cap = sim.hub_cap()
-	if known and sim._pil >= 50:
+	sim.pil = sim.parts.land.pilgrims() + sim.parts.multitude.home
+	sim.cap = sim.hub_cap()
+	if known and sim.pil >= 50:
 		sim.ach("pilgrims")
 
 
@@ -211,7 +211,7 @@ func tell_many(rows: Array, higher := []) -> void:
 		sim.emit.call("blay", [raw.compress(FileAccess.COMPRESSION_DEFLATE), raw.size()], 0)
 		recount()
 	if higher:
-		sim.parts.trowel._said(higher) # after they are told of, so that there is something to raise
+		sim.parts.trowel.tell_raised(higher) # after they are told of, so that there is something to raise
 
 
 func destroy(building: Factory.B, violent := true) -> void:
@@ -262,7 +262,7 @@ func hurt(building: Factory.B, amount: float) -> void:
 		var lost := sim.credits * Data.HUB_LOSS
 		sim.credits -= lost
 		sim.toast("Home ransacked: %s talents lost" % Data.fmt(lost), "bad")
-		sim._end_raid(false)
+		sim.end_raid(false)
 		return
 	if building.hp <= 0.0:
 		destroy(building)

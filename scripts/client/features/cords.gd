@@ -15,7 +15,7 @@ var ties := {}                        ## as the host has it, see Cords.key
 var _wish := {}                       ## key -> [tied or not, number of the request, when it is forgotten]
 var posts := {}                       ## tile -> its ring
 var lines := []                       ## what hangs there: [key, ring, ring]
-var _due := true; var _now := 0.0; var _free := 0.0
+var _due := true; var now := 0.0; var _free := 0.0
 var _mm: MultiMeshInstance3D; var _dream: MultiMeshInstance3D
 var _from := NONE                     ## the post you hold a cord of
 var _seen := []                       ## the last answer for a post that is only wished for: [tile, how many changes ago, other post]
@@ -23,11 +23,11 @@ var _turn := 0                        ## counts what may change such an answer
 
 func _ready() -> void:
 	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/cord.gdshader"); mat.set_shader_parameter("col", Mats.SLOTS.scarlet[1])
-	_mm = _strings(_tube(mat), 32); _dream = _strings(_mm.multimesh.mesh, 4); w.builds.changed.connect(_built)
+	_mm = _strings(tube(mat), 32); _dream = _strings(_mm.multimesh.mesh, 4); w.builds.changed.connect(_built)
 func _strings(mesh: Mesh, n: int) -> MultiMeshInstance3D:
 	var m := Mats.multi(mesh, n); m.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 600, 2400)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); return m
 ## One metre of cord, straight. The shader does the rest.
-static func _tube(mat: Material) -> ArrayMesh:
+static func tube(mat: Material) -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var ix := PackedInt32Array()
 	for i in RINGS + 1: for k in ROUND + 1: var q := Vector3(0, sin(k * TAU / ROUND), cos(k * TAU / ROUND)); v.append(Vector3(float(i) / RINGS, 0, 0) + q * 0.02); n.append(q); uv.append(Vector2(float(i) / RINGS, float(k) / ROUND))
 	for i in RINGS: for k in ROUND: var o := i * (ROUND + 1) + k; ix.append_array([o, o + 1, o + ROUND + 1, o + 1, o + ROUND + 2, o + ROUND + 1])
@@ -40,7 +40,7 @@ func hello(d: Dictionary) -> void: ties = Cords.read(d.get("ties")); _due = true
 func on(m: String, d: Variant) -> bool:
 	if m != "cords": return false
 	ties = Cords.read(d); _due = true; return true
-func state(_d: Dictionary) -> void: for q: Array in _wish.values(): if q[2] == INF and w.my_stat()[7] >= q[1]: q[2] = _now + LATE
+func state(_d: Dictionary) -> void: for q: Array in _wish.values(): if q[2] == INF and w.my_stat()[7] >= q[1]: q[2] = now + LATE
 ## Yours, before the host has said so. Whoever hosts has heard of it already.
 func _want(k: Vector4i, want: bool) -> void:
 	if not Net.sim: _wish[k] = [want, Net.sent, INF]
@@ -89,7 +89,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 		var k := Cords.key(_from, t); if tied(k): return {use = "cord_untie", key = k, text = "Untie"}
 		var no := _bars(_from, t); return {use = "", text = no} if no else {use = "cord_tie", key = k, text = "Tie it here"}
 	if t != NONE: return {use = "cord_from", tile = t, text = "Tie a cord"}
-	if _now < _free or not _may(): return {}
+	if now < _free or not _may(): return {}
 	var q := near(p.pos + Vector3.UP * 1.2); if q.is_empty(): return {}
 	var r := {use = "cord_hold", key = q[0], u = q[1], text = "Take hold"}; var to: Vector3 = q[2] - o; if p.grounded and not p.swims: r.late = true; r.aside = to.normalized().dot(dir) < LOOK.cone
 	return r
@@ -193,13 +193,13 @@ func _next(t: Vector2i, but: Vector4i, flat: Vector3) -> Array:
 	return best
 ## Off it, with all the speed you have. leap: because you want to.
 func let_go(leap: bool) -> void:
-	var p := _me(); _key = Vector4i.ZERO; _free = _now + FREE; p.unbind(); p.grounded = false; if leap: p.vel.y = maxf(p.vel.y, 0.0) + D.leap
+	var p := _me(); _key = Vector4i.ZERO; _free = now + FREE; p.unbind(); p.grounded = false; if leap: p.vel.y = maxf(p.vel.y, 0.0) + D.leap
 	Sfx.play("cloth", p.pos)
 
 # ---------------------------------------------------------------- every frame
 var _hung := {}   ## others who hang on one
 func step(dt: float) -> void:
-	_now += dt; for k: Vector4i in _wish.keys(): if _now > _wish[k][2]: _wish.erase(k); _due = true
+	now += dt; for k: Vector4i in _wish.keys(): if now > _wish[k][2]: _wish.erase(k); _due = true
 	if _due: _fresh()
 	var p := _me()
 	if _key != Vector4i.ZERO and (p.guide != _glide or p.dead): _key = Vector4i.ZERO   # something else has your body now

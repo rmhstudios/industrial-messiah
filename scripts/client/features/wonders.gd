@@ -78,7 +78,7 @@ func marks() -> Array:
 func map(c: Control, to: Callable) -> void:
 	if not on_.has("rock"): return
 	var q: Vector2 = to.call(on_.rock.at); if q.is_finite(): c.draw_circle(q, 4.8, Color(UI.INK, 0.85), true, -1, true); c.draw_circle(q, 3.4, UI.EYES, true, -1, true)
-func on_map(m: Control, to_map: Callable, _k: float) -> void: if on_.has("rock"): w.hud._name(m, to_map.call(on_.rock.at) + Vector2(0, 12), "Water", 13, UI.EYES_PEN)
+func on_map(m: Control, to_map: Callable, _k: float) -> void: if on_.has("rock"): w.hud.draw_name(m, to_map.call(on_.rock.at) + Vector2(0, 12), "Water", 13, UI.EYES_PEN)
 
 # ---------------------------------------------------------------- the window
 func known() -> bool: return "wonders" in w.st.techs or ready_ or on_
@@ -86,12 +86,12 @@ func page() -> Array: return ["wonders", "Signs and wonders"] if known() else []
 func page_size() -> Vector2: return Vector2(1000, 530)
 func _redraw() -> void:
 	var s := str([ready_, spent, on_.keys()]); if s == _sign: return
-	_sign = s; if w.hud.win and w.hud.tab == "wonders": w.hud._rebuild()
+	_sign = s; if w.hud.win and w.hud.tab == "wonders": w.hud.rebuild()
 static func _does(k: String) -> String:
 	var m := roundi(float(D[k].last) / 60.0)
 	return {waters = "A dry road over a river, for %d minute. Anyone still on it then has to swim." % m, sun = "%d more minutes of daylight" % m, rock = "A spring before your feet that heals everyone near it for %d minutes" % m, cloud = "For %d minutes it goes with you, and no serpent hears what is under it, %d m around" % [m, D.cloud.wide]}[k]
 func draw_page(c: Control) -> void:
-	var hud = w.hud; hud._head(c, "Signs and wonders", hud._place("altar")); var g := UI.grid(2, 14); c.add_child(g)
+	var hud = w.hud; hud.header(c, "Signs and wonders", hud.build_button("altar")); var g := UI.grid(2, 14); c.add_child(g)
 	for k: String in D:
 		var p := UI.card(14, k in ready_); p.custom_minimum_size = Vector2(452, 196); g.add_child(p); var r := UI.h(16); p.add_child(r); r.add_child(UI.icon("wonder_" + k, 92.0)); var v := UI.v(8); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v)
 		v.add_child(UI.label(D[k].name, UI.LEAD, UI.BONE, "body", 600)); v.add_child(UI.wrap(UI.label(_does(k), UI.NOTE, UI.DIM), 300)); v.add_child(UI.gap()); var low := UI.h(12); v.add_child(low)

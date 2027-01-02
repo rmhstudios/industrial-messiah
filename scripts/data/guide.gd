@@ -87,10 +87,10 @@ static func charter_rank(fields: Array) -> int: return fields.filter(func(i): re
 static func step_rank(i: int) -> int:
 	var d: Dictionary = OBJECTIVES[i]; var k: String = d.get("pick", ""); if BUILDINGS.has(k) and not TECHS.has(k): k = BUILDINGS[k].get("tech", "")
 	return maxi(d.get("rank", 0), TECHS[k].level if TECHS.has(k) else 0)
-static func _word(x: Variant) -> bool: return x is String or x is StringName   # the keys of a table are the second
+static func is_word(x: Variant) -> bool: return x is String or x is StringName   # the keys of a table are the second
 ## What a crew can save up for, see Sim.goals. kind: "tech", "build" for one building, "buy" for a vehicle.
 static func is_goal(kind: Variant, id: Variant) -> bool:
-	if not _word(kind) or not _word(id): return false
+	if not is_word(kind) or not is_word(id): return false
 	match kind:
 		"tech": return TECHS.has(id)
 		"build": return BUILDINGS.has(id) and id not in ["hub", "hatch"] and BUILDINGS[id].kind != "belt" and BUILDINGS[id].get("per", 1) < 2   # nobody saves up for a length of stream

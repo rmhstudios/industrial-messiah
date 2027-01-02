@@ -90,6 +90,6 @@ func _lost_word() -> void:
 	far = Far.new(); ok(far.start(port) == OK, "the host is back"); net.join("127.0.0.1", way); ok(await _wait(func(): return far.here, 5.0), "in again"); hole.deaf = 1 << 40; t = Time.get_ticks_msec(); net.stop(); t = Time.get_ticks_msec() - t; ok(t < 700, "half a second at most: %d ms" % t); hole.stop(); far.stop()
 ## Quit on the title, while it connects or the password is looked at.
 func _quit_button() -> void:
-	var net: Node = root.get_node("Net"); var far := Far.new(); var port := Door.open(far.start, ok); var menu: Node = load("res://scripts/client/menu.gd").new(); root.add_child(menu); menu._join("127.0.0.1:%d" % port); ok(await _wait(func(): return far.here, 5.0), "asked at the title")
+	var net: Node = root.get_node("Net"); var far := Far.new(); var port := Door.open(far.start, ok); var menu: Node = load("res://scripts/client/menu.gd").new(); root.add_child(menu); menu.join_world("127.0.0.1:%d" % port); ok(await _wait(func(): return far.here, 5.0), "asked at the title")
 	for b: Button in menu.row.find_children("*", "Button", true, false): if b.text == "Quit": b.pressed.emit()
 	ok(not net.online, "Quit says goodbye"); far.stop(); ok(not far.here, "and it was heard")

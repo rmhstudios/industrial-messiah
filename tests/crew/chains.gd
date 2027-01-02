@@ -4,7 +4,7 @@ extends CrewScene
 func host(b) -> void:
 	var g: int = b.friend(); var wr: Wrath = b.sim.parts.wrath; var h: Sim.Ent = b.sim.spawn("harvester", Data.erg_center(1)); h.maxhp = 1e9; h.hp = 1e9; h.hopper = 80.0; b.keep("id", h.id); b.mark("parked")
 	await b.wait_mark("drives", 30); b.ok(b.sim.players[g].vehicle == h.id and h.chain == 0, "the guest drives")
-	wr.parties = 1; wr._ask[1] = {what = "dig", id = h.id}; wr._set_out(1); var id: int = wr.bands.keys().back(); wr.bands[id].t = 0.0; wr._come(id, wr.bands[id]); for e: Sim.Ent in wr.of_band(id): e.pos = h.pos + Vector2(e.id % 3 * 2.0 - 2.0, -26.0).rotated(-h.yaw)   # ahead of it
+	wr.parties = 1; wr.demands[1] = {what = "dig", id = h.id}; wr._set_out(1); var id: int = wr.bands.keys().back(); wr.bands[id].t = 0.0; wr._come(id, wr.bands[id]); for e: Sim.Ent in wr.of_band(id): e.pos = h.pos + Vector2(e.id % 3 * 2.0 - 2.0, -26.0).rotated(-h.yaw)   # ahead of it
 	await b.until(func(): return h.chain == id, 20, "the chains"); var at: Vector2 = wr.bands[id].hold.at; b.keep("at", at); b.mark("chained")
 	await b.until(func(): return b.w.ents.view[h.id].pos.distance_to(at) < 0.1, 3, "the harvester to be seen where it is held"); await b.wait_mark("pulled", 30)
 	b.ok(h.chain == id and h.pos.distance_to(at) < 0.01 and not h.dig, "it stands: %.2f m" % h.pos.distance_to(at)); b.ok(b.w.ents.view[h.id].pos.distance_to(at) < 0.1, "and is seen to: %.2f m" % b.w.ents.view[h.id].pos.distance_to(at)); b.ok(b.w.feature("wrath").holds(h.id), "the host sees the chains")

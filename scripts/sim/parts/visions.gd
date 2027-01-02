@@ -70,7 +70,7 @@ func _ground(c: Vector2, wide: float, far: float) -> float:
 	for k in 25:
 		@warning_ignore("integer_division")
 		var p := c + Vector2.from_angle(k * TAU / 8.0) * wide * (0.0 if k == 24 else (k / 8 + 1) / 3.0); var y := s.terrain.height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y)
-		if y < s.tide(p) + 0.4 or s._tile(p): return INF
+		if y < s.tide(p) + 0.4 or s.building_at(p): return INF
 		bad += 0.1 * float(not s.terrain.is_rock(p.x, p.y))
 	return bad + hi - lo
 ## So far from one of the crew and from none nearer than that.
@@ -187,7 +187,7 @@ func _rise(d: Dictionary) -> void:
 	if d.dark: var near: Array = s.players.values().filter(func(p): return p.dead <= 0.0); if near: c = near[0].p2() + on * 5.0   # they are upon somebody, wherever that is
 	for i in n:
 		var q := c + Vector2(on.y, -on.x) * (i - (n - 1) * 0.5) * 2.4
-		for k in 20: if s._tile(q) or s.terrain.height(q.x, q.y) < s.tide(q): q += on * 2.0
+		for k in 20: if s.building_at(q) or s.terrain.height(q.x, q.y) < s.tide(q): q += on * 2.0
 		var e := s.spawn("guard", q, "light"); e.house = d.house; e.band = s.raid.band; e.maxhp = (160.0 + s.level * 16.0) * V.bones.hp; e.hp = e.maxhp; e.state = "idle"; e.post = q; e.yaw = atan2(-on.x, -on.y); s.fx("light_up", s.terrain.at(q))
 	if n > 0: s.toast("A host of light fights beside you", "faith", 0, c)
 
@@ -208,9 +208,9 @@ func request(p: Sim.P, act: String, _a: Array) -> bool:
 	d.open = true; _wall(d.field); s.toast("The wall is fallen down flat", "good", 0, Forts.out(s.terrain, d.field, Forts.WEAK[d.field % Data.HOUSES.size()][0])); s.happen("wall", p.name, [d.field % Data.HOUSES.size()])
 	for c in s.parts.strongholds.list: if c.q.kind == Strongholds.HOLD and c.q.field == d.field and c.band: c.alert = true   # they hear it
 	return true
-## Is there a gap in the wall of the fortress beside that field? Whoever sets it up asks, see `Strongholds._fence`.
+## Is there a gap in the wall of the fortress beside that field? Whoever sets it up asks, see `Strongholds.fence`.
 func gap(field: int) -> bool: return signs.has("statue") and signs.statue.open and signs.statue.field == field
-func _wall(field: int) -> void: for c in s.parts.strongholds.list: if c.q.kind == Strongholds.HOLD and c.q.field == field: s.parts.strongholds._fence(c)
+func _wall(field: int) -> void: for c in s.parts.strongholds.list: if c.q.kind == Strongholds.HOLD and c.q.field == field: s.parts.strongholds.fence(c)
 
 ## On their knees at the stone, and they are at their bed. On their knees by the bed, and they are back.
 func _climb() -> void:

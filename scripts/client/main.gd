@@ -39,7 +39,7 @@ func _ready() -> void:
 	returning = Returning.new(); returning.main = self; add_child(returning)
 	if args.has("preset"): Settings.temp = true; Settings.use_preset(int(args.preset))
 	for k in Settings.DEFS: if args.has("set-" + k): Settings.temp = true; Settings.v[k] = str_to_var(args["set-" + k]); Settings.apply()
-	if args.has("pad"): Pad.relabel(); Pad._switch(true)   # pictures as with a controller. --pad letters also opens the letters
+	if args.has("pad"): Pad.relabel(); Pad.switch_to(true)   # pictures as with a controller. --pad letters also opens the letters
 	if args.has("trailer") and not load("res://tools/trailer/shots.gd").can_instantiate(): get_tree().quit(1); return
 	if args.has("trailer"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "trailer"}, false); return
 	if args.has("bot") and not args.bot in ["flood", "online"]: Settings.temp = true   # tests/flood.sh looks at the saves
@@ -57,11 +57,11 @@ func _ready() -> void:
 	if args.get("bot", "") == "online": add_child(load("res://tests/online_bot.gd").new()); return   # tests/online.sh tells it what to do
 	if args.get("bot", "") == "title": add_child(load("res://tests/title_bot.gd").new()); return
 	if args.has("past"): menu.own = Cloud.rows().filter(func(q): return q.title == args.past)[0]
-	if args.has("quote"): var ld := Loading.new(); Loading._i = int(args.quote) - 1; add_child(ld); ld.t = 2.0; for k in 4: await get_tree().process_frame
+	if args.has("quote"): var ld := Loading.new(); Loading.line = int(args.quote) - 1; add_child(ld); ld.t = 2.0; for k in 4: await get_tree().process_frame
 	if args.has("menushot"): menu.go(args.menushot, false); if args.has("tab"): menu.glass.go(int(args.tab))
 	if args.has("menushot"): while menu.glass and not (menu.booth and menu.booth.figs.dressed()): await get_tree().process_frame
 	if args.has("menushot"): for k in 40 if menu.booth else 14: await get_tree().process_frame
-	if args.get("pad", "") == "letters": Pad.type(Pad._targets(menu.panel).filter(func(c): return c is LineEdit)[0]); for k in 6: await get_tree().process_frame
+	if args.get("pad", "") == "letters": Pad.type(Pad.targets(menu.panel).filter(func(c): return c is LineEdit)[0]); for k in 6: await get_tree().process_frame
 	if args.has("at"):   # tools/trailer/still.gd at these seconds, one picture each
 		_still(); while scene == null: await get_tree().process_frame
 		for x in String(args.at).split(","):

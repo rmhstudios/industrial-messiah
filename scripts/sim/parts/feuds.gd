@@ -77,7 +77,7 @@ func _decide() -> void:
 ## What the side that the crew backed gives for it, once it has won.
 func _thank(house: int) -> void:
 	if s.parts.war.at_war(house): return
-	s.parts.demands._move(house, D.won, "won"); s.parts.parley.grant(house, D.pact)
+	s.parts.demands.sway(house, D.won, "won"); s.parts.parley.grant(house, D.pact)
 	s.toast("The %s thanks you: %s, free of charge" % [Data.HOUSES[house].name, Data.PARLEY.pacts[D.pact].name], "good"); s.parts.envoys.owe(house)
 
 # ---------------------------------------------------------------- told and kept
@@ -97,11 +97,11 @@ func keep() -> Dictionary:
 static func _house(x: Variant) -> bool: return x is int and x >= 0 and x < 4
 ## A world from before, or a save that makes no sense: every field is as it began, and nothing runs.
 func take(d: Dictionary) -> void:
-	owner = defaults(); fight = {}; had = d.get("had") is bool and d.had; wait = Wrath._num(d.get("wait"), 0.0, maxf(D.first.y, D.every.y), 0.0)
+	owner = defaults(); fight = {}; had = d.get("had") is bool and d.had; wait = Wrath.num(d.get("wait"), 0.0, maxf(D.first.y, D.every.y), 0.0)
 	var x: Variant = d.get("owner")
 	if x is Array and x.size() == owner.size() and x.all(_house) and range(4).all(func(h): return x.count(h) >= D.least and x.count(h) <= D.most): owner = x.duplicate()
 	x = d.get("fight")
 	if not x is Dictionary: return
-	var a: Variant = x.get("attacker"); var b: Variant = x.get("defender"); var f: Variant = x.get("field"); var side: Variant = x.get("side", -1); var seconds: float = Wrath._num(x.get("left"), 0.0, D.march, 0.0)
+	var a: Variant = x.get("attacker"); var b: Variant = x.get("defender"); var f: Variant = x.get("field"); var side: Variant = x.get("side", -1); var seconds: float = Wrath.num(x.get("left"), 0.0, D.march, 0.0)
 	if not (_house(a) and _house(b) and f is int and f >= 0 and f < owner.size() and side is int and side in [-1, a, b]) or seconds <= 0.0: return
 	march(a, b, f, side); if fight: fight.left = seconds

@@ -166,7 +166,7 @@ func aside(entity: Sim.Ent, margin: float) -> Vector3:
 func unbuilt(at: Vector3) -> Vector3:
 	for i in 90:
 		var spot := Vector2(at.x, at.z) + Vector2.from_angle(i * 2.4) * sqrt(i)
-		var building := sim._tile(spot)
+		var building := sim.building_at(spot)
 		if building == null or Factory.low(building) or sim.fac.roof_at(spot, at.y):
 			return ground(Vector3(spot.x, at.y, spot.y))
 	return ground(at)

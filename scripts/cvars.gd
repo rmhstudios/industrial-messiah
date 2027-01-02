@@ -52,7 +52,7 @@ static func _number(x: float) -> String:
 	if x == roundf(x) and absf(x) < 1e15: return str(int(x))
 	var s := "%.6f" % x; s = s.rstrip("0").trim_suffix("."); return "0" if s == "-0" else s
 ## What a variable makes of a word. One that is none of its options comes back as it is.
-static func _fit(v: Var, s: String) -> String:
+static func fit_value(v: Var, s: String) -> String:
 	if v.options:
 		for q: String in v.options: if q.to_lower() == s.to_lower(): return q
 		return v.options[s.to_int()] if s.length() < 10 and s.is_valid_int() and s.to_int() >= 0 and s.to_int() < v.options.size() else s
@@ -70,11 +70,11 @@ func _put(v: Var, to: String, loud := true) -> void:
 ## Somebody here wants it: false when it may not be.
 func _ask(v: Var, s: String) -> bool:
 	if v.flags & CHEAT and not cheats.call(): out.call("Can't use cheat cvar %s in multiplayer, unless the server has sv_cheats set to 1." % v.name, "warn"); return false
-	var to := _fit(v, s); if v.options and to not in v.options: out.call("\"%s\" can be: %s" % [v.name, ", ".join(v.options)], "warn"); return false
+	var to := fit_value(v, s); if v.options and to not in v.options: out.call("\"%s\" can be: %s" % [v.name, ", ".join(v.options)], "warn"); return false
 	if v.flags & SERVER: remote.call(v.name, PackedStringArray([to]))
 	else: _put(v, to)
 	return true
-func tell(name: String, value: String) -> void: var v: Var = vars.get(name.to_lower()); if v: _put(v, _fit(v, value))
+func tell(name: String, value: String) -> void: var v: Var = vars.get(name.to_lower()); if v: _put(v, fit_value(v, value))
 ## Here only and without a word: for a world that was left, and for cheats that are over.
 func reset(flag: int) -> void: for v: Var in vars.values(): if v.flags & flag: _put(v, v.def, false)
 ## An option counts as its place in the list, so that `on` is false for the first of "off", "low", "high".
@@ -227,14 +227,14 @@ func _of(args: PackedStringArray, few: int, most: int, usage: String) -> Var:
 func _toggle(args: PackedStringArray, _raw: String) -> void:
 	var v := _of(args, 1, MANY, "toggle <cvarname> [value1] [value2] [value3]..."); if v == null: return
 	var l: Array = Array(args.slice(1)) if args.size() > 1 else v.options; if l.is_empty(): _ask(v, "0" if _num(v) != 0.0 else "1"); return
-	_ask(v, l[(l.map(func(q): return _fit(v, q)).find(v.value) + 1) % l.size()])
+	_ask(v, l[(l.map(func(q): return fit_value(v, q)).find(v.value) + 1) % l.size()])
 func _increment(args: PackedStringArray, _raw: String) -> void:
 	var v := _of(args, 4, 4, "incrementvar varName minValue maxValue delta"); if v == null: return
 	var low := args[1].to_float(); var high := args[2].to_float(); var x := _num(v) + args[3].to_float(); _step(v, low if x > high else high if x < low else x)
 func _multiply(args: PackedStringArray, _raw: String) -> void:
 	var v := _of(args, 4, 4, "multvar varName minValue maxValue factor"); if v == null: return
 	_step(v, maxf(minf(_num(v) * args[3].to_float(), args[2].to_float()), args[1].to_float()))
-func _step(v: Var, x: float) -> void: var s := _number(x); if _ask(v, s): out.call("%s = %s" % [v.name, _MASK if v.flags & PROTECTED else _fit(v, s)], "dev")
+func _step(v: Var, x: float) -> void: var s := _number(x); if _ask(v, s): out.call("%s = %s" % [v.name, _MASK if v.flags & PROTECTED else fit_value(v, s)], "dev")
 func _reset(args: PackedStringArray, _raw: String) -> void: var v := _of(args, 1, 1, "reset <cvarname>"); if v: _ask(v, v.def)
 
 # ---------------------------------------------------------------- names

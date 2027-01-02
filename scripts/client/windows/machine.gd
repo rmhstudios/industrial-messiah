@@ -11,7 +11,7 @@ func draw(c: Control) -> void:
 	if building == null or not w.fac.all.has(building.id):
 		hud.close.call_deferred()
 		return
-	hud._head(c, building.def.name, w.of_machine(building))
+	hud.header(c, building.def.name, w.of_machine(building))
 	var tip: String = building.def.get("panel", building.def.desc)
 	var column := UI.v(8)
 	if tip != "":
@@ -51,11 +51,11 @@ func draw(c: Control) -> void:
 						w.guess.act("recipe", [building.id, key_])
 						building.recipe = key_
 						Sfx.play("click")
-						hud._rebuild(),
+						hud.rebuild(),
 			)
 			column.add_child(bt)
-			if on or not hud._making.win.has_meta("first"):
-				hud._making.win.set_meta("first", bt)
+			if on or not hud.making.win.has_meta("first"):
+				hud.making.win.set_meta("first", bt)
 			if recipe.has("of") and Data.RECIPES[recipe.of].machine != building.type:
 				column.add_child(w.feature("writings").usual(recipe.of))
 	elif building.kind != "port":
@@ -68,7 +68,7 @@ func draw(c: Control) -> void:
 					func():
 						w.guess.act("filter", [building.id, key_])
 						building.filter = key_
-						hud._rebuild(),
+						hud.rebuild(),
 					building.filter == key_
 			)
 			bt.custom_minimum_size = Vector2(52, 52)
@@ -99,7 +99,7 @@ func draw(c: Control) -> void:
 	var rows := minf(250.0, w.feature("flow").high(building) - 206.0)
 	if rows > 200.0 and hud.root.size.y < 600.0 and Switches.may(building):
 		rows -= 40.0 # the row to rest it needs that on a small screen
-	hud._scroll(c, column, Vector2(568, rows))
+	hud.add_scroll(c, column, Vector2(568, rows))
 	var foot := UI.h(10)
 	foot.add_child(UI.button("Turn", func(): w.guess.act("rotate", [building.id])))
 	w.feature("moving").window(foot, building, hud)
@@ -127,4 +127,4 @@ func _leaves(n: int, b: Factory.B) -> void:
 	w.fac.set_recipe(b, str(n))
 	w.guess.act("recipe", [b.id, str(n)])
 	if hud.win != null and hud.tab == "machine" and hud.machine == b:
-		hud._rebuild()
+		hud.rebuild()

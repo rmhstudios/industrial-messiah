@@ -52,5 +52,5 @@ func take(d: Dictionary) -> void:
 		if x is Array and h < x.size() and x[h] is Dictionary:
 			for k in x[h]:
 				var q = x[h][k]; if not (k is String and Wrath.WHY.has(k) and q is Array and q.size() == 2): continue
-				var n: float = Wrath._num(q[0], -200.0, 200.0, 0.0); var t: float = Wrath._num(q[1], 0.0, 1e6, 0.0); if absf(n) >= SMALL and t > 0.0: why[h][k] = [n, t]
+				var n: float = Wrath.num(q[0], -200.0, 200.0, 0.0); var t: float = Wrath.num(q[1], 0.0, 1e6, 0.0); if absf(n) >= SMALL and t > 0.0: why[h][k] = [n, t]
 		_mend(h, s.rep[h])

@@ -50,18 +50,18 @@ func test_captain_seen() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9
 	var h := s.views.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
 	var f: Feature = w.feature("captains"); ok(f != null, "the feature is there")
-	var p := w.player.pos; var hp: float = w.my_stat()[2]; w._on("captain", [99, "great", p.x, p.z - 4.0, PI, 0.0, 1])
+	var p := w.player.pos; var hp: float = w.my_stat()[2]; w.on_message("captain", [99, "great", p.x, p.z - 4.0, PI, 0.0, 1])
 	ok(f.list.has(99), "he is there")
 	for i in 150: f.step(1.0 / 60.0)
 	ok(f.crowns() and f._bar.visible and f._bar.size.x <= 420.0 and f._bar.size.y <= 44.0, "his bar is up: %s" % (f._bar.size if f._bar else Vector2.ZERO))
 	ok(w.my_stat()[2] < hp, "and it hurts: %s from %s" % [w.my_stat()[2], hp])
 	var after: float = w.my_stat()[2]; for i in 60: f.step(1.0 / 60.0)
 	ok(w.my_stat()[2] == after, "once")
-	f.hold(99, true); var here: Vector3 = f.at(99).origin; w._on("captain", [99, "stamp", p.x + 9.0, p.z, 0.0, 0.0, 1]); f.step(0.02); ok(f.at(99).origin == here, "held for a scene, the messages do not move him")
+	f.hold(99, true); var here: Vector3 = f.at(99).origin; w.on_message("captain", [99, "stamp", p.x + 9.0, p.z, 0.0, 0.0, 1]); f.step(0.02); ok(f.at(99).origin == here, "held for a scene, the messages do not move him")
 	f.hold(99, false); f.act(99, "fall", here, 0.0, 3.0); for i in 30: f.step(0.02)
 	ok(f.joint(99, 2).origin.y - here.y < 2.0 and not f.crowns(), "fallen he lies, and the bar is gone")
 	# What no guard holds: the great blow meets who holds up theirs. A dash at the moment, and it misses.
-	f.act(99, "walk", here, 0.0, 0.0); w.my_stat()[2] = hp; w._on("captain", [99, "great", p.x, p.z - 4.0, PI, 0.0, 1])
+	f.act(99, "walk", here, 0.0, 0.0); w.my_stat()[2] = hp; w.on_message("captain", [99, "great", p.x, p.z - 4.0, PI, 0.0, 1])
 	for i in 150: w.player.dodge_t = 0.2; f.step(1.0 / 60.0)
 	ok(w.my_stat()[2] == hp, "a dash goes under it"); w.player.dodge_t = 0.0
 	ok(Captains.answer("og", "great", "block") == "" and Captains.answer("og", "sweep2", "parry") == "parry", "which blows a guard holds")

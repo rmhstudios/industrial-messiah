@@ -36,7 +36,7 @@ static func sample() -> Dictionary:
 	return {time = 4520.0, days = 3, rank = 1, to = 3, techs = ["harvester", "refining", "thumpers", "law"], built = {belt1 = 320, wall = 48, turret = 6, smelter = 4, assembler = 2, crate = 3, generator = 2, harpoon = 1, miner = 12}, lost = {turret = 2, wall = 14}, raids = [2, 1], giants = ["behemoth"], by = by}
 func page_size() -> Vector2: return Vector2(1040, 640)
 func draw_page(c: Control) -> void:
-	var hud = w.hud; hud._head(c, TITLE); var v := UI.v(10); hud._scroll(c, v, Vector2(960, 540))
+	var hud = w.hud; hud.header(c, TITLE); var v := UI.v(10); hud.add_scroll(c, v, Vector2(960, 540))
 	if data.is_empty(): return
 	var head := UI.h(28); v.add_child(head)
 	var long := "%d day%s, %s" % [data.days, "" if data.days == 1 else "s", UI.clock(data.time)] if data.days > 0 else UI.clock(data.time)

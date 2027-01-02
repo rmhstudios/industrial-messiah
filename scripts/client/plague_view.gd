@@ -179,7 +179,7 @@ func _fly(dt: float) -> void:
 	else: _was = {}; _lift = move_toward(_lift, 1.0, dt / 1.4); _mid += _way * dt * 14.0   # they leave: up and off
 	_swarm.multimesh.visible_instance_count = 300 if _thin() else 900
 	_swarm.position = Vector3(_mid.x, 0.0, _mid.y)   # by the node and not by a uniform, or the pictures in between would not know that they move
-	for m in _coat: m.set_shader_parameter("lift", _lift); m.set_shader_parameter("thick", _thick); m.set_shader_parameter("high", _high); m.set_shader_parameter("yaw", atan2(-_way.x, -_way.y)); m.set_shader_parameter("off", _sat - _mid); m.set_shader_parameter("tall_t", w.garden._tall)
+	for m in _coat: m.set_shader_parameter("lift", _lift); m.set_shader_parameter("thick", _thick); m.set_shader_parameter("high", _high); m.set_shader_parameter("yaw", atan2(-_way.x, -_way.y)); m.set_shader_parameter("off", _sat - _mid); m.set_shader_parameter("tall_t", w.garden.tall)
 	_look -= dt; if here and _lift < 0.3 and _look <= 0.0: _look = 0.35; var r := randf() * TAU; var q := at + Vector2(cos(r), sin(r)) * sqrt(randf()) * D.locusts.wide; w.fx.burst("nibble", w.terrain.at(q) + Vector3.UP * randf_range(0.8, 3.0))
 
 ## A blade among them: those it meets fly up, and the others rise a little and sink again.
@@ -233,7 +233,7 @@ func _murk() -> void:
 	var x: float = w.sky.env.fog_density * maxf(w.sky.gloom, w.sky.sunk) * float(w.sky.env.fog_enabled); if x != _pens: _pens = x; w.ink.set_shader_parameter("murk", x)
 
 # ---------------------------------------------------------------- blood
-func _wet(x: float) -> void: for m: ShaderMaterial in [w.garden._wet, w.fx._dust.water]: m.set_shader_parameter("blood", x); m.set_shader_parameter("level", w.terrain.level)
+func _wet(x: float) -> void: for m: ShaderMaterial in [w.garden.wet_material, w.fx.dust_for.water]: m.set_shader_parameter("blood", x); m.set_shader_parameter("level", w.terrain.level)
 ## How red the water is there, 0 to 1: as river.gdshader has it, without the clouds.
 func red_at(p: Vector2) -> float:
 	var r := smoothstep(0.0, 1.0, _red); if r > 0.0: for i in mini(3, _spots.size()): if _heal[i] > 0.0: r *= smoothstep(-1.5, 1.5, p.distance_to(Vector2(_spots[i][0], _spots[i][1])) - CLEAR * (1.0 - (1.0 - _heal[i]) * (1.0 - _heal[i])))
@@ -258,7 +258,7 @@ func _blood(dt: float) -> void:
 		if from.is_finite(): cast(i, from)
 	if not on: _done.clear()
 	while spots.size() < 3: spots.append(Vector4.ZERO)
-	if _red > 0.0: for m: ShaderMaterial in [w.garden._wet, w.fx._dust.water]: m.set_shader_parameter("healed", spots)
+	if _red > 0.0: for m: ShaderMaterial in [w.garden.wet_material, w.fx.dust_for.water]: m.set_shader_parameter("healed", spots)
 	for q: Array in _thrown.duplicate():
 		q[1] += dt; var k := minf(q[1] / 0.75, 1.0); if k >= 1.0: _thrown.erase(q); var c := Vector3(_spots[q[2]][0], w.garden.level, _spots[q[2]][1]); w.fx.burst("splash", c); Sfx.play("splash", c)
 		for j in 3: var to := _float(q[2], j); var x := to; x.origin = (q[0] as Vector3).lerp(to.origin, k) + Vector3.UP * 5.0 * k * (1.0 - k); x.basis = to.basis * Basis(Vector3.RIGHT, (1.0 - k) * (5.0 + j)); _wood.put(FLUNG + int(q[2]) * 3 + j, x)

@@ -67,7 +67,7 @@ func make() -> void:
 ## His white things, turned down: Og's beard would swallow the light that is meant for his face. The materials are this figure's own.
 func _tone(a: Node3D, k: float) -> void:
 	if k >= 1.0: return
-	for mm: MultiMeshInstance3D in a._body:
+	for mm: MultiMeshInstance3D in a.body:
 		for i in mm.multimesh.mesh.get_surface_count():
 			var m := mm.multimesh.mesh.surface_get_material(i) as ShaderMaterial; var c: Variant = m.get_shader_parameter("tint")
 			if c is Color and (c as Color).get_luminance() > 0.9: m.set_shader_parameter("tint", Color((c as Color).r * k, (c as Color).g * k, (c as Color).b * k))
@@ -91,11 +91,11 @@ func _steward() -> void:
 	_man = figs.nat.spawn(0, STEWARD)
 	for h in HALL.size():   # what each of them puts on is read now, not when the window is looked at
 		var b := Look.plain(); b[Look.ROBE] = [4, 2, 3, 5][h]; b[Look.CLOAK] = 1; b[Look.LIGHT] = Look.LIGHTS.size() - 1; b[Look.BEARD] = [0, 1, 2, 3][h]; b[Look.HAIRC] = [1, 7, 2, 8][h]; b[Look.SKIN] = [4, 1, 3, 5][h]
-		_looks.append(Look.dyed(b, Hues.house(h).darkened(0.35))); figs._parts(_looks[h], PackedInt32Array(), true)
+		_looks.append(Look.dyed(b, Hues.house(h).darkened(0.35))); figs.parts_of(_looks[h], PackedInt32Array(), true)
 	_own()
 ## Every surface of his gets the textures of the stage. By its shader, not by what it holds: a material that was made before anybody else drew the crowd holds none yet.
 func _own() -> void:
-	if _guise == null: _guise = ImageTexture.create_from_image(figs._paint)
+	if _guise == null: _guise = ImageTexture.create_from_image(figs.paint_image)
 	for mm: MultiMeshInstance3D in figs.get_children().filter(func(c): return c is MultiMeshInstance3D):
 		if _done.has(mm): continue
 		_done[mm] = true; var mesh: Mesh = mm.multimesh.mesh.duplicate(); var his := false
@@ -108,8 +108,8 @@ func _own() -> void:
 			mesh.surface_set_material(i, d); his = true
 		mm.multimesh.mesh = mesh; mm.visible = his   # the racks of weapons and the knights of the houses are not drawn here: he carries nothing
 func _dress(h: int) -> void:
-	figs.wear(_man, _looks[h], "steward"); _guise.update(figs._paint)
-	Figures._drawn_by = 0   # `wear` wrote his colours over everybody's: whoever draws the world paints its own again
+	figs.wear(_man, _looks[h], "steward"); _guise.update(figs.paint_image)
+	Figures.drawn_by = 0   # `wear` wrote his colours over everybody's: whoever draws the world paints its own again
 	_own()
 
 ## Whose hall it is, and whether its captain still stands.

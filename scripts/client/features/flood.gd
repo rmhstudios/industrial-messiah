@@ -13,7 +13,7 @@ func _ready() -> void:
 	rain = Rain.new(w); add_child(rain); ship = Ark.new(w); add_child(ship); hold = Hold.new(w); add_child(hold); page_.f = self
 	var l := CanvasLayer.new(); l.layer = 0; add_child(l); _lid.set_anchors_preset(Control.PRESET_FULL_RECT); _lid.mouse_filter = Control.MOUSE_FILTER_IGNORE; _lid.visible = false; l.add_child(_lid)
 func warm(stand: Node3D) -> void:
-	var q := MultiMeshInstance3D.new(); q.multimesh = rain.multimesh; stand.add_child(q); hold._fly(0.5); var all := [hold.duplicate(0)]; hold._fly(1.0); all.append(hold.duplicate(0)); hold._fly(-1.0)
+	var q := MultiMeshInstance3D.new(); q.multimesh = rain.multimesh; stand.add_child(q); hold.fly(0.5); var all := [hold.duplicate(0)]; hold.fly(1.0); all.append(hold.duplicate(0)); hold.fly(-1.0)
 	for n in ["ark0", "ark1", "ark2", "ark3", "hatch", "flood_table"]: all.append(Mats.node(n))
 	for n: Node3D in all: n.visible = true; n.scale = Vector3.ONE * 0.04; stand.add_child(n)
 func _exit_tree() -> void: rain.stop(); w.sky.dim = 1.0
@@ -35,7 +35,7 @@ func state(d: Dictionary) -> void:
 	_id = 0; for e in w.ents.view.values(): if e.kind == "ark": _id = e.id
 	if was == Flood.NONE: _shown = level()
 	_rise(0.0); for b: Factory.B in w.fac.of("hatch"): w.builds.hide_away(b)
-	if d.get("offer", []) != _vows: _vows = d.get("offer", []); w.feature("votes")._lay()
+	if d.get("offer", []) != _vows: _vows = d.get("offer", []); w.feature("votes").lay()
 	if now > Flood.RAIN: _down()
 	page_.fresh(); if now > Flood.RAIN and w.hud.win and w.hud.tab == id: w.hud.close()
 	if now == Flood.LAND: Net.quiet = -1.0; w.hud.visible = false   # the host says nothing more until everybody goes over, and that is no reason to worry. Crossing takes the last picture, without the screen's own signs
@@ -48,10 +48,10 @@ func _again() -> void:
 	for q in _mine:
 		match q[1]:
 			"give": have[q[2]] = maxi(have.get(q[2], 0), q[3])
-			"load": if _row(q[2][4], q[2][5]) < 0: rows.append(q[2])
-			"unload": var i := _row(q[2], q[3]); if i >= 0: rows.remove_at(i)
+			"load": if row_of(q[2][4], q[2][5]) < 0: rows.append(q[2])
+			"unload": var i := row_of(q[2], q[3]); if i >= 0: rows.remove_at(i)
 			"ready": willing.erase(w.my_id); if q[2]: willing.append(w.my_id)
-func _row(part: String, what: String) -> int: return rows.find_custom(func(r): return r[4] == part and r[5] == what)
+func row_of(part: String, what: String) -> int: return rows.find_custom(func(r): return r[4] == part and r[5] == what)
 func wanted(item: String) -> int: return maxi(0, Flood.need(item) - int(have.get(item, 0)))
 func storeys() -> Array: return Flood.built(have)
 func room() -> int: return Flood.holds(storeys())
@@ -59,7 +59,7 @@ func give(item: String) -> void:
 	var n := mini(wanted(item), int(w.st.storage.get(item, 0))); if n <= 0: return
 	w.guess.act("ark_give", [item, n]); Sfx.play("drop"); _do(["give", item, int(have.get(item, 0)) + n])
 func stow(q: Array) -> void:
-	if rows.size() >= room() or _row(q[0], q[2]) >= 0: return
+	if rows.size() >= room() or row_of(q[0], q[2]) >= 0: return
 	Net.send("ark_load", [q[0], q[2]]); Sfx.play("build"); _mine = _mine.filter(func(o): return o[1] != "unload" or o[2] != q[0] or o[3] != q[2]); _do(["load", [q[1], q[3], q[4], w.my_stat()[1], q[0], q[2]]])
 func take_out(r: Array) -> void:
 	Net.send("ark_unload", [r[4], r[5]]); Sfx.play("unbuild"); _mine = _mine.filter(func(o): return o[1] != "load" or o[2][4] != r[4] or o[2][5] != r[5]); _do(["unload", r[4], r[5]])
@@ -129,7 +129,7 @@ func seat(i: int) -> Transform3D: return hold.seat(i) if hold.in_ else ship.seat
 ## What the rays have to see of it: [model, its node].
 func bodies() -> Array:
 	var r := []; if _table and _table.visible: r.append(["flood_table", _table])
-	if ship.visible and not hold.in_: r.append(["ark%d" % ship.stage, ship._stages[ship.stage]]); for h in ship._hatches: if h.visible: r.append(["hatch", h])
+	if ship.visible and not hold.in_: r.append(["ark%d" % ship.stage, ship.stages[ship.stage]]); for h in ship.hatches: if h.visible: r.append(["hatch", h])
 	return r
 func aim(o: Vector3, d: Vector3) -> Dictionary:
 	var p := w.player; if p.vehicle or p.worm or p.tumbling or p.dead: return {}

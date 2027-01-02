@@ -15,7 +15,7 @@ func _init(world: Sim) -> void:
 func takes(building: Factory.B, amount: float) -> bool:
 	if sim.fac.rested.has(building.id):
 		return false
-	var most: float = sim._cap if building.kind == "hub" else float(building.def.cap)
+	var most: float = sim.cap if building.kind == "hub" else float(building.def.cap)
 	return (
 			most - (sim.storage.get("raw_spice", 0) if building.kind == "hub" else sim.fac.nat.out_of(building.id, 1))
 			>= minf(amount, most * 0.5)
@@ -293,7 +293,7 @@ func tick(harvester: Sim.Ent, dt: float) -> void:
 			var taken := clampf(
 					minf(harvester.hopper, dt * Data.UNLOAD_LEAST),
 					0.0,
-					maxf(0.0, floorf(sim._cap) - sim.storage.get("raw_spice", 0) - harvester.dist)
+					maxf(0.0, floorf(sim.cap) - sim.storage.get("raw_spice", 0) - harvester.dist)
 			)
 			harvester.hopper -= taken
 			if taken > 0.0 and harvester.state == "unload":

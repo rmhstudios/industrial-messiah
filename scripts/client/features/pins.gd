@@ -7,7 +7,7 @@ const WORDS := {flag = "Flag", star = "Star", warn = "Danger", home = "Home", di
 const HEAD := 7.0; const STEM := 12.0; const LARGE := 1.4   ## of a pin: how large its head is and how far that stands above the place, in points of the compass. LARGE: so many times that on the map
 var rows := []                     ## [id, where, name, sign, own, who set it, is it yours], as the host has them or as you have just changed them
 var follow := 0                    ## the pin you are on your way to, or 0
-var _asked := 0; var _stale := false   ## _asked: number of your last request. _stale: the page is made anew once nothing lies on it
+var _asked := 0; var stale := false   ## _asked: number of your last request. stale: the page is made anew once nothing lies on it
 
 func hello(d: Dictionary) -> void: _take(d.get("rows", []))
 func on(m: String, d: Variant) -> bool:
@@ -15,7 +15,7 @@ func on(m: String, d: Variant) -> bool:
 	if d[1] >= _asked or Net.sim: _take(d[0])   # older than what you did since
 	return true
 func _take(l: Array) -> void:
-	rows = l; _stale = true; if row(follow).is_empty(): follow = 0
+	rows = l; stale = true; if row(follow).is_empty(): follow = 0
 func row(i: int) -> Array:
 	for q: Array in rows: if q[0] == i and i != 0: return q
 	return []
@@ -31,14 +31,14 @@ func drop(i: int) -> void: _send("pin_drop", [i], rows.filter(func(q): return q[
 func _send(act: String, a: Array, l: Array) -> void:
 	if Net.sim: Net.send(act, a); return   # answered before this is over
 	_take(l); _asked = Net.send(act, a)
-func chase(i: int) -> void: follow = 0 if follow == i else i; w.hud.way = "" if follow else w.hud.way; _stale = true
+func chase(i: int) -> void: follow = 0 if follow == i else i; w.hud.way = "" if follow else w.hud.way; stale = true
 
 func goal() -> Array:
 	if follow == 0 or w.hud.way != "" or w.playing(): return []
 	var q := row(follow); return [q[1], called(q)] if q else []
 func step(_dt: float) -> void:
-	if follow and not w.player.dead: var q := row(follow); if q and w.player.p2().distance_to(q[1]) <= C.near: follow = 0; _stale = true; Sfx.play("bell3", null, 0.35)
-	if _stale and not is_instance_valid(w.hud.over): _stale = false; if w.hud.win and w.hud.tab == "pins": w.hud.renew()
+	if follow and not w.player.dead: var q := row(follow); if q and w.player.p2().distance_to(q[1]) <= C.near: follow = 0; stale = true; Sfx.play("bell3", null, 0.35)
+	if stale and not is_instance_valid(w.hud.over): stale = false; if w.hud.win and w.hud.tab == "pins": w.hud.renew()
 
 # ---------------------------------------------------------------- on the map
 func tone(q: Array) -> Color: return UI.BONE if q[4] else UI.AMBER
@@ -49,7 +49,7 @@ func map(c: Control, at: Callable) -> void:
 		var m := o - Vector2(0, STEM * z); var col := tone(q)
 		for k in [[1.6, UI.INK], [0.0, col]]: var r: float = HEAD * z + k[0]; c.draw_colored_polygon(PackedVector2Array([m + Vector2(-r * 0.86, r * 0.5), m + Vector2(r * 0.86, r * 0.5), o + Vector2(0, k[0])]), k[1]); c.draw_circle(m, r, k[1], true, -1, true)
 		for twice in 2: c.draw_texture_rect(UI.sign_(q[3]), Rect2(m - half, half * 2.0), false, UI.INK)   # its lines are thinner than a point here
-		if large and q[2] != "": w.hud._name(c, o + Vector2(0, 8), q[2], 11, col)
+		if large and q[2] != "": w.hud.draw_name(c, o + Vector2(0, 8), q[2], 11, col)
 func spots() -> Array:
 	return rows.filter(func(q): return q[0] > 0).map(func(q): return [q[1], called(q), ask.bind(q[1], q[0]), Vector2(0, -STEM * LARGE * 0.75)])   # one presses its head and not its foot
 func touched(at: Vector2) -> bool: ask(at); return true
@@ -84,15 +84,15 @@ func _whose(h: Control, d: Dictionary) -> void:
 ## Behind the loading cover: a row for every sign, so that all of them are drawn by then.
 func rehearse(on_: bool) -> void:
 	if on_: _before = rows
-	rows = C.signs.map(func(k): return [1, Vector2.ZERO, "Ab", k, false, "", true]) if on_ else _before; _stale = false
+	rows = C.signs.map(func(k): return [1, Vector2.ZERO, "Ab", k, false, "", true]) if on_ else _before; stale = false
 var _before := []
 static func _short(l: Label, wide: float) -> Label: l.custom_minimum_size.x = wide; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; return l
 func page_size() -> Vector2: return Vector2(860, 560)
 func draw_page(c: Control) -> void:
 	var hud = w.hud; var h := UI.h(8); h.add_child(UI.button("Map", hud.open.bind("map"))); if not Data.apart(w.player.p2().x): h.add_child(UI.button("Pin this place", func(): ask(w.player.p2()), true))   # pins are for the garden
-	hud._head(c, "Pins", h); var v := UI.v(8); hud._scroll(c, v, Vector2(780, 420))
+	hud.header(c, "Pins", h); var v := UI.v(8); hud.add_scroll(c, v, Vector2(780, 420))
 	if rows.is_empty(): v.add_child(UI.label("Press a place on the map to set one.", UI.NOTE, UI.DIM))
-	hud._rows(rows.duplicate(true), func(q: Array):
+	hud.fill_rows(rows.duplicate(true), func(q: Array):
 		var p := UI.card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.mark(q[3], 22.0, tone(q))); var n := UI.label(called(q), UI.TEXT); r.add_child(_short(n, 230.0))
 		r.add_child(_short(UI.label(q[5] if not q[6] else ("Only me" if q[4] else ""), UI.NOTE, UI.DIM), 120.0)); r.add_child(UI.gap()); var far := UI.label("", UI.NOTE, UI.DIM); r.add_child(far); hud.live.append(func(): far.text = "%d m" % w.metres(q[1])); hud.live.back().call(); v.add_child(p)
 		if q[0] < 0: return   # the host has not given it its number yet

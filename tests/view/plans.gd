@@ -28,12 +28,12 @@ func light_(q: Dictionary) -> Array:
 func test_plan_toggle() -> void:
 	var h: Array = await world_(); var w: World = h[0]; var s: Sim = h[1]; var part = h[2]; var f = h[3]; var plans = h[4]
 	hang_(h, Vector2i(30, 30), false); ok(f.mode == f.HANG and not f.planned and f.hint().contains("{swap} as a plan") and f.pad_mode() == "hang" and Pad.MAP.hang.right == "swap", "it says how: %s" % f.hint())
-	f._show_card(); ok(f._offer.visible and not f._as_plan.visible, "goods are short, the card offers a plan"); lay_(f); ok(f._asked.is_empty() and part.list.is_empty(), "too dear at once")
+	f._show_card(); ok(f._offer.visible and not f._as_plan.visible, "goods are short, the card offers a plan"); lay_(f); ok(f.asked.is_empty() and part.list.is_empty(), "too dear at once")
 	ok(w.command("swap") == f and f.planned and f.hint().contains("{swap} at once") and f._as_plan.visible and not f._offer.visible, "as a plan: %s" % f.hint())
-	ok(f._lines.values().all(func(l): return not l[0].visible or not l[2].visible) and f._cost == Pattern.cost(f._way(f.turns).carved, f._states, f._price), "goods that are missing are no obstacle: %s" % [f._cost])
+	ok(f._lines.values().all(func(l): return not l[0].visible or not l[2].visible) and f._cost == Pattern.cost(f._way(f.turns).carved, f._states, f.price), "goods that are missing are no obstacle: %s" % [f._cost])
 	var line = Net.multiplayer.multiplayer_peer; Net.multiplayer.multiplayer_peer = null; Net.sim = null   # as a guest, whom the host has not heard yet
-	lay_(f); ok(f._asked.size() == 1 and f._asked[0].owed == null and w.guess._spent.is_empty(), "its light stays, nothing is paid")
-	Net.sim = s; Net.multiplayer.multiplayer_peer = line; s.request(1, "tablet_lay", [h[5], f.at, f.turns, true]); await frames(10); ok(f._asked.is_empty() and part.list.size() == 1 and plans.list.size() == 1, "the host has it: %d, %d" % [part.list.size(), plans.list.size()])
+	lay_(f); ok(f.asked.size() == 1 and f.asked[0].owed == null and w.guess.spent.is_empty(), "its light stays, nothing is paid")
+	Net.sim = s; Net.multiplayer.multiplayer_peer = line; s.request(1, "tablet_lay", [h[5], f.at, f.turns, true]); await frames(10); ok(f.asked.is_empty() and part.list.size() == 1 and plans.list.size() == 1, "the host has it: %d, %d" % [part.list.size(), plans.list.size()])
 	ok(s.storage.values().all(func(v): return v == 0), "and nothing was paid")
 	w.command("swap"); ok(not f.planned, "back"); w.command("swap"); f.unhang(); f.hang(h[5]); ok(not f.planned, "a tablet that hangs anew is laid at once")
 	var q: Dictionary = plans.list[0]; for i in 30: await frames(1)

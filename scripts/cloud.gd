@@ -178,7 +178,7 @@ func _tell(n: String, t: String) -> void: if not _told.has(n): _told[n] = true; 
 func _load(s: Dictionary) -> Dictionary:
 	var r: Dictionary = await Account.api(HTTPClient.METHOD_GET, "%s/%s/data?rev=%d" % [AT, s.id, int(s.rev)], null, 60000, Online.MOST); if r.has("error"): return r
 	if not r.get("bytes") is PackedByteArray or sha(r.bytes) != s.sha256: return {error = "The download was damaged. Try again", code = "damaged"}
-	var u: Dictionary = Online._unpack("account", r.bytes); if u.has("error"): return {error = "This world was saved by a newer version of the game. Update the game to open it", code = "newer_save"} if u.code == "newer_save" else u
+	var u: Dictionary = Online.unpack("account", r.bytes); if u.has("error"): return {error = "This world was saved by a newer version of the game. Update the game to open it", code = "newer_save"} if u.code == "newer_save" else u
 	u.sim.forget(); return r
 ## Before a world is played: the newest there is, here. s: a row of `rows`. {name}, what it is called here, or {error, code}. "both": the player has to choose first.
 func fetch(s: Dictionary) -> Dictionary:
@@ -249,7 +249,7 @@ func twice(s: Dictionary) -> Dictionary:
 	var t := Saves.apart(s.title); return _kept(Saves.keep(t, Saves.bytes(r.name), {name = t, born = int(Time.get_unix_time_from_system())}))
 func _kept(n: String) -> Dictionary:
 	if n == "": return {error = NO_ROOM, code = "disk"}
-	_touched(n); return {name = n, title = Saves._entry(n, Saves.file(n), 1).title}
+	_touched(n); return {name = n, title = Saves.entry(n, Saves.file(n), 1).title}
 ## The save as a file anywhere, to give away or to put aside.
 func export(s: Dictionary, path: String) -> Dictionary:
 	var r := await fetch(s); if r.has("error"): return r
@@ -259,7 +259,7 @@ func bring_in(path: String) -> Dictionary:
 	var f := FileAccess.open(path, FileAccess.READ); if f == null: return {error = "This file could not be read. Check that it still exists and that you may open it", code = "disk"}
 	if f.get_length() > Online.MOST: return {error = "This file is too large for a saved world. Choose another file", code = "damaged"}
 	var b := f.get_buffer(f.get_length()); f.close(); var m := Saves.about(b); if m.is_empty(): return {error = "This file is not a saved world, or it is damaged. Choose another file", code = "damaged"}
-	var u: Dictionary = Online._unpack("import", b); if u.has("error"): return u
+	var u: Dictionary = Online.unpack("import", b); if u.has("error"): return u
 	u.sim.forget(); return _kept(Saves.keep(path.get_file(), b, {name = Saves.apart(m.name if m.name != "" else path.get_file().get_basename())}))
 ## Away for good, here and on the account. The account comes first: without a line nothing goes, or it would come back.
 func remove(s: Dictionary) -> Dictionary:

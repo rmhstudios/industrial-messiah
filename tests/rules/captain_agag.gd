@@ -12,7 +12,7 @@ func court_() -> Sim:
 	s.join(1, "A"); run(s, 0.1)
 	var k: KeepRules.Held = s.parts.keep.list[Keeps.IDS.find(A)]; k.bars = 3; for c: int in KeepRules.plan(A).chambers: k.living[c] = []
 	put_(s, s.players[1], seat_(s) + toward_(s) * 5.0); run(s, 0.2); return s
-func seat_(s: Sim) -> Vector2: return s.parts.captains._seat(A)
+func seat_(s: Sim) -> Vector2: return s.parts.captains.seat(A)
 func toward_(s: Sim) -> Vector2: return ((Keeps.frame(s.terrain, A) * (Keeps.pairs(A, "I")[0][0] as Vector2)) - seat_(s)).normalized()
 func put_(s: Sim, p: Sim.P, at: Vector2) -> void: p.pos = Vector3(at.x, Keeps.floor_y(s.terrain, A), at.y)
 func f_(s: Sim) -> Captains.Fight: return s.parts.captains.fights.get(A)
@@ -46,8 +46,8 @@ func test_agag_veils() -> void:
 	var s := up_(); var f := f_(s); var way: CaptainWay = f.way; var p: Sim.P = s.players[1]; var W = load("res://scripts/sim/parts/captains/agag.gd")
 	var q: Array = W.ends(s.terrain, 26); var mid: Vector2 = (q[0] + q[1]) * 0.5; var n_: Vector2 = (q[1] - q[0]).orthogonal().normalized()
 	f.e.pos = mid + n_ * 2.0; put_(s, p, mid - n_ * 2.0)
-	ok(way.seen([p]).is_empty() and KeepWalls.of(s.terrain, A).sees(s.parts.captains._up(f.e.pos), s.parts.captains._up(p.p2())), "behind a veil he does not see them, and a blow still goes through")
-	f.queue = []; f.rest = 0.0; s.parts.captains._begin(f, "walk"); said.clear(); var at := p.p2(); var first := -1
+	ok(way.seen([p]).is_empty() and KeepWalls.of(s.terrain, A).sees(s.parts.captains.is_up(f.e.pos), s.parts.captains.is_up(p.p2())), "behind a veil he does not see them, and a blow still goes through")
+	f.queue = []; f.rest = 0.0; s.parts.captains.begin(f, "walk"); said.clear(); var at := p.p2(); var first := -1
 	for i in 40:
 		f.e.pos = mid + n_ * 2.0 if f.act == "walk" else f.e.pos; put_(s, p, at); s.tick()
 		if first < 0 and "thrust" in acts_(): first = i
@@ -69,16 +69,16 @@ func test_agag_bot() -> void:
 	var s := court_(); var p: Sim.P = s.players[1]; run(s, Data.KEEPS.waking); var t := 0.0; var dashed := -9.0; var struck := 0.0
 	while f_(s) != null and p.dead <= 0.0 and t < 420.0:
 		var f := f_(s); var e := f.e; var at := p.p2(); p.block = false
-		var want := e.pos + toward_(s).rotated(t * 0.1) * 2.0; if not s.parts.captains._in_court(A, want): want = e.pos + (seat_(s) - e.pos).limit_length(2.0)
-		at = at.move_toward(want, 5.0 * Data.TICK); if not s.parts.captains._in_court(A, at): at = p.p2()
+		var want := e.pos + toward_(s).rotated(t * 0.1) * 2.0; if not s.parts.captains.in_court(A, want): want = e.pos + (seat_(s) - e.pos).limit_length(2.0)
+		at = at.move_toward(want, 5.0 * Data.TICK); if not s.parts.captains.in_court(A, at): at = p.p2()
 		for w: float in Captains.when(A, f.act, at.distance_to(e.pos)):
 			if f.t + Data.TICK >= w - 0.15 and f.t - Data.TICK < w:
 				if f.act in ["thrust"]:
 					if t - dashed >= 1.0 or t - dashed < 0.3: p.dodge = 0.35; if t - dashed >= 1.0: dashed = t
-				else: p.block = true; p.block_t = 0.1; p.yaw = Captains._yaw(e.pos - at)
+				else: p.block = true; p.block_t = 0.1; p.yaw = Captains.yaw_of(e.pos - at)
 		put_(s, p, at); struck -= Data.TICK
 		if struck <= 0.0 and not p.block and p.dodge <= 0.0 and at.distance_to(e.pos) < 3.0:
-			struck = 0.5; p.cd = 0.0; p.yaw = Captains._yaw(e.pos - at); s.request(1, "attack", [false, p.yaw, [], null, 1, 0])
+			struck = 0.5; p.cd = 0.0; p.yaw = Captains.yaw_of(e.pos - at); s.request(1, "attack", [false, p.yaw, [], null, 1, 0])
 		s.tick(); t += Data.TICK; p.dodge = maxf(0.0, p.dodge)
 	print("  the bot: %.0f s, health %.0f, %s" % [t, p.hp, "he fell" if s.parts.captains.done(A) else "he stands"])
 	ok(s.parts.captains.done(A) and p.dead <= 0.0 and t > 120.0 and t < 360.0, "the bot wins in 2 to 6 minutes: %.0f s" % t)

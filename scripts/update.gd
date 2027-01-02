@@ -78,8 +78,8 @@ func _over(now: int) -> void:
 	if not Core.alone():
 		if not _waits: _waits = true; Note.info("UPDATE", "%s waits: another game runs from this folder" % version)
 		return
-	Note.info("SERVER", "goes over to " + version); _halt(); Net.stop(false); if Settings._save_in >= 0.0: Settings._write()
-	Settings._disk.finish(); e = Core.again(onward(Core.nat.args(), "" if Settings.temp else Net.save_name)); Note.error("UPDATE", e); get_tree().quit(1)
+	Note.info("SERVER", "goes over to " + version); _halt(); Net.stop(false); if Settings.save_in >= 0.0: Settings.write()
+	Settings.writer.finish(); e = Core.again(onward(Core.nat.args(), "" if Settings.temp else Net.save_name)); Note.error("UPDATE", e); get_tree().quit(1)
 
 ## What a server goes over with: `--fresh` was meant for the first start, now it goes on with the world it has. "" is one that is not saved, and there is nothing to go on with.
 static func onward(a: PackedStringArray, world: String) -> PackedStringArray:
@@ -318,7 +318,7 @@ func _unpack(part: String, to: String) -> String:
 	return unzip(part, to, func() -> bool: return _stop)
 static func unzip(part: String, to: String, stop: Callable) -> String:
 	var z := ZIPReader.new(); if z.open(part) != OK: return "it cannot be opened"
-	for n in z.get_files(): if not CORE._flat(n) or n.contains("/") or n.contains("\\"): return "a strange name in it: " + n
+	for n in z.get_files(): if not CORE.is_plain_name(n) or n.contains("/") or n.contains("\\"): return "a strange name in it: " + n
 	for n in z.get_files():
 		if stop.call(): return "stopped"
 		var x := z.read_file(n); var f := FileAccess.open(to + "/" + n, FileAccess.WRITE); if f == null or not f.store_buffer(x) or x.is_empty(): return n + " cannot be written"

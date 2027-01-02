@@ -157,7 +157,7 @@ func _guessed() -> Dictionary: var r := row().duplicate(true); w.feature("arms")
 func _work(act: String, id: String, cost: Dictionary) -> void:
 	if w.hud.off("workshop") != 0.0: w.hud.go_to("workshop"); return
 	var next := Arms.start_tier(_best()); var q := Net.send(act, [id])
-	if Net.sim == null and not w.gratis: w.guess._spend(q, cost)
+	if Net.sim == null and not w.gratis: w.guess.spend(q, cost)
 	var r := _guessed()
 	match act:
 		"arm_make": r.own[id] = [next, ["", ""]]

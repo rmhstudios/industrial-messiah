@@ -74,7 +74,7 @@ static func fit(r: Rect2, room: Vector2) -> Rect2:
 func _lay() -> void:
 	if not root.visible: return
 	var r := fit(con.place, root.size); win.position = r.position; win.size = r.size; grip.position = r.end - grip.size; _put_list()
-func _put(r: Rect2) -> void: con.place = fit(r, root.size); con._dirty = true; _lay()
+func _put(r: Rect2) -> void: con.place = fit(r, root.size); con.dirty = true; _lay()
 func _move(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: _grab = e.position if e.pressed and e.position.y < UI.HEAD else Vector2.INF
 	elif e is InputEventMouseMotion:
@@ -91,7 +91,7 @@ func key(e: InputEvent) -> void:
 	if not e is InputEventKey: return
 	if con.its_key(e): _done(); if e.pressed and not e.echo: con.close()
 	if not up or con.its_key(e): return
-	var code: int = con._code(e); if not e.pressed: _held.erase(code); con.let_go(e); return
+	var code: int = con.code_of(e); if not e.pressed: _held.erase(code); con.let_go(e); return
 	if e.echo and not _held.has(code): _done(); return
 	_held[code] = true; var f := get_viewport().gui_get_focus_owner(); var cmd: bool = e.is_command_or_control_pressed(); var k: int = e.keycode if e.keycode else e.physical_keycode
 	if f != entry and (f != text or e.unicode > 31 and not cmd or cmd and not k in [KEY_C, KEY_A, KEY_CTRL, KEY_META]): entry.edit()

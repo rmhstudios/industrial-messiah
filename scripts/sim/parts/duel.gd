@@ -17,17 +17,17 @@ func of(peer: int) -> Dictionary:
 	for d: Dictionary in duels: if peer in [d.a, d.b]: return d
 	return {}
 ## May the one strike the other, or ask them to? Behind `Sim.may_fight`.
-func may(by: Sim.P, on: Sim.P) -> bool: return s.rules.blades and by != on and _in.get(by.peer, false) and _in.get(on.peer, false) and _stands(by) and _stands(on) and not s.parts.bearer.bears(by.peer) and not s.parts.bearer.bears(on.peer)   # whoever bears a banner has other things to do
+func may(by: Sim.P, on: Sim.P) -> bool: return s.rules.blades and by != on and _in.get(by.peer, false) and _in.get(on.peer, false) and stands(by) and stands(on) and not s.parts.bearer.bears(by.peer) and not s.parts.bearer.bears(on.peer)   # whoever bears a banner has other things to do
 func wants(peer: int) -> bool: return s.rules.blades and _in.get(peer, false)
 ## The part that lets the one strike the other though they have no duel, or null.
 func _fray(by: Sim.P, on: Sim.P) -> Part:
-	if not s.rules.blades or by == on or not _stands(by) or not _stands(on) or of(by.peer) or of(on.peer) or kneels(by.peer) or kneels(on.peer): return null
+	if not s.rules.blades or by == on or not stands(by) or not stands(on) or of(by.peer) or of(on.peer) or kneels(by.peer) or kneels(on.peer): return null
 	for k in FRAYS: if s.parts[k].foes(by, on): return s.parts[k]
 	return null
 func kneels(peer: int) -> bool: return fray.has(peer) and fray[peer][2] > 0.0
 ## What has been struck off them is forgotten: a contest is over, or a banner is gone. Whoever kneels stands up by themselves.
 func mend(peer: int) -> void: if fray.has(peer) and not kneels(peer): fray.erase(peer); _tell()
-func _stands(p: Sim.P) -> bool: return p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and p.on == 0
+func stands(p: Sim.P) -> bool: return p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and p.on == 0
 ## A raider or a serpent close by: there is better to do, and nobody has lost.
 func _troubled(at: Vector2) -> bool: return s.ents.values().any(func(e: Sim.Ent): return e.kind in ["enemy", "worm"] and e.pos.distance_to(at) < D.near)
 

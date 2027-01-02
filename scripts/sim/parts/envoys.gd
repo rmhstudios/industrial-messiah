@@ -92,7 +92,7 @@ func _done(house: int, q: Dictionary) -> void:
 	if q.job == "court": _move(house, D.court, "courted"); s.toast("Your envoy is back from the %s. They think better of you" % name, "good"); return
 	var L: Leaders = s.parts.leaders; var hidden := L.traits(house).filter(func(t): return not t in L.known(house))
 	if hidden:
-		var t: String = hidden[_rng.randi() % hidden.size()]; s.toast("Your envoy is back from the %s" % name); L.learn(house, t); L._found(house, t)
+		var t: String = hidden[_rng.randi() % hidden.size()]; s.toast("Your envoy is back from the %s" % name); L.learn(house, t); L.tell_found(house, t)
 	elif owed[house] < D.owed: s.toast("Your envoy is back from the %s with a secret" % name, "good"); owe(house)
 	else: s.toast("Your envoy is back from the %s with nothing new" % name)
 ## The claim is made as soon as no fight is on and no matter is open. Until then he stays.
@@ -128,6 +128,6 @@ func take(d: Dictionary) -> void:
 	for h: Variant in x:
 		var q: Variant = x[h]
 		if not (h is int and h >= 0 and h < 4 and q is Dictionary and out.size() < D.ranks.size()): continue
-		var job: Variant = q.get("job"); var foe: Variant = q.get("foe"); var remains: float = Wrath._num(q.get("left"), 0.0, D.time, -1.0)
+		var job: Variant = q.get("job"); var foe: Variant = q.get("foe"); var remains: float = Wrath.num(q.get("left"), 0.0, D.time, -1.0)
 		if not (job is String and D.jobs.has(job) and foe is int and (foe >= 0 and foe < 4 and foe != h if job == "sow" else foe == -1)) or remains < 0.0 or remains == 0.0 and job != "sow": continue
-		out[h] = {job = job, foe = foe, left = remains, caught = Wrath._num(q.get("caught"), 0.0, D.time, 0.0)}
+		out[h] = {job = job, foe = foe, left = remains, caught = Wrath.num(q.get("caught"), 0.0, D.time, 0.0)}

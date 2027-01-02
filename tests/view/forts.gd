@@ -73,12 +73,12 @@ func test_fort_falls() -> void:
 	var h: Strongholds.Camp = part.list.filter(func(x): return x.q.kind == Strongholds.HOLD and x.q.field == 1)[0]; var one: Dictionary = f.forts[1]
 	var wall := _at(w, 1, Forts.at(60.0, 29.0)); ok(f.bars(Vector2(wall.x, wall.z)) and w.solid.ground(wall, 0.55).y > 0.0, "a wall is in the way of whatever drives"); var gate := _at(w, 1, Vector2(0, -30)); ok(not f.bars(Vector2(gate.x, gate.z)), "and the gate is not")
 	_put(p, _at(w, 1, Vector2(0, -26))); r.go.call(0.2)
-	part._sleep(h); h.broken = true; h.ever = true; part._fence(h); r.go.call(0.6)
+	part._sleep(h); h.broken = true; h.ever = true; part.fence(h); r.go.call(0.6)
 	ok(not one.up and one.t < f.FALL and one.fall.all(func(m): return m.visible) and one.near.all(func(count): return not count.visible), "seen coming down")
 	var left := 0
 	for i in range(-33, 34, 1): for j in range(-33, 34, 1): if w.solid.ground(_at(w, 1, Vector2(i, j)), 9.0).x > -1e9: left += 1
 	ok(left == 0, "nothing solid is left, at once: %d" % left); r.go.call(4.0); ok(one.fall.all(func(m): return not m.visible) and not f.bars(Vector2(wall.x, wall.z)), "gone")
-	_put(p, wall); h.broken = false; part._fence(h); r.go.call(0.3); ok(one.up and one.near.all(func(count): return count.visible) and w.solid.ground(wall, 0.55).y > 0.0, "it stands again")
+	_put(p, wall); h.broken = false; part.fence(h); r.go.call(0.3); ok(one.up and one.near.all(func(count): return count.visible) and w.solid.ground(wall, 0.55).y > 0.0, "it stands again")
 	var from := p.pos; r.key.call(KEY_W, true); for i in 90: p.input.watch(); p.walk.physics(STEP)
 	r.key.call(KEY_W, false); ok(Vector2(p.pos.x - from.x, p.pos.z - from.z).length() > 3.0 and w.solid.ground(p.pos, 0.55).y == 0.0 and p.feet.loose == 0, "whoever was inside a wall walks out: %s" % [_in(w, 1, p.pos)]); _leave(r); w.free()
 

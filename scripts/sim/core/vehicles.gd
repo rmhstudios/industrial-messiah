@@ -66,7 +66,7 @@ func aloft(entity: Sim.Ent) -> bool:
 
 ## Straight down, unless something stands there.
 func clear_spot(spot: Vector2) -> Vector2:
-	var building := sim._tile(spot)
+	var building := sim.building_at(spot)
 	if (
 			building and building.type not in Factory.DECKS
 			or sim.fac.piece(Vector2i((spot / Data.TILE).floor()), 0)

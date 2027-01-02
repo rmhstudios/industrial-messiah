@@ -64,15 +64,15 @@ static func tenths(t: float) -> String: return "%d:%04.1f" % [int(t) / 60, floor
 # ---------------------------------------------------------------- what is there from the start
 func _ready() -> void:
 	for k in 2:
-		_flags.append(Seen.Many.new("flag%d" % k, Seen._banner(), 1)); _friends.append(Seen.Many.new("side%d" % k, Seen._banner(), Data.MAX_PLAYERS)); add_child(_flags[k]); add_child(_friends[k])
+		_flags.append(Seen.Many.new("flag%d" % k, Seen.banner(), 1)); _friends.append(Seen.Many.new("side%d" % k, Seen.banner(), Data.MAX_PLAYERS)); add_child(_flags[k]); add_child(_friends[k])
 	worn = Crowns.new(w, "wreath"); add_child(worn); _gates = _many("gate", G.race.gates, "body"); _lamp = _many("gate", 1, "light", 7.0); _reeds = _many("pennon", REEDS)
-	var h := UI.h(22); _plate.add_child(h); h.add_child(_a); h.add_child(_score_); _score_.add_child(_us); _score_.add_child(UI.label(":", UI.GREAT, UI.DIM, "num", 600)); _score_.add_child(_them); h.add_child(_b); w.hud._pin(_plate, 0.5, 0, Vector2(0, 160), Vector2.ZERO); _plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	w.hud._shadow(_count); w.hud._pin(_count, 0.5, 0.58, Vector2.ZERO, Vector2.ZERO); _count.grow_horizontal = Control.GROW_DIRECTION_BOTH; _count.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var h := UI.h(22); _plate.add_child(h); h.add_child(_a); h.add_child(_score_); _score_.add_child(_us); _score_.add_child(UI.label(":", UI.GREAT, UI.DIM, "num", 600)); _score_.add_child(_them); h.add_child(_b); w.hud.anchor(_plate, 0.5, 0, Vector2(0, 160), Vector2.ZERO); _plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	w.hud.outline(_count); w.hud.anchor(_count, 0.5, 0.58, Vector2.ZERO, Vector2.ZERO); _count.grow_horizontal = Control.GROW_DIRECTION_BOTH; _count.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_dark.color = UI.INK; _dark.set_anchors_preset(Control.PRESET_FULL_RECT); var v := UI.v(10); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.alignment = BoxContainer.ALIGNMENT_CENTER; _dark.add_child(v); w.hud.root.add_child(_dark)
 	var t := UI.title(G.hide.name, 62); for l: Label in [t, _dark_n]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)   # sign
 	_eye.set_anchors_preset(Control.PRESET_FULL_RECT); _eye.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud.main.add_child(_eye); _eye.draw.connect(func(): _eye.draw_arc(_eye.size * 0.5, lerpf(34.0, 13.0, _look / G.hide.look), 0, TAU, 48, UI.SPICE, 2.0, true))
 	var r := UI.h(10); _leave.add_child(r); r.add_child(_ring); r.add_child(UI.label("Hold to leave", UI.TEXT, UI.BONE, "body", 500))
-	w.hud._pin(_leave, 0.5, 0.5, Vector2(0, 84), Vector2.ZERO); _leave.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	w.hud.anchor(_leave, 0.5, 0.5, Vector2(0, 84), Vector2.ZERO); _leave.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	for c: Control in [_plate, _count, _dark, _eye, _leave]: c.visible = false; c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 ## One MultiMesh per surface of a model: [[MultiMesh, where the part sits in the model]].
 func _many(model: String, n: int, part := "", glow := 0.0) -> Array:   # `glow`: brighter than the lanterns it shares its material with
@@ -146,9 +146,9 @@ func command(a: String) -> bool:
 	if a == "games" and w.resting() and not playing(): w.hud.toggle("games"); return true
 	return false
 func tip() -> String: return "{games} games" if w.resting() and not playing() else ""
-func _redraw() -> void: if w.hud.win and w.hud.tab == "games": w.hud._rebuild.call_deferred()
+func _redraw() -> void: if w.hud.win and w.hud.tab == "games": w.hud.rebuild.call_deferred()
 func draw_page(c: Control) -> void:
-	var hud = w.hud; var left := UI.label("", UI.LEAD, UI.STAMP, "num", 600); hud._head(c, "Games", left); hud.live.append(func(): left.text = UI.clock(w.feature("sabbath").rest)); c.add_theme_constant_override("separation", 4)   # four of them, also on a small picture
+	var hud = w.hud; var left := UI.label("", UI.LEAD, UI.STAMP, "num", 600); hud.header(c, "Games", left); hud.live.append(func(): left.text = UI.clock(w.feature("sabbath").rest)); c.add_theme_constant_override("separation", 4)   # four of them, also on a small picture
 	for g: String in ORDER:
 		var p := UI.card(6); var r := UI.h(16); p.add_child(r); var v := UI.v(0); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v); var n := UI.h(14); v.add_child(n); n.add_child(UI.label(G[g].name, UI.LEAD, UI.BONE, "body", 600))
 		var mine: float = best.get(w.my_stat()[1], 0.0) if g == "race" else 0.0; if mine > 0.0: var b := UI.label("Your best " + tenths(mine), UI.NOTE, UI.AMBER, "body", 600); b.size_flags_vertical = Control.SIZE_SHRINK_END; n.add_child(b)
@@ -159,7 +159,7 @@ func draw_page(c: Control) -> void:
 func _label(q: Button, g: String) -> void:
 	var called: bool = now.get("id", "") == g and now.phase == "call"; var mine := not _mine().is_empty() or _want == g and _clock < _until   # yours shows at once
 	called = called or now.is_empty() and mine; q.text = "Joined" if called and mine else ("Join   %d" % ceilf(now.left) if called else "Call"); q.disabled = w.player.idle() or not called and (not now.is_empty() or w.feature("sabbath").rest <= G.call or w.st.players.size() < G[g].get("least", 1) or g == "contest" and not w.st.rules.blades) or called and mine
-func _ask(g: String) -> void: _want = g; _until = _clock + 1.5; var join: bool = now.get("phase", "") == "call"; Net.send("game_join" if join else "game_call", [] if join else [g]); w.hud._live()
+func _ask(g: String) -> void: _want = g; _until = _clock + 1.5; var join: bool = now.get("phase", "") == "call"; Net.send("game_join" if join else "game_call", [] if join else [g]); w.hud.run_live()
 
 # ---------------------------------------------------------------- the banners
 ## Each stands at its base, or upright on the back of whoever carries it. All others of the contest wear a small one of their house.
@@ -361,10 +361,10 @@ func _go(in_: bool, dt: float) -> void:
 var _shown := false      ## behind the cover: nothing else decides what is seen
 func warm(stand: Node3D) -> void:
 	_shown = true
-	var at := Transform3D(Basis.from_scale(Vector3.ONE * 0.02), stand.position); for l in [_gates, _lamp, _reeds, worn._all]: _put(l, 0, at); _show(l, 1)
+	var at := Transform3D(Basis.from_scale(Vector3.ONE * 0.02), stand.position); for l in [_gates, _lamp, _reeds, worn.all_of]: _put(l, 0, at); _show(l, 1)
 	_a.text = "0123456789 / : . m left hidden"; _b.text = _a.text; _count.text = "0123456789"; _dark_n.text = _count.text; for c: Control in [_plate, _count, _leave, _eye]: c.visible = true
 	_dark.visible = true; _dark.modulate.a = 0.01
-	var eid := -9; var e := w.ents._make([eid, "worm", "young", w.player.pos.x, w.player.pos.z - 40.0, 0.0, "ride", 0.0, 1.0, 0, 0, 0, false, 0, false]); e.merge({track = NativeTrack.new(), driver = 0, hopper = 0, hp = 1.0, x = 0.0, flag = false, auto = false, gone = 1.0}); e.state = "ride"; e.track.seat(w.ents.beat, w.ents._at3(e), 0.0); w.ents.view[eid] = e
+	var eid := -9; var e := w.ents.make([eid, "worm", "young", w.player.pos.x, w.player.pos.z - 40.0, 0.0, "ride", 0.0, 1.0, 0, 0, 0, false, 0, false]); e.merge({track = NativeTrack.new(), driver = 0, hopper = 0, hp = 1.0, x = 0.0, flag = false, auto = false, gone = 1.0}); e.state = "ride"; e.track.seat(w.ents.beat, w.ents.place_of(e), 0.0); w.ents.view[eid] = e
 	for m in _flags + _friends: m.show_([at], 0)
 	_score_.visible = true; _us.text = _count.text; _them.text = _count.text
 	for i in 5:
@@ -372,5 +372,5 @@ func warm(stand: Node3D) -> void:
 	for l in [_gates, _lamp, _reeds]: _show(l, 0)
 	for m in _flags + _friends: m.show_([], 0)
 	for c: Control in [_plate, _count, _leave, _eye, _dark]: c.visible = false
-	_dark.modulate.a = 1.0; if w.ents.view.has(eid): w.ents._drop(e); w.ents.view.erase(eid)
+	_dark.modulate.a = 1.0; if w.ents.view.has(eid): w.ents.drop_view(e); w.ents.view.erase(eid)
 	_shown = false; _lay()

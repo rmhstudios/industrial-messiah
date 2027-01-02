@@ -76,7 +76,7 @@ func tick(dt: float) -> void:
 		if (
 				player.dead <= 0.0
 				and sim.exposed(player)
-				and not sim._out_of_reach(player)
+				and not sim.out_of_reach(player)
 				and not sim.parts.dev.unseen.has(player.peer)
 		):
 			prey.append(Vector3(player.pos.x, player.pos.z, player.look))
@@ -90,7 +90,7 @@ func tick(dt: float) -> void:
 		var sort_number: int
 		if entity.state == "thrown":
 			sort_number = SORTS.size()
-		elif Data.ENEMIES[entity.sub].range > 6.0 and sim._over_head(entity.pos):
+		elif Data.ENEMIES[entity.sub].range > 6.0 and sim.over_head(entity.pos):
 			sort_number = 0
 		else:
 			sort_number = SORTS.find(entity.sub)
@@ -188,7 +188,7 @@ func strike(raider: Sim.Ent, def: Dictionary) -> void:
 			* sim.difficulty
 			* sim.parts.arms.dulled(raider)
 	)
-	if raider.dist > 0.5 and sim._over_head(raider.pos):
+	if raider.dist > 0.5 and sim.over_head(raider.pos):
 		return
 	if def.range > Data.SHOT_FROM:
 		sim.fx("dart", sim.terrain.at(raider.pos) + Vector3.UP * 1.4, sim.terrain.at(raider.target) + Vector3.UP * 1.1)
@@ -200,7 +200,7 @@ func strike(raider: Sim.Ent, def: Dictionary) -> void:
 			if (
 					player.dead <= 0.0
 					and (player.vehicle and not over(player, def.range) or sim.exposed(player))
-					and not sim._out_of_reach(player)
+					and not sim.out_of_reach(player)
 					and not sim.parts.dev.unseen.has(player.peer)
 					and away.length() < def.range + Data.RAIDER_STRETCH
 					and sim.fac.wall(sim.terrain.at(raider.pos), player.pos, false) == null

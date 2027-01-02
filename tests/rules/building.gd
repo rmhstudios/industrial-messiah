@@ -120,7 +120,7 @@ func test_rooms_twice() -> void:
 ## By hand as much goes into the stores as fits. The rest stays in the pack.
 func test_unload_full() -> void:
 	var got := []; var s := quiet_sim(["A"]); shrines(s, 1); s.emit = func(kind: String, d, _peer): if kind == "toast": got.append(d)
-	var a: Sim.P = s.players[1]; var hub := s.fac.home(); a.pos = s.terrain.at(hub.center() + Vector2(0, -float(hub.def.reach) + 2.0)); var cap := int(s._cap)
+	var a: Sim.P = s.players[1]; var hub := s.fac.home(); a.pos = s.terrain.at(hub.center() + Vector2(0, -float(hub.def.reach) + 2.0)); var cap := int(s.cap)
 	s.storage.plate = cap - 5; s.storage.wire = 0; s.storage.gear = cap + 40; a.pack = {plate = 20, wire = 9, gear = 3}; s.request(1, "deposit", [])
 	ok(a.pack == {plate = 15, gear = 3} and s.storage.plate == cap and s.storage.wire == 9 and s.storage.gear == cap + 40, "nothing is lost: %s" % a.pack); ok(got == [["Unloaded 14 items. No room for 18", "good"]], "and told: %s" % [got])
 	got.clear(); s.request(1, "deposit", []); ok(a.pack == {plate = 15, gear = 3} and got == [["Your stores are full of what you carry", "bad"]], "nothing fits: %s %s" % [a.pack, got])

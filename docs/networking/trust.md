@@ -6,7 +6,7 @@
 |---|---|
 | Walking, driving, flying, riding a worm | The player's machine. The host takes the position it is sent |
 | Whether your sword hits | Your machine, by what you see (`EntView.cut`). The host takes the list of ids |
-| Whether a blow hits you, or was dodged, blocked or parried | Your machine (`World._struck`). The host only announces a `strike`, with the moment it falls |
+| Whether a blow hits you, or was dodged, blocked or parried | Your machine (`World.struck`). The host only announces a `strike`, with the moment it falls |
 | Building, removing, turning, recipes, trade, unloading | Shown at once by `Guess`, confirmed or taken back by the host |
 | Getting in and out, mounting, letting go | Happens at once. The host answers only if it disagrees |
 | Who lifts whom, how long, what a sale pays | The host. The carrier sees the lift at once, and it falls back if the host says nothing |

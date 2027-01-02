@@ -110,7 +110,7 @@ func aimed() -> Dictionary:
 		var big: bool = e.sub in Data.CAPTAINS; var at: Vector3 = w.terrain.at(e.pos) + Vector3.UP * (2.6 if big else 1.0); var far := (at - o).dot(d); if far < 0.5: continue
 		var off := (at - (o + d * far)).length() / ((2.8 if big else 1.0) + far * 0.045); if off < 1.0 and off < least and _seen(o, at): least = off; best = e
 	return best
-func _seen(o: Vector3, at: Vector3) -> bool: var v := at - o; var far := v.length() - 0.6; return far <= 0.0 or w.feature("beckon")._blocked(o, v.normalized(), far)[0] >= far - 0.01
+func _seen(o: Vector3, at: Vector3) -> bool: var v := at - o; var far := v.length() - 0.6; return far <= 0.0 or w.feature("beckon").blocked(o, v.normalized(), far)[0] >= far - 0.01
 func _why(e: Dictionary) -> String:
 	if e.is_empty(): return PART.NO_FOE
 	if ready_in > 0.0: return "The sword is ready in %d s" % ceili(ready_in)

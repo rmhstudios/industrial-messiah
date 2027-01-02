@@ -45,7 +45,7 @@ A prank is anything one player does to another that they did not ask for.
 
 | Method | Called |
 |---|---|
-| `on(m: String, d: Variant) -> bool` | For server messages `World._on` does not know |
+| `on(m: String, d: Variant) -> bool` | For server messages `World.on_message` does not know |
 | `state(d: Dictionary)` | When this part's piece of the slow state arrives |
 | `aim(o: Vector3, dir: Vector3) -> Dictionary` | From `Player._aim`, before buildings. A target `{use, text, ...}` or `{}` |
 | `use(target: Dictionary) -> bool` | From `Player._use` |

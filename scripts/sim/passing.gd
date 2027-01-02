@@ -50,12 +50,12 @@ static func back(s: Sim, p: Sim.P, r: Dictionary) -> void:
 		s.seats.let_go(p); e.driver = p.peer; e.auto = false; if e.kind in Data.FLIES: var low := s.terrain.height(e.pos.x, e.pos.y); e.y = num(r.get("y"), low, low + 400.0, low)
 		if e.kind == "airlifter": e.state = "idle"
 		p.vehicle = e.id; p.steer = Vector3(e.pos.x, e.y, e.pos.y); p.steer_yaw = e.yaw; p.pos = Vector3(e.pos.x, maxf(e.y, s.terrain.height(e.pos.x, e.pos.y)), e.pos.y); return
-	var hull := s.crawlers.giant("behemoth"); if hull and r.get("deck") is Vector3 and r.deck.is_finite() and s.parts.village._put_up(p, hull.id, r.deck): return
+	var hull := s.crawlers.giant("behemoth"); if hull and r.get("deck") is Vector3 and r.deck.is_finite() and s.parts.village.put_up(p, hull.id, r.deck): return
 	if sane(s, r.pos): s.seats.let_go(p); p.pos = place(s, r.pos)
 static func sane(s: Sim, at: Vector3) -> bool: return at.is_finite() and maxf(absf(at.x), absf(at.z)) < Data.WORLD * 0.5 and at.y > s.terrain.height(at.x, at.z) - 2.0 and at.y < s.terrain.height(at.x, at.z) + 400.0
 ## Not inside of what is built there. On top of it is a place like any other.
 static func place(s: Sim, at: Vector3) -> Vector3:
-	var b := s._tile(Vector2(at.x, at.z)); if b == null or Factory.low(b) or s.fac.roof_at(Vector2(at.x, at.z), at.y) or at.y > s.fac.base_y(b.type, b.pos) + Data.TOP.get(b.type, 2.0) - 0.6: return Vector3(at.x, maxf(at.y, s.terrain.height(at.x, at.z)), at.z)
+	var b := s.building_at(Vector2(at.x, at.z)); if b == null or Factory.low(b) or s.fac.roof_at(Vector2(at.x, at.z), at.y) or at.y > s.fac.base_y(b.type, b.pos) + Data.TOP.get(b.type, 2.0) - 0.6: return Vector3(at.x, maxf(at.y, s.terrain.height(at.x, at.z)), at.z)
 	return s.seats.unbuilt(at)
 
 # ---------------------------------------------------------------- what is out there
@@ -70,7 +70,7 @@ static func now(s: Sim, kinds: Array = FOES.keys()) -> Dictionary:
 		l.append([e.id, e.kind, q])
 	var w: Wrath = s.parts.wrath; var b := {}; for id: int in w.bands: if w.bands[id].kind != "hold": b[id] = w.bands[id].duplicate(true)
 	var raid := s.raid.duplicate(); if s.ents.values().any(func(e): return e.kind == "guard" and e.band != 0 and e.band == raid.get("band", 0)): raid.erase("helped")   # friends come once more: they are not kept
-	return {raid = raid, foes = l, bands = b, ids = w._ids} if l or s.raid or b else {}
+	return {raid = raid, foes = l, bands = b, ids = w.next_id} if l or s.raid or b else {}
 static var _names: PackedStringArray
 static func _vars() -> PackedStringArray:
 	if _names.is_empty(): for v in Sim.Ent.new().get_property_list(): if v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not v.name in NOT: _names.append(v.name)
@@ -98,7 +98,7 @@ static func resume(s: Sim, x: Variant) -> void:
 		if not e.state in FOES[r[1]] or not (Data.ENEMIES.has(e.sub) if r[1] == "enemy" else e.sub in ["", "old"]) or e.hp <= 0.0 or e.hp > e.maxhp or e.way < 0 or e.way >= Raids.WAYS.size() or e.maxhp > 1e7 or r[1] == "enemy" and not found.has(e.band) or x.foes.find(r) >= LOT: continue
 		e.id = r[0]; e.kind = r[1]; s.next_ent = maxi(s.next_ent, e.id + 1); s.ents[e.id] = e
 	for id: int in found: if found[id].hold: s.ents[found[id].hold.id].chain = id
-	w.bands = found; w._ids = maxi(w._ids, top); var raid := _shape(x.get("raid"), RAID)
+	w.bands = found; w.next_id = maxi(w.next_id, top); var raid := _shape(x.get("raid"), RAID)
 	if raid.size() >= RAID.size() - 2 and raid.has("house") and raid.house >= 0 and raid.house < Data.HOUSES.size() and raid.get("state") in ["warn", "fight", "leave"] and (raid.state == "warn" or found.has(raid.get("band", 0))):
 		var more := _shape(x.raid, MORE); if not more.get("style", "plain") in Raids.WAYS or not more.get("helped", -1) in range(-1, Data.HOUSES.size()) or not more.get("joined", -1) in range(-1, Data.HOUSES.size()): return
 		s.raid = RAID.merged(raid, true).merged(more)

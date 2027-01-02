@@ -12,7 +12,7 @@ func _init(world: World, most := 0) -> void: w = world; side = most
 func _ready() -> void:
 	_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _m.no_depth_test = true; var box := BoxMesh.new(); box.material = _m
 	for i in 4: var m := MeshInstance3D.new(); m.mesh = box; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
-	visible = false; plate = UI.tag(Vector4(14, 6, 14, 7)); plate.mouse_filter = Control.MOUSE_FILTER_IGNORE; words = UI.label("", UI.NOTE, UI.BONE, "num", 600); more = UI.grid(6, 8); var v := UI.v(4); v.add_child(words); v.add_child(more); plate.add_child(v); more.visible = false; plate.visible = false; w.hud._pin(plate, 0, 0, Vector2.ZERO, Vector2.ZERO)
+	visible = false; plate = UI.tag(Vector4(14, 6, 14, 7)); plate.mouse_filter = Control.MOUSE_FILTER_IGNORE; words = UI.label("", UI.NOTE, UI.BONE, "num", 600); more = UI.grid(6, 8); var v := UI.v(4); v.add_child(words); v.add_child(more); plate.add_child(v); more.visible = false; plate.visible = false; w.hud.anchor(plate, 0, 0, Vector2.ZERO, Vector2.ZERO)
 ## False: the pointer is on nothing within reach.
 func begin() -> bool:
 	if not w.player.builder.cursor.is_finite(): return false

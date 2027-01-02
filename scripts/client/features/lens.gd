@@ -1,6 +1,6 @@
 extends Feature
 ## A camera for pictures. The view leaves your head and flies free, with your choice of hour, lens, focus and blur. Client only: no rule knows of it
-## and nothing is saved. Alone the world waits meanwhile, as for a menu (`HUD._freeze`), with others it goes on and the camera ends when something
+## and nothing is saved. Alone the world waits meanwhile, as for a menu (`HUD.freeze`), with others it goes on and the camera ends when something
 ## happens to you. While the world stands, `World._process` does too, so what follows the camera is called from here, see `_follow`.
 
 const PACE := 4.0; const FAST := 14.0; const LEASH := 80.0   ## m/s, m/s while running, metres from your body
@@ -24,8 +24,8 @@ func _ready() -> void:
 	_row(v, "blur", "Blur", [0.0, 1.0, 0.01], func(x: float): blur = x)
 	v.add_child(UI.button("Focus on middle", focus)); v.add_child(UI.button("Save", save, true)); v.add_child(UI.button("Done", stop))
 	_note = UI.label("", UI.NOTE, UI.DIM); _note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _note.custom_minimum_size.y = 18; v.add_child(_note)
-	w.hud._pin(panel, 1, 0.5, Vector2(-12, 0), Vector2.ZERO, _root); panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_keys = UI.Keys.make("", UI.NOTE, 0.5); _hints = UI.tag(Vector4(16, 7, 16, 7)); _hints.add_child(_keys); w.hud._pin(_hints, 0.5, 1.0, Vector2(0, -12), Vector2.ZERO, _root); _hints.grow_horizontal = Control.GROW_DIRECTION_BOTH; _hints.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	w.hud.anchor(panel, 1, 0.5, Vector2(-12, 0), Vector2.ZERO, _root); panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_keys = UI.Keys.make("", UI.NOTE, 0.5); _hints = UI.tag(Vector4(16, 7, 16, 7)); _hints.add_child(_keys); w.hud.anchor(_hints, 0.5, 1.0, Vector2(0, -12), Vector2.ZERO, _root); _hints.grow_horizontal = Control.GROW_DIRECTION_BOTH; _hints.grow_vertical = Control.GROW_DIRECTION_BEGIN
 func _row(v: VBoxContainer, key: String, name_: String, r: Array, f: Callable) -> void:
 	var head := UI.h(10); head.add_child(UI.label(name_, UI.NOTE)); head.add_child(UI.gap()); var says := UI.label("", UI.NOTE, UI.DIM, "num", 600); head.add_child(says); v.add_child(head)
 	var s := UI.slider(r[0], r, f, 210.0); s.set_meta("what", key); v.add_child(s); _rows[key] = [s, says]
@@ -51,12 +51,12 @@ func start() -> void:
 	if Pad.host != hud: return
 	_was = {into = p.view.own_blend, near = cam.near, root = hud.root.visible, hp = float(w.my_stat()[2]), on = p.on, vehicle = p.vehicle, worm = p.worm, hidden = []}
 	eye = cam.global_position; var e := cam.global_basis.get_euler(); yaw = e.y; pitch = e.x; vel = Vector3.ZERO; _under = eye.y < w.terrain.height(eye.x, eye.z)
-	p.builder.set_build(""); p.gamepad.pad_let_go(); p.sky.let_go(); p.cab._leave(); p.camera_owned = false; p.filmed = true; p.view.own_blend = 0.0; p.target = {}
+	p.builder.set_build(""); p.gamepad.pad_let_go(); p.sky.let_go(); p.cab.leave(); p.camera_owned = false; p.filmed = true; p.view.own_blend = 0.0; p.target = {}
 	for c in cam.get_children(): if c != w.ink_quad and c is Node3D and c.visible: _was.hidden.append(c); c.visible = false   # what hangs before your eyes
 	mm = mm_of(Settings.v.fov); _widest = minf(MM.x, mm); blur = 0.0; var body := eye.distance_to(p.pos + Vector3.UP * 1.3); cam.fov = fov_of(mm); dist = clampf(body if body > 1.0 else aimed(), NEAREST, FARTHEST)
 	cam.attributes = _attr; active = true; _bare = false; _turning = false; _said = 0.0; _note.text = ""; w.hour = -1.0
 	_rows.lens[0].set_value_no_signal(_at(mm, _widest, MM.y)); _rows.focus[0].set_value_no_signal(_at(dist, NEAREST, FARTHEST)); _rows.blur[0].set_value_no_signal(0.0)
-	_layer.visible = true; hud.root.visible = false; hud.tab = ""; hud.lead(panel); hud.waits = true; hud._freeze(hud._may()); Pad.mouse(true); Sfx.play("open")
+	_layer.visible = true; hud.root.visible = false; hud.tab = ""; hud.lead(panel); hud.waits = true; hud.freeze(hud.may_pause()); Pad.mouse(true); Sfx.play("open")
 	_drive(0.0); _show()
 func stop() -> void:
 	if not active: return
@@ -66,7 +66,7 @@ func stop() -> void:
 	if w.between: w.between.process_mode = PROCESS_MODE_INHERIT
 	if w.hour >= 0.0: w.hour = -1.0; w.sky.clock = w.st.clock; w.sky.update(); w.tv.clock = w.sky.clock
 	hud.root.visible = _was.root; if hud.aside == panel: hud.aside = null
-	if not hud.win: hud.waits = false; hud._freeze(false); p.control = not Con.shown() and not hud.chat.visible; Pad.mouse(Con.shown() or hud.chat.visible)
+	if not hud.win: hud.waits = false; hud.freeze(false); p.control = not Con.shown() and not hud.chat.visible; Pad.mouse(Con.shown() or hud.chat.visible)
 	Sfx.play("close")
 ## Something has happened to you, or wants the picture.
 func _over() -> bool:
@@ -143,7 +143,7 @@ func _follow(real: float) -> void:
 	if w.hour >= 0.0: w.sky.clock = w.hour
 	w.sky.update(); w.tv.clock = w.sky.clock; w.depths.update(real, c); w.builds.dark = 1.0 if Data.below(c.x) else w.sky.dark; w.builds.update(0.0, c)
 	w.figs.close = c.distance_to(p.pos) + 1.0; w.ents.own(0.0); w.figs.update(0.0, c, w.sky.storm, real); w.pool.update(0.0, w.middle())
-	w.tv.update(c, 0.0); w.garden.update(w.middle(), 0.0); w._lens(); w.drift()
+	w.tv.update(c, 0.0); w.garden.update(w.middle(), 0.0); w.lens(); w.drift()
 	if w.between: w.between.process_mode = PROCESS_MODE_ALWAYS; w.between.fresh = true
 
 # ---------------------------------------------------------------- focus and the picture

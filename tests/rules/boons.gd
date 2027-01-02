@@ -96,7 +96,7 @@ func ready_(s: Sim, rank: int) -> void:
 	s.level = rank - 1; s.spice.nat.extracted = s.spice.reserve * (Data.PROPHECIES[rank].pct + 0.000001)
 	var o: Offering = s.parts.offering; o.given(); o._given = s.economy.offer(rank).duplicate()
 ## Keeps that this world never gets.
-func never_(s: Sim, count: int) -> void: s.parts.keep._fill(); for i in count: var k: KeepRules.Held = s.parts.keep.list[i]; k.never = true; k.stood = false; k.stands = false
+func never_(s: Sim, count: int) -> void: s.parts.keep.fill(); for i in count: var k: KeepRules.Held = s.parts.keep.list[i]; k.never = true; k.stood = false; k.stands = false
 func up_(s: Sim) -> bool: var was := s.level; s.progress.second(); return s.level == was + 1
 ## Any of them, in the order of `ids`.
 func beaten_(s: Sim, ids: Array) -> void: for id: String in ids: fell(s, id)

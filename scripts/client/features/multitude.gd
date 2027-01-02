@@ -17,7 +17,7 @@ var shrines := PackedVector2Array(); var lead := 0; var alarm := false
 var _dark := false; var _behind := 0.0; var _t := 0.0   ## in a plague of darkness their time stands still, and is so many seconds behind that of the host. _t: one that never does
 var _called := Vector2.INF   ## where the ark is that they go to, INF: nowhere
 var _wet := -INF   ## how high the crowd knows the flood to stand
-var _count := 0; var _seen := -1; var _now := 0.0; var _mms: Array[MultiMeshInstance3D] = []; var _lamps: Array[OmniLight3D] = []
+var count := 0; var _seen := -1; var _now := 0.0; var _mms: Array[MultiMeshInstance3D] = []; var _lamps: Array[OmniLight3D] = []
 var _todo: Array[Vector2i] = []; var _solid := {}; var _paths := {}; var _new := false; var _ate := {}; var _race := PackedInt32Array(); var _game := ""   ## what stands round the shrines, looked at one shrine a frame. _solid, _paths: tile of a shrine -> x, y, size of each. _new: the crowd has not heard of it. _ate: id of a shrine -> until when nobody feeds it
 
 func _ready() -> void:
@@ -43,9 +43,9 @@ func on(m: String, d: Variant) -> bool:
 	return true
 func _take(d: Array) -> void:
 	var clock: float = d[5] - d[8]; _now = clock if d[9] and not _dark else maxf(_now, clock); _behind = d[8]; _dark = d[9]; crowd.dark(_dark)
-	if d[0] != _count or d[1] != shrines: _count = d[0]; shrines = d[1].duplicate(); _seen = -1; _gather(); _look_at(d[1])
+	if d[0] != count or d[1] != shrines: count = d[0]; shrines = d[1].duplicate(); _seen = -1; _gather(); _look_at(d[1])
 	lead = d[2]; crowd.follow(lead, d[3]); alarm = d[6]; crowd.alarm(alarm); _ate = {}; for bid in d[7]: _ate[bid] = INF
-func _gather() -> void: var n := int(Settings.DEFS.pilgrims[4][clampi(Settings.v.pilgrims, 0, 3)]); if n != _seen: _seen = n; crowd.gather(_count, n, shrines)
+func _gather() -> void: var n := int(Settings.DEFS.pilgrims[4][clampi(Settings.v.pilgrims, 0, 3)]); if n != _seen: _seen = n; crowd.gather(count, n, shrines)
 
 # ---------------------------------------------------------------- what stands in their way
 ## Round all of these, and round the others no more. Where nobody was before at once, or they would set out as if nothing stood there.

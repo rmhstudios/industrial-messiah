@@ -9,7 +9,7 @@ tools/build_native.sh          # build the Rust core. Needed once after cloning 
 tools/ci/mac_core.sh          # link it for the Mac as CI does, 2 to 3 minutes. Before pushing Rust with new maths or new calls to the system (files, processes): an "undefined symbol" goes into tools/ci/mac_symbols.txt
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
 tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 1 minute
-tools/check.sh                 # parse every script, plus lints for the dangling else trap, lines that go past the log, redundant on-screen text and dead pointers into the docs. ~2 s. Run after every edit. A GDScript warning is an error, set in `project.godot`, see "Traps"
+tools/check.sh                 # parse every script, plus lints for the dangling else trap, lines that go past the log, `_` names used from other files, redundant on-screen text and dead pointers into the docs. ~2 s. Run after every edit. A GDScript warning is an error, set in `project.godot`, see "Traps"
 tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side, or some by name. With --mine those that CI will run for your branch: before every pull request, see "Pull requests"
 cargo clippy --manifest-path native/Cargo.toml --release --locked --all-targets -- -D warnings  # after a change in native/src. What is allowed everywhere: native/Cargo.toml
 cargo fmt --manifest-path native/Cargo.toml   # writes native/src as native/rustfmt.toml says, which the suite `rust` of tests/all.sh checks
@@ -131,7 +131,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 
 ## Rules
 
-1. **Rules live in `Sim`, clients only ask.** Add an action to `Sim.request`, tell clients with `emit`. Shared state changes only there. `sim` never names anything of the client, which `tools/lint_layers.py` checks. That every request the client sends is looked for in `sim` or `net.gd`, and every message of the rules in the client, `tools/lint_names.py` checks: both are plain strings, and a mistyped one does nothing.
+1. **Rules live in `Sim`, clients only ask.** Add an action to `Sim.request`, tell clients with `emit`. Shared state changes only there. `sim` never names anything of the client, which `tools/lint_layers.py` checks. A name with a leading `_` is for its own file and those that extend it: in `scripts/` nobody else reaches for one, not by a string either, which `tools/lint_private.py` checks. What others need is named without it. That every request the client sends is looked for in `sim` or `net.gd`, and every message of the rules in the client, `tools/lint_names.py` checks: both are plain strings, and a mistyped one does nothing.
 2. **Nothing a player does waits for the line.** Co-op, so the client is trusted: it moves, hits, dodges, drives and rides by itself, and `Guess` shows the result of requests at once. Others' movement goes through `NativeTrack`. See `docs/networking/trust.md`.
 3. **Numbers go in `scripts/data/`.**
 4. **What runs every frame or over many things is Rust or a shader.** Physics, cloth, animation, worms, belts, sand. GDScript is for rules, menus and glue, where Rust gains nothing. Measure with `tests/frames.sh` before and after a move. See `docs/PERFORMANCE.md`.

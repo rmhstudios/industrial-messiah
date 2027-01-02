@@ -5,7 +5,7 @@ extends "res://tests/view_spec.gd"
 func test_plague_hands() -> void:
 	ok(Data.RULES.has("plagues"), "a crew can do without them")
 	var r: Dictionary = await _shore(Vector2(20, 60)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = w.feature("plagues"); var q: Plagues = s.parts.plagues; var me: Sim.P = s.players[1]; s.raid_t = 1e9; s.storm_t = 1e9; s.level = 9; ok(f != null, "there is a feature"); if f == null: return
-	s.emit = func(msg, d, goal = 0): if goal in [0, 1] or goal < -1: w._on(msg, d)
+	s.emit = func(msg, d, goal = 0): if goal in [0, 1] or goal < -1: w.on_message(msg, d)
 	# everything it asks for is known to the rules
 	var asked := {}; for m in RegEx.create_from_string("(?:_ask|_do)\\(\"(\\w+)\"").search_all(FileAccess.get_file_as_string("res://scripts/client/features/plagues.gd")): asked[m.get_string(1)] = true
 	for a: String in asked: ok(q.request(me, a, []) and q.request(me, a, ["x"]) and q.request(me, a, [null, {}]), "the rules answer " + a)
@@ -81,7 +81,7 @@ func test_plague_hands() -> void:
 	ok(f.wood() == 30, "at once: %d" % f.wood()); r.go.call(0.6); ok(f.wood() == 30 and q._wood(me) == 30 and s.credits < 5000.0 - 1799.0 * s.cost_mul() + 100.0, "and paid"); ok(p.target.get("use", "") != "buy", "no more than that")
 	q.finish(false); r.go.call(0.6)
 	# what is said before one comes waits for other news, but not for long
-	w.hud.toast("News"); w._on("plague", ["frogs", 0, 60.0, ["Frogs", "And the frogs came up, and covered the land."]]); f.step(1.0); ok(not f._omen.is_empty(), "it waits"); f.step(20.0); ok(f._omen.is_empty() and w.hud.banner.visible, "then it is said")
+	w.hud.toast("News"); w.on_message("plague", ["frogs", 0, 60.0, ["Frogs", "And the frogs came up, and covered the land."]]); f.step(1.0); ok(not f._omen.is_empty(), "it waits"); f.step(20.0); ok(f._omen.is_empty() and w.hud.banner.visible, "then it is said")
 	# who comes in the middle, or opens a save
 	r.go.call(7.0); w.hud.banner.visible = false; f.hello({kind = "frogs", on = false, left = 40.0, n = 0, omen = ["Frogs", "And the frogs came up, and covered the land."]}); f.step(21.0); ok(w.hud.banner.visible and w.hud.ban_t.text == "Frogs", "an omen is not lost: %s" % w.hud.ban_t.text)
 	f.hello({kind = "darkness", on = true, left = 40.0, n = 0, say = "Seven burning lampstands near home end it"}); f.step(0.02); ok(w.hud.toasts.get_child(-1).find_children("*", "Label", true, false)[0].text.begins_with("Seven burning"), "nor what to do")
@@ -100,7 +100,7 @@ func test_plague_marks() -> void:
 ## Where the harm is and where to go with it, lampstands lit by hand, how far one sees in the darkness, and what answers a blow at the swarm.
 func test_plague_signs() -> void:
 	var r: Dictionary = await _shore(Vector2(20, 60)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = w.feature("plagues"); var q: Plagues = s.parts.plagues; s.raid_t = 1e9; s.storm_t = 1e9; s.level = 9; var view: PlagueView = f.view
-	s.emit = func(m, d, goal = 0): if goal in [0, 1] or goal < -1: w._on(m, d)
+	s.emit = func(m, d, goal = 0): if goal in [0, 1] or goal < -1: w.on_message(m, d)
 	var asked := []; var pic := Control.new(); add_child(pic); pic.size = Vector2(400, 400); var where := func(at: Vector2) -> Vector2: asked.append(at); return Vector2.INF   # what is asked for is drawn, where it can be seen
 	var on_map := func() -> Array: asked.clear(); f.map(pic, where); return asked
 	r.put.call("crate", Vector2i(-32, 20)).inv = {plate = 2000}; for i in 60: r.put.call("belt1", Vector2i(i - 30, 20))
@@ -128,7 +128,7 @@ func test_plague_signs() -> void:
 	p.pos = w.terrain.at(q.now.cloud.to + Vector2(0, 6.0)); p.yaw = 0.0; w.blow(p.pos, p.fwd()); ok(view._stir == 0.0, "nothing while it flies"); r.go.call(20.0); ok(q._settled() and view._lift == 0.0, "it sits: %.2f" % view._lift); w.blow(p.pos, p.fwd()); ok(view._stir > 0.0, "at once"); r.go.call(0.4); ok(view._lift > 0.2, "they rise: %.2f" % view._lift); r.go.call(2.0); ok(view._lift == 0.0, "and sit again")
 	p.tools.mine_t = 0.3; w.blow(p.pos, p.fwd()); ok(view._stir == 0.0, "a shovel is no blow"); p.tools.mine_t = 0.0; p.pos = w.terrain.at(q.now.cloud.to + Vector2(0, 26.0)); w.blow(p.pos, p.fwd()); ok(view._stir == 0.0, "nor one from outside"); q.finish(false); r.go.call(0.4)
 	# springs
-	q.begin("blood"); q.now.springs[1][2] = true; r.go.call(0.6); ok(on_map.call() == [f._spring(0), f._spring(2)], "the two red ones: %s" % [asked]); ok(w.fx._dust.water.get_shader_parameter("blood") > 0.05 and w.fx._dust.water.get_shader_parameter("healed").size() == 3, "what splashes out of it is red as well"); q.finish(false); r.go.call(6.0); ok(w.fx._dust.water.get_shader_parameter("blood") == 0.0, "and blue again")
+	q.begin("blood"); q.now.springs[1][2] = true; r.go.call(0.6); ok(on_map.call() == [f._spring(0), f._spring(2)], "the two red ones: %s" % [asked]); ok(w.fx.dust_for.water.get_shader_parameter("blood") > 0.05 and w.fx.dust_for.water.get_shader_parameter("healed").size() == 3, "what splashes out of it is red as well"); q.finish(false); r.go.call(6.0); ok(w.fx.dust_for.water.get_shader_parameter("blood") == 0.0, "and blue again")
 	# lampstands: out as it falls, lit by hand and at once
 	r.put.call("generator", Vector2i(30, 40)).inv = {fuel = 500}; var lamps := []; for i in 3: lamps.append(r.put.call("lampstand", Vector2i(i * 4, 24))); r.go.call(3.0); ok(view._lit.size() == i + 1 and view._flames.drawn() == i + 1, "by day as well each has its flame, whether others burned before or not: %d of %d" % [view._flames.drawn(), i + 1])
 	ok(view._lit.size() == 3, "they burn by day: %d" % view._lit.size()); var place: Dictionary = view._flames._of.duplicate(); q.begin("darkness"); r.go.call(0.4); ok(view._lit.is_empty() and view._flames.drawn() == 0, "all out"); ok(on_map.call().size() == 3, "and on the map: %s" % [asked]); ok(f.line().begins_with("Darkness   ·   0 of 7 lampstands burn"), f.line())

@@ -172,11 +172,11 @@ func _rule(key: String, setting: Variant) -> void:
 	var factor := measure("manna") / was
 	if factor == 1.0:
 		return
-	_widen(factor)
+	widen(factor)
 	emit.call("grown", [crew, factor], 0)
 
 
-func _widen(factor: float) -> void:
+func widen(factor: float) -> void:
 	spice.widen(factor)
 	spice.set_claims(claims)
 	stats.extracted = spice.extracted
@@ -191,7 +191,7 @@ func may_fight(by: P, on: P) -> bool:
 ## why not. Net.host gives it. Without one, as in tests, nothing is written.
 var archive := Callable()
 var kept_as := "" ## the name `archive` found for it. Not always the one it was asked for
-## (what, data) -> what only the machine that runs this world can do or know, see Net._desk. Without one, as in tests,
+## (what, data) -> what only the machine that runs this world can do or know, see Net.desk. Without one, as in tests,
 ## nothing happens.
 var desk := Callable()
 var dedicated := false ## nobody plays on the machine that runs this world. Net says so
@@ -322,7 +322,7 @@ func mods_changed() -> void:
 	var room := mod("stores")
 	if room != _roomy:
 		_roomy = room
-		_cap = hub_cap()
+		cap = hub_cap()
 
 
 ## `_mods`: answers of this tick. `_roomy`: the last one for "stores".
@@ -403,13 +403,13 @@ func tide(at: Vector2) -> float:
 
 
 ## Water over the head of a raider who stands there: they walk through it, but strike nobody from it.
-func _over_head(at: Vector2) -> bool:
+func over_head(at: Vector2) -> bool:
 	return tide(at) - terrain.height(at.x, at.y) > Data.SWIM.head
 
 
 ## Whoever swims, or is anywhere above such water, is nobody to them. So no raid waits for somebody it cannot get at.
-func _out_of_reach(player: P) -> bool:
-	return afoot(player) and (player.anim & 31 == SWIMS or _over_head(player.p2()))
+func out_of_reach(player: P) -> bool:
+	return afoot(player) and (player.anim & 31 == SWIMS or over_head(player.p2()))
 
 
 ## Counted from one: a world begins on the morning of its first.
@@ -488,11 +488,11 @@ func faith_boost() -> float:
 	)
 
 
-var _pil := 0
+var pil := 0
 
 
 func pilgrims() -> int:
-	return _pil
+	return pil
 
 
 func sunlight() -> float:
@@ -533,7 +533,7 @@ func fx_others(name: String, place: Vector3, extra, peer: int) -> void:
 	emit.call("fx", [name, place, extra], -peer if trust else 0)
 
 
-var _cap := Data.BARE_CAP
+var cap := Data.BARE_CAP
 var wrecks := {} ## number in Data.WRECKS -> [place, heading], or [] once it was brought home
 
 
@@ -926,11 +926,11 @@ func _raid_second() -> void:
 	parts.raids.pace()
 
 
-func _end_raid(won: bool) -> void:
+func end_raid(won: bool) -> void:
 	parts.raids.end(won)
 
 
-func _tile(place: Vector2) -> Factory.B:
+func building_at(place: Vector2) -> Factory.B:
 	return fac.at(Vector2i(floori(place.x / Data.TILE), floori(place.y / Data.TILE)))
 
 

@@ -49,7 +49,7 @@ func _know(s: Sim, n: String) -> void:
 	if called(m.get("name")) != "" and not n.begins_with("user://"): _name = called(m.name)
 	elif _name == "": _name = n
 	if view.is_empty() and m.get("view") is PackedByteArray: view = m.view
-	_born = _day(m, "born"); if _born == 0: _born = _entry(n, file(n), int(Time.get_unix_time_from_system())).born
+	_born = _day(m, "born"); if _born == 0: _born = entry(n, file(n), int(Time.get_unix_time_from_system())).born
 
 static func _os(p: String) -> String: return ProjectSettings.globalize_path(p)
 ## A name that is a whole path, "user://online/ID", lies there and not among the player's own: the copy of a world that lives on the site.
@@ -113,21 +113,21 @@ static func aside(s: Sim, n: String, picture := PackedByteArray()) -> String:
 
 # ---------------------------------------------------------------- finding
 static func exists(n: String) -> bool: return FileAccess.file_exists(file(n)) or not copies(n).is_empty()
-static func _entry(n: String, f: String, at: int) -> Dictionary:
+static func entry(n: String, f: String, at: int) -> Dictionary:
 	var m := _outside(NativeSaves.peek(_os(f))); var born := _day(m, "born"); if f == file(n) and _day(m, "at") > 0: at = mini(at, m.at)   # another name does not make it the last one played
 	if born == 0: born = at; for c in DirAccess.get_files_at(shelf(n)) if DirAccess.dir_exists_absolute(shelf(n)) else PackedStringArray(): if int(c) > 0: born = mini(born, int(c))
 	return {name = n, sum = Tally.read(m.get("sum")), view = m.view if m.get("view") is PackedByteArray else PackedByteArray(), title = called(m.get("name")) if called(m.get("name")) != "" else n, file = f, at = at, born = born, time = float(m.time) if m.get("time") is float or m.get("time") is int else -1.0, v = str(m.get("v", ""))}
 ## Every expedition, last played first. One whose file is gone is listed as long as it has a copy.
 static func list() -> Array:
 	var r := []; var found := {}
-	for f in DirAccess.get_files_at(dir) if DirAccess.dir_exists_absolute(dir) else PackedStringArray(): if f.ends_with(".sav"): var n := f.trim_suffix(".sav"); found[n] = true; r.append(_entry(n, dir + f, FileAccess.get_modified_time(dir + f)))
+	for f in DirAccess.get_files_at(dir) if DirAccess.dir_exists_absolute(dir) else PackedStringArray(): if f.ends_with(".sav"): var n := f.trim_suffix(".sav"); found[n] = true; r.append(entry(n, dir + f, FileAccess.get_modified_time(dir + f)))
 	for n in DirAccess.get_directories_at(dir + "backups") if DirAccess.dir_exists_absolute(dir + "backups") else PackedStringArray():
 		if not found.has(n): var c := copies(n); if c.size() > 0: r.append(c[0])
 	r.sort_custom(func(a, b): return a.at > b.at); return r
 ## Copies of one expedition, newest first.
 static func copies(n: String) -> Array:
 	var r := []; if not DirAccess.dir_exists_absolute(shelf(n)): return r
-	for f in DirAccess.get_files_at(shelf(n)): if f.ends_with(".sav") and not f.contains("-damaged"): r.append(_entry(n, shelf(n) + f, int(f)))
+	for f in DirAccess.get_files_at(shelf(n)): if f.ends_with(".sav") and not f.contains("-damaged"): r.append(entry(n, shelf(n) + f, int(f)))
 	r.sort_custom(func(a, b): return a.at > b.at); return r
 
 # ---------------------------------------------------------------- opening
@@ -136,7 +136,7 @@ static func copies(n: String) -> Array:
 static func open(n: String, copy := "") -> Dictionary:
 	var main := file(n); var tries := [copy] if copy != "" else [main] + copies(n).map(func(c): return c.file); var why := ""; var refused := false
 	for f in tries:
-		var r := _open(f)
+		var r := open_file(f)
 		if r.has("sim"):
 			if (f == copy or (f == main and (r.v != Data.VERSION or r.format < Sim.FORMAT))) and not NativeSaves.read(_os(main)).is_empty(): NativeSaves.pin_but(_os(main), _os(shelf(n)), _os(f))   # what this one replaces stays, whatever comes. So does the last one that an older game can read
 			elif r.format < Sim.FORMAT: NativeSaves.pin(_os(f), _os(shelf(n)))   # also when that is a copy, because the main file is damaged or gone
@@ -189,7 +189,7 @@ static func seen(b: PackedByteArray) -> Image:
 static func rename(n: String, t: String) -> String:
 	t = called(t); if t == "": return "Enter a name first"
 	var w := Saves.new(); if not w.claim(n): return "This world is open in another window. Close it there first"
-	var b := bytes(n); var r := NativeSaves.parts(b); var e := _entry(n, file(n), FileAccess.get_modified_time(file(n)) if FileAccess.file_exists(file(n)) else int(Time.get_unix_time_from_system()))
+	var b := bytes(n); var r := NativeSaves.parts(b); var e := entry(n, file(n), FileAccess.get_modified_time(file(n)) if FileAccess.file_exists(file(n)) else int(Time.get_unix_time_from_system()))
 	var why := w._again(n, b, r, {name = t, born = e.born, at = e.at}) if r.size() > 2 else "This save is damaged and could not be renamed. Open an earlier one under Earlier saves"; w.release(); return why
 ## Takes a world off this computer with all its copies. The bin of the system gets it, where there is one. "" or what went wrong.
 static func remove(n: String) -> String:
@@ -221,7 +221,7 @@ static func replace(n: String, b: PackedByteArray, gripped := false) -> String:
 static func hold(n: String) -> bool: return FileAccess.file_exists(file(n)) and NativeSaves.seal(_os(file(n)), _os(shelf(n)))
 ## Such bytes among the copies of a save, for good. at: when they were written. False if the disk does not take them.
 static func shelve(n: String, b: PackedByteArray, at: int) -> bool: return NativeSaves.shelve(b, _os(shelf(n)), at)
-static func _open(f: String) -> Dictionary:
+static func open_file(f: String) -> Dictionary:
 	var bad := {newer = false}; var r := NativeSaves.read(_os(f)); if r.size() < 3 or r[0] <= 0 or r[0] > 1 << 28: return bad
 	var b: PackedByteArray = r[2].decompress(r[0], FileAccess.COMPRESSION_ZSTD); if b.size() != r[0]: return bad
 	var d = bytes_to_var(b); if d is Dictionary and d.get("format") is int and (d.format > Sim.FORMAT or SimSaveCheck.strange(d)): return {newer = true}

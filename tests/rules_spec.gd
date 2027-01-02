@@ -24,7 +24,7 @@ func offer_all(s: Sim) -> void:
 		for k in l: s.storage[k] = l[k]
 		s.players[1].pos = s.terrain.at(s.home()); s.request(1, "offer", [""]); s.progress.second()
 ## Every captain has fallen in this garden and the crooked serpent is tamed.
-func fought(s: Sim) -> void: s.parts.keep._fill(); for k in s.parts.keep.list: k.given = true; s.parts.serpent.tamed = true
+func fought(s: Sim) -> void: s.parts.keep.fill(); for k in s.parts.keep.list: k.given = true; s.parts.serpent.tamed = true
 class Ear extends Part:
 	var l: Array
 	func _init(to: Array) -> void: l = to
@@ -208,7 +208,7 @@ func open_ground(s: Sim, near: Vector2, gap := 24.0) -> Vector2:
 	return Vector2.INF
 ## Ada and Bo beside two hinds nobody has named, with everything said to them kept.
 func eden_(names: Array, kind := "hart", count := 2) -> Array:
-	var q := crew_(names); var s: Sim = q[0]; s.storm_t = 1e9; s.rogue_t = 1e9; s.parts.beasts._open(); var o := open_ground(s, Vector2(300, 0), 40.0); for p: Sim.P in s.players.values(): p.pos = s.terrain.at(o + Vector2(p.peer, 0)); p.pack = {}
+	var q := crew_(names); var s: Sim = q[0]; s.storm_t = 1e9; s.rogue_t = 1e9; s.parts.beasts.open(); var o := open_ground(s, Vector2(300, 0), 40.0); for p: Sim.P in s.players.values(): p.pos = s.terrain.at(o + Vector2(p.peer, 0)); p.pack = {}
 	var id: int = s.parts.beasts.bring(kind, o + Vector2(0, 3), count); q[1].clear(); return [s, q[1], s.parts.beasts, id, o]
 ## Theirs at once, with a name if it has none.
 func own_(s: Sim, peer: int, kind: String, called: String) -> int:

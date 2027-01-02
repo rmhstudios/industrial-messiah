@@ -12,7 +12,7 @@ class Works:
 	var q: Dictionary; var present := false; var broken := false; var mends := 0.0; var stored := 1.0; var hp := 1.0; var guards: Variant = null
 	var id := 0; var band := 0; var inside := []; var met := 0; var alert := false; var calm := 0.0; var gone := 0.0; var seen_hp := 0.0; var row := []
 var list: Array[Works] = []
-var _on := false
+var awake := false
 
 # ---------------------------------------------------------------- where, the same on every machine
 static var _known := {}
@@ -50,23 +50,23 @@ static func uneven(ter: Terrain, at: Vector2) -> Array:
 
 # ---------------------------------------------------------------- asked by others
 ## Are the works beside that field (number in Data.ERGS) broken? `fertile` asks it.
-func down(field: int) -> bool: return _on and list.any(func(w: Works): return w.q.field == field and w.broken)
+func down(field: int) -> bool: return awake and list.any(func(w: Works): return w.q.field == field and w.broken)
 ## How many works of that house lie broken. `Wrath.might` asks it.
-func broken_of(house: int) -> int: return list.filter(func(w: Works): return _on and w.broken and w.q.house == house).size()
+func broken_of(house: int) -> int: return list.filter(func(w: Works): return awake and w.broken and w.q.house == house).size()
 ## Does a house hold the rock beside its field? The fields of the strongholds, and those of a part `keep` if there is one.
 func _held(w: Works) -> bool:
 	var k: Part = s.parts.get("keep"); return s.parts.strongholds.holds(w.q.field) or k != null and k.holds(w.q.field)
 
-func _look() -> void:
+func look() -> void:
 	if list.is_empty(): for q in places(s.terrain): var w := Works.new(); w.q = q; list.append(w)
-	var h: Part = s.parts.strongholds; var may: bool = h.has_method("_may") and h._may(); if may == _on: return   # a test puts its own in their place
-	_on = may
+	var h: Part = s.parts.strongholds; var may: bool = h.has_method("may_raid") and h.may_raid(); if may == awake: return   # a test puts its own in their place
+	awake = may
 	for w in list: _sleep(w); _fence(w)
 func _fence(w: Works) -> void:
-	s.fac.keep_out.erase(w.row); w.row = []; if not _on or not w.present: return
+	s.fac.keep_out.erase(w.row); w.row = []; if not awake or not w.present: return
 	if w.q.field in H.fields and w.q.at.distance_to(s.terrain.outposts[w.q.field]) + D.room <= H.build: return   # the stronghold's own says it
 	w.row = [w.q.at, D.room, "The manna works of the %s stand here" % Data.HOUSES[w.q.house].name, true]; s.fac.keep_out.append(w.row)
-func joined(_p: Sim.P) -> void: _look()
+func joined(_p: Sim.P) -> void: look()
 ## Did the crew build there before the works came?
 func _built(w: Works) -> bool:
 	var r := int(D.room / Data.TILE); var m := Vector2i((w.q.at / Data.TILE).floor())
@@ -113,7 +113,7 @@ func _sleep(w: Works) -> void:
 func _count(w: Works, L: Array) -> void: w.guards = L.map(func(e): return e.sub) + w.inside
 
 func tick(dt: float) -> void:
-	_look(); if not _on: return
+	look(); if not awake: return
 	for w in list:
 		if w.id and not s.ents.has(w.id): w.id = 0   # gone by another hand
 		if w.id: var e: Sim.Ent = s.ents[w.id]; w.hp = clampf(e.hp / e.maxhp, 0.0, 1.0)
@@ -135,7 +135,7 @@ func _watch(w: Works, L: Array, dt: float) -> void:
 	if w.calm >= H.whole: for e: Sim.Ent in L: e.hp = e.maxhp
 
 func second() -> void:
-	_look(); if not _on: return
+	look(); if not awake: return
 	for w in list:
 		if not _held(w):   # the stronghold fell: it goes too, and comes back whole
 			if w.present or w.broken: _sleep(w); w.present = false; w.broken = false; w.hp = 1.0; w.mends = 0.0; w.guards = null; _fence(w)
@@ -177,7 +177,7 @@ func broke(e: Sim.Ent, peer: int) -> void:
 # ---------------------------------------------------------------- told and kept
 ## at: [field, broken, percent of its health] of every one that stands or lies broken. Where it is, see `places`.
 func state() -> Dictionary:
-	if not _on: return {}
+	if not awake: return {}
 	var l := list.filter(func(w: Works): return w.present).map(func(w: Works): return [w.q.field, int(w.broken), ceili(w.hp * 100.0)])
 	return {at = l} if l else {}
 func keep() -> Dictionary:
@@ -186,11 +186,11 @@ func keep() -> Dictionary:
 	return {at = d} if d else {}
 func take(d: Dictionary) -> void:
 	for w in list: _sleep(w); s.fac.keep_out.erase(w.row)
-	list.clear(); _on = false; var at: Dictionary = d.at if d.get("at") is Dictionary else {}
+	list.clear(); awake = false; var at: Dictionary = d.at if d.get("at") is Dictionary else {}
 	var num := func(x: Variant, most: float, other: float) -> float: return clampf(x, 0.0, most) if (x is float or x is int) and is_finite(x) else other
 	for q in places(s.terrain):
 		var w := Works.new(); w.q = q; list.append(w); var r: Variant = at.get(q.field); if not r is Array or r.size() < 5 or not r[0] is bool: continue
 		w.broken = r[0]; w.present = w.broken; w.mends = num.call(r[1], D.down, D.down) if w.broken else 0.0; w.stored = num.call(r[2], 1.0, 1.0); w.hp = num.call(r[3], 1.0, 1.0)
 		if w.hp <= 0.0: w.hp = 1.0
 		w.guards = r[4].filter(func(k): return k is String and Data.ENEMIES.has(k) and k != "works").slice(0, Data.WRATH.awake) if r[4] is Array else null
-	_look()
+	look()

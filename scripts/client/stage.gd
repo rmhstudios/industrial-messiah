@@ -18,7 +18,7 @@ static func rich(s: Sim, level := 9, hub := true) -> void:
 	for t in Data.TECHS: s.techs[t] = true
 	s.gear["*"] = Data.GEAR.keys()
 	for k in Data.ITEMS: s.storage[k] = 900 + (hash(k) % 500)
-	s.credits = 4.2e6; s.level = level; s.objective = Data.OBJECTIVES.size() - 1; s._cap = 6000
+	s.credits = 4.2e6; s.level = level; s.objective = Data.OBJECTIVES.size() - 1; s.cap = 6000
 	for i in s.claims.size(): s.claims[i] = true
 	s.spice.set_claims(s.claims); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.contract_t = 1e9; s.threat = -1e9
 ## A world late in the game as a host has to tell of it, for --full and tests/net.sh with FULL=1: 2500 buildings, streams that carry goods and fires

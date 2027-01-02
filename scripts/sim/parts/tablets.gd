@@ -13,12 +13,12 @@ var patience := 4000       ## microseconds a tick may ask about a large tablet, 
 var _knelt := {}           ## peer -> [id, since when]: who carves a broken stone again
 
 ## What one piece costs these people. The only line to change when prices do, everything else goes by what was paid.
-func _price(type: String, tier := 1) -> Dictionary: return Pattern.price(type, tier, s.covenant, s.mod("build_cost"))
+func price(type: String, tier := 1) -> Dictionary: return Pattern.price(type, tier, s.covenant, s.mod("build_cost"))
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "carve" and not act.begins_with("tablet_"): return false
 	if p.dead > 0.0 and act not in ["tablet_read", "tablet_back"]:
-		if act == "tablet_lay": _refuse(p, a)
+		if act == "tablet_lay": refuse(p, a)
 		if act in ["tablet_name", "tablet_redraw"]: _as_it_is(p, a)
 		return true
 	match act:
@@ -34,8 +34,8 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"tablet_redraw": if _is(a, [TYPE_INT, TYPE_RECT2I]): _redraw(p, a)
 		"tablet_lay":
 			if _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]) and _find(a) and a[2] >= 0 and a[2] < Pattern.WAYS: _order(p, _find(a), a[1], a[2], a.size() > 3 and a[3] is bool and a[3])
-			else: _refuse(p, a)
-		"tablet_back": _back(p)
+			else: refuse(p, a)
+		"tablet_back": take_back_last(p)
 		"tablet_kneel": var t := _find(a); if t and not t.whole and _afoot(p): _knelt[p.peer] = [t.id, s.time]
 		"tablet_up": _take_up(p, _find(a))
 		"tablet_down": if up.has(p.peer): _hand(p.peer, 0); _tell()
@@ -110,11 +110,11 @@ func _add(t: Dictionary, by: String, own := "") -> void:
 
 # ---------------------------------------------------------------- laying and taking back
 ## Who asked shows it already as laid, so they are always told when it will not be. short: what the stores lack for it.
-func _refuse(p: Sim.P, a: Array, short := {}) -> void:
+func refuse(p: Sim.P, a: Array, short := {}) -> void:
 	if p and _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]): s.emit.call("tablet_short", [a[0], short, [a[1], a[2]]], p.peer)
 ## later: as a plan, see the part `plans`. That one costs nothing yet.
 func _order(p: Sim.P, head: Dictionary, corner: Vector2i, way: int, later := false) -> void:
-	if p.seat == Sim.WALKS or (Vector2(corner) * Data.TILE).distance_to(p.p2()) > s.parts.callings.gift(p, "lay") or jobs.reduce(func(n, job): return n + int(job.peer == p.peer and not job.has("back")), 0) >= Data.TABLET.wait: _refuse(p, [head.id, corner, way]); return
+	if p.seat == Sim.WALKS or (Vector2(corner) * Data.TILE).distance_to(p.p2()) > s.parts.callings.gift(p, "lay") or jobs.reduce(func(n, job): return n + int(job.peer == p.peer and not job.has("back")), 0) >= Data.TABLET.wait: refuse(p, [head.id, corner, way]); return
 	var t: Dictionary = Pattern.way(Pattern.unpack(_raw(head), true)[0], way)
 	var j := {peer = p.peer, name = p.name, what = [head.id, corner, way], plan = Pattern.order(t.rows), states = PackedByteArray(), asked = 0, dream = {}, seen = [], rows = [], at = 0, left = 0, ids = [], price = {}, paid = {}}; jobs.append(j)
 	if later: j.later = true; j.size = t.size; j.title = head.name
@@ -125,16 +125,16 @@ func _ask(j: Dictionary, us: int) -> void:
 	var rows: Array = j.plan; var corner: Vector2i = j.what[1]; var now := [s.fac.next_id, s.fac.all.size()]; if now != j.seen: j.seen = now; s.fac.stir(j.dream)
 	j.asked = Pattern.check(s.fac, s.techs, rows, corner, j.states, j.asked, Data.TABLET.ask, j.dream, us); if j.asked < rows.size(): return
 	var states: PackedByteArray = j.states; var p: Sim.P = s.players.get(j.peer); var free := states.count(Pattern.FREE); if j.has("later") and free: jobs.erase(j); s.parts.plans.begin(j); return
-	var fit := Pattern.pick(rows, states, s.techs, s.economy.stocks(), _price); var cost: Dictionary = fit[0]; var tiers: PackedByteArray = fit[1]; var short := {}
+	var fit := Pattern.pick(rows, states, s.techs, s.economy.stocks(), price); var cost: Dictionary = fit[0]; var tiers: PackedByteArray = fit[1]; var short := {}
 	for k in cost: if s.economy.stock(k) < cost[k]: short[k] = cost[k] - s.economy.stock(k)
 	if free == 0 or short:
 		if free == 0 and p: s.toast("None of it fits here", "bad", p.peer)
-		jobs.erase(j); _refuse(p, j.what, short); return
+		jobs.erase(j); refuse(p, j.what, short); return
 	s.economy.pay(cost); if p: s.emit.call("tablet_paid", [j.what[0], j.what.slice(1)], j.peer)
 	j.left = rows.size() - free - states.count(Pattern.SAME)
 	for i in rows.size():
 		var r: Array = rows[i]; if states[i] != Pattern.FREE: continue
-		var k := [r[0], int(tiers[i])]; j.rows.append([r[0], corner + Vector2i(r[1], r[2]), r[3], r[4], r[5], k[1]]); if not j.price.has(k): j.price[k] = _price(r[0], k[1])
+		var k := [r[0], int(tiers[i])]; j.rows.append([r[0], corner + Vector2i(r[1], r[2]), r[3], r[4], r[5], k[1]]); if not j.price.has(k): j.price[k] = price(r[0], k[1])
 	for k in ["plan", "states", "dream"]: j.erase(k)
 func tick(_dt: float) -> void:
 	for peer in up.keys(): if not _holds(s.players.get(peer)): _hand(peer, 0); _tell()
@@ -181,7 +181,7 @@ func _dearest(ids: Array) -> String:
 		if v > most: most = v; best = b.type
 	return best
 ## What they are having laid right now, else what was laid last.
-func _back(p: Sim.P) -> void:
+func take_back_last(p: Sim.P) -> void:
 	for i in range(jobs.size() - 1, -1, -1):
 		var j: Dictionary = jobs[i]; if j.has("back") or j.name != p.name: continue
 		jobs.remove_at(i); s.economy.refund(_owed(j)); _undo(j); _laid(j, 0, 0); return

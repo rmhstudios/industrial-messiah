@@ -68,7 +68,7 @@ func pace() -> void:
 	if r.state == "warn" and r.t <= 0.0: _come()
 	elif r.state != "warn":
 		if r.state == "fight" and r.get("dark", false) and _day(): r.state = "leave"; r.t = R.leave; r.more = false; s.toast("Day breaks, and they flee", "good")
-		if r.get("more", false) and (r.n == 0 or r.t <= LAST - Data.WRATH.wave): r.more = false; w.wave(); _fit(0); _ways(); r.n = men().size()
+		if r.get("more", false) and (r.n == 0 or r.t <= LAST - Data.WRATH.wave): r.more = false; w.wave(); fit_to(0); ways(); r.n = men().size()
 		if r.state == "fight" and not r.has("helped") and r.t <= LAST - R.ally: _call()
 		if r.state == "fight" and not r.has("joined") and r.t <= LAST - Data.WAR.after and s.parts.has("war"): s.parts.war.join_raid(r)
 		if r.n == 0: end(true)
@@ -133,8 +133,8 @@ func _come() -> void:
 	r.state = "fight"; r.t = LAST; r.more = true
 	if r.style == "wall": _rows(far)
 	elif r.style == "shoot": _covers(far, covers)
-	_fit(0); _ways(); r.n = men().size()
-	for e: Sim.Ent in men(): while s._tile(e.pos) and e.pos.distance_to(far) > 2.0: e.pos = e.pos.move_toward(far, 1.0); e.post = e.pos   # nobody rises out of a wall
+	fit_to(0); ways(); r.n = men().size()
+	for e: Sim.Ent in men(): while s.building_at(e.pos) and e.pos.distance_to(far) > 2.0: e.pos = e.pos.move_toward(far, 1.0); e.post = e.pos   # nobody rises out of a wall
 	if r.get("hush", false): _struck_first(); s.warn("raid_sudden", [r.house])
 ## They rise out of the dark around those they hunt, up to three at once. Whoever stands together is hunted together.
 func _around(hunted: Array) -> Array:
@@ -146,7 +146,7 @@ func _ground(c: Vector2, a: float) -> Vector2:
 	for i in 24:
 		@warning_ignore("integer_division")
 		var q := c + Vector2.from_angle(a + (i + 1) / 2 * (1 if i % 2 else -1) * TAU / 24.0) * R.off
-		if not s.terrain.wet(q.x, q.y) and [Vector2.ZERO, Vector2(4, 0), Vector2(-4, 0), Vector2(0, 4), Vector2(0, -4)].all(func(d): return s._tile(q + d) == null): return q
+		if not s.terrain.wet(q.x, q.y) and [Vector2.ZERO, Vector2(4, 0), Vector2(-4, 0), Vector2(0, 4), Vector2(0, -4)].all(func(d): return s.building_at(q + d) == null): return q
 	return c + Vector2.from_angle(a) * R.off
 ## Halos side by side ahead, three metres behind them everybody else.
 func _rows(at: Vector2) -> void:
@@ -155,13 +155,13 @@ func _rows(at: Vector2) -> void:
 	for l in [ahead, rest]:
 		var wide := maxi(4, ahead.size()); for i in l.size(): var row: int = i / wide; var many := mini(wide, l.size() - row * wide); var e: Sim.Ent = l[i]; e.pos = at + by * (i % wide - (many - 1) * 0.5) * 2.0 - on * 3.0 * (row + (0 if l == ahead else 1)); e.post = e.pos; e.yaw = atan2(-on.x, -on.y)
 func _covers(at: Vector2, n: int) -> void:
-	_fit(n); var on := -at.normalized()
+	fit_to(n); var on := -at.normalized()
 	for i in n: if s.parts.wrath.muster("raid", s.raid.house, at + on * 14.0, 0.5, {band = s.raid.band, only = "cover", spread = 8.0, pay = 0.0}) == 0: break
 ## Room for `n` more. Whoever is too many has not been seen yet: they are the last who came.
-func _fit(n: int) -> void:
+func fit_to(n: int) -> void:
 	var over: int = awake() + n - Data.WRATH.awake; if over <= 0: return
 	var l := men().filter(func(e): return not Data.ENEMIES[e.sub].get("lead", false)); while over > 0 and l.size() > 1: s.ents.erase(l.pop_back().id); over -= 1
-func _ways() -> void:
+func ways() -> void:
 	for e: Sim.Ent in men(): e.way = way(s.raid.style, e.sub); if s.raid.get("fallen", false): e.heart = 0.0
 
 # ---------------------------------------------------------------- the fight
@@ -186,7 +186,7 @@ func _roll(dt: float) -> void:
 	for i in l.size(): var e: Sim.Ent = l[i]; _lead(e, c + on * minf(clampf(front, 1.0, 6.0) + 2.5, c.distance_to(to) * 0.6) + side * (i - (l.size() - 1) * 0.5) * clampf(wide * 2.0 / l.size(), 2.8, 5.0), 5.0, dt); e.yaw = rotate_toward(e.yaw, atan2(-on.x, -on.y), dt * 2.0)
 ## What they shoot at: whoever is in reach, else the building they go for.
 func _mark(c: Vector2) -> Vector2:
-	var best := Vector2.INF; var bd := 26.0; for p: Sim.P in s.players.values(): var d := p.p2().distance_to(c); if d < bd and p.dead <= 0.0 and s.exposed(p) and not s._out_of_reach(p) and not s.parts.dev.unseen.has(p.peer): bd = d; best = p.p2()
+	var best := Vector2.INF; var bd := 26.0; for p: Sim.P in s.players.values(): var d := p.p2().distance_to(c); if d < bd and p.dead <= 0.0 and s.exposed(p) and not s.out_of_reach(p) and not s.parts.dev.unseen.has(p.peer): bd = d; best = p.p2()
 	if best.is_finite(): return best
 	var b: Factory.B = s.fac.all.get(s.fac.nat.prey(c.x, c.y)); return b.center() if b else s.home()
 
@@ -223,4 +223,4 @@ func state() -> Dictionary:
 func keep() -> Dictionary: return {wait = _wait.duplicate()} if _wait else {}
 func take(d: Dictionary) -> void:
 	_wait = {}; _at.clear(); _off.clear(); var q: Variant = d.get("wait"); if not q is Dictionary or not q.get("house") is int or q.house < 0 or q.house > 3: return
-	_wait = {house = q.house, scale = Wrath._num(q.get("scale"), 0.1, 5.0, 1.0), share = Wrath._num(q.get("share"), 0.0, 1.0, 1.0), t = Wrath._num(q.get("t"), 0.0, R.wait, R.wait)}
+	_wait = {house = q.house, scale = Wrath.num(q.get("scale"), 0.1, 5.0, 1.0), share = Wrath.num(q.get("share"), 0.0, 1.0, 1.0), t = Wrath.num(q.get("t"), 0.0, R.wait, R.wait)}

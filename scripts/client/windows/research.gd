@@ -13,7 +13,7 @@ func keeps() -> bool:
 
 
 func _fill_tech(holder: Control, button: Button, it: Dictionary, co: float) -> void:
-	if not hud._changed(holder, it.keys().map(func(i): return w.have(i) >= it[i]) + [w.st.credits >= co]):
+	if not hud.changed_since(holder, it.keys().map(func(i): return w.have(i) >= it[i]) + [w.st.credits >= co]):
 		return
 	for old in holder.get_children():
 		old.queue_free()
@@ -23,12 +23,12 @@ func _fill_tech(holder: Control, button: Button, it: Dictionary, co: float) -> v
 
 func draw(c: Control) -> void:
 	var hr := UI.h(16)
-	hr.add_child(hud._place("study"))
-	hr.add_child(Hud._count("%d of %d researched" % [Data.TECHS.keys().filter(w.st.techs.has).size(), Data.TECHS.size()]))
-	hud._head(c, "Research", hr)
-	var se := hud._search(c, true)
+	hr.add_child(hud.build_button("study"))
+	hr.add_child(Hud.count_label("%d of %d researched" % [Data.TECHS.keys().filter(w.st.techs.has).size(), Data.TECHS.size()]))
+	hud.header(c, "Research", hr)
+	var se := hud.add_search(c, true)
 	var column := UI.v(20)
-	hud._scroll(c, column, Vector2(976, 470))
+	hud.add_scroll(c, column, Vector2(976, 470))
 	se.scroll = hud.scroller
 	column.add_child(se.none)
 	se.group(column, null, false)
@@ -38,7 +38,7 @@ func draw(c: Control) -> void:
 	w.feature("writings").card(column, hud, se)
 	_psalms(column, se)
 	hud.live.append(se.sift)
-	hud._rows(
+	hud.fill_rows(
 			range(1, Data.PROPHECIES.size()),
 			func(lv):
 				var grid := UI.grid(3, 12)
@@ -175,14 +175,14 @@ func _can_learn(it: Dictionary, co: float) -> bool:
 
 func _learner(b: Button, it: Dictionary, co: float, k: String) -> void:
 	b.disabled = false
-	b.text = "Research" if _can_learn(it, co) else ("Drop goal" if hud._goal_is("tech", k) else "Set goal")
+	b.text = "Research" if _can_learn(it, co) else ("Drop goal" if hud.has_goal("tech", k) else "Set goal")
 
 
 func _learn(k: String, it: Dictionary, co: float) -> void:
 	if _can_learn(it, co):
 		Net.send("research", [k])
 		return
-	hud._aim("tech", k)
+	hud.toggle_goal("tech", k)
 
 
 ## All goals of the crew in their order, on top of the research.
@@ -193,7 +193,7 @@ func _aims(list: Control) -> Control:
 			func():
 				var goals: Array = w.st.get("goals", [])
 				grid.visible = goals.size() > 0
-				if not hud._changed(grid, [goals]):
+				if not hud.changed_since(grid, [goals]):
 					return
 				for old in grid.get_children():
 					grid.remove_child(old)
@@ -211,8 +211,8 @@ func _aims(list: Control) -> Control:
 					title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 					row.add_child(title)
 					if place > 0:
-						row.add_child(UI.button("First", hud._aim.bind(goal[0], goal[1], true), false, UI.NOTE))
-					row.add_child(UI.button("Drop", hud._aim.bind(goal[0], goal[1]), false, UI.NOTE))
+						row.add_child(UI.button("First", hud.toggle_goal.bind(goal[0], goal[1], true), false, UI.NOTE))
+					row.add_child(UI.button("Drop", hud.toggle_goal.bind(goal[0], goal[1]), false, UI.NOTE))
 					Search.mark(card, [Data.goal_name(goal[0], goal[1])])
 					grid.add_child(card),
 	)

@@ -57,12 +57,12 @@ func draw_page(c: Control) -> void:
 	var all := shown(); var typed := is_instance_valid(_field) and _field.has_focus(); var caret := _field.caret_column if typed else 0; _field = null; _menus = []
 	if _at and all.all(func(l): return l[0] != _at): _at = 0   # somebody broke it. What you wrote may be carved as a new one
 	if _r.is_empty(): _r = _first()
-	var r := UI.h(12); r.add_child(w.hud._place("law")); r.add_child(w.hud._count("%d / %d" % [all.size(), D.most])); w.hud._head(c, "Commandments", r)
-	var v := UI.v(8); w.hud._scroll(c, v, Vector2(976, 380)); w.hud._rows(range(all.size()), func(i): v.add_child(_builder(i, all) if _at and all[i][0] == _at else _row(i, all[i])))
+	var r := UI.h(12); r.add_child(w.hud.build_button("law")); r.add_child(w.hud.count_label("%d / %d" % [all.size(), D.most])); w.hud.header(c, "Commandments", r)
+	var v := UI.v(8); w.hud.add_scroll(c, v, Vector2(976, 380)); w.hud.fill_rows(range(all.size()), func(i): v.add_child(_builder(i, all) if _at and all[i][0] == _at else _row(i, all[i])))
 	if _at == 0 and all.size() < D.most: c.add_child(_builder(all.size(), all))
 	if typed: _refocus.call_deferred(caret)
 func _refocus(caret: int) -> void: if is_instance_valid(_field) and _field.is_visible_in_tree(): _field.grab_focus(); _field.caret_column = caret
-func _again() -> void: w.hud._rebuild.call_deferred()
+func _again() -> void: w.hud.rebuild.call_deferred()
 ## Only at the tables.
 func _here(b: Button, also := func(): return true) -> void: w.hud.live.append(func(): b.disabled = w.hud.off("law") != 0.0 or not also.call()); w.hud.live.back().call()
 func _numeral(i: int) -> Label: var l := UI.label(Law.numeral(i), UI.TITLE, UI.BONE, "title", 600); l.custom_minimum_size.x = 44; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return l
@@ -123,7 +123,7 @@ func _builder(i: int, all: Array) -> Control:
 		var row := UI.h(8); f.add_child(row); for q in l: row.add_child(q)
 	for q in [["what", what], ["many", many], ["n", n], ["act", act], ["aim", aim_]]: q[1].set_meta("what", "law_" + q[0])
 	many.set_meta("down", act)   # a controller could not get to the choices at the left otherwise: left and right change one
-	_field = n; _menus = [what, many, act, aim_]; fill.call(); counts.call(); w.hud._making.win.set_meta("first", what)
+	_field = n; _menus = [what, many, act, aim_]; fill.call(); counts.call(); w.hud.making.win.set_meta("first", what)
 	if _at: var no := UI.button("Cancel", func(): _at = 0; _r = []; _again()); no.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(no)
 	var ok := UI.button("Carve", _carve, true); ok.set_meta("what", "law_carve"); ok.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(ok); _here(ok, func(): return all.all(func(l): return l[1] != _whole())); return p
 func _word(t: String) -> Label: var l := UI.label(t, UI.TEXT); l.custom_minimum_size = Vector2(84, 38); l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; return l

@@ -65,8 +65,8 @@ func _set_act(c: Dictionary, name_: String, since: float) -> void:
 	c.act = name_; c.t = since; c.len = float(a.get("len", 2.0)); c.hits = PackedFloat32Array(a.get("hit", [])); c.again = true; c.met = {}; c.gone = 0.0; shows[c.who].begun(c, since)
 	if since < 0.3 and name_ in ["sweep1", "sweep2", "great", "great3", "hand", "stamp"]:
 		if name_ == "stamp" and w: for i in 5: w.fx.burst("land", c.at + Vector3(cos(i * 2.4) * 3.0, 4.0, sin(i * 2.4) * 3.0))   # dust comes down from overhead
-		_sound("cloth" if name_ == "stamp" else "swing", c.at + Vector3.UP * 3.0, 0.45)
-func _sound(n: String, spot: Vector3, pitch := 1.0) -> void: Sfx.play(n, spot, pitch)
+		sound("cloth" if name_ == "stamp" else "swing", c.at + Vector3.UP * 3.0, 0.45)
+func sound(n: String, spot: Vector3, pitch := 1.0) -> void: Sfx.play(n, spot, pitch)
 
 # ---------------------------------------------------------------- for scenes
 func act(eid: int, name_: String, at_: Vector3, yaw: float, since: float) -> void:
@@ -103,7 +103,7 @@ func step(dt: float) -> void:
 		if c.act == "sit" and c.going > 0.5 and not c.hold: c.act = "walk"
 		if not c.hold: c.yaw = lerp_angle(c.yaw, float(e.yaw) if over and not e.is_empty() else float(c.aim), 1.0 - exp(-dt * 8.0))
 		var far: bool = w.cam_pos().distance_to(c.at) > Levels.plain(View.FAR)
-		if far != c.view._far: c.view.show_far(far)
+		if far != c.view.is_far: c.view.show_far(far)
 		var t0: float = was_t
 		c.view.put(c.at, c.yaw, "walk" if over else c.act, c.t, c.len, c.hits, c.far, c.going, dt, c.again); c.again = false
 		_effects(c, t0); shows[c.who].step(c, t0, dt); _judge(c); _ground(c)
@@ -118,16 +118,16 @@ func _effects(c: Dictionary, t0: float) -> void:
 	for h: float in c.hits:
 		if not _passed(c, t0, h): continue
 		if c.act in ["great", "great3"]:
-			var end: Vector3 = c.view.reach(3.0); end.y = _floor(end.x, end.z); w.fx.burst("blast", end); w.fx.burst("land", end); _shake(end, 0.7); _sound("explode", end, 0.6)
+			var end: Vector3 = c.view.reach(3.0); end.y = _floor(end.x, end.z); w.fx.burst("blast", end); w.fx.burst("land", end); _shake(end, 0.7); sound("explode", end, 0.6)
 		elif c.act == "stamp": w.fx.burst("land", c.at); for i in 8: w.fx.burst("land", c.at + Vector3(cos(i * TAU / 8.0), 0.1, sin(i * TAU / 8.0)) * 2.0)
-		if c.act == "stamp": _shake(c.at, 0.6); _sound("land", c.at, 0.5)
-		elif c.act in ["sweep1", "sweep2"]: _sound("swing", c.view.reach(2.0), 0.35)
-		elif c.act == "hand": _sound("swing", c.at + Vector3.UP * 2.5, 0.7)
-	if c.act == "free" and _passed(c, t0, c.len * 0.7): var p: Vector3 = c.view.reach(3.0); p.y = _floor(p.x, p.z); w.fx.burst("blast", p); _shake(p, 0.8); _sound("explode", p, 0.5)
+		if c.act == "stamp": _shake(c.at, 0.6); sound("land", c.at, 0.5)
+		elif c.act in ["sweep1", "sweep2"]: sound("swing", c.view.reach(2.0), 0.35)
+		elif c.act == "hand": sound("swing", c.at + Vector3.UP * 2.5, 0.7)
+	if c.act == "free" and _passed(c, t0, c.len * 0.7): var p: Vector3 = c.view.reach(3.0); p.y = _floor(p.x, p.z); w.fx.burst("blast", p); _shake(p, 0.8); sound("explode", p, 0.5)
 	if c.act == "fall" and _passed(c, t0, c.len * 0.97):
 		for i in 6: w.fx.burst("land", c.at + Basis(Vector3.UP, c.yaw) * Vector3((i % 2) * 1.2 - 0.6, 0.1, -0.8 * i + 0.8))
-		_shake(c.at, 0.9); _sound("explode", c.at, 0.45)
-	if c.act == "rage" and _passed(c, t0, c.len * 0.3): _shake(c.at, 0.5); _sound("horn", c.at, 0.5)
+		_shake(c.at, 0.9); sound("explode", c.at, 0.45)
+	if c.act == "rage" and _passed(c, t0, c.len * 0.3): _shake(c.at, 0.5); sound("horn", c.at, 0.5)
 ## The ring of his step: faint where it will reach while the foot is up, bright where it runs.
 func _ground(c: Dictionary) -> void:
 	if c.act != "stamp" or not c.hits: return
@@ -147,7 +147,7 @@ func _judge(c: Dictionary) -> void:
 		c.met[i] = true; if c.t > times[i] + 0.4 or Scene.running(): continue   # long over for who has only just come
 		var how := {air = maxf(0.0, p.y - _floor(p.x, p.z)), sneak = w.player.held("sneak"), dash = w.player.dodge_t > 0.0}
 		if not Captains.meets(c.who, c.act, times[i], c.at, c.aim, p, how) or not KeepWalls.between(w.terrain, c.at, p): continue
-		w._struck([float(rows[c.who].acts[c.act].dmg) * shows[c.who].harm(c), Vector2(c.at.x, c.at.z), true, c.id, 0.0, 0.0, c.who, c.act])
+		w.struck([float(rows[c.who].acts[c.act].dmg) * shows[c.who].harm(c), Vector2(c.at.x, c.at.z), true, c.id, 0.0, 0.0, c.who, c.act])
 
 # ---------------------------------------------------------------- the bar
 func _make_bar() -> void:

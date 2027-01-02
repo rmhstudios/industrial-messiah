@@ -26,7 +26,7 @@ var list: Array[Camp] = []
 var fort := NativeFort.new()       ## the walls of the fortresses that stand, asked by the raiders
 var _way := {}                     ## id of a raider -> [side he goes round by: -1 or 1, where he last headed, when]
 var spoils := {}                   ## id -> [number in LEFT, place, seconds until it is gone]
-var _next := 1; var _turn := 0; var _on := false; var _near := {}; var _rng := RandomNumberGenerator.new()   ## _near: peer -> [id, seconds beside its banner while nobody defends it]
+var _next := 1; var _turn := 0; var awake := false; var _near := {}; var _rng := RandomNumberGenerator.new()   ## _near: peer -> [id, seconds beside its banner while nobody defends it]
 static var LEFT: Array = H.leaves.values()   ## the five things, by the number that is sent
 
 # ---------------------------------------------------------------- where, the same on every machine
@@ -110,7 +110,7 @@ static func deep(l: Array, p: Vector2) -> Array:
 ## Where a raider comes to who wants to go from there to there. Whoever walks into something feels along it with one hand, always the same one, until the
 ## way he wants is open: so he comes round a tent and out of the corner between two stakes, and never steps to and fro.
 func past(e: Sim.Ent, from: Vector2, to: Vector2) -> Vector2:
-	if not _on or from == to: return to
+	if not awake or from == to: return to
 	for h in list:
 		if h.broken or h.q.at.distance_squared_to(from) > 330.0: continue
 		var l := caps(s.terrain, h.q.id); var step := from.distance_to(to); var here := deep(l, from)
@@ -138,7 +138,7 @@ func past(e: Sim.Ent, from: Vector2, to: Vector2) -> Vector2:
 ## How many strongholds of that house are broken now, and still held by the crew. Squatters are nobody's.
 func held_from(house: int) -> int: return list.filter(func(h: Camp): return h.q.kind != SQUATTERS and h.q.house == house and h.broken and h.free == 0).size()
 ## Does a house hold the rock beside that field (number in Data.ERGS)? `fertile` asks it once a second.
-func holds(field: int) -> bool: return _on and list.any(func(h: Camp): return h.q.kind != SQUATTERS and h.q.field == field and not h.broken)
+func holds(field: int) -> bool: return awake and list.any(func(h: Camp): return h.q.kind != SQUATTERS and h.q.field == field and not h.broken)
 ## Was this place ever taken by hand? What one learns there is learnt once.
 func won(camp_id: int) -> bool: return list.any(func(h: Camp): return h.q.id == camp_id and h.ever)
 ## Does a banner stand within so many metres?
@@ -153,22 +153,22 @@ static func idle(e: Sim.Ent) -> bool: return e.leash > 0.0 and e.leash <= STILL
 ## One that sits in its camp, whether it fights there or not. Watchmen leave them alone.
 static func home(e: Sim.Ent) -> bool: return e.leash > 0.0 and e.pos.distance_to(e.post) < H.see
 ## Not under *Swords into plowshares*, not in the flood, nor in a world to which nobody comes at all, see `never` in Data.WRATH.
-func _may() -> bool: return s.promise().get("mods", {}).get("raids", 1.0) > 0.0 and not s.ending() and s.raid_t <= Data.WRATH.never
+func may_raid() -> bool: return s.promise().get("mods", {}).get("raids", 1.0) > 0.0 and not s.ending() and s.raid_t <= Data.WRATH.never
 func _look() -> void:
-	if _may() == _on: return
-	_on = not _on
-	if _on:
+	if may_raid() == awake: return
+	awake = not awake
+	if awake:
 		if list.is_empty(): for q in places(s.terrain): var h := Camp.new(); h.q = q; list.append(h)
 		_rng.seed = s.seed * 31 + 7
 	else: spoils.clear()
-	for h in list: _sleep(h); _fence(h)
-	if s.parts.has("diggings"): s.parts.diggings._look()   # what they hold goes and comes with them
-func _fence(h: Camp) -> void:
-	s.fac.keep_out.erase(h.row); h.row = []; if _on and not h.broken: h.row = bar(h.q.kind, h.q.house, h.q.at); s.fac.keep_out.append(h.row)
+	for h in list: _sleep(h); fence(h)
+	if s.parts.has("diggings"): s.parts.diggings.look()   # what they hold goes and comes with them
+func fence(h: Camp) -> void:
+	s.fac.keep_out.erase(h.row); h.row = []; if awake and not h.broken: h.row = bar(h.q.kind, h.q.house, h.q.at); s.fac.keep_out.append(h.row)
 	if h.q.kind != HOLD: return
 	if not _planned: _planned = true; var p := Forts.plans(); s.terrain.fort = fort; for n in p: fort.plan(n, p[n])
-	if _on and not h.broken and s.parts.has("visions") and s.parts.visions.gap(h.q.field): fort.plan(0, Forts.broken(h.q.house)); fort.put(h.q.id, 0, h.q.at, Forts.heading(s.terrain, h.q.field), F.leash)
-	elif _on and not h.broken: fort.put(h.q.id, h.q.house, h.q.at, Forts.heading(s.terrain, h.q.field), F.leash)
+	if awake and not h.broken and s.parts.has("visions") and s.parts.visions.gap(h.q.field): fort.plan(0, Forts.broken(h.q.house)); fort.put(h.q.id, 0, h.q.at, Forts.heading(s.terrain, h.q.field), F.leash)
+	elif awake and not h.broken: fort.put(h.q.id, h.q.house, h.q.at, Forts.heading(s.terrain, h.q.field), F.leash)
 	else: fort.drop_(h.q.id)
 var _planned := false
 func joined(_p: Sim.P) -> void: _look()
@@ -228,7 +228,7 @@ func _sleep(h: Camp) -> void:
 func _count(h: Camp, L: Array) -> void: h.left = L.map(func(e): return e.sub) + h.inside
 
 func tick(dt: float) -> void:
-	_look(); if not _on: return
+	_look(); if not awake: return
 	if spoils: _pick(dt)
 	for h in list:
 		if h.band == 0: continue
@@ -247,7 +247,7 @@ func _watch(h: Camp, L: Array, dt: float) -> void:
 	h.calm += dt; for e: Sim.Ent in L: e.yaw = rotate_toward(e.yaw, _facing(e.post - h.q.at), dt * 2.0)
 	if h.calm >= H.whole: for e: Sim.Ent in L: e.hp = e.maxhp
 func second() -> void:
-	if not _on: return
+	if not awake: return
 	_turn += 1
 	for i in list.size():
 		var h := list[i]; var due := _turn % list.size() == i   # looking for buildings takes a while, so one place a second
@@ -257,7 +257,7 @@ func second() -> void:
 			h.empty = 0.0 if _stands(h) else h.empty + list.size()
 			if h.empty >= H.back and _people(h.q.at, H.far) == 0 and not (s.parts.caravan.at.is_finite() and s.parts.caravan.at.distance_to(h.q.at) < H.merchants): _retake(h)
 			continue
-		if due and _stands(h, F.build if h.q.kind == HOLD else H.build): _sleep(h); h.broken = true; h.free = 1; h.empty = 0.0; _fence(h); continue   # nobody holds what is built on already
+		if due and _stands(h, F.build if h.q.kind == HOLD else H.build): _sleep(h); h.broken = true; h.free = 1; h.empty = 0.0; fence(h); continue   # nobody holds what is built on already
 		# no garrison keeps a raid from finding room among those who can be awake
 		var wake: float = (F.wake if h.q.kind == HOLD else H.wake[h.q.kind]) * (0.6 if s.raid and not h.alert else 1.0)
 		if h.band and _people(h.q.at, wake + 20.0) == 0: _sleep(h)
@@ -268,7 +268,7 @@ func second() -> void:
 		# the fallen are replaced once everybody has been away for long enough
 		h.gone = 0.0 if _people(h.q.at, H.far) else h.gone + 1.0; if h.gone >= H.refill and h.band == 0: h.left = null; h.met = 0
 func _retake(h: Camp) -> void:
-	h.broken = false; h.free = 0; h.left = null; h.met = 0; h.empty = 0.0; h.by = 0; _fence(h)
+	h.broken = false; h.free = 0; h.left = null; h.met = 0; h.empty = 0.0; h.by = 0; fence(h)
 	s.toast("Squatters are back on their vein" if h.q.kind == SQUATTERS else "The %s has taken back the rock by the %s" % [Data.HOUSES[h.q.house].name, Data.ERGS[h.q.field].name], "bad"); if h.q.kind != SQUATTERS: s.parts.wrath.regained(h.q.house); s.happen("retaken", "", [h.q.house])
 ## Does anything stand there that somebody has built, so near? What was found last is asked first. A fortress leaves less free than the camp it was, so
 ## whoever built in between keeps the place: only a fortress that stands asks no farther than it keeps free.
@@ -284,7 +284,7 @@ func settle() -> void:
 	for h in list:
 		if h.q.field and s.claims[h.q.field]: h.broken = true; h.free = 2
 		elif _stands(h): h.broken = true; h.free = 1
-		_fence(h)
+		fence(h)
 
 # ---------------------------------------------------------------- the banner
 func _beside_banner(p: Sim.P, dt: float) -> void:
@@ -297,12 +297,12 @@ func _banner(p: Sim.P) -> Camp:
 	return null
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "banner": return false
-	var h := _banner(p) if _on and a and a[0] is int else null; if h == null or h.q.id != a[0]: return true
+	var h := _banner(p) if awake and a and a[0] is int else null; if h == null or h.q.id != a[0]: return true
 	if _living(h) > 0: s.toast("Defeat them all first", "bad", p.peer); return true
 	if _near.get(p.peer, [-1, 0.0])[0] == h.q.id and _near[p.peer][1] >= H.hold - 0.5: _break(h, p)   # half a second for the line
 	return true
 func _break(h: Camp, p: Sim.P) -> void:
-	_sleep(h); h.broken = true; h.empty = 0.0; h.by = 0; _near.clear(); _fence(h); var got := {}
+	_sleep(h); h.broken = true; h.empty = 0.0; h.by = 0; _near.clear(); fence(h); var got := {}
 	if not h.ever: var g: Dictionary = H.gives[h.q.field]; for k in g: got[k] = roundi(g[k] * float(s.crew_def().reserve))
 	h.ever = true; s.parts.writings.field(h.q.field); s.economy.refund(got); s.stats.camps = s.stats.get("camps", 0) + 1; var who: String = "the squatters" if h.q.kind == SQUATTERS else "the " + Data.HOUSES[h.q.house].name
 	s.toast("%s drove out %s%s" % [p.name, who, ": " + ", ".join(got.keys().map(func(k): return "%s %s" % [Data.fmt(got[k]), Data.ITEMS[k].name.to_lower()])) if got else ""], "good"); s.fx("banner", s.terrain.at(h.q.at), h.q.id)
@@ -312,7 +312,7 @@ func _break(h: Camp, p: Sim.P) -> void:
 # ---------------------------------------------------------------- spoils
 ## An enemy has fallen, whoever did it. Its own dice, so that nothing else in the world falls otherwise.
 func fell(e: Sim.Ent) -> void:
-	if not H.leaves.has(e.sub) or not _on or e.sub != "champion" and _rng.randf() >= H.share: return
+	if not H.leaves.has(e.sub) or not awake or e.sub != "champion" and _rng.randf() >= H.share: return
 	if spoils.size() >= H.most: spoils.erase(spoils.keys()[0])
 	spoils[_next] = [LEFT.find(H.leaves[e.sub]), e.pos, H.lie]; _next += 1
 func _pick(dt: float) -> void:
@@ -325,7 +325,7 @@ func _pick(dt: float) -> void:
 ## at: [id, x, z, house, kind, how many live, broken]. What was settled before is not in it: there is nothing to see. spoils: id, number in LEFT, x, z in
 ## tenths of a metre, for each. Only what has changed is sent, see `Wire.diff`.
 func state() -> Dictionary:
-	if not _on: return {}
+	if not awake: return {}
 	var d := {at = list.filter(func(h: Camp): return h.free == 0).map(func(h: Camp): return [h.q.id, roundi(h.q.at.x), roundi(h.q.at.y), h.q.house, h.q.kind, _living(h), int(h.broken)])}
 	if spoils: var l := PackedInt32Array(); for bid in spoils: l.append_array([bid, spoils[bid][0], roundi(spoils[bid][1].x * 10.0), roundi(spoils[bid][1].y * 10.0)]); d.spoils = l
 	return d
@@ -337,11 +337,11 @@ func keep() -> Dictionary:
 	return d
 func take(d: Dictionary) -> void:
 	for h in list: _sleep(h); s.fac.keep_out.erase(h.row)
-	fort.clear(); list.clear(); spoils.clear(); _near.clear(); _on = false; var p: Dictionary = d.p if d.get("p") is Dictionary else {}; var num := func(x: Variant, most: float) -> float: return clampf(x, 0.0, most) if (x is float or x is int) and is_finite(x) else 0.0
+	fort.clear(); list.clear(); spoils.clear(); _near.clear(); awake = false; var p: Dictionary = d.p if d.get("p") is Dictionary else {}; var num := func(x: Variant, most: float) -> float: return clampf(x, 0.0, most) if (x is float or x is int) and is_finite(x) else 0.0
 	for q in places(s.terrain):
 		var h := Camp.new(); h.q = q; list.append(h); var r: Variant = p.get(q.id); if not r is Array or r.size() < 7 or not r[0] is bool or not r[2] is bool: continue
 		h.broken = r[0]; h.free = int(num.call(r[1], 2.0)) if h.broken else 0; h.ever = r[2]; h.left = r[3].filter(func(k): return k is String and Data.ENEMIES.has(k)).slice(0, Data.WRATH.awake) if r[3] is Array else null
 		h.met = int(num.call(r[4], Data.MAX_PLAYERS)); h.empty = num.call(r[5], H.back); h.gone = num.call(r[6], H.refill)
 	if d.get("spoils") is Array: for r in d.spoils.slice(0, H.most): if r is Array and r.size() == 3 and r[0] in LEFT and r[1] is Vector2 and r[1].is_finite(): spoils[_next] = [LEFT.find(r[0]), r[1].limit_length(Data.WORLD), num.call(r[2], H.lie)]; _next += 1
 	_look_again()
-func _look_again() -> void: var had := spoils.duplicate(); _look(); spoils = had if _on else {}
+func _look_again() -> void: var had := spoils.duplicate(); _look(); spoils = had if awake else {}

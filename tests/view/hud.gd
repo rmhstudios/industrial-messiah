@@ -13,11 +13,11 @@ func test_flow_windows() -> void:
 	h.machine = mid; h.open("machine"); await get_tree().process_frame; var ways: Array = texts.call().filter(func(q): return Data.BUILDINGS.belt1.name in q); ok(ways.size() == 2, "two sides to choose from: %s" % [texts.call()])
 	press.call(ways[0]); r.go.call(0.2); ok(Factory.first(s.fac.at(mid.pos).filter) >= 1 and f._first.has(mid.id) and f._mm.multimesh.visible_instance_count == 1, "one is first, for the host as well, with an arrow: %s" % s.fac.at(mid.pos).filter)
 	press.call(ways[0]); r.go.call(0.2); ok(s.fac.at(mid.pos).filter == "" and f._mm.multimesh.visible_instance_count == 0, "pressed again they are equal")
-	r.put.call("sorter", Vector2i(20, 64), right); r.go.call(0.1); var eye: Factory.B = w.fac.at(Vector2i(20, 64)); h.machine = eye; h._rebuild(); var some := Data.ITEMS.keys().slice(0, 6)
+	r.put.call("sorter", Vector2i(20, 64), right); r.go.call(0.1); var eye: Factory.B = w.fac.at(Vector2i(20, 64)); h.machine = eye; h.rebuild(); var some := Data.ITEMS.keys().slice(0, 6)
 	for k in some: press.call(Data.ITEMS[k].name); r.go.call(0.1)
 	ok(",".join(Factory.picks(s.fac.at(eye.pos).filter)) == ",".join(some.slice(0, 5)), "five and no more: %s" % s.fac.at(eye.pos).filter); press.call("All but these"); r.go.call(0.1); ok(s.fac.at(eye.pos).filter.begins_with(Factory.BUT) and Factory.picks(s.fac.at(eye.pos).filter).size() == 5, "turned round")
 	press.call(Data.ITEMS[some[0]].name); r.go.call(0.1); ok(",".join(Factory.picks(s.fac.at(eye.pos).filter)) == ",".join(some.slice(1, 5)), "one taken out: %s" % s.fac.at(eye.pos).filter)
-	r.put.call("turret", Vector2i(20, 68)); r.go.call(0.1); var tower: Factory.B = w.fac.at(Vector2i(20, 68)); ok(Factory.group(tower) == 0, "an eye that watches is first"); h.machine = tower; h._rebuild(); press.call("Last"); r.go.call(0.1); ok(Factory.group(s.fac.at(tower.pos)) == 2 and Factory.group(tower) == 2, "and last if you want")
+	r.put.call("turret", Vector2i(20, 68)); r.go.call(0.1); var tower: Factory.B = w.fac.at(Vector2i(20, 68)); ok(Factory.group(tower) == 0, "an eye that watches is first"); h.machine = tower; h.rebuild(); press.call("Last"); r.go.call(0.1); ok(Factory.group(s.fac.at(tower.pos)) == 2 and Factory.group(tower) == 2, "and last if you want")
 	h.close(); _leave(r); w.queue_free(); await get_tree().process_frame
 ## The card under the prompt about the machine one looks at.
 func test_readout() -> void:
@@ -110,10 +110,10 @@ func test_tidings() -> void:
 	w = world(); await frames(2); ok(w.feature("tidings").lines.size() == Tidings.MOST, "the same garden again: still there"); leave(w); Tidings.lines.clear()
 ## A minute before a whirlwind the clock says so, the wind rises and turns, and what sings falls silent.
 func test_storm_seen() -> void:
-	var w := world(true); await frames(3); var s: Sim = Net.sim; var h = w.hud; s.storm_t = 1e9; s.clock = 0.4; w._on("state", s.views.slow_state()); h._state(); ok(not "Storm" in h.clock.text and w.omen == 0.0 and w.figs.turned == 0.0, "a calm day: %s" % h.clock.text); await seconds(1.0); ok(w.sky.storm < 0.01 and w.birdsong() > 0.5, "birds sing: %.2f" % w.birdsong())
-	s.storm_t = 42.0; w._on("state", s.views.slow_state()); h._state(); ok(h.clock.text.begins_with("Storm 0:4") and h.clock.text.length() < 12, "in place of the time, where no room is for both: %s" % h.clock.text); await seconds(8.0); ok(w.omen > 0.9 and w.sky.storm > 0.05 and w.sky.storm < 0.2 and absf(w.figs.turned) > 1.0, "the wind rises and turns: %.2f, %.2f" % [w.sky.storm, w.figs.turned]); ok(w.birdsong() < 0.05, "and no bird sings: %.2f" % w.birdsong()); ok(s.storm == 0.0, "nothing of it is a storm yet")
-	s.storming = true; s.storm = 1.0; s.storm_t = 100.0; w._on("state", s.views.slow_state()); h._state(); ok(h.clock.text.begins_with("Storm   "), "then it says: %s" % h.clock.text); s.storming = false; s.storm = 0.0; s.storm_t = 1e9; w._on("state", s.views.slow_state()); await seconds(12.0); ok(w.birdsong() > 0.4 and absf(w.figs.turned) < 0.2, "and after it they sing again: %.2f" % w.birdsong())
-	s.clock = 0.0; w._on("state", s.views.slow_state()); await seconds(0.3); ok(w.birdsong() < 0.01, "not at night"); leave(w)
+	var w := world(true); await frames(3); var s: Sim = Net.sim; var h = w.hud; s.storm_t = 1e9; s.clock = 0.4; w.on_message("state", s.views.slow_state()); h._state(); ok(not "Storm" in h.clock.text and w.omen == 0.0 and w.figs.turned == 0.0, "a calm day: %s" % h.clock.text); await seconds(1.0); ok(w.sky.storm < 0.01 and w.birdsong() > 0.5, "birds sing: %.2f" % w.birdsong())
+	s.storm_t = 42.0; w.on_message("state", s.views.slow_state()); h._state(); ok(h.clock.text.begins_with("Storm 0:4") and h.clock.text.length() < 12, "in place of the time, where no room is for both: %s" % h.clock.text); await seconds(8.0); ok(w.omen > 0.9 and w.sky.storm > 0.05 and w.sky.storm < 0.2 and absf(w.figs.turned) > 1.0, "the wind rises and turns: %.2f, %.2f" % [w.sky.storm, w.figs.turned]); ok(w.birdsong() < 0.05, "and no bird sings: %.2f" % w.birdsong()); ok(s.storm == 0.0, "nothing of it is a storm yet")
+	s.storming = true; s.storm = 1.0; s.storm_t = 100.0; w.on_message("state", s.views.slow_state()); h._state(); ok(h.clock.text.begins_with("Storm   "), "then it says: %s" % h.clock.text); s.storming = false; s.storm = 0.0; s.storm_t = 1e9; w.on_message("state", s.views.slow_state()); await seconds(12.0); ok(w.birdsong() > 0.4 and absf(w.figs.turned) < 0.2, "and after it they sing again: %.2f" % w.birdsong())
+	s.clock = 0.0; w.on_message("state", s.views.slow_state()); await seconds(0.3); ok(w.birdsong() < 0.01, "not at night"); leave(w)
 ## Laid out from what came out at the host it would be rounded a second time, and be a grain less.
 func test_same_manna() -> void:
 	var w := world(true); await frames(2); var again := 0
@@ -141,9 +141,9 @@ func test_signs_in_view() -> void:
 	cam.look_at_from_position(from, from + Vector3(20, 0, -0.5)); var far: Vector2 = cam.unproject_position(at); ok(not cam.is_position_behind(at) and far.length() > 5000.0 and h.signs().is_empty(), "far beside it: %s, %s" % [far, h.signs()]); leave(w)
 ## Whoever drives is offered the autopilot once it is known, and one on autopilot that stands still says why above itself.
 func test_autopilot_told() -> void:
-	var w := world(); await frames(3); var s: Sim = Net.sim; var h := s.spawn("harvester", Vector2(30, 60)); h.maxhp = 600.0; h.hp = 600.0; s.techs.erase("autopilot"); w._on("state", s.views.slow_state())
+	var w := world(); await frames(3); var s: Sim = Net.sim; var h := s.spawn("harvester", Vector2(30, 60)); h.maxhp = 600.0; h.hp = 600.0; s.techs.erase("autopilot"); w.on_message("state", s.views.slow_state())
 	var marks := func(state: String) -> Array: h.state = state; w.ents.snapshot(s.time, s.views.ent_snapshot(), 0, 1); return w.hud._marks().map(func(m): return m[1])
-	marks.call("idle"); w.player.vehicle = h.id; w.hud._hint(); ok(not w.hud.hint.text.contains("autopilot"), "not before it is researched"); s.techs.autopilot = true; w._on("state", s.views.slow_state()); w.hud._hint(); ok(w.hud.hint.text.contains("{auto} autopilot"), "then it is: %s" % w.hud.hint.text); w.player.vehicle = 0
+	marks.call("idle"); w.player.vehicle = h.id; w.hud._hint(); ok(not w.hud.hint.text.contains("autopilot"), "not before it is researched"); s.techs.autopilot = true; w.on_message("state", s.views.slow_state()); w.hud._hint(); ok(w.hud.hint.text.contains("{auto} autopilot"), "then it is: %s" % w.hud.hint.text); w.player.vehicle = 0
 	h.auto = true; ok("No manna left on your fields" in marks.call("idle"), "nothing to dig"); ok("Needs a harvester pad" in marks.call("wait"), "nowhere to go"); w.fac.add("pad", Vector2i(-6, 34), 0); ok("No room to unload" in marks.call("wait"), "all is full"); ok(marks.call("dig") == marks.call("home"), "and nothing while it works"); leave(w)
 
 ## Whoever opens a world under a name the garden remembers hears of the deed, after the world itself.

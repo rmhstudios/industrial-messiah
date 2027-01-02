@@ -14,7 +14,7 @@ func court_(players_ := 1) -> Sim:
 	var k: KeepRules.Held = s.parts.keep.list[0]; k.bars = 3; for c: int in KeepRules.plan(O).chambers: k.living[c] = []
 	for p: Sim.P in s.players.values(): put_(s, p, seat_(s) + toward_(s) * 6.0 + Vector2(p.peer - 1, 0))
 	run(s, 0.2); return s
-func seat_(s: Sim) -> Vector2: return s.parts.captains._seat(O)
+func seat_(s: Sim) -> Vector2: return s.parts.captains.seat(O)
 func toward_(s: Sim) -> Vector2: return ((Keeps.frame(s.terrain, O) * (Keeps.pairs(O, "I")[0][0] as Vector2)) - seat_(s)).normalized()
 func put_(s: Sim, p: Sim.P, at: Vector2, air := 0.0) -> void: p.pos = Vector3(at.x, Keeps.floor_y(s.terrain, O) + air, at.y)
 func f_(s: Sim) -> Captains.Fight: return s.parts.captains.fights.get(O)
@@ -61,9 +61,9 @@ func test_og_stays_in_his_court() -> void:
 	for k in 600:
 		var f := f_(s); if f == null: break
 		put_(s, p, seat_(s) + Vector2.from_angle(k * 0.05) * 16.0)
-		if not s.parts.captains._in_court(O, p.p2()): put_(s, p, seat_(s))
-		s.tick(); far = maxf(far, f.e.pos.distance_to(seat_(s))); ok(s.parts.captains._in_court(O, f.e.pos), "in the court")
-		if not s.parts.captains._in_court(O, f.e.pos): break
+		if not s.parts.captains.in_court(O, p.p2()): put_(s, p, seat_(s))
+		s.tick(); far = maxf(far, f.e.pos.distance_to(seat_(s))); ok(s.parts.captains.in_court(O, f.e.pos), "in the court")
+		if not s.parts.captains.in_court(O, f.e.pos): break
 	ok(far > 2.0, "and he walks: %.1f" % far)
 
 func test_og_answers_what_somebody_does() -> void:
@@ -80,15 +80,15 @@ func test_og_bot() -> void:
 	var s := court_(); var p: Sim.P = s.players[1]; run(s, Data.KEEPS.waking); var t := 0.0; var dashed := -9.0; var struck := 0.0
 	while f_(s) != null and p.dead <= 0.0 and t < 420.0:
 		var f := f_(s); var e := f.e; var at := p.p2(); var air := 0.0; p.dodge = maxf(0.0, p.dodge);
-		var want := e.pos + toward_(s).rotated(t * 0.1) * 2.6; if not s.parts.captains._in_court(O, want): want = e.pos + (seat_(s) - e.pos).limit_length(2.6)
-		at = at.move_toward(want, 5.0 * Data.TICK); if not s.parts.captains._in_court(O, at): at = p.p2()
+		var want := e.pos + toward_(s).rotated(t * 0.1) * 2.6; if not s.parts.captains.in_court(O, want): want = e.pos + (seat_(s) - e.pos).limit_length(2.6)
+		at = at.move_toward(want, 5.0 * Data.TICK); if not s.parts.captains.in_court(O, at): at = p.p2()
 		for w: float in Captains.when(O, f.act, at.distance_to(e.pos)):
 			if f.t + Data.TICK >= w and f.t - Data.TICK < w and Captains.meets(O, f.act, w, e.pos, e.yaw, Vector3(at.x, 0, at.y), {}):
 				if Data.CAPTAINS.og.acts[f.act].high in ["low", "ground"]: air = 1.2
 				elif t - dashed >= 1.0 or t - dashed < 0.25: p.dodge = 0.35; if t - dashed >= 1.0: dashed = t
 		put_(s, p, at, air); struck -= Data.TICK
 		if struck <= 0.0 and air == 0.0 and p.dodge <= 0.0 and at.distance_to(e.pos) < 3.2:
-			struck = 0.5; p.cd = 0.0; p.yaw = Captains._yaw(e.pos - at); s.request(1, "attack", [false, p.yaw, [], null, 1, 0])
+			struck = 0.5; p.cd = 0.0; p.yaw = Captains.yaw_of(e.pos - at); s.request(1, "attack", [false, p.yaw, [], null, 1, 0])
 		s.tick(); t += Data.TICK
 	print("  the bot: %.0f s, health %.0f, %s" % [t, p.hp, "he fell" if s.parts.captains.done(O) else "he stands"])
 	ok(s.parts.captains.done(O) and p.dead <= 0.0 and t > 120.0 and t < 360.0, "the bot wins in 2 to 6 minutes: %.0f s" % t)

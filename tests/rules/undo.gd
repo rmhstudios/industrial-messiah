@@ -192,7 +192,7 @@ func test_undo_slowed() -> void:
 	var had: Array = pace.call(); ok(had == [Data.FARM.alone, 0.0], "slowed: %s" % [had])
 	for id in l: s.request(1, "remove", [id]); s.request(1, "undo", [])
 	ok(l.all(func(ident): return s.fac.all.has(ident)), "back under their numbers"); s.parts.farm.second(); s.parts.law.second(); ok(pace.call() == had, "and slowed as before: %s" % [pace.call()])
-	s.parts.land._open(); s.request(1, "build", ["belt1", Vector2i(30, 20), 0]); var id: int = s.fac.at(Vector2i(30, 20)).id; s.parts.land._thorn(id); s.request(1, "remove", [id]); s.request(1, "undo", []); ok(s.fac.all.has(id) and not s.parts.land.thorns.has(id) and s.fac.pace(id) == 1.0, "a thorn goes with its stream")
+	s.parts.land.open(); s.request(1, "build", ["belt1", Vector2i(30, 20), 0]); var id: int = s.fac.at(Vector2i(30, 20)).id; s.parts.land._thorn(id); s.request(1, "remove", [id]); s.request(1, "undo", []); ok(s.fac.all.has(id) and not s.parts.land.thorns.has(id) and s.fac.pace(id) == 1.0, "a thorn goes with its stream")
 ## Each kind by its own number: what a tablet laid, a whole area taken down, and what was taken back.
 func test_away_by_kind() -> void:
 	var q := undo_crew_(); var s: Sim = q[0]; var a: Away = s.parts.away; var row := range(5).map(func(i): return [Vector2i(12 + i, 20), 0]); a.books = {x = a._blank()}; var r: Dictionary = a.books.x

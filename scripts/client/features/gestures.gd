@@ -10,7 +10,7 @@ var ring := Control.new()
 
 func _ready() -> void:
 	if w.title: return
-	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE; ring.visible = false; w.hud._pin(ring, 0.5, 0.5, -Vector2.ONE * (WIDE + OUT), Vector2.ONE * (WIDE + OUT) * 2.0); ring.pivot_offset = Vector2.ONE * (WIDE + OUT); ring.draw.connect(_draw_ring)
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE; ring.visible = false; w.hud.anchor(ring, 0.5, 0.5, -Vector2.ONE * (WIDE + OUT), Vector2.ONE * (WIDE + OUT) * 2.0); ring.pivot_offset = Vector2.ONE * (WIDE + OUT); ring.draw.connect(_draw_ring)
 
 func may() -> bool: var p := w.player; return p.control and w.hud.win == null and not w.title and not p.puppet and p.tools.may_stay() and p.grounded
 func command(a: String) -> bool:

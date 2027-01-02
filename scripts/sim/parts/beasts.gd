@@ -17,7 +17,7 @@ var _come: Array = []              ## kinds that came with the ark: two of each 
 var _due := 0.0; var _rng := RandomNumberGenerator.new(); var _rooms := PackedInt32Array(); var _shell := [0, 0]
 var _sent := {}; var _abed := {}; var _looked := {}; var _roared := {}; var _cried := {}; var _heard := {}   ## peer -> is the fox away, where it lies by their bed, when the dove and the lion were last asked. [peer, serpent] and peer -> warned
 
-func _open() -> void:
+func open() -> void:
 	if herd: return
 	herd = NativeHerd.new(); _rng.seed = s.seed + 13; s.parts.land.level(); herd.setup(s.terrain.nat, s.parts.land.nat, s.seed + 13, Data.herd_nums())
 ## Where a beast can come along. Of whoever has fallen, sits, is sold, swallowed or in a game it waits where it is: beside them it would tell where they
@@ -28,7 +28,7 @@ func _below(p: Sim.P) -> bool: return Village.up(p) or p.on < 0 and s.players.ha
 ## The number of their beast if it is of this kind, else 0.
 func helper(p: Sim.P, kind: String) -> int: return mine.get(p.peer, 0) if tame.get(p.name) == kind else 0
 func _at(beast: int) -> Vector2: var r := herd.row(beast); return Vector2(r[1], r[2]) if r else Vector2.INF
-func bring(kind: String, at: Vector2, n: int) -> int: _open(); return herd.spawn(KINDS.find(kind), at, n)
+func bring(kind: String, at: Vector2, n: int) -> int: open(); return herd.spawn(KINDS.find(kind), at, n)
 
 # ---------------------------------------------------------------- names
 ## What somebody typed, as it may stand in a prompt, in the chronicle and on the map. "" when nothing is left.
@@ -97,7 +97,7 @@ func unload(r: Dictionary) -> void:
 ## Two of a kind come to `at` from 60 m away, side by side, and are gone once they are there: into the ark.
 var _called := {}                  ## number in the herd -> [where it goes, seconds left, metres that are near enough: birds circle over it]
 func gather(kind: String, at: Vector2) -> void:
-	_open(); var from := _green(); var way := from - at; from = at + (way.normalized() if way.length() > 1.0 else Vector2.RIGHT) * 60.0
+	open(); var from := _green(); var way := from - at; from = at + (way.normalized() if way.length() > 1.0 else Vector2.RIGHT) * 60.0
 	for i in 2: var beast := bring(kind, from + way.normalized().orthogonal() * (i * 2.0 - 1.0), 1); if beast: herd.tame(beast, -1); herd.errand(beast, at, 1.0); _called[beast] = [at, 90.0, 5.0 if kind in ["dove", "raven"] else 3.0]
 func _gathered(dt: float) -> void:
 	for beast: int in _called.keys(): _called[beast][1] -= dt; if _called[beast][1] <= 0.0 or _at(beast).distance_to(_called[beast][0]) < _called[beast][2] or not _at(beast).is_finite(): herd.remove(beast); _called.erase(beast)
@@ -107,7 +107,7 @@ func _ashore() -> void:
 ## The nearest land to home that lives.
 func _green() -> Vector2:
 	var h := s.home()
-	for i in 600: var q := h + Vector2.from_angle(i * 2.4) * (30.0 + sqrt(i) * 20.0); if s.parts.land.at(q) >= Data.LAND.alive and not s.fac.kept(q) and s._tile(q) == null: return q
+	for i in 600: var q := h + Vector2.from_angle(i * 2.4) * (30.0 + sqrt(i) * 20.0); if s.parts.land.at(q) >= Data.LAND.alive and not s.fac.kept(q) and s.building_at(q) == null: return q
 	return h + Vector2(0, 40)
 
 # ---------------------------------------------------------------- one of their own
@@ -119,7 +119,7 @@ func _tame(p: Sim.P, beast: int) -> void:
 	if tame.size() > SimRoster.FOLK: for n: String in tame: if not s.players.values().any(func(q): return q.name == n): tame.erase(n); _found.erase(n); break
 func _forget(p: Sim.P) -> void: for d: Dictionary in [mine, _sent, _abed, _looked, _roared, _heard]: d.erase(p.peer)
 func joined(p: Sim.P) -> void:
-	if tame.has(p.name): _open(); var beast := herd.spawn(KINDS.find(tame[p.name]), p.p2() + Vector2(sin(p.yaw), cos(p.yaw)) * 2.0, 1); herd.tame(beast, p.peer); mine[p.peer] = beast
+	if tame.has(p.name): open(); var beast := herd.spawn(KINDS.find(tame[p.name]), p.p2() + Vector2(sin(p.yaw), cos(p.yaw)) * 2.0, 1); herd.tame(beast, p.peer); mine[p.peer] = beast
 ## One beast each: who has one under the new name already keeps that one. Who gave a beast its name is only told, and stays.
 func renamed(from: String, to: String, shared: bool) -> void:
 	if shared: return
@@ -132,7 +132,7 @@ func left(p: Sim.P) -> void:
 	_forget(p)
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if not act in ["name_ask", "name_give", "name_drop", "name_set", "tame", "send_off", "scout", "shoo"]: return false
-	_open(); var x: Variant = a[0] if a else null; var text: bool = a.size() > 1 and x is String and a[1] is String
+	open(); var x: Variant = a[0] if a else null; var text: bool = a.size() > 1 and x is String and a[1] is String
 	match act:
 		"name_give": if text and not s.parts.games.plays(p): _give(p, x, a[1])
 		"name_set": if text: _rename(p, x, a[1])
@@ -147,7 +147,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 
 # ---------------------------------------------------------------- they live
 func tick(dt: float) -> void:
-	_open(); _ashore(); if _called: _gathered(dt)
+	open(); _ashore(); if _called: _gathered(dt)
 	for k in asks.keys(): asks[k][1] -= dt; if asks[k][1] <= 0.001 or s.parts.games.plays(s.players[asks[k][0]]): asks.erase(k)
 	_due += dt; if _due > 0.199: herd.alarm(not s.raid.is_empty()); herd.hold(_waiting()); herd.cars(_cars()); herd.step(_due, s.clock, s.fac.nat, _shut(), _folk(), _scares()); _due = 0.0
 	for peer: int in mine:
@@ -191,7 +191,7 @@ func _shut() -> PackedInt32Array:
 
 # ---------------------------------------------------------------- what each is good for
 func second() -> void:
-	_open(); if shy: for eid in shy.keys(): if not s.ents.has(eid): shy.erase(eid)
+	open(); if shy: for eid in shy.keys(): if not s.ents.has(eid): shy.erase(eid)
 	for k in _cried.keys(): if not s.ents.has(k[1]): _cried.erase(k)
 	var night := (s.clock > H.night.x or s.clock < H.night.y) and s.raid.is_empty(); for peer: int in mine: _rest(s.players[peer], mine[peer], night)
 	_prick()

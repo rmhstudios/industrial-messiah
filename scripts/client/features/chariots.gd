@@ -181,7 +181,7 @@ func _meet(dt: float) -> void:
 	else: p.pos = p.walls.slid(p.pos, out * ASIDE * dt)[0]
 func _may(by: int) -> bool: return w.may_prank(by) if by else w.st.rules.pranks and Settings.v.pranked and w.my_stat().size() > 10 and w.my_stat()[10]
 func _throw(car: int, by: int, out: Vector3) -> void:
-	var p := w.player; var c := w.feature("carry"); _thrown = _now; c.chain.get_or_add(w.my_id, [c._now, 0, 0.0])[2] = c._now + Data.CARRY.rest
+	var p := w.player; var c := w.feature("carry"); _thrown = _now; c.chain.get_or_add(w.my_id, [c.clock, 0, 0.0])[2] = c.clock + Data.CARRY.rest
 	var whose := String(w.stat(by)[1]) if by else ""; _said = "%s's chariot took you" % whose.replace("{", "").replace("}", "") if by else "The chariot did not stop for you"
 	p.flight.fling(out * D.out + Vector3.UP * D.up); Net.send("chariot_hit", [car, true]); Sfx.play("chariot_hit", p.pos); w.fx.burst("land", p.pos); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.5)
 
@@ -279,7 +279,7 @@ func _glow() -> void:
 func _heap(dt: float) -> void:
 	for bid: int in _rise.duplicate():
 		var b: Factory.B = w.fac.all.get(bid); if b == null: continue
-		var full: float = b.data.get("full", 0.0); var to := clampf(float(_sum(stock.get(bid, {}))) / b.def.cap, 0.0, 1.0); if full != to: b.data.full = move_toward(full, to, dt * 0.4); w.builds._act(bid)
+		var full: float = b.data.get("full", 0.0); var to := clampf(float(_sum(stock.get(bid, {}))) / b.def.cap, 0.0, 1.0); if full != to: b.data.full = move_toward(full, to, dt * 0.4); w.builds.activate(bid)
 		else: _rise.erase(bid)
 func _noise() -> void:
 	for car: int in list:
@@ -333,7 +333,7 @@ func _here() -> bool: return w.hud.win != null and w.hud.tab == "chariots"
 func _changed() -> void:
 	if not _here(): return
 	var f := get_viewport().gui_get_focus_owner(); if f is LineEdit and f.is_visible_in_tree(): return   # somebody is writing a name
-	if _sign() != _key: w.hud._rebuild.call_deferred()
+	if _sign() != _key: w.hud.rebuild.call_deferred()
 func _sign() -> Array: var here := _building(at); return [at, here.tier if here else 0, _adding, _copying, w.mod("build_cost"), stops.duplicate(true), list.keys().map(func(car): return [car, list[car].name, list[car].orders.duplicate(true), list[car].at, list[car].with, w.ents.view.get(car, {}).get("house", 0)])]
 func _ask(act: String, d: Array) -> void:
 	var wait := _guessed(d); if d[0] in wait and not _new.has(d[0]): return   # it was refused or taken down
@@ -350,11 +350,11 @@ func _unsay(car: int) -> void:
 	for i in range(_later.size() - 1, -1, -1):
 		var a: Array = _later[i]; if a[0] in ["chariot_copy", "chariot_own"]: return
 		if a[0] == "chariot_orders" and (a[1][0] == car or share and list.get(a[1][0], {}).get("with", 0) == share): _later.remove_at(i)
-func _again() -> void: if _here(): w.hud._rebuild.call_deferred()
+func _again() -> void: if _here(): w.hud.rebuild.call_deferred()
 func _show(what: int) -> void: at = _real.get(what, what); _adding = false; _copying = false; _again()
 func draw_page(c: Control) -> void:
 	_find(); _key = _sign()
-	w.hud._head(c, "Chariots"); if at == 0: c.add_child(UI.label("Lay a golden track and build a chariot stop beside it.", UI.TEXT, UI.DIM)); return
+	w.hud.header(c, "Chariots"); if at == 0: c.add_child(UI.label("Lay a golden track and build a chariot stop beside it.", UI.TEXT, UI.DIM)); return
 	var r := UI.h(22); r.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(r); var names := UI.v(6); var side := UI.scroll(names, Vector2(214, 470)); r.add_child(side); var v := UI.v(12); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v)
 	for car: int in _sorted(list): names.add_child(_name(car, list[car].name, "chariot"))
 	if list and stops: names.add_child(UI.line())
@@ -364,7 +364,7 @@ func draw_page(c: Control) -> void:
 func _sorted(d: Dictionary) -> Array: var k := d.keys(); k.sort_custom(func(a, b): return _known(a).naturalnocasecmp_to(_known(b)) < 0); return k
 func _known(what: int) -> String: return list[what].name if list.has(what) else _called(what)
 func _name(what: int, text: String, icon: String) -> Button:
-	var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(200, 42); UI.faces(b, what == at); b.pressed.connect(func(): Sfx.play("click"); _show(what)); if what == at: w.hud._making.win.set_meta("first", b)
+	var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(200, 42); UI.faces(b, what == at); b.pressed.connect(func(): Sfx.play("click"); _show(what)); if what == at: w.hud.making.win.set_meta("first", b)
 	var r := UI.h(9); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 12; r.offset_right = -8; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(r); r.add_child(UI.icon(icon, 26)); var l := UI.label(text, UI.NOTE, UI.BONE, "body", 600 if what == at else 400); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
 	if list.has(what): w.hud.live.append(func(): l.add_theme_color_override("font_color", UI.BAD if list.has(what) and list[what].say else UI.BONE)); w.hud.live.back().call()
 	return b
@@ -410,7 +410,7 @@ func _chariot(v: Control, car: int) -> void:
 	for i: int in c.orders.size(): rows.add_child(_row(car, c, i))
 	if _adding: rows.add_child(_choose(car, c))
 	var copies: Control = _copies(car) if _copying else null; if copies: rows.add_child(copies)
-	w.hud._scroll(v, rows, Vector2(656, 226 if mates else 270)); var sc: ScrollContainer = w.hud.scroller; if copies: w.hud.live.append(func(): if _reveal and copies.position.y > 0.0: _reveal = false; sc.scroll_vertical = int(copies.position.y))
+	w.hud.add_scroll(v, rows, Vector2(656, 226 if mates else 270)); var sc: ScrollContainer = w.hud.scroller; if copies: w.hud.live.append(func(): if _reveal and copies.position.y > 0.0: _reveal = false; sc.scroll_vertical = int(copies.position.y))
 	var f := UI.h(12); v.add_child(f)
 	if _copying: f.add_child(UI.button("✕", func(): _copying = false; _again()))   # below the list, which may be long
 	if not choosing:

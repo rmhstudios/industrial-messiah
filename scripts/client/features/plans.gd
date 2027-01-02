@@ -76,7 +76,7 @@ func warm(stand: Node3D) -> void:
 # ---------------------------------------------------------------- on the page of the tablets
 func shown() -> Array: return list.filter(func(q): return not q.gone)
 func _seen() -> Array: return shown().map(func(q): return [q.id, q.first, q.hold, _kinds(q)])
-func _redraw() -> void: w.feature("tablets")._redraw()
+func _redraw() -> void: w.feature("tablets").redraw()
 ## What can go first: what still has a piece to come, see the part.
 func _kinds(q: Dictionary) -> Array:
 	var r := Plans.kinds({rows = q.rows, left = q.open.keys()}); r.sort(); return r
@@ -86,7 +86,7 @@ func lacking(q: Dictionary) -> Dictionary:
 	if q.price.is_empty():
 		for i: int in q.open:
 			var r: Array = q.rows[i]; var k := [r[0], Pattern.learnt(r[0], Pattern.tier(r), w.st.techs)]; q.price[k] = q.price.get(k, 0) + 1
-	var need := {}; for k in q.price: var c: Dictionary = w.feature("tablets")._price(k[0], k[1]); for item in c: need[item] = need.get(item, 0) + c[item] * q.price[k]
+	var need := {}; for k in q.price: var c: Dictionary = w.feature("tablets").price(k[0], k[1]); for item in c: need[item] = need.get(item, 0) + c[item] * q.price[k]
 	var short := {}; for item in need: var n: int = need[item] - w.have(item); if n > 0: short[item] = n
 	return short
 func section(into: VBoxContainer) -> void:

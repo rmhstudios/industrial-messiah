@@ -41,10 +41,10 @@ func _wait(now: int) -> void: _due = now + PAUSES[mini(_n, PAUSES.size() - 1)]; 
 func _hang_up() -> void: if _line: _line.close(); _line = null
 func _go() -> void:
 	var p := _line; _line = null; _begin(Net.LOST); var old := Net.multiplayer.multiplayer_peer; if old: old.close()   # without a goodbye that nobody hears
-	Net.take(p, Net._joined, "", null)
+	Net.take(p, Net.joined, "", null)
 func _begin(why: String) -> void:
 	_why = why; if on: return
-	on = true; _t0 = Net.ms(); _n = 0; _due = 0; Online._cover("Reconnecting"); _show()
+	on = true; _t0 = Net.ms(); _n = 0; _due = 0; Online.cover("Reconnecting"); _show()
 func _show() -> void:
 	_pane = Control.new(); _pane.set_anchors_preset(Control.PRESET_FULL_RECT); _pane.mouse_filter = Control.MOUSE_FILTER_IGNORE; Crossing.now.all.add_child(_pane); var h := HBoxContainer.new(); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.anchor_right = 1.0; h.anchor_top = 0.91; h.anchor_bottom = 0.91; _pane.add_child(h)
 	h.add_child(UI.button("Leave", func(): leave(""))); Pad.host = self; Pad.mouse(true)
@@ -53,7 +53,7 @@ func leave(why: String) -> void: if on: Net.stop(); Net.failed.emit(why)
 func done(w: World = null) -> void:
 	_hang_up(); if not on: return
 	on = false; if w: Online.back(w)
-	else: Online._seen = {}
+	else: Online.seen = {}
 	if is_instance_valid(_pane): _pane.queue_free()
 	_pane = null
 func _input(e: InputEvent) -> void:

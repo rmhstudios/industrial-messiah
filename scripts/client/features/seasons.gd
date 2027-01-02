@@ -38,7 +38,7 @@ func thirst(type: String) -> float: return float(Y.rows[now].get("fuel", 1.0)) i
 func page() -> Array: return ["seasons", "Seasons"]
 ## The four of them in their order, the one that is on top of them with what is left of it. Where it is always one season, only that one.
 func draw_page(c: Control) -> void:
-	w.hud._head(c, "Seasons")
+	w.hud.header(c, "Seasons")
 	for k: String in Y.rows:
 		if left == 0 and k != now: continue
 		var q: Dictionary = Y.rows[k]; var p := UI.card(10); c.add_child(p); var v := UI.v(2); p.add_child(v); var r := UI.h(12); v.add_child(r); r.add_child(UI.label(q.name, UI.LEAD, UI.STAMP if k == now else UI.BONE, "body", 700)); r.add_child(UI.gap())

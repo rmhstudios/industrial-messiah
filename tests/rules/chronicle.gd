@@ -58,7 +58,7 @@ func wear_names_(s: Sim, called: String) -> void:
 	s.parts.tent.sleepers.append(called); s.parts.tent.untold[called] = Vector2(3, 4); s.parts.farm.fed[called] = 900.0; s.parts.angels.have = [Keeps.IDS[0]]; s.parts.angels.chosen = Keeps.IDS[0]; s.parts.angels.who = called
 	s.parts.serpent.act = "lay"; s.parts.serpent.fought[called] = true; s.parts.scapegoat.goat = called; s.parts.scapegoat._id = p.id; s.parts.scapegoat.time_left = 900.0
 	s.parts.plagues.now = {kind = "blood", on = false, t = 30.0, wood = {called: 2}, deeds = {called: 3}, fourth = called, cloud = {}, driven = 0, blows = 0, out = {}, springs = [], cut = {}}
-	s.parts.keep._fill(); s.parts.keep.list[0].stood = true; s.parts.keep.list[0].trophy = called; s.parts.keep.list[0].striker = called; s.parts.wonders.on["cloud"] = {t = 60.0, who = called, at = Vector2.ZERO}
+	s.parts.keep.fill(); s.parts.keep.list[0].stood = true; s.parts.keep.list[0].trophy = called; s.parts.keep.list[0].striker = called; s.parts.wonders.on["cloud"] = {t = 60.0, who = called, at = Vector2.ZERO}
 	s.parts.plans.list.append({id = 1, name = "x", by = called, at = Vector2i.ZERO, size = Vector2i.ONE, rows = [], left = PackedInt32Array(), had = 1, first = "", hold = false})
 	s.parts.flood.phase = Flood.RAIN; s.parts.flood.rows = [{part = "fruit", kind = "gift", id = "x", name = "x", icon = "x", data = null, who = called}]
 	s.parts.tablets.last[called] = {ids = [], until = 1e9, price = {}, paid = {}}
@@ -135,7 +135,7 @@ func test_happenings() -> void:
 	s.techs.erase("harvester"); s.fac.add("study", Vector2i(12, 8), 0); s.level = 20; s.request(1, "research", ["harvester"]); s.request(1, "research", ["harvester"]); ok(told.call("research") == [["A", ["harvester"]]], "research"); s.level = 0
 	s.fac.add("mast", Vector2i(8, 8), 0); var had := s.credits; s.request(1, "sell", ["plate", 5]); s.request(1, "sell", ["plate", 0]); var sold: Array = told.call("sold"); ok(sold.size() == 1 and sold[0][0] == "A" and is_equal_approx(sold[0][1][0], s.credits - had), "sold: %s" % [sold])
 	s.spice.nat.extracted = s.spice.reserve * (Data.PROPHECIES[2].pct + 0.0001); s.progress.second(); ok(told.call("rank") == [["", [1]], ["", [2]]], "every rank: %s" % [told.call("rank")])
-	s.start_raid(2); s.start_raid(1); s._end_raid(true); s._end_raid(true); s.start_raid(0); s._end_raid(false); ok(told.call("raid") == [["", [2]], ["", [0]]] and told.call("raid_won") == [["", []]] and told.call("raid_lost") == [["", []]], "raids")
+	s.start_raid(2); s.start_raid(1); s.end_raid(true); s.end_raid(true); s.start_raid(0); s.end_raid(false); ok(told.call("raid") == [["", [2]], ["", [0]]] and told.call("raid_won") == [["", []]] and told.call("raid_lost") == [["", []]], "raids")
 	s.harm.take_hit(p, 10.0, Vector2.ZERO, true, "parry"); ok(told.call("parry") == [["A", []]], "parry")
 	s.harm.kill_player(p); ok(told.call("fell") == [["A", []]] and told.call("rose").is_empty(), "fell"); run(s, 9.0); ok(told.call("rose") == [["A", []]], "rose")
 	var at := Data.erg_center(0); p.pos = s.terrain.at(at); var w := s.spawn("worm", at + Vector2(3, 0)); w.state = "circle"; w.maxhp = 5000.0; w.hp = 5000.0; w.sub = "brood"; s.request(1, "mount", []); ok(p.worm == w.id and told.call("worm_ridden") == [["A", []]], "ridden"); s.request(1, "dismount", [])

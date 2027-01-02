@@ -79,7 +79,7 @@ func join_raid(r: Dictionary) -> void:
 	var raids: Raids = s.parts.raids; if raids.awake() >= Data.WRATH.awake: return   # as soon as there is room
 	var l := members().filter(func(other): return other != r.house); var h: int = l[s.rng.randi() % l.size()]; var far := Vector2.from_angle(r.ang) * 215.0
 	if s.parts.wrath.muster("raid", h, far, r.budget * D.share, {band = r.band, pay = Data.WRATH.pay}) == 0: return
-	raids._fit(0); raids._ways(); r.n = raids.men().size(); r.joined = h; s.toast("The %s marches with them" % Data.HOUSES[h].name, "bad", 0, far)
+	raids.fit_to(0); raids.ways(); r.n = raids.men().size(); r.joined = h; s.toast("The %s marches with them" % Data.HOUSES[h].name, "bad", 0, far)
 
 # ---------------------------------------------------------------- time, and who comes too near
 func second() -> void:
@@ -99,9 +99,9 @@ func second() -> void:
 ## What of theirs stands and may be attacked: [[house, place, what it is], ...].
 func sites() -> Array:
 	var l := []; var works: Part = s.parts.get("diggings"); var forts: Part = s.parts.get("strongholds"); var keeps: Part = s.parts.get("keep")
-	if works is Diggings and works._on: for w in works.list: if w.present and not w.broken: l.append([w.q.house, w.q.at, "manna works"])
-	if forts is Strongholds and forts._on: for h in forts.list: if h.q.kind != Strongholds.SQUATTERS and not h.broken: l.append([h.q.house, h.q.at, "fortress"])
-	if keeps is KeepRules and keeps._on: for k in keeps.list: if k.stands and not k.own and not k.fallen and not k.never: l.append([k.h, Keeps.frame(s.terrain, k.id) * (Keeps.pairs(k.id, "G")[0][0] as Vector2), "keep"])
+	if works is Diggings and works.awake: for w in works.list: if w.present and not w.broken: l.append([w.q.house, w.q.at, "manna works"])
+	if forts is Strongholds and forts.awake: for h in forts.list: if h.q.kind != Strongholds.SQUATTERS and not h.broken: l.append([h.q.house, h.q.at, "fortress"])
+	if keeps is KeepRules and keeps.awake: for k in keeps.list: if k.stands and not k.own and not k.fallen and not k.never: l.append([k.h, Keeps.frame(s.terrain, k.id) * (Keeps.pairs(k.id, "G")[0][0] as Vector2), "keep"])
 	return l
 
 # ---------------------------------------------------------------- told and kept
@@ -126,8 +126,8 @@ func take(d: Dictionary) -> void:
 		for h: Variant in x: if _house(h) and not h in begun: begun.append(h)
 	x = d.get("soon")
 	if x is Dictionary:
-		for h: Variant in x: if _house(h) and not h in begun: var t: float = Wrath._num(x[h], 0.0, D.arm, 0.0); if t > 0.0: soon[h] = t
+		for h: Variant in x: if _house(h) and not h in begun: var t: float = Wrath.num(x[h], 0.0, D.arm, 0.0); if t > 0.0: soon[h] = t
 	x = d.get("league")
 	if x is Array and x.size() == 3 and _house(x[0]) and x[0] in begun and x[2] is Array:
 		var others := []; for h: Variant in x[2]: if _house(h) and h != x[0] and h in begun and not h in others: others.append(h)
-		var t: float = Wrath._num(x[1], 0.0, D.league, 0.0); if t > 0.0 and others: league = {victim = x[0], left = t, others = others}
+		var t: float = Wrath.num(x[1], 0.0, D.league, 0.0); if t > 0.0 and others: league = {victim = x[0], left = t, others = others}

@@ -11,7 +11,7 @@ func test_wrath_decisions() -> void:
 	# what moved, by how much, and whom it stirred up. `other`: what the rival has of it
 	var did := func(what: String, clan: int, count: float, stir: float, other := 0.0) -> void:
 		ok(range(4).all(func(i): return s.rep[i] == (count if i == clan else other if i == (clan + 2) % 4 else 0.0)), "%s: %s" % [what, s.rep]); ok(range(4).all(func(i): return absf(w.full_of[i] - (stir if i == clan else W.filled if other and i == (clan + 2) % 4 else 0.0)) < 0.01), "%s stirs up: %s" % [what, w.full_of])
-		s.rep = [0.0, 0.0, 0.0, 0.0]; w.full_of = [0.0, 0.0, 0.0, 0.0]; w.grown = [0.0, 0.0, 0.0, 0.0]; w._ask = [{}, {}, {}, {}]
+		s.rep = [0.0, 0.0, 0.0, 0.0]; w.full_of = [0.0, 0.0, 0.0, 0.0]; w.grown = [0.0, 0.0, 0.0, 0.0]; w.demands = [{}, {}, {}, {}]
 	var B := Data.BONDS
 	# a load by hand, however often they stop and go on
 	s.claims.fill(true); s.spice.set_claims(s.claims)
@@ -48,7 +48,7 @@ func test_wrath_levels() -> void:
 	ok([w.ally_for(0), w.ally_for(3), w.ally_for(1)] == [1, 1, -1], "who helps"); s.rep = [90.0, 60.0, 0.0, 0.0]; ok([w.ally_for(2), w.ally_for(3), w.ally_for(0)] == [0, 0, 1], "the best friend"); s.rep = [0.0, 0.0, 0.0, 0.0]; ok(w.ally_for(0) == -1, "nobody")
 	s.rep = [100.0, 0.0, -100.0, 0.0]; w.filled(0); s.parts.war.take({at = [2]}); w.stronghold(2, Vector2.ZERO); ok(s.rep == [100.0, 0.0, -100.0, 0.0], "it ends there: %s" % [s.rep])
 	# the first raid comes from whoever likes you least, though nobody is hostile, and after it they need a reason
-	c = calm_(1, 3); s = c[0]; w = s.parts.wrath; s.rep = [100.0, 5.0, 0.0, 30.0]; w.grown_up(); ok(w.coming == 2, "house %d" % w.coming); s.rep[2] = 19.0; run(s, 242.0); ok(s.raid.get("house") == 2 and s.raid.budget > 0.0 and not w.lesson, "it comes"); s._end_raid(true); s.raid_t = 0.0; for h in 4: w.anger(h, 500.0)
+	c = calm_(1, 3); s = c[0]; w = s.parts.wrath; s.rep = [100.0, 5.0, 0.0, 30.0]; w.grown_up(); ok(w.coming == 2, "house %d" % w.coming); s.rep[2] = 19.0; run(s, 242.0); ok(s.raid.get("house") == 2 and s.raid.budget > 0.0 and not w.lesson, "it comes"); s.end_raid(true); s.raid_t = 0.0; for h in 4: w.anger(h, 500.0)
 	run(s, 90.0); ok(s.raid.is_empty() and w.coming < 0, "from neutral houses no more")
 	# a gift before the horn turns them back
 	s.rep = [0.0, 0.0, -21.0, 0.0]; run(s, 2.0); ok(w.coming == 2 and s.raid_t > 50.0, "a raid is due"); s.credits = 1e9; s.request(1, "gift", [2]); run(s, 90.0); ok(w.coming < 0 and s.raid.is_empty(), "and stays away")
@@ -109,7 +109,7 @@ func test_wrath_truce() -> void:
 ## Without a war a blow at works, a stronghold or a captain is treachery, and its price takes the place of the blow's own. In a war everybody pays the same.
 func test_wrath_treachery() -> void:
 	var B := Data.BONDS; var W := Data.WRATH; var D := Data.WAR; var c := calm_(1, 6); var s: Sim = c[0]; var heard: Array = c[1]; var w: Wrath = s.parts.wrath; var war: War = s.parts.war
-	var fresh := func(rep: float) -> void: war.take({}); s.rep = [rep, 0.0, 0.0, 0.0]; w.full_of = [0.0, 0.0, 0.0, 0.0]; w.grown = [0.0, 0.0, 0.0, 0.0]; w._ask = [{}, {}, {}, {}]; w.truce.fill(0.0); heard.clear()
+	var fresh := func(rep: float) -> void: war.take({}); s.rep = [rep, 0.0, 0.0, 0.0]; w.full_of = [0.0, 0.0, 0.0, 0.0]; w.grown = [0.0, 0.0, 0.0, 0.0]; w.demands = [{}, {}, {}, {}]; w.truce.fill(0.0); heard.clear()
 	var blows := {works = func() -> void: w.broke(0, "works", Vector2.ZERO), stronghold = func() -> void: w.broke(0, "stronghold", Vector2.ZERO), captain = func() -> void: w.captain(0)}
 	for what: String in blows:
 		var stirred: float = W.stronghold if what == "captain" else W[what]
@@ -126,7 +126,7 @@ func test_wrath_treachery() -> void:
 			fresh.call(rep); war.declare(0, "A"); war.second(); for i in D.arm: war.second()
 			var had: float = s.rep[0]; heard.clear(); blows[what].call()
 			if what == "captain": ok(s.rep[0] == 0.0 and w.truce[0] == B.truce and not war.at_war(0), "a captain from %d: %s %s" % [rep, s.rep, w.truce])
-			else: ok(s.rep[0] == maxf(-100.0, had + B[what]) and w.full_of[0] == W[what] and w._ask[0].what == what, "%s in a war from %d: %s %s" % [what, rep, s.rep, w.full_of])
+			else: ok(s.rep[0] == maxf(-100.0, had + B[what]) and w.full_of[0] == W[what] and w.demands[0].what == what, "%s in a war from %d: %s %s" % [what, rep, s.rep, w.full_of])
 		fresh.call(B.levels.friend); w.truce[0] = 100.0; blows[what].call(); ok(w.truce[0] == 0.0 and s.rep[0] == D.worst.friend and war.fair(0), "%s in a truce: %s %s" % [what, s.rep, w.truce])
 	fresh.call(100.0); w.stronghold(0, Vector2.ZERO); ok(s.rep[0] == D.worst.ally and w.held[0] > 0, "by the way of the keeps: %s" % [s.rep])
 	# an ally no more, and stirred up: they send a party
@@ -178,7 +178,7 @@ func test_wrath_chains() -> void:
 		h.pos = Vector2(0, 20); s.tick(); ok(h.chain == id and h.pos == at, "though its driver believes to be at home")
 		var pay := s.credits; fell_(s, id); pay = s.credits - pay; s.tick(); ok(h.chain == 0 and not w.bands.has(id), "free"); h.dig = true; run(s, 1.0); ok(h.hopper > had, "digs on"); ok(pay > 0.0 and s.raids_won == 1, "no salvage, but %.0f" % pay)
 		# this time nobody comes to help
-		w.party_t = 0.0; w.grown[0] = 99.0; w._ask[0] = {what = "dig", id = h.id}; b = ambush_(s, h); id = h.chain; ok(id != 0, "chained again"); had = h.hopper; var left := 0
+		w.party_t = 0.0; w.grown[0] = 99.0; w.demands[0] = {what = "dig", id = h.id}; b = ambush_(s, h); id = h.chain; ok(id != 0, "chained again"); had = h.hopper; var left := 0
 		while h.chain and left < 300: s.players[1].hp = 100.0; run(s, 1.0); left += 1
 		ok(left in range(100, 182) and had > 0.0 and h.hopper == 0.0 and s.ents.has(h.id) and h.hp == 600.0, "after %d s they have %.0f, and it stands there unhurt" % [left, had]); ok(cross_(heard).any(func(x): return "manna and left" in x), "said")
 		h.dig = false; s.players[1].vehicle = 0; h.driver = 0; s.players[1].pos = s.terrain.at(Vector2(0, 24)); run(s, 130.0); ok(w.bands.is_empty() and s.count_ents("enemy") == 0, "and they go: %s" % [w.bands])
@@ -238,7 +238,7 @@ func test_wrath_calm() -> void:
 	var q := calm_(1, 5, "swords"); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var h := digger_(s); for i in 4: w.anger(i, 500.0)
 	run(s, 60.0); ok(w.full_of.max() == 0.0 and w.bands.is_empty() and h.hopper > 1.0, "swords: %s" % [w.full_of])
 	for what in ["rest", "darkness", "flood"]:
-		q = calm_(1, 5); s = q[0]; s.rep[0] = -30.0; w = s.parts.wrath; h = digger_(s); w.anger(0, 100.0); w._ask[0] = {what = "dig", id = h.id}; h.wroth = true; run(s, 60.0); ok(s.count_ents("enemy") > 0, what + ": they are here"); w.party_t = 50.0; var was := w.full_of.duplicate()
+		q = calm_(1, 5); s = q[0]; s.rep[0] = -30.0; w = s.parts.wrath; h = digger_(s); w.anger(0, 100.0); w.demands[0] = {what = "dig", id = h.id}; h.wroth = true; run(s, 60.0); ok(s.count_ents("enemy") > 0, what + ": they are here"); w.party_t = 50.0; var was := w.full_of.duplicate()
 		match what:
 			"rest": s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 60.0
 			"darkness": s.parts.plagues.begin("darkness")

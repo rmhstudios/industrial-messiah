@@ -13,7 +13,7 @@ var _named := []; var _bent := false
 func hello(d: Dictionary) -> void: state(d)
 func state(d: Dictionary) -> void:
 	bodies.clear(); for who: int in d.get("bodies", []): bodies[who] = true
-	var l: Dictionary = d.get("linen", {}); for who: int in w.figs._linen.keys(): if not l.has(who): w.figs.wrap(who, false)
+	var l: Dictionary = d.get("linen", {}); for who: int in w.figs.linen.keys(): if not l.has(who): w.figs.wrap(who, false)
 	for who: int in l: w.figs.wrap(who, true)
 func on(m: String, d: Variant) -> bool:
 	match m:

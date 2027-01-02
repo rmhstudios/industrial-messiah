@@ -54,7 +54,7 @@ func _take(k: String) -> void:
 	if mine[0] != "" and not by_bed(): return
 	mine[0] = k; Net.send("calling", [k]); Sfx.play("research"); _redraw()   # shown at once. The host's word corrects it
 func draw_page(c: Control) -> void:
-	var no := UI.label("Change it at a bed", UI.TEXT, UI.RUST, "body", 600); w.hud._head(c, "Calling", no)
+	var no := UI.label("Change it at a bed", UI.TEXT, UI.RUST, "body", 600); w.hud.header(c, "Calling", no)
 	w.hud.live.append(func(): no.visible = mine[0] != "" and not by_bed()); w.hud.live.back().call()
 	var wide := clampf(floorf((w.hud.root.size.x - 136.0) / 3.0), 260.0, 324.0); var g := UI.grid(3, 12); c.add_child(UI.yielding(g)); for k: String in Data.CALLINGS: g.add_child(_card(k, wide))
 func _card(k: String, wide: float) -> Control:

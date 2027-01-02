@@ -32,7 +32,7 @@ func _full(p: Sim.P) -> bool:
 	if _open() < C.most: return false
 	s.toast("%d tasks are open already" % C.most, "bad", p.peer); return true
 func _put(p: Sim.P, id_: int, text: String, at: Variant) -> bool:
-	text = _clean(text); if text == "": return false
+	text = clean_text(text); if text == "": return false
 	if id_ != 0:
 		var was: Dictionary = all.get(id_, {}); if was.is_empty() or was.done > 0.0: return false
 		was.text = text; was.at = at; return true
@@ -59,7 +59,7 @@ func _news(p: Sim.P, t: String, at: Variant) -> void:
 func _trim() -> void:
 	var l := all.keys().filter(func(i): return all[i].done > 0.0); l.sort_custom(func(i, j): return all[i].done < all[j].done or all[i].done == all[j].done and i < j)
 	for i in l.slice(0, maxi(0, l.size() - C.done)): all.erase(i)
-static func _clean(t: String) -> String: return Beasts.clean(t, C.letters)
+static func clean_text(t: String) -> String: return Beasts.clean(t, C.letters)
 static func _place(at: Vector2) -> bool: return at.is_finite() and maxf(absf(at.x), absf(at.y)) <= EDGE
 
 func keep() -> Dictionary: return {next = next, all = all.keys().map(func(i): var q: Dictionary = all[i]; return [i, q.text, q.at, q.by, q.on, q.done, q.who])} if all else {}
@@ -68,7 +68,7 @@ func take(d: Dictionary) -> void:
 	var open := 0
 	for q in d.all.slice(0, C.most + C.done):
 		if not q is Array or q.size() != 7 or not q[0] is int or q[0] < 1 or all.has(q[0]) or not q[1] is String or not (q[2] == null or q[2] is Vector2 and _place(q[2])) or not q[3] is String or not q[4] is Array or not q[5] is float or not is_finite(q[5]) or q[5] < 0.0 or not q[6] is String: continue
-		var text := _clean(q[1]); if text == "" or q[5] == 0.0 and open >= C.most: continue
+		var text := clean_text(q[1]); if text == "" or q[5] == 0.0 and open >= C.most: continue
 		var on := []; var keys := {}
 		for o in q[4].slice(0, SimRoster.FOLK):
 			if o is Array and o.size() == 2 and o[0] is String and o[1] is String and not keys.has(o[0].left(80)): keys[o[0].left(80)] = true; on.append([o[0].left(80), o[1].left(24)])

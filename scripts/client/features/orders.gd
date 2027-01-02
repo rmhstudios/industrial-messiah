@@ -33,7 +33,7 @@ func pad_name(b: Factory.B) -> String:
 	var n := "Pad %d" % (pads().find(b) + 1); var home: Factory.B = w.fac.home(); if home == null: return n
 	var d := b.center() - home.center(); return "%s, %d m %s" % [n, d.length(), WAYS[posmod(roundi(d.angle() / (PI / 4.0)), 8)]]
 func on_map(m: Control, to_map: Callable, _k: float) -> void:
-	var l := pads(); if l.size() > 1: for i in l.size(): w.hud._name(m, to_map.call(l[i].center()) + Vector2(0, -9), str(i + 1), 12, UI.BONE)
+	var l := pads(); if l.size() > 1: for i in l.size(): w.hud.draw_name(m, to_map.call(l[i].center()) + Vector2(0, -9), str(i + 1), 12, UI.BONE)
 
 # ---------------------------------------------------------------- what is chosen
 func _tell(e: Dictionary, field: int, pad: int) -> void: of[e.id] = [field, pad]; _asked = Net.send("order", [e.id, field, pad])
@@ -54,11 +54,11 @@ func _pilots() -> void:
 # ---------------------------------------------------------------- the page
 func draw_page(c: Control) -> void:
 	var top := UI.h(8); if w.st.techs.has("autopilot") and fleet(): var all := UI.button("All on autopilot", _pilots); top.add_child(all); w.hud.live.append(func(): all.disabled = _waiting().is_empty()); w.hud.live.back().call()
-	top.add_child(UI.button("Map", w.hud.open.bind("map"))); w.hud._head(c, "Harvesters", top); _key = _now(); _lists.clear(); var v := UI.v(8); w.hud._scroll(c, v, Vector2(976, 520))
+	top.add_child(UI.button("Map", w.hud.open.bind("map"))); w.hud.header(c, "Harvesters", top); _key = _now(); _lists.clear(); var v := UI.v(8); w.hud.add_scroll(c, v, Vector2(976, 520))
 	if not w.st.techs.has("autopilot"): v.add_child(UI.label("Only an autopilot keeps to orders. Research it from rank %d on." % Data.TECHS.autopilot.level, UI.NOTE, UI.DIM))
 	v.add_child(UI.caps("Open fields", UI.TEXT)); var g := UI.grid(3, 8); v.add_child(g); for i: int in fields(): g.add_child(_field(i))
 	v.add_child(UI.gap()); var l := fleet(); if l.is_empty(): v.add_child(UI.label("Buy a harvester at the %s." % Data.BUILDINGS.garage.name, UI.NOTE, UI.DIM))
-	w.hud._rows(range(l.size()), func(i): v.add_child(_card(l[i], i + 1)))
+	w.hud.fill_rows(range(l.size()), func(i): v.add_child(_card(l[i], i + 1)))
 func _field(i: int) -> Control:
 	var p := UI.card(8); p.custom_minimum_size.x = 306; var r := UI.h(12); p.add_child(r); r.add_child(UI.label(Data.ERGS[i].name, UI.NOTE)); r.add_child(UI.gap()); var t: UI.Switch = UI.toggle(not i in shut, func(open): _close(i, open)); t.set_meta("what", "field%d" % i); r.add_child(t)
 	w.hud.live.append(func(): var open := not i in shut; if t.on != open: t.on = open; t.k = float(open); t.queue_redraw()); return p
@@ -71,7 +71,7 @@ func _card(e: Dictionary, n: int) -> Control:
 	var fs := fields(); _list(r, "of%d" % e.id, ["Any field"] + fs.map(func(i): return Data.ERGS[i].name), [-1] + fs, func(): return row(e)[0], func(x): _tell(e, x, row(e)[1]), 220.0)
 	if big: var none := Control.new(); none.custom_minimum_size.x = 230; r.add_child(none)   # so that the fields stand under each other
 	else: var ps := pads(); _list(r, "at%d" % e.id, ["Any pad"] + ps.map(pad_name), [0] + ps.map(func(b): return b.id), func(): return row(e)[1], func(x): _tell(e, row(e)[0], x), 230.0)
-	var f := func(): var cap: float = w.hud._harv(e).cap; ring.value = e.hopper / cap; ring.text = "%d" % (100.0 * e.hopper / cap); say.text = "%s, %d m away" % [_does(e), w.metres(e.pos)]
+	var f := func(): var cap: float = w.hud.harvester_spec(e).cap; ring.value = e.hopper / cap; ring.text = "%d" % (100.0 * e.hopper / cap); say.text = "%s, %d m away" % [_does(e), w.metres(e.pos)]
 	f.call(); w.hud.live.append(f); return p
 ## A choice that follows what others choose, but never while its list is open.
 func _list(r: Control, what: String, names: Array, ids: Array, now: Callable, put: Callable, wide: float) -> void:
@@ -80,5 +80,5 @@ func _list(r: Control, what: String, names: Array, ids: Array, now: Callable, pu
 func _does(e: Dictionary) -> String:
 	if w.feature("wrath").chained.has(e.id): return "In chains"
 	for q in w.st.players: if q[0] == e.driver: return q[1]
-	if auto(e): var why: String = w.hud._halt(e); return why if why else DOES.get(e.state, "On its way")
+	if auto(e): var why: String = w.hud.halt_reason(e); return why if why else DOES.get(e.state, "On its way")
 	return "On its way" if e.state in ["away", "out"] else "Stands still"

@@ -33,8 +33,8 @@ func _free(c: Vector2, e: Sim.Ent) -> bool: return s.ents.values().all(func(o): 
 ## Whether it can still come down where it wants to: nobody has built there, and nobody stands there.
 func _clear(e: Sim.Ent) -> bool:
 	if not _free(e.to, e): return false
-	var b := s._tile(e.to); if b and b.type == Data.HOMES[e.kind]: return true
-	for x in range(-2, 3): for y in range(-2, 3): if s._tile(e.to + Vector2(x, y) * Data.TILE): return false
+	var b := s.building_at(e.to); if b and b.type == Data.HOMES[e.kind]: return true
+	for x in range(-2, 3): for y in range(-2, 3): if s.building_at(e.to + Vector2(x, y) * Data.TILE): return false
 	return true
 
 func tick(dt: float) -> void:

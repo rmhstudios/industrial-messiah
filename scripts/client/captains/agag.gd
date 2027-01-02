@@ -86,5 +86,5 @@ func _meets(c: Dictionary, o: Dictionary) -> void:
 	if not w or w.player.dead or Scene.running(): return
 	var p: Vector3 = w.player.pos; var how := {dash = w.player.dodge_t > 0.0}
 	if not Captains.meets("agag", "shade", Data.CAPTAINS.agag.acts.shade.hit[0], o.at, o.yaw, p, how) or not KeepWalls.between(w.terrain, o.at, p): return
-	w._struck([float(Data.CAPTAINS.agag.acts.shade.dmg), Vector2(o.at.x, o.at.z), true, c.id, 0.0, 0.0, "agag", "shade"])
+	w.struck([float(Data.CAPTAINS.agag.acts.shade.dmg), Vector2(o.at.x, o.at.z), true, c.id, 0.0, 0.0, "agag", "shade"])
 func gone(_c: Dictionary) -> void: _place(false, []); _lights(true)

@@ -17,7 +17,7 @@ func fresh() -> void:
 func _now() -> int: return hash([f.stage, f.given, f.next, f.cost()])
 
 func draw(c: Control) -> void:
-	_key = _now(); f.w.hud._head(c, "Temple of Solomon"); _narrow = f.w.hud.root.size.x < 1136.0; var h := UI.h(16); c.add_child(UI.yielding(h)); var l := UI.v(7); h.add_child(l); for i in T.stages.size(): l.add_child(_stage(i))
+	_key = _now(); f.w.hud.header(c, "Temple of Solomon"); _narrow = f.w.hud.root.size.x < 1136.0; var h := UI.h(16); c.add_child(UI.yielding(h)); var l := UI.v(7); h.add_child(l); for i in T.stages.size(): l.add_child(_stage(i))
 	if f.done(): return
 	h.add_child(_goods()); var g := UI.grid(2, 8); g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(g); for k: String in T.gifts: g.add_child(_gift(k))
 ## Once all stand there is room for what each gift does.
@@ -35,7 +35,7 @@ func _goods() -> Control:
 	var b := UI.button("Hand over your pack", f.give, true); b.set_meta("main", true); v.add_child(b); _live(func() -> void: b.disabled = f.wanted().is_empty(); b.visible = not _full())
 	var no := UI.wrap(UI.label("Everything is there. Choose the gift, and it stands", UI.NOTE, UI.AMBER, "body", 600), v.custom_minimum_size.x); v.add_child(no); _live(func() -> void: no.visible = _full() and f.next == "")
 	v.add_child(UI.gap()); var h := UI.h(12); v.add_child(h); h.add_child(UI.label("Pilgrims carry", UI.TEXT, UI.BONE, "body", 600)); h.add_child(UI.gap()); var t: UI.Switch = UI.toggle(f.haul, f.carry); h.add_child(t); _live(func() -> void: if t.on != f.haul: t.on = f.haul; t.k = float(t.on); t.queue_redraw())
-	var say := UI.wrap(UI.label("", UI.NOTE, UI.DIM), v.custom_minimum_size.x); v.add_child(say); _live(func() -> void: say.text = "Out of the stores, but never the last %d of anything. You have %s" % [T.keep, _folk(f.w.feature("multitude")._count)]); return v
+	var say := UI.wrap(UI.label("", UI.NOTE, UI.DIM), v.custom_minimum_size.x); v.add_child(say); _live(func() -> void: say.text = "Out of the stores, but never the last %d of anything. You have %s" % [T.keep, _folk(f.w.feature("multitude").count)]); return v
 static func _folk(n: int) -> String: return "no pilgrims" if n == 0 else "1 pilgrim" if n == 1 else "%d pilgrims" % n
 func _full() -> bool: var c: Dictionary = f.cost(); return c.keys().all(func(k): return int(f.have.get(k, 0)) >= c[k])
 func _live(l: Callable) -> void: f.w.hud.live.append(l); l.call()

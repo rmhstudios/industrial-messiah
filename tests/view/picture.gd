@@ -26,8 +26,8 @@ func test_still() -> void:
 	var kept := Pad.EXTRA.duplicate(); Net.title = true; var s := Sim.new(5); s.join(1, "Ada"); Net.sim = s; var w := World.new(); add_child(w); w.set_process(false); var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; w.setup(d); w.hud.visible = false; var f := Eager_.new(); w.add_feature("eager", f); Pad.EXTRA.hum = [KEY_U, "x", false, "Hum"]
 	for i in 3: w.feature("fruit").step(0.05); f.step(0.05)
 	w.player.control = true; w.player.aim.update(); w.player.deeds.command("hum"); w.player.deeds.press(); w.hud.open("eager"); ok(f.steps == 3 and f.asked == 0 and w.player.target.is_empty() and w.hud.win == null, "features are seen there but offer nothing: %d" % f.asked)
-	w._on("chronicle", [1, ["And it was evening."], 0]); var book: Feature = w.feature("chronicles"); book.step(0.1); ok(book.days.size() == 1 and book._lines.is_empty() and not book._label.visible, "it reads nothing aloud: %s" % [book._lines]); w._on("vote", ["test", "Who?", ["A", "B"], 5.0, true]); ok(w.feature("votes").open_ and not w.feature("votes").asks(), "nor asks anybody")
-	w._on("ate", ["Ada", "discernment", "toil", 1200.0]); ok(not w.hud.banner.visible, "nor tells who did eat"); Pad.EXTRA.assign(kept); Net.sim = null; Net.title = false; w.free()
+	w.on_message("chronicle", [1, ["And it was evening."], 0]); var book: Feature = w.feature("chronicles"); book.step(0.1); ok(book.days.size() == 1 and book._lines.is_empty() and not book._label.visible, "it reads nothing aloud: %s" % [book._lines]); w.on_message("vote", ["test", "Who?", ["A", "B"], 5.0, true]); ok(w.feature("votes").open_ and not w.feature("votes").asks(), "nor asks anybody")
+	w.on_message("ate", ["Ada", "discernment", "toil", 1200.0]); ok(not w.hud.banner.visible, "nor tells who did eat"); Pad.EXTRA.assign(kept); Net.sim = null; Net.title = false; w.free()
 class Eager_ extends Feature:
 	var asked := 0; var steps := 0
 	func aim(_o: Vector3, _d: Vector3) -> Dictionary: asked += 1; return {use = "x", text = "Do it"}
@@ -39,27 +39,27 @@ class Eager_ extends Feature:
 func test_leaves() -> void:
 	var g := Figures.new(); add_child(g); var a := g.nat.spawn(0, 1.0); var b := g.nat.spawn(0, 1.0); var c := g.nat.spawn(0, 1.0); var look := Look.any(4); look[Look.ROBE] = 2; look[Look.CLOAK] = 1; var other := Look.any(9); other[Look.ROBE] = 3
 	g.wear(a, look, 1); while not g.dressed(): OS.delay_msec(5); g._arrive()
-	var had: PackedInt32Array = g._on[a].parts.duplicate(); var slots := Look.PARTS.keys(); var R := slots.find(Look.ROBE); var K := slots.find(Look.CLOAK); ok(had[R] > 0 and had[K] > 0, "a robe and a cloak"); g.dress(true); var at_now: PackedInt32Array = g._on[a].parts; var fig: int = g._made.robe_leaves
+	var had: PackedInt32Array = g.worn_by[a].parts.duplicate(); var slots := Look.PARTS.keys(); var R := slots.find(Look.ROBE); var K := slots.find(Look.CLOAK); ok(had[R] > 0 and had[K] > 0, "a robe and a cloak"); g.dress(true); var at_now: PackedInt32Array = g.worn_by[a].parts; var fig: int = g.made.robe_leaves
 	ok(at_now[R] == fig and at_now[K] == 0 and range(at_now.size()).all(func(i): return i in [R, K] or at_now[i] == had[i]), "leaves instead, all else stays: %s, %s" % [had, at_now]); g.wear(b, other, 2); g.wear(a, other, 1); while not g.dressed(): OS.delay_msec(5); g._arrive()
-	ok(g._on[a].parts[R] == fig and g._on[b].parts[R] == fig, "who comes or changes is clothed the same"); g.dress(false); g.wear(c, other, 3); while not g.dressed(): OS.delay_msec(5); g._arrive()
-	ok(g._on[a].parts == g._on[c].parts and g._on[b].parts == g._on[c].parts and g._on[c].parts[R] not in [0, fig], "then everybody has what they chose"); ok(Look.PARTS[Look.ROBE].size() == 6 and Look.PARTS[Look.CLOAK].size() == 2 and not Look.PARTS[Look.ROBE].has(Figures.LEAVES), "nobody can choose them"); g.free()
+	ok(g.worn_by[a].parts[R] == fig and g.worn_by[b].parts[R] == fig, "who comes or changes is clothed the same"); g.dress(false); g.wear(c, other, 3); while not g.dressed(): OS.delay_msec(5); g._arrive()
+	ok(g.worn_by[a].parts == g.worn_by[c].parts and g.worn_by[b].parts == g.worn_by[c].parts and g.worn_by[c].parts[R] not in [0, fig], "then everybody has what they chose"); ok(Look.PARTS[Look.ROBE].size() == 6 and Look.PARTS[Look.CLOAK].size() == 2 and not Look.PARTS[Look.ROBE].has(Figures.LEAVES), "nobody can choose them"); g.free()
 ## Somebody puts on the same as another whose clothes are loaded but not on yet: both wear them.
 func test_same_clothes() -> void:
 	var g := Figures.new(); add_child(g); var a := g.nat.spawn(0, 1.0); var b := g.nat.spawn(0, 1.0); var look := Look.any(9); look[Look.ROBE] = 3; look[Look.CLOAK] = 1; g.wear(a, look, 1)
-	while g._coming.keys().any(func(k): return ResourceLoader.load_threaded_get_status(Models.path("wear/" + k)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS): OS.delay_msec(5)
+	while g.coming.keys().any(func(k): return ResourceLoader.load_threaded_get_status(Models.path("wear/" + k)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS): OS.delay_msec(5)
 	g.wear(b, look, 2); while not g.dressed(): g._arrive()
-	ok(g._on[a].parts == g._on[b].parts and g._on[a].parts[Look.PARTS.keys().find(Look.ROBE)] > 0, "both: %s, %s" % [g._on[a].parts, g._on[b].parts]); g.free()
+	ok(g.worn_by[a].parts == g.worn_by[b].parts and g.worn_by[a].parts[Look.PARTS.keys().find(Look.ROBE)] > 0, "both: %s, %s" % [g.worn_by[a].parts, g.worn_by[b].parts]); g.free()
 ## Called forth in linen, one person alone: over fig leaves, never dyed, no slime on it, and in no look.
 func test_linen() -> void:
 	var g := Figures.new(); add_child(g); var a := g.nat.spawn(0, 1.0); var b := g.nat.spawn(0, 1.0); var look := Look.dyed(Look.any(4), Color("5f8fd0")); look[Look.ROBE] = 2; look[Look.CLOAK] = 1; look[Look.HAIR] = 1; look[Look.BEARD] = 2; look[Look.CROWN] = 5; look[Look.TRIM] = 3
 	var wait := func() -> void: while not g.dressed(): OS.delay_msec(5); g._arrive()
-	g.wear(a, look, 1); g.wear(b, look, 2); wait.call(); var had: PackedInt32Array = g._on[a].parts.duplicate(); var row: int = g._on[a].row; var S := Look.PARTS.keys()
-	var pal := func() -> Array: return range(16).map(func(i): return g._paint.get_pixel(i, row))
-	var was: Array = pal.call(); var at := func(k: int) -> int: return g._on[a].parts[S.find(k)]
-	g.wrap(1, true); ok(at.call(Look.ROBE) == g._made.robe_linen and at.call(Look.CROWN) == g._made.crown_linen and at.call(Look.HAIR) == 0 and at.call(Look.BEARD) == 0 and at.call(Look.CLOAK) == 0 and at.call(Look.LIGHT) == had[S.find(Look.LIGHT)], "strips from head to foot, and the light stays"); ok(g._on[b].parts == had, "nobody else")
+	g.wear(a, look, 1); g.wear(b, look, 2); wait.call(); var had: PackedInt32Array = g.worn_by[a].parts.duplicate(); var row: int = g.worn_by[a].row; var S := Look.PARTS.keys()
+	var pal := func() -> Array: return range(16).map(func(i): return g.paint_image.get_pixel(i, row))
+	var was: Array = pal.call(); var at := func(k: int) -> int: return g.worn_by[a].parts[S.find(k)]
+	g.wrap(1, true); ok(at.call(Look.ROBE) == g.made.robe_linen and at.call(Look.CROWN) == g.made.crown_linen and at.call(Look.HAIR) == 0 and at.call(Look.BEARD) == 0 and at.call(Look.CLOAK) == 0 and at.call(Look.LIGHT) == had[S.find(Look.LIGHT)], "strips from head to foot, and the light stays"); ok(g.worn_by[b].parts == had, "nobody else")
 	var linen: Array = pal.call(); var dye: Color = linen[5].linear_to_srgb() - Color("efe2c8"); ok(absf(dye.r) + absf(dye.g) + absf(dye.b) < 0.01 and linen[11].a == 0.0, "undyed, without a pattern: %s" % linen[5]); ok(linen[0].is_equal_approx(was[0]) and linen[12].is_equal_approx(was[12]) and linen[13].is_equal_approx(was[13]), "the same skin and face")
-	g.soil(1, true); ok(pal.call() == linen, "no slime on it"); g.dress(true); ok(at.call(Look.ROBE) == g._made.robe_linen and g._on[b].parts[S.find(Look.ROBE)] == g._made.robe_leaves, "over fig leaves"); g.dress(false); g.wear(a, look, 1); ok(at.call(Look.ROBE) == g._made.robe_linen, "whoever changes keeps it on")
-	g.wrap(1, false); ok(g._on[a].parts == had, "back in what they wore"); ok(pal.call()[6] != was[6], "now the slime shows"); g.soil(1, false); ok(pal.call() == was, "and comes off"); for l: Array in Look.PARTS.values(): ok(not l.any(func(q): return "linen" in q[0]), "nobody can choose it")
+	g.soil(1, true); ok(pal.call() == linen, "no slime on it"); g.dress(true); ok(at.call(Look.ROBE) == g.made.robe_linen and g.worn_by[b].parts[S.find(Look.ROBE)] == g.made.robe_leaves, "over fig leaves"); g.dress(false); g.wear(a, look, 1); ok(at.call(Look.ROBE) == g.made.robe_linen, "whoever changes keeps it on")
+	g.wrap(1, false); ok(g.worn_by[a].parts == had, "back in what they wore"); ok(pal.call()[6] != was[6], "now the slime shows"); g.soil(1, false); ok(pal.call() == was, "and comes off"); for l: Array in Look.PARTS.values(): ok(not l.any(func(q): return "linen" in q[0]), "nobody can choose it")
 	g.free()
 
 # ---------------------------------------------------------------- settings and small helpers
@@ -101,20 +101,20 @@ func test_still_edges() -> void:
 func test_paint() -> void:
 	var w := world(); var kept := Settings.v.duplicate(); var P := Settings.Paint; var seen := DisplayServer.get_name() != "headless"; Settings.v.rt = 0; Settings.v.post = 0.8; Settings.v.dabs = P.OFF; Settings.apply(); await frames(3)
 	for i: int in [P.OFF, P.SCREEN, P.WORLD, P.SCREEN, P.OFF, P.WORLD, P.OFF, P.SCREEN]:
-		Settings.v.dabs = i; Settings.apply(); await frames(3); var on := i == P.SCREEN; var m := w._pm; var c := get_viewport().get_camera_3d(); var name_: String = P.find_key(i)
+		Settings.v.dabs = i; Settings.apply(); await frames(3); var on := i == P.SCREEN; var m := w.post_material; var c := get_viewport().get_camera_3d(); var name_: String = P.find_key(i)
 		ok(m.get_shader_parameter("paint") == (1.0 if on else 0.0) and m.get_shader_parameter("strength") == 0.8 and w.post.visible, "%s: painted on the screen %s" % [name_, m.get_shader_parameter("paint")])
 		ok((c.compositor != null and c.compositor.compositor_effects.has(w.daubs)) == on, "%s: dabs only on the screen" % name_); ok(Settings.strokes() == (0.8 if i == P.WORLD else 0.0), "%s: strokes on things %s" % [name_, Settings.strokes()])
 		ok((m.get_shader_parameter("held") == true) == (on and seen) and (m.get_shader_parameter("seeds_a") != null) == (on and seen), "%s: held %s" % [name_, m.get_shader_parameter("held")])   # without a screen nothing is ever laid out
-	for i: int in P.values(): Settings.v.dabs = i; Settings.v.post = 0.0; Settings.apply(); await frames(2); ok(Settings.strokes() == 0.0 and not w.post.visible and w._pm.get_shader_parameter("held") != true, "the bare picture has no strokes")
+	for i: int in P.values(): Settings.v.dabs = i; Settings.v.post = 0.0; Settings.apply(); await frames(2); ok(Settings.strokes() == 0.0 and not w.post.visible and w.post_material.get_shader_parameter("held") != true, "the bare picture has no strokes")
 	Settings.v = kept; Settings.apply(); leave(w)
 ## Speed and blows widen the view for a moment. Strokes on things keep the size the view at rest asks for, and the sky has the same lens as the ground.
 func test_paint_lens() -> void:
 	var w := world(); await frames(3); var p := w.player; var c := p.cam; var t := func(deg: float) -> float: return tan(deg_to_rad(deg) * 0.5)
-	p.view.rest = 70.0; c.fov = 70.0; w._lens(); ok(is_equal_approx(w._calm, 1.0) and is_equal_approx(w.sky.lens, t.call(70.0)), "at rest dabs are as the camera says: %s" % w._calm)
-	c.fov = 86.0; w._lens(); ok(is_equal_approx(w._calm, t.call(70.0) / t.call(86.0)) and is_equal_approx(w.sky.lens, t.call(70.0)), "a wider view for a moment leaves them alone: %s" % w._calm)
+	p.view.rest = 70.0; c.fov = 70.0; w.lens(); ok(is_equal_approx(w._calm, 1.0) and is_equal_approx(w.sky.lens, t.call(70.0)), "at rest dabs are as the camera says: %s" % w._calm)
+	c.fov = 86.0; w.lens(); ok(is_equal_approx(w._calm, t.call(70.0) / t.call(86.0)) and is_equal_approx(w.sky.lens, t.call(70.0)), "a wider view for a moment leaves them alone: %s" % w._calm)
 	ok(is_equal_approx(w.sky.mat.get_shader_parameter("lens"), t.call(70.0)), "the sky knows the lens")
-	p.view.rest = 0.0; c.fov = 40.0; w._lens(); ok(is_equal_approx(w._calm, 1.0) and is_equal_approx(w.sky.lens, t.call(40.0)), "a mirror or a long lens is a view of its own: %s" % w._calm)
-	p.view.rest = 70.0; p.camera_owned = false; c.fov = 55.0; w._lens(); ok(is_equal_approx(w._calm, 1.0) and is_equal_approx(w.sky.lens, t.call(55.0)), "so is a camera somebody else holds: %s" % w._calm)
+	p.view.rest = 0.0; c.fov = 40.0; w.lens(); ok(is_equal_approx(w._calm, 1.0) and is_equal_approx(w.sky.lens, t.call(40.0)), "a mirror or a long lens is a view of its own: %s" % w._calm)
+	p.view.rest = 70.0; p.camera_owned = false; c.fov = 55.0; w.lens(); ok(is_equal_approx(w._calm, 1.0) and is_equal_approx(w.sky.lens, t.call(55.0)), "so is a camera somebody else holds: %s" % w._calm)
 	p.camera_owned = true; leave(w)
 ## The automatic preset ends where the card holds the pace, from wherever it starts, and is not talked into the same mistake twice.
 ## The Tower of Babel ends in its cloud, higher than anybody flies, and that cloud never comes down to earth.
@@ -167,10 +167,10 @@ func test_pace() -> void:
 	for i in 8: run.call(p, 21.0, 4, 280.0, 8000.0); run.call(p, 8.0, 4, 280.0, 700000.0)
 	ok(p.wait() == Pace.LONGEST, "never longer than ten minutes")
 	p.reset(); ok(run.call(p, 16.7, 2, 60.0, 8000.0, 25.0, true)[0] == 1, "under a frame rate limit a slow world rests it"); ok(run.call(p, 16.7, 2, 60.0, 30000.0, 18.0, true)[0] == 0, "and it stays so while the world is slow"); ok(run.call(p, 16.7, 2, 60.0, 30000.0, 10.0, true)[0] == 2, "not once it is quick")
-	var kept: Array = [Settings.v.gen, Settings.rests, Settings._apply_in, Settings._save_in]
+	var kept: Array = [Settings.v.gen, Settings.rests, Settings._apply_in, Settings.save_in]
 	Settings.v.gen = 3; Settings.rests = false; ok(Settings.made() == 3, "4x"); Settings.rest(true, "test"); ok(Settings.made() == 0 and Settings.v.gen == 3, "resting, and still chosen"); Settings.put("gen", 2); ok(not Settings.rests and Settings.made() == 2, "a choice ends the rest")
 	Settings.rest(true, "test"); Settings.put("sens", Settings.v.sens); ok(Settings.rests, "a hand on the mouse does not")
-	Settings.v.gen = kept[0]; Settings.rests = kept[1]; Settings._apply_in = kept[2]; Settings._save_in = kept[3]
+	Settings.v.gen = kept[0]; Settings.rests = kept[1]; Settings._apply_in = kept[2]; Settings.save_in = kept[3]
 func test_words() -> void:
 	ok(UI.clock(0.0) == "0:00" and UI.clock(61.4) == "1:01" and UI.clock(-5.0) == "0:00", "clock"); ok(UI.clock(3700.0).length() < 8, "hours: " + UI.clock(3700.0))
 	for x in [0.0, 1.0, 999.0, 1000.0, 15300.0, 2.5e6, 7e8]: ok(UI.short(x).length() in range(1, 8), "short %s: %s" % [x, UI.short(x)])
@@ -265,7 +265,7 @@ func test_rays_frame() -> void:
 	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var f = h[5]; var place: Array = []
 	for to: Array in stands_(s, 400, true, 5): set_(h, to); f._follow(w.ents.view[e.id]); if f._gap() > 3.0 and f._gap() < 9.0: place = to; break
 	set_(h, place); for q in [["panel", 2, 2], ["roof", 2, 2], ["turret", 0, 0], ["crate", 4, 4]]: s.parts.village.deck.put(q[0], Vector2i(q[1], q[2]), 0)
-	w._on("deck", s.parts.village.deck.rows()); s.players[2].deck = Vector3(0, Deck.Y, 5); s.seats.hold(s.players[2], e.id, 255); s.spawn("harvester", e.pos + Vector2(60, 0)); s.spawn("thopter", e.pos + Vector2(70, 0)); s.serpents.spawn_worm(e.pos + Vector2(0, 80)).state = "circle"; s.spawn("enemy", e.pos + Vector2(20, 60), "raider").cd = 1e9
+	w.on_message("deck", s.parts.village.deck.rows()); s.players[2].deck = Vector3(0, Deck.Y, 5); s.seats.hold(s.players[2], e.id, 255); s.spawn("harvester", e.pos + Vector2(60, 0)); s.spawn("thopter", e.pos + Vector2(70, 0)); s.serpents.spawn_worm(e.pos + Vector2(0, 80)).state = "circle"; s.spawn("enemy", e.pos + Vector2(20, 60), "raider").cd = 1e9
 	await h[6].call(func(): return f.rungs.visible and w.ents.view.size() > 4, 3.0); w.rt._build(); var fx: RTEffect = w.rt.fx; var count := 0
 	for i in 4: w.rt._frame(); count = fx._dy.size(); await frames(2)
 	var names: Array = fx._dy.map(func(d): return d[0]); ok(names.all(func(k): return fx.geos.has(k)), "all of it is known: %s" % [names.filter(func(k): return not fx.geos.has(k))]); for k in ["behemoth/", "panel/", "roof/", "turret/", "crate/", "ladder/", "person/", "serpent_seg/", "thopter/"]: ok(names.any(func(x): return x.begins_with(k)), "%s is traced" % k)

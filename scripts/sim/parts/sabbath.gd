@@ -33,22 +33,22 @@ func _answered(i: int, _v: Vote) -> void:
 func request(_p: Sim.P, act: String, _a: Array) -> bool:
 	if act == "work_on" and phase == "rest" and time_left > C.late: _ask(WORK, work_on(), _worked, 1)   # silence is No: one alone does not take the blessing from all
 	return act == "work_on"
-func _worked(i: int, _v: Vote) -> void: if i == 0 and phase == "rest": _end(false)
+func _worked(i: int, _v: Vote) -> void: if i == 0 and phase == "rest": finish(false)
 ## Nobody is left to answer: that is no answer, and whoever comes next is asked anew.
 func left(p: Sim.P) -> void:
-	for key in [KEY, WORK]: var v: Vote = s.parts.votes.of(key); if v and v.voters.all(func(q): return q == p.peer): _take_back(key)
+	for key in [KEY, WORK]: var v: Vote = s.parts.votes.of(key); if v and v.voters.all(func(q): return q == p.peer): take_back(key)
 ## Nobody is asked while they fight. When the raid is over the question comes again. In a world that ends it does not.
-func heard(what: String, _who: String, _data: Array) -> void: if what in ["raid", "flood"] and phase == "ask": _take_back(KEY)
-func _take_back(key: String) -> void:
+func heard(what: String, _who: String, _data: Array) -> void: if what in ["raid", "flood"] and phase == "ask": take_back(KEY)
+func take_back(key: String) -> void:
 	s.parts.votes.drop(key); if key == KEY: phase = ""
 
 # ---------------------------------------------------------------- the rest
 func begin() -> void: phase = "rest"; time_left = C.rest; asked = s.day(); s.mods_changed()
 func tick(dt: float) -> void:
-	if phase == "rest": time_left -= dt; if time_left < 0.001: _end(true)
+	if phase == "rest": time_left -= dt; if time_left < 0.001: finish(true)
 ## The blessing counts from the day they began, for a rest may last past midnight.
-func _end(whole: bool) -> void:
-	phase = ""; time_left = 0.0; _take_back(WORK); if whole: till = asked + C.every
+func finish(whole: bool) -> void:
+	phase = ""; time_left = 0.0; take_back(WORK); if whole: till = asked + C.every
 	s.mods_changed(); for f: Callable in on_end: f.call()
 	if whole: s.happen("rested")
 

@@ -44,7 +44,7 @@ func title() -> void:
 	axis("lx", 0.12); await frames(2); check("a trembling stick is not a controller in use", not Pad.on); axis("lx", 0.0)
 	await press("down"); check("first press shows the highlight: %s" % words(Pad.at), Pad.on and Pad.at != null and Pad.view.pen.visible)
 	check("reach Settings", await go("Settings", "down")); await press("a"); check("A opens it", m.page == "settings")
-	check("highlight starts in the list", Pad._box(Pad.at) != null); check("shoulders turn the pages", await _tab("Controls", m.settings_page))
+	check("highlight starts in the list", Pad.scroll_of(Pad.at) != null); check("shoulders turn the pages", await _tab("Controls", m.settings_page))
 	var was: float = Settings.v.sens; await press("right"); check("right raises a slider: %.2f to %.2f" % [was, Settings.v.sens], Settings.v.sens > was)
 	ev("right", true); await wait(1.0); ev("right", false); await frames(2); check("and goes on while held: %.2f" % Settings.v.sens, Settings.v.sens > was + 0.2); Settings.v.sens = 1.0
 	await times("down", 2); await press("a"); check("A throws a switch", Settings.v.invert); await press("left"); await press("right"); check("left and right leave it", Settings.v.invert); await press("a"); check("A switches it off", not Settings.v.invert)
@@ -103,7 +103,7 @@ func aim(c: Vector2) -> void: await look(w.terrain.at(c))
 func building() -> void:
 	var p := w.player; var s := Net.sim; for k in Data.ITEMS: s.storage[k] = 900
 	await wait(0.6); axis("rt", 0.8); await frames(3); await press("lb"); axis("rt", 0.9); await frames(6); check("a trigger still held does not turn the window", w.hud.tab == "build" and not p.lmb); axis("rt", 0.0); await press("b")
-	await press("lb"); check("LB opens build, highlight on a card", w.hud.tab == "build" and Pad.at is Button and Pad._box(Pad.at) != null); var cat: int = w.hud.pages.build.cat; await press("rb"); await wait(0.3); check("RB turns to the next kind", w.hud.pages.build.cat == cat + 1 and Pad.at != null and Pad.root().is_ancestor_of(Pad.at)); await press("lb"); await wait(0.3); check("LB back", w.hud.pages.build.cat == cat)
+	await press("lb"); check("LB opens build, highlight on a card", w.hud.tab == "build" and Pad.at is Button and Pad.scroll_of(Pad.at) != null); var cat: int = w.hud.pages.build.cat; await press("rb"); await wait(0.3); check("RB turns to the next kind", w.hud.pages.build.cat == cat + 1 and Pad.at != null and Pad.root().is_ancestor_of(Pad.at)); await press("lb"); await wait(0.3); check("LB back", w.hud.pages.build.cat == cat)
 	var first := Pad.at; await press("right"); check("right moves on", Pad.at != first); await press("left"); check("left returns", Pad.at == first); await press("a"); await wait(0.2); check("ghost of %s in hand" % p.builder.build, p.builder.build != "" and w.hud.win == null and p.control)
 	var home := Vector2(-20, 60); p.builder.set_build("belt1"); p.pos = w.terrain.at(home); p.vel = Vector3.ZERO; await wait(0.3); await aim(home + Vector2(1, -7)); var r := p.builder.rot; await press("x"); check("X turns", p.builder.rot == (r + 1) % 4); await press("y"); check("Y turns back", p.builder.rot == r)
 	var cell: Vector2i = p.builder.path[0][0]; await press("a"); await wait(0.3); check("A places", w.fac.at(cell) != null); await aim(home + Vector2(-5, -9)); cell = p.builder.path[0][0]; ev("rt", true); await frames(3); await aim(home + Vector2(5, -9)); var n := p.builder.path.size(); ev("rt", false); await wait(0.4); check("hold and look: a line of %d" % n, n >= 5 and w.fac.at(cell) != null)
@@ -194,7 +194,7 @@ class Probe_ extends Feature:
 	func guard(down: bool) -> bool: told.append(["guard", down]); return takes
 	func step(_dt: float) -> void: steps += 1
 	func page() -> Array: return ["probe", "Probe"]
-	func draw_page(c: Control) -> void: w.hud._head(c, "Probe"); c.add_child(UI.button("Poke", func(): told.append(["poke"])))
+	func draw_page(c: Control) -> void: w.hud.header(c, "Probe"); c.add_child(UI.button("Poke", func(): told.append(["poke"])))
 	func page_size() -> Vector2: return Vector2(500, 300)
 	func heard() -> Array: var l := told; told = []; return l
 class Rules_ extends Part:
@@ -298,8 +298,8 @@ func tablets() -> void:
 	check("letting go asks for a name", hud.tab == "tablets" and f.mode == 0 and not p.overview and Pad.at is LineEdit); await press("a"); await press("a"); await press("start"); await wait(0.1); check("reach Carve", await go("Carve", "right")); await press("a"); await wait(0.5)
 	check("it is carved: %s" % [f.heads], f.heads.size() == 1 and f.heads[0][5] == 4 and f.heads[0][1] in ["1", "q"] and f._soon.is_empty()); check("reach Lay from %s" % words(Pad.at), await _find_("Lay")); await press("a"); await wait(0.2); check("it hangs", f.mode == 2 and hud.win == null and hud.hint.text.contains("lay"))
 	await aim(c.call(2.5, 6.5)); await wait(0.3); var free: int = f._states.count(Pattern.FREE); await press("x"); check("X turns it", f.turns == 1); await press("y"); check("Y back", f.turns == 0); await press("lt"); check("LT mirrors it: %d" % f.turns, f.turns & 4 != 0 and f.mode == 2 and f._g == f._sides[1] and f._g.visible); await press("lt"); check("and back", f.turns == 0); await wait(0.3); var n: int = w.fac.all.size(); var iron: int = s.storage.plate
-	check("all of it is free: %d, %s" % [free, f._cost], free == 4 and f._red == 0 and f._card.visible); await press("rt"); check("asked for: light stays", f._asked.size() == 1 or w.fac.all.size() == n + 4); await wait(0.5); check("it stands and is paid", w.fac.all.size() == n + 4 and s.fac.all.size() == w.fac.all.size() and s.storage.plate < iron and f._asked.is_empty() and f._back > 15.0)
-	check("with its recipe", w.fac.machines.filter(func(built): return built.type == "smelter" and built.recipe == "plate" and Rect2i(f.at, Vector2i(7, 4)).has_point(built.pos)).size() == 1); await press("rt"); await wait(0.3); check("not twice in the same place", w.fac.all.size() == n + 4); iron = s.storage.plate; s.storage.plate = 0; await aim(c.call(2.5, 14.5)); await wait(0.7); n = w.fac.all.size(); await press("rt"); await wait(0.3); check("what cannot be paid is not laid: %s" % [f._cost], w.fac.all.size() == n and s.storage.plate == 0 and f._asked.is_empty() and f._lines.plate[2].visible); s.storage.plate = iron
+	check("all of it is free: %d, %s" % [free, f._cost], free == 4 and f._red == 0 and f._card.visible); await press("rt"); check("asked for: light stays", f.asked.size() == 1 or w.fac.all.size() == n + 4); await wait(0.5); check("it stands and is paid", w.fac.all.size() == n + 4 and s.fac.all.size() == w.fac.all.size() and s.storage.plate < iron and f.asked.is_empty() and f.back_left > 15.0)
+	check("with its recipe", w.fac.machines.filter(func(built): return built.type == "smelter" and built.recipe == "plate" and Rect2i(f.at, Vector2i(7, 4)).has_point(built.pos)).size() == 1); await press("rt"); await wait(0.3); check("not twice in the same place", w.fac.all.size() == n + 4); iron = s.storage.plate; s.storage.plate = 0; await aim(c.call(2.5, 14.5)); await wait(0.7); n = w.fac.all.size(); await press("rt"); await wait(0.3); check("what cannot be paid is not laid: %s" % [f._cost], w.fac.all.size() == n and s.storage.plate == 0 and f.asked.is_empty() and f._lines.plate[2].visible); s.storage.plate = iron
 	await press("b"); check("B is done", f.mode == 0 and p.gamepad.pad_mode() == "foot")
 	await chord("l3"); await wait(0.2); check("reach Take back: %s" % words(Pad.at), await _find_("Take back")); await press("a"); await wait(0.6); check("taken back", w.fac.all.size() == n - 4 and s.fac.all.size() == n - 4 and s.storage.plate > iron)
 	check("reach Take it up", await _find_("Take it up")); await press("a"); await wait(0.4); check("stone in hand", f.up == f.heads[0][0] and p.tools.tool() == 7 and hud.win == null and p.gamepad.pad_mode() == "foot" and hud.hint.text.contains("put down") and f.heads[0][7] == w.my_id); await press("rt"); check("RT hangs it", f.mode == 2); await press("b"); check("B leaves the stone", f.mode == 0 and f.up != 0)
@@ -313,10 +313,10 @@ func tablets() -> void:
 	for k in Data.ITEMS: s.storage[k] = 90000
 	await wait(0.7); var us := func(g: Callable) -> float: var u := Time.get_ticks_usec(); g.call(); return (Time.get_ticks_usec() - u) / 1000.0
 	var first: float = us.call(f.hang.bind(99)); f.set_process(false); var most := 0.0; await aim(Vector2(0, 40)); for i in 60: p.yaw += 0.002; most = maxf(most, us.call(f._follow.bind(0.016))); await get_tree().process_frame
-	await aim(Vector2(6, 40)); f._asked_of = []; f._follow(0.016); var lay: float = us.call(f.press); check("pressed while it moved: not all is asked yet", f._asked.is_empty() and f._wants); var there: Vector2i = f.at; var n_ := 0
-	while f._asked.is_empty() and n_ < 60: p.yaw += 0.01; lay = maxf(lay, us.call(f._follow.bind(0.016))); n_ += 1; await get_tree().process_frame
-	check("laid where it hung when I pressed", f._asked.size() == 1 and f._asked[0].g.transform == f._stand(there, 0) and not f._wants)
-	note("a hall of %d hangs: %.1f ms to begin, then at most %.1f ms a frame. Laid after %d more, at most %.1f ms, %d of them free" % [hall.size(), first, most, n_, lay, f._states.count(Pattern.FREE)]); for a in f._asked.duplicate(): f._let_go(a)
+	await aim(Vector2(6, 40)); f._asked_of = []; f._follow(0.016); var lay: float = us.call(f.press); check("pressed while it moved: not all is asked yet", f.asked.is_empty() and f._wants); var there: Vector2i = f.at; var n_ := 0
+	while f.asked.is_empty() and n_ < 60: p.yaw += 0.01; lay = maxf(lay, us.call(f._follow.bind(0.016))); n_ += 1; await get_tree().process_frame
+	check("laid where it hung when I pressed", f.asked.size() == 1 and f.asked[0].g.transform == f._stand(there, 0) and not f._wants)
+	note("a hall of %d hangs: %.1f ms to begin, then at most %.1f ms a frame. Laid after %d more, at most %.1f ms, %d of them free" % [hall.size(), first, most, n_, lay, f._states.count(Pattern.FREE)]); for a in f.asked.duplicate(): f._let_go(a)
 	await tablets_at_rest(); s.parts.tablets = part; await tablets_page(); await tablets_again(); await tablets_told()
 	f.unhang(); f.heads = []; f.bodies = {}; s.techs = knew; await wait(0.7)
 ## How many of the pieces with one of these answers do not show in this light.
@@ -336,20 +336,20 @@ func tablets_at_rest() -> void:
 	for id in [97, 98]:
 		for at in [Vector2(0, 40), Vector2(9, 41), Vector2(-7, 38)]:
 			f.unhang(); await aim(at); f.hang(id); await wait(0.6); var n: int = f._way(0).rows.size(); await until(func(): return f._i == n, 10.0); check("all %d are asked at %s" % [n, at], f._i == n); var no := dark_(f, f._g, [Pattern.FREE, Pattern.TAKEN, Pattern.UNKNOWN]); check("a hall of %d at rest shows all of itself: %d hidden" % [n, no], no == 0)
-		f.press(); check("one light is left", f._asked.size() == 1); if f._asked: var no := dark_(f, f._asked[0].g, [Pattern.FREE]); check("and shows all of it, too: %d hidden" % no, no == 0)
-		for a in f._asked.duplicate(): f._let_go(a)
+		f.press(); check("one light is left", f.asked.size() == 1); if f.asked: var no := dark_(f, f.asked[0].g, [Pattern.FREE]); check("and shows all of it, too: %d hidden" % no, no == 0)
+		for a in f.asked.duplicate(): f._let_go(a)
 	var knew: Dictionary = s.techs.duplicate(); s.techs.clear(); await wait(0.7); f.hang(95); await wait(0.6); check("a hundred nobody knows, all red: %d" % f._red, f._red == 100)
 	f.unhang(); s.techs.merge(knew); await wait(0.7); f.hang(96); await wait(0.3); check("six free streams, none is red: %d" % f._red, f._red == 0 and f._states.count(Pattern.FREE) == 6 and f._states.size() == 6)
 	# friends build all the time: what you press on is asked to its end all the same, and what hangs keeps up
 	f.unhang(); await aim(Vector2(1, 41)); f.hang(98); await frames(2); f.press();   # the middle of a tile: on the edge of one the breath moves what hangs to and fro, and each time it is asked anew
 	var i_ := 0; var last: int = f._i; var again := 0   # counted in new beginnings, not in frames: how much is asked in one frame depends on how busy the machine is
-	while f._asked.is_empty() and again == 0 and i_ < 1000: w.builds.changes += 1; i_ += 1; await get_tree().process_frame; again += int(f._i < last); last = f._i
-	check("in a restless base it is laid without beginning anew: %d, after %d frames" % [again, i_], f._asked.size() == 1 and again == 0); for a in f._asked.duplicate(): f._let_go(a)
+	while f.asked.is_empty() and again == 0 and i_ < 1000: w.builds.changes += 1; i_ += 1; await get_tree().process_frame; again += int(f._i < last); last = f._i
+	check("in a restless base it is laid without beginning anew: %d, after %d frames" % [again, i_], f.asked.size() == 1 and again == 0); for a in f.asked.duplicate(): f._let_go(a)
 	# a friend builds where one of its floors would lie. Not all worlds that come here know shelves, once all of it is asked and nothing else changes
 	var done := func() -> bool: return f._i == f._g.rows.size() and not f._late
 	@warning_ignore("integer_division")
 	await until(done, 5.0); var floors := range(f._g.rows.size()).filter(func(i): return f._way(f.turns).rows[i][0] == "floor" and f._states[i] == Pattern.FREE); check("all is asked again, %d floors are free" % floors.size(), done.call() and floors.size() > 5); var one: int = floors[floors.size() / 2] if floors else 0; var row: Array = f._way(f.turns).rows[one]
-	var there: Vector2i = f.at; var b: Factory.B = s.fac.add("belt1", there + Vector2i(row[1], row[2]), 0); w._on("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""]); await until(func(): return f._states[one] != Pattern.FREE, 3.0)
+	var there: Vector2i = f.at; var b: Factory.B = s.fac.add("belt1", there + Vector2i(row[1], row[2]), 0); w.on_message("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""]); await until(func(): return f._states[one] != Pattern.FREE, 3.0)
 	check("a change is noticed: %d at %s, then %s" % [f._states[one], there, f.at], f.at == there and f._states[one] == Pattern.TAKEN); s.fac.remove(b); w.gone(b.id, false); await until(func(): return f._states[one] == Pattern.FREE, 3.0); check("and so is that it is gone", f._states[one] == Pattern.FREE); f.unhang()
 ## Where a player reads of the key.
 func tablets_told() -> void:
@@ -357,7 +357,7 @@ func tablets_told() -> void:
 	ev("back", true); await wait(0.4); check("with View held: %s" % hud.hint.text, hud.hint.text.contains("{tablets} tablets")); ev("back", false); await frames(3); if hud.win: await press("b")
 	key(KEY_CTRL, true); key(KEY_CTRL, false); await frames(3)
 	for q in [["belt", false], ["feed_hub", true]]: w.obj = [Data.step(q[0]), 0]; await wait(0.4); check("at %s: %s" % [q[0], hud.hint.text], hud.hint.text.contains("{tablets} tablets") == q[1])
-	w.obj = had; Settings.v.guide = guide; f._back = 5.0; f.mode = f.HANG; f._what = 0; f.bodies[0] = {name = "x"}; check("to be taken back: %s" % f.hint(), f.hint().contains("{tablets} take back")); f._back = 0.0; check("and no longer: %s" % f.hint(), not f.hint().contains("take back")); f.mode = f.NONE; f.bodies.erase(0)
+	w.obj = had; Settings.v.guide = guide; f.back_left = 5.0; f.mode = f.HANG; f._what = 0; f.bodies[0] = {name = "x"}; check("to be taken back: %s" % f.hint(), f.hint().contains("{tablets} take back")); f.back_left = 0.0; check("and no longer: %s" % f.hint(), not f.hint().contains("take back")); f.mode = f.NONE; f.bodies.erase(0)
 ## The page with as many tablets as there may be, each as full as it may be.
 func tablets_page() -> void:
 	var f = w.feature("tablets"); var hud = w.hud; f.unhang(); f.heads = []; f.bodies = {}; f._loose = {}; var kinds := ["belt1", "belt2", "crate", "pole", "floor", "rack", "sorter", "splitter"].filter(func(k): return Data.BUILDINGS.has(k) and Data.BUILDINGS[k].size == 1)
@@ -381,12 +381,12 @@ func tablets_again() -> void:
 	var said := " / ".join(w.hud.toasts.find_children("*", "Label", true, false).map(func(l): return l.text)); check("all stand, and nobody says any were left out: %s" % said, s.fac.all.size() == n + 12 and not said.contains("left out")); f.unhang()
 	# two on their way, the host refuses the second: that one goes at once, with a shake
 	f.hang(id); await aim(Vector2(0, 44)); await wait(0.4); s.parts.erase("tablets"); f.press(); await aim(Vector2(0, 50)); await wait(0.3)
-	f._shake = 0.0; f.press(); check("two of them hang", f._asked.size() == 2); var last: Array = f._asked[-1].where; f.on("tablet_short", [id, {}, last]); check("refused: that one is gone, the other stays", f._asked.size() == 1 and f._asked[0].where != last and f._shake > 0.0)
-	f._shake = 0.0; f.press(); check("pressed again: asked again", f._asked.size() == 2); var made := var_to_bytes([[99999, "belt1", last[0], 0, "", ""]]); f.on("blay", [made.compress(FileAccess.COMPRESSION_DEFLATE), made.size()]); f.on("tablet_short", [id, {}, last]); check("a friend built on it and it is refused: gone all the same", f._asked.size() == 1 and f._asked[0].where != last); w.gone(99999, false)
-	f.press(); f.on("tablet_laid", [12, 0, 20.0, id, last]); check("the later one is done first: that one goes, not the other", f._asked.size() == 1 and f._asked[0].where != last)
+	f._shake = 0.0; f.press(); check("two of them hang", f.asked.size() == 2); var last: Array = f.asked[-1].where; f.on("tablet_short", [id, {}, last]); check("refused: that one is gone, the other stays", f.asked.size() == 1 and f.asked[0].where != last and f._shake > 0.0)
+	f._shake = 0.0; f.press(); check("pressed again: asked again", f.asked.size() == 2); var made := var_to_bytes([[99999, "belt1", last[0], 0, "", ""]]); f.on("blay", [made.compress(FileAccess.COMPRESSION_DEFLATE), made.size()]); f.on("tablet_short", [id, {}, last]); check("a friend built on it and it is refused: gone all the same", f.asked.size() == 1 and f.asked[0].where != last); w.gone(99999, false)
+	f.press(); f.on("tablet_laid", [12, 0, 20.0, id, last]); check("the later one is done first: that one goes, not the other", f.asked.size() == 1 and f.asked[0].where != last)
 	for i in 5: f.turns = i % 4; f.at += Vector2i(0, 3); f._asked_of = []; f._ask(); f._wants = true; f._lay()
-	check("no more than four at a time, and the first stays: %d" % f._asked.size(), f._asked.size() == 4 and f._asked[0].where != last); s.parts.tablets = part
-	for a in f._asked.duplicate(): f._let_go(a)
+	check("no more than four at a time, and the first stays: %d" % f.asked.size(), f.asked.size() == 4 and f.asked[0].where != last); s.parts.tablets = part
+	for a in f.asked.duplicate(): f._let_go(a)
 	f.unhang(); f._take_up(id); await wait(0.4); var had: int = f.up; p.on = -2; f.step(0.0); check("carried by somebody you hold on to it", had == id and f.up == id and not f._afoot()); p.on = 0; await wait(0.4); check("and still have it after: %s" % [part.up], part.up == {w.my_id: id}); f._put_down(); await wait(0.4); check("and have it no more: %s" % [part.up], part.up.is_empty())
 	# the host's copy comes while yours hangs
 	var host: Dictionary = f.bodies[id]; var mine := host.duplicate(true); mine.rows.resize(5); f.bodies[id] = mine; f._loose[id] = true; f.hang(id); await wait(0.3); f._read(id); await wait(0.5); check("what hangs stays as it is", f._g.rows.size() == 5 and f.bodies[id].rows.size() == 5)

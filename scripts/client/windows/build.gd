@@ -17,7 +17,7 @@ func key() -> String:
 
 ## On the back of the Behemoth the menu is one page of its own.
 func slot() -> String:
-	return "deck" if hud._on_deck() else "build%d" % cat
+	return "deck" if hud.on_deck() else "build%d" % cat
 
 
 func keeps() -> bool:
@@ -26,17 +26,17 @@ func keeps() -> bool:
 
 func draw(c: Control) -> void:
 	var cards := UI.h(8)
-	var deck: Array = Deck.kinds() if hud._on_deck() else []
+	var deck: Array = Deck.kinds() if hud.on_deck() else []
 	if deck:
-		var count := Hud._count("")
-		hud._head(c, "Build", count)
+		var count := Hud.count_label("")
+		hud.header(c, "Build", count)
 		hud.live.append(func(): count.text = "%d / %d" % [w.feature("village").deck.pieces(), Data.VILLAGE.pieces])
 		hud.live.back().call()
 	else:
 		var pick := func(i):
 			cat = i
-			hud._rebuild()
-		hud._head(c, "Build", UI.tabs(Data.CATS, cat, pick, UI.NOTE, true))
+			hud.rebuild()
+		hud.header(c, "Build", UI.tabs(Data.CATS, cat, pick, UI.NOTE, true))
 	var among: Array = deck
 	if not deck:
 		var listed := func(q):
@@ -44,8 +44,8 @@ func draw(c: Control) -> void:
 		among = Data.BUILDINGS.keys().filter(listed)
 	var shelf := Favourites.new(hud, cards, among, _card)
 	c.add_child(shelf)
-	hud._making.win.set_meta("shelf", shelf)
-	hud._making.win.set_meta("search", shelf.edit)
+	hud.making.win.set_meta("shelf", shelf)
+	hud.making.win.set_meta("search", shelf.edit)
 	hud.live.append(shelf.refresh)
 	var strip := ScrollContainer.new()
 	strip.custom_minimum_size = Vector2(1068, 194)
@@ -60,7 +60,7 @@ func draw(c: Control) -> void:
 		all = Data.BUILDINGS.keys().filter(of_kind)
 	var first := hud.pick()
 	var known_ := func(q): return w.may_build(q)
-	hud._rows(
+	hud.fill_rows(
 			all.filter(func(q): return q == first)
 			+ all.filter(func(q): return q != first and known_.call(q))
 			+ all.filter(func(q): return q != first and not known_.call(q)),
@@ -106,12 +106,12 @@ func _card(row: Control, kind: String, shelf: Favourites) -> Button:
 	var pp: UI.Pips = w.feature("trowel").card_pips(kind) if ok else null
 	if pp:
 		button.add_child(pp)
-		pp.position = Vector2((112.0 if not hud._on_deck() and Data.is_goal("build", kind) else 142.0) - pp.size.x, 9)
+		pp.position = Vector2((112.0 if not hud.on_deck() and Data.is_goal("build", kind) else 142.0) - pp.size.x, 9)
 		hud.live.append(func(): pp.put(Tiers.rank(kind, w.feature("trowel").build_tier(kind))))
 	if ok:
 		button.pressed.connect(func(): hud.take(kind))
-	if not hud._on_deck() and Data.is_goal("build", kind):
-		var flag := UI.signed("goal", "", hud._aim.bind("build", kind), false, true)
+	if not hud.on_deck() and Data.is_goal("build", kind):
+		var flag := UI.signed("goal", "", hud.toggle_goal.bind("build", kind), false, true)
 		flag.custom_minimum_size = Vector2(30, 28)
 		flag.position = Vector2(114, 6)
 		UI.box_free(flag)
@@ -119,7 +119,7 @@ func _card(row: Control, kind: String, shelf: Favourites) -> Button:
 		button.set_meta("also", flag)
 		hud.live.append(
 				func():
-					var on := hud._goal_is("build", kind)
+					var on := hud.has_goal("build", kind)
 					flag.tooltip_text = "Drop goal" if on else "Set goal"
 					flag.modulate = UI.AMBER if on else Color(1, 1, 1, 0.45),
 		)
@@ -130,4 +130,4 @@ func _card(row: Control, kind: String, shelf: Favourites) -> Button:
 
 
 func _price(co: Control, type: String) -> void:
-	hud._fill_cost(co, w.feature("trowel").build_cost(type))
+	hud.fill_cost(co, w.feature("trowel").build_cost(type))

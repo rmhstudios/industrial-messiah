@@ -3,8 +3,8 @@ extends Page
 
 
 func _aimer(kind: String, k: String) -> Button:
-	var b := UI.button("", hud._aim.bind(kind, k), false, UI.NOTE)
-	hud.live.append(func(): b.text = "Drop goal" if hud._goal_is(kind, k) else "Set goal")
+	var b := UI.button("", hud.toggle_goal.bind(kind, k), false, UI.NOTE)
+	hud.live.append(func(): b.text = "Drop goal" if hud.has_goal(kind, k) else "Set goal")
 	hud.live.back().call()
 	return b
 
@@ -55,7 +55,7 @@ func _fleet(list: Control, kinds: Array) -> void:
 				func():
 					var known_: bool = w.st.techs.has(kind)
 					var here: bool = at == "" or hud.off(at) == 0.0
-					button.text = "Research first" if not known_ else ("Buy" if here else hud._off_text(at))
+					button.text = "Research first" if not known_ else ("Buy" if here else hud.station_hint(at))
 					button.disabled = not known_ or here and (w.st.credits < price or w.cant_afford(cost) != ""),
 		)
 		hud.live.back().call()
@@ -71,4 +71,4 @@ func _order(k: String, at: String) -> void:
 		hud.go_to(at)
 		return
 	Net.send(k)
-	hud._rebuild.call_deferred()
+	hud.rebuild.call_deferred()

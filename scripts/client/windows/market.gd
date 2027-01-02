@@ -27,17 +27,17 @@ func keeps() -> bool:
 func draw(c: Control) -> void:
 	var pick := func(i):
 		tab = i
-		hud._rebuild()
+		hud.rebuild()
 	var pages := UI.tabs(["Sell", "Fleet", "Contracts", "Charters", "Buy parts"], tab, pick, UI.NOTE, true)
-	hud._head(c, "Market", pages)
+	hud.header(c, "Market", pages)
 	var list := UI.v(8)
-	var purse := Hud._count("")
+	var purse := Hud.count_label("")
 	UI.band(c).add_child(purse)
 	UI.band(c).move_child(purse, 3)
 	hud.live.append(func(): purse.text = "" if hud.right.visible else "◎ " + UI.short(w.st.credits))
 	hud.live.back().call()
-	var search: Search = hud._search(c) if tab in [0, 4] else null
-	hud._scroll(c, list, Vector2(976, 470 if search else 520))
+	var search: Search = hud.add_search(c) if tab in [0, 4] else null
+	hud.add_scroll(c, list, Vector2(976, 470 if search else 520))
 	if search:
 		search.scroll = hud.scroller
 		list.add_child(search.none)
@@ -68,7 +68,7 @@ func _sell(list: Control, search: Search) -> void:
 				)
 	)
 	hud.live.back().call()
-	hud._rows(years.first(Data.ITEMS.keys()), func(item): _good(list, search, years, item))
+	hud.fill_rows(years.first(Data.ITEMS.keys()), func(item): _good(list, search, years, item))
 
 
 ## The card of one good that can be sold.
@@ -189,13 +189,13 @@ func _contract(list: Control, i: int) -> void:
 	hud.live.back().call()
 	row.add_child(UI.gap())
 	if deal.on:
-		row.add_child(hud._pin_button(deal))
+		row.add_child(hud.pin_button(deal))
 	row.add_child(button)
 	list.add_child(card)
 
 
 func _charters(list: Control) -> void:
-	hud._rows(range(Data.ERGS.size()).filter(w.spice.bears), func(i): _charter(list, i))
+	hud.fill_rows(range(Data.ERGS.size()).filter(w.spice.bears), func(i): _charter(list, i))
 
 
 func _charter(list: Control, i: int) -> void:
@@ -237,7 +237,7 @@ func _charter(list: Control, i: int) -> void:
 
 func _buy(list: Control, search: Search) -> void:
 	list.add_child(UI.label("%d times what they sell for." % Data.BUY_MARKUP, UI.NOTE, UI.DIM))
-	hud._rows(Data.BUYABLE, func(item): _part(list, search, item))
+	hud.fill_rows(Data.BUYABLE, func(item): _part(list, search, item))
 
 
 ## The card of one part that can be bought.

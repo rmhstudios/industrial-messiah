@@ -31,11 +31,11 @@ func _within(sec: float, f: Callable) -> bool:
 ## You alone in a world with streams, for what needs no friend: {s, w, p, f, go: runs both sides so many seconds, key: a key down or up, put: something built there}
 func _shore(at: Vector2) -> Dictionary:
 	var s := Sim.new(5); Stage.rich(s, 9, false); s.trust = true; var a := s.join(1, "Asher"); Settings.temp = true; a.pos = s.terrain.at(at); Net.sim = s; Net.ready_peers = {}; var w := World.new(); add_child(w); w.set_process(false)
-	s.emit = func(m, d, to = 0): if to in [0, 1] or to < -1: w._on(m, d)
+	s.emit = func(m, d, to = 0): if to in [0, 1] or to < -1: w.on_message(m, d)
 	var hi := s.views.welcome(1); hi.you = 1; hi.pos = a.pos; w.setup(hi); var p := w.player; p.control = true; p.weapon = 0; var clock := [0.0]
 	var go := func(sec: float, each := Callable(), dt := 0.02) -> void:
 		for i in roundi(sec / dt):
-			clock[0] += dt; if clock[0] >= 0.0999: clock[0] = 0.0; s.tick(); w._on("state", s.views.slow_state())
+			clock[0] += dt; if clock[0] >= 0.0999: clock[0] = 0.0; s.tick(); w.on_message("state", s.views.slow_state())
 			for q: Sim.P in s.players.values(): q.stamp = s.time
 			if p.on == 0: a.pos = p.pos; a.yaw = p.body_yaw; a.anim = p.anim
 			w.ents.crowd(Wire.unpack_people(Wire.pack_people(s.views.player_snapshot()))); w._process(dt); w.hud._frame(dt); if each: each.call()
@@ -49,11 +49,11 @@ func _rest(names: Array, days := 6) -> Dictionary:
 	var s := Sim.new(5); s.trust = true; s.raid_t = 1e9; s.storm_t = 1e9; s.days = days; s.clock = 0.4; s.time = days * 1440.0; s.fac.add("shack", Vector2i(-2, -2), 0); Settings.temp = true
 	for i in names.size(): var q := s.join(i + 1, names[i]); q.pos = s.terrain.at(Vector2(8.0 + i * 2.0, 12.0)); q.fair = false
 	Net.sim = s; Net.ready_peers = {}; var w := World.new(); add_child(w); w.set_process(false); var said := []; var hi := s.views.welcome(1); hi.you = 1; hi.pos = s.players[1].pos; w.setup(hi); var p := w.player; p.control = true
-	s.emit = func(m, d, to = 0): said.append([m, d, to]); if to in [0, 1] or to < -1: w._on(m, d)
+	s.emit = func(m, d, to = 0): said.append([m, d, to]); if to in [0, 1] or to < -1: w.on_message(m, d)
 	var clock := [0.0]; var go := func(sec: float, dt := 0.02) -> void:
 		for i in roundi(sec / dt):
 			clock[0] += dt; var a: Sim.P = s.players[1]
-			if clock[0] >= 0.0999: clock[0] = 0.0; s.tick(); w._on("state", s.views.slow_state()); w.ents.snapshot(s.time, s.views.ent_snapshot(), 1, 1)
+			if clock[0] >= 0.0999: clock[0] = 0.0; s.tick(); w.on_message("state", s.views.slow_state()); w.ents.snapshot(s.time, s.views.ent_snapshot(), 1, 1)
 			for q: Sim.P in s.players.values(): q.stamp = s.time
 			if p.vehicle or p.worm: a.steer = Vector3(p.vpos.x, p.vy, p.vpos.y); a.steer_yaw = p.vyaw
 			elif p.on == 0: a.pos = p.pos; a.yaw = p.body_yaw

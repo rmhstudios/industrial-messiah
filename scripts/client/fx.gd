@@ -2,17 +2,17 @@ class_name Fx
 extends Node3D
 ## Dust, sparks, tracers and the other short lived things. Particles run on the GPU and share a few materials.
 
-var w; var _dust := {}; var _pool := {}; var quad := QuadMesh.new(); var beams: Array = []; var lights: Array = []
+var w; var dust_for := {}; var _pool := {}; var quad := QuadMesh.new(); var beams: Array = []; var lights: Array = []
 
 func _ready() -> void:
 	_pools()
 	quad.size = Vector2(1, 1)
 	for k in [["soft", 0.50, Color(0.93, 0.76, 0.70)], ["thin", 0.30, Color(0.96, 0.86, 0.78)], ["smoke", 0.55, Color(0.33, 0.30, 0.28)], ["spice", 0.6, Color(1.0, 0.52, 0.25)], ["fire", 1.0, Color(0.10, 0.085, 0.075)], ["ink", 0.95, Color(0.045, 0.004, 0.016)], ["soil", 0.95, Color(0.60, 0.40, 0.36)], ["clod", 1.6, Color(0.30, 0.17, 0.19)]]:
-		var m := ShaderMaterial.new(); m.shader = load("res://shaders/dust.gdshader"); m.set_shader_parameter("noise_t", Mats.tex("noise")); m.set_shader_parameter("density", k[1]); m.set_shader_parameter("tint", k[2]); _dust[k[0]] = m
-	_dust.fire.set_shader_parameter("glow", 11.0); var pm := ShaderMaterial.new(); pm.shader = load("res://shaders/petal.gdshader"); _dust.petal = pm
-	var blossom := pm.duplicate(); blossom.set_shader_parameter("torn", 0.0); _dust.blossom = blossom; var leaf := pm.duplicate(); leaf.set_shader_parameter("torn", 1.0); _dust.leaf = leaf; var mo := ShaderMaterial.new(); mo.shader = load("res://shaders/mote.gdshader"); _dust.mote = mo; var dr := ShaderMaterial.new(); dr.shader = load("res://shaders/drop.gdshader"); _dust.water = dr; var bu := dr.duplicate(); bu.set_shader_parameter("air", 1.0); _dust.bubble = bu
-	var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; s.vertex_color_use_as_albedo = true; s.albedo_color = Color(6, 2.6, 0.8); var dg := Gradient.new(); dg.set_color(0, Color.WHITE); dg.set_color(1, Color(1, 1, 1, 0)); dg.set_offset(0, 0.35); dg.set_offset(1, 0.95); var dt := GradientTexture2D.new(); dt.gradient = dg; dt.width = 32; dt.height = 32; dt.fill = GradientTexture2D.FILL_RADIAL; dt.fill_from = Vector2(0.5, 0.5); dt.fill_to = Vector2(1.0, 0.5); s.albedo_texture = dt; s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; s.billboard_keep_scale = true; _dust.spark = s
-	Settings.changed.connect(func(): for k in ["soft", "thin", "smoke", "spice", "fire", "soil", "clod"]: _dust[k].set_shader_parameter("soft", Settings.v.soft)); Settings.changed.connect(_emitters); _emitters(); Settings.changed.emit()
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/dust.gdshader"); m.set_shader_parameter("noise_t", Mats.tex("noise")); m.set_shader_parameter("density", k[1]); m.set_shader_parameter("tint", k[2]); dust_for[k[0]] = m
+	dust_for.fire.set_shader_parameter("glow", 11.0); var pm := ShaderMaterial.new(); pm.shader = load("res://shaders/petal.gdshader"); dust_for.petal = pm
+	var blossom := pm.duplicate(); blossom.set_shader_parameter("torn", 0.0); dust_for.blossom = blossom; var leaf := pm.duplicate(); leaf.set_shader_parameter("torn", 1.0); dust_for.leaf = leaf; var mo := ShaderMaterial.new(); mo.shader = load("res://shaders/mote.gdshader"); dust_for.mote = mo; var dr := ShaderMaterial.new(); dr.shader = load("res://shaders/drop.gdshader"); dust_for.water = dr; var bu := dr.duplicate(); bu.set_shader_parameter("air", 1.0); dust_for.bubble = bu
+	var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; s.vertex_color_use_as_albedo = true; s.albedo_color = Color(6, 2.6, 0.8); var dg := Gradient.new(); dg.set_color(0, Color.WHITE); dg.set_color(1, Color(1, 1, 1, 0)); dg.set_offset(0, 0.35); dg.set_offset(1, 0.95); var dt := GradientTexture2D.new(); dt.gradient = dg; dt.width = 32; dt.height = 32; dt.fill = GradientTexture2D.FILL_RADIAL; dt.fill_from = Vector2(0.5, 0.5); dt.fill_to = Vector2(1.0, 0.5); s.albedo_texture = dt; s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; s.billboard_keep_scale = true; dust_for.spark = s
+	Settings.changed.connect(func(): for k in ["soft", "thin", "smoke", "spice", "fire", "soil", "clod"]: dust_for[k].set_shader_parameter("soft", Settings.v.soft)); Settings.changed.connect(_emitters); _emitters(); Settings.changed.emit()
 
 ## life s, size m, vel m/s range, up bias, spread deg, box emission half extents, gravity
 func proc(_life: float, size: float, vel: Vector2, dir: Vector3, spread: float, box: Vector3, grav: Vector3, grow := 2.4, alpha := 1.0) -> ParticleProcessMaterial:
@@ -21,7 +21,7 @@ func proc(_life: float, size: float, vel: Vector2, dir: Vector3, spread: float, 
 	var c := Curve.new(); c.add_point(Vector2(0, 0.35)); c.add_point(Vector2(1, 1.0)); c.max_value = 1.0; var ct := CurveTexture.new(); ct.curve = c; p.scale_curve = ct; p.scale_min *= grow; p.scale_max *= grow
 	var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0.0)); g.set_color(1, Color(1, 1, 1, 0.0)); g.add_point(0.12, Color(1, 1, 1, alpha)); g.add_point(0.5, Color(1, 1, 1, alpha * 0.55)); var gt := GradientTexture1D.new(); gt.gradient = g; p.color_ramp = gt; return p
 func emitter(mat: String, amount: int, p: ParticleProcessMaterial, life: float) -> GPUParticles3D:
-	var e := GPUParticles3D.new(); e.amount = maxi(1, int(amount * maxf(0.05, Settings.v.particles))); e.lifetime = life; e.process_material = p; e.draw_pass_1 = quad; e.material_override = _dust[mat]; e.visibility_aabb = AABB(Vector3(-25, -10, -25), Vector3(50, 40, 50)); e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; e.fixed_fps = 0; e.interpolate = false; return e
+	var e := GPUParticles3D.new(); e.amount = maxi(1, int(amount * maxf(0.05, Settings.v.particles))); e.lifetime = life; e.process_material = p; e.draw_pass_1 = quad; e.material_override = dust_for[mat]; e.visibility_aabb = AABB(Vector3(-25, -10, -25), Vector3(50, 40, 50)); e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; e.fixed_fps = 0; e.interpolate = false; return e
 
 const BURSTS := {
 	soul = ["blossom", 130, 3.4, 0.27, Vector2(0.4, 3.0), Vector3.UP, 42.0, Vector3(0.28, 0.75, 0.28), Vector3(0.35, 0.55, 0.15), 1.0], shatter = ["ink", 46, 1.1, 0.24, Vector2(2.0, 8.5), Vector3.UP, 85.0, Vector3(0.2, 0.6, 0.2), Vector3(0.0, -2.2, 0.0), 2.4],

@@ -40,7 +40,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		_: return false
 	return true
 func _may(p: Sim.P, cell: int) -> bool:
-	if not s.techs.has("fishing") or s.ending() or s.parts.plagues._is("blood") or p.dead > 0.0 or not (p.on == 0 and s.afoot(p) or Boats.aboard(s, p)): return false
+	if not s.techs.has("fishing") or s.ending() or s.parts.plagues.is_plague("blood") or p.dead > 0.0 or not (p.on == 0 and s.afoot(p) or Boats.aboard(s, p)): return false
 	var i := shoals().find(cell); return i >= 0 and not s.terrain.frozen(nat.at(i)) and nat.at(i).distance_to(p.p2()) < F.away + F.near + (F.slack if s.trust else 0.0)
 func _catch(p: Sim.P, cell: int, n: int, at: Vector2, line: bool) -> void:
 	var k := kind(cell); if k != "fish" and not line: return
@@ -72,7 +72,7 @@ static func iced(t: Terrain, b: Factory.B) -> bool: var q := span(t, b.pos, b.ro
 var _had := []
 func _nets() -> void:
 	var l: Array = s.fac.of("seine"); if l.is_empty(): return
-	var now := l.map(func(b): return [b.id, b.rot, iced(s.terrain, b), b.pos]); now.append(s.fac.again); now.append(s.parts.plagues._is("blood")); if now == _had: return
+	var now := l.map(func(b): return [b.id, b.rot, iced(s.terrain, b), b.pos]); now.append(s.fac.again); now.append(s.parts.plagues.is_plague("blood")); if now == _had: return
 	_had = now; for i in l.size(): s.fac.hinder(l[i].id, "water", 0.0 if now[-1] or now[i][2] else share(s.terrain, l[i], l))
 
 func left(p: Sim.P) -> void: lines.erase(p.peer)

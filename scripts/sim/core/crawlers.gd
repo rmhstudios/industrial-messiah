@@ -277,7 +277,7 @@ func tick(crawler: Sim.Ent, dt: float) -> void:
 		var item := "refined" if def.refines else "raw_spice"
 		crawler.hp = minf(crawler.maxhp, crawler.hp + def.mend * dt)
 		var all := minf(crawler.hopper, def.unload * dt)
-		var taken := clampf(all, 0.0, maxf(0.0, floorf(sim._cap) - sim.storage.get(item, 0) - crawler.dist))
+		var taken := clampf(all, 0.0, maxf(0.0, floorf(sim.cap) - sim.storage.get(item, 0) - crawler.dist))
 		if sim.fac.count.get("mast", 0) > 0 or sim.fac.extra.mast:
 			bulk(crawler, all - taken, def.bulk)
 		crawler.hopper -= taken

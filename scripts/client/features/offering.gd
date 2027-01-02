@@ -41,7 +41,7 @@ func give(k := "") -> void:
 func guess(q: int, k: String) -> void:
 	var take := can(k); if take.is_empty(): return
 	var after := {}; for i in take: after[i] = got(i) + take[i]
-	_asked[q] = [w.st.level + 1, after]; w.guess._pay(q, take)
+	_asked[q] = [w.st.level + 1, after]; w.guess.pay(q, take)
 ## The host has handled every request up to q, and what it gave us says what came of them.
 func caught_up(q: int) -> void:
 	for n in _asked.keys(): if n <= q: _asked.erase(n)

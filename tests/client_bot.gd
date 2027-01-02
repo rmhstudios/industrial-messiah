@@ -38,7 +38,7 @@ func rays() -> bool:
 	w.fac.load_from(s.views.welcome().buildings); for b in w.fac.all.values(): w.builds.touch(b)
 	@warning_ignore("integer_division")
 	i = 0; for k: String in Deck.kinds(): s.parts.village.deck.put(k, Vector2i(i % 3 * 2, i / 3 * 2), 0); i += 1   # one of each on the back of the Behemoth
-	w._on("deck", s.parts.village.deck.rows())
+	w.on_message("deck", s.parts.village.deck.rows())
 	await wait(1.5); for g in ["leviathan", "behemoth"]: for e in s.ents.values(): if e.sub == g: e.call = 12.0; e.to = e.pos + Vector2(200, 0)
 	await wait(4.0); w.rt._build(); w.rt._frame(); var fx: RTEffect = w.rt.fx; var seen := {}; var lost := {}; var kinds := {}
 	for d in fx._dy: seen[d[0]] = true
@@ -288,7 +288,7 @@ func haul(n: float) -> void:
 	while s.stats.get("unloaded", 0.0) < goal and p.vehicle:
 		var c := Data.erg_center(0); await steer(c + Vector2(-22, -30), 12.0); if not p.dig: mouse(true); mouse(false)
 		var a := 0.0; var e := t + 160.0
-		while t < e and w.ents.view[p.vehicle].hopper < w.hud._harv(w.ents.view[p.vehicle]).cap * 0.97: a += 0.9; await steer(c + Vector2.from_angle(a) * 34.0, 8.0)
+		while t < e and w.ents.view[p.vehicle].hopper < w.hud.harvester_spec(w.ents.view[p.vehicle]).cap * 0.97: a += 0.9; await steer(c + Vector2.from_angle(a) * 34.0, 8.0)
 		if p.dig: mouse(true); mouse(false)
 		await steer(pad, 4.0); await until(func(): return not w.ents.view.has(p.vehicle) or w.ents.view[p.vehicle].hopper < 1.0, 30.0)
 func _do_pad(_g: Array) -> void:
@@ -442,10 +442,10 @@ func leviathan() -> bool:
 	key(KEY_W, false); key(KEY_A, false); key(KEY_D, false)
 	ok = step("hold %.0f after %.0f s and %.0f m" % [e.hopper, t - t0, way], ran) and ok; ok = step("client shows it: %d" % _big().hopper, absf(_big().hopper - e.hopper) < 5.0) and ok; if p.dig: mouse(true); await wait(0.1); mouse(false)
 	var item := "refined" if Data.GIANTS[big].refines else "raw_spice"; var had: float = s.storage.get(item, 0); var hold := e.hopper; await tap(KEY_L); ok = step("carried home", await until(func(): return e.lift <= 0.0 and e.call <= 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y), 90.0)) and ok; await wait(12.0)
-	var got: float = s.storage.get(item, 0) - had; ok = step("stores full at %d, the rest stays on board: %.0f" % [s.storage[item], e.hopper], s.storage[item] == int(s._cap) and absf(got + e.hopper + e.dist - hold) < 1.0) and ok
+	var got: float = s.storage.get(item, 0) - had; ok = step("stores full at %d, the rest stays on board: %.0f" % [s.storage[item], e.hopper], s.storage[item] == int(s.cap) and absf(got + e.hopper + e.dist - hold) < 1.0) and ok
 	s.techs.silos = true; var placed := 0; for k in Data.BUILDINGS.silo.cost: s.storage[k] = 9999
 	for y in range(-40, 40): for x in range(-40, 40): if placed < 12 and Vector2(x, y).length() > 12 and s.fac.can_place("silo", Vector2i(x, y)) == "" and e.pos.distance_to(Vector2(x, y) * 2.0) > 40.0: s.fac.add("silo", Vector2i(x, y), 0); placed += 1
-	s.construction.recount(); s._cap = s.hub_cap(); await until(func(): return e.hopper <= 0.5, 40.0); ok = step("with %d silos the hold empties: %.1f left" % [placed, e.hopper], e.hopper <= 0.5) and ok; got = s.storage[item] - had; ok = step("nothing lost: %.0f of %.0f" % [got + e.hopper + e.dist, hold], absf(got + e.hopper + e.dist - hold) < 1.0) and ok
+	s.construction.recount(); s.cap = s.hub_cap(); await until(func(): return e.hopper <= 0.5, 40.0); ok = step("with %d silos the hold empties: %.1f left" % [placed, e.hopper], e.hopper <= 0.5) and ok; got = s.storage[item] - had; ok = step("nothing lost: %.0f of %.0f" % [got + e.hopper + e.dist, hold], absf(got + e.hopper + e.dist - hold) < 1.0) and ok
 	await tap(KEY_L); await until(func(): return e.lift <= 0.0 and e.call <= 0.0 and s.spice.amount_at(e.pos) > 0.0, 90.0); await wait(1.0); e.quiet = 3.0; mouse(true); await wait(0.1); mouse(false); ok = step("an old serpent comes", await until(func(): return s.crawlers.hunter(e) != null, 12.0)) and ok
 	await wait(1.0); await tap(KEY_L); ok = step("lifted out at once called", await until(func(): return e.lift > 0.0, 30.0)) and ok; ok = step("safe on the rock", await until(func(): return e.lift <= 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y), 60.0) and s.crawlers.giant(big) == e and not p.dead) and ok
 	await wait(1.0); await tap(KEY_E); await wait(0.5); return step("climbs out", p.vehicle == 0 and not p.dead) and ok
@@ -537,7 +537,7 @@ func net() -> bool:
 	# the bots are seconds apart. Everybody's look is the last thing they do and comes after all their other news, so then the worlds can be compared
 	var late := func() -> Array: return w.ents.people.keys().filter(func(i): return worn.call(i) != Look.any(i))
 	await until(func(): return late.call().is_empty(), 40.0); var looks: Array = w.ents.people.keys().map(func(i): return [i, worn.call(i)])
-	looks.sort(); var r := {id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, looks = hash(looks), late = late.call().size(), rots = hash(w.fac.nat.belt_ids().duplicate() as Array + Array(w.fac.nat.belt_ids()).map(func(q): return w.fac.all[q].rot)), guesses = w.guess._temps.size() + w.guess._spent.size(), ext = w.st.ext, took = took, lying = w.ents.people.values().filter(func(q): return q.get("dead", false)).size(), herd = herd}; var all := w.ents.people.size() >= 8
+	looks.sort(); var r := {id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, looks = hash(looks), late = late.call().size(), rots = hash(w.fac.nat.belt_ids().duplicate() as Array + Array(w.fac.nat.belt_ids()).map(func(q): return w.fac.all[q].rot)), guesses = w.guess._temps.size() + w.guess.spent.size(), ext = w.st.ext, took = took, lying = w.ents.people.values().filter(func(q): return q.get("dead", false)).size(), herd = herd}; var all := w.ents.people.size() >= 8
 	await _carried(r); var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify(r)); f.close(); if r.get("left", false): return all
 	await until(func(): return Array(DirAccess.get_files_at(out.get_base_dir())).filter(func(q): return q.ends_with(".json")).size() >= 8, 25.0); return all   # nobody leaves before the slowest has looked around
 

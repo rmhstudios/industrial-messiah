@@ -10,7 +10,7 @@ func _init(world: Sim) -> void:
 
 
 func deposit(item: String, count: int) -> int:
-	var take := mini(count, int(sim._cap - sim.storage.get(item, 0)))
+	var take := mini(count, int(sim.cap - sim.storage.get(item, 0)))
 	if take <= 0:
 		return 0
 	sim.storage[item] = sim.storage.get(item, 0) + take

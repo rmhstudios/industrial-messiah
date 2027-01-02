@@ -92,12 +92,12 @@ func test_mods() -> void:
 	var s := sim(); var t := Mods_.new(); var u := Mods_.new(); s.add_part("ma", t); s.add_part("mb", u); s.raid_t = 1e9; s.join(1, "A")
 	var f := s.faith_boost(); var c := s.hub_cap(); var d := s.market.depth("plate"); var r := s.economy.tech_cost("refining"); ok(s.views.slow_state().mods == {}, "nothing changed, nothing sent")
 	t.m = {machines = 0.5, stores = 1.2, market = 1.08, research = 0.95, build_cost = 1.5}; u.m = {machines = 0.5}; s.mods_changed()
-	ok(is_equal_approx(s.faith_boost(), f * 0.25), "parts multiply"); ok(is_equal_approx(s._cap, c * 1.2), "stores follow at once")
+	ok(is_equal_approx(s.faith_boost(), f * 0.25), "parts multiply"); ok(is_equal_approx(s.cap, c * 1.2), "stores follow at once")
 	ok(is_equal_approx(s.market.depth("plate"), d * 1.08) and is_equal_approx(s.economy.tech_cost("refining"), r * 0.95), "market and research")
 	ok(s.views.slow_state().mods == {machines = 0.25, stores = 1.2, market = 1.08, research = 0.95, build_cost = 1.5}, "only what is not one is sent")
 	ok(Data.scaled({plate = 5}, 1.5) == {plate = 8} and Data.scaled({plate = 5, gear = 1}, 0.5) == {plate = 3, gear = 1}, "both round up, so nothing is free")
-	t.m = {}; s.tick(); ok(is_equal_approx(s.faith_boost(), f * 0.5), "asked anew every tick"); s.mods_changed(); ok(is_equal_approx(s._cap, c), "and the stores shrink again")
-	var had: float = s.storage.gear; s.mods_changed(); s._cap = 5.0; s.mods_changed(); ok(s._cap == 5.0 and s.storage.gear == had, "stores are only counted anew when they change")
+	t.m = {}; s.tick(); ok(is_equal_approx(s.faith_boost(), f * 0.5), "asked anew every tick"); s.mods_changed(); ok(is_equal_approx(s.cap, c), "and the stores shrink again")
+	var had: float = s.storage.gear; s.mods_changed(); s.cap = 5.0; s.mods_changed(); ok(s.cap == 5.0 and s.storage.gear == had, "stores are only counted anew when they change")
 ## What each key does, against the same world without it.
 func test_mods_work() -> void:
 	var make := func(m: Dictionary) -> Sim:
@@ -135,7 +135,7 @@ func test_mods_people() -> void:
 	t.m = {}; s.mods_changed(); s.request(1, "enter", [e.id]); ok(p.vehicle == e.id, "in the air"); e.y = s.terrain.height(30, 30) + 30.0; run(s, 2.0); t.m = {flight = 0.0}; s.mods_changed(); heard.clear(); got.clear(); var hp := p.hp
 	run(s, 15.0); ok(p.vehicle == e.id and heard.size() == 1 and heard[0] == ["Wings fold in 20 s. Come down", 1], "told once, with time to land: %s" % [heard]); run(s, 6.05); ok(p.vehicle == 0 and e.driver == 0 and e.state == "land" and ["drive", [0, Vector2.ZERO, 0.0, e.id, p.seq], 1] in got, "then out")
 	run(s, 39.0); ok(e.state == "idle" and absf(e.y - s.terrain.height(e.pos.x, e.pos.y)) < 0.1 and p.hp == hp and p.dead == 0.0, "it stands on the ground and nobody is hurt: %s, %.1f" % [e.state, e.y])
-	var roof := s.fac.add("smelter", Vector2i(20, 25), 0); t.m = {}; s.mods_changed(); p.pos = s.terrain.at(e.pos); s.request(1, "enter", [e.id]); e.pos = roof.center(); e.y += 30.0; t.m = {flight = 0.0}; s.mods_changed(); run(s, 10.0); t.m = {}; s.mods_changed(); run(s, 1.0); t.m = {flight = 0.0}; s.mods_changed(); run(s, 15.0); ok(p.vehicle == e.id, "a new ban is a new 20 seconds"); run(s, 50.0); ok(p.vehicle == 0 and e.state == "idle" and s._tile(e.pos) == null, "never down into a building")
+	var roof := s.fac.add("smelter", Vector2i(20, 25), 0); t.m = {}; s.mods_changed(); p.pos = s.terrain.at(e.pos); s.request(1, "enter", [e.id]); e.pos = roof.center(); e.y += 30.0; t.m = {flight = 0.0}; s.mods_changed(); run(s, 10.0); t.m = {}; s.mods_changed(); run(s, 1.0); t.m = {flight = 0.0}; s.mods_changed(); run(s, 15.0); ok(p.vehicle == e.id, "a new ban is a new 20 seconds"); run(s, 50.0); ok(p.vehicle == 0 and e.state == "idle" and s.building_at(e.pos) == null, "never down into a building")
 	t.m = {}; s.mods_changed(); s.request(1, "enter", [e.id]); p.pos = s.terrain.at(e.pos); s.request(1, "enter", [e.id]); t.m = {flight = 0.0}; s.mods_changed(); run(s, 5.0); s.request(1, "exit", []); run(s, 1.0); ok(s.vehicles._fold.is_empty(), "whoever got out in time is not waited for")
 	t.m = {build_cost = 1.5}; s.mods_changed(); p.pos = s.terrain.at(Vector2(24, 24)); var cost: Dictionary = Data.BUILDINGS.smelter.cost; var had: Dictionary = s.storage.duplicate(); s.request(1, "build", ["smelter", Vector2i(12, 12), 0]); var b := s.fac.at(Vector2i(12, 12)); ok(b != null, "built")
 	for k in cost: ok(had[k] - s.storage[k] == ceili(1.5 * cost[k]), "dearer by half: %s" % k)

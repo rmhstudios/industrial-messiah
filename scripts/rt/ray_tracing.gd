@@ -7,12 +7,12 @@ const MODEL := {worm = "serpent_head", wreck = "harvester"}   ## which model a k
 const NEAR_BUILD := 260.0; const NEAR_BELT := 70.0; const NEAR_ROCK := 200.0; const NEAR_TREE := 110.0; const NEAR_RUNG := 120.0; const MAX := 4000
 const STILL := [0, 6, 7, 8, 9, 10, 20, 22]   ## clockwork that stays where the tracer has it, see ANIM in Mats. All other kinds, trees and flowers move through their own still copy
 var _split := {}   ## part -> [names its still and its moving triangles go by]
-var w: World; var fx: RTEffect; var comp: Compositor; var _key := []; var on := false; var _rocks := {}; var _sent := {}; var _cells := {}; var known := {}   ## models that can be traced
+var w: World; var fx: RTEffect; var comp: Compositor; var told := []; var on := false; var rocks := {}; var _sent := {}; var _cells := {}; var known := {}   ## models that can be traced
 func _ready() -> void: process_priority = 100; Settings.changed.connect(_opts); _opts()
 func _opts() -> void:
 	on = Settings.v.rt > 0 and RT.supported(); RenderingServer.global_shader_parameter_set("rays", float(on)); if on and fx == null: _build()
 	if w.player.cam: w.player.cam.compositor = comp if on else null
-	if fx: fx.level = Settings.v.rt; fx.half = Settings.v.rays == 0 and fx.level < 7; fx.reset = true; _key = []
+	if fx: fx.level = Settings.v.rt; fx.half = Settings.v.rays == 0 and fx.level < 7; fx.reset = true; told = []
 ## What light bounces off the ground takes its colour: white in winter, tawny in autumn.
 var _ground := Color("c6cbb6"); var _year := Vector4.ZERO
 func season(weights: Vector4) -> void:
@@ -55,7 +55,7 @@ func _process(_d: float) -> void:
 	if on: Probe.go(); _frame(); Probe.lap("ray tracing")
 func _frame() -> void:
 	var c := w.cam_pos(); fx.enabled = not Data.apart(c.x); if not fx.enabled: return   # it knows nothing of the caverns and the clouds
-	var key := [w.builds.changes, w.garden.changes, Vector3i(c / 24.0)]; var names = null; _cells = {}; if key != _key: _key = key; names = _statics(c)
+	var key := [w.builds.changes, w.garden.changes, Vector3i(c / 24.0)]; var names = null; _cells = {}; if key != told: told = key; names = _statics(c)
 	var dyn: Array = []
 	for e in w.ents.view.values():
 		if e.get("node") and (e.kind != "worm" or e.node.visible): _node(dyn, e.sub if Data.GIANTS.has(e.sub) else MODEL.get(e.kind, String(e.kind)), e.node)
@@ -80,13 +80,13 @@ func _node(out: Array, model: String, n: Node3D) -> void:
 ## Scenery goes over in cells of 64 m, the same ones BuildView draws. Only cells that changed are sent again.
 func _statics(c: Vector3) -> Array:
 	var out := {}; var near: Array = [[-1.0, "terrain"]]; var c2 := Vector2(c.x, c.z)
-	if _rocks.is_empty():
-		out.terrain = [["terrain", Transform3D.IDENTITY]]; _rocks.none = [Vector2.INF, 0.0]
+	if rocks.is_empty():
+		out.terrain = [["terrain", Transform3D.IDENTITY]]; rocks.none = [Vector2.INF, 0.0]
 		for s in w.statics:
-			var o: Vector3 = s[1].origin; var g := Vector2i(floori(o.x / 64.0), floori(o.z / 64.0)); var k := "r%d,%d" % [g.x, g.y]; if not out.has(k): out[k] = []; _rocks[k] = [(Vector2(g) + Vector2(0.5, 0.5)) * 64.0, NEAR_ROCK]
-			if not String(s[0]).begins_with("rock"): _rocks[k][1] = 400.0
+			var o: Vector3 = s[1].origin; var g := Vector2i(floori(o.x / 64.0), floori(o.z / 64.0)); var k := "r%d,%d" % [g.x, g.y]; if not out.has(k): out[k] = []; rocks[k] = [(Vector2(g) + Vector2(0.5, 0.5)) * 64.0, NEAR_ROCK]
+			if not String(s[0]).begins_with("rock"): rocks[k][1] = 400.0
 			for p in Mats.model(s[0]): out[k].append([s[0] + "/" + p.name, s[1] * p.xf])
-	for k in _rocks: var d: float = _rocks[k][0].distance_to(c2) - 32.0; if d < _rocks[k][1]: near.append([d, k])
+	for k in rocks: var d: float = rocks[k][0].distance_to(c2) - 32.0; if d < rocks[k][1]: near.append([d, k])
 	for k: String in w.builds.cells:
 		var b: Dictionary = w.builds.cells[k]; var n := k.split(","); var d := ((Vector2(n[0].to_int(), n[1].to_int()) + Vector2(0.5, 0.5)) * 64.0).distance_to(c2) - 32.0; if d > (NEAR_BELT if n[2] in BuildView.SMALL or n[2].begins_with("corner") else NEAR_BUILD): continue
 		near.append([d, k]); if _sent.get(k) == b.ver: continue

@@ -21,7 +21,7 @@ func _ready() -> void:
 	_sea = w.garden.level; if _sea > -90.0: nat.setup(w.terrain.nat, _sea)
 	var all := AABB(Vector3(-1200, -80, -1200), Vector3(2400, 600, 2400))
 	_skin.shader = load("res://shaders/fish.gdshader"); _skin.set_shader_parameter("sea", _sea); _mm = Mats.multi(Mats.model("fish")[0].mesh, ROOM); _mm.material_override = _skin; _mm.multimesh.visible_instance_count = 0
-	var cord := ShaderMaterial.new(); cord.shader = load("res://shaders/cord.gdshader"); cord.set_shader_parameter("col", Mats.SLOTS.cloth[1]); cord.set_shader_parameter("thick", 0.011); _cords = Mats.multi(load(World.FEATURES.cords)._tube(cord), 8); _cords.multimesh.visible_instance_count = 0
+	var cord := ShaderMaterial.new(); cord.shader = load("res://shaders/cord.gdshader"); cord.set_shader_parameter("col", Mats.SLOTS.cloth[1]); cord.set_shader_parameter("thick", 0.011); _cords = Mats.multi(load(World.FEATURES.cords).tube(cord), 8); _cords.multimesh.visible_instance_count = 0
 	var ball := SphereMesh.new(); ball.radius = 0.075; ball.height = 0.13; ball.radial_segments = 12; ball.rings = 6; ball.material = Mats.slot("scarlet"); _corks = Mats.multi(ball, 8); _corks.multimesh.visible_instance_count = 0
 	var pole := CylinderMesh.new(); pole.top_radius = 0.055; pole.bottom_radius = 0.07; pole.height = 1.0; pole.radial_segments = 7; pole.rings = 1; pole.material = Mats.slot("twig"); _posts = Mats.multi(pole, 32); _webs = Mats.multi(_web(), 32); w.builds.changed.connect(_built)
 	for m: MultiMeshInstance3D in [_mm, _cords, _corks, _posts, _webs]: m.custom_aabb = all; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
@@ -167,7 +167,7 @@ func _bar(name_: String, col: Color) -> UI.Gauge:
 	var v := UI.v(4); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(200, 10), col); v.add_child(UI.label(name_, UI.NOTE, UI.BONE, "body", 700)); v.add_child(g); _bars.add_child(v); return g
 func _show_bars() -> void:
 	var f := fights(); if _bars == null and f:
-		var h := UI.h(20); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud._pin(h, 0.5, 0.74, Vector2.ZERO, Vector2.ZERO, w.hud.overlay); h.grow_horizontal = Control.GROW_DIRECTION_BOTH; _bars = h
+		var h := UI.h(20); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud.anchor(h, 0.5, 0.74, Vector2.ZERO, Vector2.ZERO, w.hud.overlay); h.grow_horizontal = Control.GROW_DIRECTION_BOTH; _bars = h
 		_force = _bar("The great fish", UI.EYES); _strain = _bar("Strain on the line", UI.BAD)
 	if _bars: _bars.visible = not f.is_empty() and w.hud.win == null; if f: _force.value = f.force; _strain.value = f.strain
 ## Where a cork lies, thrown `t` seconds ago, pulled under while something bites.

@@ -42,7 +42,7 @@ func _fly(from: Vector3, to: Vector3, speed: float) -> void:
 func begun(c: Dictionary, since: float) -> void:
 	him = c.id
 	if since > 0.3: was = c.act; return
-	if c.act == "mark": f._sound("drum", c.at + Vector3.UP * 2.0, 1.2)
+	if c.act == "mark": f.sound("drum", c.at + Vector3.UP * 2.0, 1.2)
 	elif c.act == "rage": _lamps(false)
 	elif c.act == "fall": _lamps(true)
 	elif c.act == "leap": w.fx.burst("land", c.at)
@@ -61,12 +61,12 @@ func step(c: Dictionary, t0: float, dt: float) -> void:
 	var hit: float = c.hits[0] if c.hits else 0.0
 	if shoots and c.hits and t0 < hit and c.t >= hit:
 		var from: Vector3 = c.view.fist(false) + Vector3.UP * 0.1
-		f._sound("dart", from, 0.5 if c.act == "long" else 0.8)
+		f.sound("dart", from, 0.5 if c.act == "long" else 0.8)
 		if c.act == "rain": _fly(from, from + Vector3.UP * 14.0 + Vector3(0.01, 0, 0), 40.0)
 		else:
 			var a: Dictionary = f.rows.nimrod.acts[c.act]; var to := Vector3(c.at.x - sin(c.aim) * float(a.shape[1]), c.at.y + 1.1, c.at.z - cos(c.aim) * float(a.shape[1]))
 			_fly(from, to, a.shape[3])
-	for v: Node3D in c.view._weapon: if v.visible: _string(v, c.view.fist(true) if shoots and c.t > 0.15 and c.t < hit else Vector3.INF)
+	for v: Node3D in c.view.weapon: if v.visible: _string(v, c.view.fist(true) if shoots and c.t > 0.15 and c.t < hit else Vector3.INF)
 	for a: Dictionary in flying.duplicate():
 		a.gone += a.speed * dt; a.node.position = a.from + a.way * minf(a.gone, a.far)
 		if a.gone >= a.far + 8.0: a.node.queue_free(); flying.erase(a)   # it stays a moment where it struck
@@ -103,13 +103,13 @@ func _process(dt: float) -> void:
 	for h: Array in hunts.duplicate():
 		h[3] -= dt
 		var fly: float = (h[2] as Vector3).distance_to(h[1]) / 30.0
-		if not h[4] and h[3] <= fly: h[4] = true; f._sound("dart", h[1], 1.3); _fly(h[1], h[2], 30.0)
+		if not h[4] and h[3] <= fly: h[4] = true; f.sound("dart", h[1], 1.3); _fly(h[1], h[2], 30.0)
 		if h[3] > 0.0: continue
 		hunts.erase(h); var v := _view(); if v: v.shutter(h[0], false)
 		var p: Vector3 = w.player.pos
 		if w.player.dead or w.player.dodge_t > 0.0 or Scene.running() or Vector2(p.x - h[2].x, p.z - h[2].z).length() > 0.9: continue
 		var k := KeepWalls.of(w.terrain, "nimrod"); if k and not k.sees(h[1], p + Vector3.UP * 1.2): continue
-		w._struck([float(f.rows.nimrod.acts.hunt.dmg), Vector2(h[1].x, h[1].z), true, him, 0.0, 0.0, "nimrod", "hunt"])
+		w.struck([float(f.rows.nimrod.acts.hunt.dmg), Vector2(h[1].x, h[1].z), true, him, 0.0, 0.0, "nimrod", "hunt"])
 func harm(c: Dictionary) -> float:
 	if c.act != "push" or not w: return 1.0
 	var p: Vector3 = w.player.pos; var d := Vector2(p.x - c.at.x, p.z - c.at.z).normalized(); var k := KeepWalls.of(w.terrain, "nimrod")
@@ -122,8 +122,8 @@ func _rain(dt: float) -> void:
 		if q.left > 0.0: continue
 		var p: Vector3 = w.player.pos
 		if q.left > -0.3 and not w.player.dead and not Scene.running() and Vector2(p.x - q.at.x, p.z - q.at.z).length() <= r:
-			w._struck([float(f.rows.nimrod.acts.rain.dmg), Vector2(q.at.x, q.at.z), false, him, 0.0, 0.0, "nimrod", "rain"])
-		w.fx.burst("land", q.at); f._sound("hit", q.at, 0.7); _drop(q)
+			w.struck([float(f.rows.nimrod.acts.rain.dmg), Vector2(q.at.x, q.at.z), false, him, 0.0, 0.0, "nimrod", "rain"])
+		w.fx.burst("land", q.at); f.sound("hit", q.at, 0.7); _drop(q)
 func _drop(q: Dictionary) -> void:
 	q.ring.queue_free(); q.shut.queue_free(); for n: Node3D in q.falls: n.queue_free()
 	rain.erase(q)
@@ -170,9 +170,9 @@ func on(a: Array) -> void:
 	elif a[0] == "clear": _clear()
 	elif a[0] == "shield":
 		var broke: bool = not a[5]; _shield(a[1], Vector2(a[2], a[3]), a[4], a[5])
-		if broke: var at: Vector2 = Keeps.frame(w.terrain, "nimrod") * Vector2(a[2], a[3]); var p := Vector3(at.x, w.terrain.height(at.x, at.y) + 1.0, at.y); w.fx.burst("land", p); w.fx.sparks(p, 20); f._sound("explode", p, 1.4)
+		if broke: var at: Vector2 = Keeps.frame(w.terrain, "nimrod") * Vector2(a[2], a[3]); var p := Vector3(at.x, w.terrain.height(at.x, at.y) + 1.0, at.y); w.fx.burst("land", p); w.fx.sparks(p, 20); f.sound("explode", p, 1.4)
 	elif a[0] == "whole": _whole()
 	elif a[0] == "hunt":
 		var from_: Vector3 = Way.hatch(w.terrain, a[1]); var at := Vector3(a[2], w.terrain.height(a[2], a[3]) + 1.1, a[3])
 		var v := _view(); if v: v.shutter(a[1], true)
-		f._sound("cloth", from_, 1.6); hunts.append([a[1], from_, at, float(f.rows.nimrod.hunt_fly), false])
+		f.sound("cloth", from_, 1.6); hunts.append([a[1], from_, at, float(f.rows.nimrod.hunt_fly), false])

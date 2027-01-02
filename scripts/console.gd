@@ -11,7 +11,7 @@ var total := 0          ## rows there have been. `log` has the last of them
 var past: Array = []    ## what was typed, the last at the end
 var place := Rect2()    ## of the window, as somebody left it. Empty: nobody has moved it
 var deaf := false       ## no key opens it: there is no picture, or a film is made
-var view: CanvasLayer; var _ears := Ears.new(); var _film := false; var _dirty := false; var _bound := {}   ## _bound: keys a bind has answered, which hears of their end wherever they are let go
+var view: CanvasLayer; var _ears := Ears.new(); var _film := false; var dirty := false; var bound := {}   ## bound: keys a bind has answered, which hears of their end wherever they are let go
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; c.out = say; var a := OS.get_cmdline_user_args(); _film = a.has("--trailer"); deaf = DisplayServer.get_name() == "headless" or _film or a.has("--server")
@@ -70,7 +70,7 @@ var _veiled := {}   ## lines of `past` that stay in here
 func run(line: String) -> void:
 	var l := line.strip_edges(); if l == "": return
 	var h := hide(l); if h != l: _veiled[l] = true
-	say("] " + h, "echo"); if past.is_empty() or past[-1] != l: past.append(l); _dirty = true; if past.size() > KEEP: past.pop_front()
+	say("] " + h, "echo"); if past.is_empty() or past[-1] != l: past.append(l); dirty = true; if past.size() > KEEP: past.pop_front()
 	c.run(l)
 ## What follows the name of a PROTECTED variable or command is never shown or written down, wherever in a line it stands: behind a `;`, in an alias, in a bind.
 func hide(l: String) -> String: return _secret(0).sub(l, "$1 ***", true)
@@ -82,8 +82,8 @@ func _secret(which: int) -> RegEx:
 		var at := "(%s)(?!\\w)\"?+\\s*+(?![=:*])(?:\"[^\"\\n]*\"?|[^;\"\\n])+" % ("|".join(names) if names else "(?!)"); _re = [RegEx.create_from_string("(?i)(?<!\\w)" + at), RegEx.create_from_string("(?i)((?:[;\"]|: |rcon )\\s*)" + at)]
 	return _re[which]
 func _store(to := FILE) -> void:
-	if to == FILE and (Settings.temp or not _dirty): return
-	var f := ConfigFile.new(); f.set_value("console", "place", place); f.set_value("console", "past", past.filter(func(l): return not _veiled.has(l)).slice(-PAST)); Saves.put(to, f.encode_to_text()); _dirty = false
+	if to == FILE and (Settings.temp or not dirty): return
+	var f := ConfigFile.new(); f.set_value("console", "place", place); f.set_value("console", "past", past.filter(func(l): return not _veiled.has(l)).slice(-PAST)); Saves.put(to, f.encode_to_text()); dirty = false
 func _recall(from: String) -> void:
 	var f := ConfigFile.new(); if not FileAccess.file_exists(from): return
 	var e := f.load(from); if e != OK: Note.warn("CONSOLE", "%s is left out, it cannot be read: %s" % [from.get_file(), error_string(e)]); return
@@ -102,13 +102,13 @@ func _make(warm := false) -> void: if view == null: view = load("res://scripts/c
 func _playing() -> bool: return is_instance_valid(w) and w.hud != null and w.hud.is_node_ready()
 func open() -> void:
 	if shown() or not may(): return
-	_make(); if Pad.on: Pad._switch(false)
+	_make(); if Pad.on: Pad.switch_to(false)
 	view.rise(); hold(); if is_instance_valid(w): w.player.gamepad.pad_let_go()
 	Sfx.play("open")
 ## While it is up the keys are its own and the pointer is free, whatever closes, opens or arrives below.
 func hold() -> void:
 	if is_instance_valid(w): w.player.control = false
-	if not Pad._free: Pad.mouse(true)
+	if not Pad.free_to_move: Pad.mouse(true)
 	if _ears.is_inside_tree() and _ears.get_index() < _ears.get_parent().get_child_count() - 1: _ears.get_parent().move_child(_ears, -1)
 func close() -> void:
 	if not shown(): return
@@ -124,9 +124,9 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled(); if e.pressed and not e.echo: toggle()
 	elif typing() or not (e is InputEventKey or e is InputEventMouseButton) or Net.title or _film: return
 	elif not e.pressed: let_go(e)
-	elif not Pad.typing() and not _writes() and ConCommands.key(self, e): _bound[_code(e)] = true; get_viewport().set_input_as_handled()
-func let_go(e: InputEvent) -> void: if _bound.erase(_code(e)) and ConCommands.key(self, e): get_viewport().set_input_as_handled()
-static func _code(e: InputEvent) -> int: return -e.button_index if e is InputEventMouseButton else (e.physical_keycode if e.physical_keycode else e.keycode)
+	elif not Pad.typing() and not _writes() and ConCommands.key(self, e): bound[code_of(e)] = true; get_viewport().set_input_as_handled()
+func let_go(e: InputEvent) -> void: if bound.erase(code_of(e)) and ConCommands.key(self, e): get_viewport().set_input_as_handled()
+static func code_of(e: InputEvent) -> int: return -e.button_index if e is InputEventMouseButton else (e.physical_keycode if e.physical_keycode else e.keycode)
 func _writes() -> bool: var f := get_viewport().gui_get_focus_owner(); return f is LineEdit or f is TextEdit
 ## The last child of the root is asked first. While the console is up that has to be the console, or a vote would take its digits.
 class Ears extends Node:
@@ -158,6 +158,6 @@ func _log_to(name_: String) -> void:
 	if _file: _file.close(); _file = null
 	if name_.strip_edges() == "": return
 	var p := "user://" + name_.get_file().validate_filename(); if not p.get_extension() in ["log", "txt"]: p += ".log"
-	if ConCommands._device.search(p.get_file().get_basename()): say("\"%s\" is no name for a file" % name_.left(80), "warn"); return   # on Windows that would be a machine, not a file
+	if ConCommands.device_name.search(p.get_file().get_basename()): say("\"%s\" is no name for a file" % name_.left(80), "warn"); return   # on Windows that would be a machine, not a file
 	_file = FileAccess.open(p, FileAccess.READ_WRITE if FileAccess.file_exists(p) else FileAccess.WRITE); if _file == null: say("Couldn't write %s: %s" % [ProjectSettings.globalize_path(p), error_string(FileAccess.get_open_error())], "bad"); return
 	_file.seek_end(); say("Logging to " + ProjectSettings.globalize_path(p))

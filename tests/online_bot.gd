@@ -4,7 +4,7 @@ extends Node
 var s := StreamPeerTCP.new(); var left := ""; var main: Node; var gaps := []; var _off := 0; var _was := false; var menus := 0; var _menu := false
 func _ready() -> void:
 	main = get_parent(); process_mode = Node.PROCESS_MODE_ALWAYS; Settings.profile.port = int(main.args.port); Settings.profile.upnp = false; Settings.v.update = false; s.connect_to_host("127.0.0.1", int(main.args.drive))
-func plays() -> bool: return main.world != null and not Net.hold and main.world.process_mode == PROCESS_MODE_INHERIT and not Crossing.lies() and (Net.sim != null or Net._linked())
+func plays() -> bool: return main.world != null and not Net.hold and main.world.process_mode == PROCESS_MODE_INHERIT and not Crossing.lies() and (Net.sim != null or Net.linked())
 func _process(_dt: float) -> void:
 	var on := plays(); if on and not _was and _off: gaps.append(Time.get_ticks_msec() - _off)
 	if not on and _was: _off = Time.get_ticks_msec()
@@ -55,8 +55,8 @@ func _act(what: String, a: Array) -> Variant:
 func _at_harbour() -> bool:
 	var b: Factory.B = Net.sim.fac.of("harbour")[0]; main.world.player.pos = Net.sim.terrain.at(b.center()) + Vector3.UP; Net.sim.raid_t = 1e9; b.timer = 5.0; return true
 func state() -> Dictionary:
-	var w: World = main.world; var r := {part = Online._part, folk = main.world.st.players.map(func(p): return Online.who(p[0])) if main.world and main.world.st else [], epoch = Online._epoch, world = Online.world, busy = Online.busy, account = Account.state, menu = main.menu != null, menus = menus, plays = plays(), gaps = gaps, party = Net.party, note = main.menu.note.text if main.menu else "", debts = Online._debts(), sent = Net.sent}
+	var w: World = main.world; var r := {part = Online._part, folk = main.world.st.players.map(func(p): return Online.who(p[0])) if main.world and main.world.st else [], epoch = Online.host_epoch, world = Online.world, busy = Online.busy, account = Account.state, menu = main.menu != null, menus = menus, plays = plays(), gaps = gaps, party = Net.party, note = main.menu.note.text if main.menu else "", debts = Online._debts(), sent = Net.sent}
 	if w and not w.st.is_empty():
-		var ids := Array(w.fac.nat.belt_ids()); r.merge({me = Array(w.my_stat()).slice(0, 4), names = w.st.players.map(func(p): return p[1]), pos = [w.player.pos.x, w.player.pos.y, w.player.pos.z], yaw = w.player.yaw, pitch = w.player.pitch, buildings = w.fac.all.size(), hash = hash(w.fac.all.keys().map(func(k): return [k, w.fac.all[k].type, w.fac.all[k].pos, w.fac.all[k].rot])), belts = ids.size(), storage = w.st.storage, guesses = w.guess._temps.size() + w.guess._spent.size(), seq = w.my_stat()[7], seed = w.terrain.seed, time = w.st.time})
+		var ids := Array(w.fac.nat.belt_ids()); r.merge({me = Array(w.my_stat()).slice(0, 4), names = w.st.players.map(func(p): return p[1]), pos = [w.player.pos.x, w.player.pos.y, w.player.pos.z], yaw = w.player.yaw, pitch = w.player.pitch, buildings = w.fac.all.size(), hash = hash(w.fac.all.keys().map(func(k): return [k, w.fac.all[k].type, w.fac.all[k].pos, w.fac.all[k].rot])), belts = ids.size(), storage = w.st.storage, guesses = w.guess._temps.size() + w.guess.spent.size(), seq = w.my_stat()[7], seed = w.terrain.seed, time = w.st.time})
 	if Net.sim: r.there = {}; for p: Sim.P in Net.sim.players.values(): r.there[p.name] = [p.pos.x, p.pos.y, p.pos.z, p.yaw, p.pack]
 	return r

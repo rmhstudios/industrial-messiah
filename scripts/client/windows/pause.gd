@@ -25,8 +25,8 @@ func _go(quit: bool) -> void:
 			Net.failed.emit("")
 		return
 	var problem := Net.save_now()
-	if problem != "" and not hud._sure:
-		hud._sure = true
+	if problem != "" and not hud.sure:
+		hud.sure = true
 		hud.toast("Could not save: %s. Choose it again to leave without saving." % problem, "bad")
 		return
 	Net.stop(false)
@@ -39,7 +39,7 @@ func _go(quit: bool) -> void:
 ## Returns how tall it is. Four ways on, a row for the way out and one to tell of a problem, whatever there is in the world: more of its windows
 ## go into the journal, and what is about people into the crew.
 func _pause(c: Control) -> float:
-	hud._head(c, "Paused" if hud.frozen else "Menu")
+	hud.header(c, "Paused" if hud.frozen else "Menu")
 	for entry in [
 		["Return", hud.close, true],
 		["Journal", hud.open.bind("journal")],
@@ -64,7 +64,7 @@ func _pause(c: Control) -> float:
 
 ## What has been done here and what there is to look after: a button for each window of a feature, see `Feature.page`.
 func _journal(c: Control) -> float:
-	hud._head(c, "Journal")
+	hud.header(c, "Journal")
 	var entries := [["Deeds", hud.open.bind("deeds")]]
 	for f: Feature in w.features.values():
 		var entry := f.page()

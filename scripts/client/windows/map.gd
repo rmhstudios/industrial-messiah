@@ -10,7 +10,7 @@ func size() -> Vector2:
 
 func key() -> String:
 	var s := w.st
-	return "%s%d%s" % [s.claims, s.level, hud._where_now()]
+	return "%s%d%s" % [s.claims, s.level, hud.land_now()]
 
 
 func keeps() -> bool:
@@ -18,7 +18,7 @@ func keeps() -> bool:
 
 
 func draw(c: Control) -> void:
-	hud._making.win.set_meta("pan", hud._pan)
+	hud.making.win.set_meta("pan", hud.pan)
 	var ways := UI.h(8)
 	var fleet := UI.button("Harvesters", hud.open.bind("orders"))
 	ways.add_child(UI.button("Pins", hud.open.bind("pins")))
@@ -29,10 +29,10 @@ func draw(c: Control) -> void:
 		hud.pages.market.tab = 3
 		hud.open("market")
 	ways.add_child(UI.button("Charters", charters))
-	var there := hud._where_now()
+	var there := hud.land_now()
 	var deep := there != ""
-	hud.chart.over(hud._span())
-	hud._head(c, { caverns = "The caverns", clouds = "The clouds" }.get(there, "The garden"), ways)
+	hud.chart.over(hud.land_span())
+	hud.header(c, { caverns = "The caverns", clouds = "The clouds" }.get(there, "The garden"), ways)
 	var row := UI.h(20)
 	c.add_child(row)
 	var sheet := Control.new()
@@ -40,7 +40,7 @@ func draw(c: Control) -> void:
 	sheet.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	sheet.clip_contents = true
 	row.add_child(sheet)
-	var ground := hud._land(Vector2(600, 600), true)
+	var ground := hud.land_rect(Vector2(600, 600), true)
 	ground.show_behind_parent = true
 	sheet.add_child(ground)
 	sheet.draw.connect(_draw_map.bind(sheet))
@@ -116,7 +116,7 @@ func _legend(what: String, col: Color) -> Control:
 
 func _draw_map(sheet: Control) -> void:
 	var land: ShaderMaterial = (sheet.get_child(0) as ColorRect).material
-	hud._sheet(land)
+	hud.set_sheet(land)
 	land.set_shader_parameter("at", (hud.chart.at - hud.chart.mid) / hud.chart.land + Vector2(0.5, 0.5))
 	land.set_shader_parameter("span", 1.0 / hud.chart.zoom)
 	land.set_shader_parameter("yaw", hud.chart.yaw)
@@ -131,12 +131,12 @@ func _draw_map(sheet: Control) -> void:
 		sheet.draw_circle(middle, radius, Color(UI.SPICE, 0.08 + 0.26 * fill), true, -1, true)
 		sheet.draw_arc(middle, radius, 0, TAU, 64, Color(UI.INK, 0.6), 3.0, true)
 		sheet.draw_arc(middle, radius, 0, TAU, 64, UI.SPICE if w.claims[erg] else UI.BONE, 1.4, true)
-		hud._name(sheet, middle, String(Data.ERGS[erg].name), 13, UI.BONE)
+		hud.draw_name(sheet, middle, String(Data.ERGS[erg].name), 13, UI.BONE)
 	for i in w.terrain.deeps.size():
 		var middle: Vector2 = spot.call(w.terrain.deeps[i])
 		sheet.draw_arc(middle, Data.DEEP_R * metre, 0, TAU, 48, Color(UI.INK, 0.6), 3.0, true)
 		sheet.draw_arc(middle, Data.DEEP_R * metre, 0, TAU, 48, UI.WATER, 1.4, true)
-		hud._name(sheet, middle, Data.DEEPS[i], 13, UI.EYES.darkened(0.42))
+		hud.draw_name(sheet, middle, Data.DEEPS[i], 13, UI.EYES.darkened(0.42))
 	w.feature("layers").plot(sheet, spot, metre)
 	for e in w.ents.view.values():
 		if (
@@ -149,13 +149,13 @@ func _draw_map(sheet: Control) -> void:
 					spot.call(e.pos),
 					4.0 if e.kind == "worm" else 2.6,
 					UI.SPICE if e.kind in hud.FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD),
-					hud._shape(e.kind)
+					hud.sign_shape(e.kind)
 			)
 	for f: Feature in w.features.values():
 		f.map(sheet, spot)
 	for peer in hud.seen():
 		var person: Dictionary = w.ents.people[peer]
-		var at: Vector2 = spot.call(hud._level(Vector2(person.pos.x, person.pos.z)))
+		var at: Vector2 = spot.call(hud.map_level(Vector2(person.pos.x, person.pos.z)))
 		var ahead := Vector2(-sin(person.yaw), -cos(person.yaw)).rotated(hud.chart.yaw)
 		var arrow := PackedVector2Array(
 				[
@@ -210,7 +210,7 @@ func _touch_map(event: InputEvent, sheet: Control) -> void:
 	else:
 		return
 	sheet.accept_event()
-	hud._redraw_map()
+	hud.redraw_map()
 
 
 func _spot_at(px: Vector2) -> Array:
@@ -233,7 +233,7 @@ func _press_map(px: Vector2) -> void:
 	if best:
 		best[2].call()
 		return
-	if hud._where_now() == "":
+	if hud.land_now() == "":
 		for f: Feature in w.features.values():
 			if f.touched(hud.chart.place(px)):
 				return # pins are for the garden
@@ -249,7 +249,7 @@ func _map_buttons(sheet: Control) -> void:
 		button.tooltip_text = text
 		var say := func(): button.tooltip_text = text if action == "" else "%s   %s" % [text, Binds.hint(action)]
 		button.mouse_entered.connect(say) # the window is kept, the key may have moved since
-	var turn := UI.button("", hud._turn_map)
+	var turn := UI.button("", hud.turn_map)
 	tell.call(turn, "Turns with you, or north up", "map_turn")
 	var needle := Chart.Needle.new()
 	needle.chart = hud.chart
@@ -259,7 +259,7 @@ func _map_buttons(sheet: Control) -> void:
 	hud.live.append(needle.queue_redraw)
 	var step := func(by: float) -> void:
 		hud.chart.closer(by)
-		hud._redraw_map()
+		hud.redraw_map()
 	tell.call(UI.signed("closer", "", step.bind(1.5), false, true), "Zoom in", "map_in")
 	tell.call(UI.signed("farther", "", step.bind(1.0 / 1.5), false, true), "Zoom out", "map_out")
 	tell.call(
@@ -268,7 +268,7 @@ func _map_buttons(sheet: Control) -> void:
 					"",
 					func():
 						hud.chart.find(w.player.p2())
-						hud._redraw_map(),
+						hud.redraw_map(),
 					false,
 					true
 			),

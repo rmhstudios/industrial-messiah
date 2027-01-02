@@ -66,7 +66,7 @@ func step(_dt: float) -> void:
 		else: painting = false
 	if _here or painting:   # nothing is built here, so neither a picture of it nor its price. The trowel has had its turn this frame
 		for g: Node3D in p.ghosts.pieces: g.visible = false
-		w.feature("trowel")._card.visible = false
+		w.feature("trowel").card_panel.visible = false
 	_light()
 
 # ---------------------------------------------------------------- painting

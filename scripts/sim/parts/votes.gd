@@ -27,12 +27,12 @@ func of(key: String) -> Vote:
 func now() -> Vote: return _line[0][1] if _open else null
 func _next() -> void:
 	if _open or _still > 0.0 or _line.is_empty(): return
-	_open = true; var v: Vote = _line[0][1]; _shown = range(v.options.size()).filter(func(i): return not i in v._void); _news = _state(v); var said := _shown.map(func(i): return v.options[i]); for p: Sim.P in s.players.values(): s.emit.call("vote", [_line[0][0], v.question, said, v.left, p.peer in v.voters], p.peer)
-static func _state(v: Vote) -> Array: return [v._void.duplicate(), v.voters.duplicate()]
+	_open = true; var v: Vote = _line[0][1]; _shown = range(v.options.size()).filter(func(i): return not i in v.void_vote); _news = _state(v); var said := _shown.map(func(i): return v.options[i]); for p: Sim.P in s.players.values(): s.emit.call("vote", [_line[0][0], v.question, said, v.left, p.peer in v.voters], p.peer)
+static func _state(v: Vote) -> Array: return [v.void_vote.duplicate(), v.voters.duplicate()]
 ## No plate offers what the host would not count.
 func _tell() -> void:
 	var v := now(); var q := _state(v); if q == _news: return
-	_news = q; var gone := range(_shown.size()).filter(func(i): return _shown[i] in v._void); for p: Sim.P in s.players.values(): s.emit.call("vote_left", [_line[0][0], gone, p.peer in v.voters], p.peer)
+	_news = q; var gone := range(_shown.size()).filter(func(i): return _shown[i] in v.void_vote); for p: Sim.P in s.players.values(): s.emit.call("vote_left", [_line[0][0], gone, p.peer in v.voters], p.peer)
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "vote": return false

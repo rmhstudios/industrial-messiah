@@ -129,11 +129,11 @@ var _now := {}; var _want := {}   ## what is under way: "bar0", "leaf", "lid2" a
 var _veil: Array = []     ## how each veil is: 0 hangs, 1 cut, 2 burnt
 var _burns := {}          ## veil -> seconds it still burns
 var _jets: Array[Vector3] = []
-static var _meshes := {}
+static var meshes := {}
 
 ## The parts of a model in the colour of a house. The meshes of `Mats` are shared with the camps, so they are not written to.
 static func parts(model: String, house_: int) -> Array:
-	var key := "%s/%d" % [model, house_]; if _meshes.has(key): return _meshes[key]
+	var key := "%s/%d" % [model, house_]; if meshes.has(key): return meshes[key]
 	var o := []
 	for q: Dictionary in Mats.model(model):
 		var mesh: Mesh = q.mesh
@@ -142,7 +142,7 @@ static func parts(model: String, house_: int) -> Array:
 			if mesh == q.mesh: mesh = q.mesh.duplicate()
 			var m: ShaderMaterial = q.mesh.surface_get_material(i).duplicate(); Hues.dye(m, house_); mesh.surface_set_material(i, m)
 		o.append({name = q.name, mesh = mesh, xf = q.xf})
-	_meshes[key] = o; return o
+	meshes[key] = o; return o
 static func _there(model: String) -> bool: return Models.has(model)
 ## What stands for a piece in the distance, "" for nothing: only the shape against the sky is kept.
 static func distant(model: String) -> String:

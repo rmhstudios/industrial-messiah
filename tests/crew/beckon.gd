@@ -10,7 +10,7 @@ func host(b) -> void:
 	b.ok(_light(b, g).pos.distance_to(at) < 1.0, "where they pointed: %s %s" % [_light(b, g).pos, at]); b.ok(b.w.feature("beckon").marks().any(func(m): return m[1].begins_with("Guest: ")), "with their name"); b.ok(part.marks.has(g), "and the host's rules know of it"); b.mark("seen")
 	var e: Sim.Ent = b.sim.spawn("enemy", Vector2(0, 22), "raider"); e.hp = 1e6; e.maxhp = 1e6; e.state = "idle"
 	await b.until(func(): return b.w.ents.view.has(e.id), 5, "the raider"); await b.wait(0.5); b.keep("raider", e.id)
-	await _point(b, b.w.ents._at3(b.w.ents.view[e.id]) + Vector3.UP); b.ok(_light(b, b.w.my_id).get("id") == e.id, "your own at once: %s" % [_light(b, b.w.my_id)]); b.mark("raider")
+	await _point(b, b.w.ents.place_of(b.w.ents.view[e.id]) + Vector3.UP); b.ok(_light(b, b.w.my_id).get("id") == e.id, "your own at once: %s" % [_light(b, b.w.my_id)]); b.mark("raider")
 	await b.wait_mark("follows"); b.sim.ents.erase(e.id); await b.until(func(): return _light(b, b.w.my_id).is_empty(), 5, "the light to go with the raider"); b.mark("gone")
 	await b.wait_mark("spam"); await b.wait(1.0); b.ok(part._said[g].size() <= Data.BECKON.most, "three in ten seconds: %d" % part._said[g].size())
 func guest(b) -> void:

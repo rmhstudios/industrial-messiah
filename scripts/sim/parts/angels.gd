@@ -1,7 +1,7 @@
 class_name Angels extends Part
 ## The four angels in bonds, see docs/designs/2026-12-30-23-strife-and-the-garden-design.md, "Four angels in bonds". Once freed they are the crew's for good, in
 ## every garden. One goes with the crew at a time: it follows whoever chose it, else it stands on a watchmen's tower. Nobody sends where it is: each machine puts
-## it beside its friend. What saves or shields somebody is decided on their own machine, see World._struck. Numbers in Data.ANGELS.
+## it beside its friend. What saves or shields somebody is decided on their own machine, see World.struck. Numbers in Data.ANGELS.
 
 const A := Data.ANGELS
 
@@ -57,7 +57,7 @@ func struck(p: Sim.P, hits: Array) -> void:
 	_blows[p.name] = _blows.get(p.name, 0) + 1
 	if _blows[p.name] < A.tubal.fifth: return
 	_blows.erase(p.name); var n: float = A.tubal.burn * s.parts.arms.hit("sword", maxi(1, s.parts.arms.tier(p.name, "sword")), 0)
-	for e: Sim.Ent in met: s.parts.arms._fire(e, n, p.peer, [])
+	for e: Sim.Ent in met: s.parts.arms.set_alight(e, n, p.peer, [])
 
 func tick(dt: float) -> void:
 	ready = maxf(0.0, ready - dt)

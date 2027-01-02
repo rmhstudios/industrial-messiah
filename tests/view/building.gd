@@ -7,9 +7,9 @@ func test_guess_lamp() -> void:
 	var id: int = w.fac.at(at).id; var stock: Dictionary = w.st.storage.duplicate(); var split := func() -> bool: return w.fac.rails.block(39, 40) != w.fac.rails.block(41, 40)
 	Net.sim = null; g._put(5, "beacon", at, 0); var b: Factory.B = w.fac.at(at); ok(b.type == "beacon" and b.id >= Guess.TEMP and split.call() and w.builds.posts.has(b.id), "it stands at once"); ok(stock.wire - w.st.storage.wire == Data.BUILDINGS.beacon.cost.wire, "and is paid for")
 	g.caught_up(4); ok(w.fac.at(at) == b, "not answered yet"); g.caught_up(5); b = w.fac.at(at); ok(b != null and b.type == "track" and b.id == id and not split.call() and w.builds.posts.is_empty(), "refused: the track is back, %s" % [b.id if b else 0])
-	g._put(6, "beacon", at, 0); w._on("badd", [4800, "beacon", at, 0, 60.0, "", ""]); g.caught_up(6); b = w.fac.at(at); ok(b.type == "beacon" and b.id == 4800 and not w.fac.all.has(id) and w.fac.count.beacon == 1 and w.fac.count.track == count - 1, "granted: one lamp")
-	g._gone(7, b); b = w.fac.at(at); ok(b != null and b.type == "track" and b.id >= Guess.TEMP and not split.call() and w.builds.posts.is_empty(), "taken down: track at once"); w._on("bdel", [4800, false]); w._on("badd", [4801, "track", at, 0, 60.0, "", ""]); g.caught_up(7); ok(w.fac.at(at).id == 4801 and w.fac.count.track == count and w.fac.count.beacon == 0, "and it is the host's")
-	g._put(8, "beacon", at, 0); w._on("bdel", [4801, true]); g.caught_up(8); ok(w.fac.at(at) == null, "what was broken meanwhile does not come back")
+	g._put(6, "beacon", at, 0); w.on_message("badd", [4800, "beacon", at, 0, 60.0, "", ""]); g.caught_up(6); b = w.fac.at(at); ok(b.type == "beacon" and b.id == 4800 and not w.fac.all.has(id) and w.fac.count.beacon == 1 and w.fac.count.track == count - 1, "granted: one lamp")
+	g._gone(7, b); b = w.fac.at(at); ok(b != null and b.type == "track" and b.id >= Guess.TEMP and not split.call() and w.builds.posts.is_empty(), "taken down: track at once"); w.on_message("bdel", [4800, false]); w.on_message("badd", [4801, "track", at, 0, 60.0, "", ""]); g.caught_up(7); ok(w.fac.at(at).id == 4801 and w.fac.count.track == count and w.fac.count.beacon == 0, "and it is the host's")
+	g._put(8, "beacon", at, 0); w.on_message("bdel", [4801, true]); g.caught_up(8); ok(w.fac.at(at) == null, "what was broken meanwhile does not come back")
 	g._put(9, "beacon", Vector2i(38, 40), 0); g._cancel(w.fac.at(Vector2i(38, 40))); ok(w.fac.at(Vector2i(38, 40)).type == "track", "taken down before the host knew of it"); Net.sim = sim; leave(w)
 ## What is drawn in red across other streams is not laid: it would turn or replace them.
 func test_red_stream() -> void:
@@ -89,10 +89,10 @@ func test_trowel_raise() -> void:
 	# nothing waits for the line
 	var had: Dictionary = w.st.storage.duplicate(); var sim: Sim = Net.sim; Net.sim = null; p.deeds.press(); p.deeds.release()
 	var step := Tiers.step("smelter", 1, 2); var k: String = step.keys()[0]; ok(smelter.tier == 2 and w.st.storage[k] == had[k] - step[k], "raised and paid at once: %d, %d of %d" % [smelter.tier, w.st.storage[k], had[k]])
-	w._on("raised", [[[smelter.id, 2]], w.my_id, Net.sent]); ok(smelter.tier == 2 and w.st.storage[k] == had[k] - step[k], "the host says the same")
+	w.on_message("raised", [[[smelter.id, 2]], w.my_id, Net.sent]); ok(smelter.tier == 2 and w.st.storage[k] == had[k] - step[k], "the host says the same")
 	s.fac.refit(s.fac.all[smelter.id], 2); w.guess.caught_up(Net.sent)
 	# refused: all of it is back
-	await look.call(smelter); had = w.st.storage.duplicate(); p.deeds.press(); p.deeds.release(); ok(smelter.tier == 3, "the next one: %d" % smelter.tier); w._on("raised", [[], w.my_id, Net.sent]); ok(smelter.tier == 2 and w.st.storage == had and w.guess._spent.is_empty(), "taken back: %d" % smelter.tier)
+	await look.call(smelter); had = w.st.storage.duplicate(); p.deeds.press(); p.deeds.release(); ok(smelter.tier == 3, "the next one: %d" % smelter.tier); w.on_message("raised", [[], w.my_id, Net.sent]); ok(smelter.tier == 2 and w.st.storage == had and w.guess.spent.is_empty(), "taken back: %d" % smelter.tier)
 	p.deeds.press(); p.deeds.release(); w.guess.caught_up(Net.sent); ok(smelter.tier == 2 and f._asked.is_empty(), "never answered: taken back as well"); Net.sim = sim
 	# with the host here it is paid once
 	await seconds(0.7); await look.call(smelter); had = s.storage.duplicate(); p.deeds.press(); p.deeds.release(); ok(smelter.tier == 3 and s.fac.all[smelter.id].tier == 3 and had.goldwork - s.storage.goldwork == Tiers.step("smelter", 2, 3).goldwork, "once: %d" % (had.goldwork - s.storage.goldwork))
@@ -106,7 +106,7 @@ func test_trowel_draw() -> void:
 	ok(f.marked.size() == 5 and f.card().note == "5 marked", "all that was drawn over, and no fire among them: %s" % [f.marked.size()]); for k in step: ok(f.card().pay[k] == step[k] * 5, "the price of all: %s" % [f.card().pay])
 	var k0: String = step.keys()[0]; w.st.storage[k0] = step[k0] * 3; ok(f.card().note == "3 of 5 can be paid for", "%s" % f.card().note); w.st.storage[k0] = had[k0]
 	p.deeds.release(); ok(row.all(func(b): return b.type == "belt2"), "raised: %s" % [row.map(func(b): return b.type)]); for k in step: ok(had[k] - w.st.storage[k] == step[k] * 5, "paid: %d of %s" % [had[k] - w.st.storage[k], k])
-	w._on("raised", [[[row[0].id, 2], [row[1].id, 2]], w.my_id, Net.sent]); ok(row.map(func(b): return b.type) == ["belt2", "belt2", "belt1", "belt1", "belt1"], "the host did two: %s" % [row.map(func(b): return b.type)]); for k in step: ok(had[k] - w.st.storage[k] == step[k] * 2, "two are paid: %d" % (had[k] - w.st.storage[k]))
+	w.on_message("raised", [[[row[0].id, 2], [row[1].id, 2]], w.my_id, Net.sent]); ok(row.map(func(b): return b.type) == ["belt2", "belt2", "belt1", "belt1", "belt1"], "the host did two: %s" % [row.map(func(b): return b.type)]); for k in step: ok(had[k] - w.st.storage[k] == step[k] * 2, "two are paid: %d" % (had[k] - w.st.storage[k]))
 	Net.sim = sim; leave(w)
 func test_trowel_cycle() -> void:
 	var h: Array = await masons_(); var w: World = h[0]; var p: Player = h[2]; var f = h[3]; var look: Callable = h[4]; var put: Callable = h[5]
@@ -123,7 +123,7 @@ func test_trowel_build() -> void:
 	ok(p.builder.why == "" and p.builder.path.size() == 1, "a plan: %s %s" % [p.builder.why, p.builder.path]); at = p.builder.path[0][0]
 	var had: Dictionary = w.st.storage.duplicate(); var sim: Sim = Net.sim; Net.sim = null; p.deeds.press(); p.deeds.release(); var b: Factory.B = w.fac.at(at)
 	ok(b != null and b.tier == 2, "at once, and higher"); for k in Tiers.price("smelter", 2): ok(had[k] - w.st.storage[k] == Tiers.price("smelter", 2)[k], "at its price: %d of %s" % [had[k] - w.st.storage[k], k])
-	w.guess.caught_up(Net.sent); ok(w.fac.at(at) == null and w.guess._spent.is_empty(), "refused: gone again"); Net.sim = sim; await frames(3)
+	w.guess.caught_up(Net.sent); ok(w.fac.at(at) == null and w.guess.spent.is_empty(), "refused: gone again"); Net.sim = sim; await frames(3)
 	had = s.storage.duplicate(); p.deeds.press(); p.deeds.release(); b = s.fac.at(at); ok(b != null and b.tier == 2 and w.fac.at(at).tier == 2, "the host builds it"); for k in Tiers.price("smelter", 2): ok(had[k] - s.storage[k] == Tiers.price("smelter", 2)[k], "for the same: %d of %s" % [had[k] - s.storage[k], k])
 	had = s.storage.duplicate(); for bad in [99, "2", 0, -1, 2.0]: s.request(1, "build", ["smelter", at + Vector2i(0, 4), 0, bad])
 	s.request(1, "build", ["belt1", at + Vector2i(0, 4), 0, 2]); s.gifts.smelter = 1; s.request(1, "build", ["smelter", at + Vector2i(0, 4), 0, 2]); s.gifts.erase("smelter"); s.techs.erase("works2"); s.request(1, "build", ["smelter", at + Vector2i(0, 4), 0, 2]); s.techs.works2 = true; ok(s.fac.at(at + Vector2i(0, 4)) == null and s.storage == had, "nothing that may not be")
@@ -139,7 +139,7 @@ func test_strongholds() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("strongholds"); var part = s.parts.strongholds; var p: Player = w.player; s.raid_t = 0.0   # over `never`, nobody would hold anything
 	var pump := func(k: int) -> void: for i in k: Net._process(0.05); if i % 4 == 0: await get_tree().process_frame
 	await pump.call(30); ok(f.camps.size() == part.list.size() and f.camps.size() >= 7, "every held place stands: %d" % f.camps.size()); if f.camps.is_empty(): leave(w); return
-	var stand := Node3D.new(); w.feature("watchmen").warm(stand); stand.free(); for i in 12: w.figs._parts(Look.any(100 + i), PackedInt32Array())
+	var stand := Node3D.new(); w.feature("watchmen").warm(stand); stand.free(); for i in 12: w.figs.parts_of(Look.any(100 + i), PackedInt32Array())
 	ok(w.figs.dressed(), "no watchman has anything still to be read")
 	var c: Dictionary = f.camps[0]; var at := Vector2(c.at.x, c.at.z); var tile := Vector2i(((at + Vector2(14, 0)) / Data.TILE).floor()); ok(w.fac.can_place("miner", tile) == "Squatters hold this ground", "the ghost says why: '%s'" % w.fac.can_place("miner", tile))
 	var hold: Dictionary = f.camps[4]; ok(w.fac.holder(Vector2(hold.at.x - 20.0, hold.at.z)).ends_with("holds this ground"), "a house too"); ok(hold.things.size() == 2 and c.things.size() > 3, "of a house only the banner, of squatters the camp")
@@ -177,12 +177,12 @@ func test_undo() -> void:
 	# as a guest
 	w.guess.act("line", ["wall", row.call(36)]); await seconds(0.4); var told := []; var ids: Array = f.deeds[-1][1].duplicate(); s.emit = func(m, d, _to = 0): told.append([m, d])
 	var plate: int = w.st.storage.plate; Net.sim = null; p.deeds.command("undo"); ok(ids.all(func(id): return not w.fac.all.has(id)) and w.st.storage.plate > plate and f.deeds.is_empty(), "gone at once, and paid back")
-	w._on("undo", [Net.sent, [], []]); ok(ids.all(func(id): return w.fac.all.has(id)) and w.fac.at(Vector2i(39, 36)) != null, "the host kept them: there again")
-	Net.sim = s; w._on("undo", [Net.sent, [["built", ids, Undo.REACH]], null]); Net.sim = null; p.deeds.command("undo"); w._on("undo", [Net.sent, [], ids]); ok(ids.all(func(id): return not w.fac.all.has(id)) and f._kept.is_empty(), "the host took them: they stay gone")
+	w.on_message("undo", [Net.sent, [], []]); ok(ids.all(func(id): return w.fac.all.has(id)) and w.fac.at(Vector2i(39, 36)) != null, "the host kept them: there again")
+	Net.sim = s; w.on_message("undo", [Net.sent, [["built", ids, Undo.REACH]], null]); Net.sim = null; p.deeds.command("undo"); w.on_message("undo", [Net.sent, [], ids]); ok(ids.all(func(id): return not w.fac.all.has(id)) and f._kept.is_empty(), "the host took them: they stay gone")
 	# what is still on its way is left to the host: nothing older disappears in its place
-	w._on("undo", [Net.sent, [["built", [], Undo.REACH], ["built", [ids[0]], Undo.REACH]], null]); w.placed([ids[0], "wall", Vector2i(36, 36), 0, 100.0, "", ""], false)
-	w.guess.act("build", ["wall", Vector2i(40, 40), 0]); var temp: int = w.fac.at(Vector2i(40, 40)).id; p.deeds.command("undo"); ok(w.fac.all.has(ids[0]) and w.fac.all.has(temp) and f.deeds.size() == 2, "waits for the host"); w._on("badd", [9001, "wall", Vector2i(40, 40), 0, 100.0, "", ""]); w._on("bdel", [9001, false]); w._on("undo", [Net.sent, [["built", [], Undo.REACH]], [9001]]); w.guess.caught_up(Net.sent)
-	ok(w.fac.at(Vector2i(40, 40)) == null and w.fac.all.has(ids[0]) and f.deeds.size() == 1 and w.guess._spent.is_empty(), "and then it is gone, with no guess left: %s" % [f.deeds])
+	w.on_message("undo", [Net.sent, [["built", [], Undo.REACH], ["built", [ids[0]], Undo.REACH]], null]); w.placed([ids[0], "wall", Vector2i(36, 36), 0, 100.0, "", ""], false)
+	w.guess.act("build", ["wall", Vector2i(40, 40), 0]); var temp: int = w.fac.at(Vector2i(40, 40)).id; p.deeds.command("undo"); ok(w.fac.all.has(ids[0]) and w.fac.all.has(temp) and f.deeds.size() == 2, "waits for the host"); w.on_message("badd", [9001, "wall", Vector2i(40, 40), 0, 100.0, "", ""]); w.on_message("bdel", [9001, false]); w.on_message("undo", [Net.sent, [["built", [], Undo.REACH]], [9001]]); w.guess.caught_up(Net.sent)
+	ok(w.fac.at(Vector2i(40, 40)) == null and w.fac.all.has(ids[0]) and f.deeds.size() == 1 and w.guess.spent.is_empty(), "and then it is gone, with no guess left: %s" % [f.deeds])
 	Net.sim = s; leave(w)
 # ---------------------------------------------------------------- take one like it
 func test_clear_area() -> void:
@@ -198,7 +198,7 @@ func test_clear_area() -> void:
 	p.deeds.command("undo"); await seconds(0.4); ok(w.fac.all.size() == many and s.fac.at(Vector2i(1, 17)) != null, "one undo brings them back")
 	# a guest sees it at once, and what the host keeps stands again
 	var ids: Array = [w.fac.at(Vector2i(0, 15)).id, w.fac.at(Vector2i(1, 17)).id]; var had: Dictionary = w.st.storage.duplicate(); Net.sim = null; w.guess.act("clear", [ids]); ok(ids.all(func(id): return not w.fac.all.has(id)) and w.st.storage != had, "gone at once, and paid back")
-	w._on("cleared", [Net.sent, PackedInt32Array([ids[0]])]); ok(not w.fac.all.has(ids[0]) and w.fac.all.has(ids[1]) and w.feature("undo")._kept.is_empty(), "the host kept one"); Net.sim = s; leave(w)
+	w.on_message("cleared", [Net.sent, PackedInt32Array([ids[0]])]); ok(not w.fac.all.has(ids[0]) and w.fac.all.has(ids[1]) and w.feature("undo")._kept.is_empty(), "the host kept one"); Net.sim = s; leave(w)
 func test_moving_hand() -> void:
 	var w := world(true); await frames(3); var p := w.player; var s: Sim = Net.sim; var f = w.feature("moving"); s.worm_cd = 1e9; load("res://tests/client_bot.gd").make_room(s); p.pos = w.terrain.at(Vector2(0, 26)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos; p.yaw = 0.0; p.pitch = -0.2; await seconds(0.5)
 	var hit := func(button: MouseButton, down: bool) -> void: var e := InputEventMouseButton.new(); e.button_index = button; e.pressed = down; p._unhandled_input(e)
@@ -216,9 +216,9 @@ func test_moving_hand() -> void:
 	# out of the window, for this one alone
 	p.sky.show(false); await seconds(0.3); f.take([b]); ok(f.held == [b] and p.overview, "from the window"); hit.call(MOUSE_BUTTON_RIGHT, true); hit.call(MOUSE_BUTTON_RIGHT, false); ok(not f.busy() and not p.overview, "and the view goes with it")
 	# a guest sees it at once, and what the host will not do goes back
-	Net.sim = null; w.guess.act("move", [[b.id], Vector2i(-6, 17), 0]); ok(b.pos == Vector2i(-6, 17), "at once"); w._on("resettled", [w.my_id, Net.sent, PackedByteArray(), 0]); ok(b.pos == Vector2i(1, 17) and f._was.is_empty(), "the host would not")
-	w.guess.act("move", [[b.id], Vector2i(-6, 17), 0]); var mine := Net.sent; var word := func(who: int, q: int, x: int) -> void: var raw := var_to_bytes([PackedInt32Array([b.id, x, 17, 0]), {}]); w._on("resettled", [who, q, raw.compress(FileAccess.COMPRESSION_DEFLATE), raw.size()])
-	word.call(77, 3, -5); ok(b.pos == Vector2i(-5, 17), "a friend was first"); w._on("resettled", [w.my_id, mine, PackedByteArray(), 0]); ok(b.pos == Vector2i(-5, 17), "and there it stays"); Net.sim = s; leave(w)
+	Net.sim = null; w.guess.act("move", [[b.id], Vector2i(-6, 17), 0]); ok(b.pos == Vector2i(-6, 17), "at once"); w.on_message("resettled", [w.my_id, Net.sent, PackedByteArray(), 0]); ok(b.pos == Vector2i(1, 17) and f._was.is_empty(), "the host would not")
+	w.guess.act("move", [[b.id], Vector2i(-6, 17), 0]); var mine := Net.sent; var word := func(who: int, q: int, x: int) -> void: var raw := var_to_bytes([PackedInt32Array([b.id, x, 17, 0]), {}]); w.on_message("resettled", [who, q, raw.compress(FileAccess.COMPRESSION_DEFLATE), raw.size()])
+	word.call(77, 3, -5); ok(b.pos == Vector2i(-5, 17), "a friend was first"); w.on_message("resettled", [w.my_id, mine, PackedByteArray(), 0]); ok(b.pos == Vector2i(-5, 17), "and there it stays"); Net.sim = s; leave(w)
 ## The ring round what reaches somewhere: in the hand, and when you look at it. What it lights is what the rules mean.
 func test_reach() -> void:
 	var h: Array = await copiers_(); var w: World = h[0]; var p: Player = h[2]; var aim: Callable = h[4]; var f = w.feature("reach"); var id := [6000]
@@ -338,11 +338,11 @@ func test_beckon_look() -> void:
 	for x in range(36, 40): w.gone(8100 + x, false, true); w.gone(8200 + x, false, true)
 	# a raider keeps the light while they walk, and takes it along
 	var e := s.spawn("enemy", Vector2(75, 72)); e.kind = "enemy"; e.sub = "raider"; e.hp = 1e6; e.maxhp = 1e6; e.state = "idle"; await seconds(1.0)
-	await aim.call(w.ents._at3(w.ents.view[e.id]) + Vector3.UP * 1.0); f._said.clear(); part._said.clear(); d = await point.call(); ok(d.get("what") == part.THING and d.id == e.id and f.words(d.what, d.id) == Data.ENEMIES.raider.name, "the raider: %s" % [d])
+	await aim.call(w.ents.place_of(w.ents.view[e.id]) + Vector3.UP * 1.0); f._said.clear(); part._said.clear(); d = await point.call(); ok(d.get("what") == part.THING and d.id == e.id and f.words(d.what, d.id) == Data.ENEMIES.raider.name, "the raider: %s" % [d])
 	var first: Vector3 = f.stood[1].pos; e.pos += Vector2(5, 0); await seconds(1.0); ok(f.stood.has(1) and f.stood[1].pos.distance_to(first) > 1.0, "it goes with them: %s %s" % [first, f.stood.get(1, {}).get("pos")])
 	s.ents.erase(e.id); await seconds(0.8); ok(not f.stood.has(1), "gone with them")
 	# a friend's, and no more than three in ten seconds of your own
-	s.join(2, "Bo"); await seconds(0.8); w._on("beckon", [2, part.PLACE, 0, ground]); ok(f.stood.has(2) and f.marks().any(func(m): return m[1] == "Bo: Here"), "theirs: %s" % [f.marks()]); ok(f.colour(1) != f.colour(2), "in a colour of their own: %s %s" % [f.colour(1), f.colour(2)])
+	s.join(2, "Bo"); await seconds(0.8); w.on_message("beckon", [2, part.PLACE, 0, ground]); ok(f.stood.has(2) and f.marks().any(func(m): return m[1] == "Bo: Here"), "theirs: %s" % [f.marks()]); ok(f.colour(1) != f.colour(2), "in a colour of their own: %s %s" % [f.colour(1), f.colour(2)])
 	f._said.clear(); f.stood.clear(); await aim.call(ground); for i in 3: await point.call()
 	f.stood.clear(); await point.call(); ok(f.stood.is_empty(), "the fourth waits"); await seconds(Data.BECKON.per); await point.call(); ok(f.stood.has(1), "and goes later"); await seconds(Data.BECKON.life + 0.3); ok(f.stood.is_empty() and not f._lights[0].visible, "eight seconds")
 	leave(w)
@@ -370,14 +370,14 @@ func test_recall() -> void:
 	ok(ask.call(1, e.id) == "The wheel of eyes flies home" and e.state == "land", "off it goes: %s" % [said]); var slid := 0.0; var from := e.pos
 	for i in 20: s.tick(); if e.y - s.terrain.height(e.pos.x, e.pos.y) < 2.0: slid = maxf(slid, e.pos.distance_to(from))
 	ok(slid < 3.0, "it rises first: %.1f m along the ground" % slid); ok(ask.call(2, e.id) == "It is on its way", "once is enough"); run.call(4.0); ok(absf(angle_difference(e.yaw, atan2(e.pos.x - e.to.x, e.pos.y - e.to.y))) < 0.05, "its nose goes first")
-	run.call(60.0); ok(e.state == "idle" and e.pos.distance_to(s.home()) < 60.0 and s._tile(e.pos) == null and s.terrain.is_rock(e.pos.x, e.pos.y), "it stands by the cottage: %s, %.0f m" % [e.state, e.pos.distance_to(s.home())]); ok(ask.call(1, e.id) == "It is home already", "and stays")
+	run.call(60.0); ok(e.state == "idle" and e.pos.distance_to(s.home()) < 60.0 and s.building_at(e.pos) == null and s.terrain.is_rock(e.pos.x, e.pos.y), "it stands by the cottage: %s, %.0f m" % [e.state, e.pos.distance_to(s.home())]); ok(ask.call(1, e.id) == "It is home already", "and stays")
 	# with landing flowers: the nearest, if nothing stands on it or is on its way there
 	var fa := s.fac.add("airfield", Vector2i(-24, 8), 0); var fb := s.fac.add("airfield", Vector2i(16, 8), 0); s.ents.erase(e.id); var x: Sim.Ent = new.call(out); var y: Sim.Ent = new.call(out + Vector2(20, 0)); var z: Sim.Ent = new.call(out + Vector2(0, 20))
 	for q in [x, y, z]: ask.call(1, q.id)
 	ok(x.to == fb.center() and y.to == fa.center() and z.to != fa.center() and z.to != fb.center(), "one on each, the third beside them"); run.call(70.0); ok([x, y, z].all(func(q): return q.state == "idle"), "all are down: %s" % [[x, y, z].map(func(q): return q.state)])
-	ok(x.pos.distance_to(fb.center()) < 0.2 and s._tile(z.pos) == null, "where they should be"); ok(ask.call(1, z.id) == "It is home already", "beside it is home too")
+	ok(x.pos.distance_to(fb.center()) < 0.2 and s.building_at(z.pos) == null, "where they should be"); ok(ask.call(1, z.id) == "It is home already", "beside it is home too")
 	# taken down or built over in the meantime
-	x.pos = out; s.ents.erase(y.id); s.ents.erase(z.id); ask.call(1, x.id); run.call(3.0); s.fac.remove(fb); s.fac.remove(fa); s.fac.add("silo", Vector2i(18, 10), 0); run.call(70.0); ok(x.state == "idle" and s._tile(x.pos) == null, "never in a building: %s" % x.state)
+	x.pos = out; s.ents.erase(y.id); s.ents.erase(z.id); ask.call(1, x.id); run.call(3.0); s.fac.remove(fb); s.fac.remove(fa); s.fac.add("silo", Vector2i(18, 10), 0); run.call(70.0); ok(x.state == "idle" and s.building_at(x.pos) == null, "never in a building: %s" % x.state)
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.ents.has(x.id), "saved"); x.pos = out; s._mods.flight = 0.0; ok(ask.call(1, x.id) == "Nobody can fly now", "nobody flies: nor does it")
 
 ## The great eagle goes to a nest, not to a landing flower. A dove finds home by itself.
@@ -390,7 +390,7 @@ func test_recall_eagle() -> void:
 	s.fac.add("airfield", Vector2i(16, 8), 0); var nest := s.fac.add("nest", Vector2i(-24, 8), 0); var x: Sim.Ent = new.call("eagle", out); var y: Sim.Ent = new.call("eagle", out + Vector2(20, 0)); var dove: Sim.Ent = new.call("dove", out)
 	x.driver = 2; ok(ask.call(x) == "Somebody sits in it", "not from under its pilot"); x.driver = 0; ok(ask.call(dove) == "" and dove.state == "idle", "a dove is not sent")
 	ok(ask.call(x) == "The great eagle flies home" and ask.call(y) != "" and x.to == nest.center() and y.to != nest.center(), "one into the nest, one beside it: %s %s" % [x.to, y.to]); run.call(4.0); ok(absf(angle_difference(x.yaw, atan2(x.pos.x - x.to.x, x.pos.y - x.to.y))) < 0.05, "its beak goes first"); run.call(66.0)
-	ok(x.state == "idle" and x.pos.distance_to(nest.center()) < 0.2 and y.state == "idle" and s._tile(y.pos) == null, "both are down: %s %s" % [x.state, y.state]); ok(ask.call(x) == "It is home already" and ask.call(y) == "It is home already", "and at home")
+	ok(x.state == "idle" and x.pos.distance_to(nest.center()) < 0.2 and y.state == "idle" and s.building_at(y.pos) == null, "both are down: %s %s" % [x.state, y.state]); ok(ask.call(x) == "It is home already" and ask.call(y) == "It is home already", "and at home")
 
 func test_recall_seen() -> void:
 	var w := world(true); var s: Sim = Net.sim; var h = w.hud; var f: Feature = w.feature("recall"); var e := s.spawn("thopter", Vector2(400, 100)); e.hp = 200; e.maxhp = 200; e.state = "idle"; await seconds(0.6)

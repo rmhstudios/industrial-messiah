@@ -31,13 +31,13 @@ static func flush(at: Dictionary, box := BOX) -> void:
 	_busy = false
 
 # ---------------------------------------------------------------- a crash, or errors in a game that ended by itself
-static func crash(line: String) -> void: var b := report(Report.log_of(line), line, "broke", _names()) if on("crashes") else {}; if b: put("crashes", b)
+static func crash(line: String) -> void: var b := report(Report.log_of(line), line, "broke", all_names()) if on("crashes") else {}; if b: put("crashes", b)
 ## The errors of this game, when it ends.
 static func errors() -> void:
 	if not on("crashes"): return
-	var b := report(Report.log_of(), "", "error", _names()); if b and b.errors: put("crashes", b)
+	var b := report(Report.log_of(), "", "error", all_names()); if b and b.errors: put("crashes", b)
 ## Whoever this computer knows by name: the player, their worlds and the crews in them.
-static func _names() -> Array:
+static func all_names() -> Array:
 	var r := [Settings.profile.name]
 	for s: Dictionary in Saves.list(): r.append_array([s.name, s.title]); for q in s.sum.get("who", []): r.append(q[0])
 	return r
@@ -71,7 +71,7 @@ static func _errors(lines: String, names: Array) -> Array:
 ## Without whoever and whatever has a name. What stands in quotes is left only if it looks like a word of the code.
 static func _cut(t: String, most: int, names: Array) -> String:
 	t = Report.plain(t); t = RegEx.create_from_string("user://(saves|reports)/(?:.*\\.(?:sav|zip|bak|tmp|new)|[^\"':]*)").sub(t, "user://$1/*", true)
-	for n: String in names: if n.length() > 1: t = RegEx.create_from_string("(?i)(?<![\\w])" + Report._as_it_is(n) + "(?![\\w])").sub(t, "*", true)
+	for n: String in names: if n.length() > 1: t = RegEx.create_from_string("(?i)(?<![\\w])" + Report.as_it_is(n) + "(?![\\w])").sub(t, "*", true)
 	var word := RegEx.create_from_string("^(?:[A-Za-z_][\\w.]*(?:\\([\\w, ]*\\))?|(?:res|user)://.*|)$"); var out := ""; var from := 0
 	for m in RegEx.create_from_string("\"([^\"]*)\"|(?<!\\w)'([^']*)'").search_all(t):
 		if not word.search(m.get_string(1) + m.get_string(2)): out += t.substr(from, m.get_start() + 1 - from) + "*"; from = m.get_end() - 1

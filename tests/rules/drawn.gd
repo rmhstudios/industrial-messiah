@@ -110,7 +110,7 @@ func _slowed(kind: String, fps: int, at: Dictionary, late := 0.0) -> Dictionary:
 		var now_ := f * dt; if todo and now_ >= todo[0]: for q in at[todo.pop_front()]:
 			if q[0] < 0:   # everything rests, or works on
 				hush.append([now_ + maxf(late, 0.1), q[1] <= 0.0])
-				if q[1] > 0.0: s.parts.sabbath._end(false)
+				if q[1] > 0.0: s.parts.sabbath.finish(false)
 				else: s.parts.sabbath.begin()
 				continue
 			s.fac.hinder(L[q[0]].id, "test", q[1]); word.append([now_ + late, L[q[0]].id, q[1]])

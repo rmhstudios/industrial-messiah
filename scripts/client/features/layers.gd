@@ -13,7 +13,7 @@ static func layer(type: String) -> String:
 func shows(k: String) -> bool: return not k in Settings.profile.hidden
 func show_(k: String, on_: bool) -> void:
 	var l: Array = Settings.profile.hidden.filter(func(q): return q != k); if not on_: l.append(k)
-	Settings.profile.hidden = l; Settings.save(); w.hud._redraw_map()
+	Settings.profile.hidden = l; Settings.save(); w.hud.redraw_map()
 
 # ---------------------------------------------------------------- on the map
 ## All that is built, in the place under vehicles and people. P and k as for `on_map`.

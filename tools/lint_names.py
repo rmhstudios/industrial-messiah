@@ -111,7 +111,7 @@ answered = looked_for(RULES, [(f, f.params[1]) for f in FUNCS if f.file in RULES
                            + [(f, p) for f in FUNCS if f.file == 'scripts/net.gd' for p in f.params if p == 'act'])
 check(asked, answered, 'request "%s" is sent, and nothing in scripts/sim or net.gd looks for it')
 # b) messages: the rules tell, the client shows
-told = used(list(CODE), [('call', 'emit', 0), ('_emit', None, 0), ('_hand', None, 0), ('emit', 'message', 0), ('rpc_id', '_msg', 1)])
+told = used(list(CODE), [('call', 'emit', 0), ('emit_message', None, 0), ('_hand', None, 0), ('emit', 'message', 0), ('rpc_id', '_msg', 1)])
 heard = looked_for(SEEN, [(f, f.params[0]) for f in FUNCS if f.file in SEEN and f.name in ('on', 'on_message', '_on', 'told', '_msg') and f.params[:1] in (['m'], ['msg'])])
 check(told, heard, 'message "%s" is sent, and no client code looks for it')
 if '-v' in sys.argv: print(f'requests sent {sorted({a[0] for a in asked})}\nmessages sent {sorted({a[0] for a in told})}')

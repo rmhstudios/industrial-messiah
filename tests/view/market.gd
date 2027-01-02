@@ -5,7 +5,7 @@ extends "res://tests/view_spec.gd"
 func test_guess() -> void:
 	var w := world(true); await frames(2); var g := w.guess; var at := Vector2i(40, 40); var sim: Sim = Net.sim; Net.sim = null   # as a guest
 	var had := w.fac.all.size(); g._put(5, "wall", at, 0); ok(w.fac.all.size() == had + 1, "it stands at once"); var temp: int = w.fac.all.keys().max(); ok(temp >= Guess.TEMP, "under a number of its own")
-	w._on("badd", [4711, "wall", at, 0, 1.0, "", ""]); ok(w.fac.all.has(4711) and not w.fac.all.has(temp), "the host's takes its place"); ok(w.fac.all.size() == had + 1, "and there is one")
+	w.on_message("badd", [4711, "wall", at, 0, 1.0, "", ""]); ok(w.fac.all.has(4711) and not w.fac.all.has(temp), "the host's takes its place"); ok(w.fac.all.size() == had + 1, "and there is one")
 	g._put(9, "smelter", at + Vector2i(6, 6), 0); g.caught_up(8); ok(w.fac.all.size() == had + 2, "not answered yet"); for i in 3: g.caught_up(9 + i)
 	ok(w.fac.all.size() == had + 1, "refused: gone again"); Net.sim = sim; leave(w)
 ## Under every covenant the market shows what the next one of it will bring, sold before or not.
@@ -134,8 +134,8 @@ func test_typed_numbers() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; s.fac.add("mast", Vector2i(60, 60), 0); s.storage = {plate = 500}; s.goals = [["build", "smelter", "Ada"]]; w.st = s.views.slow_state(); w.hud.pages.market.tab = 0; w.hud.open("market"); await frames(40)
 	var need: int = s.economy.cost_of("smelter").plate; var row: Control = w.hud.win.find_children("*", "Label", true, false).filter(func(l): return l.text == Data.ITEMS.plate.name)[0].get_parent(); var e: LineEdit = row.get_children().filter(func(q): return q is LineEdit)[0]; var all: Button = row.get_children().filter(func(q): return q is Button and q.text == "All")[0]
 	ok(e.text == "0" and "+%d" % need in row.find_children("*", "Label", true, false).map(func(l): return l.text), "what the goal takes stands beside it"); ok(row.get_combined_minimum_size().x <= row.size.x + 0.5, "it fits: %.0f of %.0f" % [row.get_combined_minimum_size().x, row.size.x])
-	e.grab_focus(); e.text = "1x20"; e.text_changed.emit(e.text); ok(e.text == "120", "only figures: " + e.text); all.pressed.emit(); ok(s.hoard == {plate = 120} and s.storage.plate == 120 + need, "typed and sold at once: %s, %s" % [s.hoard, s.storage]); w.st = s.views.slow_state(); w.hud._live(); ok(all.disabled, "nothing to spare")
-	s.hoard = {plate = 7}; w.st = s.views.slow_state(); w.hud._live(); ok(e.text == "7", "a friend changed it"); w.hud.close()
+	e.grab_focus(); e.text = "1x20"; e.text_changed.emit(e.text); ok(e.text == "120", "only figures: " + e.text); all.pressed.emit(); ok(s.hoard == {plate = 120} and s.storage.plate == 120 + need, "typed and sold at once: %s, %s" % [s.hoard, s.storage]); w.st = s.views.slow_state(); w.hud.run_live(); ok(all.disabled, "nothing to spare")
+	s.hoard = {plate = 7}; w.st = s.views.slow_state(); w.hud.run_live(); ok(e.text == "7", "a friend changed it"); w.hud.close()
 	var b := s.fac.add("port", Vector2i(30, 30), 0); if not w.fac.all.has(b.id): w.fac.all[b.id] = b
 	var field := func() -> LineEdit: return w.hud.win.find_children("*", "LineEdit", true, false)[0]
 	w.hud.open_machine(b); await frames(3); e = field.call(); ok(e.text == str(Data.PORT_KEEP[1]), "as every new one"); e.grab_focus(); e.text = "345"; e.text_submitted.emit("345"); await frames(3); ok(Factory.keeps(b) == 345 and field.call().text == "345", "Enter: %d" % Factory.keeps(b))
@@ -162,18 +162,18 @@ func test_market_sums() -> void:
 	for i in int(full) - 5: s._second()
 	ok(s.market.price("plate") < s.market.value("plate") * (1.0 - Data.MARKET_BACK), "not yet"); for i in 30: s._second()
 	ok(s.market.price("plate") >= s.market.value("plate") * (1.0 - Data.MARKET_BACK), "back when it was said: %f" % s.market.price("plate"))
-	s.storage = {}; w.st = s.views.slow_state(); w.hud._live(); ok(sells.call("plate").all(func(b): return b.disabled) and said.call("plate") == ["", "", "", ""] and back.call("plate") == "", "nothing to sell: %s" % [said.call("plate")])
+	s.storage = {}; w.st = s.views.slow_state(); w.hud.run_live(); ok(sells.call("plate").all(func(b): return b.disabled) and said.call("plate") == ["", "", "", ""] and back.call("plate") == "", "nothing to sell: %s" % [said.call("plate")])
 	ok(row.call("plate").get_combined_minimum_size().x <= row.call("plate").size.x + 0.5, "it fits")
-	y.goods = ["elixir", "steel"]; y.phase = "lean"; y.time_left = 500.0; f.state(y.state()); s.storage = {elixir = 99999, steel = 99999, plate = 99999}; s.goals = [["build", "smelter", "Ada"]]; s.hoard = {elixir = 99999, plate = 99999}; w.st = s.views.slow_state(); w.hud._rebuild(); await seconds(0.5)
+	y.goods = ["elixir", "steel"]; y.phase = "lean"; y.time_left = 500.0; f.state(y.state()); s.storage = {elixir = 99999, steel = 99999, plate = 99999}; s.goals = [["build", "smelter", "Ada"]]; s.hoard = {elixir = 99999, plate = 99999}; w.st = s.views.slow_state(); w.hud.rebuild(); await seconds(0.5)
 	var rows: Control = w.hud.scroller.get_child(0); var room: float = 976.0 - w.hud.scroller.get_v_scroll_bar().get_combined_minimum_size().x
 	ok(rows.get_combined_minimum_size().x <= room, "nor in lean years with the longest of everything: %.0f of %.0f" % [rows.get_combined_minimum_size().x, room]); leave(w)
 ## Goals from three windows, their order, and the card on the screen.
 func test_goal_list() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; s.level = 3; s.techs = {}; s.storage = {}; s.credits = 0.0; w.st = s.views.slow_state(); var h = w.hud; var words := func(c: Control) -> Array: return c.find_children("*", "Label", true, false).map(func(l): return l.text)
-	h._aim("tech", "refining"); h._aim("buy", "harvester"); h._aim("build", "study"); ok(s.goals.size() == 3 and h.pin_card.visible and Data.TECHS.refining.name in words.call(h.pin_card) and "Then Manna harvester, Scriptorium" in words.call(h.pin_card), "the first, and what comes then: %s" % [words.call(h.pin_card)])
+	h.toggle_goal("tech", "refining"); h.toggle_goal("buy", "harvester"); h.toggle_goal("build", "study"); ok(s.goals.size() == 3 and h.pin_card.visible and Data.TECHS.refining.name in words.call(h.pin_card) and "Then Manna harvester, Scriptorium" in words.call(h.pin_card), "the first, and what comes then: %s" % [words.call(h.pin_card)])
 	h.open("research"); await frames(40); var press := func(t: String) -> void: h.win.find_children("*", "Button", true, false).filter(func(q): return q.text == t)[-1].pressed.emit()
 	press.call("First"); ok(s.goals[0][1] == "study" and Data.BUILDINGS.study.name in words.call(h.pin_card), "to the front: %s" % [s.goals]); press.call("Drop"); ok(s.goals.map(func(g): return g[1]) == ["study", "refining"], "dropped: %s" % [s.goals]); h.close()
-	h._aim("build", "study"); h._aim("tech", "refining"); h._aim("buy", "harvester"); ok("Research %s first" % Data.TECHS.harvester.name in words.call(h.pin_card), "why it waits: %s" % [words.call(h.pin_card)]); h._aim("buy", "harvester"); ok(s.goals.is_empty() and not h.pin_card.visible, "none left")
+	h.toggle_goal("build", "study"); h.toggle_goal("tech", "refining"); h.toggle_goal("buy", "harvester"); ok("Research %s first" % Data.TECHS.harvester.name in words.call(h.pin_card), "why it waits: %s" % [words.call(h.pin_card)]); h.toggle_goal("buy", "harvester"); ok(s.goals.is_empty() and not h.pin_card.visible, "none left")
 	h.pages.build.cat = Data.CATS.find(Data.BUILDINGS.study.cat); h.open("build"); await frames(40); ok(h.win.find_children("*", "Button", true, false).any(func(q): return q.has_meta("also")), "flags: %s" % [h.pages.build.cat]); var card: Button = h.win.find_children("*", "Button", true, false).filter(func(q): return q.has_meta("also"))[0]; card.get_meta("also").pressed.emit(); ok(s.goals.size() == 1 and s.goals[0][0] == "build" and h.win != null and card.get_meta("also").tooltip_text == "Drop goal", "the flag on a card, and the menu stays open: %s" % [s.goals]); h.close(); leave(w)
 ## Whoever lies in wait beside the way home is on no map until they get up. A band that is on its way is, and what stands in chains says for how long.
 func test_wrath_maps() -> void:
@@ -185,7 +185,7 @@ func test_wrath_maps() -> void:
 	tell.call([[5, "party", 2, at.x - 40.0, at.y, 1, lost.id]]); ok(not f.lies(f.bands[0]) and not see.call(foe.id), "one fell, so they are found out"); tell.call([[5, "party", 2, at.x - 40.0, at.y, 1, lost.id]]); ok(not f.lies(f.bands[0]), "and stay so")
 	tell.call([[6, "party", 2, at.x - 40.0, at.y, 2, lost.id]]); tell.call([[6, "party", 2, at.x - 30.0, at.y, 2, lost.id]]); ok(not see.call(foe.id), "they are up"); tell.call([[7, "party", 2, at.x - 40.0, at.y, 2, h.id]]); ok(not f.lies(f.bands[0]), "who comes for a harvester does not lie in wait")
 	tell.call([[7, "party", 2, at.x + 50.0, at.y, 2, h.id]], [[h.id, 95]]); foe.pos = at + Vector2(52, 0); w.ents.snapshot(s.time + 0.1, s.views.ent_snapshot(), 1, 1); await frames(30); var said: Array = w.hud._marks().filter(func(m): return Vector2(m[0].x, m[0].z).distance_to(h.pos) < 8.0); ok(said.size() == 1 and String(said[0][1]).begins_with("Chains 1:3"), "one mark, not two: %s" % [said])
-	s.fac.add("mast", Vector2i(60, 60), 0); w.st = s.views.slow_state(); w.hud.open("market"); w.hud.pages.market.tab = 2; w.hud._rebuild(); await frames(40); tell.call([]); await frames(20); w.hud.close()
+	s.fac.add("mast", Vector2i(60, 60), 0); w.st = s.views.slow_state(); w.hud.open("market"); w.hud.pages.market.tab = 2; w.hud.rebuild(); await frames(40); tell.call([]); await frames(20); w.hud.close()
 	ok(f.chained.is_empty() and f._mm.multimesh.visible_instance_count == 0, "gone"); Net.set_process(true); leave(w)
 ## The market shows how each house thinks of the crew, and the gift on the button costs what the host takes for it.
 func test_wrath_market() -> void:
@@ -193,7 +193,7 @@ func test_wrath_market() -> void:
 	var tell := func() -> void: w.st = s.views.slow_state(); w.feature("wrath").state(w.st.parts.get("wrath", {})); w.hud._state(); await frames(40)
 	var texts := func(kind: String) -> Array: return w.hud.win.find_children("*", kind, true, false).filter(func(label_): return label_.is_visible_in_tree() and not label_.is_queued_for_deletion()).map(func(label_): return label_.text)
 	var gifts := func() -> Array: return w.hud.win.find_children("*", "Button", true, false).filter(func(label_): return label_.text.begins_with("Send gift") and not label_.is_queued_for_deletion())
-	await tell.call(); w.hud.open("market"); w.hud.pages.market.tab = 2; w.hud._rebuild(); await tell.call(); var l: Array = texts.call("Label")
+	await tell.call(); w.hud.open("market"); w.hud.pages.market.tab = 2; w.hud.rebuild(); await tell.call(); var l: Array = texts.call("Label")
 	ok(["Ally", "Hostile", "Neutral"].all(func(x): return x in l) and "a load dug by hand  -3" in l and "Truce 3h 00m" in l and l.count("Rival: Pison") == 1, "how it stands: %s" % [l]); var b: Array = gifts.call(); ok(b.size() == 4 and b.all(func(x): return x.text == "Send gift  ◎ " + UI.short(one) and not x.disabled), "%s" % [b.map(func(x): return x.text)])
 	b[1].pressed.emit(); s.request(1, "gift", [1]); if s.credits == one * 3.0 or s.credits < one * 2.0: Net._process(0.05)
 	ok(s.credits in [0.0, one * 2.0] and s.rep[1] >= -15.0, "sent: %s, %s left" % [s.rep, s.credits / one]); wr.dear.fill(0.0); wr.dear[1] = 3600.0; s.credits = one * 1.5; await tell.call(); b = gifts.call()
@@ -212,7 +212,7 @@ func test_contract_card() -> void:
 	s.goals = [["build", "smelter", "Ada"]]; await tell.call(); ok(h.deal_card.position.y >= h.pin_card.position.y + h.pin_card.size.y, "below the goals")
 	s.goals = []; await tell.call(); ok(not h.pin_card.visible and h.deal_card.position.y <= maxf(14.0, h.obj_card.position.y + h.obj_card.size.y + 8.0) + 0.5, "in their place")
 	h.crowded = true; ok(h.deal_card.modulate.a == 0.0, "makes way"); h.crowded = false
-	h.open("market"); h.pages.market.tab = 2; h._rebuild(); await frames(40); var buttons := func(t: String) -> Array: return h.win.find_children("*", "Button", true, false).filter(func(q): return q.text == t)
+	h.open("market"); h.pages.market.tab = 2; h.rebuild(); await frames(40); var buttons := func(t: String) -> Array: return h.win.find_children("*", "Button", true, false).filter(func(q): return q.text == t)
 	ok(buttons.call("Unpin").size() == 2, "only what is accepted"); buttons.call("Unpin")[0].pressed.emit(); ok(buttons.call("Pin").size() == 1 and words.call() == ["30 / 30", "Ready", UI.clock(250.0)], "unpinned: %s" % [words.call()])
 	await tell.call(); ok(words.call().size() == 3, "it stays so"); buttons.call("Pin")[0].pressed.emit(); ok(words.call().size() == 5, "pinned again"); buttons.call("Unpin")[0].pressed.emit()
 	var gone: Dictionary = s.contracts[1]; s.contracts.remove_at(1); await tell.call(); ok(h.unpinned.is_empty(), "forgotten with it: %s" % [h.unpinned]); s.contracts.append(gone); await tell.call(); ok(words.call().size() == 5, "a new one is pinned")
@@ -289,9 +289,9 @@ func test_offering_guess() -> void:
 	var a: Dictionary = f.asks(); var had: Dictionary = w.st.storage.duplicate(); var sim: Sim = Net.sim; Net.sim = null   # as a guest
 	f.give(); ok(f.got("brass") == a.brass and f.got("motor") == a.motor and w.st.storage.brass == had.brass - a.brass and not f.waits(), "given at once: %s" % [w.st.storage.brass])
 	f.give(); ok(w.st.storage.brass == had.brass - a.brass, "and only once")
-	w.st.storage = had.duplicate(); w.guess.caught_up(Net.sent); ok(f.got("brass") == 0 and w.st.storage == had and w.guess._spent.is_empty(), "refused: all of it is back")
-	f.give("brass"); w._on("offered", [{brass = 20}, 7]); ok(f.got("brass") == a.brass, "the host's word on others does not undo yours"); w.guess.caught_up(Net.sent); ok(f.got("brass") == 20, "then its word counts: %d" % f.got("brass"))
-	w._on("offered", [{}, 8]); ok(f.got("brass") == 0, "what is for another rank counts for nothing"); Net.sim = sim; leave(w)
+	w.st.storage = had.duplicate(); w.guess.caught_up(Net.sent); ok(f.got("brass") == 0 and w.st.storage == had and w.guess.spent.is_empty(), "refused: all of it is back")
+	f.give("brass"); w.on_message("offered", [{brass = 20}, 7]); ok(f.got("brass") == a.brass, "the host's word on others does not undo yours"); w.guess.caught_up(Net.sent); ok(f.got("brass") == 20, "then its word counts: %d" % f.got("brass"))
+	w.on_message("offered", [{}, 8]); ok(f.got("brass") == 0, "what is for another rank counts for nothing"); Net.sim = sim; leave(w)
 
 # ---------------------------------------------------------------- the ledger
 const LedgerTrace := preload("res://scripts/client/features/ledger.gd")

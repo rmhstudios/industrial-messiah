@@ -42,7 +42,7 @@ func hold(id: int, fig: int, imbues: Array) -> void:
 	if imbues: held[id] = [fig, imbues.map(_num), _n]
 	else: held.erase(id)
 ## -> [guard, tip] of their blade in the world, empty without one.
-func _edge(id: int) -> PackedVector3Array:
+func edge(id: int) -> PackedVector3Array:
 	if not held.has(id): return PackedVector3Array()
 	return w.figs.nat.edge(held[id][0])
 func mote(kind: int, at: Vector3, vel: Vector3, life: float, size := 0.0) -> void: nat.mote(kind, at, vel, life, size)
@@ -69,7 +69,7 @@ func step(dt: float) -> void:
 # ---------------------------------------------------------------- what happens once
 ## Their blade has met somebody: a burst of what is in it, at the tip.
 func struck(id: int) -> void:
-	var e := _edge(id); if e.size() < 2 or Settings.v.particles < 0.05: return
+	var e := edge(id); if e.size() < 2 or Settings.v.particles < 0.05: return
 	for kind: int in held[id][1]:
 		nat.burst(kind, e[0].lerp(e[1], 0.85), ceili(14 * minf(Settings.v.particles, 1.0)))
 		if kind == 3: for i in 3: bolt(e[1], e[1] + Vector3(randf_range(-0.8, 0.8), randf_range(-0.8, 0.8), randf_range(-0.8, 0.8)), 0.18, 0.12)

@@ -20,7 +20,7 @@ var _sig := ""; var _look := 0.0; var _real := {}; var _low := {}; var _low_of :
 
 func _ready() -> void:
 	var mesh: Mesh = Mats.model("rubble")[0].mesh; _rubble = Mats.multi(mesh, 64, false); _rubble.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(_rubble)
-	card = UI.Plate.new(Vector4(20, 9, 18, 11), {cut = Vector4(12, 0, 0, 12), bar = UI.BAD, bar_w = 7.0}); w.hud._pin(card, 1, 0, Vector2(-10, 0), Vector2.ZERO); card.visible = false; _still(card)
+	card = UI.Plate.new(Vector4(20, 9, 18, 11), {cut = Vector4(12, 0, 0, 12), bar = UI.BAD, bar_w = 7.0}); w.hud.anchor(card, 1, 0, Vector2(-10, 0), Vector2.ZERO); card.visible = false; _still(card)
 
 # ---------------------------------------------------------------- what is told
 func hello(d: Dictionary) -> void: if d.has("ruins"): take(Part_.opened(d.ruins))
@@ -180,12 +180,12 @@ func rehearse(on_: bool) -> void:
 	if on_: _real = rows.duplicate(); rows[["wall", Vector2i.ZERO, 0]] = ["wall", Vector2i.ZERO, 0, "", "", Vector2.ZERO]
 	else: rows = _real; _sig = ""; _low_of = []
 func draw_page(c: Control) -> void:
-	w.hud._head(c, "Damage"); var l := groups(); _sig = _key()
+	w.hud.header(c, "Damage"); var l := groups(); _sig = _key()
 	if l.is_empty(): c.add_child(UI.label("Nothing is broken", UI.TEXT, UI.DIM)); return
 	var top := UI.h(14); c.add_child(top); var t := UI.label("All of it", UI.NOTE, UI.STAMP, "body", 700); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; top.add_child(t); var all := _chips(total(l), w.stock(), 700.0, 16); all.name = "Total"; top.add_child(all)
-	var list := UI.v(4); w.hud._scroll(c, list, Vector2(800, 420))
+	var list := UI.v(4); w.hud.add_scroll(c, list, Vector2(800, 420))
 	var head := [null]
-	w.hud._rows(l, func(g: Dictionary):
+	w.hud.fill_rows(l, func(g: Dictionary):
 		if head[0] != g.rubble: head[0] = g.rubble; list.add_child(UI.label("Rubble" if g.rubble else "Damaged", UI.NOTE, UI.DIM, "body", 700))
 		list.add_child(_row(g)))
 func _row(g: Dictionary) -> PanelContainer:

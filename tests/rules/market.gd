@@ -97,7 +97,7 @@ func test_caravan_camp() -> void:
 		for i in 12:
 			var ter := s.terrain; ok(c.at.is_finite(), "world %d, camp %d" % [sd, i]); if not c.at.is_finite(): break
 			var d := c.at.distance_to(s.home()); ok(d >= C.near and d <= C.far and (not had.is_finite() or had.distance_to(c.at) >= C.apart), "%.0f m out" % d); ok(range(8).all(func(k): var q: Vector2 = c.at + Vector2.from_angle(k * TAU / 8.0) * 5.0; return ter.is_rock(q.x, q.y) and not ter.wet(q.x, q.y) and absf(ter.height(q.x, q.y) - ter.height(c.at.x, c.at.y)) <= C.flat), "level and dry")
-			had = c.at; var t0 := Time.get_ticks_usec(); c._go(); worst = maxi(worst, Time.get_ticks_usec() - t0); camped(c)
+			had = c.at; var t0 := Time.get_ticks_usec(); c.move_on(); worst = maxi(worst, Time.get_ticks_usec() - t0); camped(c)
 		var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.caravan.at == c.at and t.fac.kept(c.at) and t.parts.caravan.camps == c.camps, "kept in the save"); ok(t.parts.caravan.state() == c.state(), "and told alike")
 		for bad in [{}, {at = 3, last = 4, camps = "x"}, {at = Vector2(NAN, 0), last = "nonsense", camps = 2}, {at = Vector2(1e9, 0), camps = 1}, {at = Vector2(300, 0), camps = -1}]: var n_: int = s.fac.keep_out.size(); c.take(bad); ok(not c.at.is_finite() and c.last == "" and s.fac.keep_out.size() <= n_, "%s is no camp" % [bad])
 		c.second(); s.parts.flood.phase = 1; c.second(); ok(not c.at.is_finite(), "gone when the world ends")
@@ -129,7 +129,7 @@ func test_years_waking() -> void:
 	var p: Sim.P = s.players[1]; p.dead = 0.05; s.bodies.tick(0.1); ok(p.dead == 0.0 and y._woke.has(1), "risen in bed"); y._woke.clear(); s.parts.lazarus.risen(p, 2, 2); ok(y._woke.is_empty(), "raised by a friend is another thing")
 	y.joined(p); ok(y.luggage(p) == {up = true}, "awake"); y.unpack(p, {up = 3}); ok(y._woke.has(1), "nonsense"); y.unpack(p, y.luggage(p)); ok(y._woke.is_empty(), "another host is no morning"); y.woke(p); p.dead = 5.0; seconds(y, 1); ok(y._woke.is_empty() and y.phase == "", "the fallen dream nothing"); p.dead = 0.0
 	s.fac.load_made({plate = 500, wire = C.made - 1}); y.woke(p); seconds(y, C.wake + 1); ok(y.phase == "" and y.state().is_empty(), "one good is not enough"); s.fac.load_made({plate = 500, wire = C.made}); y.slept(p); seconds(y, 1); ok(y.phase == "told", "now it is")
-	s.parts.sabbath.begin(); var left := y.time_left; seconds(y, 50); ok(y.time_left == left, "the day of rest"); s.parts.sabbath._end(false); seconds(y, 10); ok(is_equal_approx(y.time_left, left - 10.0), "and on")
+	s.parts.sabbath.begin(); var left := y.time_left; seconds(y, 50); ok(y.time_left == left, "the day of rest"); s.parts.sabbath.finish(false); seconds(y, 10); ok(is_equal_approx(y.time_left, left - 10.0), "and on")
 	seconds(y, y.time_left); s.join(4, "D"); var hi: Dictionary = s.views.welcome(4).parts.years; ok(hi == y.state() and hi.phase == "fat" and hi.signs.size() == C.goods, "who joins knows: %s" % hi); var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var t := Sim.from_save(d); ok(t.parts.years.state() == y.state() and t.parts.years.keep() == y.keep() and is_equal_approx(t.market.price("wire"), s.market.price("wire")), "a save goes on where it was")
 	var good := y.keep(); var z: Years = t.parts.years
 	for bad in [{}, {phase = "x"}, {phase = 3, goods = 4}, {goods = ["plate"]}, {goods = ["plate", "plate"]}, {goods = ["plate", "ore_fe"]}, {goods = ["nonsense", 3]}, {signs = [0, 99]}, {signs = [0, -1]}, {signs = ["a", 0]}, {signs = 3}]:
@@ -139,9 +139,9 @@ func test_years_waking() -> void:
 	var g := dreamers(["A"]); ok(g.parts.years._dice().randi() == g.parts.years._dice().randi(), "no luck in it")
 ## What was sold before the famine begins or ends weighs on the price as before, and a strange number does no harm.
 func test_years_depth() -> void:
-	var C := Data.YEARS; var s := dreamers(["A"]); var y: Years = s.parts.years; y.dream(s.players[1]); y._next(); var k: String = y.goods[0]; s.market.sell(k, int(s.market.depth(k))); var part := s.market.price(k) / s.market.season(k)
-	y._next(); ok(y.phase == "lean" and is_equal_approx(s.market.price(k) / s.market.season(k), part), "into the famine"); var d := s.market.depth(k); s.join(2, "B"); ok(s.market.depth(k) == d, "who comes meanwhile changes nothing"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(is_equal_approx(t.market.price(k), s.market.price(k)) and is_equal_approx(t.market.depth(k), d), "nor does a save")
-	y._next(); ok(y.phase == "" and is_equal_approx(s.market.price(k), part) and y.thin == 1.0, "and out of it"); for count in [NAN, 0, -1.0, 9.0, "x"]: t.parts.years.take(t.parts.years.keep().merged({thin = count}, true)); ok(t.parts.years.thin > 0.0 and t.parts.years.thin <= C.thin, "thin %s" % count)
+	var C := Data.YEARS; var s := dreamers(["A"]); var y: Years = s.parts.years; y.dream(s.players[1]); y.next_phase(); var k: String = y.goods[0]; s.market.sell(k, int(s.market.depth(k))); var part := s.market.price(k) / s.market.season(k)
+	y.next_phase(); ok(y.phase == "lean" and is_equal_approx(s.market.price(k) / s.market.season(k), part), "into the famine"); var d := s.market.depth(k); s.join(2, "B"); ok(s.market.depth(k) == d, "who comes meanwhile changes nothing"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(is_equal_approx(t.market.price(k), s.market.price(k)) and is_equal_approx(t.market.depth(k), d), "nor does a save")
+	y.next_phase(); ok(y.phase == "" and is_equal_approx(s.market.price(k), part) and y.thin == 1.0, "and out of it"); for count in [NAN, 0, -1.0, 9.0, "x"]: t.parts.years.take(t.parts.years.keep().merged({thin = count}, true)); ok(t.parts.years.thin > 0.0 and t.parts.years.thin <= C.thin, "thin %s" % count)
 func test_years_words() -> void:
 	for k in Verses.DREAMS: ok(Data.ITEMS.has(k) and Verses.DREAMS[k].size() >= 2, k)
 	for k in ["raw_spice", "ore_fe", "ore_cu", "sand", "water", "residue"]: ok(not Verses.DREAMS.has(k), "nobody dreams of " + k)
@@ -182,7 +182,7 @@ func test_contract_parts() -> void:
 	s.request(1, "deliver", [0, "plate", 1]); ok(s.storage.plate == 0 and s.contracts[0].got == 30 and s.credits == 0.0 and s.rep[1] == 0.0, "a part, and no pay yet"); s = reopened(s); s.join(1, "Ada"); ok(s.contracts[0].got == 30, "saved")
 	s.request(1, "deliver", [0, "plate", 1]); ok(s.contracts[0].got == 30, "nothing to give"); s.storage.plate = 100; s.request(1, "deliver", [0, "plate", 1]); ok(s.storage.plate == 80 and s.contracts.is_empty() and s.credits == 400.0 and s.rep[1] == 10.0, "the rest, and paid once")
 	s.contracts = [{house = 1, item = "wire", n = 50, pay = 400.0, left = 0.5, on = true, got = 20}]; s.storage.wire = 0; s.deals.second(); ok(s.contracts.is_empty() and s.storage.wire == 20 and s.credits == 400.0 and s.rep[1] == 2.0, "too late: the goods come back, the house is offended")
-	s.storage.wire = int(s._cap) - 5; s.contracts = [{house = 1, item = "wire", n = 50, pay = 400.0, left = 0.5, on = true, got = 20}]; s.deals.second(); ok(s.storage.wire == int(s._cap) + 15, "all of them, also into full stores: %d of %d" % [s.storage.wire, s._cap])
+	s.storage.wire = int(s.cap) - 5; s.contracts = [{house = 1, item = "wire", n = 50, pay = 400.0, left = 0.5, on = true, got = 20}]; s.deals.second(); ok(s.storage.wire == int(s.cap) + 15, "all of them, also into full stores: %d of %d" % [s.storage.wire, s.cap])
 ## An accepted contract is spoken of once, when its clock crosses the last 5 minutes: not an offer, not on the day of rest, not again after loading.
 func test_contract_warn() -> void:
 	var s := base_sim(); s.contract_t = 1e9; s.storage = {plate = 10}; var heard := []; var hear := func(m, d, _to = 0): if m == "toast": heard.append(d[0])

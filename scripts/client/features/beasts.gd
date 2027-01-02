@@ -117,8 +117,8 @@ var _ring := UI.Ring.new(48); var _pic: TextureRect; var _left := 0.0; var _from
 func _plate() -> void:
 	var r := UI.h(14); plate.add_child(r); _pic = UI.icon("", 84.0); r.add_child(_pic); edit = UI.edit("", "Its name", func(t): _typed[kind] = t, 260.0); edit.max_length = Beasts.LETTERS; edit.keep_editing_on_text_submit = true; edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(edit); _ring.color = UI.SPICE; r.add_child(_ring)
 	for q in [["Name it", _give, true], ["✕", drop, false]]: var b := UI.button(q[0], q[1], q[2]); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b)
-	edit.text_submitted.connect(func(_text): _give()); edit.set_meta("done", func(_text): _give()); plate.visible = false; plate.grow_horizontal = Control.GROW_DIRECTION_BOTH; plate.grow_vertical = Control.GROW_DIRECTION_BOTH; w.hud._pin(plate, 0.5, 0.70, Vector2.ZERO, Vector2.ZERO, w.hud.root)
-	_tamer.value = 0.0; _tamer.color = UI.SPICE; _tamer.visible = false; w.hud._pin(_tamer, 0.5, 0.5, Vector2(-22, 26), Vector2(44, 44))
+	edit.text_submitted.connect(func(_text): _give()); edit.set_meta("done", func(_text): _give()); plate.visible = false; plate.grow_horizontal = Control.GROW_DIRECTION_BOTH; plate.grow_vertical = Control.GROW_DIRECTION_BOTH; w.hud.anchor(plate, 0.5, 0.70, Vector2.ZERO, Vector2.ZERO, w.hud.root)
+	_tamer.value = 0.0; _tamer.color = UI.SPICE; _tamer.visible = false; w.hud.anchor(_tamer, 0.5, 0.5, Vector2(-22, 26), Vector2(44, 44))
 func busy() -> bool: return open_
 func _open(k: String) -> void:
 	open_ = true; kind = k; _bare = not w.hud.root.visible; w.hud.root.visible = true; _left = H.name_time; _from = w.player.pos; _held = not Pad.on; _picture(_pic, k); edit.text = _typed.get(k, ""); edit.caret_column = edit.text.length(); _ring.value = 1.0; plate.visible = true; plate.reset_size(); UI.appear(plate); Sfx.play("open"); _device()
@@ -168,7 +168,7 @@ func beside() -> int:
 	for i in range(0, near.size(), 6): var d := _at(i).distance_to(w.player.pos); if near[i + 5] == 0.0 and d <= far and given.has(_kind(i)): far = d; best = int(near[i])
 	return best
 ## A friend who has fallen comes first, then the stream you could lie down in, then a beast.
-func kneels() -> bool: var p := w.player; return p.anim & 31 == Figures.KNEEL and p.held("kneel") and p.hands() and not w.playing() and p.grounded and not p.within and p.on == 0 and not p.tools.extra and w.feature("lazarus").beside() == 0 and not w.feature("carry")._can_lie() and w.busy() == null
+func kneels() -> bool: var p := w.player; return p.anim & 31 == Figures.KNEEL and p.held("kneel") and p.hands() and not w.playing() and p.grounded and not p.within and p.on == 0 and not p.tools.extra and w.feature("lazarus").beside() == 0 and not w.feature("carry").can_lie() and w.busy() == null
 func _kneel(dt: float) -> void:
 	if not kneels(): _t = 0.0; _done = false; _tamer.visible = false; return
 	if _done: return
@@ -195,11 +195,11 @@ func herds() -> Array:
 		if not had: r.append([_kind(i), at, 1])
 	return r
 func on_map(m: Control, to_map: Callable, _k: float) -> void:
-	for g in herds(): var c: Vector2 = to_map.call(g[1]); m.draw_circle(c, 2.6, UI.GOOD, true, -1, true); if given.has(g[0]): w.hud._name(m, c + Vector2(0, 10), Beasts.many(called(g[0])), 12, UI.GOOD)
+	for g in herds(): var c: Vector2 = to_map.call(g[1]); m.draw_circle(c, 2.6, UI.GOOD, true, -1, true); if given.has(g[0]): w.hud.draw_name(m, c + Vector2(0, 10), Beasts.many(called(g[0])), 12, UI.GOOD)
 func page() -> Array: return ["beasts", "Beasts"]
 func draw_page(c: Control) -> void:
-	w.hud._head(c, "Beasts"); var g := UI.grid(2, 10); w.hud._scroll(c, g, Vector2(976, 520)); w.hud._rows(KINDS, func(k): g.add_child(_card(k)))
-func _page_again() -> void: if w.hud.win and w.hud.tab == "beasts": w.hud._rebuild()
+	w.hud.header(c, "Beasts"); var g := UI.grid(2, 10); w.hud.add_scroll(c, g, Vector2(976, 520)); w.hud.fill_rows(KINDS, func(k): g.add_child(_card(k)))
+func _page_again() -> void: if w.hud.win and w.hud.tab == "beasts": w.hud.rebuild()
 func _picture(t: TextureRect, k: String) -> void:
 	t.texture = _pics[k]; t.material = null; if not given.has(k): UI.outline(t)
 func _card(k: String) -> Control:

@@ -20,7 +20,7 @@ func test_vision_comes() -> void:
 	for i in 24:
 		s.clock = 0.7; run(s, 1.2); ok(v.light.is_empty(), "not by day"); s.clock = 0.82; run(s, 1.2)
 		if v.light:
-			nights.append(s.days); kinds[v.light.kind] = true; var d: float = v.light.at.distance_to(s.players[1].p2()); ok(d >= 60.0 and d <= 150.0 and not s.terrain.wet(v.light.at.x, v.light.at.y) and s._tile(v.light.at) == null, "%.0f m off, dry and free" % d)
+			nights.append(s.days); kinds[v.light.kind] = true; var d: float = v.light.at.distance_to(s.players[1].p2()); ok(d >= 60.0 and d <= 150.0 and not s.terrain.wet(v.light.at.x, v.light.at.y) and s.building_at(v.light.at) == null, "%.0f m off, dry and free" % d)
 			s.clock = 0.98; run(s, 0.2); ok(not v.light.is_empty(), "it stands all night")
 		s.days += 1; s.clock = 0.21; run(s, 1.2); s.clock = 0.23; run(s, 0.3); ok(v.light.is_empty(), "gone in the morning")
 	print("  nights %s, %s" % [nights, kinds.keys()]); ok(nights.size() >= 7 and range(1, nights.size()).all(func(i): return nights[i] - nights[i - 1] >= 3), "every third night: %s" % [nights])
@@ -54,7 +54,7 @@ func test_vision_bones() -> void:
 	s.clock = 0.51; run(s, 2.2); ok(w.coming == 0, "the house that was shown, though another is angrier: %d" % w.coming); run(s, 63.0); ok(s.raid.get("house") == 0 and s.raid.ang == d.ang, "from that side: %s" % s.raid); s.raid.t = 0.5; run(s, 1.2)
 	var host := s.ents.values().filter(func(e): return e.kind == "guard" and e.sub == "light"); ok(s.raid.state == "fight" and host.size() == 4, "two for each player: %d" % host.size()); ok(host.all(func(e): return absf(angle_difference(e.pos.angle(), d.ang)) < 0.4 and e.pos.length() < 90.0), "between them and home")
 	var men := s.parts.raids.men() as Array; var enemy: Sim.Ent = men[0]; enemy.pos = host[0].pos + Vector2(3, 0); enemy.maxhp = 1e6; enemy.hp = 1e6; for i in 40: s.tick(); s.players[1].hp = 100.0; s.players[2].hp = 100.0
-	ok(enemy.hp < 1e6, "they fight"); s._end_raid(true); run(s, 0.2); ok(s.ents.values().all(func(e): return e.sub != "light") and told_(q[1], "fx").any(func(x): return x[1][0] == "light_dust") and not v.signs.has("bones"), "and are dust again")
+	ok(enemy.hp < 1e6, "they fight"); s.end_raid(true); run(s, 0.2); ok(s.ents.values().all(func(e): return e.sub != "light") and told_(q[1], "fx").any(func(x): return x[1][0] == "light_dust") and not v.signs.has("bones"), "and are dust again")
 	# won over meanwhile, and one that comes by night
 	s = dusk_()[0]; s.rep = [-50.0, 0.0, 0.0, 0.0]; s.parts.wrath.full_of[0] = 1e3; vision_(s, "bones"); s.rep[0] = 0.0; run(s, 1.2); ok(s.parts.visions.signs.is_empty(), "peace was made")
 	s = dusk_()[0]; s.rep = [-50.0, 0.0, 0.0, 0.0]; s.parts.wrath.full_of[0] = 1e3; vision_(s, "bones"); s.parts.parley.pacts.append([0, "peace", 3600.0, -1]); run(s, 1.2); ok(s.parts.visions.signs.is_empty() and s.parts.wrath.coming < 0 and s.rep[0] < 0.0, "a peace pact counts as well: %s" % s.parts.visions.signs)
@@ -63,7 +63,7 @@ func test_vision_bones() -> void:
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.visions.signs.has("bones"), "kept")
 
 func test_vision_wheels() -> void:
-	var q := dusk_(1, 3); var s: Sim = q[0]; var d := vision_(s, "wheels"); var at: Vector2 = d.place; ok(at.distance_to(Vector2(0, 80)) >= 120.0 and s._tile(at) == null and not s.terrain.wet(at.x, at.y), "out there, on dry ground"); var had: int = s.storage.get("plate", 0)
+	var q := dusk_(1, 3); var s: Sim = q[0]; var d := vision_(s, "wheels"); var at: Vector2 = d.place; ok(at.distance_to(Vector2(0, 80)) >= 120.0 and s.building_at(at) == null and not s.terrain.wet(at.x, at.y), "out there, on dry ground"); var had: int = s.storage.get("plate", 0)
 	to_(s, at + Vector2(1, 0)); run(s, 8.0); ok(s.parts.visions.signs.has("wheels"), "nobody digs"); s.players[1].mine = true; run(s, 3.0); ok(s.parts.visions.state().wheels[2] > 0.3, "one digs"); run(s, 4.0); s.players[1].mine = false
 	ok(not s.parts.visions.signs.has("wheels") and s.storage.plate == had + 30 and told_(q[1], "fx").any(func(x): return x[1][0] == "jars"), "thirty plates at rank 3: %s" % s.storage.plate)
 	s = dusk_(1, 9)[0]; had = s.storage.get("motor", 0); d = vision_(s, "wheels"); to_(s, d.place); s.players[1].mine = true; run(s, 7.0); ok(s.storage.motor == had + 8, "what fits the rank"); d = vision_(s, "wheels", Vector2(0, 90)); s.days += 2; run(s, 1.2); ok(s.parts.visions.signs.is_empty(), "only until the next day is over")

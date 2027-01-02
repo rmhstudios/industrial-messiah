@@ -28,10 +28,10 @@ class Ground:
 ## From the middle of an ellipse to its edge: 0 to 1, more outside.
 static func _out(q: Vector3, axes: Vector2) -> float: return Vector2(q.x / axes.x, (q.z - MIDDLE) / axes.y).length()
 static func on_top(q: Vector3) -> bool: return _out(q, TOP_AXES) <= 1.0
-static func _strip(q: Vector3) -> bool: return q.x >= STAIR_X.x and q.x <= STAIR_X.y
+static func strip(q: Vector3) -> bool: return q.x >= STAIR_X.x and q.x <= STAIR_X.y
 ## Height of the stair there, or -INF beside, before and behind it.
 static func stair_y(q: Vector3) -> float:
-	if not _strip(q) or q.z > STAIR[0].x or q.z < STAIR[-1].x: return -INF
+	if not strip(q) or q.z > STAIR[0].x or q.z < STAIR[-1].x: return -INF
 	for i in STAIR.size() - 1: if q.z >= STAIR[i + 1].x: return remap(q.z, STAIR[i].x, STAIR[i + 1].x, STAIR[i].y, STAIR[i + 1].y)
 	return -INF
 ## Is somebody up there with that place on the ladder? Behind and below the lowest step nobody stands.
@@ -47,7 +47,7 @@ static func slides(q: Vector3) -> Vector3:
 	var s := stair_y(q); if s > 0.0 and q.y + STEP >= s: return Vector3.ZERO
 	return Vector3(q.x / (SHELL_AXES.x * SHELL_AXES.x), 0.0, (q.z - MIDDLE) / (SHELL_AXES.y * SHELL_AXES.y)).normalized() * SLIDE
 ## Does the balustrade stop that step? It is open where the stair arrives.
-static func rail(a: Vector3, b: Vector3) -> bool: return b.y < Y + RAIL and on_top(a) != on_top(b) and not (b.z > 0.0 and _strip(b) and _strip(a))
+static func rail(a: Vector3, b: Vector3) -> bool: return b.y < Y + RAIL and on_top(a) != on_top(b) and not (b.z > 0.0 and strip(b) and strip(a))
 
 # ---------------------------------------------------------------- what stands on it
 var fac: Factory   ## apart from the one on the plateau: without power, streams, land or raiders. Its tiles count from AT

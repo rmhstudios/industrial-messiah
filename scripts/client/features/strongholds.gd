@@ -236,7 +236,7 @@ func map(canvas: Control, to: Callable) -> void:
 func on_map(m: Control, to_map: Callable, _k: float) -> void:
 	for camp_id: int in camps:
 		var c: Dictionary = camps[camp_id]
-		if not c.broken and _seen.has(camp_id) and c.live > 0: w.hud._name(m, to_map.call(Vector2(c.at.x, c.at.z)) + Vector2(0, 14), "%d" % c.live, 13, UI.BONE)
+		if not c.broken and _seen.has(camp_id) and c.live > 0: w.hud.draw_name(m, to_map.call(Vector2(c.at.x, c.at.z)) + Vector2(0, 14), "%d" % c.live, 13, UI.BONE)
 
 func warm(stand: Node3D) -> void:
 	var k := Vector3.ONE * 0.02

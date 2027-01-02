@@ -3,7 +3,7 @@ extends "res://tests/view_spec.gd"
 
 ## Who may not erase a tablet has a button that does nothing, and learns of it while the page is open.
 func test_tablet_page() -> void:
-	var r: Dictionary = await _shore(Vector2(76, 77)); var w: World = r.w; var tell := func(may: Array) -> void: w._on("tablets", range(2).map(func(i): return [i + 1, ["Mill", "Hall"][i], "Ann", 2, 2, 4, true, 0, may[i]])); r.go.call(0.1)
+	var r: Dictionary = await _shore(Vector2(76, 77)); var w: World = r.w; var tell := func(may: Array) -> void: w.on_message("tablets", range(2).map(func(i): return [i + 1, ["Mill", "Hall"][i], "Ann", 2, 2, 4, true, 0, may[i]])); r.go.call(0.1)
 	var gone := func() -> Array: return w.hud.win.find_children("*", "Button", true, false).filter(func(b): return b.text == "Erase").map(func(b): return b.disabled)
 	tell.call([false, true]); w.hud.open("tablets"); r.go.call(0.3); ok(gone.call() == [false, true], "the newest first, and hers: %s" % [gone.call()]); tell.call([true, true]); r.go.call(0.3); ok(gone.call() == [false, false], "Ann is gone, and you have the hour: %s" % [gone.call()])
 	w.hud.close(); _leave(r); w.queue_free(); await get_tree().process_frame
@@ -12,7 +12,7 @@ func test_tablet_page() -> void:
 func test_guess_tablet() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("tablets"); var part = s.parts.tablets; s.storage.plate = 9000
 	var post := []; s.emit = func(m, d, to = 0): if to in [0, 1]: post.append([m, d])
-	var tell := func() -> void: post.append(["state", bytes_to_var(var_to_bytes(s.views.slow_state()))]); for q in post: w._on(q[0], q[1])
+	var tell := func() -> void: post.append(["state", bytes_to_var(var_to_bytes(s.views.slow_state()))]); for q in post: w.on_message(q[0], q[1])
 	var clear := func() -> void: tell.call(); post.clear()
 	for q in [["Many", 20], ["Few", 1]]: part._add(Pattern.sound({name = q[0], size = Vector2i(30, q[1]), rows = range(30 * q[1]).map(func(i): return ["belt1", i % 30, i / 30, 0, "", ""])})[0], "A")
 	clear.call(); for h in part.list: f.bodies[h.id] = Pattern.unpack(part._raw(h))[0]
@@ -23,10 +23,10 @@ func test_guess_tablet() -> void:
 	var run := func(count: int) -> void: for i in count: s.tick(); clear.call(); seen.append(w.st.storage.plate)
 	# a large one with a small one behind it
 	s.players[1].pos = w.terrain.at(Vector2(80, 80)); var had: int = s.storage.plate; var many: int = lay.call(1, Vector2i(40, 34)); var few: int = lay.call(2, Vector2i(40, 60)); ok(many > 400 and few > 10 and w.st.storage.plate == had - many - few, "paid at once: %d and %d, %d of %d left" % [many, few, w.st.storage.plate, had])
-	hear.call(1, Vector2i(40, 34)); hear.call(2, Vector2i(40, 60)); run.call(30); ok(seen.all(func(x): return x == had - many - few), "and never back: %s" % [seen]); ok(s.storage.plate == had - many - few and f._asked.is_empty() and w.guess._spent.is_empty(), "as the host has it: %d" % s.storage.plate)
+	hear.call(1, Vector2i(40, 34)); hear.call(2, Vector2i(40, 60)); run.call(30); ok(seen.all(func(x): return x == had - many - few), "and never back: %s" % [seen]); ok(s.storage.plate == had - many - few and f._asked.is_empty() and w.guess.spent.is_empty(), "as the host has it: %d" % s.storage.plate)
 	# refused: all of it is back, and so it is when nobody answers
-	seen.clear(); had = s.storage.plate; many = lay.call(1, Vector2i(40, -60)); ok(many > 100 and w.st.storage.plate == had - many, "again"); s.storage.plate = 10; hear.call(1, Vector2i(40, -60)); s.storage.plate = 10; run.call(6); ok(seen.back() == 10 and f._asked.is_empty() and w.guess._spent.is_empty(), "too dear: %s" % [seen])
-	s.storage.plate = had; clear.call(); many = lay.call(1, Vector2i(40, -60)); clear.call(); ok(w.st.storage.plate == had - many, "on its way"); f._let_go(f._asked[0]); ok(w.st.storage.plate == had and w.guess._spent.is_empty(), "nobody has answered: %d of %d" % [w.st.storage.plate, had])
+	seen.clear(); had = s.storage.plate; many = lay.call(1, Vector2i(40, -60)); ok(many > 100 and w.st.storage.plate == had - many, "again"); s.storage.plate = 10; hear.call(1, Vector2i(40, -60)); s.storage.plate = 10; run.call(6); ok(seen.back() == 10 and f._asked.is_empty() and w.guess.spent.is_empty(), "too dear: %s" % [seen])
+	s.storage.plate = had; clear.call(); many = lay.call(1, Vector2i(40, -60)); clear.call(); ok(w.st.storage.plate == had - many, "on its way"); f._let_go(f._asked[0]); ok(w.st.storage.plate == had and w.guess.spent.is_empty(), "nobody has answered: %d of %d" % [w.st.storage.plate, had])
 	f.unhang(); s.emit = func(_m, _d, _p = 0): pass; leave(w)
 ## Mirrored as you see it, from wherever you look, and what hangs is what will stand: turned pieces, none of them a mirror image itself.
 func test_tablet_mirrored_light() -> void:
@@ -51,7 +51,7 @@ func test_tablet_mirrored_light() -> void:
 	var post := []; s.emit = func(m, d, for_ = 0): if for_ in [0, 1]: post.append([m, d])
 	f._wants = true; f._lay(); ok(f._asked.size() == 1 and f._asked[0].where == [to, 5], "laid: %d on their way" % f._asked.size()); f.unhang(); ok(f._sides == [null, null] and f._g == null, "both lights are gone")
 	for i in 5: s.tick()
-	for m in post: w._on(m[0], m[1])
+	for m in post: w.on_message(m[0], m[1])
 	ok(f._asked.is_empty(), "and the host is through with it"); s.emit = func(_m, _d, _p = 0): pass
 	for fac: Factory in [s.fac, w.fac]: var st := PackedByteArray(); Pattern.check(fac, s.techs, rows, to, st, 0, count); ok(st.count(Pattern.SAME) == count, "%s has all of it: %s" % ["the host" if fac == s.fac else "your side", st])
 	var flat := func(v: Vector3) -> Vector2: return Vector2(v.x, v.z)
@@ -83,7 +83,7 @@ func test_tablet_shelf_page() -> void:
 	# searching
 	var search: LineEdit = w.hud.win.find_children("*", "LineEdit", true, false).filter(func(e): return e.get_meta("key", "") == "search")[0]; search.grab_focus(); search.edit(); search.text = "ov"; search.text_changed.emit("ov"); await frames(2)
 	ok(not slab_(w, "Mill").visible and slab_(w, "Oven").visible and search.is_editing(), "only what fits, and you go on typing")
-	f._redraw(); await seconds(0.3); search = w.hud.win.find_children("*", "LineEdit", true, false).filter(func(e): return e.get_meta("key", "") == "search")[0]; ok(search.text == "ov" and search.is_editing() and not slab_(w, "Mill").visible, "also when the page is made anew: %s %s" % [search.text, search.is_editing()])
+	f.redraw(); await seconds(0.3); search = w.hud.win.find_children("*", "LineEdit", true, false).filter(func(e): return e.get_meta("key", "") == "search")[0]; ok(search.text == "ov" and search.is_editing() and not slab_(w, "Mill").visible, "also when the page is made anew: %s %s" % [search.text, search.is_editing()])
 	search.text = ""; search.text_changed.emit(""); search.release_focus()
 	# the shelf
 	f._turn_to(1); await seconds(0.3); ok(slab_(w, "Mill") != null and slab_(w, "Oven") == null and find_(w, "Carve new").is_empty() and find_(w, "All").is_empty(), "your shelf: no folder yet, nothing to carve")

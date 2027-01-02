@@ -9,7 +9,7 @@ var b := {}   ## as the part tells it
 var _flag: Node3D; var _sashes: Array = []; var _hold := false; var _t := 0.0; var _ring: UI.Ring
 
 func _ready() -> void:
-	_flag = Raids.Many.new("bearer", Raids._banner(), 1); add_child(_flag)
+	_flag = Raids.Many.new("bearer", Raids.banner(), 1); add_child(_flag)
 	var m := _band(); for h in Data.HOUSES.size(): var many := Raids.Many.new("sash%d" % h, [["house", m, 0, Transform3D.IDENTITY, 0]], Data.MAX_PLAYERS); add_child(many); _sashes.append(many)
 func state(d: Dictionary) -> void: b = d
 func on(m: String, d: Variant) -> bool:
@@ -24,7 +24,7 @@ func _color() -> Color: return Hues.house(b.house).lightened(0.12)
 func _stands_at() -> Vector3: return w.terrain.at(b.at)
 func _takes() -> bool:
 	var p := w.player; var du := w.feature("duel")
-	return _lies() and w.st.rules.get("blades", false) and Settings.v.blades and not (p.vehicle or p.worm or p.on or p.dead) and du.mine().is_empty() and not du._kneels(w.my_id) and p.p2().distance_to(b.at) <= D.reach
+	return _lies() and w.st.rules.get("blades", false) and Settings.v.blades and not (p.vehicle or p.worm or p.on or p.dead) and du.mine().is_empty() and not du.kneels(w.my_id) and p.p2().distance_to(b.at) <= D.reach
 
 func aim(_o: Vector3, _dir: Vector3) -> Dictionary: return {use = "bearer", text = "Hold to take up the banner"} if _takes() else {}
 func use(t: Dictionary) -> bool:
@@ -34,14 +34,14 @@ func released(_a: String) -> void: _hold = false; if _ring: _ring.visible = fals
 
 func line() -> String:
 	if who() == 0: return ""
-	return "%s bears the banner of the %s  %s" % [w.feature("duel")._name(who()), Data.HOUSES[b.house].name, UI.clock(b.left)]
+	return "%s bears the banner of the %s  %s" % [w.feature("duel").name_of(who()), Data.HOUSES[b.house].name, UI.clock(b.left)]
 func marks() -> Array:
 	if _lies(): return [[_stands_at() + Vector3.UP * 4.4, "Banner", _color()]]
 	var a: Dictionary = w.ents.people.get(who(), {}); return [[a.at + Vector3.UP * 3.4, "Banner", _color()]] if who() != w.my_id and a.has("at") else []
 func map(c: Control, at: Callable) -> void:
 	if not b.has("house") or who() == w.my_id: return
 	var a: Dictionary = w.ents.people.get(who(), {}); if who() and not a.has("at"): return
-	var q: Vector2 = at.call(b.at if who() == 0 else Vector2(a.at.x, a.at.z)); if q.is_finite(): w.feature("wrath")._banner(c, q, b.house)
+	var q: Vector2 = at.call(b.at if who() == 0 else Vector2(a.at.x, a.at.z)); if q.is_finite(): w.feature("wrath").draw_banner(c, q, b.house)
 
 func step(dt: float) -> void:
 	var p := w.player
@@ -70,7 +70,7 @@ func _the_ring() -> UI.Ring:
 	if _ring == null: _ring = UI.Ring.new(64); _ring.color = UI.SPICE; _ring.visible = false; _ring.size = Vector2(64, 64); w.hud.overlay.add_child(_ring)
 	return _ring
 func warm(stand: Node3D) -> void:
-	for l: Array in [Raids._banner(), [["house", _band(), 0, Transform3D.IDENTITY, 0]]]: var m := Raids.Many.new("", l, 1); stand.add_child(m); m.show_([Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.01), Vector3.ZERO)], 0)
+	for l: Array in [Raids.banner(), [["house", _band(), 0, Transform3D.IDENTITY, 0]]]: var m := Raids.Many.new("", l, 1); stand.add_child(m); m.show_([Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.01), Vector3.ZERO)], 0)
 ## A flat band of cloth round the chest, from the right shoulder to the left hip: an ellipse seen from above, tilted, and a little outside the raiment. Both sides of it.
 static func _band() -> ArrayMesh:
 	const N := 48; var v := PackedVector3Array(); var n := PackedVector3Array(); var t := PackedInt32Array()

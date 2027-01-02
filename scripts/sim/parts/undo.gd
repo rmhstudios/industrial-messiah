@@ -190,7 +190,7 @@ func _unraised(p: Sim.P, d: Dictionary, _gone: Array) -> Array:
 		if why != "": no.append(_no(b.type, why)); continue
 		var share := b.hp / b.maxhp; s.economy.pay(r[4]); s.economy.refund(Factory.part_down(r[3], 1.0 - Data.MEND * maxf(0.0, r[5] - share))); s.fac.refit(b, r[1]); done.append([b.id, r[1]])
 		if share > r[5] + 0.001: b.hp = b.maxhp * r[5]; s.construction.update(b)   # mended since, at the price of the other tier: that is not carried over
-	if done: s.parts.trowel._said(done, p.peer, p.seq)
+	if done: s.parts.trowel.tell_raised(done, p.peer, p.seq)
 	return [done.size(), no]
 func _unremoved(p: Sim.P, d: Dictionary, _gone: Array) -> Array:
 	var done := 0; var no := []; var gone: Array = d.recs.filter(func(r): return not s.fac.all.has(r.id)); var more := true; var short := false
@@ -233,10 +233,10 @@ func _stand(p: Sim.P, r: Dictionary, many: Variant = null) -> Factory.B:
 ## Tablets take themselves back, while there is time. False: there is nothing of it, so the deed before it is meant.
 func _tablet(p: Sim.P, j: Dictionary) -> bool:
 	var t = s.parts.tablets; var coming: Array = t.jobs.filter(func(q): return not q.has("back") and q.name == p.name)
-	if coming and is_same(coming[-1], j): t._back(p); return true
+	if coming and is_same(coming[-1], j): t.take_back_last(p); return true
 	var ids: Array = j.get("ids", []); if not ids.any(func(bid): return s.fac.all.has(bid)) or t.jobs.any(func(q): return q.has("back") and ids and q.ids.has(ids[0])): return false
 	var l: Dictionary = t.last.get(p.name, {})
-	if l and is_same(l.ids, ids) and s.time < l.until + 1.0: t._back(p)
+	if l and is_same(l.ids, ids) and s.time < l.until + 1.0: t.take_back_last(p)
 	else: s.toast("Too late to take the tablet back", "bad", p.peer)
 	return true
 

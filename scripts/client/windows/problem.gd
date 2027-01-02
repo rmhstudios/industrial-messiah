@@ -13,9 +13,9 @@ func back() -> String:
 
 
 func draw(c: Control) -> void:
-	hud._head(c, "Report a problem")
+	hud.header(c, "Report a problem")
 	var text := Report.text()
-	var which := "this world" if Net.sim and Net._saves() else ""
+	var which := "this world" if Net.sim and Net.saves() else ""
 	sheet(c, text, which, _choice, _hand_in.bind(text))
 
 

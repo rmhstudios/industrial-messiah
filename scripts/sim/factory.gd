@@ -27,15 +27,15 @@ class B:
 	var tier := 1                      ## see Tiers. `def` is the row of this very tier
 	var level := 0.0                   ## height of the foundation, for pieces of a room
 	func center() -> Vector2: return Vector2(pos) * Data.TILE + (Vector2(0, 1) if rot == 0 else Vector2(1, 0)) if def.get("layer", 0) == 2 else (Vector2(pos) + Vector2(size, size) * 0.5) * Data.TILE
-	func _touch() -> void: if touched != null: touched[id] = true
-	func _sr(v: int) -> void: rot = v; _touch()
+	func touch() -> void: if touched != null: touched[id] = true
+	func _sr(v: int) -> void: rot = v; touch()
 	func _sh(v: float) -> void:
-		hp = v; _touch()
+		hp = v; touch()
 		if worn != null:
 			if v < maxhp: worn[id] = true
 			else: worn.erase(id)
-	func _sc(v: String) -> void: recipe = v; _touch()
-	func _sf(v: String) -> void: filter = v; _touch(); if nat: Factory.heed(self)
+	func _sc(v: String) -> void: recipe = v; touch()
+	func _sf(v: String) -> void: filter = v; touch(); if nat: Factory.heed(self)
 	func _gi() -> String: return Data.KEYS[int(nat.belt_state(id).x)]
 	func _si(v: String) -> void: nat.put_belt(id, Data.IDX[v], 0.0)
 	func _gv() -> Dictionary: return Factory.unpack(nat.inv(id))
@@ -651,7 +651,7 @@ func tick(dt: float) -> void:
 	var due: float = sim.mod("draw"); if due != _asks: _asks = due; nat.draw_by(due)
 	var skill := Data.psalm(sim.psalms, "skill"); if skill != _skill: _skill = skill; nat.skill_by(skill)
 	var before := pack(sim.storage); var plates: int = before[Data.IDX.plate]
-	var after := nat.tick(dt, before, sim._cap, sim.faith_boost(), sim.storm, sim.sunlight(), (3.0 if sim.techs.has("deep_drill") else 1.0) * Data.psalm(sim.psalms, "harvest") * sim.mod("digging") / (Data.psalm(sim.psalms, "labour") * maxf(0.01, sim.mod("machines"))))   # a spire digs, it does not craft
+	var after := nat.tick(dt, before, sim.cap, sim.faith_boost(), sim.storm, sim.sunlight(), (3.0 if sim.techs.has("deep_drill") else 1.0) * Data.psalm(sim.psalms, "harvest") * sim.mod("digging") / (Data.psalm(sim.psalms, "labour") * maxf(0.01, sim.mod("machines"))))   # a spire digs, it does not craft
 	if after != before:
 		for i in range(1, after.size()): if after[i] != before[i]: sim.storage[Data.KEYS[i]] = after[i]
 		if after[Data.IDX.plate] > plates: sim.progress.advance("feed_hub", after[Data.IDX.plate] - plates)

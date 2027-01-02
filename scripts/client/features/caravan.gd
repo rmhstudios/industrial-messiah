@@ -28,7 +28,7 @@ func _pitch(q: Vector2) -> void:
 	if q.is_finite():
 		if _camp == null: _camp = Mats.node("merchants"); _camp.add_child(_lamp); add_child(_camp)
 		_camp.transform = _lie(q); _row = ["merchants", _camp.transform]; w.statics.append(_row); w.garden.root(q, 0.0, 5)
-	if w.rt: w.rt._rocks.clear(); w.rt._key = []   # what stands still is told to the rays only once
+	if w.rt: w.rt.rocks.clear(); w.rt.told = []   # what stands still is told to the rays only once
 ## Its front to your home, and as steep as the ground is there: on a slope no leg hangs in the air.
 func _lie(q: Vector2) -> Transform3D:
 	var home: Factory.B = w.fac.home(); var to: Vector2 = home.center() - q if home else Vector2.UP; var turn := Basis(Vector3.UP, atan2(-to.x, -to.y)); var h := func(o: Vector2) -> float: return w.terrain.height(q.x + o.x, q.y + o.y)
@@ -69,6 +69,6 @@ func marks() -> Array:
 func map(c: Control, to: Callable) -> void:
 	if not at.is_finite(): return
 	var q: Vector2 = to.call(at); if q.is_finite(): c.draw_circle(q, 4.8, Color(UI.INK, 0.85), true, -1, true); c.draw_circle(q, 3.4, UI.GOOD, true, -1, true)
-func on_map(m: Control, to_map: Callable, _k: float) -> void: if at.is_finite(): w.hud._name(m, to_map.call(at) + Vector2(0, 12), "Merchants", 13, UI.GOOD)
+func on_map(m: Control, to_map: Callable, _k: float) -> void: if at.is_finite(): w.hud.draw_name(m, to_map.call(at) + Vector2(0, 12), "Merchants", 13, UI.GOOD)
 func warm(stand: Node3D) -> void:
 	var n := Mats.node("merchants"); n.scale = Vector3.ONE * 0.04; stand.add_child(n); var l: OmniLight3D = _lamp.duplicate(); l.visible = true; l.light_energy = 0.02; stand.add_child(l)

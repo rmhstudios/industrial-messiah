@@ -23,7 +23,7 @@ func draw(c: Control) -> void:
 ## there, or be open to the network at home. Addresses are nobody's business: only who typed one to get here sees it
 ## again.
 func _invite(c: Control) -> float:
-	hud._head(c, "Invite friends")
+	hud.header(c, "Invite friends")
 	if Online.world:
 		var code: String = Online.world.get("code", "")
 		var top := UI.h(14)
@@ -42,10 +42,10 @@ func _invite(c: Control) -> float:
 		var top := UI.h(14)
 		top.custom_minimum_size.y = 44
 		c.add_child(top)
-		top.add_child(UI.label(Net._joined, UI.TITLE, UI.BONE, "body", 500))
+		top.add_child(UI.label(Net.joined, UI.TITLE, UI.BONE, "body", 500))
 		top.add_child(UI.gap())
 		var copy := func():
-			DisplayServer.clipboard_set(Net._joined)
+			DisplayServer.clipboard_set(Net.joined)
 			hud.toast("Address copied", "good")
 		top.add_child(UI.button("Copy", copy, true))
 		return 175.0
@@ -54,12 +54,12 @@ func _invite(c: Control) -> float:
 	hud.live.append(
 			func():
 				if Account.state != state:
-					hud._rebuild.call_deferred(),
+					hud.rebuild.call_deferred(),
 	)
 	if state == "in":
 		var choose := func(i):
 			_site.open = i
-			hud._rebuild()
+			hud.rebuild()
 		_row(c, "Open to", UI.tabs(["Anyone with the code", "Everybody"], _site.open, choose))
 		_row(c, "Password", _password(_site.lock, func(text): _site.lock = text))
 		var button := UI.button("Put this world online", _go_online, true, UI.TEXT)
@@ -93,7 +93,7 @@ func _invite(c: Control) -> float:
 		var problem := Net.open_up(int(Settings.profile.port), false)
 		if problem != "":
 			hud.toast(problem, "bad")
-		hud._rebuild()
+		hud.rebuild()
 	line.add_child(UI.button("Open", open_up))
 	_row(c, "Only your network", line)
 	return tall
@@ -120,12 +120,12 @@ func _go_online() -> void:
 	if _site.busy or Online.busy != "":
 		return
 	_site.busy = true
-	hud._live()
+	hud.run_live()
 	var bad := Net.save_now()
 	if bad != "":
 		_site.busy = false
 		hud.toast("Could not save: %s" % bad, "bad")
-		hud._live()
+		hud.run_live()
 		return
 	var title: String = Net.sim.save_name if Net.sim.save_name != "" else "Expedition"
 	var visibility: String = ["unlisted", "public"][_site.open]
@@ -138,4 +138,4 @@ func _go_online() -> void:
 	if answer.get("error", "") != "":
 		hud.toast(answer.error, "bad")
 	if hud.cur and hud.tab == "invite":
-		hud._live()
+		hud.run_live()

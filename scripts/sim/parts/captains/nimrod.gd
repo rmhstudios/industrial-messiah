@@ -39,7 +39,7 @@ func _reset() -> void:
 func risen() -> void: _reset()
 ## He never goes where a shield comes between him and whoever is nearest.
 func may(to: Vector2) -> bool:
-	var p := _nearest(part._folk(f)); return p == null or between(s.terrain, to, p.p2(), shields) < 0
+	var p := _nearest(part.court_folk(f)); return p == null or between(s.terrain, to, p.p2(), shields) < 0
 ## "push" [which, x, z]: somebody walks against it, that way of the map. It rolls with its broad side first.
 func request(p: Sim.P, a: Array) -> void:
 	if a.size() != 4 or a[0] != "push" or not a[1] is int or not a[2] is int or not a[3] is int: return
@@ -56,13 +56,13 @@ func request(p: Sim.P, a: Array) -> void:
 func harm(p: Sim.P) -> float:
 	if f.act != "push": return 1.0
 	var w := KeepWalls.of(s.terrain, "nimrod"); var d := (p.p2() - f.e.pos).normalized()
-	return Data.CAPTAINS.nimrod.pinned if w and w.reach(part._up(p.p2()), Vector3(d.x, 0.0, d.y), 1.8) < 1.7 else 1.0
+	return Data.CAPTAINS.nimrod.pinned if w and w.reach(part.is_up(p.p2()), Vector3(d.x, 0.0, d.y), 1.8) < 1.7 else 1.0
 ## The long arrow that has just flown breaks the shield it met.
 func _break() -> void:
 	var w := KeepWalls.of(s.terrain, "nimrod"); var d := Vector2(-sin(f.e.yaw), -cos(f.e.yaw)); var k := between(s.terrain, f.e.pos, f.e.pos + d * 32.0, shields)
 	if k < 0: return
 	var h := shield(shields, k); var far: float = (Keeps.frame(s.terrain, "nimrod") * (h[0] as Vector2)).distance_to(f.e.pos)
-	if w == null or w.reach(part._up(f.e.pos), Vector3(d.x, 0.0, d.y), 32.0) >= far - 1.6: _keep_shield(k, h[0], h[1], false)
+	if w == null or w.reach(part.is_up(f.e.pos), Vector3(d.x, 0.0, d.y), 32.0) >= far - 1.6: _keep_shield(k, h[0], h[1], false)
 ## The hunters behind the hatches shoot at whoever wears the mark.
 func _hunt(folk: Array, dt: float) -> void:
 	var c: Dictionary = Data.CAPTAINS.nimrod
@@ -72,7 +72,7 @@ func _hunt(folk: Array, dt: float) -> void:
 		if s.trust: continue
 		var w := KeepWalls.of(s.terrain, "nimrod")
 		for p: Sim.P in folk:
-			if p.p2().distance_to(h[0]) <= 0.9 and p.dodge <= 0.0 and (w == null or w.sees(h[1], part._up(p.p2()))): s.harm.take_hit(p, c.acts.hunt.dmg, Vector2(h[1].x, h[1].z), true, "block" if p.block else "")
+			if p.p2().distance_to(h[0]) <= 0.9 and p.dodge <= 0.0 and (w == null or w.sees(h[1], part.is_up(p.p2()))): s.harm.take_hit(p, c.acts.hunt.dmg, Vector2(h[1].x, h[1].z), true, "block" if p.block else "")
 	var prey: Sim.P = s.players.get(f.prey)
 	if not f.act in SHOTS or prey == null or not prey in folk: return
 	since_hunt += dt; if since_hunt < c.hunt_wait: return
@@ -89,19 +89,19 @@ func _nearest(folk: Array) -> Sim.P:
 	var o: Sim.P = null
 	for p: Sim.P in folk: if o == null or p.p2().distance_squared_to(f.e.pos) < o.p2().distance_squared_to(f.e.pos): o = p
 	return o
-func _sees(p: Sim.P) -> bool: var w := KeepWalls.of(s.terrain, f.id); return w == null or w.sees(part._up(f.e.pos), part._up(p.p2()))
+func _sees(p: Sim.P) -> bool: var w := KeepWalls.of(s.terrain, f.id); return w == null or w.sees(part.is_up(f.e.pos), part.is_up(p.p2()))
 ## Where to jump: straight away from whoever is near, and where a wall is behind him, round to the side that is open.
 func _leap(p: Sim.P) -> void:
 	var d := (f.e.pos - p.p2()).normalized(); var best := -1.0; var w := KeepWalls.of(s.terrain, f.id)
 	for a: float in [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4]:
 		var to: Vector2 = f.e.pos + d.rotated(a) * Data.CAPTAINS.nimrod.leap
 		if w: var q := w.slide(s.terrain.at(f.e.pos), Vector3(to.x - f.e.pos.x, 0.0, to.y - f.e.pos.y), Data.CAPTAINS.nimrod.size, 0.5); to = Vector2(q.x, q.z)
-		var got: float = to.distance_to(p.p2()) if part._in_court(f.id, to) and between(s.terrain, to, p.p2(), shields) < 0 else -1.0
+		var got: float = to.distance_to(p.p2()) if part.in_court(f.id, to) and between(s.terrain, to, p.p2(), shields) < 0 else -1.0
 		if got > best: best = got; away = to
 	if best < 0.0: away = f.e.pos
-	from = f.e.pos; since_leap = 0.0; f.queue = []; part._turn(f, p.p2(), PI); part._begin(f, "leap", p.peer)
+	from = f.e.pos; since_leap = 0.0; f.queue = []; part.turn(f, p.p2(), PI); part.begin(f, "leap", p.peer)
 func _rain(p: Sim.P) -> void:
-	since_rain = 0.0; f.queue = []; part._turn(f, p.p2(), PI); part._begin(f, "rain", p.peer)
+	since_rain = 0.0; f.queue = []; part.turn(f, p.p2(), PI); part.begin(f, "rain", p.peer)
 	var c: Dictionary = Data.CAPTAINS.nimrod; var wait: float = c.acts.rain.hit[0] + c.rain_after
 	rings.append([p.p2(), s.time + wait]); tell(["rain", snappedf(p.p2().x, 0.01), snappedf(p.p2().y, 0.01), wait])
 func choose(folk: Array, _dt: float) -> bool:
@@ -115,10 +115,10 @@ func tick(folk: Array, dt: float) -> void:
 	_hunt(folk, dt)
 	var loose: float = c.acts.long.hit[0] + 0.7   # it has flown home by then, on every machine
 	if f.act == "long" and f.t >= loose and f.t - dt < loose: _break()
-	if f.act == "leap": part._go(f, (away - from) * (clampf(f.t / (c.acts.leap.len * 0.75), 0.0, 1.0) - clampf((f.t - dt) / (c.acts.leap.len * 0.75), 0.0, 1.0)))
+	if f.act == "leap": part.walk(f, (away - from) * (clampf(f.t / (c.acts.leap.len * 0.75), 0.0, 1.0) - clampf((f.t - dt) / (c.acts.leap.len * 0.75), 0.0, 1.0)))
 	elif f.act == "walk":
 		var p := _nearest(folk); var far: float = p.p2().distance_to(f.e.pos) if p else 99.0
-		if far < c.back and far > c.close: part._go(f, (f.e.pos - p.p2()).normalized() * c.step * dt)
+		if far < c.back and far > c.close: part.walk(f, (f.e.pos - p.p2()).normalized() * c.step * dt)
 	for r: Array in rings.duplicate():
 		if s.time < r[1]: continue
 		rings.erase(r)
@@ -127,8 +127,8 @@ func after(folk: Array) -> bool:
 	var c: Dictionary = Data.CAPTAINS.nimrod
 	if f.act == "leap":
 		var p := _nearest(folk)
-		if p and p.p2().distance_to(f.e.pos) < c.reach: part._begin(f, "stuck"); return true   # they are on him before the next arrow is laid on
-		f.rest = 0.4; part._begin(f, "walk"); return true
+		if p and p.p2().distance_to(f.e.pos) < c.reach: part.begin(f, "stuck"); return true   # they are on him before the next arrow is laid on
+		f.rest = 0.4; part.begin(f, "walk"); return true
 	if not f.act in SHOTS or f.queue.is_empty(): return false
 	var prey: Sim.P = s.players.get(f.prey)
 	if prey == null or not prey in folk: return false

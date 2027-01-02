@@ -5,7 +5,7 @@ extends "res://tests/view_spec.gd"
 func test_menu_pages() -> void:
 	var m = load("res://scripts/client/menu.gd").new(); add_child(m); await frames(2); ok(m.page == "home", "starts at home")
 	for p in ["new", "continue", "worlds", "settings", "credits", "news"]:
-		m.go(p, false); await frames(2); ok(m.page == p, p); ok(Pad._targets(m.panel).size() > 0, p + " can be used with a controller"); m.pad_back(); await frames(2); ok(m.page == "home", p + " goes back")
+		m.go(p, false); await frames(2); ok(m.page == p, p); ok(Pad.targets(m.panel).size() > 0, p + " can be used with a controller"); m.pad_back(); await frames(2); ok(m.page == "home", p + " goes back")
 	m.notice("No answer from 1.2.3.4:24545"); ok(m.note.text != "", "says what went wrong"); m.free()
 ## What is new comes up once after an update, and never for somebody who has just begun.
 ## Each way back to the menu once left the parts of a HUD behind that never was on the screen.
@@ -25,7 +25,7 @@ func test_news() -> void:
 	var S = Settings; var Menu_: GDScript = load("res://scripts/client/menu.gd"); var known: bool = S._known; S.temp = false
 	for t in [[true, "", first], [true, "0.0.1", first], [true, Data.VERSION, "home"], [false, "", "home"]]:
 		S._known = t[0]; S.profile.seen = t[1]; var m = Menu_.new(); add_child(m); ok(m.page == t[2], "%s opens %s, not %s" % [t, t[2], m.page]); ok(S.profile.seen == Data.VERSION and not S.updated(), "and only once"); m.free()
-	S._known = known; S._save_in = -1.0; S.temp = true
+	S._known = known; S.save_in = -1.0; S.temp = true
 ## Every window at the start of a game and at its end: it opens, has something to choose and closes without a trace.
 func test_windows() -> void: await _windows(false)
 func test_windows_late() -> void: await _windows(true)
@@ -35,7 +35,7 @@ func _windows(late: bool) -> void:
 		h.open(t); if t == "market" and not late: ok(h.win == null, "no market without a mast"); continue
 		for i in 90: if h.nxt or h.cur.get("jobs", []): await get_tree().process_frame
 		ok(is_instance_valid(h.win) and h.tab == t, t + " opens"); if not is_instance_valid(h.win): continue
-		ok(not h.cur.jobs, t + " is complete"); ok(h.win.find_children("*", "Label", true, false).any(func(l): return l.text != ""), t + " says something"); if t != "rules": ok(Pad._targets(h.win).size() > 0, t + " can be used with a controller")
+		ok(not h.cur.jobs, t + " is complete"); ok(h.win.find_children("*", "Label", true, false).any(func(l): return l.text != ""), t + " says something"); if t != "rules": ok(Pad.targets(h.win).size() > 0, t + " can be used with a controller")
 		var s: Vector2 = h.win.size * h.win.scale; ok(s.x <= h.root.size.x + 1.0 and s.y <= h.root.size.y + 1.0, "%s fits: %s in %s" % [t, s, h.root.size]); h.close(); await frames(1); ok(h.win == null and w.player.control, t + " closes")
 	var rows := func(t: String) -> Array: h.open(t); var l: Array = h.win.find_children("*", "Button", true, false).filter(func(b): return not b.text in ["✕", "Back"]).map(func(b): return b.text); h.close(); await frames(1); return l
 	ok(await rows.call("pause") == ["Return", "Journal", "Crew", "Settings", "Save now", "Leave world", "Quit to desktop", "Report a problem"], "the menu is short"); var book: Array = await rows.call("journal")
@@ -44,8 +44,8 @@ func _windows(late: bool) -> void:
 	Data.RULES = rules
 	for t in h.UP: h.open(t); h.pad_back(); ok(h.tab == h.UP[t], "back from %s to %s" % [t, h.tab]); h.close(); await frames(1)
 	if late:
-		for i in 4: h.pages.market.tab = i; h.open("market"); h.pages.market.tab = i; h._rebuild(); await frames(2); ok(is_instance_valid(h.win), "market page %d" % i)
-		for i in Data.CATS.size(): h.open("build"); h.pages.build.cat = i; h._rebuild(); await frames(2); ok(is_instance_valid(h.win), "build page %d" % i)
+		for i in 4: h.pages.market.tab = i; h.open("market"); h.pages.market.tab = i; h.rebuild(); await frames(2); ok(is_instance_valid(h.win), "market page %d" % i)
+		for i in Data.CATS.size(): h.open("build"); h.pages.build.cat = i; h.rebuild(); await frames(2); ok(is_instance_valid(h.win), "build page %d" % i)
 		h.close()
 	await seconds(0.6); ok(h.root.get_child_count() <= here + h.pages.values().filter(func(q): return q.keeps()).size() + 14, "nothing piles up: %d, then %d" % [here, h.root.get_child_count()]); leave(w)
 ## How hard the world is can be chosen when it begins and later in its rules, and everybody pays what the host says.
@@ -59,7 +59,7 @@ func test_measures_chosen() -> void:
 	var m = load("res://scripts/client/menu.gd").new(); add_child(m); m.go("new", false); await frames(1); ok(Data.MEASURES.keys().all(func(k): return chosen.call(m.panel, Data.MEASURES[k].name) == "Usual"), "a new world is as ever")
 	ok(press.call(m.panel, "Raids", "Weak"), "a choice"); await frames(2); ok(m.o.rules.get("raids") == "weak" and chosen.call(m.panel, "Raids") == "Weak" and chosen.call(m.panel, "Serpents") == "Usual", "it shows: %s" % [m.o.rules]); m.free()
 	var w := world(true); await frames(3); var h = w.hud; h.open("rules"); await frames(2); ok(press.call(h.win, "Goods to build and research", "Less"), "in the rules of the world"); await frames(2); ok(Net.sim.rules.goods == "less" and chosen.call(h.win, "Goods to build and research") == "Less", "the host has it, and it shows: %s" % [Net.sim.rules]); h.close(); await frames(1)
-	w._on("state", Net.sim.views.slow_state()); var s: Sim = Net.sim; s.gifts = {}; for k in ["smelter", "room", "belt1", "track"]: ok(w.build_cost(k) == s.economy.cost_of(k), "both ask the same for %s: %s, %s" % [k, w.build_cost(k), s.economy.cost_of(k)])
+	w.on_message("state", Net.sim.views.slow_state()); var s: Sim = Net.sim; s.gifts = {}; for k in ["smelter", "room", "belt1", "track"]: ok(w.build_cost(k) == s.economy.cost_of(k), "both ask the same for %s: %s, %s" % [k, w.build_cost(k), s.economy.cost_of(k)])
 	for k in ["thumpers", "refining"]: ok(w.tech_items(k) == s.economy.tech_items(k) and w.goal_items(["tech", k, "Eve"]) == s.market.goal_items(["tech", k, "Eve"]), "and for %s, also as a goal" % k)
 	ok(w.back(Data.BUILDINGS.smelter.cost) == s.economy.back(Data.BUILDINGS.smelter.cost), "and give back the same"); var had := w.spice.reserve; s.request(1, "rule", ["manna", "more"]); await frames(2); ok(is_equal_approx(w.spice.reserve, s.spice.reserve) and w.spice.reserve > had * 1.4, "more manna for everybody at once: %.0f, %.0f" % [w.spice.reserve, s.spice.reserve])
 	var d := s.views.welcome(1); d.you = 1; d.pos = s.players[1].pos; ok(is_equal_approx(d.stats.reserve, w.spice.reserve), "whoever comes later knows it, too"); leave(w)
@@ -78,10 +78,10 @@ func test_station_titles() -> void:
 # ---------------------------------------------------------------- the commandments
 ## A late world with the tables beside you. -> [world, feature]
 func law_(at := true) -> Array:
-	var w := world(true); await frames(3); var s := Net.sim; var f = w.feature("law"); w.st.techs = s.techs; if at: var b := s.fac.add("law", Factory.tile(w.player.pos) + Vector2i(2, 2), 0); w._on("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""]); w.player.pos = w.terrain.at(b.center() + Vector2(0, -3)); s.players[1].pos = w.player.pos; await frames(3)
+	var w := world(true); await frames(3); var s := Net.sim; var f = w.feature("law"); w.st.techs = s.techs; if at: var b := s.fac.add("law", Factory.tile(w.player.pos) + Vector2i(2, 2), 0); w.on_message("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""]); w.player.pos = w.terrain.at(b.center() + Vector2(0, -3)); s.players[1].pos = w.player.pos; await frames(3)
 	return [w, f]
 func menu_(w: World, what: String) -> Control:
-	for c in Pad._targets(w.hud.win): if c.get_meta("what", "") == what: return c
+	for c in Pad.targets(w.hud.win): if c.get_meta("what", "") == what: return c
 	return null
 func pick_(o: OptionButton, says: String) -> void:
 	for i in o.item_count: if o.get_item_text(i) == says: o.select(i); o.item_selected.emit(i); return
@@ -116,7 +116,7 @@ func test_switches_window() -> void:
 	p.builder.set_build("wall"); await frames(2); ok(not f.busy() and f._glow.is_empty(), "something else in hand"); p.builder.set_build("")
 	var cam := p.cam; var top: Vector3 = b.data.xf.origin; w.set_process(false); p.set_process(false); p.set_physics_process(false); cam.look_at_from_position(top + Vector3(0, 60, 1), top); ok(f.marked(w.hud.overlay.size).is_empty(), "too far for signs on foot")
 	p.overview = true; ok(p.sky.on() and f.marked(w.hud.overlay.size).size() == 2, "from above they show: %s" % [f.marked(w.hud.overlay.size)]); p.overview = false; w.set_process(true); p.set_process(true); p.set_physics_process(true)
-	var sim: Sim = Net.sim; Net.sim = null; f.ask([b.id], true); ok(not w.fac.rested.has(b.id), "a guest sees it at once"); w._on("rested", [PackedInt32Array([b.id]), "Eve"]); ok(w.fac.rested[b.id] == "Eve", "the host's word counts"); Net.sim = sim; leave(w)
+	var sim: Sim = Net.sim; Net.sim = null; f.ask([b.id], true); ok(not w.fac.rested.has(b.id), "a guest sees it at once"); w.on_message("rested", [PackedInt32Array([b.id]), "Eve"]); ok(w.fac.rested[b.id] == "Eve", "the host's word counts"); Net.sim = sim; leave(w)
 func test_law_stone() -> void:
 	var q := await law_(false); var w: World = q[0]; var f = q[1]; ok(not f.stone.visible and f.page() == [], "no tables, no letters"); var b := stand_(w, "law", Factory.tile(w.player.pos) + Vector2i(2, 2)); await frames(2); ok(f.stone.visible and f.stone.position.distance_to(b.data.xf.origin) < 0.01, "they stand on the stone")
 	f.on("law", [[[1, ["night", "", 0, "rest", "smelter"], "Eve"], [2, ["raid", "", 0, "make", "gear"], "Eve"]], [2]]); ok(f._txt[1].text == "When a raid cometh, thou shalt not make gearsets" and f._txt[2].text == "" and f._num[9].text == "X", "written"); ok(f._txt[1].modulate != f._txt[0].modulate, "what applies glows")
@@ -138,16 +138,16 @@ func _hover(at: Vector2, press := 0) -> void:
 	if press: for down in [true, false]: var e := InputEventMouseButton.new(); e.button_index = press as MouseButton; e.pressed = down; e.position = at; e.global_position = at; get_viewport().push_input(e, true)
 ## Without the guide: its next step makes the window anew, whenever that comes.
 func test_build_search() -> void:
-	var was: Variant = Settings.profile.favourites; Settings.profile.favourites = []; var on := Pad.on; Pad.on = false; var guide: bool = Settings.v.guide; Settings.v.guide = false; var w := world(true); await frames(3); var h = w.hud; var p := w.player; p.control = true; h._state(); await frames(40); h.open("build"); await seconds(0.8); var s: Favourites = h._shelf(); var win: Control = h.win
+	var was: Variant = Settings.profile.favourites; Settings.profile.favourites = []; var on := Pad.on; Pad.on = false; var guide: bool = Settings.v.guide; Settings.v.guide = false; var w := world(true); await frames(3); var h = w.hud; var p := w.player; p.control = true; h._state(); await frames(40); h.open("build"); await seconds(0.8); var s: Favourites = h.open_shelf(); var win: Control = h.win
 	ok(s._say.text != "" and s._tab.visible and s._cards.is_empty(), "it says how, and no card is made for nothing"); _tap_key(KEY_SLASH); _tap_key(KEY_SLASH, false); ok(s.edit.is_editing() and s.edit.text == "", "ready to type")
 	s.edit.text = "gran"; s.look("gran"); await frames(20); ok(s.list == ["silo"] and s._cards.keys() == ["silo"] and s.found.visible and not s._tab.visible and h.win == win, "one card, in the same window: %s" % [s.list]); var card: Control = s._cards.silo
 	s.look("wa"); await frames(20); ok(s.list[0] == "panel" and not card.visible and s.found.get_child(0) == s._cards.panel, "the best first: %s" % [s.list]); s.look("gran"); await frames(2); ok(s._cards.silo == card and card.visible, "kept, not made again"); s.look("zzz"); ok(s._none.visible, "nothing is called that")
 	s.edit.text = "gran"; s.look("gran"); await frames(3); _hover(card.get_global_rect().get_center()); await frames(1); ok(s.pointed() == "silo", "points at it: %s" % get_viewport().gui_get_hovered_control()); _tap_key(KEY_5); _tap_key(KEY_5, false); ok(Favourites.at(4) == "silo" and s.edit.text == "gran", "a digit in the field keeps what is pointed at"); await frames(35); ok(s._say.text == "" and not s._slots[4].disabled and s._slots[4].tooltip_text == "Granary", "it is in the row")
 	_hover(card.get_global_rect().get_center(), MOUSE_BUTTON_RIGHT); ok(Favourites.of("silo") == -1, "right click lets go"); _hover(card.get_global_rect().get_center(), MOUSE_BUTTON_RIGHT); ok(Favourites.of("silo") == 0, "and takes the first free one"); card.get_meta("mark").call(); ok(not Favourites.some(), "the mark of a card")
-	s.edit.text = "gran"; s.type(); h._rebuild(); h.kept.clear(); h.cur.key = "old"; h._state(); await seconds(0.4); s = h._shelf(); ok(h.win != win and s.edit.text == "gran" and s.edit.is_editing() and s.list == ["silo"], "made anew under your hands"); s.edit.text_submitted.emit("gran"); ok(h.win == null and p.builder.build == "silo", "Enter takes it: " + p.builder.build); p.builder.set_build(""); Favourites.put(0, "wall"); Favourites.put(1, "smelter"); h.open("build"); await frames(3); s = h._shelf(); ok(s.edit.text == "" and s._tab.visible, "opened again it is empty")
+	s.edit.text = "gran"; s.type(); h.rebuild(); h.kept.clear(); h.cur.key = "old"; h._state(); await seconds(0.4); s = h.open_shelf(); ok(h.win != win and s.edit.text == "gran" and s.edit.is_editing() and s.list == ["silo"], "made anew under your hands"); s.edit.text_submitted.emit("gran"); ok(h.win == null and p.builder.build == "silo", "Enter takes it: " + p.builder.build); p.builder.set_build(""); Favourites.put(0, "wall"); Favourites.put(1, "smelter"); h.open("build"); await frames(3); s = h.open_shelf(); ok(s.edit.text == "" and s._tab.visible, "opened again it is empty")
 	_hover(Vector2(2, 2)); _tap_key(KEY_2); _tap_key(KEY_2, false); ok(h.win == null and p.builder.build == "smelter", "its number builds it: " + p.builder.build); p.control = true; p.weapon = 2; _tap_key(KEY_1); _tap_key(KEY_1, false); ok(p.builder.build == "wall" and p.weapon == 2, "and the next, while placing"); _tap_key(KEY_3); _tap_key(KEY_3, false); ok(p.weapon == 0, "a free number is what it was"); h._hint(); ok("{favourite}" in h.hint.text, "told while placing")
 	p.builder.set_build(""); _tap_key(KEY_1); _tap_key(KEY_1, false); ok(p.weapon == 1 and p.builder.build == "", "with nothing in hand it is the sword"); w.st.techs = []; w.st.gifts = {}; Favourites.put(2, "silo"); p.builder.set_build("wall"); _tap_key(KEY_3); _tap_key(KEY_3, false); ok(p.builder.build == "wall", "not what nobody has learnt")
-	h.open("build"); await frames(40); Pad.on = true; await frames(3); Pad._focus(h.win.find_children("*", "Button", true, false).filter(func(b): return b.get_meta("building", "") == "shack")[0]); Pad._menu("y"); ok(Favourites.at(3) == "shack", "Y on a controller: %s" % [Favourites.all()]); ok("{y}" in Pad.view._says(h.win), "and it is told"); Pad._menu("y"); ok(Favourites.of("shack") == -1, "out again")
+	h.open("build"); await frames(40); Pad.on = true; await frames(3); Pad.focus(h.win.find_children("*", "Button", true, false).filter(func(b): return b.get_meta("building", "") == "shack")[0]); Pad._menu("y"); ok(Favourites.at(3) == "shack", "Y on a controller: %s" % [Favourites.all()]); ok("{y}" in Pad.view._says(h.win), "and it is told"); Pad._menu("y"); ok(Favourites.of("shack") == -1, "out again")
 	Pad.on = on; h.close(); await frames(1); Settings.profile.favourites = was; Settings.v.guide = guide; leave(w)
 ## Research, market and stores have the field of the build menu: it narrows what is shown, also what comes later, and typing is typing.
 func test_search_lists() -> void:
@@ -172,15 +172,15 @@ func test_search_lists() -> void:
 	h.close(); await frames(2); h.open("research"); ok(h._field().text == "" and not h._field().get_parent().pay.on, "gone with the window"); h._field().text = "granary"; Search.go_on(h._field(), ["granary", false, 0, false]); await seconds(0.6); ok(by in shown.call() and shown.call().size() < 4, "rows that come later obey: %s" % [shown.call()]); h.close()
 	w.feature("callings").mine = ["scribe", {scribe = 400.0}, 0.0]; s.storage = w.tech_items(k).duplicate(); s.credits = w.learn_cost(k); await tell.call(); h.open("research"); await seconds(0.5); h._field().get_parent().pay.flip(); await frames(2)
 	ok(w.learn_cost(k) < w.tech_cost(k) and Data.TECHS[k].name in shown.call(), "a scribe pays less, and the list knows: %s" % [shown.call()]); w.feature("callings").mine = ["", {}, 0.0]; h.close()
-	s.storage = {plate = 40, gear = 5, wire = 3}; await tell.call(); h.open("market"); h.pages.market.tab = 0; h._rebuild(); await seconds(0.5); e = h._field(); var held: Array = shown.call(); ok(held.size() == 3, "what you have: %s" % [held])
+	s.storage = {plate = 40, gear = 5, wire = 3}; await tell.call(); h.open("market"); h.pages.market.tab = 0; h.rebuild(); await seconds(0.5); e = h._field(); var held: Array = shown.call(); ok(held.size() == 3, "what you have: %s" % [held])
 	while not h.cur.jobs.is_empty(): await frames(1)
 	e.text = "iron"; e.text_changed.emit("iron"); ok(shown.call() == ["Iron plate"], "no ore that you have none of: %s" % [shown.call()]); e.text = "ore"; e.text_changed.emit("ore"); ok(shown.call().is_empty() and none.call() == "None in your stores", "there is such a thing: %s" % none.call()); e.text = "zzz"; e.text_changed.emit("zzz"); ok(none.call() == "Nothing found", "%s" % none.call()); e.text = "iron"; e.text_changed.emit("iron"); await tell.call(); ok(shown.call() == ["Iron plate"], "and it stays so")
-	h.pages.market.tab = 4; h._rebuild(); await seconds(0.5); e = h._field(); ok(e.text == "" and shown.call().size() == Data.BUYABLE.size(), "another page, an empty field: %s" % [shown.call()]); e.text = "gl"; e.text_changed.emit("gl"); ok(shown.call() == ["Glass"], "buy parts: %s" % [shown.call()])
-	h.pages.market.tab = 0; h._rebuild(); await seconds(0.3); ok(h._field().text == "" and shown.call() == held, "and back, empty: %s" % [shown.call()]); h.pages.market.tab = 2; h._rebuild(); await seconds(0.3); ok(h._field() == null, "contracts have none"); h.close()
+	h.pages.market.tab = 4; h.rebuild(); await seconds(0.5); e = h._field(); ok(e.text == "" and shown.call().size() == Data.BUYABLE.size(), "another page, an empty field: %s" % [shown.call()]); e.text = "gl"; e.text_changed.emit("gl"); ok(shown.call() == ["Glass"], "buy parts: %s" % [shown.call()])
+	h.pages.market.tab = 0; h.rebuild(); await seconds(0.3); ok(h._field().text == "" and shown.call() == held, "and back, empty: %s" % [shown.call()]); h.pages.market.tab = 2; h.rebuild(); await seconds(0.3); ok(h._field() == null, "contracts have none"); h.close()
 	h.pages.stores.tab = 0; h.open("stores"); await seconds(0.5); e = h._field(); e.text = "gear"; e.text_changed.emit("gear"); ok(shown.call() == ["Gearset"], "stores: %s" % [shown.call()])
-	h.pages.stores.tab = 2; h._rebuild(); await seconds(0.5); e = h._field(); ok(e != null and e.text == "" and shown.call().size() == 3, "marks: %s" % [shown.call()]); e.text = "wire"; e.text_changed.emit("wire"); ok(shown.call() == ["Copper wire"], "one of them: %s" % [shown.call()])
-	h.pages.stores.tab = 1; h._rebuild(); await seconds(0.3); ok(h._field() != null, "the ledger has one"); h.pages.stores.tab = 3; h._rebuild(); await seconds(0.3); ok(h.win != null and h._field() == null, "not what stands still"); _tap_key(KEY_SLASH); _tap_key(KEY_SLASH, false); ok(h.tab == "build" and h._field().is_editing(), "there / opens the build menu as ever"); h.close()
-	Pad.on = true; h.pages.stores.tab = 0; h.open("stores"); await seconds(0.5); e = h._field(); Pad._focus(e); Pad._press(); ok(Pad.view.board.visible and Pad.view.edit == e, "letters for a controller"); for c in "gear": Pad.view._put(c)
+	h.pages.stores.tab = 2; h.rebuild(); await seconds(0.5); e = h._field(); ok(e != null and e.text == "" and shown.call().size() == 3, "marks: %s" % [shown.call()]); e.text = "wire"; e.text_changed.emit("wire"); ok(shown.call() == ["Copper wire"], "one of them: %s" % [shown.call()])
+	h.pages.stores.tab = 1; h.rebuild(); await seconds(0.3); ok(h._field() != null, "the ledger has one"); h.pages.stores.tab = 3; h.rebuild(); await seconds(0.3); ok(h.win != null and h._field() == null, "not what stands still"); _tap_key(KEY_SLASH); _tap_key(KEY_SLASH, false); ok(h.tab == "build" and h._field().is_editing(), "there / opens the build menu as ever"); h.close()
+	Pad.on = true; h.pages.stores.tab = 0; h.open("stores"); await seconds(0.5); e = h._field(); Pad.focus(e); Pad._press(); ok(Pad.view.board.visible and Pad.view.edit == e, "letters for a controller"); for c in "gear": Pad.view._put(c)
 	ok(e.text == "gear" and shown.call() == ["Gearset"], "they narrow: %s" % [shown.call()])
 	win = h.win; s.storage = {}; h.cur.key = "old"; h.kept.clear(); await tell.call(); await seconds(0.3); ok(h.win == win and Pad.view.edit == e, "not made anew while they are up"); Pad.view.shut(true); await seconds(0.5); ok(h.win != win and h._field().text == "gear", "and after, with what was typed")
 	Pad.on = on; h.close(); Settings.v.guide = guide; h.pages.stores.tab = 0; leave(w)

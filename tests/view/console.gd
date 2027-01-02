@@ -11,9 +11,9 @@ func test_console_key() -> void:
 	await tap_(KEY_QUOTELEFT); ok(Con.shown() and Con.view.entry.text == "", "empty again"); await tap_(KEY_ESCAPE); ok(not Con.shown(), "Escape closes it")
 	Settings.v.console = false; await tap_(KEY_QUOTELEFT); ok(not Con.shown(), "not when it is off"); Con.run("showconsole"); ok(not Con.shown(), "nor by its command"); Con.run("con_enable 1"); ok(Settings.v.console, "until somebody wants it"); Con.run("showconsole"); ok(Con.shown(), "then it does"); Con.run("con_enable 0"); await frames(2); ok(not Con.shown(), "and it goes when it is turned off"); Settings.v.console = true
 	for q in ["dedicated", "title"]: Net.set(q, true); await tap_(KEY_QUOTELEFT); ok(not Con.shown(), "not when " + q); Net.set(q, false)
-	Con.deaf = true; await tap_(KEY_QUOTELEFT); ok(not Con.shown(), "nor without a picture"); Con.deaf = false; Pad.on = true; Con.open(); ok(Con.shown() and not Pad.on, "the keyboard takes over"); Pad._switch(true); ok(not Con.shown(), "a controller closes it"); quiet_()
+	Con.deaf = true; await tap_(KEY_QUOTELEFT); ok(not Con.shown(), "nor without a picture"); Con.deaf = false; Pad.on = true; Con.open(); ok(Con.shown() and not Pad.on, "the keyboard takes over"); Pad.switch_to(true); ok(not Con.shown(), "a controller closes it"); quiet_()
 func test_console_world() -> void:
-	console_(); var w := world(); Con.w = w; await frames(3); var h = w.hud; var p := w.player; Con.close(); h.close(); var free := func() -> bool: return Pad._free
+	console_(); var w := world(); Con.w = w; await frames(3); var h = w.hud; var p := w.player; Con.close(); h.close(); var free := func() -> bool: return Pad.free_to_move
 	ok(p.control and not free.call(), "playing"); p.lmb = true; key_(KEY_W, true); await frames(2); ok(p.key("forward"), "walks"); await tap_(KEY_QUOTELEFT); ok(Con.shown() and not p.control and not p.lmb and not p.key("forward") and free.call(), "nothing stays held")
 	var e := InputEventKey.new(); e.physical_keycode = KEY_W; e.keycode = KEY_W; e.unicode = 119; e.pressed = true; e.echo = true; Input.parse_input_event(e); await frames(2); ok(Con.view.entry.text == "", "nor does it go on into the line"); key_(KEY_W, false)
 	await words_("bt1"); ok(h.win == null and p.weapon == 0 and Con.view.entry.text == "bt1", "no window opens under it: \"%s\"" % Con.view.entry.text); await tap_(KEY_F1); ok(h.root.visible, "nor F1")
@@ -23,11 +23,11 @@ func test_console_world() -> void:
 	await tap_(KEY_B); ok(h.win != null, "build"); Con.open(); await frames(2); Con.close(); ok(h.win != null and not p.control and free.call(), "the window has its state back"); Con.open(); h.close(); await frames(2); ok(not p.control and free.call(), "it closes underneath"); Con.close(); ok(p.control and not free.call(), "then nothing holds you")
 	Con.open(); h.open("map"); Con.close(); ok(h.win != null and not p.control and free.call(), "one that came meanwhile has you"); h.close()
 	h._chat(true); Con.open(); await words_("a"); ok(h.chat.text == "" and h.chat.visible, "the talk hears nothing"); Con.close(); ok(not p.control and free.call() and h.chat.has_focus() and h.chat.is_editing(), "and goes on after it"); h._chat(false)
-	p.dead = true; await tap_(KEY_QUOTELEFT); ok(Con.shown(), "when fallen"); p.dead = false; Con.close(); h._freeze(true); await tap_(KEY_QUOTELEFT); ok(Con.shown(), "while the world stands still"); await tap_(KEY_QUOTELEFT); ok(not Con.shown(), "and closes"); h._freeze(false)
-	w._on("vote", ["ui", "Which?", ["One", "Two"], 30.0, true]); w.feature("votes").step(9.0); Con.open(); await words_("1"); ok(w.feature("votes").picked < 0 and Con.view.entry.text == "1", "a digit answers no question"); Con.view.text.grab_focus(); await words_("2"); ok(w.feature("votes").picked < 0, "nor from the log"); Con.close(); w._on("vote_end", ["ui", -2, []])
+	p.dead = true; await tap_(KEY_QUOTELEFT); ok(Con.shown(), "when fallen"); p.dead = false; Con.close(); h.freeze(true); await tap_(KEY_QUOTELEFT); ok(Con.shown(), "while the world stands still"); await tap_(KEY_QUOTELEFT); ok(not Con.shown(), "and closes"); h.freeze(false)
+	w.on_message("vote", ["ui", "Which?", ["One", "Two"], 30.0, true]); w.feature("votes").step(9.0); Con.open(); await words_("1"); ok(w.feature("votes").picked < 0 and Con.view.entry.text == "1", "a digit answers no question"); Con.view.text.grab_focus(); await words_("2"); ok(w.feature("votes").picked < 0, "nor from the log"); Con.close(); w.on_message("vote_end", ["ui", -2, []])
 	w.feature("beasts")._open("hart"); await frames(2); Con.open(); await frames(2); await words_("x"); ok(Con.view.entry.text == "x" and w.feature("beasts").edit.text == "", "a name that is asked for waits: \"%s\"" % Con.view.entry.text); await tap_(KEY_ESCAPE); ok(w.feature("beasts").open_ and not Con.shown() and free.call(), "Escape was for the console"); w.feature("beasts").drop()
 	# the world goes, and another one comes
-	await frames(2); Con.open(); leave(w); await frames(2); ok(Con.shown() and Con._playing() == false, "the world is gone, the console is not"); Con.run("echo still"); ok(Con.log[-1][0] == "still", "and answers"); w = world(); Con.w = w; await frames(3); ok(Con.shown() and not w.player.control and Pad._free, "over the next one"); Con.close(); ok(w.player.control and not Pad._free, "which is yours when it closes"); Con.w = null; leave(w); Con.open(); Con.close(); ok(Pad._free, "without a world the pointer is free"); quiet_()
+	await frames(2); Con.open(); leave(w); await frames(2); ok(Con.shown() and Con._playing() == false, "the world is gone, the console is not"); Con.run("echo still"); ok(Con.log[-1][0] == "still", "and answers"); w = world(); Con.w = w; await frames(3); ok(Con.shown() and not w.player.control and Pad.free_to_move, "over the next one"); Con.close(); ok(w.player.control and not Pad.free_to_move, "which is yours when it closes"); Con.w = null; leave(w); Con.open(); Con.close(); ok(Pad.free_to_move, "without a world the pointer is free"); quiet_()
 ## `benchmark` starts a game of its own, so never beside a garden, and brings back what that one wrote.
 func test_console_benchmark() -> void:
 	console_(); var w := world(); Con.w = w; await frames(2); Con.run("benchmark"); ok(ConCommands._lap == 0 and "Only from the menu" in Con.log[-1][0], "not beside a garden: %s" % [Con.log]); leave(w); await frames(2)
@@ -36,7 +36,7 @@ func test_console_benchmark() -> void:
 func test_console_loading() -> void:
 	console_(); var l := Loading.open(get_tree()); await frames(2); await tap_(KEY_QUOTELEFT); ok(Con.shown() and Con.view.layer > l.layer, "over the loading picture"); var w := World.new(); add_child(w); ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var d: Dictionary = Net.sim.views.welcome(1); d.you = 1; d.pos = Net.sim.players[1].pos; Con.w = w; w.up(d)
 	var count := 0; while w.soft: await frames(1); count += 1; if count % 3 == 0: Con.close(); Con.open()
-	ok(count > 5 and Con.shown() and not w.player.control and Pad._free, "opened and closed all the while: %d" % count); Con.close(); ok(w.player.control and not Pad._free, "then you play"); Loading.done(); if is_instance_valid(l): l.queue_free()
+	ok(count > 5 and Con.shown() and not w.player.control and Pad.free_to_move, "opened and closed all the while: %d" % count); Con.close(); ok(w.player.control and not Pad.free_to_move, "then you play"); Loading.done(); if is_instance_valid(l): l.queue_free()
 	Con.w = null; leave(w); quiet_()
 func test_console_line() -> void:
 	console_(); var got := []; for k in ["zz_ark", "zz_bell", "zz_crook"]: Con.c.add_cmd(k, func(a, _r): got.append([k, a]))
@@ -171,7 +171,7 @@ func test_con_files() -> void:
 	Settings.temp = false; ConCommands._loaded = true; ConCommands._text = ""; ConCommands.keep(); ok(FileAccess.get_file_as_string(ConCommands.dir + "config.cfg") == t, "by itself"); Settings.temp = true; ConCommands._loaded = false
 	put.call("config.cfg", "bind z zoo"); put.call("autoexec.cfg", "bind x ox"); Settings.temp = false; ConCommands._start(); Settings.temp = true; ConCommands._loaded = false; ok(ConCommands.binds.get("z") == "zoo" and ConCommands.binds.get("x") == "ox", "read when the game starts")
 	c.run("rcon_password \"\""); for count in ["zz_kept", "zz_secret", "zz_free"]: c.vars.erase(count)
-	c._names.clear(); await uncon_(w); ConCommands.dir = CFG_; DirAccess.make_dir_recursive_absolute(CFG_); put.call("server.cfg", "sv_cheats 1; host_timescale 2"); w = world(); Settings._save_in = -1.0; Settings.temp = false; await frames(3); Settings.temp = true; ok(Con.c.on("sv_cheats") and Net.sim.parts.dev.c.num("host_timescale") == 2.0, "server.cfg, when a world starts"); await uncon_(w)
+	c._names.clear(); await uncon_(w); ConCommands.dir = CFG_; DirAccess.make_dir_recursive_absolute(CFG_); put.call("server.cfg", "sv_cheats 1; host_timescale 2"); w = world(); Settings.save_in = -1.0; Settings.temp = false; await frames(3); Settings.temp = true; ok(Con.c.on("sv_cheats") and Net.sim.parts.dev.c.num("host_timescale") == 2.0, "server.cfg, when a world starts"); await uncon_(w)
 func test_con_noclip() -> void:
 	var w := await con_(); var p := w.player; p.control = true; Con.run("noclip"); ok(not p.guide.is_valid() and said_().contains("sv_cheats"), "it is a cheat"); Con.run("sv_cheats 1; noclip"); ok(p.guide.is_valid(), "off you go")
 	var solid := func(x: Factory.B) -> bool: var c := x.center(); return p.ground.surface(Vector3(c.x, w.terrain.height(c.x, c.y) + 0.5, c.y)).size() > 2
@@ -194,7 +194,7 @@ func test_con_places() -> void:
 func test_con_cheats() -> void:
 	var w := await con_(true); var c: Cvars = Con.c; var p := w.player; Con.run("host_timescale 3; ent_text 2; mat_debugdraw unshaded; r_drawviewmodel 0; sv_freebuild 1; god; fadeout 0"); await frames(40)
 	ok(c.num("host_timescale") == 3.0 and Engine.time_scale > 1.0 and w.speed == 3.0, "time runs: %.2f" % Engine.time_scale); ok(w.gratis and w.build_cost("refinery").is_empty() and w.cant_afford({plate = 1e9}) == "" and w.line_cost("belt", [[Vector2i.ZERO, 0]]).is_empty(), "nothing costs"); ok(w.ward == 2, "a god"); ok(get_viewport().debug_draw == Viewport.DEBUG_DRAW_UNSHADED, "the bare picture"); ok(w.feature("dev")._fade.color.a == 1.0, "dark")
-	var hp: float = w.my_stat()[2]; w._struck([50.0, p.p2() + Vector2.UP, false, 0, 0.0]); ok(w.my_stat()[2] == hp, "unhurt"); Con.run("god; buddha"); await frames(40); ok(w.ward == 1, "only on their feet"); for i in 3: w._struck([90.0, p.p2() + Vector2.UP, false, 0, 0.0])
+	var hp: float = w.my_stat()[2]; w.struck([50.0, p.p2() + Vector2.UP, false, 0, 0.0]); ok(w.my_stat()[2] == hp, "unhurt"); Con.run("god; buddha"); await frames(40); ok(w.ward == 1, "only on their feet"); for i in 3: w.struck([90.0, p.p2() + Vector2.UP, false, 0, 0.0])
 	ok(w.my_stat()[2] >= 1.0 and not p.dead, "hurt, but does not fall: %.1f" % w.my_stat()[2]); Con.run("sv_cheats 0"); await frames(40); for count in c.vars: if c.vars[count].flags & Cvars.CHEAT: ok(c.vars[count].value == c.vars[count].def, "%s is as before" % count)
 	ok(Engine.time_scale == 1.0 and w.speed == 1.0 and not w.gratis and w.ward == 0 and get_viewport().debug_draw == 0 and w.feature("dev")._fade.color.a == 0.0, "and so is all else"); said_(); Con.run("host_timescale 5"); ok(said_().contains("sv_cheats") and w.speed == 1.0, "nor again"); await uncon_(w)
 func test_con_time() -> void:
@@ -219,7 +219,7 @@ func test_con_everything() -> void:
 	for count: String in all:
 		if count in not_: continue
 		for l in ["", "\"\"", "rubbish", "-1 nan inf", "99999999999999999999 1e308 -5", "\"a b\" ; ; //", "€ ☃ \\ %s %d", "all", "1 2 3 4 5 6 7 8 9"]:
-			c.run("%s %s" % [count, l]); both += 1; w.hud._freeze(false)
+			c.run("%s %s" % [count, l]); both += 1; w.hud.freeze(false)
 		c.complete(count + " "); c.complete(count + " a b "); if both % 60 == 0: await frames(1)
 		if not c.on("sv_cheats"): c.run("sv_cheats 1")
 	await frames(60); ok(both > 1500 and is_instance_valid(w) and Net.sim != null, "%d lines run" % both); c.run("unbindall"); for count in had: if c.vars.has(count) and not c.vars[count].flags & Cvars.SERVER and not ConCommands.kept.has(count): c._put(c.vars[count], had[count], false)
@@ -305,11 +305,11 @@ func test_con_caught() -> void:
 	# time stands: its windows go by the clock on the wall
 	Con.run("host_timescale 6"); await frames(40); ok(Engine.time_scale == 6.0, "time runs"); Con.run("pause"); await frames(3); ok(get_tree().paused and Engine.time_scale == 1.0, "not for the window of a world that stands: %.1f" % Engine.time_scale); Con.run("unpause"); await frames(3); ok(Engine.time_scale == 6.0, "and on")
 	# a guest keeps the pace of what arrives
-	var s := Net.sim; Net.sim = null; w.ents._stamp = 100.0; ok(w._keep_pace(0.016) == 6.0, "by the host's word at first"); for i in 130: w.ents._stamp += 0.016 * 6.0; w._keep_pace(0.016)
-	ok(w.pace == 6.0, "and as long as the host keeps it"); for i in 260: w.ents._stamp += 0.016 * 2.5; w._keep_pace(0.016)
+	var s := Net.sim; Net.sim = null; w.ents.last_stamp = 100.0; ok(w._keep_pace(0.016) == 6.0, "by the host's word at first"); for i in 130: w.ents.last_stamp += 0.016 * 6.0; w._keep_pace(0.016)
+	ok(w.pace == 6.0, "and as long as the host keeps it"); for i in 260: w.ents.last_stamp += 0.016 * 2.5; w._keep_pace(0.016)
 	ok(absf(w.pace - 2.5) < 0.1, "a host that falls behind is followed: %.2f" % w.pace); for i in 260: w._keep_pace(0.016)
-	ok(absf(w.pace - 2.5) < 0.1, "silence is no pace"); for i in 260: w.ents._stamp += 0.016 * 0.3; w._keep_pace(0.016)
-	ok(w.pace == 1.0, "never slower than time is"); w.ents._stamp = 5.0; ok(w._keep_pace(0.016) == 6.0, "a host that starts over is believed again"); Net.sim = s; await uncon_(w)
+	ok(absf(w.pace - 2.5) < 0.1, "silence is no pace"); for i in 260: w.ents.last_stamp += 0.016 * 0.3; w._keep_pace(0.016)
+	ok(w.pace == 1.0, "never slower than time is"); w.ents.last_stamp = 5.0; ok(w._keep_pace(0.016) == 6.0, "a host that starts over is believed again"); Net.sim = s; await uncon_(w)
 func test_con_names() -> void:
 	for count in ["con ", "NUL  ", "com1 ", "lpt9 .cfg", "aux ", "prn "]: ok(ConCommands.file(count) == "", "Windows takes it for a machine: \"%s\"" % count)
 	ok(ConCommands.file("console") != "" and ConCommands.file("com 1") != "", "others are files"); ConCommands.dir = CFG_; wipe_(); Con.c.run("bind k zz"); ok(ConCommands._put(ConCommands.file("a"), "x") and ConCommands._put(ConCommands.file("a"), "y"), "written, and again")

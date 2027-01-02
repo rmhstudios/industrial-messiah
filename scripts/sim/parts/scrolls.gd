@@ -137,8 +137,8 @@ func _search(kind: int, from: Vector2, r: RandomNumberGenerator, lax: int) -> Ar
 				l.append([r.randf() - int(i >= 200), p, r.randf() * TAU]); if l.size() >= 8: break
 			return _best(l, from, r)
 		Riddles.KEEP:   # outside the walls of a keep, on the far side from the landing
-			var keeper: KeepRules = s.parts.get("keep"); if keeper == null or not keeper._may(): return []
-			keeper._fill(); var ids := keeper.list.filter(func(k): return not k.never).map(func(k): return k.id)
+			var keeper: KeepRules = s.parts.get("keep"); if keeper == null or not keeper.may_raid(): return []
+			keeper.fill(); var ids := keeper.list.filter(func(k): return not k.never).map(func(k): return k.id)
 			ids.sort_custom(func(a, b): return Keeps.middle(ter, a).distance_squared_to(from) < Keeps.middle(ter, b).distance_squared_to(from))
 			if lax == 0: ids = ids.slice(0, 2)
 			var half := Keeps.N * Keeps.TILE * 0.5 + Terrain.BLEND

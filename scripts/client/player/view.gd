@@ -13,7 +13,7 @@ var glass: Likeness
 var glass_blend := 0.0
 var pane := []
 ## degrees the camera sees while nothing widens its view: no speed, no blow. 0: as many as it has. Dabs of paint keep
-## to this, see World._lens
+## to this, see World.lens
 var rest := 0.0
 
 

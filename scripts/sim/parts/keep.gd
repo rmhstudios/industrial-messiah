@@ -115,24 +115,24 @@ class Held:
 	var mid := Vector2.INF; var bed := Vector2.INF   ## its middle and where its angel lies, looked up once: they never move
 	var asking := false; var striker := ""; var rows: Array = []; var by := 0   ## by: what was found built there last
 var list: Array[Held] = []
-var _on := false; var _near := {}; var _prev := {}   ## _near: peer -> [keep, seconds beside its angel]. _prev: id of an enemy -> where it was after the last tick
+var awake := false; var _near := {}; var _prev := {}   ## _near: peer -> [keep, seconds beside its angel]. _prev: id of an enemy -> where it was after the last tick
 
 ## Not under *Swords into plowshares*, not in the flood, nor in a world to which nobody comes at all, see `never` in Data.WRATH.
-func _may() -> bool: return s.promise().get("mods", {}).get("raids", 1.0) > 0.0 and not s.ending() and s.raid_t <= Data.WRATH.never
+func may_raid() -> bool: return s.promise().get("mods", {}).get("raids", 1.0) > 0.0 and not s.ending() and s.raid_t <= Data.WRATH.never
 func _find(keep_id: Variant) -> Held:
-	if keep_id is String: for k in list: if k.id == keep_id and _on and not k.never: return k
+	if keep_id is String: for k in list: if k.id == keep_id and awake and not k.never: return k
 	return null
-func _fill() -> void:
+func fill() -> void:
 	if list.is_empty(): for i in Keeps.IDS.size(): var k := Held.new(); k.id = Keeps.IDS[i]; k.h = i; list.append(k)
 func _look() -> void:
-	if _may() == _on: return
-	_on = not _on; _fill()
+	if may_raid() == awake: return
+	awake = not awake; fill()
 	for k in list:
 		var rose := false
-		if _on and not k.stood and not k.never:
+		if awake and not k.stood and not k.never:
 			if _built(k, false): k.never = true
 			else: k.stood = true; k.stands = true; rose = true
-		if not _on: _sleep(k); k.shut = false; k.cap = DOWN if k.fallen else SLEEPS; k.called = false; s.parts.votes.drop(_key(k))
+		if not awake: _sleep(k); k.shut = false; k.cap = DOWN if k.fallen else SLEEPS; k.called = false; s.parts.votes.drop(_key(k))
 		_show(k)
 		if rose: _turn_out(k)
 func joined(_p: Sim.P) -> void: _look()
@@ -153,9 +153,9 @@ func _built(k: Held, home: bool) -> bool:
 ## What follows from what a keep is now: where nobody builds, how the ground lies, and what stands in the way.
 func _show(k: Held) -> void:
 	for r in k.rows: s.fac.keep_out.erase(r)
-	k.rows = rows(s.terrain, k.id, _flags(k)) if _on and not k.never and k.stood else []
+	k.rows = rows(s.terrain, k.id, _flags(k)) if awake and not k.never and k.stood else []
 	s.fac.keep_out.append_array(k.rows)
-	if _on and not k.never and k.stood: _shut(k)
+	if awake and not k.never and k.stood: _shut(k)
 	else: KeepWalls.fall(s.terrain, k.id)
 func _flags(k: Held) -> int: return (STANDS if k.stands else 0) | (k.bars * BAR1) | (SHUT if k.shut else 0) | (ANGEL if k.angel else 0) | (FALLEN if k.fallen else 0) | (OWN if k.own else 0)
 
@@ -170,7 +170,7 @@ func _turn_out(k: Held) -> void:
 ## Merchants do not camp within walls that stand: they move on.
 func _move_on(k: Held) -> void:
 	if not s.parts.has("caravan"): return
-	var c: Caravan = s.parts.caravan; if c.at.is_finite() and Keeps.here(s.terrain, c.at, Data.CARAVAN.room) == k.id: c._go()
+	var c: Caravan = s.parts.caravan; if c.at.is_finite() and Keeps.here(s.terrain, c.at, Data.CARAVAN.room) == k.id: c.move_on()
 
 # ---------------------------------------------------------------- walls
 ## What NativeKeep is told, see KeepWalls: it stands or has fallen, and which of its gates are shut. A terrain is shared by all who look at it, so whoever
@@ -261,7 +261,7 @@ func _sleep(k: Held) -> void:
 
 # ---------------------------------------------------------------- each tick
 func tick(dt: float) -> void:
-	_look(); if not _on: return
+	_look(); if not awake: return
 	for p: Sim.P in s.players.values(): _beside(p, dt)
 	for k in list:
 		if k.never: continue
@@ -305,7 +305,7 @@ func _slide(walls: KeepWalls, from: Vector2, mv: Vector2) -> Vector2: var q: Vec
 
 # ---------------------------------------------------------------- once a second
 func second() -> void:
-	if not _on: return
+	if not awake: return
 	for k in list:
 		if k.never: continue
 		var folk := _folk(k)
@@ -395,7 +395,7 @@ func _stand(k: Held) -> void:
 func _at(p: Sim.P, at: Vector2, reach: float) -> bool: return _alive(p) and p.on == 0 and s.afoot(p) and p.p2().distance_to(at) < reach + (1.5 if s.trust else 0.0)
 ## The angel whose bonds they stand by, if its keeper is fallen.
 func _angel(p: Sim.P) -> Held:
-	if not _on: return null
+	if not awake: return null
 	for k in list: if k.bars and not k.never and k.stands and not k.angel and k.bars & (1 << plan(k.id).angel) and _at(p, _bed(k), K.bond): return k
 	return null
 func _bed(k: Held) -> Vector2:
@@ -450,7 +450,7 @@ func _mask(k: Held, f: Callable) -> int:
 	var m := 0; for c: int in plan(k.id).chambers: if f.call(c): m |= 1 << c
 	return m
 func state() -> Dictionary:
-	if not _on: return {}
+	if not awake: return {}
 	var l := []
 	for k in list:
 		if k.never: continue
@@ -468,7 +468,7 @@ func keep() -> Dictionary:
 	return d
 func take(d: Dictionary) -> void:
 	for k in list: _sleep(k); for r in k.rows: s.fac.keep_out.erase(r)
-	list.clear(); _near.clear(); _prev.clear(); _on = false; _fill()
+	list.clear(); _near.clear(); _prev.clear(); awake = false; fill()
 	var num := func(x: Variant, lo: float, hi: float, other: float) -> float: return clampf(x, lo, hi) if (x is float or x is int) and is_finite(x) else other
 	var yes := func(x: Variant) -> bool: return x is bool and x
 	for k in list:

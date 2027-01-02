@@ -116,8 +116,8 @@ func grow(who := "") -> void:
 		return
 	var factor: float = Data.CREWS[1].reserve / sim.crew_def().reserve
 	sim.crew = 1
-	sim._widen(factor)
-	sim._cap = sim.hub_cap()
+	sim.widen(factor)
+	sim.cap = sim.hub_cap()
 	sim.emit.call("grown", [sim.crew, factor], 0)
 	sim.toast(
 			"%s is a stranger no more. The garden gives twice as much, and asks twice as much" % who if who != ""
@@ -267,7 +267,7 @@ func arrival(peer: int) -> Vector3:
 		if sim.fac.kept(spot):
 			continue # not into the trunk of a tree
 		any.append(spot)
-		if sim._tile(spot) == null and sim.fac.piece(Vector2i((spot * 0.5).floor()), 0) == null:
+		if sim.building_at(spot) == null and sim.fac.piece(Vector2i((spot * 0.5).floor()), 0) == null:
 			free.append(spot)
 			if free.size() > place:
 				break

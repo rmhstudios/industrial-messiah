@@ -27,7 +27,7 @@ func _ready() -> void:
 func _opts() -> void: for i in LAMPS[0]: _slots[i][0].shadow_enabled = Settings.v.shadow > 0
 ## Every mesh that any keep shows, once, and a lamp that casts shadows.
 func warm(stand: Node3D) -> void:
-	for l: Array in KeepView._meshes.values():
+	for l: Array in KeepView.meshes.values():
 		for q: Dictionary in l: var m := Mats.multi(q.mesh, 1); m.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.01), Vector3.ZERO)); m.multimesh.visible_instance_count = 1; stand.add_child(m)
 	var o := OmniLight3D.new(); o.shadow_enabled = true; o.omni_range = 4.0; stand.add_child(o)
 
@@ -106,7 +106,7 @@ func released(_a: String) -> void: _hold = -1.0
 func page_size() -> Vector2: return Vector2(520, 200)
 ## What the altar offers: the captain again for seals, and what is to become of the keep.
 func draw_page(c: Control) -> void:
-	var k := _altar; var names: Array = K.get("names", []); w.hud._head(c, names[Keeps.IDS.find(k)] if k and names else "Altar"); var h := UI.h(12); c.add_child(h); if not rows.has(k): return
+	var k := _altar; var names: Array = K.get("names", []); w.hud.header(c, names[Keeps.IDS.find(k)] if k and names else "Altar"); var h := UI.h(12); c.add_child(h); if not rows.has(k): return
 	var f := flags(k); var boons: Feature = w.feature("boons"); var seals := Boons.price(boons.wins(k)); var add := func(t: String, what: String, enabled: bool) -> void:
 		var b := UI.button(t, func() -> void: Net.send("altar", [k, what]); w.hud.close()); b.disabled = not enabled; h.add_child(b)
 	if f & 32 and rows[k][6] == 3: add.call("Call him back · %d seals" % seals, "call", w.my_stat()[3].get("seal", 0) >= seals)

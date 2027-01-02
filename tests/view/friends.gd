@@ -4,8 +4,8 @@ extends "res://tests/view_spec.gd"
 ## The whole world as a client has it: the tree, eating, what is told of it, and fig leaves.
 func test_fruit_seen() -> void:
 	var was: Array = [Settings.temp, Settings.v.guide]; Settings.temp = true; var s := Sim.new(5); s.join(1, "Ada"); s.join(2, "Ben"); var t: Fruit = s.parts.fruit; var A: Sim.P = s.players[1]; Net.sim = s; var w := World.new(); add_child(w); w.set_process(false); var d0 := s.views.welcome(1); d0.you = 1; d0.pos = A.pos; w.setup(d0)
-	s.emit = func(m, d, to = 0): if to in [0, 1]: w._on(m, d)
-	var f := w.feature("fruit"); var p := w.player; var h = w.hud; var tell := func() -> void: w._on("state", s.views.slow_state())
+	s.emit = func(m, d, to = 0): if to in [0, 1]: w.on_message(m, d)
+	var f := w.feature("fruit"); var p := w.player; var h = w.hud; var tell := func() -> void: w.on_message("state", s.views.slow_state())
 	var e := func(on: bool) -> void: var k := InputEventKey.new(); k.physical_keycode = KEY_E; k.pressed = on; Input.parse_input_event(k); Input.flush_buffered_events()
 	var go := func(sec: float) -> void: for i in roundi(sec * 20.0): p.input.watch(); p.aim.update(); f.step(0.05)
 	ok(f.at == t.at and not f._fruit.visible, "the tree stands where the host has it, without fruit"); ok(w.statics.any(func(row): return row[0] == "knowledge" and row[1].origin.distance_to(w.terrain.at(t.at)) < 0.01), "the rays know of it")
@@ -26,7 +26,7 @@ func test_fruit_seen() -> void:
 	# holding
 	Net.sent = 0; e.call(true); p.deeds.command("use"); go.call(1.0); ok(f._ring.visible and absf(f._ring.value - 0.667) < 0.05 and Net.sent == 0, "the ring fills: %.2f" % f._ring.value); e.call(false); go.call(0.1); ok(not f._ring.visible and f.hold == 0.0, "let go, and it is empty")
 	e.call(true); p.deeds.command("use"); go.call(1.0); p.cam.rotate_y(0.6); go.call(0.1); p.cam.rotate_y(-0.6); go.call(1.0); ok(Net.sent == 0 and f._fruit.visible, "who looks away begins again"); e.call(false); go.call(0.1)
-	var his := s.views.slow_state(); his.parts.fruit.only = 2; e.call(true); p.deeds.command("use"); go.call(0.5); w._on("state", his); p.aim.update(); ok(p.target.get("text") == "Only the host may eat" and p.target.use == "", "kept by the host: %s" % p.target); go.call(2.0); ok(Net.sent == 0, "nobody else can"); e.call(false); go.call(0.1)
+	var his := s.views.slow_state(); his.parts.fruit.only = 2; e.call(true); p.deeds.command("use"); go.call(0.5); w.on_message("state", his); p.aim.update(); ok(p.target.get("text") == "Only the host may eat" and p.target.use == "", "kept by the host: %s" % p.target); go.call(2.0); ok(Net.sent == 0, "nobody else can"); e.call(false); go.call(0.1)
 	# with a jawbone in hand, and struck by one
 	p.weapon = Figures.JAWBONE; s.gear = {"*": ["jawbone"]}; tell.call(); p.aim.update(); e.call(true); p.deeds.command("use"); go.call(1.0); ok(w.busy() == w.feature("jawbone") and f._ring.visible and f.hold > 0.9, "held with a jawbone in hand as with bare ones: %.2f" % f.hold)
 	p.tumbling = true; go.call(0.1); ok(f.hold == 0.0 and not f._ring.visible, "a blow ends it"); p.tumbling = false; go.call(1.0); ok(f.hold == 0.0 and Net.sent == 0, "and it does not go on by itself"); e.call(false); go.call(0.1); p.weapon = 0; s.gear = {}; tell.call(); p.aim.update()
@@ -41,7 +41,7 @@ func test_fruit_seen() -> void:
 	var horn := AudioStreamPlayer.new(); w.add_child(horn); var full := [Sfx.muted, Sfx.bank, Sfx.flat]; Sfx.muted = false; Sfx.bank = {prophecy = [AudioStreamWAV.new()]}; Sfx.flat = [horn]; Sfx._last.erase("prophecy"); h.prophecy(3); hear.call(6.0); var early: bool = Sfx._last.has("prophecy"); hear.call(14.0); ok(not early and Sfx._last.has("prophecy"), "the fanfare of a rank waits with its banner")
 	ok(said.map(func(row): return row[1]) == ["Ada did eat.", "Discernment", "Shame", Data.PROPHECIES[3].title] and said[1][2] == f.words("discernment") and said[2][2] == "Robes turn to fig leaves, for 20 minutes" and said[1][0] - said[0][0] > 3.0 and said[2][0] - said[1][0] > 3.4 and said[3][0] - said[2][0] > 3.4, "told one after the other, and a rank waits for it: %s" % [said]); ok(not h.banner.visible, "and then it is quiet")
 	said.clear(); h.prophecy(4); hear.call(1.0); Sfx._last.erase("prophecy"); h.warn("serpent"); hear.call(1.0); h.warn("raid", [0]); hear.call(20.0); ok(said.map(func(row): return row[1]) == [Data.PROPHECIES[4].title, "SERPENT", "House of Hiddekel approaches", Data.PROPHECIES[4].title], "a warning does not wait, and what it cut off is said again: %s" % [said]); ok(not Sfx._last.has("prophecy"), "but not with the fanfare once more"); Sfx.muted = full[0]; Sfx.bank = full[1]; Sfx.flat = full[2]; horn.free(); h.big("A", "", UI.BONE, 1.0); h.banner.visible = false; h.big("B", "", UI.BONE, 1.0); ok(h.ban_t.text == "B" and h.banner.visible, "nobody waits for what is gone")
-	old.parts.fruit.hang = ["discernment", 2]; w._on("state", old); ok(not f._fruit.visible and f.hang.is_empty(), "a state from before does not hang it up again"); t.curses.shame = 1191.0; tell.call()
+	old.parts.fruit.hang = ["discernment", 2]; w.on_message("state", old); ok(not f._fruit.visible and f.hang.is_empty(), "a state from before does not hang it up again"); t.curses.shame = 1191.0; tell.call()
 	# the curses
 	var q: Array = f._marks.shame; f.step(0.05); ok(q[0].visible and absf(f.curses.shame - 1190.9) < 2.0 and q[2].text.begins_with("19:5"), "counted down between two states: %s" % q[2].text); h._show_known(true); ok(h.keep_vitals and h.vit.visible, "and to be seen though no gauge asks for it")
 	t.curses.sweat = 1300.0; tell.call(); f.step(0.05); ok(f._marks.sweat[0].get_index() < q[0].get_index() and not f._marks.toil[0].visible, "the longest first"); s.add_part("rest", Rest_.new()); s.mods_changed(); tell.call(); var left: float = f.curses.shame; f.step(1.0); ok(f.curses.shame == left and not w.figs.bare, "a curse that rests stands still and does nothing"); s.parts.erase("rest"); s.mods_changed(); tell.call(); ok(w.figs.bare, "and goes on after that")
@@ -121,8 +121,8 @@ func test_carry_fruit() -> void:
 	ok(near[0] > 0.9 and near[0] < 2.0, "flung at the trunk from eight sides, no nearer than %.2f m" % near[0]); ok(p.grounded and not p.tumbling, "and each time down again")
 	# in fig leaves on a shoulder, with a dye that outlives them
 	var blue := Color("5f8fd0"); w.looks[2] = Look.dyed(Look.saint(3), blue); w.ents.dress(2); while not w.figs.dressed(): OS.delay_msec(5); w.figs._arrive()
-	var fig: int = w.ents.people[2].fig; var R := Look.PARTS.keys().find(Look.ROBE); var had: int = w.figs._on[fig].parts[R]; t.curses.shame = 600.0; stand.call(along * 0.9); c.take_up(2, "lift", Data.CARRY.pace); r.go.call(0.4); ok(bo.on == -1 and w.figs._on[fig].parts[R] == w.figs._made.robe_leaves, "leaves up there as well"); w.looks[2] = Look.dyed(w.looks[2], Color("b06a90")); w.ents.dress(2); t.curses.clear(); r.go.call(0.4)
-	ok(bo.on == -1 and w.figs._on[fig].parts[R] == had and Look.robe_of(w.figs.look_of(fig)) == Color("b06a90"), "the robe is back in the colour it took meanwhile")
+	var fig: int = w.ents.people[2].fig; var R := Look.PARTS.keys().find(Look.ROBE); var had: int = w.figs.worn_by[fig].parts[R]; t.curses.shame = 600.0; stand.call(along * 0.9); c.take_up(2, "lift", Data.CARRY.pace); r.go.call(0.4); ok(bo.on == -1 and w.figs.worn_by[fig].parts[R] == w.figs.made.robe_leaves, "leaves up there as well"); w.looks[2] = Look.dyed(w.looks[2], Color("b06a90")); w.ents.dress(2); t.curses.clear(); r.go.call(0.4)
+	ok(bo.on == -1 and w.figs.worn_by[fig].parts[R] == had and Look.robe_of(w.figs.look_of(fig)) == Color("b06a90"), "the robe is back in the colour it took meanwhile")
 	var sewn: Node = load(Models.path("wear/robe_leaves")).instantiate(); var of := []; for m: MeshInstance3D in sewn.find_children("*", "MeshInstance3D", true, false): for i in m.mesh.get_surface_count(): of.append(m.mesh.surface_get_material(i).resource_name)
 	sewn.free(); ok(of.size() > 2 and not of.any(func(q): return Mats.DYE.has(q) and q != "skin"), "nothing on the leaves takes a dye: %s" % [of])
 	_leave(r); w.queue_free(); await get_tree().process_frame
@@ -137,12 +137,12 @@ func test_carry_ride() -> void:
 	var lost := []; s.emit = func(m, d, goal = 0):
 		if not (goal in [0, 1] or goal < -1): return
 		if mute[0]: lost.append([m, d])
-		else: w._on(m, d)
+		else: w.on_message(m, d)
 	var hi := s.views.welcome(1); hi.you = 1; hi.pos = home; w.setup(hi); var p := w.player; var v := w.ents; var f: Feature = w.feature("carry"); var clock := [1.0, 0.0]
 	var saw := {jump = 0.0, last = Vector3.INF, own = 0.0, was = Vector3.INF, cam = 0.0, eye = Vector3.INF}
 	var go := func(sec: float) -> void:
 		for i in roundi(sec / 0.02):
-			clock[0] += 0.02; clock[1] += 0.02; b.stamp = clock[0]; if clock[1] >= 0.0999: clock[1] = 0.0; s.tick(); w._on("state", s.views.slow_state())
+			clock[0] += 0.02; clock[1] += 0.02; b.stamp = clock[0]; if clock[1] >= 0.0999: clock[1] = 0.0; s.tick(); w.on_message("state", s.views.slow_state())
 			if p.on == 0: a.pos = p.pos; a.yaw = p.body_yaw; a.anim = p.anim
 			v.crowd(Wire.unpack_people(Wire.pack_people(s.views.player_snapshot()))); w._process(0.02); w.hud._frame(0.02)
 			if v.people.has(2) and v.people[2].has("at"): var spot: Vector3 = v.people[2].at; if saw.last.is_finite(): saw.jump = maxf(saw.jump, spot.distance_to(saw.last)); saw.last = spot
@@ -198,7 +198,7 @@ func test_carry_ride() -> void:
 	for i in 150: go.call(0.02); if f.drift and f.drift.under: deep += 1; ok(p.pos.y < s.terrain.height(p.pos.x, p.pos.z) - 2.0, "below") if deep == 5 else null; eye = minf(eye, p.cam.global_position.y - s.terrain.height(p.cam.global_position.x, p.cam.global_position.z)) if deep > 5 else eye
 	ok(deep > 34 and deep < 46 and eye > 0.2, "under the ground for %d frames, the camera never: %.2f" % [deep, eye]); ok(p.pos.y > s.terrain.height(p.pos.x, p.pos.z) - 0.1, "and up again"); ok(saw.own < 1.2, "down and up again without a jump: %.2f m in a frame" % saw.own)
 	if f.drift: f._stand(Vector3.ZERO)
-	go.call(1.0); p.pos = s.terrain.at(Vector2(T) * 2.0 + Vector2(5, 17)) + Vector3.UP * 0.4; go.call(0.1); f._into(true); go.call(0.2); ok(f.drift != null, "in the other one"); w._on("hurt", [5.0, Vector2.ZERO]); go.call(0.04); ok(f.drift == null and not p.bound, "a blow ends it"); go.call(0.5)
+	go.call(1.0); p.pos = s.terrain.at(Vector2(T) * 2.0 + Vector2(5, 17)) + Vector3.UP * 0.4; go.call(0.1); f._into(true); go.call(0.2); ok(f.drift != null, "in the other one"); w.on_message("hurt", [5.0, Vector2.ZERO]); go.call(0.04); ok(f.drift == null and not p.bound, "a blow ends it"); go.call(0.5)
 	# sold
 	p.pos = s.terrain.at(Vector2(T) * 2.0 + Vector2(11, 17)) + Vector3.UP * 0.4; go.call(0.1); f._into(true); var had := s.credits; go.call(3.0); ok(s.credits == had + C.silver and s.parts.carry.gone.has(1) and v.over.get(1, [0]) == [] and p.focus.is_finite() and p.focus.y > s.terrain.height(p.focus.x, p.focus.z) + 8.0, "sold, and gone from sight"); w.aura._process(0.0); ok(w.aura.multimesh.visible_instance_count == 2, "their light with them"); ok(f.busy() and p.target.is_empty(), "hands off")
 	go.call(1.6); ok(not v.over.has(1) and not s.parts.carry.gone.has(1) and p.tumbling and p.pos.y > s.terrain.height(p.pos.x, p.pos.z) + 5.0, "out of the sky"); go.call(4.0); ok(p.grounded and not p.bound and p.hands() and p.p2().distance_to(mast.center()) < 9.0 and s.fac.at(Factory.tile(p.pos)) == null and s.players[1].hp == Data.PLAYER_HP, "beside the mast, unhurt: %s" % (p.p2() - mast.center()))
@@ -225,8 +225,8 @@ func test_carry_ride() -> void:
 		go.call(0.2); ok(f.drift != null and f.drift.under, "below"); var life: float = w.my_stat()[2]
 		match how:
 			"jump": p.deeds.command("jump")
-			"blow": w._on("hurt", [5.0, Vector2.ZERO])
-			"enemy": w._struck([5.0, p.p2() + Vector2(1, 0), true, 0, 0.0])
+			"blow": w.on_message("hurt", [5.0, Vector2.ZERO])
+			"enemy": w.struck([5.0, p.p2() + Vector2(1, 0), true, 0, 0.0])
 		go.call(0.04); ok(f.drift != null and f.drift.under and p.pos.y < s.terrain.height(p.pos.x, p.pos.z) - 2.0, "still below: " + how); ok(how != "enemy" or w.my_stat()[2] == life, "and unhurt"); for i in 100: go.call(0.02); if f.drift == null or not f.drift.under: break
 		ok(p.p2().distance_to(w.fac.at(T + Vector2i(6, 0)).center()) < 1.2, "up at the far end: %s" % how); go.call(0.2); if f.drift: f._stand(Vector3.ZERO)
 	# thrown on a bad line. Their own machine flies `late` seconds behind yours: nobody goes backwards, nobody jumps
@@ -244,7 +244,7 @@ func test_carry_ride() -> void:
 			if how == "caught" and i == 40: s.seats.hold(b, -1, 0)
 			if how == "dead" and i == 25: b.dead = 5.0
 			if b.dead: go_ = Vector3(0, go_.y, 0); b.anim = 0
-			if how in ["loose", "struck"]: q = from_; b.pos = q; b.anim = 0; if i == roundi(late * 50.0): for l in [["loose", [2]]] if how == "loose" else lost.filter(func(l): return l[0] == "missed"): w._on(l[0], l[1])
+			if how in ["loose", "struck"]: q = from_; b.pos = q; b.anim = 0; if i == roundi(late * 50.0): for l in [["loose", [2]]] if how == "loose" else lost.filter(func(l): return l[0] == "missed"): w.on_message(l[0], l[1])
 			go.call(0.02); var now_: Vector3 = v.people[2].at; far = maxf(far, now_.z); r.far = far - z0; if v.over.has(2): r.until = i * 0.02
 			r.back = maxf(r.back, far - now_.z); r.step = maxf(r.step, Vector2(now_.x - was.x, now_.z - was.z).length()); r.up = maxf(r.up, absf(now_.y - was.y)); was = now_
 		if walk: press.call(KEY_W, false)
@@ -274,9 +274,9 @@ func test_carry_ride() -> void:
 	ok(b.on == 0 and deepest < post.y * 2.0 and deepest > p.pos.z, "a house wall stops them: %.2f m before it" % (post.y * 2.0 - deepest)); go.call(2.5)
 	# nobody stays hidden
 	for how in ["thrown", "dead", "vehicle", "left", "nothing"]:
-		w._on("sold", [2, "Asher", tower.id]); ok(v.over.get(2, [0]) == [], "gone"); go.call(0.1)
+		w.on_message("sold", [2, "Asher", tower.id]); ok(v.over.get(2, [0]) == [], "gone"); go.call(0.1)
 		match how:
-			"thrown": w._on("thrown", [2, 0, home, Vector3.ZERO])
+			"thrown": w.on_message("thrown", [2, 0, home, Vector3.ZERO])
 			"dead": b.dead = 5.0
 			"vehicle": b.vehicle = 99
 			"left": s.parts.carry.left(b); s.players.erase(2)
@@ -324,8 +324,8 @@ func test_dye_ride() -> void:
 	w._told -= 500; told.clear(); for i in 12: w.wear(Look.dyed(plain, Color.from_hsv(i / 12.0, 0.3, 0.9)))
 	ok(told.size() == 1 and World.mine() == Look.dyed(plain, Color.from_hsv(11 / 12.0, 0.3, 0.9)), "you wear the last, one was told"); w._tell_look(); ok(told.size() == 1, "not before half a second"); w._told -= 500; w._tell_look(); w._told -= 500; w._tell_look(); ok(told.size() == 2 and told[1] == World.mine(), "then the last, once")
 	# the same colour on whatever is the robe, the cloak and the wrap, and on nothing else
-	var figs := Figures.new(); figs._paint = Image.create_empty(16, 4, false, Image.FORMAT_RGBAH); var d := Color("8fc48a"); var near := func(i: int, x: Color) -> bool: var y := figs._paint.get_pixel(i, 1); x = x.srgb_to_linear(); return absf(y.r - x.r) + absf(y.g - x.g) + absf(y.b - x.b) < 0.003
-	for r in Look.ROBES.size(): var l := Look.saint(5); l[Look.ROBE] = r; figs._row(1, l); var bare := range(12).map(func(i): return figs._paint.get_pixel(i, 1)); figs._row(1, Look.dyed(l, d)); var mine := [5 if r == 1 else 6, 8, 9]; ok(mine.all(func(i): return near.call(i, d)) and range(12).all(func(i): return i in mine or i == 5 or figs._paint.get_pixel(i, 1) == bare[i]), "%s, cloak and wrap" % Look.ROBES[r][1]); ok(near.call(5, Look.linen_of(Look.dyed(l, d))) and figs._paint.get_pixel(5, 1) != bare[5], "%s, its linen" % Look.ROBES[r][1])
+	var figs := Figures.new(); figs.paint_image = Image.create_empty(16, 4, false, Image.FORMAT_RGBAH); var d := Color("8fc48a"); var near := func(i: int, x: Color) -> bool: var y := figs.paint_image.get_pixel(i, 1); x = x.srgb_to_linear(); return absf(y.r - x.r) + absf(y.g - x.g) + absf(y.b - x.b) < 0.003
+	for r in Look.ROBES.size(): var l := Look.saint(5); l[Look.ROBE] = r; figs._row(1, l); var bare := range(12).map(func(i): return figs.paint_image.get_pixel(i, 1)); figs._row(1, Look.dyed(l, d)); var mine := [5 if r == 1 else 6, 8, 9]; ok(mine.all(func(i): return near.call(i, d)) and range(12).all(func(i): return i in mine or i == 5 or figs.paint_image.get_pixel(i, 1) == bare[i]), "%s, cloak and wrap" % Look.ROBES[r][1]); ok(near.call(5, Look.linen_of(Look.dyed(l, d))) and figs.paint_image.get_pixel(5, 1) != bare[5], "%s, its linen" % Look.ROBES[r][1])
 	# sleeves and body are one linen: what you see of yourself is what the others see
 	for r in Look.ROBES:
 		var arm := false; var trunk := false
@@ -342,14 +342,14 @@ func test_dye_ride() -> void:
 	ok(not on.call(Look.WOOL), "no colour of the row is marked"); g._choose(Look.WOOL, g.look[Look.WOOL]); ok(g.look[Look.DYE] == 0 and World.mine() == g.look and on.call(Look.WOOL), "the colour it had below ends it"); g.undo(); ok(Look.robe_of(g.look) == d, "undone"); g._choose(Look.ROBE, 1); g._choose(Look.WOOL, 4); ok(g.look[Look.DYE] == 1, "linen has no wool"); g._choose(Look.LINEN, 4); ok(g.look[Look.DYE] == 0 and Look.robe_of(g.look) == Color(Look.CLOTHS[4]), "its linen is the robe")
 	g.look = dyed.duplicate(); g._become(1); ok(g.look == Look.saint(1), "a ready-made pilgrim is undyed"); g.look = dyed.duplicate(); g._any(); ok(g.look[Look.DYE] == 0, "so is any other"); g.free()
 	Net.sim = null; Net.sent = 0; s.emit = func(_m, _d, _p = 0): pass
-	Settings.profile.look = had; Settings.temp = was; Settings._save_in = -1.0; for q: Node in [f, p, w.fx]: q.free()
+	Settings.profile.look = had; Settings.temp = was; Settings.save_in = -1.0; for q: Node in [f, p, w.fx]: q.free()
 	for q: Node in [w.garden, w.tv, w.sky, w.builds, w.figs, w.ents, w.post, w.ink_quad]: q.free()
 	w.free()
 
 ## Key 4 and the swap, a blow at a friend and at a raider as you see it yourself, and a blow the host would refuse shows nothing.
 func test_jawbone_ride() -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = w.feature("jawbone"); var bo := s.join(2, "Bo"); bo.fair = true; s.players[1].fair = true; s.rules.pranks = true; p.yaw = 0.0; p.pitch = 0.0; s.raid_t = 1e9; s.storm_t = 1e9
-	var said := []; var sent := []; s.emit = func(m, d, to = 0): said.append([m, d, to]); sent.append(m); if to in [0, 1] or to < -1: w._on(m, d)
+	var said := []; var sent := []; s.emit = func(m, d, to = 0): said.append([m, d, to]); sent.append(m); if to in [0, 1] or to < -1: w.on_message(m, d)
 	var tap := func(k: Key) -> void: r.key.call(k, true); r.key.call(k, false)
 	var toasts := func() -> int: return w.hud.toasts.get_child_count()
 	s.techs.erase("blade2"); s.gear = {}; r.go.call(0.2); var before: int = toasts.call(); tap.call(KEY_4); ok(p.weapon == 0 and toasts.call() == before, "nobody has heard of a jawbone yet"); s.techs.blade2 = true; r.go.call(0.2); tap.call(KEY_4); ok(p.weapon == 0 and w.hud.toasts.get_child(-1).find_children("*", "Label", true, false)[0].text.begins_with("Make a jawbone"), "it is made first")
@@ -408,7 +408,7 @@ func test_jawbone_ride() -> void:
 ## Against you: you fly, are told who it was, and the one who struck flies instead if you raise the blade in time.
 func test_smitten() -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = w.feature("jawbone"); var bo := s.join(2, "Bo"); bo.fair = true; s.players[1].fair = true; s.rules.pranks = true; p.yaw = 0.0; s.raid_t = 1e9; s.storm_t = 1e9; s.gear = {Bo = ["jawbone"]}
-	var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to]); if to in [0, 1] or to < -1: w._on(m, d)
+	var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to]); if to in [0, 1] or to < -1: w.on_message(m, d)
 	var to_bo := func(m: String) -> Array: return said.filter(func(q): return q[0] == m and q[2] == 2)
 	bo.pos = w.terrain.at(p.p2() + Vector2(0, -2)); bo.yaw = PI; r.go.call(0.4); var from := p.pos; s.request(2, "smite", [PI, [1], []]); ok(p.tumbling and p.vel.y > 5.0, "off you go"); r.go.call(0.1); ok(p.target.get("text", "") == "Bo smote you", "and you know at once who it was: %s" % p.target); ok(p.anim & 31 == Figures.TUMBLE, "head over heels"); p.deeds.command("jump"); p.deeds.press(); ok(p.tumbling, "nothing to be done about it"); p.deeds.release()
 	r.go.call(1.6); ok(not p.tumbling and p.pos.distance_to(from) > 8.0 and not p.target.has("text"), "%.1f m, and it is over" % p.pos.distance_to(from)); ok(said.any(func(q): return q[0] == "toast" and q[1][0] == "Bo smote Asher with the jawbone of an ass."), "everybody reads it"); ok(w.my_stat()[2] == 100.0, "it did not hurt")
@@ -416,12 +416,12 @@ func test_smitten() -> void:
 	# on something by the time it arrives: no flight, no word
 	s.parts.jawbone._rest.clear(); s.parts.jawbone._swung.clear(); s.parts.carry.chain.clear(); s.parts.carry.rest.clear(); s.parts.carry.row.clear(); r.go.call(1.5); said.clear(); p.vehicle = 99; f.on("smitten", [2, bo.p2(), Vector3(0, 8, 14), false]); p.vehicle = 0; ok(not p.tumbling and said.is_empty(), "at a wheel nothing happens and nothing is said")
 	f.on("smitten", [2, bo.p2(), Vector3(0, 8, 14), true]); r.go.call(0.1); ok(p.tumbling and p.target.get("text", "") == "Bo turned it upon you", "your own blow, turned: %s" % p.target); r.go.call(2.0)
-	w._fx("smite", bo.pos, 1); w._fx("smite", bo.pos, 2); _leave(r); w.queue_free(); await get_tree().process_frame
+	w.effect("smite", bo.pos, 1); w.effect("smite", bo.pos, 2); _leave(r); w.queue_free(); await get_tree().process_frame
 
 ## Bells: pressed at the carpenter's shop, pinned from behind on broken steps, heard and seen. Whoever wears them is not told.
 func test_bells_hands() -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = w.feature("bells"); var bo := s.join(2, "Bo"); bo.fair = true; s.players[1].fair = true; s.rules.pranks = true; p.yaw = 0.0; s.raid_t = 1e9; s.storm_t = 1e9; bo.pos = w.terrain.at(p.p2() + Vector2(0, -8))
-	var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to]); if to in [0, 1] or to < -1: w._on(m, d)
+	var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to]); if to in [0, 1] or to < -1: w.on_message(m, d)
 	r.put.call("workshop", Factory.tile(p.pos) + Vector2i(1, 0)); r.go.call(0.3); Armoury.page = 1; w.hud.open("workshop"); for i in 20: w.hud._frame(0.05)
 	var press: Array = w.hud.win.find_children("*", "Button", true, false).filter(func(b): return b.text == "Press" and b.is_visible_in_tree()); ok(press.size() == 1, "one card to press them: %d" % press.size()); if press: press[0].pressed.emit()
 	r.go.call(0.3); for i in 3: w.hud._frame(0.05)

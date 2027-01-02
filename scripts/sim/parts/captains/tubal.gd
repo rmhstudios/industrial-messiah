@@ -33,7 +33,7 @@ func begun(act: String) -> void:
 	if act != "rage": return
 	broken = true
 	if not smashed(): wet = 0.0; _heated(1e6)
-	var mid := part._seat(f.id); var east := _east(); var south := Vector2(-east.y, east.x)
+	var mid := part.seat(f.id); var east := _east(); var south := Vector2(-east.y, east.x)
 	for side: float in [-LANE, LANE]: for i in range(-3, 4): fire(mid + east * (i * 2.2) + south * side, 1.2, 1e6, 1.6)
 
 func tick(folk: Array, dt: float) -> void:
@@ -48,12 +48,12 @@ func tick(folk: Array, dt: float) -> void:
 	for h: float in a.get("hit", []):
 		if f.t >= h and f.t - dt < h: _landed()
 	match f.act:
-		"walk": if hot <= 0.0 and wait <= 0.0 and wet <= 0.0 and not smashed(): part._begin(f, "fetch")
+		"walk": if hot <= 0.0 and wait <= 0.0 and wet <= 0.0 and not smashed(): part.begin(f, "fetch")
 		"fetch": _fetch(dt)
 		"charge":
-			if f.t > 1.15 and f.t < 1.75: part._go(f, _ahead() * 9.0 * dt)
-			if _rings(10.0, 1.6): part._begin(f, "rung")
-		"beat4": if _rings(4.6, 1.4): part._begin(f, "rung")
+			if f.t > 1.15 and f.t < 1.75: part.walk(f, _ahead() * 9.0 * dt)
+			if _rings(10.0, 1.6): part.begin(f, "rung")
+		"beat4": if _rings(4.6, 1.4): part.begin(f, "rung")
 ## A cold hammer that has come down on the anvil, a moment after the blow so that it has been judged everywhere.
 func _rings(far: float, side: float) -> bool:
 	var h: float = C.acts[f.act].hit[0]
@@ -69,11 +69,11 @@ func _landed() -> void:
 ## To the anvil, from the court's side of it, and there he turns his back on all of them.
 func _fetch(dt: float) -> void:
 	var goal := anvil() - _east() * 2.2; var d := goal - f.e.pos
-	if wet > 0.0 or hot > 0.0 or smashed(): part._begin(f, "walk"); return
+	if wet > 0.0 or hot > 0.0 or smashed(): part.begin(f, "walk"); return
 	if d.length() < 0.3 or f.t > 7.0:
-		f.e.yaw = Captains._yaw(anvil() - f.e.pos); wait = C.cold; part._begin(f, "heat"); return
-	var w := KeepWalls.of(s.terrain, f.id); var to := goal if w == null or w.sees(part._up(f.e.pos), part._up(goal)) else w.way(f.e.pos, goal)
-	part._turn(f, to, C.turn * 2.0 * dt); part._go(f, (to - f.e.pos).limit_length(C.step * 1.3 * s.parts.arms.pace(f.e) * dt))
+		f.e.yaw = Captains.yaw_of(anvil() - f.e.pos); wait = C.cold; part.begin(f, "heat"); return
+	var w := KeepWalls.of(s.terrain, f.id); var to := goal if w == null or w.sees(part.is_up(f.e.pos), part.is_up(goal)) else w.way(f.e.pos, goal)
+	part.turn(f, to, C.turn * 2.0 * dt); part.walk(f, (to - f.e.pos).limit_length(C.step * 1.3 * s.parts.arms.pace(f.e) * dt))
 func after(_folk: Array) -> bool:
 	if f.act == "heat" and not smashed(): _heated(C.heat)
 	return f.act == "fetch"

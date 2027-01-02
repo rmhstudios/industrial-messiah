@@ -72,9 +72,9 @@ func map(c: Control, at: Callable) -> void:
 		var e: Dictionary = w.ents.view.get(eid, {}); var q: Vector2 = at.call(e.pos) if e else Vector2.INF; if q.is_finite(): c.draw_arc(q, 6.5, 0, TAU, 24, Color(UI.INK, 0.85), 4.4, true); c.draw_arc(q, 6.5, 0, TAU, 24, UI.BAD, 2.0, true)
 	for b: Array in bands:
 		if b[1] != "party" or b[5] == 0 or lies(b): continue
-		var q: Vector2 = at.call(Vector2(b[3], b[4])); if q.is_finite(): _banner(c, q, b[2])
+		var q: Vector2 = at.call(Vector2(b[3], b[4])); if q.is_finite(): draw_banner(c, q, b[2])
 ## A pennon on its staff in the colour of the house, its foot where they are.
-func _banner(c: Control, q: Vector2, house: int, col := Hues.house(house)) -> void:
+func draw_banner(c: Control, q: Vector2, house: int, col := Hues.house(house)) -> void:
 	var s := 1.45 if Hues.signs else 1.0; var top := q + Vector2(0, -17) * s; var l := PackedVector2Array([top, top + Vector2(13, 4.5) * s, top + Vector2(0, 9) * s])
 	c.draw_line(q, top, Color(UI.INK, 0.9), 5.0, true); c.draw_polyline(PackedVector2Array([l[0], l[1], l[2], l[0]]), Color(UI.INK, 0.9), 4.0, true); c.draw_line(q, top, UI.BONE, 1.8, true); Hues.fill(c, l, house, col)
 ## A field wears the colour of the house whose land it is, for whoever wants to know beforehand whom they will anger there.

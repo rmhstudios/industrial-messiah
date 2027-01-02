@@ -54,7 +54,7 @@ func parts() -> Array:
 		_stale = false; more_open = false; _upper = {}; var p := pins()
 		for k: String in all: if w.st.storage.get(k, 0) > 0 or limits.has(k) or k in p: _upper[k] = true
 	return [all.filter(func(k): return _upper.has(k)), all.filter(func(k): return not _upper.has(k))]
-func flip_more() -> void: more_open = not more_open; get_viewport().gui_release_focus(); w.hud._rebuild()
+func flip_more() -> void: more_open = not more_open; get_viewport().gui_release_focus(); w.hud.rebuild()
 ## Changes when the window has to be made anew. Not while somebody writes in it.
 func key() -> String:
 	var f := get_viewport().gui_get_focus_owner()
@@ -83,9 +83,9 @@ static func _head(t: String, wide: float) -> Label: var l := UI.label(t, UI.NOTE
 func sheet(c: Control, se: Search) -> void:
 	var top := UI.h(12); var room := Control.new(); room.custom_minimum_size.x = 10 + 24 + 12 + NAME; top.add_child(room)
 	for q in [["Stored", STORED], ["Low", FIELD], ["High", FIELD], ["On screen", 76.0]]: top.add_child(_head(q[0], q[1]))
-	c.add_child(top); var list := UI.v(4); w.hud._scroll(c, list, WIDE - Vector2(0, 50)); se.scroll = w.hud.scroller; list.add_child(se.none); se.group(list, null, false); var q := parts(); var rest: Array = q[1]
+	c.add_child(top); var list := UI.v(4); w.hud.add_scroll(c, list, WIDE - Vector2(0, 50)); se.scroll = w.hud.scroller; list.add_child(se.none); se.group(list, null, false); var q := parts(); var rest: Array = q[1]
 	if q[0].is_empty() and rest.is_empty(): list.add_child(UI.label("Nothing in the stores yet", UI.NOTE, UI.DIM))
-	w.hud._rows(q[0] + ([""] if rest else []) + rest, func(k: String):
+	w.hud.fill_rows(q[0] + ([""] if rest else []) + rest, func(k: String):
 		if k == "": se.more = UI.fold(UI.label("%d more" % rest.size(), UI.NOTE), more_open, flip_more, "marks more"); list.add_child(se.more)
 		else: var p := _row(k); Search.mark(p, [Data.ITEMS[k].name]); p.set_meta("fold", not more_open and k in rest); list.add_child(p)
 		se.sift())

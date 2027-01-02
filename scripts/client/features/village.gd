@@ -104,7 +104,7 @@ func _steer(p: Player, dt: float) -> void:
 
 # ---------------------------------------------------------------- walking on the deck
 ## Up there you are where you are on the hull, and it takes you along: `q` is what counts, and what others are told. Your view and your
-## body turn with it, your speed is what you have on it. Nobody presses a key for getting on or off, see `reach` and `_leave`.
+## body turn with it, your speed is what you have on it. Nobody presses a key for getting on or off, see `reach` and `leave`.
 const LOW := 1.6; const LIFT := 5.0; const HALT := 1.0; const HOP := 0.2; const RIM := 18.5   ## metres the first step may be above your feet, m/s at which it lifts you, seconds until it is tried again after a refusal, longest step in one go, z behind which a hill can stand higher than stair and shell
 var q := Vector3.ZERO                                                ## where you stand, in the frame of the hull
 var _up := 0                                                         ## the hull `q` counts from. 0: you are not up there
@@ -173,7 +173,7 @@ func _board(e: Dictionary, at: Vector3, low: float, v: Vector3) -> void:
 	var p := w.player; if (_is * at).y < w.fac.water - Data.FLOOD.swim: return   # one swims over it
 	q = at; _up = e.id; _low = maxf(0.0, low); p.vel -= v; p.seating.tread(e.id, "deck_on", [e.id, at])
 ## Over the edge or off the last step: in the world again, as fast as you were on the hull and it under you.
-func _leave() -> void:
+func leave() -> void:
 	var p := w.player; var v := drift(); p.vel += v; _up = 0; _low = 0.0; p.grounded = p.vel.y <= v.y + 0.1 and p.pos.y - p.ground.surface(p.pos)[0] < 0.45; if p.grounded: p.vel.y = 0.0
 	p.seating.tread(0, "deck_off", [p.pos])
 
@@ -190,7 +190,7 @@ func walk(dt: float) -> void:
 	else: p.walk.is_heavy = p.heavy(); p.walk.wade = 0.0; p.walk.yaw_was = p.yaw; p.ground.built = true; p.walk.stride(dt, wd, p.walk.best(sneak), Deck.stair_y(q + way) - q.y)
 	var v := p.vel.rotated(Vector3.UP, -yaw); var free := _go((Vector3(v.x, 0, v.z) + Deck.slides(q)) * dt); if free != Vector3.ONE: p.vel = (v * free).rotated(Vector3.UP, yaw)
 	if flown: p.ground_speed = Vector2(v.x, v.z).length()
-	if not flown and p.grounded and p.vel.y <= 0.0 and way.z > 0.1 and q.z > Deck.STAIR[0].x and Deck._strip(q) and _lies() and _gap() > SHORT:   # over the last step: only what is left of this picture's time counts on the ladder
+	if not flown and p.grounded and p.vel.y <= 0.0 and way.z > 0.1 and q.z > Deck.STAIR[0].x and Deck.strip(q) and _lies() and _gap() > SHORT:   # over the last step: only what is left of this picture's time counts on the ladder
 		var left := clampf((q.z - Deck.STAIR[0].x) / maxf(v.z, 0.1), 0.0, dt); q.z = Deck.STAIR[0].x; q.y = Deck.STAIR[0].y; _low = 0.0; _hold_on(0.0); _climb(left); return
 	var reach_up := _rise(p.vel.y * dt); var f := _floor(q, reach_up); var there := _is * Vector3(q.x, maxf(f, -50.0), q.z); p.floor_below = there.y   # a press in the air asks how near the floor is
 	if flown:
@@ -200,8 +200,8 @@ func walk(dt: float) -> void:
 		else: p.grounded = false
 		p.walk.turn_hips(dt, wd); p.signs.pose_body(dt, sneak, wd.length() > 0.1, false, q.y - f if f > -INF else 9.0)
 	q.y -= _low; _low = move_toward(_low, 0.0, dt * LIFT); p.pos = _is * q
-	if f == -INF: p.vel += Deck.slides(q).rotated(Vector3.UP, yaw); _leave()
-	elif q.z > RIM and Deck.stair_y(q) > 0.0 and way.z > 0.1 and p.grounded and p.pos.y < w.terrain.height(p.pos.x, p.pos.z) + 0.2: _leave()
+	if f == -INF: p.vel += Deck.slides(q).rotated(Vector3.UP, yaw); leave()
+	elif q.z > RIM and Deck.stair_y(q) > 0.0 and way.z > 0.1 and p.grounded and p.pos.y < w.terrain.height(p.pos.x, p.pos.z) + 0.2: leave()
 var _legs: Solid   ## your own up there, as Player.feet on the ground
 func _stops(a: Vector3, b: Vector3) -> bool: return deck.wall(a + Deck.AT, b + Deck.AT) != null or Deck.rail(a + Deck.AT, b + Deck.AT)
 ## As PlayerWalls.rise.
@@ -242,15 +242,15 @@ func _rung() -> Vector3: return _is.affine_inverse() * (_tie() * Vector3(0, -_do
 func _hold_on(down: float) -> void: _down = maxf(down, 0.0); _slack = q - _rung(); w.player.gait.still(); w.player.grounded = true; w.player.vel = Vector3.ZERO
 func _climb(dt: float) -> void:
 	var p := w.player; var t := _tie(); p.dodge_t = 0.0; p.gait.still(); p.tools.kneel_t = 0.0; p.ground_speed = 0.0; p.gait.rest(dt)
-	if p.tumbling: _down = -1.0; _leave(); return   # struck: off it, and through the air as from anywhere else
-	if not p.grounded: _down = -1.0; p.vel = t.basis.z * 2.0; _leave(); _shy = 0.4; return   # a jump lets go
+	if p.tumbling: _down = -1.0; leave(); return   # struck: off it, and through the air as from anywhere else
+	if not p.grounded: _down = -1.0; p.vel = t.basis.z * 2.0; leave(); _shy = 0.4; return   # a jump lets go
 	var wd := p.walk.wish(); var by := -wd.dot(t.basis.z) * CLIMB * (1.5 if p.held("run") else 1.0) * p.pace; var was := _down; var far := _gap()
 	_down = minf(_down - by * dt, minf(far, RUNG * RUNGS) if _lies() else maxf(was, 0.0))   # lifted by a cherub it is rolled up to whoever hangs on it
 	if _down <= 0.0 and by >= 0.0: _down = -1.0; q = Vector3(clampf(q.x, Deck.STAIR_X.x, Deck.STAIR_X.y), 0, minf(q.z, Deck.STAIR[0].x - 0.05)); q.y = Deck.stair_y(q); p.vel = wd * CLIMB; p.pos = _is * q; return
 	_down = maxf(_down, 0.0); _slack = _slack.move_toward(Vector3.ZERO, GRASP * dt); q = _rung() + _slack; p.pos = _is * q; p.vel = Vector3.ZERO
 	p.body_yaw = lerp_angle(p.body_yaw, t.basis.get_euler().y, 1.0 - exp(-dt * 14.0)); p.signs.pose_body(dt, false, false, false, 0.0); if p.act == 0: p.anim = Figures.CLIMB
 	_trod += absf(was - _down); if _trod > RUNG * 2.0: _trod = 0.0; Sfx.play("step_rock", p.pos, 0.05)
-	if by < -0.1 and _lies() and far - _down < 0.1: _down = -1.0; p.vel = wd * CLIMB; _leave()
+	if by < -0.1 and _lies() and far - _down < 0.1: _down = -1.0; p.vel = wd * CLIMB; leave()
 ## It is let down and rolled up in time, never through the ground, and stays as long as anybody on it needs.
 func _let_down(e: Dictionary, dt: float) -> void:
 	var x: Transform3D = e.node.transform; var top := x * Deck.LADDER; var far := maxf(_gap(x), 0.0); var to := far if far > 0.8 and w.ents.high(e) < 0.4 else 0.0; if hangs(): to = maxf(to, _down + 0.8)
@@ -271,20 +271,20 @@ func _ready() -> void:
 	view = DeckView.new(); view.w = w; view.name = "deck"; add_child(view); view.make(); rungs = Mats.multi(Mats.model("ladder")[0].mesh, RUNGS, false); rungs.name = "ladder"; rungs.visible = false; add_child(rungs)
 	for i in RUNGS: rungs.multimesh.set_instance_transform(i, _piece(i))
 var _stale := false   ## something came or went: drawn anew in the next frame, once for a whole line of pieces
-func _show() -> void: w.fac.extra.mast = _deck != null and not deck.of("mast").is_empty(); _stale = true
+func show_mast() -> void: w.fac.extra.mast = _deck != null and not deck.of("mast").is_empty(); _stale = true
 ## Somebody else's piece is seen and heard to come, your own you have seen already.
 func _came(b: Factory.B, loud: bool) -> void:
-	_firm(b); _show(); if not loud: return
-	view.young[b.id] = 0.0; _noise("build", b)
+	_firm(b); show_mast(); if not loud: return
+	view.young[b.id] = 0.0; noise("build", b)
 ## Once for a whole line, and wherever you are yourself.
 var _loud := -1.0
-func _noise(what: String, b: Factory.B) -> void:
+func noise(what: String, b: Factory.B) -> void:
 	var at := view.transform * Deck.place(b); if not view.visible or at.distance_to(w.player.pos) > 150.0 or w.ents.now - _loud < 0.05: return
 	_loud = w.ents.now; w.fx.burst("land", at); Sfx.play(what, at, 0.6 + b.size * 0.1)
 func _went(l: Array) -> void:
 	if l.is_empty(): return
 	for b: Factory.B in l: view.forget(b.id); deck.solid.drop_it(b.id)
-	_show(); _noise("unbuild", l[0])
+	show_mast(); noise("unbuild", l[0])
 ## The host says it stands. Whatever you put there yourself meanwhile gives way to it.
 func _added(d: Array) -> void:
 	if deck.piece(d[0]): return
@@ -315,11 +315,11 @@ func caught_up(ask: int) -> void:
 	for i: int in _mine.keys(): if _mine[i] <= ask: _mine.erase(i); _went(deck.take(i))
 	for k: String in _undo.keys(): if _undo[k] <= ask: _undo.erase(k)
 	var back := []; for i: int in _felled.keys(): if _felled[i][0] <= ask: back.append(_felled[i][1]); _felled.erase(i)
-	if back: deck.load(deck.rows() + back.filter(func(r): return deck.piece(r[0]) == null)); _firm_all(); _show()
+	if back: deck.load(deck.rows() + back.filter(func(r): return deck.piece(r[0]) == null)); _firm_all(); show_mast()
 ## Bodies meet a piece where it stands, as `World._firm` has it on the ground.
 func _firm(b: Factory.B) -> void: if not b.kind in Solid.NONE: b.data.firm = deck.solid.put(b.id, b.type, b.pos, b.size, DeckView.place(b.type, b.pos, b.rot).translated(-Deck.AT))
 func _firm_all() -> void: deck.solid.wipe(); for b: Factory.B in deck.fac.all.values(): _firm(b)
-func _load(a: Array) -> void: deck.load(a); _firm_all(); _mine.clear(); _felled.clear(); _undo.clear(); view.reset(); _show()
+func _load(a: Array) -> void: deck.load(a); _firm_all(); _mine.clear(); _felled.clear(); _undo.clear(); view.reset(); show_mast()
 
 # ---------------------------------------------------------------- the hand up there: plans, taking down, using
 func _eye() -> Array: var r := w.player.sky.ray(); return [on_deck(r[0]) - Deck.AT, (_is.basis.orthonormalized().inverse() * r[1]).normalized()]

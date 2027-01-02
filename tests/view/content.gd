@@ -88,8 +88,8 @@ func test_messages() -> void:
 	var w := world(true); await frames(2); var h = w.hud; var p: Vector3 = w.player.pos
 	h.on_message("toast", ["Hello", "good"]); h.on_message("toast", ["No", "bad"]); h.on_message("chat", ["Eve", "hi"]); ok(h.find_children("*", "Label", true, false).any(func(l): return l.text.contains("hi")), "chat is shown")
 	for i in Data.PROPHECIES.size(): h.on_message("prophecy", i)
-	h.on_message("finale", {time = 9000.0, earned = 1e6, kills = 7, made = {plate = 40}}); h._stay(); ok(w.player.control, "and after the end it goes on"); w._on("obj", [3, 0.5]); ok(w.obj == [3, 0.5], "goal"); w._on("hurt", [12.0]); ok(w.hurt > 0.0, "a blow shows"); w._on("died", null); w._on("spawn", p + Vector3(3, 0, 0)); ok(not w.player.dead and w.player.pos == p + Vector3(3, 0, 0), "back on your feet")
-	w._on("active", PackedInt32Array()); w._on("stuck", PackedInt32Array([7, -1])); ok(w.stuck == {7: -1}, "stuck"); w._on("look", [9, Look.any(4)]); ok(w.looks.has(9), "a look")
+	h.on_message("finale", {time = 9000.0, earned = 1e6, kills = 7, made = {plate = 40}}); h._stay(); ok(w.player.control, "and after the end it goes on"); w.on_message("obj", [3, 0.5]); ok(w.obj == [3, 0.5], "goal"); w.on_message("hurt", [12.0]); ok(w.hurt > 0.0, "a blow shows"); w.on_message("died", null); w.on_message("spawn", p + Vector3(3, 0, 0)); ok(not w.player.dead and w.player.pos == p + Vector3(3, 0, 0), "back on your feet")
+	w.on_message("active", PackedInt32Array()); w.on_message("stuck", PackedInt32Array([7, -1])); ok(w.stuck == {7: -1}, "stuck"); w.on_message("look", [9, Look.any(4)]); ok(w.looks.has(9), "a look")
 	for i in 40: await get_tree().process_frame
 	leave(w)
 ## All that can be built stands, turns and goes again, and leaves nothing behind.

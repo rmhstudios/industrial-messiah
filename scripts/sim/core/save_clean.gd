@@ -54,15 +54,15 @@ static func cleaned(data: Dictionary) -> Array:
 			lost,
 			func(key, entry): return Data.PSALMS.has(key) and entry is int and entry >= 0 and entry <= 10000
 	)
-	entries(data, "stats", lost, func(key, entry): return Data._word(key) and SimSaveCheck.number(entry))
-	entries(data, "beds", lost, func(key, entry): return Data._word(key) and entry is int)
+	entries(data, "stats", lost, func(key, entry): return Data.is_word(key) and SimSaveCheck.number(entry))
+	entries(data, "beds", lost, func(key, entry): return Data.is_word(key) and entry is int)
 	entries(
 			data,
 			"gifts",
 			lost,
 			func(key, entry): return Data.BUILDINGS.has(key) and entry is int and entry >= 0 and entry <= MOST_STORED
 	)
-	entries(data, "gear", lost, func(key, entry): return Data._word(key) and entry is Array)
+	entries(data, "gear", lost, func(key, entry): return Data.is_word(key) and entry is Array)
 	var wreck := func(key, entry):
 		return (
 				key is int
@@ -152,7 +152,7 @@ static func contract_wrong(contract: Variant) -> String:
 			and contract.get("house") is int
 			and contract.house >= 0
 			and contract.house < Data.HOUSES.size()
-			and Data._word(contract.get("item"))
+			and Data.is_word(contract.get("item"))
 			and Data.ITEMS.has(contract.item)
 			and contract.get("n") is int
 			and contract.n > 0
@@ -182,13 +182,13 @@ static func ruin_wrong(ruin: Variant) -> String:
 	if (
 			not ruin is Array
 			or ruin.size() < 6
-			or not Data._word(ruin[0])
+			or not Data.is_word(ruin[0])
 			or not Data.BUILDINGS.has(ruin[0])
 			or not ruin[1] is Vector2i
 			or not on_map(ruin[1], Data.TILE)
 			or not ruin[2] is int
-			or not Data._word(ruin[3])
-			or not Data._word(ruin[4])
+			or not Data.is_word(ruin[3])
+			or not Data.is_word(ruin[4])
 			or not ruin[5] is Vector2
 			or not ruin[5].is_finite()
 			or ruin.size() > 6 and not ruin[6] is int
@@ -210,7 +210,7 @@ static func ruin_wrong(ruin: Variant) -> String:
 ## seen so far. What the row can do without is mended in it, and is said in `lost` if something goes with it. Thousands
 ## of rows: words are only put together for one that has something wrong.
 static func building_wrong(row: Variant, ids: Dictionary) -> String:
-	if not row is Array or row.size() < 7 or not Data._word(row[1]) or not Data.BUILDINGS.has(row[1]):
+	if not row is Array or row.size() < 7 or not Data.is_word(row[1]) or not Data.BUILDINGS.has(row[1]):
 		return "building row %s" % short(row)
 	var type: String = row[1]
 	var kind: String = Data.BUILDINGS[type].kind
@@ -225,7 +225,7 @@ static func building_wrong(row: Variant, ids: Dictionary) -> String:
 		row[3] = posmod(int(row[3]), 4)
 	if not SimSaveCheck.number(row[4]):
 		return bad(row, "health", row[4])
-	if not Data._word(row[5]) or not Data._word(row[6]):
+	if not Data.is_word(row[5]) or not Data.is_word(row[6]):
 		return bad(row, "set to", [row[5], row[6]])
 	if kind in Factory.LOGISTICS:
 		if (
@@ -280,7 +280,7 @@ static func goods_fit(goods: Dictionary) -> bool:
 ## [id, kind, place, heading, health, most health, load, works by itself, which kind of it]. The last is missing in
 ## older worlds.
 static func harvester_wrong(row: Variant, ids: Dictionary) -> String:
-	if not row is Array or row.size() < 8 or not Data._word(row[1]) or not row[1] in Data.DRIVEN:
+	if not row is Array or row.size() < 8 or not Data.is_word(row[1]) or not row[1] in Data.DRIVEN:
 		return "vehicle %s" % short(row)
 	var who := "vehicle %s %s" % [short(row[0]), row[1]] # a few dozen at most
 	if not row[0] is int or row[0] < 1 or row[0] >= MOST_ID or ids.has(row[0]):
@@ -298,7 +298,7 @@ static func harvester_wrong(row: Variant, ids: Dictionary) -> String:
 		return who + ": its state"
 	if (
 			row.size() > 8
-			and not (Data._word(row[8]) and (row[8] == "" or row[1] == "harvester" and Data.GIANTS.has(row[8])))
+			and not (Data.is_word(row[8]) and (row[8] == "" or row[1] == "harvester" and Data.GIANTS.has(row[8])))
 	):
 		return who + ": kind %s" % short(row[8])
 	ids[row[0]] = true

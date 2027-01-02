@@ -46,7 +46,7 @@ func begun(c: Dictionary, since: float) -> void:
 	if since < 0.3 and c.act == "tongs": Sfx.play("cloth", c.at + Vector3.UP * 2.5, 0.6)
 func step(c: Dictionary, t0: float, _dt: float) -> void:
 	who = c.id; _used = true
-	for n: Node3D in c.view._weapon:
+	for n: Node3D in c.view.weapon:
 		for m: Node3D in n.find_children("*", "MeshInstance3D", true, false):
 			if m.name.begins_with("hot"): m.visible = hot > 0.0 and c.act != "fall"
 			elif m.name.begins_with("cold"): m.visible = not (hot > 0.0 and c.act != "fall")
@@ -76,7 +76,7 @@ func _process(dt: float) -> void:
 	if bite > 0.0 or w.player.dead or Scene.running() or p.y - w.terrain.height(p.x, p.z) > 0.25: return
 	for q: Array in fires:
 		if q[4] <= 0.0 and Vector2(p.x - q[0], p.z - q[1]).length() <= q[2]:
-			bite = 0.5; w._struck([float(Data.CAPTAINS.tubal.acts.fire.dmg), Vector2(q[0], q[1]), true, who, 0.0, 0.0, "tubal", "fire"]); return
+			bite = 0.5; w.struck([float(Data.CAPTAINS.tubal.acts.fire.dmg), Vector2(q[0], q[1]), true, who, 0.0, 0.0, "tubal", "fire"]); return
 func _draw() -> void:
 	if not _mm: return
 	var t := Time.get_ticks_msec() * 0.001; var n := 0

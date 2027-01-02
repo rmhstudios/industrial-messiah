@@ -192,8 +192,8 @@ func _hurt(a: float, b: float) -> void:
 	var me := p.p2(); var air := p.pos.y - w.terrain.height(p.pos.x, p.pos.z)
 	if not Serpent.meets(mid, act, gone, to, ring, a, b, me, air): return
 	var n: float = D.acts[act].dmg; var row := w.my_stat()
-	if row[5] > 0.0 and n < 25.0: var s := minf(row[5], n); row[5] -= s; n -= s; w._fx("shield", p.pos, 0)
-	if n > 0.0: row[2] = maxf(float(w.ward), row[2] - n); w._on("hurt", [n, head_at()])
+	if row[5] > 0.0 and n < 25.0: var s := minf(row[5], n); row[5] -= s; n -= s; w.effect("shield", p.pos, 0)
+	if n > 0.0: row[2] = maxf(float(w.ward), row[2] - n); w.on_message("hurt", [n, head_at()])
 	w.guess.mine = Net.send("took", [D.acts[act].dmg, head_at(), true, ""]); if row[2] <= 0.0: p.fall()
 
 # ---------------------------------------------------------------- your blows on it
@@ -254,4 +254,4 @@ func crowns() -> bool: return bar.visible
 ## Nobody walks through what of it lies on the ground.
 func round(p: Vector2, r: float) -> Vector2: return p if act == "" else nat.aside(p, r)
 func on_map(m: Control, to_map: Callable, _k: float) -> void:
-	w.hud._name(m, to_map.call(mid) + Vector2(0, 15), "The crooked serpent", 13, UI.BONE)   # under the name of the deep
+	w.hud.draw_name(m, to_map.call(mid) + Vector2(0, 15), "The crooked serpent", 13, UI.BONE)   # under the name of the deep

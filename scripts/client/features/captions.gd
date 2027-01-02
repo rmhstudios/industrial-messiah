@@ -8,7 +8,7 @@ var rows: Array[Control] = []; var _box := UI.v(4)
 
 func _ready() -> void:
 	if w.title: return
-	_box.alignment = BoxContainer.ALIGNMENT_END; _box.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud._pin(_box, 0.5, 1, Vector2(0, -SILL), Vector2.ZERO); _box.grow_horizontal = Control.GROW_DIRECTION_BOTH; _box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_box.alignment = BoxContainer.ALIGNMENT_END; _box.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud.anchor(_box, 0.5, 1, Vector2(0, -SILL), Vector2.ZERO); _box.grow_horizontal = Control.GROW_DIRECTION_BOTH; _box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	for i in MOST:
 		var r := UI.tag(Vector4(14, 5, 16, 6)); r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; r.visible = false; var h := UI.h(8); r.add_child(h); var a := Control.new(); a.custom_minimum_size = Vector2(18, 18); a.size_flags_vertical = Control.SIZE_SHRINK_CENTER; a.draw.connect(_arrow.bind(a, i)); h.add_child(a)
 		h.add_child(UI.label("", UI.TEXT, UI.BONE, "body", 600)); r.set_meta("say", ""); _box.add_child(r); rows.append(r)
@@ -26,7 +26,7 @@ func _arrow(c: Control, i: int) -> void:
 	c.draw_colored_polygon(p, UI.AMBER)
 ## A word about a new gauge can stand there first. Then they stand on it.
 func _foot() -> float:
-	var g: Control = w.hud._tip; var z: Vector2 = w.hud.root.size; if g == null or g.get_rect().end.x < z.x * 0.5 - 130.0 or g.position.x > z.x * 0.5 + 130.0 or g.position.y < z.y * 0.5: return -SILL
+	var g: Control = w.hud.tip_card; var z: Vector2 = w.hud.root.size; if g == null or g.get_rect().end.x < z.x * 0.5 - 130.0 or g.position.x > z.x * 0.5 + 130.0 or g.position.y < z.y * 0.5: return -SILL
 	return minf(-SILL, g.position.y - 8.0 - z.y)
 func step(dt: float) -> void:
 	for q in said: q.t -= dt

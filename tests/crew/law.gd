@@ -4,7 +4,7 @@ extends CrewScene
 
 func _f(b) -> Feature: return b.w.feature("law")
 func _menu(b, what: String) -> Control:
-	for c in Pad._targets(b.w.hud.win): if c.get_meta("what", "") == what: return c
+	for c in Pad.targets(b.w.hud.win): if c.get_meta("what", "") == what: return c
 	return null
 func _pick(b, what: String, says: String) -> void:
 	var o: OptionButton = _menu(b, what); for i in o.item_count: if o.get_item_text(i) == says: o.select(i); o.item_selected.emit(i); return

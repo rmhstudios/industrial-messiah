@@ -39,7 +39,7 @@ func take_hit(player: Sim.P, amount: float, from: Vector2, melee: bool, how: Str
 	if safe(player) or sim.parts.dev.god.has(player.peer):
 		return # their own machine may not know it yet
 	if not sim.trust and amount >= player.hp and how != "parry" and sim.parts.angels.ward(player):
-		return # in a real game their own machine decides that, see World._struck
+		return # in a real game their own machine decides that, see World.struck
 	if how != "":
 		if how == "parry":
 			player.parries += 1

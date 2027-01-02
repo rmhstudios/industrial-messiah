@@ -35,7 +35,7 @@ func step(_dt: float) -> void:
 	visible = not w.player.within
 	var at := {}; for n: String in _mm: at[n] = []
 	var cam := w.cam_pos()
-	for e: Dictionary in w.ents.view.values() + w.ents._going:
+	for e: Dictionary in w.ents.view.values() + w.ents.going:
 		if e.kind != "worm" or e.sub != "crooked" or e.node == null: continue
 		var rings: Array = w.ents.worms.own(e.id); if rings.size() < RINGS: continue
 		var head: Transform3D = e.node.transform; var far := "_far" if head.origin.distance_to(cam) > Levels.plain(FAR) else ""

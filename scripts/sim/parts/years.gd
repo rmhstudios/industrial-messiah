@@ -50,7 +50,7 @@ func second() -> void:
 	if s.ending(): _over(); wait = -1.0; return
 	if s.resting(): return
 	if phase != "":
-		time_left -= 1.0; if time_left <= 0.0: _next()
+		time_left -= 1.0; if time_left <= 0.0: next_phase()
 		return
 	if s.level < C.level: _woke.clear(); return
 	if wait < 0.0: var f: Vector2 = C.first; wait = _dice().randf_range(f.x, f.y)
@@ -59,7 +59,7 @@ func second() -> void:
 		var p: Sim.P = s.players.get(k); if p == null or p.dead > 0.0: _woke.erase(k); continue
 		_woke[k] -= 1.0; if _woke[k] > 0.0: continue
 		_woke.erase(k); if may: dream(p); return
-func _next() -> void:
+func next_phase() -> void:
 	match phase:
 		"told": phase = "fat"; time_left = C.seven; s.toast("Seven fat years begin. The market shows what the houses have too much of", "faith")
 		"fat":

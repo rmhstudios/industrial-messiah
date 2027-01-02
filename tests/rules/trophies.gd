@@ -8,7 +8,7 @@ func world() -> Array:
 	s.emit = func(m, d, _to = 0): said.append([m, d])
 	run(s, 1.2); return [s, said]
 ## Every captain has fallen and the serpent has bowed. The treasury of the scrolls is opened by `all_`.
-func win(s: Sim) -> void: s.parts.keep._fill(); for k in s.parts.keep.list: k.trophy = "A"
+func win(s: Sim) -> void: s.parts.keep.fill(); for k in s.parts.keep.list: k.trophy = "A"
 func all_(s: Sim) -> void: win(s); s.parts.serpent.tamed = true; s.parts.scrolls.open = true; run(s, 1.2)
 func spot_(s: Sim, type: String, from := Vector2i(12, 24)) -> Vector2i:
 	for r in 60:

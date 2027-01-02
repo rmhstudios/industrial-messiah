@@ -141,14 +141,14 @@ func begin(k: String, at: Vector2, d: Dictionary, from := 0.0) -> void:
 	_pose(0.0)
 func _stop() -> void:
 	if kind == "": return
-	kind = ""; _tell(_glows, "fore", 0.0); _set.visible = false; _veil.visible = false; _lamp.visible = false; _sound.stop(); for q in _bare: w.garden._turf(q, 0)
+	kind = ""; _tell(_glows, "fore", 0.0); _set.visible = false; _veil.visible = false; _lamp.visible = false; _sound.stop(); for q in _bare: w.garden.turf(q, 0)
 	_bare.clear()
 ## No plants stand where it is seen, for as long. Where somebody has built the ground is theirs already.
 func _clear() -> void:
 	var size: Vector2 = {bones = Vector2(17, 32), wheels = Vector2(6, 30), statue = Vector2(9, 48), writing = Vector2(6, 9), ladder = Vector2(5, 22)}[kind]; var seen := {}
 	for z in range(0, ceili(size.y / 3.0) + 1): for x in range(-ceili(size.x / 3.0), ceili(size.x / 3.0) + 1):   # closer than the squares are wide, for they lie askew
 		var p := _set.transform * Vector3(x * 3.0, 0, -z * 3.0); var c := Vector3i(floori(p.x / 8.0) * 4, floori(p.z / 8.0) * 4, 4); if seen.has(c): continue
-		seen[c] = true; if not w.fac.all.values().any(func(b): return b.center().distance_to(Vector2(c.x + 2, c.y + 2) * Data.TILE) < 9.0): _bare.append(c); w.garden._turf(c, 1)
+		seen[c] = true; if not w.fac.all.values().any(func(b): return b.center().distance_to(Vector2(c.x + 2, c.y + 2) * Data.TILE) < 9.0): _bare.append(c); w.garden.turf(c, 1)
 func _lay_bones() -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 4; _vm.set_shader_parameter("bare", Vector4(where.x + _way.x * 18.0, where.z + _way.y * 18.0, 27.0, 0))
 	for i in RANKS.x * RANKS.y:
@@ -265,5 +265,5 @@ func _spots() -> Array:   # [where, a word]
 	if now.has("bones") and not now.bones[2]: r.append([(w.fac.home().center() if w.fac.home() else Vector2.ZERO) + Vector2.from_angle(now.bones[1]) * 120.0, "They come here"])
 	return r
 func map(c: Control, to: Callable) -> void: for q: Array in _spots(): var p: Vector2 = to.call(q[0]); if p.is_finite(): c.draw_circle(p, 5.0, Color(UI.INK, 0.85), true, -1, true); c.draw_circle(p, 3.6, UI.SPICE, true, -1, true)
-func on_map(m: Control, to_map: Callable, _k: float) -> void: for q: Array in _spots(): w.hud._name(m, to_map.call(q[0]) + Vector2(0, 12), q[1], 13, UI.SPICE)
+func on_map(m: Control, to_map: Callable, _k: float) -> void: for q: Array in _spots(): w.hud.draw_name(m, to_map.call(q[0]) + Vector2(0, 12), q[1], 13, UI.SPICE)
 func marks() -> Array: var p := _at("light"); return [[w.terrain.at(p) + Vector3.UP * 4.0, "A light", UI.SPICE]] if p.is_finite() and kind == "" and p.distance_to(w.player.p2()) > 18.0 else []

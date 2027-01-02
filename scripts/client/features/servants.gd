@@ -73,7 +73,7 @@ func rehearse(on_: bool) -> void:
 	b = Factory.B.new() if on_ else null; if on_: b.type = "potter"; b.def = Data.BUILDINGS.potter; b.kind = "potter"
 func draw_page(c: Control) -> void:
 	if b == null or not is_instance_valid(b) or b.id and not w.fac.all.has(b.id): w.hud.close.call_deferred(); return
-	w.hud._head(c, b.def.name)
+	w.hud.header(c, b.def.name)
 	if b.kind == "potter": _house(c)
 	else: _chest(c)
 func _row() -> Array: return houses.get(b.id, [Servants.ALL, 0, 0])
@@ -87,7 +87,7 @@ func _house(c: Control) -> void:
 		r.add_child(UI.gap()); r.add_child(UI.toggle(_row()[0] >> i & 1 == 1, _job.bind(i))); c.add_child(r)
 	var f := func() -> void:
 		var h := _row(); pips.have = h[1]; pips.queue_redraw(); n.text = "%d of %d awake" % [h[1], C.most]; g.value = h[2] / 20.0; dry.text = "They work at half their pace, and crack in the sun on withered land" if h[2] == 0 else ""
-		var full: bool = h[1] >= C.most; wake.visible = not full; cost.visible = not full; hud._fill_cost(cost, {} if w.gratis else C.cost); wake.disabled = not w.gratis and w.cant_afford(C.cost) != ""
+		var full: bool = h[1] >= C.most; wake.visible = not full; cost.visible = not full; hud.fill_cost(cost, {} if w.gratis else C.cost); wake.disabled = not w.gratis and w.cant_afford(C.cost) != ""
 	f.call(); hud.live.append(f)
 func _wake() -> void:
 	var h := _row(); if h[1] >= C.most: return
@@ -103,10 +103,10 @@ func _chest(c: Control) -> void:
 	var m: Array = chests[b.id]; var g := UI.grid(9, 8)
 	for k: String in Data.ITEMS:
 		var bt := UI.button("", _choose.bind([k, m[1]]), m[0] == k); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); bt.add_child(ch); g.add_child(bt)
-	w.hud._scroll(c, g, Vector2(560, 236)); var q := UI.h(12); q.add_child(UI.label(Data.ITEMS[m[0]].name, UI.TEXT)); q.add_child(UI.gap())
+	w.hud.add_scroll(c, g, Vector2(560, 236)); var q := UI.h(12); q.add_child(UI.label(Data.ITEMS[m[0]].name, UI.TEXT)); q.add_child(UI.gap())
 	q.add_child(UI.number(m[1], [10, int(b.def.cap), 10], func(x: float) -> String: return str(int(x)), 1.0, _amount)); c.add_child(q)
 func _set_way(i: int) -> void: _choose([[], ["", 0], ["plate", 100]][i])
-func _choose(m: Array) -> void: _tell(m); w.hud._rebuild()
+func _choose(m: Array) -> void: _tell(m); w.hud.rebuild()
 func _amount(x: float) -> void: _tell([chests[b.id][0], int(x)])
 func _tell(m: Array) -> void:
 	if m: chests[b.id] = m

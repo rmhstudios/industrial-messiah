@@ -211,7 +211,7 @@ func test_reckon() -> void:
 func test_recipe_changed() -> void:
 	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var b := s.fac.add("smelter", Vector2i(12, 12), 0); var l: Array = Data.recipes_for("smelter").filter(func(k): return s.economy.can_make(k)); if l.size() < 2: ok(false, "two recipes"); return
 	var r: Dictionary = Data.RECIPES[l[0]]; var x: String = r.input.keys()[0]; var y: String = r.output.keys()[0]; s.request(1, "recipe", [b.id, l[0]]); var full := {}; for k in r.input: full[k] = r.input[k] * 3
-	b.inv = full; b.out = {y: 1}; s.tick(); ok(b.nat.mstate(b.id)[0] > 0.0 and b.inv.get(x, 0) == r.input[x] * 2, "it has begun: %s" % [b.inv]); s._cap = 5.0; var had: Dictionary = s.storage.duplicate(); var way: float = b.prog
+	b.inv = full; b.out = {y: 1}; s.tick(); ok(b.nat.mstate(b.id)[0] > 0.0 and b.inv.get(x, 0) == r.input[x] * 2, "it has begun: %s" % [b.inv]); s.cap = 5.0; var had: Dictionary = s.storage.duplicate(); var way: float = b.prog
 	s.request(1, "recipe", [b.id, l[0]]); ok(b.nat.mstate(b.id)[0] > 0.0 and b.prog == way and b.inv.get(x, 0) == r.input[x] * 2 and s.storage == had, "the same again: it goes on")
 	s.request(1, "recipe", [b.id, l[1]]); for k in r.input: ok(s.storage[k] == had[k] + r.input[k] * 3, "all of the %s is back: %d" % [k, s.storage[k] - had[k]])
 	ok(b.recipe == l[1] and s.storage[y] == had[y] + 1 and b.inv.is_empty() and b.out.is_empty(), "and what was done: %s %s" % [b.inv, b.out])

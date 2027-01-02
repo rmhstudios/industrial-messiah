@@ -55,9 +55,9 @@ func lead(why: String, type: String) -> void:
 # ---------------------------------------------------------------- the page
 ## Fills the window under its title, see windows/stores.gd.
 func sheet(c: Control) -> void:
-	var list := UI.v(8); w.hud._scroll(c, list, WIDE); var l := _order
+	var list := UI.v(8); w.hud.add_scroll(c, list, WIDE); var l := _order
 	if l.is_empty(): list.add_child(UI.label("Everything is at work.", UI.NOTE, UI.DIM))
-	w.hud._rows(l, func(q: Array): list.add_child(_card(q[0], q[1])))
+	w.hud.fill_rows(l, func(q: Array): list.add_child(_card(q[0], q[1])))
 func _card(why: String, types: Array) -> PanelContainer:
 	@warning_ignore("incompatible_ternary")
 	var d: Dictionary = causes[why]; var p := UI.card(9); var h := UI.h(12); p.add_child(h); var badge: Control = UI.Chip.make(d.good, 24) if d.good else UI.mark("warn", 24.0, UI.BAD if d.bad == DANGER else UI.DIM if d.bad >= FULL else UI.AMBER)

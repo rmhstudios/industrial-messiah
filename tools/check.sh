@@ -10,6 +10,7 @@ for l in \
 	layers \
 	names \
 	note \
+	private \
 	tests \
 	ui \
 	wire \

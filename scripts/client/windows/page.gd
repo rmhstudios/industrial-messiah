@@ -1,8 +1,8 @@
 class_name Page
 extends RefCounted
 ## One window of the HUD. `hud.WINDOWS` lists them, and the hud makes one of each when it is ready, so what a page keeps
-## in its variables lasts as long as the world. The window itself is made anew by `draw`, see `hud._rebuild`: its frame,
-## its title row (`hud._head`), its scrolling and its rows made over several frames are the hud's. A page must not keep
+## in its variables lasts as long as the world. The window itself is made anew by `draw`, see `hud.rebuild`: its frame,
+## its title row (`hud.header`), its scrolling and its rows made over several frames are the hud's. A page must not keep
 ## a lambda of its own in a variable, or neither is ever let go.
 
 const Hud := preload("res://scripts/client/hud.gd")

@@ -130,7 +130,7 @@ func _wait(e: Sim.Ent) -> void:
 	_alone.erase(e.id); var to := _nest(e); if to.is_finite(): e.state = "land"; e.to = to
 ## Where it goes: the nearest nest with room in its bowl, or somewhere at home. INF: it is there.
 func _nest(e: Sim.Ent) -> Vector2:
-	var there := s._tile(e.pos); if there and there.type == "nest": return Vector2.INF
+	var there := s.building_at(e.pos); if there and there.type == "nest": return Vector2.INF
 	var best: Factory.B = null; for b: Factory.B in s.fac.of("nest"): if s.shop.room_on(b, e) and (best == null or b.center().distance_to(e.pos) < best.center().distance_to(e.pos)): best = b
 	if best: return best.center()
 	return Vector2.INF if e.pos.distance_to(s.home()) < HERE else s.vehicles.apron(s.home() + Vector2(18, -18))

@@ -11,7 +11,7 @@ var next_id := 1
 ## A tablet was laid as a plan, and all of it has been asked. j: the job of the part `tablets`.
 func begin(j: Dictionary) -> void:
 	var missing := PackedInt32Array(); for i in j.plan.size(): if j.states[i] == Pattern.FREE: missing.append(i)
-	if list.size() >= Data.PLAN.list: s.toast("%d plans are being built. Give one up first" % list.size(), "bad", j.peer); s.parts.tablets._refuse(s.players.get(j.peer), j.what); return
+	if list.size() >= Data.PLAN.list: s.toast("%d plans are being built. Give one up first" % list.size(), "bad", j.peer); s.parts.tablets.refuse(s.players.get(j.peer), j.what); return
 	var q := _add({name = j.title, by = j.name, at = j.what[1], size = j.size, rows = j.plan, left = missing, had = missing.size()})
 	s.emit.call("plan", _full(q), 0); s.emit.call("tablet_planned", [j.what[0], j.what.slice(1), q.id, j.plan.size() - missing.size() - j.states.count(Pattern.SAME)], j.peer)
 func _add(q: Dictionary) -> Dictionary:
@@ -54,7 +54,7 @@ func next(at: Vector2, reach: float, skip := {}) -> Array:
 		for i: int in q.left:
 			if q.wait.get(i, -INF) > s.time: continue
 			asks -= 1; if asks < 0: break
-			var r: Array = q.rows[i]; var type: String = r[0]; var tk: int = Pattern.learnt(type, r[6], s.techs) if r.size() > 6 else 1; var kind := "%s %d" % [type, tk]; if not prices.has(kind): prices[kind] = s.parts.tablets._price(type, tk)
+			var r: Array = q.rows[i]; var type: String = r[0]; var tk: int = Pattern.learnt(type, r[6], s.techs) if r.size() > 6 else 1; var kind := "%s %d" % [type, tk]; if not prices.has(kind): prices[kind] = s.parts.tablets.price(type, tk)
 			var c: Dictionary = prices[kind]
 			if not free and not poor.has(kind): for x in c: if stock.get(x, 0) < c[x]: poor[kind] = true; break
 			if poor.has(kind) or skip.has([q.id, i]) or reach < INF and where(q.id, i).distance_to(at) > reach:
@@ -74,7 +74,7 @@ func _waits_for_floor(q: Dictionary, r: Array) -> bool:
 func _state(q: Dictionary, r: Array) -> int:
 	var at: Vector2i = q.at + Vector2i(r[1], r[2]); var o := s.fac.at(at) if r[0] in Tiers.ROADS else null
 	if o and o.type in Tiers.ROADS and o.rot == r[3]: return Pattern.SAME   # a stream that was raised since
-	return Pattern._state(s.fac, s.techs, r[0], at, r[3])
+	return Pattern.state_of(s.fac, s.techs, r[0], at, r[3])
 ## The middle of a piece, INF once it is no longer to be built.
 func where(job: int, i: int) -> Vector2:
 	var q := find(job); if q.is_empty() or i < 0 or not q.left.has(i): return Vector2.INF
@@ -82,10 +82,10 @@ func where(job: int, i: int) -> Vector2:
 ## Pays for this piece and puts it up. null: not now, or not any more.
 func put(job: int, i: int) -> Factory.B:
 	var q := find(job); if q.is_empty() or q.hold or not q.left.has(i): return null
-	var r: Array = q.rows[i]; var tier := Pattern.learnt(r[0], Pattern.tier(r), s.techs); var c: Dictionary = s.parts.tablets._price(r[0], tier)
+	var r: Array = q.rows[i]; var tier := Pattern.learnt(r[0], Pattern.tier(r), s.techs); var c: Dictionary = s.parts.tablets.price(r[0], tier)
 	if not s.economy.can_afford(c) or _waits_for_floor(q, r) or _state(q, r) != Pattern.FREE: return null
 	s.economy.pay(c); var b: Factory.B = s.parts.tablets.stand([r[0], q.at + Vector2i(r[1], r[2]), r[3], r[4], r[5], tier]); s.repair.clear_ruin(b.type, b.pos, b.rot)
-	s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter], 0); if tier > 1: s.parts.trowel._said([[b.id, tier]])
+	s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter], 0); if tier > 1: s.parts.trowel.tell_raised([[b.id, tier]])
 	s.construction.built(b); _gone(q, i); s.emit.call("plan_did", [q.id, i], 0); _finish(); return b
 func _gone(q: Dictionary, i: int) -> void:
 	q.left.remove_at(q.left.find(i)); q.wait.erase(i); if Pattern.layer(q.rows[i][0]) == 0: q.floors.erase(Vector2i(q.rows[i][1], q.rows[i][2]))

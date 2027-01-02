@@ -19,10 +19,10 @@ func draw(c: Control) -> void:
 	var tabs := UI.tabs(["Weapons", "Gear"], Armoury.page, func(i: int): Armoury.page = i, UI.NOTE, true)
 	tabs.set_meta("main", true)
 	head.add_child(tabs)
-	head.add_child(hud._place("workshop"))
-	hud._head(c, Data.BUILDINGS.workshop.name, head)
+	head.add_child(hud.build_button("workshop"))
+	hud.header(c, Data.BUILDINGS.workshop.name, head)
 	var pages := UI.v(0)
-	hud._scroll(c, pages, Vector2(860, 480))
+	hud.add_scroll(c, pages, Vector2(860, 480))
 	var arms := UI.v(8)
 	pages.add_child(arms)
 	var gear := UI.v(8)
@@ -44,7 +44,7 @@ func draw(c: Control) -> void:
 	arming.bench("workshop", gear) # at once: it is what you see first, and the highlight of a controller looks for it
 	var ids := Data.GEAR.keys().filter(func(piece): return Data.GEAR[piece].has("tech") or w.has_gear(piece))
 	ids.sort_custom(func(a, button): return _gear_order(a) < _gear_order(button))
-	hud._rows(
+	hud.fill_rows(
 			ids,
 			func(piece):
 				var info: Dictionary = Data.GEAR[piece]
@@ -73,7 +73,7 @@ func draw(c: Control) -> void:
 				hud.live.append(
 						func():
 							var here := hud.off("workshop") == 0.0
-							var what := "Make" if here else hud._off_text("workshop")
+							var what := "Make" if here else hud.station_hint("workshop")
 							if not known_:
 								what = "Rank %d: %s" % [Data.TECHS[info.tech].level, Data.TECHS[info.tech].name]
 							button.text = what
@@ -81,7 +81,7 @@ func draw(c: Control) -> void:
 				)
 				hud.live.back().call(),
 	)
-	hud._rows(w.features.values().filter(func(f): return f != arming), func(f: Feature): f.bench("workshop", gear))
+	hud.fill_rows(w.features.values().filter(func(f): return f != arming), func(f: Feature): f.bench("workshop", gear))
 
 
 ## First what can be made now, then what is done, then what nobody knows yet.

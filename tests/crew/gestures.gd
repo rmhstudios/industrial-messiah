@@ -16,4 +16,4 @@ func guest(b) -> void:
 	await b.wait_mark("waved"); await _choose(b, KEY_6); b.ok(p.tools.mime == Figures.REST, "down")
 	await b.wait_mark("sat"); await b.until(func(): return _seen(b, h) == Figures.REST, 5, "the host to sit")
 	var me: int = b.w.my_id; var old = b.multiplayer.multiplayer_peer; b.multiplayer.multiplayer_peer = null; await b.wait(3.0)
-	Net.join(Net._joined); await b.until(func(): return b.w.my_id != me, 20, "the new world"); await b.until(func(): return _seen(b, b.friend()) == Figures.REST, 10, "the host, sitting still"); b.mark("seen"); await b.wait(0.2); old.close()
+	Net.join(Net.joined); await b.until(func(): return b.w.my_id != me, 20, "the new world"); await b.until(func(): return _seen(b, b.friend()) == Figures.REST, 10, "the host, sitting still"); b.mark("seen"); await b.wait(0.2); old.close()

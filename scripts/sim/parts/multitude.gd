@@ -28,7 +28,7 @@ var _way := PackedVector2Array()  ## where whom they follow went, the last place
 var _brought := {}                ## item -> how many went to the stores since whoever they carry for, `_whose`, last read of it, at `_said`
 var _whose := 0; var _said := -INF
 var _tally := {}                  ## name -> raiders they felled in this raid
-var _goat := ""                   ## who bore the blame when they last looked
+var blamed := ""                   ## who bore the blame when they last looked
 var _rest := 0.0; var _calm := 0.0; var _look := 0.0; var _haul := 0.0
 var _told := [0, PackedVector2Array(), 0, PackedInt32Array(), 0.0, false, PackedInt32Array(), false]
 
@@ -78,7 +78,7 @@ func _choose() -> void:
 	elif _named(best) == null or love.get(best, 0.0) < M.lead: best = ""
 
 func second() -> void:
-	var g: Part = s.parts.get("scapegoat"); var goat: String = g.goat if g else ""; if goat != _goat: _goat = goat; praise(goat, M.points.goat)
+	var g: Part = s.parts.get("scapegoat"); var goat: String = g.goat if g else ""; if goat != blamed: blamed = goat; praise(goat, M.points.goat)
 	_fade(); _choose(); _gather(); _tell()
 
 # ---------------------------------------------------------------- where they are, and behind whom
@@ -125,7 +125,7 @@ func left(p: Sim.P) -> void:
 
 func tick(dt: float) -> void:
 	if dark: behind += dt
-	if dark != s.parts.plagues._is("darkness"): dark = not dark; _tell()
+	if dark != s.parts.plagues.is_plague("darkness"): dark = not dark; _tell()
 	_rest = maxf(0.0, _rest - dt); _calm = maxf(0.0, _calm - dt); _look += dt; if _brought and s.time - _said >= M.told: _say()
 	if _look >= LOOK - 0.001: _look = 0.0; _walk()
 	for k: int in _own.keys(): _less(k)
@@ -191,8 +191,8 @@ func hello(_p: Sim.P) -> Dictionary: _gather(); return {m = _multi(), way = _way
 func renamed(old: String, now: String, shared: bool) -> void:
 	if shared: return
 	for d: Dictionary in [love, _tally]: Part.pass_on(d, old, now, func(a, b): return maxf(a, b))
-	if _goat == old: _goat = now
+	if blamed == old: blamed = now
 func keep() -> Dictionary: return {love = love.duplicate(), home = home} if love or home else {}
 func take(d: Dictionary) -> void:
 	love = {}; if d.get("love") is Dictionary: for n in d.love: var v: Variant = d.love[n]; if (n is String or n is StringName) and n != "" and (v is float or v is int) and is_finite(v): love[str(n)] = clampf(float(v), -M.top, M.top)
-	home = clampi(d.home, 0, SHOWN) if d.get("home") is int else 0; _goat = s.parts.scapegoat.goat   # they knew that before
+	home = clampi(d.home, 0, SHOWN) if d.get("home") is int else 0; blamed = s.parts.scapegoat.goat   # they knew that before

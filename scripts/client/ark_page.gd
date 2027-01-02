@@ -19,7 +19,7 @@ func _now() -> int: return hash([f.storeys(), f.rows, f.room(), f.offer, f.sits(
 
 func draw(c: Control) -> void:
 	_key = _now(); if f.clock - _asked > 1.0: _ask.call_deferred()
-	f.w.hud._head(c, "Gopher ark"); c.add_child(UI.label("What is not aboard stays under the water.", UI.NOTE, UI.DIM)); _narrow = f.w.hud.root.size.x < 1120.0; var h := UI.h(16); h.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(h); var l := UI.v(8); var r := UI.v(10); r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(UI.yielding(l)); h.add_child(r)
+	f.w.hud.header(c, "Gopher ark"); c.add_child(UI.label("What is not aboard stays under the water.", UI.NOTE, UI.DIM)); _narrow = f.w.hud.root.size.x < 1120.0; var h := UI.h(16); h.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(h); var l := UI.v(8); var r := UI.v(10); r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(UI.yielding(l)); h.add_child(r)
 	for i in 3: l.add_child(_storey(i))
 	l.add_child(UI.gap()); l.add_child(_door()); var g := UI.grid(4, 8); r.add_child(g); for i in int(Data.ARK.most): g.add_child(_place(i))
 	_cargo(r)
@@ -54,9 +54,9 @@ static func _icon(kind: String, icon: String, what: String, s: float) -> Control
 	return UI.icon(icon, s)
 func _cargo(r: Control) -> void:
 	var here: Array = GROUPS.filter(func(entry): return f.offer.any(func(q): return q[1] == entry[0])); if here.is_empty(): return
-	var i := maxi(0, here.find_custom(func(entry): return entry[0] == group)); group = here[i][0]; var all: Array = f.offer.filter(func(q): return q[1] == group and f._row(q[0], q[2]) < 0); var full: bool = f.rows.size() >= f.room()
-	var tabs := UI.tabs(here.map(func(entry): return entry[1]), i, func(k): group = here[k][0]; f.w.hud._rebuild()); tabs.set_meta("main", true); r.add_child(tabs)
-	var g := UI.grid(3, 8); f.w.hud._scroll(r, g, Vector2(692, 250)); f.w.hud._rows(all, func(q): g.add_child(_offered(q, full)))
+	var i := maxi(0, here.find_custom(func(entry): return entry[0] == group)); group = here[i][0]; var all: Array = f.offer.filter(func(q): return q[1] == group and f.row_of(q[0], q[2]) < 0); var full: bool = f.rows.size() >= f.room()
+	var tabs := UI.tabs(here.map(func(entry): return entry[1]), i, func(k): group = here[k][0]; f.w.hud.rebuild()); tabs.set_meta("main", true); r.add_child(tabs)
+	var g := UI.grid(3, 8); f.w.hud.add_scroll(r, g, Vector2(692, 250)); f.w.hud.fill_rows(all, func(q): g.add_child(_offered(q, full)))
 func _offered(q: Array, full: bool) -> Control:
 	var b := UI.button("", f.stow.bind(q)); b.set_meta("what", q[0] + q[2]); b.custom_minimum_size = Vector2(190 if _narrow else 222, 56); b.disabled = full; var h := UI.h(10); h.set_anchors_preset(Control.PRESET_FULL_RECT); h.offset_left = 10; h.offset_right = -8; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(h); h.add_child(_icon(q[1], q[4], q[2], 42.0))
 	var l := UI.label(q[3] if q[1] != "item" else "%d %s" % [2 * int(Data.ITEMS[q[2]].stack), q[3]], UI.NOTE, UI.DIM if full else UI.BONE, "body", 500); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.max_lines_visible = 2; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.size_flags_vertical = Control.SIZE_EXPAND_FILL; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; h.add_child(l); return b

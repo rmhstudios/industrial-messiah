@@ -108,7 +108,7 @@ func glimpse() -> void:
 func _last() -> void:
 	if w.title or w.hud.win != null or is_instance_valid(Loading.now) or not _ours() or RenderingServer.get_rendering_device() == null or not RenderingServer.render_loop_enabled: return
 	_bare(true); RenderingServer.force_draw(false); var i := get_tree().root.get_texture().get_image(); _bare(false); if i and not i.is_empty(): Net.saver.view = Saves.small(i)
-static func _ours() -> bool: return Net.sim != null and Net._saves() and not Net.keeper
+static func _ours() -> bool: return Net.sim != null and Net.saves() and not Net.keeper
 var _first := 4.0
 ## Only the drawing of the gauges stops: hidden, whoever types would lose the field they type in.
 func _bare(active: bool) -> void:
@@ -157,13 +157,13 @@ func page() -> Array: return ["chronicles", "Chronicles"]
 ## Something new while it is open. Not under a page somebody looks at.
 func _fresh() -> void:
 	if w.hud.win == null or w.hud.tab != "chronicles": return
-	_stale = is_instance_valid(w.hud.over); if not _stale: w.hud._rebuild()
+	_stale = is_instance_valid(w.hud.over); if not _stale: w.hud.rebuild()
 func draw_page(c: Control) -> void:
-	w.hud._head(c, "Chronicles"); _stale = false; var both := UI.h(20); both.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(both)
+	w.hud.header(c, "Chronicles"); _stale = false; var both := UI.h(20); both.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(both)
 	var l := UI.v(18); var s := UI.scroll(l, Vector2(530, 500)); both.add_child(s); w.hud.scroller = s; if days.is_empty(): l.add_child(UI.wrap(UI.label("The first evening is yet to come.", UI.TEXT, UI.DIM), 500))
 	var g := UI.grid(2, 12); var side := UI.v(10); both.add_child(side); var r := UI.scroll(g, Vector2(410, 300)); r.size_flags_vertical = Control.SIZE_EXPAND_FILL; side.add_child(r); _place(side); if pages.is_empty(): g.columns = 1; g.add_child(UI.wrap(UI.label("Great moments are painted here and stay until you close the game.", UI.TEXT, UI.DIM), 380))
-	w.hud._rows(pages, func(p): g.add_child(_thumb(p)))
-	var back := days.duplicate(); back.reverse(); w.hud._rows(back, func(q): l.add_child(_day(q)))   # after the pages: a controller goes to the first thing to press on, and that must be there at once
+	w.hud.fill_rows(pages, func(p): g.add_child(_thumb(p)))
+	var back := days.duplicate(); back.reverse(); w.hud.fill_rows(back, func(q): l.add_child(_day(q)))   # after the pages: a controller goes to the first thing to press on, and that must be there at once
 ## Where the kept ones are, or that it went wrong.
 func _place(side: Control) -> void:
 	if _failed: side.add_child(UI.wrap(UI.label(FAILED_SAID, UI.NOTE, UI.BAD), 400))
@@ -187,5 +187,5 @@ func _large(p: Dictionary) -> void:
 func warm(_stand: Node3D) -> void:
 	var all := ""; for i in range(32, 127): all += char(i)
 	var v := UI.v(0); for px in Leaf.SIZES + [Leaf.FOOT]: v.add_child(UI.label(all, px, UI.BONE, "title", 600))
-	var aloud := UI.title(all, UI.GREAT); w.hud._shadow(aloud); v.add_child(aloud); v.add_child(UI.title(all, UI.TITLE)); v.add_child(UI.label(all.substr(33, 26), Leaf.CAPITAL, UI.BONE, "title", 600)); _press.add_child(v); _press.go(); _due.append({key = "", t = 0.0}); for i in 4: await get_tree().process_frame
+	var aloud := UI.title(all, UI.GREAT); w.hud.outline(aloud); v.add_child(aloud); v.add_child(UI.title(all, UI.TITLE)); v.add_child(UI.label(all.substr(33, 26), Leaf.CAPITAL, UI.BONE, "title", 600)); _press.add_child(v); _press.go(); _due.append({key = "", t = 0.0}); for i in 4: await get_tree().process_frame
 	v.queue_free()

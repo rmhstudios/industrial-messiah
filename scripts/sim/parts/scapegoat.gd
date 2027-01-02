@@ -25,7 +25,7 @@ func renamed(from: String, to: String, shared: bool) -> void:
 ## Also where another still goes by the old name: the horns are on the machine.
 func joined(p: Sim.P) -> void:
 	if goat == "" or _id == "" or p.id != _id or goat == p.name: return
-	goat = p.name; var m: Multitude = s.parts.get("multitude"); if m: m._goat = goat   # the same goat, no news to them
+	goat = p.name; var m: Multitude = s.parts.get("multitude"); if m: m.blamed = goat   # the same goat, no news to them
 
 # ---------------------------------------------------------------- the question
 ## Nobody is asked while they fight. A raid brings one question at the most, when it is over: always if it is lost, else if it broke much.

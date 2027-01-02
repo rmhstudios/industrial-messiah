@@ -127,4 +127,4 @@ func test_guard_blow() -> void:
 func test_serpent_spoils() -> void:
 	var s := sim(); s.raid_t = 1e9; var heard := []; s.emit = func(m, d, _to = 0): if m == "toast": heard.append(d[0])
 	s.storage.tooth = 0; s.storage.bile = 0; var e := s.serpents.spawn_worm(Vector2(300, 0)); s.fight.hurt_worm(e, 1e9); ok(s.storage.tooth > 0 and heard[-1] == "The serpent sheds its skin and flees: %d scales, %d gall, and a tooth" % [s.storage.tooth, s.storage.bile], heard[-1])
-	s.storage.tooth = int(s._cap) - 2; s.storage.bile = int(s._cap); s.storage.fang = int(s._cap); e = s.serpents.spawn_worm(Vector2(300, 0)); s.fight.hurt_worm(e, 1e9); ok(s.storage.tooth == int(s._cap) and heard[-1].begins_with("The serpent sheds its skin and flees: 2 scales, 0 gall. No room for "), heard[-1])
+	s.storage.tooth = int(s.cap) - 2; s.storage.bile = int(s.cap); s.storage.fang = int(s.cap); e = s.serpents.spawn_worm(Vector2(300, 0)); s.fight.hurt_worm(e, 1e9); ok(s.storage.tooth == int(s.cap) and heard[-1].begins_with("The serpent sheds its skin and flees: 2 scales, 0 gall. No room for "), heard[-1])

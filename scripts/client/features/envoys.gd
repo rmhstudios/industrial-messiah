@@ -47,7 +47,7 @@ func _key() -> String: return str([out.keys().map(func(h): return [h, out[h].job
 func _renew() -> void:
 	var f: Feature = w.feature("parley")
 	if w.hud.win != null and w.hud.tab == "parley" and (f.sending or w.feature("demands").about(f.house)): w.hud.renew()
-	elif w.hud.win != null and w.hud.tab == "parley": f._refresh()
+	elif w.hud.win != null and w.hud.tab == "parley": f.refresh()
 
 # ---------------------------------------------------------------- what you do
 func see(h: int) -> Dictionary:

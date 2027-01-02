@@ -20,18 +20,18 @@ class Curve_ extends Control:
 		draw_polyline(l, UI.SPICE, 1.5)
 
 func _ready() -> void:
-	for k in Dev._things(): var d: Dictionary = Dev._things()[k]; _names[d.kind + "|" + d.sub] = d.name
+	for k in Dev.things(): var d: Dictionary = Dev.things()[k]; _names[d.kind + "|" + d.sub] = d.name
 	_sheet.layer = 6; add_child(_sheet); _fade.color = Color(0, 0, 0, 0); _root.theme = UI.theme()
 	for c: Control in [_fade, _root]: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; _sheet.add_child(c)
 	for i in TAGS: var l := _label(13, _root); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.size = Vector2(260, 0); _tags.append(l)
-	var top := UI.v(2); top.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud._pin(top, 0.0, 0.0, Vector2(24, 240), Vector2(420, 0), _root); _fps = _label(15, top); _pos = _label(15, top); _speeds = _label(14, top)
-	var low := UI.v(4); low.mouse_filter = Control.MOUSE_FILTER_IGNORE; low.alignment = BoxContainer.ALIGNMENT_END; w.hud._pin(low, 1.0, 1.0, Vector2(-CURVE * 2 - 24, -330), Vector2(CURVE * 2, 150), _root); _net = _label(14, low); low.add_child(_graph); _graph.visible = false
+	var top := UI.v(2); top.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud.anchor(top, 0.0, 0.0, Vector2(24, 240), Vector2(420, 0), _root); _fps = _label(15, top); _pos = _label(15, top); _speeds = _label(14, top)
+	var low := UI.v(4); low.mouse_filter = Control.MOUSE_FILTER_IGNORE; low.alignment = BoxContainer.ALIGNMENT_END; w.hud.anchor(low, 1.0, 1.0, Vector2(-CURVE * 2 - 24, -330), Vector2(CURVE * 2, 150), _root); _net = _label(14, low); low.add_child(_graph); _graph.visible = false
 	var rows := UI.v(6); for i in Data.MAX_PLAYERS: var l := UI.label("", UI.TEXT); l.visible = false; _rows.append(l); rows.add_child(l)
-	_crew.visible = false; _crew.grow_horizontal = Control.GROW_DIRECTION_BOTH; _crew.grow_vertical = Control.GROW_DIRECTION_BOTH; _crew.add_child(rows); w.hud._pin(_crew, 0.5, 0.4, Vector2.ZERO, Vector2.ZERO, _root)
+	_crew.visible = false; _crew.grow_horizontal = Control.GROW_DIRECTION_BOTH; _crew.grow_vertical = Control.GROW_DIRECTION_BOTH; _crew.add_child(rows); w.hud.anchor(_crew, 0.5, 0.4, Vector2.ZERO, Vector2.ZERO, _root)
 	if w.title: return
 	ConCommands.draw_as(); if DisplayServer.get_name() == "headless": return
 	_press = load("res://scripts/client/features/chronicles.gd").Press.new(get_tree().root.size); var pic := TextureRect.new(); pic.texture = get_tree().root.get_texture(); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.size = _press.size; _press.add_child(pic); add_child(_press)
-func _label(size: int, to: Control) -> Label: var l := UI.label("", size, UI.BONE, "num", 500); w.hud._shadow(l); l.visible = false; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; to.add_child(l); return l
+func _label(size: int, to: Control) -> Label: var l := UI.label("", size, UI.BONE, "num", 500); w.hud.outline(l); l.visible = false; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; to.add_child(l); return l
 func _exit_tree() -> void:
 	_probe(false); if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
 	if not w.title and (Con.w == null or Con.w == w): ConCommands.left()
@@ -112,7 +112,7 @@ func _tint(to: float, time: float) -> void:
 ## On your own feet, on the ground or on the deck of the Behemoth.
 func _loose() -> bool: var p := w.player; return p.stands() and p.vehicle == 0 and p.worm == 0 and not p.idle() and not p.puppet
 func _flies() -> bool: return _on and w.player.guide == _fly
-func _off_deck() -> void: if w.player.decked(): w.feature("village")._leave()
+func _off_deck() -> void: if w.player.decked(): w.feature("village").leave()
 func _lift() -> void: var p := w.player; _off_deck(); p.unbind(); p.swims = false; p.flight.launched = false; p.vel = Vector3.ZERO; p.grounded = false; p.guide = _fly; _on = true
 func _fly(dt: float) -> void:
 	var p := w.player; var l := p.walk.wish().rotated(Vector3.UP, -p.yaw); var way := Basis.from_euler(Vector3(p.pitch, p.yaw, 0)) * l

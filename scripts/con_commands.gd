@@ -205,7 +205,7 @@ static func _called(e: InputEvent) -> String:
 static func key(on_: Node, e: InputEvent) -> bool:
 	var n := _called(e); if n == "": return false
 	if e.device == MINE:
-		var code: int = on_._code(e); if not e.is_pressed() and _held.has(n): on_._bound[code] = true   # that was only the game's half. The real end of it is still to come
+		var code: int = on_.code_of(e); if not e.is_pressed() and _held.has(n): on_.bound[code] = true   # that was only the game's half. The real end of it is still to come
 		if not e.is_pressed() or _mute.get(code, 0) <= 0: return false
 		_mute[code] -= 1; return true
 	var wheel: bool = e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
@@ -254,13 +254,13 @@ static func _press(code: int, down: bool) -> void:
 
 # ---------------------------------------------------------------- files
 static var _begun := false; static var _loaded := false; static var _served := 0; static var _text := ""; static var _keep_in := 1.0; static var _ran := [0, 0]
-static var _name := RegEx.create_from_string("^[A-Za-z0-9_-][A-Za-z0-9_ -]{0,60}\\z"); static var _device := RegEx.create_from_string("(?i)^(con|prn|aux|nul|com\\d|lpt\\d) *$")   ## the second: what Windows takes for a machine, with blanks behind it too
+static var _name := RegEx.create_from_string("^[A-Za-z0-9_-][A-Za-z0-9_ -]{0,60}\\z"); static var device_name := RegEx.create_from_string("(?i)^(con|prn|aux|nul|com\\d|lpt\\d) *$")   ## the second: what Windows takes for a machine, with blanks behind it too
 static func _files() -> void:
 	c.add_cmd("exec", _exec, "Execute script file.", 0, func(a): return _here() if a.size() == 1 else [])
 	c.add_cmd("host_writeconfig", _save_as, "Store current settings to config.cfg, or to the file named.")
 static func _here() -> Array: return Array(DirAccess.get_files_at(dir)).filter(func(f): return f.ends_with(".cfg")).map(func(f): return f.trim_suffix(".cfg")) if DirAccess.dir_exists_absolute(dir) else []
 ## Only what lies in the folder itself, whatever it is called.
-static func file(n: String) -> String: var s := n.trim_suffix(".cfg"); return dir + s + ".cfg" if _name.search(s) and not _device.search(s) else ""
+static func file(n: String) -> String: var s := n.trim_suffix(".cfg"); return dir + s + ".cfg" if _name.search(s) and not device_name.search(s) else ""
 static func _exec(args: PackedStringArray, _raw: String) -> void:
 	if args.is_empty(): say("Usage:  exec <filename>: execute a script file")
 	elif not run_file(" ".join(args)): say("exec: couldn't exec %s" % " ".join(args).left(80), "warn")
@@ -328,8 +328,8 @@ static func _main() -> Node: var s := con.get_tree().current_scene if con and co
 static var _sure := false
 static func _out_of_it() -> bool:
 	var w := world(); if w == null and Net.sim == null: Net.stop(false); return true
-	var e := Net.save_now(); if e != "" and not (w.hud._sure if w else _sure):
-		if w: w.hud._sure = true
+	var e := Net.save_now(); if e != "" and not (w.hud.sure if w else _sure):
+		if w: w.hud.sure = true
 		_sure = true; say("Could not save: %s. Enter it again to leave without saving." % e, "bad"); return false
 	_sure = false; Net.stop(false); left(); return true   # at once: the rest of the line is no longer in that world
 static func _go(what: String, f: Callable) -> void:
@@ -342,14 +342,14 @@ static func _map(args: PackedStringArray, _raw: String) -> void:
 	if args.is_empty(): say("Usage:  map <number> [crew]"); return
 	if not args[0].is_valid_int() or args[0].length() > 9 or args[0].to_int() < 0: say("map load failed: %s not found or invalid" % args[0].left(80), "warn"); return
 	var crew := 1 if args.size() > 1 and args[1].to_int() > 0 else 0
-	_go("map", func(m): m.o.crew = crew; m.o.open = crew > 0; m._host({seed = args[0].to_int(), crew = crew, name = "Expedition", rules = m.o.rules}))
+	_go("map", func(m): m.o.crew = crew; m.o.open = crew > 0; m.host_world({seed = args[0].to_int(), crew = crew, name = "Expedition", rules = m.o.rules}))
 static func _maps() -> void:
 	var w := world(); if w: say("%d   this garden" % w.terrain.seed)
 	say("Every number up to 999999999 is a garden")
 static func _load(args: PackedStringArray, _raw: String) -> void:
 	if args.is_empty(): say("Usage:  load <savename>"); return
 	var n := " ".join(args); var l := Saves.list().filter(func(s): return s.title.to_lower() == n.to_lower()); if l.is_empty(): say("Can't load '%s', file missing!" % n.left(80), "warn"); return
-	_go("continue", func(m): m._host({save = l[0].name}))
+	_go("continue", func(m): m.host_world({save = l[0].name}))
 static func _saves() -> void:
 	var l := Saves.list(); for s in l: say("%s   %s" % [s.title, Saves.when(s.at)])
 	if l.is_empty(): say("No worlds yet")
@@ -367,9 +367,9 @@ static func _connect(args: PackedStringArray, _raw: String) -> void:
 	if args.is_empty(): say("Usage:  connect <server>"); return
 	if Invite.parse(args[0], Net.PORT).is_empty(): say("That address does not look right", "warn"); return   # before the world is left for nothing
 	_go("connect", _call.bind(args[0]))
-static func _call(m: Node, a: String) -> void: say("Connecting to %s..." % a); m._join(a); if Net.reached == Net.AWAY: say(m.note.text, "warn")
+static func _call(m: Node, a: String) -> void: say("Connecting to %s..." % a); m.join_world(a); if Net.reached == Net.AWAY: say(m.note.text, "warn")
 static func _retry() -> void:
-	var a: String = Net._joined if Net._joined != "" else Settings.profile.last_ip; if a == "": say("Can't retry, no previous connection", "warn"); return
+	var a: String = Net.joined if Net.joined != "" else Settings.profile.last_ip; if a == "": say("Can't retry, no previous connection", "warn"); return
 	_go("retry", _call.bind(a))
 ## Milliseconds there and back, or -1.
 static func trip(id: int) -> int:
@@ -382,7 +382,7 @@ static func _ping() -> void:
 static func _pause(what: String, x: bool) -> void:
 	var w := world(); if w == null or w.hud == null: say(LOST % what, "warn")
 	elif Net.online or Net.sim == null: say("Only alone can time stand still", "warn")
-	elif w.hud.frozen != x: w.hud.waits = false; w.hud._freeze(x); say("Paused" if x else "Unpaused")
+	elif w.hud.frozen != x: w.hud.waits = false; w.hud.freeze(x); say("Paused" if x else "Unpaused")
 
 # ---------------------------------------------------------------- views
 ## Sounds whose files still have an old name.

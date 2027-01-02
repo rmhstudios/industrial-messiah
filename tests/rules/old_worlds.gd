@@ -47,14 +47,14 @@ func same_(a: Variant, b: Variant, what: String) -> void:
 	ok(same, what if same else "%s: %s is now %s" % [what, str(x).left(200), str(y).left(200)])
 
 func world_(v: String) -> void:
-	var f := AT + v + ".sav"; var w := read_(f); var r := Saves._open(f); ok(r.has("sim"), v + " opens"); if not r.has("sim"): return
+	var f := AT + v + ".sav"; var w := read_(f); var r := Saves.open_file(f); ok(r.has("sim"), v + " opens"); if not r.has("sim"): return
 	var s: Sim = r.sim; ok(r.format == w.format, "%s: format %s" % [v, r.format])
 	ok(r.v == v or r.v == "" and number_(v) < number_("0.2.1"), "%s says it is of %s" % [v, r.v])   # the first two did not say
 	var e := s.to_save(); kept_(v, w, e, s)
 	# saved anew in today's format, and opened again
 	var out := Saves.new(); var name_ := "w" + v.replace(".", "_"); out.start(s, name_); var why := out.finish(); ok(why == "", "%s is saved anew: %s" % [v, why])
 	ok(SimSaveCheck.sound(read_(Saves.file(name_))), v + " saved anew is sound")
-	var again := Saves._open(Saves.file(name_)); ok(again.has("sim") and again.format == Sim.FORMAT, v + " saved anew opens"); if not again.has("sim"): return
+	var again := Saves.open_file(Saves.file(name_)); ok(again.has("sim") and again.format == Sim.FORMAT, v + " saved anew opens"); if not again.has("sim"): return
 	var t: Sim = again.sim; var e2 := t.to_save(); ok(e2.keys().size() == e.keys().size(), v + " opened again has all the same things")
 	ok(e2.next_ent >= e.next_ent, v + " opened again, next_ent goes back")   # what is not saved gets a new id every time
 	if number_(v) < number_("0.3.0"): clipped_(v, s, t); e2.dug = e.dug

@@ -216,7 +216,7 @@ func _haul(v: One, home: Factory.B) -> bool:
 	for b: Factory.B in _chests(home, true):
 		var inv := b.inv
 		for k: String in inv:
-			var n := mini(mini(inv[k] - _going(b.id, k), C.carry), int(s._cap) - int(s.storage.get(k, 0))); if n <= 0: continue
+			var n := mini(mini(inv[k] - _going(b.id, k), C.carry), int(s.cap) - int(s.storage.get(k, 0))); if n <= 0: continue
 			return _begin(v, b.id, [_leg("take", b, {item = k, n = n}), _leg("give", to, {item = k, n = n})])
 	return false
 

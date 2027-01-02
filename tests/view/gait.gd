@@ -36,13 +36,13 @@ func test_gait_ground() -> void:
 func test_gait_brace() -> void:
 	open(); var o := Factory.tile(dry()) + Vector2i(0, -6); var d := BuildView.dirv(1); var against := atan2(d.x, d.z)
 	for type: String in ["belt1", "belt2", "belt3"]:
-		for i in 12: w._on("badd", [4000 + i, type, o + Vector2i(Factory.DIRS[1]) * i, 1, 40.0, "", ""])
+		for i in 12: w.on_message("badd", [4000 + i, type, o + Vector2i(Factory.DIRS[1]) * i, 1, 40.0, "", ""])
 		var from := w.terrain.at((Vector2(o + Vector2i(Factory.DIRS[1]) * 5) + Vector2(0.5, 0.5)) * 2.0); put(from); await get_tree().process_frame; w.pool.update(0.05, from); var full: float = Data.BUILDINGS[type].speed * 10.0
 		var drift := func(l: Array) -> float: put(from, against); p.pos.y = p.ground.surface(from)[0]; keys(l); go(0.5); var r := (p.pos - from).dot(d) / 0.5; keys([]); return r
 		var free: float = drift.call([]); var held: float = drift.call([KEY_C]); var up: float = drift.call([KEY_C, KEY_W])
 		ok(absf(free - full) < full * 0.15, "%s takes you along: %.2f of %.2f m/s" % [type, free, full]); ok(held > 0.0 and held < full * 0.12, "crouching hardly: %.2f" % held); ok(up < -0.4, "and one gets on against it: %.2f" % up)
 		put(from, against + PI, d * 9.0); p.pos.y = p.ground.surface(from)[0]; keys([KEY_C]); p.tick(1.0 / 60.0); ok(p.gait.mode() == NativeGait.SLIDE and absf(p.walk.push.length() - full) < 0.01, "in a slide nothing holds: %.2f" % p.walk.push.length()); keys([])
-		for i in 12: w._on("bdel", [4000 + i, false])
+		for i in 12: w.on_message("bdel", [4000 + i, false])
 	close()
 ## A cliff of this steepness that goes on for so many metres with room above and below: [a place on its face, the way along it]. right: it stands to the right of who goes that way.
 func cliff(lo: float, hi: float, long: float, right := false, skip := 0) -> Array:
@@ -95,7 +95,7 @@ func test_gait_air_jump() -> void:
 func test_gait_dash() -> void:
 	open(); var far := func() -> float: var from := p.p2(); go(1.0, 120.0, func(_t): return not p.gait.dashing()); return p.p2().distance_to(from)
 	put(dry()); keys([KEY_W]); go(0.5); p.deeds.command("roll"); ok(absf(p.dodge_t - 0.42) < 0.01 and absf(p.gait.breaths() - 2.0) < 0.01 and hv() > 14.6, "a dash: %.2f breaths, %.1f m/s" % [p.gait.breaths(), hv()]); var hp: float = w.my_stat()[2]
-	w._struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[2] == hp, "unhurt"); go(0.1); ok(p.anim & 31 == Figures.DODGE, "a lunge"); go(0.3); w._struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[2] == hp, "for as long as that"); go(0.05); ok(p.dodge_t <= 0.0 and p.gait.dashing() and p.anim & 31 == Figures.DODGE, "the dash goes on"); w._struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[2] < hp, "and no longer unhurt")
+	w.struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[2] == hp, "unhurt"); go(0.1); ok(p.anim & 31 == Figures.DODGE, "a lunge"); go(0.3); w.struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[2] == hp, "for as long as that"); go(0.05); ok(p.dodge_t <= 0.0 and p.gait.dashing() and p.anim & 31 == Figures.DODGE, "the dash goes on"); w.struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[2] < hp, "and no longer unhurt")
 	for fps: float in [30.0, 60.0, 240.0]:
 		put(dry()); keys([KEY_W]); go(0.5, fps); p.deeds.command("roll"); var ground: float = far.call(); put(dry() + Vector3.UP * 30.0, 0.0, Vector3(0, 0, -8.2), false); p.deeds.command("roll"); var air: float = far.call()
 		print("  dash at %d: %.2f m on the ground, %.2f m in the air" % [fps, ground, air]); ok(absf(ground - 8.0) < 0.4 and absf(air - 8.0) < 0.4, "8 m at %d: %.2f and %.2f" % [fps, ground, air])

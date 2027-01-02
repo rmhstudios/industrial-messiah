@@ -29,7 +29,7 @@ func _sample(p: Sim.P, k: String) -> void:
 	if to <= now * 1.0001: s.toast("It cannot sell for more", "bad", p.peer); return
 	p.pack[k] -= C.sample; if p.pack[k] <= 0: p.pack.erase(k)
 	s.glut[k] = s.glut.get(k, 0.0) - s.market.depth(k) * log(to / now); last = k
-	s.toast("%s sampled %s: ◎ %.2f → %.2f" % [p.name, Data.ITEMS[k].name, now, to], "good"); s.happen("sample", p.name, [k]); _go()
+	s.toast("%s sampled %s: ◎ %.2f → %.2f" % [p.name, Data.ITEMS[k].name, now, to], "good"); s.happen("sample", p.name, [k]); move_on()
 
 # ---------------------------------------------------------------- where they are
 func second() -> void:
@@ -37,7 +37,7 @@ func second() -> void:
 	if not at.is_finite() and s.level >= C.level and s.players: _look()
 func _lift() -> void: s.fac.keep_out.erase(_bare); at = Vector2.INF; _next = 0
 func _pitch(q: Vector2) -> void: at = q; _bare = [q, C.room, "The merchants are camped here"]; s.fac.keep_out.append(_bare)
-func _go() -> void: _from = at; _lift(); _look()
+func move_on() -> void: _from = at; _lift(); _look()
 ## So many places at a time, one lot a second. Flat rock that nobody holds is rare, about one place in two thousand, so it goes on looking ever closer.
 func _look() -> void:
 	var h := s.home()
@@ -53,7 +53,7 @@ func _good(q: Vector2) -> bool:
 	for i in 9:
 		var o := q + (Vector2.from_angle(i * TAU / 8.0) * 5.0 if i else Vector2.ZERO); var y := s.terrain.bed_height(o.x, o.y); lo = minf(lo, y); hi = maxf(hi, y)
 		if hi - lo > C.flat or not s.terrain.is_rock(o.x, o.y) or s.terrain.wet(o.x, o.y): return false
-	return s.parts.fruit._free(q)   # nothing built, parked, broken or to be dug there
+	return s.parts.fruit.is_free(q)   # nothing built, parked, broken or to be dug there
 
 # ---------------------------------------------------------------- told and kept
 func state() -> Dictionary: return {at = at, last = last} if at.is_finite() else {}

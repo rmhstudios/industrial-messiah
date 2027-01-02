@@ -13,7 +13,7 @@ One process can be server, client or both. The rules never know which.
                                                          |
           people 30 Hz, others 10 Hz, belts 5 Hz, state 2 Hz, events as they happen
                                                          v
- World._on(message) -> BuildView  EntView  TerrainView  Fx  Sfx  HUD
+ World.on_message(message) -> BuildView  EntView  TerrainView  Fx  Sfx  HUD
 ```
 
 **Single player is a host with no open port.** The host's own client receives the same messages by direct call that others get over the wire, so there is one code path to test.
@@ -41,7 +41,7 @@ One process can be server, client or both. The rules never know which.
 1. A client asks with `Net.send(action, args)`. The host calls its own `Sim`, a guest sends it over the line.
 2. `Sim.request` does it, or the first part whose `request` answers true.
 3. The rules tell with `emit(message, data, peer)`. `Net` carries it to the clients, the host's own included.
-4. `World._on` takes it, or the first feature whose `on` answers true.
+4. `World.on_message` takes it, or the first feature whose `on` answers true.
 
 Movement goes its own way, see [who decides](networking/trust.md).
 

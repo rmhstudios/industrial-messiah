@@ -95,7 +95,7 @@ func go(p: String, anim := true) -> void:
 				_top(c, "New expedition"); var called := UI.edit(o.name, "", func(t): o.name = t, 300); called.max_length = 60; c.add_child(_row("Name", called)); c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300)))
 				for k in Data.RULES: var r := UI.h(16); r.custom_minimum_size.y = 43; r.add_child(UI.rule(k, 15)); r.add_child(UI.gap()); r.add_child(UI.toggle(o.rules.get(k, true), func(x): o.rules[k] = x)); c.add_child(r); sz.y += 53.0
 				for k in Data.MEASURES: c.add_child(UI.measure(k, o.rules.get(k, "usual"), func(v): o.rules[k] = v; go("new", false))); sz.y += 53.0 - 40.0   # they take up what was left free
-				c.add_child(UI.gap()); _room(c); var land := UI.button("Go", func(): _host({name = o.name if o.name != "" else "Expedition", rules = o.rules}), true, 17); c.add_child(land); panel.set_meta("first", land)
+				c.add_child(UI.gap()); _room(c); var land := UI.button("Go", func(): host_world({name = o.name if o.name != "" else "Expedition", rules = o.rules}), true, 17); c.add_child(land); panel.set_meta("first", land)
 			"continue": sz = Vector2(940, 664); _own_worlds(c)
 			"past": sz = Vector2(870, 664); _past(c)
 			"clash": sz = Vector2(700, 300); _clash(c)
@@ -139,7 +139,7 @@ func go(p: String, anim := true) -> void:
 				else:   # once, after the first
 					sz.y = 246.0; _asks = true; Settings.profile.asked = true; Settings.save(); _ask(c, "The last game broke off", "home", "Send a report of this crash and of later ones to RMH Studios? It holds the error, your system and graphics card, and no names.", [UI.button("Show it", go.bind("crash")), UI.button("No", func(): _asks = false; go("home")), UI.button("Send", _agree, true)])
 			"crash":
-				sz = Vector2(760, 640); _top(c, "Crash report", "broke"); var l := UI.v(0); c.add_child(UI.scroll(l, Vector2(680, 440))); Problem.lines(l, JSON.stringify(Tell.report(Report.log_of(_of), _of, "broke", Tell._names()), "  ")); c.add_child(UI.gap()); var on := UI.button("Send", _agree, true); c.add_child(on); panel.set_meta("first", on)
+				sz = Vector2(760, 640); _top(c, "Crash report", "broke"); var l := UI.v(0); c.add_child(UI.scroll(l, Vector2(680, 440))); Problem.lines(l, JSON.stringify(Tell.report(Report.log_of(_of), _of, "broke", Tell.all_names()), "  ")); c.add_child(UI.gap()); var on := UI.button("Send", _agree, true); c.add_child(on); panel.set_meta("first", on)
 			"report": sz = Vector2(760, 640); _top(c, "Report a problem"); _report(c)
 			"wiki": sz = Vector2(1156, 704); _top(c, "Wiki"); c.add_child(WikiView.new(576.0))
 			"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); glass = Likeness.new(); root.add_child(glass); glass.fill(c, g, go.bind("home"))
@@ -316,8 +316,8 @@ func _stored(l: Array) -> void:
 		r.add_child(UI.signed("restore", "Restore", func(): _older = s; go("back"))); _shelf.add_child(r)
 ## Somebody else's computer or a server, with nothing between.
 func _address(c: Control, all: bool) -> void:
-	c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300))); c.add_child(_row("Address", UI.edit(ip, "192.168.1.20 or host.example:24545", func(t): ip = t, 300))); c.add_child(_row("Password", _secret(Net.key, func(t): Net.key = t))); c.add_child(UI.button("Connect", func(): _join(ip), all, 17 if all else 15)); c.add_child(UI.caps("On your network", 14)); if found.is_empty(): c.add_child(UI.label("Listening for hosts", 14, UI.DIM))
-	for k in found: c.add_child(_row("%s   %d aboard" % [_cut(found[k][1]), int(found[k][2])], UI.button("Join", func(): _join(k), true)))
+	c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300))); c.add_child(_row("Address", UI.edit(ip, "192.168.1.20 or host.example:24545", func(t): ip = t, 300))); c.add_child(_row("Password", _secret(Net.key, func(t): Net.key = t))); c.add_child(UI.button("Connect", func(): join_world(ip), all, 17 if all else 15)); c.add_child(UI.caps("On your network", 14)); if found.is_empty(): c.add_child(UI.label("Listening for hosts", 14, UI.DIM))
+	for k in found: c.add_child(_row("%s   %d aboard" % [_cut(found[k][1]), int(found[k][2])], UI.button("Join", func(): join_world(k), true)))
 func _secret(t: String, f: Callable) -> LineEdit: var e := UI.edit(t, "None", f, 300); e.secret = true; e.max_length = 60; return e
 # ---------------------------------------------------------------- your own worlds, here and on your account
 var own := {}   ## the row of `Cloud.rows` whose page is open
@@ -410,7 +410,7 @@ func _land(s: Dictionary) -> void:
 	if _landing or safe.busy != "": return
 	_landing = true; note.text = ""; var a: Dictionary = await safe.fetch(s); _landing = false; if not is_inside_tree(): return
 	if a.get("code") == "both": own = s; go("clash"); return
-	if _safe(a): _host({save = a.name})
+	if _safe(a): host_world({save = a.name})
 func _safe(a: Dictionary) -> bool:
 	if not is_inside_tree(): return false
 	if a.has("error"): notice(a.error); return false
@@ -428,7 +428,7 @@ func _past(c: Control) -> void:
 	var fill := func(more: Array) -> void:
 		if not is_instance_valid(l): return
 		for k in l.get_children(): l.remove_child(k); k.queue_free()
-		var all := here.map(func(s): return [s, "here", _host.bind({save = own.name, copy = s.file})])
+		var all := here.map(func(s): return [s, "here", host_world.bind({save = own.name, copy = s.file})])
 		for q: Dictionary in more: var at := _unix(q.get("savedAt")); if not here.any(func(s): return absf(s.time - q.playedSeconds) <= 1.0): all.append([{at = at, time = float(q.playedSeconds)}, "there", _go_back.bind(q)])
 		all.sort_custom(func(a, b): return a[0].at > b[0].at); for q in all: l.add_child(_saved("", q[0], UI.button("Go", q[2]), q[1]))
 		if all.is_empty(): l.add_child(UI.label("No earlier saves yet", 15, UI.DIM))
@@ -471,12 +471,12 @@ func _take_in(paths: PackedStringArray) -> void:
 	go("continue", false); notice(bad if bad != "" else "" if last == "" else "Imported as " + _cut(last) if paths.size() == 1 else "%d worlds imported" % paths.size(), "bad" if bad != "" else "good")
 func _go_back(v: Dictionary) -> void:
 	if _landing or safe.busy != "": return
-	_landing = true; var a: Dictionary = await safe.earlier(own, v); _landing = false; if _safe(a): _host({save = a.name, copy = a.copy})
+	_landing = true; var a: Dictionary = await safe.earlier(own, v); _landing = false; if _safe(a): host_world({save = a.name, copy = a.copy})
 ## Two computers have gone on with the same world without each other.
 func _clash(c: Control) -> void:
 	_top(c, "Which one do you keep playing?", "continue"); c.add_child(UI.wrap(UI.label("%s was played on two computers. Nothing is lost: the one you do not choose is kept under Earlier saves." % _cut(own.title), 15), 620)); c.add_child(UI.gap())
 	var t: Dictionary = safe.other(own.name); var from: String = " (%s)" % t.device if t.get("device", "") != "" else ""
-	for q in [["This computer", own, true], ["The other one" + from, t, false]]: c.add_child(_saved(q[0], q[1], UI.button("Choose", func(): if _safe(await safe.choose(own.name, q[2])): _host({save = own.name}), true)))
+	for q in [["This computer", own, true], ["The other one" + from, t, false]]: c.add_child(_saved(q[0], q[1], UI.button("Choose", func(): if _safe(await safe.choose(own.name, q[2])): host_world({save = own.name}), true)))
 func _top(c: Control, t: String, back := "home") -> void: UI.head(c, t).add_child(UI.button("Back", go.bind(back)))
 func _row(t: String, x: Control) -> Control: var r := UI.h(16); r.custom_minimum_size.y = 40; r.add_child(UI.label(t, 15)); r.add_child(UI.gap()); r.add_child(x); return r
 ## A save with the time it was written and how long had been played by then.
@@ -484,8 +484,8 @@ func _saved(t: String, s: Dictionary, x: Control, where := "") -> Control:
 	var r := UI.h(14); r.custom_minimum_size.y = 40; if t != "": r.add_child(_col(t, 0))
 	r.add_child(_col(Saves.when(s.at).capitalize() if s.at > 0 else "", 120, 14, UI.DIM if t != "" else UI.BONE)); if t == "": r.add_child(_stands(where, 190.0)); r.add_child(UI.gap())
 	r.add_child(_col(UI.clock(s.time) + " played" if s.time >= 0.0 else "", 130, 14, UI.DIM, true)); r.add_child(x); return r
-func _host(q: Dictionary) -> void:
+func host_world(q: Dictionary) -> void:
 	Net.my_name = Settings.profile.name; Net.who = Settings.me(); Settings.save(); Loading.open(get_tree()); Ahead.hurry = true; await get_tree().create_timer(Loading.IN).timeout; q.lock = o.get("lock", ""); var e := Net.host(q, o.open, int(Settings.profile.port), Settings.profile.upnp)
 	if e != "": Loading.done(); notice(e)
 	elif Net.save_name != "" and not Settings.temp: _kept().opened[Net.save_name] = int(Time.get_unix_time_from_system()); Settings.save()
-func _join(a: String) -> void: Net.my_name = Settings.profile.name; Net.who = Settings.me(); Settings.profile.last_ip = a; Settings.save(); var e := Net.join(a); if e != "": notice(e)
+func join_world(a: String) -> void: Net.my_name = Settings.profile.name; Net.who = Settings.me(); Settings.profile.last_ip = a; Settings.save(); var e := Net.join(a); if e != "": notice(e)

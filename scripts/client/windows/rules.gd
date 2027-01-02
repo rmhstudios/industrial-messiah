@@ -11,7 +11,7 @@ func back() -> String:
 
 
 func draw(c: Control) -> void:
-	hud._head(c, "World rules")
+	hud.header(c, "World rules")
 	for k in Data.RULES:
 		var r := UI.h(16)
 		r.custom_minimum_size.y = 43
@@ -26,7 +26,7 @@ func draw(c: Control) -> void:
 						w.st.rules.get(k, "usual"),
 						func(v):
 							_rule(v, k)
-							hud._rebuild(),
+							hud.rebuild(),
 						UI.TEXT
 				)
 		)

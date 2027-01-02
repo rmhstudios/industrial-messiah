@@ -80,10 +80,10 @@ static func _ridden(d: Dictionary) -> void:
 ## or to a raid that was due.
 static func _bonds(d: Dictionary) -> void:
 	var w: Variant = d.parts.get("wrath"); if not w is Dictionary or w.has("bonds"): return
-	var full := Wrath._four(w.get("w"), 0.0, 1e6); var rep := Wrath._four(d.get("rep"), -100.0, 100.0)
+	var full := Wrath.four(w.get("w"), 0.0, 1e6); var rep := Wrath.four(d.get("rep"), -100.0, 100.0)
 	d.rep = range(4).map(func(i): return maxf(Data.BONDS.levels.neutral - 1.0, roundf(rep[i] - WRATH_TAKES * full[i])))
 	var t: Dictionary = w.duplicate(); t.erase("w"); t.erase("grown"); t.bonds = 1
-	var coming := int(Wrath._num(t.get("coming"), -1.0, 3.0, -1.0)); t.lesson = coming >= 0 and d.get("raids_won", 0) <= 0; t.coming = coming if t.lesson else -1
+	var coming := int(Wrath.num(t.get("coming"), -1.0, 3.0, -1.0)); t.lesson = coming >= 0 and d.get("raids_won", 0) <= 0; t.coming = coming if t.lesson else -1
 	d.parts = d.parts.duplicate(); d.parts.wrath = t
 
 ## Captains and the crooked serpent gave nothing for good: one win for each that has been beaten here.

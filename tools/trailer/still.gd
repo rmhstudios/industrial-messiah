@@ -20,7 +20,7 @@ func start() -> void:
 	var tree := at(1.6, -3.4); var d := SIDE - SUN * 0.10; var eye := at(-3.8, 1.5); var g := Garden.new(); w.add_child(g)
 	var open := [[9, 5, 5], [18, 7, 9], [32, 9, 14], [54, 12, 22], [90, 16, 34], [140, 22, 50], [210, 34, 60]].map(func(q): var c := at(q[0], q[1]); return [c.x, c.y, float(q[2])])
 	g.plant(w, at(5, 0), {meadow = open, water = 0.24, clear = ([[at(-2, 7).x, at(-2, 7).y, 8.0], [at(6, 12).x, at(6, 12).y, 14.0], [at(16, 14).x, at(16, 14).y, 16.0], [at(2, -16).x, at(2, -16).y, 10.0], [at(10, -39).x, at(10, -39).y, 20.0], [at(24, -72).x, at(24, -72).y, 30.0]] if bare else []) + [[HERE.x, HERE.y, 1.7], [tree.x, tree.y, 1.4], [eye.x, eye.y, 3.2]], waste = [] if bare else [[at(131, 11).x, at(131, 11).y, 26.0, 9.0]], stand = [["throne", HERE.x, HERE.y, p.body_yaw], ["oldtree", tree.x, tree.y, atan2(d.y, -d.x), 0.95]]})
-	w.rt._rocks = {}; if not bare: _dig("big", "behemoth", at(131, 11)); _dig("small", "", at(66, 17))
+	w.rt.rocks = {}; if not bare: _dig("big", "behemoth", at(131, 11)); _dig("small", "", at(66, 17))
 	tick(0.0)
 	if bare: for c in w.drifting + [w.figs]: c.visible = false   # the seat is empty
 	if sky: for c in w.get_children(): if c is Node3D and c != w.sky and c != w.player: c.visible = false

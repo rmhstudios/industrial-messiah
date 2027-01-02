@@ -15,25 +15,25 @@ var _above := {}                   ## numbers of those requests that are about t
 var _decked := false               ## did you stand up there a frame ago
 var _paid := {}                    ## number of a request -> what was taken off the stores for it, see Guess
 var _lit := {}; var _lit_key := -1; var _mats: Array[ShaderMaterial] = []
-var _card: PanelContainer; var _rows: VBoxContainer; var _card_key := 0
+var card_panel: PanelContainer; var _rows: VBoxContainer; var _card_key := 0
 
 func _ready() -> void:
 	for c: Array in [["trim", 0.25], ["stuck", 0.25], ["trim", 0.7], ["stuck", 0.7]]: var m := ShaderMaterial.new(); m.shader = load("res://shaders/ghost.gdshader"); Hues.ghost(m, c[0]); m.set_shader_parameter("body", c[1]); _mats.append(m)   # the last two: streams, on whose bright water light alone is lost
-	_card = UI.tag(Vector4(18, 12, 18, 12)); _card.visible = false; _card.mouse_filter = Control.MOUSE_FILTER_IGNORE; _rows = UI.v(6); _card.add_child(_rows); w.hud.main.add_child(_card)
+	card_panel = UI.tag(Vector4(18, 12, 18, 12)); card_panel.visible = false; card_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; _rows = UI.v(6); card_panel.add_child(_rows); w.hud.main.add_child(card_panel)
 
 # ---------------------------------------------------------------- what the part says
 func hello(d: Dictionary) -> void:
-	var t: Dictionary = d.get("tiers", {}); for bid in t: _fit(bid, t[bid], false)
+	var t: Dictionary = d.get("tiers", {}); for bid in t: fit(bid, t[bid], false)
 func on(m: String, d: Variant) -> bool:
 	if m != "raised" and m != "draised": return false
 	var above := m == "draised"; var later := {}
 	if d[1] == w.my_id:
 		if _asked.has(d[2]): _answered(d[2], d[0])
 		for q in _asked: if q > d[2] and _above.has(q) == above: for r in _asked[q]: later[r[0]] = true   # what you asked since stays as you see it
-	for q in d[0]: if not later.has(q[0]): _fit(q[0], q[1], d[1] != 0, above)
+	for q in d[0]: if not later.has(q[0]): fit(q[0], q[1], d[1] != 0, above)
 	return true
 ## `to` as in Tiers.at. Its view is made anew: a stream has another model, everything else other marks.
-func _fit(bid: int, tier: int, loud: bool, above := false) -> void:
+func fit(bid: int, tier: int, loud: bool, above := false) -> void:
 	if above: _fit_above(bid, tier, loud); return
 	var b: Factory.B = w.fac.all.get(bid); if b == null or Tiers.at(b.type, b.tier) == tier: return
 	w.builds.removed(b, true); w.fac.refit(b, tier); w.builds.added(b, true); w.builds.around(b.pos, b.size); _lit_key = -1; if not loud: return
@@ -42,7 +42,7 @@ func _fit(bid: int, tier: int, loud: bool, above := false) -> void:
 ## On the deck only its trim changes, see Village.DeckView.
 func _fit_above(bid: int, tier: int, loud: bool) -> void:
 	var v := w.feature("village"); var b: Factory.B = v.deck.piece(bid); if b == null or b.tier == tier: return
-	v.deck.fac.refit(b, tier); v._show(); _lit_key = -1; if loud: v._noise("build", b)
+	v.deck.fac.refit(b, tier); v.show_mast(); _lit_key = -1; if loud: v.noise("build", b)
 ## What stands where you stand, on the ground or on the deck, and one of it or null.
 func _fac() -> Factory: return w.feature("village").deck.fac if w.player.decked() else w.fac
 func _one(bid: int, above: bool) -> Factory.B: return w.feature("village").deck.piece(bid) if above else w.fac.all.get(bid)
@@ -57,8 +57,8 @@ func ask(ids: Array, tier: int) -> void:
 ## For Guess, on the machine of a guest: request `q` asks for [ids, tier].
 func guess(q: int, d: Array, above := false) -> void:
 	var r := reckon(d[0], d[1]); if r.rows.is_empty(): return
-	w.guess._spend(q, _net(r.rows)); _paid[q] = w.guess._spent.back()
-	_asked[q] = r.rows.map(func(x): return [x[0], x[1], x[2], x[3], x[4]]); for x in r.rows: _fit(x[0], x[2], true, above)
+	w.guess.spend(q, _net(r.rows)); _paid[q] = w.guess.spent.back()
+	_asked[q] = r.rows.map(func(x): return [x[0], x[1], x[2], x[3], x[4]]); for x in r.rows: fit(x[0], x[2], true, above)
 	if above: _above[q] = true
 ## What the stores lose by these rows, less than nothing where they win.
 func _net(rows: Array) -> Dictionary:
@@ -73,7 +73,7 @@ func _answered(q: int, rows: Array) -> void:
 	var kept := []; var refused := []; for r in mine: (kept if got.has(r[0]) else refused).append(r)
 	var o: Variant = _paid.get(q); _paid.erase(q); if refused.is_empty(): return
 	for r in refused:
-		var b := _one(r[0], above); if b and Tiers.at(b.type, b.tier) == r[2] and not _asked.keys().any(func(n): return _above.has(n) == above and _asked[n].any(func(x): return x[0] == r[0])): _fit(r[0], r[1], false, above)
+		var b := _one(r[0], above); if b and Tiers.at(b.type, b.tier) == r[2] and not _asked.keys().any(func(n): return _above.has(n) == above and _asked[n].any(func(x): return x[0] == r[0])): fit(r[0], r[1], false, above)
 	w.guess.settle(o, _net(kept))
 ## The host has handled every request up to q. What it has not said a word about, it did not do.
 func caught_up(q: int) -> void:
@@ -122,7 +122,7 @@ func refusal() -> String:
 	if not out or here == null or marked.size() > 1 or _there(here.id) == null: return ""
 	var t := aim_tier(here, to); if t == 0: return ""
 	var why := Trowel.why(here, t, w.st.techs); return why if why != "" or w.gratis else w.cant_afford(Trowel.bill(here, t, w.covenant, w.mod("build_cost"), w.kept())[0])
-func refusal_card() -> Control: return _card if _card.visible else null
+func refusal_card() -> Control: return card_panel if card_panel.visible else null
 func command(a: String) -> bool:
 	match a:
 		"trowel":
@@ -233,10 +233,10 @@ func window(c: Control, b: Factory.B, hud: Node, head: Control, slot := 2) -> vo
 	for t: int in Tiers.next(b.type, Tiers.at(b.type, b.tier)):
 		if not Tiers.known(b.type, t, w.st.techs): continue
 		var row := Tiers.row(b.type, t); var r := UI.h(14); r.add_child(UI.label(Tiers.says(b.type, t), UI.NOTE, UI.DIM)); r.add_child(UI.gap()); var cost := UI.h(6); r.add_child(cost)
-		var btn := UI.button("Raise to %s" % (row.name if Tiers.next(b.type, b.tier).size() > 1 else NUMERAL[Tiers.rank(b.type, t)]), func(): ask([b.id], t); hud._rebuild(), true); r.add_child(btn); c.add_child(r)
+		var btn := UI.button("Raise to %s" % (row.name if Tiers.next(b.type, b.tier).size() > 1 else NUMERAL[Tiers.rank(b.type, t)]), func(): ask([b.id], t); hud.rebuild(), true); r.add_child(btn); c.add_child(r)
 		var f := func() -> void:
 			var pay: Dictionary = {} if w.gratis else Trowel.bill(b, t, w.covenant, w.mod("build_cost"), w.kept())[0]
-			hud._fill_cost(cost, pay); btn.disabled = w.cant_afford(pay) != ""
+			hud.fill_cost(cost, pay); btn.disabled = w.cant_afford(pay) != ""
 		f.call(); hud.live.append(f)
 	if c.get_child_count() > rows: c.add_child(UI.Keys.make("{trowel} raise many at once", UI.NOTE))
 
@@ -302,7 +302,7 @@ func card() -> Dictionary:
 	return r
 func _show_card() -> void:
 	var d := card() if w.player.control and not w.hud.covered else {}
-	_card.visible = not d.is_empty(); if d.is_empty(): _card_key = 0; return
+	card_panel.visible = not d.is_empty(); if d.is_empty(): _card_key = 0; return
 	var key := hash([d, d.pay.keys().map(func(k): return w.have(k) >= d.pay[k])])
 	if key != _card_key:
 		_card_key = key; for c in _rows.get_children(): _rows.remove_child(c); c.queue_free()
@@ -313,4 +313,4 @@ func _show_card() -> void:
 			for k in d.back: var q := UI.h(4); q.add_child(UI.Chip.make(k, 14)); q.add_child(UI.label("+%d" % d.back[k], UI.NOTE, UI.GOOD)); row.add_child(q)
 			_rows.add_child(row)
 		if d.note != "": _rows.add_child(UI.label(d.note, UI.NOTE, UI.BAD if d.note.contains("can be") else UI.DIM))
-	_card.size = Vector2.ZERO; var room: Vector2 = w.hud.main.size; _card.position = Vector2((room.x - _card.size.x) * 0.5, room.y * 0.5 + 96.0).round()
+	card_panel.size = Vector2.ZERO; var room: Vector2 = w.hud.main.size; card_panel.position = Vector2((room.x - card_panel.size.x) * 0.5, room.y * 0.5 + 96.0).round()

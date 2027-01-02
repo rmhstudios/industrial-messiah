@@ -50,7 +50,7 @@ static func visit(b: Factory.B, room: int, pack: Dictionary, stores: Dictionary)
 ## What a husbandman gets on top of n, see `Data.GIFTS.glean`. The client asks the same.
 static func more(n: int, room: int, share: float) -> int: return clampi(int(n * share), 0, maxi(0, room))
 func _tend(p: Sim.P, b: Factory.B) -> void:
-	var blood: bool = s.parts.plagues._is("blood"); var v := visit(b, maxi(0, s.pack_max(p) - p.load()), p.pack, s.storage); var nat := s.fac.nat
+	var blood: bool = s.parts.plagues.is_plague("blood"); var v := visit(b, maxi(0, s.pack_max(p) - p.load()), p.pack, s.storage); var nat := s.fac.nat
 	if s.parts.dev.gratis(): v[3] = {}
 	for k: String in v[0]:
 		var n: int = v[0][k]; nat.put_out(b.id, Data.IDX[k], -n); p.pack[k] = p.pack.get(k, 0) + n; p.pack[k] += more(n, s.pack_max(p) - p.load(), s.parts.callings.gift(p, "glean")); s.parts.callings.learn(p, "husbandman", n / 6.0)
@@ -58,7 +58,7 @@ func _tend(p: Sim.P, b: Factory.B) -> void:
 	if v[1] > 0 and not blood: nat.put_inv(b.id, Data.IDX.water, v[1])
 	for k: String in v[2]: nat.put_inv(b.id, Data.IDX[k], v[2][k]); p.pack[k] -= v[2][k]; if p.pack[k] <= 0: p.pack.erase(k)
 	for k: String in v[3]: nat.put_inv(b.id, Data.IDX[k], v[3][k]); s.storage[k] -= v[3][k]
-	b._touch()
+	b.touch()
 
 # ---------------------------------------------------------------- a feast
 ## What a guest eats out of these stores: fish as well, if there is enough of it.

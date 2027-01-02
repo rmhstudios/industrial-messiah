@@ -23,7 +23,7 @@ func keeps() -> bool:
 
 
 func draw(c: Control) -> void:
-	hud._head(
+	hud.header(
 			c,
 			"Stores",
 			UI.tabs(
@@ -31,20 +31,20 @@ func draw(c: Control) -> void:
 					tab,
 					func(i):
 						tab = i
-						hud._rebuild(),
+						hud.rebuild(),
 					UI.NOTE,
 					true
 			)
 	)
 	if tab == 0:
-		var cap := Hud._count("Capacity %s of each" % UI.short(w.st.cap))
+		var cap := Hud.count_label("Capacity %s of each" % UI.short(w.st.cap))
 		var head_ := UI.band(c)
 		head_.add_child(cap)
 		head_.move_child(cap, 3)
 	if tab in [1, 3]:
 		w.feature(STORES[tab]).sheet(c)
 		return # no list of goods: no field
-	var se := hud._search(c)
+	var se := hud.add_search(c)
 	if tab == 2:
 		w.feature(STORES[2]).sheet(c, se)
 		hud.live.append(se.sift)
@@ -54,11 +54,11 @@ func draw(c: Control) -> void:
 	var grid := UI.grid(3, 10)
 	body.add_child(se.none)
 	body.add_child(grid)
-	hud._scroll(c, body, Vector2(796, 350))
+	hud.add_scroll(c, body, Vector2(796, 350))
 	se.scroll = hud.scroller
 	se.group(grid, null, false)
 	hud.live.append(se.sift)
-	hud._rows(
+	hud.fill_rows(
 			Data.ITEMS.keys(),
 			func(item):
 				var card := UI.card(12)
@@ -76,7 +76,7 @@ func draw(c: Control) -> void:
 				row.add_child(button)
 				hud.live.append(
 						func():
-							var more: int = w._yard().get(item, 0)
+							var more: int = w.yard().get(item, 0)
 							var shared: String = " + %s from friends" % Data.fmt(more) if more else ""
 							var stock := [Data.fmt(w.st.storage.get(item, 0)), shared, UI.short(w.st.made.get(item, 0))]
 							words.text = "%s%s   made %s" % stock

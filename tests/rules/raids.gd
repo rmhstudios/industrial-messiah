@@ -24,11 +24,11 @@ func test_raid_water() -> void:
 		return Vector2.INF
 	var bank: Vector2 = dry.call(lake); ok(bank != Vector2.INF, "a bank"); swim.call(a, lake); var e: Sim.Ent = enemy.call("raider", bank); var goal := s.fac.add("crate", Factory.tile(s.terrain.at(bank + (bank - lake).normalized() * 30.0)), 0); s.construction.recount(); e.tid = goal.id
 	var was := e.pos.distance_to(goal.center()); run(s, 3.0); ok(e.pos.distance_to(goal.center()) < was - 8.0, "with one in the water they go for the base: %.1f of %.1f m" % [e.pos.distance_to(goal.center()), was]); ok(e.dist < 0.5 or e.state == "walk", "and for nobody")
-	b.anim = 0; b.pos = s.terrain.at(e.pos + (bank - lake).normalized().orthogonal() * 12.0); if s._over_head(b.p2()): b.pos = s.terrain.at(bank)
+	b.anim = 0; b.pos = s.terrain.at(e.pos + (bank - lake).normalized().orthogonal() * 12.0); if s.over_head(b.p2()): b.pos = s.terrain.at(bank)
 	was = e.pos.distance_to(b.p2()); run(s, 1.5); ok(e.pos.distance_to(b.p2()) < was - 3.0, "or for the next one: %.1f of %.1f m" % [e.pos.distance_to(b.p2()), was]); b.pos = s.terrain.at(bank + Vector2(400, 0)); b.dead = 60.0; a.anim = 0; a.pos = s.terrain.at(bank); e.pos = bank + (bank - lake).normalized() * 9.0; was = 9.0; run(s, 1.0); ok(e.pos.distance_to(bank) < was - 3.0, "and take up who comes out: %.1f m" % e.pos.distance_to(bank))
 	run(s, 8.0); ok(a.hp < 100.0, "with blows"); s.ents.clear()
 	# whoever stands on the bank holds up nobody who comes through the water, with a bow or without
-	for sub: String in ["raider", "gunner"]: a.hp = 1e6; a.dead = 0.0; a.pos = s.terrain.at(bank); e = enemy.call(sub, bank.lerp(lake, clampf(12.0 / bank.distance_to(lake), 0.0, 1.0))); var wet := s._over_head(e.pos); a.hp = 100.0; run(s, 7.0); ok(wet and not s._over_head(e.pos), "%s comes out of the water, %.1f m from them" % [sub, e.pos.distance_to(bank)]); s.ents.clear()
+	for sub: String in ["raider", "gunner"]: a.hp = 1e6; a.dead = 0.0; a.pos = s.terrain.at(bank); e = enemy.call(sub, bank.lerp(lake, clampf(12.0 / bank.distance_to(lake), 0.0, 1.0))); var wet := s.over_head(e.pos); a.hp = 100.0; run(s, 7.0); ok(wet and not s.over_head(e.pos), "%s comes out of the water, %.1f m from them" % [sub, e.pos.distance_to(bank)]); s.ents.clear()
 	# and in the flood they stand under all of it
 	a.hp = 100.0; a.dead = 0.0; s.fac.water = s.terrain.at(bank).y + 4.0; a.pos = s.terrain.at(bank) + Vector3.UP * 3.0; a.anim = Sim.SWIMS; e = enemy.call("champion", bank + Vector2(0, 1)); e.yaw = 0.0; e.dist = 1.0; s.raiders.strike(e, Data.ENEMIES.champion); ok(a.hp == 100.0, "nor in the flood")
 ## Closing the world in time is no way out of a raid.
@@ -88,7 +88,7 @@ func test_raid_styles() -> void:
 				ok(ways.keys() == [1], what + ": all of them a wall"); var ahead: Array = men.filter(func(e): return e.sub == "duelist"); var others: Array = men.filter(func(e): return e.sub != "duelist"); ok(ahead.size() > 0 and others.size() > 0, what + ": some ahead")
 			1:
 				if not who[1]: ok(ways.keys() == [0] and far.min() > 150.0, what + ": they go for the base")
-				else: ok(ways.has(2) and s.players.values().any(func(p): return men.all(func(e): return e.pos.distance_to(p.p2()) < 75.0)), what + ": around them"); ok(men.all(func(e): return s._tile(e.pos) == null), what + ": in the open")
+				else: ok(ways.has(2) and s.players.values().any(func(p): return men.all(func(e): return e.pos.distance_to(p.p2()) < 75.0)), what + ": around them"); ok(men.all(func(e): return s.building_at(e.pos) == null), what + ": in the open")
 			2:
 				ok(ways.get(3, 0) > 0, what + ": archers"); var covers: Array = l.filter(Raids.thing); ok(covers.size() in range(1, 6), "%s: %d shields" % [what, covers.size()])
 				for i in 900: s.tick(); hold_(s); if band_(s).any(func(e): return e.way == 3 and e.state == "wind"): break
@@ -133,7 +133,7 @@ func test_raid_toll() -> void:
 	s = calm_(1, 8)[0]; s.players.clear(); s.start_raid(2); ok(not s.raid.has("price") and s.raid.t == 45.0, "nobody to ask")
 	q = calm_(2, 8); s = q[0]; s.raid_t = 1e9; run(s, 1.2); s.credits = cost; s.parts.votes.ask("other", "?", ["X", "Y"], [1, 2], 30.0, func(_r, _v): pass); s.start_raid(2); run(s, 38.0); ok(s.raid.has("price") and s.raid.t > 95.0 and s.parts.votes.now().question.contains("Pison"), "their time begins when they are heard: %s" % s.raid); s.request(1, "vote", ["toll", 0]); run(s, 0.2); ok(s.raid.is_empty(), "paid")
 	q = fresh.call(2, cost); s = q[0]; s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 60.0; run(s, 1.1); ok(s.raid.is_empty() and s.parts.votes.now() == null, "not on the day of rest")
-	q = fresh.call(2, cost); s = q[0]; s._end_raid(false); ok(s.raid.is_empty() and s.parts.votes.of("toll") == null, "called off"); s.request(1, "vote", ["toll", 0]); run(s, 0.2); ok(s.credits == cost, "nothing to pay")
+	q = fresh.call(2, cost); s = q[0]; s.end_raid(false); ok(s.raid.is_empty() and s.parts.votes.of("toll") == null, "called off"); s.request(1, "vote", ["toll", 0]); run(s, 0.2); ok(s.credits == cost, "nothing to pay")
 
 # ---------------------------------------------------------------- the ambush
 ## Nobody but the hare hears of it. By day they wait for the night, but not for ever, and nobody else sets out meanwhile.
@@ -163,7 +163,7 @@ func test_raid_hare() -> void:
 func test_raid_hunted() -> void:
 	var q := siege_(1, 4, 12); var s: Sim = q[0]; var at := [Vector2(60, 0), Vector2(-60, 0), Vector2(0, 80), Vector2(2, 80)]; for i in 4: s.players[i + 1].pos = s.terrain.at(at[i])
 	for x in range(-30, 31, 6): s.fac.add("crate", Vector2i(x, 50), 0)
-	fight_(s); var near := {}; for e in band_(s): var l := at.map(func(p): return p.distance_to(e.pos)); near[l.find(l.min())] = true; ok(l.min() < 60.0 and s._tile(e.pos) == null, "by one of them: %.0f" % l.min())
+	fight_(s); var near := {}; for e in band_(s): var l := at.map(func(p): return p.distance_to(e.pos)); near[l.find(l.min())] = true; ok(l.min() < 60.0 and s.building_at(e.pos) == null, "by one of them: %.0f" % l.min())
 	ok(near.size() >= 3, "three are hunted: %s" % [near]); s.players[1].pos = s.terrain.at(AWAY); ok(s.parts.raids._prey().size() == 3, "not whoever is out"); s.players[2].dead = 5.0; ok(s.parts.raids._prey().size() == 2, "nor whoever has fallen")
 
 # ---------------------------------------------------------------- the leader, friends, and how many

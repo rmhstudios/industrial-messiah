@@ -39,9 +39,9 @@ static func text(line := "") -> String:
 ## Without what says who and where somebody is: folders with the name of the user, that name by itself, addresses on the network.
 static func plain(t: String) -> String:
 	for q in [["(?i)([a-z]:[\\\\/]+users[\\\\/]+|/home/|/users/)[^\\\\/\\s\"']+", "$1USER"], ["(?<![\\d.])(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)(?![\\d.]*\\d)", "ADDRESS"], ["(?i)(?<![0-9a-z:])(?:[0-9a-f]{1,4}:){3,7}:?[0-9a-f:]*", "ADDRESS"]]: t = RegEx.create_from_string(q[0]).sub(t, q[1], true)
-	for k in ["USER", "USERNAME", "LOGNAME", "COMPUTERNAME", "HOSTNAME"]: var n := OS.get_environment(k); if n.length() > 2 and n.to_lower() not in ["root", "user"]: t = RegEx.create_from_string("(?i)\\b" + _as_it_is(n) + "\\b").sub(t, "USER", true)
+	for k in ["USER", "USERNAME", "LOGNAME", "COMPUTERNAME", "HOSTNAME"]: var n := OS.get_environment(k); if n.length() > 2 and n.to_lower() not in ["root", "user"]: t = RegEx.create_from_string("(?i)\\b" + as_it_is(n) + "\\b").sub(t, "USER", true)
 	return t
-static func _as_it_is(t: String) -> String: return RegEx.create_from_string("([^\\w\\s])").sub(t, "\\$1", true)
+static func as_it_is(t: String) -> String: return RegEx.create_from_string("([^\\w\\s])").sub(t, "\\$1", true)
 ## One file with all of it. "" and why, or where it is.
 static func pack(t: String, save := "", to := TO) -> Dictionary:
 	DirAccess.make_dir_recursive_absolute(to); var at := to + "IndustrialMessiah-%s.zip" % Time.get_datetime_string_from_system().replace(":", "-"); var z := ZIPPacker.new(); var e := z.open(at); if e != OK: return {error = error_string(e)}

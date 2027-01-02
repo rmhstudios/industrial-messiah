@@ -80,11 +80,11 @@ static func check(fac: Factory, techs: Variant, rows: Array, at: Vector2i, state
 	if dream and from > 0: fac.recall(dream)
 	else: for i in from: var r: Array = rows[i]; if layer(r[0]) >= 0 and states[i] == FREE: fac.suppose(r[0], at + Vector2i(r[1], r[2]), r[3])
 	for i in range(from, end):
-		var r: Array = rows[i]; var pos := at + Vector2i(r[1], r[2]); states[i] = _state(fac, techs, r[0], pos, r[3])
+		var r: Array = rows[i]; var pos := at + Vector2i(r[1], r[2]); states[i] = state_of(fac, techs, r[0], pos, r[3])
 		if layer(r[0]) >= 0 and states[i] == FREE: fac.suppose(r[0], pos, r[3])
 		if us and i & 3 == 3 and Time.get_ticks_usec() - t > us: end = i + 1; break
 	var had := fac.wake(); dream.clear(); dream.merge(had); return end
-static func _state(fac: Factory, techs: Variant, type: String, pos: Vector2i, rot: int) -> int:
+static func state_of(fac: Factory, techs: Variant, type: String, pos: Vector2i, rot: int) -> int:
 	var l := layer(type); var o: Factory.B = fac.at(pos) if l < 0 else fac.shell.get(Factory.key(type, pos, rot))
 	if o and o.type == type and o.pos == pos and (l >= 0 or o.rot == rot): return SAME
 	if not Data.knows(Data.BUILDINGS[type], techs): return UNKNOWN
@@ -173,13 +173,13 @@ class Reader:
 		if i + n > b.size(): lost = true; var z := PackedByteArray(); z.resize(n); return z
 		i += n; return b.slice(i - n, i)
 	func word(ascii: bool) -> String:
-		var u := take(byte()); if lost or (Array(u).any(func(c): return c < 33 or c > 126) if ascii else not Pattern._utf8(u)): lost = true; return ""
+		var u := take(byte()); if lost or (Array(u).any(func(c): return c < 33 or c > 126) if ascii else not Pattern.is_utf8(u)): lost = true; return ""
 		return u.get_string_from_utf8()
 	func table() -> Array:
 		var r := []; for k in byte(): r.append(word(true)); if lost: break
 		return r
 ## The engine reads broken UTF-8 too, but complains about it in the log.
-static func _utf8(b: PackedByteArray) -> bool:
+static func is_utf8(b: PackedByteArray) -> bool:
 	var i := 0
 	while i < b.size():
 		var c := b[i]; var n := 0 if c < 0x80 else (1 if c >= 0xC2 and c < 0xE0 else (2 if c >= 0xE0 and c < 0xF0 else (3 if c >= 0xF0 and c < 0xF5 else -1)))

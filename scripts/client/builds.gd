@@ -118,10 +118,10 @@ func _state(id: int) -> Color:
 	var g: Color = gear.get(id, Color(fposmod(id * 23.7, 60.0), 0, 0, 0)); g.b = (3.0 if _fed(b) < 0.35 and b.def.power < 0.0 else 2.0) + harm; return g
 func _fed(b: Factory.B) -> float: return 0.0 if fac.rested.has(b.id) else 1.0 if shares.is_empty() else maxf(0.12, shares[Factory.group(b)])
 func _spin(id: int, on: bool) -> void:
-	var b: Factory.B = fac.all.get(id); if b == null or not b.kind in WORKS: _act(id); if b and b.kind == "station": _waking[id] = true
+	var b: Factory.B = fac.all.get(id); if b == null or not b.kind in WORKS: activate(id); if b and b.kind == "station": _waking[id] = true
 	if b == null or not b.kind in WORKS: return
 	var p := _pace(_state(id), LAG); var v := 0.0; if on: v = (1.0 if b.def.power >= 0.0 else lerpf(0.12, 1.0, _fed(b))) * (0.92 + 0.08 * fposmod(id * 0.618, 1.0))
-	gear[id] = Color(fposmod(p.y, 60.0), pack(p.x, v), 0, clock); _act(id)
+	gear[id] = Color(fposmod(p.y, 60.0), pack(p.x, v), 0, clock); activate(id)
 func _tick(dt: float) -> void:
 	var w := get_parent() as World; var storm := 0.0
 	if w:
@@ -138,7 +138,7 @@ func _wind_back() -> void:
 		var g: Color = gear[id]; var p := _pace(g, LAG); all[id] = Color(fposmod(p.y, 60.0), pack(p.x, fmod(g.g, 256.0) / 250.0), g.b, 0.0)
 	clock -= WIND_BACK
 	for id in all: gear[id] = all[id]
-	for id in all: _act(id)
+	for id in all: activate(id)
 	for id in guns: var q: Dictionary = guns[id]; q.shot -= WIND_BACK; q.since -= WIND_BACK; _aim(id)
 	for id in thrown: thrown[id] -= WIND_BACK; _aim(id)
 	for id in doors: doors[id].a -= WIND_BACK; _aim(id)
@@ -278,7 +278,7 @@ func _plumes(dt: float, cam: Vector3) -> void:
 	for q in plumes:
 		if want.has(q[1]): want.erase(q[1]); q[0].emitting = true; q[2] = PLUME
 		else: q[0].emitting = false; q[2] -= 0.5; q[0].visible = q[2] > 0.0
-	for q in plumes: if q[2] <= 0.0 and not want.is_empty(): var id: int = want.keys()[0]; want.erase(id); var f: Array = from[id]; q[1] = id; q[2] = PLUME; q[0].material_override = w.fx._dust[f[2]]; q[0].position = (fac.all[id].data.xf as Transform3D) * f[0]; q[0].amount_ratio = minf(f[1], 1.0); q[0].visible = true; q[0].emitting = true
+	for q in plumes: if q[2] <= 0.0 and not want.is_empty(): var id: int = want.keys()[0]; want.erase(id); var f: Array = from[id]; q[1] = id; q[2] = PLUME; q[0].material_override = w.fx.dust_for[f[2]]; q[0].position = (fac.all[id].data.xf as Transform3D) * f[0]; q[0].amount_ratio = minf(f[1], 1.0); q[0].visible = true; q[0].emitting = true
 ## A ghost glides from tile to tile and turns, it does not leap. Far off it is there at once.
 static func glide(g: Node3D, to: Transform3D, dt: float) -> void: g.transform = to if g.position.distance_squared_to(to.origin) > 36.0 or not g.visible else g.transform.orthonormalized().interpolate_with(to, 1.0 - exp(-dt * 22.0))
 
@@ -334,13 +334,13 @@ func set_active(ids: PackedInt32Array) -> void:
 	var was := active; active = {}; for i in ids: active[i] = true
 	for i in active: if not was.has(i): turn[i] = true
 	for i in was: if not active.has(i): turn[i] = true
-func _act(id: int) -> void:
+func activate(id: int) -> void:
 	var b := _who(id); if b == null or not b.data.has("vi"): return
 	var c: Dictionary = cells[b.data.vk]; if b.data.vi >= c.cap: return
 	var s := _state(id); for p in c.nodes.size(): c.nodes[p].multimesh.set_instance_custom_data(b.data.vi, s if not p in c.own else _own(id))
 ## How high its crop stands, how much lies in it, whether anything is on it: 0 to 1. For the rays it is a picture that stands still, so they get few of them.
 func fill(b: Factory.B, k: float) -> void:
-	var was: float = b.data.get("full", 0.0); b.data.full = k; _act(b.id); if (ceilf(was * 8.0) != ceilf(k * 8.0)) and b.data.has("vk"): cells[b.data.vk].ver += 1; changes += 1
+	var was: float = b.data.get("full", 0.0); b.data.full = k; activate(b.id); if (ceilf(was * 8.0) != ceilf(k * 8.0)) and b.data.has("vk"): cells[b.data.vk].ver += 1; changes += 1
 ## The same for the rays: 0 is not there.
 func stands(id: int, part: String) -> float:
 	if not Mats.ANIM.get(part, 0) in [34, 35]: return 1.0
@@ -350,7 +350,7 @@ var _waking := {}
 func _wake(dt: float) -> void:
 	for id: int in _waking.keys():
 		var b: Factory.B = fac.all.get(id); if b == null: _waking.erase(id); continue
-		var to := float(active.has(id)); b.data.life = move_toward(b.data.get("life", 0.0), to, dt / 1.4); _act(id); if b.data.life == to: _waking.erase(id)
+		var to := float(active.has(id)); b.data.life = move_toward(b.data.get("life", 0.0), to, dt / 1.4); activate(id); if b.data.life == to: _waking.erase(id)
 
 ## Tells the item view where this belt runs.
 func _place(b: Factory.B) -> void:

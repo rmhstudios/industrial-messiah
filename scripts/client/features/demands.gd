@@ -20,7 +20,7 @@ var _ui := {}         ## the parts of the open window that change
 func _ready() -> void:
 	var v := UI.v(3); card.add_child(v); var top := UI.h(6); v.add_child(top); _seal.size_flags_vertical = Control.SIZE_SHRINK_CENTER; top.add_child(_seal); top.add_child(_title)
 	_row.custom_minimum_size.x = 214; v.add_child(_row); _row.add_child(_chip); _row.add_child(_have); _row.add_child(UI.gap()); _row.add_child(_time); v.add_child(_hint)
-	card.visible = false; w.hud._pin(card, 0, 0, Vector2(-8, 260), Vector2.ZERO); card.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	card.visible = false; w.hud.anchor(card, 0, 0, Vector2(-8, 260), Vector2.ZERO); card.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 	for c: Control in [w.hud.obj_card, w.hud.pin_card, w.hud.deal_card]: c.item_rect_changed.connect(_place); c.visibility_changed.connect(_place)
 
 func waiting() -> bool: return not matter.is_empty()
@@ -46,7 +46,7 @@ func _changed(was: Dictionary) -> void:
 	if w.hud.win == null or w.hud.tab != "parley": return
 	if about(f.house): f.said = f.greeting(f.house)
 	if about(f.house) or was and f.house in [was.house, was.get("foe", -1)]: w.hud.renew()
-	else: f._refresh()   # only the mark on a tab
+	else: f.refresh()   # only the mark on a tab
 
 ## emit("demand", [house, what, who]): came, answer, silence.
 func on(m: String, d: Variant) -> bool:
@@ -83,7 +83,7 @@ func reply(answer_: String) -> void:
 	var was := matter; Net.send("demand", [was.id, answer_]); _gone = was.id; _sure = SURE; matter = {}
 	var gesture: String = "war" if was.kind == "tribute" and answer_ == "refuse" else {give = "yes", debt = "yes", refuse = "no", attacker = "yes", defender = "defy", aside = "plain"}.get(answer_, answer_)
 	w.feature("parley").answer(gesture); _lay()
-	if w.hud.win != null and w.hud.tab == "parley": w.hud._rebuild()
+	if w.hud.win != null and w.hud.tab == "parley": w.hud.rebuild()
 
 # ---------------------------------------------------------------- the card
 func step(dt: float) -> void:

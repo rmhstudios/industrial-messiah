@@ -80,7 +80,7 @@ func _moving() -> void:
 	if S.has("wheels"):
 		var P: Array = S.wheels.call(q); var x := Transform3D(Basis.IDENTITY, P[0]).looking_at(P[1], Vector3.UP); x.basis = x.basis * Basis(Vector3.BACK, 0.22 * sin(q * 3.0 - 0.6)); x.origin.y += 0.3 * sin(t * 2.6); var T := (t + 3.0)
 		_move(0, x); _move(1, x * Transform3D(Basis(Vector3.RIGHT, T * 0.55), Vector3.ZERO)); _move(2, x * Transform3D(Basis(Vector3.UP, -T * 0.85), Vector3.ZERO))
-	w.rt._rocks = {}; w.rt._key = []
+	w.rt.rocks = {}; w.rt.told = []
 func _part(gd: Garden, m: String, spot: Vector3, to: Vector3, sc: float) -> void: var x := Transform3D(Basis.IDENTITY, spot).looking_at(to, Vector3.UP); x.basis = x.basis.scaled(Vector3.ONE * sc); var d := Mats.node(m); d.transform = x; gd.add_child(d); w.statics.append([m, x])
 ## Along the long stream, metres from its spring, the bends rounded: soft is how far the eye cuts a corner.
 func _wind(m: float, soft: float) -> Vector3:
@@ -144,13 +144,13 @@ func start() -> void:
 	if S.has("ford"): _ford_out()
 	if S.has("slither"): _mover(w.get_child(w.get_child_count() - 1), "serpent_head"); for i in 14: _mover(w.get_child(w.get_child_count() - 1), "serpent_seg")
 	if S.has("wheels"): for m in ["ophan_w", "ophan_a", "ophan_b"]: _mover(w.get_child(w.get_child_count() - 1), m)
-	if S.has("eden"): w.rt._rocks = {}
+	if S.has("eden"): w.rt.rocks = {}
 	if is_instance_valid(Loading.now): Loading.now.queue_free()
 	if a.has("open"): var k := int(a.get("tab", "0")); w.hud.pages.build.cat = k; w.hud.pages.market.tab = k; w.hud.open(a.open)
 	if a.has("bare"):   # the picture before the brush, to tune post.gdshader on
-		for k in ["strength", "paint"]: w._pm.set_shader_parameter(k, 0.0)
+		for k in ["strength", "paint"]: w.post_material.set_shader_parameter(k, 0.0)
 		RenderingServer.global_shader_parameter_set("strokes", 0.0)
-	if S.has("wrath"): w.sky.mat.set_shader_parameter("wrath", S.wrath); w._pm.set_shader_parameter("wrath", S.wrath); w.aura.multimesh.mesh.material.set_shader_parameter("strength", 1.0 - 0.72 * S.wrath)
+	if S.has("wrath"): w.sky.mat.set_shader_parameter("wrath", S.wrath); w.post_material.set_shader_parameter("wrath", S.wrath); w.aura.multimesh.mesh.material.set_shader_parameter("strength", 1.0 - 0.72 * S.wrath)
 	if S.get("ride"): var e: Sim.Ent = tag.worm; e.state = "ride"; e.driver = 1; s.players[1].worm = e.id; w.player.worm = e.id
 	if S.has("eyes") or S.has("stroll") or S.has("wade"): w.player.puppet = false; w.player.camera_owned = true; w.player.view.first_person = true; w.player.view.own_blend = 1.0; w.player.weapon = 0 if S.has("stroll") else 1; cam.attributes = null; return
 	cam.attributes = _dof(S.dof) if S.has("dof") else null; _aim()
@@ -178,15 +178,15 @@ func tick(dt: float) -> void:
 		for e: GPUParticles3D in w.fx._pool.worm: e.amount_ratio = S.thin; var m: ParticleProcessMaterial = e.process_material; m.gravity = Vector3(1.6, -9.0, 0.8)
 		var wp: ParticleProcessMaterial = w.fx._pool.worm[0].process_material; wp.scale_min *= 0.55; wp.scale_max *= 0.55
 	if S.has("thin") and ev("worm").has("dust"): ev("worm").dust.amount_ratio = 0.35
-	if tag.has("worm") and tag.worm.state == "emerge" and t >= S.get("wait", -99.0) and once("burst"): w._fx("emerge", at("worm") * Vector3(1, 0, 1) + Vector3(0, g2(tag.worm.pos).y, 0), 0)
+	if tag.has("worm") and tag.worm.state == "emerge" and t >= S.get("wait", -99.0) and once("burst"): w.effect("emerge", at("worm") * Vector3(1, 0, 1) + Vector3(0, g2(tag.worm.pos).y, 0), 0)
 	if t < S.get("wait", -99.0): tag.worm.t = 0.0; if ev("worm").has("t"): ev("worm").t = 0.0
 	if S.get("ride") and fmod(t + 9.0, 0.13) < dt and ev("worm").has("head"): var h := at("worm"); var b := Basis(Vector3.UP, hy("worm")); var k := 1.0 if fmod(t * 7.7 + 70.0, 2.0) < 1.0 else -1.0; var u := h + b * Vector3(k * 5.0, 0, -1.0); w.fx.burst("blast", g(u.x, u.z, 0.4))   # it ploughs
 	if S.has("fight"): _fight(dt)
-	if S.get("raid") and t > -0.2 and fmod(t + 5.0, 0.42) < dt: var k := fmod(t * 7.3 + 40.0, 6.0); w._fx("explode", g(96 + k * 3.2, 2 - fmod(k * 5.1, 9.0) * 1.6), 0)
+	if S.get("raid") and t > -0.2 and fmod(t + 5.0, 0.42) < dt: var k := fmod(t * 7.3 + 40.0, 6.0); w.effect("explode", g(96 + k * 3.2, 2 - fmod(k * 5.1, 9.0) * 1.6), 0)
 	if S.get("raid"): p.pos = g(82, 8); p.body_yaw = -1.7; p.anim = Figures.AIM | (1 << 5)
 	if S.get("blasts") and t > -1.5 and fmod(t + 5.0, 0.17) < real:   # small ones all over, now and then a big one
 		var k := fmod(t * 5.7 + 60.0, 9.0); var u := g(-46.0 + fmod(k * 11.3, 20.0), -21.0 - fmod(k * 7.7, 24.0), 1.5 + fmod(k * 3.1, 7.0)); var big: bool = fmod(t + 5.0, 1.19) < 0.17
-		for y in 4 if big else 1: w._fx("explode", u + Vector3(fmod(y * 1.7, 3.0) - 1.0, y * 2.6, fmod(y * 2.3, 3.0) - 1.0), 0)
+		for y in 4 if big else 1: w.effect("explode", u + Vector3(fmod(y * 1.7, 3.0) - 1.0, y * 2.6, fmod(y * 2.3, 3.0) - 1.0), 0)
 	if S.has("go"): for k: String in tag: var e: Sim.Ent = tag[k]; if e.kind == "worm": e.state = "approach"; e.t = 0.0; e.target = e.pos + Vector2(-sin(e.yaw), -cos(e.yaw)) * 200.0; if not e.has_meta("from"): e.set_meta("from", e.pos)
 	if S.has("go"): for k: String in tag: var e: Sim.Ent = tag[k]; if e.kind == "worm": e.pos = e.get_meta("from") + Vector2(-sin(e.yaw), -cos(e.yaw)) * S.go * (t + S.pre)   # straight on. The simulation would steer round rock
 	if tag.has("drum"): tag.drum.timer = Data.DRUM_TIME
@@ -233,7 +233,7 @@ func _eaten() -> void:
 	var x := wt(); var lift := smoothstep(0.32, 1.35, x); var b := Basis(Vector3.UP, hy("h0")); var head := at("worm"); var from := g2(tag.h0.pos)
 	var pos := from.lerp(head + Vector3(0, 3.5, 0), lift); if x > 2.3: pos.y -= 9.0 * pow(x - 2.3, 2.0); pos += side3(-1.0, 2.4, 0) * (x - 2.3) * 3.0
 	pos.y = maxf(pos.y, from.y + 0.4); e.node.transform = Transform3D(b.rotated(Vector3(SIDE.y, 0, -SIDE.x), -0.75 * lift - maxf(0.0, x - 2.3) * 0.9).rotated(Vector3(SIDE.x, 0, SIDE.y), 0.35 * lift), pos)
-	for k: float in [0.55, 1.15, 1.75, 2.35]: if x > k and once("boom%.2f" % k): w._fx("explode", pos + Vector3(sin(k * 9.0) * 3.0, 2.0, cos(k * 7.0) * 3.0), 0); w.fx.sparks(pos + Vector3(0, 3, 0), 40)
+	for k: float in [0.55, 1.15, 1.75, 2.35]: if x > k and once("boom%.2f" % k): w.effect("explode", pos + Vector3(sin(k * 9.0) * 3.0, 2.0, cos(k * 7.0) * 3.0), 0); w.fx.sparks(pos + Vector3(0, 3, 0), 40)
 func _stroll() -> void:
 	var p := w.player; var q: Vector2 = o2(-7.5, 0) + SUN * float(S.stroll) * (t + S.pre); p.pos = g2(q); p.yaw = yaw_to(SUN) + sin(t * 0.8 + 0.6) * 0.16; p.body_yaw = p.yaw; p.pitch = 0.07 + 0.03 * sin(t * 0.7); p.dead = false; p.ground_speed = S.stroll; s.players[1].pos = p.pos; p.anim = 1 << 5
 ## Through his own eyes: he walks up the river, looks down at what his steps do to it, then up.
@@ -245,5 +245,5 @@ func _own_eyes() -> void:
 func _fight(dt: float) -> void:
 	var p := w.player; p.pos = g2(RING); p.weapon = 1; p.body_yaw = yaw_to(SUN); p.yaw = p.body_yaw; var k: float = fposmod(t * S.get("slow", 1.0) + S.get("beat", 5.0), 1.55); var pose := Figures.BLOCK if k < 0.62 else (Figures.LIGHT if k < 0.95 else (Figures.HEAVY if k < 1.45 else 0)); p.anim = pose | (1 << 5)
 	s.players[1].pos = p.pos; s.players[1].hp = 100.0; s.players[1].block = k < 0.62; s.players[1].yaw = p.yaw
-	if k < dt: w._fx("parry", p.pos + side3(1.1, 0.1, 0.2), 0)
+	if k < dt: w.effect("parry", p.pos + side3(1.1, 0.1, 0.2), 0)
 	if k > 1.10 and k < 1.10 + dt: var h := p.pos + side3(1.7, 0.1, 1.2); w.fx.sparks(h, 16); w.fx.flash(h, Color(0.4, 0.65, 1.0), 3.0, 7.0, 0.2)

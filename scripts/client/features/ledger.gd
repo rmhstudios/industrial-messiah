@@ -25,7 +25,7 @@ func on(m: String, d: Variant) -> bool:
 	if m != "ledger": return false
 	if d.size() < 4 or d[2] != span: return true   # the answer to a question that is not asked any more
 	told = Part_.decode(d); told_span = span; if _at != span and not _stale: _decide(); _at = span
-	_look = 0.0; if shown(): w.hud._live()
+	_look = 0.0; if shown(): w.hud.run_live()
 	return true
 func _process(dt: float) -> void:
 	if mark:
@@ -41,7 +41,7 @@ func _process(dt: float) -> void:
 func ask(open: bool) -> void: _ask = ASK; Net.send("ledger", [open, span])
 func look(i: int) -> void:
 	if i == span: return
-	span = i; _at = -1; ask(true); w.hud._rebuild()
+	span = i; _at = -1; ask(true); w.hud.rebuild()
 
 func goal() -> Array:
 	var b: Factory.B = w.fac.all.get(mark) if mark else null
@@ -77,7 +77,7 @@ func _decide() -> void:
 func parts() -> Array:
 	if _stale: _stale = false; more_open = false; _at = -1; _decide()
 	var all := order(); return [all.filter(func(r): return _upper.has(r)), all.filter(func(r): return not _upper.has(r))]
-func flip_more() -> void: more_open = not more_open; get_viewport().gui_release_focus(); w.hud._rebuild()
+func flip_more() -> void: more_open = not more_open; get_viewport().gui_release_focus(); w.hud.rebuild()
 
 func _makes(b: Factory.B, row: int) -> bool:
 	if row == power(): return b.def.get("power", 0) > 0
@@ -106,7 +106,7 @@ func machines(row: int) -> Array:
 ## Changes when the window has to be made anew.
 func key() -> String: return "%s%s%d,%d%s" % [parts(), more_open, span, open_id, machines(open_id).map(func(q): return q[0]) if open_id >= 0 else []]
 
-func toggle(row: int) -> void: open_id = -1 if open_id == row else row; w.hud._rebuild()
+func toggle(row: int) -> void: open_id = -1 if open_id == row else row; w.hud.rebuild()
 func lead(ids: Array) -> void:
 	var p := w.player.p2(); var best: Factory.B = null
 	for bid in ids: var b: Factory.B = w.fac.all.get(bid); if b and (best == null or Factory.gap(b, p) < Factory.gap(best, p)): best = b
@@ -121,7 +121,7 @@ static func _line_up(r: HBoxContainer) -> MarginContainer: var m := MarginContai
 
 ## Fills the window under its title, see windows/stores.gd.
 func sheet(c: Control) -> void:
-	var se: Search = w.hud._search(c)
+	var se: Search = w.hud.add_search(c)
 	var top := UI.h(8); var sub := UI.h(8)
 	for r in [top, sub]: for wide in [14.0, 24.0, NAME]: r.add_child(_room(wide))
 	var last := UI.label("Last minute", UI.NOTE, UI.DIM, "body", 600); last.custom_minimum_size.x = NUM * 2 + 8; last.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; last.size_flags_vertical = Control.SIZE_SHRINK_CENTER; top.add_child(last)
@@ -130,9 +130,9 @@ func sheet(c: Control) -> void:
 	sub.add_child(_right(UI.label("Stored", UI.NOTE, UI.DIM), STORED))
 	var legend := UI.h(6); legend.custom_minimum_size.x = LINE; for used in [false, true]: var s := Sample.new(); s.used = used; legend.add_child(s); legend.add_child(UI.label("Used" if used else "Made", UI.NOTE, UI.DIM))
 	sub.add_child(legend); c.add_child(_line_up(top)); c.add_child(_line_up(sub))
-	var list := UI.v(4); w.hud._scroll(c, list, WIDE - Vector2(0, 50)); se.scroll = w.hud.scroller; list.add_child(se.none); se.group(list, null, false); w.hud.live.append(se.sift)
+	var list := UI.v(4); w.hud.add_scroll(c, list, WIDE - Vector2(0, 50)); se.scroll = w.hud.scroller; list.add_child(se.none); se.group(list, null, false); w.hud.live.append(se.sift)
 	var q := parts(); var rest: Array = q[1]
-	w.hud._rows(q[0] + ([-1] if rest else []) + rest, func(row: int):
+	w.hud.fill_rows(q[0] + ([-1] if rest else []) + rest, func(row: int):
 		if row < 0: se.more = UI.fold(UI.label("%d more" % rest.size(), UI.NOTE), more_open, flip_more, "ledger more"); list.add_child(se.more)
 		else:
 			var l: Array = [_row(row)]; if row == open_id: l.append(_detail(row))

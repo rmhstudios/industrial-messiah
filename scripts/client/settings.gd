@@ -156,13 +156,13 @@ func updated() -> bool:
 	profile.seen = Data.VERSION; save(); return _known and News.rows().any(func(q): return q[0] == Data.VERSION)   # not every one has words of its own
 
 ## Written half a second later, off the busy moment that asked for it.
-func save() -> void: _save_in = 0.5
-func _write() -> void:
-	_save_in = -1.0; if temp: return
-	var e := _disk.finish(); if e != "": Note.error("DISK", "the settings could not be written: " + e)
+func save() -> void: save_in = 0.5
+func write() -> void:
+	save_in = -1.0; if temp: return
+	var e := writer.finish(); if e != "": Note.error("DISK", "the settings could not be written: " + e)
 	else: _was = _sent   # what did not get onto the disk still counts as changed here. And nothing is read while it is being written
 	var d := ConfigFile.new(); var good := _read(d, PATH)
-	_disk.put(ProjectSettings.globalize_path(PATH), sync(d).encode_to_text().to_utf8_buffer(), good)
+	writer.put(ProjectSettings.globalize_path(PATH), sync(d).encode_to_text().to_utf8_buffer(), good)
 ## What to write, with the file as it is now. Of what another game has put there only what is gathered is taken into memory: a picture that
 ## changes by itself in the middle of play would be worse.
 func sync(disk: ConfigFile) -> ConfigFile:
@@ -170,11 +170,11 @@ func sync(disk: ConfigFile) -> ConfigFile:
 	achievements = c.get_value("me", "achievements"); for k in GROWN: profile[k] = c.get_value("me", k)
 	_sent = _copy(_now()); return c
 func _exit_tree() -> void:
-	_heavy(); if auto and not temp: _write()
-	if _save_in >= 0.0: _write()
-	_disk.finish()
+	_heavy(); if auto and not temp: write()
+	if save_in >= 0.0: write()
+	writer.finish()
 ## Achievements live here too, so it is written with the same care as a save and has a copy.
-var _disk := NativeSaves.new()
+var writer := NativeSaves.new()
 static func _read(c: ConfigFile, p: String) -> bool:
 	c.clear(); if FileAccess.file_exists(p) and c.load(p) == OK and _whole(c): return true
 	c.clear(); return false
@@ -261,7 +261,7 @@ static func _most(o: Dictionary, d: Dictionary) -> Dictionary:
 	var r := o.duplicate(); for k in d: if (d[k] is int or d[k] is float) and (not _right(r.get(k), 0) or d[k] > r[k]): r[k] = d[k]
 	return r
 var _was := ConfigFile.new(); var _sent := ConfigFile.new()   ## memory as it was when last read or written, and when last sent to the disk
-var _save_in := -1.0; var _apply_in := -1.0; var _mode := 0
+var save_in := -1.0; var _apply_in := -1.0; var _mode := 0
 ## Dragging a slider calls this many times a second. Sound follows at once, graphics once the hand rests.
 func put(k: String, val) -> void:
 	v[k] = val; save(); if not DEFS[k][5].is_empty(): preset = -1; auto = false
@@ -339,7 +339,7 @@ const STEPS := [1.0, 0.88, 0.77, 0.67, 0.59, 0.5]
 var _step := 0; var _calm := 0.0; var _wait := 4.0
 func _process(dt: float) -> void:
 	if _apply_in >= 0.0: _apply_in -= dt; if _apply_in < 0.0: apply()
-	if _save_in >= 0.0: _save_in -= dt; if _save_in < 0.0: _write()
+	if save_in >= 0.0: save_in -= dt; if save_in < 0.0: write()
 	if not (v.dynres or auto) or away or calm or trying or DisplayServer.get_name() == "headless": return
 	var vp := scene if scene else get_viewport(); var g := spent(); var hz := DisplayServer.screen_get_refresh_rate(); var want := goal() if auto else 1000.0 / float(v.target)
 	if g <= 0.0: want = maxf(want, 1000.0 / minf(hz if hz > 0.0 else 60.0, float(Engine.max_fps) if Engine.max_fps > 0 else 1e9))   # no more than the screen shows

@@ -78,13 +78,13 @@ func board(p: Sim.P, e: Sim.Ent, q: Vector3) -> void:
 func set_down(q: Sim.P, by: Sim.P, at := Vector3.INF) -> bool:
 	if by.on <= 0 or by.seat != Sim.WALKS or not s.ents.has(by.on) or Deck.hangs(by.deck): return false
 	var f: float = by.yaw - s.ents[by.on].yaw; var to := by.deck + (at - by.deck).limit_length(s.parts.carry.NEAR) if at.is_finite() else by.deck + Vector3(sin(f), 0, cos(f))
-	return _put_up(q, by.on, deck.rest(to if Deck.on_top(to) or Deck.stair_y(to) > 0.0 else by.deck))
+	return put_up(q, by.on, deck.rest(to if Deck.on_top(to) or Deck.stair_y(to) > 0.0 else by.deck))
 ## The host has them stand up there. False: that hull is gone.
-func _put_up(p: Sim.P, piece: int, q: Vector3) -> bool:
+func put_up(p: Sim.P, piece: int, q: Vector3) -> bool:
 	p.deck = q; if not s.seats.hold(p, piece, Sim.WALKS): return false
 	s.emit.call("aboard", [piece, q], p.peer); return true
 ## After a game: where they stood, wherever it stands by now, on what somebody built there meanwhile, or on the ladder.
-func back(p: Sim.P, piece: int, q: Vector3) -> void: _put_up(p, piece, q if Deck.hangs(q) else deck.rest(q))
+func back(p: Sim.P, piece: int, q: Vector3) -> void: put_up(p, piece, q if Deck.hangs(q) else deck.rest(q))
 ## Does a bed stand so near? `q`: a place on the deck.
 func bed_by(q: Vector3, far: float) -> bool: return _deck != null and deck.of("bed").any(func(b): return Deck.place(b).distance_to(q) <= far)
 ## The lampstands up there, and one of them, or null. For the plagues they have the number below zero, as a bed has.
@@ -94,7 +94,7 @@ func lamp(piece: int) -> Factory.B: var b := deck.piece(piece) if _deck else nul
 static func up(p: Sim.P) -> bool: return p.on > 0 and p.seat == Sim.WALKS
 static func near(p: Sim.P, at: Vector3, far: float) -> bool: return p.deck.distance_to(at) <= far
 ## A piece they can reach, or null.
-func _piece(p: Sim.P, a: Array, far: float) -> Factory.B: var b := deck.piece(a[0]) if a and a[0] is int else null; return b if b and near(p, Deck.place(b), far) else null
+func piece_of(p: Sim.P, a: Array, far: float) -> Factory.B: var b := deck.piece(a[0]) if a and a[0] is int else null; return b if b and near(p, Deck.place(b), far) else null
 
 func _work(p: Sim.P, act: String, a: Array) -> void:
 	var no := s.fac.holder(_hull().pos) if act == "deck_line" and _hull() else ""; if no: s.toast(no, "bad", p.peer); return   # once, not for every piece
@@ -102,9 +102,9 @@ func _work(p: Sim.P, act: String, a: Array) -> void:
 		"deck_build": if a.size() > 2 and a[0] is String and a[1] is Vector2i and a[2] is int: _put(p, a[0], a[1], a[2], false, a[3] if a.size() > 3 else 1)
 		"deck_line": if a.size() > 1 and a[0] is String and a[1] is Array: for t in a[1].slice(0, V.pieces): if not (t is Array and t.size() > 1 and t[0] is Vector2i and t[1] is int and _put(p, a[0], t[0], t[1], true, a[2] if a.size() > 2 else 1)): break
 		"deck_raise": _raise(p, a)
-		"deck_remove": var b := _piece(p, a, V.arm); if b: _take(p, b.id)
-		"deck_bed": var b := _piece(p, a, V.hand); if b and b.kind == "bed": s.construction.sleeps(p.name, -b.id); s.toast("You will wake here", "good", p.peer); s.parts.years.slept(p)
-		"deck_load": var b := _piece(p, a, V.hand); if b and b.kind == "crate": _load(p, b)
+		"deck_remove": var b := piece_of(p, a, V.arm); if b: _take(p, b.id)
+		"deck_bed": var b := piece_of(p, a, V.hand); if b and b.kind == "bed": s.construction.sleeps(p.name, -b.id); s.toast("You will wake here", "good", p.peer); s.parts.years.slept(p)
+		"deck_load": var b := piece_of(p, a, V.hand); if b and b.kind == "crate": _load(p, b)
 ## Same price, knowledge and words as on the ground, see Sim.construction.build. Gifts are for the ground.
 func _put(p: Sim.P, type: String, at: Vector2i, rot: int, quiet := false, tier: Variant = 1) -> bool:
 	if Data.BUILDINGS.has(type) and not s.economy.has_tech(Data.BUILDINGS[type]) or not s.parts.trowel.may(type, tier, false): return false
@@ -144,7 +144,7 @@ func _load(p: Sim.P, b: Factory.B) -> void:
 
 func second() -> void:
 	if _deck == null or deck.pieces() == 0: return
-	var e := _hull(); if e == null: _fallen(); return   # a world saved in the moment it was lost
+	var e := _hull(); if e == null: fallen(); return   # a world saved in the moment it was lost
 	_count(e); if _home(e): _unload()
 	_watch(e); _balm(e)
 ## Does it stand on the plateau, where what it carries counts as at home?
@@ -165,7 +165,7 @@ func _balm(e: Sim.Ent) -> void:
 	for b: Factory.B in l: var c := _ground(e, Deck.place(b)); s.defence.balm(Vector2(c.x, c.z), b.def.range, 1.0, e)
 
 ## Nothing up there can be hurt, but all of it goes with the Behemoth: half of what it cost is found again, and all that lay in the chests.
-func _fallen() -> void:
+func fallen() -> void:
 	if _deck == null or deck.pieces() == 0: return
 	var cost := {}; for b: Factory.B in deck.fac.all.values():
 		if b.id <= Deck.FLOORS: continue
@@ -178,7 +178,7 @@ func _fallen() -> void:
 var _called := ""   ## whom a friend raises right now: they stay where they are
 func heard(what: String, who: String, data: Array) -> void:
 	match what:
-		"giant_lost": if data == ["behemoth"]: _fallen()
+		"giant_lost": if data == ["behemoth"]: fallen()
 		"called": _called = data[0]
 		"rose":
 			if _called != who: for p: Sim.P in s.players.values(): if p.name == who: _wake(p)
@@ -188,7 +188,7 @@ func joined(p: Sim.P) -> void: _wake(p)
 func _wake(p: Sim.P) -> void:
 	if s.parts.tent.wakes(p.name): return   # they have pitched a tent since
 	var b: Factory.B = deck.piece(-s.beds.get(p.name, 0)) if s.beds.get(p.name, 0) < 0 else null; var e := _hull(); if b == null or b.kind != "bed" or e == null: return   # a strange save may name anything
-	_put_up(p, e.id, _beside(b))
+	put_up(p, e.id, _beside(b))
 ## On the next tile, where neither a wall nor anything else is in the way. Else on the bed.
 func _beside(b: Factory.B) -> Vector3:
 	for d: Vector2i in Factory.DIRS:

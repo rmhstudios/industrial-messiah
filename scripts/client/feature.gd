@@ -89,6 +89,6 @@ func warm(_stand: Node3D) -> void: pass
 func rehearse(_on: bool) -> void: pass
 ## [id, title] puts a button for its window into the journal, [] does not. `hud.open(id)` works either way. A third entry is a Callable: then the button does that instead, and there is no window.
 func page() -> Array: return []
-## Fills the window, title row included, see `HUD._head`. Also called once while loading, whatever `page` says then.
+## Fills the window, title row included, see `HUD.header`. Also called once while loading, whatever `page` says then.
 func draw_page(_c: Control) -> void: pass
 func page_size() -> Vector2: return Vector2(1040, 640)

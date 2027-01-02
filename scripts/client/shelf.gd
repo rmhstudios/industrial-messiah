@@ -24,7 +24,7 @@ static func _in(folder: String) -> String: return dir.path_join(folder) if folde
 ## The tablet in that file, or {}. Its size is looked at first: nobody reads a film to find out that it is none.
 static func read(path: String) -> Dictionary:
 	var f := FileAccess.open(path, FileAccess.READ); if f == null or f.get_length() > Data.TABLET.text * 2: return {}
-	var b := f.get_buffer(f.get_length()); return Pattern.from_text(b.get_string_from_utf8())[0] if Pattern._utf8(b) else {}
+	var b := f.get_buffer(f.get_length()); return Pattern.from_text(b.get_string_from_utf8())[0] if Pattern.is_utf8(b) else {}
 ## Whether two are the very same, the quick things first.
 static func same(a: Dictionary, b: Dictionary) -> bool: return a.name == b.name and a.size == b.size and a.rows.size() == b.rows.size() and a.rows == b.rows
 

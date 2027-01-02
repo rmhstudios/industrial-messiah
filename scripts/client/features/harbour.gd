@@ -91,9 +91,9 @@ func warm(stand: Node3D) -> void: var n := Mats.node("tarshish"); n.scale = Vect
 # ---------------------------------------------------------------- the window
 func page_size() -> Vector2: return Vector2(1040, 640)
 func _redraw() -> void: if w.hud.win and w.hud.tab == "harbour" and w.hud.cur: w.hud.renew()
-func _go(id_: String) -> void: at = id_; left = {}; right = {}; w.hud._rebuild()
+func _go(id_: String) -> void: at = id_; left = {}; right = {}; w.hud.rebuild()
 func draw_page(c: Control) -> void:
-	w.hud._head(c, Data.BUILDINGS.harbour.name, w.hud._place("harbour")); var r := UI.h(22); r.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(r)
+	w.hud.header(c, Data.BUILDINGS.harbour.name, w.hud.build_button("harbour")); var r := UI.h(22); r.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(r)
 	var names := UI.v(6); names.custom_minimum_size.x = 226; r.add_child(names); _names(names)
 	var v := UI.v(10); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v); var why := _why(); if why: v.add_child(UI.wrap(UI.label(why, UI.NOTE, UI.BAD), 640))
 	var f := _friend(at); var q := _voyage(at)
@@ -116,9 +116,9 @@ func _names(v: Control) -> void:
 	if code:
 		v.add_child(UI.line()); var h := UI.h(8); v.add_child(h); var t := UI.v(0); h.add_child(t); t.add_child(UI.label("Your code", UI.NOTE, UI.DIM)); t.add_child(UI.label(code, UI.LEAD, UI.BONE, "body", 600)); h.add_child(UI.gap())
 		var b := UI.button("Copy", func(): pass, false, UI.NOTE); b.pressed.connect(func(): DisplayServer.clipboard_set(code); b.text = "Copied"); h.add_child(b)
-func _add() -> void: if _typed.strip_edges() and _here(): _ask("ship_friend", [_typed.strip_edges()]); _typed = ""; w.hud._rebuild()
+func _add() -> void: if _typed.strip_edges() and _here(): _ask("ship_friend", [_typed.strip_edges()]); _typed = ""; w.hud.rebuild()
 func _name(id_: String, t: String, owner_: String) -> Button:
-	var on_ := id_ == at or id_ == "" and _friend(at).is_empty(); var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(212, 54 if owner_ else 42); UI.faces(b, on_); b.pressed.connect(func(): Sfx.play("click"); _go(id_)); if on_: w.hud._making.win.set_meta("first", b)
+	var on_ := id_ == at or id_ == "" and _friend(at).is_empty(); var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(212, 54 if owner_ else 42); UI.faces(b, on_); b.pressed.connect(func(): Sfx.play("click"); _go(id_)); if on_: w.hud.making.win.set_meta("first", b)
 	var r := UI.v(0); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.alignment = BoxContainer.ALIGNMENT_CENTER; r.offset_left = 12; r.offset_right = -10; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(r)
 	for q in [[t, 15, UI.BONE, 600 if on_ else 400], [owner_, 13, UI.DIM, 400]]:
 		if q[0] == "": continue
@@ -138,7 +138,7 @@ func _ships(v: Control) -> void:
 	for q: Dictionary in _all_waits(): if q.do == "send": var p := UI.card(12); p.modulate.a = 0.6; var c := UI.v(4); p.add_child(c); c.add_child(_deal("To " + q.name, "Casts off")); c.add_child(_trade("Carries", q.cargo, "for", q.pay)); l.add_child(p)
 	var all := _under_way(); all.sort_custom(func(a, b): return _rank(a) < _rank(b)); for q: Dictionary in all: l.add_child(_card(q))
 	if l.get_child_count() == 0 and trouble == "": v.add_child(UI.wrap(UI.label("Give a friend your code or enter theirs. Then either of you can send ships, even while nobody is home." if friends.is_empty() else "Choose a friend to load a ship for.", UI.TEXT, UI.DIM), 660))
-	w.hud._scroll(v, l, Vector2(720, 470))
+	w.hud.add_scroll(v, l, Vector2(720, 470))
 ## What waits for us comes first.
 func _rank(v: Dictionary) -> int: return 0 if v.state == "open" and v.turn == v.side and _wait(v) <= 0.0 else 1
 func _quay() -> Control:
@@ -167,7 +167,7 @@ func _card(v: Dictionary) -> Control:
 	if v.state == "home": c.add_child(_trade("Carries", v.cargo, "", {})); c.get_child(-1).get_child(3).visible = false; c.get_child(-1).get_child(2).visible = false; return p
 	c.add_child(_trade("They take" if mine else "You take", v.take, "and give", v.pay, lack)); if not open_: return p
 	var h := UI.h(8); c.add_child(h); var asked := _asked(v)
-	var yes := UI.button("Agree", _answer.bind(v, "agree"), true, UI.NOTE); var talk := UI.button("Haggle", func(): at = v.id; left = v.take.duplicate(); right = v.pay.duplicate(); w.hud._rebuild(), false, UI.NOTE); var no := UI.button("Call it back" if mine else "Send it back", _answer.bind(v, "end"), false, UI.NOTE)
+	var yes := UI.button("Agree", _answer.bind(v, "agree"), true, UI.NOTE); var talk := UI.button("Haggle", func(): at = v.id; left = v.take.duplicate(); right = v.pay.duplicate(); w.hud.rebuild(), false, UI.NOTE); var no := UI.button("Call it back" if mine else "Send it back", _answer.bind(v, "end"), false, UI.NOTE)
 	for b in [yes, talk, no]: h.add_child(b)
 	w.hud.live.append(func():
 		var there := _wait(v) <= 0.0; var can := ours and there and not asked; yes.visible = can; talk.visible = can; no.visible = not asked and (mine or there)
@@ -189,10 +189,10 @@ func _baskets(v: Control, a: String, most_a: Dictionary, b: String, most_b: Dict
 		for q in notes: var n := Harbour.stacks(q[1]); q[0].text = "%d / %d stacks" % [n, D.hold]; q[0].add_theme_color_override("font_color", UI.BAD if n > D.hold else UI.DIM)
 		say.text = "Arrives there within %s" % UI.clock(Harbour.worth(left) / maxf(1.0, f.about.ashore) * 60.0) if f and left else ""
 		yes.disabled = not _here() or trouble != "" or left.is_empty() or Harbour.stacks(left) > D.hold or Harbour.stacks(right) > D.hold or not can.call()); w.hud.live.back().call()
-func _put(to: Dictionary, k: String, most: int) -> void: to[k] = clampi(int(Data.ITEMS[k].stack), 1, maxi(1, most)); w.hud._rebuild()
+func _put(to: Dictionary, k: String, most: int) -> void: to[k] = clampi(int(Data.ITEMS[k].stack), 1, maxi(1, most)); w.hud.rebuild()
 func _good(k: String, of: Dictionary, most: int) -> Control:
 	var r := UI.h(10); r.add_child(UI.Chip.make(k, 28)); var c := UI.v(0); r.add_child(c); c.add_child(UI.label(Data.ITEMS[k].name, UI.NOTE)); var s := UI.number(of[k], [1, maxi(most, 1), 1], func(amount): return "%d" % amount, 1.0, func(amount): of[k] = int(amount)); s.get_child(0).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; s.get_child(0).custom_minimum_size.x = 48; s.get_child(-1).custom_minimum_size.x = 166; c.add_child(s)
-	var x := UI.button("✕", func(): of.erase(k); w.hud._rebuild(), false, UI.NOTE); x.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(x); return r
+	var x := UI.button("✕", func(): of.erase(k); w.hud.rebuild(), false, UI.NOTE); x.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(x); return r
 static func _full(l: Array) -> Dictionary:
 	var r := {}; for k in l: r[k] = D.hold * int(Data.ITEMS[k].stack)
 	return r

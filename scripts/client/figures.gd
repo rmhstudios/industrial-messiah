@@ -17,11 +17,11 @@ var img: Image; var arc := MeshInstance3D.new()
 func _ready() -> void:
 	nat.setup(ROWS); img = Image.create_empty(WIDTH, ROWS, false, Image.FORMAT_RGBAF)
 	if Mats.joints == null: Mats.joints = ImageTexture.create_from_image(img); Mats.capes = ImageTexture.create_from_image(Image.create_empty(357, 25, false, Image.FORMAT_RGBAF))   # once for as long as the game runs: every material keeps the one it was made with, and a second world or the mirror in the menu shares the materials
-	_paint = Image.create_empty(16, LOOKS, false, Image.FORMAT_RGBAH); _row(0, Look.plain())
-	if Mats.guise == null: Mats.guise = ImageTexture.create_from_image(_paint)
+	paint_image = Image.create_empty(16, LOOKS, false, Image.FORMAT_RGBAH); _row(0, Look.plain())
+	if Mats.guise == null: Mats.guise = ImageTexture.create_from_image(paint_image)
 	_model("worker", 1); _model("trooper"); _model("champion")
 	_armoury()
-	nat.usual(_parts(Look.plain(), PackedInt32Array(), true)); _part(Look.ROBE, LEAVES, true); for i: int in [Look.ROBE, Look.CROWN]: _part(i, LINEN[i], true)
+	nat.usual(parts_of(Look.plain(), PackedInt32Array(), true)); _part(Look.ROBE, LEAVES, true); for i: int in [Look.ROBE, Look.CROWN]: _part(i, LINEN[i], true)
 	var am := ShaderMaterial.new(); am.shader = load("res://shaders/arc.gdshader"); am.set_shader_parameter("noise_t", Mats.tex("noise")); arc.mesh = ArrayMesh.new(); arc.material_override = am; arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; arc.extra_cull_margin = 4.0; add_child(arc)
 ## A mesh for each of PLAIN, that everybody shares who wears this.
 func _model(n: String, part := 0, hang := 0.0) -> void:
@@ -60,26 +60,26 @@ const LOOKS := 64   ## rows of colours: 0 the pilgrim as modelled, then one for 
 const GPART := {Look.HAIR: 2, Look.BEARD: 3, Look.ROBE: 6, Look.CROWN: 4, Look.LIGHT: 5, Look.CLOAK: 7}; const FLAGS := {Look.HAIR: 1, Look.BEARD: 1, Look.ROBE: 0, Look.CROWN: 1, Look.LIGHT: 5, Look.CLOAK: 2}   ## see NativeFigures.part
 const LEAVES := ["robe_leaves"]   ## not in Look.ROBES: nobody chooses it
 const LINEN := {Look.ROBE: ["robe_linen"], Look.CROWN: ["crown_linen"], Look.HAIR: ["", "", 0.0, 0.0], Look.BEARD: [""], Look.CLOAK: [""]}   ## nor these, see `wrap`
-var _linen := {}   ## who wears it
+var linen := {}   ## who wears it
 var bare := false   ## everybody goes in fig leaves
 static var cloaks := 0   ## for films: 1 a cloak for everybody, 2 for every second one
-var _paint: Image; var _made := {}; var _coming := {}; var _on := {}; var _rows := {}
+var paint_image: Image; var made := {}; var coming := {}; var worn_by := {}; var _rows := {}
 ## Dresses somebody. Parts that are still being read from disk are put on as soon as they are there, until then the old ones stay on.
 ## key: whose colours these are. Figures with the same key share them.
 func wear(fig: int, look: PackedByteArray, key: Variant) -> void:
 	if fig < 0: return
 	look = Look.clean(look); if cloaks == 1 or (cloaks == 2 and fig % 2): look[Look.CLOAK] = 1
 	var row: int = _rows.get(key, 0); if not row: row = range(1, LOOKS).filter(func(i): return not _rows.values().has(i)).front() if _rows.size() < LOOKS - 1 else 1 + absi(hash(key)) % (LOOKS - 1); _rows[key] = row
-	_tint(row, look, key); Mats.guise.update(_paint); var o: Dictionary = _on.get(fig, {}); var p := _parts(look, o.get("parts", PackedInt32Array()), false, _linen.has(key)); _on[fig] = {look = look, parts = p, row = row, key = key}; nat.dress(fig, p, row, Look.tall(look), Look.broad(look))
+	_tint(row, look, key); Mats.guise.update(paint_image); var o: Dictionary = worn_by.get(fig, {}); var p := parts_of(look, o.get("parts", PackedInt32Array()), false, linen.has(key)); worn_by[fig] = {look = look, parts = p, row = row, key = key}; nat.dress(fig, p, row, Look.tall(look), Look.broad(look))
 ## Fig leaves for everybody in place of robe and cloak, or back into what they wear. Hair, beard, crown, light, skin and shape stay theirs.
 func dress(on: bool) -> void:
 	if bare == on: return
-	bare = on; nat.usual(_parts(Look.plain(), PackedInt32Array(), true)); for f: int in _on: _again(f)
-func _again(f: int) -> void: var o: Dictionary = _on[f]; o.parts = _parts(o.look, o.parts, false, _linen.has(o.key)); nat.dress(f, o.parts, o.row, Look.tall(o.look), Look.broad(o.look))
-func look_of(fig: int) -> PackedByteArray: return _on[fig].look if _on.has(fig) else Look.plain()
+	bare = on; nat.usual(parts_of(Look.plain(), PackedInt32Array(), true)); for f: int in worn_by: redo(f)
+func redo(f: int) -> void: var o: Dictionary = worn_by[f]; o.parts = parts_of(o.look, o.parts, false, linen.has(o.key)); nat.dress(f, o.parts, o.row, Look.tall(o.look), Look.broad(o.look))
+func look_of(fig: int) -> PackedByteArray: return worn_by[fig].look if worn_by.has(fig) else Look.plain()
 func undress(fig: int) -> void:
-	if _on.has(fig): var k: Variant = _on[fig].key; _on.erase(fig); if not _on.values().any(func(o): return str(o.key) == str(k)): _rows.erase(k)
-func _parts(look: PackedByteArray, before: PackedInt32Array, now := false, wrapped := false) -> PackedInt32Array:
+	if worn_by.has(fig): var k: Variant = worn_by[fig].key; worn_by.erase(fig); if not worn_by.values().any(func(o): return str(o.key) == str(k)): _rows.erase(k)
+func parts_of(look: PackedByteArray, before: PackedInt32Array, now := false, wrapped := false) -> PackedInt32Array:
 	var r := PackedInt32Array(); var i := 0
 	for slot: int in Look.PARTS:
 		var n: Array = Look.PARTS[slot][look[slot]]; if bare: n = LEAVES if slot == Look.ROBE else [""] if slot == Look.CLOAK else n
@@ -87,23 +87,23 @@ func _parts(look: PackedByteArray, before: PackedInt32Array, now := false, wrapp
 		var p := _part(slot, n, now) if n[0] else 0; r.append(p if p >= 0 else (before[i] if i < before.size() else 0)); i += 1
 	return r
 func _part(slot: int, n: Array, now: bool, arrived := false) -> int:   ## -1: on its way
-	var name_: String = n[0]; if _made.has(name_): return _made[name_]
+	var name_: String = n[0]; if made.has(name_): return made[name_]
 	var path := Models.path("wear/" + name_)
 	if not now:
-		if not _coming.has(name_): ResourceLoader.load_threaded_request(path); _coming[name_] = [slot, n]; return -1
+		if not coming.has(name_): ResourceLoader.load_threaded_request(path); coming[name_] = [slot, n]; return -1
 		if not arrived: return -1   # only `_arrive` puts it on, for all who wait for it at once
 		var st := ResourceLoader.load_threaded_get_status(path); if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return -1
-		if st != ResourceLoader.THREAD_LOAD_LOADED: _made[name_] = 0; push_error("cannot load " + path); return 0
-		_keep.append(ResourceLoader.load_threaded_get(path)); _coming.erase(name_)
-	_model("wear/" + name_, GPART[slot], n[3] if slot == Look.HAIR else 1.585 if slot == Look.BEARD else 0.0); _made[name_] = nat.part(FLAGS[slot]); return _made[name_]
+		if st != ResourceLoader.THREAD_LOAD_LOADED: made[name_] = 0; push_error("cannot load " + path); return 0
+		_keep.append(ResourceLoader.load_threaded_get(path)); coming.erase(name_)
+	_model("wear/" + name_, GPART[slot], n[3] if slot == Look.HAIR else 1.585 if slot == Look.BEARD else 0.0); made[name_] = nat.part(FLAGS[slot]); return made[name_]
 var _keep := []
 func _arrive() -> void:   ## one a frame, so nobody sees it
-	for k: String in _coming:
+	for k: String in coming:
 		if ResourceLoader.load_threaded_get_status(Models.path("wear/" + k)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
-		_part(_coming[k][0], _coming[k][1], false, true); for f: int in _on: _again(f)
+		_part(coming[k][0], coming[k][1], false, true); for f: int in worn_by: redo(f)
 		return
 ## Is everything on that was asked for?
-func dressed() -> bool: return _coming.is_empty()
+func dressed() -> bool: return coming.is_empty()
 func _row(row: int, b: PackedByteArray, soiled := false, wrapped := false) -> void:
 	var c := func(i: int) -> Color: return (Look.linen_of(b) if i == Look.LINEN else Look.robe_of(b) if b[Look.DYE] and i in [Look.robe(b), Look.CLOAKC, Look.BANDC] else Color(Look.COLOURS[i][b[i]] as String)).srgb_to_linear()
 	var own := func(n: String) -> Color: return (Mats.SLOTS[n][1] as Color).srgb_to_linear()
@@ -115,39 +115,39 @@ func _row(row: int, b: PackedByteArray, soiled := false, wrapped := false) -> vo
 	if soiled: for i in [3, 4, 5, 6, 7, 8, 9, 11]: L[i][0] = (L[i][0] as Color).lerp(SLIME.srgb_to_linear(), 0.45)
 	if wrapped: for i in [5, 6, 7, 9, 11]: L[i][0] = Color("efe2c8" if i == 5 else "c8ad80").srgb_to_linear()
 	if wrapped: L[1][1] = 0.0; L[2][0] = skin; L[11][1] = 0.0   # wound on the bare head, and no hem has a pattern
-	for i in L.size(): var q: Color = L[i][0]; q.a = L[i][1]; _paint.set_pixel(i, row, q)
+	for i in L.size(): var q: Color = L[i][0]; q.a = L[i][1]; paint_image.set_pixel(i, row, q)
 
 const SLIME := Color("b58ad8"); var _soiled := {}   ## whose clothes are full of it, see `soil`
 ## What a serpent coughs up is covered with slime: a colour over all that somebody wears and over their hair. Nothing of it is kept in their look.
 func soil(key: Variant, on: bool) -> void: _mark(_soiled, key, on)
 ## The linen of the grave for one person, in place of raiment, cloak, crown, hair and beard: John 11:44. It wins over fig leaves, takes no dye, and
 ## no slime sticks to it. Not kept in their look either.
-func wrap(key: Variant, on: bool) -> void: _mark(_linen, key, on)
+func wrap(key: Variant, on: bool) -> void: _mark(linen, key, on)
 func _mark(l: Dictionary, key: Variant, on: bool) -> void:
 	if l.has(key) == on: return
 	if on: l[key] = true
 	else: l.erase(key)
-	for f: int in _on: if str(_on[f].key) == str(key): _tint(_on[f].row, _on[f].look, key); _again(f)
-	Mats.guise.update(_paint)
-func _tint(row: int, look: PackedByteArray, key: Variant) -> void: _row(row, look, _soiled.has(key) and not _linen.has(key), _linen.has(key))
+	for f: int in worn_by: if str(worn_by[f].key) == str(key): _tint(worn_by[f].row, worn_by[f].look, key); redo(f)
+	Mats.guise.update(paint_image)
+func _tint(row: int, look: PackedByteArray, key: Variant) -> void: _row(row, look, _soiled.has(key) and not linen.has(key), linen.has(key))
 
 ## How brightly the halo and the eyes of somebody shine beyond their own light, 0 to 1.
 func shine(key: Variant, v: float) -> void:
 	var row: int = _rows.get(key, 0); if not row: return
-	var c := _paint.get_pixel(10, row); v = snappedf(clampf(v, 0.0, 1.0), 0.0625); if is_equal_approx(c.a, v): return
-	c.a = v; _paint.set_pixel(10, row, c); Mats.guise.update(_paint)
+	var c := paint_image.get_pixel(10, row); v = snappedf(clampf(v, 0.0, 1.0), 0.0625); if is_equal_approx(c.a, v): return
+	c.a = v; paint_image.set_pixel(10, row, c); Mats.guise.update(paint_image)
 ## How wide it sees up to the corners, as a tangent with a little to spare, and how much further away than usual somebody is drawn in detail.
 static func lens(c: Camera3D) -> Vector2:
 	if c == null: return Vector2(1.0, 1.0)
 	var h := tan(deg_to_rad(c.fov) * 0.5); var v := c.get_viewport().get_visible_rect().size; return Vector2(h * sqrt(1.0 + pow(v.x / maxf(v.y, 1.0), 2.0)) * 1.2, float(Settings.v.lod) * 0.7 / h)
-static var _drawn_by := 0
+static var drawn_by := 0
 var close := 0.0   ## up to here everybody is drawn in full, whatever UNTIL says: your own body from behind
 var turned := 0.0   ## where from the wind blows, in radians from where it always does: before a storm and in it, see World.omen
 var gust := 0.0   ## wind on cloth without sand in the air, for the trailer
 ## dt: how far the movements go on. real: seconds that passed for whoever watches, which sets when a pose is drawn anew.
 func update(dt: float, cam: Vector3, storm := 0.0, real := -1.0) -> void:
-	if _coming: _arrive()
-	if _drawn_by != get_instance_id(): _drawn_by = get_instance_id(); Mats.guise.update(_paint)   # another stage has painted its own people since
+	if coming: _arrive()
+	if drawn_by != get_instance_id(): drawn_by = get_instance_id(); Mats.guise.update(paint_image)   # another stage has painted its own people since
 	Probe.go(); nat.draw(real if real >= 0.0 else dt, 12.0 if Settings.v.drawn else 0.0)
 	nat.blow(Vector3(0.86, 0.0, 0.51).rotated(Vector3.UP, turned) * lerpf(2.2, 15.0, maxf(storm, gust)))   # the way the sand streams, see sand.gdshader
 	var c := get_viewport().get_camera_3d()

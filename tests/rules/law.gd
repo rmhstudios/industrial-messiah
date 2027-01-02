@@ -53,7 +53,7 @@ func test_law_tables() -> void:
 	var s := lawful_(); var l: Law = s.parts.law; var b := s.fac.add("smelter", Vector2i(20, 0), 0); s.clock = 0.8; carve_(s, ["night", "", 0, "rest", "smelter"]); run(s, 1.1); ok(stands_(s, b), "kept"); var heard := []; s.emit = func(m, d, _to = 0): if m == "law": heard.append(d)
 	run(s, 5.0); ok(heard.is_empty(), "nothing new, nothing said"); var t: Factory.B = s.fac.of("law")[0]; s.request(1, "remove", [t.id]); ok(not s.fac.all.has(t.id), "taken down"); run(s, 1.1); ok(not stands_(s, b) and l.on == [] and l.laws.size() == 1 and heard == [[l.laws, []]], "they sleep: %s" % [heard])
 	ok(s.fac.can_place("law", Vector2i(12, 12)) == "", "again"); s.request(1, "build", ["law", Vector2i(12, 12), 0]); run(s, 1.1); ok(stands_(s, b) and l.on == [1], "and wake"); ok(s.fac.can_place("law", Vector2i(12, 16)).begins_with("You already have one"), "one is enough")
-	s.construction.hurt(s.fac.of("law")[0], 1e9); ok(s.fac.count.law == 1, "nobody breaks them"); s.parts.sabbath.begin(); s.clock = 0.4; run(s, 30.0); ok(l.on == [1], "on the day of rest nothing changes"); s.parts.sabbath._end(false); s.clock = 0.4; run(s, 11.0); ok(l.on == [], "afterwards it does")
+	s.construction.hurt(s.fac.of("law")[0], 1e9); ok(s.fac.count.law == 1, "nobody breaks them"); s.parts.sabbath.begin(); s.clock = 0.4; run(s, 30.0); ok(l.on == [1], "on the day of rest nothing changes"); s.parts.sabbath.finish(false); s.clock = 0.4; run(s, 11.0); ok(l.on == [], "afterwards it does")
 ## Short of power they come one by one, and go only when there is enough for what they let go.
 func test_law_power() -> void:
 	var s := lawful_(); var l: Law = s.parts.law; var f := s.fac; var kw := f.gen; var fire := []; var halls := []; var feed := func():

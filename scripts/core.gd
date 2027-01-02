@@ -131,9 +131,9 @@ static func staged(at: Dictionary) -> Dictionary:
 	if not FileAccess.file_exists(at.beside + "/ready"): return {}
 	var r = JSON.parse_string(FileAccess.get_file_as_string(at.beside + "/ready")); if not r is Dictionary or r.get("own") != at.own or not r.get("files") is Array: return {}
 	for k in ["version", "tag", "by"]: if not r.get(k) is String: return {}
-	for f in r.files: if not f is Array or f.size() != 3 or not _flat(f[0]) or not _flat(f[1]) or not f[2] is float: return {}
+	for f in r.files: if not f is Array or f.size() != 3 or not is_plain_name(f[0]) or not is_plain_name(f[1]) or not f[2] is float: return {}
 	return r
-static func _flat(f) -> bool: return f is String and f != "" and f.is_valid_filename() and not f.contains("..")
+static func is_plain_name(f) -> bool: return f is String and f != "" and f.is_valid_filename() and not f.contains("..")
 ## 0.10.0 is newer than 0.9.9. Whatever is no version is never newer.
 static func newer(a: String, b: String) -> bool:
 	var x := RegEx.create_from_string("^\\d{1,6}(\\.\\d{1,6}){0,4}\\z"); if not x.search(a) or not x.search(b): return false

@@ -81,10 +81,10 @@ func show_at(phase: int, t: float) -> void:
 	_sky.albedo_color = Color(0.03, 0.02, 0.05).lerp(DAY, lit)
 	_day.light_energy = 3.6 * open; _day.visible = open > 0.0; _glow.light_energy = 0.22 * lit + 7.0 * fall; _glow.visible = lit > 0.0
 	if in_: w.sky.dim = 0.07 + 0.05 * lit + 0.4 * fall
-	_fly(minf((t - COMES) / LANDS, 1.0) if phase == Flood.LIGHT else 2.0 + maxf(0.0, t - 0.2) / 1.5 if phase == Flood.LAND else -1.0)
+	fly(minf((t - COMES) / LANDS, 1.0) if phase == Flood.LIGHT else 2.0 + maxf(0.0, t - 0.2) / 1.5 if phase == Flood.LAND else -1.0)
 ## The dove: in at the window, a turn through the room, and down on the floor between them, into the light that comes with her. When the door falls she
 ## goes ahead of them. k: 0 at the window, 1 on the floor, from 2 on she rises, at 3 she is out.
-func _fly(k: float) -> void:
+func fly(k: float) -> void:
 	_dove.visible = k > 0.0 and k < 3.0; _shine.visible = _dove.visible; if not _dove.visible: return
 	var sits := k >= 1.0 and k <= 2.0; for n in ["wing_l", "wing_r"]: _dove.get_node(n).visible = not sits
 	_dove.get_node("rest").visible = sits; var rest := Basis(Vector3.UP, PI + 0.45)

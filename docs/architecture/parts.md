@@ -33,7 +33,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `_ready()` | When the world is set up. `w` and `id` are there, other features may not be. Make every node here |
 | `hello(d)`, `state(d)` | What its part said in `welcome`, once, and in each slow state. `{}` when the part says nothing |
 | `ghost_word(type, at)` | While a building of that type is about to be placed, its middle at `at`: a word behind its name in the line at the bottom |
-| `on(m, d)` | For a message `World._on` does not know. The first that answers true keeps it |
+| `on(m, d)` | For a message `World.on_message` does not know. The first that answers true keeps it |
 | `aim(o, dir)` | Every frame on foot, before vehicles and buildings, not while building or dismantling. `{use, text, ...}` or `{}`. World adds `by = id`. No `use` or `""` shows the text without a key. With `late` in it, a vehicle or a serpent within reach goes first, with `aside` as well also a machine under the crosshair, and what any other feature offers there. Whatever hangs on where you stand and not on where you look says both |
 | `use(target)` | The use key on such a target. False: `PlayerUse.now` goes on as with any other. True: `released("use")` follows, so something can take holding it. Count the seconds in `step` and stop when the target is gone, see `features/fruit.gd` |
 | `command(a)`, `released(a)` | For its key or button, by its name in `Pad.EXTRA`, see "A key for a feature" in `docs/architecture/keys.md`. `released` follows when it is let go or a window opens. `dropped(a)` comes instead when the controller is gone or the hand goes to the mouse. It calls `released` unless you say otherwise. `command("jump")` also comes while the body is not your own: on a friend's shoulder or `Player.bound` |
@@ -58,7 +58,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
 | `warm(stand)` | Behind the loading cover. Not without a screen nor for staged pictures, so only show here what `_ready` made |
 | `rehearse(on)` | Before and after the window is drawn once behind that cover: pretend to have something to show, so that every control is made then |
-| `page()`, `draw_page(c)`, `page_size()` | `[id, title]` puts a button into the journal, which the pause menu opens. `hud.open(id)` opens the window whatever `page` says. `draw_page` starts with `w.hud._head(c, title)` and is also called once while loading |
+| `page()`, `draw_page(c)`, `page_size()` | `[id, title]` puts a button into the journal, which the pause menu opens. `hud.open(id)` opens the window whatever `page` says. `draw_page` starts with `w.hud.header(c, title)` and is also called once while loading |
 
 ## Gifts of a calling
 

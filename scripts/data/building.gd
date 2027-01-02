@@ -99,8 +99,8 @@ static func port_word(r: String) -> bool: return r.length() <= 5 and r.is_valid_
 ## What a building costs these people. Gifts cost nothing, see `Sim.gifts`.
 static func build_cost(type: String, gifts: Dictionary, covenant := "") -> Dictionary: return {} if gifts.has(type) else cost_in(type, covenant)
 ## What one costs under this covenant, before anything that passes makes it dearer.
-static func cost_in(type: String, covenant: String) -> Dictionary: return BUILDINGS[type].cost if BUILDINGS[type].get("per", 1) > 1 else share(BUILDINGS[type].cost, _less(type, covenant))
-static func _less(type: String, covenant: String) -> float: return COVENANTS.get(covenant, {}).get("cost", {}).get(type, 1.0)
+static func cost_in(type: String, covenant: String) -> Dictionary: return BUILDINGS[type].cost if BUILDINGS[type].get("per", 1) > 1 else share(BUILDINGS[type].cost, cost_factor(type, covenant))
+static func cost_factor(type: String, covenant: String) -> float: return COVENANTS.get(covenant, {}).get("cost", {}).get(type, 1.0)
 static func share(cost: Dictionary, k: float) -> Dictionary:
 	if k == 1.0: return cost
 	var r := {}; for i in cost: r[i] = ceili(cost[i] * k)
@@ -108,7 +108,7 @@ static func share(cost: Dictionary, k: float) -> Dictionary:
 
 ## For how many tiles its price is. At half the price for twice as many.
 static func _tiles(type: String, covenant: String) -> int: return int(BUILDINGS[type].get("per", 1)) * _free(type, covenant)
-static func _free(type: String, covenant: String) -> int: return maxi(1, roundi(1.0 / _less(type, covenant)))
+static func _free(type: String, covenant: String) -> int: return maxi(1, roundi(1.0 / cost_factor(type, covenant)))
 ## What the build menu says of it.
 static func about(type: String, covenant: String) -> String: return BUILDINGS[type].desc.replace("%d tiles" % BUILDINGS[type].get("per", 1), "%d tiles" % _tiles(type, covenant)) if BUILDINGS[type].get("per", 1) > 1 else BUILDINGS[type].desc
 ## What one building costs at this place. For a price that is for `per` tiles they take turns, one item each, so that every tile has a whole

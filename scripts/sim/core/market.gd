@@ -141,7 +141,7 @@ func buy_request(peer: int, args: Array) -> void:
 			Data.ITEMS[args[0]].value * Data.BUY_MARKUP * args[1] if args[0] in Data.BUYABLE and args[1] > 0
 			else INF
 	)
-	if sim.credits >= cost and sim.storage.get(args[0], 0) + args[1] <= sim._cap:
+	if sim.credits >= cost and sim.storage.get(args[0], 0) + args[1] <= sim.cap:
 		sim.credits -= cost
 		sim.storage[args[0]] = sim.storage.get(args[0], 0) + args[1]
 	else:

@@ -22,7 +22,7 @@ func _ready() -> void:
 	_shine.shader = load("res://shaders/ripe.gdshader"); var sheet := QuadMesh.new(); sheet.material = _shine; _star.mesh = sheet; _star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _star.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2.0); _fruit.add_child(_star)
 	_lamp.light_color = Color(1.0, 0.36, 0.20); _lamp.omni_range = 13.0; _lamp.shadow_enabled = false; _lamp.light_cull_mask = 1; _lamp.position = HEART + Vector3(0, 0, 0.45); _fruit.add_child(_lamp)
 	var b := UI.v(1); _plate.add_child(b); for l: Label in [_name, _say, UI.label("and a curse", UI.NOTE, UI.BAD, "slant", 500)]: b.add_child(l)
-	_plate.visible = false; _plate.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud._pin(_plate, 0.5, 0.5, Vector2(62, -20), Vector2.ZERO); _plate.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_plate.visible = false; _plate.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud.anchor(_plate, 0.5, 0.5, Vector2(62, -20), Vector2.ZERO); _plate.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_ring.visible = false; w.hud.main.add_child(_ring); _all.visible = false; w.hud.vitals.add_child(_all)
 	for c: String in Data.FRUIT.curses:
 		var q := UI.h(3); q.size_flags_vertical = Control.SIZE_SHRINK_CENTER; q.visible = false; var r := UI.Ring.new(34.0); r.color = UI.BAD; var i := UI.icon("curse_" + c, 20.0); i.set_anchors_preset(Control.PRESET_FULL_RECT); for s in 4: i.set_offset(s, 7.0 if s < 2 else -7.0)

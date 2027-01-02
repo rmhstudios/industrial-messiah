@@ -93,12 +93,12 @@ func _close() -> void:
 func _silence() -> void:
 	var m := matter; var h: int = matter.house; _close()
 	if m.kind == "side":
-		for q: int in [h, m.foe]: _move(q, F.silence, "silence", false)
+		for q: int in [h, m.foe]: sway(q, F.silence, "silence", false)
 		s.toast("The %s and the %s take your silence as an insult" % [Data.HOUSES[h].name, Data.HOUSES[m.foe].name], "bad"); emit_(h, "silence", ""); s.parts.feuds.march(h, m.foe, m.field, -1); return
 	if m.kind == "tribute": emit_(h, "silence", ""); s.parts.war.declared_by(h); return
-	_move(h, D.silence, "silence", false); s.toast("The %s takes your silence as an insult" % Data.HOUSES[h].name, "bad"); emit_(h, "silence", "")
+	sway(h, D.silence, "silence", false); s.toast("The %s takes your silence as an insult" % Data.HOUSES[h].name, "bad"); emit_(h, "silence", "")
 ## What the house thinks changes by so much, more or less by what sort of man leads it.
-func _move(house: int, n: float, why: String, loud := true) -> void:
+func sway(house: int, n: float, why: String, loud := true) -> void:
 	var L: Leaders = s.parts.leaders
 	s.parts.wrath.move(house, s.rep[house] + n * L.weigh(house, why), why, loud); L.notice(house, why)
 
@@ -118,8 +118,8 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if a[1] == "give" and not _hand_over(p): return true
 	if matter.kind == "tribute" and a[1] == "refuse":
 		_close(); s.toast(say[1] % Data.HOUSES[h].name, "bad"); emit_(h, "answer", p.name); s.happen("demand", p.name, [h]); s.parts.war.declared_by(h); return true
-	_close(); _move(h, D[a[1]], say[0])
-	if D.rival.has(a[1]): _move(Wrath.rival(h), D.rival[a[1]], ODD[a[1]])
+	_close(); sway(h, D[a[1]], say[0])
+	if D.rival.has(a[1]): sway(Wrath.rival(h), D.rival[a[1]], ODD[a[1]])
 	s.toast(say[1] % Data.HOUSES[h].name, "good" if D[a[1]] > 0.0 else "bad"); emit_(h, "answer", p.name); s.happen("demand", p.name, [h])
 	return true
 ## The side in a fight of two houses. Whoever is at war with the crew gets no help from it.
@@ -130,7 +130,7 @@ func _side(p: Sim.P, answer: String) -> void:
 		if not _hand_over(p): return
 	_close()
 	var loses := d if with == a else a
-	for h: int in [a, d] if with < 0 else [loses, with]: _move(h, F.aside if with < 0 else F.against if h == loses else F.stood, "aside" if with < 0 else "against" if h == loses else "stood")   # the loss first: a friend would keep its rival from rising
+	for h: int in [a, d] if with < 0 else [loses, with]: sway(h, F.aside if with < 0 else F.against if h == loses else F.stood, "aside" if with < 0 else "against" if h == loses else "stood")   # the loss first: a friend would keep its rival from rising
 	s.toast(ANSWERS.side[answer][1] % Data.HOUSES[a if with < 0 else with].name, "" if with < 0 else "good"); emit_(a, "answer", p.name); s.happen("demand", p.name, [a if with < 0 else with])
 	s.parts.feuds.march(a, d, m.field, with)
 ## All of it or nothing. False and a word about what is missing: the matter stays open.
@@ -162,15 +162,15 @@ func keep() -> Dictionary:
 	if not matter.is_empty(): d.matter = matter.duplicate()
 	return d
 func take(d: Dictionary) -> void:
-	greeted = d.get("greeted") is bool and d.greeted; greet = Wrath._num(d.get("greet"), 0.0, D.greet, 0.0); wait = Wrath._num(d.get("wait"), 0.0, D.every.y, 0.0)
-	ids = int(Wrath._num(d.get("ids"), 0.0, 1e9, 0.0)); matter = _read(d.get("matter"))
+	greeted = d.get("greeted") is bool and d.greeted; greet = Wrath.num(d.get("greet"), 0.0, D.greet, 0.0); wait = Wrath.num(d.get("wait"), 0.0, D.every.y, 0.0)
+	ids = int(Wrath.num(d.get("ids"), 0.0, 1e9, 0.0)); matter = _read(d.get("matter"))
 	if not matter.is_empty(): ids = maxi(ids, matter.id); greeted = greeted or matter.kind == "greeting"
 ## A matter of a save, or {} if it makes no sense.
 static func _read(x: Variant) -> Dictionary:
 	if not x is Dictionary: return {}
 	var which: Variant = x.get("id"); var kind: Variant = x.get("kind"); var h: Variant = x.get("house"); var item: Variant = x.get("item", ""); var n: Variant = x.get("n", 0)
 	if not (which is int and which > 0 and which <= 1000000000 and kind is String and ANSWERS.has(kind) and h is int and h >= 0 and h < 4 and item is String and n is int): return {}
-	var seconds: float = Wrath._num(x.get("left"), 0.0, D.answer if kind == "greeting" else D.time, 0.0)
+	var seconds: float = Wrath.num(x.get("left"), 0.0, D.answer if kind == "greeting" else D.time, 0.0)
 	if seconds <= 0.0 or kind == "goods" and not item in Data.HOUSES[h].wants or kind != "goods" and item != "" or kind != "greeting" and (n < 1 or n > 1000000000000000): return {}
 	var m := {id = which, kind = kind, house = h, left = seconds, item = item, n = n, warned = x.get("warned") is bool and x.warned}
 	if kind == "side":

@@ -15,7 +15,7 @@ var bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(150, 10), UI.SPICE, 0, UI.BONE, {p
 var top: UI.Plate
 @warning_ignore("shadowed_variable_base_class")
 var tr: UI.Plate
-var vit: UI.Plate; var hp_box: HBoxContainer; var hp_l: Label; var pw_box: VBoxContainer; var money_box: HBoxContainer; var pw_l: Label; var sign_l: Label; var radar: Control; var disc: ColorRect; var obj_why: Label; var _step := -1; var _tips := []; var _tip: Control; var _why_t := 0.0; var _arc := false; var _whole := false; var _lasts := false; var _dug := false   ## _why_t: seconds the reason of a step is still shown, _lasts: the band has news that lasts
+var vit: UI.Plate; var hp_box: HBoxContainer; var hp_l: Label; var pw_box: VBoxContainer; var money_box: HBoxContainer; var pw_l: Label; var sign_l: Label; var radar: Control; var disc: ColorRect; var obj_why: Label; var _step := -1; var _tips := []; var tip_card: Control; var _why_t := 0.0; var _arc := false; var _whole := false; var _lasts := false; var _dug := false   ## _why_t: seconds the reason of a step is still shown, _lasts: the band has news that lasts
 var owed: HBoxContainer; var _owed := 0   ## the goods the next rank asks for, under the rank, and what they say
 var toasts := UI.v(6); var prompt: UI.Plate; var prompt_l: Label; var prompt_k: Label; var prompt_b := UI.Keys.make("{use}", UI.NOTE); var prompt_s := UI.Keys.make("", UI.NOTE); var prompt_g: UI.Gauge; var prompt_c := UI.h(0); var readout: Readout; var _costs := ""; var hint: UI.Keys; var hint_box: UI.Plate; var _sit := ""; var _sit_t := 0.0; var _faded := 1.0; var overlay := Control.new(); var chat: LineEdit; var banner: UI.Plate; var ban_t: Label; var ban_s: Label; var perf: Label; var shown_credits := 0.0; var shown_ext := -1.0; var ach_q: Array = []; var ach_busy := false; var land: ImageTexture; var dead_l: Label; var dead_box: UI.Plate; var silent: UI.Plate
 
@@ -51,19 +51,19 @@ func _ready() -> void:
 	add_child(root); root.resized.connect(func(): if cur: _fit(cur)); overlay.draw.connect(_draw_overlay); root.add_child(overlay); root.add_child(main)
 	var im := Image.create_from_data(1025, 1025, false, Image.FORMAT_RF, w.terrain.nat.patch(0, 0, 1025).to_byte_array()); im.convert(Image.FORMAT_RH); im.generate_mipmaps(); land = ImageTexture.create_from_image(im)
 	# news comes down from behind the lintel
-	banner = UI.Plate.new(Vector4(36, 8, 36, 0), {cut = Vector4(0, 0, 14, 14), foot = 28.0}); var bv := UI.v(0); banner.add_child(bv); ban_t = UI.label("", UI.GREAT, UI.BONE, "title", 300, 10); ban_t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bv.add_child(ban_t); ban_s = UI.label("", UI.NOTE, UI.STAMP, "body", 600); ban_s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ban_s.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ban_s.custom_minimum_size.y = 28; bv.add_child(ban_s); _pin(banner, 0.5, 0, Vector2.ZERO, Vector2.ZERO); banner.grow_horizontal = Control.GROW_DIRECTION_BOTH; banner.visible = false
+	banner = UI.Plate.new(Vector4(36, 8, 36, 0), {cut = Vector4(0, 0, 14, 14), foot = 28.0}); var bv := UI.v(0); banner.add_child(bv); ban_t = UI.label("", UI.GREAT, UI.BONE, "title", 300, 10); ban_t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bv.add_child(ban_t); ban_s = UI.label("", UI.NOTE, UI.STAMP, "body", 600); ban_s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ban_s.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ban_s.custom_minimum_size.y = 28; bv.add_child(ban_s); anchor(banner, 0.5, 0, Vector2.ZERO, Vector2.ZERO); banner.grow_horizontal = Control.GROW_DIRECTION_BOTH; banner.visible = false
 	# the manna strip. The big number: one planet, one counter, everybody watches it climb. Under it only news that lasts
-	top = UI.Plate.new(Vector4(20, 12, 20, 6), {cut = Vector4(0, 0, 12, 12)}); _pin(top, 0.5, 0, Vector2(0, -8), Vector2.ZERO); top.grow_horizontal = Control.GROW_DIRECTION_BOTH; var tv := UI.v(3); top.add_child(tv); var cw := UI.h(10); cw.alignment = BoxContainer.ALIGNMENT_CENTER; tv.add_child(cw)
+	top = UI.Plate.new(Vector4(20, 12, 20, 6), {cut = Vector4(0, 0, 12, 12)}); anchor(top, 0.5, 0, Vector2(0, -8), Vector2.ZERO); top.grow_horizontal = Control.GROW_DIRECTION_BOTH; var tv := UI.v(3); top.add_child(tv); var cw := UI.h(10); cw.alignment = BoxContainer.ALIGNMENT_CENTER; tv.add_child(cw)
 	counter = UI.glow(UI.label("0", UI.TITLE, UI.AMBER, "num", 600)); cw.add_child(counter); cw.add_child(bar); rank = UI.label("", UI.NOTE, UI.STAMP, "body", 700); rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; rank.visible = false; tv.add_child(rank); owed = UI.h(12); owed.alignment = BoxContainer.ALIGNMENT_CENTER; owed.visible = false; tv.add_child(owed)
 	# what to do next, on the left wall
-	obj_card = UI.Plate.new(Vector4(24, 8, 14, 9), {cut = Vector4(0, 12, 12, 0), bar = UI.SPICE, bar_w = 9.0}); _pin(obj_card, 0, 0, Vector2(-8, 14), Vector2.ZERO); var ov := UI.v(4); obj_card.add_child(ov); obj_text = UI.wrap(UI.label("", UI.NOTE, UI.BONE, "body", 500), 214); ov.add_child(obj_text); obj_why = UI.wrap(UI.label("", UI.NOTE, UI.DIM), 214); ov.add_child(obj_why); ov.add_child(obj_bar)
-	pin_card = UI.Plate.new(Vector4(24, 7, 14, 8), {cut = Vector4(0, 12, 12, 0), bar = UI.COPPER, bar_w = 9.0}); _pin(pin_card, 0, 0, Vector2(-8, 100), Vector2.ZERO); pin_card.visible = false; _pin_v = UI.v(3); pin_card.add_child(_pin_v)
-	deal_card = UI.Plate.new(Vector4(24, 7, 14, 8), {cut = Vector4(0, 12, 12, 0), bar = UI.AMBER, bar_w = 9.0}); _pin(deal_card, 0, 0, Vector2(-8, 180), Vector2.ZERO); deal_card.visible = false; _deal_v = UI.v(3); deal_card.add_child(_deal_v)
+	obj_card = UI.Plate.new(Vector4(24, 8, 14, 9), {cut = Vector4(0, 12, 12, 0), bar = UI.SPICE, bar_w = 9.0}); anchor(obj_card, 0, 0, Vector2(-8, 14), Vector2.ZERO); var ov := UI.v(4); obj_card.add_child(ov); obj_text = UI.wrap(UI.label("", UI.NOTE, UI.BONE, "body", 500), 214); ov.add_child(obj_text); obj_why = UI.wrap(UI.label("", UI.NOTE, UI.DIM), 214); ov.add_child(obj_why); ov.add_child(obj_bar)
+	pin_card = UI.Plate.new(Vector4(24, 7, 14, 8), {cut = Vector4(0, 12, 12, 0), bar = UI.COPPER, bar_w = 9.0}); anchor(pin_card, 0, 0, Vector2(-8, 100), Vector2.ZERO); pin_card.visible = false; _pin_v = UI.v(3); pin_card.add_child(_pin_v)
+	deal_card = UI.Plate.new(Vector4(24, 7, 14, 8), {cut = Vector4(0, 12, 12, 0), bar = UI.AMBER, bar_w = 9.0}); anchor(deal_card, 0, 0, Vector2(-8, 180), Vector2.ZERO); deal_card.visible = false; _deal_v = UI.v(3); deal_card.add_child(_deal_v)
 	for c: Control in [obj_card, pin_card]: c.item_rect_changed.connect(_deal_below); c.visibility_changed.connect(_deal_below)
 	# the compass in the corner with the serpent on its rim, under it money and the hour, and power only when it matters
-	var col := UI.v(6); right = col; _pin(col, 1, 0, Vector2(-W_ - 12.0, 10), Vector2(W_, 0), root); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	radar = Control.new(); radar.custom_minimum_size = RC * 2.0; radar.size_flags_horizontal = Control.SIZE_SHRINK_END; radar.mouse_filter = Control.MOUSE_FILTER_IGNORE; radar.draw.connect(_draw_radar); col.add_child(radar); var across := (RR + RIM + 12.0) * 2.0; disc = _land(Vector2(across, across), false); disc.position = RC - disc.size * 0.5; disc.show_behind_parent = true; radar.add_child(disc)
-	sign_l = UI.label("", UI.NOTE, UI.BAD, "body", 700); _shadow(sign_l); sign_l.custom_minimum_size.x = RC.x * 2.0; sign_l.size_flags_horizontal = Control.SIZE_SHRINK_END; sign_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; sign_l.visible = false; col.add_child(sign_l)
+	var col := UI.v(6); right = col; anchor(col, 1, 0, Vector2(-W_ - 12.0, 10), Vector2(W_, 0), root); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radar = Control.new(); radar.custom_minimum_size = RC * 2.0; radar.size_flags_horizontal = Control.SIZE_SHRINK_END; radar.mouse_filter = Control.MOUSE_FILTER_IGNORE; radar.draw.connect(_draw_radar); col.add_child(radar); var across := (RR + RIM + 12.0) * 2.0; disc = land_rect(Vector2(across, across), false); disc.position = RC - disc.size * 0.5; disc.show_behind_parent = true; radar.add_child(disc)
+	sign_l = UI.label("", UI.NOTE, UI.BAD, "body", 700); outline(sign_l); sign_l.custom_minimum_size.x = RC.x * 2.0; sign_l.size_flags_horizontal = Control.SIZE_SHRINK_END; sign_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; sign_l.visible = false; col.add_child(sign_l)
 	tr = UI.tag(Vector4(12, 5, 14, 6)); tr.size_flags_horizontal = Control.SIZE_SHRINK_END; col.add_child(tr); var rv := UI.v(2); tr.add_child(rv); var mh := UI.h(12); rv.add_child(mh); money_box = UI.h(5); mh.add_child(money_box); money_box.add_child(UI.label("◎", UI.NOTE, UI.SPICE_PEN)); credits = UI.glow(UI.label("0", UI.LEAD, UI.AMBER, "num", 600)); money_box.add_child(credits); clock = UI.label("", UI.NOTE, UI.DIM, "num", 500); clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL; clock.size_flags_vertical = Control.SIZE_SHRINK_CENTER; clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; mh.add_child(clock)
 	pw_box = UI.v(0); rv.add_child(pw_box); pw_l = UI.label("", UI.NOTE, UI.BONE, "body", 600); pw_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; pw_box.add_child(pw_l); pw_box.visible = false
 	bare = UI.Keys.make("", UI.NOTE, 1.0); rv.add_child(bare)   # always there: whoever misses a gauge has to find the key without looking for it
@@ -72,19 +72,19 @@ func _ready() -> void:
 	for i in 4: var q := UI.h(7); tb.add_child(q); var g := UI.Gauge.new(UI.Gauge.FLAME, Vector2(14, 18), UI.FIRE); var n := UI.label("", UI.NOTE, UI.BONE, "body", 500); var z := UI.label("in tongues", UI.NOTE, UI.DIM); for c: Control in [g, n, z]: q.add_child(c)
 	for q in tb.get_children(): talk_rows.append(q); q.visible = false
 	# behind the sill, and only up while a breath is missing
-	breath = UI.Plate.new(Vector4(14, 8, 14, 8), {cut = Vector4(12, 12, 0, 0)}); breath.add_child(r_breath); _pin(breath, 0.5, 1, Vector2.ZERO, Vector2.ZERO); breath.grow_horizontal = Control.GROW_DIRECTION_BOTH; breath.grow_vertical = Control.GROW_DIRECTION_BEGIN; breath.visible = false; breath.modulate.a = 0.0
+	breath = UI.Plate.new(Vector4(14, 8, 14, 8), {cut = Vector4(12, 12, 0, 0)}); breath.add_child(r_breath); anchor(breath, 0.5, 1, Vector2.ZERO, Vector2.ZERO); breath.grow_horizontal = Control.GROW_DIRECTION_BOTH; breath.grow_vertical = Control.GROW_DIRECTION_BEGIN; breath.visible = false; breath.modulate.a = 0.0
 	# the sill: what your body holds
-	vit = UI.Plate.new(Vector4(18, 7, 18, 16), {cut = Vector4(12, 12, 0, 0)}); _pin(vit, 0.5, 1, Vector2(0, 8), Vector2.ZERO); vit.grow_horizontal = Control.GROW_DIRECTION_BOTH; vit.grow_vertical = Control.GROW_DIRECTION_BEGIN; var vh := vitals; vit.add_child(vh)
+	vit = UI.Plate.new(Vector4(18, 7, 18, 16), {cut = Vector4(12, 12, 0, 0)}); anchor(vit, 0.5, 1, Vector2(0, 8), Vector2.ZERO); vit.grow_horizontal = Control.GROW_DIRECTION_BOTH; vit.grow_vertical = Control.GROW_DIRECTION_BEGIN; var vh := vitals; vit.add_child(vh)
 	hp_box = UI.h(8); vh.add_child(hp_box); hp_l = UI.label("", UI.LEAD, UI.BONE, "num", 700); hp_l.custom_minimum_size.x = 40; hp_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hp_box.add_child(hp_l); var hv := UI.v(3); hv.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hp_box.add_child(hv); hv.add_child(r_hp); hv.add_child(r_sh); vh.add_child(r_pack)
-	_pin(toasts, 0, 1, Vector2(-8, -350), Vector2(350, 240), root); toasts.alignment = BoxContainer.ALIGNMENT_END; toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint = UI.Keys.make("", UI.NOTE, 1.0); hint_box = UI.Plate.new(Vector4(16, 7, 22, 7), {cut = Vector4(12, 0, 0, 12)}); hint_box.add_child(hint); hint_box.grow_vertical = Control.GROW_DIRECTION_BEGIN; _pin(hint_box, 1, 1, Vector2(8, -22), Vector2.ZERO)
-	prompt = UI.tag(Vector4(12, 8, 16, 9)); _pin(prompt, 0.5, 0.5, Vector2(0, 84), Vector2.ZERO); prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH; var pr := UI.h(10); prompt.add_child(pr); prompt_k = UI.label("E", UI.NOTE, UI.STAMP, "body", 700); prompt_k.add_theme_stylebox_override("normal", UI.box(UI.STONE, 4, Vector2(8, 1))); pr.add_child(prompt_k); pr.add_child(prompt_b); prompt_l = UI.label("", UI.NOTE, UI.BONE, "body", 500); pr.add_child(prompt_l); pr.add_child(prompt_s); pr.add_child(prompt_c); prompt.visible = false
-	prompt_g = UI.Gauge.new(UI.Gauge.BAR, Vector2(180, 8), UI.SPICE); _pin(prompt_g, 0.5, 0.5, Vector2(-90, 130), Vector2(180, 8)); prompt_g.visible = false
+	anchor(toasts, 0, 1, Vector2(-8, -350), Vector2(350, 240), root); toasts.alignment = BoxContainer.ALIGNMENT_END; toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint = UI.Keys.make("", UI.NOTE, 1.0); hint_box = UI.Plate.new(Vector4(16, 7, 22, 7), {cut = Vector4(12, 0, 0, 12)}); hint_box.add_child(hint); hint_box.grow_vertical = Control.GROW_DIRECTION_BEGIN; anchor(hint_box, 1, 1, Vector2(8, -22), Vector2.ZERO)
+	prompt = UI.tag(Vector4(12, 8, 16, 9)); anchor(prompt, 0.5, 0.5, Vector2(0, 84), Vector2.ZERO); prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH; var pr := UI.h(10); prompt.add_child(pr); prompt_k = UI.label("E", UI.NOTE, UI.STAMP, "body", 700); prompt_k.add_theme_stylebox_override("normal", UI.box(UI.STONE, 4, Vector2(8, 1))); pr.add_child(prompt_k); pr.add_child(prompt_b); prompt_l = UI.label("", UI.NOTE, UI.BONE, "body", 500); pr.add_child(prompt_l); pr.add_child(prompt_s); pr.add_child(prompt_c); prompt.visible = false
+	prompt_g = UI.Gauge.new(UI.Gauge.BAR, Vector2(180, 8), UI.SPICE); anchor(prompt_g, 0.5, 0.5, Vector2(-90, 130), Vector2(180, 8)); prompt_g.visible = false
 	readout = Readout.new(); readout.visible = false; main.add_child(readout)
 	var nr := UI.h(8); nr.add_child(no_sign); nr.add_child(no_l); no_plate.add_child(nr); no_plate.visible = false; main.add_child(no_plate)
-	dead_box = UI.Plate.new(Vector4(44, 16, 44, 18), {cut = Vector4(18, 18, 18, 18)}); dead_l = UI.title("", UI.GREAT, UI.BAD); dead_box.add_child(dead_l); _pin(dead_box, 0.5, 0.42, Vector2.ZERO, Vector2.ZERO, root); dead_box.grow_horizontal = Control.GROW_DIRECTION_BOTH; dead_box.visible = false
-	silent = UI.tag(Vector4(18, 8, 18, 9), UI.BAD); silent.add_child(UI.label("The host does not answer", UI.TEXT, UI.BONE, "body", 500)); _pin(silent, 0.5, 0.42, Vector2(0, -14), Vector2.ZERO, root); silent.grow_horizontal = Control.GROW_DIRECTION_BOTH; silent.grow_vertical = Control.GROW_DIRECTION_BEGIN; silent.z_index = 1; silent.visible = false   # over a window too. It hangs from where dead_box begins, upwards
-	chat = UI.edit("", "Say something", func(_t): pass, 420); _pin(chat, 0, 1, Vector2(24, -84), Vector2(420, 40), root); chat.visible = false; chat.text_submitted.connect(func(t): if t.strip_edges() != "": Net.send("chat", [t]); _chat(false)); perf = UI.label("", UI.NOTE, UI.BONE, "body", 500); _shadow(perf); _pin(perf, 0, 0, Vector2(24, 170), Vector2(400, 60), root)
+	dead_box = UI.Plate.new(Vector4(44, 16, 44, 18), {cut = Vector4(18, 18, 18, 18)}); dead_l = UI.title("", UI.GREAT, UI.BAD); dead_box.add_child(dead_l); anchor(dead_box, 0.5, 0.42, Vector2.ZERO, Vector2.ZERO, root); dead_box.grow_horizontal = Control.GROW_DIRECTION_BOTH; dead_box.visible = false
+	silent = UI.tag(Vector4(18, 8, 18, 9), UI.BAD); silent.add_child(UI.label("The host does not answer", UI.TEXT, UI.BONE, "body", 500)); anchor(silent, 0.5, 0.42, Vector2(0, -14), Vector2.ZERO, root); silent.grow_horizontal = Control.GROW_DIRECTION_BOTH; silent.grow_vertical = Control.GROW_DIRECTION_BEGIN; silent.z_index = 1; silent.visible = false   # over a window too. It hangs from where dead_box begins, upwards
+	chat = UI.edit("", "Say something", func(_t): pass, 420); anchor(chat, 0, 1, Vector2(24, -84), Vector2(420, 40), root); chat.visible = false; chat.text_submitted.connect(func(t): if t.strip_edges() != "": Net.send("chat", [t]); _chat(false)); perf = UI.label("", UI.NOTE, UI.BONE, "body", 500); outline(perf); anchor(perf, 0, 0, Vector2(24, 170), Vector2(400, 60), root)
 	for c: Control in [top, obj_card, banner, dead_box]: c.item_rect_changed.connect(_clear); c.visibility_changed.connect(_clear)
 	for c: Control in [top, obj_card, pin_card, deal_card, right, talk_box, breath, vit, hint_box, prompt, readout, no_plate, banner, dead_box, silent, toasts]: c.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED   # what only shows something takes no click from the ground behind it
 	Pad.host = self; Pad.changed.connect(_device); Pad.mouse(Settings.temp or Con.shown()); _state(true)
@@ -96,11 +96,11 @@ func _crowd(on: bool) -> void: if on != crowded: crowded = on; _clear(); pin_car
 ## F1, or View held on a controller: everything at once.
 func whole() -> bool: return Settings.v.hud == 1 or Pad.held("more")
 ## The land as a carving, see shaders/disc.gdshader.
-func _land(s: Vector2, full: bool) -> ColorRect:
+func land_rect(s: Vector2, full: bool) -> ColorRect:
 	var c := ColorRect.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/disc.gdshader"); m.set_shader_parameter("high", land); m.set_shader_parameter("grain_t", UI.cast_tex()); m.set_shader_parameter("size", s); m.set_shader_parameter("whole", full); m.set_shader_parameter("r", RR); m.set_shader_parameter("rim", RIM); m.set_shader_parameter("span", RADAR * 2.0 / 2048.0); c.material = m; c.size = s; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
 ## A light edge for letters that stand on the land itself.
-func _shadow(l: Label) -> void: l.add_theme_color_override("font_outline_color", Color(UI.INK, 0.9)); l.add_theme_constant_override("outline_size", 6)
-func _pin(c: Control, ax: float, ay: float, o: Vector2, s: Vector2, to: Control = main) -> void:
+func outline(l: Label) -> void: l.add_theme_color_override("font_outline_color", Color(UI.INK, 0.9)); l.add_theme_constant_override("outline_size", 6)
+func anchor(c: Control, ax: float, ay: float, o: Vector2, s: Vector2, to: Control = main) -> void:
 	c.anchor_left = ax; c.anchor_right = ax; c.anchor_top = ay; c.anchor_bottom = ay; c.offset_left = o.x; c.offset_top = o.y; c.offset_right = o.x + s.x; c.offset_bottom = o.y + s.y; if ax == 1.0: c.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	to.add_child(c)
 
@@ -131,14 +131,14 @@ func _state(first := false) -> void:
 	var fight: Dictionary = offering.foe(s.level + 1) if there and not goods else {}; var dug := goods or not fight.is_empty()
 	_dug = goods; rank.text = "%s   ·   next when the offering is given" % Data.title(s.level, s.ext, s.reserve) if goods else Offering.until(fight, Data.title(s.level, s.ext, s.reserve)) if fight else "%s   ·   next in %s" % [Data.title(s.level, s.ext, s.reserve), Data.fmt(maxf(1.0, ceilf(Data.climb(s.level, s.ext, s.reserve)[1] - s.ext)))]
 	if first: shown_credits = s.credits; shown_ext = s.ext
-	_pin_now(); _deal_now()
+	show_pinned(); _deal_now()
 	var cl := Data.climb(s.level, s.ext, s.reserve); bar.value = offering.share() if dug else clampf((s.ext - cl[0]) / (cl[1] - cl[0]), 0, 1); bar.color = UI.COPPER if dug else UI.SPICE; var me := w.my_stat(); r_hp.value = me[2] / 100.0; hp_l.text = str(int(ceil(me[2]))); r_sh.value = me[5] / 60.0; r_pack.value = w.pack_load() / float(w.pack_max()); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[2] / 60.0, 0, 1))
 	@warning_ignore("integer_division")
 	pw_l.text = Hues.lack("%d / %d kW" % [s.draw, s.gen], s.sat < 1.0); pw_l.add_theme_color_override("font_color", UI.BONE if s.sat >= 1.0 else UI.BAD); sign_l.text = "Serpent %d %%" % maxf(s.threat, 0.0); sign_l.add_theme_color_override("font_color", UI.BAD if s.threat >= 75.0 else UI.BONE); var ck := int(s.clock * 24.0 * 60.0); var year: Feature = w.features.get("seasons"); clock.text = "Storm %s" % UI.clock(s.omen) if s.get("omen", 0) > 0 and s.storm <= 0.3 else ("Storm   " if s.storm > 0.3 else year.title() + "  " if year else "") + "%02d:%02d" % [ck / 60, ck % 60]
 	_card_now()
 	if cur:
 		for c in cur.live: c.call()
-		if _keeps(tab) and nxt.is_empty() and _key() != cur.key: _rebuild()
+		if _keeps(tab) and nxt.is_empty() and _key() != cur.key: rebuild()
 	if s.raid: var house: String = Data.HOUSES[s.raid.house].name.trim_prefix("House of "); rank.text = "%s   %d s" % [house, s.raid.t] if s.raid.get("state", "") == "warn" else "%s   %d left" % [house, s.raid.n]; rank.add_theme_color_override("font_color", UI.RUST); _lasts = true
 	else:
 		var l := ""; for f: Feature in w.features.values(): if l == "": l = f.line()
@@ -181,7 +181,7 @@ func _show_known(first: bool) -> void:
 	var arc: bool = known("threat") and w.st.threat >= 15.0; if arc and not _arc and not first: _tell("threat", radar)
 	_arc = arc; _reveal(sign_l, arc and (all or w.st.threat >= 75.0), first)
 	_reveal(hp_box, all or me[2] < 100.0 or armed, first); _reveal(r_sh, w.has_gear("shield") and (all or armed or me[5] > 0.0), first); _reveal(rank, all or _lasts, first); _reveal(vit, keep_vitals or Data.BIRDS.has(w.ents.view.get(w.player.vehicle, {}).get("kind", "")) or hp_box.visible or r_pack.visible, first)
-	if _tips and _tip == null: _say()
+	if _tips and tip_card == null: _say()
 ## The word about a gauge, once.
 func _tell(g: String, c: Control) -> void: if GAUGES[g][1] != "" and not Settings.profile.get("tips", []).has(g) and not _tips.any(func(q): return q[0] == g): _tips.append([g, GAUGES[g][1] % w.pack_max() if g == "pack" else GAUGES[g][1], c])
 ## Comes and goes softly. One that has come up stays for `STAY`, so that nothing blinks. now: at once, as it is.
@@ -194,12 +194,12 @@ func _say() -> void:
 	if _tips.is_empty(): return
 	var q: Array = _tips.pop_front(); var c: Control = q[2]; await get_tree().process_frame; if not is_instance_valid(c): return
 	if not Settings.profile.has("tips"): Settings.profile.tips = []
-	Settings.profile.tips.append(q[0]); Settings.save(); var g := UI.tag(Vector4(20, 10, 14, 11), UI.SPICE); g.add_child(UI.wrap(UI.label(q[1], UI.NOTE), 214)); g.mouse_filter = Control.MOUSE_FILTER_IGNORE; _tip = g; root.add_child(g)
+	Settings.profile.tips.append(q[0]); Settings.save(); var g := UI.tag(Vector4(20, 10, 14, 11), UI.SPICE); g.add_child(UI.wrap(UI.label(q[1], UI.NOTE), 214)); g.mouse_filter = Control.MOUSE_FILTER_IGNORE; tip_card = g; root.add_child(g)
 	var r := c.get_global_rect(); var s := g.get_combined_minimum_size(); var W := root.size; var on: Node = c.get_parent()
 	while on != root and not on is UI.Plate: on = on.get_parent()
 	if on is UI.Plate: var f := (on as Control).get_global_rect(); r = Rect2(Vector2(minf(r.position.x, f.position.x), f.position.y), Vector2(r.size.x + maxf(0.0, r.position.x - f.position.x), f.size.y)) if f.position.x > W.x * 0.6 else Rect2(r.position.x, f.position.y, r.size.x, f.size.y)   # beside the plate, not on it
 	g.position = Vector2(clampf(r.get_center().x - s.x * 0.5, 16, W.x - s.x - 16), r.position.y - s.y - 14.0 - (breath.get_combined_minimum_size().y if on == vit else 0.0)) if r.position.y > W.y * 0.5 else (Vector2(r.position.x - s.x - 26.0, r.position.y) if r.position.x > W.x * 0.6 else Vector2(clampf(r.get_center().x - s.x * 0.5, 16, W.x - s.x - 16), r.end.y + 12.0))
-	UI.appear(g); Sfx.play("note"); var t := g.create_tween(); t.tween_interval(8.0); t.tween_property(g, "modulate:a", 0.0, 0.5); t.tween_callback(func(): g.queue_free(); _tip = null; _say())
+	UI.appear(g); Sfx.play("note"); var t := g.create_tween(); t.tween_interval(8.0); t.tween_property(g, "modulate:a", 0.0, 0.5); t.tween_callback(func(): g.queue_free(); tip_card = null; _say())
 ## The step you are at. A finished one says so for a moment before the next takes its place.
 func _card_now() -> void:
 	var o: int = w.obj[0]; obj_card.visible = Settings.v.guide and o < Data.OBJECTIVES.size(); if not obj_card.visible: return
@@ -227,7 +227,7 @@ var vitals := UI.h(12); var keep_vitals := false   ## the row of gauges on the s
 ## What the marker points at: [place, what it is called], or nothing. _led: a feature said so.
 var _led := false
 ## Who is in the caverns or the clouds is led along under or over the way to a place in the garden, and the other way round.
-func goal() -> Array: var g := _goal(); return g if g.is_empty() or _level(g[0]) == g[0] else [_level(g[0])] + g.slice(1)
+func goal() -> Array: var g := _goal(); return g if g.is_empty() or map_level(g[0]) == g[0] else [map_level(g[0])] + g.slice(1)
 func _goal() -> Array:
 	if w.playing(): return w.feature("games").goal()
 	_led = false; for f: Feature in w.features.values(): var g := f.goal(); if g: _led = true; return g
@@ -271,19 +271,19 @@ func _where(m: String) -> Array:
 func pick() -> String: var o: int = w.obj[0]; return Data.OBJECTIVES[o].get("pick", "") if Settings.v.guide and o < Data.OBJECTIVES.size() else ""
 
 ## What a sheet of land shows: the garden, or the caverns or clouds while you are in them. -> its corner, and how many metres it is wide.
-func _sheet(m: ShaderMaterial) -> Rect2: var k := _where_now(); m.set_shader_parameter("deep", k == "caverns"); m.set_shader_parameter("aloft", k == "clouds"); m.set_shader_parameter("high", w.feature(k).relief if k else land); return _span()
-func _span() -> Rect2:
-	var k := _where_now(); if k == "": return Rect2(-1024, -1024, 2048, 2048)
+func set_sheet(m: ShaderMaterial) -> Rect2: var k := land_now(); m.set_shader_parameter("deep", k == "caverns"); m.set_shader_parameter("aloft", k == "clouds"); m.set_shader_parameter("high", w.feature(k).relief if k else land); return land_span()
+func land_span() -> Rect2:
+	var k := land_now(); if k == "": return Rect2(-1024, -1024, 2048, 2048)
 	var d: Dictionary = Data.CAVERN if k == "caverns" else Data.CLOUD; return Rect2(d.aside * Data.TILE - d.half, -d.half, d.half * 2.0, d.half * 2.0)
 ## The feature whose land the eye is in, "": in the garden.
-func _where_now() -> String: return "caverns" if w.features.has("caverns") and w.features.caverns.below else "clouds" if w.features.has("clouds") and w.features.clouds.above else ""
+func land_now() -> String: return "caverns" if w.features.has("caverns") and w.features.caverns.below else "clouds" if w.features.has("clouds") and w.features.clouds.above else ""
 func _known(p: Vector2) -> bool: return not Data.below(p.x) or w.features.has("caverns") and not w.features.caverns.unseen(p)
 ## A friend in the caverns or the clouds stands on your maps where they would come out, and the other way round.
-func _level(p: Vector2) -> Vector2: var x := w.player.pos.x; p = Data.under_sun(p); return Data.across(p) if Data.below(x) else Data.skyward(p) if Data.above(x) else p
+func map_level(p: Vector2) -> Vector2: var x := w.player.pos.x; p = Data.under_sun(p); return Data.across(p) if Data.below(x) else Data.skyward(p) if Data.above(x) else p
 const RADAR := 210.0   ## metres from the middle to the rim
 const RR := 62.0; const RIM := 10.0; const RC := Vector2(RR + RIM, RR + RIM)   ## its size, the paper round it, and its middle within the control
 func _draw_radar() -> void:
-	var R := RR; var c := RC; var p := w.player.p2(); var yaw := w.player.yaw if Settings.v.compass_turn else 0.0; var m: ShaderMaterial = disc.material; var sh := _sheet(m); var reach := RADAR if sh.size.x > 2000.0 else RADAR * 0.4; var k := R / reach; m.set_shader_parameter("at", (p - sh.position) / sh.size.x); m.set_shader_parameter("span", reach * 2.0 / sh.size.x); m.set_shader_parameter("yaw", yaw)
+	var R := RR; var c := RC; var p := w.player.p2(); var yaw := w.player.yaw if Settings.v.compass_turn else 0.0; var m: ShaderMaterial = disc.material; var sh := set_sheet(m); var reach := RADAR if sh.size.x > 2000.0 else RADAR * 0.4; var k := R / reach; m.set_shader_parameter("at", (p - sh.position) / sh.size.x); m.set_shader_parameter("span", reach * 2.0 / sh.size.x); m.set_shader_parameter("yaw", yaw)
 	var P := func(q: Vector2) -> Vector2: return (q - p).rotated(yaw) * k
 	var pip := func(q: Vector2, r: float, col: Color, shape := 0) -> void: var v: Vector2 = P.call(q); if v.length() < R - 3.0: Hues.pip(radar, c + v, r, col, shape, 1.3)
 	for i in Data.ERGS.size(): var v: Vector2 = P.call(Data.erg_center(i)); var r: float = Data.ERGS[i].r * k; if v.length() < R + r: _ring(c, v, r, R, Color(UI.SPICE, 0.9 if w.claims[i] else 0.4))
@@ -291,8 +291,8 @@ func _draw_radar() -> void:
 	for o in w.terrain.ores: if _known(o.pos): pip.call(o.pos, 3.0, Color(Data.ITEMS[o.item].color).lightened(0.25))
 	var home: Factory.B = w.fac.home(); if home: pip.call(home.center(), 5.0, UI.BONE)
 	var lurks: Feature = w.feature("wrath")
-	for e in w.ents.view.values(): if e.sub != "young" and not lurks.hides(e): pip.call(e.pos, 4.5 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD), _shape(e.kind))
-	for id in seen(): if id != w.my_id: var q: Vector3 = w.ents.people[id].pos; pip.call(_level(Vector2(q.x, q.z)), 3.0, UI.EYES)
+	for e in w.ents.view.values(): if e.sub != "young" and not lurks.hides(e): pip.call(e.pos, 4.5 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD), sign_shape(e.kind))
+	for id in seen(): if id != w.my_id: var q: Vector3 = w.ents.people[id].pos; pip.call(map_level(Vector2(q.x, q.z)), 3.0, UI.EYES)
 	var on_disc := func(q: Vector2) -> Vector2: var v: Vector2 = P.call(q); return c + v if v.length() < R - 3.0 else Vector2.INF
 	for f: Feature in w.features.values(): f.map(radar, on_disc)
 	var g := goal(); if g: var v: Vector2 = P.call(g[0]); var far := v.length() > R - 8.0; var at := c + v.limit_length(R - 8.0); var b := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005); radar.draw_circle(at, 4.0, UI.SPICE, true, -1, true); radar.draw_arc(at, 6.0 + 5.0 * b, 0, TAU, 24, Color(UI.SPICE, 0.9 - 0.8 * b), 1.5, true); if far: var d := v.normalized(); radar.draw_colored_polygon(PackedVector2Array([c + d * (R - 1.0), c + d.rotated(0.09) * (R - 8.0), c + d.rotated(-0.09) * (R - 8.0)]), UI.SPICE)
@@ -333,7 +333,7 @@ func _hint() -> void:
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
 	elif p.vehicle and p.riding.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nRests for another " + UI.clock(w.feature("sabbath").rest)
 	elif p.vehicle and w.feature("wrath").holds(p.vehicle): var left: float = w.feature("wrath").left(p.vehicle); t = "{use} get out" + ("\nChains " + UI.clock(left) if left < INF else "")
-	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     %s%s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{auto} autopilot     " if w.st.techs.has("autopilot") else "", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land")
+	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     %s%s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{auto} autopilot     " if w.st.techs.has("autopilot") else "", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), harvester_spec(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land")
 	elif p.worm: t = RIDING
 	elif p.aboard() and not p.decked(): t = "{use} step off     {stores} the hold" if w.feature("flood").sits() else "{use} get off"
 	elif p.dives(): t = "{sneak} dive     {jump} %s     {roll} dash" % ("rise" if p.gait.dived() else "leap")
@@ -370,24 +370,24 @@ func _fade_keys(dt: float) -> void:
 	_sit_t -= dt
 	if _sit_t <= -FADE: _hint()
 	elif _sit_t < 0.0 and hint.only == null and not (whole() or w.player.dead) and not "\n" in hint.text: _faded = 1.0 + _sit_t / FADE
-func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANTS.has(e.get("sub", "")) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
+func harvester_spec(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANTS.has(e.get("sub", "")) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 
 func _process(dt: float) -> void: Probe.go(); _frame(dt); Probe.lap("hud")
 var _faulty := false
 func _frame(dt: float) -> void:
 	if not _faulty and NativeFaults.count() > 0: _faulty = true; toast("A fault inside the game. It goes on, but start it again soon", "bad")
 	if frozen: w.feature("chronicles").still(dt)
-	if frozen and not _may(): _freeze(false)   # opened to others from the menu
-	elif waits and not frozen and _may(): _freeze(true); if tab == "pause": _rebuild()
+	if frozen and not may_pause(): freeze(false)   # opened to others from the menu
+	elif waits and not frozen and may_pause(): freeze(true); if tab == "pause": rebuild()
 	if cur and cur.jobs: _fill(cur, FILL_US)
-	if _late and not _pressed() and not _boarded(): var here: bool = _late == tab and win != null; _late = ""; if here: _rebuild()
+	if _late and not _pressed() and not _boarded(): var here: bool = _late == tab and win != null; _late = ""; if here: rebuild()
 	if nxt: _fill(nxt, FILL_US); if nxt.jobs.is_empty() and not _pressed(): var e := nxt; nxt = {}; _show(e, false)
 	var s := w.st; shown_ext = lerpf(shown_ext, s.ext, 1.0 - exp(-dt * 3.0)); shown_credits = lerpf(shown_credits, s.credits, 1.0 - exp(-dt * 6.0)); counter.text = Data.fmt(roundf(shown_ext)); credits.text = UI.short(shown_credits) if shown_credits > 99999 else Data.fmt(shown_credits)
 	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.builder.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); prompt_g.visible = prompt.visible and t.has("bar"); if prompt_g.visible: prompt_g.value = t.bar
 	if prompt.visible: var keys: bool = t.text.contains("{"); prompt_l.visible = not keys; prompt_s.visible = keys; prompt_l.text = "" if keys else t.text; prompt_s.text = t.text if keys else ""; var can: bool = t.has("use") and t.use != "" or w.player.signs.box_t > 0.0; prompt_k.text = Binds.name_of("use"); prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on; _cost(t.get("cost", {}))
 	var shift := beside(prompt, Vector2(0, 44)) if w.player.sky.points() else Vector2(0, 84); prompt.offset_left = shift.x; prompt.offset_right = shift.x; prompt.offset_top = shift.y; prompt.offset_bottom = shift.y; prompt_g.position = main.size * 0.5 + shift + Vector2(-90, 46)
 	readout.frame(self, shift, dt); _no(dt)
-	overlay.visible = not covered and not still and (win == null or tab != "likeness"); if win and tab == "likeness" and not _foot(): close()
+	overlay.visible = not covered and not still and (win == null or tab != "likeness"); if win and tab == "likeness" and not on_foot(): close()
 	if _done_t > 0.0: _done_t -= dt; if _done_t <= 0.0: _card_now(); UI.appear(obj_card, Vector2(-20, 0))
 	if Engine.get_process_frames() % 2 == 0: radar.queue_redraw()
 	bare.text = Pad.held_row("{bare} hide all" if Settings.v.hud == 1 else "{bare} show all")
@@ -438,10 +438,10 @@ func _draw_overlay() -> void:
 	for e in w.ents.view.values() if not p.within else []:
 		if e.kind == "worm" and not Brood.ours(e.sub) and e.state in ["approach", "emerge"] or e.kind == "enemy" and e.sub != "works" and e.id % 4 == 0 and not w.feature("wrath").hides(e) and not w.feature("strongholds").hides(e):
 			var d: Vector2 = e.pos - Vector2(p.pos.x, p.pos.z); var a := atan2(d.x, d.y) - yaw; var dir := Vector2(sin(a), cos(a)); dir = Vector2(-dir.x, -dir.y) if false else Vector2(d.rotated(yaw).x, d.rotated(yaw).y).normalized(); var col := UI.BAD if e.kind == "enemy" else UI.SPICE; var R := 150.0 if e.kind == "worm" else 170.0; var q := c + dir * R
-			overlay.draw_arc(c, R, dir.angle() - 0.11, dir.angle() + 0.11, 12, Color(col, clampf(1.3 - d.length() / 320.0, 0.15, 0.95)), 3.0 if e.kind == "worm" else 2.0, true); if e.kind == "worm": _word(q + dir * 24 + Vector2(0, 5), "%d m" % d.length(), UI.NOTE, col)
+			overlay.draw_arc(c, R, dir.angle() - 0.11, dir.angle() + 0.11, 12, Color(col, clampf(1.3 - d.length() / 320.0, 0.15, 0.95)), 3.0 if e.kind == "worm" else 2.0, true); if e.kind == "worm": draw_word(q + dir * 24 + Vector2(0, 5), "%d m" % d.length(), UI.NOTE, col)
 	if dyes: return   # marks stand on the world and would be taken for its colours
-	var cam := p.cam; for m in _marks(): if not cam.is_position_behind(m[0]): var q := cam.unproject_position(m[0]); if Rect2(Vector2.ZERO, overlay.size).has_point(q): _stake(q, m[2], 4.5); _word(q + Vector2(0, 20), _mark(m), UI.NOTE, m[2])
-	var ch = w.feature("chariots"); if ch and not p.idle(): for q in ch.says(): if not cam.is_position_behind(q[0]): _word(cam.unproject_position(q[0]), q[1], UI.NOTE, UI.BAD)
+	var cam := p.cam; for m in _marks(): if not cam.is_position_behind(m[0]): var q := cam.unproject_position(m[0]); if Rect2(Vector2.ZERO, overlay.size).has_point(q): _stake(q, m[2], 4.5); draw_word(q + Vector2(0, 20), _mark(m), UI.NOTE, m[2])
+	var ch = w.feature("chariots"); if ch and not p.idle(): for q in ch.says(): if not cam.is_position_behind(q[0]): draw_word(cam.unproject_position(q[0]), q[1], UI.NOTE, UI.BAD)
 	if not p.within: _draw_goal(c); _draw_stuck()
 func _mark(m: Array) -> String: return m[1] if w.player.within else "%s  %d m" % [m[1], m[0].distance_to(w.player.pos)]
 ## Holding the dye: a ring round the pixels it reads, see dye_eye.gd, and over it a drop of what your robe will be.
@@ -451,7 +451,7 @@ func _draw_dye(c: Vector2, dye: Feature) -> void:
 	var o := c - Vector2(0, r + 13.0); var v := PackedVector2Array([o + Vector2(0, -17)]); for i in 21: v.append(o + Vector2.from_angle(lerpf(-0.55, PI + 0.55, i / 20.0)) * 9.0)
 	v.append(v[0]); overlay.draw_polyline(v, Color(UI.INK, 0.6), 5.0, true); overlay.draw_colored_polygon(v.slice(0, -1), dye.colour); overlay.draw_polyline(v, UI.BONE, 1.8, true)
 ## Letters and marks that stand on the desert itself: always with a dark edge, or bright sand swallows them.
-func _word(at: Vector2, t: String, px: int, c: Color) -> void:
+func draw_word(at: Vector2, t: String, px: int, c: Color) -> void:
 	var fo := UI.font("body", 600); var z := fo.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px); var o := Vector2(clampf(at.x - z.x * 0.5, 12, overlay.size.x - z.x - 12), at.y); overlay.draw_string_outline(fo, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(UI.INK, 0.85)); overlay.draw_string(fo, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
 func _stake(q: Vector2, c: Color, r: float) -> void:   # a survey stake: cut square on top, the point at the place
 	for k in [[2.0, Color(UI.INK, 0.8)], [0.0, c]]: var e: float = r + k[0]; overlay.draw_colored_polygon(PackedVector2Array([q + Vector2(-e, -e), q + Vector2(e, -e), q + Vector2(e, 0), q + Vector2(0, e * 1.3), q + Vector2(-e, 0)]), k[1])
@@ -481,8 +481,8 @@ func _draw_goal(_c: Vector2) -> void:
 		var f := minf(room.size.x * 0.5 / absf(v.x), room.size.y * 0.5 / maxf(absf(v.y), 0.001)); q = room.get_center() + v * f; overlay.draw_colored_polygon(PackedVector2Array([q + v * 24.0, q + v * 14.0 + v.orthogonal() * 7.0, q + v * 14.0 - v.orthogonal() * 7.0]), UI.SPICE)
 	elif far > 0.0: for k in [[7.0, UI.INK], [3.0, UI.SPICE]]: overlay.draw_line(q, foot, Color(k[1], far * 0.85), k[0], true)
 	var b := fmod(t * 0.7, 1.0); var z := lerpf(1.0, 2.4, far); overlay.draw_arc(q, (7.0 + 12.0 * b) * z, 0, TAU, 32, Color(UI.SPICE, 0.7 * (1.0 - b)), 1.5 * z, true); _stake(q, UI.SPICE, 7.0 * z)
-	var say := "%s  %d m" % [g[1], d]; if g.size() < 3: _word(q + Vector2(0, 32), say, UI.NOTE, UI.BONE); return
-	var px := int(lerpf(UI.NOTE, UI.TITLE, far)); _word(q + Vector2(12.0 * z + UI.font("body", 600).get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5, px * 0.3), say, px, UI.BONE)   # beside it: over it stands the plate, under it the stem
+	var say := "%s  %d m" % [g[1], d]; if g.size() < 3: draw_word(q + Vector2(0, 32), say, UI.NOTE, UI.BONE); return
+	var px := int(lerpf(UI.NOTE, UI.TITLE, far)); draw_word(q + Vector2(12.0 * z + UI.font("body", 600).get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5, px * 0.3), say, px, UI.BONE)   # beside it: over it stands the plate, under it the stem
 ## Machines near you that stand still show what they lack.
 func _draw_stuck() -> void:
 	if win != null or w.playing(): return
@@ -503,14 +503,14 @@ func signs() -> Array:
 		if l.size() >= 12: break
 	return l
 ## Why one on autopilot stands still, "" while it works.
-func _halt(e: Dictionary) -> String:
+func halt_reason(e: Dictionary) -> String:
 	var own: String = w.feature("orders").halts(e); if own: return own
 	if e.state == "wait": return "No room to unload" if w.fac.home() or w.fac.of("pad") else "Needs a harvester pad"
 	return "No manna left on your fields" if e.state == "idle" and e.x <= 0.0 else ""
 ## Why nobody's harvester does nothing, "" for all others.
 func halted(e: Dictionary) -> String:
 	if e.kind != "harvester" or e.driver or w.feature("wrath").chained.has(e.id): return ""
-	return _halt(e) if e.auto else "Hopper full" if e.hopper >= _harv(e).cap * 0.98 else ""
+	return halt_reason(e) if e.auto else "Hopper full" if e.hopper >= harvester_spec(e).cap * 0.98 else ""
 ## What stands on the world with its name. In a belly nothing does but those who sit there with you.
 func _marks() -> Array:
 	var r := []; if w.playing(): _people(r); return r   # only what counts in the game
@@ -559,7 +559,7 @@ func _news_over() -> void:
 	banner.visible = false; _said = []; if _later: big.callv(_later.pop_front())
 func prophecy(l: int) -> void:
 	if l >= Data.SUNG_RANK: Sfx.sing("throne")
-	w.feature("tidings").put("%s. %s" % [Data.PROPHECIES[l].title, Data.PROPHECIES[l].text], "rank"); big(Data.PROPHECIES[l].title, Data.PROPHECIES[l].text, UI.BONE, 6.0, false, "prophecy"); if win: _rebuild.call_deferred()
+	w.feature("tidings").put("%s. %s" % [Data.PROPHECIES[l].title, Data.PROPHECIES[l].text], "rank"); big(Data.PROPHECIES[l].title, Data.PROPHECIES[l].text, UI.BONE, 6.0, false, "prophecy"); if win: rebuild.call_deferred()
 func achievement(id: String) -> void: w.feature("tidings").put("%s. %s" % [Data.ACHIEVEMENTS[id].name, Data.ACHIEVEMENTS[id].desc], "deed"); ach_q.append(id); if not ach_busy: _next_ach()
 ## Deeds wait: not in the first ten minutes, not in a fight, not over other news.
 func _calm() -> bool: return w.st.time >= 600.0 and quiet()
@@ -570,18 +570,18 @@ func quiet() -> bool:
 func _next_ach() -> void:
 	if ach_q.is_empty(): ach_busy = false; return
 	ach_busy = true; if not _calm(): get_tree().create_timer(3.0).timeout.connect(_next_ach); return
-	Sfx.play("ach"); var d: Dictionary = Data.ACHIEVEMENTS[ach_q.pop_front()]; var g := UI.Plate.new(Vector4(14, 8, 20, 9), {cut = Vector4(11, 11, 11, 11)}); var r := UI.h(10); g.add_child(r); var e := UI.Ring.new(32); e.value = 1.0; e.color = UI.SPICE; e.text = "✦"; r.add_child(e); var c := UI.v(0); r.add_child(c); c.add_child(UI.label(d.name, UI.NOTE, UI.AMBER, "body", 600)); c.add_child(UI.label(d.desc, UI.NOTE, UI.DIM)); _deed = g; _pin(g, 0.5, 0, Vector2(0, maxf(top.size.y + 2.0, 68.0) if top.visible else 12.0), Vector2.ZERO); g.grow_horizontal = Control.GROW_DIRECTION_BOTH; UI.appear(g, Vector2(0, -30), 0.4); var t := g.create_tween(); t.tween_interval(4.2); t.tween_property(g, "modulate:a", 0.0, 0.5); t.tween_callback(func(): g.queue_free(); _next_ach())
+	Sfx.play("ach"); var d: Dictionary = Data.ACHIEVEMENTS[ach_q.pop_front()]; var g := UI.Plate.new(Vector4(14, 8, 20, 9), {cut = Vector4(11, 11, 11, 11)}); var r := UI.h(10); g.add_child(r); var e := UI.Ring.new(32); e.value = 1.0; e.color = UI.SPICE; e.text = "✦"; r.add_child(e); var c := UI.v(0); r.add_child(c); c.add_child(UI.label(d.name, UI.NOTE, UI.AMBER, "body", 600)); c.add_child(UI.label(d.desc, UI.NOTE, UI.DIM)); _deed = g; anchor(g, 0.5, 0, Vector2(0, maxf(top.size.y + 2.0, 68.0) if top.visible else 12.0), Vector2.ZERO); g.grow_horizontal = Control.GROW_DIRECTION_BOTH; UI.appear(g, Vector2(0, -30), 0.4); var t := g.create_tween(); t.tween_interval(4.2); t.tween_property(g, "modulate:a", 0.0, 0.5); t.tween_callback(func(): g.queue_free(); _next_ach())
 
 # ---------------------------------------------------------------- windows
 func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey or e is InputEventMouseButton) or not e.pressed or e.is_echo(): return
 	if chat.visible: if e is InputEventKey and e.physical_keycode == KEY_ESCAPE: _chat(false)
 	if chat.visible: return
-	if win and _shelf() and Favourites.digit(e) >= 0: _shelf().press(Favourites.digit(e)); return
+	if win and open_shelf() and Favourites.digit(e) >= 0: open_shelf().press(Favourites.digit(e)); return
 	var deed := Binds.action(e)
 	match deed:
 		"audience", "build", "research", "market", "map", "stores", "deeds", "tidings", "tongue", "chat", "bare", "picture", "find", "recipes": command(deed)
-		"map_turn": if win and tab == "map" and not is_instance_valid(over): _turn_map()
+		"map_turn": if win and tab == "map" and not is_instance_valid(over): turn_map()
 		_: if Pad.EXTRA.has(deed) and Pad.EXTRA[deed][2]: command(deed)
 	if e is InputEventKey: match e.physical_keycode:
 		KEY_ESCAPE:
@@ -661,36 +661,36 @@ func pad_turn(d: int) -> void: if win and tab in ORDER: open(ORDER[posmod(ORDER.
 const READS := ["deeds", "chronicles", "recipes", "tidings", "wiki"]   ## opened out of the menu they are only read, so the world goes on waiting. Whatever gives orders needs it to move
 ## Nobody else can be here, so the world may wait for you: while the menu is open, or until the controller is back.
 static func alone() -> bool: return Net.sim != null and not Net.online
-static func _may() -> bool: return alone() and not (is_instance_valid(Loading.now) and Loading.now.visible)   # the cover over a world being made could not lift
+static func may_pause() -> bool: return alone() and not (is_instance_valid(Loading.now) and Loading.now.visible)   # the cover over a world being made could not lift
 var waits := false   ## a window is open for which the world waits as soon as it may
 func pad_lost() -> void:
 	toast("Controller disconnected", "bad")
 	if alone() and win == null and not is_instance_valid(last): open("pause")
 var frozen := false
-func _freeze(x: bool) -> void:
+func freeze(x: bool) -> void:
 	if frozen != x: frozen = x; Net.halt = x; get_tree().paused = x; process_mode = Node.PROCESS_MODE_ALWAYS if x else Node.PROCESS_MODE_INHERIT
-func _exit_tree() -> void: _freeze(false)
+func _exit_tree() -> void: freeze(false)
 func _device() -> void:
 	_state(); if aside and not Pad.on: lead(null)
 	if Pad.on and chat.visible: _letters()
 func _letters() -> void: Pad.type(chat, func(t): chat.text_submitted.emit(t), _chat.bind(false))
 var chart := Chart.new()
 ## Stick: move about. Other stick: closer and farther.
-func _pan(v: Vector2, z: float, dt: float) -> void:
+func pan(v: Vector2, z: float, dt: float) -> void:
 	if v == Vector2.ZERO and z == 0.0: return
 	if v != Vector2.ZERO: chart.move(v * dt * 460.0)
 	if z != 0.0: chart.closer(exp(-z * dt * 2.0))
-	_redraw_map()
-func _redraw_map() -> void: for f in cur.live: if f.get_object() is Control: f.call()
+	redraw_map()
+func redraw_map() -> void: for f in cur.live: if f.get_object() is Control: f.call()
 ## The keys that walk move the map, and it turns and goes along with you.
 func _follow_map(dt: float) -> void:
 	if not (win and cur.get("tab", "") == "map"): return
 	var was := [chart.at, chart.yaw]; chart.yaw = wrapf(w.player.yaw, -PI, PI) if Settings.v.map_turn else 0.0; if chart.with_me: chart.find(w.player.p2())
-	if was != [chart.at, chart.yaw]: _redraw_map()
+	if was != [chart.at, chart.yaw]: redraw_map()
 	if is_instance_valid(over) or chat.visible or Con.shown() or Pad.on: return
 	var on := func(a: String) -> float: return float(Binds.down(a))
-	_pan(Vector2(on.call("right") - on.call("left"), on.call("back") - on.call("forward")).limit_length(), on.call("map_out") - on.call("map_in"), dt)
-func _turn_map() -> void: Settings.put("map_turn", not Settings.v.map_turn)
+	pan(Vector2(on.call("right") - on.call("left"), on.call("back") - on.call("forward")).limit_length(), on.call("map_out") - on.call("map_in"), dt)
+func turn_map() -> void: Settings.put("map_turn", not Settings.v.map_turn)
 func _chat(on: bool) -> void:
 	chat.visible = on; chat.text = ""; w.player.control = not on and win == null; if on: chat.grab_focus()
 	Pad.mouse(on or win != null); if on and Pad.on: _letters()
@@ -707,8 +707,8 @@ func open(t: String) -> void:
 	if t == "pause" and win == null: w.feature("chronicles").glimpse()
 	if w.cine: w.cine.stop()   # it lies over the window, and could not end by itself while the world waits
 	if _lens(): _lens().stop()
-	lift(); aside = null; chart.whole(); tab = t; w.player.control = false; w.player.lmb = false; waits = t == "pause" or UP.has(t) or (waits or frozen) and t in READS; _freeze(waits and _may())
-	Pad.mouse(true); _rebuild(true); Sfx.play("open")
+	lift(); aside = null; chart.whole(); tab = t; w.player.control = false; w.player.lmb = false; waits = t == "pause" or UP.has(t) or (waits or frozen) and t in READS; freeze(waits and may_pause())
+	Pad.mouse(true); rebuild(true); Sfx.play("open")
 func open_machine(b: Factory.B) -> void:
 	if b.kind == "stop": w.feature("chariots").open(b.id); return
 	machine = b; open("machine")
@@ -716,35 +716,35 @@ func close() -> void:
 	lift()
 	if nxt: nxt.win.queue_free(); nxt = {}
 	if cur: _put_away(cur); cur = {}; win = null
-	waits = false; _freeze(false); aside = null; w.player.control = not Con.shown(); Pad.mouse(Con.shown()); Sfx.play("close"); Settings.save()
+	waits = false; freeze(false); aside = null; w.player.control = not Con.shown(); Pad.mouse(Con.shown()); Sfx.play("close"); Settings.save()
 func on_build(_t: String) -> void: pass
 
 ## Windows with hundreds of parts take longer than a frame to make. So they are filled a few rows per frame, and the
 ## big ones are kept when closed and shown again if nothing they depend on has changed.
 const FILL_US := 2000
-var cur := {}; var nxt := {}; var kept := {}; var _making := {}   ## {win, tab, slot, key, live, jobs, scroller, wish, room, got, off, y, goes_on}. goes_on: takes the place of `cur` where it is scrolled to. nxt: replaces cur once it is full
+var cur := {}; var nxt := {}; var kept := {}; var making := {}   ## {win, tab, slot, key, live, jobs, scroller, wish, room, got, off, y, goes_on}. goes_on: takes the place of `cur` where it is scrolled to. nxt: replaces cur once it is full
 func _slot() -> String: var page: Page = pages.get(tab); return page.slot() if page else "%s0" % tab
 func _keeps(t: String) -> bool: return pages.has(t) and pages[t].keeps()
 ## On the back of the Behemoth the build menu is one page of what may stand there.
-func _on_deck() -> bool: return tab == "build" and (w.player.decked() or pages.build.up_there)
+func on_deck() -> bool: return tab == "build" and (w.player.decked() or pages.build.up_there)
 func _key() -> String: var page: Page = pages.get(tab); return page.key() if page else ""
 ## Somebody else changed what this window shows. It is made anew once your button is up: a click or a pull under way would be lost with what it was on.
 var _late := ""
-func renew() -> void: _late = tab; if not _pressed(): _late = ""; _rebuild()
+func renew() -> void: _late = tab; if not _pressed(): _late = ""; rebuild()
 static func _pressed() -> bool: return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-func _rebuild(anim := false) -> void:
+func rebuild(anim := false) -> void:
 	if tab == "likeness" and cur and cur.tab == tab: return   # it looks after itself
 	if _boarded(): _late = tab; return
 	var t0 := Time.get_ticks_usec(); var slot := _slot(); var key := _key(); if nxt: nxt.win.queue_free(); nxt = {}
 	if _keeps(tab) and kept.has(slot) and kept[slot].key == key: _show(kept[slot], anim); return
-	var e := {tab = tab, slot = slot, key = key, live = [], jobs = [], scroller = null, y = 0, goes_on = false}; _making = e; live = e.live; scroller = null; e.win = UI.frame(); e.win.set_meta("slot", slot); e.win.set_meta("keep", _keeps(tab)); e.win.set_meta("turns", tab in ORDER); var c := UI.v(12); e.win.add_child(c); var sz := Vector2(1040, 640)
+	var e := {tab = tab, slot = slot, key = key, live = [], jobs = [], scroller = null, y = 0, goes_on = false}; making = e; live = e.live; scroller = null; e.win = UI.frame(); e.win.set_meta("slot", slot); e.win.set_meta("keep", _keeps(tab)); e.win.set_meta("turns", tab in ORDER); var c := UI.v(12); e.win.add_child(c); var sz := Vector2(1040, 640)
 	var page: Page = pages.get(tab)
 	if page:
 		if page.back() != "": e.win.set_meta("back", page.back())
 		page.draw(c); sz = page.size()
 	elif tab == "likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); e.glass = Likeness.new(); e.glass.in_ = w; root.add_child(e.glass); e.glass.fill(c, e.win, close); w.player.view.glass = e.glass
 	else: var f := w.feature(tab); if f: sz = f.page_size(); f.draw_page(c)
-	e.scroller = scroller; e.wish = sz; e.win.custom_minimum_size = sz; _pin(e.win, 0.5, 1.0 if tab == "build" else 0.5, Vector2.ZERO, sz, root)
+	e.scroller = scroller; e.wish = sz; e.win.custom_minimum_size = sz; anchor(e.win, 0.5, 1.0 if tab == "build" else 0.5, Vector2.ZERO, sz, root)
 	if tab == "likeness": e.win.anchor_left = 1.0; e.win.anchor_right = 1.0
 	_fit(e); e.win.minimum_size_changed.connect(_fit.bind(e))   # rows that are made later may ask for more
 	var same: bool = not anim and not cur.is_empty() and cur.slot == slot; e.goes_on = same
@@ -785,7 +785,7 @@ static func _laid_in(c: Node, top_: Node) -> bool:
 	while c is Control and c != top_: c = c.get_parent()
 	return c == top_
 ## Makes one row per key, now or in the next frames.
-func _rows(keys: Array, make: Callable) -> void: _making.jobs.append([keys, make, 0])
+func fill_rows(keys: Array, make: Callable) -> void: making.jobs.append([keys, make, 0])
 func _fill(e: Dictionary, us: int) -> void:
 	live = e.live; var t := Time.get_ticks_usec()
 	while e.jobs and Time.get_ticks_usec() - t < us:
@@ -813,25 +813,25 @@ func _put_away(e: Dictionary) -> void:
 	if kept.has(e.slot) and kept[e.slot].win == e.win: e.win.visible = false; e.win.process_mode = Node.PROCESS_MODE_DISABLED
 	else: e.win.queue_free()
 ## While loading: makes a window completely, so that its letters and pictures are ready.
-func rehearse(t: String) -> void: pages.build.up_there = t == "deck"; tab = "build" if t == "deck" else t; _rebuild(); _fill(cur, 1000000); _put_away(cur); cur = {}; win = null; pages.build.up_there = false
+func rehearse(t: String) -> void: pages.build.up_there = t == "deck"; tab = "build" if t == "deck" else t; rebuild(); _fill(cur, 1000000); _put_away(cur); cur = {}; win = null; pages.build.up_there = false
 
-func _head(c: Control, t: String, extra: Control = null) -> void:
+func header(c: Control, t: String, extra: Control = null) -> void:
 	var r := UI.head(c, t); if extra: r.add_child(extra)
 	if UP.has(tab): r.add_child(UI.button("Back", func(): open(UP[tab])))
 	r.add_child(UI.shut(close))
-static func _count(t: String) -> Label: return UI.label(t, UI.TEXT, UI.STAMP, "body", 600)
-func _scroll(c: Control, body: Control, sz: Vector2) -> void: scroller = UI.scroll(body, sz); scroller.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(scroller)
+static func count_label(t: String) -> Label: return UI.label(t, UI.TEXT, UI.STAMP, "body", 600)
+func add_scroll(c: Control, body: Control, sz: Vector2) -> void: scroller = UI.scroll(body, sz); scroller.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(scroller)
 
 ## The search field of the window that is open, or null.
 func _field() -> LineEdit: return cur.win.get_meta("search") if cur and cur.tab == tab and cur.win.has_meta("search") else null
 ## Somebody types with a controller's letters: the window must not be made anew under them, or they are lost.
 func _boarded() -> bool: return Pad.view != null and Pad.view.board.visible and Pad.view.edit == _field() and Pad.view.edit != null
 ## The row with the field, above the list of the window in the making. `filter`: with "Can pay now".
-func _search(c: Control, filter := false) -> Search:
-	var s := Search.new(close, filter); s.jobs = _making.jobs; c.add_child(s); _making.win.set_meta("search", s.edit); return s
+func add_search(c: Control, filter := false) -> Search:
+	var s := Search.new(close, filter); s.jobs = making.jobs; c.add_child(s); making.win.set_meta("search", s.edit); return s
 ## The row of the build menu that is open: search and favourites.
-func _shelf() -> Favourites: return cur.win.get_meta("shelf") if cur and cur.tab == "build" else null
-func may_here(k: String) -> bool: return w.may_build(k) and (not _on_deck() and not w.player.decked() or k in Deck.kinds())
+func open_shelf() -> Favourites: return cur.win.get_meta("shelf") if cur and cur.tab == "build" else null
+func may_here(k: String) -> bool: return w.may_build(k) and (not on_deck() and not w.player.decked() or k in Deck.kinds())
 ## That one shall be built now, whether chosen from the menu or by its number.
 func take(k: String) -> void:
 	if not w.may_build(k): toast("Research %s first" % Data.TECHS[Data.BUILDINGS[k].tech].name, "bad"); return
@@ -841,24 +841,24 @@ func take(k: String) -> void:
 	w.player.builder.set_build(k); w.feature("copy").chose()
 
 ## Runs twice a second for every card, so it does nothing until what you can afford changes.
-func _changed(c: Control, now: Array) -> bool: var h := hash([now, Hues.signs]); var y: bool = c.get_meta("had", 0) != h; c.set_meta("had", h); return y
-func _fill_cost(co: Control, cost: Dictionary) -> void:
-	if not _changed(co, [cost] + cost.keys().map(func(i): return w.have(i) >= cost[i])): return
+func changed_since(c: Control, now: Array) -> bool: var h := hash([now, Hues.signs]); var y: bool = c.get_meta("had", 0) != h; c.set_meta("had", h); return y
+func fill_cost(co: Control, cost: Dictionary) -> void:
+	if not changed_since(co, [cost] + cost.keys().map(func(i): return w.have(i) >= cost[i])): return
 	for q in co.get_children(): q.queue_free()
 	if cost.is_empty(): co.add_child(UI.label("Free", UI.NOTE, UI.GOOD))
 	for i in cost: co.add_child(UI.Chip.make(i, 14)); co.add_child(UI.label(Hues.lack(str(cost[i]), w.have(i) < cost[i]), UI.NOTE, UI.BONE if w.have(i) >= cost[i] else UI.BAD))
 @warning_ignore("unused_private_class_variable")
-var _sure := false
+var sure := false
 ## Only on your own feet can you look at yourself.
-func _foot() -> bool: return not w.player.dead and not w.player.view.only_eyes() and w.player.vehicle == 0 and w.player.worm == 0 and w.player.stands()
-func _live() -> void: if cur: for f in cur.live: f.call()
+func on_foot() -> bool: return not w.player.dead and not w.player.view.only_eyes() and w.player.vehicle == 0 and w.player.worm == 0 and w.player.stands()
+func run_live() -> void: if cur: for f in cur.live: f.call()
 ## What a mark on the maps is by its shape, while signs are on: crew round, harvesters square, watchmen three-cornered, the enemy a diamond.
-func _shape(kind: String) -> int: return Hues.SHAPES.square if kind in FRIENDS else Hues.SHAPES.triangle if kind == "guard" else Hues.SHAPES.diamond
+func sign_shape(kind: String) -> int: return Hues.SHAPES.square if kind in FRIENDS else Hues.SHAPES.triangle if kind == "guard" else Hues.SHAPES.diamond
 ## Of something on the large map. A number is no name: it says how many are there, or which pad it is.
-func _name(m: Control, at: Vector2, s: String, px: int, c: Color) -> void:
+func draw_name(m: Control, at: Vector2, s: String, px: int, c: Color) -> void:
 	if not s.is_valid_int() and not w.feature("layers").shows("names"): return
 	var fo := UI.font("body", 600, 1); var o := at + Vector2(-fo.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5, px * 0.36); m.draw_string_outline(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(UI.INK, 0.9)); m.draw_string(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
-func redo_settings() -> void: _rebuild()
+func redo_settings() -> void: rebuild()
 var last: Control   ## the closing screen, while it is up
 func _stay() -> void:
 	last.queue_free(); w.player.control = not Con.shown(); Pad.mouse(Con.shown())
@@ -881,19 +881,19 @@ func off(type: String) -> float:
 func go_to(type: String) -> void:
 	close(); if off(type) < 0.0: w.player.builder.set_build(type); w.feature("copy").chose()
 	elif off(type) > 0.0: way = type
-func _off_text(type: String) -> String: var n: String = Data.BUILDINGS[type].name; var d := off(type); return "%s, %d m" % [n, d] if d > 0.0 else "Build %s%s" % ["" if type == "law" else "an " if n[0] == "A" else "a ", n.to_lower()]   # the tables are two
+func station_hint(type: String) -> String: var n: String = Data.BUILDINGS[type].name; var d := off(type); return "%s, %d m" % [n, d] if d > 0.0 else "Build %s%s" % ["" if type == "law" else "an " if n[0] == "A" else "a ", n.to_lower()]   # the tables are two
 ## Says where a window's work is done. While you stand there it says nothing, and everybody sees that somebody works at it.
-func _place(type: String) -> Button:
+func build_button(type: String) -> Button:
 	var b := UI.button("", go_to.bind(type), true, UI.NOTE); var last_ := [0]
 	live.append(func():
-		var d := off(type); b.visible = d != 0.0 and (d > 0.0 or Data.knows(Data.BUILDINGS[type], w.st.techs)); if b.visible: b.text = _off_text(type)
+		var d := off(type); b.visible = d != 0.0 and (d > 0.0 or Data.knows(Data.BUILDINGS[type], w.st.techs)); if b.visible: b.text = station_hint(type)
 		if d == 0.0 and win != null and Net.ms() - last_[0] > 2500: last_[0] = Net.ms(); Net.send("use", [w.fac.station(type, w.player.p2()).id]))
 	live.back().call(); return b
-func _goal_is(kind: String, k: String) -> bool: return w.st.get("goals", []).any(func(g): return g[0] == kind and g[1] == k)
+func has_goal(kind: String, k: String) -> bool: return w.st.get("goals", []).any(func(g): return g[0] == kind and g[1] == k)
 ## Sets a goal or drops it, or moves it to the front.
-func _aim(kind: String, k: String, first := false) -> void:
-	var on := first or not _goal_is(kind, k); var l := SimMarket.aimed(w.st.get("goals", []), [kind, k, w.my_stat()[1]], on, first)
-	Net.send("goal_first" if first else "goal", [kind, k, on]); w.st.goals = l; _pin_now(); _live()
+func toggle_goal(kind: String, k: String, first := false) -> void:
+	var on := first or not has_goal(kind, k); var l := SimMarket.aimed(w.st.get("goals", []), [kind, k, w.my_stat()[1]], on, first)
+	Net.send("goal_first" if first else "goal", [kind, k, on]); w.st.goals = l; show_pinned(); run_live()
 ## What stands before a goal besides its price, or "".
 func _goal_waits(kind: String, k: String) -> String:
 	if kind == "tech": return "" if w.st.level >= Data.TECHS[k].level else "Opens at rank %d" % Data.TECHS[k].level
@@ -902,7 +902,7 @@ func _goal_waits(kind: String, k: String) -> String:
 var pin_card: UI.Plate; var _pin_v: Control; var _pin_key := []
 func _pin_below() -> void: pin_card.position.y = obj_card.position.y + obj_card.size.y + 8.0 if obj_card.visible else 14.0
 ## A large interface on a small screen has no room for it below the guide: there it is read in the research window.
-func _pin_now() -> void:
+func show_pinned() -> void:
 	var l: Array = w.st.get("goals", []).filter(func(g): return g[0] != "tech" or not w.st.techs.has(g[1])); var f: Feature = w.features.get("tasks"); var todo: Array = f.mine() if f else []; pin_card.visible = (l.size() > 0 or todo.size() > 0) and (root.size.y > 600.0 or not obj_card.visible); if l.is_empty() and todo.is_empty(): _pin_key = []; return
 	pin_card.modulate.a = obj_card.modulate.a; _pin_below()
 	if l.is_empty():
@@ -929,12 +929,12 @@ func _pin_tasks(l: Array) -> void:
 ## for your own screen. A contract has no id: it is known by house, good and number, and forgotten when it is gone.
 var deal_card: UI.Plate; var _deal_v: VBoxContainer; var unpinned: Array = []; var _deals := []; var _deal_rows := []
 static func _deal(c: Dictionary) -> Array: return [c.house, c.item, c.n]
-func _pin_button(c: Dictionary) -> Button:
+func pin_button(c: Dictionary) -> Button:
 	var id := _deal(c); var b := UI.button("Pin" if unpinned.has(id) else "Unpin", _unpin.bind(id)); b.custom_minimum_size.x = 76; live.append(func(): b.text = "Pin" if unpinned.has(id) else "Unpin"); return b
 func _unpin(id: Array) -> void:
 	if unpinned.has(id): unpinned.erase(id)
 	else: unpinned.append(id)
-	_deal_now(); _live()
+	_deal_now(); run_live()
 func _deal_below() -> void:
 	var y := 14.0; for c: Control in [obj_card, pin_card]: if c.visible: y = maxf(y, c.position.y + c.size.y + 8.0)
 	if deal_card.position.y != y: deal_card.position.y = y

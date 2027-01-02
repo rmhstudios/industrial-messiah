@@ -29,7 +29,7 @@ func test_tubal_seen() -> void:
 	var h := s.views.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
 	var f: Feature = w.feature("captains"); var show: CaptainShow = f.shows.tubal; show.set_process(false)
 	w.player.pos = w.terrain.at(Vector2(w.player.pos.x, w.player.pos.z)); var p := w.player.pos; var hp: float = w.my_stat()[2]; f._new(99, "tubal", p + Vector3(0, 0, -6), PI)
-	w._on("captain_x", ["tubal", "hot", 25.0]); w._on("captain_x", ["tubal", "fire", p.x, p.z, 1.3, 4.0, 0.0]); f.step(0.02)
+	w.on_message("captain_x", ["tubal", "hot", 25.0]); w.on_message("captain_x", ["tubal", "fire", p.x, p.z, 1.3, 4.0, 0.0]); f.step(0.02)
 	show._process(0.05); ok(w.my_stat()[2] < hp, "fire under your feet burns: %s from %s" % [w.my_stat()[2], hp]); ok(show._mm.multimesh.visible_instance_count == 1, "and is seen")
 	for i in 100: show._process(0.05)
 	ok(show.fires.is_empty() and show._mm.multimesh.visible_instance_count == 0, "and goes out")

@@ -36,41 +36,41 @@ func draw(c: Control) -> void:
 func _garage(c: Control) -> void:
 	var ways := UI.h(8)
 	ways.add_child(UI.button("Orders", hud.open.bind("orders")))
-	ways.add_child(hud._place("garage"))
-	hud._head(c, Data.BUILDINGS.garage.name, ways)
+	ways.add_child(hud.build_button("garage"))
+	hud.header(c, Data.BUILDINGS.garage.name, ways)
 	var list := UI.v(8)
-	hud._scroll(c, list, Vector2(860, 420))
+	hud.add_scroll(c, list, Vector2(860, 420))
 	_fleet(list, ["harvester"])
 	_mine(list, func(e): return e.kind == "harvester" and e.sub == "")
 
 
 func _airfield(c: Control) -> void:
-	hud._head(c, Data.BUILDINGS.airfield.name, hud._place("airfield"))
+	hud.header(c, Data.BUILDINGS.airfield.name, hud.build_button("airfield"))
 	var list := UI.v(8)
-	hud._scroll(c, list, Vector2(860, 460))
+	hud.add_scroll(c, list, Vector2(860, 460))
 	_fleet(list, ["thopter"] + Data.GIANTS.keys())
 	_mine(list, func(e): return e.kind in ["thopter", "airlifter"] or Data.GIANTS.has(e.sub))
 
 
 func _nest(c: Control) -> void:
-	hud._head(c, Data.BUILDINGS.nest.name, hud._place("nest"))
+	hud.header(c, Data.BUILDINGS.nest.name, hud.build_button("nest"))
 	var list := UI.v(8)
-	hud._scroll(c, list, Vector2(860, 460))
+	hud.add_scroll(c, list, Vector2(860, 460))
 	_fleet(list, Data.BIRDS.keys())
 	_mine(list, func(e): return Data.BIRDS.has(e.kind))
 
 
 func _jetty(c: Control) -> void:
-	hud._head(c, Data.BUILDINGS.jetty.name, hud._place("jetty"))
+	hud.header(c, Data.BUILDINGS.jetty.name, hud.build_button("jetty"))
 	var list := UI.v(8)
-	hud._scroll(c, list, Vector2(860, 310))
+	hud.add_scroll(c, list, Vector2(860, 310))
 	_fleet(list, ["boat"])
 	_mine(list, func(e): return e.kind == "boat")
 
 
 ## What the crew already has of these, how full it is and where it stands.
 func _mine(list: Control, which: Callable) -> void:
-	hud._rows(
+	hud.fill_rows(
 			w.ents.view.values().filter(which),
 			func(ent):
 				var card := UI.card(12)
@@ -84,7 +84,7 @@ func _mine(list: Control, which: Callable) -> void:
 					row.add_child(ring)
 					hud.live.append(
 							func():
-								var cap: float = Data.GIANTS[ent.sub].cap if big else hud._harv(ent).cap
+								var cap: float = Data.GIANTS[ent.sub].cap if big else hud.harvester_spec(ent).cap
 								ring.value = ent.hopper / cap
 								ring.text = "%d" % (100.0 * ent.hopper / cap),
 					)
@@ -127,7 +127,7 @@ func _doing(ent, who: Array) -> String:
 		return who[0][1]
 	var chained: bool = w.feature("wrath").chained.has(ent.id)
 	if ent.auto and not chained:
-		var halt = hud._halt(ent)
+		var halt = hud.halt_reason(ent)
 		return halt if halt else "On autopilot"
 	if chained:
 		return "In chains"

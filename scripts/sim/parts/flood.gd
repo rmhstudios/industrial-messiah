@@ -96,8 +96,8 @@ static func swims(deep: float, was: bool) -> bool: return deep > (F.stand if was
 
 # ---------------------------------------------------------------- the ark
 ## The tiles under it.
-func ground() -> Rect2i: return _tiles(at, yaw)
-static func _tiles(c: Vector2, turn: float) -> Rect2i: var n: Vector2i = A.size if turn != 0.0 else Vector2i(A.size.y, A.size.x); return Rect2i(Vector2i((c / Data.TILE - Vector2(n) * 0.5).round()), n)
+func ground() -> Rect2i: return tiles(at, yaw)
+static func tiles(c: Vector2, turn: float) -> Rect2i: var n: Vector2i = A.size if turn != 0.0 else Vector2i(A.size.y, A.size.x); return Rect2i(Vector2i((c / Data.TILE - Vector2(n) * 0.5).round()), n)
 ## Metres from its hull.
 func gap(q: Vector2) -> float: return ((q - at).abs() - (Vector2(LONG, WIDE) if yaw != 0.0 else Vector2(WIDE, LONG))).max(Vector2.ZERO).length()
 func _aboard(p: Sim.P) -> bool: return ark > 0 and p.on == ark

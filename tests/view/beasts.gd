@@ -5,11 +5,11 @@ extends "res://tests/view_spec.gd"
 ## Somebody on open land with one beast before them, told of it as by a host. `see` lets time pass, `look` turns to it and that many degrees past it.
 func _meadow(kind: String, count := 1) -> Dictionary:
 	var r: Dictionary = await _shore(Vector2(300, 0)); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; s.raid_t = 1e9; s.storm_t = 1e9; s.worm_cd = 1e9; s.parts.land.fix(1.0); s.players[1].pack = {}; p.yaw = 0.0; p.view.first_person = true
-	var f: Feature = w.feature("beasts"); var b: Beasts = s.parts.beasts; b._open(); var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to]); if to in [0, 1] or to < -1: w._on(m, d)
+	var f: Feature = w.feature("beasts"); var b: Beasts = s.parts.beasts; b.open(); var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to]); if to in [0, 1] or to < -1: w.on_message(m, d)
 	var go: Callable = r.go   # by itself: a function in `r` that holds `r` would keep it, and the world, for good
 	r.see = func(sec: float, each := Callable()) -> void:
 		var last := [-1.0]; go.call(sec, func():
-			if s.time - last[0] >= 0.19: last[0] = s.time; f.swift(b.swift(s.players[1])); var q: Sim.P = s.players[1]; w._on("me", [q.hp, q.pack, q.dead, q.shield_hp, 100.0, q.seq])
+			if s.time - last[0] >= 0.19: last[0] = s.time; f.swift(b.swift(s.players[1])); var q: Sim.P = s.players[1]; w.on_message("me", [q.hp, q.pack, q.dead, q.shield_hp, 100.0, q.seq])
 			if each: each.call())
 	r.look = func(id: int, past := 0.0) -> void: var at: Vector3 = f._place_of(id) + Vector3.UP * 0.6; var to: Vector3 = at - (p.pos + Vector3.UP * 1.66); p.yaw = atan2(-to.x, -to.z) + deg_to_rad(past); p.pitch = atan2(to.y, Vector2(to.x, to.z).length())
 	r.id = b.bring(kind, p.p2() + Vector2(0, -4.5), count); r.f = f; r.b = b; r.said = said; r.see.call(1.0); return r
@@ -74,8 +74,8 @@ func test_beast_taken() -> void:
 	s.request(2, "tame", [r.id]); ok(b.mine.get(2) == r.id, "Bo was quicker"); r.see.call(1.0); ok(f._with != r.id and f._t < 1.1 and not f._done, "the ring begins again: %d, %.1f" % [f._with, f._t]); r.see.call(4.0); ok(b.mine.get(1) == two and f.mine == [two, "ass"], "and the other is yours: %s" % [b.mine]); r.key.call(KEY_ALT, false); _leave(r); w.queue_free(); await get_tree().process_frame
 ## A line that waits to be read changes with the book, and what was put right long after is not read aloud again.
 func test_beast_line() -> void:
-	var r: Dictionary = await _meadow("lion"); var w: World = r.w; var book: Feature = w.feature("chronicles"); book._lines.clear(); w._on("chronicle", [1, ["And Bo called it Leo; and that was the name thereof.", "And it rained."], 0]); ok(book._lines.size() == 2, "both wait")
-	w._on("chronicle", [1, ["Therefore is the name of it called Aslan; and nobody asked the beast.", "And it rained."], 2]); ok(book._lines == ["And it rained."] and book.days[0][1].size() == 2 and "Aslan" in book.days[0][1][0], "the old one is not read any more: %s %s" % [book._lines, book.days]); book._lines.clear(); _leave(r); w.queue_free(); await get_tree().process_frame
+	var r: Dictionary = await _meadow("lion"); var w: World = r.w; var book: Feature = w.feature("chronicles"); book._lines.clear(); w.on_message("chronicle", [1, ["And Bo called it Leo; and that was the name thereof.", "And it rained."], 0]); ok(book._lines.size() == 2, "both wait")
+	w.on_message("chronicle", [1, ["Therefore is the name of it called Aslan; and nobody asked the beast.", "And it rained."], 2]); ok(book._lines == ["And it rained."] and book.days[0][1].size() == 2 and "Aslan" in book.days[0][1][0], "the old one is not read any more: %s %s" % [book._lines, book.days]); book._lines.clear(); _leave(r); w.queue_free(); await get_tree().process_frame
 ## With rays there are no shadow maps: a beast that is not on this list floats over the grass. No card that can trace is asked.
 func test_rays_beasts() -> void:
 	var r: Dictionary = await _meadow("hart"); var w: World = r.w; var p: Player = r.p; var f: Feature = r.f; var b: Beasts = r.b; b.bring("dove", p.p2() + Vector2(3, -6), 1); b.bring("lion", p.p2() + Vector2(160, 0), 1); r.see.call(1.0); w.rt._build(); w.rt._frame(); var fx: RTEffect = w.rt.fx

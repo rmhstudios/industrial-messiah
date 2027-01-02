@@ -28,7 +28,7 @@ static func open_guest(b) -> String:
 static func blow_host(b, f: Captains.Fight, dash: bool) -> void:
 	var s: Sim = b.sim; var p: Sim.P = s.players[b.friend()]; var act := act_of(f.id); s.parts.dev.still = true
 	var to := p.p2() - f.e.pos; var far := minf(to.length(), 2.8); f.e.yaw = atan2(-to.x, -to.y)
-	p.hp = Data.PLAYER_HP; b.keep("blow", [f.e.pos + to.normalized() * far, f.e.pos, act, dash]); b.mark("stand"); await b.wait_mark("set"); s.parts.captains._begin(f, act); await b.wait_mark("judged")
+	p.hp = Data.PLAYER_HP; b.keep("blow", [f.e.pos + to.normalized() * far, f.e.pos, act, dash]); b.mark("stand"); await b.wait_mark("set"); s.parts.captains.begin(f, act); await b.wait_mark("judged")
 static func blow_guest(b, id: String) -> void:
 	await b.wait_mark("stand"); var q: Array = b.kept("blow"); var a: Dictionary = Data.CAPTAINS[id].acts[q[2]]; var at := world(b, id, q[0]); put(b, at); await b.wait(1.0); var had := hp(b); b.mark("set")
 	var end: float = b.now() + float(a.hit[-1]) + 1.0; var low := had
@@ -69,7 +69,7 @@ func guest(b) -> void:
 	b.ok(best < 0.6, "walking, the guest sees him %.2f m off where he was %.2f s ago, act %s, the host said %s" % [best, lag, c.act, trail[-1][2]]); b.mark("compared")
 	await hurt_guest(b, id)
 	await b.wait_mark("drop"); var me: int = b.w.my_id; var old = b.multiplayer.multiplayer_peer; b.multiplayer.multiplayer_peer = null; await b.wait(3.0)
-	Net.join(Net._joined); await b.until(func(): return b.w != null and b.w.my_id != me, 25, "the new world"); await b.until(func(): return not seen(b, id).is_empty(), 10, "him to be seen by who joins in mid fight")
+	Net.join(Net.joined); await b.until(func(): return b.w != null and b.w.my_id != me, 25, "the new world"); await b.until(func(): return not seen(b, id).is_empty(), 10, "him to be seen by who joins in mid fight")
 	await b.wait(1.0); c = seen(b, id); b.ok(c.act != "sit" and c.view.visible, "who joins sees him fight: %s" % c.act); b.ok(KeepWalls.of(b.w.terrain, id) != null, "and has the walls"); b.note("guest stands at %s, in the court %s" % [b.w.player.p2(), Keeps.here(b.w.terrain, b.w.player.p2())]); b.mark("back"); old.close()
 	put(b, before(b, id, 6.0)); await strikes(b, id, 20); await b.until(func(): var q := seen(b, id); return q.is_empty() or q.act == "fall", 30, "him to be seen falling"); b.ok(true, "he falls for the guest")
 	await b.wait_mark("vote"); await b.until(func(): return b.w.feature("votes").key == "keep_og", 5, "the question on the guest's screen"); b.ok(b.w.feature("votes").may, "the guest may answer"); Net.send("vote", ["keep_og", 0])

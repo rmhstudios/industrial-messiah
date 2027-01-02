@@ -12,7 +12,7 @@ func told_(said: Array, what: String) -> Array: return said.filter(func(q): retu
 func toasts_(said: Array) -> Array: return told_(said, "toast").map(func(m): return m[1][0])
 func again_(s: Sim) -> Sim: return Sim.from_save(bytes_to_var(var_to_bytes(s.to_save())))
 func give_(s: Sim, cost: Dictionary, count := 1) -> void: for k in cost: s.storage[k] = s.storage.get(k, 0) + cost[k] * count
-func price_(s: Sim, type: String, tier := 1) -> Dictionary: return s.parts.tablets._price(type, tier)
+func price_(s: Sim, type: String, tier := 1) -> Dictionary: return s.parts.tablets.price(type, tier)
 ## A row of streams, two forges behind it and a floor with a chest on it.
 func rows_() -> Array:
 	var r := []; for x in 6: r.append(["belt1", x, 0, 0, "", ""])

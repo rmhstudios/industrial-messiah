@@ -178,7 +178,7 @@ func strike(p: Sim.P, heavy: bool, yaw: float, hits: Array, turned: Variant, wit
 			var by := meet(e, w, blow, ctx, e.id in turned if s.trust and turned != null else e.state == "guard", s.time)
 			if by:
 				s.fx_others("shield" if by == "halo" else "block", s.terrain.at(e.pos) + Vector3.UP * (1.2 if by == "halo" else 0.0), 0, p.peer)
-				if by == "halo" and "coal" in imb: _fire(e, dmg * A.coal, p.peer, imb)   # a halo does not stop the burning
+				if by == "halo" and "coal" in imb: set_alight(e, dmg * A.coal, p.peer, imb)   # a halo does not stop the burning
 				continue
 			if Data.ENEMIES[e.sub].shield: s.ach("slow_blade", p.peer)
 			var n := dmg * (2.0 if step else 1.0)
@@ -194,7 +194,7 @@ func strike(p: Sim.P, heavy: bool, yaw: float, hits: Array, turned: Variant, wit
 ## What a blow leaves on whom it lands.
 func _touch(e: Sim.Ent, w: String, imb: Array, n: float, peer: int) -> void:
 	var now := s.time
-	if "coal" in imb: _fire(e, n * A.coal, peer, imb)
+	if "coal" in imb: set_alight(e, n * A.coal, peer, imb)
 	if "frost" in imb: var c: Array = _chill.get(e.id, [0.0, 0.0]); _chill[e.id] = [minf((c[0] if now < c[1] else 0.0) + A.chill, A.chill_most), now + A.chilled]
 	if "gall" in imb: _dull[e.id] = now + A.galled
 	if "bees" in imb:
@@ -203,7 +203,7 @@ func _touch(e: Sim.Ent, w: String, imb: Array, n: float, peer: int) -> void:
 	if w == "fang":
 		var l: Array = _drops.get(e.id, []).filter(func(t): return now - t < A.venom_in); l.append(now); _drops[e.id] = l
 		if l.size() >= A.venom: _drops.erase(e.id); sick[e.id] = now + A.sick_for; SimFight.reel(e, false, now)
-func _fire(e: Sim.Ent, n: float, peer: int, imb: Array) -> void: var b: Array = _burn.get(e.id, [0.0, 0.0, 0, 0.0, []]); _burn[e.id] = [b[0] + n, A.burn, peer, b[3], imb]
+func set_alight(e: Sim.Ent, n: float, peer: int, imb: Array) -> void: var b: Array = _burn.get(e.id, [0.0, 0.0, 0, 0.0, []]); _burn[e.id] = [b[0] + n, A.burn, peer, b[3], imb]
 ## Hurts, and whoever fells them has what their weapon gives for that.
 func _harm(e: Sim.Ent, n: float, p: Sim.P, imb: Array) -> void:
 	var at := e.pos; s.fight.hurt_enemy(e, n, p.peer if p else 0)
@@ -212,7 +212,7 @@ func _harm(e: Sim.Ent, n: float, p: Sim.P, imb: Array) -> void:
 	if "furnace" in imb:
 		var near: Sim.Ent = null
 		for o: Sim.Ent in s.ents.values(): if SimFight.on_foot(o) and o.pos.distance_to(at) <= A.fury_far and (near == null or o.pos.distance_to(at) < near.pos.distance_to(at)): near = o
-		if near: _fire(near, e.maxhp * A.fury, p.peer, imb)
+		if near: set_alight(near, e.maxhp * A.fury, p.peer, imb)
 func _leap(p: Sim.P, imb: Array, dmg: float, from: Vector2, seen: Dictionary) -> void:
 	_zap[p.name] = _zap.get(p.name, 0) + 1; if _zap[p.name] < A.leap: return
 	_zap[p.name] = 0; var near: Array = s.ents.values().filter(func(e): return SimFight.on_foot(e) and not seen.has(e.id) and e.pos.distance_to(from) <= A.leap_far)

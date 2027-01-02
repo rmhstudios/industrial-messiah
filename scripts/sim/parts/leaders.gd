@@ -51,12 +51,12 @@ func notice(house: int, what: String) -> void:
 	for t: String in _leader(house)[1]:
 		if t in learned[house] or _times(L.traits[t].get("does", {}), what) == 1.0: continue
 		seen[house][t] = seen[house].get(t, 0) + 1
-		if seen[house][t] >= L.notice: learn(house, t); _found(house, t)
+		if seen[house][t] >= L.notice: learn(house, t); tell_found(house, t)
 ## His house raids, for what the crew has done to it: how soon he does that shows what nerve he has.
 func raided(house: int) -> void:
 	if plain: return
-	for t: String in _leader(house)[1]: if L.traits[t].has("nerve") and learn(house, t): _found(house, t)
-func _found(house: int, t: String) -> void: s.toast(L.learned % [Data.HOUSES[house].name, L.traits[t].name])
+	for t: String in _leader(house)[1]: if L.traits[t].has("nerve") and learn(house, t): tell_found(house, t)
+func tell_found(house: int, t: String) -> void: s.toast(L.learned % [Data.HOUSES[house].name, L.traits[t].name])
 ## Found out at once. False if he has no such trait or it is known already.
 func learn(house: int, trait_id: String) -> bool:
 	if not trait_id in _leader(house)[1] or trait_id in learned[house]: return false
@@ -78,7 +78,7 @@ func ran(q: Array) -> bool:
 		if q[2] > doomed[h][which]: return false
 		doomed[h].erase(which); s.toast("The leader of the %s broke his word. This pact is over: %s" % [Data.HOUSES[h].name, Data.PARLEY.pacts[which].name], "bad"); s.parts.parley.emit_(h, "quit", [which], ""); learn(h, "faithless"); return true
 	if q[2] <= 0.0 and "faithful" in _leader(h)[1] and not "faithful" in learned[h]:
-		kept[h] += 1; if kept[h] >= L.proven: learn(h, "faithful"); _found(h, "faithful")
+		kept[h] += 1; if kept[h] >= L.proven: learn(h, "faithful"); tell_found(h, "faithful")
 	return false
 
 # ---------------------------------------------------------------- told and kept
@@ -101,5 +101,5 @@ func take(d: Dictionary) -> void:
 		if due is Array and h < due.size() and due[h] is Dictionary:
 			for which in due[h]:
 				if not (which is String and which != "trade" and Data.PARLEY.pacts.has(which)): continue
-				var rest: float = Wrath._num(due[h][which], 0.0, Data.PARLEY.pacts[which].last, 0.0); if rest > 0.0: doomed[h][which] = rest
+				var rest: float = Wrath.num(due[h][which], 0.0, Data.PARLEY.pacts[which].last, 0.0); if rest > 0.0: doomed[h][which] = rest
 		if won is Array and h < won.size() and won[h] is int: kept[h] = clampi(won[h], 0, L.proven - 1)

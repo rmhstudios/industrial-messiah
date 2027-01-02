@@ -38,7 +38,7 @@ func _process(dt: float) -> void:
 	var q := Pad.at.get_global_rect(); _r = q if _r.size == Vector2.ZERO else Rect2(_r.position.lerp(q.position, 1.0 - exp(-dt * 38.0)), _r.size.lerp(q.size, 1.0 - exp(-dt * 38.0))); _beat = maxf(0.0, _beat - dt * 5.0); pen.queue_redraw()
 	if tip.visible: tip.position = Vector2(clampf(q.get_center().x - tip.size.x * 0.5, 8.0, S.x - tip.size.x - 8.0), bar.position.y - tip.size.y - 6.0 if bar.position.y < w.position.y else (q.position.y - tip.size.y - 12.0 if q.position.y > tip.size.y + 20.0 else q.end.y + 12.0))
 func _ring() -> void:
-	var r := _r.grow(4.0 - _beat * 4.0); var sc := Pad._box(Pad.at) if is_instance_valid(Pad.at) else null; if sc: r = r.intersection(sc.get_global_rect().grow(5.0)); if r.size.y < 4.0 or r.size.x < 4.0: return
+	var r := _r.grow(4.0 - _beat * 4.0); var sc := Pad.scroll_of(Pad.at) if is_instance_valid(Pad.at) else null; if sc: r = r.intersection(sc.get_global_rect().grow(5.0)); if r.size.y < 4.0 or r.size.x < 4.0: return
 	var c := 9.0; var p := r.position; var e := r.end   # corner irons in lamp light, with a dark edge for bright cards
 	for q in [[4.6, UI.INK], [2.2, UI.AMBER]]: pen.draw_polyline(PackedVector2Array([p + Vector2(c, 0), Vector2(e.x - c, p.y), Vector2(e.x, p.y + c), Vector2(e.x, e.y - c), e - Vector2(c, 0), Vector2(p.x + c, e.y), Vector2(p.x, e.y - c), p + Vector2(0, c), p + Vector2(c, 0)]), q[1], q[0], true)
 func _says(r: Control) -> String:

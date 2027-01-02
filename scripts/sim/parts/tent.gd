@@ -19,7 +19,7 @@ func beside(b: Factory.B) -> Vector3:
 	var c := b.center(); var far := b.size * Data.TILE * 0.5 + 0.9
 	for i: int in [0, 1, 3, 2]:
 		var q := c + Vector2(Factory.DIRS[(b.rot + i) % 4]) * far; var at := s.terrain.at(q)
-		if s._tile(q) == null and s.fac.wall(at, s.terrain.at(c), false) == null: return s.seats.ground(at) + Vector3.UP
+		if s.building_at(q) == null and s.fac.wall(at, s.terrain.at(c), false) == null: return s.seats.ground(at) + Vector3.UP
 	return s.seats.unbuilt(s.terrain.at(c)) + Vector3.UP
 
 ## Somebody pitched it. Who had chosen the one that stood before goes with it, and hears where to.

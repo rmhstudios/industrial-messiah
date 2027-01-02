@@ -54,7 +54,7 @@ static func _kinds(npc := false) -> Dictionary:
 	return r
 static func _bird(kind: String) -> String: return Cvars.slug(Data.BIRDS[kind].name)   # there is a dove among the beasts as well
 ## And what can only be found, told what to do or removed.
-static func _things() -> Dictionary:
+static func things() -> Dictionary:
 	return _kinds().merged({guard = {name = "Watchman", kind = "guard", sub = ""}, wreck = {name = "Lost harvester", kind = "wreck", sub = ""}, chariot = {name = "Chariot", kind = "chariot", sub = ""}, ark = {name = "Gopher ark", kind = "ark", sub = ""}})
 static func _rows(l: Array) -> Dictionary:
 	var r := {}; for i in l.size(): r[str(i)] = l[i]
@@ -74,7 +74,7 @@ static func table(list: String) -> Dictionary:
 		"vision": return VISION
 		"kind": return _kinds()
 		"npc": return _kinds(true)
-		"thing": return _things()
+		"thing": return things()
 		"house": return _rows(Data.HOUSES)
 		"field": return _rows(Data.ERGS)
 		"season": return Data.SEASONS.rows
@@ -175,7 +175,7 @@ func _describe(q: Ask, name: String) -> void:
 	c.describe(name); c.out = func(_t: String, _k := ""): pass
 	for t: String in l: _tell(q, t)
 func _change(q: Ask, name: String, to: String) -> void:
-	var v: Cvars.Var = c.vars[name]; to = Cvars._fit(v, to); if v.high == 1.0: to = str(int(to != "0"))
+	var v: Cvars.Var = c.vars[name]; to = Cvars.fit_value(v, to); if v.high == 1.0: to = str(int(to != "0"))
 	if name == "sv_password":
 		if not s.desk.is_valid(): _no(q, "No others can join here"); return
 		s.desk.call("lock", to); _tell(q, TOLD % [name, "***PROTECTED***"]); return
@@ -294,7 +294,7 @@ func _do_storm(q: Ask) -> void:
 func _do_raid(q: Ask) -> void:
 	if q.word(0) in ["end", "0"]:
 		if s.raid.is_empty(): _no(q, "There is no raid"); return
-		s._end_raid(false); _did(q); return
+		s.end_raid(false); _did(q); return
 	var k := pick(table("house"), q.word(0)); var n := _num(q.word(1), D.small, D.large, 1.0); if k == "" and q.word(0) != "" or is_nan(n): _usage(q, "raid"); return
 	if s.raid or s.calm(): _no(q, "A raid is under way" if s.raid else _calm()); return
 	s.start_raid(int(k) if k != "" else -1, n); _did(q)
@@ -330,7 +330,7 @@ func _do_plague(q: Ask) -> void:
 	var k := pick(Data.PLAGUE.names, q.word(0)); if k == "": _usage(q, "plague"); return
 	var why := _calm()   # the part itself would end it at once, or never have brought it
 	if why == "": why = "sv_plagues is 0" if not s.rules.plagues else "Plagues come from rank %d on" % Data.PLAGUE.level if s.level < Data.PLAGUE.level else "A plague is here" if g.now else ""
-	if why == "": why = "Not during a raid" if s.raid else "The crew is asked whether it rests" if s.parts.sabbath.phase != "" else "" if g._can(k) else "There is nothing here for it"
+	if why == "": why = "Not during a raid" if s.raid else "The crew is asked whether it rests" if s.parts.sabbath.phase != "" else "" if g.can_come(k) else "There is nothing here for it"
 	if why != "": _no(q, why); return
 	g.begin(k); _did(q)
 const VISION := {bones = "Dry bones", wheels = "Wheels", statue = "Statue", writing = "Writing", ladder = "Ladder"}
@@ -347,13 +347,13 @@ func _do_wonder(q: Ask) -> void:
 func _do_sabbath(q: Ask) -> void:
 	var b: Sabbath = s.parts.sabbath; var on: bool = not s.resting() if q.word(0) == "" else q.word(0) not in ["0", "end"]
 	if on == s.resting(): _no(q, "The crew rests already" if on else "Nobody rests"); return
-	if not on: b._end(false); _did(q); return
+	if not on: b.finish(false); _did(q); return
 	var why := "Not during a raid" if s.raid else "Not during a plague" if s.parts.plagues.now else _calm(); if why != "": _no(q, why); return
-	b._take_back(Sabbath.KEY); b.begin(); _did(q)
+	b.take_back(Sabbath.KEY); b.begin(); _did(q)
 ## One after the other: the dream, the fat years, the lean ones, their end.
 func _do_dream(q: Ask) -> void:
 	var y: Years = s.parts.years; var why := _calm(); if why != "": _no(q, why); return
-	if y.phase != "": y._next(); _did(q); return
+	if y.phase != "": y.next_phase(); _did(q); return
 	var p := _who(q, 0); if p == null: return
 	if y.known().size() < Data.YEARS.goods: _no(q, "The crew has not made enough yet"); return
 	y.dream(p); _did(q)
@@ -362,15 +362,15 @@ func _do_fruit(q: Ask) -> void:
 	var n := 0; for g in [k] if k != "" else Data.FRUIT.gifts.keys(): n += int(s.parts.fruit.give(str(g)))
 	if n == 0: _no(q, "There is no more of it"); return
 	_did(q, Data.FRUIT.gifts[k].name if k != "" else "%d gifts" % n)
-func _land(q: Ask, v: float) -> void: var l: Land = s.parts.land; l._open(); l.nat.fix(v); l._spread(); _did(q)   # not `Land.fix`: it goes on living from there
+func _land(q: Ask, v: float) -> void: var l: Land = s.parts.land; l.open(); l.nat.fix(v); l.spread(); _did(q)   # not `Land.fix`: it goes on living from there
 func _do_land_heal(q: Ask) -> void: _land(q, 1.0)
 func _do_land_wither(q: Ask) -> void: _land(q, 0.0)
 func _do_manna_regrow(q: Ask) -> void: s.spice.grow(1.0); _did(q)
 
 # ---------------------------------------------------------------- things
-static func _row(e: Sim.Ent) -> Dictionary: return _things().get(e.sub if e.sub in Data.BIG or e.kind == "enemy" else _bird(e.kind) if Data.BIRDS.has(e.kind) else e.kind, {name = e.kind, kind = e.kind, sub = e.sub})
+static func _row(e: Sim.Ent) -> Dictionary: return things().get(e.sub if e.sub in Data.BIG or e.kind == "enemy" else _bird(e.kind) if Data.BIRDS.has(e.kind) else e.kind, {name = e.kind, kind = e.kind, sub = e.sub})
 func _all(d: Dictionary) -> Array: return s.ents.values().filter(func(e: Sim.Ent): return e.kind == d.kind and e.sub == d.sub)
-func _herd() -> NativeHerd: s.parts.beasts._open(); return s.parts.beasts.herd
+func _herd() -> NativeHerd: s.parts.beasts.open(); return s.parts.beasts.herd
 ## The nearest place where nothing stands, `gap` metres from everything that moves. INF: there is none.
 func _spot(at: Vector2, gap: float) -> Vector2:
 	var r := ceili(gap * 0.25)
@@ -445,14 +445,14 @@ func _remove(e: Sim.Ent) -> String:
 	var why := _taken(e); if why != "": return why
 	if e.kind == "chariot": s.parts.chariots.sell(s.parts.chariots.of(e.id)); return ""
 	if e.kind == "wreck": s.wrecks[e.home] = []
-	if e.sub == "behemoth": s.parts.village._fallen()   # half of what stood on it goes back into the stores
+	if e.sub == "behemoth": s.parts.village.fallen()   # half of what stood on it goes back into the stores
 	s.ents.erase(e.id); return ""
 func _do_ent_remove(q: Ask) -> void:
 	var e := _ent(q); if e == null: return
 	var why := _remove(e); if why != "": _no(q, why); return
 	_did(q, "%s removed" % _row(e).name)
 func _do_ent_remove_all(q: Ask) -> void:
-	var of := _things(); var k := pick(of, q.word(0)); if k == "": _usage(q, "ent_remove_all"); return
+	var of := things(); var k := pick(of, q.word(0)); if k == "": _usage(q, "ent_remove_all"); return
 	var n := 0; var all := 0
 	if of[k].kind == "beast":
 		var h := _herd()
@@ -463,7 +463,7 @@ func _do_ent_remove_all(q: Ask) -> void:
 	if n: cheated = true
 	_tell(q, "%d removed%s" % [n, ", %d in use" % (all - n) if all > n else ""])
 func _do_ent_fire(q: Ask) -> void:
-	var of := _things(); var k := pick(of, q.word(0)); var to := q.word(1).to_lower(); var v := _num(q.word(2), 1.0, 1e6); if q.word(0) == "" or not INPUTS.has(to) or to in ["sethealth", "hurt"] and is_nan(v): _usage(q, "ent_fire"); return
+	var of := things(); var k := pick(of, q.word(0)); var to := q.word(1).to_lower(); var v := _num(q.word(2), 1.0, 1e6); if q.word(0) == "" or not INPUTS.has(to) or to in ["sethealth", "hurt"] and is_nan(v): _usage(q, "ent_fire"); return
 	var l := _all(of[k]) if k != "" else [_ent(q)]; if l == [null]: return
 	var n := 0; var why := "There is none"
 	for e: Sim.Ent in l: if s.ents.has(e.id): why = _fire(e, to, v); n += int(why == "")
@@ -503,7 +503,7 @@ func _do_ent_info(q: Ask) -> void:
 	var e := _ent(q); if e == null: return
 	_tell(q, _line(e)); if s.players.has(e.driver): _tell(q, "Steered by %s" % s.players[e.driver].name)
 func _do_ent_list(q: Ask) -> void:
-	var of := _things(); var k := pick(of, q.word(0)); if k == "" and q.word(0) != "": _usage(q, "ent_list"); return
+	var of := things(); var k := pick(of, q.word(0)); if k == "" and q.word(0) != "": _usage(q, "ent_list"); return
 	var l: Array = s.ents.values() if k == "" else _all(of[k]); for e: Sim.Ent in l.slice(0, D.lines): _tell(q, _line(e))
 	if l.size() > D.lines: _tell(q, "and %d more" % (l.size() - D.lines))
 	if k == "" or of[k].kind == "beast": _tell(q, "%d wild beasts" % _herd().count())
@@ -536,7 +536,7 @@ func _do_build_raise(q: Ask) -> void:
 	var n := _num(q.word(0), 1.0, 4.0); if is_nan(n): _usage(q, "build_raise"); return
 	var b: Factory.B = s.fac.all.get(_id(q.word(1)) if q.word(1) != "" else q.building); if b == null: _no(q, "There is no building with that number" if q.word(1) != "" else "Look at a building first"); return
 	var why := Trowel.why(b, int(n), Data.TECHS); if why != "": _no(q, why); return   # nothing has to be learned for a cheat
-	s.fac.refit(b, int(n)); s.parts.trowel._said([[b.id, int(n)]]); _did(q, "%s: %d" % [b.def.name, int(n)])
+	s.fac.refit(b, int(n)); s.parts.trowel.tell_raised([[b.id, int(n)]]); _did(q, "%s: %d" % [b.def.name, int(n)])
 
 # ---------------------------------------------------------------- of the server
 func _do_status(q: Ask) -> void:

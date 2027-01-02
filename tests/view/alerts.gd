@@ -18,7 +18,7 @@ func type(w: World, what: String, t: String) -> void: var e: LineEdit = named(w,
 func test_marks_page() -> void:
 	var had: Array = Settings.profile.pins.duplicate(); Settings.profile.pins = []
 	var w := world(); await frames(3); var s: Sim = Net.sim; var f = w.feature("alerts"); var part = s.parts.alerts; await seconds(0.6)
-	w.hud.open("stores"); w.hud.pages.stores.tab = 2; w.hud._rebuild(); await seconds(0.8)
+	w.hud.open("stores"); w.hud.pages.stores.tab = 2; w.hud.rebuild(); await seconds(0.8)
 	ok(f.listed().has("plate") and not f.listed().has("motor"), "what the crew has: %s" % [f.listed()]); ok(rows(w).size() == f.listed().size() * 2, "two fields a row: %d" % rows(w).size())
 	await type(w, "plate0", "100"); ok(part.marks.get("plate") == [100, -1] and f.limits.plate == [100, -1], "a low mark: %s %s" % [part.marks, f.limits])
 	await type(w, "plate1", "500"); ok(part.marks.get("plate") == [100, 500], "and a high one: %s" % [part.marks])
@@ -39,10 +39,10 @@ func test_marks_page() -> void:
 func test_marks_pins() -> void:
 	var had: Array = Settings.profile.pins.duplicate(); Settings.profile.pins = []
 	var w := world(); await frames(3); var s: Sim = Net.sim; var f = w.feature("alerts"); await seconds(0.6); ok(not f.card.visible, "nothing pinned, no card")
-	w.hud.open("stores"); w.hud.pages.stores.tab = 2; w.hud._rebuild(); await seconds(0.8)
+	w.hud.open("stores"); w.hud.pages.stores.tab = 2; w.hud.rebuild(); await seconds(0.8)
 	for k in ["plate", "gear", "wire", "ore_fe", "sand", "glass"]: (named(w, "pin" + k) as UI.Switch).flip()
 	await frames(2); ok(Settings.profile.pins == ["plate", "gear", "wire", "ore_fe", "sand", "glass"], "kept: %s" % [Settings.profile.pins])
-	s.storage.motor = 3; s.storage.steel = 3; w.hud._rebuild(); await seconds(1.2); var sw: UI.Switch = named(w, "pinmotor"); sw.flip(); await frames(3); ok(not sw.on and f.pins().size() == Data.ALERT.pins and not "motor" in f.pins(), "no seventh: %s" % [f.pins()])
+	s.storage.motor = 3; s.storage.steel = 3; w.hud.rebuild(); await seconds(1.2); var sw: UI.Switch = named(w, "pinmotor"); sw.flip(); await frames(3); ok(not sw.on and f.pins().size() == Data.ALERT.pins and not "motor" in f.pins(), "no seventh: %s" % [f.pins()])
 	(named(w, "pinglass") as UI.Switch).flip(); await frames(2); ok(not "glass" in f.pins(), "off again")
 	s.request(1, "alert", ["plate", 500, -1]); s.request(1, "alert", ["gear", -1, 300]); w.hud.close(); await seconds(1.6)
 	ok(f.card.visible and f.card.get_parent() == w.hud.right, "the card hangs under the compass"); var shown := func(i: int) -> Array: var q: Array = f._slots[i]; return [q[1].item, q[2].text, q[2].get_theme_color("font_color")]
@@ -71,7 +71,7 @@ func test_paint_row() -> void:
 	var hall: Factory.B = await put.call("assembler", Vector2i(49, 36)); ok(fires.all(func(b): return b != null) and hall != null, "five fires and a hall: %s" % [s.fac.all.values().map(func(b): return b.type)])
 	s.request(1, "recipe", [fires[0].id, "wire"]); await frames(3); await aim.call(spot(w, fires[0])); p.deeds.command("copy"); ok(p.builder.build == "smelter" and f.along == ["wire", ""], "in hand: %s %s" % [p.builder.build, f.along])
 	await aim.call(spot(w, fires[1])); ok(f.busy() and w.busy() == f, "aimed at another"); w.hud._hint(); ok(w.hud.hint.text.begins_with("{hit} paint, drag for more"), "said: %s" % w.hud.hint.text)
-	ok(f._glow.size() > 0 and p.ghosts.pieces.all(func(g): return not g.visible), "it glows, and no ghost stands in it"); ok(not w.feature("trowel")._card.visible, "nor the price of one")
+	ok(f._glow.size() > 0 and p.ghosts.pieces.all(func(g): return not g.visible), "it glows, and no ghost stands in it"); ok(not w.feature("trowel").card_panel.visible, "nor the price of one")
 	var built := s.fac.all.size(); p.deeds.press(); ok(f.painting and w.fac.all[fires[1].id].recipe == "wire", "at once")
 	await aim.call(spot(w, fires[2])); await aim.call(spot(w, hall)); await aim.call(spot(w, fires[3])); await aim.call(spot(w, fires[4])); await frames(3)
 	ok(fires.all(func(b): return s.fac.all[b.id].recipe == "wire"), "the row is painted: %s" % [fires.map(func(b): return s.fac.all[b.id].recipe)])
@@ -104,7 +104,7 @@ func test_idle_page() -> void:
 	var ids := [9000]; var put := func(kind: String, at: Vector2i) -> int: ids[0] += 1; w.placed([ids[0], kind, at, 0, 100.0, "", ""], false); return ids[0]
 	var says := func() -> Array: return w.hud.win.find_children("*", "Label", true, false).filter(func(q): return q.is_visible_in_tree()).map(func(q): return q.text)
 	p.unbind(); p.pos = w.terrain.at(Vector2(140, 140)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos
-	w.hud.open("stores"); w.hud.pages.stores.tab = 3; w.hud._rebuild(); await seconds(0.5); ok("Everything is at work." in says.call(), "nothing stands still: %s" % [says.call()])
+	w.hud.open("stores"); w.hud.pages.stores.tab = 3; w.hud.rebuild(); await seconds(0.5); ok("Everything is at work." in says.call(), "nothing stands still: %s" % [says.call()])
 	var full: Array = range(3).map(func(i): return put.call("smelter", Vector2i(36 + i * 3, 36))); var hungry: Array = range(2).map(func(i): return put.call("smelter", Vector2i(36 + i * 3, 40)))
 	var fire: int = put.call("generator", Vector2i(36, 44)); var pen: int = put.call("worm_pen", Vector2i(46, 44))
 	for i in full: w.stuck[i] = -1
@@ -113,7 +113,7 @@ func test_idle_page() -> void:
 	var causes: Array = f.order().map(func(q): return q[0]); ok(causes == ["Needs %s" % Data.ITEMS.feed.name.to_lower(), "Needs %s" % Data.ITEMS.fuel.name.to_lower(), "Needs iron ore", "Output is full"], "the worst first, plenty last: %s" % [causes])
 	ok("2 × Refiner's fire" in says.call() and "3 × Refiner's fire" in says.call() and causes[0] in says.call(), "how many of what: %s" % [says.call()])
 	# another number changes in its place, another cause makes the page anew
-	var win: Control = w.hud.win; w.stuck.erase(full[2]); w.stuck.erase(full[1]); await seconds(1.6); w.hud._live(); ok(w.hud.win == win and "1 × Refiner's fire" in says.call(), "counted on: %s" % [says.call()])
+	var win: Control = w.hud.win; w.stuck.erase(full[2]); w.stuck.erase(full[1]); await seconds(1.6); w.hud.run_live(); ok(w.hud.win == win and "1 × Refiner's fire" in says.call(), "counted on: %s" % [says.call()])
 	w.stuck.erase(pen); await seconds(2.5); ok(f.order().size() == 3 and not causes[0] in says.call(), "mended, it is gone")
 	# Show goes to the nearest one that still stands
 	var near: Factory.B = w.fac.all[hungry[1]]; p.pos = w.terrain.at(near.center() + Vector2(30, 0)); await frames(2)

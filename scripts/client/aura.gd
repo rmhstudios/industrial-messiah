@@ -22,4 +22,4 @@ func _process(_d: float) -> void:
 		var at := faces[k]; if i >= 6 or cam == null or cam.is_position_behind(at): continue
 		var q := cam.unproject_position(at); var r := cam.unproject_position(at + cam.global_basis.y * 0.62).distance_to(q) / S.y; if r < 0.03: continue
 		f[i] = Vector4(w.between.across(q.x / S.x) if w.between else q.x / S.x, q.y / S.y, r, 0.0); i += 1
-	w._pm.set_shader_parameter("faces", f)
+	w.post_material.set_shader_parameter("faces", f)

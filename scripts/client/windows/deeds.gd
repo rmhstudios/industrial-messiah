@@ -12,12 +12,12 @@ func keeps() -> bool:
 
 func draw(c: Control) -> void:
 	var far := UI.h(16)
-	far.add_child(Hud._count("%d of %d" % [Settings.achievements.size(), Data.ACHIEVEMENTS.size()]))
+	far.add_child(Hud.count_label("%d of %d" % [Settings.achievements.size(), Data.ACHIEVEMENTS.size()]))
 	far.add_child(UI.button("Beasts", hud.open.bind("beasts")))
-	hud._head(c, "Deeds", far)
+	hud.header(c, "Deeds", far)
 	var grid := UI.grid(3, 10)
-	hud._scroll(c, grid, Vector2(976, 520))
-	hud._rows(
+	hud.add_scroll(c, grid, Vector2(976, 520))
+	hud.fill_rows(
 			Data.ACHIEVEMENTS.keys(),
 			func(deed):
 				var info: Dictionary = Data.ACHIEVEMENTS[deed]

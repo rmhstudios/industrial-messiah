@@ -37,7 +37,7 @@ static func which(e: Dictionary) -> String: return e.sub if e.get("sub", "") in 
 ## Runs instead of the camera behind the machine. False: nobody sits here, or he looks from outside.
 func look(dt: float) -> bool:
 	var e: Dictionary = w.ents.view.get(p.vehicle, {}); var want: bool = p.vehicle != 0 and CABS.has(which(e)) and Settings.v.cab and not p.overview and not p.dead and not p.puppet
-	if want != on or want and e.id != _id: _leave(); if want: _enter(e)
+	if want != on or want and e.id != _id: leave(); if want: _enter(e)
 	_shut = maxf(0.0, _shut - dt / 0.28); _lid.visible = _shut > 0.0; _lid.color.a = smoothstep(0.0, 1.0, _shut)
 	if not on: return false
 	var c: Dictionary = CABS[kind]; _t += dt; var hull: Transform3D = e.node.global_transform.orthonormalized(); var hy := hull.basis.get_euler().y
@@ -63,11 +63,11 @@ func _enter(e: Dictionary) -> void:
 	_body = (e.node.body if e.node is Lifter else e.node).get_node("body"); for i in _cuts[kind].size(): _body.set_surface_override_material(i, _cuts[kind][i])
 	var l: Array = CABS[kind].lamp; _lamp.position = l[0]; _lamp.omni_range = l[1]; _lamp.visible = true; _clouds(CABS[kind].dust)
 	if _part.has("paper"): Mats.slot("paper").set_shader_parameter("half_w", _part.paper.get_aabb().size.x * 0.5)
-func _leave() -> void:
+func leave() -> void:
 	if not on: return
 	on = false; _shut = 1.0; _cab.visible = false; _lamp.visible = false; _clouds(0.4); if is_instance_valid(_body): for i in _body.get_surface_override_material_count(): _body.set_surface_override_material(i, null)
 	p.view.own_blend = float(p.vehicle == 0 and p.view.first_person); p.camera.eye = Vector3.UP * 1.55
-func _clouds(near: float) -> void: for k in ["soft", "thin", "smoke", "spice"]: w.fx._dust[k].set_shader_parameter("near", near)
+func _clouds(near: float) -> void: for k in ["soft", "thin", "smoke", "spice"]: w.fx.dust_for[k].set_shader_parameter("near", near)
 
 ## What the glasses should show and where the levers should stand.
 func _values(e: Dictionary, dt: float, push: Vector3) -> void:

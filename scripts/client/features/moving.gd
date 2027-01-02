@@ -137,7 +137,7 @@ func on(m: String, d: Variant) -> bool:
 ## For Guess, on the machine of a guest: it stands there at once.
 func guess(q: int, d: Array) -> void:
 	var l: Array = d[0].map(func(i): return w.fac.all[i]); var to := Moving.fit(w.fac, l, Moving.places(l, d[1], d[2])); if to.is_empty(): return
-	var due := Moving.owed(to[0], to[1], w.covenant, w.back); if not w.gratis: w.guess._spend(q, due)
+	var due := Moving.owed(to[0], to[1], w.covenant, w.back); if not w.gratis: w.guess.spend(q, due)
 	put(q, range(l.size()).map(func(i): return [to[0][i].id] + to[1][i]))
 ## rows: [id, tile, turn, filter] of what goes there with request `q`.
 func put(q: int, rows: Array) -> void:

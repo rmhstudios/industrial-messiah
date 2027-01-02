@@ -30,8 +30,8 @@ func seen(folk: Array) -> Array:
 func unseen(folk: Array, dt: float) -> void:
 	var c: Dictionary = Data.CAPTAINS.agag; var p := _near(folk); if p == null: return
 	var far := p.p2().distance_to(f.e.pos)
-	f.rest -= dt; part._turn(f, p.p2(), c.turn * dt)
-	if far > c.stop: part._go(f, (((last if last.is_finite() else p.p2()) if far > 5.5 else p.p2()) - f.e.pos).limit_length(c.step * dt))
+	f.rest -= dt; part.turn(f, p.p2(), c.turn * dt)
+	if far > c.stop: part.walk(f, (((last if last.is_finite() else p.p2()) if far > 5.5 else p.p2()) - f.e.pos).limit_length(c.step * dt))
 	if f.rest <= 0.0 and far < 5.5 and _through[0] <= 0.0: _through = [c.stir, p.peer]; f.rest = c.stir + c.rest; tell(["stir", veil_between(s.terrain, f.e.pos, p.p2(), down)])
 func _near(folk: Array) -> Sim.P:
 	var o: Sim.P = null
@@ -50,7 +50,7 @@ func risen() -> void:
 	_tell_others()
 func _spot(i: int) -> Vector2:
 	var side := Vector2.from_angle(-f.e.yaw) * (2.6 if i == 0 else -2.6); var at := f.e.pos + side + Vector2(sin(f.e.yaw), cos(f.e.yaw)) * (-0.6 if three else 1.4)
-	return at if part._in_court(f.id, at) else f.e.pos
+	return at if part.in_court(f.id, at) else f.e.pos
 func _new(i: int) -> Array:
 	var e := s.spawn("enemy", _spot(i), "agag_shade"); e.house = f.e.house; e.hp = 10.0; e.maxhp = 10.0; e.heart = 0.0; e.yaw = f.e.yaw
 	return [e.id, 0.0, -1.0, -1.0, {}]
@@ -70,9 +70,9 @@ func tick(folk: Array, dt: float) -> void:
 	if _through[0] > 0.0:
 		_through[0] -= dt
 		if _through[0] <= 0.0 and f.act == "walk":
-			var q: Sim.P = s.players.get(_through[1]); if q and q in folk: f.prey = q.peer; part._turn(f, q.p2(), PI); part._blow(f, "thrust", q)
+			var q: Sim.P = s.players.get(_through[1]); if q and q in folk: f.prey = q.peer; part.turn(f, q.p2(), PI); part.strike_at(f, "thrust", q)
 	if _owed and f.act == "walk":
-		var p: Sim.P = s.players.get(_owed); if p and p in folk: f.queue = []; part._turn(f, p.p2(), PI); _low = s.time + c.lowered; part._blow(f, "answer", p)
+		var p: Sim.P = s.players.get(_owed); if p and p in folk: f.queue = []; part.turn(f, p.p2(), PI); _low = s.time + c.lowered; part.strike_at(f, "answer", p)
 	_owed = 0
 	var prey: Sim.P = s.players.get(f.prey)
 	for i in others.size():
@@ -84,7 +84,7 @@ func tick(folk: Array, dt: float) -> void:
 		if e == null:   # one blow, and a veil falls to the ground
 			o[0] = 0; o[1] = s.time + c.up; o[2] = -1.0; o[3] = -1.0; _tell_others()
 			if three: for q: Array in others: _strike(q, 0.1)   # who strikes a false one is answered by all
-			if three and f.act == "walk" and prey and prey in folk: part._blow(f, "answer", prey)
+			if three and f.act == "walk" and prey and prey in folk: part.strike_at(f, "answer", prey)
 			continue
 		if o[3] >= 0.0:
 			o[3] += dt; if not s.trust: _judge(o, e, folk)
@@ -92,18 +92,18 @@ func tick(folk: Array, dt: float) -> void:
 		elif o[2] >= 0.0:
 			o[2] -= dt
 			if o[2] < 0.0 and prey:
-				e.yaw = Captains._yaw(prey.p2() - e.pos); var by := prey.p2() - e.pos; var to := e.pos + by.limit_length(maxf(by.length() - 2.0, 0.0))
-				if part._in_court(f.id, to): e.pos = to
+				e.yaw = Captains.yaw_of(prey.p2() - e.pos); var by := prey.p2() - e.pos; var to := e.pos + by.limit_length(maxf(by.length() - 2.0, 0.0))
+				if part.in_court(f.id, to): e.pos = to
 				o[3] = 0.0; o[4] = {}; tell(["strike", o[0], e.pos.x, e.pos.y, e.yaw])
 		else:
-			e.pos = e.pos.move_toward(_spot(i), c.step * 1.4 * dt); if prey: e.yaw = Captains._yaw(prey.p2() - e.pos)
+			e.pos = e.pos.move_toward(_spot(i), c.step * 1.4 * dt); if prey: e.yaw = Captains.yaw_of(prey.p2() - e.pos)
 func _judge(o: Array, e: Sim.Ent, folk: Array) -> void:
 	var a: Dictionary = Data.CAPTAINS.agag.acts.shade
 	for p: Sim.P in folk:
 		if o[4].has(p.peer) or o[3] < a.hit[0]: continue
 		o[4][p.peer] = true
 		if not Captains.meets("agag", "shade", a.hit[0], e.pos, e.yaw, p.pos, {guard = p.block, dash = p.dodge > 0.0}): continue
-		var up: bool = p.block and absf(angle_difference(p.yaw, Captains._yaw(e.pos - p.p2()))) < 1.3
+		var up: bool = p.block and absf(angle_difference(p.yaw, Captains.yaw_of(e.pos - p.p2()))) < 1.3
 		s.harm.take_hit(p, a.dmg, e.pos, true, Captains.answer("agag", "shade", "" if not up else "parry" if p.block_t < 0.28 else "block"))
 ## His row is over: the two strike once each.
 func after(_folk: Array) -> bool:

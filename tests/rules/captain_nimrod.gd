@@ -14,7 +14,7 @@ func court_(players_ := 1) -> Sim:
 	var k: KeepRules.Held = s.parts.keep.list[Keeps.IDS.find(N)]; k.bars = 3; for c: int in KeepRules.plan(N).chambers: k.living[c] = []
 	for p: Sim.P in s.players.values(): put_(s, p, seat_(s) + toward_(s) * 10.0 + Vector2(p.peer - 1, 0))
 	run(s, 0.2); return s
-func seat_(s: Sim) -> Vector2: return s.parts.captains._seat(N)
+func seat_(s: Sim) -> Vector2: return s.parts.captains.seat(N)
 func toward_(s: Sim) -> Vector2: return ((Keeps.frame(s.terrain, N) * (Keeps.pairs(N, "I")[0][0] as Vector2)) - seat_(s)).normalized()
 func put_(s: Sim, p: Sim.P, at: Vector2, air := 0.0) -> void: p.pos = Vector3(at.x, Keeps.floor_y(s.terrain, N) + air, at.y)
 func f_(s: Sim) -> Captains.Fight: return s.parts.captains.fights.get(N)
@@ -50,14 +50,14 @@ func test_nimrod_string_rain_kneel_and_fall() -> void:
 	said.clear(); for i in 60: if f.act == "leap": put_(s, s.players[1], e.pos + (seat_(s) - e.pos).normalized() * 2.0); s.tick()
 	ok(f.act == "stuck", "who reaches him finds the string empty: %s" % f.act)
 	var h := e.hp; s.fight.hurt_enemy(e, 100.0, 1); ok(is_equal_approx(h - e.hp, 150.0), "half as much again")
-	run(s, 3.0); f = f_(s); f.queue = []; part_(s)._begin(f, "long", 1); h = e.hp; s.fight.hurt_enemy(e, 100.0, 1); ok(is_equal_approx(h - e.hp, 150.0), "and while he kneels")
+	run(s, 3.0); f = f_(s); f.queue = []; part_(s).begin(f, "long", 1); h = e.hp; s.fight.hurt_enemy(e, 100.0, 1); ok(is_equal_approx(h - e.hp, 150.0), "and while he kneels")
 	for q: Sim.P in s.players.values(): s.parts.dev.god.erase(q.peer)
-	part_(s)._begin(f, "walk"); said.clear(); var p: Sim.P = s.players[1]; p.hp = 100.0; put_(s, p, seat_(s) + toward_(s) * 8.0); way._rain(p)
+	part_(s).begin(f, "walk"); said.clear(); var p: Sim.P = s.players[1]; p.hp = 100.0; put_(s, p, seat_(s) + toward_(s) * 8.0); way._rain(p)
 	ok(said.any(func(q): return q[0] == "captain_x" and q[1][1] == "rain") and way.state().r.size() == 1, "rain is told, and to who joins")
 	var mark_ := p.p2(); run(s, 2.2); ok(p.hp < 100.0, "who stays in the ring is hit: %.0f" % p.hp)
 	p.hp = 100.0; put_(s, p, mark_); way._rain(p); put_(s, p, mark_ + toward_(s) * 3.0); way.rings[0][1] = s.time; way.tick([p], Data.TICK); ok(p.hp == 100.0, "who leaves it is not")
 	e.hp = e.maxhp * 0.4; said.clear(); for q: Sim.P in s.players.values(): s.parts.dev.god[q.peer] = true
-	part_(s)._begin(f, "walk"); run(s, 40.0); ok("rage" in acts_(), "at half: %s" % [acts_().slice(0, 8)])
+	part_(s).begin(f, "walk"); run(s, 40.0); ok("rage" in acts_(), "at half: %s" % [acts_().slice(0, 8)])
 	s.fight.hurt_enemy(e, 1e9, 2); run(s, 0.3); ok(f_(s) == null and s.parts.captains.done(N) and "fall" in acts_(), "he falls")
 func part_(s: Sim) -> Captains: return s.parts.captains
 
@@ -69,16 +69,16 @@ func test_nimrod_shields_hunters_and_walls() -> void:
 	ok(way.state().s.has(6), "and who joins")
 	var now: Vector2 = way.shields[6][0]; put_(s, p, to * (now + Vector2(0, -4.0))); s.request(1, "captain", [N, "push", 6, 0, 1]); ok(way.shields[6][0] == now, "not from afar")
 	ok(W.between(s.terrain, f.e.pos, p.p2(), way.shields) == 6 and not way.may(to * (now + Vector2(0, 6.0))), "he does not step where it is between them")
-	f.e.yaw = Captains._yaw(p.p2() - f.e.pos); f.queue = []; part_(s)._begin(f, "long", 1); said.clear(); var kept := f.e.pos
+	f.e.yaw = Captains.yaw_of(p.p2() - f.e.pos); f.queue = []; part_(s).begin(f, "long", 1); said.clear(); var kept := f.e.pos
 	for i in 58: f.e.pos = kept; put_(s, p, to * (now + Vector2(0, -4.0))); s.tick()
 	ok(way.shields[6][2] == false and W.between(s.terrain, f.e.pos, p.p2(), way.shields) != 6, "it stops the long arrow once, then breaks: %s %s" % [way.shields, f.act])
-	said.clear(); part_(s)._begin(f, "walk"); f.rest = 99.0; way.since_hunt = 99.0; f.prey = 1; part_(s)._begin(f, "mark", 1); run(s, 0.1)
+	said.clear(); part_(s).begin(f, "walk"); f.rest = 99.0; way.since_hunt = 99.0; f.prey = 1; part_(s).begin(f, "mark", 1); run(s, 0.1)
 	ok(said.any(func(q): return q[0] == "captain_x" and q[1][1] == "hunt") and way.hunts.size() == 1, "a hunter shoots at the marked one")
 	var w := KeepWalls.of(s.terrain, N); var open := 0
-	for hatch: int in W.HATCHES: open += int(w.sees(W.hatch(s.terrain, hatch), part_(s)._up(seat_(s))))
+	for hatch: int in W.HATCHES: open += int(w.sees(W.hatch(s.terrain, hatch), part_(s).is_up(seat_(s))))
 	ok(open >= 1, "from a hatch he sees into the court: %d" % open)
-	part_(s)._begin(f, "push"); f.e.pos = seat_(s); put_(s, p, seat_(s) + Vector2(2.5, 0)); ok(way.harm(p) == 1.0, "in the open")
-	var wall := w.reach(part_(s)._up(seat_(s)), Vector3(1, 0, 0), 40.0); f.e.pos = seat_(s) + Vector2(wall - 3.0, 0); put_(s, p, seat_(s) + Vector2(wall - 0.6, 0)); ok(way.harm(p) > 1.5, "against a wall it hurts more: %.1f m" % wall)
+	part_(s).begin(f, "push"); f.e.pos = seat_(s); put_(s, p, seat_(s) + Vector2(2.5, 0)); ok(way.harm(p) == 1.0, "in the open")
+	var wall := w.reach(part_(s).is_up(seat_(s)), Vector3(1, 0, 0), 40.0); f.e.pos = seat_(s) + Vector2(wall - 3.0, 0); put_(s, p, seat_(s) + Vector2(wall - 0.6, 0)); ok(way.harm(p) > 1.5, "against a wall it hurts more: %.1f m" % wall)
 	s.players[1].dead = 100.0; run(s, 0.3); ok(W.shield({}, 6)[2] and said.any(func(q): return q[0] == "captain_x" and q[1][1] == "whole"), "when the keep fills again they are back")
 
 ## A bot that dashes from what will meet it, jumps what runs low, leaves the rings and walks up to him. One that only stands dies.
@@ -86,17 +86,17 @@ func test_nimrod_bot() -> void:
 	var s := court_(); var p: Sim.P = s.players[1]; run(s, Data.KEEPS.waking); var t := 0.0; var dashed := -9.0; var struck := 0.0
 	while f_(s) != null and p.dead <= 0.0 and t < 480.0:
 		var f := f_(s); var e := f.e; var at := p.p2(); var air := 0.0;
-		var want := e.pos + toward_(s).rotated(t * 0.1) * 2.2; if not part_(s)._in_court(N, want): want = e.pos + (seat_(s) - e.pos).limit_length(2.2)
+		var want := e.pos + toward_(s).rotated(t * 0.1) * 2.2; if not part_(s).in_court(N, want): want = e.pos + (seat_(s) - e.pos).limit_length(2.2)
 		for r: Array in f.way.rings:
 			if at.distance_to(r[0]) < 2.6: want = r[0] + (at - r[0] if at != r[0] else toward_(s)).normalized() * 3.2
-		var to := at.move_toward(want, 5.5 * Data.TICK); if part_(s)._in_court(N, to): at = to
+		var to := at.move_toward(want, 5.5 * Data.TICK); if part_(s).in_court(N, to): at = to
 		for w: float in Captains.when(N, f.act, at.distance_to(e.pos)):
 			if f.t + Data.TICK >= w and f.t - Data.TICK < w and Captains.meets(N, f.act, w, e.pos, e.yaw, Vector3(at.x, 0, at.y), {}):
 				if Data.CAPTAINS.nimrod.acts[f.act].high == "low": air = 1.2
 				elif t - dashed >= 1.0 or t - dashed < 0.25: p.dodge = 0.35; if t - dashed >= 1.0: dashed = t
 		put_(s, p, at, air); struck -= Data.TICK
 		if struck <= 0.0 and air == 0.0 and p.dodge <= 0.0 and at.distance_to(e.pos) < 3.0:
-			struck = 0.5; p.cd = 0.0; p.yaw = Captains._yaw(e.pos - at); s.request(1, "attack", [false, p.yaw, [], null, 1, 0])
+			struck = 0.5; p.cd = 0.0; p.yaw = Captains.yaw_of(e.pos - at); s.request(1, "attack", [false, p.yaw, [], null, 1, 0])
 		s.tick(); t += Data.TICK
 	print("  the bot: %.0f s, health %.0f, %s, his %.2f" % [t, p.hp, "he fell" if part_(s).done(N) else "he stands", f_(s).e.hp / f_(s).e.maxhp if f_(s) else 0.0])
 	ok(part_(s).done(N) and p.dead <= 0.0 and t > 120.0 and t < 420.0, "the bot wins in 2 to 7 minutes: %.0f s" % t)

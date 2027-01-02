@@ -63,4 +63,4 @@ English is the only language for now, but every new text is written so that it c
 
 - A whole sentence in one piece, with gaps for names and numbers. Do not glue it together from parts.
 - One and many are two whole texts. Do not add an "s".
-- Never decide anything by what a text says. Pass a code along.
+- Never decide anything by what a text says. Pass a code along, and keep a list's ids apart from its words. A button that asks once more: `UI.sure(button, "Erase?")`.

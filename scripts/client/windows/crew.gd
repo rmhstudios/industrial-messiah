@@ -87,8 +87,7 @@ func _owner() -> bool:
 
 ## Asked once more before somebody is shut out for good.
 func _bar(button: Button, peer: int) -> void:
-	if button.text != "Really?":
-		button.text = "Really?"
+	if not UI.sure(button, "Really?"):
 		return
 	button.disabled = true
 	var answer: Dictionary = await Online.ban(Online.world.id, Online.who(peer), true)

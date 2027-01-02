@@ -68,15 +68,17 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/cloud.gd` | The player's own worlds on their account, so that they go on with them on any computer. Read "Worlds on the account" in `docs/NETWORKING.md` first |
 | `scripts/note.gd` | The log: one function for every line. Read "Logs and errors" below |
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
+| `scripts/sim/older.gd` | Brings a save of any published version to today's layout, before anything reads it |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
 | `native/src/gait.rs`, `Player._physics` | How feet, momentum and slopes make a speed: hops, slides, dashes, ramps, walls. Numbers in `Data.GAIT`, tests in `tests/gait_test.gd`. Read "Swift feet" in `docs/ARCHITECTURE.md` |
+| `scripts/client/windows/` | One file for each window of the HUD, a `Page`. New window: a file here and a row in `HUD.WINDOWS`. What lies over the picture and the handling of windows stay in `hud.gd` |
 | `scripts/client/solid.gd`, `native/src/solid.rs` | Where bodies and the camera meet buildings: shapes made from the models. What counts as leaf or cloth: `Data.SOFT`. See "Buildings are solid where their models are" in `docs/ARCHITECTURE.md` |
 | `scripts/client/keys.gd`, `scripts/client/keys_page.gd` | `Binds`: every key by the name of its action, and the page where players choose their own. New key: one row in `ACTIONS`, never a `KEY_` in the game's code. Read "A key for the game itself" in `docs/ARCHITECTURE.md` |
 | `scripts/client/pad.gd` | Controllers: which device is in use, what each button does (`MAP`), the highlight in menus. New action: add it to `MAP` and to `command` in `player.gd` or `hud.gd`. For a feature: one row in `EXTRA`. New window: `hud.pad_root` already covers it. Write hints with `UI.Keys` and `{action}` |
 | `scripts/console.gd`, `scripts/cvars.gd`, `scripts/con_commands.gd`, `scripts/sim/parts/dev.gd` | The developer console: its window and keys, its language, what it does on this machine, what the host lets it do. Read "The console" in `docs/ARCHITECTURE.md` before adding a command |
 | `scripts/client/voice.gd`, `scripts/talk.gd` | Voice chat and the tongue of angels. The sound itself is `native/src/voice.rs` and `tongue.rs`. See "Voices" in `docs/NETWORKING.md` |
 | `scripts/rt/` | Hardware ray tracing. GLSL lives in `.txt` files. On a Mac `mac_rays.metal` traces, a copy to keep in step |
-| `native/src/` | Rust: terrain, spice, factory, belts, ground, figures, `strokes` (sword paths), `tempo` (time in a fight), cloth, `garden` (plants, flow of water), `leaves` (loose ones), `water` (what bodies do to it), `rails` (tracks and chariots), `land` (what lives and withers), `herd` (beasts), `crowd` (pilgrims), `track` (how others move), worms, vehicles, `install` (locks and names while an update takes over), rays on a Mac |
+| `native/src/` | Rust: terrain, spice, factory, belts, ground, figures, `strokes` (sword paths), `tempo` (time in a fight), cloth, `garden` (plants, flow of water), `leaves` (loose ones), `water` (what bodies do to it), `rails` (tracks and chariots), `land` (what lives and withers), `herd` (beasts), `crowd` (pilgrims), `track` (how others move), `faults` (a panic is an error and not the end), worms, vehicles, `install` (locks and names while an update takes over), rays on a Mac |
 | `shaders/` | Godot shaders. `surf.gdshaderinc` is shared by all solid surfaces, `post.gdshader` paints the finished picture |
 | `scripts/client/daubs.gd`, `shaders/daubs.glsl` | Paint texture *Screen*: keeps every dab on its place in the world. See "The painter" in `docs/RENDERING.md` |
 | `scripts/client/levels.gd`, `native/src/levels.rs`, `shaders/levels.gdshaderinc` | How plants get plainer with the distance, piece by piece. Nothing may swap or shrink before one's eyes. Read "Levels of detail" in `docs/RENDERING.md`, and look with `tools/levels.sh` |
@@ -133,7 +135,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 9. **New option?** Add one row to `Settings.DEFS`. The settings page builds itself. Leave its help empty unless rule 8 calls for one.
 10. **Eden, never Dune.** Names and quotes come from scripture in King James wording, or are plain words. Nothing from desert novels or films. God is never shown, and nobody says who the messiah is.
 11. **Record every outside asset** in `docs/ASSETS.md`. CC0, OFL or a font licence that is as free.
-12. **Changed messages or saves need no new version.** Raise `Net.WIRE` by one when network messages change without a new part, and `Sim.FORMAT` when there are new buildings or the save is laid out anew, once for each published version.
+12. **Changed messages or saves need no new version.** Raise `Net.WIRE` by one when network messages change without a new part. For saves and `Sim.FORMAT`, see "Saves".
 13. **A higher number is a release.** Whatever is merged into `main` replaces the pre-release *Latest build from main*, whose tag is `main-` and the commit, for people who want to try it early. Everybody else gets it once the number in `VERSION` is raised, the only place that holds it (`Data.VERSION` reads it from there): that merge is published under the number and every player's game goes over to it by itself, see "Updates" in `docs/ARCHITECTURE.md`. Raise it only when the maintainer asks for a release, by the last part if they name no number, and in a pull request that does nothing else, see "Releases". Main has to work at any time all the same. Anything players should hear of gets a file of its own, `scripts/news/what-it-is-about.txt`, in words for players: its name on the first line, and below it what they could not guess from that, if there is anything. No list has to be touched, so no two features conflict. A release touches none of them: each build sorts them by the versions that are out (`tools/ci/news.py`), and the menu shows what is new once after the update. The text can still be mended once it is out, but leave the file its name.
 14. **The wiki is part of every change.** Whatever a player can see, do or run into is in `docs/wiki`, and the pages change in the same commit as the game. A change that leaves them wrong or incomplete is not finished. See "The wiki".
 
@@ -153,6 +155,16 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 The [wiki on GitHub](https://github.com/rmhstudios/industrial-messiah/wiki) is a copy: `.github/workflows/wiki.yml` writes it anew from `docs/wiki` after every merge that touches a page. Never edit it over there, the next copy writes over it.
 
 How it is written: what to do or know comes first. Second person, short sentences, words as they stand on screen, tables for what one looks up. Every sentence is of use to a player: no history, no code, no praise. What the game keeps secret goes under `<details>` with a warning.
+
+## Saves
+
+- **Every version ever published must open**, and nothing is lost without a word.
+- **What is saved is never trusted.** Each new key gets its check in `Sim.cleaned`, or in the part's `take`.
+- **Raise `Sim.FORMAT`** for a new building or a save laid out anew, once for each published version (`tools/check.sh` looks). The translation of the old layout is one step in `scripts/sim/older.gd`.
+- **Never remove or rename an id of `data.gd` that saves hold** without naming it in `Older`.
+- **Files the game writes** go through `Saves` or `Saves.put`, never straight through `FileAccess`.
+- **Whatever is stored by a player's name** implements `Part.renamed`.
+- **After each release**, `tools/published.sh VERSION` in a pull request of its own.
 
 ## Text
 
@@ -207,6 +219,8 @@ Read "The log" in `docs/ARCHITECTURE.md` first.
 - **Red only if something is broken.** Nothing that hangs on luck or on the network. A check that fails without a fault in the game is mended at once. None is allowed to fail.
 - **Every night all of `main` is tested**, most suites three times, and the long ones that no merge waits for: `.github/workflows/nightly.yml`, at 10:00 UTC. It blocks nothing and writes what fails into one issue, *Nightly run: something fails on main*. Whoever sees it open mends that before anything else: a suite that fails once in three is broken, and one that only fails there has too few files in its row. Its page also says how long the builds of the day took.
 - **All of them are in `needs` of `ci-passed`** in `.github/workflows/build.yml`. What may be skipped, and the one reason for it, stands there. No other workflow holds up a merge. `queue.yml` only stops the runs of merge groups that the queue has thrown away.
+- **No test is forgotten.** `tools/lint_tests.py`, part of `tools/check.sh`, fails for a test file that nothing runs, a path in `tests/all.sh` that does not exist, and an action in `Sim.request` that no test asks for. Workflows are checked by `tools/ci/lint.sh`.
+- **Everything from outside has a fixed version.** Actions by the SHA of their commit with the version behind it, Godot and every other download by a checksum (`tools/ci/godot.sha512`), Rust in `native/rust-toolchain.toml`, crates in `Cargo.lock`. Dependabot proposes newer ones once a week. Its pull requests are merged like any other, a new Rust only after `tools/ci/mac_core.sh`.
 
 ## Releases
 

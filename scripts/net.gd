@@ -226,21 +226,27 @@ func stop(keep := true) -> void:
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
+var _pace := 0.0   # how long a frame has taken of late
+## Whether the save of every minute goes now. Copying the world takes a few milliseconds, so it waits for a frame in which the world did not move on and that does not follow a slow one, but 10 s at most.
+static func calm(waited: float, busy: bool, dt: float, pace: float) -> bool: return waited > 60.0 and (waited > 70.0 or not busy and dt < pace * 1.25)
 ## tell: the player asked for it and wants to hear that it worked.
 func save(tell := false) -> void:
 	if sim == null or not _saves(): return
-	_said(saver.poll(true)); _tell = tell; routine = false; saving.emit(); saver.start(sim, save_name, sim.players.keys() if keeper else []); _save_t = 0.0
+	_said(saver.poll(true)); _tell = tell; routine = false; _before_fault(); saving.emit(); saver.start(sim, save_name, sim.players.keys() if keeper else []); _save_t = 0.0
 func _saves() -> bool: return keeper != null or not Settings.temp and not title
 ## Saves and waits for it. Empty when all is well, else what went wrong.
 func save_now() -> String:
 	if sim == null or not _saves(): return ""
 	if eye.is_valid() and keeper == null: eye.call()
-	saver.finish(); routine = false; saving.emit(); saver.start(sim, save_name); var e := saver.finish(); saved.emit(e); if e == "": _kept()
+	saver.finish(); routine = false; _before_fault(); saving.emit(); saver.start(sim, save_name); var e := saver.finish(); saved.emit(e); if e == "": _kept()
 	return e
 func _kept() -> void: if dedicated: Note.info("SERVER", "saved, at %.1f s" % sim.time)
 var eye := Callable()   ## takes a last picture of the world for its save, see `chronicles.gd`
 var saver := Saves.new(); var _tell := false
 var routine := false   ## the save on its way is only the one of every minute
+## After a fault in the Rust core the world may no longer be whole. So its last save from before the first one is kept for good, as a copy.
+var _faults := 0
+func _before_fault() -> void: if _faults == 0 and NativeFaults.count() > 0: _faults = NativeFaults.count(); Saves.hold(save_name)
 func _said(r: int) -> void:
 	if r != Saves.DONE or sim == null: return
 	saved.emit(saver.error)
@@ -518,7 +524,8 @@ func _process(dt: float) -> void:
 	if _tsp >= 1.0:
 		_tsp = 0.0; var s := sim.spice.nat.drain_dirty(); if s.size() > 0: _emit("spice", s)
 		Probe.lap("spice")
-	if _save_t > 60.0: Probe.go(); save(); routine = true; Probe.lap("save")
+	if calm(_save_t, n > 0 or _ts == 0.0 or _ta == 0.0 or _tsp == 0.0, dt, _pace): Probe.go(); save(); routine = true; Probe.lap("save")
+	_pace = lerpf(_pace, dt, 0.1)
 	_said(saver.poll())
 	_beacon(real)
 ## What parts have to say to each player by themselves, see `Part.swift`.

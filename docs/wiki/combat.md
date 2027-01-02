@@ -64,7 +64,7 @@ The numbers on this page are the sword's at tier 1. There are five weapons with 
 
 ## Prayer and the sword of light
 
-Kneel between the horn and the raiders to take less harm and strike harder. F5 calls a sword down on the enemy you look at, for refined manna: [Prayer and the sword of light](prayer-and-sword.md).
+Kneel between the horn and the raiders to take less harm and strike harder. F7 calls a sword down on the enemy you look at, for refined manna: [Prayer and the sword of light](prayer-and-sword.md).
 
 ## What each enemy asks for
 

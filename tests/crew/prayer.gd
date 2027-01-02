@@ -13,4 +13,4 @@ func host(b) -> void:
 func guest(b) -> void:
 	b.w.player.pos = b.w.terrain.at(Vector2(8, 16)); await b.wait(0.8); b.mark("here"); await _kneel(b); b.mark("prayed"); await b.wait_mark("there"); var id: int = b.kept("him"); await b.until(func(): return b.w.ents.view.has(id), 8, "to see him")
 	b.w.player.weapon = 1; await b.wait(0.4); await b.look_at(b.w.terrain.at(b.w.ents.view[id].pos) + Vector3.UP); await b.until(func(): return _f(b).aimed().get("id", 0) == id, 8, "to aim at him"); b.ok("free" in _f(b).tip(), "a gift: %s" % _f(b).tip())
-	await b.press(KEY_F5); b.ok(_f(b)._fall.size() == 1, "at once"); await b.until(func(): return not b.w.ents.view.has(id), 5, "him to be gone"); b.ok(_f(b).ready_in > 20.0, "and it rests: %.0f s" % _f(b).ready_in); b.mark("done"); await b.wait(0.5)
+	await b.press(KEY_F7); b.ok(_f(b)._fall.size() == 1, "at once"); await b.until(func(): return not b.w.ents.view.has(id), 5, "him to be gone"); b.ok(_f(b).ready_in > 20.0, "and it rests: %.0f s" % _f(b).ready_in); b.mark("done"); await b.wait(0.5)

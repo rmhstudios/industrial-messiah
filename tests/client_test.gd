@@ -3600,8 +3600,8 @@ func test_keys_file() -> void:
 ## The second key on the page, and every button of the mouse.
 ## The dash took the key of the broken steps, they that of the kneeling, and that the one of the dash. What somebody chose stays.
 func test_keys_changed_places() -> void:
-	var own := Binds.own; var sec := Binds.second; var pads := Binds.pads; var c := ConfigFile.new(); c.set_value("keys", "jump", KEY_F7); Binds.read(c); ok(Binds.code("roll") == KEY_CTRL and Binds.code("sneak") == KEY_C and Binds.code("kneel") == KEY_ALT, "the new places")
-	c = ConfigFile.new(); c.set_value("keys", "sneak", KEY_F7); c.set_value("keys", "map", KEY_CTRL); Binds.read(c); ok(Binds.code("map") == KEY_CTRL and Binds.code("roll") == KEY_ALT and Binds.code("sneak") == KEY_F7, "their own key stays, and the dash where it was: %s" % [Binds.own])
+	var own := Binds.own; var sec := Binds.second; var pads := Binds.pads; var c := ConfigFile.new(); c.set_value("keys", "jump", KEY_F8); Binds.read(c); ok(Binds.code("roll") == KEY_CTRL and Binds.code("sneak") == KEY_C and Binds.code("kneel") == KEY_ALT, "the new places")
+	c = ConfigFile.new(); c.set_value("keys", "sneak", KEY_F8); c.set_value("keys", "map", KEY_CTRL); Binds.read(c); ok(Binds.code("map") == KEY_CTRL and Binds.code("roll") == KEY_ALT and Binds.code("sneak") == KEY_F8, "their own key stays, and the dash where it was: %s" % [Binds.own])
 	for a: String in Binds.BEFORE: ok(Binds.clash(a, Binds.code(a)) == "", "%s has a key of its own" % a)
 	Binds.own = own; Binds.second = sec; Binds.pads = pads; Binds.version += 1
 ## Ctrl+Z takes back what was built and throws nobody.

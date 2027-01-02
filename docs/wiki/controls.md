@@ -152,7 +152,7 @@ Look at nothing in particular, and it opens where you last read. F4 again closes
 | K | tongue of angels |
 | 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
 | 9 (hold) | [gestures](multiplayer.md#gestures): wave, bow, sit and more |
-| F5 | [sword of light](prayer-and-sword.md#the-sword-of-light) on the enemy you look at |
+| F7 | [sword of light](prayer-and-sword.md#the-sword-of-light) on the enemy you look at |
 | 7 | at a watchmen's tower: [choose your angel](angels.md) |
 | 8 | the [damage report](raids.md#what-they-broke) |
 | F9 | the [camera for pictures](camera.md). Controller: *Journal*, *Camera* |

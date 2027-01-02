@@ -24,7 +24,7 @@ It lasts until the raid is over:
 
 ## The sword of light
 
-Look at an enemy and press **F5**. A sword falls from the sky and strikes him half a second later. On a controller, press the button for taking down while you hold a blade and look at an enemy.
+Look at an enemy and press **F7**. A sword falls from the sky and strikes him half a second later. On a controller, press the button for taking down while you hold a blade and look at an enemy.
 
 | | |
 |---|---|

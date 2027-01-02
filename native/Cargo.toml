@@ -22,5 +22,5 @@ objc2-metal = "0.3"
 opt-level = 3
 lto = "fat"
 codegen-units = 1
-panic = "abort"
+panic = "unwind"   # a fault is an error and not the end of the game, see src/faults.rs
 strip = true

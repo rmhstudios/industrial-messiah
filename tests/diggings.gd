@@ -49,7 +49,7 @@ func test_works_wake() -> void:
 func test_works_break() -> void:
 	var D := Data.DIGGINGS; var q := dug_(); var s: Sim = q[0]; var said: Array = q[1]; var d: Diggings = q[2]; var w: Diggings.Works = q[3]; var wr: Wrath = s.parts.wrath; var heard := Probe_.new(); s.add_part("probe", heard)
 	var had := s.storage.duplicate(); var angry: float = wr.full_of[1]; var kills: int = s.stats.get("kills", 0); var credits := s.credits; var reserve := float(s.crew_def().reserve)
-	ok(wr.might(1) == 1.0 and not d.down(1), "whole"); smash_(s, w)
+	ok(wr.might(1) == 1.0 and not d.down(1), "whole"); s.parts.war.take({at = [1]}); smash_(s, w)
 	for k: String in D.pay: ok(s.storage[k] - had[k] == roundi(D.pay[k][0] * reserve), "%s: %d, full the first time" % [k, s.storage[k] - had[k]])
 	ok(w.broken and w.id == 0 and d.down(1) and d.broken_of(1) == 1 and d.broken_of(2) == 0 and d.state().at[0] == [1, 1, 100], "broken")
 	ok(s.rep[1] == Data.BONDS.works and s.rep[3] == 0.0 and wr.full_of[1] - angry == Data.WRATH.works and wr.full_of[3] == 0.0 and wr.last[1] == ["works", -6], "the house minds, its rival does not: %s %s" % [s.rep, wr.full_of]); ok(Wrath.WHY.works != "" and Data.WRATH.say.works != "", "in words")

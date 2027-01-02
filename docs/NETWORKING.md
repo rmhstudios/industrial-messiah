@@ -34,6 +34,20 @@ ENet over UDP 24545, up to 8 players. **Rule: nothing a player does may wait for
 
 A new action needs: a case in `Sim.request`, and if the player would notice a 150 ms wait, a case in `Guess.act`.
 
+### What is checked all the same
+
+Trust ends where one player could spoil the game of another. Nobody is asked whether they cheat, but nobody's game may end and nothing impossible may stay in the world.
+
+| Comes from | Checked |
+|---|---|
+| A guest, any request | `Wire.sane`: every number finite, every place within `FAR` of the middle. Else nothing happens |
+| A guest, where they are | `Wire.stands`: the same, and the right kind in each place |
+| A host, packed rows | The size it names before room is made for it, and whether all of it is there |
+| A host, bytes for the Rust core | Only whole rows, and cells that exist |
+| Anybody, voices | Size and order before the decoder sees them |
+
+`tests/hostile.sh` sends both sides everything there is with anything in it.
+
 ## Showing what others do
 
 `NativeTrack` (`native/src/track.rs`). Every position carries the time at which it was true **on the sender's clock**. A `NativeBeat` per sender plays those times back a little late, 60 to 150 ms depending on how uneven the line is, and changes pace by at most 8 %. Between positions the path is a curve. If a packet is missing it carries on for up to 0.25 s and then slides to the truth.
@@ -68,6 +82,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | `state`: stores, prices, power, players, all of it once after somebody came. Then `since [new or other, gone, the same for every dictionary inside]`: what has changed (`Wire.diff`). Beyond `Net._msg` it is always a whole `state` | 2 Hz, and within 0.1 s of a request | 0, reliable |
 | host to client | `_world_piece`: a `welcome`, compressed, 1000 bytes at a time. `_world_got` answers each. `_zip`: any other message of more than 400 bytes, compressed | when it happens | 0, reliable |
 | host to client | `held [on, seat, pos, seq]`: something gives you your place, or with `on` 0 you walk again from `pos`. Only to whom it concerns. `seq` is the number of your last request it takes in, older ones are dropped (`Player.told`) | when it happens | 0, reliable |
+| host to client | `drive [id or 0, pos, yaw, what you asked for or sat in, seq]`, `ride [id or 0, the same, seq]`: you are at the wheel or on the serpent, or not. Older ones are dropped here too (`Player.driven`, `Player.ridden`). One word more, `true`, and it counts whatever you have done since: a game seats you | when it happens | 0, reliable |
 | client to host | `leave_seat []`: getting off a seat. Not off a friend, nor out of a serpent | on use | 0, reliable |
 | client to host | `seated []`: asks for a `held`, whatever it says. `Player.climb` sends it after every request to get on or off | on use | 0, reliable |
 | host to client | `vote [key, question, options, seconds, may]`: a question to the crew. `may`: whether you are asked, too. All numbers of answers are places in `options` | when its turn comes | 0, reliable |
@@ -173,9 +188,23 @@ Movement never shares a channel with reliable messages: a lost request would hol
 
 **Different builds.** `_hello(name, version)` keeps its two arguments for good. Godot drops a call with another number of them, and the guest would hang on "Connecting". Anything new to say goes behind the version, separated by a space. Either side is told when the other is older or newer, `test_hello` in `tests/cockpit_test.gd` tries all pairs.
 
-**Same number, other build.** Several builds can carry one version number, and two that speak differently would play on in a broken world without a word. So the third word of the hello, behind the id, is `Net.build()`: a short hash over `Net.WIRE` and the names in `Sim.PARTS`. A host turns away whoever says another one or none, after the version and before the password. A host from before it lets everybody in, so the guest looks as well: when the parts in `welcome` are not its own it leaves. Both ways the guest reads that it is not the same build and that both should get the newest one. **Raise `Net.WIRE` by one when a message or an action is new, gone or different and no part came with it.** A new part changes the word by itself. This works only while `_hello`, `_answer` and `_msg` keep their numbers: Godot numbers `@rpc` functions by the alphabet, so a new one is named to sort behind `_voice` (`test_calls`).
+**Same number, other build.** Several builds can carry one version number, and two that speak differently would play on in a broken world without a word. So the third word of the hello is `Net.build()`: a short hash over `Net.WIRE` and the names in `Sim.PARTS`. A host turns away whoever says another one or none, after the version and before the password. A host from before it lets everybody in, so the guest looks as well: when the parts in `welcome` are not its own it leaves. Both ways the guest reads that it is not the same build and that both should get the newest one. **Raise `Net.WIRE` by one when a message or an action is new, gone or different and no part came with it.** A new part changes the word by itself. This works only while `_hello`, `_answer` and `_msg` keep their numbers: Godot numbers `@rpc` functions by the alphabet, so a new one is named to sort behind `_voice` (`test_calls`).
 
-**Coming back.** Every machine has a random id (`Settings.me`), sent with `_hello`, behind the version. Only the host hears it: with it one could take somebody's place. The world and its save keep a hash instead (`Sim.folk_key`), which is of no use for that. A random word of each world goes into it (`Sim.salt`), so two saves do not show that the same person played in both. `Sim.folk` remembers for the last 64 which name was asked for and which was given, and it is saved, so "Asher 2" is "Asher 2" again and finds their gear. `Sim.stays` keeps beside it how long each of them has played in this world and when they were last here, by the clock on the wall, for a server rests while nobody is there. Whoever counts by that as one of the crew (`Sim.counts`) is not pushed out by strangers: then there may be more than 64. Strangers also go before anybody who once had the hour (`Sim.settled`). A save from before that has everybody count from the day it is opened. If the clock is set back, the earlier time is believed after an hour of play, so nobody is waited for for ever. Nobody's name is kept free while they are away. If the id is still in the world and its connection has said nothing for 2 s, that game has crashed: it leaves, and the new one takes its place (`Net._again`). Its line stays with ENet for up to 40 s, so the host takes two more lines than there are places (`Net.SPARE`). A ninth person gets in on one of them just far enough to read that the crew is full. If it still speaks, somebody has started the game twice on one machine, and the second one is a stranger with a number. Games started with `--name` or `--nosave` have no id unless `--id` gives one.
+**Who is who.** Every machine has a random id (`Settings.me`) that it tells nobody: with it one could take somebody's place. A world reached by its address hears a word made of three things (`Net.word`): the id, the mark of the world (`Sim.mark`, a hash of its `salt`) and the address where the guest first came to it. So no two hosts hear the same, and none can use what it hears with another.
+
+| Step | Says |
+|---|---|
+| Guest | `_hello`: name, version and build. No id |
+| Host | `lock [16 random bytes, its mark]` |
+| Guest, if it knows this mark from another address (`Settings.profile.met`) | `_answer`: `ASK`, 16 random bytes, and up to four hints, each a hash of the key under which such a world keeps it |
+| Host, then | `lock [proof]`, made of those bytes and the key it found by a hint. Empty if it knows nobody of them |
+| Guest | `_answer`: `SAY`, its word, and the proof of the password. The old word if the host has shown that it knows it, else a new one |
+
+The guest learns its key with the `welcome` (`know`), and nobody else does. Anybody can show a mark that is not theirs, but not know the key behind it. What is left: whoever has a copy of the save, or passes our words on to the true host in that very moment, can pass for the world.
+
+Up to 0.6.3 all hosts heard the id itself. In a world from then `Sim.claim` finds somebody by the name they ask for, each of those who were there once, and `Sim.kin` notes which word belongs to which of them. So nothing that is kept under a `folk_key` has to move. In a world of the site an account says who somebody is, and none of this is used.
+
+**Coming back.** The world and its save keep only a hash of that word (`Sim.folk_key`). A random word of each world goes into it (`Sim.salt`), so two saves do not show that the same person played in both. `Sim.folk` remembers for the last 64 which name was asked for and which was given, and it is saved, so "Asher 2" is "Asher 2" again and finds their gear. `Sim.stays` keeps beside it how long each of them has played in this world and when they were last here, by the clock on the wall, for a server rests while nobody is there. Whoever counts by that as one of the crew (`Sim.counts`) is not pushed out by strangers: then there may be more than 64. Strangers also go before anybody who once had the hour (`Sim.settled`). A save from before that has everybody count from the day it is opened. If the clock is set back, the earlier time is believed after an hour of play, so nobody is waited for for ever. Nobody's name is kept free while they are away. If the id is still in the world and its connection has said nothing for 2 s, that game has crashed: it leaves, and the new one takes its place (`Net._again`). Its line stays with ENet for up to 40 s, so the host takes two more lines than there are places (`Net.SPARE`). A ninth person gets in on one of them just far enough to read that the crew is full. If it still speaks, somebody has started the game twice on one machine, and the second one is a stranger with a number. Games started with `--name` or `--nosave` have no id unless `--id` gives one.
 
 **Building the world takes seconds in one go** (3 s alone, 7 to 12 s with eight games on one machine). `Net._meanwhile` answers the host from a thread during that time. Without it the host measures those seconds as the round trip. On a good line it gives up a guest who loads for more than 20 s. On a bad one it keeps the guest but sends a lost packet again only after 10 to 20 s, and nothing reliable arrives until then. Ask the host only through `Net.send` in there, or lock `_wire` as `Net.listen` does.
 
@@ -209,7 +238,7 @@ At 256 kbit/s all 8 are in a full world as soon as on a wide line, nobody stands
 
 **Discovery**: the host broadcasts on UDP 24546 every 2 seconds, with the port it listens on.
 
-**The way in.** `Net.reached` says how far a guest has come, and the menu shows it (`Net.way_in`): calling, connected, so many percent of the world here. After 15 s without an answer or 20 s without a word from who answered it gives up and says which of the two it was (`Net._patience`). ENet alone would call for 31 s, and wait for a world without end.
+**The way in.** `Net.reached` says how far a guest has come, and the menu shows it (`Net.way_in`): calling, connected, so many percent of the world here. After 15 s without an answer or 20 s without a word from who answered it gives up and says which of the two it was (`Net._patience`). Only time in which it listened counts: of a frame that takes longer, 100 ms. ENet alone would call for 31 s, and wait for a world without end.
 
 **Getting in from outside.** Players come together by worlds online, see below. A world opened in the menu is for the own network only: no UPnP, and nobody is asked for our address. What follows is for `--host`. `Net.look_out` runs on a thread. It asks two public STUN servers for our address (`Invite.outside`), and with UPnP on, the default, the router to forward the port. The address is shown whether or not the router agreed: it may forward the port by hand, and then says no to us. Nobody can tell from inside whether a port is open, so nothing is promised. The port is `Settings.profile.port`, for servers `--port`. Dedicated servers and tests ask nobody.
 

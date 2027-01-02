@@ -1,4 +1,4 @@
-<!-- from: scripts/client/features/gestures.gd Data.GESTURES native/src/figures.rs scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.MEASURES Data.VOTE_SHOWN scripts/crossing_line.gd scripts/client/hud.gd scripts/client/windows/crew.gd scripts/client/windows/invite.gd scripts/client/windows/rules.gd -->
+<!-- from: scripts/client/features/gestures.gd Data.GESTURES native/src/figures.rs scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.MEASURES Data.VOTE_SHOWN scripts/crossing_line.gd scripts/client/hud.gd scripts/client/windows/crew.gd scripts/client/windows/invite.gd scripts/client/windows/rules.gd scripts/client/features/wire.gd -->
 # Multiplayer
 
 Up to 8 players share one garden, one store and one purse. Anybody can come in at any time.
@@ -205,6 +205,14 @@ A vote ends when everybody has answered or the time is up. Then you see for 6 se
 - If the host of a world on their own computer leaves, it ends for everybody. An online world [goes on](#when-the-host-leaves).
 - If a line breaks, the game notices after 20 to 40 seconds.
 - Come back after a while, and a page tells you [what happened without you](while-you-were-away.md).
+
+## A slow connection
+
+What you do yourself happens at once on any connection. What the others do comes later the slower it is.
+
+- **On the Crew page** in the pause menu the number beside a name is how long their line takes to the host and back. Beside the host it is yours. Up to about 150 ms you notice nothing.
+- **Under the radar** *Slow connection* appears while your own line takes more than 400 ms, or far longer than it does at its best. A download or a video on the same line is the usual cause.
+- *The host does not answer* means that nothing has come from the host for 3 seconds.
 
 ## Dedicated server
 

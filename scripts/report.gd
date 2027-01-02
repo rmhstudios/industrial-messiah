@@ -13,6 +13,7 @@ static func begin(line: String, runs := RUNS) -> void:
 	broke = left(runs); _mine = runs + "%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]; var f := FileAccess.open(_mine, FileAccess.WRITE); if f == null: _mine = ""; return
 	f.store_string(line); f.close(); _lock = NativeInstall.new(); _lock.take(PackedStringArray([ProjectSettings.globalize_path(_mine)]), true)
 	if broke: Note.warn("GAME", "an earlier game broke off: " + broke.line)
+static func runs() -> bool: return _mine != ""
 static func end() -> void:
 	if _lock: _lock.leave(); _lock = null
 	if _mine != "": DirAccess.remove_absolute(_mine); _mine = ""

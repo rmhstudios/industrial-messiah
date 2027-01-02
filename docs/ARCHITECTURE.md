@@ -551,6 +551,8 @@ Godot writes `user://logs/godot.log` and keeps the last five. Every line is on t
 
 What a player can send of it is `Report` (`scripts/report.gd`), the page *Report* in the menu. `Report.plain` takes out the name of the user and every address. A running game holds a locked file in `user://running/` and takes it away when it ends, so the next start knows of one that broke off, however that came. Only in an exported build with a window.
 
+What goes to RMH Studios by itself goes through `Tell` (`scripts/tell.gd`), and only with its switch in Settings on: crash reports (`crashes`) and statistics of a session (`statistics`, counted by `Smooth`). Everything waits as a file in `user://unsent/` and goes out when the menu comes up. A report is read out of the log of the game that broke off. It takes the errors of the engine, of scripts and of the Rust core, never lines of `Note`, and `Tell._cut` takes out names, worlds and whatever stands in quotes and is no word of the code. The site refuses any field it does not know: `docs/game-reports.md` in its repo.
+
 ## Updates
 
 A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/core.gd` swaps, `native/src/install.rs` has the locks and the renaming. `main.update` is null in the editor, in tests, under Steam (`SteamAppId`) and where there is no build for the system. The menu shows its `state`. A server does it only with `--update x`.

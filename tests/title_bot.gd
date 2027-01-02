@@ -59,8 +59,12 @@ func worlds(m) -> void:
 	s.changed.disconnect(m._someone); m.me = was[0]; m.there = was[1]; m.me.changed.connect(m._someone); m._got = {}; m.tab = 0; m.go("home", false); await seconds(0.1)
 ## Something went wrong: the word of it after a game that broke off, and the page that makes a report.
 func problem(m) -> void:
-	Report.broke = {line = "no such game"}; m.go("broke", false); check("it is told once", Report.broke.is_empty() and "Report it" in texts(m)); await room(m); await pic("broke"); await press(m, "Report it"); await seconds(0.5)
-	check("all of it can be read before: %s" % [texts(m)], m.page == "report" and texts(m).any(func(t): return "no such game" in t and "no log of it is left" in t) and texts(m).any(func(t): return "GitHub is public" in t)); await room(m); await pic("report"); m.go("home", false); await seconds(0.1)
+	var asked: bool = Settings.profile.asked; Settings.profile.asked = false; Report.broke = {line = "0.6.4 of 0123abcde, 2027-01-01T00:00:00 UTC, Windows 10.0.19045, AMD Ryzen 5 3600, 12 cores, 16 GB"}; m.tell(); await seconds(0.1)
+	check("asked whether crash reports may be sent: %s" % [texts(m)], m.page == "broke" and "No" in texts(m) and "Send" in texts(m) and not Settings.v.crashes); await room(m); await pic("ask"); await press(m, "Show it"); await seconds(0.3); check("all of it can be read: %s" % [texts(m)], m.page == "crash" and texts(m).any(func(t): return "0123abcde" in t and "AMD Ryzen 5 3600" in t)); await room(m); await pic("crash")
+	await press(m, "Back"); check("the question is still there", m.page == "broke" and "Send" in texts(m)); await press(m, "No"); check("no is no", m.page == "home" and not Settings.v.crashes and Settings.profile.asked)
+	Settings.profile.asked = false; Report.broke = {line = "x"}; m.tell(); await seconds(0.1); await press(m, "Send"); check("and yes is yes", m.page == "home" and Settings.v.crashes); Settings.v.crashes = false
+	Report.broke = {line = "no such game"}; m.tell(); await seconds(0.1); check("it is told once", Report.broke.is_empty() and "Report it" in texts(m)); await room(m); await pic("broke"); await press(m, "Report it"); await seconds(0.5)
+	check("all of it can be read before: %s" % [texts(m)], m.page == "report" and texts(m).any(func(t): return "no such game" in t and "no log of it is left" in t) and texts(m).any(func(t): return "GitHub is public" in t)); await room(m); await pic("report"); m.go("home", false); await seconds(0.1); Settings.profile.asked = asked
 ## Your own worlds, here and on the account, in every state they can be in.
 func own_worlds(m) -> void:
 	var s = load("res://tests/site_double.gd").new(); var k = load("res://tests/cloud_double.gd").new(); var was := [m.me, m.safe]; m.me.changed.disconnect(m._someone); m.safe.changed.disconnect(m._moved); m.me = s; m.safe = k; s.changed.connect(m._someone); k.changed.connect(m._moved)

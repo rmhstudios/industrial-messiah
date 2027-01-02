@@ -115,6 +115,53 @@ func test_broke_off() -> void:
 	var at := "user://running_test/"; Report.begin("one", at); ok(Report.broke.is_empty() and DirAccess.get_files_at(at).size() == 1, "nothing before the first")
 	ok(Report.left(at).is_empty() and DirAccess.get_files_at(at).size() == 1, "one that still runs is left alone"); Report.end(); ok(DirAccess.get_files_at(at).is_empty(), "it ended by itself")
 	_put(at + "77-1", "gone"); Report.begin("two", at); ok(Report.broke == {line = "gone"}, "that one broke off: %s" % Report.broke); Report.end(); Report.begin("three", at); ok(Report.broke.is_empty(), "told once"); Report.end(); DirAccess.remove_absolute(at)
+const BROKEN := """Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.354 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3060
+
+23:59:33 GAME 0.6.4 of 0123abcde, 2027-01-01T23:59:33 UTC, Windows 10.0.19045, AMD Ryzen 5, 3600, 12 cores, 16 GB
+23:59:34 GAME driver 31.0.15.3623 x
+23:59:34 GAME preset High, automatic
+ERROR: cannot load user://saves/Ada's Nod.sav for 'Ada Byron', key "amt" on a base object of type 'Dictionary' near C:\\Users\\ada\\x
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] _open (res://scripts/saves.gd:3)
+       [1] go (res://scripts/client/menu.gd:5)
+00:01:02 ERROR SAVE Nod could not be written
+SCRIPT ERROR: Cannot call method 'close' on a null value.
+          at: go (res://a.gd:5)
+SCRIPT ERROR: Cannot call method 'close' on a null value.
+          at: go (res://a.gd:5)
+00:01:33 GAME menu
+"""
+## A crash report holds what the site takes and nothing that says who it was.
+func test_tell_crash() -> void:
+	var b := Tell.report(BROKEN, "", "broke", ["Ada Byron", "Nod"]); var l: String = BROKEN.split("\n")[3].substr(14); ok(Tell.report(BROKEN, l, "broke", ["Ada Byron", "Nod"]) == b and Tell.report("", "junk", "broke") == {}, "known by its first line")
+	ok([b.version, b.commit, b.os, b.processor, b.graphics, b.driver, b.preset, b.kind, b.seconds] == ["0.6.4", "0123abcde", "Windows 10.0.19045", "AMD Ryzen 5, 3600", "NVIDIA - NVIDIA GeForce RTX 3060", "31.0.15.3623 x", "High", "broke", 120], str(b))
+	ok(b.errors.size() == 2 and b.errors[0].at == ["push_error (core/variant/variant_utility.cpp:1024)", "[0] _open (res://scripts/saves.gd:3)", "[1] go (res://scripts/client/menu.gd:5)"] and b.errors[1] == {text = "Cannot call method 'close' on a null value.", at = ["go (res://a.gd:5)"]}, "each error once, with where: %s" % [b.errors])
+	var t := JSON.stringify(b).to_lower(); for w in ["ada", "byron", "nod"]: ok(w not in t, "%s is out: %s" % [w, b.errors[0].text]); ok('"amt" on a base object of type \'Dictionary\'' in b.errors[0].text, "words of the code stay: " + b.errors[0].text)
+	var long := "\n".join(BROKEN.split("\n").slice(0, 6)) + "\n"; for i in 40: long += "ERROR: %d %s\n" % [i, "ä".repeat(400)] + "   at: %s\n".repeat(30) % range(30).map(func(k): return "%d%s" % [k, "x".repeat(300)])
+	b = Tell.report(long, "", "error"); ok(JSON.stringify(b).to_utf8_buffer().size() <= 32768 and b.errors.size() > 3 and b.errors.all(func(e): return e.text.length() <= 300 and e.at.size() <= 30 and e.at.all(func(c): return c.length() <= 200)), "no more than the site takes: %d" % b.errors.size())
+## What waits goes out once, stays if the line is dead, and goes unsent once the switch is off.
+func test_tell_sends() -> void:
+	var box := "user://tell_test/"; var t := TCPServer.new(); t.listen(0, "127.0.0.1"); var at := {tls = false, host = "127.0.0.1", port = t.get_local_port()}; var was := [Settings.v.crashes, Settings.v.statistics]
+	ok(not Settings.DEFS.crashes[3] and not Settings.DEFS.statistics[3] and not Tell.on("crashes"), "nobody sends anything unasked"); Settings.v.statistics = true; Settings.v.crashes = false
+	var s := Tell.session(754.0, 61, 38, 9, 2, {reach = 90.4}); ok(s.minutes == 13 and s.crew == 8 and s.guide == [{step = "reach", at = 90}] and s.keys().map(str) == ["version", "commit", "os", "preset", "minutes", "fps", "slow", "crew", "planet", "guide"], str(s))
+	for i in 12: Tell.put("statistics", s, box)
+	Tell.put("crashes", {}, box); ok(DirAccess.get_files_at(box).size() == 11, "no more than ten wait")
+	var asked := []; var serve := func(code: String) -> void:
+		for i in 3000:
+			if t.is_connection_available():
+				var c := t.take_connection(); var h := ""
+				while not h.ends_with("}"):
+					c.poll(); var n := c.get_available_bytes()
+					if n > 0: h += c.get_utf8_string(n)
+					else: await get_tree().process_frame
+				asked.append(h); c.put_data(("HTTP/1.1 %s\r\nContent-Length: 0\r\n\r\n" % code).to_utf8_buffer())
+			if not Tell._busy and asked: return
+			await get_tree().process_frame
+	Tell.flush(at, box); await serve.call("503 No"); ok(asked.size() == 1 and DirAccess.get_files_at(box).size() == 10, "the site is away: %d asked, all wait" % asked.size()); ok(asked[0].begins_with("POST /api/game/play HTTP/1.1") and JSON.parse_string(asked[0].get_slice("\r\n\r\n", 1)).minutes == 13 and "cookie" not in asked[0].to_lower() and "authorization" not in asked[0].to_lower(), asked[0].left(300))
+	asked.clear(); Tell.flush(at, box); await serve.call("204 No Content"); ok(asked.size() == 10 and DirAccess.get_files_at(box).is_empty(), "then each once: %d, %s" % [asked.size(), DirAccess.get_files_at(box)])
+	Settings.v.crashes = was[0]; Settings.v.statistics = was[1]; DirAccess.remove_absolute(box)
 func test_how_smooth() -> void:
 	var p := Smooth.new(); for i in 900: p.count(16.6)
 	ok(p.line() == "", "fifteen seconds say nothing: " + p.line()); for i in 980: p.count(16.6)

@@ -60,7 +60,7 @@ static func _licences() -> PackedStringArray:
 	t.append(parts); var all := Engine.get_license_info(); for k in all: t.append("%s\n\n%s" % [k, all[k]])
 	return t
 ## Where Back leads, when that is not the first page.
-const UP := {past = "continue", clash = "continue", off = "past", gone = "past", leave = "own", back = "stored", address = "worlds", found = "worlds", own = "worlds", knock = "worlds", stored = "own", drop = "own"}
+const UP := {crash = "broke", past = "continue", clash = "continue", off = "past", gone = "past", leave = "own", back = "stored", address = "worlds", found = "worlds", own = "worlds", knock = "worlds", stored = "own", drop = "own"}
 func pad_back() -> void:
 	if page == "continue" and is_instance_valid(_mine) and _mine.cancel(): return
 	if page != "home": go(UP.get(page, "home"))
@@ -124,7 +124,12 @@ func go(p: String, anim := true) -> void:
 					var d := UI.card(12); var t := UI.v(3); d.add_child(t); t.add_child(UI.label(q[0], 17, UI.BONE, "body", 600)); l.add_child(d)
 					if q[1] != "": t.add_child(UI.wrap(UI.label(q[1], 15), 610))
 			"broke":   # the word for it is taken at once, so that it comes only once
-				sz.y = 216.0; _of = Report.broke.get("line", _of); Report.broke = {}; _ask(c, "The last game broke off", "home", "Nothing has been sent", [UI.signed("export", "Report it", go.bind("report"), true)])
+				sz.y = 216.0; _of = Report.broke.get("line", _of); Report.broke = {}
+				if Settings.profile.asked and not _asks: _ask(c, "The last game broke off", "home", "Nothing has been sent", [UI.signed("export", "Report it", go.bind("report"), true)])
+				else:   # once, after the first
+					sz.y = 246.0; _asks = true; Settings.profile.asked = true; Settings.save(); _ask(c, "The last game broke off", "home", "Send a report of this crash and of later ones to RMH Studios? It holds the error, your system and graphics card, and no names.", [UI.button("Show it", go.bind("crash")), UI.button("No", func(): _asks = false; go("home")), UI.button("Send", _agree, true)])
+			"crash":
+				sz = Vector2(760, 640); _top(c, "Crash report", "broke"); var l := UI.v(0); c.add_child(UI.scroll(l, Vector2(680, 440))); _lines(l, JSON.stringify(Tell.report(Report.log_of(_of), _of, "broke", Tell._names()), "  ")); c.add_child(UI.gap()); var on := UI.button("Send", _agree, true); c.add_child(on); panel.set_meta("first", on)
 			"report": sz = Vector2(760, 640); _top(c, "Report a problem"); _report(c)
 			"wiki": sz = Vector2(1156, 704); _top(c, "Wiki"); c.add_child(WikiView.new(576.0))
 			"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); glass = Likeness.new(); root.add_child(glass); glass.fill(c, g, go.bind("home"))
@@ -158,7 +163,14 @@ class Word extends Button:
 			var c := Vector2(x, size.y * 0.54); var p := PackedVector2Array(); for i in 8: p.append(c + Vector2.from_angle(i * PI / 4.0) * (r if i % 2 == 0 else r * 0.34))
 			draw_polyline(p + PackedVector2Array([p[0]]), Color("4a2a55"), big * 0.13, true); draw_colored_polygon(p, Color("ffd873"))
 # ---------------------------------------------------------------- a problem, see Report
-var _of := ""; var _with := false   ## the first line in the log of the game that broke off. Whether a save goes along
+var _asks := false; var _of := ""; var _with := false   ## _asks: whether crash reports may be sent is still unanswered. The first line in the log of the game that broke off. Whether a save goes along
+## When the menu comes up: what the last game left behind.
+func tell() -> void:
+	if Report.broke:
+		if Tell.on("crashes"): Tell.crash(Report.broke.line); _of = Report.broke.line; Report.broke = {}; notice("The last game broke off. Its report goes to RMH Studios")
+		else: go("broke", false)
+	Tell.flush(Account.at)
+func _agree() -> void: _asks = false; Settings.put("crashes", true); Tell.crash(_of); Tell.flush(Account.at); go("home"); notice("The report goes to RMH Studios. Settings, Game turns this off")
 func _report(c: Control) -> void:
 	var t := Report.text(_of); var l := UI.v(0); c.add_child(UI.scroll(l, Vector2(680, 380))); _lines(l, t); var s := Saves.list(); _with = false
 	if not s.is_empty(): c.add_child(_row("Add the save of %s" % _cut(s[0].title), UI.toggle(false, func(x): _with = x)))

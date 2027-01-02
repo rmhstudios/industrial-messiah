@@ -71,7 +71,9 @@ func _introduce() -> void:
 	if args.has("broke"): Report.broke = {line = line}   # for pictures
 	if DisplayServer.get_name() == "headless": return
 	_preset(); Settings.changed.connect(_preset); WorkerThreadPool.add_task(func(): var d := OS.get_video_adapter_driver_info(); if d.size() > 1: Note.info("GAME", "driver %s %s" % [d[0], d[1]]))
-func _exit_tree() -> void: Report.end()
+func _exit_tree() -> void:
+	if Report.runs(): Tell.errors()
+	Report.end()
 var _was := ""
 func _preset() -> void:
 	var t: String = (Settings.PRESETS[Settings.preset] if Settings.preset >= 0 else "Custom") + (", automatic" if Settings.auto else ""); if t != _was: _was = t; Note.info("GAME", "preset " + t)
@@ -80,7 +82,7 @@ func _menu() -> void:
 	Note.info("GAME", "menu")
 	if update == null: update = Update.make(args); if update: add_child(update)
 	Settings.calm = true; ahead = Ahead.new(); add_child(ahead)
-	if ResourceLoader.exists("res://scripts/client/menu.gd"): menu = load("res://scripts/client/menu.gd").new(); add_child(menu); if Report.broke: menu.go("broke", false)
+	if ResourceLoader.exists("res://scripts/client/menu.gd"): menu = load("res://scripts/client/menu.gd").new(); add_child(menu); menu.tell()
 ## The world of tools/trailer/still.gd. Players never get here: the menu is a painting, so that it is there at once.
 func _still() -> void:
 	still = load("res://tools/trailer/still.gd"); if args.has("view"): still.view = String(args.view).split_floats(",")

@@ -156,7 +156,7 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 	if not dedicated:
 		var id_ := ""; if who != "" and keeper == null: id_ = word(who, sim.mark(), ""); sim.claim(id_, my_name, sim.folk_key(who))
 		_welcome(1, my_name, id_ if keeper == null else who); if id_ != "": Settings.met(sim.mark(), "", sim.players[1].id, "")
-	if note != "": print("SAVE ", note); sim.toast(note, "bad", 1)
+	if note != "": Note.warn("SAVE", note); sim.toast(note, "bad", 1)
 	return ""
 ## Keeps the world as it is under a name of its own, see Sim.archive. What is never saved has nothing to lose.
 func _archive(n: String) -> String: return "" if Settings.temp or title else Saves.aside(sim, n, saver.view)
@@ -283,7 +283,7 @@ func stop(keep := true) -> void:
 	if keeper: var k := keeper; k.leave_now(); if keeper == k: keeper = null; keep = false
 	ticket = ""
 	if sim == null: _goodbye(multiplayer.multiplayer_peer as ENetMultiplayerPeer)
-	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
+	if sim and keep: var e := save_now(); if e != "": Note.error("SAVE", "could not save: " + e)
 	saver.release(); Terrain.drop_levelled()
 	_close_port()
 	_claim = {}; _let_go(sim); _late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _afresh(); _save_t = 0.0; ears.clear(); _flow.clear(); _asked.clear(); ready_peers.clear(); _door.clear(); _deaf.clear(); _stands.clear(); _lines.clear(); _skip.clear(); pings = {}; _told = {}; _whole = {}; _busy = PackedInt32Array(); _at_work.clear(); _load.clear(); _mute.clear(); _box = PackedByteArray(); _boxed = []; _after = []; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
@@ -314,7 +314,7 @@ func _before_fault() -> void: if _faults == 0 and NativeFaults.count() > 0: _fau
 func _said(r: int) -> void:
 	if r != Saves.DONE or sim == null: return
 	saved.emit(saver.error)
-	if saver.error != "": printerr("SAVE FAILED ", saver.error); sim.toast("Could not save: %s" % saver.error, "bad", 1)   # again in a minute
+	if saver.error != "": Note.error("SAVE", "could not save: " + saver.error); sim.toast("Could not save: %s" % saver.error, "bad", 1)   # again in a minute
 	else: _kept(); if _tell: sim.toast("Saved", "good", 1)
 	_tell = false
 
@@ -702,7 +702,7 @@ func _may_close() -> bool:
 	if keeper and keeper.close(): return false
 	var e := save_now()
 	if e != "":
-		printerr("SAVE FAILED ", e); var now := Time.get_ticks_msec()
+		Note.error("SAVE", "could not save: " + e); var now := Time.get_ticks_msec()
 		if not dedicated and now - _warned > SURE: _warned = now; sim.toast("Could not save: %s. Close the window again to leave without saving." % e, "bad", 1); return false
 	stop(false); return true
 ## A guest to whom the world of the site was given: they run it now, or could not.

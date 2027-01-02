@@ -286,9 +286,9 @@ func roam(e: Sim.Ent, dt: float) -> void:
 	if e.t > R.time or e.pos.distance_to(e.to) < 12.0: e.state = "leave"; e.t = 0.0; return
 	var q := Sim.steer_worm(s.terrain, e.pos, e.yaw, atan2(e.pos.x - e.to.x, e.pos.y - e.to.y), dt * e.span / Data.WORM_RIDE, false); e.pos = Vector2(q.x, q.y); e.yaw = q.z
 	for h: Sim.Ent in s.ents.values(): if h.kind == "harvester" and h.sub not in Data.LENT and h.lift <= 0.0 and _prey(e, h.pos): _hunt(e, h.pos, h.sub if h.sub != "" else "harvester"); return
-	for p: Sim.P in s.players.values(): if p.dead <= 0.0 and s.afoot(p) and not s._safe(p) and _prey(e, p.p2()): _hunt(e, p.p2(), p.name); return
+	for p: Sim.P in s.players.values(): if p.dead <= 0.0 and s.afoot(p) and not s._safe(p) and _prey(e, p.p2()): _hunt(e, p.p2(), p.name, true); return
 func _prey(e: Sim.Ent, q: Vector2) -> bool: return e.pos.distance_to(q) < R.near and not s.terrain.is_rock(q.x, q.y) and (s.level >= R.hunts or q.distance_to(s.home()) > R.shy + R.near)
-func _hunt(e: Sim.Ent, q: Vector2, whom: String) -> void: e.state = "approach"; e.t = 0.0; e.target = q; s.toast("OLD SERPENT: it comes for " + (whom if s.players.values().any(func(p): return p.name == whom) else "the " + whom), "worm", 0, q)
+func _hunt(e: Sim.Ent, q: Vector2, whom: String, player := false) -> void: e.state = "approach"; e.t = 0.0; e.target = q; s.warn("serpent_old_you" if player else "serpent_old", [whom], 0, q)
 ## In a young garden none comes near to home, whatever it hunts: it turns and goes.
 func _shun() -> void:
 	if s.level >= R.hunts or not s.promise().get("roam", false): return

@@ -55,6 +55,7 @@ message damage: 2
 message dchest: 2
 message ddel: *
 message deck: 0
+message demand: 3
 message dev: 2
 message dev_do: 2
 message died: *
@@ -150,6 +151,7 @@ message vote: 5
 message vote_end: 3
 message vote_left: 3
 message war: 3
+message warn: *
 message welcome: *
 message wonder: 4
 message wonder_no: *
@@ -205,6 +207,7 @@ request deck_line: *
 request deck_load: 1
 request deck_remove: 1
 request delve: 1
+request demand: 2
 request deposit: 0
 request derby_out: 0
 request dev: 3

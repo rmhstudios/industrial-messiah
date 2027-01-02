@@ -2,16 +2,9 @@
 import re, glob, sys
 # What speaks to somebody at a keyboard and not to a log: the staged pictures, the measurements, and scripts/core.gd, which runs before any class of ours is there.
 FREE = {'scripts/note.gd', 'scripts/core.gd', 'scripts/console.gd', 'scripts/probe.gd', 'scripts/client/director.gd', 'scripts/client/watch.gd', 'scripts/client/stage.gd', 'scripts/client/voice.gd', 'scripts/rt/effect.gd'}
-# Older ones that have not gone over to it yet, and how many. Only ever fewer: take a number down with each that goes. One that is too high is only told of, so that two pull requests that both take some away do not stop each other.
+# Files with a few lines of that kind, and how many. One that is too high is only told of, so that two pull requests that both take some away do not stop each other.
 OLD = {
-    'scripts/account.gd': 1,
-    'scripts/client/main.gd': 1,
-    'scripts/client/settings.gd': 2,
-    'scripts/cloud.gd': 2,
-    'scripts/net.gd': 4,
-    'scripts/online.gd': 9,
-    'scripts/saves.gd': 4,
-    'scripts/sim/sim.gd': 6,
+    'scripts/client/main.gd': 1,   # the picture of the menu
 }
 bad = 0
 for f in sorted(glob.glob('scripts/**/*.gd', recursive=True)):

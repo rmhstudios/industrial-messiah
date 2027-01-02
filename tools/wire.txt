@@ -315,6 +315,7 @@ request throw: 3
 request thump: 1
 request took: 4
 request tow: 1
+request trial: 1
 request undo: 0
 request unseal: 0
 request use: 1

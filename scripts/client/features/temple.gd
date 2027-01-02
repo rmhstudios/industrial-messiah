@@ -226,7 +226,7 @@ func aim(o: Vector3, d: Vector3) -> Dictionary:
 func use(t: Dictionary) -> bool:
 	if t.get("use", "") != "plans": return false
 	w.hud.open(id); return true
-func word(b: Factory.B) -> String: return "%s  %d %%" % [T.stages[stage].name, floori(share() * 100.0)] if b.id == _id and not done() else ""
+func word(b: Factory.B) -> String: return "%s  %d%%" % [T.stages[stage].name, floori(share() * 100.0)] if b.id == _id and not done() else ""
 func rehearse(yes: bool) -> void: page_.rehearse(yes)
 func draw_page(c: Control) -> void: page_.draw(c)
 func page_size() -> Vector2: return page_.size()

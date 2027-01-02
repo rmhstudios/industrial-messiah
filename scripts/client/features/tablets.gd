@@ -377,7 +377,7 @@ func draw_page(c: Control) -> void:
 	if _tab == 1: _draw_shelf(c, none)
 	elif none and _new.size.x == 0: c.add_child(UI.label("Carve what you have built, and build it again.", 16, UI.DIM))
 	if _tab == 1 or none and plans.shown().is_empty(): return
-	_plans.clear(); var body := UI.v(12); hud._scroll(c, body, Vector2(976, 340)); plans.section(body); _nothing = UI.label("Nothing is called that", 15, UI.DIM); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); var all := heads.duplicate(); all.reverse(); _filter(); hud._rows(_soon.map(func(s): return s.tablet) + all, func(h): _slabbed(g, _grey(h) if h is Dictionary else _tablet(h), h.name if h is Dictionary else h[1], ""))
+	_plans.clear(); var body := UI.v(12); hud._scroll(c, body, Vector2(976, 340)); plans.section(body); _nothing = UI.label("Nothing found", 15, UI.DIM); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); var all := heads.duplicate(); all.reverse(); _filter(); hud._rows(_soon.map(func(s): return s.tablet) + all, func(h): _slabbed(g, _grey(h) if h is Dictionary else _tablet(h), h.name if h is Dictionary else h[1], ""))
 func _turn_to(i: int) -> void:
 	_tab = i; _query = ""; _moving = ""; _new = Rect2i()
 	if i == 1: shelf.look()
@@ -465,7 +465,7 @@ func _erase(tablet: int, b: Button) -> void:
 	Net.send("tablet_erase", [tablet]); _hear(heads.filter(func(h): return h[0] != tablet))
 func _paste() -> void:
 	if _pasted > 0.0: return
-	var x := DisplayServer.clipboard_get(); var t: Dictionary = Pattern.from_text(x)[0]; if t.is_empty(): w.hud.toast("This is no tablet", "bad"); return
+	var x := DisplayServer.clipboard_get(); var t: Dictionary = Pattern.from_text(x)[0]; if t.is_empty(): w.hud.toast("This text is not a tablet", "bad"); return
 	_pasted = Data.TABLET.paste + 0.3; _expect(t); Net.send("tablet_paste", [x]); _redraw()   # the host takes one a second
 
 # ---------------------------------------------------------------- your shelf
@@ -477,7 +477,7 @@ func _draw_shelf(c: Control, none: bool) -> void:
 	if folders:
 		var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 6); f.add_theme_constant_override("v_separation", 6); c.add_child(f)
 		for n: String in [""] + folders: f.add_child(UI.button(Pattern.seen(n) if n else "All", _open_folder.bind(n), n == _folder, 13))
-	var body := UI.v(12); w.hud._scroll(c, body, Vector2(976, 300)); _nothing = UI.label("Nothing is called that", 15, UI.DIM); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); _filter()
+	var body := UI.v(12); w.hud._scroll(c, body, Vector2(976, 300)); _nothing = UI.label("Nothing found", 15, UI.DIM); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); _filter()
 	w.hud._rows(_shown().map(func(e): return e.file), func(file): var e := shelf.find(file); if e: _slabbed(g, _mine_slab(e), e.name, e.folder))
 func _open_folder(n: String) -> void: _folder = n; _moving = ""; w.hud._rebuild()
 func _mine_slab(e: Dictionary) -> Control:
@@ -507,7 +507,7 @@ func _erase_mine(file: String, b: Button) -> void:
 	if not shelf.erase(file): w.hud.toast("Could not erase it: %s" % shelf.trouble, "bad")
 	_redraw()
 func _paste_shelf() -> void:
-	var q := Pattern.from_text(DisplayServer.clipboard_get()); if q[0].is_empty(): w.hud.toast("This is no tablet", "bad"); return
+	var q := Pattern.from_text(DisplayServer.clipboard_get()); if q[0].is_empty(): w.hud.toast("This text is not a tablet", "bad"); return
 	if not shelf.put(q[0], _folder): _not_kept(); return
 	if q[1]: w.hud.toast("1 unknown piece left out" if q[1] == 1 else "%d unknown pieces left out" % q[1])
 	_redraw()

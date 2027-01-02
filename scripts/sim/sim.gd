@@ -329,6 +329,15 @@ func can_afford(items: Dictionary, solars := 0.0) -> bool:
 	if credits < solars: return false
 	for k in items: if stock(k) < items[k]: return false
 	return true
+## What is short of that price, for the player.
+func missing(items: Dictionary, solars := 0.0) -> String:
+	var l := []; var c := ceilf(solars - credits); if c > 0.0: l.append("1 talent" if c == 1.0 else "%s talents" % Data.fmt(c))
+	for k in items: if stock(k) < items[k]: l.append("%s %s" % [Data.fmt(items[k] - stock(k)), Data.ITEMS[k].name.to_lower()])
+	return "Missing: " + ", ".join(l)
+## Whether the stores are short of that price, and the player is told of what.
+func lacks(p: P, items: Dictionary, solars := 0.0) -> bool:
+	if can_afford(items, solars): return false
+	toast(missing(items, solars), "bad", p.peer); return true
 func pay(items: Dictionary, solars := 0.0) -> void:
 	if parts.dev.gratis(): return
 	credits -= solars
@@ -410,7 +419,7 @@ func join(peer: int, name: String, id: Variant = "", was: P = null) -> P:
 	var back: Dictionary = aboard.get(who, {}) if was == null else {}; aboard.erase(who)
 	var p := P.new(); p.peer = peer; p.id = who; var had := players.values().filter(func(o: P): return o.peer != peer).map(func(o: P): return o.place); while p.place in had: p.place += 1
 	var asked := name.strip_escapes().strip_edges().left(20).strip_edges(); if asked == "": asked = "Worker"   # no new line in a name: it stands in chat, toasts and the log of a server
-	p.name = was.name if was else _own_name(peer, asked, who)
+	p.name = was.name if was else _own_name(peer, asked, who, not back.is_empty())
 	players[peer] = p; p.pos = _arrival(peer)
 	if was:
 		p.seq = was.seq; p.guise = was.guise; p.out = was.out; p.heard = was.heard; for q: Part in parts.values(): q.joined(p)
@@ -465,19 +474,33 @@ func grow(who := "") -> void:
 	if crew != 0: return
 	var k: float = Data.CREWS[1].reserve / crew_def().reserve; crew = 1; _widen(k); _cap = hub_cap()
 	emit.call("grown", [crew, k], 0); toast("%s is a stranger no more. The garden gives twice as much, and asks twice as much" % who if who != "" else "There are many of you. The garden gives twice as much, and asks twice as much", "faith"); happen("grown", who)
+## What the machine behind this `folk_key` was called when it was last here: [name asked for, name given], or [] for one that was never here.
+func known_as(k: String) -> Array: return folk.get(k, [])
 ## The name as asked for, or with a number if somebody here has it, in whatever letters. Beds, gear, votes and saves go by name.
-## Who was here before under that name has the one they were given then. Names of people who are away are not kept for them.
-func _own_name(peer: int, asked: String, who: String) -> String:
+## Who was here before under that name has the one they were given then. Names of people who are away are not kept for them. Who asks for another
+## name than last time takes what is theirs along, see `_renamed`. Not who is `aboard`: nothing of theirs is touched until they come as anybody does.
+func _own_name(peer: int, asked: String, who: String, aboard_ := false) -> String:
 	var had := players.values().filter(func(p: P): return p.peer != peer).map(func(p: P): return p.name.to_lower()) + ["console"]; var name := asked; var n := 2   # as that the console of a server speaks, see Dev
 	while name.to_lower() in had: var tail := " %d" % n; name = asked.left(20 - tail.length()).strip_edges() + tail; n += 1
 	if who == "": return name
-	var was: Array = folk.get(who, [asked, name]); if was[0].to_lower() != asked.to_lower(): was = [asked, name]
+	var last := known_as(who); var was: Array = last if last else [asked, name]; var other: bool = was[0].to_lower() != asked.to_lower(); if other: was = [asked, name]
 	if not was[1].to_lower() in had: name = was[1]   # taken today: theirs again next time
-	folk.erase(who); folk[who] = was; if not stays.has(who): stays[who] = [0.0, wall.call()]
+	folk.erase(who); folk[who] = last if other and aboard_ else was; if not stays.has(who): stays[who] = [0.0, wall.call()]
+	if other and last and not aboard_: _renamed(last[1], was[1], who)
 	for k: String in folk.keys().filter(func(q): return not settled(q)) + folk.keys().filter(settled):   # who counts stays, however many strangers come by. That many cannot be: each of them has played for an hour this week. And strangers go before anybody who ever had the hour, see `Flood._without`
 		if folk.size() <= FOLK: break
 		if k != who and not counts(k) and not players.values().any(func(p: P): return p.id == k): folk.erase(k); stays.erase(k)
 	return name
+## What was stored under the name `from` is `to`'s now, here and in every part, see `Part.renamed`. Shared: somebody else goes by `from`, so nothing
+## is taken from under that name. "*" is what everybody has, and no name of anybody's.
+func _renamed(from: String, to: String, who: String) -> void:
+	if from == to or from == "*" or to == "*": return
+	var low := from.to_lower(); var shared := players.values().any(func(p: P): return p.id != who and p.name.to_lower() == low) or folk.keys().any(func(k: String): return k != who and folk[k][1].to_lower() == low)
+	if gear.has(from):
+		var l: Array = gear.get(to, []).duplicate(); for k in gear[from]: if not k in l: l.append(k)
+		gear[to] = l; if not shared: gear.erase(from)
+	if not shared: Part.pass_on(beds, from, to); goals = goals.map(func(g): return [g[0], g[1], to] if g[2] == from else g)
+	for q: Part in parts.values(): q.renamed(from, to, shared)
 static func _known_folk(x: Variant) -> Dictionary:
 	var r := {}; if x is Dictionary: for k in x: var v = x[k]; if hex_id(k) != "" and v is Array and v.size() == 2 and v[0] is String and v[1] is String: r[hex_id(k)] = [v[0], v[1]]
 	return r
@@ -643,7 +666,7 @@ func request(peer: int, act: String, a: Array) -> void:
 		"gift":
 			if a.size() == 1 and a[0] is int and a[0] >= 0 and a[0] < 4: parts.wrath.gift(p, a[0])
 		"shield":
-			if a[0] and mod("halo") <= 0.0: toast("No halo works now", "bad", peer); return
+			if a[0] and mod("halo") <= 0.0: toast("Halos do not work now", "bad", peer); return
 			p.shield = a[0] and has_gear(p, "shield"); if a[0] and not p.shield and techs.has("shield"): toast("Make a halo at a carpenter's shop first", "bad", peer)
 		"craft": _craft(p, str(a[0]))
 		"press":
@@ -1917,6 +1940,9 @@ func to_pass(staying: Array, whole := true) -> Dictionary:
 	for p: P in players.values(): if p.peer in staying and p.id != "" and not kept.has(p.id): kept[p.id] = Passing.of(self, p); _take_out(d.storage, Passing.goods(kept[p.id]))
 	d.aboard = kept; d.now = Passing.now(self); return d
 static func _take_out(from: Dictionary, g: Dictionary) -> void: for k in g: from[k] -= g[k]
+## Ids that a published version wrote into saves and that data.gd no longer has, because from_save or a part translates or drops them: group as in
+## tools/lint_saves.gd -> ids. That check lets such an id go only if it is named here.
+const GONE := {}
 ## Can this be opened? Asked before anything is built from it, so a strange file ends in a message and not in half a world.
 static func sound(d: Variant) -> bool: return fault(d) == ""
 ## Why it cannot, in a few words for the log that name the key: "credits is nan". "" when it can. Also asked before a save is written, on a worker thread,

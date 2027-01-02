@@ -34,11 +34,11 @@ raid|One alone against raids|2|1|tests/raid.sh|$FIGHT $BOT scripts/client/player
 tow|Towing the lost harvester|1|1|tests/tow.sh|$BOT scripts/sim/sim.gd scripts/sim/terrain.gd scripts/client/player.gd native/src/ride.rs native/src/terrain.rs
 password|A password keeps strangers out|1|1|tests/password.sh|scripts/net.gd scripts/client/main.gd scripts/client/menu.gd
 defence|A base defends itself|1|1|tests/defence.sh|$FIGHT tests/defence.gd
-title|From the menu into a game|1|1|tests/title.sh|scripts native project.godot tests/title_bot.gd
+title|From the menu into a game|1|1|tests/title.sh|VERSION scripts native project.godot tests/title_bot.gd
 load|Scripts load|1|1|tools/check.sh game|scripts shaders tools/*.gd tests/*.gd tests/*.sh project.godot tools/check.sh tools/lint_else.py tools/lint_note.py tools/lint_tests.py
 words|Words and wiki|1|1|tools/check.sh words|scripts docs/wiki tools/wiki.sh tools/wiki.gd tools/lint_text.py tools/lint_wiki.py tools/check.sh
 workflows|Workflows are sound|1|1|tools/ci/lint.sh|.github/workflows tools/ci/lint.sh
-releases|Packing and publishing|1|1|tests/metal.sh && tests/number.sh|tools/ci
+releases|Packing and publishing|1|1|tests/metal.sh && tests/number.sh|tools/ci VERSION
 dye|The dye reads the right spot|1|1|tests/dye.sh|tests/dye.gd scripts/client/features/dye.gd scripts/client/features/dye_eye.gd scripts/client/ui.gd scripts/client/settings.gd"
 # Whether a suite is about something that differs from BASE. All of them are without one, or after a change to how suites are run.
 touched() { # BASE COMMAND PATHS

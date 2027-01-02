@@ -99,10 +99,10 @@ static func price(k: float, covenant := "") -> Dictionary:
 func _buy(p: Sim.P, b: Factory.B) -> void:
 	if b == null or b.kind != "stop" or not s.has_tech(b.def): return
 	_sync(); var d := Data.chariot(s.covenant); var gap := Factory.gap(b, p.p2()); if gap > 30.0: s.toast("Go to the chariot stop, %d m away" % gap, "bad", p.peer); return
-	if list.size() >= d.max: s.toast("%d chariots are enough" % d.max, "bad", p.peer); return
-	var t := s.fac.stop_tile(b); if t == Vector2i.MAX: s.toast("No track before it", "bad", p.peer); return
+	if list.size() >= d.max: s.toast("You can have %d chariots at most" % d.max, "bad", p.peer); return
+	var t := s.fac.stop_tile(b); if t == Vector2i.MAX: s.toast("There is no track in front of the stop", "bad", p.peer); return
 	var cost := price(s.mod("build_cost"), s.covenant)
-	var c: float = d.price * s.cost_mul(); if not s.can_afford(cost, c): s.toast("Not enough talents or materials", "bad", p.peer); return
+	var c: float = d.price * s.cost_mul(); if s.lacks(p, cost, c): return
 	if not s.fac.rails.put(s.next_ent, t.x, t.y, 1): s.toast("The track is taken. Split it with a signal lamp" if _long(t) else "Track too short: %d tiles to one side" % d.tiles, "bad", p.peer); return
 	s.pay(cost, c); var q := _add(free_name(Data.CHARIOT_NAMES, _names(list)), 1); s.toast("%s is ready" % q.name, "good"); s.happen("chariot_bought", p.name, [q.name])
 ## Whether the track from here on would do for a chariot and a cart if nobody were on it.
@@ -123,8 +123,8 @@ func _apart(c: Dictionary) -> void:
 	s.refund(c.load); s.holder_gone(c.id); s.fac.rails.take_off(c.id); s.ents.erase(c.id); list.erase(c); lone(list); s.emit.call("chariot_gone", [c.id], 0)
 func _cart(p: Sim.P, c: Dictionary, more: int) -> void:
 	var n: int = c.carts + more; if more == 0 or n < 1 or n > Data.CHARIOT.carts: return
-	if s.ents[c.id].hopper > 0.0 or _aloft(c.id): s.toast("It has to stand for that", "bad", p.peer); return
-	var cost := Data.scaled(Data.chariot(s.covenant).cart_cost, s.mod("build_cost")); if more > 0 and not s.can_afford(cost): s.toast("Not enough materials", "bad", p.peer); return
+	if s.ents[c.id].hopper > 0.0 or _aloft(c.id): s.toast("Stop the chariot first", "bad", p.peer); return
+	var cost := Data.scaled(Data.chariot(s.covenant).cart_cost, s.mod("build_cost")); if more > 0 and s.lacks(p, cost): return
 	if not s.fac.rails.carts(c.id, n): s.toast("Track behind too short or taken", "bad", p.peer); return
 	c.carts = n; s.ents[c.id].house = n; if more > 0: s.pay(cost); return
 	s.refund(s.back(Data.chariot(s.covenant).cart_cost)); for q: Sim.P in s.held_by(c.id): if q.seat < REINS and q.seat >= n * 2: s.let_go(q)
@@ -168,7 +168,7 @@ func _run_over(p: Sim.P, c: Dictionary, e: Sim.Ent) -> void:
 	var by := driver(c); if not (s.may_prank(by, p) if by else s.rules.pranks and p.fair): return
 	var shared: Part = s.parts.carry; if spared(_thrown.get(p.peer, -INF), s.time) or shared.weary(p): return
 	_thrown[p.peer] = s.time; shared.count(p); s.holder_gone(-p.peer); if by: shared.blame[p.peer] = [by.name, s.time]
-	s.toast("%s was taken by %s's chariot" % [p.name, by.name] if by else "The chariot stayed not for %s." % p.name); s.happen("run_over", by.name if by else c.name, [p.name])
+	s.toast("%s was taken by %s's chariot" % [p.name, by.name] if by else "The chariot did not stop for %s" % p.name); s.happen("run_over", by.name if by else c.name, [p.name])
 func driver(c: Dictionary) -> Sim.P:
 	for p: Sim.P in s.held_by(c.id): if p.seat == REINS: return p
 	return null
@@ -183,7 +183,7 @@ func _strike() -> void:
 ## A serpent had it between its teeth, and let go.
 func bitten(e: Sim.Ent) -> void:
 	var c := of(e.id); if c.is_empty() or c.low > 0.0 or e.state == "fly" or s.terrain.is_rock(e.pos.x, e.pos.y): return
-	c.low = Data.CHARIOT.low; s.toast("The fire of %s burns low" % c.name, "bad", 0, e.pos); s.happen("chariot_bitten", "", [c.name])
+	c.low = Data.CHARIOT.low; s.toast("A serpent has bitten %s. It stands still for a minute" % c.name, "bad", 0, e.pos); s.happen("chariot_bitten", "", [c.name])
 func noises() -> Array:
 	var r := []; for c in list: var e: Sim.Ent = s.ents[c.id]; if e.hopper > 0.5 and e.state != "fly" and not s.terrain.is_rock(e.pos.x, e.pos.y): r.append([e.pos, Data.CHARIOT.noise, e.id])
 	return r
@@ -245,7 +245,7 @@ func _show(c: Dictionary) -> void:
 	var e: Sim.Ent = s.ents[c.id]; var r := s.fac.rails.row(c.id); if r.is_empty(): return
 	if e.hopper <= 0.0 and r[1] > 0.0: c.no = false   # until it gets on: a cart more is a new way as well, and leads no further
 	e.y = r[0]; e.hopper = r[1]; e.pos = Vector2(r[2], r[3]); e.yaw = r[4]; e.t = r[5]; e.house = c.carts
-	c.say = "Burns low, %d s" % ceili(c.low) if c.low > 0.0 else "" if c.still else ("Waiting for %s" % c.wait if c.wait else (("No way to %s" if s.fac.all.has(c.orders[c.at][0]) else "%s is broken") % stops[c.orders[c.at][0]].name if c.no and c.orders and stops.has(c.orders[c.at][0]) else ""))
+	c.say = "Bitten, %d s left" % ceili(c.low) if c.low > 0.0 else "" if c.still else ("Waiting for %s" % c.wait if c.wait else (("No way to %s" if s.fac.all.has(c.orders[c.at][0]) else "%s is broken") % stops[c.orders[c.at][0]].name if c.no and c.orders and stops.has(c.orders[c.at][0]) else ""))
 	e.state = "fly" if s.fac.rails.up(c.id) else "low" if c.low > 0.0 else ("ride" if c.reins else ("idle" if c.there or c.orders.is_empty() or c.still else ("wait" if c.wait or c.no else "go")))
 
 # ---------------------------------------------------------------- what others know of it, and what is saved

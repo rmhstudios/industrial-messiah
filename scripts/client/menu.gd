@@ -31,7 +31,7 @@ func _process(_d: float) -> void:
 ## would lose a notice, the highlight and a click that is just under way. What the note says of it gives way to everything else.
 var later: Word; var _told := ""
 func _newer() -> void:
-	var u = get_parent().get("update"); var s: String = u.state if u and page == "home" else ""; var t := "%s is on its way, %d %%" % [u.version, int(u.share * 100.0)] if s == "coming" else ""
+	var u = get_parent().get("update"); var s: String = u.state if u and page == "home" else ""; var t := "%s is on its way, %d%%" % [u.version, int(u.share * 100.0)] if s == "coming" else ""
 	if note.text == "" or note.text == _told: note.text = t; _told = t
 	var y := minf(0.0, Pad.view.bar.position.y - 28.0 - root.size.y * 0.94) if t != "" and note.text == t and Pad.view.bar.visible else 0.0; note.offset_top = y; note.offset_bottom = y   # above the hint of a controller
 	if page != "home": return
@@ -256,7 +256,7 @@ func _named(b: Button, w: Dictionary, k: String) -> Button: b.set_meta("what", "
 static func _unix(t: Variant) -> int: return int(Time.get_unix_time_from_datetime_string(t.left(19))) if t is String and t.length() >= 19 else 0
 static func _when(t: Variant) -> String: var u := _unix(t); return Saves.when(u).capitalize() if u > 0 else ""
 func _by_code() -> void:
-	var c: String = there.code_in(code); if c == "": notice("There is no code in that"); return
+	var c: String = there.code_in(code); if c == "": notice("That is not a code or a link"); return
 	_enter({code = c})
 ## Into a world. The password is only asked for when the site wants one.
 func _enter(q: Dictionary) -> void:
@@ -273,7 +273,7 @@ func _did(a: Dictionary, to := "") -> bool:
 	_got.erase(0); _got.erase(1); if to != "": go(to, false)
 	return true
 func _found(c: Control) -> void:
-	_top(c, "New world", "worlds"); c.add_child(_row("Name", UI.edit(made.name, "", func(t): made.name = t, 300))); c.add_child(_row("Open to", UI.tabs(["Whoever has the code", "Everybody"], int(made.visibility == "public"), func(i): made.visibility = ["unlisted", "public"][i]; go("found", false)))); c.add_child(_row("Password", _secret(made.password, func(t): made.password = t)))
+	_top(c, "New world", "worlds"); c.add_child(_row("Name", UI.edit(made.name, "", func(t): made.name = t, 300))); c.add_child(_row("Open to", UI.tabs(["Anyone with the code", "Everybody"], int(made.visibility == "public"), func(i): made.visibility = ["unlisted", "public"][i]; go("found", false)))); c.add_child(_row("Password", _secret(made.password, func(t): made.password = t)))
 	var l := Saves.list(); var saves := l.map(func(s): return s.name); if saves: c.add_child(_row("Begin with", UI.choice(["A new garden"] + l.map(func(s): return _cut(s.title)), saves.find(made.save) + 1, func(i): made.save = saves[i - 1] if i > 0 else "", 300)))
 	c.add_child(UI.gap()); var b := UI.button("Go", _create, true, 17); c.add_child(b); panel.set_meta("first", b)
 func _create() -> void:
@@ -288,7 +288,7 @@ func _own(c: Control) -> void:
 		c.add_child(UI.gap()); c.add_child(l); for b in take + [UI.gap(), UI.signed("leave", "Remove", go.bind("leave"))]: l.add_child(b)
 		return
 	k.add_child(UI.button("New code", func(): if _did(await there.change(pick.id, {newCode = true}), "own"): notice("The old code and its links no longer work")))
-	c.add_child(_row("Open to", UI.tabs(["Whoever has the code", "Everybody"], int(pick.visibility == "public"), func(i): _did(await there.change(pick.id, {visibility = ["unlisted", "public"][i]}), "own"))))
+	c.add_child(_row("Open to", UI.tabs(["Anyone with the code", "Everybody"], int(pick.visibility == "public"), func(i): _did(await there.change(pick.id, {visibility = ["unlisted", "public"][i]}), "own"))))
 	c.add_child(_row("Name", UI.edit(made.name, "", func(t): made.name = t, 300))); var e := _secret(made.password, func(t): made.password = t); var p := UI.h(10); if pick.get("locked"): e.placeholder_text = "Unchanged"; e.custom_minimum_size.x = 150; p.add_child(UI.button("Remove password", func(): _did(await there.change(pick.id, {password = null}), "own")))
 	p.add_child(e); c.add_child(_row("Password", p)); var b := UI.button("Save", _keep, true); var s := UI.h(10); s.add_child(UI.gap()); s.add_child(b); c.add_child(s); c.add_child(UI.gap())
 	c.add_child(l); for q in take + [UI.signed("restore", "Earlier saves", go.bind("stored")), UI.gap(), UI.signed("delete", "Delete", go.bind("drop"))]: l.add_child(q)
@@ -436,7 +436,7 @@ func _tell_where() -> void:
 static func _date(at: int) -> String: var t := Saves.when(at).capitalize(); return "Today" if not " " in t else t.left(t.rfind(" ")) if ":" in t else t
 const TABLE := [["Played", 74], ["Last here", 108], ["Built", 54], ["Serpents beaten", 96], ["Raiders slain", 88], ["Deaths", 50], ["Walked", 66]]
 func _players(l: VBoxContainer, d: Dictionary) -> void:
-	if d.is_empty(): l.add_child(UI.label("What each player did here stands in the next save", 15, UI.DIM)); return
+	if d.is_empty(): l.add_child(UI.label("What each player did here appears with the next save", 15, UI.DIM)); return
 	var line := func(t: Array, tone: Color, size: int) -> void:
 		var r := UI.h(10); r.custom_minimum_size.y = 28; r.add_child(_col(t[0], 0, size, tone)); for i in TABLE.size(): r.add_child(_col(t[i + 1], TABLE[i][1], mini(size, 14), UI.DIM, true))
 		l.add_child(r)

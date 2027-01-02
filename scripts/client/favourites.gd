@@ -47,7 +47,7 @@ static func search(among: Array, text: String, may: Callable) -> Array:
 # ---------------------------------------------------------------- the row
 var h; var edit: LineEdit; var found := UI.h(8); var list := []                ## h: the HUD. list: what fits now, `found`: their cards
 var _tab: Control; var _among := []; var _make: Callable; var _entry: Dictionary; var _asked := {}; var _cards := {}   ## _entry: the window as the HUD keeps it. _asked: cards that are made or will be
-var _slots := []; var _nums := []; var _say := UI.label("", 14, UI.DIM); var _none := UI.label("Nothing is called that", 15, UI.DIM); var _had := 0
+var _slots := []; var _nums := []; var _say := UI.label("", 14, UI.DIM); var _none := UI.label("Nothing found", 15, UI.DIM); var _had := 0
 
 ## tab: the cards of the chosen kind, which make way. make: puts one card into a box and returns it.
 func _init(hud, tab: Control, among: Array, make: Callable) -> void:

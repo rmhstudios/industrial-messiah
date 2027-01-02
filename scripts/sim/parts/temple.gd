@@ -48,7 +48,7 @@ func _give(p: Sim.P, b: Factory.B) -> void:
 	if not s.afoot(p) or p.on or desk(b).distance_to(p.p2()) > T.reach + (SLACK if s.trust else 0.0) or not _dry(b): return
 	_collect(b); var n := 0; var w := wants()
 	for k in w: var m := mini(w[k], p.pack.get(k, 0)); if m > 0: p.pack[k] -= m; n += m; _put(k, m); if p.pack[k] <= 0: p.pack.erase(k)
-	if n == 0: s.toast("Nothing you carry is wanted here", "bad", p.peer); return
+	if n == 0: s.toast("The temple needs nothing that you carry", "bad", p.peer); return
 	s.toast("Unloaded %d items" % n, "good", p.peer); _look()
 
 # ---------------------------------------------------------------- goods

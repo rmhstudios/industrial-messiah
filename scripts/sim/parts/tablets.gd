@@ -72,7 +72,7 @@ func second() -> void: if s.dedicated and list: for p: Sim.P in s.players.values
 func _carve(p: Sim.P, name: String, rect: Rect2i) -> void:
 	if not _near(p, rect) or _full(p): return
 	var q := _cut(p, rect); if not q: return
-	q[0].name = name; _add(Pattern.sound(q[0])[0], p.name, p.id); if q[1]: s.toast("Golden tracks left out: not carvable", "info", p.peer)
+	q[0].name = name; _add(Pattern.sound(q[0])[0], p.name, p.id); if q[1]: s.toast("Golden tracks cannot be carved and are left out", "info", p.peer)
 func _near(p: Sim.P, rect: Rect2i) -> bool:
 	var most: int = Data.TABLET.side; if rect.size.x < 1 or rect.size.y < 1 or rect.size.x > most or rect.size.y > most: return false
 	return ((Vector2(rect.position) + Vector2(rect.size) * 0.5) * Data.TILE).distance_to(p.p2()) <= Data.TABLET.reach
@@ -80,7 +80,7 @@ func _near(p: Sim.P, rect: Rect2i) -> bool:
 func _cut(p: Sim.P, rect: Rect2i) -> Array:
 	var t := Pattern.take(s.fac, rect); var n: int = t.rows.size()
 	var way := range(rect.size.y).any(func(y): return range(rect.size.x).any(func(x): var b := s.fac.at(rect.position + Vector2i(x, y)); return b != null and (b.kind in Factory.RAILS or b.kind == "stop")))
-	if n == 0: s.toast("Golden tracks cannot be carved" if way else "Nothing is wholly inside", "bad", p.peer); return []
+	if n == 0: s.toast("Golden tracks cannot be carved" if way else "No building is completely inside", "bad", p.peer); return []
 	if n > Data.TABLET.pieces: s.toast("Too much for one tablet: %d of %d pieces" % [n, Data.TABLET.pieces], "bad", p.peer); return []
 	return [t, way]
 ## Who asked to change one shows it changed already. When it will not be, they are told how it is, and read it again.
@@ -97,10 +97,10 @@ func _redraw(p: Sim.P, a: Array) -> void:
 	if not cut: _as_it_is(p, a); return
 	var q: Dictionary = Pattern.sound(cut[0])[0]; q.name = t.name
 	t.size = q.size; t.n = q.rows.size(); t.body = Pattern.pack(q).compress(FileAccess.COMPRESSION_DEFLATE); _tell(); s.emit.call("tablet_anew", [t.id], 0)
-	if cut[1]: s.toast("Golden tracks left out: not carvable", "info", p.peer)
+	if cut[1]: s.toast("Golden tracks cannot be carved and are left out", "info", p.peer)
 func _paste(p: Sim.P, text: String) -> void:
 	if _full(p): return
-	var q := Pattern.from_text(text); if not q[0]: s.toast("This is no tablet", "bad", p.peer); return
+	var q := Pattern.from_text(text); if not q[0]: s.toast("This text is not a tablet", "bad", p.peer); return
 	_add(q[0], p.name, p.id); if q[1]: s.toast("1 unknown piece left out" if q[1] == 1 else "%d unknown pieces left out" % q[1], "info", p.peer)
 func _full(p: Sim.P) -> bool:
 	if list.size() < Data.TABLET.list: return false
@@ -128,7 +128,7 @@ func _ask(j: Dictionary, us: int) -> void:
 	var fit := Pattern.pick(rows, states, s.techs, s.stocks(), _price); var cost: Dictionary = fit[0]; var tiers: PackedByteArray = fit[1]; var short := {}
 	for k in cost: if s.stock(k) < cost[k]: short[k] = cost[k] - s.stock(k)
 	if free == 0 or short:
-		if free == 0 and p: s.toast("Nothing of it can stand here", "bad", p.peer)
+		if free == 0 and p: s.toast("None of it fits here", "bad", p.peer)
 		jobs.erase(j); _refuse(p, j.what, short); return
 	s.pay(cost); if p: s.emit.call("tablet_paid", [j.what[0], j.what.slice(1)], j.peer)
 	j.left = rows.size() - free - states.count(Pattern.SAME)
@@ -249,6 +249,11 @@ func unload(r: Dictionary) -> void:
 		var d := {next = next, list = list + [t.merged({id = 0}, true)]}; take(d)
 
 # ---------------------------------------------------------------- saved
+## What they were having laid and may still take back. Who carved a tablet is only told, and stays: whose it is goes by `own`.
+func renamed(from: String, to: String, shared: bool) -> void:
+	if shared: return
+	for j: Dictionary in jobs: if not j.has("back") and j.name == from: j.name = to
+	Part.pass_on(last, from, to, func(a, b): return a if a.until > b.until else b)
 func keep() -> Dictionary:
 	var debt := {}; for j in jobs: var o := _owed(j); for k in o: debt[k] = debt.get(k, 0) + o[k]
 	return {next = next, list = list.map(func(t): return t.duplicate()), debt = debt} if list or debt else {}

@@ -2,7 +2,7 @@ class_name Data
 extends RefCounted
 ## Every number that shapes the game lives here.
 
-const VERSION := "0.6.3"
+static var VERSION := FileAccess.get_file_as_string("res://VERSION").strip_edges()   ## the file VERSION beside project.godot, which every export carries along. A release changes nothing but that
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm

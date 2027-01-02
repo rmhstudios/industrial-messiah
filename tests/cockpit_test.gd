@@ -1568,12 +1568,13 @@ func test_net_scaled_ticks() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; await get_tree().process_frame
 	for q in [[10.0, 60.0], [10.0, 15.0], [4.0, 15.0], [1.0, 30.0]]: var got := ran_(s, q[0], q[1]); ok(absf(got / q[0] - 1.0) < 0.06, "%d times as fast at %d pictures: %.1f s in one" % [q[0], q[1], got])
 	var slow := ran_(s, 1.0, 2.0); ok(absf(slow - 0.8) < 0.11, "a host that stood for half a second still does not catch all of it up: %.1f s" % slow); ok(Engine.time_scale == 1.0, "and time is as it was"); Net.stop(false)
+## In ms on the wall: what `tests/run.sh` takes for a second of the game is over sooner than that.
 func waited_(scale: float) -> int:
-	Engine.time_scale = scale; var done := [false]; Net._wait(0.3).connect(func(): done[0] = true); var k := 0
-	while not done[0] and k < 200: await get_tree().process_frame; k += 1
-	Engine.time_scale = 1.0; return k
+	Engine.time_scale = scale; var done := [false]; var t := Time.get_ticks_msec(); var wait := func(): await Net._wait(0.3); done[0] = true
+	wait.call(); while not done[0] and Time.get_ticks_msec() - t < 5000: await get_tree().process_frame
+	Engine.time_scale = 1.0; return Time.get_ticks_msec() - t
 func test_net_scaled_door() -> void:
-	var one: int = await waited_(1.0); var ten: int = await waited_(10.0); var tenth: int = await waited_(0.1); ok(one >= 15 and one <= 21, "0.3 s at the door: %d pictures" % one); ok(absi(ten - one) <= 1 and absi(tenth - one) <= 1, "the same however fast the world goes: %d and %d" % [ten, tenth])
+	for scale: float in [1.0, 10.0, 0.1]: var ms: int = await waited_(scale); ok(ms >= 300 and ms < 1500, "0.3 s at the door, however fast the world goes: %d ms at %.1f" % [ms, scale])
 
 ## A party of that house comes for a harvester you drive, over a line that takes `lag` seconds each way: what the host says arrives late, and so
 ## does where you steer. Gives what `go` and the rest need, with the raiders standing `far` metres beside it.

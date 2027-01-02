@@ -44,7 +44,7 @@ func _left_alone() -> void:
 	var left := func(id): gone.append([id, OS.get_thread_caller_id() == OS.get_main_thread_id()])
 	var build := func(_m, _d): net.send("look", []); far.stop(); OS.delay_msec(600); net.send("fair", [true]); net.listen(true); net.send_state([]); on.append("built")
 	net.failed.connect(told); net.multiplayer.peer_disconnected.connect(left); net.message.connect(build); net._msg("welcome", {parts = load("res://scripts/sim/sim.gd").PARTS}); net.message.disconnect(build); await _wait(func(): return on.size() > 1, 5.0); OS.remove_logger(ear)
-	ok(on == ["built", "The host closed the session"], "first the world is done, then the news: %s" % [on]); ok(gone == [[1, false]], "peer_disconnected came once, on the thread: %s" % [gone]); ok(ear.heard.is_empty(), "nothing is sent to nobody: %s" % [ear.heard]); ok(not net.online, "and it is over")
+	ok(on == ["built", "The host closed the world"], "first the world is done, then the news: %s" % [on]); ok(gone == [[1, false]], "peer_disconnected came once, on the thread: %s" % [gone]); ok(ear.heard.is_empty(), "nothing is sent to nobody: %s" % [ear.heard]); ok(not net.online, "and it is over")
 	net.failed.disconnect(told); net.multiplayer.peer_disconnected.disconnect(left)
 
 ## Somebody drags a window, a disk wakes up, a driver thinks: both sides wait for each other.

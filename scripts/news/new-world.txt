@@ -1,0 +1,2 @@
+New expedition is now called New world
+Saved games are called worlds everywhere. Your worlds keep their names.

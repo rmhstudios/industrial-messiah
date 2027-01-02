@@ -86,7 +86,7 @@ func rows() -> Array:
 		s.state = st; r.append(s)
 	for id in _there: if not linked.has(id): var s := _row(_there[id]); s.state = "there"; s.merge(_shown.get(_there[id].sha256, {}), true); r.append(s)
 	r.sort_custom(func(a, b): return a.at > b.at); return r
-static func _row(s: Dictionary) -> Dictionary: return {name = Saves.key(s.name), title = Saves.called(s.name) if Saves.called(s.name) != "" else "Expedition", at = _unix(s.get("savedAt")), born = _unix(s.get("createdAt")) if s.get("createdAt") is String else _unix(s.get("savedAt")), time = float(s.playedSeconds), v = str(s.get("version", "")), id = s.id, device = str(s.get("device") if s.get("device") != null else "").left(20)}
+static func _row(s: Dictionary) -> Dictionary: return {name = Saves.key(s.name), title = Saves.called(s.name) if Saves.called(s.name) != "" else "World", at = _unix(s.get("savedAt")), born = _unix(s.get("createdAt")) if s.get("createdAt") is String else _unix(s.get("savedAt")), time = float(s.playedSeconds), v = str(s.get("version", "")), id = s.id, device = str(s.get("device") if s.get("device") != null else "").left(20)}
 static func _unix(t: Variant) -> int: return int(Time.get_unix_time_from_datetime_string(t.left(19))) if t is String and t.length() >= 19 else 0
 ## How a world looks that is only on the account, and who played there, stands in its save. They are small, so whoever sees the row gets one, one after the other.
 var _shown := {}   ## sha -> {sum, view}

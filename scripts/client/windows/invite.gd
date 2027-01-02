@@ -127,7 +127,7 @@ func _go_online() -> void:
 		hud.toast("Could not save: %s" % bad, "bad")
 		hud._live()
 		return
-	var title: String = Net.sim.save_name if Net.sim.save_name != "" else "Expedition"
+	var title: String = Net.sim.save_name if Net.sim.save_name != "" else "World"
 	var visibility: String = ["unlisted", "public"][_site.open]
 	var answer: Dictionary = await Online.create(title, visibility, _site.lock, Net.save_name)
 	if not answer.has("error"):

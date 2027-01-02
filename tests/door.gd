@@ -9,7 +9,7 @@ static func open(start: Callable, ok: Callable) -> int:
 	tried = 0
 	while tried < TRIES:
 		var port := pick(); tried += 1; var e := str(start.call(port)); if e in ["", str(OK)]: return port
-		if not e in ["Port %d is already in use" % port, str(ERR_CANT_CREATE), str(ERR_UNAVAILABLE)]: ok.call(false, "a port opens: %s" % e); return 0   # ENet and PacketPeerUDP
+		if not e in ["Port %d is already in use. Choose another" % port, str(ERR_CANT_CREATE), str(ERR_UNAVAILABLE)]: ok.call(false, "a port opens: %s" % e); return 0   # ENet and PacketPeerUDP
 	ok.call(false, "a port opens: %d in a row in use" % TRIES); return 0
 ## For another process to open.
 static func free_one(ok: Callable) -> int: var u := PacketPeerUDP.new(); var port := open(func(p): return u.bind(p), ok); u.close(); return port

@@ -481,6 +481,27 @@ func test_way_out() -> void:
 	ok(Net.told("203.0.113.9", "", "Refused. ", hand) == {ip = "203.0.113.9", text = "Refused. " + hand}, "a router that says no hides nothing"); ok(Net.told("", "203.0.113.9", "", "") == {ip = "203.0.113.9", text = ""}, "the router alone knows it")
 	ok(Net.told("203.0.113.9", "100.70.0.1", "", "").ip == "" and Net.told("203.0.113.9", "192.168.0.2", "", "").ip == "203.0.113.9", "shared by the provider, or a second router"); ok(Net.told("", "", "", "").ip == "" and Net.told("", "", "", "").text != "", "nobody knows it")
 	for p in [0, 80, 70000, Net.LAN_PORT]: var e: String = Net.open_up(p, false); ok(e != "" and not Net.online, "port %d: %s" % [p, e])
+## A router that is made up. says: lease -> its answer. slow: ms it takes to open a port.
+class Router extends RefCounted:
+	var asked := []; var says := {}; var slow := 0; var igd_our_addr := ""
+	func discover(_ms: int) -> int: asked.append(["discover"]); return 0
+	func get_gateway() -> Router: return self
+	func is_valid_gateway() -> bool: return true
+	func query_external_address() -> String: return "203.0.113.9"
+	func add_port_mapping(port: int, _own: int, _desc: String, _proto: String, lease: int) -> int: OS.delay_msec(slow); asked.append(["add", port, lease]); return says.get(lease, 0)
+	func delete_port_mapping(port: int, _proto: String) -> int: asked.append(["delete", port]); return 0
+## The router opens the port for an hour, or for good if it only does that, and only what it opened for us is renewed and closed again.
+func test_router_port() -> void:
+	var none := UPNP.UPNP_RESULT_ONLY_PERMANENT_LEASE_SUPPORTED; var no := UPNP.UPNP_RESULT_ACTION_FAILED; var seen := func(): return "203.0.113.9"
+	var settled := func() -> void: var end := Time.get_ticks_msec() + 5000; while Net._job and Time.get_ticks_msec() < end: await get_tree().process_frame
+	var net = Net.get_script(); var u := Router.new(); var r: Dictionary = net.look_out(25000, false, seen, u); ok(u.asked.is_empty() and not r.has("held"), "not asked: %s" % [u.asked])
+	for c in [[{}, Net.LEASE, [Net.LEASE]], [{Net.LEASE: none}, 0, [Net.LEASE, 0]], [{Net.LEASE: no}, 0, [Net.LEASE, 0]], [{Net.LEASE: no, 0: no}, -1, [Net.LEASE, 0]]]:
+		u = Router.new(); u.says = c[0]; Net._ask_router(func(_h): return net.look_out(25000, true, seen, u)); await settled.call()
+		ok(u.asked.slice(1) == c[2].map(func(l): return ["add", 25000, l]) and Net._ours.get("lease", -1) == c[1], "asked %s, holds %s" % [u.asked, Net._ours.get("lease")])
+		u.asked.clear(); Net._renew_t = Net.RENEW - 0.01; await frames(3); await settled.call(); ok(u.asked == ([["add", 25000, c[1]]] if c[1] > 0 else []), "half an hour later: %s" % [u.asked])
+		u.asked.clear(); Net.stop(); await settled.call(); Net.stop(); await settled.call(); ok(u.asked == ([["delete", 25000]] if c[1] >= 0 else []), "closed once, if it was opened: %s" % [u.asked])
+	u = Router.new(); u.slow = 500; Net._ask_router(func(_h): return net.look_out(25000, true, seen, u)); var t := Time.get_ticks_msec(); Net.stop(); ok(Time.get_ticks_msec() - t < 300, "leaving does not wait for the router: %d ms" % (Time.get_ticks_msec() - t))
+	await settled.call(); ok(u.asked.size() == 3 and u.asked[2] == ["delete", 25000] and Net._ours.is_empty(), "what it opened after we left is closed all the same: %s" % [u.asked])
 ## A guest is told how far they have come, and is never left waiting without end.
 func test_way_in() -> void:
 	var said := []; var hear := func(t): said.append(t)
@@ -3600,6 +3621,43 @@ func test_dash_or_undo() -> void:
 	var key := func(k: Key, down: bool, ctrl := false) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = down; e.ctrl_pressed = ctrl; p._pressed(e)
 	p.set_build("crate"); key.call(KEY_CTRL, true); key.call(KEY_Z, true, true); key.call(KEY_Z, false, true); key.call(KEY_CTRL, false); ok(not p.gait.dashing(), "with another key it is no dash")
 	key.call(KEY_CTRL, true); ok(not p.gait.dashing(), "who builds waits"); key.call(KEY_CTRL, false); ok(p.gait.dashing(), "until it is let go"); p.unbind(); p.set_build(""); p.gait.spend(-9.0); key.call(KEY_CTRL, true); ok(p.gait.dashing(), "with free hands at once"); key.call(KEY_CTRL, false); leave(w)
+## The page of the keys: found by name or by key, and parts that shut.
+func test_keys_page_search() -> void:
+	var was := Pad.on; Pad.on = false; Binds.as_it_was(); KeysPage.shut = {}; var w := world(); await frames(3); var h = w.hud; h.pages.settings.tab = 6; h.open("settings"); await frames(3)
+	var shown := func() -> KeysPage: return h.win.find_children("*", "KeysPage", true, false)[0]
+	var seen := func() -> Array: var q: KeysPage = shown.call(); return q.rows.keys().filter(func(id): return q.rows[id].key.is_visible_in_tree())
+	var head := func(g: String) -> Button: return shown.call().groups.filter(func(q): return q[0] == g)[0][1]
+	var type_ := func(t: String) -> void: var e: LineEdit = shown.call().edit; e.text = t; e.text_changed.emit(t); await frames(2)
+	var page: KeysPage = shown.call()
+	var all: int = page.rows.size(); ok(seen.call().size() == all and h.cur.win.get_meta("search") == page.edit and not page.is_ancestor_of(page.edit), "all open, and a field above the list")
+	await type_.call("map: clo"); ok(seen.call() == ["map_in"] and head.call("Windows").visible and page.groups.filter(func(q): return q[1].visible).size() == 1, "by name, without empty headings: %s" % [seen.call()])
+	await type_.call("f4"); ok(seen.call() == ["wiki"], "by key: %s" % [seen.call()]); await type_.call("zzzz"); ok(seen.call().is_empty() and page._none.visible, "nothing")
+	_tap(KEY_SLASH); _tap(KEY_SLASH, false); await frames(2); ok(h.tab == "settings" and page.edit.is_editing(), "/ goes into it"); _tap(KEY_ESCAPE); _tap(KEY_ESCAPE, false); await frames(2); ok(h.tab == "settings" and page.edit.text == "" and seen.call().size() == all and not page._none.visible, "Escape empties first")
+	head.call("Windows").pressed.emit(); await frames(2); var few: int = seen.call().size(); ok(few < all and not "build" in seen.call() and head.call("Windows").visible and not head.call("Windows").get_meta("sign").open, "a press shuts: %d" % few)
+	await type_.call("build"); ok("build" in seen.call() and head.call("Windows").get_meta("sign").open, "a search opens all"); head.call("Windows").pressed.emit(); await type_.call(""); ok(seen.call().size() == few, "and shut stays shut")
+	_tap(KEY_ESCAPE); _tap(KEY_ESCAPE, false); await frames(2); h.close(); h.open("settings"); await frames(3); page = shown.call(); ok(seen.call().size() == few and page.edit.text == "", "also in the next window"); head.call("Windows").pressed.emit(); await frames(2); ok(seen.call().size() == all, "until it is pressed again")
+	Pad.on = true; Pad.changed.emit(); await frames(3); var by: String = Pad.WORDS.xbox[Binds.to("foot", "lb")] if not Pad.sony else Pad.WORDS.sony[Binds.to("foot", "lb")]; await type_.call(by.to_lower()); ok("foot/lb" in seen.call() and not "foot/a" in seen.call(), "a controller's button: %s" % [seen.call()]); await type_.call("jump"); ok(seen.call() == ["foot/a"], "and what it does: %s" % [seen.call()])
+	h.close(); h.pages.settings.tab = 0; KeysPage.shut = {}; Pad.on = was; leave(w)
+## The ledger and the marks: what matters first, the rest folded behind one row, and nothing moves while numbers do.
+func test_goods_folded() -> void:
+	var on := Pad.on; Pad.on = false; var pins: Array = Settings.profile.pins; Settings.profile.pins = []; var w := world(true); await frames(3); var h = w.hud; var s: Sim = Net.sim
+	var tell := func() -> void: w.st = s.slow_state().duplicate(true); h._state(); await frames(3)
+	s.storage = {plate = 40}; s.fac.load_made({plate = 40, wire = 3, gear = 2}); await tell.call()
+	var shown := func() -> Array: return h.win.find_children("*", "", true, false).filter(func(c): return c.has_meta("find") and c is Control and c.is_visible_in_tree()).map(func(c): return c.get_meta("find")[0][0])
+	var more := func() -> Button:
+		for b: Button in h.win.find_children("*", "Button", true, false): if str(b.get_meta("what", "")).ends_with(" more") and b.is_visible_in_tree(): return b
+		return null
+	var type_ := func(t: String) -> void: var e: LineEdit = h._field(); e.text = t; e.text_changed.emit(t); await frames(2)
+	for tab in [2, 1]:
+		var name_ := "marks" if tab == 2 else "ledger"; s.storage = {plate = 40}; await tell.call(); h.pages.stores.tab = tab; h.open("stores"); await seconds(0.6)
+		var first: Array = shown.call(); ok("Iron plate" in first and not "Copper wire" in first and more.call() != null, "%s: what matters, and a row for the rest: %s" % [name_, first])
+		s.storage = {wire = 9}; await tell.call(); await seconds(1.5); ok(shown.call() == first, "%s: nothing moves while numbers change: %s" % [name_, shown.call()])
+		await type_.call("wire"); ok(shown.call() == ["Copper wire"] and more.call() == null, "%s: search goes over all: %s" % [name_, shown.call()]); await type_.call(""); ok(shown.call() == first and more.call() != null, "%s: and back: %s" % [name_, shown.call()])
+		more.call().pressed.emit(); await seconds(0.6); ok("Copper wire" in shown.call() and "Gearset" in shown.call() and more.call().get_meta("sign").open, "%s: unfolded: %s" % [name_, shown.call()])
+		more.call().pressed.emit(); await seconds(0.6); ok(shown.call() == first, "%s: folded again: %s" % [name_, shown.call()]); more.call().pressed.emit(); await seconds(0.6)
+		h.close(); await frames(3); h.open("stores"); await seconds(0.6); ok("Copper wire" in shown.call() and not "Gearset" in shown.call() and not more.call().get_meta("sign").open, "%s: decided anew when it opens: %s" % [name_, shown.call()]); h.close(); await frames(3)
+	w.feature("alerts").limits = {gear = [5, -1]}; h.pages.stores.tab = 2; h.open("stores"); await seconds(0.6); ok("Gearset" in shown.call(), "a mark matters: %s" % [shown.call()]); h.close(); await frames(2)
+	w.feature("alerts").limits = {}; h.pages.stores.tab = 0; Settings.profile.pins = pins; Pad.on = on; leave(w)
 func test_keys_page_mouse() -> void:
 	var was := Pad.on; Pad.on = false; Binds.as_it_was(); var w := world(); await frames(3); var h = w.hud; h.pages.settings.tab = 6; h.open("settings"); await frames(3)
 	if is_instance_valid(Loading.now): Loading.now.visible = false   # without a screen nobody takes the cover away, and it is in the way of the pointer
@@ -4014,7 +4072,7 @@ func test_search_lists() -> void:
 	h.pages.market.tab = 0; h._rebuild(); await seconds(0.3); ok(h._field().text == "" and shown.call() == held, "and back, empty: %s" % [shown.call()]); h.pages.market.tab = 2; h._rebuild(); await seconds(0.3); ok(h._field() == null, "contracts have none"); h.close()
 	h.pages.stores.tab = 0; h.open("stores"); await seconds(0.5); e = h._field(); e.text = "gear"; e.text_changed.emit("gear"); ok(shown.call() == ["Gearset"], "stores: %s" % [shown.call()])
 	h.pages.stores.tab = 2; h._rebuild(); await seconds(0.5); e = h._field(); ok(e != null and e.text == "" and shown.call().size() == 3, "marks: %s" % [shown.call()]); e.text = "wire"; e.text_changed.emit("wire"); ok(shown.call() == ["Copper wire"], "one of them: %s" % [shown.call()])
-	h.pages.stores.tab = 3; h._rebuild(); await seconds(0.3); ok(h.win != null and h._field() == null, "not what stands still"); h.pages.stores.tab = 1; h._rebuild(); await seconds(0.3); ok(h._field() == null, "not the ledger"); _tap(KEY_SLASH); _tap(KEY_SLASH, false); ok(h.tab == "build" and h._field().is_editing(), "there / opens the build menu as ever"); h.close()
+	h.pages.stores.tab = 1; h._rebuild(); await seconds(0.3); ok(h._field() != null, "the ledger has one"); h.pages.stores.tab = 3; h._rebuild(); await seconds(0.3); ok(h.win != null and h._field() == null, "not what stands still"); _tap(KEY_SLASH); _tap(KEY_SLASH, false); ok(h.tab == "build" and h._field().is_editing(), "there / opens the build menu as ever"); h.close()
 	Pad.on = true; h.pages.stores.tab = 0; h.open("stores"); await seconds(0.5); e = h._field(); Pad._focus(e); Pad._press(); ok(Pad.view.board.visible and Pad.view.edit == e, "letters for a controller"); for c in "gear": Pad.view._put(c)
 	ok(e.text == "gear" and shown.call() == ["Gearset"], "they narrow: %s" % [shown.call()])
 	win = h.win; s.storage = {}; h.cur.key = "old"; h.kept.clear(); await tell.call(); await seconds(0.3); ok(h.win == win and Pad.view.edit == e, "not made anew while they are up"); Pad.view.shut(true); await seconds(0.5); ok(h.win != win and h._field().text == "gear", "and after, with what was typed")

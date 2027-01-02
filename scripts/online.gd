@@ -67,8 +67,8 @@ func ban(id: String, user_id: String, on: bool) -> Dictionary:
 	return r
 ## A new one. from_save: a world of our own that goes on up there. The one here stays as it is.
 func create(name_: String, visibility: String, password: String, from_save := "") -> Dictionary:
-	var b := Saves.bytes(from_save) if from_save != "" else PackedByteArray(); if from_save != "" and b.is_empty(): return {error = "That save cannot be opened", code = "bad_input"}
-	if b.size() > MOST: return {error = "That save is too large", code = "bad_input"}
+	var b := Saves.bytes(from_save) if from_save != "" else PackedByteArray(); if from_save != "" and b.is_empty(): return {error = "This save could not be opened. Open an earlier one under Earlier saves", code = "bad_input"}
+	if b.size() > MOST: return {error = "This world is too large to upload", code = "bad_input"}
 	var d := {game = GAME, name = name_, visibility = visibility, maxPlayers = Data.MAX_PLAYERS}; if password != "": d.password = password
 	var r := await _write(_AT, d); if r.has("error") or b.is_empty() or not r.get("world") is Dictionary: return r
 	var j := await _ask_in({id = r.world.id}); var e := j if j.has("error") else {error = Account.AWAY, code = "away"}   # only whoever runs a world may put a save there
@@ -78,33 +78,33 @@ func create(name_: String, visibility: String, password: String, from_save := ""
 ## The world as it stands on the site: {bytes} or {error, code}. For everybody who has been in it.
 func _newest(id: String) -> Dictionary:
 	var r := await Account.api(HTTPClient.METHOD_GET, _of(id, "/save"), null, 60000, MOST); if r.has("error"): return r
-	return r if r.get("bytes") else {error = "Nobody has played there yet", code = "bad_input"}
+	return r if r.get("bytes") else {error = "Nobody has played in this world yet, so there is nothing to download", code = "bad_input"}
 ## The same as a file anywhere, for everybody who plays there. Whoever runs the world has the newest of it, and gets it as it is this moment. A save of a newer game is fine too: nothing is opened here.
 func download(id: String, path: String) -> Dictionary:
-	if busy != "": return {error = "Something else is under way", code = "busy"}
-	const SAYS := "Downloading the garden"; busy = SAYS; var b := PackedByteArray()
+	if busy != "": return {error = "Something else is still running. Try again in a moment", code = "busy"}
+	const SAYS := "Downloading the world"; busy = SAYS; var b := PackedByteArray()
 	if is_host() and world.get("id") == id and _leaving == 0:
 		var how := []; var on := func(e: String) -> void: how.append(e)
 		Net.save(); Net.saved.connect(on); await Account.until(func(): return not how.is_empty() or not is_host(), 30000); Net.saved.disconnect(on); if how == [""]: b = FileAccess.get_file_as_bytes(Saves.file(_file(id)))
 	var r := {bytes = b} if b else await _newest(id); if busy == SAYS: busy = ""
 	if r.has("error"): return r
-	if Saves.about(r.bytes).is_empty(): return {error = "That save is damaged", code = "bad_save"}
-	return {} if Saves.put_out(r.bytes, path) else {error = "Could not write there", code = "disk"}
+	if Saves.about(r.bytes).is_empty(): return {error = "The download was damaged. Try again", code = "bad_save"}
+	return {} if Saves.put_out(r.bytes, path) else {error = "The file could not be written there. Choose another folder", code = "disk"}
 ## And among our own saves. Answers {name}: what it is called there.
 func keep_copy(id: String) -> Dictionary:
 	var r := await _newest(id); if r.has("error"): return r
-	var w := await mine(); var called := "Garden"; for x in w.get("worlds", []): if x.id == id: called = x.name
+	var w := await mine(); var called := "World"; for x in w.get("worlds", []): if x.id == id: called = x.name
 	var s := _unpack(id, r.bytes); if s.has("error"): return s
-	s.sim.forget(); var t := Saves.apart(called); var n := Saves.keep(called, r.bytes, {name = t}); return {name = t} if n != "" else {error = "Could not write to this disk", code = "disk"}
+	s.sim.forget(); var t := Saves.apart(called); var n := Saves.keep(called, r.bytes, {name = t}); return {name = t} if n != "" else {error = "The world could not be written. Free some space on this disk and try again", code = "disk"}
 
 # ---------------------------------------------------------------- saves
 static func _file(id: String) -> String: return DIR + id.validate_filename()
 ## Bytes that came from somebody else, opened with the same care as a save from the disk: whole, no larger than it may be, and sound. {sim} or {error, code}.
 func _unpack(id: String, b: PackedByteArray) -> Dictionary:
-	if b.size() > MOST: return {error = "That save is damaged", code = "bad_save"}
-	var at := _file(id) + ".in"; DirAccess.make_dir_recursive_absolute(DIR); var f := FileAccess.open(at, FileAccess.WRITE); if f == null: return {error = "Could not write to this disk", code = "disk"}
+	if b.size() > MOST: return {error = "The save of this world is damaged and could not be opened", code = "bad_save"}
+	var at := _file(id) + ".in"; DirAccess.make_dir_recursive_absolute(DIR); var f := FileAccess.open(at, FileAccess.WRITE); if f == null: return {error = "The world could not be written. Free some space on this disk and try again", code = "disk"}
 	f.store_buffer(b); f.close(); var r := [{}]; Net._meanwhile(func(): r[0] = Saves._open(at)); DirAccess.remove_absolute(at)
-	return {sim = r[0].sim} if r[0].has("sim") else {error = "That garden needs a newer version of the game", code = "newer_save"} if r[0].newer else {error = "That save is damaged", code = "bad_save"}
+	return {sim = r[0].sim} if r[0].has("sim") else {error = "This world was saved by a newer version of the game. Update the game to open it", code = "newer_save"} if r[0].newer else {error = "The save of this world is damaged and could not be opened", code = "bad_save"}
 func _put(id: String, epoch: int, b: PackedByteArray, ms := 60000) -> Dictionary: return await Account.api(HTTPClient.METHOD_PUT, _of(id, "/save?epoch=%d" % epoch), b, ms)
 ## What the site has not got yet: world -> the epoch it was played in. Only here it is on this disk, so it is offered again, also after a new start of
 ## the game. Once somebody else has gone on with the world the site says no, and that is the end of it.
@@ -137,13 +137,13 @@ func _send_up() -> void:
 		_again = false; var id: String = world.id; var ep := _epoch; var r := await _put(id, ep, FileAccess.get_file_as_bytes(Saves.file(_file(id)))); if not is_host() or ep != _epoch: _again = true; continue
 		if not r.has("error"): _owe(id, 0); _told_away = false
 		elif r.code == "not_host": _dethroned()
-		elif not _told_away: _told_away = true; if Net.sim: Net.sim.toast("%s. The garden is kept on this computer meanwhile" % r.error, "bad", 1)
+		elif not _told_away: _told_away = true; if Net.sim: Net.sim.toast("%s. Until then the world is saved on this computer" % r.error, "bad", 1)
 	_sending = false
 
 # ---------------------------------------------------------------- the way in
 ## what: {id or code, password}. Leaves whatever is being played. Answers {role, world} once the world is here and only has to be drawn, or {error, code}.
 func enter(what: Dictionary) -> Dictionary:
-	if _part == "way": return {error = "A garden is already on its way", code = "busy"}
+	if _part == "way": return {error = "A world is already loading", code = "busy"}
 	if Account.state != "in": return {error = "Sign in with RMH Studios first", code = "sign_in"}
 	var q := {}; if what.get("id", "") != "": q.id = what.id
 	else: q.code = code_in(what.get("code", "")); if q.code == "": return NO_CODE
@@ -151,7 +151,7 @@ func enter(what: Dictionary) -> Dictionary:
 	var away: bool = main != null and main.world != null; if away: _cover("")
 	if is_host(): await leave()
 	if Net.sim or Net.online: Net.stop()
-	_run += 1; var me := _run; _me = Account.user.duplicate(); Net.keeper = self; _seen = {}; _set_part("way"); busy = "Asking for the garden"
+	_run += 1; var me := _run; _me = Account.user.duplicate(); Net.keeper = self; _seen = {}; _set_part("way"); busy = "Looking for the world"
 	await Account.until(func(): return not _paying, 20000); await _pay(); if me != _run: return {error = "", code = "cancelled"}   # what we still have goes first, or we would open an older one
 	var r := await _go_in(q, me, true); if me != _run: return {error = "", code = "cancelled"}
 	busy = ""; if r.has("error"): Net.keeper = null; Net.stop(false); _end(); if away: Net.failed.emit(r.error)   # what was played before is over
@@ -181,10 +181,10 @@ func _go_in(q: Dictionary, me: int, first: bool, lost := 0, dead := false) -> Di
 		match j.role:
 			"wait":
 				if first and lost and Time.get_ticks_msec() - since > HEARD: return last   # the site hears him, so the way to him is what is missing
-				if lost == 0: last = {error = "That garden is changing hands. Try again in a moment", code = "wait"}; if first: busy = "The garden is changing hands"
+				if lost == 0: last = {error = "This world is changing hosts. Try again in a moment", code = "wait"}; if first: busy = "The world is changing hosts"
 			"host": return await _run_it(j, me)
 			"guest":
-				if first: busy = "Looking for the way to %s" % j.world.name
+				if first: busy = "Connecting to %s" % j.world.name
 				var side := {}; if quick: side = {on = true, out = false, got = {}}; _ask_beside(q, lost, me, side)
 				var how := await _join(j, me, dead, side); if me != _run: return {}
 				if how == "": return {role = "guest", world = world}
@@ -225,10 +225,10 @@ func _join(j: Dictionary, me: int, dead: bool, side := {}) -> String:
 	Note.info("ONLINE", "guest"); _set_part("guest"); return ""
 const NO_WAY := {   ## by CrossingLine.Way.far: whose line it is that fails
 	away = "The server that connects players does not answer. It is off, or a firewall blocks UDP 24600 to 25000",
-	host = "The host of that garden has no line to the server that connects players",
-	line = "The host of that garden does not answer"}
+	host = "The host of this world cannot reach the server that connects players",
+	line = "The host of this world does not answer. Try again"}
 const UNHEARD := "Nobody can join: the server that connects players does not answer. It is off, or a firewall blocks UDP 24600 to 25000"
-const CLOSED := "Gardens of others cannot be joined at the moment. Try again later"
+const CLOSED := "Worlds of other players cannot be joined at the moment. Try again later"
 var _why := ""
 func _is_in(j: Dictionary) -> void: world = j.world; _epoch = int(j.epoch); changed.emit()
 ## The line there was, without a long goodbye: whoever was at its end does not hear us or knows it already.
@@ -242,12 +242,12 @@ func _run_it(j: Dictionary, me: int, sim: Sim = null, ready := Callable()) -> Di
 	_is_in(j); _hold_key = str(j.get("hostKey", "")); var id: String = j.world.id; var ep := _epoch; var o := {keeper = self, name = str(j.world.name), file = _file(id), party = _party(id), crew = 0}; var lease := [true]
 	if sim: o.sim = sim
 	elif j.get("hasSave", false):
-		busy = "Fetching the garden"; _cover("")
+		busy = "Downloading the world"; _cover("")
 		_beating(id, ep, lease); var b := await Account.api(HTTPClient.METHOD_GET, _of(id, "/save?epoch=%d" % ep), null, 60000, MOST); if me != _run: lease[0] = false; _rest(id, ep); return {}
 		var r: Dictionary = b if b.has("error") else _unpack(id, b.bytes) if b.get("bytes") else {error = Account.AWAY, code = "away"}
 		if r.has("error"): lease[0] = false; await _rest(id, ep); return r   # never an empty garden in the place of one that cannot be read
 		o.sim = r.sim
-	lease[0] = false; o.peer = _open_port(); if o.peer == null: await _rest(id, ep); return {error = "No port is free on this computer", code = "no_port"}
+	lease[0] = false; o.peer = _open_port(); if o.peer == null: await _rest(id, ep); return {error = "No network port is free on this computer. Close other programs that use the network and try again", code = "no_port"}
 	_people = {}; _line = CrossingLine.Host.new(j.crossing, o.peer.host) if CrossingLine.sane(j.get("crossing")) else null
 	if ready.is_valid(): await ready.call(); if me != _run: _rest(id, ep); return {}
 	_drop(); Net.my_name = _me.name; Net.who = _me.who; _set_part("host"); _held = false; var e := Net.host(o, true, 0)
@@ -274,13 +274,13 @@ func _keep(ep: int) -> void:
 		if _line and CrossingLine.sane(r.get("crossing")): _line.renew(r.crossing)
 		if not r.has("error"): _out(bad); if _debts().has(world.id) and not _sending: _send_up()
 		await Account.wait(_pause(r))
-const OUT := "The owner of this garden has shut you out"
+const OUT := "The owner of this world has banned you"
 func _out(ids: Array) -> void: for p: int in _people.keys(): if _people[p] in ids: _people.erase(p); Net._eject(p, OUT)
 ## Somebody knocks, with a ticket from the site.
 func greet(peer: int, ticket: String) -> void:
-	var t := vouch(ticket, _hold_key, world.id, _epoch, Account.now()); if t.is_empty(): Net._turn_away(peer, "The host does not know you. Come in through the list of gardens or with a join code"); return
-	if t.u == _me.id: Net._turn_away(peer, "You are in that garden already"); return
-	for p: int in _people.keys(): if _people[p] == t.u: _people.erase(p); Net._eject(p, "You came in again from somewhere else")
+	var t := vouch(ticket, _hold_key, world.id, _epoch, Account.now()); if t.is_empty(): Net._turn_away(peer, "The host could not confirm who you are. Join from the list of worlds or with a join code"); return
+	if t.u == _me.id: Net._turn_away(peer, "You are in this world already"); return
+	for p: int in _people.keys(): if _people[p] == t.u: _people.erase(p); Net._eject(p, "You joined this world from another computer")
 	_people[peer] = t.u; Net._welcome(peer, t.n, t.i); _tell_owner()
 ## What a ticket says, or {}: made by the site for this world, this epoch and this moment. Its proof is looked at before anything that stands in it.
 static func vouch(ticket: String, hold_key: String, id: String, epoch: int, at: float) -> Dictionary:
@@ -292,7 +292,7 @@ static func vouch(ticket: String, hold_key: String, id: String, epoch: int, at: 
 ## The site has given the world to somebody else, for we were silent for too long. What we have since then stays on our disk, and we go in again like anybody.
 func _dethroned() -> void:
 	if not is_host() or _leaving: return
-	Note.info("ONLINE", "no longer host, epoch %d" % _epoch); _run += 1; var me := _run; _owe(world.id, 0); _held = true; _cover("The garden went on without you"); _tell_all("moved", []); _line = null
+	Note.info("ONLINE", "no longer host, epoch %d" % _epoch); _run += 1; var me := _run; _owe(world.id, 0); _held = true; _cover("Another player is the host now. Joining them"); _tell_all("moved", []); _line = null
 	await Account.wait(400); if me != _run: return
 	Net.keeper = null; Net.saver.finish(); Net.stop(false); Net.keeper = self; _set_part("way"); _again_in(me)
 
@@ -308,7 +308,7 @@ func taken(peer: int, ok: bool) -> void: if peer == _leaving: _took = 1 if ok el
 ## Gives the world away or puts it back. Afterwards nobody needs us any more. See "Online worlds" in docs/NETWORKING.md for the order, which matters.
 func _hand_over() -> void:
 	var id: String = world.id; var ep := _epoch; var heirs := _heirs(); _leaving = -1; _held = true; _run += 1; var t0 := Time.get_ticks_msec()
-	_cover("The garden passes to %s" % _name(heirs[0]) if heirs else "The garden is put away"); _tell_all("passing", [heirs[0], _name(heirs[0])] if heirs else [0, ""]); var talk := [true]; _go_on_talking(talk)
+	_cover("%s becomes the host" % _name(heirs[0]) if heirs else "Saving and closing the world"); _tell_all("passing", [heirs[0], _name(heirs[0])] if heirs else [0, ""]); var talk := [true]; _go_on_talking(talk)
 	Net.saver.finish(); Net.saver.start(Net.sim, Net.save_name, heirs); var e: String = Net.saver.finish(); if e != "": Note.error("SAVE", "could not save: " + e)
 	_owe(id, ep); var b := FileAccess.get_file_as_bytes(Saves.file(_file(id))) if e == "" else Saves.bytes(_file(id)); var up := [{}]; var send := func() -> void: up[0] = await _put(id, ep, b, 30000) if b else {error = e, code = "disk"}
 	send.call(); var given := false
@@ -329,7 +329,7 @@ func _hand_over() -> void:
 	talk[0] = false; Note.info("ONLINE", "left after %d ms, %s" % [Time.get_ticks_msec() - t0, "handed over" if given else "put away" if there else "kept here"])
 ## So that nobody takes us for dead.
 func _go_on_talking(on: Array) -> void: await Account.wait(1000); while on[0] and Net.sim: _tell_all("passing", []); await Account.wait(1000)
-func _name(peer: int) -> String: return Net.sim.players[peer].name if Net.sim and Net.sim.players.has(peer) else "another"
+func _name(peer: int) -> String: return Net.sim.players[peer].name if Net.sim and Net.sim.players.has(peer) else "Another player"
 ## Out of the world, back to the menu or on to the next one. The menu comes with `Net.failed.emit("")`, as always.
 func leave() -> void:
 	if is_host() and _leaving == 0: await _hand_over()
@@ -374,7 +374,7 @@ func told(msg: String, d: Variant) -> void:
 	if msg == "folk" and d is Dictionary: _people = d; changed.emit()   # it comes with the world, before we are quite in
 	if _part != "guest": return
 	match msg:
-		"passing": if d is Array and d.size() == 2 and d[0] is int and d[1] is String: _cover("The garden is put away" if d[0] == 0 else "The garden passes to you" if d[0] == Net.my_id() else "The garden passes to " + d[1].left(20))
+		"passing": if d is Array and d.size() == 2 and d[0] is int and d[1] is String: _cover("The host is closing the world" if d[0] == 0 else "You become the host" if d[0] == Net.my_id() else "%s becomes the host" % d[1].left(20))
 		"yours":
 			if not d is PackedByteArray: return
 			var r := _unpack(world.id, d); _sim = r.get("sim"); _given = d; if _sim == null: Net._yours.rpc_id(1, false)
@@ -394,7 +394,7 @@ func _take_over() -> void:
 		_passed = false; await Account.until(func(): return _passed or not Net._linked(), 700)
 	var r := await _run_it(j, me, s, ready); if me != _run: return
 	if r.has("error"): _again_in(me); return
-	busy = ""; _asking = false; Crossing.say("You hold the garden now"); var up := await _put(world.id, int(j.epoch), b); if up.has("error") and up.code != "away": Note.error("ONLINE", "the world is not on the site: %s" % up.error)   # so that the site has it, whatever became of his own
+	busy = ""; _asking = false; Crossing.say("You are the host now"); var up := await _put(world.id, int(j.epoch), b); if up.has("error") and up.code != "away": Note.error("ONLINE", "the world is not on the site: %s" % up.error)   # so that the site has it, whatever became of his own
 var _passed := false
 ## Back into the world, whoever runs it now. silent: nobody has said that the host goes, he only says nothing. Then we may still hear him again.
 func _again_in(me: int, silent := false, lost := false) -> void:
@@ -402,7 +402,7 @@ func _again_in(me: int, silent := false, lost := false) -> void:
 	var r := await _go_in({id = id}, me, false, old if lost or silent else 0, silent); if me != _run: return
 	busy = ""; _asking = false; if r.has("back"): _uncover(); return
 	if r.has("error"): Net.keeper = null; Net.stop(false); _end(); Net.failed.emit(r.error); return
-	Crossing.say("You hold the garden now" if r.role == "host" else "")
+	Crossing.say("You are the host now" if r.role == "host" else "")
 ## It is over, says Net. True when we see to that.
 func fell(why: String, dead: bool) -> bool:
 	if _part == "way": _why = why; return true

@@ -13,6 +13,7 @@ every() { local f=; for p in $PART; do f+=" ${!p}"; done; grep -hoE '^func test_
 half() { every | uniq | awk -v h="$1" 'NR % 2 == h % 2'; }
 want() { if [ "$HALF" ]; then half "$HALF"; else every; fi; }
 client+=" tests/demands_client.gd"
+client+=" tests/goods_test.gd"
 client+=" tests/hues_test.gd"
 client+=" tests/lens_test.gd"
 client+=" tests/settings_test.gd"

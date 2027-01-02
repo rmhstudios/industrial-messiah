@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/client/settings.gd scripts/sim/terrain.gd scripts/sim/parts/carry.gd scripts/client/world.gd scripts/client/hud.gd Data.ACHIEVEMENTS -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/client/settings.gd scripts/sim/terrain.gd scripts/sim/parts/carry.gd scripts/client/world.gd scripts/client/hud.gd scripts/client/windows/deeds.gd Data.ACHIEVEMENTS -->
 # Deeds
 
 Deeds mark what you have done for the first time. They give no reward and change no rule.

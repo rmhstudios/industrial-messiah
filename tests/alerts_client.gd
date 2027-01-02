@@ -25,7 +25,7 @@ func type(w: World, what: String, t: String) -> void: var e: LineEdit = named(w,
 func test_marks_page() -> void:
 	var had: Array = Settings.profile.pins.duplicate(); Settings.profile.pins = []
 	var w := world(); await frames(3); var s: Sim = Net.sim; var f = w.feature("alerts"); var part = s.parts.alerts; await seconds(0.6)
-	w.hud.open("stores"); w.hud.stores_tab = 2; w.hud._rebuild(); await seconds(0.8)
+	w.hud.open("stores"); w.hud.pages.stores.tab = 2; w.hud._rebuild(); await seconds(0.8)
 	ok(f.listed().has("plate") and not f.listed().has("motor"), "what the crew has: %s" % [f.listed()]); ok(rows(w).size() == f.listed().size() * 2, "two fields a row: %d" % rows(w).size())
 	await type(w, "plate0", "100"); ok(part.marks.get("plate") == [100, -1] and f.limits.plate == [100, -1], "a low mark: %s %s" % [part.marks, f.limits])
 	await type(w, "plate1", "500"); ok(part.marks.get("plate") == [100, 500], "and a high one: %s" % [part.marks])
@@ -46,7 +46,7 @@ func test_marks_page() -> void:
 func test_marks_pins() -> void:
 	var had: Array = Settings.profile.pins.duplicate(); Settings.profile.pins = []
 	var w := world(); await frames(3); var s: Sim = Net.sim; var f = w.feature("alerts"); await seconds(0.6); ok(not f.card.visible, "nothing pinned, no card")
-	w.hud.open("stores"); w.hud.stores_tab = 2; w.hud._rebuild(); await seconds(0.8)
+	w.hud.open("stores"); w.hud.pages.stores.tab = 2; w.hud._rebuild(); await seconds(0.8)
 	for k in ["plate", "gear", "wire", "ore_fe", "sand", "glass"]: (named(w, "pin" + k) as UI.Switch).flip()
 	await frames(2); ok(Settings.profile.pins == ["plate", "gear", "wire", "ore_fe", "sand", "glass"], "kept: %s" % [Settings.profile.pins])
 	s.storage.motor = 3; s.storage.steel = 3; w.hud._rebuild(); await seconds(1.2); var sw: UI.Switch = named(w, "pinmotor"); sw.flip(); await frames(3); ok(not sw.on and f.pins().size() == Data.ALERT.pins and not "motor" in f.pins(), "no seventh: %s" % [f.pins()])
@@ -111,7 +111,7 @@ func test_idle_page() -> void:
 	var ids := [9000]; var put := func(type: String, at: Vector2i) -> int: ids[0] += 1; w.placed([ids[0], type, at, 0, 100.0, "", ""], false); return ids[0]
 	var says := func() -> Array: return w.hud.win.find_children("*", "Label", true, false).filter(func(q): return q.is_visible_in_tree()).map(func(q): return q.text)
 	p.unbind(); p.pos = w.terrain.at(Vector2(140, 140)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos
-	w.hud.open("stores"); w.hud.stores_tab = 3; w.hud._rebuild(); await seconds(0.5); ok("Everything is at work." in says.call(), "nothing stands still: %s" % [says.call()])
+	w.hud.open("stores"); w.hud.pages.stores.tab = 3; w.hud._rebuild(); await seconds(0.5); ok("Everything is at work." in says.call(), "nothing stands still: %s" % [says.call()])
 	var full: Array = range(3).map(func(i): return put.call("smelter", Vector2i(36 + i * 3, 36))); var hungry: Array = range(2).map(func(i): return put.call("smelter", Vector2i(36 + i * 3, 40)))
 	var fire: int = put.call("generator", Vector2i(36, 44)); var pen: int = put.call("worm_pen", Vector2i(46, 44))
 	for i in full: w.stuck[i] = -1
@@ -149,6 +149,6 @@ func test_map_layers() -> void:
 	hud.open("map"); await frames(3); ok(f.shows("stream") and not f.shows("idle") and f.spots().is_empty(), "idle ones are not shown at first")
 	var s: UI.Switch = named(w, "layer_idle"); ok(s != null and not s.on, "a switch"); s.flip(); await frames(2); ok(f.shows("idle") and Settings.profile.hidden.is_empty(), "switched on")
 	ok(f.spots().is_empty(), "from far away a press is one on the ground"); hud.chart.zoom = Chart.NEAR; hud.chart.at = b.center(); hud.chart.fit(); await frames(2)
-	var at: Array = hud._spot_at(hud.chart.spot(b.center())); ok(at.size() > 1 and at[1] == "%s: needs iron ore" % b.def.name, "it says why: %s" % [at]); hud._press_map(hud.chart.spot(b.center())); await frames(2); ok(hud.win == null and w.feature("ledger").mark == 9001, "and leads there")
+	var at: Array = hud.pages.map._spot_at(hud.chart.spot(b.center())); ok(at.size() > 1 and at[1] == "%s: needs iron ore" % b.def.name, "it says why: %s" % [at]); hud.pages.map._press_map(hud.chart.spot(b.center())); await frames(2); ok(hud.win == null and w.feature("ledger").mark == 9001, "and leads there")
 	hud.open("map"); await frames(2); for k in ["guard", "track", "stream", "names"]: s = named(w, "layer_" + k); s.flip()
 	await frames(3); ok(Settings.profile.hidden == ["guard", "track", "stream", "names"], "all put out: %s" % [Settings.profile.hidden]); Settings.profile.hidden = had; Settings.save(); leave(w)

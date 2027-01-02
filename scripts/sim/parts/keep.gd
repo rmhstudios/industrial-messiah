@@ -416,7 +416,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"casket": if a.size() > 1 and a[1] is int and k.stands: _casket(p, k, a[1])
 		"altar": if a.size() > 1 and a[1] is String and _at(p, altar_at(s.terrain, k.id), K.altar): _altar(p, k, a[1])
 	return true
-## Three in a keep, each once: spoils, parts, and in one of them the pattern of a weapon. n: the chamber it stands in.
+## Three in a keep, each once: two with spoils, one with parts. n: the chamber it stands in.
 func _casket(p: Sim.P, k: Held, n: int) -> void:
 	var l: Array = plan(k.id).caskets
 	for i in l.size():
@@ -424,8 +424,6 @@ func _casket(p: Sim.P, k: Held, n: int) -> void:
 		if k.caskets & (1 << n): return
 		if not cleared(k, n) and not k.own and not k.fallen: s.toast("Sealed until the chamber is cleared", "bad", p.peer); return
 		k.caskets |= 1 << n; var kind := posmod(i + s.seed + k.h, 3); var got: Dictionary = (K.parts[k.h] if kind == 1 else K.spoils).duplicate()
-		# the pattern of a weapon, once the armoury is here to take it. Until then, and if it asks for something else, more spoils
-		if kind == 2 and s.parts.has("arms") and s.parts.arms.has_method("pattern") and s.parts.arms.get_method_argument_count("pattern") == 1: s.parts.arms.pattern(k.id); got = {}
 		for x in got: got[x] = roundi(got[x] * float(s.crew_def().reserve))
 		s.economy.refund(got); s.toast("%s opened a casket%s" % [p.name, ": " + ", ".join(got.keys().map(func(x): return "%s %s" % [Data.fmt(got[x]), Data.ITEMS[x].name.to_lower()])) if got else ""], "good"); s.fx("keep", s.terrain.at(spot(s.terrain, k.id, l[i][1])), [k.h, "casket", n]); return
 func _altar(p: Sim.P, k: Held, what: String) -> void:

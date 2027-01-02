@@ -410,8 +410,8 @@ class DeckView extends Node3D:
 			all.append(k)
 			for t in range(2, Tiers.count(k) + 1) if Tiers.has(k) else []: if Models.has(_trim(k, t)): all.append(_trim(k, t))
 		for k: String in all:
-			var s := {parts = Mats.model(k), nodes = [], ids = [], own = -1}; sets[k] = s; s.own = s.parts.find_custom(func(p): return p.name == "head" or p.name == "leaf")
-			for p in s.parts: var n := Mats.multi(p.mesh, Data.VILLAGE.pieces); n.visible = false; add_child(n); s.nodes.append(n)
+			var shape := {parts = Mats.model(k), nodes = [], ids = [], own = -1}; sets[k] = shape; shape.own = shape.parts.find_custom(func(p): return p.name == "head" or p.name == "leaf")
+			for p in shape.parts: var n := Mats.multi(p.mesh, Data.VILLAGE.pieces); n.visible = false; add_child(n); shape.nodes.append(n)
 		for i in 2: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.80, 0.56); l.omni_range = PlagueView.LAMP; l.omni_attenuation = 1.1; add_child(l); lamps.append(l)
 	static func _trim(k: String, t: int) -> String: return "trim_%s_%d" % [k, t]   ## as BuildView.parts_of has them
 	func reset() -> void:

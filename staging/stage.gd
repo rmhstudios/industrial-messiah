@@ -280,7 +280,7 @@ static func city(s: Sim) -> void:
 	for r in 12: for x in 14:
 		var p := Vector2i(-110 + x * 4 + (r % 2) * 60, 40 + r * 7); var b := put(s, "smelter", p, 1); if b: belt(s, "belt2", p + Vector2i(1, -3), p + Vector2i(1, -1)); belt(s, "belt2", p + Vector2i(1, 2), p + Vector2i(1, 3))
 	@warning_ignore("standalone_ternary")
-	for r in 12: belt(s, "belt3", Vector2i(-50, 124 + r), Vector2i(50, 124 + r)); s.fac.give(s.fac.at(Vector2i(-50, 124 + r)), "plate", 1) if s.fac.has_method("give") else null
+	for r in 12: belt(s, "belt3", Vector2i(-50, 124 + r), Vector2i(50, 124 + r))
 ## What a host would tell of beasts that stand where the picture wants them, see NativeHerd.rows. l: [[kind, place, yaw, gait, metres a second, height over the ground]].
 static func beasts(t: float, l: Array) -> PackedByteArray:
 	var r := PackedByteArray(); r.resize(4 + l.size() * 10); r.encode_u32(0, roundi(t * 1000.0))

@@ -12,6 +12,7 @@ for l in \
 	note \
 	private \
 	tests \
+	ties \
 	ui \
 	wire \
 	; do python3 "tools/lint_$l.py" || R=1; done

@@ -51,7 +51,31 @@ const FIGHT := {firm = 4.0, guard = 2, up = 1.1, open = 0.9, aside = 2.4, again 
 ## Ambush: near: seconds from setting out to the blow, no horn tells of them, low: the last of these, in which lamps within `dim` metres burn low. night: hours between which they set out,
 ## dawn: when they flee, wait: seconds they wait for a night at most. off: metres from whom they hunt to where they rise. few: how large they are if nobody is at home, ambush: if somebody is.
 const RAIDS := {lead = 5, way = ["wall", "hunt", "shoot", "sap"], toll = 60.0, price = 1.5, ally = 20.0, allies = Vector2i(2, 4), warn = 45.0, front = 0.4, behind = 4, covers = 4,
-	near = 60.0, low = 12.0, dim = 32.0, night = Vector2(0.78, 0.10), dawn = 0.25, wait = 1200.0, off = 38.0, few = 0.6, ambush = 0.75, leave = 20.0}
+	near = 60.0, low = 12.0, dim = 32.0, night = Vector2(0.78, 0.10), dawn = 0.25, wait = 1200.0, off = 38.0, few = 0.6, ambush = 0.75, leave = 20.0,
+	last = 420.0,   ## seconds a raid lasts at most
+	alone = 0.7, crew = 0.3,   ## size of a raid: so much of it always, and so much for a crew of the usual size
+	great = 2.2,   ## how large the great one is
+	far = 215.0,   ## metres from the middle where they set out
+	dusk = 0.75,   ## hour at which day ends for those who flee at dawn
+	salvage = 27.0, salvage_rank = 21.0,   ## talents for a broken raid by its budget, and more with the square of the rank
+	salvage_cost = 0.5,   ## share of how dear building is that the salvage follows
+	many = 25,   ## broken raids for the achievement
+	price_step = 10.0,   ## talents a toll is rounded to
+	late = 2.0,   ## seconds after the time to pay until they will not wait
+	spread = 22.0, ambush_spread = 5.0, sap_spread = 6.0,   ## metres they are strewn about where they come from: usually, in an ambush, when they come to wreck
+	sap_groups = Vector2i(3, 4), sap_big = 12.0,   ## groups that come to wreck: few, and many from this budget on
+	hunted = 3,   ## places at most an ambush rises at
+	lead_room = 4, lead_share = 0.5, lead_spread = 3.0,   ## a leader comes if more than this many can still be awake, he costs at most this share of the budget, metres
+	shooters = 0.4,   ## share of the budget taken to be archers, for the count of shields
+	flee = 6.0, turn = 7.0,   ## m/s they flee with and radians a second they turn
+	## A siege: how many walk in one row at least, metres from one to the next and from row to row.
+	rows = {wide = 4, side = 2.0, back = 3.0},
+	## Shields on wheels. ahead: metres they rise ahead of the archers, spread: strewn about. sight: metres they see somebody to shield against.
+	## front: metres the front of the archers counts for, least and most, lead: more ahead of it, way: share of the way to the mark at most. apart: metres from one to the next.
+	wheels = {ahead = 14.0, spread = 8.0, sight = 26.0, front_least = 1.0, front_most = 6.0, lead = 2.5, way = 0.6, apart_least = 2.8, apart_most = 5.0, speed = 5.0, turn = 2.0},
+	## Friends. One more of them for each `ranks` ranks above `rank`. from: metres from home where they rise, back: metres they go when it is over. reach: metres, pause: seconds between blows, pace: m/s.
+	## wait: seconds more they stay while somebody is within `unseen` metres.
+	friends = {rank = 3, ranks = 5, from = 30.0, back = 90.0, hp = 160.0, rank_hp = 16.0, reach = 2.6, pause = 1.2, harm = 18.0, rank_harm = 2.5, pace = 5.2, wait = 40.0, unseen = 40.0}}
 ## Raiders' worth of trouble for one person at a rank. Two come to look at a newcomer, three at rank 3, a finished planet draws two dozen.
 ## The prayer before a raid, see the part `prayer`. hold: seconds on the knees, near: metres from home, late: seconds of an ambush in which one still can. ward: how much less
 ## harm, might: how much harder a blow, more: what each friend who prayed adds to both, most: all of them together.

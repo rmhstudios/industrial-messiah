@@ -10,9 +10,16 @@ extends "res://scripts/data/raids.gd"
 ## leaves: what each kind of enemy drops. share: how many of them do, a champion always. lie: until it is gone, pick: how near one walks to take it, most: at once. watch: how far from their tower watchmen go.
 const HELD := {free = {ore_fe = 2, ore_cu = 1}, squat = [1, 2, 2, 3], fields = [1, 2, 3], build = 45.0, wake = [65.0, 110.0, 250.0], near = [45.0, 60.0, 60.0], size = 0.8, crew = 0.55,
 	see = 26.0, creep = 12.0, rest = 10.0, leash = 45.0, whole = 10.0, far = 90.0, refill = 600.0, back = 1200.0, merchants = 60.0, reach = 3.0, hold = 3.0, pay = 0.2,
+	slack = 1.5, hold_slack = 0.5,   ## for the line, to cut the banner: metres and seconds
+	raid_wake = 0.6, sleep = 20.0,   ## share of `wake` while a raid is on, unless they have seen somebody. Metres beyond `wake` at which a garrison is numbers again
+	post = 3.0, turn = 2.0,   ## metres from their post from which one is not back yet, and radians a second they turn towards home
+	least = 2, spent = 0.4,   ## raiders at least in a stronghold made of a budget, and what is left of it when no more are picked
+	champion_rank = 5, champion_budget = 6.0,   ## a champion is picked from this rank on, and only while so much budget is left
 	## A house's stronghold is a fortress, see `Forts`. garrison: its guards for one person, never more than `most` (the posts). leash: how far from the banner they follow once
 	## one has seen somebody. build: nobody builds nearer. wake: how near somebody must be for them to stand there, near: those so near are counted.
-	fort = {garrison = 10, most = 14, leash = 45.0, build = 40.0, wake = 130.0, near = 100.0},
+	fort = {garrison = 10, most = 14, leash = 45.0, build = 40.0, wake = 130.0, near = 100.0,
+		own_ranks = 5.0, own_least = 0.5, own_most = 1.6,   ## how much of the house's own kinds: rank divided by own_ranks, held between the two
+		unseen = 4.0, view = 0.3},   ## a late guard takes a post beyond these metres from everybody, and unseen: cosine of the angle to where one looks
 	gives = [{plate = 30, gear = 10}, {steel = 90, circuit = 45}, {steel = 220, circuit = 120, motor = 30}, {steel = 300, circuit = 180, motor = 75}],
 	leaves = {raider = "blade_shard", duelist = "shroud", gunner = "quill", saboteur = "ember", champion = "seal"}, share = 0.5, lie = 300.0, pick = 1.8, most = 60, watch = 60.0}
 
@@ -34,7 +41,20 @@ static var SPOILS: Array = HELD.leaves.values() + ["fang"]   ## nobody buys them
 ## Scrolls in jars, see the part `scrolls`, their words in scripts/sim/riddles.gd. jars: how many lie before the treasury. rank: from which on the first riddle is known. reach: metres to open one,
 ## slack: for the line. near: metres from which a jar shines and hums. help: seconds after which the map shows a ring of `ring` metres in which the next one lies. room: nobody builds within that of a jar,
 ## hall: of the treasury. pay: talents in the treasury for each rank and one more, times the cost of the crew. relic, writ: what else lies in it. first: metres from the landing to the first jar, from least to most.
-const SCROLLS := {jars = 5, rank = 2, reach = 3.0, slack = 4.0, near = 45.0, help = 1200.0, ring = 60.0, room = 2.5, hall = 6.0, pay = 4000.0, relic = "trophy_manna", writ = "fine_brass", first = Vector2(110, 320)}
+const SCROLLS := {jars = 5, rank = 2, reach = 3.0, slack = 4.0, near = 45.0, help = 1200.0, ring = 60.0, room = 2.5, hall = 6.0, pay = 4000.0, relic = "trophy_manna", writ = "fine_brass", first = Vector2(110, 320),
+	edge = 960.0, clear = 12.0, apart = 60.0, more = 4.0,   ## metres: nothing lies further out to any side, from any building, from where one measures from, and beyond the flat ground round a keep
+	inside = 0.85,   ## share of the ring within which its jar lies
+	under = 4.0, over = 10.0,   ## metres below and above the ground of a jar from which it is opened
+	ore = 2.0,   ## metres kept free round a seam of ore
+	anywhere = 500.0, last = 80.0,   ## where nothing fits: at most so many metres away, and at last so many to one side
+	best = 3,   ## one of so many of the best places is taken
+	## What ground is fit for each kind of place. Three values in a row are for the three tries, less and less particular. bumps, drop, shallow, deep, rise, even: metres up and down.
+	cliff = {bumps = [0.5, 0.9, 1.6], drop = [5.0, 3.0, 0.0]},
+	lake = {far = 160.0, grow = 0.6, shallow = [2.0, 1.6, 0.6], deep = [7.0, 10.0, 30.0], bumps = [0.7, 1.5, 5.0]},   ## far: metres it is looked for at first, grow: more with each try
+	grass = {nearest = 3, within = 0.8, wide = 500.0, bumps = [0.8, 1.5]},   ## nearest: deeps to pick from, within: share of a deep's radius, wide: metres round it at the last try
+	keep = {nearest = 2, off = 6.0, out = 25.0, bumps = [1.0, 1.8, 4.0]},   ## nearest: keeps to pick from, off and out: metres beyond its flat ground, least and most
+	cavern = {within = 0.75, bumps = [0.6, 1.2, 9.0]},   ## within: share of a hall's radius
+	treasury = {far = Vector2(100, 500), wall = 7.0, rise = [4.5, 2.5, 1.0], even = [1.0, 1.6, 3.0]}}   ## far: metres away, least and most, wall: metres behind it at which the rock must rise
 ## Manna works, see the part `diggings`: one at the edge of each of the `fields` whose rock a house holds. It is looked for from near.x to near.y metres from the middle of that rock,
 ## at least `turn` radians to one side of the line to the field, on ground as flat as can be had within `level` metres. room: nobody builds within that of it.
 ## solid: what of a whole one nobody walks through, [x, z, metres] in its own frame, the field towards -z, as tools/blender/diggings.py builds it. wake: how near somebody must be for it and its guards to stand there. guards: their share of a camp of that field. hp: by field.

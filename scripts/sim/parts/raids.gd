@@ -11,7 +11,7 @@ class_name Raids extends Part
 const WAYS := ["plain", "wall", "hunt", "shoot", "sap"]
 const R := Data.RAIDS
 const KEY := "toll"
-const LAST := 420.0        ## seconds a raid lasts at most
+const LAST: float = R.last   ## seconds a raid lasts at most
 
 var _wait := {}            ## an ambush that waits for night: {house, scale, share, t: seconds it still waits at most}. Nothing of it is in `Sim.raid`, so the world goes on as ever
 var _at := {}              ## id -> where it is: shields on wheels, and raiders who flee. Those are led from here and not by native/src/foes.rs
@@ -21,10 +21,10 @@ static func thing(e: Sim.Ent) -> bool: return Data.ENEMIES[e.sub].get("thing", f
 ## What a raid of that house is like, and how one of that sort fights in it.
 func style(house: int) -> String: return "plain" if s.raids_won == 0 else R.way[house]
 static func way(style_: String, sub: String) -> int:
-	if style_ == "shoot" and Data.ENEMIES[sub].range <= 6.0: style_ = "plain"   # they run ahead of the archers
+	if style_ == "shoot" and Data.ENEMIES[sub].range <= Data.SHOT_FROM: style_ = "plain"   # they run ahead of the archers
 	if style_ == "hunt" and sub == "saboteur": style_ = "sap"
 	return maxi(0, WAYS.find(style_))
-func size() -> float: return Data.raid_size(s.level) * s.measure("raids") * float(s.crew_def().raid) * s.difficulty * (0.7 + 0.3 * maxi(1, s.players.size()) / float(s.crew_def().players))
+func size() -> float: return Data.raid_size(s.level) * s.measure("raids") * float(s.crew_def().raid) * s.difficulty * (R.alone + R.crew * maxi(1, s.players.size()) / float(s.crew_def().players))
 ## Raiders, shields and friends: together never more than Data.WRATH.awake.
 func awake() -> int: return s.count_ents("enemy") + s.ents.values().filter(func(e): return e.kind == "guard" and e.band != 0).size()
 ## Those who have to fall.
@@ -49,15 +49,15 @@ func _begin(house: int, scale: float, great := false, share := -1.0) -> void:
 	if how == "hunt" and not great: s.raid.hush = true; s.raid.t = R.near; s.raid.dark = _dark(); s.happen("raid", "", [house]); return
 	if how == "shoot" and not great and _ask(): return
 	_announce()
-func _announce() -> void: _struck_first(); s.warn("raid", [s.raid.house], 0, Vector2.from_angle(s.raid.ang) * 215.0); s.fx("horn", Vector3.ZERO); s.happen("raid", "", [s.raid.house])
+func _announce() -> void: _struck_first(); s.warn("raid", [s.raid.house], 0, Vector2.from_angle(s.raid.ang) * R.far); s.fx("horn", Vector3.ZERO); s.happen("raid", "", [s.raid.house])
 func _struck_first() -> void: var war: Part = s.parts.get("war"); if war: war.raided(s.raid.house)
 func _dark() -> bool: return s.clock >= R.night.x or s.clock < R.night.y
-func _day() -> bool: return s.clock >= R.dawn and s.clock < 0.75
+func _day() -> bool: return s.clock >= R.dawn and s.clock < R.dusk
 ## Once a second.
 func pace() -> void:
 	var w: Wrath = s.parts.wrath; s.raid_t = maxf(0.0, s.raid_t - s.mod("raids")); var r := s.raid
 	if r.is_empty():
-		if s.great and s.mod("raids") > 0.0: s.great = false; _begin(-1, 2.2, true); return
+		if s.great and s.mod("raids") > 0.0: s.great = false; _begin(-1, R.great, true); return
 		if _wait: _linger(); return   # nobody else sets out meanwhile
 		var h := w.due(); if h < 0: return
 		if style(h) == "hunt" and not _dark(): _wait = {house = h, scale = 1.0, share = w.sent(h), t = R.wait}
@@ -82,14 +82,14 @@ func _linger() -> void:
 func end(won: bool) -> void:
 	var r := s.raid; if r.is_empty(): return
 	if won:
-		s.raids_won += 1; var g: float = r.budget * (27.0 + s.level * s.level * 21.0) * lerpf(1.0, s.cost_mul(), 0.5) * r.get("share", 1.0); s.credits += g; s.toast("Raid broken. Salvage: %s talents%s" % [Data.fmt(g), ". Watching eyes guard while you're away" if s.raids_won == 1 and s.fac.machines.all(func(b): return b.kind != "turret") else ""], "good"); s.progress.advance("raid", 1)
+		s.raids_won += 1; var g: float = r.budget * (R.salvage + s.level * s.level * R.salvage_rank) * lerpf(1.0, s.cost_mul(), R.salvage_cost) * r.get("share", 1.0); s.credits += g; s.toast("Raid broken. Salvage: %s talents%s" % [Data.fmt(g), ". Watching eyes guard while you're away" if s.raids_won == 1 and s.fac.machines.all(func(b): return b.kind != "turret") else ""], "good"); s.progress.advance("raid", 1)
 		if r.lost == 0: s.ach("raid_clean")
-		if s.raids_won >= 25: s.ach("raids_25")
+		if s.raids_won >= R.many: s.ach("raids_25")
 	s.parts.votes.drop(KEY); s.parts.wrath.drop(r.get("band", 0)); s.raid = {}; _at.clear(); s.happen("raid_won" if won or r.state == "leave" else "raid_lost")   # whoever fled at dawn has lost, though there is nothing to be had of them
 
 # ---------------------------------------------------------------- the toll
 ## What they ask for to go away again. Never less than a gift costs.
-func price(house := 2) -> float: return snappedf(s.parts.wrath.price(house) * maxf(1.0, R.price), 10.0)
+func price(house := 2) -> float: return snappedf(s.parts.wrath.price(house) * maxf(1.0, R.price), R.price_step)
 ## Is anybody there to be asked? The first who pays settles it.
 func _ask() -> bool:
 	if s.players.is_empty(): return false
@@ -112,7 +112,7 @@ func _haggle() -> bool:
 	if v.of(KEY) == null and s.raid.t > R.warn and s.players:   # the world was opened again, and nobody has answered yet
 		if not _ask(): _announce()
 	elif v.of(KEY) != v.now(): s.raid.t += 1.0   # another question is on the plate
-	elif s.raid.t < R.warn - 2.0: v.drop(KEY); _refuse()
+	elif s.raid.t < R.warn - R.late: v.drop(KEY); _refuse()
 	else: _purse()
 	return true
 
@@ -121,13 +121,13 @@ func _haggle() -> bool:
 func _prey() -> Array: return s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and s.exposed(p) and p.p2().distance_to(s.home()) <= Data.WRATH.home and not s.parts.dev.unseen.has(p.peer) and not s.parts.games.plays(p))
 func _come() -> void:
 	var r := s.raid; var w: Wrath = s.parts.wrath; var room: int = Data.WRATH.awake - awake(); if room < 1: r.t = 1.0; return   # as many as can be are awake already
-	var far := Vector2.from_angle(r.ang) * 215.0; var unspent: float = r.budget; var spots := [[far, 22.0]]; var hunted := _prey() if r.style == "hunt" else []
+	var far := Vector2.from_angle(r.ang) * R.far; var unspent: float = r.budget; var spots := [[far, R.spread]]; var hunted := _prey() if r.style == "hunt" else []
 	if r.style == "hunt" and hunted.is_empty(): r.style = "plain"; unspent *= R.few   # they came for somebody who is not there
 	elif r.get("hush", false): spots = _around(hunted); unspent *= R.ambush   # they are upon somebody who has no time to make ready
-	elif r.style == "sap": var k := 3 if unspent < 12.0 else 4; spots = range(k).map(func(i): return [Vector2.from_angle(r.ang + i * TAU / k + s.rng.randf_range(-0.3, 0.3)) * 215.0, 6.0])
-	if s.level >= R.lead and s.raids_won > 0 and room > 4:
-		r.band = w.muster("raid", r.house, spots[0][0], 0.5, {band = r.band, only = "chief%d" % r.house, spread = 3.0}); r.chief = w.of_band(r.band)[0].id; unspent -= minf(Data.ENEMIES["chief%d" % r.house].cost, unspent * 0.5)   # he is worth some of them
-	var covers := mini(R.covers, ceili(unspent * 0.4 / R.behind)) if r.style == "shoot" else 0; unspent -= covers * Data.ENEMIES.cover.cost
+	elif r.style == "sap": var k: int = R.sap_groups.x if unspent < R.sap_big else R.sap_groups.y; spots = range(k).map(func(i): return [Vector2.from_angle(r.ang + i * TAU / k + s.rng.randf_range(-0.3, 0.3)) * R.far, R.sap_spread])
+	if s.level >= R.lead and s.raids_won > 0 and room > R.lead_room:
+		r.band = w.muster("raid", r.house, spots[0][0], 0.5, {band = r.band, only = "chief%d" % r.house, spread = R.lead_spread}); r.chief = w.of_band(r.band)[0].id; unspent -= minf(Data.ENEMIES["chief%d" % r.house].cost, unspent * R.lead_share)   # he is worth some of them
+	var covers := mini(R.covers, ceili(unspent * R.shooters / R.behind)) if r.style == "shoot" else 0; unspent -= covers * Data.ENEMIES.cover.cost
 	if r.style == "wall": var ahead: float = unspent * R.front; r.band = w.muster("raid", r.house, far, ahead, {band = r.band, only = "duelist"}); unspent -= ahead
 	for q in spots: var eid := w.muster("raid", r.house, q[0], unspent / spots.size(), {band = r.band, spread = q[1]}); if eid: r.band = eid
 	r.state = "fight"; r.t = LAST; r.more = true
@@ -139,8 +139,8 @@ func _come() -> void:
 ## They rise out of the dark around those they hunt, up to three at once. Whoever stands together is hunted together.
 func _around(hunted: Array) -> Array:
 	var l := []; var out := []
-	while hunted and l.size() < 3: var p: Sim.P = hunted.pop_at(s.rng.randi() % hunted.size()); if l.all(func(q): return q.distance_to(p.p2()) > R.off): l.append(p.p2())
-	for c: Vector2 in l: out.append([_ground(c, s.rng.randf() * TAU), 5.0])
+	while hunted and l.size() < R.hunted: var p: Sim.P = hunted.pop_at(s.rng.randi() % hunted.size()); if l.all(func(q): return q.distance_to(p.p2()) > R.off): l.append(p.p2())
+	for c: Vector2 in l: out.append([_ground(c, s.rng.randf() * TAU), R.ambush_spread])
 	return out
 func _ground(c: Vector2, a: float) -> Vector2:
 	for i in 24:
@@ -153,10 +153,10 @@ func _rows(at: Vector2) -> void:
 	var on := -at.normalized(); var by := Vector2(on.y, -on.x); var ahead := men().filter(func(e): return e.sub == "duelist"); var rest := men().filter(func(e): return e.sub != "duelist"); rest.sort_custom(func(a, b): return Data.ENEMIES[a.sub].cost > Data.ENEMIES[b.sub].cost)
 	if ahead.is_empty(): return
 	for l in [ahead, rest]:
-		var wide := maxi(4, ahead.size()); for i in l.size(): var row: int = i / wide; var many := mini(wide, l.size() - row * wide); var e: Sim.Ent = l[i]; e.pos = at + by * (i % wide - (many - 1) * 0.5) * 2.0 - on * 3.0 * (row + (0 if l == ahead else 1)); e.post = e.pos; e.yaw = atan2(-on.x, -on.y)
+		var wide := maxi(R.rows.wide, ahead.size()); for i in l.size(): var row: int = i / wide; var many := mini(wide, l.size() - row * wide); var e: Sim.Ent = l[i]; e.pos = at + by * (i % wide - (many - 1) * 0.5) * R.rows.side - on * R.rows.back * (row + (0 if l == ahead else 1)); e.post = e.pos; e.yaw = atan2(-on.x, -on.y)
 func _covers(at: Vector2, n: int) -> void:
 	fit_to(n); var on := -at.normalized()
-	for i in n: if s.parts.wrath.muster("raid", s.raid.house, at + on * 14.0, 0.5, {band = s.raid.band, only = "cover", spread = 8.0, pay = 0.0}) == 0: break
+	for i in n: if s.parts.wrath.muster("raid", s.raid.house, at + on * R.wheels.ahead, 0.5, {band = s.raid.band, only = "cover", spread = R.wheels.spread, pay = 0.0}) == 0: break
 ## Room for `n` more. Whoever is too many has not been seen yet: they are the last who came.
 func fit_to(n: int) -> void:
 	var over: int = awake() + n - Data.WRATH.awake; if over <= 0: return
@@ -170,23 +170,23 @@ func tick(dt: float) -> void:
 	if r.get("chief", 0) and not s.ents.has(r.chief):
 		r.chief = 0; r.fallen = true; var l := men(); for e: Sim.Ent in l: e.heart = 0.0
 		if l: s.toast("%s has fallen. The others lose heart" % Data.ENEMIES["chief%d" % r.house].name, "good")   # Josh 2:11
-	if r.state == "leave": for e: Sim.Ent in men().filter(SimFight.on_foot): _lead(e, e.pos + (e.pos - s.home()).normalized() * 9.0, 6.0, dt)
+	if r.state == "leave": for e: Sim.Ent in men().filter(SimFight.on_foot): _lead(e, e.pos + (e.pos - s.home()).normalized() * 9.0, R.flee, dt)
 	if r.get("style", "") == "shoot": _roll(dt)
 ## Goes there, whatever native/src/foes.rs has made of it.
 func _lead(e: Sim.Ent, to: Vector2, speed: float, dt: float) -> void:
 	var q: Vector2 = _at.get(e.id, e.pos); var d := to - q; if d.length() > 0.05: q = q.move_toward(to, speed * dt)
-	if d.length() > 0.5 and not thing(e): e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0)
+	if d.length() > 0.5 and not thing(e): e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * R.turn)
 	_at[e.id] = q; e.pos = q; e.state = "walk"; e.cd = 9.0
 ## Shields on wheels stand in a row between the archers and what they shoot at. Without archers nobody pushes them.
 func _roll(dt: float) -> void:
 	var l: Array = s.parts.wrath.of_band(s.raid.band).filter(thing); if l.is_empty(): return
-	var by := men().filter(func(e): return Data.ENEMIES[e.sub].range > 6.0 and SimFight.on_foot(e)); if by.is_empty(): for e in l: _lead(e, _at.get(e.id, e.pos), 0.0, dt); return
+	var by := men().filter(func(e): return Data.ENEMIES[e.sub].range > Data.SHOT_FROM and SimFight.on_foot(e)); if by.is_empty(): for e in l: _lead(e, _at.get(e.id, e.pos), 0.0, dt); return
 	var c: Vector2 = by.reduce(func(sum, e): return sum + e.pos, Vector2.ZERO) / by.size(); var to := _mark(c); var on := c.direction_to(to); if on == Vector2.ZERO: on = Vector2.DOWN
 	var side := Vector2(on.y, -on.x); var wide := 0.0; var front := 0.0; for e in by: var d: Vector2 = e.pos - c; wide = maxf(wide, absf(d.dot(side))); front = maxf(front, d.dot(on))
-	for i in l.size(): var e: Sim.Ent = l[i]; _lead(e, c + on * minf(clampf(front, 1.0, 6.0) + 2.5, c.distance_to(to) * 0.6) + side * (i - (l.size() - 1) * 0.5) * clampf(wide * 2.0 / l.size(), 2.8, 5.0), 5.0, dt); e.yaw = rotate_toward(e.yaw, atan2(-on.x, -on.y), dt * 2.0)
+	for i in l.size(): var e: Sim.Ent = l[i]; _lead(e, c + on * minf(clampf(front, R.wheels.front_least, R.wheels.front_most) + R.wheels.lead, c.distance_to(to) * R.wheels.way) + side * (i - (l.size() - 1) * 0.5) * clampf(wide * 2.0 / l.size(), R.wheels.apart_least, R.wheels.apart_most), R.wheels.speed, dt); e.yaw = rotate_toward(e.yaw, atan2(-on.x, -on.y), dt * R.wheels.turn)
 ## What they shoot at: whoever is in reach, else the building they go for.
 func _mark(c: Vector2) -> Vector2:
-	var best := Vector2.INF; var bd := 26.0; for p: Sim.P in s.players.values(): var d := p.p2().distance_to(c); if d < bd and p.dead <= 0.0 and s.exposed(p) and not s.out_of_reach(p) and not s.parts.dev.unseen.has(p.peer): bd = d; best = p.p2()
+	var best := Vector2.INF; var bd: float = R.wheels.sight; for p: Sim.P in s.players.values(): var d := p.p2().distance_to(c); if d < bd and p.dead <= 0.0 and s.exposed(p) and not s.out_of_reach(p) and not s.parts.dev.unseen.has(p.peer): bd = d; best = p.p2()
 	if best.is_finite(): return best
 	var b: Factory.B = s.fac.all.get(s.fac.nat.prey(c.x, c.y)); return b.center() if b else s.home()
 
@@ -194,25 +194,25 @@ func _mark(c: Vector2) -> Vector2:
 ## Fighters of the house that is with you come from the other side.
 func _call() -> void:
 	@warning_ignore("integer_division")
-	var r := s.raid; var h: int = s.parts.wrath.ally_for(r.house); r.helped = h; var n: int = mini(clampi(R.allies.x + (s.level - 3) / 5, R.allies.x, R.allies.y), Data.WRATH.awake - awake()); if h < 0 or n < 1: return
-	var from := _ground(s.home() + Vector2.from_angle(r.ang + PI) * 30.0, r.ang + PI)
-	for i in n: var e := s.spawn("guard", from + Vector2(i * 2.0 - n, 0)); e.house = h; e.band = r.band; e.maxhp = 160.0 + s.level * 16.0; e.hp = e.maxhp; e.state = "walk"; e.post = from + from.direction_to(s.home()) * -90.0
+	var r := s.raid; var h: int = s.parts.wrath.ally_for(r.house); r.helped = h; var n: int = mini(clampi(R.allies.x + (s.level - R.friends.rank) / R.friends.ranks, R.allies.x, R.allies.y), Data.WRATH.awake - awake()); if h < 0 or n < 1: return
+	var from := _ground(s.home() + Vector2.from_angle(r.ang + PI) * R.friends.from, r.ang + PI)
+	for i in n: var e := s.spawn("guard", from + Vector2(i * 2.0 - n, 0)); e.house = h; e.band = r.band; e.maxhp = R.friends.hp + s.level * R.friends.rank_hp; e.hp = e.maxhp; e.state = "walk"; e.post = from + from.direction_to(s.home()) * -R.friends.back
 	s.toast("The %s fights beside you" % Data.HOUSES[h].name, "good")
 ## A fighter of a house that is your ally, 10 times a second. `Sim.raiders.guard_tick` calls it for a guard with a band.
 func ally(e: Sim.Ent, dt: float) -> void:
 	var r := s.raid
 	if r.is_empty() or r.get("band", 0) != e.band or r.state == "leave":   # it is over: they go as they came
 		var t: float = _off.get(e.id, R.leave) - dt; _off[e.id] = t; _step(e, e.post, dt); e.state = "walk"
-		if t <= 0.0 and (t < -40.0 or s.players.values().all(func(p: Sim.P): return p.p2().distance_to(e.pos) > 40.0)): _off.erase(e.id); s.ents.erase(e.id)
+		if t <= 0.0 and (t < -R.friends.wait or s.players.values().all(func(p: Sim.P): return p.p2().distance_to(e.pos) > R.friends.unseen)): _off.erase(e.id); s.ents.erase(e.id)
 		return
 	var foe: Sim.Ent = null; var bd := INF
 	for o: Sim.Ent in s.parts.wrath.of_band(e.band): if SimFight.on_foot(o): var q := o.pos.distance_to(e.pos) + (1000.0 if thing(o) else 0.0); if q < bd: bd = q; foe = o
 	if foe == null: e.state = "idle"
-	elif foe.pos.distance_to(e.pos) >= 2.6: _step(e, foe.pos, dt); e.state = "walk"
+	elif foe.pos.distance_to(e.pos) >= R.friends.reach: _step(e, foe.pos, dt); e.state = "walk"
 	else:
-		var d := foe.pos - e.pos; e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0); e.state = "fight"
-		if e.cd <= 0.0: e.cd = 1.2; e.state = "wind"; s.fight.hurt_enemy(foe, (18.0 + s.level * 2.5) * (Data.VISIONS.bones.harm if e.sub == "light" else 1.0))
-func _step(e: Sim.Ent, to: Vector2, dt: float) -> void: var d := to - e.pos; if d.length() > 0.5: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0); e.pos += d.normalized() * 5.2 * dt
+		var d := foe.pos - e.pos; e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * R.turn); e.state = "fight"
+		if e.cd <= 0.0: e.cd = R.friends.pause; e.state = "wind"; s.fight.hurt_enemy(foe, (R.friends.harm + s.level * R.friends.rank_harm) * (Data.VISIONS.bones.harm if e.sub == "light" else 1.0))
+func _step(e: Sim.Ent, to: Vector2, dt: float) -> void: var d := to - e.pos; if d.length() > 0.5: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * R.turn); e.pos += d.normalized() * R.friends.pace * dt
 
 # ---------------------------------------------------------------- told and kept
 ## low: where lamps burn low, for they are near.

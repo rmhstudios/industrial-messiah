@@ -6,10 +6,10 @@ class_name Scrolls extends Part
 const C := Data.SCROLLS
 const FIRST := "A shepherd tells of sealed jars, hidden in this garden. The riddle is in your journal"
 const WHY := ["A sealed jar stands here", "The lost treasury is here"]
-const EDGE := 960.0      ## nothing lies further out than this to any side
-const CLEAR := 12.0      ## metres from any building
-const APART := 60.0      ## metres from where one measures from, above ground
-const MORE := 4.0        ## metres beyond the flat ground round a keep that stay free: it may rise later and level the land
+const EDGE: float = C.edge     ## nothing lies further out than this to any side
+const CLEAR: float = C.clear   ## metres from any building
+const APART: float = C.apart   ## metres from where one measures from, above ground
+const MORE: float = C.more     ## metres beyond the flat ground round a keep that stay free: it may rise later and level the land
 var rows: Array = []     ## riddle rows, oldest first
 var at: Array = []       ## the place of what waits, [] when nothing does
 var opened: Array = []   ## places of what was opened, the treasury last
@@ -37,7 +37,7 @@ func second() -> void:
 	if at.is_empty(): var by: String = rows.pop_back()[5]; _next(by); _tell(); return   # only a strange save comes to this
 	if ring.is_empty():
 		help += 1.0
-		if help >= C.help: var r := _dice("ring"); ring = [above(at[1]) + Vector2.from_angle(r.randf() * TAU) * sqrt(r.randf()) * C.ring * 0.85]; _tell()
+		if help >= C.help: var r := _dice("ring"); ring = [above(at[1]) + Vector2.from_angle(r.randf() * TAU) * sqrt(r.randf()) * C.ring * C.inside]; _tell()
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "unseal": return false
@@ -47,7 +47,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 func near(p: Sim.P) -> bool:
 	if at.is_empty() or p.dead > 0.0 or p.on != 0 or p.vehicle != 0 or p.worm != 0: return false
 	var q: Vector2 = at[1]; var up: float = p.pos.y - s.terrain.height(q.x, q.y)
-	return p.p2().distance_to(q) <= C.reach + C.slack and up > -4.0 and up < 10.0
+	return p.p2().distance_to(q) <= C.reach + C.slack and up > -C.under and up < C.over
 func _unseal(p: Sim.P) -> void:
 	var was := at; var q: Vector2 = was[1]; var spot := s.terrain.at(q); opened.append(was); at = []; ring = []; help = 0.0
 	if was[0] != Riddles.TREASURY:
@@ -76,9 +76,9 @@ func place(kind: int, from: Vector2, r: RandomNumberGenerator) -> Array:
 		var q := _search(Riddles.GRASS, from, r, lax); if q: return [kind if kind == Riddles.TREASURY else Riddles.GRASS, q[0], q[1]]
 	var ter := s.terrain
 	for i in 400:
-		var p := from + Vector2.from_angle(r.randf() * TAU) * r.randf_range(APART, 500.0)
+		var p := from + Vector2.from_angle(r.randf() * TAU) * r.randf_range(APART, C.anywhere)
 		if absf(p.x) < EDGE and absf(p.y) < EDGE and not ter.wet(p.x, p.y) and not s.fac.kept(p): return [kind if kind == Riddles.TREASURY else Riddles.GRASS, p, 0.0]
-	return [kind if kind == Riddles.TREASURY else Riddles.GRASS, from + Vector2(-80.0 if from.x > 0.0 else 80.0, 0), 0.0]
+	return [kind if kind == Riddles.TREASURY else Riddles.GRASS, from + Vector2(-C.last if from.x > 0.0 else C.last, 0), 0.0]
 ## How far the ground goes up and down within `far` to four sides.
 func _bumps(p: Vector2, h: float, far: float) -> float:
 	var n := 0.0
@@ -88,7 +88,7 @@ func _bumps(p: Vector2, h: float, far: float) -> float:
 func _free(p: Vector2, from: Vector2, apart: float) -> bool:
 	if not Data.below(p.x) and (absf(p.x) >= EDGE or absf(p.y) >= EDGE or Keeps.here(s.terrain, p, Terrain.BLEND + MORE) != ""): return false
 	if above(p).distance_to(from) < apart or s.fac.kept(p): return false
-	for o: Dictionary in s.terrain.ores: if o.pos.distance_to(p) < o.r + 2.0: return false
+	for o: Dictionary in s.terrain.ores: if o.pos.distance_to(p) < o.r + C.ore: return false
 	for q: Dictionary in Strongholds.places(s.terrain): if q.at.distance_to(p) < Data.HELD.build: return false
 	var m := Vector2i((p / Data.TILE).floor()); var n := int(CLEAR / Data.TILE)
 	if s.fac.nat.first_in(m.x, m.y, n): return false
@@ -100,7 +100,7 @@ func _best(found: Array, from: Vector2, r: RandomNumberGenerator, apart := APART
 	found.sort_custom(func(a, b): return a[0] > b[0]); var l := []
 	for c: Array in found:
 		if _free(c[1], from, apart): l.append([c[1], c[2]])
-		if l.size() == 3: break
+		if l.size() == C.best: break
 	return l[r.randi() % l.size()] if l else []
 ## lax: 0 as it is meant, 1 and 2 less and less particular.
 func _search(kind: int, from: Vector2, r: RandomNumberGenerator, lax: int) -> Array:
@@ -110,44 +110,44 @@ func _search(kind: int, from: Vector2, r: RandomNumberGenerator, lax: int) -> Ar
 			for i in 3000:
 				var p := Vector2.from_angle(r.randf() * TAU) * sqrt(r.randf_range(C.first.x * C.first.x, C.first.y * C.first.y * (1.0 + lax)))
 				if not ter.is_rock(p.x, p.y): continue
-				var h := ter.height(p.x, p.y); if h < sea or _bumps(p, h, 1.0) > [0.5, 0.9, 1.6][lax]: continue
+				var h := ter.height(p.x, p.y); if h < sea or _bumps(p, h, 1.0) > C.cliff.bumps[lax]: continue
 				var drop := 0.0; var round_ := 0.0
 				for k in 8:
 					var d := Vector2.from_angle(k * TAU / 8.0); drop = maxf(drop, absf(ter.height(p.x + d.x * 10.0, p.y + d.y * 10.0) - h)); round_ += ter.height(p.x + d.x * 25.0, p.y + d.y * 25.0)
-				if drop < [5.0, 3.0, 0.0][lax]: continue
+				if drop < C.cliff.drop[lax]: continue
 				l.append([h - round_ / 8.0 + minf(drop, 10.0) * 0.3, p, r.randf() * TAU]); if l.size() >= 30: break
 			return _best(l, from, r)
 		Riddles.LAKE:   # on the bed, the nearer the better
 			for i in 2500:
-				var p := from + Vector2.from_angle(r.randf() * TAU) * r.randf_range(APART, 160.0 + i * 0.6)
+				var p := from + Vector2.from_angle(r.randf() * TAU) * r.randf_range(APART, C.lake.far + i * C.lake.grow)
 				if absf(p.x) >= EDGE or absf(p.y) >= EDGE: continue
 				var h := ter.height(p.x, p.y)
-				if sea - h < [2.0, 1.6, 0.6][lax] or sea - h > [7.0, 10.0, 30.0][lax] or _bumps(p, h, 2.0) > [0.7, 1.5, 5.0][lax]: continue
+				if sea - h < C.lake.shallow[lax] or sea - h > C.lake.deep[lax] or _bumps(p, h, 2.0) > C.lake.bumps[lax]: continue
 				l.append([-p.distance_to(from), p, r.randf() * TAU]); if l.size() >= 12: break
 			return _best(l, from, r)
 		Riddles.GRASS:   # in one of the deeps, one of the nearest three
 			var deeps := Array(ter.deeps); deeps.sort_custom(func(a, b): return a.distance_squared_to(from) < b.distance_squared_to(from))
-			if lax == 0: deeps = deeps.slice(0, 3)
+			if lax == 0: deeps = deeps.slice(0, C.grass.nearest)
 			if deeps.is_empty() or lax == 2: deeps = [from]
 			var mine: Vector2 = deeps[r.randi() % deeps.size()]
 			for i in 400:
-				var p: Vector2 = (mine if i < 200 else deeps[i % deeps.size()]) + Vector2.from_angle(r.randf() * TAU) * sqrt(r.randf()) * (Data.DEEP_R * 0.8 if lax < 2 else 500.0)
+				var p: Vector2 = (mine if i < 200 else deeps[i % deeps.size()]) + Vector2.from_angle(r.randf() * TAU) * sqrt(r.randf()) * (Data.DEEP_R * C.grass.within if lax < 2 else C.grass.wide)
 				var h := ter.height(p.x, p.y)
-				if ter.wet(p.x, p.y) or lax < 2 and (ter.is_rock(p.x, p.y) or _bumps(p, h, 1.5) > [0.8, 1.5][lax]): continue
+				if ter.wet(p.x, p.y) or lax < 2 and (ter.is_rock(p.x, p.y) or _bumps(p, h, 1.5) > C.grass.bumps[lax]): continue
 				l.append([r.randf() - int(i >= 200), p, r.randf() * TAU]); if l.size() >= 8: break
 			return _best(l, from, r)
 		Riddles.KEEP:   # outside the walls of a keep, on the far side from the landing
 			var keeper: KeepRules = s.parts.get("keep"); if keeper == null or not keeper.may_raid(): return []
 			keeper.fill(); var ids := keeper.list.filter(func(k): return not k.never).map(func(k): return k.id)
 			ids.sort_custom(func(a, b): return Keeps.middle(ter, a).distance_squared_to(from) < Keeps.middle(ter, b).distance_squared_to(from))
-			if lax == 0: ids = ids.slice(0, 2)
+			if lax == 0: ids = ids.slice(0, C.keep.nearest)
 			var half := Keeps.N * Keeps.TILE * 0.5 + Terrain.BLEND
 			for keep_id: String in ids:
 				var m := Keeps.middle(ter, keep_id); var n := 0
 				for i in 500:
-					var q := Vector2(r.randf_range(-1.0, 1.0), r.randf_range(-1.0, 1.0)) * (half + 25.0); if maxf(absf(q.x), absf(q.y)) < half + 6.0 or q.dot(m) <= 0.0: continue
+					var q := Vector2(r.randf_range(-1.0, 1.0), r.randf_range(-1.0, 1.0)) * (half + C.keep.out); if maxf(absf(q.x), absf(q.y)) < half + C.keep.off or q.dot(m) <= 0.0: continue
 					var p := m + q; var h := ter.height(p.x, p.y)
-					if ter.wet(p.x, p.y) or h < sea or _bumps(p, h, 1.5) > [1.0, 1.8, 4.0][lax]: continue
+					if ter.wet(p.x, p.y) or h < sea or _bumps(p, h, 1.5) > C.keep.bumps[lax]: continue
 					l.append([r.randf(), p, r.randf() * TAU]); n += 1; if n >= 8: break
 			return _best(l, from, r)
 		Riddles.CAVERN:   # on the floor of a hall, away from the seams and, if it can be, from where a shaft comes down
@@ -155,15 +155,15 @@ func _search(kind: int, from: Vector2, r: RandomNumberGenerator, lax: int) -> Ar
 			if not shut.is_empty() and lax < 2: halls = shut
 			if halls.is_empty(): return []
 			for i in 1500:
-				var q: Vector3 = halls[r.randi() % halls.size()]; var p := Vector2(q.x, q.z) + Vector2.from_angle(r.randf() * TAU) * r.randf() * q.y * 0.75; var t := Vector2i((p / Data.TILE).floor())
+				var q: Vector3 = halls[r.randi() % halls.size()]; var p := Vector2(q.x, q.z) + Vector2.from_angle(r.randf() * TAU) * r.randf() * q.y * C.cavern.within; var t := Vector2i((p / Data.TILE).floor())
 				if not ter.nat.hollow(t) or lax < 2 and not Factory.DIRS.all(func(d): return ter.nat.hollow(t + d)): continue
-				if _bumps(p, ter.height(p.x, p.y), 1.0) > [0.6, 1.2, 9.0][lax]: continue
+				if _bumps(p, ter.height(p.x, p.y), 1.0) > C.cavern.bumps[lax]: continue
 				l.append([r.randf(), p, r.randf() * TAU]); if l.size() >= 10: break
 			return _best(l, from, r, APART if lax == 0 else 0.0)
 		Riddles.TREASURY:   # level ground before a steep wall of rock. d: where its door looks, away from the wall
-			var need: float = [4.5, 2.5, 1.0][lax]; var even: float = [1.0, 1.6, 3.0][lax]
+			var need: float = C.treasury.rise[lax]; var even: float = C.treasury.even[lax]
 			for i in 6000:
-				var p := from + Vector2.from_angle(r.randf() * TAU) * r.randf_range(100.0, 500.0); var d := Vector2.from_angle(r.randf() * TAU); var back := p - d * 7.0
+				var p := from + Vector2.from_angle(r.randf() * TAU) * r.randf_range(C.treasury.far.x, C.treasury.far.y); var d := Vector2.from_angle(r.randf() * TAU); var back := p - d * C.treasury.wall
 				if absf(p.x) >= EDGE or absf(p.y) >= EDGE or not ter.is_rock(back.x, back.y): continue
 				var h := ter.height(p.x, p.y); var rise := ter.height(back.x, back.y) - h; if rise < need or h < sea: continue
 				var side := d.orthogonal() * 3.5; var off := 0.0

@@ -182,7 +182,7 @@ func _crowd(h: Camp, n: int) -> Array:
 	if q.kind == SQUATTERS: l.resize(roundi(H.squat[q.id] * more)); l.fill("raider"); return l
 	var r := RandomNumberGenerator.new(); r.seed = hash([s.seed, q.id, h.ever]); var comp: Dictionary = Data.HOUSES[q.house].comp
 	if q.kind == HOLD:
-		var own := clampf(maxi(Data.ERGS[q.field].level, s.level) / 5.0, 0.5, 1.6); var may := comp.keys().filter(func(k): return not (s.raids_won == 0 and Data.ENEMIES[k].shield))
+		var own := clampf(maxi(Data.ERGS[q.field].level, s.level) / F.own_ranks, F.own_least, F.own_most); var may := comp.keys().filter(func(k): return not (s.raids_won == 0 and Data.ENEMIES[k].shield))
 		var share := may.map(func(k): return comp[k] * (1.0 if k == "raider" else own)); var sum: float = share.reduce(func(a, v): return a + v, 0.0)
 		while l.size() < mini(F.most, roundi(F.garrison * more)):
 			var x := r.randf() * sum; var i := 0
@@ -190,11 +190,11 @@ func _crowd(h: Camp, n: int) -> Array:
 			l.append(may[i])
 		return l
 	var left_ := Data.raid_size(Data.ERGS[q.field].level) * H.size * more
-	while left_ > 0.4:   # who is left out goes by the same rules as in `Wrath.muster`, which would send others in their place
-		var may := comp.keys().filter(func(k): return not (k == "champion" and (s.level < 5 or left_ < 6.0) or s.raids_won == 0 and Data.ENEMIES[k].shield or Data.ENEMIES[k].cost > maxf(1.0, left_))); var x := r.randi_range(1, maxi(1, may.reduce(func(a, k): return a + comp[k], 0))); var pick := "raider"
+	while left_ > H.spent:   # who is left out goes by the same rules as in `Wrath.muster`, which would send others in their place
+		var may := comp.keys().filter(func(k): return not (k == "champion" and (s.level < H.champion_rank or left_ < H.champion_budget) or s.raids_won == 0 and Data.ENEMIES[k].shield or Data.ENEMIES[k].cost > maxf(1.0, left_))); var x := r.randi_range(1, maxi(1, may.reduce(func(a, k): return a + comp[k], 0))); var pick := "raider"
 		for k in may: x -= comp[k]; if x <= 0: pick = k; break
 		l.append(pick); left_ -= Data.ENEMIES[pick].cost
-	while l.size() < 2: l.append("raider")
+	while l.size() < H.least: l.append("raider")
 	return l
 func _living(h: Camp) -> int: return 0 if h.broken else h.left.size() if h.left != null else _crowd(h, 1).size()
 func _people(at: Vector2, far: float) -> int: return s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and p.p2().distance_to(at) < far).size() + s.parts.watchmen.counted(at, far)
@@ -212,11 +212,11 @@ func _rise(h: Camp, late: bool) -> void:
 ## free. late: rather one that nobody is looking at, else the farthest from everybody.
 func _post(h: Camp, who: Sim.Ent, at: Array, late: bool) -> Vector2:
 	var taken: Array = s.parts.wrath.of_band(h.band).filter(func(e): return e != who).map(func(e): return e.post); var order := range(at.size())
-	if h.q.house == 2: var last := range(at.size() - 4, at.size()); var rest := range(at.size() - 4); order = last + rest if Data.ENEMIES[who.sub].range > 6.0 else rest + last
+	if h.q.house == 2: var last := range(at.size() - 4, at.size()); var rest := range(at.size() - 4); order = last + rest if Data.ENEMIES[who.sub].range > Data.SHOT_FROM else rest + last
 	var free := order.filter(func(i): return not at[i] in taken).map(func(i): return at[i]); if free.is_empty(): return at[taken.size() % at.size()]
 	if not late: return free[0]
 	var folk := s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0)
-	for q: Vector2 in free: if folk.all(func(p: Sim.P): var d: Vector2 = q - p.p2(); return d.length() > 4.0 and (not sees(p.p2(), q) or d.normalized().dot(Vector2(-sin(p.look), -cos(p.look))) < 0.3)): return q
+	for q: Vector2 in free: if folk.all(func(p: Sim.P): var d: Vector2 = q - p.p2(); return d.length() > F.unseen and (not sees(p.p2(), q) or d.normalized().dot(Vector2(-sin(p.look), -cos(p.look))) < F.view)): return q
 	var far := func(q: Vector2) -> float: return folk.reduce(func(m, p): return minf(m, q.distance_to(p.p2())), INF)
 	free.sort_custom(func(a, b): return far.call(a) > far.call(b)); return free[0]
 ## Before the way in of a tent, which looks to -z of its model.
@@ -243,8 +243,8 @@ func _watch(h: Camp, L: Array, dt: float) -> void:
 	if seen: h.alert = true; h.calm = 0.0
 	elif h.alert and (folk.is_empty() or rest): h.alert = false
 	for e: Sim.Ent in L: e.leash = STILL if not h.alert else H.rest if rest else F.leash if h.q.kind == HOLD else maxf(1.0, H.leash - e.post.distance_to(h.q.at))
-	if h.alert or L.any(func(e): return e.pos.distance_to(e.post) > 3.0): h.calm = 0.0; return
-	h.calm += dt; for e: Sim.Ent in L: e.yaw = rotate_toward(e.yaw, _facing(e.post - h.q.at), dt * 2.0)
+	if h.alert or L.any(func(e): return e.pos.distance_to(e.post) > H.post): h.calm = 0.0; return
+	h.calm += dt; for e: Sim.Ent in L: e.yaw = rotate_toward(e.yaw, _facing(e.post - h.q.at), dt * H.turn)
 	if h.calm >= H.whole: for e: Sim.Ent in L: e.hp = e.maxhp
 func second() -> void:
 	if not awake: return
@@ -259,8 +259,8 @@ func second() -> void:
 			continue
 		if due and _stands(h, F.build if h.q.kind == HOLD else H.build): _sleep(h); h.broken = true; h.free = 1; h.empty = 0.0; fence(h); continue   # nobody holds what is built on already
 		# no garrison keeps a raid from finding room among those who can be awake
-		var wake: float = (F.wake if h.q.kind == HOLD else H.wake[h.q.kind]) * (0.6 if s.raid and not h.alert else 1.0)
-		if h.band and _people(h.q.at, wake + 20.0) == 0: _sleep(h)
+		var wake: float = (F.wake if h.q.kind == HOLD else H.wake[h.q.kind]) * (H.raid_wake if s.raid and not h.alert else 1.0)
+		if h.band and _people(h.q.at, wake + H.sleep) == 0: _sleep(h)
 		elif h.band == 0 and _people(h.q.at, wake) > 0 and (h.left == null or h.left.size() > 0): _wake(h)
 		elif h.band:
 			var n := _counted(h); if n > h.met and h.left: var more := _crowd(h, n).slice(_crowd(h, h.met).size()); h.met = n; h.inside.append_array(more); h.left.append_array(more)
@@ -293,13 +293,13 @@ func _beside_banner(p: Sim.P, dt: float) -> void:
 ## The one that stands within their reach.
 func _banner(p: Sim.P) -> Camp:
 	if p.dead > 0.0 or p.on != 0 or not s.afoot(p): return null
-	for h in list: if not h.broken and h.q.at.distance_to(p.p2()) < H.reach + (1.5 if s.trust else 0.0): return h
+	for h in list: if not h.broken and h.q.at.distance_to(p.p2()) < H.reach + (H.slack if s.trust else 0.0): return h
 	return null
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "banner": return false
 	var h := _banner(p) if awake and a and a[0] is int else null; if h == null or h.q.id != a[0]: return true
 	if _living(h) > 0: s.toast("Defeat them all first", "bad", p.peer); return true
-	if _near.get(p.peer, [-1, 0.0])[0] == h.q.id and _near[p.peer][1] >= H.hold - 0.5: _break(h, p)   # half a second for the line
+	if _near.get(p.peer, [-1, 0.0])[0] == h.q.id and _near[p.peer][1] >= H.hold - H.hold_slack: _break(h, p)
 	return true
 func _break(h: Camp, p: Sim.P) -> void:
 	_sleep(h); h.broken = true; h.empty = 0.0; h.by = 0; _near.clear(); fence(h); var got := {}

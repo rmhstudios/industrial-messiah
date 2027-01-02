@@ -1,4 +1,4 @@
-//! Conveyors, machines and power. Behaviour is specified by tests/unit.gd (belts, logic, chain).
+//! Conveyors, machines and power. Behaviour is specified by tests/rules/belts.gd (belts, logic, chain).
 //! Hot state is a flat Vec in downstream-first order, so a full belt moves as one and stays in cache.
 use crate::land::{dry, green, NativeLand};
 use crate::rooms::Rooms;

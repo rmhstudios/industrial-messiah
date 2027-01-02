@@ -69,7 +69,7 @@ The global `season` holds a weight for spring, summer, autumn and winter. All ze
 - **The parted river** is a hole and a ring. The plane of the river gets a rectangular hole, eight triangles made anew while it opens (`WonderView._cut`), so `river.gdshader` discards nothing. Round it stands one mesh, made once for the whole road: `heap.gdshader` pushes its two sides apart, heaps them up over the surface and lets strokes run up them. `cloud.gdshader` draws the pillar of cloud, 64 puffs in one MultiMesh with real shadows. A puff draws back from a camera that comes near.
 - **Sound**: a low-pass on the buses *Effects* and *Music*, switched off, not just opened, while nobody is under. *Voice* has none. `Sfx.leave` opens them in any case.
 
-`tools/shot.sh OUT 960x540 depths` shows all of it, `EXTRA="--only day,up"` some. Tests: `tests/depths_test.gd`.
+`tools/shot.sh OUT 960x540 depths` shows all of it, `EXTRA="--only day,up"` some. Tests: `tests/view/depths.gd`.
 
 ## Surfaces
 

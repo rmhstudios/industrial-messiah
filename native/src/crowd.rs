@@ -39,7 +39,7 @@ fn once(act: u8) -> bool {
 /// Drawings of a clip, and how many are shown in a second.
 pub const POSES: usize = 24;
 pub const RATE: f32 = 12.0;
-/// How far a clip of 24 drawings carries whoever walks, runs or sneaks. Measured in the bake, see `test_crowd_clips` in tests/unit.gd.
+/// How far a clip of 24 drawings carries whoever walks, runs or sneaks. Measured in the bake, see `test_crowd_clips` in tests/rules/multitude.gd.
 pub const WAY: [f32; 3] = [1.95, 8.25, 1.55];
 
 const PACE: f32 = 1.3; // m/s at their shrine

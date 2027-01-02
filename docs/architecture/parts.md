@@ -62,7 +62,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 
 ## Gifts of a calling
 
-**Gifts of a calling** (part `callings`) are asked where the number is used: `s.parts.callings.gift(p, what)` in a rule, `w.feature("callings").gift(what)` or `w.gift(what)` on the client. It gives the gift's number to who has it and what everybody else has to all others, so a rule needs no `if`. A new gift is a row `[its number, the usual one, its words]` in `Data.GIFTS`, its name at its step in one of `Data.CALLINGS`, the call where the number counts, on both sides if the player's machine shows or judges it, and a test in `tests/callings_test.gd`.
+**Gifts of a calling** (part `callings`) are asked where the number is used: `s.parts.callings.gift(p, what)` in a rule, `w.feature("callings").gift(what)` or `w.gift(what)` on the client. It gives the gift's number to who has it and what everybody else has to all others, so a rule needs no `if`. A new gift is a row `[its number, the usual one, its words]` in `Data.GIFTS`, its name at its step in one of `Data.CALLINGS`, the call where the number counts, on both sides if the player's machine shows or judges it, and a test in `tests/rules/callings.gd`.
 
 ## A body that is not its owner's
 

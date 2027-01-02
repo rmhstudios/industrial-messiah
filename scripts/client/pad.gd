@@ -17,7 +17,7 @@ static var MAP := {
 	more = {up = "research", right = "market", down = "stores", a = "chat", y = "bare", rb = "beckon", lb = "plant", lt = "lifter", rt = "talk", b = "tongue", start = "trowel"}}
 ## Keys of features, one row each, and nothing else to do for one: its `Feature.command` hears the name. A row comes with the feature that answers it.
 ## name = [key, button, window] and, where the name does not read well, the words for the page "Keys". button: one that is free under View, or the action whose button does this too. window: it opens
-## one, so it also counts while another is open. "": it has places of its own in MAP. A key can ask for another one held down with it. Free on the keyboard: no digit any more. Free under View: none. tests/unit.gd notices what is given twice.
+## one, so it also counts while another is open. "": it has places of its own in MAP. A key can ask for another one held down with it. Free on the keyboard: no digit any more. Free under View: none. tests/rules/basics.gd notices what is given twice.
 static var EXTRA := {
 	only = [KEY_6, "overview", false],   # what only the weapon in hand can, see features/arms.gd
 	tablets = [KEY_O, "l3", true],

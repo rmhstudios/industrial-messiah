@@ -928,7 +928,7 @@ mod tests {
     use super::*;
     const UP: Vector3 = Vector3::UP;
     const FWD: Vector3 = Vector3::FORWARD;
-    /// As in `Data.GAIT`, tests/gait_test.gd compares.
+    /// As in `Data.GAIT`, tests/view/gait.gd compares.
     fn rules() -> Rules {
         Rules {
             fall: 19.0,

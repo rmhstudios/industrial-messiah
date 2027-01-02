@@ -1,6 +1,6 @@
 class_name Hues extends RefCounted
 ## Colours that tell something apart: whether a thing may stand, whether a lamp is free, the four houses, enough and too little. Set 0 is the usual one, the
-## others are made for eyes that see no red, no green or no blue (tests/hues_test.gd holds them to it). With signs on, a pattern or a shape says the same.
+## others are made for eyes that see no red, no green or no blue (tests/view/hues.gd holds them to it). With signs on, a pattern or a shape says the same.
 ## Nothing else in the client writes such a colour down. What keeps one is made with `dye` or `ghost`, which follow the settings by themselves.
 
 const SETS := [   ## plot: the kinds of buildings on the map. houses: in the order of Data.HOUSES, which holds those of the usual set

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Bakes the walls of the houses' fortresses from their models into assets/forts/plans.txt, for the raiders: after every change to the models of
-## assets/models/forts or to the tables in scripts/sim/forts.gd. `godot --headless --path . -s tools/forts_plan.gd`, 5 s. tests/forts_test.gd compares.
+## assets/models/forts or to the tables in scripts/sim/forts.gd. `godot --headless --path . -s tools/forts_plan.gd`, 5 s. tests/rules/forts.gd compares.
 ## One block for each house, 1 to 3, a line for each half metre from -z to +z. '#' shut and high, 'o' shut and low, '.' free, see native/src/fort.rs.
 
 ## Three corners for each triangle of what stops a body, in the model's frame.

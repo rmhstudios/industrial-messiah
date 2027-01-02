@@ -1,14 +1,15 @@
-extends "res://tests/unit.gd"
+extends SceneTree
 ## What a hostile machine on the other end of the line can send, see tests/hostile.sh: hostile.gd -- guest|host SEED. The same seed sends the same things.
 const TIMES := {guest = 90000, host = 120000}   ## so many of them
 const WHOLE := [0, 1, -1, 2, 7, 255, 65536, 2147483647, -2147483648, 9223372036854775807, -9223372036854775807]
 const WRONG := [NAN, INF, -INF, 1e38, 0.5, -3.7, 1e300]
+var _start: Node = preload("res://tests/rules_spec.gd").new()   ## makes the worlds
 var R := RandomNumberGenerator.new(); var last := ""; var file: FileAccess
 func _init() -> void: go.call_deferred()
 func go() -> void:
 	await process_frame; var a := OS.get_cmdline_user_args(); R.seed = int(a[1]); seed(int(a[1])); file = FileAccess.open(a[2], FileAccess.WRITE); var times: int = TIMES[a[0]]; var bad: Array = guest(times) if a[0] == "guest" else host(times)
 	for b in bad: print("  FAIL ", b)
-	print("HOSTILE %s %s: %d sent, %d did harm" % [a[0], a[1], times, bad.size()]); quit(1 if bad else 0)
+	print("HOSTILE %s %s: %d sent, %d did harm" % [a[0], a[1], times, bad.size()]); _start.free(); quit(1 if bad else 0)
 ## Written down before it is tried, so that it can be read after a crash.
 func about(what: String) -> void: last = what.left(600); file.seek(0); file.store_string(last.rpad(700) + "\n"); file.flush()
 func one(l: Array) -> Variant: return l[R.randi() % l.size()]
@@ -27,7 +28,7 @@ func acts() -> Array:
 			if on: for m in say.search_all(l): r[m.get_string(1)] = 1
 	return r.keys()
 func garden() -> Sim:
-	var s := sim(); s.trust = true; s.credits = 1e7; s.level = 14; s.raid_t = 1e9; for p in ["Host", "Guest", "Other"]: s.join(s.players.size() + 1, p)
+	var s: Sim = _start.sim(); s.trust = true; s.credits = 1e7; s.level = 14; s.raid_t = 1e9; for p in ["Host", "Guest", "Other"]: s.join(s.players.size() + 1, p)
 	for t in ["bed", "tent", "generator", "press", "crate", "station", "harbour", "stop", "track", "study", "workshop", "altar", "seller", "pen"]:
 		if Data.BUILDINGS.has(t): for i in 400: var q := Vector2i(8, 8) + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 2); if s.fac.can_place(t, q) == "": s.fac.add(t, q, 0); break
 	for k in ["harvester", "thopter", "worm"]: s.spawn(k, s.home() + Vector2(10, 10))

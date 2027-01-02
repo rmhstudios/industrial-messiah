@@ -5,7 +5,7 @@
 Pages of an illuminated book, not a computer.
 
 - **Paper carries, plum writes.** `UI.INK` is the paper and `UI.BONE` the ink: the names are older than the look. Coral marks what is chosen, and always carries dark letters.
-- **Orange letters are a figure that matters**: the counter, money, a title. Use `UI.AMBER`. `UI.SPICE` and `UI.EYES` are too light to write with on paper: letters take `UI.SPICE_PEN` and `UI.EYES_PEN`. Disabled letters and the line round a field are `UI.FADED`. `tests/hues_test.gd` holds the pairs.
+- **Orange letters are a figure that matters**: the counter, money, a title. Use `UI.AMBER`. `UI.SPICE` and `UI.EYES` are too light to write with on paper: letters take `UI.SPICE_PEN` and `UI.EYES_PEN`. Disabled letters and the line round a field are `UI.FADED`. `tests/view/hues.gd` holds the pairs.
 - Manna is grain in a hopper. The serpent is an arc that comes round the compass. Health is a tally of blocks. See `UI.Gauge`.
 - **A thing is on screen only while it matters.** Health while hurt or armed, a key until it is known. F1 shows everything (`HUD.whole`). A new gauge or plate says when it matters, in `_show_known`.
 - **Plates hang from the edges**, never float. News comes down from the top. The middle of the view stays free. While a window is open the plates step aside.
@@ -14,7 +14,7 @@ Pages of an illuminated book, not a computer.
 - **Loading screens** are black with a white verse, a quiet clock underneath.
 - Sounds are small wooden ticks, never beeps.
 
-**Goods are told apart by shape, never by colour alone:** many share a colour, and some players see fewer. Each has its own drawing in `scripts/client/goods.gd`, a few large flat shapes that still read at 14 px, and `tests/goods_test.gd` fails for a good without one, or one whose shadow is nearly that of another. A new good: a row in `Data.ITEMS`, then its shapes under the same key, then look at it small and large.
+**Goods are told apart by shape, never by colour alone:** many share a colour, and some players see fewer. Each has its own drawing in `scripts/client/goods.gd`, a few large flat shapes that still read at 14 px, and `tests/view/goods.gd` fails for a good without one, or one whose shadow is nearly that of another. A new good: a row in `Data.ITEMS`, then its shapes under the same key, then look at it small and large.
 
 `tools/shot.sh OUT 1600x900 ui` shows every situation and every window. `EXTRA="--hud x --only main,map --bg OUT/x.png"` takes a few of them over a picture, which is much quicker. Menu pictures come from `tools/blender/icons.py`, which reads the colours from `Mats`.
 

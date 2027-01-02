@@ -3,6 +3,8 @@ import fnmatch, glob, os, re, subprocess, sys
 
 BY_HAND = ["balance.sh", "blink.sh"]  # run when somebody wants to know, see CLAUDE.md
 IN_CI = ["all.sh", "one.sh", "update.sh"]  # all.sh is what runs the others, the rest needs a finished build: .github/workflows/build.yml
+# the runners tests/rules.gd and tests/view.gd take every file of these, which has to be of their kind
+FOUND_BY_FOLDER = {"tests/rules": "tests/rules_spec.gd", "tests/view": "tests/view_spec.gd"}
 
 
 def read(path):
@@ -21,11 +23,17 @@ def rows(text):
 
 
 def unlisted_files(scripts):
-    """Files with tests in them that no script names."""
-    for path in sorted(glob.glob("tests/*.gd")):
-        name = os.path.basename(path)[:-3]
-        if re.search(r"^func test_", read(path), re.M) and not re.search(rf"\b{name}\b", scripts):
-            yield f"{path} has tests, but nothing runs them: add it to tests/run.sh"
+    """Files with tests in them that nothing runs."""
+    for path in sorted(glob.glob("tests/**/*.gd", recursive=True)):
+        folder, name = os.path.split(path)
+        if not re.search(r"^func test_", read(path), re.M):
+            continue
+        if folder in FOUND_BY_FOLDER:
+            base = FOUND_BY_FOLDER[folder]
+            if not re.search(rf'^extends "res://{base}"', read(path), re.M):
+                yield f"{path} has to extend {base}"
+        elif folder != "tests" or not re.search(rf"\b{name[:-3]}\b", scripts):
+            yield f"{path} has tests, but nothing runs them: put it into {' or '.join(FOUND_BY_FOLDER)}"
 
 
 def unlisted_suites(suites):
@@ -66,7 +74,7 @@ def main():
     suites = list(rows(read("tests/all.sh")))
     scripts = "".join(read(p) for p in glob.glob("tests/*.sh"))
     # a test file may be run by another: dye.gd runs dye_test.gd
-    runners = scripts + "".join(read(p) for p in ("tests/dye.gd", "tests/client.gd"))
+    runners = scripts + read("tests/dye.gd")
     tests = "".join(read(p) for p in glob.glob("tests/**/*.gd", recursive=True))
     bad = [*unlisted_files(runners), *unlisted_suites(suites), *dead_paths(suites, files), *untested_requests(tests), *without_uid(kept)]
     print("\n".join(bad) or "test lint ok")

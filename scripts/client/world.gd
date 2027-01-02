@@ -104,6 +104,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	visions = "res://scripts/client/features/visions.gd",
 	wiki = "res://scripts/client/features/wiki.gd",
 	lens = "res://scripts/client/features/lens.gd",   # last: while it is on, it hears every key before the others
+	wire = "res://scripts/client/features/wire.gd",
 }
 var features := {}     ## id -> Feature
 var hour := -1.0   ## the hour a picture is taken at, on your screen alone, see features/lens.gd. -1: the world's

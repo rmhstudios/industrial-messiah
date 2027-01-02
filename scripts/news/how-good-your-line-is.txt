@@ -1,0 +1,2 @@
+Round-trip times on the Crew page
+The Crew page in the pause menu shows each player's round-trip time to the host. While your own connection is slow, "Slow connection" appears under the radar.

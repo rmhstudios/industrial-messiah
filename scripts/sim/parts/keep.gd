@@ -186,6 +186,11 @@ func way(from: Vector2, to: Vector2) -> Vector2:
 	var k := _find(id); return to if k == null or not k.stands else _walls(k).way(from, to)
 
 # ---------------------------------------------------------------- asked by others
+func renamed(from: String, to: String, shared: bool) -> void:
+	if shared: return
+	for k in list:
+		if k.trophy == from: k.trophy = to
+		if k.striker == from: k.striker = to
 ## What each captain that fell left for the home, and who may place it: keep -> name.
 func trophies() -> Dictionary:
 	var d := {}; for k in list: if k.trophy != "": d[K.trophies[k.h]] = k.trophy
@@ -245,7 +250,7 @@ func _count(k: Held, c: int) -> void:
 func _bar(k: Held, c: int) -> void:
 	var p := plan(k.id)
 	for i in p.keepers.size():
-		if p.keepers[i][0] == c and not k.bars & (1 << i): k.bars |= 1 << i; s.toast("A keeper is fallen, and a bar of the inner gate with him", "good"); s.fx("keep", s.terrain.at(spot(s.terrain, k.id, p.keepers[i][1])), [k.h, "bar", i]); _show(k)
+		if p.keepers[i][0] == c and not k.bars & (1 << i): k.bars |= 1 << i; s.toast("A keeper has fallen, and a bar of the inner gate with him", "good"); s.fx("keep", s.terrain.at(spot(s.terrain, k.id, p.keepers[i][1])), [k.h, "bar", i]); _show(k)
 ## From here on they are numbers again. Those who fell stay away, wounds do not.
 func _sleep(k: Held) -> void:
 	for c: int in k.band.keys():
@@ -339,7 +344,7 @@ func _captain(k: Held, dt: float) -> void:
 		if court.is_empty() or not s.aboard.is_empty(): return   # a world has just passed to another machine: nobody is shut out who is still on the way
 		var half: float = Keeps.N * Keeps.TILE * 0.25; var m := Keeps.middle(s.terrain, k.id)
 		if s.players.values().any(func(p: Sim.P): var q := (p.p2() - m).abs(); return _alive(p) and maxf(q.x, q.y) < half and not p in court): return
-		k.shut = true; _show(k); _call(k); s.toast("The inner gate falleth shut", "bad")
+		k.shut = true; _show(k); _call(k); s.toast("The inner gate has shut", "bad")
 	if k.cap == WAKING: k.waking -= dt; if k.waking <= 0.0: k.cap = FIGHTS
 func _call(k: Held) -> void: k.cap = WAKING; k.waking = K.waking; s.parts.captains.wake(k.id)
 func _still(k: Held) -> void:
@@ -358,7 +363,7 @@ func fallen(id: String, folk: Array) -> void:
 		k.given = true; k.trophy = k.striker
 		if s.parts.wrath.has_method("captain"): s.parts.wrath.captain(k.h)
 		s.stats.captains = s.stats.get("captains", 0) + 1; s.happen("captain", k.striker, [k.h])
-	s.toast("%s is fallen" % K.captains[k.h], "good"); k.asking = true; _show(k); _ask(k)
+	s.toast("%s has fallen" % K.captains[k.h], "good"); k.asking = true; _show(k); _ask(k)
 
 # ---------------------------------------------------------------- the altar
 func _key(k: Held) -> String: return "keep_" + k.id
@@ -372,7 +377,7 @@ func _decided(result: int, vote: Vote, id: String) -> void:
 	k.asking = false; if result == 1: _stand(k)
 	else: _fall(k)
 func _fall(k: Held) -> void:
-	_sleep(k); k.stands = false; k.own = false; k.shut = false; k.empty = 0.0; _show(k); s.toast("The wall falleth down flat", "good"); s.fx("keep", s.terrain.at(Keeps.middle(s.terrain, k.id)), [k.h, "fall", 0])
+	_sleep(k); k.stands = false; k.own = false; k.shut = false; k.empty = 0.0; _show(k); s.toast("The wall has fallen down flat", "good"); s.fx("keep", s.terrain.at(Keeps.middle(s.terrain, k.id)), [k.h, "fall", 0])
 func _stand(k: Held) -> void:
 	_sleep(k); k.own = true; k.empty = 0.0; _show(k); s.toast("%s stands, and it is yours" % K.names[k.h], "good")
 
@@ -396,9 +401,9 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
 		"bond":
 			if _angel(p) != k:
-				if not k.angel and k.stands and _at(p, angel_at(s.terrain, k.id), K.bond): s.toast("Fell its keeper first", "bad", p.peer)
+				if not k.angel and k.stands and _at(p, angel_at(s.terrain, k.id), K.bond): s.toast("Defeat its keeper first", "bad", p.peer)
 			elif _near.get(p.peer, ["", 0.0])[0] == k.id and _near[p.peer][1] >= K.hold - 0.5:   # half a second for the line
-				k.angel = true; _near.erase(p.peer); _show(k); s.toast("%s loosed the bonds of the angel" % p.name, "good"); if s.parts.has("angels") and s.parts.angels.has_method("freed"): s.parts.angels.freed(k.id, p)
+				k.angel = true; _near.erase(p.peer); _show(k); s.toast("%s freed the angel" % p.name, "good"); if s.parts.has("angels") and s.parts.angels.has_method("freed"): s.parts.angels.freed(k.id, p)
 		"casket": if a.size() > 1 and a[1] is int and k.stands: _casket(p, k, a[1])
 		"altar": if a.size() > 1 and a[1] is String and _at(p, altar_at(s.terrain, k.id), K.altar): _altar(p, k, a[1])
 	return true
@@ -422,7 +427,7 @@ func _altar(p: Sim.P, k: Held, what: String) -> void:
 	match what:
 		"call":
 			if not s.parts.has("captains") or not Data.CAPTAINS.has(k.id): return
-			var cost := {seal = K.seals}; if not s.can_afford(cost): s.toast("Five seals of wrath call him back", "bad", p.peer); return
+			var cost := {seal = K.seals}; if s.lacks(p, cost): return
 			s.pay(cost); k.called = true; _call(k); if k.stands: k.shut = true
 			_show(k)
 		"fall":

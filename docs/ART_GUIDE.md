@@ -189,7 +189,7 @@ Capes hang from the shoulders and collide with torso, arms, legs and ground. The
 The heights are rules: saves, physics and the network depend on them. Everything else about the garden is looks.
 
 - **Ground** is `shaders/sand.gdshader`, plants are `scripts/client/garden.gd` over `native/src/garden.rs`: the same for everyone, without collision.
-- **Plants come in fields**, one MultiMesh each. Full trees stand within 110 m, simple ones beyond that in large fields. Every field takes one slot for its own shader values and there are 4096, so keep fields few.
+- **Plants come in fields**, one MultiMesh each, larger ones further out. How finely a tree is drawn goes by its own distance, see "Levels of detail" in `docs/RENDERING.md`. Every field takes one slot for its own shader values and there are 4096, so keep fields few.
 - **Trees move like hair in water**: gusts run through them, boughs lag behind, leaves flutter (`leaf.gdshader`). `Garden.shake(where, reach, power)` makes them tremble and drop leaves. Call it for anything that hits the ground.
 - **Trees make way for giants.** They bow aside, fold up small and open again behind a harvester, a behemoth or a serpent. `Garden.GIANT` says how wide and long each is. People slide round trunks (`Garden.BOLE`, `NativeGarden.round`).
 - **Loose leaves** (`leaves.rs`) fall, slide downhill, pile up, float down rivers and fly up from feet.
@@ -261,6 +261,8 @@ Pages of an illuminated book, not a computer.
 
 ### Words on screen
 
+How words are written, and which word is used for what: `docs/TEXT.md`. Here is which of them to leave out.
+
 Most things need no explanation. Add words only when a player would otherwise get something wrong or miss it.
 
 - **No eyebrows.** Do not put a small label above a title, a card or a line of text. `UI.caps` is for naming a group in a list, or a number that means nothing alone. Each use is listed in `HEADINGS` in `tools/lint_text.py`.
@@ -271,7 +273,7 @@ Most things need no explanation. Add words only when a player would otherwise ge
 - **Say it once.** A window does not repeat the tooltip. If only part of a description is useful there, set `panel` next to `desc` in `data.gd`.
 - **Tutorial goals, warnings, empty states and errors stay.** They say what to do next. Keep them to one short sentence.
 - **A good is always `UI.Chip.make(item)`.** It says its name to the mouse by itself, and `recipes` opens the book at it. So it needs no `tooltip_text`, in no window.
-- **A joke or a line of lore is fine** in ranks, deeds and research, as long as it is not posing as an explanation.
+- **A joke or a line of lore is fine** in ranks and deeds. Research says what it gives.
 
 | Element | Redundant | Better |
 |---|---|---|

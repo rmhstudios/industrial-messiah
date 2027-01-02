@@ -167,11 +167,11 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "feed": return false
 	var b: Factory.B = s.fac.all.get(a[0]) if a and a[0] is int else null
 	if b == null or b.type != "shrine" or p.dead > 0.0 or not s.afoot(p) or p.on or Factory.gap(b, p.p2()) > (12.0 if s.trust else 6.0): return true
-	if s.ending(): s.toast("Nobody eats while the waters rise", "bad", p.peer); return true
+	if s.ending(): s.toast("Pilgrims cannot eat during the flood", "bad", p.peer); return true
 	if b.id not in _ids: _gather()   # it may have been built just now
-	if b.id not in _ids: s.toast("Nobody eats here until the land lives", "bad", p.peer); return true
-	if s.time - _fed.get(b.id, -INF) < M.fed: s.toast("They have eaten", "bad", p.peer); return true
-	var cost := {canned = M.feed}; if not s.can_afford(cost): s.toast("Not enough pots of manna", "bad", p.peer); return true
+	if b.id not in _ids: s.toast("Pilgrims do not eat on withered land. Heal it first", "bad", p.peer); return true
+	if s.time - _fed.get(b.id, -INF) < M.fed: s.toast("They have already eaten", "bad", p.peer); return true
+	var cost := {canned = M.feed}; if s.lacks(p, cost): return true
 	s.pay(cost); _fed[b.id] = s.time; s.toast("%s fed the multitude" % p.name, "faith"); s.happen("fed", p.name); _tell(); return true
 
 # ---------------------------------------------------------------- into the next garden
@@ -187,6 +187,10 @@ func _tell() -> void:
 	_told = now; s.emit.call("multi", m, 0)
 ## way: only while they follow somebody, or their rows would stand elsewhere than on the other machines
 func hello(_p: Sim.P) -> Dictionary: _gather(); return {m = _multi(), way = _way} if lead else {m = _multi()}
+func renamed(from: String, to: String, shared: bool) -> void:
+	if shared: return
+	for d: Dictionary in [love, _tally]: Part.pass_on(d, from, to, func(a, b): return maxf(a, b))
+	if _goat == from: _goat = to
 func keep() -> Dictionary: return {love = love.duplicate(), home = home} if love or home else {}
 func take(d: Dictionary) -> void:
 	love = {}; if d.get("love") is Dictionary: for n in d.love: var v: Variant = d.love[n]; if (n is String or n is StringName) and n != "" and (v is float or v is int) and is_finite(v): love[str(n)] = clampf(float(v), -M.top, M.top)

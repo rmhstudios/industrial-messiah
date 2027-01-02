@@ -158,6 +158,51 @@ fn land(seed: i64, plateau_r: f32, plateau_h: f32, outpost_r: f32, e: &[Erg], wa
     let ice = Ice::new(&h, crate::garden::level_of(&h, &rock, water), all_cores); (h, rock, ice)
 }
 
+/// See `NativeTerrain::level_square`.
+fn flatten(h: &mut [f32], mid: Vector2, half: f32, blend: f32, y: f32) {
+    if h.len() < N * N || !(mid.x.is_finite() && mid.y.is_finite() && y.is_finite() && half > 0.0 && blend > 0.0) { return; }
+    let span = |m: f32| (((m - half - blend + HALF) / STEP).max(0.0) as usize, (((m + half + blend + HALF) / STEP).ceil().max(0.0) as usize).min(N - 1));
+    let ((i0, i1), (j0, j1)) = (span(mid.x), span(mid.y));
+    for j in j0..=j1 { for i in i0..=i1 {
+        let d = (((i as f32 * STEP - HALF) - mid.x).abs() - half).max(0.0).hypot((((j as f32 * STEP - HALF) - mid.y).abs() - half).max(0.0));
+        if d >= blend { continue; } let k = j * N + i; h[k] = lerp(y, h[k], smooth(0.0, blend, d));
+    } }
+}
+
+/// How much of it is rock at the nearest point of the ground, 0..255. The caverns and the clouds are all rock.
+fn rock_of(rock: &[u8], x: f32, z: f32) -> u8 {
+    if caverns::below(x) || clouds::above(x) { return 255; }
+    let i = ((x + HALF) / STEP + 0.5).clamp(0.0, N as f32 - 1.0) as usize; let j = ((z + HALF) / STEP + 0.5).clamp(0.0, N as f32 - 1.0) as usize; rock[j * N + i]
+}
+
+/// See `NativeTerrain::berth`.
+#[allow(clippy::too_many_arguments)]
+fn moor(ground: &[f32], rock: &[u8], from: Vector2i, far: i64, edge: i64, long: i64, wide: i64, slack: f32, low: f32, taken: &[i32]) -> Option<[i32; 3]> {
+    let side = 2 * edge + 2; let at = |x: i64, y: i64| ((y + edge) * side + x + edge) as usize; let mut sum = vec![0u32; (side * side) as usize];
+    // what must not be under it, counted so that four numbers tell how much of it lies on any stretch
+    let mut bad = vec![false; sum.len()];
+    for r in taken.chunks_exact(4) {
+        let [x, y, w, h] = [r[0] as i64, r[1] as i64, r[2] as i64, r[3] as i64];
+        for v in y.max(-edge)..(y + h).min(edge + 1) { for u in x.max(-edge)..(x + w).min(edge + 1) { bad[at(u, v)] = true; } }
+    }
+    let mid = |t: i64| (t as f32 + 0.5) * 2.0;
+    for y in -edge..=edge { let mut row = 0; for x in -edge..=edge {
+        row += (bad[at(x, y)] || rock_of(rock, mid(x), mid(y)) <= 110 || level(ground, mid(x), mid(y)) < low) as u32;
+        sum[at(x + 1, y + 1)] = sum[at(x + 1, y)] + row;
+    } }
+    let mut best: Option<(i64, [i32; 3])> = None;
+    for dy in (-far..=far).step_by(2) { for dx in (-far..=far).step_by(2) {
+        let d = dx * dx + dy * dy; if d > far * far || best.is_some_and(|b| d >= b.0) { continue; }
+        for (k, (w, h)) in [(wide, long), (long, wide)].into_iter().enumerate() {
+            let (x, y) = (from.x as i64 + dx - w / 2, from.y as i64 + dy - h / 2); if x < -edge || y < -edge || x + w > edge || y + h > edge { continue; }
+            if sum[at(x + w, y + h)] + sum[at(x, y)] != sum[at(x, y + h)] + sum[at(x + w, y)] { continue; }
+            let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+            if (y..y + h).all(|v| (x..x + w).all(|u| { let g = level(ground, mid(u), mid(v)); lo = lo.min(g); hi = hi.max(g); hi - lo <= slack })) { best = Some((d, [x as i32, y as i32, k as i32])); break; }
+        }
+    } }
+    best.map(|b| b.1)
+}
+
 #[godot_api]
 impl NativeTerrain {
     /// ergs: flat [x, z, radius, outpost_x, outpost_z] per erg. The first erg has no outpost.
@@ -177,15 +222,7 @@ impl NativeTerrain {
 
     /// Flat at `y` within `half` metres of `mid` to all four sides, and over `blend` metres beyond that back to what it was. What is rock stays as it was: what lies in the ground goes by it.
     #[func]
-    fn level_square(&mut self, mid: Vector2, half: f32, blend: f32, y: f32) {
-        if self.h.len() < N * N || !(mid.x.is_finite() && mid.y.is_finite() && y.is_finite() && half > 0.0 && blend > 0.0) { return; }
-        let span = |m: f32| (((m - half - blend + HALF) / STEP).max(0.0) as usize, (((m + half + blend + HALF) / STEP).ceil().max(0.0) as usize).min(N - 1));
-        let ((i0, i1), (j0, j1)) = (span(mid.x), span(mid.y));
-        for j in j0..=j1 { for i in i0..=i1 {
-            let d = (((i as f32 * STEP - HALF) - mid.x).abs() - half).max(0.0).hypot((((j as f32 * STEP - HALF) - mid.y).abs() - half).max(0.0));
-            if d >= blend { continue; } let k = j * N + i; self.h[k] = lerp(y, self.h[k], smooth(0.0, blend, d));
-        } }
-    }
+    fn level_square(&mut self, mid: Vector2, half: f32, blend: f32, y: f32) { flatten(&mut self.h, mid, half, blend, y) }
     /// How high the water stands when this share of the open ground lies under it.
     #[func] pub fn sea(&self, share: f32) -> f32 { crate::garden::water_level(self, share) }
     /// What one stands on: the land, or the ice on still water while it is frozen. What is made from the land itself asks `bed`.
@@ -233,10 +270,7 @@ impl NativeTerrain {
     }
     #[func]
     pub fn is_rock(&self, x: f32, z: f32) -> bool { self.rock_at(x, z) > 110 }
-    pub fn rock_at(&self, x: f32, z: f32) -> u8 {
-        if caverns::below(x) || clouds::above(x) { return 255; }
-        let i = ((x + HALF) / STEP + 0.5).clamp(0.0, N as f32 - 1.0) as usize; let j = ((z + HALF) / STEP + 0.5).clamp(0.0, N as f32 - 1.0) as usize; self.rock[j * N + i]
-    }
+    pub fn rock_at(&self, x: f32, z: f32) -> u8 { rock_of(&self.rock, x, z) }
     // ---- the caverns, see caverns.rs. Tiles are those of the factory
     /// How high the rock over a head is there. INF under the sky.
     #[func] pub fn ceiling(&self, x: f32, z: f32) -> f32 { if caverns::below(x) { caverns::level(&self.deep.top, caverns::X0, x, z) } else { f32::INFINITY } }
@@ -346,13 +380,27 @@ impl NativeTerrain {
             out
         }).collect();
         let mut r = VarArray::new(); for (q, f) in fields.into_iter().enumerate() { let q = q as i64; let mid = Vector2::new(((q % FIELD) as f32 + 0.5) * 128.0 - HALF, ((q / FIELD) as f32 + 0.5) * 128.0 - HALF);
-            for (k, mut v) in f.into_iter().enumerate() { if v.is_empty() { continue; } let n = v.len() / 16; let mut d = Dice::at(seed, q, k as i64); for a in (1..n).rev() { let b = (d.roll() * (a + 1) as f32) as usize; for c in 0..16 { v.swap(a * 16 + c, b.min(a) * 16 + c); } } r.push(&varray![k as i64, mid, &PackedFloat32Array::from(v)].to_variant()); } }
+            for (k, mut v) in f.into_iter().enumerate() { if v.is_empty() { continue; } let n = v.len() / 16; if k == 0 {   // the largest stones first, so that the small ones can be left out from afar
+                let big = |q: &[f32]| q[0] * q[0] + q[4] * q[4] + q[8] * q[8]; let mut l: Vec<&[f32]> = v.chunks(16).collect(); l.sort_by(|a, b| big(b).total_cmp(&big(a))); v = l.concat();
+            } else { let mut d = Dice::at(seed, q, k as i64); for a in (1..n).rev() { let b = (d.roll() * (a + 1) as f32) as usize; for c in 0..16 { v.swap(a * 16 + c, b.min(a) * 16 + c); } } }
+            r.push(&varray![k as i64, mid, &PackedFloat32Array::from(v)].to_variant()); } }
         r
     }
-    /// Highest minus lowest point of every chunk, see `chunks`: cliffs keep their outline further away than dunes.
+    /// For every chunk the metres from which it may be drawn with every 2nd, 4th and 8th height only: where its surface is then nowhere, or all but nowhere,
+    /// more than OFF away, seen at 1080p. So cliffs keep their outline for long, and dunes do not. At least as far as NEAREST. See `chunks`.
     #[func]
     fn relief(&self, at: PackedInt32Array, cells: i64) -> PackedFloat32Array {
-        PackedFloat32Array::from(at.as_slice().chunks(2).map(|c| { let (mut a, mut b) = (f32::MAX, f32::MIN); for j in 0..=cells { for i in 0..=cells { let v = self.h[((c[1] as i64 + j) * N as i64 + c[0] as i64 + i) as usize]; a = a.min(v); b = b.max(v); } } b - a }).collect::<Vec<_>>())
+        const OFF: f32 = 3.0 / 900.0; const NEAREST: [f32; 3] = [90.0, 260.0, 620.0]; let (h, n) = (&self.h[..], cells as usize);
+        let made: Vec<[f32; 3]> = at.as_slice().par_chunks(2).map(|c| { let (x, z) = (c[0] as usize, c[1] as usize); let get = |i: usize, j: usize| h[(z + j) * N + x + i]; std::array::from_fn(|k| {
+            let s = 2usize << k; let mut off = Vec::with_capacity(n * n);
+            for j in 0..n { for i in 0..n {
+                let (a, b) = (i / s * s, j / s * s); let (u, v) = ((i - a) as f32 / s as f32, (j - b) as f32 / s as f32); let (p, q, r, t) = (get(a, b), get(a + s, b), get(a, b + s), get(a + s, b + s));
+                let (top, low) = (p + (q - p) * u, r + (t - r) * u); let wide = s as f32 * STEP; let (gx, gz) = (((q - p) * (1.0 - v) + (t - r) * v) / wide, (low - top) / wide);
+                off.push((top + (low - top) * v - get(i, j)).abs() / (1.0 + gx * gx + gz * gz).sqrt());   // straight out of the surface: a cliff that moves by a step is not as high off as it is tall
+            } }
+            let m = off.len() * 199 / 200; let (_, e, _) = off.select_nth_unstable_by(m, f32::total_cmp); (*e / OFF).max(NEAREST[k])
+        }) }).collect();
+        PackedFloat32Array::from(made.concat())
     }
     /// Whole planet as one triangle mesh for ray tracing: [positions f32x3, normals f32x3, indices u32].
     /// Rock is marked by a half length normal, so the hit shader needs no extra buffer.
@@ -405,29 +453,7 @@ impl NativeTerrain {
     /// [x, y of the first tile, 1 if it lies along x], or [].
     #[func]
     fn berth(&self, from: Vector2i, far: i64, edge: i64, long: i64, wide: i64, slack: f32, low: f32, taken: PackedInt32Array) -> PackedInt32Array {
-        let side = 2 * edge + 2; let at = |x: i64, y: i64| ((y + edge) * side + x + edge) as usize; let mut sum = vec![0u32; (side * side) as usize];
-        // what must not be under it, counted so that four numbers tell how much of it lies on any stretch
-        let mut bad = vec![false; sum.len()];
-        for r in taken.as_slice().chunks_exact(4) {
-            let [x, y, w, h] = [r[0] as i64, r[1] as i64, r[2] as i64, r[3] as i64];
-            for v in y.max(-edge)..(y + h).min(edge + 1) { for u in x.max(-edge)..(x + w).min(edge + 1) { bad[at(u, v)] = true; } }
-        }
-        let mid = |t: i64| (t as f32 + 0.5) * 2.0;
-        for y in -edge..=edge { let mut row = 0; for x in -edge..=edge {
-            row += (bad[at(x, y)] || !self.is_rock(mid(x), mid(y)) || self.bed(mid(x), mid(y)) < low) as u32;
-            sum[at(x + 1, y + 1)] = sum[at(x + 1, y)] + row;
-        } }
-        let mut best: Option<(i64, [i32; 3])> = None;
-        for dy in (-far..=far).step_by(2) { for dx in (-far..=far).step_by(2) {
-            let d = dx * dx + dy * dy; if d > far * far || best.is_some_and(|b| d >= b.0) { continue; }
-            for (k, (w, h)) in [(wide, long), (long, wide)].into_iter().enumerate() {
-                let (x, y) = (from.x as i64 + dx - w / 2, from.y as i64 + dy - h / 2); if x < -edge || y < -edge || x + w > edge || y + h > edge { continue; }
-                if sum[at(x + w, y + h)] + sum[at(x, y)] != sum[at(x, y + h)] + sum[at(x + w, y)] { continue; }
-                let (mut lo, mut hi) = (f32::MAX, f32::MIN);
-                if (y..y + h).all(|v| (x..x + w).all(|u| { let g = self.bed(mid(u), mid(v)); lo = lo.min(g); hi = hi.max(g); hi - lo <= slack })) { best = Some((d, [x as i32, y as i32, k as i32])); break; }
-            }
-        } }
-        PackedInt32Array::from(best.map_or(vec![], |b| b.1.to_vec()))
+        PackedInt32Array::from(moor(&self.h, &self.rock, from, far, edge, long, wide, slack, low, taken.as_slice()).map_or(vec![], |b| b.to_vec()))
     }
     /// First point where a ray meets the ground, or an all-INF vector.
     #[func]
@@ -442,23 +468,108 @@ impl NativeTerrain {
     }
 }
 
-/// Which of its four shapes every chunk of 128 m wears: plainer with distance, cliffs later than dunes.
+/// Which of its four shapes every chunk of 128 m wears: plainer with distance, each from where that can't be told, see `relief`.
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
-pub struct NativeChunks { at: Vec<(Vector2, f32, i32, bool)>, base: Base<RefCounted> }
+pub struct NativeChunks { at: Vec<(Vector2, [f32; 3], i32, bool)>, base: Base<RefCounted> }
 #[godot_api]
 impl NativeChunks {
-    /// tall: see `relief`, `side` chunks to a row.
+    /// from: see `relief`, `side` chunks to a row.
     #[func]
-    fn setup(&mut self, tall: PackedFloat32Array, side: i64) { let n = side.max(1) as usize; self.at = tall.as_slice().iter().enumerate().map(|(k, &h)| (Vector2::new((k % n) as f32 * 128.0 - 960.0, (k / n) as f32 * 128.0 - 960.0), 1.0 + crate::noise::smooth(18.0, 45.0, h), -1, true)).collect(); }
+    fn setup(&mut self, from: PackedFloat32Array, side: i64) { let n = side.max(1) as usize; self.at = from.as_slice().chunks_exact(3).enumerate().map(|(k, h)| (Vector2::new((k % n) as f32 * 128.0 - 960.0, (k / n) as f32 * 128.0 - 960.0), [h[0], h[1], h[2]], -1, true)).collect(); }
     /// Those that change, flat [chunk, shape, 1 if it is near enough to be seen].
     #[func]
     fn look(&mut self, cam: Vector3, detail: f32, view: f32) -> PackedInt32Array {
         let mut r = vec![];
         for (i, c) in self.at.iter_mut().enumerate() {
-            let d = (cam.x - c.0.x).abs().max((cam.z - c.0.y).abs()) - 64.0; let k = detail * c.1; let want = if d < 90.0 * k { 0 } else if d < 260.0 * k { 1 } else if d < 620.0 * k { 2 } else { 3 }; let seen = d < view;
+            let d = (cam.x - c.0.x).abs().max((cam.z - c.0.y).abs()) - 64.0; let want = c.1.iter().rposition(|&from| d >= from * detail).map_or(0, |k| k as i32 + 1); let seen = d < view;
             if want != c.2 || seen != c.3 { c.2 = want; c.3 = seen; r.extend([i as i32, want, seen as i32]); }
         }
         PackedInt32Array::from(r.as_slice())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::OnceLock;
+    // as in Data: the plateau of the hub, and two fields of which the second has an outpost
+    const PLATEAU_R: f32 = 135.0; const PLATEAU_H: f32 = 6.0; const OUTPOST_R: f32 = 30.0;
+    fn made(seed: i64, all_cores: bool) -> Land {
+        let ergs = [Erg { c: (0.0, 235.0), r: 78.0, out: (0.0, 0.0) }, Erg { c: (-258.0, -120.0), r: 95.0, out: (-380.0, -180.0) }];
+        land(seed, PLATEAU_R, PLATEAU_H, OUTPOST_R, &ergs, 0.0, all_cores)
+    }
+    /// A whole planet takes a while to make, so the tests share one.
+    fn world() -> &'static Land { static W: OnceLock<Land> = OnceLock::new(); W.get_or_init(|| made(7, true)) }
+    fn at(i: usize) -> f32 { i as f32 * STEP - HALF }
+    /// Level land everywhere, to carve a case into.
+    fn flat(y: f32) -> Vec<f32> { vec![y; N * N] }
+    fn set(v: &mut [f32], x: f32, z: f32, y: f32) { v[((z + HALF) / STEP) as usize * N + ((x + HALF) / STEP) as usize] = y; }
+
+    /// Host and guests send each other the seed only. It must not matter who built it on how many cores.
+    #[test]
+    fn same_seed_same_planet() {
+        let (a, b, c) = (world(), made(7, false), made(8, true));
+        assert!(a.0.len() == N * N && a.0 == b.0 && a.1 == b.1, "one core and all cores differ");
+        let moved = a.0.iter().zip(&c.0).filter(|(p, q)| (*p - *q).abs() > 1.0).count(); assert!(moved > N * N / 4, "seed 8 is the same planet: {moved}");
+    }
+    #[test]
+    fn hub_and_outpost_are_level_rock() {
+        let (h, rock, _) = world();
+        for (mid, r) in [((0.0f32, 0.0f32), PLATEAU_R - 40.0), ((-380.0, -180.0), OUTPOST_R - 12.0)] {
+            let mut n = 0;
+            for k in 0..N * N { let (x, z) = (at(k % N), at(k / N)); if dist(x, z, mid) > r { continue; } n += 1; assert!((h[k] - PLATEAU_H).abs() < 0.01 && rock_of(rock, x, z) > 110, "{x} {z}: {} m, rock {}", h[k], rock[k]); }
+            assert!(n > 200, "{n}");
+        }
+    }
+    /// The open ground rolls: from one height to the next, 2 m on, it is nearly always a gentle step. Only the slip faces of the long hills are steep, and never a wall.
+    /// And at the edge of the world the rock rises far above it all.
+    #[test]
+    fn open_ground_rolls_and_the_edge_is_a_wall() {
+        let (h, rock, _) = world(); let (mut all, mut steep, mut most) = (0, 0, 0.0f32);
+        for j in 0..N - 1 { for i in 0..N - 1 { let k = j * N + i; for o in [k + 1, k + N] { if rock[k] == 0 && rock[o] == 0 { let d = (h[o] - h[k]).abs(); all += 1; steep += (d > 2.5) as usize; most = most.max(d); } } } }
+        assert!(all > N * N && steep * 100 < all && most < 8.0, "{steep} of {all} steeper than 2.5 m, the worst {most} m");
+        for i in 0..N { for k in [i * N, i * N + N - 1, i, (N - 1) * N + i] { assert!(h[k] > 12.0, "no wall at the edge, {} {}: {} m", at(k % N), at(k / N), h[k]); } }
+    }
+    /// What stands on the ground between the heights stands on the straight line between them.
+    #[test]
+    fn level_runs_straight_between_the_heights() {
+        let mut h = flat(1.0); set(&mut h, 2.0, 0.0, 5.0); set(&mut h, 2.0, 2.0, 9.0);
+        assert_eq!(level(&h, 2.0, 0.0), 5.0); assert_eq!(level(&h, 1.0, 0.0), 3.0); assert_eq!(level(&h, 2.0, 1.0), 7.0); assert_eq!(level(&h, 1.0, 1.0), 4.0);
+        assert_eq!(level(&h, -1500.0, 0.0), 1.0, "past the edge of the world the edge goes on");
+    }
+    /// Feet are led by the slope of the rounded land, so that slope must belong to its height, and neither may jump.
+    #[test]
+    fn rounded_land_has_no_edges() {
+        let mut h = flat(0.0); for j in 0..N { for i in 0..N { h[j * N + i] = 0.5 * at(i) - 0.25 * at(j); } }
+        let (y, a, b) = round(&h, 12.7, -33.1); assert!((y - (6.35 + 8.275)).abs() < 1e-3 && (a - 0.5).abs() < 1e-3 && (b + 0.25).abs() < 1e-3, "on a slope: {y} {a} {b}");
+        let h = &world().0; let mut old = round(h, 300.0, 40.0);
+        for i in 1..=4000 {
+            let (x, z) = (300.0 + i as f32 * 0.05, 40.0 + i as f32 * 0.02); let new = round(h, x, z); let (dy, slope) = (new.0 - old.0, (new.1 + old.1) * 0.5 * 0.05 + (new.2 + old.2) * 0.5 * 0.02);
+            assert!((dy - slope).abs() < 0.01, "{x} {z}: rose {dy}, its slope says {slope}"); assert!((new.1 - old.1).abs() < 0.2 && (new.2 - old.2).abs() < 0.2, "{x} {z}: a kink"); old = new;
+        }
+    }
+    /// The floor of a keep: flat where it stands, easing back to the land around, and the land further out left alone.
+    #[test]
+    fn a_square_is_flattened_and_eased_out() {
+        let mut h = flat(10.0); flatten(&mut h, Vector2::new(100.0, -60.0), 20.0, 12.0, 4.0);
+        for (dx, dz) in [(0.0, 0.0), (20.0, 20.0), (-20.0, 6.0)] { assert_eq!(level(&h, 100.0 + dx, -60.0 + dz), 4.0, "{dx} {dz}"); }
+        let way: Vec<f32> = (10..=16).map(|i| level(&h, 100.0 + i as f32 * 2.0, -60.0)).collect(); assert!(way.windows(2).all(|w| w[1] >= w[0] && w[1] - w[0] < 2.0) && way[0] == 4.0 && way[6] == 10.0, "{way:?}");
+        assert_eq!(level(&h, 134.0, -60.0), 10.0); assert_eq!(level(&h, 100.0, -94.0), 10.0);
+        let was = h.clone(); flatten(&mut h, Vector2::new(f32::NAN, 0.0), 20.0, 12.0, 0.0); flatten(&mut h, Vector2::ZERO, 20.0, 12.0, f32::INFINITY); assert!(h == was, "nonsense changes nothing");
+    }
+    /// The gopher ark moors on the nearest rock that holds it: level enough, high enough and free.
+    #[test]
+    fn the_ark_moors_on_free_level_rock() {
+        let mut h = flat(20.0); let mut rock = vec![0u8; N * N];
+        // two shelves of rock, tiles of 2 m: 30..40 to the east and -60..-50 to the west
+        for j in 0..N { for i in 0..N { let (x, z) = (at(i), at(j)); if (-20.0..=20.0).contains(&z) && ((60.0..=82.0).contains(&x) || (-122.0..=-100.0).contains(&x)) { rock[j * N + i] = 255; } } }
+        let find = |h: &[f32], rock: &[u8], taken: &[i32]| moor(h, rock, Vector2i::new(0, 0), 100, 120, 10, 4, 1.0, 10.0, taken);
+        let [x, y, along] = find(&h, &rock, &[]).expect("a berth"); let (w, l) = if along == 1 { (10, 4) } else { (4, 10) };
+        assert!((30..=41 - w).contains(&x) && y >= -10 && y + l <= 11, "the nearer shelf: {x} {y} {along}"); assert_eq!(x, 30, "and its near side");
+        let [x, ..] = find(&h, &rock, &[30, -10, 11, 21]).expect("the other one"); assert!(x < -45, "not onto what stands there: {x}");
+        let mut high = h.clone(); for z in (-20..=20).step_by(2) { for x in (60..=82).step_by(2) { set(&mut high, x as f32, z as f32, 20.0 + (x - 60) as f32); } }
+        assert!(find(&high, &rock, &[]).expect("level ground")[0] < 0, "not where it slopes");
+        for v in &mut h { *v = 5.0; } assert!(find(&h, &rock, &[]).is_none(), "nothing high enough");
     }
 }

@@ -5,7 +5,7 @@ class_name Shelf extends RefCounted
 ## tablet is never changed and never deleted.
 
 static var dir := "user://tablets/"   ## tests set one of their own
-const PART := ".part"                 ## what is being written
+const PART := ".part"                 ## what is being written ends in this, see `Saves.put`
 var trouble := ""                     ## why the last write failed
 var begun := false
 var _list: Array = []                 ## {name, folder, tablet, file, at: [time, size]}, by name
@@ -98,11 +98,8 @@ static func _free(at: String, base: String, own := "") -> String:
 # ---------------------------------------------------------------- writing
 func _fail(why: String) -> bool: trouble = why; return false
 func _write(path: String, text: String) -> bool:
-	var tmp := path + PART; var f := FileAccess.open(tmp, FileAccess.WRITE); if f == null: return _fail(error_string(FileAccess.get_open_error()))
-	f.store_string(text); f.flush(); var err := f.get_error(); f.close()
-	if err == OK: err = DirAccess.rename_absolute(tmp, path)
-	if err != OK: DirAccess.remove_absolute(tmp); return _fail(error_string(err))
-	return true
+	var why := Saves.put(path, text)
+	return true if why == "" else _fail(why)
 func _make(folder: String) -> bool:
 	var err := DirAccess.make_dir_recursive_absolute(_in(folder))
 	if err != OK: return _fail(error_string(err))

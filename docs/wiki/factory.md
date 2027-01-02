@@ -26,7 +26,7 @@ Streams carry goods from machine to machine and into your stores. Everything you
 - Two streams cannot cross on the ground. Once you know [Eyes and burrows](research.md), a line you draw [goes under](#going-under) whatever is in its way. Before that it is not laid.
 - [Thorns](land.md#thorns) halve the speed of a stream on withered land.
 
-**Reading a stream.** Look at it from close by. You read its goods, how many pass in a minute out of how many could, and how full it is, over the last seconds and all of the stretch between two forks. Many pieces and few a minute: it is held up further on. Few pieces: what feeds it is too slow.
+**Reading a stream.** Look at it from close by. You see its goods, how many pass in a minute out of how many could, and how full it is. The numbers are for the last seconds and the whole stretch between two forks. Full, but few pass: it is held up further on. Nearly empty: what feeds it is too slow.
 
 **Merging.** A stream takes goods from behind and from both sides, never from the front. When both lines are full, one goes first and the other waits. They do not take turns. To say which, press E on the tile where they meet and choose a side. The others then only fill its gaps.
 
@@ -34,7 +34,7 @@ Streams carry goods from machine to machine and into your stores. Everything you
 
 An arrow floats over every side that goes first, at a meeting and at a parting.
 
-![Copper wire joins a stream from the side that goes first, under its arrow. The line below the middle reads: Stream, copper wire, 120 of 120 a minute, 100 % full](img/flows.jpg)
+![Copper wire joins a stream from the side that goes first, under its arrow. The line below the middle reads: Stream, copper wire, 120 of 120 a minute, 100% full](img/flows.jpg)
 
 ![Goods float down a stream between the workshops](../../media/streams.jpg)
 
@@ -92,7 +92,7 @@ A sign floats over a machine that has stood still for a few seconds, and looking
 
 ### Rest a machine
 
-Press E at a machine and choose **Rest**. It stands still, takes no power and gives none, burns nothing and keeps what is inside. **Wake** in the same window sets it going again, whoever switched it off.
+Press E at a machine and choose **Rest**. It stands still, takes no power and gives none, burns nothing and keeps what is inside. **Wake** in the same window sets it going again, even if somebody else switched it off.
 
 **Rest more** puts the switch in your hand. Click machines, or hold the left mouse button and sweep along a row. The one you point at glows if a click would change it. Q changes between rest and wake, on a controller Y. The right mouse button puts the switch away. It works [from above](controls.md#from-above), too: there you see the signs of all machines that rest, and the name when you point at one.
 
@@ -170,7 +170,7 @@ The third page of your stores window: press I, then **Marks**. It has a row for 
 ![The Marks page: a row for each good with its low and high mark, and the pinned goods under the compass](img/marks.jpg)
 
 - **The crew is told once** when a good falls below its low mark, and once when it reaches its high mark. Everybody hears it.
-- It is told again only after the stores have gone back over the mark by 5 %: above it for a low mark, below it for a high one.
+- It is told again only after the stores have gone back over the mark by 5%: above it for a low mark, below it for a high one.
 - Full stores count as reaching the high mark, however high you set it.
 - **On screen** pins a good under your compass, with what the stores hold. The number is red below the low mark and green at the high one. You can pin 6 goods. Pins show only on your screen, and you keep them from world to world.
 
@@ -198,7 +198,7 @@ A machine is listed after it has stood still for 4 seconds. Streams are not list
 
 There are no cables. All sources feed all machines. At the top right you read how much is drawn and how much there is, while there is too little and while you build.
 
-- **Shortage** slows machines down. Whatever is set to **First** gets its power before all others, then **Normal**, and **Last** gets what is left. Within a group all slow down alike: with 60 % of the power it needs, all of it works at 60 %. Nothing falls below 12 %, so a dark factory still creeps on. You can [rest single machines](#rest-a-machine), and a [commandment](commandments.md) can do it by itself, so that the others keep their speed.
+- **Shortage** slows machines down. Whatever is set to **First** gets its power before all others, then **Normal**, and **Last** gets what is left. Within a group all slow down alike: with 60% of the power it needs, all of it works at 60%. Nothing falls below 12%, so a dark factory still creeps on. You can [rest single machines](#rest-a-machine), and a [commandment](commandments.md) can do it by itself, so that the others keep their speed.
 - Press E on anything that needs power to choose its group. Watching eyes, great bows and balms of Gilead start as first, everything else as normal. A tablet keeps the group.
 - A machine that waits draws a fifth of its power, and a harvester pad never more than that. Watching eyes, great bows, balms, watchmen's towers, lampstands and seraph perches always draw all of it.
 - Nothing stores power. Plan for the night.
@@ -206,25 +206,25 @@ There are no cables. All sources feed all machines. At the top right you read ho
 | Source | kW | |
 |---|--:|---|
 | Cottage | 40 | Always |
-| Wind flower | 24 | Up to 43 in a storm. 20 % more on living land, 20 % less on withered |
-| Great sunflower | 45 | Full from about 8:30 to 15:30, nothing at night, 30 % in a storm. About 18 on average over a day. A quarter more in [summer](seasons.md) |
+| Wind flower | 24 | Up to 43 in a storm. 20% more on living land, 20% less on withered |
+| Great sunflower | 45 | Full from about 8:30 to 15:30, nothing at night, 30% in a storm. About 18 on average over a day. A quarter more in [summer](seasons.md) |
 | Burning bush | 160 | 12 manna fuel a minute, 18 in [winter](seasons.md) |
 | Pillar of fire | 900 | 6 pots of manna a minute |
 | Brazen rod | 1200 | In the [clouds](clouds.md), for 30 seconds after a bolt |
 
-Bushes and pillars burn less when less power is asked for, down to 15 % of their fuel. Each holds 20 pieces of it.
+Bushes and pillars burn less when less power is asked for, down to 15% of their fuel. Each holds 20 pieces of it.
 
 ## What makes machines faster
 
 | | |
 |---|---|
-| [Pilgrims](pilgrims.md) | 0.5 % each, up to 50 %. Miners and spires as well |
-| [Psalm of Labour](research.md#psalms) | 4 % a verse |
-| [Fruitfulness](forbidden-fruit.md) | 3 % |
-| A kept [seventh day](seventh-day.md) | 8 % until the next one |
-| [Withered land](land.md) | Up to 12 % for fires, halls, refineries and baskets |
+| [Pilgrims](pilgrims.md) | 0.5% each, up to 50%. Miners and spires as well |
+| [Psalm of Labour](research.md#psalms) | 4% a verse |
+| [Fruitfulness](forbidden-fruit.md) | 3% |
+| A kept [seventh day](seventh-day.md) | 8% until the next one |
+| [Withered land](land.md) | Up to 12% for fires, halls, refineries and baskets |
 
-Living land does not make these faster. There, up to 6 % of all pieces come out double. Dew lilies are the other way round: up to 20 % more water on living land, up to 20 % less on withered. Faster machines eat more, so check that the streams keep up. The Tower of Babel sells at the same speed whatever you have learned, it only needs its power.
+Living land does not make these faster. There, up to 6% of all pieces come out double. Dew lilies are the other way round: up to 20% more water on living land, up to 20% less on withered. Faster machines eat more, so check that the streams keep up. The Tower of Babel sells at the same speed whatever you have learned, it only needs its power.
 
 ## Ratios
 

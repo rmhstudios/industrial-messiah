@@ -184,18 +184,18 @@ func wake(p: Sim.P, horn: int) -> bool:
 	var b: Factory.B = s.fac.all.get(horn)
 	if b == null or b.kind != "thumper" or b.timer <= 0.0 or b.center().distance_to(middle()) > Data.DEEP_R or not _on_foot(p, b.center(), 4.0): return false
 	if s.calm(): s.toast(Sim.HUSH, "info", p.peer); return false
-	if not s.can_afford({seal = 1}): s.toast("It wants a seal of wrath", "bad", p.peer); return false
+	if s.lacks(p, {seal = 1}): return false
 	s.pay({seal = 1}); gone = fposmod((b.center() - middle()).angle() * D.ring, TAU * D.ring); s._kill_building(b, false)
 	_fresh(); _look(_near()); _do("wake", middle()); s.happen("serpent_woken", p.name); return true
 func _fresh() -> void:
 	share = 1.0; crew = 1; open_t = 0.0; pinned_t = 0.0; coals.clear(); fought.clear(); lacks = D.gifts.duplicate(); _empty = 0.0; _dive = D.dive; _legs = 0; _acts.clear(); _shy.clear(); _debt.clear(); _coal_t = 0.0
 ## Whole again, as though nobody had come.
 func lie_down() -> void:
-	_fresh(); _do(""); s.toast("The crooked serpent lieth down again", "info")
+	_fresh(); _do(""); s.toast("The crooked serpent lies down again", "info")
 func _bow() -> void:
 	share = 0.0; coals.clear(); open_t = 0.0; pinned_t = 0.0
 	var at := _within(head(middle(), act, gone, to, ring, since), D.ring - 10.0)
-	s.refund(D.spoil); _do("lay", at); s.toast("The crooked serpent boweth its head", "good")
+	s.refund(D.spoil); _do("lay", at); s.toast("The crooked serpent bows its head", "good")
 ## Somebody with a crook has held on by its head: it is theirs, and of all who fought.
 func tame(p: Sim.P) -> bool:
 	if act != "lay" or tamed or not s.has_gear(p, "hooks") or not _on_foot(p, to, D.reach): return false
@@ -255,6 +255,8 @@ func state() -> Dictionary:
 	if not awake(): return {tamed = true} if tamed else {}
 	return {a = _message(), hp = share, open = open_t > 0.0, pinned = pinned_t > 0.0, missing = lacks, coals = coals}
 func hello(_p: Sim.P) -> Dictionary: return state()
+func renamed(from: String, to: String, shared: bool) -> void:
+	if not shared: Part.pass_on(fought, from, to, func(a, _b): return a)
 ## A fight is not saved, only that the seal is owed: so a save or another host gives it back.
 func keep() -> Dictionary:
 	if tamed: return {tamed = true}

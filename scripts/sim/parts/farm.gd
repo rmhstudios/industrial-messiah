@@ -19,9 +19,9 @@ static func flowers(fac: Factory) -> Array:
 static func bees(at: Vector2, fac: Factory) -> bool: return fac.of("hive").any(func(b): return b.center().distance_squared_to(at) <= F.bees * F.bees)
 ## Something stands elsewhere now.
 func recount() -> void: _had = []
-## Only when something was built or taken down. An id is never given twice.
+## Only when something was built or taken down. What comes back under its old number is in `again`.
 func _count() -> void:
-	var now := []; for k: String in ["hive"] + F.flowers: var l: Array = s.fac.of(k); now.append(l.size()); now.append(l.reduce(func(m, b): return maxi(m, b.id), 0))
+	var now := [s.fac.again]; for k: String in ["hive"] + F.flowers: var l: Array = s.fac.of(k); now.append(l.size()); now.append(l.reduce(func(m, b): return maxi(m, b.id), 0))
 	if now == _had: return
 	_had = now; var all := flowers(s.fac) if s.fac.of("hive") else []
 	for b: Factory.B in s.fac.of("hive"): s.fac.hinder(b.id, "bees", blossoms(b.center(), all) / float(F.full))
@@ -63,9 +63,9 @@ func _tend(p: Sim.P, b: Factory.B) -> void:
 ## What a guest eats out of these stores: fish as well, if there is enough of it.
 static func meal(stores: Dictionary) -> Dictionary: return T.cost.merged({fish = T.fish}) if stores.get("fish", 0) >= T.fish else T.cost
 func _eat(p: Sim.P, b: Factory.B) -> void:
-	if s.ending(): s.toast("Nobody eats while the waters rise", "bad", p.peer); return
-	var f: Dictionary = tables.get(b.id, {t = 0.0, who = [], fish = false}); if p.name in f.who: s.toast("You have eaten", "bad", p.peer); return
-	for k: String in T.cost: if s.storage.get(k, 0) < T.cost[k] and not s.parts.dev.gratis(): s.toast("Your stores lack %s" % Data.ITEMS[k].name.to_lower(), "bad", p.peer); return
+	if s.ending(): s.toast("You cannot eat during the flood", "bad", p.peer); return
+	var f: Dictionary = tables.get(b.id, {t = 0.0, who = [], fish = false}); if p.name in f.who: s.toast("You have already eaten here", "bad", p.peer); return
+	for k: String in T.cost: if s.storage.get(k, 0) < T.cost[k] and not s.parts.dev.gratis(): s.toast("Missing: %s" % ", ".join(T.cost.keys().filter(func(i): return s.storage.get(i, 0) < T.cost[i]).map(func(i): return "%d %s" % [T.cost[i] - s.storage.get(i, 0), Data.ITEMS[i].name.to_lower()])), "bad", p.peer); return
 	var eats := meal(s.storage); s.pay(eats); f.fish = f.fish or eats.has("fish"); f.who.append(p.name); f.t = T.together; tables[b.id] = f; var n: int = f.who.size(); var long: float = f.who.reduce(func(x, who): return maxf(x, s.parts.callings.gift(s.parts.callings.named(who), "feast")), 1.0)
 	for who: String in f.who: fed[who] = maxf(fed.get(who, 0.0), (T.time + T.more * (n - 1) + (T.longer if f.fish else 0.0)) * long)
 	s.emit.call("feast", [p.name, b.id, n], 0); s.happen("feast", p.name, [n])
@@ -73,6 +73,10 @@ func _eat(p: Sim.P, b: Factory.B) -> void:
 func second() -> void:
 	_count(); for id in tables.keys(): tables[id].t -= 1.0; if tables[id].t <= 0.0 or not s.fac.all.has(id): tables.erase(id)
 	if not s.resting(): for k: String in fed.keys(): fed[k] -= 1.0; if fed[k] <= 0.0: fed.erase(k)
+func renamed(from: String, to: String, shared: bool) -> void:
+	if shared: return
+	Part.pass_on(fed, from, to, func(a, b): return maxf(a, b))
+	for t: Dictionary in tables.values(): if from in t.who: t.who.erase(from); if not to in t.who: t.who.append(to)
 func might(p: Sim.P) -> float: return T.might if fed.has(p.name) else 1.0
 
 # ---------------------------------------------------------------- told and kept

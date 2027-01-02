@@ -215,14 +215,6 @@ def olivefar(M): M.fine = 99; trunk(M, 2.9, .34, (.3,.1)); lump(M, 'leafcrown', 
 def cypressfar(M): M.fine = 99; trunk(M, 1.6, .22); lump(M, 'leafdark', [((0,0,6.9),(1.05,1.05,6.4))], 5, 2, .12)
 @model
 def pomegranatefar(M): M.fine = 99; trunk(M, 2.5, .30, (-.2,.2)); lump(M, 'blossom', [((-1.4,-.5,3.7),(2.5,2.4,1.6)),((1.5,.5,4.0),(2.6,2.4,1.6)),((0,0,4.8),(2.0,2.0,1.2))], 8)
-@model
-def bloomfar(M):
-    """A flower from far away: five petals on a stalk nobody sees."""
-    bm = bmesh.new(); c = bm.verts.new((0,0,.60)); q = [bm.verts.new((.15*cos(i*tau/5), .15*sin(i*tau/5), .68+.03*(i % 2))) for i in range(5)]
-    for i in range(5): bm.faces.new((c, q[i], q[(i+1) % 5]))
-    b = [bm.verts.new((.022*cos(i*tau/3), .022*sin(i*tau/3), 0)) for i in range(3)]
-    for i in range(3): bm.faces.new((b[i], b[(i+1) % 3], c))
-    put(M, 'bloom', bm, smooth=False)
 def bloom(M, rng, m, at, h, s):
     d = Vector((rng.gauss(0,.12), rng.gauss(0,.12), 1)); top = at+d*h; M.tube('leaf', [at-Vector((0,0,.08)), at+d*h*.5+Vector((rng.gauss(0,.02),0,0)), top], .010, 4, .006); bm = bmesh.new()
     for k in range(6):

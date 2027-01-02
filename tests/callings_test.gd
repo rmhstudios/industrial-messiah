@@ -65,7 +65,7 @@ func test_callings_learning() -> void:
 		for k in 180: c.second()
 		c.learn(p, "watchman", 1000.0)
 	ok(c.had(p, "watchman") == C.steps[-1], "stops at the last step: %s" % c.had(p, "watchman")); var t := toasts_(said).filter(func(x): return x.begins_with("Watchman"))
-	ok(t == ["Watchman II: watching eyes within 30 m of you strike a quarter harder", "Watchman III: blows take a fifth less from you"], "each step is told once: %s" % [t])
+	ok(t == ["Watchman II: watching eyes within 30 m of you strike a quarter harder", "Watchman III: you take a fifth less damage"], "each step is told once: %s" % [t])
 	ok(Callings.grade(0.0) == 1 and Callings.grade(C.steps[1]) == 2 and Callings.grade(C.steps[2]) == 3 and Callings.numeral("smith", C.steps[2]) == "Smith III", "steps")
 
 func test_callings_taught() -> void:

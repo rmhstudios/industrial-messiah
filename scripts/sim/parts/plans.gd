@@ -91,7 +91,9 @@ func _gone(q: Dictionary, i: int) -> void:
 	q.left.remove_at(q.left.find(i)); q.wait.erase(i); if Pattern.layer(q.rows[i][0]) == 0: q.floors.erase(Vector2i(q.rows[i][1], q.rows[i][2]))
 func _finish() -> void:
 	var done := list.filter(func(q): return q.left.is_empty()); if done.is_empty(): return
-	for q in done: list.erase(q); s.toast("%s is finished" % _said(q), "good"); s.happen("built", q.by, [_dearest(q), q.had])
+	for q in done:
+		list.erase(q); s.toast("%s is finished" % _said(q), "good"); var of := {}; for r in q.rows: of[r[0]] = of.get(r[0], 0) + 1
+		s.happen("built", q.by, [_dearest(q), q.had, of])
 	_tell()
 func _dearest(q: Dictionary) -> String:
 	var best := ""; var most := -1.0
@@ -106,6 +108,10 @@ func _shut(q: Dictionary) -> PackedInt32Array: return PackedInt32Array(q.wait.ke
 ## All plans in their order: [id, what is left, first, hold, which have no room]. One that is missing is done or given up.
 func _tell(peer := 0) -> void: s.emit.call("plans", list.map(func(q): return [q.id, q.left, q.first, q.hold, _shut(q)]), peer)
 func hello(_p: Sim.P) -> Dictionary: return {plans = list.map(_full)} if list else {}
+
+## What it builds counts for whoever laid it.
+func renamed(from: String, to: String, shared: bool) -> void:
+	if not shared: for q: Dictionary in list: if q.by == from: q.by = to
 
 # ---------------------------------------------------------------- saved, with only what is still to come
 func keep() -> Dictionary:

@@ -54,7 +54,7 @@ Larger crews offer more, like for everything else.
 
 ![A broad cloud with a pillar on it, over a crew in the open field](img/wonder-cloud.jpg)
 
-- The cloud goes with whoever called it, 25 m around them. If they leave the game, it goes to whoever is nearest.
+- The cloud follows the player who called it, 25 m around them. If they leave the game, it goes to the nearest player.
 - [Serpents](serpents.md) hear nothing that is under it: no running, no digging, no harvester. They do hear a ram's horn and giants. One that is already circling does not strike there.
 - It flies at 24 m/s, so a chariot or a wheel of eyes leaves it behind for a while.
 - By night a fire burns in it and gives light.

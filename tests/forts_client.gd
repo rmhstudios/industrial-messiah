@@ -85,7 +85,7 @@ func test_fort_falls() -> void:
 ## Far off the plain shapes, near the whole ones, lamps at night, and nothing of a fortress that is down.
 func test_fort_drawn() -> void:
 	var r := await _held(); var w: World = r.w; var p: Player = r.p; var f: Feature = r.f; var one: Dictionary = f.forts[2]
-	ok(one.near.size() > 3 and one.near.size() < 20 and one.near.all(func(n): return n.visibility_range_end == f.NEAR) and one.far.all(func(n): return n.visibility_range_begin == f.NEAR), "a mesh a material, no gap: %d" % one.near.size())
+	ok(one.near.size() > 3 and one.near.size() < 20 and one.near.all(func(n): return is_equal_approx(n.visibility_range_end, Levels.plain(f.NEAR))) and one.far.all(func(n): return is_equal_approx(n.visibility_range_begin, Levels.plain(f.NEAR))), "a mesh a material, no gap: %d" % one.near.size())
 	ok(one.near.all(func(n): return n.custom_aabb == one.near[0].custom_aabb and n.position == one.at), "all as far as the middle")
 	p.pos = w.terrain.at(w.terrain.outposts[2] + Vector2(0, -40)); p.hop(p.pos); w.sky.clock = 0.93; w.st.clock = 0.93; r.s.clock = 0.93; r.go.call(1.0)
 	ok(f._lights.filter(func(l): return l.visible).size() == f.LAMPS, "lamps at night"); ok(one.lamps.size() == 7, "at every lamp: %d" % one.lamps.size()); _leave(r); w.free()

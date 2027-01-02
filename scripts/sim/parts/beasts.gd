@@ -56,7 +56,7 @@ func _own(kind: String) -> String: return given[kind][0] if given.has(kind) else
 static func many(n: String) -> String: return n + "s" if n and n.unicode_at(n.length() - 1) < 0x250 else n
 ## Why this kind cannot be called that, or "".
 func _wrong(kind: String, name: String) -> String:
-	if not _enough(name): return "Two letters at least"
+	if not _enough(name): return "At least two letters"
 	var low := name.to_lower(); for k in given: if k != kind and given[k][0].to_lower() == low: return "That name is taken"
 	var here := []; for p: Sim.P in s.players.values(): here.append(p.name); if not p.fair and _means(name, p.name): return (NO if p.out else "%s is still loading") % p.name   # who loads has not been asked yet
 	for n: String in _shuns: if not n in here and _means(name, n): return NO % n
@@ -72,7 +72,7 @@ func _ask(p: Sim.P, id: int) -> void:
 func _drop(p: Sim.P) -> void: for k in asks.keys(): if asks[k][0] == p.peer: asks.erase(k)
 func _give(p: Sim.P, kind: String, text: String) -> void:
 	if not kind in KINDS: return
-	if given.has(kind): if given[kind][1] != p.name: s.toast("It is called %s by now" % called(kind), "bad", p.peer)
+	if given.has(kind): if given[kind][1] != p.name: s.toast("Somebody has already named it %s" % called(kind), "bad", p.peer)
 	if given.has(kind): return
 	if not asks.has(kind) or asks[kind][0] != p.peer: s.toast("You took too long to find a name", "bad", p.peer); return
 	var name := clean(text); var no := _wrong(kind, name); if no != "": s.toast(no, "bad", p.peer); return
@@ -82,11 +82,11 @@ func _rename(p: Sim.P, kind: String, text: String) -> void:
 	if p != s.chief() or not kind in KINDS: return
 	var was := given.get(kind, ["", "", s.day()]) as Array
 	if text == "":
-		if given.erase(kind): _told(kind, p); s.parts.chronicles.renamed(was[0], "")
+		if given.erase(kind): _told(kind, p); s.parts.chronicles.beast_renamed(was[0], "")
 		return
 	var name := clean(text); var no := _wrong(kind, name); if no != "": s.toast(no, "bad", p.peer); return
 	if was[0] == name: return
-	asks.erase(kind); given[kind] = [name, "", was[2]]; _told(kind, p); s.parts.chronicles.renamed(was[0], name)
+	asks.erase(kind); given[kind] = [name, "", was[2]]; _told(kind, p); s.parts.chronicles.beast_renamed(was[0], name)
 ## Names go out here and in `hello`, not in every `state`. p: whose doing it was.
 func _told(kind: String, p: Sim.P) -> void: var g: Array = given.get(kind, ["", "", 0]); s.emit.call("named", [kind, g[0], p.name, g[1], g[2]], 0)
 
@@ -120,6 +120,11 @@ func _tame(p: Sim.P, id: int) -> void:
 func _forget(p: Sim.P) -> void: for d: Dictionary in [mine, _sent, _abed, _looked, _roared, _heard]: d.erase(p.peer)
 func joined(p: Sim.P) -> void:
 	if tame.has(p.name): _open(); var id := herd.spawn(KINDS.find(tame[p.name]), p.p2() + Vector2(sin(p.yaw), cos(p.yaw)) * 2.0, 1); herd.tame(id, p.peer); mine[p.peer] = id
+## One beast each: who has one under the new name already keeps that one. Who gave a beast its name is only told, and stays.
+func renamed(from: String, to: String, shared: bool) -> void:
+	if shared: return
+	if Part.pass_on(tame, from, to): _found.erase(to); Part.pass_on(_found, from, to)
+	Part.pass_on(_shuns, from, to, func(a, _b): return a)
 func left(p: Sim.P) -> void:
 	if p.out: _shuns[p.name] = true; if _shuns.size() > Sim.FOLK: _shuns.erase(_shuns.keys()[0])
 	if p.fair: _shuns.erase(p.name)

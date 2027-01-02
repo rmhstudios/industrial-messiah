@@ -192,7 +192,7 @@ func command(a: String) -> void:
 		"auto":
 			if vehicle: Net.send("auto", [vehicle])
 			else: w.command("auto")
-		"shield" when w.mod("halo") <= 0.0: w.hud.toast("No halo works now", "bad")
+		"shield" when w.mod("halo") <= 0.0: w.hud.toast("Halos do not work now", "bad")
 		"shield": Net.send("shield", [not w.me().get("shield_on", false)]); w.me()["shield_on"] = not w.me().get("shield_on", false)
 		"plant": plant()
 		"lifter": var e: Dictionary = w.ents.pick(); if e: Net.send("lifter", [e.id])
@@ -641,6 +641,7 @@ func _climb(dt: float, wd: Vector3) -> float:
 		vel = gait.climb(h, vel, out, side + (Vector3.UP - out * out.y).normalized() * into, held("run"), rock)
 		if not clings(): w.hud.gasps(); return h * i
 		_go(gait.way() - _wall * clampf((_gap - _out_by) * minf(h * 14.0, 1.0), -3.0 * h, 3.0 * h), h)
+		if rock and into < 0.0 and pos.y - _low_ < 0.05 and (w.terrain.nat.face(pos.x, pos.z) as Vector4).y > Data.GAIT.climb_to: gait.let_go(); return h * (i + 1)   # the steep foot of a cliff: too steep to stand on, but no wall any more, and the hands would hold one above it for good
 		var stuck: bool = into > 0.3 and pos.y - was.y < gait.way().y * 0.3; _out_by = move_toward(_out_by, 0.95 if stuck else 0.45, h * (2.0 if stuck else 0.6))
 		if grounded:
 			if into <= 0.0: return h * (i + 1)
@@ -1134,7 +1135,7 @@ func _aim() -> void:
 	if able and not target.has("use") and not late.get("aside", false): target = late; return
 	var home: Factory.B = w.fac.store_near(p2()) if not removing and (b == null or b.def.has("reach")) else null
 	if home: target = {use = "deposit", text = "Unload pack"} if w.can_unload() else ({use = "hub" if home.type == "hub" else "stores", text = "Open the market" if home.type == "hub" else "Open the stores"} if b or home.center().distance_to(p2()) < 6.0 else {})
-	if not removing and (b and b.hp < b.maxhp * 0.98 and (not fly or b.center().distance_to(p2()) < w.gift("mend")) or not target.has("use") and w.near_ruin(p2())): target = {b = b, use = "mend", text = "Mend everything near" + ("   %s %d %%" % [b.def.name, b.hp / b.maxhp * 100.0] if b else "")}
+	if not removing and (b and b.hp < b.maxhp * 0.98 and (not fly or b.center().distance_to(p2()) < w.gift("mend")) or not target.has("use") and w.near_ruin(p2())): target = {b = b, use = "mend", text = "Mend everything near" + ("   %s %d%%" % [b.def.name, b.hp / b.maxhp * 100.0] if b else "")}
 	if late and not target or able and (target.get("use", "") == "" or b == null and target.use in ["hub", "stores"]): target = late   # beside the crosshair: after all that, but before a window that opens from anywhere near home
 	if p2().distance_to(w.terrain.landmarks.box) < 3.0: target = {use = "", text = "Put your hand in the box (hold)"}
 

@@ -7,7 +7,7 @@ Defences protect your base while you are out in the fields. Raiders and serpents
 
 | Building | Rank | Range | Works against | Strength | Power |
 |---|---|---|---|---|---|
-| Watching eye | 3 | 26 m | Raiders | 14 damage a second, +6 % per rank. Half against halos | 5 kW |
+| Watching eye | 3 | 26 m | Raiders | 14 damage a second, +6% per rank. Half against halos | 5 kW |
 | Watchmen's tower | 7 | 70 m | Raiders | 3 watchmen, each 16 damage every 1.2 s, +2 per rank. Halos do not matter | 5 kW |
 | Great bow | 8 | 70 m | Serpents | 45 damage a second | 15 kW |
 | Balm of Gilead | 7 | 24 m | Wear | Each second mends 12 health on one building, 10 on every harvester and giant in reach | 8 kW |
@@ -21,8 +21,8 @@ Lead a stream into an eye, a great bow or a watchmen's tower and it does more. W
 | Building | Takes | While it has some |
 |---|---|---|
 | Watching eye | Glass | Sees 6 m further, 32 m at the first tier |
-| Great bow | Fireforged steel | Strikes half as hard again, and strikes raiders in the open as well as serpents |
-| Watchmen's tower | Pots of manna | Its watchmen strike half as hard again, and one who fell stands again after 5 seconds, not 20 |
+| Great bow | Fireforged steel | Strikes 50% harder, and strikes raiders in the open as well as serpents |
+| Watchmen's tower | Pots of manna | Its watchmen strike 50% harder, and one who fell stands again after 5 seconds, not 20 |
 
 - Each holds 20 and uses 6 a minute, only while an enemy is within reach. So a line fills up and rests, and one [parting of waters](factory.md) along the wall feeds them all.
 - A column over the building shows how much it has: green and full, amber and low, red and empty. It shows once a stream lies beside the building or it holds something.
@@ -81,13 +81,13 @@ A bulwark costs 8 plates and has 500 health, much more in a higher [tier](tiers.
 
 ## Lampstands
 
-A lampstand gives light for 6 kW and goes dark below 30 % power. Set it to **First** and it keeps burning in a shortage. In thick darkness eyes and bows reach only half as far, and seven burning lampstands within 60 m of home end it. See [Plagues](plagues.md).
+A lampstand gives light for 6 kW and goes dark below 30% power. Set it to **First** and it keeps burning in a shortage. In thick darkness eyes and bows reach only half as far, and seven burning lampstands within 60 m of home end it. See [Plagues](plagues.md).
 
 ## Making it stronger
 
-- Every verse of the Psalm of Shelter (rank 7, see [Research](research.md)) adds 10 % to the damage of eyes, great bows and watchmen.
+- Every verse of the Psalm of Shelter (rank 7, see [Research](research.md)) adds 10% to the damage of eyes, great bows and watchmen.
 - Raise them to higher [tiers](tiers.md) with the trowel.
-- The gift of Dominion adds 15 %. See [Forbidden fruit](forbidden-fruit.md).
+- The gift of Dominion adds 15%. See [Forbidden fruit](forbidden-fruit.md).
 
 ## Where to put it
 

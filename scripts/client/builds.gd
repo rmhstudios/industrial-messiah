@@ -319,11 +319,12 @@ func removed(b: Factory.B, at_once := false) -> void:
 
 func flush() -> void:
 	for k in dirty:
-		var c: Dictionary = cells[k]; var type: String = String(k).get_slice(",", 2); c.parts = parts_of(type, String(k).get_slice(",", 3).to_int()); c.own = range(c.parts.size()).filter(func(i): return c.parts[i].name in ["head", "leaf"] or type == "catapult" and c.parts[i].name == "arm"); c.sky = c.parts.find_custom(func(p): return p.name == "cloud"); var n: int = c.ids.size(); for q in c.nodes: q.queue_free()
+		var c: Dictionary = cells[k]; var type: String = String(k).get_slice(",", 2); c.parts = parts_of(type, String(k).get_slice(",", 3).to_int()); c.parts += c.parts.filter(func(p): return p.has("shade")).map(func(p): return {name = p.name, mesh = p.shade, xf = p.xf, dark = true}); c.own = range(c.parts.size()).filter(func(i): return c.parts[i].name in ["head", "leaf"] or type == "catapult" and c.parts[i].name == "arm"); c.sky = c.parts.find_custom(func(p): return p.name == "cloud"); var n: int = c.ids.size(); for q in c.nodes: q.queue_free()
 		c.nodes = []; c.cap = maxi(4, n * 2 if n > 4 else n); c.born = Engine.get_frames_drawn()
 		for p in c.parts:
 			var mi := Mats.multi(p.mesh, c.cap); add_child(mi); c.nodes.append(mi)
-			if p.name == "cloud": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # nobody builds in its shade
+			if p.has("dark"): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			elif p.has("shade") or p.name == "cloud": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # nobody builds in the shade of a cloud
 			if type in SMALL: mi.visibility_range_end = Settings.v.builds; mi.visibility_range_end_margin = 12.0
 		for i in n: _write(c, i, i == n - 1)
 	dirty.clear()

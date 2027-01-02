@@ -21,11 +21,11 @@ A world that is open to others never stops, even while nobody else is in it. The
 | *Journal* | deeds, [news](controls.md#windows), the [wiki](controls.md#the-wiki-in-the-game), and the windows that have no place of their own: [chronicles](scapegoat-and-chronicle.md), [beasts](beasts.md), [tablets](tablets.md), [recipes](items-and-recipes.md#the-book-of-recipes), [commandments](commandments.md) once their tables stand, [chariots](chariots.md) once there are tracks, games on the [seventh day](seventh-day.md) |
 | *Crew* | who is here, *Invite friends*, *Your likeness*, and the *World rules* for the host |
 | *Settings* | this page |
-| *Save now*, *Leave planet*, *Quit to desktop* | *Save now* is there for whoever hosts. The other two save by themselves |
+| *Save now*, *Leave world*, *Quit to desktop* | Only the host has *Save now*. The other two save by themselves |
 
 ## Picture quality
 
-- **Automatic** is the normal choice. The game guesses from your graphics card, times real pictures while it loads, and picks the best preset that keeps up with your screen, between 30 and 120 pictures a second.
+- **Automatic** is the normal choice. While it loads, the game measures how fast your computer is. It picks the best preset that keeps up with your screen, between 30 and 120 pictures a second.
 - If a large base becomes too heavy, Automatic goes one preset down at the next start. Now and then it tries a higher one again.
 - **Potato, Low, Medium, High, Ultra** set many options at once.
 - Changing one of those options by hand makes the preset *Custom* and turns Automatic off.
@@ -127,7 +127,7 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | Game | **Discord status** |  |
 | Game | **Automatic updates** | 300 to 450 MB each. A new version takes over with the next start. |
 | Game | **Camera shake** |  |
-| Game | **Slow blows** | Time catches its breath when a sword lands. |
+| Game | **Slow blows** | Time slows for a moment when a sword lands. |
 | Game | **Drawn movement** | Poses change 12 times a second, like in a painted film. Off: as often as the picture. |
 | Game | **Interface size** |  |
 | Game | **Colours** |  |
@@ -159,8 +159,8 @@ How hard the world is, pranks, plagues and who may eat the forbidden fruit are r
 - *Sort by* puts the last played, last opened, newest or longest played first, or goes by name. Drag a world up or down to make an order of your own. With a controller, press the dots at the left, move it, and press again.
 - *…* opens the page of a world: how long it was played, its day, rank and buildings, and what each player has done there. If an older version saved the world last, the counts begin with its next save.
 - There you can also rename the world, duplicate it, or delete it with all its earlier saves. The game asks before it deletes. On this computer the files go to the bin of your system, if it has one. A name may have any letters and signs.
-- *Export* writes a world into a file you can give away. *Import* makes such a file a world of yours. You can also drop files on the window. Whoever imports it needs the same version of the game or a newer one.
-- A new expedition never replaces an old one, even with the same name.
+- *Export* writes a world into a file you can give away. *Import* makes such a file a world of yours. You can also drop files on the window. To import it you need the same version of the game or a newer one.
+- A new world never replaces an old one, even with the same name.
 - Deeds, looks and settings belong to your computer, not to a world.
 
 ### Your worlds on your account
@@ -184,6 +184,9 @@ Sign in with RMH Studios, and your worlds are kept on your account too. You then
 The game keeps the last 4 copies, the last one of each of the 6 latest hours and of the 7 latest days you played. The save you replace is kept as well, so you can change your mind.
 
 - If a save is damaged or missing, the newest good copy opens and the game says so.
+- If your version of the game cannot open a save that is not damaged, that save is kept for good, and the newest copy it can open is used. The game says so.
+- If a save is damaged only here and there, the world opens and the damaged things, such as a building or a vehicle, are gone. The game says so, and the save as it was stays for good among the earlier saves.
+- If a number in the world goes wrong, such as your talents or a stored amount, it goes back to what it was at the last save, and the game says so.
 - After an update the world as it was before is kept as a copy.
 - A world saved by a newer version does not open in an older one.
 

@@ -18,7 +18,7 @@ var ready := {}                    ## peer -> true: aboard, and they want the do
 var pace := _hurry()               ## how fast its clock runs, for tests: --flood-pace
 var _bare: Array = []              ## its squares in Factory.keep_out
 var _pairs := 0                    ## kinds whose two have been called
-var _dry := PackedVector2Array(); var _next := 0; var _known := 0   ## [height it stands at, id] of what the water still has to reach, lowest first. Those before `_next` are under it. Buildings from the id `_known` on are not in it yet
+var _dry := PackedVector2Array(); var _next := 0; var _known := 0; var _again := 0   ## [height it stands at, id] of what the water still has to reach, lowest first. Those before `_next` are under it. Buildings from the id `_known` on are not in it yet
 var _pass := 0.0                   ## seconds until the next serpent swims past
 var _walk := R.first; var _walks := 0   ## seconds until the next old serpent comes by, where the covenant wants it, and how many did
 var _floor := 0.0                  ## the ground under the ark
@@ -39,11 +39,11 @@ func table() -> Vector2:
 ## What has to be over first, or "".
 func _under_way() -> String:
 	if s.resting(): return "Not on the day of rest"
-	return "First end what is begun" if not s.raid.is_empty() or not s.parts.plagues.now.is_empty() else ""
+	return "Not during a raid or a plague" if not s.raid.is_empty() or not s.parts.plagues.now.is_empty() else ""
 func _ask(p: Sim.P) -> void:
 	if phase != NONE or not s.finished or p.dead > 0.0 or p.vehicle or p.worm or p.on or p.p2().distance_to(table()) > NEAR + (SLACK if s.trust else 0.0): return
 	var no := _under_way(); if no != "": s.toast(no, "info", p.peer); return
-	if _rest > 0.0: var m := ceili(_rest / 60.0); s.toast("Too soon: ask again in " + ("a minute" if m == 1 else "%d minutes" % m), "info", p.peer); return
+	if _rest > 0.0: var m := ceili(_rest / 60.0); s.toast("You can ask again in a minute" if m == 1 else "You can ask again in %d minutes" % m, "info", p.peer); return
 	no = _without(s.players.keys()); if no != "": s.toast(no, "info", p.peer); return
 	s.parts.votes.ask(KEY, "%s asks: shall the rain come?" % p.name, ["Let it rain", "Not yet"], s.players.keys(), F.ask, _answered.bind(p.name), -1, 1)
 ## On a server nobody drowns behind their back what others have built: all who count have to be among these peers. "" when they are, or somebody plays on the
@@ -52,17 +52,17 @@ func _ask(p: Sim.P) -> void:
 func _without(there: Array) -> String:
 	if not s.dedicated: return ""
 	var ids := there.filter(func(q): return s.players.has(q)).map(func(q): return s.players[q].id); var l := s.folk.keys().filter(func(k): return not k in ids and s.counts(k)).map(func(k): return s.folk[k][1])
-	if l.is_empty(): return "Somebody who has played here for an hour has to agree" if s.stays.keys().any(s.settled) and not ids.any(s.settled) else ""
+	if l.is_empty(): return "Somebody who has played here for an hour must agree" if s.stays.keys().any(s.settled) and not ids.any(s.settled) else ""
 	var says := l if l.size() <= 3 else l.slice(0, 2); var here := s.players.values().map(func(p): return p.name.to_lower()); var twin := says.filter(func(n): return n.to_lower() in here)
 	return "Not without %s: all must agree" % Part.names(says + (["%d more" % (l.size() - 2)] if l.size() > 3 else [])) + (". %s played here on another PC" % twin[0] if twin else "")
 ## It rains only when everybody who was asked and is still there has said so. Silence is no yes, and a no stays when whoever said it goes.
 func _answered(_i: int, v: Vote, who: String) -> void:
 	if phase != NONE or not s.finished: return
 	if v.voters.any(func(q): return v.said.get(q, -1) != 0): _rest = F.pause
-	if v.voters.is_empty() or _rest > 0.0: s.toast("The table keeps its peace", "faith"); return
+	if v.voters.is_empty() or _rest > 0.0: s.toast("No rain: not everybody agreed", "faith"); return
 	var no := _under_way(); if no == "": no = _without(v.voters)
 	if no != "": s.toast(no); return   # something began while they were asked, or somebody went
-	var keel := _keel(); if keel.is_empty(): s.toast("There is no ground for an ark", "bad"); return
+	var keel := _keel(); if keel.is_empty(): s.toast("There is no room for an ark", "bad"); return
 	s.kept_as = ""; var why: Variant = s.archive.call(s.save_name.left(43) + " before the flood") if s.archive.is_valid() else ""
 	if not why is String or why != "": s.toast("The old garden could not be kept: %s. No rain falls" % (why if why is String else "no answer"), "bad"); return
 	_begin(keel, who); if s.kept_as != "": _tell_kept()
@@ -221,6 +221,9 @@ static func _stacks(item: String) -> Dictionary: return {item: 2 * int(Data.ITEM
 ## As it is on the last day: somebody may have learned another verse of it. What is no longer there goes as it was when it came aboard.
 func _look_over() -> void:
 	for r in rows: if s.parts.has(r.part): for q: Dictionary in s.parts[r.part].cargo(): if q.id == r.id: r.merge(q, true)
+## Who is told when what they put in is taken out.
+func renamed(from: String, to: String, shared: bool) -> void:
+	if not shared: for r: Dictionary in rows: if r.who == from: r.who = to
 ## What belongs to nobody else.
 func cargo() -> Array:
 	var l := []; var add := func(kind: String, k: String, name: String, icon: String) -> void: l.append({kind = kind, id = k, name = name, icon = icon, data = null})
@@ -362,8 +365,11 @@ func _swim_by() -> void:
 
 # ---------------------------------------------------------------- what lies under it
 ## Everything is measured once when the rain begins, so a tick only looks at the lowest that is still dry. Floors, walls and track have nothing to stop, the hatches float with the ark.
-func _gauge() -> void: _dry = PackedVector2Array(); _next = 0; _known = 0; _more(); _sink(0)
+func _gauge() -> void: _dry = PackedVector2Array(); _next = 0; _known = 0; _again = s.fac.again; _more(); _sink(0)
 func _more() -> void:
+	if s.fac.again != _again:   # some are back under an old number, or stand elsewhere
+		for id: int in s.fac.hindered.keys(): s.fac.hinder(id, "flood", 1.0)
+		_gauge(); _sink(1 << 30); return
 	var l := PackedVector2Array(); var from := _known; _known = s.fac.next_id
 	for b: Factory.B in (s.fac.all.values() if from == 0 else range(from, _known).map(func(i): return s.fac.all.get(i)).filter(func(b): return b != null)):
 		if b.kind != "shell" and not b.kind in Factory.RAILS and b.type != "hatch": l.append(Vector2(s.fac.base_y(b.type, b.pos), b.id))

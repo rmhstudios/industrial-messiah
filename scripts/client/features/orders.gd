@@ -26,7 +26,7 @@ func row(e: Dictionary) -> Array: return of.get(e.id, ANY)
 ## Why this one stands still, if an order is the reason.
 func halts(e: Dictionary) -> String:
 	if not e.auto: return ""
-	if e.state == "wait": return "No room on its pad" if row(e)[1] else ""
+	if e.state == "wait": return "No room on its pad" if row(e)[1] and not w.fac.rested.has(row(e)[1]) else ""   # switched off it does not bind, see Orders.pad
 	return Orders.halt(row(e)[0], shut, fields()) if e.state == "idle" and e.x <= 0.0 else ""
 ## In the order in which they were built, and where to look for it from the cottage.
 func pad_name(b: Factory.B) -> String:
@@ -71,7 +71,7 @@ func _card(e: Dictionary, n: int) -> Control:
 	var fs := fields(); _list(r, "of%d" % e.id, ["Any field"] + fs.map(func(i): return Data.ERGS[i].name), [-1] + fs, func(): return row(e)[0], func(x): _tell(e, x, row(e)[1]), 220.0)
 	if big: var none := Control.new(); none.custom_minimum_size.x = 230; r.add_child(none)   # so that the fields stand under each other
 	else: var ps := pads(); _list(r, "at%d" % e.id, ["Any pad"] + ps.map(pad_name), [0] + ps.map(func(b): return b.id), func(): return row(e)[1], func(x): _tell(e, row(e)[0], x), 230.0)
-	var f := func(): var cap: float = w.hud._harv(e).cap; ring.value = e.hopper / cap; ring.text = "%d" % (100.0 * e.hopper / cap); say.text = "%s, %d m away" % [_does(e), e.pos.distance_to(w.player.p2())]
+	var f := func(): var cap: float = w.hud._harv(e).cap; ring.value = e.hopper / cap; ring.text = "%d" % (100.0 * e.hopper / cap); say.text = "%s, %d m away" % [_does(e), w.metres(e.pos)]
 	f.call(); w.hud.live.append(f); return p
 ## A choice that follows what others choose, but never while its list is open.
 func _list(r: Control, what: String, names: Array, ids: Array, now: Callable, put: Callable, wide: float) -> void:

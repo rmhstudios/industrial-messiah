@@ -62,8 +62,10 @@ _fmodf
 _fork
 _free
 _fstat
+_fstatat
 _getcwd
 _getenv
+_getpid
 _hypotf
 _ioctl
 _kill

@@ -100,7 +100,7 @@ static func slot(n: String, anim := 0, figure := false, flies := false) -> Shade
 	if n == "pilgrim":   # the multitude, see features/multitude.gd
 		var cm := ShaderMaterial.new(); cm.shader = load("res://shaders/crowd.gdshader"); cm.set_shader_parameter("clips", ImageTexture.create_from_image(Image.create_from_data(48, 408, false, Image.FORMAT_RGBAH, NativeFigures.bake()))); cm.set_shader_parameter("noise_t", tex("noise")); _mat[key] = cm; return cm
 	if LEAF.has(n):
-		var L: Array = LEAF[n]; var lm := ShaderMaterial.new(); lm.shader = load("res://shaders/leaf.gdshader"); for p in [["tint", L[0]], ["tint2", L[1]], ["through", L[2]], ["sway", L[3]], ["rough", L[4]], ["form", L[5]], ["heart", L[6]], ["metallic", 0.0], ["glow_power", 0.0], ["glow", Color.BLACK], ["noise_t", tex("noise")]]: lm.set_shader_parameter(p[0], p[1])
+		var L: Array = LEAF[n]; var lm := ShaderMaterial.new(); lm.shader = load("res://shaders/leaf.gdshader"); for p in [["tint", L[0]], ["tint2", L[1]], ["through", L[2]], ["sway", L[3]], ["rough", L[4]], ["form", L[5]], ["heart", L[6]], ["swell", 0.20 if n == "leafdark" else 0.37], ["metallic", 0.0], ["glow_power", 0.0], ["glow", Color.BLACK], ["noise_t", tex("noise")]]: lm.set_shader_parameter(p[0], p[1])
 		_mat[key] = lm; return lm
 	var s: Array = SLOTS.get(n, SLOTS.hull); var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % ("flame" if n == "flame" else ("gleam_figure" if figure else "gleam") if n == "gleam" else "figure" if figure else "steed" if n in ["steed", "wick"] else (n if n in ["pane", "tube", "paper"] else "surf")))
 	for p in [["det", tex(s[0])], ["det_n", tex(s[0] + "_n")], ["tint", s[1]], ["uv_scale", s[2]], ["detail", s[3] * 0.35], ["bump", s[4] * 0.35], ["metallic", s[5] * 0.35], ["rough", lerpf(s[6], 0.7, 0.4)], ["dust", s[7] * 0.2], ["seams", s[8]], ["anim", anim]]: m.set_shader_parameter(p[0], p[1])
@@ -140,11 +140,12 @@ static func dyed(n: String, part: int, hang := 0.0) -> ShaderMaterial:
 	var key := "%s/0/true/%d/%.3f" % [n, part, hang]; if _mat.has(key): return _mat[key]
 	var m: ShaderMaterial = slot(n, 0, true).duplicate(); _mat[key] = m; if n == "flame": return m
 	m.set_shader_parameter("part", part); m.set_shader_parameter("hang", hang); m.set_shader_parameter("guise", guise); m.set_shader_parameter("dye", -1 if part == 1 and n == "leather" else DYE.get(n, -1)); return m
-## -> [{name, mesh, xf}] with materials assigned.
+## -> [{name, mesh, xf}] with materials assigned. What people build has `shade` too: all that casts its shadow, see tools/shade_import.gd
 static func model(n: String, figure := false, part := 0, hang := 0.0) -> Array:
 	if _model.has(n): return _model[n]
 	var r := []; var root: Node = (load("res://assets/models/%s.glb" % n) as PackedScene).instantiate()
 	var of := n.substr(5, n.rfind("_") - 5) if n.begins_with("trim_") else n   # what the trim of a tier is laid over moves like the building, part for part
+	var shades: Dictionary = {} if figure else root.get_meta("shades", {})
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		var x := mi.transform; var q := mi.get_parent()
 		while q is Node3D and q != root: x = q.transform * x; q = q.get_parent()
@@ -152,7 +153,8 @@ static func model(n: String, figure := false, part := 0, hang := 0.0) -> Array:
 		for i in mi.mesh.get_surface_count():
 			var om := mi.mesh.surface_get_material(i); if n == "lily" and om and om.resource_name == "gild": mi.mesh.surface_set_material(i, slot("pistil")); continue   # of gold leaf it would hang in the air when somebody treads the flower down
 			mi.mesh.surface_set_material(i, _wraith(om != null and om.resource_name == "steel") if n in ["trooper", "champion"] and figure else dyed(om.resource_name, part, hang) if part else slot(om.resource_name if om else "hull", a, figure, n in Lifter.KIT))
-		r.append({name = String(mi.name), mesh = mi.mesh, xf = x})
+		r.append({name = String(mi.name), mesh = mi.mesh, xf = x}); var shade: ArrayMesh = shades.get(String(mi.name)); if shade == null: continue
+		r[-1].shade = shade; for i in shade.get_surface_count(): shade.surface_set_material(i, slot(shade.surface_get_material(i).resource_name, a))
 	root.free(); _model[n] = r; return r
 
 ## A Node3D with one MeshInstance3D per part.

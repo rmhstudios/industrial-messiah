@@ -105,8 +105,8 @@ const WORN: usize = 6;
 const ON_HEAD: u8 = 1;
 const ON_BACK: u8 = 2;
 const SHADELESS: u8 = 4;
-/// How simply a body is drawn: close by, further off, far away, and as a shadow only.
-const LEVELS: usize = 4;
+/// How many meshes there are of a body, plainer and plainer, the last as a shadow only. Figures.PLAIN has as many.
+const LEVELS: usize = 6;
 const ROW: usize = (J + 2) * 12 + 4; // joints, then the tool, then the right and the left hand, which turn with what they hold
 
 fn s(a: f32, b: f32, x: f32) -> f32 { crate::noise::smooth(a, b, x) }
@@ -803,7 +803,7 @@ pub fn bake() -> (Vec<[[Transform3D; J]; POSES]>, [f32; 3]) {
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
-pub struct NativeFigures { f: Vec<Fig>, bufs: Vec<Vec<f32>>, live: Vec<bool>, parts: Vec<u8>, usual: [u8; WORN], view: (Vector3, f32, f32, f32), tex: Vec<f32>, rows: usize, born: u32, land: Option<Gd<NativeTerrain>>, steps: Vec<f32>, capes: Vec<Option<Box<Cape>>>, sheet: Vec<f32>, wind: Vector3, clock: f32, drawn: bool, arms: Vec<Rid>, racks: Vec<Vec<f32>>, hung: Vec<bool>, base: Base<RefCounted> }
+pub struct NativeFigures { f: Vec<Fig>, bufs: Vec<Vec<f32>>, live: Vec<bool>, turned: Vec<i32>, parts: Vec<u8>, usual: [u8; WORN], view: (Vector3, f32, [f32; LEVELS - 2]), tex: Vec<f32>, rows: usize, born: u32, land: Option<Gd<NativeTerrain>>, steps: Vec<f32>, capes: Vec<Option<Box<Cape>>>, sheet: Vec<f32>, wind: Vector3, clock: f32, drawn: bool, arms: Vec<Rid>, racks: Vec<Vec<f32>>, hung: Vec<bool>, base: Base<RefCounted> }
 
 #[godot_api]
 impl NativeFigures {
@@ -943,9 +943,12 @@ impl NativeFigures {
     }
     /// Every foot set down in the last update: slot, x, y, z, direction, speed, 1 if sneaking.
     #[func] fn landed(&self) -> PackedFloat32Array { PackedFloat32Array::from(self.steps.as_slice()) }
-    /// Who is drawn how. ahead: where the camera looks, wide: tangent of half its view, corners included. Up to `near` metres in full
-    /// detail, up to `mid` in less, the rest in little. The batches are model + 3 * (0 full, 1 less, 2 little, 3 shadow only).
-    #[func] fn watch(&mut self, ahead: Vector3, wide: f32, near: f32, mid: f32) { self.view = (ahead, wide, near * near, mid * mid); }
+    /// Who is drawn how. ahead: where the camera looks, wide: tangent of half its view, corners included. to: metres up to which
+    /// each of the meshes is drawn, the finest first, the last but one from there on. The very last only casts shadows.
+    #[func] fn watch(&mut self, ahead: Vector3, wide: f32, to: PackedFloat32Array) { self.view = (ahead, wide, std::array::from_fn(|k| to.get(k).map_or(0.0, |m| m * m))); }
+    /// Which meshes somebody wears since the last time this was asked and nobody did before, or the other way round: the numbers as in `update`, or -1 - the number in
+    /// `armoury`. Each name turns one from shown to hidden and back. Godot draws an empty MultiMesh all the same, once for each surface and each shadow.
+    #[func] fn turned(&mut self) -> PackedInt32Array { PackedInt32Array::from(std::mem::take(&mut self.turned)) }
     /// Animate everyone near the camera, upload instance buffers, and return the joint texture data.
     #[func]
     fn update(&mut self, dt: f32, cam: Vector3, radius: f32, meshes: Array<Rid>, capacity: i64) -> PackedByteArray {
@@ -964,16 +967,16 @@ impl NativeFigures {
                 let q = &mut base[j * 12..j * 12 + 12]; for a in 0..3 { let w = o.basis.rows[a]; q[a * 4] = w.x; q[a * 4 + 1] = w.y; q[a * 4 + 2] = w.z; q[a * 4 + 3] = [o.origin.x, o.origin.y, o.origin.z][a]; }
             }
             for (n, o) in f.fists.iter().enumerate() { let at = J * 12 + 4 + n * 12; let q = &mut base[at..at + 12]; for a in 0..3 { let w = o.basis.rows[a]; q[a * 4] = w.x; q[a * 4 + 1] = w.y; q[a * 4 + 2] = w.z; q[a * 4 + 3] = [o.origin.x, o.origin.y, o.origin.z][a]; } }
-            let (ahead, wide, near, mid) = self.view; let d = f.pos + Vector3::UP * f.scale - cam; let along = d.dot(ahead); let seen = wide <= 0.0 || along > -3.0 && (d.length_squared() - along * along).max(0.0).sqrt() < along.max(0.0) * wide + 3.0 * (1.0 + wide);
+            let (ahead, wide, to) = self.view; let d = f.pos + Vector3::UP * f.scale - cam; let along = d.dot(ahead); let seen = wide <= 0.0 || along > -3.0 && (d.length_squared() - along * along).max(0.0).sqrt() < along.max(0.0) * wide + 3.0 * (1.0 + wide);
             let (sy, cy) = f.face.x.sin_cos(); let (c, up) = f.size(); let y = f.pos.y + f.step_y.x; let mut slot = 0;
             let cloaked = parts[f.model as usize] & ON_BACK != 0 || f.wears.iter().any(|&w| parts[w as usize] & ON_BACK != 0);
             if cloaked && away < CAPE_NEAR * CAPE_NEAR && (seen || away < 144.0) && hang.len() < CAPES { slot = hang.len() + 1; hang.push((i, slot, Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(c, up, c)), Vector3::new(f.pos.x, y, f.pos.z)))); } else { self.capes[i] = None; }
             let me = [cy * c, 0.0, sy * c, f.pos.x, 0.0, up, 0.0, y, -sy * c, 0.0, cy * c, f.pos.z, row as f32, f.cols[0] + (slot * 8 + f.guise as usize * 256) as f32, f.cols[1], if f.anim == DEAD && f.model != 0 { -1.0 - (f.t - 0.25).max(0.0) } else { f.cols[2] }];
-            let level = if wide <= 0.0 || away < near { 0 } else if away < mid { 1 } else { 2 };
+            let level = if wide <= 0.0 { 0 } else { to.iter().position(|&m| away < m).unwrap_or(LEVELS - 2) };
             if f.now[0] > 0 && !self.racks.is_empty() && (f.tool == 1 || f.eyes.is_none() && !matches!(f.anim, SIT | POUND | REST)) {
                 let k = (f.now[0] as usize - 1) * 3; let w = f.drawn(if f.eyes.is_some() { 1.0 } else { 1.0 - f.stow.powi(3) }); let o = w.origin; let r = w.basis.rows;
                 let one = [r[0].x, r[0].y, r[0].z, o.x, r[1].x, r[1].y, r[1].z, o.y, r[2].x, r[2].y, r[2].z, o.z, f.now[1] as f32, (f.glow[0] + f.glow[1] * 16) as f32, f.heat, f.cols[1]];
-                if one.iter().all(|v| v.is_finite()) { for n in [if !seen { 9 } else if level == 0 { 0 } else { 1 }, 2] { if n < 3 && self.racks[k + n].len() < cap * 16 { self.racks[k + n].extend_from_slice(&one); } } }
+                if one.iter().all(|v| v.is_finite()) { for n in [if !seen { 9 } else if level <= 1 { 0 } else { 1 }, 2] { if n < 3 && self.racks[k + n].len() < cap * 16 { self.racks[k + n].extend_from_slice(&one); } } }
             }
             for m in std::iter::once(f.model).chain(f.wears.iter().copied().filter(|&w| w > 0)) {
                 let flags = parts[m as usize]; let mut put = |k: usize| { let b = &mut self.bufs[m as usize * LEVELS + k]; if b.len() < cap * 16 { b.extend_from_slice(&me); } };
@@ -992,11 +995,11 @@ impl NativeFigures {
         for w in work { self.capes[w.0] = Some(w.4); }
         let mut rs = RenderingServer::singleton();
         for (k, b) in self.bufs.iter_mut().enumerate() {
-            let c = (b.len() / 16) as i32; if k >= meshes.len() || (c == 0 && !self.live[k]) { continue; } self.live[k] = c > 0; let id = meshes.at(k); rs.multimesh_set_visible_instances(id, c);
+            let c = (b.len() / 16) as i32; if k >= meshes.len() || (c == 0 && !self.live[k]) { continue; } if self.live[k] != (c > 0) { self.turned.push(k as i32); } self.live[k] = c > 0; let id = meshes.at(k); rs.multimesh_set_visible_instances(id, c);
             if c > 0 { b.resize(cap * 16, 0.0); rs.multimesh_set_buffer(id, &PackedFloat32Array::from(b.as_slice())); }
         }
         for (k, b) in self.racks.iter_mut().enumerate() {
-            let c = (b.len() / 16) as i32; if c == 0 && !self.hung[k] { continue; } self.hung[k] = c > 0; let id = self.arms[k]; rs.multimesh_set_visible_instances(id, c);
+            let c = (b.len() / 16) as i32; if c == 0 && !self.hung[k] { continue; } if self.hung[k] != (c > 0) { self.turned.push(-1 - k as i32); } self.hung[k] = c > 0; let id = self.arms[k]; rs.multimesh_set_visible_instances(id, c);
             if c > 0 { b.resize(cap * 16, 0.0); rs.multimesh_set_buffer(id, &PackedFloat32Array::from(b.as_slice())); }
         }
         let bytes: Vec<u8> = self.tex.iter().flat_map(|v| v.to_le_bytes()).collect(); PackedByteArray::from(bytes)

@@ -1183,9 +1183,9 @@ const FEALTY := {rank = 7, most = 3, favour = 60.0, gifts = 3.0, loyalty = 100.0
 ## The council of the houses, see the part `council`. From rank `rank` on the houses meet every `every` days, on the day after the day of rest, and the first time one day after the crew reached it.
 ## Two rules are put up for `open` seconds of play, one good for the crew and one a burden, with a warning `warn` seconds before the end. vote: seconds the crew has for its question, if it is more than one.
 ## A house votes for the burden below a favour of `burden`, for the good rule from `good` on. In between it votes for whichever its leader's aim ranks first in `likes`. silence: favour of every house, if the crew gave no vote.
-## rules: good: for the crew. mods: factors for keys in `MODS`. say: what a player has to know. No two of a pair may name the same key.
+## decrees: good: for the crew. mods: factors for keys in `MODS`. say: what a player has to know. No two of a pair may name the same key.
 const COUNCIL := {rank = 6, every = SABBATH.every, open = 900.0, warn = 120.0, vote = 30.0, burden = -20.0, good = 20.0, silence = -3.0,
-	rules = {
+	decrees = {
 		mills = {name = "Busy mills", say = "Machines work 10% faster", good = true, mods = {machines = 1.1}},
 		scribes = {name = "Cheap learning", say = "Research costs 15% less", good = true, mods = {research = 0.85}},
 		spades = {name = "Deep spades", say = "Harvesters, giants and spires dig 15% faster", good = true, mods = {digging = 1.15}},

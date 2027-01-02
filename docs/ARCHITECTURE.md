@@ -542,7 +542,7 @@ Changing anything else that is saved: raise `Sim.FORMAT`, add the step to `Older
 
 ## The council of the houses
 
-`scripts/sim/parts/council.gd` puts up two rules of `Data.COUNCIL.rules` on the day after every day of rest. The rule that passes answers `mod(key)` until the next council, so a new rule is a row of keys in `Data.MODS`. `lean` is static: host and client ask the same, so the screen says who votes how before the host does.
+`scripts/sim/parts/council.gd` puts up two rules of `Data.COUNCIL.decrees` on the day after every day of rest. The rule that passes answers `mod(key)` until the next council, so a new rule is a row of keys in `Data.MODS`. `lean` is static: host and client ask the same, so the screen says who votes how before the host does.
 
 ## The console
 

@@ -39,14 +39,14 @@ func sight_(over := {}) -> Dictionary:
 	return {pair = ["mills", "cheap"], rep = [0.0, 0.0, 0.0, 0.0], war = [false, false, false, false], sworn = [], bought = [], aims = ["", "", "", ""], crew = -1}.merged(over, true)
 
 func test_council_rules() -> void:
-	var good: Array = C.rules.keys().filter(func(k): return C.rules[k].good); ok(C.rules.size() == 8 and good.size() == 4, "four and four")
-	for k in C.rules:
-		var q: Dictionary = C.rules[k]; ok(q.mods.size() >= 1 and q.mods.size() <= 2, "one or two: %s" % k)
+	var good: Array = C.decrees.keys().filter(func(k): return C.decrees[k].good); ok(C.decrees.size() == 8 and good.size() == 4, "four and four")
+	for k in C.decrees:
+		var q: Dictionary = C.decrees[k]; ok(q.mods.size() >= 1 and q.mods.size() <= 2, "one or two: %s" % k)
 		for m: String in q.mods:
 			var x: float = q.mods[m]; ok(m in Data.MODS and not m in ["raids", "build_cost", "stores"] and absf(x - 1.0) >= 0.0999 and absf(x - 1.0) <= 0.2501, "%s %s %s" % [k, m, x])
 	for a in Data.LEADERS.aims:
-		var l: Array = C.likes[String(a)]; ok(l.size() == C.rules.size() and C.rules.keys().all(func(k): return String(k) in l), "every rule has its place: %s" % a)
-	for k in C.rules: ok(Verses.what("council", [String(k)]) != String(k), "the chronicle can name %s" % k)
+		var l: Array = C.likes[String(a)]; ok(l.size() == C.decrees.size() and C.decrees.keys().all(func(k): return String(k) in l), "every rule has its place: %s" % a)
+	for k in C.decrees: ok(Verses.what("council", [String(k)]) != String(k), "the chronicle can name %s" % k)
 	ok(Verses.ROWS.has("council"), "a verse")
 
 func test_council_lean() -> void:
@@ -66,17 +66,17 @@ func test_council_meets() -> void:
 	var s := world_(5); pass_(s, 10); s.days = 30; pass_(s, 10); ok(cou_(s).open.is_empty() and cou_(s).next == 0, "not before rank 6")
 	s = world_(); var before := s.rng.state; pass_(s, 10); ok(cou_(s).open.is_empty() and cou_(s).next == 2, "one day after: %d" % cou_(s).next)
 	s.days = 1; s.clock = 0.1; pass_(s, 10); ok(cou_(s).open.is_empty(), "not before the day begins"); s.clock = 0.4; pass_(s, 1)
-	var q: Dictionary = cou_(s).open; ok(not q.is_empty() and C.rules[q.rules[0]].good and not C.rules[q.rules[1]].good and q.left == C.open and q.crew == -1, "they meet: %s" % [q])
+	var q: Dictionary = cou_(s).open; ok(not q.is_empty() and C.decrees[q.pair[0]].good and not C.decrees[q.pair[1]].good and q.left == C.open and q.crew == -1, "they meet: %s" % [q])
 	ok(cou_(s).next == 8 and (cou_(s).next - 1) % C.every == 0, "next on the day after the rest: %d" % cou_(s).next)
 	ok(s.rng.state == before, "never the dice of the world")
 	s.parts.sabbath.phase = "rest"; pass_(s, 100); ok(cou_(s).open.left == C.open, "the clock stands on the day of rest"); s.parts.sabbath.phase = ""
 	pass_(s, C.open - C.warn); ok(said[-1] == "2 minutes left to vote in the council", "warned: %s" % said[-1])
 	end_(s); ok(cou_(s).open.is_empty() and cou_(s).rule != "", "over")
 	for i in 200:
-		var had: String = cou_(s).rule; s.time = i * 11.0; ok(cou_(s).meet(), "meets %d" % i); var p: Array = cou_(s).open.rules
-		ok(not had in p and p[0] != p[1] and not Council.clash(p[0], p[1]) and C.rules[p[0]].good and not C.rules[p[1]].good, "the pair: %s after %s" % [p, had])
+		var had: String = cou_(s).rule; s.time = i * 11.0; ok(cou_(s).meet(), "meets %d" % i); var p: Array = cou_(s).open.pair
+		ok(not had in p and p[0] != p[1] and not Council.clash(p[0], p[1]) and C.decrees[p[0]].good and not C.decrees[p[1]].good, "the pair: %s after %s" % [p, had])
 		cou_(s).open.left = 1.0; cou_(s).second()
-	s = world_(); ok(not cou_(s).meet("mills", "watch") and cou_(s).meet("cheap", "watch") and cou_(s).open.rules == ["watch", "cheap"] and not cou_(s).meet(), "named in any order, two goods never, and one at a time")
+	s = world_(); ok(not cou_(s).meet("mills", "watch") and cou_(s).meet("cheap", "watch") and cou_(s).open.pair == ["watch", "cheap"] and not cou_(s).meet(), "named in any order, two goods never, and one at a time")
 
 func test_council_mods() -> void:
 	var s := world_(); rep_(s, 90.0); ok(s.mod("machines") == 1.0, "nothing yet")
@@ -85,9 +85,9 @@ func test_council_mods() -> void:
 	ok(said[-1] == "The council chose Busy mills, 5 votes to 0. Machines work 10% faster.", "said: %s" % said[-1])
 	rep_(s, -30.0); meet_(s, "spades", "yoke"); ok(is_equal_approx(s.mod("machines"), 1.1), "until the next"); end_(s)
 	ok(cou_(s).rule == "yoke" and s.mod("machines") == 1.0 and is_equal_approx(s.mod("draw"), 1.1), "gone again: %s" % cou_(s).rule)
-	for k in C.rules:
+	for k in C.decrees:
 		cou_(s).rule = String(k); s.mods_changed()
-		for m: String in C.rules[k].mods: ok(is_equal_approx(s.mod(m), C.rules[k].mods[m]), "%s: %s" % [k, m])
+		for m: String in C.decrees[k].mods: ok(is_equal_approx(s.mod(m), C.decrees[k].mods[m]), "%s: %s" % [k, m])
 
 func test_council_silence() -> void:
 	var s := world_(); rep_(s, 90.0, 90.0, -30.0, -30.0); meet_(s); end_(s)
@@ -130,9 +130,9 @@ func test_council_save() -> void:
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save())))
 	ok(t.parts.council.rule == "yoke" and is_equal_approx(t.mod("draw"), 1.1) and t.parts.council.next == cou_(s).next and t.parts.council.ids == cou_(s).ids, "kept: %s %s" % [t.parts.council.rule, t.parts.council.next])
 	ok(str(t.parts.council.open) == str(cou_(s).open), "the council too: %s %s" % [t.parts.council.open, cou_(s).open])
-	var c: Council = t.parts.council; var good := {id = 3, rules = ["watch", "barren"], left = 100.0, crew = 1, bought = [1, 1, "2", 3], warned = true}
+	var c: Council = t.parts.council; var good := {id = 3, pair = ["watch", "barren"], left = 100.0, crew = 1, bought = [1, 1, "2", 3], warned = true}
 	c.take({open = good}); ok(c.open.bought == [1, 3] and c.ids == 3 and c.rule == "" and t.mod("draw") == 1.0, "what fits stays: %s" % [c.open])
-	for bad: Dictionary in [{id = 0}, {id = "1"}, {rules = ["watch"]}, {rules = ["watch", "watch"]}, {rules = ["barren", "watch"]}, {rules = ["watch", "nothing"]}, {rules = "watch"}, {crew = 2}, {crew = null}, {bought = 3}, {left = 0.0}, {left = NAN}]:
+	for bad: Dictionary in [{id = 0}, {id = "1"}, {pair = ["watch"]}, {pair = ["watch", "watch"]}, {pair = ["barren", "watch"]}, {pair = ["watch", "nothing"]}, {pair = "watch"}, {crew = 2}, {crew = null}, {bought = 3}, {left = 0.0}, {left = NAN}]:
 		c.take({open = good.merged(bad, true)}); ok(c.open.is_empty(), "nonsense: %s" % [bad])
 	c.take({rule = "nothing", next = 100000, ids = -4, open = []}); ok(c.rule == "" and c.next == 0 and c.ids == 0 and c.open.is_empty(), "strange: %s %d %d" % [c.rule, c.next, c.ids])
 	c.take({rule = 4, next = "3"}); ok(c.rule == "" and c.next == 0, "and stranger")
@@ -140,8 +140,8 @@ func test_council_save() -> void:
 
 func test_council_told_and_console() -> void:
 	var s := world_(); ok(cou_(s).state().is_empty(), "nothing to tell")
-	meet_(s); var d := cou_(s).state(); ok(d.open.rules == ["mills", "cheap"] and d.open.left == 900 and not d.has("rule"), "told: %s" % [d])
+	meet_(s); var d := cou_(s).state(); ok(d.open.pair == ["mills", "cheap"] and d.open.left == 900 and not d.has("rule"), "told: %s" % [d])
 	s.parts.flood.phase = 1; ok(not cou_(s).state().has("open"), "not in the flood"); s.parts.flood.phase = 0
 	s = world_(1)
 	s.parts.dev.act(s.players[1], true, "sv_cheats", ["1"]); s.parts.dev.act(s.players[1], true, "council", ["deep_spades", "heavy_yoke"])
-	ok(cou_(s).open.get("rules") == ["spades", "yoke"], "by the console: %s %s" % [cou_(s).open, said])
+	ok(cou_(s).open.get("pair") == ["spades", "yoke"], "by the console: %s %s" % [cou_(s).open, said])

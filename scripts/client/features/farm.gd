@@ -88,7 +88,7 @@ func offer(b: Factory.B) -> Dictionary:
 	if k == "wheat" and (w.st.storage.get(k, 0) > 0 or w.my_stat()[3].get(k, 0) > 0): return {use = "tend", by = id, text = "Feed" + s}
 	return {text = "%s   %d ripe, your pack is full" % [b.def.name, ripe]} if ripe else {}
 func _seat(b: Factory.B) -> Dictionary:
-	if _ate.has(b.id): return {text = "You have eaten"}
+	if _ate.has(b.id): return {text = "You have already eaten here"}
 	var no: String = w.cant_afford(T.cost); if no: return {text = "%s   %s" % [b.def.name, no.to_lower()]}
 	return {use = "feast", by = id, text = "Join the feast" if b.id in tables else "Eat", cost = Farm.meal(w.st.storage)}
 func use(t: Dictionary) -> bool:

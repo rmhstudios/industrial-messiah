@@ -75,6 +75,7 @@ A world and its parts hold each other. When it is over, `Net.stop` lets go of it
 | `tick(dt)` | 10 times a second, after everything else moved |
 | `second()` | At the end of `Sim._second` |
 | `joined(p)`, `left(p)` | After somebody came, before anything of theirs is given back |
+| `renamed(from, to, shared)` | Before `joined`, when somebody comes back from the same machine and asks for another name: what is stored by name goes along, `Part.pass_on` moves it. `shared`: another goes by `from`, so nothing is taken from under it. Every part that stores anything by a player's name has it |
 | `safe(p)` | Before every blow. True: they are out of everybody's reach and nothing hurts them |
 | `noises()` | With everything else serpents hear. Rows `[place, loudness, id of an entity or 0]`. A fourth value, the peer who is a lure, keeps the row from the serpents of the works: they neither hear it nor does it raise the threat. A part that lures calls its own with `spawn_worm(..., home)`. Those hear nothing but lures (`Sim.noises(true)`) for their whole life, rush past and circle, and never come up under anybody |
 | `spare(p, n, e)` | Before a serpent's blow of `n` reaches somebody, all parts in turn. What it returns is what is left of it. `e.home` is not 0 when a lure called that serpent |
@@ -108,6 +109,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the action `hit` (the left mouse button as the game comes) or the trigger and `guard(down)` for `guard` (the right one). What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not |
 | `Player.armful` | No method: the pose of both hands while they are full, else 0. `Player.hands()` is false then: no sword, tools, building or horn, what was held is put away and `busy()` should be true as well, so that one press empties them. Moving, the controller's run and windows go on, `Player.able()` asks for those |
 | `pad_mode()`, `hint()` | While busy: the row of `Pad.MAP` the controller goes by, and the line at the bottom of the screen. `""` for the usual ones |
+| `refusal()`, `refusal_card()` | While busy, every frame: why what you hold cannot go where you aim, for the plate under the crosshair (`HUD._no`, which does the same with `Player.why` while you build), and a card of yours that the plate keeps off |
 | `foot(fig, at)` | A foot of a figure came down there, within 70 m of the camera |
 | `bench(type, card list)` | The window of the carpenter's shop (`"workshop"`) is built: cards of the feature under the usual ones |
 | `blow(at, way, most)` | A blade, a pick or a jawbone of yours came down, whether or not it met anybody. `w.blow` tells every feature |
@@ -175,7 +177,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `borne` | name | `who` seized that friend with the great eagle. Once for each pair within `Data.CARRY.rest` |
 | `swung` | yaw | A jawbone was swung, whether it met anybody or not |
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
-| `named` | kind, name | `who` was the first to name that kind of beast. Not told when the host puts a name right: then `Beasts` tells the chronicle, which rewrites its lines (`Chronicles.renamed`) |
+| `named` | kind, name | `who` was the first to name that kind of beast. Not told when the host puts a name right: then `Beasts` tells the chronicle, which rewrites its lines (`Chronicles.beast_renamed`) |
 | `rested` | | The crew rested to the end |
 | `season` | [spring, summer, autumn or winter] | The year turned. `who` is `""` |
 | `flood` | | The first drop falls. `who` called for it at the table |
@@ -465,15 +467,19 @@ The part `arms` owns who has which weapon at what tier and what is set into it (
 
 ## Saves
 
-`user://saves/NAME.sav`, every 3 minutes, on leaving, on quitting and when the system ends the game (Ctrl+C, service manager, logout). `Sim.to_save()` copies the world between two ticks, `scripts/saves.gd` packs it on another thread, `native/src/saves.rs` puts it on disk.
+`user://saves/NAME.sav`, every minute, on leaving, on quitting and when the system ends the game (Ctrl+C, service manager, logout). `Sim.to_save()` copies the world between two ticks, `scripts/saves.gd` packs it on another thread, `native/src/saves.rs` puts it on disk.
 
-**Rule: at every moment one complete save exists.** Written beside the old one, forced onto the disk, read back, then the names are swapped. A failed write leaves the old one alone, tells the player and is tried again a minute later. Leaving with a failed save needs a second click.
+**Rule: at every moment one complete save exists.** Written beside the old one, forced onto the disk, read back, then the names are swapped. A failed write leaves the old one alone, tells the player and is tried again a minute later. Leaving with a failed save needs a second click, and so does closing the window (`Net._may_close`). Two copies are at least 3 minutes apart (`Saves.gap`).
 
 | What goes wrong | What happens |
 |---|---|
 | Crash, kill, power cut while writing | The last save is still whole |
 | File damaged (CRC-32 over everything) or gone | The newest copy that can be read is opened, and the player is told. The damaged file is set aside, not deleted |
 | Player regrets something | *Continue*, *…*, *Earlier saves*: any copy. The save it replaces is kept too |
+| A number in the world went bad (a fault in a calculation made it `nan` or `inf`) | Every save is checked with `Sim.fault` on the worker before it is written. One that could not be opened is never written. The numbers of `Sim.NUMBERS`, `Sim.MAYBE`, the standing with the houses and the stores go back to what they were at the last good save, or to what the world was begun or opened with (`Sim.good`, `Sim.mend`), the crew is told, and it is saved once more |
+| Something else that `Sim.fault` refuses | Nothing is written, the last save stays, and the player is told it could not save. The log names the key (`SAVE CHECK`) |
+| A single entry inside a save is wrong (a building's direction is no number, an item nobody knows, a vehicle of a wrong kind) | `Sim.cleaned` drops that entry and keeps the world. The log names each one, the file is kept as it was (`-first`), and the player is told. What can be put right without losing anything, such as a direction of 7, is only logged |
+| File whole, but this version cannot open it | Not called damaged. It is kept for good (`-first`), the newest copy that opens is used, and the player and the log are told |
 | New version of the game | The last save of the old version is kept on purpose, see `-keep` below. Also when only `Sim.FORMAT` has gone up and both builds have the same number, and when it was a copy because the main file is damaged or gone |
 | Save from a newer version | Refused and left untouched. Also one with our format and a building we do not know |
 | New expedition with a name in use | Becomes "NAME 2" |
@@ -484,25 +490,33 @@ The part `arms` owns who has which weapon at what tier and what is set into it (
 
 **What stands beside a world** in the list comes from there too. `sum` is `Tally.sum`: the day, the rank, how much is built, and for the 16 who played longest their time and what `parts/tally.gd` has counted for them. Nothing hangs on these numbers. `view` is how the world looked last, 320 by 180 points as WebP, usually 5 to 15 KB (`Saves.small`). `chronicles.gd` takes it when the pause menu opens, with every great moment, once in a new world, and when the window is closed out of the game. Never at an autosave: the gauges are gone for one frame, and nobody should see them blink. Both may have been written by a stranger, so `Tally.read` and `Saves.seen` take nothing of another kind or size.
 
+Small files besides the settings go through `Saves.put` (`NativeSaves.put_small`: the tablet shelf, the account's key, `owed.json`, the console's files): written as `NAME.PID.part`, forced onto the disk, read back and swapped in while the caller waits, so never every frame. The key can only be read by its owner from its first byte.
+
 A file from elsewhere (`Cloud.bring_in`) is opened and checked like one from the site before it becomes a world. A deleted world goes to the bin of the system if there is one.
 
-Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `-first` is the garden as it was before the flood (`Saves.aside`) or one of two that went on without each other (`Cloud`), and is never removed. Autosaves never push out one of those. A sixth does, the oldest goes: every load of an earlier save keeps the save it replaces that way, and so does every new version. The copy that is just being opened never makes room for another (`pin_but`). `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
+Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `-first` is the garden as it was before the flood (`Saves.aside`), one of two that went on without each other (`Cloud`) or a save that this version could not open (`Saves.open`), and is never removed. Autosaves never push out one of those. A sixth does, the oldest goes: every load of an earlier save keeps the save it replaces that way, and so does every new version. The copy that is just being opened never makes room for another (`pin_but`). `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
 
-**Online worlds** have their save on the site, see "Online worlds" in `docs/NETWORKING.md`. What the host wrote last lies in `user://online/ID.sav` with copies like any other, but not in the list of saves: it is there so that nothing is lost while the site is away. `owed.json` beside it names those the site has not got yet. A save that comes from the site or from another player is checked like one from the disk (`Saves._open`): the checksum, the size, `Sim.sound`.
+**Online worlds** have their save on the site, see "Online worlds" in `docs/NETWORKING.md`. What the host wrote last lies in `user://online/ID.sav` with copies like any other, but not in the list of saves: it is there so that nothing is lost while the site is away. `owed.json` beside it names those the site has not got yet. A save that comes from the site or from another player is checked like one from the disk (`Saves._open`): the checksum, the size, `Sim.sound`, which is `Sim.fault` finding nothing, and single bad entries are dropped as above.
 
 **Your own worlds are on your account too**, see "Worlds on the account" in `docs/NETWORKING.md`. The file here comes first, and nothing about writing it waits for the site.
+
+**Settings.** Every value of `settings.cfg` is read by itself: one that is missing or of the wrong kind comes from the `.bak`, else it is as the game comes. Two games on one computer share the file, so it is read again before it is written (`Settings.merge`): what this game has not changed since stays as the disk says, achievements and what only grows (`GROWN`) are joined, and all key bindings count as one value.
 
 **Size.** A new world is about 1 KB, 2,247 buildings on a whole planet 14 KB, and 22 KB with 1,240 places dug. Until format 5 it was 27 and 40 KB: every save had the spice of all 65,536 places in it. Since 6 it has only those where some is gone (`dug`), as the ground follows from the seed. Think of that before you save an array of the whole map.
 
 **The shelf** (`scripts/client/shelf.gd`) is tablets of the player's own, outside every world: `user://tablets/`, one text file each as `Pattern.to_text` writes it, a folder being a directory one level deep. It is read once on a thread, from then on all of it is in memory, and writes are single ones on the main thread, under a name on the side first. A file that does not read as a tablet is never changed or deleted. The host knows nothing of it: "Carve here" is a `tablet_paste`.
 
+**What is checked.** `tools/lint_saves.gd` (run by `tools/check.sh`) fails on a new building without a higher `Sim.FORMAT`, and on an id of `data.gd` that saves hold and that is gone, against `tests/data/published.json`. `tests/old_worlds_test.gd` opens a world of every published version. Neither asks what the current number is: right after a release, `tools/published.sh VERSION` writes that file and the new world, in a pull request of its own.
+
 What a part saves needs no new format: `Sim.FORMAT` stays, `keep` returns a dictionary, and `take` bears a missing or strange key by leaving its default. What was saved by a part this version does not have is kept and saved again.
+
+**A new key in a save gets its check** in `Sim.cleaned`, which runs on the dictionary before anything is built from it. A table of entries gets a line with `_entries` and a rule for one entry, a list one with `_elements` and a function that says why an element is dropped, a plain number a row in `RANGES`. A value that `from_save` already filters needs none, and what a part saves is checked by its `take`. Refuse whatever `from_save`, the first ticks or the Rust core would index or compute with, and nothing that any published version has written: a removed tech goes into `GONE_TECHS`. Keys and names in a live world can be a `StringName` (`Data._word`). Add a row to `test_save_cleaned`. Every test fails in which a save that the game wrote loses anything on opening (`Sim.strays`, `tests/tidy.gd`). `Sim.fault` is only for what leaves no world to open.
 
 A new building needs one, also when a part brings it, but only one for each version that is published. Without it the last save that the older game can open is not kept on purpose. And 0.4.19 takes a save of its own format with a building it does not know for damaged, and goes on with an older copy.
 
 A building that the crew has only one of and that is moved by building it again (the tent): `one = true` in its row, see `Sim.outlay` and `Guess._moved`.
 
-Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves in `Sim.from_save`, teach `Sim.sound` what must be there, add a test beside `test_old_save`. `tests/saves.sh` kills a real server in the middle of writing, fills its disk and takes its files away.
+Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves in `Sim.from_save`, teach `Sim.fault` and `Sim.cleaned` what must be there, add a test beside `test_old_save`. `tests/saves.sh` kills a real server in the middle of writing, fills its disk and takes its files away.
 
 ## The console
 
@@ -532,6 +546,15 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 Godot does not export Markdown. `addons/wiki` puts the pages and their pictures into every build, the pictures as WebP of at most 960 pixels under their old names, about 9 MB. `tools/ci/pck.py has` fails if they are missing.
 
 A page needs nothing to appear, only its row in `docs/wiki/README.md`. **A new building, window or creature** gets a row in the tables on top of `scripts/wiki.gd`, so that F4 finds its page. `tools/lint_wiki.py` fails for a building without one and for a place that is gone. Markdown that no page has used yet needs a case in `Wiki.parse`.
+
+## The log
+Godot writes `user://logs/godot.log` and keeps the last five. Every line is on the disk at once (`flush_stdout_on_print` in `project.godot`), or a game that crashes would leave an empty file.
+
+- Write with `Note.info`, `Note.warn` and `Note.error` (`scripts/note.gd`), never with a bare `print`: they put the time, the area and how bad it is in front, and keep the same warning to once a minute. Older lines go over to it bit by bit.
+- The first line names the version, the commit (from `tools/ci/stamp.sh`, missing in a game that is run from the source), the time and the machine. Then one line for each thing that changes what the game is doing: the menu, a garden, the graphics preset, and why a game was over.
+- A question to the site that comes to nothing says at which step, or what the site answered with its trace number (`Errand.why`), as `WARN SITE`. Ids and codes in the address are written as `*`.
+- A server also says who joined and left and when it has saved. Names, no addresses.
+- Players send logs to us and put them where everybody can read them. So never write a key, a token, a password, a code to join by or what somebody has said in the chat.
 
 ## Updates
 
@@ -563,7 +586,7 @@ A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/
 | `IndustrialMessiah-update/` beside the game (macOS: beside the `.app`) | `HASH.part`, `new/`, `old/`, `ready`, `trial.log`, and `lock`, held by the one game that loads. On the same disk, so that moving is instant. Gone after a swap |
 | `user://installs/HASH.txt` | Which tag was put in or failed, for each place a game runs from. `.lock` beside it is held by every running game, on Linux and a Mac the program itself too |
 
-**The number** of a build is made by CI: `tools/ci/version.sh` takes `Data.VERSION` if it is higher than all that is published, and then the merge is a release. Else it takes the newest published number, and the build is only the pre-release *Latest build from main*. `tools/ci/stamp.sh` writes it into the files before the export, also into `project.godot`, which has none in the repository, and puts the files in `scripts/news/` into `scripts/news.gd`, sorted by the versions whose tags already hold them (`tools/ci/news.py`). The repository is not changed by that. A build from `main` and the version published before it have the same number and yet are different builds: they do not get into each other's games. `main` builds and tests nothing: `.github/workflows/publish.yml` looks for the run of `build.yml` that passed with exactly the files of this commit (`tools/ci/built.sh`), a pull request's or the merge queue's, and publishes what that one packed (`tools/ci/pack.sh`). It puts the tag there, too. A tag pushed by hand publishes nothing, and while a number has its tag on another commit, only the pre-release is made. Releases are immutable on GitHub: files that are out can never be replaced, and a tag that was taken away can never be used again. So each pre-release has a tag of its own, `main-` and the commit, and once it is out the one before is deleted. `tests/number.sh` tries all of it.
+**The number** of a build is made by CI: `tools/ci/version.sh` takes what the file `VERSION` says if it is higher than all that is published, and then the merge is a release. Else it takes the newest published number, and the build is only the pre-release *Latest build from main*. `tools/ci/stamp.sh` writes it into that file before the export, which goes into every build and is where `Data.VERSION` reads it, and into `project.godot`, which has none in the repository, and puts the files in `scripts/news/` into `scripts/news.gd`, sorted by the versions whose tags already hold them (`tools/ci/news.py`). The repository is not changed by that. A build from `main` and the version published before it have the same number and yet are different builds: they do not get into each other's games. `main` builds and tests nothing: `.github/workflows/publish.yml` looks for the run of `build.yml` that passed with exactly the files of this commit (`tools/ci/built.sh`), a pull request's or the merge queue's, and publishes what that one packed (`tools/ci/pack.sh`). It puts the tag there, too. A tag pushed by hand publishes nothing, and while a number has its tag on another commit, only the pre-release is made. Releases are immutable on GitHub: files that are out can never be replaced, and a tag that was taken away can never be used again. So each pre-release has a tag of its own, `main-` and the commit, and once it is out the one before is deleted. `tests/number.sh` tries all of it.
 
 **The files of a release**, packed by `tools/ci/pack.sh`, published by `tools/ci/release.sh`: people take `IndustrialMessiah-1.2.3.exe`, `.dmg` or `.tar.gz`. The game takes `IndustrialMessiah-v1.2.3-windows.exe`, `windows.zip`, `macos.zip` or `linux.tar.gz`, shown on the page as *for updates*. Games out there look for exactly these four, so they stay: without them nobody gets the next version. The disk image is made on Linux (`tools/ci/dmg.sh`), because GitHub often has no Mac to give and drops the job after a quarter of an hour. A real Mac opens one and starts the game from it only when that script changes (`disk` in `.github/workflows/build.yml`). Pictures of the menu: `--menushot home --update coming`, `ready` or `byhand`. `tests/update.sh BUILD` plays all of it with an exported build and a stand-in for GitHub (`tests/update.py`), which `MESSIAH_UPDATE_FEED` points the game to.
 

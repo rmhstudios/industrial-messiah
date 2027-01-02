@@ -14,10 +14,10 @@ A raid has a size, and each raider uses up a part of it. The table shows how muc
 | 8 | 11 | 21 |
 | 12 | 17 | 33 |
 
-- In a world that has grown, every player fewer than four makes a raid about 8 % smaller, and every one more makes it as much bigger.
-- Every garden after the first adds 35 % to the size, and to the health and damage of each raider.
+- In a world that has grown, raids are made for four players. Each player fewer makes them about 8% smaller, each player more about 8% bigger.
+- Every garden after the first adds 35% to the size, and to the health and damage of each raider.
 - There are never more than 40 fighters awake at once, friends and shields on wheels included.
-- Each camp of a house that you [hold](held-ground.md) makes its raids a fifth smaller, each of its [manna works](held-ground.md#manna-works) that lies broken 15 %. Never below a fifth of the size.
+- Each camp of a house that you [hold](held-ground.md) makes its raids a fifth smaller, each of its [manna works](held-ground.md#manna-works) that lies broken 15%. Never below a fifth of the size.
 - Champions and leaders come from rank 5. Nobody carries a halo until you have beaten one raid.
 
 <!-- data:enemies -->
@@ -37,11 +37,11 @@ A raid has a size, and each raider uses up a part of it. The table shows how muc
 
 <!-- /data -->
 
-Health grows by 7 % and damage by 4.5 % with every rank. How to fight each of them is in [Combat](combat.md).
+Health grows by 7% and damage by 4.5% with every rank. How to fight each of them is in [Combat](combat.md).
 
 ## How each house attacks
 
-Your first raid is a plain one, whoever sends it. From the second on, every house fights in its own way.
+Your first raid is a plain one, no matter which house sends it. From the second on, every house fights in its own way.
 
 | House | How it comes | What to do first |
 |---|---|---|
@@ -65,7 +65,7 @@ You have time: they walk slower than any others. Meet the front from the side or
 
 ### Pison: the toll
 
-The house asks everybody for talents: half as much again as a gift to a house costs. You have 60 seconds.
+The house asks everybody for talents: 50% more than a gift to a house costs. You have 60 seconds.
 
 - The first of you who pays settles it for all, and they go home. The house likes you neither more nor less for it.
 - "Let them come", or no answer, sends the archers 45 seconds later.
@@ -124,11 +124,11 @@ You do not have to kill them all by hand. [Watching eyes and watchmen](defence.m
 
 ## Winning
 
-You are paid talents for every raider that falls, whoever or whatever killed him, and a larger sum when the last one is down. Both grow steeply with rank. For a raid at rank 5 the final sum is about 3,400 talents in a world of one, at rank 10 about 30,000. A raid less than an hour after the last leaves less: half of it after 30 minutes. Raiders of a party or a second band are worth a fifth of others. Raiders leave no goods behind.
+You are paid talents for every raider that falls, no matter what killed him, and a larger sum when the last one is down. Both grow steeply with rank. For a raid at rank 5 the final sum is about 3,400 talents in a world of one, at rank 10 about 30,000. A raid less than an hour after the last leaves less: half of it after 30 minutes. Raiders of a party or a second band are worth a fifth of others. Raiders leave no goods behind.
 
 ## Losing
 
-- **The cottage falls:** they take 8 % of your talents and leave. The cottage stands again with half its health.
+- **The cottage falls:** they take 8% of your talents and leave. The cottage stands again with half its health.
 - **7 minutes pass, or the day breaks after an ambush:** the raiders are gone and you get no final sum.
 
 ## What they broke

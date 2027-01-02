@@ -21,11 +21,11 @@ A world that is open to others never stops, even while nobody else is in it. The
 | *Journal* | deeds, [news](controls.md#windows), the [wiki](controls.md#the-wiki-in-the-game), and the windows that have no place of their own: [chronicles](scapegoat-and-chronicle.md), [beasts](beasts.md), [tablets](tablets.md), [recipes](items-and-recipes.md#the-book-of-recipes), [commandments](commandments.md) once their tables stand, [chariots](chariots.md) once there are tracks, games on the [seventh day](seventh-day.md) |
 | *Crew* | who is here, *Invite friends*, *Your likeness*, and the *World rules* for the host |
 | *Settings* | this page |
-| *Save now*, *Leave planet*, *Quit to desktop* | *Save now* is there for whoever hosts. The other two save by themselves |
+| *Save now*, *Leave world*, *Quit to desktop* | Only the host has *Save now*. The other two save by themselves |
 
 ## Picture quality
 
-- **Automatic** is the normal choice. The game guesses from your graphics card, times real pictures while it loads, and picks the best preset that keeps up with your screen, between 30 and 120 pictures a second.
+- **Automatic** is the normal choice. While it loads, the game measures how fast your computer is. It picks the best preset that keeps up with your screen, between 30 and 120 pictures a second.
 - If a large base becomes too heavy, Automatic goes one preset down at the next start. Now and then it tries a higher one again.
 - **Potato, Low, Medium, High, Ultra** set many options at once.
 - Changing one of those options by hand makes the preset *Custom* and turns Automatic off.
@@ -113,10 +113,14 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | Game | **Compass turns with you** |  |
 | Game | **Map turns with you** |  |
 | Controls | **Mouse sensitivity** |  |
+| Controls | **Mouse, up and down** |  |
 | Controls | **Invert look** |  |
 | Controls | **Run** | Press: until you stop or press it again. |
 | Controls | **Kneel** |  |
+| Controls | **Dig** | Press: until you press again, walk off or are hit. |
+| Controls | **Guard** | Press: until you press again, strike, dash or put the blade away. |
 | Controls | **Stick sensitivity** |  |
+| Controls | **Stick, up and down** |  |
 | Controls | **Invert stick look** |  |
 | Controls | **Stick dead zone** | Raise it if the view drifts by itself. |
 | Controls | **Vibration** |  |
@@ -127,7 +131,7 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | Game | **Discord status** |  |
 | Game | **Automatic updates** | 300 to 450 MB each. A new version takes over with the next start. |
 | Game | **Camera shake** |  |
-| Game | **Slow blows** | Time catches its breath when a sword lands. |
+| Game | **Slow blows** | Time slows for a moment when a sword lands. |
 | Game | **Drawn movement** | Poses change 12 times a second, like in a painted film. Off: as often as the picture. |
 | Game | **Interface size** |  |
 | Game | **Colours** |  |
@@ -152,15 +156,15 @@ How hard the world is, pranks, plagues and who may eat the forbidden fruit are r
 
 ## Saves
 
-- The host's computer keeps the world. It saves every 3 minutes and when you leave or quit. The host can also save from the pause menu.
+- The host's computer keeps the world. It saves every minute and when you leave or quit. If it cannot save when you close the window, it says so, and only closes when you close it again. The host can also save from the pause menu.
 - A [raid](houses-and-raids.md) goes on where it stood when you open the world again, and so do parties of raiders. You wake at your bed, and what you carried is in the stores.
 - An [online world](multiplayer.md#your-online-world) is saved on the website instead. The game keeps its last ten saves there.
 - *Continue* lists your worlds with a picture of what you saw last there. *Go* opens one.
 - *Sort by* puts the last played, last opened, newest or longest played first, or goes by name. Drag a world up or down to make an order of your own. With a controller, press the dots at the left, move it, and press again.
 - *…* opens the page of a world: how long it was played, its day, rank and buildings, and what each player has done there. If an older version saved the world last, the counts begin with its next save.
 - There you can also rename the world, duplicate it, or delete it with all its earlier saves. The game asks before it deletes. On this computer the files go to the bin of your system, if it has one. A name may have any letters and signs.
-- *Export* writes a world into a file you can give away. *Import* makes such a file a world of yours. You can also drop files on the window. Whoever imports it needs the same version of the game or a newer one.
-- A new expedition never replaces an old one, even with the same name.
+- *Export* writes a world into a file you can give away. *Import* makes such a file a world of yours. You can also drop files on the window. To import it you need the same version of the game or a newer one.
+- A new world never replaces an old one, even with the same name.
 - Deeds, looks and settings belong to your computer, not to a world.
 
 ### Your worlds on your account
@@ -168,7 +172,7 @@ How hard the world is, pranks, plagues and who may eat the forbidden fruit are r
 Sign in with RMH Studios, and your worlds are kept on your account too. You then find them under *Continue* on every computer where you sign in.
 
 - You can have as many worlds there as you like. When you sign in, the ones on your computer go there by themselves.
-- Every save goes to your computer first and to your account right after, while you play on. Without the internet it goes there later.
+- Every save goes to your computer first and to your account right after, while you play on. The save of every minute goes there every 3 minutes. Without the internet it goes there later.
 - To keep a world off your account, choose *…* and *Remove from account*. It stays on your computer. *Upload to account* brings it back there.
 - If somebody else signs in on your computer, your worlds do not go to their account by themselves.
 - If you played one world on two computers without the internet, *Continue* shows *Played on two computers*. *Choose* lets you go on with one of them. The other one is kept under *Earlier saves*.
@@ -184,6 +188,9 @@ Sign in with RMH Studios, and your worlds are kept on your account too. You then
 The game keeps the last 4 copies, the last one of each of the 6 latest hours and of the 7 latest days you played. The save you replace is kept as well, so you can change your mind.
 
 - If a save is damaged or missing, the newest good copy opens and the game says so.
+- If your version of the game cannot open a save that is not damaged, that save is kept for good, and the newest copy it can open is used. The game says so.
+- If a save is damaged only here and there, the world opens and the damaged things, such as a building or a vehicle, are gone. The game says so, and the save as it was stays for good among the earlier saves.
+- If a number in the world goes wrong, such as your talents or a stored amount, it goes back to what it was at the last save, and the game says so.
 - After an update the world as it was before is kept as a copy.
 - A world saved by a newer version does not open in an older one.
 

@@ -63,7 +63,7 @@ func _crumble(t: Vector2i) -> void: var at := _at(t); w.fx.burst("land", at + Ve
 func _creak(t: Vector2i) -> void:
 	var at := _at(t); if not below or at.distance_to(w.player.pos) > 40.0: return
 	w.fx.burst("puff", at + Vector3.UP * 2.4); Sfx.play("cord", at, 1.0, 0.45)
-	if _breath <= 0.0: _breath = 12.0; w.hud.toast("The rock over you groans. It wants a pillar", "bad")
+	if _breath <= 0.0: _breath = 12.0; w.hud.toast("The rock above you is cracking. Build a pillar", "bad")
 
 ## A pick of yours came down.
 func blow(at: Vector3, way: Vector3, _most: int) -> void:
@@ -93,7 +93,7 @@ func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
 	var there := Data.below(p.pos.x); var q := Data.across(p.p2()) if there else p.p2()
 	for b: Factory.B in w.fac.of("shaft"):
 		if Factory.gap(b, q) > (0.8 if there else 1.6): continue
-		if not Caverns.open(b): return {use = "", text = "Dig it with the pick   %d %%" % (int(b.recipe) * 100 / D.shaft), late = true, aside = true}
+		if not Caverns.open(b): return {use = "", text = "Dig it with the pick   %d%%" % (int(b.recipe) * 100 / D.shaft), late = true, aside = true}
 		if not there and _drowned(b): return {use = "", text = "The shaft is full of water"}
 		return {use = "climb", id = b.id, text = "Climb up" if there else "Climb down", late = true, aside = true}
 	return {}

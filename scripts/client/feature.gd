@@ -37,6 +37,10 @@ func guard(_down: bool) -> bool: return false
 ## While busy: which row of `Pad.MAP` the controller goes by, "" for the one on foot, and the line at the bottom of the screen, "" for the usual one.
 func pad_mode() -> String: return ""
 func hint() -> String: return ""
+## Asked of the busy one: why what your hands hold cannot go or be done where you aim, for the plate under the crosshair. "": it can.
+func refusal() -> String: return ""
+## A card of yours beside the crosshair that the plate must not lie on, or null.
+func refusal_card() -> Control: return null
 
 ## Places to be found from afar, each frame: [where, one or two words, colour].
 func marks() -> Array: return []

@@ -6,7 +6,7 @@ The industrialization of paradise: an automation sandbox in a painted Garden of 
 
 ```bash
 tools/build_native.sh          # build the Rust core. Needed once after cloning and after any change in native/src
-tools/ci/mac_core.sh          # link it for the Mac as CI does, 2 to 3 minutes. Before pushing new Rust maths: an "undefined symbol" goes into tools/ci/mac_symbols.txt
+tools/ci/mac_core.sh          # link it for the Mac as CI does, 2 to 3 minutes. Before pushing Rust with new maths or new calls to the system (files, processes): an "undefined symbol" goes into tools/ci/mac_symbols.txt
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
 tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 30 s
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
@@ -27,7 +27,7 @@ tests/play.sh [seed]           # a bot follows the guide from an empty base to c
 tests/server.sh                # a server rests while nobody is on it and goes on where it stopped
 tests/password.sh              # who does not know the password stays out, and it never crosses the network
 tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, compares everyone's world. FULL=1 for a world late in the game, KBIT=256 for narrow lines
-tests/crew.sh [scene ...]      # two real clients play the scenes in tests/crew/ together, in simulated time: all of them take 3 minutes on two cores. LAG=75 for a bad line, on the wall. New scene: see tests/crew_bot.gd
+tests/crew.sh [scene ...]      # two real clients play the scenes in tests/crew/ together, in simulated time: all of them take 7 minutes on four cores, SHARE=1/2 takes every other one. LAG=75 for a bad line, on the wall. New scene: see tests/crew_bot.gd
 tests/flood.sh                 # four crews let it rain and go over into the next garden: on a bad line, with one killed and one late, on a server, alone. One host is killed on the way. RUNS="crew" picks some
 tests/online.sh [scene ...]     # worlds online: real games against a stand-in for the site and its crossing. Sign in, codes, hosts who leave, crash or freeze, ships between two gardens. JOBS=1 LOUD=1
 tests/voice.sh                 # five games talking on a bad line, one of them floods the host
@@ -39,6 +39,7 @@ tests/one.sh GAME.exe          # the Windows build as one single file starts wit
 tests/update.sh BUILD          # an exported build updates itself from a stand-in for GitHub: line cut, wrong file, second game, folder that cannot be written
 tests/saves.sh                 # kills a server while it writes, fills its disk, takes files away. No world may be lost
 tests/metal.sh                 # the stand-in for Apple's shader compiler that makes Mac builds quick
+tools/published.sh 1.2.3       # after a release, in a pull request of its own: writes tests/data/published.json and a world of that version
 tests/number.sh                # which number a build gets, and what goes to the Releases page under it
 tests/discord.sh               # the Discord status in every situation, with real games and a stand-in for the app
 tools/shot.sh OUT 960x540 hub sand worm2 fight   # staged screenshots, works on software Vulkan. EXTRA="--set-rt 3" adds flags
@@ -81,6 +82,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `tools/blender/models.py`, `eden.py`, `people.py`, `wear.py` | All models as code: buildings, creatures and plants, people, what people wear. `tools/audio/synth.py` sound effects, `tools/audio/music.py` the music, `tools/art/` textures |
 | `tests/crew/`, `tests/data/` | Scenes for two real clients, and worlds as older versions left them |
 | `docs/` | Read the one for the area you touch. `docs/ARCHITECTURE.md` first |
+| `docs/TEXT.md` | How words on screen are written, and which word we use for what |
 | `docs/wiki/` | The wiki for players, one page for each part of the game. Read "The wiki" below |
 
 ## Names in code and names on screen
@@ -90,7 +92,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 | In code | On screen |
 |---|---|
 | `spice`, `raw_spice`, `refined` | manna |
-| `sand` (terrain, views) | the ground, grass. The item is silica sand |
+| `sand` (terrain, views) | the ground, grass. The item is white sand |
 | `worm`, `worm_pen`, `old` | serpent, serpent basket, the old serpent |
 | `thumper`, `drum` | ram's horn |
 | `hooks` | shepherd's crook |
@@ -130,7 +132,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 10. **Eden, never Dune.** Names and quotes come from scripture in King James wording, or are plain words. Nothing from desert novels or films. God is never shown, and nobody says who the messiah is.
 11. **Record every outside asset** in `docs/ASSETS.md`. CC0, OFL or a font licence that is as free.
 12. **Changed messages or saves need no new version.** Raise `Net.WIRE` by one when network messages change without a new part, and `Sim.FORMAT` when there are new buildings or the save is laid out anew, once for each published version.
-13. **A higher number is a release.** Whatever is merged into `main` replaces the pre-release *Latest build from main*, whose tag is `main-` and the commit, for people who want to try it early. Everybody else gets it once `Data.VERSION` is raised, the only place that holds the number: that merge is published under the number and every player's game goes over to it by itself, see "Updates" in `docs/ARCHITECTURE.md`. Raise it only when the maintainer asks for a release, by the last part if they name no number, and in a pull request that does nothing else, see "Releases". Main has to work at any time all the same. Anything players should hear of gets a file of its own, `scripts/news/what-it-is-about.txt`, in words for players: its name on the first line, and below it what they could not guess from that, if there is anything. No list has to be touched, so no two features conflict. A release touches none of them: each build sorts them by the versions that are out (`tools/ci/news.py`), and the menu shows what is new once after the update. The text can still be mended once it is out, but leave the file its name.
+13. **A higher number is a release.** Whatever is merged into `main` replaces the pre-release *Latest build from main*, whose tag is `main-` and the commit, for people who want to try it early. Everybody else gets it once the number in `VERSION` is raised, the only place that holds it (`Data.VERSION` reads it from there): that merge is published under the number and every player's game goes over to it by itself, see "Updates" in `docs/ARCHITECTURE.md`. Raise it only when the maintainer asks for a release, by the last part if they name no number, and in a pull request that does nothing else, see "Releases". Main has to work at any time all the same. Anything players should hear of gets a file of its own, `scripts/news/what-it-is-about.txt`, in words for players: its name on the first line, and below it what they could not guess from that, if there is anything. No list has to be touched, so no two features conflict. A release touches none of them: each build sorts them by the versions that are out (`tools/ci/news.py`), and the menu shows what is new once after the update. The text can still be mended once it is out, but leave the file its name.
 14. **The wiki is part of every change.** Whatever a player can see, do or run into is in `docs/wiki`, and the pages change in the same commit as the game. A change that leaves them wrong or incomplete is not finished. See "The wiki".
 
 15. **Lists that many add to have one entry on each line**, by the alphabet: `TOP`, `NOT_ALONE` and `TABLET_NOT` in `data.gd`, `PLAYED` and `UI_OF` in `director.gd`. Put yours in its place, never at the end: two features that both add there would conflict. The same goes for any list you see growing with every feature, and where the order matters, as in `UI_WINDOWS`, put yours beside what it belongs to.
@@ -150,6 +152,15 @@ The [wiki on GitHub](https://github.com/rmhstudios/industrial-messiah/wiki) is a
 
 How it is written: what to do or know comes first. Second person, short sentences, words as they stand on screen, tables for what one looks up. Every sentence is of use to a player: no history, no code, no praise. What the game keeps secret goes under `<details>` with a warning.
 
+## Text
+
+`docs/TEXT.md` says how words on screen are written, with one word for each thing. Read it before you write or change any.
+
+- **Plain English for what a player has to understand or act on.** King James wording belongs in the chronicle, riddles, dreams, mottos, commandments, and the names of ranks and deeds.
+- **Warnings and errors say what to do.** Too little of a good says of which, and how much.
+- **Whole sentences with gaps, never glued together,** and nothing is decided by what a text says: both make translation impossible.
+- `tools/lint_text.py` checks what can be checked, in every window and message.
+
 ## Branches
 
 - **A name says what the work is.** `claude/keybind-menu`, not `claude/magical-fermi-spve59`. If you were given a random name, make a branch with a real one before the first push. The same goes for the title of a thread.
@@ -163,7 +174,7 @@ How it is written: what to do or know comes first. Second person, short sentence
 - **No branch that gathers features.** No release branch, no branch for the next version, no pull request into another feature's branch. Everything goes into `main` by itself. Work that needs another pull request waits until that one is in, or is cut so that it does not.
 - **Open it only when you are certain that CI will be green.** Its run is a formality: it confirms what you already know. Never open one, a draft neither, to find out what CI says. The same holds for every later push. You are certain once all of this is true:
   - `tests/all.sh --mine` passed, whole, on the very commit you push. It runs those tests that CI will run for your branch, and none twice that passed with the same files. Some tests picked by hand, or a full run from before your last edit or merge, are not enough.
-  - What it cannot run is looked after as well. New Rust maths: `tools/ci/mac_core.sh`. Export, packing or the updater: an export with `tools/export.sh`, and `tests/update.sh` on it. For what only a real Windows or Mac can show, say in the pull request what it is and why you expect it to pass.
+  - What it cannot run is looked after as well. Rust with new maths or new calls to the system: `tools/ci/mac_core.sh`. Export, packing or the updater: an export with `tools/export.sh`, and `tests/update.sh` on it. For what only a real Windows or Mac can show, say in the pull request what it is and why you expect it to pass.
   - No failure is explained away. "Only on this machine", "only when it is busy" and "`main` has it too" are red in CI as well. If `main` has it, mend that first, in a pull request of its own. If luck decides, mend the test. If your machine cannot run it, mend the machine.
 - **Red all the same?** Then something was missed. Read the log, get the same failure on your machine, mend it, and be certain again before you push. No push to try something out, no second run in the hope of better luck. If `--mine` could not have found it, mend that too: the row in `tests/all.sh`, or the list above.
 - **`ci-passed` decides.** It is green only once every check in CI is. Nothing is merged without it, and no other check has to be read.
@@ -174,17 +185,20 @@ How it is written: what to do or know comes first. Second person, short sentence
 ## Checks in CI
 
 - **A test runs when its files have changed, and then it decides.** Every suite is a row in `tests/all.sh` with the files it depends on. If your change touches one of them, or the suite's own script, CI runs it, and nothing is merged while it is red. Else it is skipped. `tests/all.sh --mine` runs the same ones on your machine.
+- **The whole game is built in the merge queue.** A pull request only runs its tests. It exports, packs, starts and updates the builds too if it touches one of the files in `WHOLE` in `.github/workflows/build.yml`. Whatever the builds or the updater hang on belongs into that list. The queue starts the game on a real Mac if the Rust core or the way it is built has changed.
 - **Mind the list of files.** It names what the suite puts to the test, not all that it loads. Too wide, and it runs for nothing. Too narrow, and a fault gets through. New code that a suite is about goes into its row in the same pull request.
 - **What it guards must be worth a merge.** The game could not be started, played alone or together, saved or updated without it, or only far worse. A check for anything less stays out of `tests/all.sh`.
-- **Fast.** Five minutes, ten at the very most, and then it is cut off. One that grows past that is made faster, shared out over more machines or taken out.
+- **Fast.** Five minutes, ten at the very most, and then it is cut off. One that takes seven is made faster or shared out over more machines, before it gets there.
 - **About one thing.** Its name says what is broken when it is red. Two things are two rows.
+- **A failure leaves its logs.** CI keeps all that the games of a failed suite wrote for 7 days, as `logs-NAME` on the page of the run. `LOGS=FOLDER tests/all.sh NAME` does the same here. So a new suite puts its logs under `mktemp -d` and removes them only when it has passed.
 - **Red only if something is broken.** Nothing that hangs on luck or on the network. A check that fails without a fault in the game is mended at once. None is allowed to fail.
-- **All of them are in `needs` of `ci-passed`** in `.github/workflows/build.yml`. What may be skipped, and the one reason for it, stands there. No other workflow holds up a merge.
+- **Every night all of `main` is tested**, most suites three times, and the long ones that no merge waits for: `.github/workflows/nightly.yml`, at 10:00 UTC. It blocks nothing and writes what fails into one issue, *Nightly run: something fails on main*. Whoever sees it open mends that before anything else: a suite that fails once in three is broken, and one that only fails there has too few files in its row. Its page also says how long the builds of the day took.
+- **All of them are in `needs` of `ci-passed`** in `.github/workflows/build.yml`. What may be skipped, and the one reason for it, stands there. No other workflow holds up a merge. `queue.yml` only stops the runs of merge groups that the queue has thrown away.
 
 ## Releases
 
 - **A release is a number and a tag on `main`, nothing else.** What goes into it is what is in `main` at that moment. What is not ready waits for the next one, and no pull request waits for a release.
-- **How:** the maintainer asks for it or approves it. Then a pull request of its own raises `Data.VERSION` in `scripts/data.gd`, one line, and changes nothing else. It goes through the merge queue like any other. Once it is in, *Publish* puts the files that were built and tested there on the Releases page, a few minutes later, and the tag `v1.2.3` on that commit. Nothing is built or tested again. If that number has no tag after the run of *Publish*, look there for why.
+- **How:** the maintainer asks for it or approves it. Then a pull request of its own raises the number in the file `VERSION` to the next one, one line, and changes nothing else. **Somebody other than its author approves it on GitHub**, on its last commit. Anybody with write access may do either. Then it goes through the merge queue like any other. `tools/ci/bump.sh` holds all of this up in CI, and `.github/CODEOWNERS` names who can approve. A pull request opened by a thread has the account behind that thread as its author, so that person cannot approve it. Once it is in, *Publish* puts the files that were built and tested there on the Releases page, a few minutes later, and the tag `v1.2.3` on that commit. Nothing is built or tested again. If that number has no tag after the run of *Publish*, look there for why.
 - **No tag by hand.** It publishes nothing, and it keeps that number from ever going out.
 - **A mistake in a release** is mended in `main` like any other, and goes out with the next number.
 

@@ -9,7 +9,7 @@ You can carry friends, throw them, sell them and hang bells on them. You can als
 
 ### Carrying and throwing
 
-- Look at a friend within 2.2 m and press **E**. You walk at 70 % of your pace, and cannot run or dash.
+- Look at a friend within 2.2 m and press **E**. You walk at 70% of your pace, and cannot run or dash.
 - The left mouse button throws, further if you walk forward. **E** sets them down.
 - If you are carried, press jump six times to break free. After 8 seconds you are free anyway. A blow parts you too.
 
@@ -18,7 +18,7 @@ You can carry friends, throw them, sell them and hang bells on them. You can als
 - Carry a friend to a running stream and press **E** to lay them in from up to 3 m away, or throw them in. They float where the goods go.
 - To float yourself, hold **Alt** on a running stream for half a second. Walk or jump to stand up, but not inside a burrow.
 - Machines do not take people. They spit you out beside them.
-- The Tower of Babel does. The crew gets 20 talents, and whoever was sold falls from the sky over the trade mast 3 seconds later, or over home if there is none. Within 2 minutes the same person is not sold again but spat out beside it.
+- The Tower of Babel does. The crew gets 20 talents, and the player who was sold falls from the sky over the trade mast 3 seconds later, or over home if there is none. Within 2 minutes the same person is not sold again but spat out beside it.
 - Everybody reads who sold whom.
 
 ### Jawbone
@@ -82,8 +82,8 @@ If everybody alive is inside, it lets go after 8 seconds. You can strike the wal
 | Pack | All of it | Half of each item |
 | Not possible | | With a raider or a surfaced serpent within 12 m |
 
-Press **E** to pick up the fallen, also while you swim: in deep water they float at the top. You walk at 85 % of your pace, and it does not end by itself. You cannot throw them. A bed on the deck of the [Behemoth](behemoth-village.md) counts as well.
+Press **E** to pick up the fallen, also while you swim: in deep water they float at the top. You walk at 85% of your pace, and it does not end by itself. You cannot throw them. A bed on the deck of the [Behemoth](behemoth-village.md) counts as well.
 
-If everybody falls, all wake after 8 seconds without their packs. Whoever plays in a [game](seventh-day.md#games) cannot save anybody meanwhile.
+If everybody dies, all wake after 8 seconds without their packs. Players in a [game](seventh-day.md#games) cannot save anybody meanwhile.
 
 [All pages](README.md) · [Combat](combat.md) · [Serpents](serpents.md) · [Staying alive](staying-alive.md) · [Multiplayer](multiplayer.md)

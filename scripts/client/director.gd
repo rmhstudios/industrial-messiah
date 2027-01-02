@@ -296,7 +296,7 @@ var _shelf_was := ""
 ## no more of them, 5 a full one with nowhere to unload, 6 choosing whose orders to copy and 7 sharing them, both with as many of long names as there can be. Its id.
 func _staged(how: int) -> int:
 	var c: Part = Net.sim.parts.chariots; var f := w.feature("chariots"); var ids: Array = c.stops.keys(); var q: Dictionary = c.list[2]; c.stops[ids[0]].name = "Abel-beth-maachah II"
-	q.name = "Kibroth-hattaavah II"; q.orders = [] if how == 1 else range(6).map(func(i): return [ids[i % 2], i % 3, 45]); q.at = 1 if how != 1 else 0; q.say = "Burns low, 58 s"; f.state(c.state() if how != 3 else {}); f.at = ids[0] if how in [2, 4] else q.id; f._adding = how == 1
+	q.name = "Kibroth-hattaavah II"; q.orders = [] if how == 1 else range(6).map(func(i): return [ids[i % 2], i % 3, 45]); q.at = 1 if how != 1 else 0; q.say = "Bitten, 58 s left"; f.state(c.state() if how != 3 else {}); f.at = ids[0] if how in [2, 4] else q.id; f._adding = how == 1
 	if how >= 4: f._asked = 1 << 40   # what the host says of them would put it right again
 	if how == 4: for i in Data.CHARIOT.max - f.list.size(): f.list[-9 - i] = {name = Data.CHARIOT_NAMES[-1 - i], load = {}, orders = [], at = 0, with = 0, say = ""}
 	if how >= 6: for i in Data.CHARIOT.max - f.list.size(): f.list[-9 - i] = {name = "Kibroth-hattaavah %d" % (i + 3), load = {}, orders = q.orders.duplicate(true), at = 0, with = 0, say = ""}
@@ -2159,12 +2159,14 @@ func _hanging() -> void:
 	if since > 8.5 and _full == 3: _full = 4; var n: int = part.last.get(w.my_stat()[1], {ids = []}).ids.size(); var all: int = part.list[-1].n - (291 if a.has("hole") else 0); print("LAID %s: %d of %d" % ["all" if n == all else "NOT all", n, all]); f.unhang(); f._take_back()
 	if since > 10.8 and _full == 4: _full = 5; var n: int = Net.sim.fac.shell.values().filter(func(q): return q.type == "roof").size(); print("LAID and all taken back" if n == 0 else "LAID NOT taken back: %d" % n)
 
-## Benchmark: flies a fixed circle over a full base with harvesters and a battle, then prints frame statistics.
+## Benchmark: flies a fixed circle over a full base with harvesters and a battle, then prints frame statistics. `--report FILE`, for the console: a round before it that does
+## not count, so that all shaders are there, and the result with what it was measured on goes into that file.
 var _us: PackedInt64Array = []; var _cpu := 0.0; var _gpu := 0.0; var _last := 0
 func bench() -> void:
-	var warm := 60; var n := int(a.get("frames", 600)); var an := TAU * clampf(float(frames - warm) / n, 0.0, 1.0); var vp := get_viewport().get_viewport_rid(); var now := Time.get_ticks_usec()
+	var n := int(a.get("frames", 600)); var warm := n if a.has("report") else 60; var an := TAU * fposmod(float(maxi(frames - warm, 0) if warm == 60 else mini(frames, warm + n)) / n, 1.0); var vp := get_viewport().get_viewport_rid(); var now := Time.get_ticks_usec()
 	cam.fov = 60.0; var e := Vector3(sin(an) * 95.0, 0, cos(an) * 95.0); e.y = w.terrain.height(e.x, e.z) + 16.0; cam.look_at_from_position(e, Vector3(0, w.terrain.height(0, 0) + 5.0, 0))
 	var ask: bool = not a.has("plain")   # the answer makes the game wait for the render thread
+	if frames == 1 and a.has("report"): Settings.auto = false; Settings.v.dynres = false; Settings.v.gen = 0; Settings.apply()   # every picture drawn, and all of one size
 	if frames == 1: RenderingServer.viewport_set_measure_render_time(vp, ask); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0
 	if frames > warm: _us.append(now - _last)
 	if frames > warm and ask: _cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp); _gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
@@ -2172,7 +2174,10 @@ func bench() -> void:
 	if done or frames < warm + n: return
 	done = true; var sum := 0; for x in _us: sum += x
 	_us.sort(); var worst := _us[int(_us.size() * 0.99)]
-	print("BENCH %s | avg %.1f fps | 1%% low %.1f fps | render cpu %.2f ms | gpu %.2f ms | sim %.2f ms | %d draws | %d triangles" % [RenderingServer.get_video_adapter_name(), 1e6 * _us.size() / sum, 1e6 / worst, _cpu / n, _gpu / n, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)]); get_tree().quit()
+	var said: String = "%s | avg %.1f fps | 1%% low %.1f fps | render cpu %.2f ms | gpu %.2f ms | sim %.2f ms | %d draws | %d triangles" % [RenderingServer.get_video_adapter_name(), 1e6 * _us.size() / sum, 1e6 / worst, _cpu / n, _gpu / n, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)]; print("BENCH ", said)
+	if a.has("report"):
+		var size := get_window().size; var f := FileAccess.open(a.report, FileAccess.WRITE); if f: f.store_string("Industrial Messiah %s | %s | %s | %s, %dx%d at %d %%, rays %d | %s" % [Data.VERSION, OS.get_name(), OS.get_processor_name(), Settings.PRESETS[Settings.preset] if Settings.preset >= 0 else "Custom", size.x, size.y, roundi(Settings.v.scale * 100.0), int(Settings.v.rt), said]); f.close()
+	get_tree().quit()
 
 ## The flattest sand near a spice field, for things of fifty metres.
 static func _flat(s: Sim) -> Vector2:
@@ -2251,7 +2256,7 @@ func _feast() -> void:
 	get_tree().quit()
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
-## `--only build --tip beacon` shows what the card of one building says.
+## `--only build --tip beacon` shows what the card of one building says. `--reach x` walks every window with a controller instead, see `_dpad`.
 const UI_WINDOWS := {
 	build = 0,
 	build_farm = 3,
@@ -2417,7 +2422,7 @@ const UI_OF := {
 	workshop_gear = "workshop",
 	workshop_hidden = "workshop",
 }
-const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "omen", "captions", "gestures", "signs", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "dream", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "report", "console", "console_small", "fed", "tend"]
+const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "place_no", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "omen", "captions", "gestures", "signs", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "dream", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "report", "console", "console_small", "fed", "tend"]
 ## Rubble of many kinds, the most a list of it takes up.
 func _rubble_for_ui() -> void:
 	var rows := []; var n := 0
@@ -2457,7 +2462,7 @@ func _ui() -> void:
 	get_viewport().disable_3d = true; h.visible = true; w.set_process(false); s.contracts = [{house = 0, item = "refined", n = 120, pay = 2600.0, left = 1500.0, on = false}, {house = 2, item = "canned", n = 40, pay = 3900.0, left = 700.0, on = true, got = 14}]; s.goals = [["buy", "behemoth", "Ilyra"], ["build", "reactor", "Sabri of the long river"], ["tech", "blade3", "Ada"], ["build", "turret", "Ada"]]; s.hoard = {plate = 300, gear = 80}; s.rep = [64.0, -72.0, -12.0, 0.0]; var wr: Wrath = s.parts.wrath; wr.last = [["filled", 10], ["stronghold", -12], ["rival", int(Data.BONDS.rival)], ["captain", 38]]; wr.truce[3] = 10740.0; wr.dear[0] = 7200.0
 	var eye := cam.global_transform
 	var todo := [[1, "W".repeat(60), Vector2(-240, 180), "Ilyra", [w.my_stat()[1], "Sabri of the long river"], true, 0.0, ""], [2, "Bring plates and a cable to the old harvester by the river", null, "Ada", [w.my_stat()[1]], true, 0.0, ""], [3, "Mine sapphire", Vector2(300, -260), "Tahn", [w.my_stat()[1]], true, 0.0, ""], [4, "Raise a second wall", Vector2(60, 420), "Ada", [], false, 0.0, ""], [5, "Water the fig tree", null, "Tahn", ["Tahn"], false, 90.0, "Tahn"]]
-	for q in UI_VIEWS + UI_WINDOWS.keys():
+	for q in (UI_WINDOWS.keys() if a.has("reach") else UI_VIEWS + UI_WINDOWS.keys()):
 		if a.has("only") and not q in String(a.only).split(",") or q == "rules" and Data.RULES.is_empty(): continue
 		Stage.rich(s); s.objective = Data.OBJECTIVES.size() - 2; Settings.profile.tips = h.GAUGES.keys(); s.spice.nat.extracted = s.spice.reserve * 0.062; s.fac.gen = 640.0; s.fac.draw = 512.0; s.fac.sat = 1.0; s.threat = 38.0; s.raid = {}; var m := w.my_stat(); m[2] = 100.0; m[3] = {raw_spice = 26}; m[5] = 60.0; m[6] = 74.0; m[4] = 0.0; p.weapon = 0; p.build = ""; p.target = {}; p.vehicle = 0; p.dead = false; h.machine = null; w.feature("gestures")._shut(); var secs := 0.7; Online.world = {id = "ui", name = "The Long River", code = "KQ7M-2XHD", mine = true, locked = true} if q.ends_with("_online") else {}; Online._people = {2: "a", 3: "b", 4: "c"}; Account.state = "in" if q == "invite_in" else "out"
 		Settings.v.hud = int(q == "full"); Settings.profile.used = {}; h._sit = ""; h._why_t = 0.0   # somebody who knows the keys and the step he is at
@@ -2473,7 +2478,7 @@ func _ui() -> void:
 			"armed": p.weapon = 1; m[2] = 44.0; m[5] = 25.0; m[6] = 13.0; m[3] = {raw_spice = 100}; s.threat = 91.0; s.fac.sat = 0.5; s.fac.gen = 300.0
 			"more": Net.online = true; Pad.on = true; Pad._down = {back = "more"}; Pad.changed.emit()   # View held, with friends: the longest line of keys
 			"sword", "jaw": p.control = true; p.grounded = true; p.weapon = 1 if q == "sword" else Figures.JAWBONE   # with every key these rows can have
-			"place", "place_calm": p.build = "refinery"
+			"place", "place_calm", "place_no": p.build = "refinery"; p.why = "Something is in the way" if q == "place_no" else ""
 			"hang": var f := _tablet(); f.hang(1); f._cost = {plate = 183, wire = 99999}; f._red = 13; f._show_card(); f._card.visible = true
 			"tablets": _tablet()._back = 14.0; _plans(); s.storage.clear()   # with plans on top, at their widest: long names, and every good lacking
 			"law", "law_none", "law_full", "law_change": var f := w.feature("law"); Stage.laws(s, {law = 4, law_none = 0, law_full = 10, law_change = 10}[q]); f.on("law", [s.parts.law.laws.map(func(l): return [l[0], l[1], "W".repeat(20)]), [2, 5]]); f._at = 7 if q == "law_change" else 0; f._r = f.laws[6][1].duplicate() if f._at else []
@@ -2561,6 +2566,7 @@ func _ui() -> void:
 			"silent": Net.quiet = 99.0; h.toast("Tahn   Serpent at the second field", "chat"); p.target = {use = "stores", text = "Open the stores"}
 			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
 			"report": w._on("damage", [{wall = 118, smelter = 24, belt1 = 260, turret = 16, assembler = 3, turbine = 2}, {plate = 98000, steel = 12400, gear = 310, circuit = 96, wire = 4000, motor = 12}])
+		if a.has("reach"): Pad.on = true; Pad.changed.emit()
 		if UI_WINDOWS.has(q):
 			var i: int = UI_WINDOWS[q]; h.cat = i; h.market_tab = i; h.set_tab = i; h.stores_tab = {ledger = 1, marks = 2, idle = 3, idle_none = 3}.get(q, 0)
 			if q in ["crafter", "port", "living", "withered"]:
@@ -2633,13 +2639,15 @@ func _ui() -> void:
 				for frame in 60:
 					await get_tree().process_frame; for l: Label in h.win.find_children("*", "Label", true, false): if l.text == Data.TECHS[a.tip].desc: for sc in h.win.find_children("*", "ScrollContainer", true, false): if sc.is_ancestor_of(l): sc.ensure_control_visible(l.get_parent())
 		await get_tree().create_timer(secs).timeout; if q == "early": await get_tree().create_timer(0.5).timeout   # the goal card is still sliding in
-		w.feature("votes").step(0.0); w.feature("damage").step(0.0); for l in _misfits(h, h.over if is_instance_valid(h.over) else h.root) if not q.begins_with("console") else _misfits(h, Con.view.root): print("UI %s: %s" % [q, l])
+		w.feature("votes").step(0.0); w.feature("damage").step(0.0); for l in [] if a.has("reach") else _misfits(h, h.over if is_instance_valid(h.over) else h.root) if not q.begins_with("console") else _misfits(h, Con.view.root): print("UI %s: %s" % [q, l])
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		if a.has("reach") and h.win: await _dpad(q)
 		if q.begins_with("console"): Con.close(); Con.wipe(); Con.place = Rect2(); p.control = false
 		if h.win: h.close()
 		if q.begins_with("tablets_shelf"): var f := w.feature("tablets"); f._tab = 0; f.shelf = Shelf.new(); Shelf.dir = _shelf_was
 		if q in ["damage", "map_damage", "report"]: var f := w.feature("damage"); f.take([[], f.rows.keys()]); f.card.visible = false
 		if q == "reins": p.on = 0; p.seat = 0
+		if q.begins_with("place"): p.build = ""; p.why = ""
 		if q in ["flood", "flood_raft", "covenant"]: var f := w.feature("flood"); f.now = Flood.NONE; f._id = 0; p.on = 0; f._vows = []; if q.begins_with("flood"): f.page_.rehearse(false)
 		if q in ["temple", "temple_done"]: w.feature("temple").page_.rehearse(false)
 		if q in ["scrolls", "scrolls_open", "map_scrolls"]: w.feature("scrolls").take({})
@@ -2665,11 +2673,39 @@ func _ui() -> void:
 		w.feature("sabbath").rest = 0.0; s.parts.sabbath.phase = ""; s.parts.sabbath.till = 0; w._on("game", [{}]); w.feature("games")._draw(false); w.feature("games")._go(false, 0.0); p.control = false
 		w._on("vote_end", ["ui", -2, []]); w.feature("votes").step(9.0)
 		if q == "more": Net.online = false; Pad.on = false; Pad._down = {}; Pad.changed.emit()
-		if q == "set_pad": Pad.on = false; Pad.changed.emit()
+		if q == "set_pad" or a.has("reach"): Pad.on = false; Pad.changed.emit()
 		for x in h.toasts.get_children(): x.queue_free()
 		if "ban_t" in h: h.banner.visible = false
 		if is_instance_valid(h.last): h._stay(); p.control = false
 	get_tree().quit()
+## With --reach: walks the highlight of a controller from where a window begins, every way from everything it gets to, and says what it never got to.
+func _dpad(q: String) -> void:
+	Pad.on = true; for i in 4: await get_tree().process_frame
+	var root := Pad.root(); if root == null or Pad._targets(root).is_empty(): return   # nothing there to get to
+	if not is_instance_valid(Pad.at): print("UI %s: reach: no highlight" % q); return
+	var got := {Pad._way(root, Pad.at): true}; var todo: Array = got.keys()   # by place in the tree: a window may be made anew meanwhile
+	var fast := q in ["market", "marks", "set_pad", "set_asks", "set6"]   # long ones: no frame passes where nothing rolled
+	while not todo.is_empty():
+		var way: Array = todo.pop_back()
+		for s: String in Pad.SIDES:
+			var c: Node = Pad.root(); for i: int in way: c = c.get_child(i) if c and i < c.get_child_count() else null
+			if not c is Control or (c is Slider or c is OptionButton) and Pad.SIDES[s].x != 0.0: continue
+			var box := Pad._box(c); var was := box.scroll_vertical if box else 0; Pad._focus(c); if not fast or box and box.scroll_vertical != was: await get_tree().process_frame
+			for i in 40:   # where there is nothing further the list rolls, and then there may be
+				var sc := Pad._list(); var y := sc.scroll_vertical if sc else 0; Pad._go(s); if not fast or sc and sc.scroll_vertical != y: await get_tree().process_frame
+				if Pad.at != c or sc == null or sc.scroll_vertical == y: break
+			if not is_instance_valid(Pad.at): continue
+			var to := Pad._way(Pad.root(), Pad.at); if not got.has(to): got[to] = true; todo.append(to)
+	root = Pad.root(); var tabs := Pad.tabs()
+	for c: Control in Pad._targets(root):
+		if not got.has(Pad._way(root, c)) and c.is_visible_in_tree() and not (tabs and tabs.is_ancestor_of(c)) and not (c is BaseButton and c.disabled): print("UI %s: not reached: %s" % [q, _called(c)])
+## A control by what it says, or by what stands beside it.
+func _called(c: Control) -> String:
+	var t: String = c.text if c is Button or c is LineEdit else ""; if c is LineEdit and t == "": t = c.placeholder_text
+	var n: Node = c
+	while t == "" and n.get_parent() is Control:
+		n = n.get_parent(); for l: Label in n.find_children("*", "Label", true, false): if t == "": t = l.text
+	return "%s '%s'" % ["Switch" if c is UI.Switch else c.get_class(), t.left(40)]
 ## What does not fit: plates over each other or off the picture, letters outside their plate, letters over letters. Works without a screen, see tests/ui.sh.
 func _misfits(h, at: Control = h.root) -> Array:
 	var out := []; var all := Rect2(Vector2.ZERO, h.root.size).grow(13.0); var plates: Array = at.find_children("*", "PanelContainer", true, false).filter(func(c): return c is UI.Plate and c.is_visible_in_tree() and _clearly(c) and not c.is_queued_for_deletion())

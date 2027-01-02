@@ -166,7 +166,7 @@ func use(t: Dictionary) -> bool:
 		"cut": _cutting = {at = t.at, t = 0.0, from = p.p2(), tool = p.weapon}; p.extra = Figures.PICK; p.gesture(Figures.PLACE)
 		"cast": _wood.append([_ask("wood_cast", [t.id]), -int(D.blood.wood), t.id]); p.gesture(Figures.PLACE); view.cast(t.id, p.pos + Vector3.UP * 1.2 + p.fwd() * 0.4)
 		"buy":
-			if w.st.credits < _price(): w.hud.toast("Not enough talents", "bad"); return true
+			if w.st.credits < _price(): w.hud.toast("Missing: %s talents" % Data.fmt(ceilf(_price() - w.st.credits)), "bad"); return true
 			var q := _ask("wood_buy"); _wood.append([q, int(D.blood.wood), -1]); if q: w.guess._spend(q, {}, _price()); w.hud.refresh()
 			p.gesture(Figures.PLACE); Sfx.play("silver", p.pos)
 	return true

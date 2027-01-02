@@ -266,7 +266,7 @@ func second() -> void:
 		h.gone = 0.0 if _people(h.q.at, H.far) else h.gone + 1.0; if h.gone >= H.refill and h.band == 0: h.left = null; h.met = 0
 func _retake(h: Camp) -> void:
 	h.broken = false; h.free = 0; h.left = null; h.met = 0; h.empty = 0.0; h.by = 0; _fence(h)
-	s.toast("Squatters are back on their vein" if h.q.kind == SQUATTERS else "The %s hath taken back the rock by the %s" % [Data.HOUSES[h.q.house].name, Data.ERGS[h.q.field].name], "bad"); if h.q.kind != SQUATTERS: s.parts.wrath.regained(h.q.house); s.happen("retaken", "", [h.q.house])
+	s.toast("Squatters are back on their vein" if h.q.kind == SQUATTERS else "The %s has taken back the rock by the %s" % [Data.HOUSES[h.q.house].name, Data.ERGS[h.q.field].name], "bad"); if h.q.kind != SQUATTERS: s.parts.wrath.regained(h.q.house); s.happen("retaken", "", [h.q.house])
 ## Does anything stand there that somebody has built, so near? What was found last is asked first. A fortress leaves less free than the camp it was, so
 ## whoever built in between keeps the place: only a fortress that stands asks no farther than it keeps free.
 func _stands(h: Camp, far: float = H.build) -> bool:
@@ -295,7 +295,7 @@ func _banner(p: Sim.P) -> Camp:
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "banner": return false
 	var h := _banner(p) if _on and a and a[0] is int else null; if h == null or h.q.id != a[0]: return true
-	if _living(h) > 0: s.toast("Fell them all first", "bad", p.peer); return true
+	if _living(h) > 0: s.toast("Defeat them all first", "bad", p.peer); return true
 	if _near.get(p.peer, [-1, 0.0])[0] == h.q.id and _near[p.peer][1] >= H.hold - 0.5: _break(h, p)   # half a second for the line
 	return true
 func _break(h: Camp, p: Sim.P) -> void:

@@ -24,7 +24,7 @@ static func frame(_con: Node, dt: float) -> void:
 	if con.get_tree().paused and not Net.dedicated: Engine.time_scale = 1.0   # the world stands and does not set it. Its windows go by the clock on the wall
 	_serve(); _sync(); if first != "" and _stands(): var l := first; first = ""; con.run(l)
 	_keep_in -= dt / maxf(Engine.time_scale, 0.01); if _keep_in > 0.0: return
-	_keep_in = 1.0; keep(); for v: Cvars.Var in c.vars.values(): if v.flags & Cvars.CHEAT and not v.flags & Cvars.SERVER and v.value != v.def: did(v.name)
+	_keep_in = 1.0; _landed(); keep(); for v: Cvars.Var in c.vars.values(): if v.flags & Cvars.CHEAT and not v.flags & Cvars.SERVER and v.value != v.def: did(v.name)
 static var _ear_in := 0.0
 static func _stands() -> bool:
 	if Net.dedicated: return Net.sim != null
@@ -97,7 +97,7 @@ static func salted(salt: Variant) -> void:
 const NAMES := {scale = "mat_viewportscale", target = "mat_dynres_target", gen = "mat_framegen", swift = "r_low_latency", fps = "fps_max", vsync = "mat_vsync", aa = "mat_antialias", bg = "engine_no_focus_sleep",
 	shadow = "r_shadows", shadow_dist = "r_shadowdist", glow = "mat_bloom", view = "r_farz", lod = "r_lodscale", sand = "r_ground", meadow = "cl_detaildist", soft = "mat_depthfeather_enable", crowd = "r_people",
 	fov = "fov", eyes = "cl_firstperson", cab = "cl_firstperson_vehicle", ui = "hud_scaling", pranked = "cl_pranks", hush = "snd_mute_losefocus", console = "con_enable",
-	sens = "sensitivity", invert = "m_invert", pad_sens = "joy_sensitivity", pad_invert = "joy_inverty", pad_zone = "joy_deadzone", pad_buzz = "cl_rumblescale", pad_face = "joy_labels",
+	sens = "sensitivity", invert = "m_invert", pad_sens = "joy_sensitivity", pad_invert = "joy_inverty", pad_zone = "joy_deadzone", pad_buzz = "cl_rumblescale", pad_face = "joy_labels", sens_y = "m_pitch", pad_sens_y = "joy_pitchsensitivity",
 	master = "volume", music = "snd_musicvolume", voice = "voice_enable", voice_vol = "voice_scale", mic = "voice_device", tongue = "voice_tongue"}
 const GROUPS := {Display = "mat_", Lighting = "r_", World = "r_", Game = "cl_", Controls = "joy_", Sound = "snd_"}
 static var kept := {}                  ## name of a variable -> the setting that keeps it, so that no file has to
@@ -290,19 +290,17 @@ static func _open(line: String) -> bool: return con.hide(line) == line
 ## By itself, when something has changed.
 static func keep() -> void:
 	if Settings.temp or not _loaded: return
-	var t := config(); if t != _text and _put(file("config"), t): _text = t
+	var t := config(); if t == _text: return
+	if _put(file("config"), t): _text = t
+	else: _keep_in = 60.0   # a write that fails takes a while, not every second
 static func _save_as(args: PackedStringArray, _raw: String) -> void:
 	var n := " ".join(args) if args else "config"; var p := file(n)
 	if p == "": say("\"%s\" is no name for a file" % n.left(80), "warn")
 	elif Settings.temp and p == file("config"): say("Nothing is kept in this game", "warn")
 	elif _put(p, config()): say("Wrote %s" % p.get_file())
 	else: say("Couldn't write %s" % p.get_file(), "bad")
-## Beside it first, so that a full disk does not cost what was there.
-static func _put(p: String, t: String) -> bool:
-	var new := "%s.%d.new" % [p, OS.get_process_id()]   # two games on one machine do not write into each other's
-	DirAccess.make_dir_recursive_absolute(dir); var f := FileAccess.open(new, FileAccess.WRITE); if f == null: return false
-	var ok := f.store_string(t); f.flush(); ok = ok and f.get_error() == OK; f.close(); ok = ok and DirAccess.rename_absolute(new, p) == OK; if not ok: DirAccess.remove_absolute(new)
-	return ok
+## Beside it first, so that neither a full disk nor a power cut costs what was there.
+static func _put(p: String, t: String) -> bool: return Saves.put(p, t) == ""
 
 # ---------------------------------------------------------------- sessions
 static func _sessions() -> void:
@@ -310,10 +308,21 @@ static func _sessions() -> void:
 	c.add_cmd("load", _load, "Go on with an expedition.", 0, func(a): return Saves.list().map(func(s): return s.title) if a.size() == 1 else []); c.add_cmd("saves_list", func(_a, _r): _saves(), "List your expeditions.")
 	c.add_cmd("disconnect", func(_a, _r): _disconnect(), "Disconnect game from server."); c.add_cmd("killserver", func(_a, _r): _kill(), "Shutdown the server."); c.add_cmd("connect", _connect, "Connect to specified server.", 0, func(a): return [Settings.profile.last_ip] if a.size() == 1 and Settings.profile.last_ip != "" else [])
 	c.add_cmd("retry", func(_a, _r): _retry(), "Retry connection to last server."); c.add_cmd("ping", func(_a, _r): _ping(), "Display ping to server."); for n in ["quit", "exit"]: c.add_cmd(n, func(_a, _r): _quit(), "Exit the engine.")
+	c.add_cmd("benchmark", func(_a, _r): _bench(), "Measure how fast the game runs here: the same lap over the same base for everybody.")
 	c.add_cmd("version", func(_a, _r): say("Industrial Messiah %s   %s" % [Data.VERSION, Net.build()]), "Print version info string.")
 	c.add_cmd("pause", func(_a, _r): var w := world(); _pause("pause", not (w and w.hud.frozen)), "Toggle the server pause state. Only alone."); c.add_cmd("setpause", func(_a, _r): _pause("setpause", true), "Set the pause state of the server."); c.add_cmd("unpause", func(_a, _r): _pause("unpause", false), "Unpause the game.")
 	c.add_var("password", "", "Current server access password.", Cvars.PROTECTED, {read = func(): return Net.key, write = func(x): Net.key = x})
 	c.add_var("name", "", "Current user name. Counts from the next session on.", 0, {read = func(): return Settings.profile.name, write = func(x): Settings.profile.name = x.strip_edges().left(32); Settings.save()})
+## The lap runs in a game of its own beside this one, with your settings and window, so that nothing here changes. What it found comes back in a file. Nothing is sent.
+const LAP := "user://benchmark.txt"; static var _lap := 0
+static func _bench() -> void:
+	if world() or Net.dedicated or _main() == null or _main().menu == null: say("Only from the menu: a garden beside it would slow it down", "warn"); return
+	if _lap: say("It is running", "warn"); return
+	DirAccess.remove_absolute(LAP); _lap = maxi(0, OS.create_instance(["--", "--shot", "bench", "--report", LAP])); say("A second window flies over a base. Leave it in front until it closes" if _lap else "The system did not start it", "" if _lap else "bad")
+static func _landed() -> void:
+	if _lap == 0 or OS.is_process_running(_lap): return
+	_lap = 0; var t := FileAccess.get_file_as_string(LAP); if t == "": say("It was closed before the end", "warn"); return
+	DisplayServer.clipboard_set(t); say(t); say("It is in your clipboard")
 static func _main() -> Node: var s := con.get_tree().current_scene if con and con.is_inside_tree() else null; return s if s and "menu" in s else null
 ## Out of the world as the pause menu does it. False: it could not be saved, and nobody has said twice that this does not matter.
 static var _sure := false

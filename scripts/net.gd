@@ -12,7 +12,7 @@ signal swift(id: String, bytes: PackedByteArray)
 signal saving                  ## a save takes down now how things stand. `saved` tells of the same one
 signal saved(error: String)   ## a save is on the disk, or why not
 const SPARE := 2   ## lines beyond the crew: for who comes back while the host still believes in their old one, and to tell others that there is no room
-const PORT := 24545; const LAN_PORT := 24546
+const PORT := 24545; const LAN_PORT := 24546; const WAY_LINES := 24   ## WAY_LINES: lines of the port of a world of the site, see `Online._open_port`
 var sim: Sim; var dedicated := false; var online := false; var save_name := ""; var my_name := "Worker"; var who := ""   ## who: id of this machine, see Settings.me. "" is nobody known
 var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var _nth := 0; var sim_ms := 0.0
 var sent := 0; var _soon := false; var _stuck := 0; var _ta := 0.0; var _tm := 0.0; var _me := {}   ## sent: number of requests so far. The server reports how many it has handled, see Guess
@@ -106,10 +106,25 @@ func ms() -> int: return clock if clock >= 0 else Time.get_ticks_msec()
 func my_id() -> int:   # 0: nobody, the line is gone and we look for another way in
 	var p := multiplayer.multiplayer_peer; return 1 if p == null else multiplayer.get_unique_id() if p.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED else 0
 
+## A line on which nobody says `_hello` is closed after HELLO, else bare connections would take every line for good. When none is free, the one who has said
+## nothing for longest goes at once, if that is CROWDED or more, so that somebody honest gets in. Counted in `_process` like `quiet`: a hitch of our own does not count.
+const HELLO := 10.0; const CROWDED := 1.0   ## seconds
+var lines := 0; var _mute := {}   ## lines: how many the port has. _mute: peer -> how long it has said nothing, while it is neither in nor at the door
+func _close_mute(dt: float) -> void:
+	var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer; if p == null: return
+	for id in multiplayer.get_peers():
+		if ready_peers.has(id) or _door.has(id): _mute.erase(id); continue
+		_mute[id] = _mute.get(id, 0.0) + dt; if _mute[id] >= HELLO: _cut(p, id)
+	if _mute.is_empty() or p.host.get_peers().filter(func(q): return q.get_state() != ENetPacketPeer.STATE_DISCONNECTED).size() < lines: return
+	var most := 0; for id in _mute: if _mute[id] >= CROWDED and (most == 0 or _mute[id] > _mute[most]): most = id
+	if most: _cut(p, most)
+## At once: one who never answers would else keep the line for up to LONGEST.
+func _cut(p: ENetMultiplayerPeer, id: int) -> void: var q := p.get_peer(id); if q and q.is_active(): q.peer_disconnect_now()
+
 ## All that is kept about a line. What is new here has to be in here, in `stop`, and decided upon in `pass_on`.
 ## For the log of a server. No address in it: whoever has the log does not need to know where somebody lives.
 func _gone(id: int, how: String) -> void: if dedicated and ready_peers.has(id) and sim.players.has(id): Note.info("SERVER", "%s %s, %d here" % [sim.players[id].name, how, sim.players.size() - 1])
-func _lose(id: int) -> void: for d: Dictionary in [ready_peers, _me, _door, _flow, _deaf, _since, _stands, _load, ears]: d.erase(id)
+func _lose(id: int) -> void: for d: Dictionary in [ready_peers, _me, _door, _flow, _deaf, _since, _stands, _load, _mute, ears]: d.erase(id)
 
 ## o: {crew, planet, seed, rules} or {save = name}; open = accept other players. For a world that lives on the site: keeper, file = what its copy here is
 ## called, name, party, peer = the port that is open already, and sim if it has been played before.
@@ -158,10 +173,10 @@ static func rcon_word() -> String:
 	var a := OS.get_cmdline_user_args(); var i := a.find("--rcon"); return a[i + 1] if i >= 0 and i + 1 < a.size() and not a[i + 1].begins_with("--") else OS.get_environment("MESSIAH_RCON")
 ## Lets others into a running expedition.
 func open_up(port := PORT, upnp := true, p: ENetMultiplayerPeer = null) -> String:
-	if p: _open(p, p.host.get_local_port(), upnp); return ""
+	if p: lines = WAY_LINES; _open(p, p.host.get_local_port(), upnp); return ""
 	if not Invite.port_ok(port): return "The port must be a number from %d to %d" % Invite.PORTS
 	if port == LAN_PORT: return "Port %d is where games on a network find each other. Choose another" % port
-	p = ENetMultiplayerPeer.new(); if p.create_server(port, Data.MAX_PLAYERS + SPARE - (0 if dedicated else 1)) != OK: return "Port %d is already in use" % port
+	p = ENetMultiplayerPeer.new(); lines = Data.MAX_PLAYERS + SPARE - (0 if dedicated else 1); if p.create_server(port, lines) != OK: return "Port %d is already in use" % port
 	_open(p, port, upnp); return ""
 func _open(p: ENetMultiplayerPeer, port: int, upnp: bool) -> void:
 	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; _lan = null if keeper else PacketPeerUDP.new(); if _lan: _lan.set_broadcast_enabled(true); _lan.set_dest_address("255.255.255.255", LAN_PORT)
@@ -222,7 +237,7 @@ func stop(keep := true) -> void:
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release(); Terrain.drop_levelled()
 	Invite.enough = true; if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
-	_let_go(sim); _late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _afresh(); _save_t = 0.0; ears.clear(); _flow.clear(); ready_peers.clear(); _door.clear(); _deaf.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _box = PackedByteArray(); _boxed = []; _after = []; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
+	_let_go(sim); _late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _afresh(); _save_t = 0.0; ears.clear(); _flow.clear(); ready_peers.clear(); _door.clear(); _deaf.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _mute.clear(); _box = PackedByteArray(); _boxed = []; _after = []; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
@@ -313,7 +328,7 @@ func _greet(id: int, over: bool) -> void:
 
 # ---------------------------------------------------------------- into the next world
 ## The ark has landed: everybody who is here goes over into `next`, on the line they are on. `host` would close it. Who was who and how many of
-## their requests are done comes along, and so do the port, the password, the party, who listens and who still stands at the door. A guest hears of
+## their requests are done comes along, and so do the port, the password, the party, who listens and who still stands at the door or has yet to say hello. A guest hears of
 ## it as of any other world, with a second `welcome`. See "Passing over into another world" in docs/NETWORKING.md.
 func pass_on(next: Sim) -> void:
 	var old := sim; next.trust = true; next.dedicated = dedicated; next.archive = _archive; next.desk = _desk; next.save_name = old.save_name
@@ -477,6 +492,7 @@ func _process(dt: float) -> void:
 	if NativeEnd.asked(): if keeper == null or not keeper.close(): stop(); get_tree().quit(); return
 	var real := dt / maxf(Engine.time_scale, 0.01)   # `host_timescale` is about the world. The line, the disk and the beacon go by the clock on the wall
 	if sim == null: quiet += minf(real, 0.1) if quiet >= 0.0 else 0.0; _look_back(); _patience(); return
+	_close_mute(minf(real, 0.1))   # up here: also while the world rests, is held or hushed
 	if _upnp and not _upnp.is_alive(): var r: Dictionary = _upnp.wait_to_finish(); _upnp = null; public_ip = r.ip; upnp_status = r.text; _announce()
 	if keeper and keeper.stands_still(): return
 	if hold: _said(saver.poll()); return   # the garden before this one may have left its save half written

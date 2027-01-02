@@ -113,10 +113,14 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | Game | **Compass turns with you** |  |
 | Game | **Map turns with you** |  |
 | Controls | **Mouse sensitivity** |  |
+| Controls | **Mouse, up and down** |  |
 | Controls | **Invert look** |  |
 | Controls | **Run** | Press: until you stop or press it again. |
 | Controls | **Kneel** |  |
+| Controls | **Dig** | Press: until you press again, walk off or are hit. |
+| Controls | **Guard** | Press: until you press again, strike, dash or put the blade away. |
 | Controls | **Stick sensitivity** |  |
+| Controls | **Stick, up and down** |  |
 | Controls | **Invert stick look** |  |
 | Controls | **Stick dead zone** | Raise it if the view drifts by itself. |
 | Controls | **Vibration** |  |

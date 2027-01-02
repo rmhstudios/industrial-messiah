@@ -46,7 +46,7 @@ func test_sounds_there() -> void:
 	for s: String in all: ok(have.has(s), "%s plays %s" % [all[s], s])
 	for s: String in Sfx.LOOPS: ok(have.has(s), "loop " + s)
 	for s: String in ["wind", "storm", "birds"]: ok(have.has(s), s)
-	for s in ["battle", "night", "work", "calm", "title"]: ok(ResourceLoader.exists("res://assets/audio/music_%s.ogg" % s), "music " + s)
+	for s in ["battle", "night", "work", "calm", "title"] + Sfx.NIGHTS + Sfx.SONGS.keys(): ok(ResourceLoader.exists("res://assets/audio/music_%s.ogg" % s), "music " + s)
 ## What one side says the other must know.
 func test_heard() -> void:
 	var client := ""; for f in scripts("res://scripts/client") + PackedStringArray(["res://scripts/net.gd"]): client += FileAccess.get_file_as_string(f)
@@ -187,6 +187,14 @@ func test_settings() -> void:
 		ok(inside.call(d[3]), k + " starts inside its range"); ok(d[5].size() in [0, Settings.PRESETS.size()], k + ": a value for every preset"); for v in d[5]: ok(inside.call(v), "%s: preset value %s" % [k, v])
 	for i in Settings.PRESETS.size(): Settings.use_preset(i); for k in Settings.DEFS: if Settings.DEFS[k][5]: ok(Settings.v[k] == Settings.DEFS[k][5][i], "%s at %s" % [k, Settings.PRESETS[i]])
 	Settings.v = kept; Settings.preset = was; Settings.apply()
+## Nights take turns with the sung one. A great rank has a song that nothing but a fight cuts short.
+func test_songs() -> void:
+	var was := [Sfx.track, Sfx._hold, Sfx._night]; Sfx.track = "calm"; Sfx._hold = 0.0; Sfx._night = 0
+	ok(Sfx.nightly() == "blessed", "the first night is sung"); Sfx.track = "blessed"; ok(Sfx.nightly() == "blessed" and Sfx.nightly() == "blessed", "and stays so till morning")
+	Sfx.track = "work"; Sfx._hold = 9.0; ok(Sfx.nightly() == "blessed", "it does not change its mind while the day still plays"); Sfx._hold = 0.0; ok(Sfx.nightly() == "night", "the next is not sung")
+	Sfx.track = "battle"; Sfx.sing("throne"); ok(Sfx._hold == 0.0, "nobody sings in a fight"); Sfx.track = "calm"; Sfx.sing("throne"); ok(Sfx._hold == Sfx.SONGS.throne, "the song is let finish")
+	for n: String in Sfx.SONGS: var s: AudioStream = load("res://assets/audio/music_%s.ogg" % n); ok(absf(s.get_length() - Sfx.SONGS[n]) < 1.0, "%s lasts %.1f s" % [n, s.get_length()])
+	ok(Data.SUNG_RANK < Data.PROPHECIES.size(), "there is a rank for it"); Sfx.track = was[0]; Sfx._hold = was[1]; Sfx._night = was[2]
 ## In the background the game falls silent for whoever wants that, the crew does not. 100 % is half as loud to the ear as the files are.
 func test_hush() -> void:
 	var kept := Settings.v.duplicate(); var was: bool = Settings.away; var bus := func(b: String) -> Array: var i := AudioServer.get_bus_index(b); return [AudioServer.get_bus_volume_db(i), AudioServer.is_bus_mute(i)]
@@ -464,6 +472,31 @@ func test_press_once() -> void:
 	Settings.v.run_press = 1; Settings.v.kneel_press = 1; press.call(KEY_SHIFT); ok(p.held("run"), "pressed once"); press.call(KEY_SHIFT); ok(not p.held("run"), "and once more"); press.call(KEY_SHIFT); p.latch(1.0, false); ok(p.held("run"), "it waits for you to go"); p.latch(0.5, true); p.latch(0.1, false); ok(p.held("run"), "a change of key is no stop"); p.latch(0.3, false); ok(not p.held("run"), "it ends when you stop")
 	press.call(KEY_ALT); ok(p.held("kneel"), "on your knees"); p.latch(0.1, false); ok(p.held("kneel"), "still"); p.latch(0.1, true); ok(not p.held("kneel"), "until you go"); press.call(KEY_ALT); press.call(KEY_ALT); ok(not p.held("kneel"), "or press again"); press.call(KEY_ALT); p.command("jump"); p.latch(0.1, true); ok(not p.held("kneel"), "or jump")
 	press.call(KEY_SHIFT); press.call(KEY_ALT); p.pad_let_go(); ok(not p.held("run") and not p.held("kneel"), "a window ends both"); Settings.v.run_press = 0; Settings.v.kneel_press = 0; Pad.on = pad_; leave(w)
+## Digging by hand and guarding can be held or pressed once, like running.
+func test_press_dig_guard() -> void:
+	var w := world(); await frames(3); var p := w.player; var pad_: bool = Pad.on; Pad.on = false; p.control = true; await frames(30)
+	var down := func(b: int, d: bool): var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = d; p._unhandled_input(e)
+	var press := func(b: int): down.call(b, true); await frames(3); down.call(b, false); await frames(3)
+	await press.call(MOUSE_BUTTON_LEFT); ok(not p.lmb, "held, as ever")
+	Settings.v.dig_press = 1; await press.call(MOUSE_BUTTON_LEFT); ok(p.lmb and p.anim & 31 == Figures.MINE, "pressed once, you dig"); await press.call(MOUSE_BUTTON_LEFT); ok(not p.lmb, "and once more, you stop")
+	await press.call(MOUSE_BUTTON_LEFT); p.pos.x += 0.5; await frames(3); ok(p.lmb, "a step is nothing"); p.pos.x += Data.DIG_LEAVE; await frames(3); ok(not p.lmb, "gone from it, it ends")
+	await press.call(MOUSE_BUTTON_LEFT); w._on("hurt", [1, p.pos]); ok(not p.lmb, "a blow ends it")
+	await press.call(MOUSE_BUTTON_LEFT); p._take(1); await frames(3); ok(not p.lmb and p.weapon == 1, "a blade ends it")
+	await press.call(MOUSE_BUTTON_RIGHT); ok(not p.rmb, "guard held, as ever"); down.call(MOUSE_BUTTON_LEFT, true); await frames(30); down.call(MOUSE_BUTTON_LEFT, false); ok(p.act == Figures.HEAVY, "a held blow is still the slow blade"); await frames(90)
+	Settings.v.guard_press = 1; await press.call(MOUSE_BUTTON_RIGHT); ok(p.rmb and p.shields(), "pressed once, the guard is up"); await press.call(MOUSE_BUTTON_RIGHT); ok(not p.rmb, "and once more, down")
+	down.call(MOUSE_BUTTON_RIGHT, true); await frames(3); ok(p.guard(p.p2() + Vector2(-sin(p.yaw), -cos(p.yaw)) * 2.0) == "parry", "the first moment of it parries"); down.call(MOUSE_BUTTON_RIGHT, false)
+	await press.call(MOUSE_BUTTON_LEFT); ok(not p.rmb and p.act == Figures.LIGHT, "your own blow ends it"); await frames(90)
+	await press.call(MOUSE_BUTTON_RIGHT); p.command("roll"); await frames(3); ok(not p.rmb, "a dash ends it"); await frames(60)
+	await press.call(MOUSE_BUTTON_RIGHT); p._take(0); await frames(3); ok(not p.rmb, "the blade away, too"); p._take(1); await frames(3)
+	p.pad_do("guard", true, "lt"); p.pad_do("guard", false); await frames(3); ok(p.rmb, "by a controller"); p.pad_do("guard", true, "lt"); p.pad_do("guard", false); ok(not p.rmb, "and down"); p.pad_do("guard", true, "lt"); p.pad_let_go(); ok(not p.rmb, "a window ends it")
+	p._take(2); p.pad_do("hit", true, "rt"); p.pad_do("hit", false); await frames(3); ok(p.lmb, "a trigger digs on"); p.control = false; await frames(3); ok(not p.lmb, "a window ends it")
+	Settings.v.dig_press = 0; Settings.v.guard_press = 0; Pad.on = pad_; leave(w)
+## Looking up and down has a measure of its own.
+func test_look_up_down() -> void:
+	var w := world(); await frames(3); var p := w.player; var turned := func() -> Vector2: p.yaw = 0.0; p.pitch = 0.0; p.turn_by(Vector2(40, 40)); return Vector2(p.yaw, p.pitch)
+	var was: Vector2 = turned.call(); Settings.v.sens_y = 2.0; var now: Vector2 = turned.call(); ok(is_equal_approx(now.x, was.x) and is_equal_approx(now.y, was.y * 2.0), "the mouse: %s, %s" % [was, now]); Settings.v.sens_y = 1.0
+	var pad_: bool = Pad.on; var ax := Pad._ax.duplicate(); Pad.on = true; Pad._ax[2] = 0.6; Pad._ax[3] = 0.6; was = Pad.look(0.1); Settings.v.pad_sens_y = 0.5; now = Pad.look(0.1); ok(is_equal_approx(now.x, was.x) and is_equal_approx(now.y, was.y * 0.5), "the stick: %s, %s" % [was, now])
+	Settings.v.pad_sens_y = 1.0; Pad._ax = ax; Pad.on = pad_; leave(w)
 ## How hard the world is can be chosen when it begins and later in its rules, and everybody pays what the host says.
 func test_measures_chosen() -> void:
 	var press := func(at: Node, row: String, word: String) -> bool:

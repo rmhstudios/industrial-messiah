@@ -519,7 +519,9 @@ func big(t: String, sub: String, c := UI.BONE, hold := 4.5, now := false, sound 
 var _news: Tween; var _said := []; var _later := []; var _deed: UI.Plate
 func _news_over() -> void:
 	banner.visible = false; _said = []; if _later: big.callv(_later.pop_front())
-func prophecy(l: int) -> void: w.feature("tidings").put("%s. %s" % [Data.PROPHECIES[l].title, Data.PROPHECIES[l].text], "rank"); big(Data.PROPHECIES[l].title, Data.PROPHECIES[l].text, UI.BONE, 6.0, false, "prophecy"); if win: _rebuild.call_deferred()
+func prophecy(l: int) -> void:
+	if l >= Data.SUNG_RANK: Sfx.sing("throne")
+	w.feature("tidings").put("%s. %s" % [Data.PROPHECIES[l].title, Data.PROPHECIES[l].text], "rank"); big(Data.PROPHECIES[l].title, Data.PROPHECIES[l].text, UI.BONE, 6.0, false, "prophecy"); if win: _rebuild.call_deferred()
 func achievement(id: String) -> void: w.feature("tidings").put("%s. %s" % [Data.ACHIEVEMENTS[id].name, Data.ACHIEVEMENTS[id].desc], "deed"); ach_q.append(id); if not ach_busy: _next_ach()
 ## Deeds wait: not in the first ten minutes, not in a fight, not over other news.
 func _calm() -> bool: return w.st.time >= 600.0 and quiet()

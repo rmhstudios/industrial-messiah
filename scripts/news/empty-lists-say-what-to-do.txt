@@ -1,2 +1,2 @@
-Empty lists say what to do
-Tasks with nothing written yet, and Sell with nothing in the stores, are no longer blank pages.
+Empty Tasks and Sell pages say what to do
+Before, they were blank.

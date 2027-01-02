@@ -13,7 +13,8 @@ func _ready() -> void:
 	while i < u.size():
 		if u[i].begins_with("--"): var v := u[i + 1] if i + 1 < u.size() and not u[i + 1].begins_with("--") else ""; args[u[i].trim_prefix("--")] = v
 		i += 1
-	_introduce()
+	_introduce(); if DisplayServer.get_name() != "headless": DisplayServer.window_set_title(ProjectSettings.get_setting("application/config/name"))   # a build that reports errors puts "(DEBUG)" behind it
+	if args.has("fault"): _fault()
 	Net.message.connect(_on); Net.failed.connect(_failed); Online.main = self
 	if Discord.app_id() != "" and not args.has("server") and not args.has("shot") and not args.has("trailer"): var dc := Discord.new(); dc.main = self; add_child(dc)
 	if args.has("watch"): var wa = load("res://scripts/client/watch.gd").new(); wa.every = float(args.watch); wa.blind = args.has("blind"); add_child(wa)
@@ -50,7 +51,7 @@ func _ready() -> void:
 		return
 	if args.has("join"): Net.my_name = args.get("name", "Worker"); Net.key = args.get("password", ""); Net.join(args.join); return
 	_menu()
-	if args.get("bot", "") == "pad": add_child(load("res://tests/pad_bot.gd").new()); return   # starts in the menu and lands by itself
+	if args.get("bot", "") in ["pad", "keys"]: add_child(load("res://tests/%s_bot.gd" % args.bot).new()); return   # they start in the menu and land by themselves
 	if args.get("bot", "") == "online": add_child(load("res://tests/online_bot.gd").new()); return   # tests/online.sh tells it what to do
 	if args.get("bot", "") == "title": add_child(load("res://tests/title_bot.gd").new()); return
 	if args.has("past"): menu.own = Cloud.rows().filter(func(q): return q.title == args.past)[0]
@@ -78,6 +79,8 @@ func _introduce() -> void:
 func _exit_tree() -> void:
 	if Report.runs(): Tell.errors()
 	Report.end()
+## `--fault`: a mistake in a script, made on purpose. tests/one.sh looks whether an early build writes it down.
+func _fault() -> void: var none: Object = null; none.call("x")
 var _was := ""
 func _preset() -> void:
 	var t: String = (Settings.PRESETS[Settings.preset] if Settings.preset >= 0 else "Custom") + (", automatic" if Settings.auto else ""); if t != _was: _was = t; Note.info("GAME", "preset " + t)
@@ -116,7 +119,7 @@ func _on(m: String, d: Variant) -> void:
 	if film: film.w = world; world.director = film; world.add_child(film); film.start()
 	if args.has("shot"): var dr := Director.new(); dr.w = world; dr.a = args; world.director = dr; world.add_child(dr); dr.start()
 func _bot() -> void:
-	if not args.has("bot") or args.bot in ["pad", "title", "crew", "online"]: return
+	if not args.has("bot") or args.bot in ["pad", "keys", "title", "crew", "online"]: return
 	var code = load("res://tests/client_bot.gd"); if not code.can_instantiate(): get_tree().quit(1); return
 	var bot = code.new(); bot.w = world; bot.mode = args.bot; bot.out = args.get("out", ""); world.add_child(bot)
 ## From the menu into a game: the loading picture comes first, then whatever is still on the disk, then the world, piece by piece.

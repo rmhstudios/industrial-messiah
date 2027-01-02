@@ -1153,7 +1153,13 @@ const LEADERS := {notice = 3, word = 0.8, nerve = 1.0, broke = Vector2(0.3, 0.8)
 		cautious = {name = "Cautious", text = "His house waits longer before it raids.", against = "bold", nerve = 0.7}}}
 ## Why a house thinks what it does, see the part `opinions`. last: a reason, by its key in `Wrath.WHY` -> seconds until it has faded away, good and bad alike. default: for the rest.
 const OPINIONS := {last = {default = 7200.0, dig = 3600.0, load = 3600.0, giant = 3600.0, wreck = 3600.0, charter = 10800.0, gift = 10800.0, filled = 14400.0, bargain = 10800.0,
-	war = 14400.0, treachery = 21600.0, works = 14400.0, stronghold = 14400.0, captain = 21600.0, broken = 21600.0, told = 7200.0, before = 14400.0}}
+	war = 14400.0, treachery = 21600.0, works = 14400.0, stronghold = 14400.0, greeted = 10800.0, slighted = 10800.0, defied = 10800.0, met = 7200.0, refused = 7200.0, silence = 10800.0, captain = 21600.0, broken = 21600.0, told = 7200.0, before = 14400.0}}
+## What the houses ask of the crew unasked, see the part `demands`. The greeting: `greet` seconds after rank `from`, `answer` seconds to answer it, counted as done in a world that is above rank `done` without one.
+## Demands from rank `level` on: `first` seconds until the first, `every` from the end of one to the next, `time` to answer, a warning `warn` seconds before the end, `retry` if no house can ask.
+## share: what is asked is worth, of a first gift. goods: share of demands that ask for goods, of which more than `made` were ever made. neutral: how much likelier a neutral house is to ask.
+## The rest: points that an answer, or silence, adds to its favour. rival: what the rival of a house makes of it when you honour or defy it.
+const DEMANDS := {from = 1, greet = 20.0, answer = 600.0, done = 3, level = 2, first = Vector2(300, 600), every = Vector2(1500, 2100), time = 900.0, warn = 120.0, retry = 60.0,
+	share = 0.5, goods = 0.5, made = 30, neutral = 2, honour = 10.0, plain = 3.0, defy = -10.0, rival = {honour = -5.0, defy = 5.0}, give = 8.0, refuse = -6.0, silence = -12.0}
 ## Bargains with the houses, see the part `parley`. level: rank from which on they listen. gift: points that one first gift is worth, and `take` the same for what they pay. wants: how much more goods they want are worth to them.
 ## pacts: cost: points it costs them, peace by how they stand. last: seconds. from: how they must stand at least. foe: what holding back another house does to its favour. again: share of its time from which on a pact can be renewed.
 ## mood: points for each point of favour. fear: for each fortress held, works broken, their captain down, and the most of it. rival: their rival is your friend. oath: you broke your word, `shame` seconds long, and `broken` is what the one it was given to takes ill.

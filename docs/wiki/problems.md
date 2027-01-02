@@ -1,11 +1,11 @@
-<!-- from: scripts/report.gd scripts/tell.gd scripts/client/smooth.gd scripts/client/menu.gd scripts/note.gd scripts/client/main.gd -->
+<!-- from: scripts/report.gd scripts/tell.gd scripts/client/smooth.gd scripts/client/menu.gd scripts/client/windows/problem.gd scripts/note.gd scripts/client/main.gd -->
 # When something goes wrong
 
 ## Report it
 
-1. Choose *Report* in the title menu. After a game that broke off, the next start offers it by itself, unless you let crash reports be sent.
+1. Choose *Report* in the title menu, or *Report a problem* in the menu while you play. After a game that broke off, the next start offers it by itself, unless you let crash reports be sent.
 2. Read what is in the report. Nothing has been sent yet.
-3. Switch on *Add the save* if the problem has to do with your world. The names of your crew are in a save.
+3. Switch on *Add the save* if the problem has to do with your world. While you play, your own world is saved for it as it is at that moment. In somebody else's world only they can add it. The names of your crew are in a save.
 4. Choose *Save it and open GitHub*. Your folder opens with the file, your browser with the form. Say what happened and drag the file into the form.
 
 You need an account on GitHub, and everybody can read what you write and attach there.
@@ -14,7 +14,7 @@ You need an account on GitHub, and everybody can read what you write and attach 
 
 - The log of the game: its version, your system, processor, graphics card and driver, which gardens were open, and what went wrong.
 - Your settings.
-- The last save you played, only if you switched it on.
+- The save of the world you are in, or in the title menu of the last one you played, only if you switched it on.
 
 The game takes out your user name, also in the names of folders, and every network address. It cannot know whether a player's name in the log tells who somebody is, so read it first.
 

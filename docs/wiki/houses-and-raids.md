@@ -22,7 +22,7 @@ Four houses buy your goods, and the fields are theirs. What you do there changes
 
 Each house has one opinion of your crew, from -100 to 100. It begins at 0. The market (P) shows it under *Contracts*, with the last thing that changed it.
 
-The opinion is the sum of reasons, good and bad. Each fades away in 1 to 6 hours. The [audience window](negotiations.md) shows them, each with its points and the time it has left. The same reason again adds to the first, and its time starts anew. A vengeful leader forgets wrongs half as fast, a forgiving one twice as fast.
+The opinion is the sum of reasons, good and bad. Each fades away in 1 to 6 hours. [Greetings and demands](negotiations.md#when-a-house-asks-something-of-you) of theirs are reasons too. The [audience window](negotiations.md) shows them, each with its points and the time it has left. The same reason again adds to the first, and its time starts anew. A vengeful leader forgets wrongs half as fast, a forgiving one twice as fast.
 
 <!-- data:bonds -->
 

@@ -78,7 +78,7 @@ func _decide() -> void:
 func _thank(house: int) -> void:
 	if s.parts.war.at_war(house): return
 	s.parts.demands._move(house, D.won, "won"); s.parts.parley.grant(house, D.pact)
-	s.toast("The %s thanks you: %s, free of charge" % [Data.HOUSES[house].name, Data.PARLEY.pacts[D.pact].name], "good")
+	s.toast("The %s thanks you: %s, free of charge" % [Data.HOUSES[house].name, Data.PARLEY.pacts[D.pact].name], "good"); s.parts.envoys.owe(house)
 
 # ---------------------------------------------------------------- told and kept
 ## owner: only where it is not as it began. fight: {attacker, defender, field, left}.

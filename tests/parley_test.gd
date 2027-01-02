@@ -48,7 +48,7 @@ func test_parley_sum() -> void:
 	ok(Parley.most(c) == floorf(D.purse * c.unit) and Parley.refuses(c, Parley.nothing().merged({take = Parley.most(c) + 1.0}, true)).begins_with("They can spare"), "no more than the purse")
 func test_parley_read() -> void:
 	for bad: Variant in [null, 5, "x", [], {give = -1.0}, {give = INF}, {take = NAN}, {take = "5"}, {give = 1e20}, {pacts = "peace"}]: ok(Parley.read(bad).is_empty(), "no terms: %s" % [bad])
-	var t := Parley.read({give = 5.7, item = "none", n = 3, pacts = ["peace", "peace", "war", 4], foe = 2, odd = 1}); ok(t == {give = 5.0, item = "", n = 0, take = 0.0, pacts = ["peace"], foe = -1}, "%s" % t)
+	var t := Parley.read({give = 5.7, item = "none", n = 3, pacts = ["peace", "peace", "war", 4], foe = 2, odd = 1}); ok(t == {give = 5.0, item = "", n = 0, take = 0.0, pacts = ["peace"], foe = -1, debt = false}, "%s" % t)
 	for bad: Variant in [[7, 2], ["glass", -2], ["glass", 1.5], ["glass", 1 << 40]]: ok(Parley.read({item = bad[0], n = bad[1]}).item == "", "goods: %s" % [bad])
 	ok(Parley.read({pacts = ["hold"], foe = 9}).foe == -1 and Parley.read({pacts = ["hold"], foe = 2}).foe == 2, "whom to hold back")
 

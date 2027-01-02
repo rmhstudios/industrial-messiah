@@ -5,7 +5,7 @@ extends SceneTree
 const DIR := "res://docs/wiki/"
 const PLAYED := [0, 1]   ## rows of Data.CREWS there are, see `Sim.grow`. The others are only in old saves
 var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, offering = _offering, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
-	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, pacts = _pacts, demands = _demands, aims = _aims, traits = _traits, gifts = _gifts, curses = _curses, covenants = _covenants, seasons = _seasons, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, temple = _temple, blessings = _blessings, ashore = _ashore, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works, wonders = _wonders, callings = _callings}
+	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, pacts = _pacts, demands = _demands, envoys = _envoys, aims = _aims, traits = _traits, gifts = _gifts, curses = _curses, covenants = _covenants, seasons = _seasons, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, temple = _temple, blessings = _blessings, ashore = _ashore, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works, wonders = _wonders, callings = _callings}
 
 func _init() -> void: call_deferred("go")
 func go() -> void:
@@ -144,10 +144,14 @@ func _demands() -> Array:
 	var m := func(x: float) -> String: return "%s min" % _num(x / 60.0)
 	return _table(["The house", "Your answer", ">Favour", ">Time to answer"], [
 		["Greets you", "*Honour*", "%s, and %s with its rival" % [p.call(D.honour), p.call(D.rival.honour)], m.call(D.answer)], ["", "*Greet*", p.call(D.plain), ""], ["", "*Defy*", "%s, and %s with its rival" % [p.call(D.defy), p.call(D.rival.defy)], ""],
-		["Demands goods or talents", "*Give*", p.call(D.give), m.call(D.time)], ["", "*Refuse*", p.call(D.refuse), ""],
+		["Demands goods or talents", "*Give*", p.call(D.give), m.call(D.time)], ["", "*Refuse*", p.call(D.refuse), ""], ["Demands, or asks for tribute", "*Remind them*, if they owe you a debt", "0", ""],
 		["Greets you or demands", "none", p.call(D.silence), ""],
 		["Asks for tribute", "*Give*", p.call(D.give), m.call(D.time)], ["", "*Refuse*, or none", "war", ""],
 		["Claims a field", "*Help* one side", "%s, and %s with the other" % [p.call(F.stood), p.call(F.against)], m.call(D.time)], ["", "*Stand aside*", "%s with both" % p.call(F.aside), ""], ["", "none", "%s with both" % p.call(F.silence), ""]])
+func _envoys() -> Array:
+	var D := Data.ENVOYS; var caught := func(k: String) -> String: var c: float = D.jobs[k].catch; return "%d in 10" % roundi(c * 10.0) if c > 0.0 else "never"
+	var does := {court = "+%s favour" % _num(D.court), learn = "a trait of the leader, or with both known a debt", sow = "their claim on a field of the house you choose"}
+	return _table(["Job", "What you get", ">Caught"], D.jobs.keys().map(func(k): return ["**%s**" % D.jobs[k].name, does[k], caught.call(k)]))
 ## What a leader counts for more or less, and how many times.
 const DEEDS := {gift = "gifts", filled = "contracts you deliver", failed = "contracts you miss", charter = "charters", dig = "loads you dig by hand", giant = "giants on his land", load = "autopilot loads", works = "broken works", stronghold = "broken fortresses", lower = "everything that costs you favour", heal = "how fast wrongs fade"}
 const DEALS := {goods = "goods you give", give = "talents you give", passage = "what Right to dig costs", oath = "your broken word"}

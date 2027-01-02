@@ -9,9 +9,9 @@ const DEMAND := ["goods", "talents", "tribute"]
 ## kind of a matter -> the answers it takes: answer -> [key of Wrath.WHY, what is said]
 const ANSWERS := {
 	greeting = {honour = ["greeted", "You honoured the leader of the %s"], plain = ["greeted", "You greeted the leader of the %s"], defy = ["slighted", "You defied the leader of the %s"]},
-	goods = {give = ["met", "You met the demand of the %s"], refuse = ["refused", "You refused the demand of the %s"]},
-	talents = {give = ["met", "You met the demand of the %s"], refuse = ["refused", "You refused the demand of the %s"]},
-	tribute = {give = ["met", "You paid tribute to the %s"], refuse = ["refused", "You refused tribute to the %s"]},
+	goods = {give = ["met", "You met the demand of the %s"], refuse = ["refused", "You refused the demand of the %s"], debt = ["", "You reminded the %s of what they owe you"]},
+	talents = {give = ["met", "You met the demand of the %s"], refuse = ["refused", "You refused the demand of the %s"], debt = ["", "You reminded the %s of what they owe you"]},
+	tribute = {give = ["met", "You paid tribute to the %s"], refuse = ["refused", "You refused tribute to the %s"], debt = ["", "You reminded the %s of what they owe you"]},
 	side = {attacker = ["stood", "You stand with the %s"], defender = ["stood", "You stand with the %s"], aside = ["aside", "You stood aside from the claim of the %s"]}}
 
 const ODD := {honour = "rival", defy = "defied"}   ## answer that the rival of a house hears of -> key of Wrath.WHY
@@ -112,6 +112,9 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if say == null: return true
 	var h: int = matter.house
 	if matter.kind == "side": _side(p, a[1]); return true
+	if a[1] == "debt":   # a debt of theirs settles it: nothing is paid, and nobody thinks better or worse of anybody
+		if not s.parts.envoys.spend(h): s.toast("They owe you nothing", "bad", p.peer); return true
+		_close(); s.toast(say[1] % Data.HOUSES[h].name, "good"); emit_(h, "answer", p.name); s.happen("demand", p.name, [h]); return true
 	if a[1] == "give" and not _hand_over(p): return true
 	if matter.kind == "tribute" and a[1] == "refuse":
 		_close(); s.toast(say[1] % Data.HOUSES[h].name, "bad"); emit_(h, "answer", p.name); s.happen("demand", p.name, [h]); s.parts.war.declared_by(h); return true

@@ -6,7 +6,7 @@ const D := Data.DEMANDS
 const F := Data.FEUDS
 const SURE := 3.0   ## seconds for which an answer that you have just given is believed before the host says otherwise
 const Seal := preload("res://scripts/client/features/parley.gd")
-const ANSWERS := {honour = ["Honour", "greeted"], plain = ["Greet", "greeted"], defy = ["Defy", "slighted"], give = ["Give", "met"], refuse = ["Refuse", "refused"], attacker = ["Help", "stood"], defender = ["Help", "stood"], aside = ["Stand aside", "aside"]}   ## answer -> [on its button, key of Wrath.WHY]
+const ANSWERS := {honour = ["Honour", "greeted"], plain = ["Greet", "greeted"], defy = ["Defy", "slighted"], give = ["Give", "met"], debt = ["Remind them", ""], refuse = ["Refuse", "refused"], attacker = ["Help", "stood"], defender = ["Help", "stood"], aside = ["Stand aside", "aside"]}   ## answer -> [on its button, key of Wrath.WHY]
 
 var matter := {}      ## {id, kind, house, left, item?, n?, foe?, field?}, {} : none
 var card := UI.Plate.new(Vector4(24, 7, 14, 8), {cut = Vector4(0, 12, 12, 0), bar = UI.COPPER, bar_w = 9.0})
@@ -77,8 +77,11 @@ func war_with(answer_: String) -> String:
 ## The answer shows at once. If the host did not take it, the matter is back in a moment.
 func reply(answer_: String) -> void:
 	if not waiting() or answer_ in ["give", "attacker", "defender"] and (short_() != "" or war_with(answer_) != ""): return
+	if answer_ == "debt":
+		if w.feature("envoys").owed(matter.house) <= 0: return
+		w.feature("envoys").spent(matter.house)
 	var was := matter; Net.send("demand", [was.id, answer_]); _gone = was.id; _sure = SURE; matter = {}
-	var gesture: String = "war" if was.kind == "tribute" and answer_ == "refuse" else {give = "yes", refuse = "no", attacker = "yes", defender = "defy", aside = "plain"}.get(answer_, answer_)
+	var gesture: String = "war" if was.kind == "tribute" and answer_ == "refuse" else {give = "yes", debt = "yes", refuse = "no", attacker = "yes", defender = "defy", aside = "plain"}.get(answer_, answer_)
 	w.feature("parley").answer(gesture); _lay()
 	if w.hud.win != null and w.hud.tab == "parley": w.hud._rebuild()
 
@@ -130,10 +133,11 @@ func sheet(c: Control, wide: float) -> Control:
 		if goods: r.add_child(UI.Chip.make(matter.item, 18))
 		_ui.have = UI.label("", 14); r.add_child(_ui.have)
 	_ui.left = UI.label("", 14); v.add_child(_ui.left)
-	for a: String in ["honour", "plain", "defy"] if greets else ["give", "refuse"]:
-		var r := UI.h(12); v.add_child(r); var b := UI.button(ANSWERS[a][0], reply.bind(a), a == "give", 15, Vector2(18, 7)); b.custom_minimum_size.x = 120; b.set_meta("what", "demand_" + a); r.add_child(b)
-		var words: String = "War. It begins in %d minutes, and their favour falls to %s" % [int(Data.WAR.arm / 60.0), Seal.points(minf(w.st.rep[h], Data.WAR.declared))] if tribute and a == "refuse" else says(h, a)
-		var t := UI.wrap(UI.label(words, 14, UI.BAD if tribute and a == "refuse" else UI.BONE), inner - 132.0); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(t); _ui[a] = b
+	var debts: int = w.feature("envoys").owed(h); var bw := 140.0 if debts > 0 else 120.0   # "Remind them" takes more room
+	for a: String in ["honour", "plain", "defy"] if greets else ["give", "refuse", "debt"] if debts > 0 else ["give", "refuse"]:
+		var r := UI.h(12); v.add_child(r); var b := UI.button(ANSWERS[a][0], reply.bind(a), a == "give", 15, Vector2(18, 7)); b.custom_minimum_size.x = bw; b.set_meta("what", "demand_" + a); r.add_child(b)
+		var words: String = "War. It begins in %d minutes, and their favour falls to %s" % [int(Data.WAR.arm / 60.0), Seal.points(minf(w.st.rep[h], Data.WAR.declared))] if tribute and a == "refuse" else ("Free. Uses the debt they owe you" if debts == 1 else "Free. Uses one of the %d debts they owe you" % debts) if a == "debt" else says(h, a)
+		var t := UI.wrap(UI.label(words, 14, UI.BAD if tribute and a == "refuse" else UI.BONE), inner - bw - 12.0); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(t); _ui[a] = b
 	if not greets: _ui.why = UI.wrap(UI.label("", 13, UI.BAD), inner); v.add_child(_ui.why)
 	v.add_child(UI.wrap(UI.label("No answer in time means war" if tribute else "No answer in time is an insult: %s favour" % Seal.points(favour(h, "refuse", D.silence)), 13, UI.DIM), inner))
 	c.get_parent().set_meta("first", _ui.plain if greets else _ui.give if tribute else _ui.refuse)   # a controller starts where nothing is spent, and never at a war

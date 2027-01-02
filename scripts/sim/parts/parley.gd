@@ -1,19 +1,19 @@
 class_name Parley extends Part
 ## Bargains with the great houses: what lies on the table, what they think of it, and the pacts that come of it. The numbers are in Data.PARLEY, the
 ## relationship itself is in `Wrath`, which asks here whether a pact stands in the way. The screen is the feature of the same name.
-## terms: {give: talents, item: good or "", n: how many, take: talents, pacts: [id, ...], foe: house or -1}
+## terms: {give: talents, item: good or "", n: how many, take: talents, pacts: [id, ...], foe: house or -1, debt: one of theirs is called in}
 
 const D := Data.PARLEY
 const CAPTAINS := ["og", "agag", "nimrod", "tubal"]   ## who speaks for each house
 const MOST := 1e15
 
 # ---------------------------------------------------------------- what they think of it, the same on host and client
-static func nothing() -> Dictionary: return {give = 0.0, item = "", n = 0, take = 0.0, pacts = [], foe = -1}
+static func nothing() -> Dictionary: return {give = 0.0, item = "", n = 0, take = 0.0, pacts = [], foe = -1, debt = false}
 ## Talents that a first gift costs: what everything on the table is measured by.
 static func unit(level: int, mul: float) -> float: return Wrath.price_at(level, mul, 0)
-## What `weigh` has to know of a house. rep: of all four. pacts: [[house, id, seconds, foe], ...]. truce: seconds, of that house. war: declared or begun, with that house.
-static func see(house: int, level: int, mul: float, rep: Array, fear: float, purse: float, oath: float, pacts: Array, truce: float, war := false, aim := "") -> Dictionary:
-	return {aim = aim, house = house, unit = unit(level, mul), level = level, rep = rep, fear = fear, purse = purse, oath = oath, pacts = pacts, truce = truce, war = war}
+## What `weigh` has to know of a house. rep: of all four. pacts: [[house, id, seconds, foe], ...]. truce: seconds, of that house. war: declared or begun, with that house. owed: its debts, see the part `envoys`.
+static func see(house: int, level: int, mul: float, rep: Array, fear: float, purse: float, oath: float, pacts: Array, truce: float, war := false, aim := "", owed := 0) -> Dictionary:
+	return {owed = owed, aim = aim, house = house, unit = unit(level, mul), level = level, rep = rep, fear = fear, purse = purse, oath = oath, pacts = pacts, truce = truce, war = war}
 static func time_left(pacts: Array, house: int, id: String) -> float:
 	for q: Array in pacts: if q[0] == house and q[1] == id: return q[2]
 	return 0.0
@@ -36,14 +36,16 @@ static func why_not(c: Dictionary, id: String, foe := -1) -> String:
 ## What a pact costs them, in points. Below 0: they want it themselves.
 static func cost(c: Dictionary, id: String) -> float: var x: Variant = D.pacts[id].cost; return (x.get(Wrath.bond(c.rep[c.house]), 0.0) if x is Dictionary else x) + (Data.WAR.peace if c.war and id == "peace" else 0.0)
 static func worth(c: Dictionary, item: String, n: int) -> float: return n * float(Data.ITEMS[item].value) * D.wants / c.unit * D.gift if item != "" else 0.0
-## [[key, points], ...] in the order they are shown, and what is not worth a word left out. Keys: give, goods, take, the pacts by their ids, mood, fear, rival, oath.
+## [[key, points], ...] in the order they are shown, and what is not worth a word left out. Keys: give, goods, take, the pacts by their ids, mood, debt, fear, rival, oath.
 static func weigh(c: Dictionary, t: Dictionary) -> Array:
 	var r := []; var k := Wrath.bond(c.rep[c.house])
 	var add := func(key: String, x: float) -> void: x *= Leaders.deal(c.get("aim", ""), key); if absf(x) >= 0.05: r.append([key, x])
 	add.call("give", t.give / c.unit * D.gift); add.call("goods", worth(c, t.item, t.n)); add.call("take", -t.take / c.unit * D.take)
 	for id: String in t.pacts: add.call(id, -cost(c, id))
 	var bought := 0.0; for id: String in t.pacts: bought += maxf(0.0, cost(c, id))
-	add.call("mood", minf(c.rep[c.house] * D.mood, bought))   # a friend grants a pact for it, and hands out no talents
+	var mood := minf(c.rep[c.house] * D.mood, bought)
+	add.call("mood", mood)   # a friend grants a pact for it, and hands out no talents
+	if t.get("debt", false) and c.get("owed", 0) > 0: add.call("debt", clampf(bought - maxf(mood, 0.0), 0.0, Data.ENVOYS.term))   # neither does a debt
 	if not k in ["friend", "ally"]: add.call("fear", minf(c.fear, D.fear.most))
 	if c.rep[Wrath.rival(c.house)] >= Data.BONDS.levels.friend: add.call("rival", D.rival)
 	if c.oath > 0.0: add.call("oath", D.oath)
@@ -55,6 +57,9 @@ static func most(c: Dictionary) -> float: return floorf(c.purse * D.purse * c.un
 static func refuses(c: Dictionary, t: Dictionary) -> String:
 	if c.level < D.level: return "They listen once you are a %s" % Data.PROPHECIES[D.level].title
 	for id: String in t.pacts: var w := why_not(c, id, t.foe); if w: return w
+	if t.get("debt", false):
+		if c.get("owed", 0) <= 0: return "They owe you nothing"
+		if not weigh(c, t).any(func(q): return q[0] == "debt"): return "A debt only pays for a pact"
 	if t.pacts.is_empty() and t.take <= 0.0: return "Ask for something in return"
 	if t.take > most(c): return "They can spare %s talents at most" % Data.fmt(most(c))
 	return ""
@@ -72,6 +77,7 @@ static func read(x: Variant) -> Dictionary:
 	if x.get("item", "") is String and Data.ITEMS.has(x.get("item", "")) and x.get("n", 0) is int and x.n > 0 and x.n <= 1000000000: t.item = x.item; t.n = x.n
 	if not x.get("pacts", []) is Array: return {}
 	for id: Variant in x.get("pacts", []): if id is String and D.pacts.has(id) and not id in t.pacts: t.pacts.append(id)
+	t.debt = x.get("debt") is bool and x.debt
 	if "hold" in t.pacts: if x.get("foe") is int and x.foe >= 0 and x.foe < 4: t.foe = x.foe
 	return t
 
@@ -102,7 +108,7 @@ func fear(house: int) -> float:
 	var r: float = D.fear.fort * w.held[house] + (D.fear.works * works.broken_of(house) if works else 0.0)
 	if keeps is KeepRules and house < keeps.list.size() and keeps.list[house].fallen: r += D.fear.captain
 	return minf(r, D.fear.most)
-func sight(house: int) -> Dictionary: return see(house, s.level, s.cost_mul(), s.rep, fear(house), purse[house], oath, pacts, s.parts.wrath.truce[house], _war(house), s.parts.leaders.bargains(house))
+func sight(house: int) -> Dictionary: return see(house, s.level, s.cost_mul(), s.rep, fear(house), purse[house], oath, pacts, s.parts.wrath.truce[house], _war(house), s.parts.leaders.bargains(house), s.parts.envoys.owed[house])
 func _war(house: int) -> bool: var p: Part = s.parts.get("war"); return p != null and p.at_war(house)
 ## A pact that they give for nothing. One that runs already begins anew.
 func grant(house: int, id: String) -> void:
@@ -150,6 +156,7 @@ func _strike(p: Sim.P, h: int, t: Dictionary) -> void:
 	s.pay({t.item: t.n} if t.item != "" else {}, t.give)
 	if t.take > 0.0: s.credits += t.take; purse[h] = maxf(0.0, purse[h] - t.take / (D.purse * unit(s.level, s.cost_mul())))
 	offers.erase(h)
+	if t.get("debt", false): s.parts.envoys.spend(h)
 	for id: String in t.pacts:
 		pacts = pacts.filter(func(q): return q[0] != h or q[1] != id); pacts.append([h, id, float(D.pacts[id].last), t.foe if id == "hold" else -1]); s.parts.leaders.struck(h, id)
 	if "passage" in t.pacts and w._ask[h].get("what", "") in ["dig", "load"]: w._ask[h] = {}

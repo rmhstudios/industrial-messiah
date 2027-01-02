@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/parley.gd scripts/sim/parts/war.gd scripts/client/features/parley.gd scripts/client/features/war.gd scripts/sim/parts/demands.gd scripts/client/features/demands.gd scripts/sim/parts/leaders.gd scripts/client/features/leaders.gd scripts/sim/parts/feuds.gd Data.PARLEY Data.DEMANDS Data.FEUDS Data.WAR Data.LEADERS -->
+<!-- from: scripts/sim/parts/parley.gd scripts/sim/parts/war.gd scripts/client/features/parley.gd scripts/client/features/war.gd scripts/sim/parts/demands.gd scripts/client/features/demands.gd scripts/sim/parts/leaders.gd scripts/client/features/leaders.gd scripts/sim/parts/feuds.gd scripts/sim/parts/envoys.gd scripts/client/features/envoys.gd Data.ENVOYS Data.PARLEY Data.DEMANDS Data.FEUDS Data.WAR Data.LEADERS -->
 # Negotiations and war
 
 From rank 2 you can sit down with each of the [four houses](houses-and-raids.md). Whoever speaks for it stands before you, and you agree on pacts, goods and talents. Here you also declare war, which you have to do before you attack a house.
@@ -90,6 +90,7 @@ They agree when all of it together comes to 0 or more. What the first [gift](tra
 | They fear you | 4 for each of their fortresses you hold, 3 for each of their broken works, 6 once you have defeated their captain, 15 at most. Friends do not fear you |
 | Their rival is your friend | -8 |
 | You broke your word | -15 for 2 hours |
+| They owe you, and you [call in a debt](#debts) | up to 12, for pacts only |
 
 - A house gives out talents worth one and a half gifts at most, and has as much again after 2 hours.
 - A bargain with a pact in it raises their favour by 3, at most once in 30 minutes. If you only take talents, it costs you 5.
@@ -97,6 +98,43 @@ They agree when all of it together comes to 0 or more. What the first [gift](tra
 ## Their offers
 
 Every 15 to 25 minutes a house makes an offer of its own, a tenth cheaper than what it would agree to otherwise. An enemy sells peace, a neutral house a trade pact or the right to dig, a friend its help. The offer stands for 10 minutes. *Accept* it, *Refuse* it, or change the terms and propose that instead.
+
+## Envoys
+
+From rank 3 you can send envoys to the courts of the houses. Press *Envoys* beside what a house thinks of you. You need no [trade mast](trade.md#the-mast). The crew has 1 envoy from rank 3, 2 from rank 6 and 3 from rank 9, and one house takes one envoy at a time.
+
+![The envoys at the court of Gihon: three jobs with their cost, what they bring and the chance to be caught](img/envoys.jpg)
+
+An envoy costs half of what a first [gift](trade.md#gifts) costs at your rank, and his job takes 24 minutes. The time stands still during a raid, during the rest of the [seventh day](seventh-day.md), during the [flood](flood.md) and while nobody is in the world.
+
+<!-- data:envoys -->
+
+| Job | What you get | Caught |
+|---|---|--:|
+| **Court them** | +7 favour | never |
+| **Spy on them** | a trait of the leader, or with both known a debt | 2 in 10 |
+| **Stir up a fight** | their claim on a field of the house you choose | 4 in 10 |
+
+<!-- /data -->
+
+- *Call him home* brings him back at any time. The talents do not come back.
+- A caught envoy comes home with nothing, and the house thinks 10 less of you. [The leader](#the-leader) can change this number, and the +10 of courting.
+- *Stir up a fight*: the house claims a field of the house you choose, and both [ask you to take a side](#when-a-house-asks-something-of-you). If another claim or a question is open, the envoy waits until it is settled. You can only choose a house whose field [can be claimed](houses-and-raids.md#houses-at-war-with-each-other). Under the covenant *Swords into plowshares* no house claims anything.
+- You cannot send an envoy to a house you are at war with, during the truce for its captain or while its raid is on the field. An envoy at a house that you go to war with comes home with nothing, and you lose no favour.
+
+## Debts
+
+A house can owe you a debt, up to 3 of them. The number stands beside what it thinks of you.
+
+You earn one:
+
+- when your envoy spies on a leader whose two traits you know,
+- when the house whose side you took in a [fight](houses-and-raids.md#houses-at-war-with-each-other) wins, together with its other thanks. Not if you are at war with it by then.
+
+You use one:
+
+- **In a bargain:** turn on *Call in a debt*. It is worth up to 12 points, and only pays for pacts, not for talents they give. The debt is used when the bargain is made. Their own offers never ask for it.
+- **On a demand or a tribute:** press *Remind them*. The matter is settled. You pay nothing, lose no favour and there is no war.
 
 ## When a house asks something of you
 
@@ -111,6 +149,7 @@ A house also sends word unasked: first a greeting, later demands, a tribute or t
 - **Tribute:** from rank 4, a house that holds 3 or more [fields](houses-and-raids.md#houses-at-war-with-each-other) asks for tribute where it would make a demand, and is twice as likely to ask as it would be. It is worth one first gift, in talents. If you refuse or do not answer, it [declares war on you](#declaring-war).
 - **A side:** when a house [claims a field of another](houses-and-raids.md#houses-at-war-with-each-other), both want your help. Help one of them, for talents worth one first gift, or stand aside for nothing. The window shows how likely the claim is to succeed in each case. You cannot help a house that you are at war with.
 - *Give* takes all of it at once from your stores or talents. With too little you cannot give, and the demand stays open.
+- *Remind them* settles a demand or a tribute with a [debt](#debts) they owe you.
 - A warning comes 2 minutes before the time is up. No answer counts as an insult, and for a tribute it means war.
 
 <!-- data:demands -->
@@ -122,6 +161,7 @@ A house also sends word unasked: first a greeting, later demands, a tribute or t
 |  | *Defy* | -10, and +5 with its rival |  |
 | Demands goods or talents | *Give* | +8 | 15 min |
 |  | *Refuse* | -6 |  |
+| Demands, or asks for tribute | *Remind them*, if they owe you a debt | 0 |  |
 | Greets you or demands | none | -12 |  |
 | Asks for tribute | *Give* | +8 | 15 min |
 |  | *Refuse*, or none | war |  |

@@ -1062,14 +1062,14 @@ func test_trust() -> void:
 
 ## One guest can neither flood the host nor, through it, everybody else. What is refused is counted, or their guesses would never settle.
 func test_allowance() -> void:
-	var asked := {}; var n := [0, 0, 0, 0]; for i in 100: for k in 30: n[Allowance.ask(asked, 2, "build", ["belt1", Vector2i(k, i), 0], i * 1.0)] += 1
-	ok(n == [3000, 0, 0, 0], "half the rate for 100 s, all of it is done: %s" % [n]); n = [0, 0, 0, 0]
-	for k in 600: n[Allowance.ask(asked, 2, "build", [], 200.0)] += 1
-	ok(n == [600, 0, 0, 0], "what a line held back comes at once"); ok(Allowance.ask(asked, 2, "build", [], 200.0) == Allowance.NO and Allowance.ask(asked, 3, "build", [], 200.0) == Allowance.YES, "then no more, from this one"); ok(Allowance.ask(asked, 2, "build", [], 201.0) == Allowance.YES, "a second later again")
+	var asked := {}; var tally := [0, 0, 0, 0]; for i in 100: for k in 30: tally[Allowance.ask(asked, 2, "build", ["belt1", Vector2i(k, i), 0], i * 1.0)] += 1
+	ok(tally == [3000, 0, 0, 0], "half the rate for 100 s, all of it is done: %s" % [tally]); tally = [0, 0, 0, 0]
+	for k in 600: tally[Allowance.ask(asked, 2, "build", [], 200.0)] += 1
+	ok(tally == [600, 0, 0, 0], "what a line held back comes at once"); ok(Allowance.ask(asked, 2, "build", [], 200.0) == Allowance.NO and Allowance.ask(asked, 3, "build", [], 200.0) == Allowance.YES, "then no more, from this one"); ok(Allowance.ask(asked, 2, "build", [], 201.0) == Allowance.YES, "a second later again")
 	var i := 0; while Allowance.ask(asked, 4, "build", [], 300.0 + i / 3000.0) != Allowance.OUT and i < 9999: i += 1
-	ok(i > 3000 and i < 4000, "3000 a second: out after %d" % i); n = [0, 0, 0, 0]
-	for k in 30: n[Allowance.ask(asked, 5, "chat", ["a"], 400.0)] += 1
-	ok(n == [10, 19, 1, 0], "ten words at once, and told once that it is enough: %s" % [n]); ok(Allowance.ask(asked, 5, "build", [], 400.0) == Allowance.YES, "whoever talks too much can still build"); ok(Allowance.ask(asked, 5, "chat", ["a"], 402.0) == Allowance.YES, "and talk again")
+	ok(i > 3000 and i < 4000, "3000 a second: out after %d" % i); tally = [0, 0, 0, 0]
+	for k in 30: tally[Allowance.ask(asked, 5, "chat", ["a"], 400.0)] += 1
+	ok(tally == [10, 19, 1, 0], "ten words at once, and told once that it is enough: %s" % [tally]); ok(Allowance.ask(asked, 5, "build", [], 400.0) == Allowance.YES, "whoever talks too much can still build"); ok(Allowance.ask(asked, 5, "chat", ["a"], 402.0) == Allowance.YES, "and talk again")
 	ok(Allowance.ask(asked, 6, "tablet_paste", ["a".repeat(Data.TABLET.text)], 400.0) == Allowance.YES and Allowance.ask(asked, 6, "chat", ["a".repeat(70000)], 400.0) == Allowance.NO, "a whole tablet fits, a book does not")
 func test_deed_once() -> void:
 	var s := sim(); var got := []; s.emit = func(m, d, p = 0): if m == "ach": got.append([d, p])

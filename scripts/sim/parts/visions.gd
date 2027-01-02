@@ -96,7 +96,7 @@ func _offer() -> void:
 	if may.is_empty(): return
 	var kind: String = may.keys()[r.randi() % may.size()]; last = n; begin(kind, at, may[kind])
 func begin(kind: String, at: Vector2, data: Dictionary) -> void:
-	end_showing(); light = {at = at, kind = kind, data = data}; was = kind; var o := at - s.home(); s.toast("A light standeth in the %s. Kneel there, and see" % way(o.angle()), "faith", 0, at)
+	end_showing(); light = {at = at, kind = kind, data = data}; was = kind; var o := at - s.home(); s.toast("A light stands in the %s. Kneel there to see a vision" % way(o.angle()), "faith", 0, at)
 ## For the console: that one, there. -> why not
 func force(kind: String, at: Vector2) -> String:
 	signs.erase(kind); if kind == "writing": fast = 0.0
@@ -128,7 +128,7 @@ func _show(dt: float) -> void:
 		var p: Sim.P = s.players.get(k); if p == null or p.dead > 0.0 or p.p2().distance_to(at) > V.leave: _leave(k)
 		elif p.hurt_t > 0.0: hurt = true
 	if hurt and seers:
-		for k: int in seers: s.toast("It fadeth. When it is quiet, kneel there again", "faith", k)
+		for k: int in seers: s.toast("Danger ended the vision. Kneel there again when it is quiet", "faith", k)
 	if hurt or seers.is_empty(): end_showing(); _pause = V.pause; return
 	run += dt; if run >= V.time[light.kind]: _seen()
 func _leave(peer: int) -> void: if seers.erase(peer): s.emit.call("vision_off", [], peer)
@@ -143,11 +143,11 @@ func _seen() -> void:
 	match kind:
 		"bones":
 			d.from = roundi(now()) + float(V.bones.hour); d.until = INF; var h: String = Data.HOUSES[d.house].name
-			say = ("The %s cometh next, and by night. A host of light shall stand with you" % h) if d.dark else "The %s cometh next, from the %s, and not before noon. A host of light shall stand there" % [h, way(d.ang)]; where = s.home() + Vector2.from_angle(d.ang) * 100.0
+			say = ("The %s comes next, and by night. A host of light will fight beside you" % h) if d.dark else "The %s comes next, from the %s, and not before noon. A host of light will wait there" % [h, way(d.ang)]; where = s.home() + Vector2.from_angle(d.ang) * 100.0
 		"wheels": d.dug = 0.0; say = "Under the beam lie jars in the ground. Dig there before tomorrow is over"; where = d.place
-		"statue": d.blows = V.statue.blows; d.open = false; where = Forts.out(s.terrain, d.field, Forts.WEAK[d.field % Data.HOUSES.size()][0]); say = "One wall of the %s standeth on clay. A few blows, and it falleth" % Data.HOUSES[d.field % Data.HOUSES.size()].name
-		"writing": _good = 0.0; where = s.home(); say = "%s at home. Put it right before tomorrow is over, and all machines run faster for a day" % ("Power is wanting" if d.what == "power" else "Machines wait for %s" % Data.ITEMS[d.what].name.to_lower())
-		"ladder": say = "Kneel at this stone, and thou standest at thy bed. Kneel by the bed to come back"; for p in s.players: _stood[p] = false
+		"statue": d.blows = V.statue.blows; d.open = false; where = Forts.out(s.terrain, d.field, Forts.WEAK[d.field % Data.HOUSES.size()][0]); say = "One wall of the %s stands on clay. A few blows bring it down" % Data.HOUSES[d.field % Data.HOUSES.size()].name
+		"writing": _good = 0.0; where = s.home(); say = "%s at home. Put it right before tomorrow is over, and all machines run faster for a day" % ("Power is short" if d.what == "power" else "Machines wait for %s" % Data.ITEMS[d.what].name.to_lower())
+		"ladder": say = "Kneel at this stone to get to your bed. Kneel by the bed to come back"; for p in s.players: _stood[p] = false
 	s.toast(say, "faith", 0, where); s.happen("vision", _who, [kind])
 
 # ---------------------------------------------------------------- what it was a sign of
@@ -188,7 +188,7 @@ func _rise(d: Dictionary) -> void:
 		var q := c + Vector2(on.y, -on.x) * (i - (n - 1) * 0.5) * 2.4
 		for k in 20: if s._tile(q) or s.terrain.height(q.x, q.y) < s.tide(q): q += on * 2.0
 		var e := s.spawn("guard", q, "light"); e.house = d.house; e.band = s.raid.band; e.maxhp = (160.0 + s.level * 16.0) * V.bones.hp; e.hp = e.maxhp; e.state = "idle"; e.post = q; e.yaw = atan2(-on.x, -on.y); s.fx("light_up", s.terrain.at(q), e.yaw)
-	if n > 0: s.toast("A host of light standeth with you", "faith", 0, c)
+	if n > 0: s.toast("A host of light fights beside you", "faith", 0, c)
 
 ## Whoever digs there by hand. Several are quicker.
 func _dig(dt: float) -> void:

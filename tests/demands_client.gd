@@ -155,7 +155,7 @@ func test_envoys_view_debt_table() -> void:
 	w.hud.close(); leave_(w)
 
 func test_envoys_view_remind() -> void:
-	var h: Array = await house_(); var w: World = h[0]; var s: Sim = h[1]; var f = h[3]; var table = h[4]; var e = w.feature("envoys"); var part: Envoys = s.parts.envoys
+	var h: Array = await house_(); var w: World = h[0]; var s: Sim = h[1]; var f = h[3]; var e = w.feature("envoys"); var part: Envoys = s.parts.envoys
 	s.credits = 1e9; w.st.credits = 1e9; open_(h, "tribute", 1, "", 900); f.command("audience"); await frames(3)
 	ok(button_(f, "demand_debt") == null, "nothing owed")
 	part.owed[1] = 1; e.state(part.state()); await frames(3)

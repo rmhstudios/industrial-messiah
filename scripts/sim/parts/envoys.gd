@@ -128,6 +128,6 @@ func take(d: Dictionary) -> void:
 	for h: Variant in x:
 		var q: Variant = x[h]
 		if not (h is int and h >= 0 and h < 4 and q is Dictionary and out.size() < D.ranks.size()): continue
-		var job: Variant = q.get("job"); var foe: Variant = q.get("foe"); var left: float = Wrath._num(q.get("left"), 0.0, D.time, -1.0)
-		if not (job is String and D.jobs.has(job) and foe is int and (foe >= 0 and foe < 4 and foe != h if job == "sow" else foe == -1)) or left < 0.0 or left == 0.0 and job != "sow": continue
-		out[h] = {job = job, foe = foe, left = left, caught = Wrath._num(q.get("caught"), 0.0, D.time, 0.0)}
+		var job: Variant = q.get("job"); var foe: Variant = q.get("foe"); var remains: float = Wrath._num(q.get("left"), 0.0, D.time, -1.0)
+		if not (job is String and D.jobs.has(job) and foe is int and (foe >= 0 and foe < 4 and foe != h if job == "sow" else foe == -1)) or remains < 0.0 or remains == 0.0 and job != "sow": continue
+		out[h] = {job = job, foe = foe, left = remains, caught = Wrath._num(q.get("caught"), 0.0, D.time, 0.0)}

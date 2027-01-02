@@ -55,10 +55,10 @@ func test_envoys_court() -> void:
 func e_rig(s: Sim, x: float) -> void: env_(s).rigged = x
 func test_envoys_caught() -> void:
 	for job: String in ["learn", "sow"]:
-		var s := world_(); e_rig(s, 0.0); send_(s, 0, job, 1 if job == "sow" else -1); var at: float = env_(s).out[0].caught; ok(at >= 1.0 and at <= D.time, "found out somewhere on the way: %s" % at)
-		ok(env_(s).state().out[0].size() == 3, "nobody is told: %s" % [env_(s).state()])
-		pass_(s, D.time - at); ok(env_(s).out.is_empty() and s.rep[0] == D.caught and s.parts.wrath.last[0][0] == "caught" and said[-1] == "The %s caught your envoy" % Data.HOUSES[0].name, "%s: %s %s" % [job, s.rep, said])
-		ok(s.parts.leaders.known(0).is_empty() and dem_(s).matter.is_empty(), "and nothing came of it")
+		var w_ := world_(); e_rig(w_, 0.0); send_(w_, 0, job, 1 if job == "sow" else -1); var at: float = env_(w_).out[0].caught; ok(at >= 1.0 and at <= D.time, "found out somewhere on the way: %s" % at)
+		ok(env_(w_).state().out[0].size() == 3, "nobody is told: %s" % [env_(w_).state()])
+		pass_(w_, D.time - at); ok(env_(w_).out.is_empty() and w_.rep[0] == D.caught and w_.parts.wrath.last[0][0] == "caught" and said[-1] == "The %s caught your envoy" % Data.HOUSES[0].name, "%s: %s %s" % [job, w_.rep, said])
+		ok(w_.parts.leaders.known(0).is_empty() and dem_(w_).matter.is_empty(), "and nothing came of it")
 	var s := world_(); e_rig(s, D.jobs.learn.catch); send_(s, 0, "learn"); ok(env_(s).out[0].caught == 0.0, "the chance")
 	e_rig(s, D.jobs.learn.catch - 0.01); env_(s).out.clear(); send_(s, 0, "learn"); ok(env_(s).out[0].caught > 0.0, "and just below it")
 	var caught := 0; s = world_(9)
@@ -102,16 +102,16 @@ func test_envoys_time_stands() -> void:
 	s.parts.flood.phase = 0; s.mods_changed(); env_(s).still = true; pass_(s, 500); ok(env_(s).out[0].left == D.time, "still")
 func test_envoys_feud_debt() -> void:
 	for side: int in [-1, 0, 1]:
-		var s := world_(); var f: Feuds = s.parts.feuds; f.march(0, 1, 1, side); f.rigged = 0.0; for i in int(Data.FEUDS.march): f.second()
-		ok(env_(s).owed == ([1, 0, 0, 0] if side == 0 else [0, 0, 0, 0]), "the side that won, if you backed it: %d %s" % [side, env_(s).owed])
+		var w_ := world_(); var war_: Feuds = w_.parts.feuds; war_.march(0, 1, 1, side); war_.rigged = 0.0; for i in int(Data.FEUDS.march): war_.second()
+		ok(env_(w_).owed == ([1, 0, 0, 0] if side == 0 else [0, 0, 0, 0]), "the side that won, if you backed it: %d %s" % [side, env_(w_).owed])
 	var s := world_(); var f: Feuds = s.parts.feuds; f.march(0, 1, 1, 0); s.parts.war.declare(0, "A"); f.rigged = 0.0; f._decide(); ok(env_(s).owed[0] == 0, "none from an enemy")
 func test_envoys_bargain() -> void:
 	var s := world_(9); var P: Parley = s.parts.parley; s.fac.add("mast", Vector2i(30, 30), 0); var t := Parley.nothing(); t.pacts = ["hold"]; t.foe = 1; t.debt = true
-	ok(P.refuses(P.sight(0), t) == "They owe you nothing", "no debt: %s" % P.refuses(P.sight(0), t))
+	ok(Parley.refuses(P.sight(0), t) == "They owe you nothing", "no debt: %s" % Parley.refuses(P.sight(0), t))
 	env_(s).owed[0] = 2; var rows := Parley.weigh(P.sight(0), t); var plain := t.duplicate(true); plain.debt = false
 	ok(rows.filter(func(q): return q[0] == "debt") == [["debt", D.term]] and is_equal_approx(Parley.sum(rows), Parley.sum(Parley.weigh(P.sight(0), plain)) + D.term), "20 points: %s" % [rows])
-	t.pacts = ["trade"]; t.foe = -1; ok(P.refuses(P.sight(0), t) == "A debt only pays for a pact", "nothing to pay for: %s" % P.refuses(P.sight(0), t))
-	t.pacts = []; t.take = 10.0; ok(P.refuses(P.sight(0), t) == "A debt only pays for a pact", "never talents: %s" % P.refuses(P.sight(0), t))
+	t.pacts = ["trade"]; t.foe = -1; ok(Parley.refuses(P.sight(0), t) == "A debt only pays for a pact", "nothing to pay for: %s" % Parley.refuses(P.sight(0), t))
+	t.pacts = []; t.take = 10.0; ok(Parley.refuses(P.sight(0), t) == "A debt only pays for a pact", "never talents: %s" % Parley.refuses(P.sight(0), t))
 	t.pacts = ["passage"]; t.take = 0.0; rows = Parley.weigh(P.sight(0), t); ok(rows.filter(func(q): return q[0] == "debt") == [["debt", Data.PARLEY.pacts.passage.cost]], "only what the pact costs: %s" % [rows])
 	t.take = Parley.unit(s.level, s.cost_mul()); ok(not Parley.agrees(P.sight(0), t), "and no talents with it: %s" % [Parley.weigh(P.sight(0), t)])
 	s.rep[0] = 40.0; rows = Parley.weigh(P.sight(0), t); var x := {}; for q in rows: x[q[0]] = q[1]
@@ -124,9 +124,9 @@ func test_envoys_bargain() -> void:
 	s.rep = [0.0, 0.0, 0.0, 0.0]; for i in 50: s.time = i * 13.0; P.offers = {}; P.offer_now(); for h: int in P.offers: ok(not P.offers[h].terms.debt, "their offers never ask for it")
 func test_envoys_demand_debt() -> void:
 	for kind: String in ["talents", "tribute"]:
-		var s := world_(9); var d := dem_(s); s.rep[1] = 5.0; d._open(kind, 1, 900.0, "", 500); answer_(s, "debt"); ok(not d.matter.is_empty() and said[-1] == "They owe you nothing", "%s without one: %s" % [kind, said[-1]])
-		env_(s).owed[1] = 2; answer_(s, "debt")
-		ok(d.matter.is_empty() and env_(s).owed[1] == 1 and s.credits == 1e9 and s.rep == [0.0, 5.0, 0.0, 0.0] and not s.parts.war.at_war(1) and d.wait >= Data.DEMANDS.every.x, "%s settled: %s %s" % [kind, s.rep, env_(s).owed])
+		var w_ := world_(9); var dem := dem_(w_); w_.rep[1] = 5.0; dem._open(kind, 1, 900.0, "", 500); answer_(w_, "debt"); ok(not dem.matter.is_empty() and said[-1] == "They owe you nothing", "%s without one: %s" % [kind, said[-1]])
+		env_(w_).owed[1] = 2; answer_(w_, "debt")
+		ok(dem.matter.is_empty() and env_(w_).owed[1] == 1 and w_.credits == 1e9 and w_.rep == [0.0, 5.0, 0.0, 0.0] and not w_.parts.war.at_war(1) and dem.wait >= Data.DEMANDS.every.x, "%s settled: %s %s" % [kind, w_.rep, env_(w_).owed])
 		ok(said[-1] == "You reminded the %s of what they owe you" % Data.HOUSES[1].name, "told: %s" % said[-1])
 	var s := world_(9); var d := dem_(s); env_(s).owed = [3, 3, 3, 3]
 	d._open("greeting", 0, 600.0); answer_(s, "debt"); ok(not d.matter.is_empty(), "not for a greeting"); d.matter = {}
@@ -135,8 +135,8 @@ func test_envoys_same_on_both() -> void:
 	var s := world_(9); var e := env_(s); send_(s, 3, "court"); s.parts.wrath.truce[2] = 50.0; e.owed[1] = 2
 	var told: Dictionary = bytes_to_var(var_to_bytes(e.state())); ok(told.owed == [0, 2, 0, 0] and told.out[3] == ["court", -1, int(D.time)], "told: %s" % [told])
 	for h in 4: for job: String in D.jobs: for foe in [-1, 0, 1, 2]:
-		var c := e.sight(h); var other: Dictionary = bytes_to_var(var_to_bytes(c))
-		ok(Envoys.why_not(c, job, foe) == Envoys.why_not(other, job, foe), "the same words: %d %s %d" % [h, job, foe])
+		var seen := e.sight(h); var other: Dictionary = bytes_to_var(var_to_bytes(seen))
+		ok(Envoys.why_not(seen, job, foe) == Envoys.why_not(other, job, foe), "the same words: %d %s %d" % [h, job, foe])
 	var P: Parley = s.parts.parley; var t := Parley.nothing(); t.pacts = ["passage"]; t.debt = true
 	var c := Parley.see(1, s.level, Data.CREWS[0].cost, s.rep, P.fear(1), P.purse[1], P.oath, P.pacts, 0.0, false, s.parts.leaders.bargains(1), told.owed[1])
 	ok(str(Parley.weigh(c, t)) == str(Parley.weigh(P.sight(1), t)), "the host weighs the same: %s %s" % [Parley.weigh(c, t), Parley.weigh(P.sight(1), t)])

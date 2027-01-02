@@ -535,6 +535,10 @@ A building that the crew has only one of and that is moved by building it again 
 
 Changing anything else that is saved: raise `Sim.FORMAT`, add the step to `Older`, teach `Sim.fault` and `Sim.cleaned` what must be there, add a test beside `test_old_save`. `tests/saves.sh` kills a real server in the middle of writing, fills its disk and takes its files away.
 
+## Envoys and debts
+
+`scripts/sim/parts/envoys.gd` keeps where each envoy is and how many debts each house owes, numbers in `Data.ENVOYS`. A debt is spent where it counts: the part `parley` for a bargain (`debt` in the terms), the part `demands` for a demand or a tribute. Whether somebody will be caught is settled as he leaves and never sent. `why_not` is static: host and client ask the same.
+
 ## The console
 
 | File | What |

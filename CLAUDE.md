@@ -9,7 +9,7 @@ tools/build_native.sh          # build the Rust core. Needed once after cloning 
 tools/ci/mac_core.sh          # link it for the Mac as CI does, 2 to 3 minutes. Before pushing Rust with new maths or new calls to the system (files, processes): an "undefined symbol" goes into tools/ci/mac_symbols.txt
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
 tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 1 minute
-tools/check.sh                 # parse every script, plus lints for the dangling else trap, lines that go past the log and redundant on-screen text. ~2 s. Run after every edit. A GDScript warning is an error, set in `project.godot`, see "Traps"
+tools/check.sh                 # parse every script, plus lints for the dangling else trap, lines that go past the log and redundant on-screen text. ~2 s. Run after every edit.
 tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side, or some by name. With --mine those that CI will run for your branch: before every pull request, see "Pull requests"
 cargo clippy --manifest-path native/Cargo.toml --release --locked --all-targets -- -D warnings  # after a change in native/src. What is allowed everywhere: native/Cargo.toml
 ruff check                     # after a change to a Python script. Only mistakes, not style: ruff.toml
@@ -285,7 +285,7 @@ Read `docs/NETWORKING.md` before changing what is sent. What holds for everythin
 
 - `if a: x; if b: y` followed by `else:` on the next line: the `else` belongs to the *inner* `if`. It fails silently. `tools/lint_else.py` catches it.
 - An exported build does not report GDScript errors: a missing key or a call on null gives null and it goes on. Only the editor build, in which the tests run, says so and stops the function. So "no errors in the log of a release" proves nothing.
-- A GDScript warning fails `tools/check.sh`. The usual ones and what mends them: *shadowing* or *declared below*, give the local variable a name of its own. *Integer division*, `@warning_ignore("integer_division")` on the line above if the rest is meant to go, else divide by `2.0`. *Narrowing conversion*, `int()`, `roundi()` or `floori()`. *Never used*, take it out, or put `_` before a parameter that has to stay.
+- Leave no GDScript warning behind, they will be errors soon. The usual ones and what mends them: *shadowing* or *declared below*, give the local variable a name of its own. *Integer division*, `@warning_ignore("integer_division")` on the line above if the rest is meant to go, else divide by `2.0`. *Narrowing conversion*, `int()`, `roundi()` or `floori()`. *Never used*, take it out, or put `_` before a parameter that has to stay.
 - `:=` cannot infer a type from a Variant (dictionary values, `load()`). Write the type.
 - A lambda inside a call must fit on one line. Otherwise make a named function and `.bind()` it.
 - Rust `#[func]` names must not clash with `Object` methods (`set`, `get`, `free`), or the class will not load.

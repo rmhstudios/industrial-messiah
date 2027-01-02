@@ -2336,6 +2336,8 @@ const UI_WINDOWS := {
 	parley = 0,
 	parley_ask = 0,
 	parley_demand = 0,
+	parley_envoy = 0,
+	parley_envoy_busy = 0,
 	parley_greet = 0,
 	parley_offer = 0,
 	parley_side = 0,
@@ -2472,6 +2474,8 @@ const UI_OF := {
 	like5 = "likeness",
 	parley_ask = "parley",
 	parley_demand = "parley",
+	parley_envoy = "parley",
+	parley_envoy_busy = "parley",
 	parley_greet = "parley",
 	parley_offer = "parley",
 	parley_side = "parley",
@@ -2510,12 +2514,13 @@ func _parley_state(s: Sim, house: int, mood: String, offer: bool, full: bool, wa
 	if full:
 		var other := (house + 1) % 4; for id: String in f.PACTS: part.pacts.append([house, id, Data.PARLEY.pacts[id].last * 0.2, other if id == "hold" else -1])
 		part.oath = 7100.0; w.st.storage[wants[0]] = 99999999
-		if not offer: f.drafts[house] = {give = 999999999.0, item = wants[0], n = 99999999, take = 999999999.0, pacts = f.PACTS.duplicate(), foe = other}
+		if not offer: f.drafts[house] = {give = 999999999.0, item = wants[0], n = 99999999, take = 999999999.0, pacts = f.PACTS.duplicate(), foe = other, debt = true}
 	elif mood == "neutral": part.pacts = [[house, "passage", 2750.0, -1]]
 	elif mood == "friend" and not offer: part.pacts = [[house, "trade", 4100.0, -1]]
 	if offer:
 		part.offers[house] = {terms = {give = 12400.0, item = wants[1] if full else "", n = 180 if full else 0, take = 0.0, pacts = ["aid", "passage"] if full else ["aid"], foe = -1}, left = 571.0}
 		part.offers[(house + 2) % 4] = {terms = {give = 900.0, item = "", n = 0, take = 0.0, pacts = ["trade"], foe = -1}, left = 300.0}
+	_envoys(s, house, Data.ENVOYS.owed if full else 0)
 	if war:   # the most a war can come to: at war with this one and two others, and war declared on the last
 		var l := range(4).filter(func(h): return h != house); part.pacts = []; part.offers = {}; f.drafts.clear()
 		s.parts.war.take({at = [house, l[0], l[1]], soon = {l[2]: 95.0}, league = [house, 6900.0, [l[0], l[1]]]}); w.feature("war").state(s.parts.war.state())
@@ -2527,6 +2532,10 @@ func _parley_state(s: Sim, house: int, mood: String, offer: bool, full: bool, wa
 	f.state(part.state()); if full: f.told.fear = [15.0, 15.0, 15.0, 15.0]
 	if war: f.drafts[house] = {give = 48000.0, item = "", n = 0, take = 0.0, pacts = ["peace"], foe = -1}
 	if not offer and not full and not war: f.drafts[house] = {give = 0.0, item = "", n = 0, take = 0.0, pacts = [{hostile = "peace", neutral = "trade", friend = "aid"}[mood]], foe = -1}; f.balance()
+## So many debts of that house, and one envoy there or none: job "" or a key of Data.ENVOYS.jobs. What the host's part keeps is set, so that its next word says the same.
+func _envoys(s: Sim, house: int, owed: int, job := "") -> void:
+	var part = s.parts.envoys; part.out = {} if job == "" else {house: {job = job, foe = (house + 1) % 4 if job == "sow" else -1, left = 1372.0, caught = 0.0}}; part.owed = [0, 0, 0, 0]; part.owed[house] = owed
+	w.feature("envoys").state(part.state())
 ## A matter of that house, or none: kind "greeting", "goods", "talents", "tribute" or "side", of so much. A side is claimed from its rival. What the host's part keeps is set, so that its next word says the same.
 func _demand(s: Sim, house: int, kind: String, many := 0) -> void:
 	var part = s.parts.demands; part.matter = {} if kind == "" else {id = part.ids + 1, kind = kind, house = house, left = 512.0 if kind == "greeting" else 872.0, item = Data.HOUSES[house].wants[0] if kind == "goods" else "", n = many, warned = false}
@@ -2534,6 +2543,7 @@ func _demand(s: Sim, house: int, kind: String, many := 0) -> void:
 	part.ids += 1; w.feature("demands").state(part.state()); w.feature("demands").step(1.0)   # faded in
 ## `--shot parley`: the window of the houses. `--house 0,1,2,3` takes one picture each, `--mood hostile`, `neutral` or `friend`, `--offer` lays their offer on the table,
 ## `--down` has the captain defeated, `--matter greeting`, `goods`, `talents`, `tribute` or `side` has the house ask something, `--act speak,yes` catches him in those gestures, `--at` seconds into one.
+## `--envoys` shows your envoys, `--job court`, `learn` or `sow` with one away, `--debt N` has the house owe so many.
 func _parley() -> void:
 	var s := Net.sim; var p := w.player; cam = p.cam; p.control = false; p.camera_owned = false; p.pos = w.terrain.at(Vector2(10, 262)); cam.fov = 60; cam.look_at_from_position(w.terrain.at(Vector2(60, 235)) + Vector3.UP * 2.0, w.terrain.at(Vector2(-40, 300)) + Vector3.UP * 2.0)
 	w.hud.visible = false; for i in 8: await get_tree().process_frame
@@ -2542,11 +2552,13 @@ func _parley() -> void:
 	get_viewport().disable_3d = true; w.hud.visible = true; w.set_process(false); var f: Feature = w.feature("parley"); var out := String(a.out).trim_suffix(".png")
 	for h in String(a.get("house", "0")).split(","):
 		var house := int(h); var mood := String(a.get("mood", "neutral")); _parley_state(s, house, mood, a.has("offer"), a.has("full"), a.has("war")); s.parts.caravan.camps = maxi(1, s.parts.caravan.camps); _demand(s, house, String(a.get("matter", "")), 120)
+		if a.has("debt") or a.has("envoys"): _envoys(s, house, int(a.get("debt", 0)), String(a.get("job", "")))
 		if a.has("down"): f.told.down = [house]; if s.parts.keep.list.size() > house: s.parts.keep.list[house].fallen = true
 		for act in String(a.get("act", "hear")).split(","):
 			f.said = ""; w.hud.close(); f._turn_to(house); w.hud.open("parley")
 			for x in w.hud.toasts.get_children(): x.queue_free()
 			if a.has("ask"): f.ask_war(true)
+			if a.has("envoys"): w.feature("envoys").foe = (house + 2) % 4; f.envoys(true)
 			if act != "hear": f.answer({yes = "yes", no = "no", threat = "broken", speak = "offer"}[act])
 			elif not a.has("war"): f.stage.gesture("hear")
 			for i in int(float(a.get("at", "0.9" if act != "hear" else "1.6")) * 30.0): RenderingServer.render_loop_enabled = false; f.step(1.0 / 30.0); await get_tree().process_frame
@@ -2704,6 +2716,7 @@ func _ui() -> void:
 			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
 			"report": w._on("damage", [{wall = 118, smelter = 24, belt1 = 260, turret = 16, assembler = 3, turbine = 2}, {plate = 98000, steel = 12400, gear = 310, circuit = 96, wire = 4000, motor = 12}])
 		if q.begins_with("parley"): _parley_state(s, 1, "friend" if q == "parley_offer" else "neutral", q == "parley_offer", q != "parley_war" and q != "parley_ask", q == "parley_war"); s.parts.caravan.camps = maxi(1, s.parts.caravan.camps)
+		if q.begins_with("parley_envoy"): _envoys(s, 1, Data.ENVOYS.owed, "sow" if q == "parley_envoy_busy" else ""); s.credits = 0.0; w.st.credits = 0.0
 		if q in ["parley_greet", "parley_demand"]: _demand(s, 1, "greeting" if q == "parley_greet" else "goods", 99999999)
 		if q in ["parley_side", "parley_tribute"]: _demand(s, 1, q.trim_prefix("parley_"), 99999999)
 		if a.has("reach"): Pad.on = true; Pad.changed.emit()
@@ -2780,6 +2793,7 @@ func _ui() -> void:
 				for frame in 60:
 					await get_tree().process_frame; for l: Label in h.win.find_children("*", "Label", true, false): if l.text == Data.TECHS[a.tip].desc: for sc in h.win.find_children("*", "ScrollContainer", true, false): if sc.is_ancestor_of(l): sc.ensure_control_visible(l.get_parent())
 		if q == "parley_ask": w.feature("parley").ask_war(true)
+		if q.begins_with("parley_envoy"): w.feature("envoys").foe = 3; w.feature("parley").envoys(true)
 		await get_tree().create_timer(secs).timeout; if q == "early": await get_tree().create_timer(0.5).timeout   # the goal card is still sliding in
 		if q.begins_with("parley"): for x in h.toasts.get_children(): x.free()   # the window is wide: what others say meanwhile is not what is looked at here
 		w.feature("votes").step(0.0); w.feature("damage").step(0.0); for l in [] if a.has("reach") else _misfits(h, h.over if is_instance_valid(h.over) else h.root) if not q.begins_with("console") else _misfits(h, Con.view.root): print("UI %s: %s" % [q, l])
@@ -2790,7 +2804,7 @@ func _ui() -> void:
 		if h.win: h.close()
 		if q in ["demand", "demand_side", "demand_tribute", "parley_greet", "parley_demand", "parley_side", "parley_tribute"]: _demand(s, 0, "")
 		if q == "map_feud": s.parts.feuds.take({}); w.feature("feuds").state({})
-		if q.begins_with("parley"): s.parts.war.take({}); s.parts.parley.pacts = []; s.parts.parley.offers = {}   # else a war begins over the windows that follow
+		if q.begins_with("parley"): s.parts.war.take({}); s.parts.parley.pacts = []; s.parts.parley.offers = {}; _envoys(s, 1, 0)   # else a war begins over the windows that follow
 		if q.begins_with("tablets_shelf"): var f := w.feature("tablets"); f._tab = 0; f.shelf = Shelf.new(); Shelf.dir = _shelf_was
 		if q in ["damage", "map_damage", "report"]: var f := w.feature("damage"); f.take([[], f.rows.keys()]); f.card.visible = false
 		if q == "reins": p.on = 0; p.seat = 0

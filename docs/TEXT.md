@@ -36,6 +36,7 @@ Quoted verses are letter for letter, with the place they are from in the code. `
 | die | to lose all health | fall, which is from a height |
 | defeat | to beat an enemy | fell, slay, kill |
 | talents | money | coins, credits |
+| debt | what a house owes the crew: "They owe you a debt". *Favour* is what it thinks of you | favour, IOU |
 | crew | everybody who plays together | company, party, team |
 
 Older texts are brought in line area by area. The words for what has an old name in the code are in `CLAUDE.md`, "Names in code and names on screen".

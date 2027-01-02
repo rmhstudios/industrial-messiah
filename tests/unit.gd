@@ -4757,6 +4757,13 @@ func test_tally() -> void:
 	var w := Saves.new(); var n := w.fresh("Eden"); w.view = v; w.start(s, n); ok(w.finish() == "", "saved"); w.release(); var r: Dictionary = Saves.list()[0]; ok(r.view == v and r.sum.who[0][3].built == 41.0 and r.sum.days == s.day(), "both stand outside: %s" % r.sum); var o: Sim = Saves.open(n).sim; ok(o.parts.tally.by == t.by, "and the counts are in it: %s" % [o.parts.tally.by])
 	w = Saves.new(); w.claim(n); w.start(o, n); w.finish(); w.release(); ok(Saves.list()[0].view == v, "the picture stays until there is a newer one"); ok(Saves.rename(n, "Nod") == "" and Saves.list()[0].view == v and Saves.list()[0].sum == r.sum, "also under another name"); ok(Saves.aside(o, "Before", v) == "" and Saves.list().all(func(q): return q.view == v), "and in the garden that is kept")
 	OS.execute("rm", ["-r", ProjectSettings.globalize_path(Saves.dir)]); s.forget(); o.forget()
+## The save keeps when each step of the guide was finished, the first time only. Worlds from before that lack them.
+func test_tally_steps() -> void:
+	var s := Sim.new(5); s.join(1, "Ada", "00000000000000aa"); var t: Tally = s.parts.tally; var first: String = Data.OBJECTIVES[0].id; ok(not t.keep().has("steps"), "nothing yet")
+	s.time = 90.0; s._obj_at(Data.OBJECTIVES[0].goal); ok(t.steps.get(first) == 90.0 and s.objective >= 1, "noted: %s" % t.steps); s.time = 700.0; s._step_to(0); s._obj_at(Data.OBJECTIVES[0].goal); ok(t.steps[first] == 90.0, "the first time counts")
+	var d := s.to_save(); var o := Sim.from_save(d.duplicate(true)); ok(o.parts.tally.steps == t.steps and Tally.read(t.sum()).guide == s.objective, "kept")
+	d.parts.tally.steps = {first: 80, "nonsense": 4.0, 7: 1.0, "reach": INF, "sift": 701.0, "sell": -1.0, "ore": "x"}; var q := Sim.from_save(d.duplicate(true)); ok(q.parts.tally.steps == {first: 80.0}, "a strange save: %s" % q.parts.tally.steps)
+	d.parts.erase("tally"); ok(Sim.from_save(d).parts.tally.steps.is_empty(), "an older save"); ok(Tally.read({who = []}).guide == 0, "and its row in the list")
 ## Raiders cannot break a station, so they must not stand in front of one for ever.
 func test_raid_station() -> void:
 	for spot in [Vector2i(20, -1), Vector2i(20, -3), Vector2i(20, 1)]:

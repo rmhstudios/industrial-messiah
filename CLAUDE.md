@@ -9,7 +9,7 @@ tools/build_native.sh          # build the Rust core. Needed once after cloning 
 tools/ci/mac_core.sh          # link it for the Mac as CI does, 2 to 3 minutes. Before pushing Rust with new maths or new calls to the system (files, processes): an "undefined symbol" goes into tools/ci/mac_symbols.txt
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
 tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 30 s
-tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
+tools/check.sh                 # parse every script, plus lints for the dangling else trap, lines that go past the log and redundant on-screen text. ~2 s. Run after every edit
 tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side, or some by name. With --mine those that CI will run for your branch: before every pull request, see "Pull requests"
 tools/wiki.sh                 # after a change to a number, name or rule: writes the tables in docs/wiki, finds dead links and rules that no page tells of. 2 s. tools/check.sh only checks
 tests/run.sh [test_name ...]   # all unit tests on all cores, about a minute. The game's rules: tests/unit.gd, tests/fights.gd, tests/raids.gd. What needs a world, windows, settings or the network: tests/client_test.gd
@@ -66,6 +66,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/update.gd` | The game updates itself: asks GitHub, loads, unpacks. `scripts/core.gd` swaps at the next start. `scripts/pieces.gd`: only what is new is loaded. Read "Updates" in `docs/ARCHITECTURE.md` |
 | `scripts/sim/parts/harbour.gd`, `scripts/ships.gd` | Ships that trade goods with the gardens of friends, and who speaks of them with the site. Read "Ships between gardens" in `docs/NETWORKING.md` first. The site's side: `docs/harbours.md` in its repo |
 | `scripts/cloud.gd` | The player's own worlds on their account, so that they go on with them on any computer. Read "Worlds on the account" in `docs/NETWORKING.md` first |
+| `scripts/note.gd` | The log: one function for every line. Read "Logs and errors" below |
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
 | `scripts/sim/older.gd` | Brings a save of any published version to today's layout, before anything reads it |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
@@ -188,6 +189,17 @@ How it is written: what to do or know comes first. Second person, short sentence
 - **Whole sentences with gaps, never glued together,** and nothing is decided by what a text says: both make translation impossible.
 - `tools/lint_text.py` checks what can be checked, in every window and message.
 
+## Logs and errors
+
+Read "The log" in `docs/ARCHITECTURE.md` first.
+
+- **Every line goes through `Note`**: `Note.info("SERVER", "...")`, `warn` when the game goes on without something, `error` when somebody loses something or has to act. `tools/lint_note.py` finds a bare `print`. `push_error` is for a mistake in our own code, as it adds where it was made.
+- **Nothing fails in silence.** A file that cannot be written, a request without an answer, a value nobody expected: one line that says what was tried and why it did not work (`error_string`, the status, the step). What the player has to know they are told as well.
+- **A line says what happened, to what, and with which number**, so that somebody who was not there understands it. Not once a frame, and nothing that only says that all is well.
+- **No secrets and nobody's life in it:** no key, token, password, code to join by, chat, network address or folder with a user's name.
+- **Nothing is sent without being asked for.** Whatever leaves the computer for us is off until the player turns it on, shown to them beforehand, without a name, address, account or lasting id, and listed in the wiki.
+- **Tests read the log.** Search `tests/` before you reword a line.
+
 ## Fast and small
 
 The aim is 60 pictures a second at 1080p on a middling PC that is five years old. Measured numbers and how to get them: `docs/PERFORMANCE.md`.
@@ -195,7 +207,7 @@ The aim is 60 pictures a second at 1080p on a middling PC that is five years old
 | What | At most | Who checks |
 |---|---|---|
 | A frame of the scripts over the big base, on a cloud machine | 12 ms on average, 30 ms for one in a thousand | `tests/frames.sh` in CI |
-| A build | 400 MB for Linux, 430 for Windows, 440 for the Mac | `fits` in `tools/export.sh` in CI |
+| A build | 420 MB for Linux, 450 for Windows, 460 for the Mac | `fits` in `tools/export.sh` in CI |
 | Draw calls in the picture `hub` | 4,000 | You: `tools/shot.sh OUT 960x540 hub` prints them, before and after anything that is drawn in a new way |
 
 - **A limit is raised on purpose**, in the pull request that needs it, with the reason in its description. First look whether it can be had for less.
@@ -257,6 +269,7 @@ The aim is 60 pictures a second at 1080p on a middling PC that is five years old
 ## Traps that have bitten us
 
 - `if a: x; if b: y` followed by `else:` on the next line: the `else` belongs to the *inner* `if`. It fails silently. `tools/lint_else.py` catches it.
+- An exported build does not report GDScript errors: a missing key or a call on null gives null and it goes on. Only the editor build, in which the tests run, says so and stops the function. So "no errors in the log of a release" proves nothing.
 - `:=` cannot infer a type from a Variant (dictionary values, `load()`). Write the type.
 - A lambda inside a call must fit on one line. Otherwise make a named function and `.bind()` it.
 - Rust `#[func]` names must not clash with `Object` methods (`set`, `get`, `free`), or the class will not load.

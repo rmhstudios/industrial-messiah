@@ -286,7 +286,7 @@ func stop(keep := true) -> void:
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release(); Terrain.drop_levelled()
 	_close_port()
-	_claim = {}; _let_go(sim); _late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _afresh(); _save_t = 0.0; ears.clear(); _flow.clear(); _asked.clear(); ready_peers.clear(); _door.clear(); _deaf.clear(); _stands.clear(); _lines.clear(); _skip.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _at_work.clear(); _load.clear(); _mute.clear(); _box = PackedByteArray(); _boxed = []; _after = []; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
+	_claim = {}; _let_go(sim); _late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _afresh(); _save_t = 0.0; ears.clear(); _flow.clear(); _asked.clear(); ready_peers.clear(); _door.clear(); _deaf.clear(); _stands.clear(); _lines.clear(); _skip.clear(); pings = {}; _told = {}; _whole = {}; _busy = PackedInt32Array(); _at_work.clear(); _load.clear(); _mute.clear(); _box = PackedByteArray(); _boxed = []; _after = []; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
@@ -572,6 +572,10 @@ static func _fits(welcome: Dictionary) -> bool: var k: Array = welcome.get("part
 	if msg == "lock": _at_door(data); return
 	if msg == "party":   # a dedicated server does not know its own address, but we found it
 		party = data; if party.at.is_empty() and keeper == null and not _joined.begins_with("127."): party.at = [_joined]
+	if msg == "pings":
+		pings = {}
+		if data is Dictionary: for id: Variant in data: if id is int and data[id] is int: pings[id] = data[id]
+		return
 	if msg == "since": Wire.patch(_whole, data); msg = "state"; data = _whole
 	elif msg == "state": _whole = data
 	elif msg == "working":
@@ -611,6 +615,15 @@ func _feel_lines() -> void:
 		if not _sees(id): continue   # their world is still on its way, and that fills every line
 		var l: Narrow = _lines.get_or_add(id, Narrow.new()); var was := l.slim
 		if l.feel(_line_of(id).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME), ms() * 0.001) != was and dedicated: Note.info("SERVER", "the line of %s %s" % [sim.players[id].name if sim.players.has(id) else str(id), "cannot keep up" if l.slim else "keeps up again"])
+## Milliseconds to each guest and back, for the Crew page. The host measures, the others hear of it every 2 s, in steps of 20 or it would never be the same twice.
+var pings := {}; var _tl := 0.0
+func _tell_pings() -> void:
+	var l := {}; for id: int in ready_peers: if _sees(id): l[id] = snappedi(int(_line_of(id).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)), 20)
+	if l != pings: pings = l; _emit("pings", l, -1)
+## Our own line to the host. -1: there is none, as we are the host or nobody has answered yet.
+func ping() -> int:
+	var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer; if sim or reached != IN or p == null or p.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED: return -1
+	return int(p.get_peer(1).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 func _cast(f: Callable, b: PackedByteArray) -> void:
 	var c := b.compress(FileAccess.COMPRESSION_ZSTD); for id in ready_peers: if _sees(id): f.call(id, c, b.size())
 
@@ -654,6 +667,7 @@ func _process(dt: float) -> void:
 	if _ts >= 0.5 or (_soon and _ts >= 0.08): _ts = 0.0; _soon = false; _tell_state(); Probe.lap("state")
 	if _ta >= 0.5:
 		_ta = 0.0; if remote: _feel_lines()
+		_tl += 0.5; if _tl >= 2.0: _tl = 0.0; _tell_pings()
 		var l := ears.keys(); if online and l != _ears_told: _ears_told = l; _emit("ears", l)
 		_tell_busy()
 		var no := sim.fac.nat.stuck(); var h := hash([no, ready_peers.size()]); if h != _stuck: _stuck = h; _emit("stuck", no)

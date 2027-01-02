@@ -4050,3 +4050,14 @@ func test_worlds_end() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var was: WeakRef = weakref(Net.sim); Net.sim.tick(); Net.stop(false); await frames(2); ok(was.get_ref() == null, "the first is gone once it has been left")
 	Net.host({seed = 6, crew = 0, name = "unit"}, false); var s: Sim = Net.sim; var parts := s.parts.size(); ok(Net.host({sim = s, file = "worlds_end", name = "unit", seed = 6}, false) == "" and Net.sim == s, "the same again"); await frames(2); ok(parts > 0 and s.parts.size() == parts, "and it goes on: %d of %d parts" % [s.parts.size(), parts]); s = null
 	Net.stop(false); await frames(2)
+
+## A tag says that the line is bad: when it takes much longer than at its best, or so long that anybody feels it. Never to a host.
+func test_slow_line() -> void:
+	var w := await con_(true); var f: Feature = w.feature("wire"); ok(not f.tag.visible, "not at first"); var t := 0.0
+	for i in 20: t += 0.5; f.feel(60, t); f._left -= 0.5
+	ok(not f.tag.visible, "a good line says nothing")
+	for i in 4: t += 0.5; f.feel(260, t)
+	ok(f.tag.visible and f._text.text == "Slow connection, 260 ms", "200 ms more than usual: %s" % f._text.text)
+	for i in 20: t += 0.5; f._left -= 0.5; f.feel(60, t)
+	ok(not f.tag.visible, "over"); f.feel(450, t + 0.5); ok(f.tag.visible, "too long for anybody"); f._left = 0.0; f.feel(-1, t + 1.0); ok(not f.tag.visible and Net.ping() == -1, "the host has no line to itself")
+	Net._msg("pings", {5: 140}); ok(Net.pings == {5: 140}, "how the others are"); Net._msg("pings", 3); ok(Net.pings == {}, "nonsense is nothing")

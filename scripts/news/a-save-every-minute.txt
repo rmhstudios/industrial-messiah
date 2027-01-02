@@ -1,0 +1,2 @@
+Saved every minute
+It was every 3 minutes. If a world cannot be saved when you close the window, the game says why and stays open once.

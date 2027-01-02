@@ -132,7 +132,7 @@ func _end(g: String, names: Array, t: float) -> void:
 	if g == "race" and names and t > 0.0: best[names[0]] = minf(t, best.get(names[0], INF))
 	if g == "race" and _home > 0.0: var me: String = w.my_stat()[1]; best[me] = minf(_home, best.get(me, INF))   # yours counts whoever won
 	var who: String = ", ".join(names) if names.size() < 4 else "%s, %s and %d more" % [names[0], names[1], names.size() - 2]
-	if names: w.hud.big(who, G[g].name + ("   " + tenths(t) if t > 0.0 else ""), UI.SPICE, 5.0, false, "crown")
+	if names: w.hud.big(who, G[g].name + ("   " + tenths(t) if t > 0.0 else ""), UI.SPICE_PEN, 5.0, false, "crown")
 	elif g == "race" and _home > 0.0: w.hud.big(tenths(_home), G[g].name, UI.BONE, 4.0)   # alone, and slower than before
 	_home = 0.0
 var _no := 0.0            ## when another no of the host counts

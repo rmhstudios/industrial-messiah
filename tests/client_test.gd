@@ -14,7 +14,7 @@ func seconds(x: float) -> void: var e := now() + int(x * 1000.0); while now() < 
 func frames(k: int) -> void: for i in k: await get_tree().process_frame
 ## A world as a host has it. `late`: with everything learnt, and stores full.
 func world(late := false) -> World:
-	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.parts.leaders.plain = true; s.parts.opinions.still = true; s.raid_t = 1e9; s.parts.strongholds._look()   # nobody comes, so nobody holds any ground
+	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.parts.leaders.plain = true; s.parts.opinions.still = true; s.parts.demands.still = true; s.raid_t = 1e9; s.parts.strongholds._look()   # nobody comes, so nobody holds any ground
 	if late:
 		s.old_hub(); s.level = Data.PROPHECIES.size() - 1; s.credits = 1e8; for t in Data.TECHS.keys() + Data.TROPHIES.keys(): s.techs[t] = true
 		for k in Data.ITEMS: s.storage[k] = 200
@@ -481,6 +481,27 @@ func test_way_out() -> void:
 	ok(Net.told("203.0.113.9", "", "Refused. ", hand) == {ip = "203.0.113.9", text = "Refused. " + hand}, "a router that says no hides nothing"); ok(Net.told("", "203.0.113.9", "", "") == {ip = "203.0.113.9", text = ""}, "the router alone knows it")
 	ok(Net.told("203.0.113.9", "100.70.0.1", "", "").ip == "" and Net.told("203.0.113.9", "192.168.0.2", "", "").ip == "203.0.113.9", "shared by the provider, or a second router"); ok(Net.told("", "", "", "").ip == "" and Net.told("", "", "", "").text != "", "nobody knows it")
 	for p in [0, 80, 70000, Net.LAN_PORT]: var e: String = Net.open_up(p, false); ok(e != "" and not Net.online, "port %d: %s" % [p, e])
+## A router that is made up. says: lease -> its answer. slow: ms it takes to open a port.
+class Router extends RefCounted:
+	var asked := []; var says := {}; var slow := 0; var igd_our_addr := ""
+	func discover(_ms: int) -> int: asked.append(["discover"]); return 0
+	func get_gateway() -> Router: return self
+	func is_valid_gateway() -> bool: return true
+	func query_external_address() -> String: return "203.0.113.9"
+	func add_port_mapping(port: int, _own: int, _desc: String, _proto: String, lease: int) -> int: OS.delay_msec(slow); asked.append(["add", port, lease]); return says.get(lease, 0)
+	func delete_port_mapping(port: int, _proto: String) -> int: asked.append(["delete", port]); return 0
+## The router opens the port for an hour, or for good if it only does that, and only what it opened for us is renewed and closed again.
+func test_router_port() -> void:
+	var none := UPNP.UPNP_RESULT_ONLY_PERMANENT_LEASE_SUPPORTED; var no := UPNP.UPNP_RESULT_ACTION_FAILED; var seen := func(): return "203.0.113.9"
+	var settled := func() -> void: var end := Time.get_ticks_msec() + 5000; while Net._job and Time.get_ticks_msec() < end: await get_tree().process_frame
+	var net = Net.get_script(); var u := Router.new(); var r: Dictionary = net.look_out(25000, false, seen, u); ok(u.asked.is_empty() and not r.has("held"), "not asked: %s" % [u.asked])
+	for c in [[{}, Net.LEASE, [Net.LEASE]], [{Net.LEASE: none}, 0, [Net.LEASE, 0]], [{Net.LEASE: no}, 0, [Net.LEASE, 0]], [{Net.LEASE: no, 0: no}, -1, [Net.LEASE, 0]]]:
+		u = Router.new(); u.says = c[0]; Net._ask_router(func(_h): return net.look_out(25000, true, seen, u)); await settled.call()
+		ok(u.asked.slice(1) == c[2].map(func(l): return ["add", 25000, l]) and Net._ours.get("lease", -1) == c[1], "asked %s, holds %s" % [u.asked, Net._ours.get("lease")])
+		u.asked.clear(); Net._renew_t = Net.RENEW - 0.01; await frames(3); await settled.call(); ok(u.asked == ([["add", 25000, c[1]]] if c[1] > 0 else []), "half an hour later: %s" % [u.asked])
+		u.asked.clear(); Net.stop(); await settled.call(); Net.stop(); await settled.call(); ok(u.asked == ([["delete", 25000]] if c[1] >= 0 else []), "closed once, if it was opened: %s" % [u.asked])
+	u = Router.new(); u.slow = 500; Net._ask_router(func(_h): return net.look_out(25000, true, seen, u)); var t := Time.get_ticks_msec(); Net.stop(); ok(Time.get_ticks_msec() - t < 300, "leaving does not wait for the router: %d ms" % (Time.get_ticks_msec() - t))
+	await settled.call(); ok(u.asked.size() == 3 and u.asked[2] == ["delete", 25000] and Net._ours.is_empty(), "what it opened after we left is closed all the same: %s" % [u.asked])
 ## A guest is told how far they have come, and is never left waiting without end.
 func test_way_in() -> void:
 	var said := []; var hear := func(t): said.append(t)
@@ -501,14 +522,14 @@ func test_windows() -> void: await _windows(false)
 func test_windows_late() -> void: await _windows(true)
 func _windows(late: bool) -> void:
 	var w := world(late); await frames(3); var h = w.hud; var here := h.root.get_child_count() as int
-	for t: String in h.ORDER + ["garage", "airfield", "nest", "workshop", "pause", "journal", "crew", "invite", "settings", "rules"] + w.features.keys().filter(func(f): return w.features[f].page().size() == 2):
+	for t: String in h.ORDER + ["garage", "airfield", "nest", "workshop", "pause", "journal", "crew", "invite", "settings", "rules", "problem"] + w.features.keys().filter(func(f): return w.features[f].page().size() == 2):
 		h.open(t); if t == "market" and not late: ok(h.win == null, "no market without a mast"); continue
 		for i in 90: if h.nxt or h.cur.get("jobs", []): await get_tree().process_frame
 		ok(is_instance_valid(h.win) and h.tab == t, t + " opens"); if not is_instance_valid(h.win): continue
 		ok(not h.cur.jobs, t + " is complete"); ok(h.win.find_children("*", "Label", true, false).any(func(l): return l.text != ""), t + " says something"); if t != "rules": ok(Pad._targets(h.win).size() > 0, t + " can be used with a controller")
 		var s: Vector2 = h.win.size * h.win.scale; ok(s.x <= h.root.size.x + 1.0 and s.y <= h.root.size.y + 1.0, "%s fits: %s in %s" % [t, s, h.root.size]); h.close(); await frames(1); ok(h.win == null and w.player.control, t + " closes")
 	var rows := func(t: String) -> Array: h.open(t); var l: Array = h.win.find_children("*", "Button", true, false).filter(func(b): return not b.text in ["✕", "Back"]).map(func(b): return b.text); h.close(); await frames(1); return l
-	ok(await rows.call("pause") == ["Return", "Journal", "Crew", "Settings", "Save now", "Leave world", "Quit to desktop"], "the menu is short"); var book: Array = await rows.call("journal")
+	ok(await rows.call("pause") == ["Return", "Journal", "Crew", "Settings", "Save now", "Leave world", "Quit to desktop", "Report a problem"], "the menu is short"); var book: Array = await rows.call("journal")
 	ok(book[0] == "Deeds" and w.features.values().all(func(f): return f.page().is_empty() or f.page()[1] in book), "every window of a feature is in the journal: %s" % [book])
 	var rules := Data.RULES; for q in [rules, {}]: Data.RULES = q; var l: Array = await rows.call("crew"); ok("Invite friends" in l and ("World rules" in l) == (not q.is_empty()), "the crew: %s" % [l])
 	Data.RULES = rules
@@ -1452,7 +1473,7 @@ func test_pause_word() -> void:
 	var w := world(); var h: Node = w.hud; var said := func(t: String) -> bool: return h.win.find_children("*", "Label", true, false).any(func(l): return l.text == t)
 	var still := func() -> bool: return Net.halt and get_tree().paused
 	h.open("pause"); ok(said.call("Paused") and still.call(), "it stands still"); var t: float = Net.sim.time; await frames(20); ok(Net.sim.time == t and h.win.is_visible_in_tree(), "for as long as it is open")
-	for q in ["settings", "pause", "crew", "invite", "rules", "journal"] + h.READS: h.open(q); await frames(2); ok(still.call(), q + ": still")
+	for q in ["settings", "pause", "crew", "invite", "rules", "journal", "problem"] + h.READS: h.open(q); await frames(2); ok(still.call(), q + ": still")
 	h.close(); ok(not Net.halt and not get_tree().paused, "goes on"); await frames(20); ok(Net.sim.time > t, "time too")
 	for q in h.READS + ["map", "build", "stores"]: h.open(q); ok(not Net.halt, q + " by its key: goes on"); h.close()
 	var l := Loading.new(); Loading.now = l; h.open("pause"); await frames(2); ok(not Net.halt, "a world being made is not held up"); l.free(); await frames(2); ok(still.call() and said.call("Paused"), "once it stands it is"); h.close(); await frames(2); ok(not Net.halt, "closed")
@@ -3474,7 +3495,7 @@ func test_keys_moved() -> void:
 	var was := Pad.on; Pad.on = false; var w := world(); await frames(3); var p := w.player; var h = w.hud
 	var free := [KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10]; for k in range(KEY_A, KEY_Z + 1): if not k in [KEY_W, KEY_B]: free.append(k)   # those two are to do nothing further down
 	for k in range(KEY_KP_0, KEY_KP_9 + 1): free.append(k)
-	free.append_array([KEY_COMMA, KEY_PERIOD, KEY_SLASH, KEY_SEMICOLON, KEY_APOSTROPHE, KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_BACKSLASH, KEY_MINUS, KEY_EQUAL, KEY_INSERT, KEY_DELETE, KEY_HOME, KEY_END, KEY_PAGEUP, KEY_PAGEDOWN, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT])
+	free.append_array([KEY_COMMA, KEY_PERIOD, KEY_SLASH, KEY_SEMICOLON, KEY_APOSTROPHE, KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_BACKSLASH, KEY_MINUS, KEY_EQUAL, KEY_INSERT, KEY_DELETE, KEY_HOME, KEY_END, KEY_PAGEUP, KEY_PAGEDOWN, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_KP_ADD, KEY_KP_SUBTRACT, KEY_KP_MULTIPLY, KEY_KP_DIVIDE])
 	var given := {}; var n_ := 0; for a: String in Binds.all(): while free[n_] == Binds.first(a): n_ += 1
 	for a: String in Binds.all():
 		var c: int = free.pop_at(-2 if free[-1] == Binds.first(a) else -1); ok(Binds.fits(a, c), "%s may have %s" % [a, Binds.text(c)]); Binds.put(a, c); given[a] = c

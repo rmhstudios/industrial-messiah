@@ -90,7 +90,7 @@ func _card(row: Control, kind: String, shelf: Favourites) -> Button:
 	if not ok:
 		ic.modulate = Color(1, 1, 1, 0.35)
 	column.add_child(ic)
-	var title := UI.label(info.name, 14, UI.BONE if ok else Color(UI.DIM, 0.75), "body", 500)
+	var title := UI.label(info.name, 14, UI.BONE if ok else UI.FADED, "body", 500)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 	if ok:
@@ -100,7 +100,7 @@ func _card(row: Control, kind: String, shelf: Favourites) -> Button:
 		hud.live.append(_price.bind(co, kind))
 		_price(co, kind)
 	else:
-		var needs := UI.label(Data.TECHS[info.tech].name, 13, Color(UI.DIM, 0.75))
+		var needs := UI.label(Data.TECHS[info.tech].name, 13, UI.FADED)
 		needs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(needs)
 	var pp: UI.Pips = w.feature("trowel").card_pips(kind) if ok else null

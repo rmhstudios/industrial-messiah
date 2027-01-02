@@ -73,7 +73,7 @@ static func _weight(d: Dictionary) -> float:
 	return x
 ## One of the others and the most they did, the greatest first.
 static func _who(name: String, d: Dictionary) -> Control:
-	var r := UI.h(20); var l := UI.label(name, 16, UI.EYES, "body", 600); l.custom_minimum_size.x = 220; r.add_child(l)
+	var r := UI.h(20); var l := UI.label(name, 16, UI.EYES_PEN, "body", 600); l.custom_minimum_size.x = 220; r.add_child(l)
 	var did := d.keys().filter(func(k): return DEEDS.has(k)); did.sort_custom(func(a, b): return d[a] * Data.AWAY.worth.get(a, 0.0) > d[b] * Data.AWAY.worth.get(b, 0.0))
 	for k: String in did.slice(0, Data.AWAY.deeds): r.add_child(UI.label(DEEDS[k] % Data.fmt(d[k]), 15))
 	return r

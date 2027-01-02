@@ -2629,6 +2629,7 @@ func _ui() -> void:
 		if a.has("reach") and h.win: await _dpad(q)
 		if q.begins_with("console"): Con.close(); Con.wipe(); Con.place = Rect2(); p.control = false
 		if h.win: h.close()
+		if q.begins_with("parley"): s.parts.war.take({}); s.parts.parley.pacts = []; s.parts.parley.offers = {}   # else a war begins over the windows that follow
 		if q.begins_with("tablets_shelf"): var f := w.feature("tablets"); f._tab = 0; f.shelf = Shelf.new(); Shelf.dir = _shelf_was
 		if q in ["damage", "map_damage", "report"]: var f := w.feature("damage"); f.take([[], f.rows.keys()]); f.card.visible = false
 		if q == "reins": p.on = 0; p.seat = 0

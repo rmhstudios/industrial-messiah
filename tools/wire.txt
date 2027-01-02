@@ -101,6 +101,7 @@ message offered: 2
 message page: 3
 message parley: 4
 message party: *
+message pings: *
 message pins: 2
 message plague: 4
 message plan: *

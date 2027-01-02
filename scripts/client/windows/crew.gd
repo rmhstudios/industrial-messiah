@@ -31,6 +31,8 @@ func draw(c: Control) -> void:
 		row.add_child(UI.label(player[1], 16))
 		var silent := UI.label("Voice off", 14, UI.DIM)
 		row.add_child(silent)
+		var ping := UI.label("", 15, UI.DIM)
+		row.add_child(ping)
 		row.add_child(UI.gap())
 		var button := UI.button(
 				"",
@@ -53,6 +55,9 @@ func draw(c: Control) -> void:
 		hud.live.append(
 				func():
 					silent.visible = not peer in Voice.ears
+					var ms: int = Net.ping() if peer == 1 else Net.pings.get(peer, -1)
+					ping.visible = ms >= 0
+					ping.text = "%d ms" % ms
 					button.text = "Unmute" if Voice.muted.has(peer) else "Mute",
 		)
 	var known := ids.map(Online.who) # whose account it is may come a moment later

@@ -68,7 +68,7 @@ func _here(b: Button, also := func(): return true) -> void: w.hud.live.append(fu
 func _numeral(i: int) -> Label: var l := UI.label(Law.numeral(i), 24, UI.BONE, "title", 600); l.custom_minimum_size.x = 44; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return l
 func _row(i: int, l: Array) -> Control:
 	var p := UI.card(8); var r := UI.h(12); p.add_child(r); r.add_child(_numeral(i)); var v := UI.v(0); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(v)
-	v.add_child(UI.wrap(UI.label(Law.says(l[1]), 16), 480)); v.add_child(UI.label(l[2], 13, UI.EYES))
+	v.add_child(UI.wrap(UI.label(Law.says(l[1]), 16), 480)); v.add_child(UI.label(l[2], 13, UI.EYES_PEN))
 	var now := UI.label("In force", 14, UI.GOOD, "body", 600); r.add_child(now); var lit := [null]
 	w.hud.live.append(func():
 		var x: bool = l[0] in on_; if x == lit[0]: return

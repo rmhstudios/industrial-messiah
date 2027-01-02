@@ -1,2 +1,2 @@
-Why it cannot stand there is said by the crosshair
-No more looking to the corner: a plate under the crosshair, or beside the pointer from above, gives the reason while you build, move, lay a tablet or hold the trowel.
+The reason you cannot build is shown at the crosshair
+In the view from above it is beside the pointer. It also shows while you move buildings, place a tablet or use the trowel.

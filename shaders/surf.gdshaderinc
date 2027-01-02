@@ -268,6 +268,10 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 }
 #endif
 
+#ifdef ARMED
+#include "res://shaders/imbued.gdshaderinc"
+varying float arm_cut;
+#endif
 void vertex() {
 	baked = COLOR; shift = vec3(0.0); lamp = 1.0; harm = 0.0; big = max(pow(abs(determinant(mat3(MODEL_MATRIX))), 0.33333), 0.001); run = vec3(0.0);
 #ifdef FIGURE
@@ -326,6 +330,7 @@ void vertex() {
 #endif
 #else
 	vec4 c = INSTANCE_CUSTOM; op = VERTEX; on = NORMAL; float seed = fract(float(INSTANCE_ID) * 0.6180), work = 0.0, act = 0.0; bool gun = anim == 13 || anim == 18, own = gun || anim == 10 || anim == 17 || anim == 19 || anim >= 27 && anim <= 30 || anim == 32; if (anim == 32) { seed = 0.0; }   // 30: what runs on a track
+#ifndef ARMED
 	if (!own && c.z > 0.5) {
 		vec2 at = floor(MODEL_MATRIX[3].xz * 2.0 + 0.5); seed = fract(sin(dot(at, vec2(12.9898, 78.233))) * 437.5453);   // by place: another one's removal must not change it
 		float since = max(gears.x - c.w, 0.0), v0 = floor(c.y / 256.0) / 250.0, v1 = mod(c.y, 256.0) / 250.0, lag = c.z >= 4096.0 ? 0.10 : LAG, e = exp(-since / lag); act = mix(v1, v0, e); work = c.x + v1 * since + (v0 - v1) * lag * (1.0 - e);
@@ -339,6 +344,7 @@ void vertex() {
 			}
 		}
 	}
+#endif
 	// the lamps on the trim of a higher tier: 34 burns steadily, 35 swells slowly. Both only glimmer without power, see tools/blender/trims.py
 	if (anim >= 34) { lamp = mod(c.z, 8.0) > 2.5 ? 0.15 : anim == 35 ? 0.62 + 0.5 * sin(TIME * 0.9 + fract(dot(MODEL_MATRIX[3].xz, vec2(0.131, 0.291))) * 6.28) : 1.0; }
 	if (chevrons) { run.xy = MODEL_MATRIX[3].xz; vec3 q = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vec3 h = ripple(q.xz, gears.x, run.z); VERTEX.y += clamp(h.x + pool(q.xz).r, -0.13, 0.15) * smoothstep(0.75, 0.45, abs(anim >= 7 ? length(op.xz - vec2(anim == 8 ? 1.0 : -1.0, -1.0)) - 1.0 : op.x)); }
@@ -347,10 +353,16 @@ void vertex() {
 	}
 	shift = fract(seed * vec3(1.0, 7.549, 15.698)); vec3 from, to; mat3 r = clockwork(c, VERTEX, UV, UV2, (gears.z > 9.0 ? vec3(0.0) : vec3(sin(gears.z), 0.0, cos(gears.z))) * mat3(MODEL_MATRIX), seed, work, act, from, to);
 	if (anim == 22) { vec2 u = swell(VERTEX.xz); NORMAL = normalize(NORMAL - vec3(cos(u.x) * 7.0, 0.0, cos(u.y) * 6.0) * (0.003 + 0.012 * c.x) * (1.0 - smoothstep(0.62, 0.88, length(VERTEX.xz)))); }
+#ifndef ARMED
 	if (COLOR.a < 0.99 && !IN_SHADOW_PASS) {   // a rail or cable, alpha is ten times its radius: never thinner than a pixel, or it breaks into dashes
 		float wide = COLOR.a * 0.1, dist = length((VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz), need = 1.25 * dist / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); VERTEX += NORMAL * max(0.0, min(need, wide * 6.0) - wide);
 	}
+#endif
 	VERTEX = to + r * (VERTEX - from); NORMAL = r * NORMAL; mat3 mm = mat3(MODEL_MATRIX) * r; bx = unit(mm[0]); by = unit(mm[1]); bz = unit(mm[2]);
+#ifdef ARMED
+	imb = ivec2(int(mod(c.y, 16.0)), int(c.y / 16.0)); arm_cut = COLOR.a;
+	if (c.x < UV2.x - 0.5 || c.x > UV2.y + 0.5) { VERTEX = vec3(0.0); }
+#endif
 #endif
 }
 
@@ -496,6 +508,12 @@ void fragment() {
 	EMISSION = glow * min(tone / max(tint, vec3(0.02)), vec3(2.0)) * glow_power * lamp * (1.0 + dark * 1.8);
 #else
 	EMISSION = glow * glow_power * lamp * (1.0 + dark * 1.8) + c * vec3(0.66, 0.78, 1.0) * moon * dark * (0.7 + 0.3 * wn.y);
+#ifdef ARMED
+	if (imb.x > 0) {
+		vec3 a = ALBEDO, e = EMISSION, cut; float r = ROUGHNESS, m = METALLIC; imbued(op, n, UV, arm_cut, a, e, r, m, cut);
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(mat3(bx, by, bz) * cut, 0.0)).xyz * (FRONT_FACING ? 1.0 : -1.0)); ALBEDO = a; EMISSION = e; ROUGHNESS = r; METALLIC = m;
+	}
+#endif
 #endif
 	 if (through > 0.0) { BACKLIGHT = c * through; }
 #ifdef FIGURE

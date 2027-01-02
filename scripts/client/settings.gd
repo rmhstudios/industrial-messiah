@@ -55,6 +55,7 @@ const DEFS := {
 	hud = ["On screen", "Game", "opt", 0, ["What matters", "Everything"], [], ""],
 	eyes = ["First person on foot", "Game", "bool", true, [], [], ""],
 	cab = ["First person in vehicles", "Game", "bool", true, [], [], ""],
+	seen = ["Always see yourself in third person", "Game", "bool", false, [], [], "The camera comes closer when something is between you and it. Off: it stays back."],
 	compass_turn = ["Compass turns with you", "Game", "bool", true, [], [], ""],
 	map_turn = ["Map turns with you", "Game", "bool", false, [], [], ""],
 	sens = ["Mouse sensitivity", "Controls", "range", 1.0, [0.1, 4.0, 0.01], [], ""],
@@ -295,7 +296,7 @@ var rests := false   ## frame generation pauses while its pictures cannot come e
 func made() -> int: return 0 if rests else int(v.gen)
 func rest(x: bool, why := "") -> void:
 	if rests == x: return
-	rests = x; print("GEN rests: " + why if x else "GEN goes on"); apply()
+	rests = x; Note.info("GEN", "rests: " + why if x else "goes on"); apply()
 func view(vp: Viewport) -> void:
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), v.dynres or auto or v.gen > 0); var up: int = v.upscaler
 	if up >= 3 and OS.get_name() != "macOS": up = 2
@@ -374,7 +375,7 @@ static func climb(i: int, ms: float, want: float, top: int) -> int:
 func tried(ms: float, last := false) -> bool:
 	if away: return false
 	var i := climb(preset, ms, goal(), card.top); if last: i = mini(i, preset)
-	print("CARD %s: %s takes %.1f of %.1f ms" % [card.name, PRESETS[preset], ms, goal()])
+	Note.info("CARD", "%s: %s takes %.1f of %.1f ms" % [card.name, PRESETS[preset], ms, goal()])
 	if i < preset: card.top = preset
 	card.best = mini(i, preset); save(); if i == preset: return false
 	use_preset(i, true, false); return true

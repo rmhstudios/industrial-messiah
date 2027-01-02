@@ -54,7 +54,7 @@ func _note(n: String, e: Dictionary) -> void:
 ## Elsewhere, for a disk can take its time and somebody is playing. Until it is done `_book` is what counts.
 func _write() -> void:
 	if not _dirty or _disk.busy(): return
-	var why: String = _disk.finish(); if why != "": printerr("CLOUD ", why)
+	var why: String = _disk.finish(); if why != "": Note.error("CLOUD", why)
 	_dirty = false; _disk.put(ProjectSettings.globalize_path(LEDGER), JSON.stringify(_book).to_utf8_buffer(), true)
 func _written() -> bool: return not _dirty and not _disk.busy()
 static func _hex(x: Variant, long: int) -> bool:
@@ -171,7 +171,7 @@ func _send(n: String) -> Dictionary:
 		return r
 	return {}
 static func _asked(q: Dictionary) -> String: return "&".join(q.keys().map(func(k): return "%s=%s" % [k, str(q[k]).uri_encode()]))
-func _tell(n: String, t: String) -> void: if not _told.has(n): _told[n] = true; print("CLOUD ", t); if Net.sim and Net.save_name == n: Net.sim.toast(t, "bad", 1)
+func _tell(n: String, t: String) -> void: if not _told.has(n): _told[n] = true; Note.warn("CLOUD", t); if Net.sim and Net.save_name == n: Net.sim.toast(t, "bad", 1)
 
 # ---------------------------------------------------------------- down
 ## The bytes of one version, whole and good, with the world in them opened once to see that this game can. {bytes} or {error, code}.

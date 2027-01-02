@@ -60,11 +60,11 @@ func fill(v: Control, b: Factory.B) -> void:
 ## How high that is.
 static func high(b: Factory.B) -> float: return 504.0 if b.kind in ["crafter", "sorter", "port"] else 418.0 if b.kind in ["splitter", "belt"] else 244.0
 func _eye(v: Control, b: Factory.B) -> void:
-	var but := b.filter.begins_with(Factory.BUT); var l := Factory.picks(b.filter); var put := func(on: bool, items: Array) -> void: _choose(b, (Factory.BUT if on else "") + ",".join(items))
+	var but := b.filter.begins_with(Factory.BUT); var l := Factory.picks(b.filter); var put := func(yes: bool, items: Array) -> void: _choose(b, (Factory.BUT if yes else "") + ",".join(items))
 	var r := UI.h(12); r.add_child(UI.label("Straight on", 14)); r.add_child(UI.tabs(["Only these", "All but these"], int(but), func(i: int): put.call(i == 1, l))); r.add_child(UI.gap()); r.add_child(UI.label("%d / %d" % [l.size(), Data.EYE_MOST], 14, UI.DIM)); v.add_child(r)
 	var g := UI.grid(9, 8); v.add_child(g)
 	for k: String in Data.ITEMS:
-		var on := k in l; var bt := UI.button("", func(): put.call(but, l.filter(func(q): return q != k) if on else l + [k]), on); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; bt.disabled = not on and l.size() >= Data.EYE_MOST; g.add_child(bt)
+		var picked := k in l; var bt := UI.button("", func(): put.call(but, l.filter(func(q): return q != k) if picked else l + [k]), picked); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; bt.disabled = not picked and l.size() >= Data.EYE_MOST; g.add_child(bt)
 		var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); ch.size = Vector2(30, 30); ch.modulate.a = 0.4 if bt.disabled else 1.0; bt.add_child(ch)
 	if l: v.add_child(UI.wrap(UI.label(", ".join(l.map(func(k): return Data.ITEMS[k].name)), 14), 546))
 ## The tile from above, up is where you look. A press on the side that is first already makes them equal again.

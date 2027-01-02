@@ -46,10 +46,10 @@ func _found(c: Color) -> void: colour = Look.robe_of(Look.dyed(World.mine(), c))
 ## Whoever stands under the crosshair with nothing before them, 0 for nobody.
 func person(o: Vector3, d: Vector3) -> int:
 	var ground: Vector3 = w.terrain.nat.raycast(o, d, REACH); var far := o.distance_to(ground) if ground.is_finite() else REACH; var best := 0
-	for id: int in w.ents.people:
-		var p: Dictionary = w.ents.people[id]; if id == w.my_id or p.get("on", 0) == -w.my_id: continue   # on your own shoulder: at your ear, not before you
+	for who: int in w.ents.people:
+		var p: Dictionary = w.ents.people[who]; if who == w.my_id or p.get("on", 0) == -w.my_id: continue   # on your own shoulder: at your ear, not before you
 		var at: Vector3 = p.get("at", p.pos); var q := Geometry3D.get_closest_points_between_segments(o, o + d * far, at, at + Vector3.UP * (TALL if not EntView.lies(p) else 0.2))
-		if q[0].distance_to(q[1]) <= NEAR and _building(o, d, o.distance_to(q[0])) == null: far = o.distance_to(q[0]); best = id
+		if q[0].distance_to(q[1]) <= NEAR and _building(o, d, o.distance_to(q[0])) == null: far = o.distance_to(q[0]); best = who
 	return best
 ## The first building within `far` metres.
 func _building(o: Vector3, d: Vector3, far: float) -> Factory.B:

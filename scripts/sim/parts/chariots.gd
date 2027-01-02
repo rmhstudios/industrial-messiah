@@ -13,32 +13,32 @@ var stops := {}            ## id of the building -> {name, mode, item, pos}. One
 var _thrown := {}          ## peer -> when a chariot last threw them
 var _struck := {}          ## id of a raider -> when
 
-func of(id: int) -> Dictionary:
-	for c in list: if c.id == id: return c
+func of(car: int) -> Dictionary:
+	for c in list: if c.id == car: return c
 	return {}
 func _cap(c: Dictionary) -> int: return c.carts * Data.CHARIOT.cart
-static func _sum(load: Dictionary) -> int: return load.values().reduce(func(a, b): return a + b, 0)
+static func _sum(freight: Dictionary) -> int: return freight.values().reduce(func(a, b): return a + b, 0)
 ## The first name nobody has, then the same again with a number.
-static func free_name(names: Array, used: Array) -> String:
+static func free_name(pool: Array, used: Array) -> String:
 	for i in used.size() + 1:
 		var tail: String = ["", " II", " III", " IV"][i] if i < 4 else " %d" % (i + 1)
-		for n: String in names: var name := n.left(NAME - tail.length()).strip_edges() + tail; if not name in used: return name
-	return names[0]
+		for n: String in pool: var name := n.left(NAME - tail.length()).strip_edges() + tail; if not name in used: return name
+	return pool[0]
 ## Which stops there are. One that raiders broke keeps its name and its place in the orders, and the one that is mended in its place takes them.
 func _sync() -> void:
 	var fresh := {}; for b: Factory.B in s.fac.of("stop"): if not stops.has(b.id): fresh[b.pos] = b
-	for id in stops.keys():
-		if s.fac.all.has(id): continue
-		var was: Dictionary = stops[id]; var b: Factory.B = fresh.get(was.pos)
+	for stop in stops.keys():
+		if s.fac.all.has(stop): continue
+		var was: Dictionary = stops[stop]; var b: Factory.B = fresh.get(was.pos)
 		if b == null and s.ruins.any(func(r): return r[0] == "stop" and r[1] == was.pos): continue
-		stops.erase(id); var to := 0; if b and was.lost: to = b.id; fresh.erase(was.pos); was.lost = false; stops[to] = was; _filter(b, was.item)
+		stops.erase(stop); var to := 0; if b and was.lost: to = b.id; fresh.erase(was.pos); was.lost = false; stops[to] = was; _filter(b, was.item)
 		for c in list:
 			for i in range(c.orders.size() - 1, -1, -1):
-				if c.orders[i][0] != id: continue
+				if c.orders[i][0] != stop: continue
 				if to == 0: _drop(c, i); continue
 				c.orders[i][0] = to; if i == c.at: _leave(c)
 	for pos in fresh: var b: Factory.B = fresh[pos]; stops[b.id] = {name = free_name(Data.STOP_NAMES, _names(stops.values())), mode = LOAD, item = b.filter, pos = b.pos, lost = false}
-	for id in stops: stops[id].lost = not s.fac.all.has(id)
+	for stop in stops: stops[stop].lost = not s.fac.all.has(stop)
 func _drop(c: Dictionary, i: int) -> void:
 	c.orders.remove_at(i); if i == c.at: _leave(c)
 	elif i < c.at: c.at -= 1
@@ -149,9 +149,10 @@ func _ride(p: Sim.P, c: Dictionary, e: Sim.Ent, seat: int) -> void:
 	if seat == REINS and absf(e.hopper) > 0.5 or (seat == REINS or p.on != c.id) and _aloft(c.id): return   # in the air nobody gets on, and nobody drives
 	if not c.under and s.hold(p, c.id, seat): _hold_reins(c)
 func seat_at(e: Sim.Ent, seat: int) -> Vector3:
+	@warning_ignore("integer_division")
 	var a: Vector3 = s.fac.rails.car(e.id, 0 if seat == REINS else seat / 2 + 1); return Vector3(a.x, s.terrain.height(a.x, a.y) + 1.0 + s.fac.rails.height(e.id, 0 if seat == REINS else seat / 2 + 1), a.y)
 ## From when it begins to rise until it stands on the track again.
-func _aloft(id: int) -> bool: return s.fac.rails.up(id) or s.fac.rails.height(id, 0) > 0.0
+func _aloft(car: int) -> bool: return s.fac.rails.up(car) or s.fac.rails.height(car, 0) > 0.0
 ## Metres to the nearest of its cars.
 func _far(p: Sim.P, c: Dictionary) -> float:
 	var d := INF; for i in c.carts + 1: var a: Vector3 = s.fac.rails.car(c.id, i); d = minf(d, p.p2().distance_to(Vector2(a.x, a.y)))
@@ -174,7 +175,7 @@ func driver(c: Dictionary) -> Sim.P:
 	return null
 func left(p: Sim.P) -> void: _thrown.erase(p.peer)
 func _strike() -> void:
-	for id in _struck.keys(): if s.time - _struck[id] > Data.CHARIOT.again: _struck.erase(id)
+	for eid in _struck.keys(): if s.time - _struck[eid] > Data.CHARIOT.again: _struck.erase(eid)
 	if not list.any(func(c): return s.ents[c.id].hopper > 2.0): return
 	for e: Sim.Ent in s.ents.values():
 		if not Sim.on_foot(e) or _struck.has(e.id): continue
@@ -252,20 +253,20 @@ func _show(c: Dictionary) -> void:
 func _way(c: Dictionary) -> Array: var r := s.fac.rails; return [c.id, c.carts, int(r.row(c.id)[5]), r.start(c.id), r.way(c.id), r.rest(c.id) if r.up(c.id) and not r.hangs(c.id) else -1.0]   # last: where it will come down
 func state() -> Dictionary:
 	if list.is_empty() and stops.is_empty(): return {}
-	var w := {}; for id in stops: var q: Dictionary = stops[id]; w[id] = [q.name, q.mode, q.item]
-	var n := {}; for id in stops: var b: Factory.B = s.fac.all.get(id); if b and b.inv: n[id] = b.inv
+	var w := {}; for stop in stops: var q: Dictionary = stops[stop]; w[stop] = [q.name, q.mode, q.item]
+	var n := {}; for stop in stops: var b: Factory.B = s.fac.all.get(stop); if b and b.inv: n[stop] = b.inv
 	return {c = list.map(func(c): return [c.id, c.name, c.load, c.orders, c.at, c.say, c.with]), s = w, n = n}   # n: what lies in the stops, a client does not know that by itself
 func hello(_p: Sim.P) -> Dictionary: return {ways = list.map(_way)} if list else {}
 func keep() -> Dictionary:
 	if list.is_empty() and stops.is_empty(): return {}
-	var w := {}; for id in stops: var q: Dictionary = stops[id]; w[id] = [q.name, q.mode, q.item, q.pos]
+	var w := {}; for stop in stops: var q: Dictionary = stops[stop]; w[stop] = [q.name, q.mode, q.item, q.pos]
 	return {c = list.map(func(c): return [c.name, c.carts, c.load.duplicate(), c.orders.duplicate(true), c.at, c.low, s.fac.rails.start(c.id), s.fac.rails.way(c.id), s.fac.rails.rest(c.id), s.fac.rails.hangs(c.id), c.with]), s = w}
 func take(d: Dictionary) -> void:
 	if d.get("s") is Dictionary:
-		for id in d.s:
-			var q: Variant = d.s[id]; if not id is int or not q is Array or q.size() < 3 or not (q[0] is String and q[1] is int and q[2] is String): continue
-			var b: Factory.B = s.fac.all.get(id); if b and b.kind != "stop" or b == null and not (q.size() > 3 and q[3] is Vector2i): continue
-			stops[id] = {name = free_name([named(q[0], Data.STOP_NAMES[0])], _names(stops.values())), mode = clampi(q[1], LOAD, UNLOAD), item = q[2] if Data.ITEMS.has(q[2]) else "", pos = b.pos if b else q[3], lost = b == null}
+		for stop in d.s:
+			var q: Variant = d.s[stop]; if not stop is int or not q is Array or q.size() < 3 or not (q[0] is String and q[1] is int and q[2] is String): continue
+			var b: Factory.B = s.fac.all.get(stop); if b and b.kind != "stop" or b == null and not (q.size() > 3 and q[3] is Vector2i): continue
+			stops[stop] = {name = free_name([named(q[0], Data.STOP_NAMES[0])], _names(stops.values())), mode = clampi(q[1], LOAD, UNLOAD), item = q[2] if Data.ITEMS.has(q[2]) else "", pos = b.pos if b else q[3], lost = b == null}
 	_sync(); if not d.get("c") is Array: return
 	for r in d.c: if r is Array and r.size() > 8 and list.size() < Data.CHARIOT.max: _again(r)
 	var first := {}   # who shares holds the same orders, whatever the save says: those of the first
@@ -276,18 +277,18 @@ func take(d: Dictionary) -> void:
 ## One out of a save, where it was, or where it would come down. One that had no place for that yet is up again. If its track is gone it stands on the nearest that has room, else it goes back into the stores.
 func _again(r: Array) -> void:
 	var name := named(r[0], ""); name = free_name([name] if name else Data.CHARIOT_NAMES, _names(list))
-	var carts := clampi(r[1], 1, Data.CHARIOT.carts) if r[1] is int else 1; var load := {}; if r[2] is Dictionary: for k in r[2]: if Data.ITEMS.has(k) and r[2][k] is int and r[2][k] > 0: load[String(k)] = mini(r[2][k], carts * Data.CHARIOT.cart - _sum(load))
-	for k in load.keys(): if load[k] <= 0: load.erase(k)
-	var rails := s.fac.rails; var id := s.next_ent; var start: Vector2i = r[6] if r[6] is Vector2i else Vector2i.ZERO; var way: PackedByteArray = r[7] if r[7] is PackedByteArray else PackedByteArray(); var dist: float = r[8] if r[8] is float and is_finite(r[8]) else 0.0
-	if way.size() < 20000: rails.follow(id, carts, 1, start, way, -1.0); rails.hear(id, 1, dist, 0.0, false)
-	if not rails.sits(id, r.size() > 9 and r[9] is bool and r[9]):
-		rails.take_off(id)
-		if not _near(id, start, carts):
-			var d := Data.chariot(s.covenant); s.refund(load); s.refund(s.back(d.cost)); for i in carts: s.refund(s.back(d.cart_cost))
+	var carts := clampi(r[1], 1, Data.CHARIOT.carts) if r[1] is int else 1; var freight := {}; if r[2] is Dictionary: for k in r[2]: if Data.ITEMS.has(k) and r[2][k] is int and r[2][k] > 0: freight[String(k)] = mini(r[2][k], carts * Data.CHARIOT.cart - _sum(freight))
+	for k in freight.keys(): if freight[k] <= 0: freight.erase(k)
+	var rails := s.fac.rails; var car := s.next_ent; var start: Vector2i = r[6] if r[6] is Vector2i else Vector2i.ZERO; var way: PackedByteArray = r[7] if r[7] is PackedByteArray else PackedByteArray(); var dist: float = r[8] if r[8] is float and is_finite(r[8]) else 0.0
+	if way.size() < 20000: rails.follow(car, carts, 1, start, way, -1.0); rails.hear(car, 1, dist, 0.0, false)
+	if not rails.sits(car, r.size() > 9 and r[9] is bool and r[9]):
+		rails.take_off(car)
+		if not _near(car, start, carts):
+			var d := Data.chariot(s.covenant); s.refund(freight); s.refund(s.back(d.cost)); for i in carts: s.refund(s.back(d.cart_cost))
 			return
-	var c := _add(name, carts); c.load = load; c.orders = _orders(r[3]) if r[3] is Array else []; c.at = clampi(r[4], 0, maxi(0, c.orders.size() - 1)) if r[4] is int else 0; c.low = clampf(r[5], 0.0, Data.CHARIOT.low) if r[5] is float and is_finite(r[5]) else 0.0
+	var c := _add(name, carts); c.load = freight; c.orders = _orders(r[3]) if r[3] is Array else []; c.at = clampi(r[4], 0, maxi(0, c.orders.size() - 1)) if r[4] is int else 0; c.low = clampf(r[5], 0.0, Data.CHARIOT.low) if r[5] is float and is_finite(r[5]) else 0.0
 	c.with = maxi(0, r[10]) if r.size() > 10 and r[10] is int else 0
-func _near(id: int, to: Vector2i, carts: int) -> bool:
+func _near(car: int, to: Vector2i, carts: int) -> bool:
 	var tiles := s.fac.all.values().filter(func(b): return b.kind == "track"); tiles.sort_custom(func(a, b): return a.pos.distance_squared_to(to) < b.pos.distance_squared_to(to))
-	for b in tiles: if s.fac.rails.put(id, b.pos.x, b.pos.y, carts): return true
+	for b in tiles: if s.fac.rails.put(car, b.pos.x, b.pos.y, carts): return true
 	return false

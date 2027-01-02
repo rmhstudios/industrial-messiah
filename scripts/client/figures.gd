@@ -51,6 +51,7 @@ static var _arm_mats := {}
 ## The surface of everything else, as weapons need it, see shaders/arms.gdshader.
 static func _armed(of: ShaderMaterial, n: String) -> ShaderMaterial:
 	var key := [of, HALF[n]]; if _arm_mats.has(key): return _arm_mats[key]
+	@warning_ignore("incompatible_ternary")
 	var m := of.duplicate() as ShaderMaterial; m.shader = load("res://shaders/arms.gdshader"); for k: String in ["dust", "settle", "anim"]: m.set_shader_parameter(k, 0 if k == "anim" else 0.0)
 	m.set_shader_parameter("half_wide", HALF[n]); m.set_shader_parameter("block", n == "breaker"); m.set_shader_parameter("smooth_", {breaker = Color("ad9d80"), fang = Color("c9b99c")}.get(n, Color("787e98"))); _arm_mats[key] = m; return m
 

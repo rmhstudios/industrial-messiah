@@ -8,11 +8,11 @@ const LONG := 30.0
 
 func host(b) -> void:
 	var s: Sim = b.sim; var p: Player = b.w.player; var g: int = b.friend(); var at := hills(s); b.ok(at.is_finite(), "hills to drive over: %s" % at); var e := shell(b, at, 0.6); await aboard_(b, e); b.mark("there")
-	await b.wait_mark("ready", 20); b.mark("drives"); b.key(KEY_W, true); var said := []; var t0: float = b.t; var from := p.vpos; var lo := INF; var hi := -INF; var tilt := 0.0; var jump := 0.0; var last := Vector3.INF; var was: float = b.t; var fresh := false; var way := 0.0; var gone := p.vpos
+	await b.wait_mark("ready", 20); b.mark("drives"); b.key(KEY_W, true); var said := []; var t0: float = b.t; var from := p.vpos; var lo := INF; var hi := -INF; var tilt := 0.0; var jump := 0.0; var last := Vector3.INF; var was: float = b.t; var way := 0.0; var gone := p.vpos
 	var x: Dictionary = b.w.ents.people[g]; var silent := silences(g); var jumps := []
 	while not b.heard("walked") and b.t - t0 < 60.0:
 		var turn: bool = x.frame == e.id and fmod(b.t - t0, 6.0) < 4.0; b.key(KEY_A, turn); await b.get_tree().process_frame; var dt: float = b.t - was; was = b.t; var y: float = p.vy if p.vy else s.terrain.height(p.vpos.x, p.vpos.y); lo = minf(lo, y); hi = maxf(hi, y); way += gone.distance_to(p.vpos); gone = p.vpos
-		var n: Node3D = b.w.ents.view[e.id].node; tilt = maxf(tilt, n.transform.basis.y.angle_to(Vector3.UP)); var q := on_hull(b, x.at); if last.is_finite() and last.length() < 80.0: jumps.append([now(), q.distance_to(last) - 10.0 * maxf(0.0, dt - 1.0 / 60.0)])
+		var body: Node3D = b.w.ents.view[e.id].node; tilt = maxf(tilt, body.transform.basis.y.angle_to(Vector3.UP)); var q := on_hull(b, x.at); if last.is_finite() and last.length() < 80.0: jumps.append([now(), q.distance_to(last) - 10.0 * maxf(0.0, dt - 1.0 / 60.0)])
 		last = q; if x.frame == e.id: said.append([x.beat.t, x.track.pos, q, now()])
 	b.key(KEY_W, false); b.key(KEY_A, false); await b.wait_mark("walked", 5); b.ok(way > 100.0 and tilt > 0.05, "%.0f m, %.0f m from where it began, %.1f m up and down, leaning by %.0f degrees" % [way, from.distance_to(p.vpos), hi - lo, rad_to_deg(tilt)])
 	var gap := 0.0; for j in jumps:
@@ -32,11 +32,11 @@ func host(b) -> void:
 	b.ok(n > 1000 and off < 0.3 and on_ < 1.0 and gap < 1.5 and gaps * 20 <= n, "at one moment of their clock %.2f m apart at most, after %.1f s. In the 0.2 s they got on: %.2f m. Where it heard nothing: %.2f m, %d pictures" % [off, when, on_, gap, gaps]); b.ok(quiet > 300 and moved < 0.01, "whoever stands stands: %.4f m in %d pictures" % [moved, quiet])
 
 func guest(b) -> void:
-	var p: Player = b.w.player; var f = b.w.feature("village"); var log := []; var worst := [true, 0.0]; var still := [0.0]
+	var p: Player = b.w.player; var f = b.w.feature("village"); var trail := []; var worst := [true, 0.0]; var still := [0.0]
 	await b.wait_mark("there", 30); await b.until(func(): return b.w.ents.hull != 0, 5, "the shell"); await b.wait(0.5); var x: Transform3D = b.w.ents.view[b.w.ents.hull].node.transform; var foot := x * Vector3(2.6, 0, 46); b.put_at(Vector2(foot.x, foot.z)); await b.wait(0.4); b.mark("ready"); await b.wait_mark("drives", 10)
 	var note := func() -> void:
 		if b.over or p.on == 0: return
-		still[0] = still[0] + b.w.passed if p.grounded and p.vel.length() < 0.01 else 0.0; log.append([p.clock, f.q, still[0]]); worst[0] = worst[0] and (Deck.on_top(f.q) or Deck.stair_y(f.q) > 0.0 or f.hangs())
+		still[0] = still[0] + b.w.passed if p.grounded and p.vel.length() < 0.01 else 0.0; trail.append([p.clock, f.q, still[0]]); worst[0] = worst[0] and (Deck.on_top(f.q) or Deck.stair_y(f.q) > 0.0 or f.hangs())
 	b.get_tree().process_frame.connect(note); b.key(KEY_SHIFT, true)
 	await b.until(func(): head(b, Vector3(2.6, 0, 12) if p.on else Vector3(2.6, 0, 30)); b.key(KEY_W, true); return p.on and Deck.on_top(f.q) and f.q.z < 13.0, 25, "the garden on its back"); b.key(KEY_SHIFT, false); b.ok(true, "up there")
 	var t0: float = b.t; var k := 0; var top := 0.0
@@ -44,4 +44,4 @@ func guest(b) -> void:
 		var c := fmod(b.t - t0, 10.0); var stop := c > 6.5 and c < 9.5; if flat(f.q, ROUND[k]) < 0.8: k = (k + 1) % ROUND.size()
 		head(b, ROUND[k]); b.key(KEY_W, not stop); b.key(KEY_SHIFT, c > 3.5 and c < 6.2); b.key(KEY_SPACE, c > 2.0 and c < 2.1); top = maxf(top, f.q.y - Deck.Y); await b.get_tree().process_frame; if p.on == 0: break
 	b.key(KEY_W, false); b.key(KEY_SHIFT, false); b.key(KEY_SPACE, false); await b.wait(0.5); b.get_tree().process_frame.disconnect(note)
-	b.ok(p.on == b.w.ents.hull, "still up there: %d" % p.on); b.ok(worst[0], "never off deck and stair"); b.ok(top > 0.8, "jumped %.2f m high" % top); b.keep("walk", log); b.mark("walked")
+	b.ok(p.on == b.w.ents.hull, "still up there: %d" % p.on); b.ok(worst[0], "never off deck and stair"); b.ok(top > 0.8, "jumped %.2f m high" % top); b.keep("walk", trail); b.mark("walked")

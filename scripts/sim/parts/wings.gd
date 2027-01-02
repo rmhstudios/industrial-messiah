@@ -28,39 +28,39 @@ static func grip(e: Sim.Ent) -> Vector3: return Vector3(e.pos.x, e.y + C.grip, e
 func hangs(e: Sim.Ent) -> Vector3: var g := grip(e); return Vector3(g.x, maxf(g.y - C.hang, s.terrain.height(g.x, g.z)), g.z)
 ## Can their eagle seize this raider, or this friend by minus their peer? One at a time, and only who stands on their own feet: neither who flies
 ## already, nor out of another's claws. A champion is too heavy.
-static func may(sim: Sim, p: Sim.P, id: int) -> bool:
+static func may(sim: Sim, p: Sim.P, eid: int) -> bool:
 	var e := _flown(sim, p); if e == null or p.dead > 0.0 or sim.parts.wings.claws.has(e.id): return false
 	var at: Vector3
-	if id < 0:
-		var q: Sim.P = sim.players.get(-id); if q == null or not sim.may_prank(p, q) or q.on or not sim.afoot(q) or sim._safe(q) or sim.parts.games.plays(q) or sim.parts.carry.weary(q): return false
+	if eid < 0:
+		var q: Sim.P = sim.players.get(-eid); if q == null or not sim.may_prank(p, q) or q.on or not sim.afoot(q) or sim._safe(q) or sim.parts.games.plays(q) or sim.parts.carry.weary(q): return false
 		at = q.pos
 	else:
-		var o: Sim.Ent = sim.ents.get(id); if o == null or not Sim.on_foot(o) or o.state == "thrown" or Sim.steadfast(o.sub): return false
+		var o: Sim.Ent = sim.ents.get(eid); if o == null or not Sim.on_foot(o) or o.state == "thrown" or Sim.steadfast(o.sub): return false
 		at = sim.terrain.at(o.pos)
 	return grip(e).distance_to(at + Vector3.UP) <= C.reach + (SLACK if sim.trust else 0.0)
-func _seize(p: Sim.P, e: Sim.Ent, id: int) -> void:
-	if id < 0:
-		var q: Sim.P = s.players[-id]; if not s.hold(q, e.id, C.seat): return
+func _seize(p: Sim.P, e: Sim.Ent, eid: int) -> void:
+	if eid < 0:
+		var q: Sim.P = s.players[-eid]; if not s.hold(q, e.id, C.seat): return
 		s.holder_gone(-q.peer); s.parts.carry.count(q); s.parts.carry.blame[q.peer] = [p.name, s.time]; s.emit.call("borne", [q.peer, p.peer], 0); _tell(p, q)
-	else: var o: Sim.Ent = s.ents[id]; o.state = "seized"; o.home = e.id; o.t = 0.0
-	claws[e.id] = id; _by[e.id] = p.peer; _carry(e, id); s.ach("eagle", p.peer)
+	else: var o: Sim.Ent = s.ents[eid]; o.state = "seized"; o.home = e.id; o.t = 0.0
+	claws[e.id] = eid; _by[e.id] = p.peer; _carry(e, eid); s.ach("eagle", p.peer)
 ## Once for each prank, not each time they are picked up again before it is over.
 func _tell(p: Sim.P, q: Sim.P) -> void:
 	var k := [p.peer, q.peer]; if s.time - _told.get(k, -1e9) < Data.CARRY.rest: return
 	_told[k] = s.time; s.toast("%s bore %s away on eagles' wings." % [p.name, q.name]); s.happen("borne", p.name, [q.name])
-func _carry(e: Sim.Ent, id: int) -> void:
-	var o: Sim.Ent = s.ents.get(id); if o == null: return
+func _carry(e: Sim.Ent, eid: int) -> void:
+	var o: Sim.Ent = s.ents.get(eid); if o == null: return
 	var at := hangs(e); o.pos = Vector2(at.x, at.z); o.y = at.y; o.yaw = e.yaw
 ## Lets go of whatever it holds. `v`: m/s it goes on with. Whoever does not say so, or nonsense, gets what the host has seen of its flight.
 func open(e: Sim.Ent, by := 0, v := Vector3.INF) -> void:
 	if not claws.has(e.id): return
-	var id: int = claws[e.id]; if by == 0: by = _by[e.id]
+	var eid: int = claws[e.id]; if by == 0: by = _by[e.id]
 	claws.erase(e.id); _by.erase(e.id); if not v.is_finite(): v = _way.get(e.id, [null, Vector3.ZERO])[1]
 	var most: float = Data.BIRDS.eagle.stoop; var flat := Vector2(v.x, v.z).limit_length(most); v = Vector3(flat.x, clampf(v.y, -most, Data.BIRDS.eagle.climb), flat.y)
-	if id > 0:
-		var o: Sim.Ent = s.ents.get(id); if o and o.state == "seized" and o.home == e.id: _carry(e, id); _drop(o, by, v)
+	if eid > 0:
+		var o: Sim.Ent = s.ents.get(eid); if o and o.state == "seized" and o.home == e.id: _carry(e, eid); _drop(o, by, v)
 		return
-	var q: Sim.P = s.players.get(-id); if q == null or q.on != e.id or q.seat != C.seat: return
+	var q: Sim.P = s.players.get(-eid); if q == null or q.on != e.id or q.seat != C.seat: return
 	var p: Sim.P = s.players.get(by); if p: s.parts.carry.blame[q.peer] = [p.name, s.time]
 	s.let_go(q, hangs(e)); s.emit.call("flung", [v, by], q.peer)   # their own machine flies them, and no fall hurts anybody
 
@@ -95,31 +95,31 @@ func tick(dt: float) -> void:
 		if e.kind != "eagle": continue
 		if e.driver == 0: _way.erase(e.id); continue
 		var at := Vector3(e.pos.x, e.y, e.pos.y); var was: Array = _way.get(e.id, [at]); _way[e.id] = [at, (at - was[0]) / dt]
-	for id: int in _way.keys(): if not s.ents.has(id): _way.erase(id)
-	for id: int in claws.keys(): _hold(id)
-	for id: int in _falls.keys():
-		var o: Sim.Ent = s.ents.get(id); if o == null or o.state != "seized": _falls.erase(id); continue
-		var d: Dictionary = _falls[id]; o.t += dt; var r := fall(s.terrain, s.fac, Vector3(o.pos.x, o.y, o.pos.y), d.v, dt); o.pos = Vector2(r[0].x, r[0].z); o.y = r[0].y; d.v = r[1]
-		if r[2]: _falls.erase(id); _down(o, d, r[0])
+	for eid: int in _way.keys(): if not s.ents.has(eid): _way.erase(eid)
+	for eid: int in claws.keys(): _hold(eid)
+	for eid: int in _falls.keys():
+		var o: Sim.Ent = s.ents.get(eid); if o == null or o.state != "seized": _falls.erase(eid); continue
+		var d: Dictionary = _falls[eid]; o.t += dt; var r := fall(s.terrain, s.fac, Vector3(o.pos.x, o.y, o.pos.y), d.v, dt); o.pos = Vector2(r[0].x, r[0].z); o.y = r[0].y; d.v = r[1]
+		if r[2]: _falls.erase(eid); _down(o, d, r[0])
 ## Nobody hangs in the claws of a bird that nobody flies, nor does anybody who will not have it, or has hung there long enough.
-func _hold(id: int) -> void:
-	var held: int = claws[id]; var e: Sim.Ent = s.ents.get(id); var p: Sim.P = s.players.get(e.driver) if e else null
+func _hold(eid: int) -> void:
+	var held: int = claws[eid]; var e: Sim.Ent = s.ents.get(eid); var p: Sim.P = s.players.get(e.driver) if e else null
 	if held > 0:
-		var o: Sim.Ent = s.ents.get(held); var has := o != null and o.state == "seized" and o.home == id
+		var o: Sim.Ent = s.ents.get(held); var has := o != null and o.state == "seized" and o.home == eid
 		if e and has and p: _carry(e, held); return
 		if e and has: open(e); return
-		if has: _drop(o, _by[id], Vector3.ZERO)
+		if has: _drop(o, _by[eid], Vector3.ZERO)
 	elif e:
 		var q: Sim.P = s.players.get(-held)
-		if q and q.on == id and q.seat == C.seat:
+		if q and q.on == eid and q.seat == C.seat:
 			if p == null or not s.may_prank(p, q) or s.parts.carry.weary(q): open(e)
 			elif s.parts.carry.chain.has(q.peer): s.parts.carry.chain[q.peer][2] = s.time   # it goes on for as long as they hang there
-			if claws.has(id): return
-	claws.erase(id); _by.erase(id)   # they let go themselves, fell or went, the raid is over, or the eagle is gone
+			if claws.has(eid): return
+	claws.erase(eid); _by.erase(eid)   # they let go themselves, fell or went, the raid is over, or the eagle is gone
 
 # ---------------------------------------------------------------- the dove returns
 func second() -> void:
-	for id: int in _alone.keys(): if not s.ents.has(id): _alone.erase(id)
+	for eid: int in _alone.keys(): if not s.ents.has(eid): _alone.erase(eid)
 	for e: Sim.Ent in s.ents.values():
 		if e.kind == "dove": _wait(e)
 		elif e.kind == "enemy" and e.state == "seized" and not _falls.has(e.id) and not e.id in claws.values(): _drop(e, 0, Vector3.ZERO)   # whatever went wrong, nobody hangs in the air for ever

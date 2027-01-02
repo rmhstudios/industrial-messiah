@@ -14,7 +14,7 @@ var rows := {}           ## id -> [house, flags, awake, cleared, caskets, living
 var _seen := {}          ## id -> {chamber number: you have been in it}
 var _rooms := {}         ## id -> KeepView.chambers
 var _slots := []         ## [light, lamp it shows or [], how much of it]. The first `LAMPS[0]` cast shadows
-var _far := {}; var _near := {}; var _lamp_t := 0.0; var _wanted := [[], []]
+var _lamp_t := 0.0; var _wanted := [[], []]
 var _hold := -1.0; var _keep := ""; var _sure := {}   ## _sure: "id/i" -> seconds a casket you have opened stays open without the host's word
 var _at_gate := {}; var _altar := ""; var _t := 0.0
 var _ring := UI.Ring.new(54.0)
@@ -107,8 +107,8 @@ func page_size() -> Vector2: return Vector2(520, 200)
 ## What the altar offers: the captain again for seals, and what is to become of the keep.
 func draw_page(c: Control) -> void:
 	var k := _altar; var names: Array = K.get("names", []); w.hud._head(c, names[Keeps.IDS.find(k)] if k and names else "Altar"); var h := UI.h(12); c.add_child(h); if not rows.has(k): return
-	var f := flags(k); var boons: Feature = w.feature("boons"); var seals := Boons.price(boons.wins(k)); var add := func(t: String, what: String, on: bool) -> void:
-		var b := UI.button(t, func() -> void: Net.send("altar", [k, what]); w.hud.close()); b.disabled = not on; h.add_child(b)
+	var f := flags(k); var boons: Feature = w.feature("boons"); var seals := Boons.price(boons.wins(k)); var add := func(t: String, what: String, enabled: bool) -> void:
+		var b := UI.button(t, func() -> void: Net.send("altar", [k, what]); w.hud.close()); b.disabled = not enabled; h.add_child(b)
 	if f & 32 and rows[k][6] == 3: add.call("Call him back · %d seals" % seals, "call", w.my_stat()[3].get("seal", 0) >= seals)
 	if f & 1:
 		if f & 32 and not f & 64: add.call("Let it stand", "stand", true); add.call("Let it fall", "fall", true)
@@ -128,9 +128,9 @@ func step(dt: float) -> void:
 	w.sky.under = move_toward(w.sky.under, roof, dt / DOOR)
 	_lamps(dt, cam); _gates()
 func _holding(dt: float) -> void:
-	var t: Dictionary = w.player.target; var on: bool = _hold >= 0.0 and t.get("by", "") == id and t.get("use", "") == "bond"
-	_hold = _hold + dt if on else -1.0; _ring.visible = on
-	if not on: return
+	var t: Dictionary = w.player.target; var holding: bool = _hold >= 0.0 and t.get("by", "") == id and t.get("use", "") == "bond"
+	_hold = _hold + dt if holding else -1.0; _ring.visible = holding
+	if not holding: return
 	var long: float = K.get("hold", 3.0); _ring.value = _hold / long; _ring.position = _ring.get_parent_control().size * 0.5 + Vector2(36, -27)
 	if _hold >= long: Net.send("bond", [_keep]); _hold = -1.0; _ring.visible = false
 func _roofed(k: String, v: KeepView, p: Vector3) -> bool:

@@ -21,7 +21,7 @@ func _initialize() -> void:
 		if pool and DirAccess.make_dir_absolute("%s/%s" % [pool, m[1]]) != OK: continue   # another process has it, see tests/run.sh
 		var t: Node = load("res://tests/%s.gd" % m[0]).new(); root.add_child(t); var t0 := Time.get_ticks_msec(); await t.call(m[1]); print("DONE %s %d ms" % [m[1], Time.get_ticks_msec() - t0])
 		for k: int in range(KEY_SPACE, KEY_ASCIITILDE) + range(KEY_ESCAPE, KEY_F12 + 1): if Input.is_physical_key_pressed(k) or Input.is_key_pressed(k):   # or all that come after play with it held
-			fails += 1; print("  FAIL %s leaves %s pressed" % [m[1], OS.get_keycode_string(k)]); var up := InputEventKey.new(); up.keycode = k; up.physical_keycode = k; Input.parse_input_event(up); Input.flush_buffered_events()
+			fails += 1; print("  FAIL %s leaves %s pressed" % [m[1], OS.get_keycode_string(k)]); var up := InputEventKey.new(); up.keycode = k as Key; up.physical_keycode = k as Key; Input.parse_input_event(up); Input.flush_buffered_events()
 		n += t.n; fails += t.fails; if t.n == 0: fails += 1; print("  FAIL %s checked nothing" % m[1])
 		t.free(); root.get_node("Net").stop(false); conf.v = v.duplicate(); conf.profile = who.duplicate(true); conf.temp = true; await process_frame; load("res://tests/tidy.gd").up()   # each starts as in a new game
 	print("%d checks, %d failed" % [n, fails]); quit(1 if fails else 0)

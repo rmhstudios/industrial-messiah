@@ -27,8 +27,8 @@ func _ahead() -> Vector2: return Vector2(-sin(f.e.yaw), -cos(f.e.yaw))
 func row(r: Array) -> Array: return r.map(func(n: String): return HOT.get(n, n)) if hot > 0.0 else r
 func hurt(n: float, _peer: int) -> float: return n * C.weak if f.act in ["heat", "rung"] else n
 func _heated(t: float) -> void: hot = t; tell(["hot", t])
-func fire(at: Vector2, r: float, long: float, after := 0.3) -> void:
-	fires.append([at.x, at.y, r, long, after]); tell(["fire", at.x, at.y, r, long, after])
+func fire(at: Vector2, r: float, long: float, pause := 0.3) -> void:
+	fires.append([at.x, at.y, r, long, pause]); tell(["fire", at.x, at.y, r, long, pause])
 func begun(act: String) -> void:
 	if act != "rage": return
 	broken = true

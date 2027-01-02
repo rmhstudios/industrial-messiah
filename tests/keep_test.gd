@@ -13,8 +13,8 @@ func _init() -> void:
 
 # ---------------------------------------------------------------- helpers, the first few as in tests/unit.gd
 func run(s: Sim, sec: float) -> void: for i in int(sec / Data.TICK): s.tick()
-func under(covenant: String, seed := 5) -> Sim:
-	var s := Sim.new(seed, 0, 2, covenant); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 100000
+func under(covenant: String, from_seed := 5) -> Sim:
+	var s := Sim.new(from_seed, 0, 2, covenant); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 100000
 	for t in Data.TECHS: s.techs[t] = true
 	s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.contract_t = 1e9; s.rules.plagues = false; s.join(1, "A"); return s
 func calm_(players_ := 1) -> Array:
@@ -30,18 +30,18 @@ class Ear extends Part:
 ## The captains and the armoury are others' work: these stand in for them.
 class Captains_ extends Part:
 	var woken := []; var slept := []
-	func wake(id: String) -> void: woken.append(id)
-	func sleep(id: String) -> void: slept.append(id)
+	func wake(ident: String) -> void: woken.append(ident)
+	func sleep(ident: String) -> void: slept.append(ident)
 class Arms_ extends "res://scripts/sim/parts/arms.gd":
 	var got := []; var patterns := []
-	func grant(p: Sim.P, gift: String) -> bool: got.append([p.peer, gift]); return true
+	func grant(p: Sim.P, boon: String) -> bool: got.append([p.peer, boon]); return true
 	func pattern(id_: String) -> void: patterns.append(id_)
 class Angels_ extends Part:
 	var told := []
 	func freed(id_: String, p: Sim.P) -> void: told.append([id_, p.peer])
 const M := "og"
-func kept_(n := 1, trust := false) -> Array:
-	var q := calm_(n); var s: Sim = q[0]; s.trust = trust; s.add_part("captains", Captains_.new()); s.add_part("arms", Arms_.new()); s.add_part("angels", Angels_.new())
+func kept_(count := 1, trust := false) -> Array:
+	var q := calm_(count); var s: Sim = q[0]; s.trust = trust; s.add_part("captains", Captains_.new()); s.add_part("arms", Arms_.new()); s.add_part("angels", Angels_.new())
 	run(s, 0.1); for p: Sim.P in s.players.values(): s.parts.dev.god[p.peer] = true
 	q[1].clear(); return [s, q[1], s.parts.keep]
 func k_(s: Sim, id := M) -> KeepRules.Held: return s.parts.keep.list[Keeps.IDS.find(id)]
@@ -53,7 +53,7 @@ func inside_(id: String, c: int) -> Vector2i:
 func stand_(s: Sim, c: int, peer := 1, id := M) -> void: to_(s, spot_(s, inside_(id, c), id), peer); s.players[peer].hp = 1e9
 func away_(s: Sim) -> void: for p: Sim.P in s.players.values(): to_(s, Vector2(p.peer * 2, 24), p.peer)
 func foes_(s: Sim, id := M, c := -1) -> Array:
-	var k := k_(s, id); var out := []; for n: int in k.band: if k.band[n] and (c < 0 or n == c): out.append_array(s.parts.wrath.of_band(k.band[n]))
+	var k := k_(s, id); var out := []; for count: int in k.band: if k.band[count] and (c < 0 or count == c): out.append_array(s.parts.wrath.of_band(k.band[count]))
 	return out
 func clear_(s: Sim, c: int, id := M, peer := 1) -> void:
 	var k := k_(s, id)
@@ -96,8 +96,8 @@ func test_keep_garden() -> void:
 			var s := 8.0 if layer == 3 else 64.0
 			for j in range(floori((m.y - half - 20.0) / s), floori((m.y + half + 20.0) / s) + 1): for i in range(floori((m.x - half - 20.0) / s), floori((m.x + half + 20.0) / s) + 1):
 				var list := g.field(layer, i, j, s, 1.0, null); var mid := Vector2(i + 0.5, j + 0.5) * s
-				for n in range(0, list.size(), 2):
-					var v: PackedFloat32Array = list[n + 1]
+				for count in range(0, list.size(), 2):
+					var v: PackedFloat32Array = list[count + 1]
 					for a in range(0, v.size(), 12):
 						var q := mid + Vector2(v[a + 3], v[a + 11]); var d := (q - m).abs(); if maxf(d.x, d.y) < half: stood += 1
 						else: beyond += 1; floating = maxf(floating, absf(v[a + 7] - t.height(q.x, q.y)))
@@ -141,18 +141,18 @@ func test_keep_map() -> void:
 	for i in 4:
 		var id: String = Keeps.IDS[i]; var p := KeepRules.plan(id); ok(p.keepers.size() == 2 and p.caskets.size() == 3 and p.chambers.size() >= 7 and p.chambers.size() <= 10, "%s: %s" % [id, p.chambers])
 		var seen := {}; for q: Array in p.caskets: ok(not seen.has(q[0]), "%s: one casket to a chamber" % id); seen[q[0]] = true
-		var total := 0; for c: int in p.chambers: var n := KeepRules.share(i, id, c, 1); ok(n >= 2 and n <= 5 and KeepRules.share(i, id, c, 4) >= n, "%s chamber %d has %d" % [id, c, n]); total += n
+		var total := 0; for c: int in p.chambers: var count := KeepRules.share(i, id, c, 1); ok(count >= 2 and count <= 5 and KeepRules.share(i, id, c, 4) >= count, "%s chamber %d has %d" % [id, c, count]); total += count
 		ok(total == Data.KEEPS.garrison[i], "%s: %d" % [id, total]); total = 0; for c: int in p.chambers: total += KeepRules.share(i, id, c, 4)
 		ok(total == roundi(Data.KEEPS.garrison[i] * (1.0 + 0.35 * 3)), "%s with four: %d" % [id, total])
 		for q: Array in p.keepers: ok(p.chambers.has(q[0]), "%s keeper" % id)
 
 # ---------------------------------------------------------------- the garrison
 func test_keep_wakes() -> void:
-	for n in [1, 4]:
-		var q := kept_(n); var s: Sim = q[0]; var p := KeepRules.plan(M); var k := k_(s); var c: int = p.caskets[0][0]
-		stand_(s, c); for i in range(2, n + 1): stand_(s, c, i)
-		s.parts.keep.tick(0.1); var want := KeepRules.share(0, M, c, n); ok(k.band.keys() == [c] and foes_(s).size() == want and k.living[c].size() == want, "%d in: %d of %d wake, chamber %s" % [n, foes_(s).size(), want, k.band.keys()])
-		ok(row_(s)[2] == 1 << c and row_(s)[5] == range(1).reduce(func(a, _i): return p.chambers.reduce(func(sum, x): return sum + KeepRules.share(0, M, x, n), 0), 0), "told: %s" % [row_(s)])
+	for count in [1, 4]:
+		var setup := kept_(count); var world: Sim = setup[0]; var spot := KeepRules.plan(M); var key_ := k_(world); var c: int = spot.caskets[0][0]
+		stand_(world, c); for i in range(2, count + 1): stand_(world, c, i)
+		world.parts.keep.tick(0.1); var want := KeepRules.share(0, M, c, count); ok(key_.band.keys() == [c] and foes_(world).size() == want and key_.living[c].size() == want, "%d in: %d of %d wake, chamber %s" % [count, foes_(world).size(), want, key_.band.keys()])
+		ok(row_(world)[2] == 1 << c and row_(world)[5] == range(1).reduce(func(_a, _i): return spot.chambers.reduce(func(sum, x): return sum + KeepRules.share(0, M, x, count), 0), 0), "told: %s" % [row_(world)])
 	var q := kept_(); var s: Sim = q[0]; var p := KeepRules.plan(M); var k := k_(s); var f := Keeps.frame(s.terrain, M)
 	var door: Array = p.doors.filter(func(d): return d[1] in p.chambers and d[2] in p.chambers and d[1] != d[2])[0]
 	to_(s, f * (door[0] as Vector2) + Vector2(0, 30)); run(s, 2.2); ok(k.band.size() <= 2, "not all at once")
@@ -172,7 +172,7 @@ func test_keep_cap() -> void:
 	ok(k.living.values().all(func(l): return l.is_empty()), "and come out as there is room: %s" % [k.living])
 ## Whoever flees is followed one chamber far, nobody strikes through a wall.
 func test_keep_follow() -> void:
-	var q := kept_(); var s: Sim = q[0]; var p := KeepRules.plan(M); var k := k_(s)
+	var q := kept_(); var s: Sim = q[0]; var p := KeepRules.plan(M)
 	var c: int = p.chambers.filter(func(x): return not p.keepers.any(func(kp): return kp[0] == x))[1]; stand_(s, c); run(s, 0.3); var L := foes_(s, M, c); ok(L.size() > 0, "awake")
 	var next: int = p.near[c].keys().filter(func(x): return x in p.chambers and x != c)[0]; var far: int = p.chambers.filter(func(x): return x != c and not p.near[c].has(x))[0]
 	stand_(s, next); run(s, 0.3); ok(foes_(s, M, c).all(func(e): return e.leash > 1.0), "into the next chamber: %s" % [foes_(s, M, c).map(func(e): return e.leash)])
@@ -186,8 +186,8 @@ func test_keep_clear_and_refill() -> void:
 		away_(s); run(s, 1.5); k.away = Data.KEEPS.refill - 1.0; run(s, 2); ok(k.living.is_empty() and k.bars == 0 and row_(s)[3] == 0, "it fills again: %s" % [row_(s)])
 		stand_(s, c); run(s, 0.5); ok(foes_(s, M, c).size() > 0, "as before")
 func test_keep_keepers() -> void:
-	for n in [1, 4]:
-		var q := kept_(n); var s: Sim = q[0]; var p := KeepRules.plan(M); var k := k_(s)
+	for count in [1, 4]:
+		var q := kept_(count); var s: Sim = q[0]; var p := KeepRules.plan(M); var k := k_(s)
 		var c: int = p.keepers[0][0]; stand_(s, c); run(s, 0.3); var boss: Sim.Ent = s.ents[k.keeper[c]]; var plain := Data.ENEMIES.champion.hp * (1.0 + s.level * 0.07) * s.difficulty
 		ok(boss.sub == "champion" and is_equal_approx(boss.maxhp, plain * Data.KEEPS.keeper), "a champion with more: %.0f and %.0f" % [boss.maxhp, plain])
 		s.hurt_enemy(boss, 1e9, 1); run(s, 0.3); ok(k.bars == 1 and row_(s)[1] == KeepRules.STANDS | KeepRules.BAR1, "a bar of the gate with him: %s" % [row_(s)])
@@ -197,19 +197,19 @@ func test_keep_same_tick() -> void:
 	var q := kept_(4); var s: Sim = q[0]; var p := KeepRules.plan(M); var k := k_(s); var c: int = p.keepers[0][0]
 	stand_(s, c); run(s, 0.3); var boss: Sim.Ent = s.ents[k.keeper[c]]; s.hurt_enemy(boss, 1e9, 1); if s.ents.has(boss.id): s.hurt_enemy(boss, 1e9, 2)
 	run(s, 0.3); s.parts.keep.tick(0.1); ok(k.bars == 1, "once: %d" % k.bars)
-	clear_(s, c); var n: int = p.caskets[0][0]; clear_(s, n); var at := spot_(s, p.caskets[0][1])
+	clear_(s, c); var count: int = p.caskets[0][0]; clear_(s, count); var at := spot_(s, p.caskets[0][1])
 	for i in [1, 2]: to_(s, at + Vector2(0, 1), i); s.players[i].hp = 1e9
-	var said: Array = q[1]; said.clear(); s.request(1, "casket", [M, n]); var once: Dictionary = s.storage.duplicate(); var pn: int = s.parts.arms.patterns.size(); s.request(2, "casket", [M, n]); ok(s.storage == once and s.parts.arms.patterns.size() == pn and said.filter(func(x): return x[0] == "toast" and x[1][0].contains("casket")).size() == 1 and k.caskets == 1 << n, "one casket, one take")
+	var said: Array = q[1]; said.clear(); s.request(1, "casket", [M, count]); var once: Dictionary = s.storage.duplicate(); var pn: int = s.parts.arms.patterns.size(); s.request(2, "casket", [M, count]); ok(s.storage == once and s.parts.arms.patterns.size() == pn and said.filter(func(x): return x[0] == "toast" and x[1][0].contains("casket")).size() == 1 and k.caskets == 1 << count, "one casket, one take")
 # ---------------------------------------------------------------- caskets and the angel
 func test_keep_caskets() -> void:
 	var q := kept_(); var s: Sim = q[0]; var p := KeepRules.plan(M); var k := k_(s); var patterns: Array = s.parts.arms.patterns; var kinds := []
 	for cas: Array in p.caskets:
-		var n: int = cas[0]; var at := spot_(s, cas[1]); to_(s, at + Vector2(0, 1)); var had: Dictionary = s.storage.duplicate(); s.request(1, "casket", [M, n]); ok(s.storage == had and k.caskets & (1 << n) == 0, "sealed until the chamber is cleared")
-		away_(s); clear_(s, n); to_(s, at + Vector2(40, 0)); s.request(1, "casket", [M, n]); ok(k.caskets & (1 << n) == 0, "not from afar")
-		to_(s, at + Vector2(0, 1)); had = s.storage.duplicate(); var pn := patterns.size(); s.request(1, "casket", [M, n]); ok(k.caskets & (1 << n) != 0, "opened %d" % n)
-		var got := {}; for x in s.storage: if s.storage[x] != had.get(x, 0): got[x] = s.storage[x] - had.get(x, 0)
-		kinds.append("pattern" if patterns.size() > pn else "parts" if got.has("steel") else "spoils" if got.has("seal") else "?")
-		had = s.storage.duplicate(); s.request(1, "casket", [M, n]); ok(s.storage == had, "once")
+		var count: int = cas[0]; var at := spot_(s, cas[1]); to_(s, at + Vector2(0, 1)); var had: Dictionary = s.storage.duplicate(); s.request(1, "casket", [M, count]); ok(s.storage == had and k.caskets & (1 << count) == 0, "sealed until the chamber is cleared")
+		away_(s); clear_(s, count); to_(s, at + Vector2(40, 0)); s.request(1, "casket", [M, count]); ok(k.caskets & (1 << count) == 0, "not from afar")
+		to_(s, at + Vector2(0, 1)); had = s.storage.duplicate(); var pn := patterns.size(); s.request(1, "casket", [M, count]); ok(k.caskets & (1 << count) != 0, "opened %d" % count)
+		var found := {}; for x in s.storage: if s.storage[x] != had.get(x, 0): found[x] = s.storage[x] - had.get(x, 0)
+		kinds.append("pattern" if patterns.size() > pn else "parts" if found.has("steel") else "spoils" if found.has("seal") else "?")
+		had = s.storage.duplicate(); s.request(1, "casket", [M, count]); ok(s.storage == had, "once")
 	kinds.sort(); ok(kinds == ["parts", "pattern", "spoils"], "%s" % [kinds])
 	for a in [[], [M], [M, "x"], [M, 99], ["nonsense", 1], [7, 1], [M, -5]]: s.request(1, "casket", a)
 	ok(row_(s)[4] == k.caskets, "told")
@@ -218,12 +218,12 @@ func test_keep_caskets() -> void:
 	ok(got == 3, "with an armoury that has no patterns the third holds spoils, too")
 func test_keep_angel() -> void:
 	for trust in [false, true]:
-		var q := kept_(1, trust); var s: Sim = q[0]; var p := KeepRules.plan(M); var k := k_(s); var at := KeepRules.angel_at(s.terrain, M)
-		var c: int = p.keepers[p.angel][0]; to_(s, at); s.players[1].hp = 1e9; run(s, 4.0); s.request(1, "bond", [M]); ok(not k.angel, "his keeper first")
-		away_(s); clear_(s, c); to_(s, at); s.players[1].hp = 1e9; run(s, 1.0); s.request(1, "bond", [M]); ok(not k.angel, "not at once")
-		away_(s); run(s, 0.3); to_(s, at); run(s, Data.KEEPS.hold - 0.4); s.request(1, "bond", [M]); ok(k.angel and row_(s)[1] & KeepRules.ANGEL and s.parts.angels.told == [[M, 1]], "three seconds beside it: %s" % [s.parts.angels.told])
-		s.request(1, "bond", [M]); ok(s.parts.angels.told.size() == 1, "once")
-		away_(s); run(s, 0.5); k.away = Data.KEEPS.refill; run(s, 1.5); ok(k.angel and k.bars == 0, "freed for good")
+		var setup := kept_(1, trust); var world: Sim = setup[0]; var spot := KeepRules.plan(M); var k := k_(world); var at := KeepRules.angel_at(world.terrain, M)
+		var c: int = spot.keepers[spot.angel][0]; to_(world, at); world.players[1].hp = 1e9; run(world, 4.0); world.request(1, "bond", [M]); ok(not k.angel, "his keeper first")
+		away_(world); clear_(world, c); to_(world, at); world.players[1].hp = 1e9; run(world, 1.0); world.request(1, "bond", [M]); ok(not k.angel, "not at once")
+		away_(world); run(world, 0.3); to_(world, at); run(world, Data.KEEPS.hold - 0.4); world.request(1, "bond", [M]); ok(k.angel and row_(world)[1] & KeepRules.ANGEL and world.parts.angels.told == [[M, 1]], "three seconds beside it: %s" % [world.parts.angels.told])
+		world.request(1, "bond", [M]); ok(world.parts.angels.told.size() == 1, "once")
+		away_(world); run(world, 0.5); k.away = Data.KEEPS.refill; run(world, 1.5); ok(k.angel and k.bars == 0, "freed for good")
 	var q := kept_(4); var s: Sim = q[0]; var p := KeepRules.plan(M); clear_(s, p.keepers[p.angel][0]); away_(s)
 	for i in [1, 2]: to_(s, KeepRules.angel_at(s.terrain, M), i); s.players[i].hp = 1e9
 	run(s, 3.0); s.request(1, "bond", [M]); s.request(2, "bond", [M]); ok(s.parts.angels.told == [[M, 1]], "two in the same tick: %s" % [s.parts.angels.told])
@@ -231,28 +231,28 @@ func test_keep_angel() -> void:
 
 # ---------------------------------------------------------------- the captain
 func test_keep_captain_gate() -> void:
-	for n in [1, 4]:
-		var q := kept_(n); var s: Sim = q[0]; var k := k_(s); var cap: Captains_ = s.parts.captains
-		keepers_(s); away_(s); run(s, 0.3); ok(not k.shut and cap.woken.is_empty(), "open while nobody is there")
-		stand_(s, KeepRules.COURT)
-		if n > 1:
-			for i in range(2, n + 1): to_(s, Keeps.middle(s.terrain, M), i); s.players[i].hp = 1e9
-			var gate := Keeps.frame(s.terrain, M) * (Keeps.pairs(M, "I")[0][0] as Vector2); var m := Keeps.middle(s.terrain, M); to_(s, gate + (gate - m).normalized() * 1.5, 2); s.players[2].hp = 1e9; run(s, 0.3); ok(not k.shut, "somebody is still before the gate")
-			for i in range(2, n + 1): stand_(s, KeepRules.COURT, i)
-		run(s, 0.3); ok(k.shut and cap.woken == [M] and row_(s)[1] & KeepRules.SHUT and row_(s)[6] == 1, "it falls shut: %s" % [row_(s)]); run(s, Data.KEEPS.waking); ok(row_(s)[6] == 2, "he fights")
-		for i in range(1, n + 1): s.players[i].dead = 5.0
-		run(s, 0.3); ok(not k.shut and row_(s)[6] == 0 and cap.slept == [M], "all dead: it opens and he is whole")
-		away_(s); stand_(s, KeepRules.COURT); run(s, 0.3); ok(cap.woken == [M, M], "again")
-		away_(s); run(s, 0.3); ok(not k.shut, "all gone")
+	for count in [1, 4]:
+		var setup := kept_(count); var world: Sim = setup[0]; var k := k_(world); var cap: Captains_ = world.parts.captains
+		keepers_(world); away_(world); run(world, 0.3); ok(not k.shut and cap.woken.is_empty(), "open while nobody is there")
+		stand_(world, KeepRules.COURT)
+		if count > 1:
+			for i in range(2, count + 1): to_(world, Keeps.middle(world.terrain, M), i); world.players[i].hp = 1e9
+			var gate := Keeps.frame(world.terrain, M) * (Keeps.pairs(M, "I")[0][0] as Vector2); var m := Keeps.middle(world.terrain, M); to_(world, gate + (gate - m).normalized() * 1.5, 2); world.players[2].hp = 1e9; run(world, 0.3); ok(not k.shut, "somebody is still before the gate")
+			for i in range(2, count + 1): stand_(world, KeepRules.COURT, i)
+		run(world, 0.3); ok(k.shut and cap.woken == [M] and row_(world)[1] & KeepRules.SHUT and row_(world)[6] == 1, "it falls shut: %s" % [row_(world)]); run(world, Data.KEEPS.waking); ok(row_(world)[6] == 2, "he fights")
+		for i in range(1, count + 1): world.players[i].dead = 5.0
+		run(world, 0.3); ok(not k.shut and row_(world)[6] == 0 and cap.slept == [M], "all dead: it opens and he is whole")
+		away_(world); stand_(world, KeepRules.COURT); run(world, 0.3); ok(cap.woken == [M, M], "again")
+		away_(world); run(world, 0.3); ok(not k.shut, "all gone")
 	var q := kept_(); var s: Sim = q[0]; s.parts.erase("captains"); keepers_(s); away_(s); stand_(s, KeepRules.COURT); run(s, 1.0); ok(not k_(s).shut and row_(s)[6] == 0, "without captains nobody is shut in")
 func test_keep_fallen() -> void:
 	for trust in [false, true]:
-		var q := kept_(4, trust); var s: Sim = q[0]; var said: Array = q[1]; var k := k_(s); var arms: Arms_ = s.parts.arms
-		s.parts.keep.fallen(M, [1]); ok(not k.fallen, "not while he sleeps")
-		court_(s); run(s, 9.0); s.parts.keep.fallen(M, [2, 1]); s.parts.keep.fallen(M, [3]); run(s, 0.2)
-		ok(k.fallen and not k.shut and k.striker == s.players[2].name and s.parts.keep.trophies() == {bed = s.players[2].name} and row_(s)[6] == 3 and row_(s)[1] & KeepRules.FALLEN, "%s" % [row_(s)])
-		ok(arms.got.size() == 4 and arms.got.all(func(g): return g[1] == "bed") and s.stats.captains == 1, "each in the court once: %s" % [arms.got])
-		ok(s.parts.votes.now() and s.parts.votes.now().options == ["Let it fall", "Let it stand"] and s.parts.votes.now().voters.size() == 4 and s.fac.kept(Keeps.middle(s.terrain, M)), "the altar asks")
+		var setup := kept_(4, trust); var world: Sim = setup[0]; var k := k_(world); var arms: Arms_ = world.parts.arms
+		world.parts.keep.fallen(M, [1]); ok(not k.fallen, "not while he sleeps")
+		court_(world); run(world, 9.0); world.parts.keep.fallen(M, [2, 1]); world.parts.keep.fallen(M, [3]); run(world, 0.2)
+		ok(k.fallen and not k.shut and k.striker == world.players[2].name and world.parts.keep.trophies() == {bed = world.players[2].name} and row_(world)[6] == 3 and row_(world)[1] & KeepRules.FALLEN, "%s" % [row_(world)])
+		ok(arms.got.size() == 4 and arms.got.all(func(g): return g[1] == "bed") and world.stats.captains == 1, "each in the court once: %s" % [arms.got])
+		ok(world.parts.votes.now() and world.parts.votes.now().options == ["Let it fall", "Let it stand"] and world.parts.votes.now().voters.size() == 4 and world.fac.kept(Keeps.middle(world.terrain, M)), "the altar asks")
 	var q := kept_(); var s: Sim = q[0]; s.add_part("ear", Ear.new()); var heard: Array = s.parts.ear.l; won_(s); ok(["captain", "A", [0]] in heard, "the scroll hears: %s" % [heard])
 	ok(Verses.ROWS.captain[1].size() >= 3 and Verses.what("captain", [0]) == "Og of Bashan", "and has words")
 func test_keep_vote() -> void:
@@ -269,7 +269,7 @@ func test_keep_vote() -> void:
 		for i in 4: if c[0][i] >= 0: vote_(s, i + 1, c[0][i])
 		time_(s); ok(k_(s).own == c[1] and not k_(s).asking, "%s: %s" % [c, k_(s).own])
 func test_keep_fall_and_rise() -> void:
-	var q := kept_(); var s: Sim = q[0]; won_(s); vote_(s, 1, 0); run(s, 0.3); var k := k_(s); var m := Keeps.middle(s.terrain, M); var gate := Keeps.frame(s.terrain, M) * Keeps.spot(3, 17)
+	var q := kept_(); var s: Sim = q[0]; won_(s); vote_(s, 1, 0); run(s, 0.3); var k := k_(s); var gate := Keeps.frame(s.terrain, M) * Keeps.spot(3, 17)
 	away_(s); ok(not k.stands and row_(s)[1] == KeepRules.FALLEN | KeepRules.BAR1 | KeepRules.BAR2 and not s.parts.keep.holds(4) and not s.fac.kept(gate) and s.fac.kept(KeepRules.altar_at(s.terrain, M)), "walls flat, the court and altar stay: %s" % [row_(s)])
 	run(s, 30); var b := built_(s, "crate", gate); run(s, 2); ok(k.empty == 0.0, "something is built there"); k.empty = Data.KEEPS.rise; run(s, 2); ok(not k.stands, "nothing rises on what is built")
 	s.fac.remove(b); run(s, 1); ok(k.empty >= 1.0, "counting"); k.empty = Data.KEEPS.rise - 1.0; stand_(s, p_first_(), 1); run(s, 3); ok(not k.stands, "not while somebody is there")
@@ -288,7 +288,7 @@ func test_keep_own() -> void:
 	at_altar_(s); s.request(1, "altar", [M, "fall"]); run(s, 0.2); ok(k.stands, "take down what is built first")
 	s.fac.remove(b); at_altar_(s); s.request(1, "altar", [M, "fall"]); run(s, 0.2); ok(not k.stands and not k.own, "then it may fall")
 	for type in ["bed", "miner"]:
-		var t := kept_(); var u: Sim = t[0]; won_(u); vote_(u, 1, 1); run(u, 0.3); var at := Keeps.frame(u.terrain, M) * Keeps.spot(open.x, open.y); built_(u, type, at); away_(u); var h := k_(u); h.empty = Data.KEEPS.rise - 1.0; run(u, 3); ok(h.own and h.empty == 0.0, "a %s keeps it" % type)
+		var setup := kept_(); var world: Sim = setup[0]; won_(world); vote_(world, 1, 1); run(world, 0.3); var at := Keeps.frame(world.terrain, M) * Keeps.spot(open.x, open.y); built_(world, type, at); away_(world); var h := k_(world); h.empty = Data.KEEPS.rise - 1.0; run(world, 3); ok(h.own and h.empty == 0.0, "a %s keeps it" % type)
 	var t := kept_(); var u: Sim = t[0]; won_(u); vote_(u, 1, 1); run(u, 0.3); away_(u); k_(u).empty = Data.KEEPS.rise - 1.0; run(u, 3); ok(not k_(u).own and k_(u).stands and not k_(u).fallen, "left empty it rises again")
 func test_keep_call() -> void:
 	for own in [0, 1]:
@@ -310,9 +310,9 @@ func saved_(s: Sim) -> Sim:
 func test_keep_save() -> void:
 	var q := kept_(); var s: Sim = q[0]; var k := k_(s); var p := KeepRules.plan(M)
 	# in the middle of a fight
-	var c: int = p.keepers[0][0]; stand_(s, c); run(s, 0.3); var L := foes_(s, M, c); var n := L.size(); s.hurt_enemy(L.filter(func(e): return e.id != k.keeper[c])[0], 1e9, 1); run(s, 0.2)
-	var t := saved_(s); var u := k_(t); ok(u.living[c].size() == n - 1 and u.living[c].has("keeper") and u.band.is_empty(), "awake ones are numbers again: %s" % [u.living])
-	stand_(t, c); run(t, 0.3); ok(foes_(t, M, c).size() == n - 1 and u.keeper.has(c), "and come back")
+	var c: int = p.keepers[0][0]; stand_(s, c); run(s, 0.3); var L := foes_(s, M, c); var count := L.size(); s.hurt_enemy(L.filter(func(e): return e.id != k.keeper[c])[0], 1e9, 1); run(s, 0.2)
+	var t := saved_(s); var u := k_(t); ok(u.living[c].size() == count - 1 and u.living[c].has("keeper") and u.band.is_empty(), "awake ones are numbers again: %s" % [u.living])
+	stand_(t, c); run(t, 0.3); ok(foes_(t, M, c).size() == count - 1 and u.keeper.has(c), "and come back")
 	# cleared, bars, angel, casket
 	clear_(s, c); var cas: Array = p.caskets[0]; clear_(s, cas[0]); to_(s, spot_(s, cas[1]) + Vector2(0, 1)); s.request(1, "casket", [M, cas[0]]); clear_(s, p.keepers[p.angel][0]); to_(s, KeepRules.angel_at(s.terrain, M)); s.players[1].hp = 1e9; run(s, 3.0); s.request(1, "bond", [M])
 	t = saved_(s); u = k_(t); ok(u.angel and u.bars == k.bars and u.caskets == k.caskets and u.living == k.living and row_(t).slice(1) == row_(s).slice(1), "%s and %s" % [row_(t), row_(s)])
@@ -353,7 +353,7 @@ func test_keep_pass() -> void:
 ## No enemy is ever in a wall, and they come to whoever stands a chamber off, round the corners and through the door.
 func test_keep_ways() -> void:
 	for id: String in Keeps.IDS:
-		var p := KeepRules.plan(id); var done := 0; var c := 0; var next := 0; var walker: Sim.Ent = null; var there := Vector2.INF; var s: Sim
+		var p := KeepRules.plan(id); var done := 0; var c := 0; var next := 0; var there := Vector2.INF; var s: Sim
 		for x: int in p.chambers:
 			for y: int in p.near.get(x, {}):
 				if done or x == y or not y in p.chambers or inside_(id, x).x < 0: continue
@@ -362,7 +362,7 @@ func test_keep_ways() -> void:
 					if e.dug.is_finite(): continue
 					for tile: Vector2i in p.of:
 						var at := spot_(s, tile, id)
-						if p.of[tile] == y and "123456789,.".contains(Keeps.at(id, tile.x, tile.y)) and at.distance_to(e.post) < 20.0 and at.distance_to(e.pos) < 20.0 and is_finite(KeepWalls.of(s.terrain, id).gone(e.pos, at)): walker = e; there = at; c = x; next = y; done = 1
+						if p.of[tile] == y and "123456789,.".contains(Keeps.at(id, tile.x, tile.y)) and at.distance_to(e.post) < 20.0 and at.distance_to(e.pos) < 20.0 and is_finite(KeepWalls.of(s.terrain, id).gone(e.pos, at)): there = at; c = x; next = y; done = 1
 		ok(done == 1, "%s: a walker and a place next door" % id); if not done: continue
 		to_(s, there); var bad := []; var best := INF
 		for i in 300:
@@ -373,10 +373,10 @@ func test_keep_ways() -> void:
 		ok(bad.is_empty(), "%s: in a wall: %s" % [id, bad.slice(0, 4)]); ok(best < 3.5, "%s: from chamber %d to %d they came within %.1f m" % [id, c, next, best])
 ## A bot that only walks by way() and strikes whom it sees clears the whole ring, keepers and all, alone and four abreast.
 func test_keep_bot() -> void:
-	for n in [1, 4]:
-		var q := kept_(n); var s: Sim = q[0]; var p := KeepRules.plan(M); var k := k_(s); var walls := KeepWalls.of(s.terrain, M); var f := Keeps.frame(s.terrain, M)
+	for count in [1, 4]:
+		var q := kept_(count); var s: Sim = q[0]; var p := KeepRules.plan(M); var k := k_(s); var walls := KeepWalls.of(s.terrain, M); var f := Keeps.frame(s.terrain, M)
 		var from: Vector2 = f * ((Keeps.pairs(M, "G")[0][0] as Vector2) + Vector2(-5, 0)); var ticks := 0; var stuck := []
-		for i in range(1, n + 1): to_(s, from + Vector2(i * 0.3, 0), i)
+		for i in range(1, count + 1): to_(s, from + Vector2(i * 0.3, 0), i)
 		for c: int in p.chambers:
 			var goal := spot_(s, inside_(M, c))
 			while ticks < 12000 and not KeepRules.cleared(k, c):
@@ -392,7 +392,7 @@ func test_keep_bot() -> void:
 					pl.hp = 1e9
 				s.tick()
 			if not KeepRules.cleared(k, c): stuck.append(c)
-		ok(stuck.is_empty() and k.bars == 3, "%d: stuck at %s, bars %d, after %d ticks" % [n, stuck, k.bars, ticks])
+		ok(stuck.is_empty() and k.bars == 3, "%d: stuck at %s, bars %d, after %d ticks" % [count, stuck, k.bars, ticks])
 
 ## Each captain's keep gives up its writings when he first falls, also in a save from before, and the scriptorium teaches those of a keep that never stood.
 func test_keep_writings() -> void:

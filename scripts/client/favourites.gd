@@ -14,18 +14,18 @@ static func all() -> Array:
 	for i in SLOTS: var k: Variant = l[i] if l is Array and i < l.size() else ""; r.append(String(k) if known(k) and not String(k) in r else "")
 	return r
 static func at(i: int) -> String: return all()[i] if i >= 0 and i < SLOTS else ""
-static func of(type: String) -> int: return all().find(type) if type != "" else -1
+static func of(kind: String) -> int: return all().find(kind) if kind != "" else -1
 static func some() -> bool: return all().any(func(k): return k != "")
 ## On this key from now on, and on no other. Said again it is taken out.
-static func put(i: int, type: String) -> void:
-	if i < 0 or i >= SLOTS or not known(type): return
-	var l := all(); var was := l.find(type); if was >= 0: l[was] = ""
-	if was != i: l[i] = type
+static func put(i: int, kind: String) -> void:
+	if i < 0 or i >= SLOTS or not known(kind): return
+	var l := all(); var was := l.find(kind); if was >= 0: l[was] = ""
+	if was != i: l[i] = kind
 	_keep(l)
 ## Out, or onto the first key that is free. False: there is none.
-static func flip(type: String) -> bool:
-	var l := all(); var i := l.find(type) if type != "" else -1; if i < 0: i = l.find("")
-	if i >= 0: put(i, type)
+static func flip(kind: String) -> bool:
+	var l := all(); var i := l.find(kind) if kind != "" else -1; if i < 0: i = l.find("")
+	if i >= 0: put(i, kind)
 	return i >= 0
 static func _keep(l: Array) -> void: Settings.profile.favourites = l; Settings.save()
 ## Which of the nine a key means, -1 for any other key.
@@ -34,10 +34,10 @@ static func digit(e: InputEvent) -> int:
 	var i: int = e.physical_keycode - KEY_1; return i if i >= 0 and i < SLOTS else -1
 
 ## How well a building fits what was typed, 0 best, -1 not at all.
-static func matches(type: String, text: String) -> int:
+static func matches(kind: String, text: String) -> int:
 	var t := text.strip_edges().to_lower(); if t == "": return -1
-	var rank := Search.fits(Data.BUILDINGS[type].name, t); if rank >= 0: return rank
-	var makes: Array = GIVES.get(type, []).duplicate(); for k in Data.recipes_for(type): if not Data.RECIPES[k].has("lost"): makes.append_array(Data.RECIPES[k].output.keys())
+	var rank := Search.fits(Data.BUILDINGS[kind].name, t); if rank >= 0: return rank
+	var makes: Array = GIVES.get(kind, []).duplicate(); for k in Data.recipes_for(kind): if not Data.RECIPES[k].has("lost"): makes.append_array(Data.RECIPES[k].output.keys())
 	return 3 if makes.any(func(i): return String(Data.ITEMS[i].name).to_lower().contains(t)) else -1
 ## All that fit among these, the best first, and what cannot be built yet after its equals.
 static func search(among: Array, text: String, may: Callable) -> Array:
@@ -62,10 +62,10 @@ func holder() -> Control:
 func _number(b: Control) -> Label:
 	var l := UI.label("", 11, UI.STAMP, "body", 700); l.add_theme_stylebox_override("normal", UI.box(UI.STONE, 3, Vector2(4, 0))); l.position = Vector2(3, 3); b.add_child(l); return l
 ## Right click, or Y on a controller: keep it or let it go.
-func _marks(b: Control, type: Callable) -> void:
-	var f := _flip_it.bind(type)
+func _marks(b: Control, which: Callable) -> void:
+	var f := _flip_it.bind(which)
 	b.set_meta("mark", f); b.gui_input.connect(func(e: InputEvent): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT: b.accept_event(); f.call())
-func _flip_it(type: Callable) -> void: var k: String = type.call(); if k != "": _swap(k)
+func _flip_it(which: Callable) -> void: var k: String = which.call(); if k != "": _swap(k)
 func _swap(k: String) -> void:
 	if flip(k): Sfx.play("click"); refresh()
 	else: h.toast("All nine are taken", "bad")

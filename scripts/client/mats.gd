@@ -83,6 +83,7 @@ static func _fit(t: Texture2D) -> Texture2D:
 	var soft := RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU
 	if not soft and Settings.v.tex > 0: return t
 	var i := t.get_image()
+	@warning_ignore("integer_division")
 	if Settings.v.tex == 0 and i.has_mipmaps(): i = Image.create_from_data(i.get_width() / 2, i.get_height() / 2, i.get_mipmap_count() > 1, i.get_format(), i.get_data().slice(i.get_mipmap_offset(1)))
 	if soft and i.is_compressed(): i.decompress()
 	return ImageTexture.create_from_image(i)

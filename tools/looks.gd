@@ -25,6 +25,7 @@ func _go() -> void:
 	var cam := Camera3D.new(); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = high * rows; root.add_child(cam); var mid := Vector3(gap * (cols - 1) * 0.5, high * rows * 0.5, 0); cam.look_at_from_position(mid + Vector3(0, 0, 20), mid); cam.make_current()
 	var top: Array = []; if a.size() > 3: for i in ids.size(): var h: Node3D = load("res://scripts/client/mats.gd").node(a[3]); root.add_child(h); top.append(h)
 	for k in 400:
+		@warning_ignore("integer_division")
 		for i in ids.size(): var row := i / cols; figs.nat.put(ids[i], Vector3((i % cols) * gap, high * (rows - 1 - row) + (-1.38 if close else 0.10), 0), (PI + 0.45) if row % 2 == 0 or kind in ["any", "face"] else 0.5, (PI + 0.45) if row % 2 == 0 or kind in ["any", "face"] else 0.5, 0, 0.0, 0.0, 0, 0.0, 0.0)
 		figs.update(1.0 / 60.0, Vector3(gap * cols * 0.5, 1, 3)); for i in top.size(): top[i].transform = load("res://scripts/client/crowns.gd").seat(figs, ids[i], figs.look_of(ids[i]))
 		if k > 30 and figs.dressed(): break

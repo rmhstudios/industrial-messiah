@@ -25,31 +25,31 @@ func warm(stand: Node3D) -> void:
 
 func hello(d: Dictionary) -> void:
 	if d.has("life"): nat.fill(d.life.decompress(65536, FileAccess.COMPRESSION_ZSTD))
-	for id in thorns: w.builds.hinder(id, "thorn", 1.0)
-	thorns.clear(); _cut.clear(); _young.clear(); _row.clear(); _on.clear(); _ids.clear(); _late.clear(); _mm.multimesh.visible_instance_count = 0; for id in d.get("thorns", []): _grow(id)
+	for bid in thorns: w.builds.hinder(bid, "thorn", 1.0)
+	thorns.clear(); _cut.clear(); _young.clear(); _row.clear(); _on.clear(); _ids.clear(); _late.clear(); _mm.multimesh.visible_instance_count = 0; for bid in d.get("thorns", []): _grow(bid)
 	_old = true; w.garden.follow(nat, true)
 func on(m: String, d: Variant) -> bool:
 	match m:
 		"land": nat.apply(d[0]); _old = true
 		"thorns":
-			for id in d[0]:
-				if not thorns.has(id) and not _cut.has(id) and _young.size() < YOUNG: _young[id] = 0.0
-				_grow(id)
-			for id in d[1]: thorns.erase(id); _cut.erase(id); _young.erase(id); _hide(id); w.builds.hinder(id, "thorn", 1.0)
+			for bid in d[0]:
+				if not thorns.has(bid) and not _cut.has(bid) and _young.size() < YOUNG: _young[bid] = 0.0
+				_grow(bid)
+			for bid in d[1]: thorns.erase(bid); _cut.erase(bid); _young.erase(bid); _hide(bid); w.builds.hinder(bid, "thorn", 1.0)
 		_: return false
 	return true
 
 # ---------------------------------------------------------------- thorns
 ## By the host's word, and until its word it slows the stream: one you cut is gone at once, but goods go by what the host does.
-func _grow(id: int) -> void: thorns[id] = true; _show(id); w.builds.hinder(id, "thorn", D.thorn.pace)
+func _grow(bid: int) -> void: thorns[bid] = true; _show(bid); w.builds.hinder(bid, "thorn", D.thorn.pace)
 ## Does a thorn stand over that stream, as far as you can see?
-func stands(id: int) -> bool: return thorns.has(id) and not _cut.has(id) and w.fac.all.has(id)
+func stands(bid: int) -> bool: return thorns.has(bid) and not _cut.has(bid) and w.fac.all.has(bid)
 func blow(at: Vector3, way: Vector3, most: int) -> void:
 	if thorns.is_empty(): return
 	var p := w.player; var ids := _reach(p.swung, way, most) if p.act in [Figures.LIGHT, Figures.HEAVY] else []   # first what you aimed at, though the stream has carried you off since
-	for id in _reach(at, way, most): if ids.size() < most and not id in ids: ids.append(id)
+	for bid in _reach(at, way, most): if ids.size() < most and not bid in ids: ids.append(bid)
 	if ids.is_empty(): return
-	for id in ids: var o: Vector3 = (_row[id][1] if _row.has(id) else _place(id)).origin + Vector3.UP * 0.4; _cut[id] = _now + TRUST; _young.erase(id); _hide(id); w.fx.burst("step", o); Sfx.play("thorn", o)
+	for bid in ids: var o: Vector3 = (_row[bid][1] if _row.has(bid) else _place(bid)).origin + Vector3.UP * 0.4; _cut[bid] = _now + TRUST; _young.erase(bid); _hide(bid); w.fx.burst("step", o); Sfx.play("thorn", o)
 	Pad.buzz(0.35, 0.1, 0.08); Net.send("thorns", [ids])
 func _reach(at: Vector3, way: Vector3, most: int) -> Array:
 	var by := []; var n := ceili(D.thorn.reach * 0.5); var c := Factory.tile(at); for y in range(-n, n + 1): for x in range(-n, n + 1): by.append_array(_met(c + Vector2i(x, y), at.y))
@@ -57,24 +57,24 @@ func _reach(at: Vector3, way: Vector3, most: int) -> Array:
 ## What a blow from height `y` can clear on that tile, [[id, middle of its stream]]: whatever is seen there, and one that found no room to be shown.
 func _met(t: Vector2i, y: float) -> Array:
 	var l: Array = _on[t].keys() if _on.has(t) else []; var b := w.fac.at(t) if _late else null; if b and stands(b.id) and not b.id in l: l.append(b.id)
-	return l.filter(func(id): return absf((_row[id][1] if _row.has(id) else _place(id)).origin.y - y) < HIGH).map(func(id): return [id, (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE])
+	return l.filter(func(bid): return absf((_row[bid][1] if _row.has(bid) else _place(bid)).origin.y - y) < HIGH).map(func(bid): return [bid, (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE])
 ## Over its stream, one way round or the other, no two alike.
-func _place(id: int) -> Transform3D:
-	var b: Factory.B = w.fac.all[id]; var x: Transform3D = b.data.xf if b.data.has("xf") else w.builds.transform_of(b); var h := hash(id)
+func _place(bid: int) -> Transform3D:
+	var b: Factory.B = w.fac.all[bid]; var x: Transform3D = b.data.xf if b.data.has("xf") else w.builds.transform_of(b); var h := hash(bid)
 	return x * Transform3D(Basis(Vector3.UP, (h & 1) * PI + ((h >> 1 & 255) / 255.0 - 0.5) * 0.24).scaled(Vector3.ONE * lerpf(0.85, 1.15, (h >> 9 & 255) / 255.0)), Vector3.ZERO)
 ## One row at a time: there may be hundreds, and a stroke of yours is not to wait for them.
-func _show(id: int) -> void:
-	if not stands(id): return
-	var at: int = _row[id][0] if _row.has(id) else _ids.size(); if at >= MOST: _late[id] = true; return
-	if at == _ids.size(): _ids.append(id); _mm.multimesh.visible_instance_count = _ids.size()
-	_row[id] = [at, _place(id)]; _on.get_or_add(w.fac.all[id].pos, {})[id] = true; _write(id)
-func _hide(id: int) -> void:
-	if _late.erase(id) or not _row.has(id): return
-	var t := Factory.tile(_row[id][1].origin); if _on.has(t): _on[t].erase(id); if _on[t].is_empty(): _on.erase(t)
-	var at: int = _row[id][0]; var last: int = _ids.pop_back(); _row.erase(id); _mm.multimesh.visible_instance_count = _ids.size()
-	if last != id: _ids[at] = last; _row[last][0] = at; _write(last)   # the last one takes its place
+func _show(bid: int) -> void:
+	if not stands(bid): return
+	var at: int = _row[bid][0] if _row.has(bid) else _ids.size(); if at >= MOST: _late[bid] = true; return
+	if at == _ids.size(): _ids.append(bid); _mm.multimesh.visible_instance_count = _ids.size()
+	_row[bid] = [at, _place(bid)]; _on.get_or_add(w.fac.all[bid].pos, {})[bid] = true; _write(bid)
+func _hide(bid: int) -> void:
+	if _late.erase(bid) or not _row.has(bid): return
+	var t := Factory.tile(_row[bid][1].origin); if _on.has(t): _on[t].erase(bid); if _on[t].is_empty(): _on.erase(t)
+	var at: int = _row[bid][0]; var last: int = _ids.pop_back(); _row.erase(bid); _mm.multimesh.visible_instance_count = _ids.size()
+	if last != bid: _ids[at] = last; _row[last][0] = at; _write(last)   # the last one takes its place
 	for q: int in _late: _late.erase(q); _show(q); break
-func _write(id: int) -> void: var r: Array = _row[id]; _mm.multimesh.set_instance_transform(r[0], _small(r[1], _young[id]) if _young.has(id) else r[1])
+func _write(bid: int) -> void: var r: Array = _row[bid]; _mm.multimesh.set_instance_transform(r[0], _small(r[1], _young[bid]) if _young.has(bid) else r[1])
 ## A stream turned, came back or is gone, maybe before the host says so of its thorn.
 func _stream(b: Factory.B, there: bool) -> void:
 	if not there: _hide(b.id)
@@ -82,10 +82,10 @@ func _stream(b: Factory.B, there: bool) -> void:
 ## Canes come out of the banks: low first, then they arch.
 static func _small(x: Transform3D, t: float) -> Transform3D: var k := smoothstep(0.0, 1.0, t / GROW); return x * Transform3D(Basis.IDENTITY.scaled(Vector3(lerpf(0.75, 1.0, k), maxf(0.02, k), lerpf(0.4, 1.0, k))), Vector3.ZERO)
 func step(dt: float) -> void:
-	_now += dt; for id in _cut.keys(): if _now > _cut[id]: _cut.erase(id); _show(id)
-	for id in _young.keys():
-		_young[id] += dt; if _row.has(id): _write(id)
-		if _young[id] >= GROW: _young.erase(id)
+	_now += dt; for bid in _cut.keys(): if _now > _cut[bid]: _cut.erase(bid); _show(bid)
+	for bid in _young.keys():
+		_young[bid] += dt; if _row.has(bid): _write(bid)
+		if _young[bid] >= GROW: _young.erase(bid)
 
 # ---------------------------------------------------------------- what it does to a machine
 ## [what it says, whether that is a gift of living land], or [] where the land neither gives nor takes.
@@ -107,10 +107,10 @@ func map_side(v: VBoxContainer) -> void:
 	for q in [["Alive", true], ["Withered", false]]: keys.add_child(UI.Ground.make(q[1])); keys.add_child(UI.label(q[0], 13, UI.DIM)); keys.add_child(UI.gap())
 	_switch = UI.toggle(_lit, _turn); r.add_child(_switch)
 ## The same without a hand, for staged pictures.
-func light(on: bool) -> void:
-	_turn(on); if is_instance_valid(_switch): _switch.on = on; _switch.k = float(on); _switch.queue_redraw()
+func light(lit: bool) -> void:
+	_turn(lit); if is_instance_valid(_switch): _switch.on = lit; _switch.k = float(lit); _switch.queue_redraw()
 ## Its layer and that of fertile land would hide each other: one at a time.
-func _turn(on: bool) -> void: _lit = on; if on: w.feature("fertile").light(false)
+func _turn(lit: bool) -> void: _lit = lit; if lit: w.feature("fertile").light(false)
 func on_map(m: Control, to_map: Callable, k: float) -> void:
 	if _lit and _old: _picture()
 	if _lit and _map: Chart.sheet(m, to_map, k, _map)

@@ -39,7 +39,7 @@ func _door() -> Control:
 ## The storey without which that place is not there. Six stand on the first, each of the others adds one.
 func _needs(i: int) -> int:
 	var up: Array = f.storeys(); if i < Data.ARK.most - 2: return 0
-	var without := [1, 2].filter(func(k): return not up[k]); var k := i - (Data.ARK.most - without.size()); return without[k] if k >= 0 else 0
+	var without := [1, 2].filter(func(slot): return not up[slot]); var k := i - (Data.ARK.most - without.size()); return without[k] if k >= 0 else 0
 func _place(i: int) -> Control:
 	var size := Vector2(168, 92)
 	if i < f.rows.size():
@@ -53,9 +53,9 @@ static func _icon(kind: String, icon: String, what: String, s: float) -> Control
 	if kind == "item": var c := UI.Chip.make(what, s * 0.8); return c
 	return UI.icon(icon, s)
 func _cargo(r: Control) -> void:
-	var here: Array = GROUPS.filter(func(g): return f.offer.any(func(q): return q[1] == g[0])); if here.is_empty(): return
-	var i := maxi(0, here.find_custom(func(g): return g[0] == group)); group = here[i][0]; var all: Array = f.offer.filter(func(q): return q[1] == group and f._row(q[0], q[2]) < 0); var full: bool = f.rows.size() >= f.room()
-	var tabs := UI.tabs(here.map(func(g): return g[1]), i, func(k): group = here[k][0]; f.w.hud._rebuild()); tabs.set_meta("main", true); r.add_child(tabs)
+	var here: Array = GROUPS.filter(func(entry): return f.offer.any(func(q): return q[1] == entry[0])); if here.is_empty(): return
+	var i := maxi(0, here.find_custom(func(entry): return entry[0] == group)); group = here[i][0]; var all: Array = f.offer.filter(func(q): return q[1] == group and f._row(q[0], q[2]) < 0); var full: bool = f.rows.size() >= f.room()
+	var tabs := UI.tabs(here.map(func(entry): return entry[1]), i, func(k): group = here[k][0]; f.w.hud._rebuild()); tabs.set_meta("main", true); r.add_child(tabs)
 	var g := UI.grid(3, 8); f.w.hud._scroll(r, g, Vector2(692, 250)); f.w.hud._rows(all, func(q): g.add_child(_offered(q, full)))
 func _offered(q: Array, full: bool) -> Control:
 	var b := UI.button("", f.stow.bind(q)); b.set_meta("what", q[0] + q[2]); b.custom_minimum_size = Vector2(222, 56); b.disabled = full; var h := UI.h(10); h.set_anchors_preset(Control.PRESET_FULL_RECT); h.offset_left = 10; h.offset_right = -8; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(h); h.add_child(_icon(q[1], q[4], q[2], 42.0))

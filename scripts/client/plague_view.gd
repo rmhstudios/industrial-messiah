@@ -55,7 +55,7 @@ var _lit := {}; var _warm := true; var _find := 0.0; var _drawn := 0; var _by :=
 func _init(world: World, feature: Feature) -> void:
 	w = world; f = feature; var box := AABB(Vector3(-1200, -80, -1200), Vector3(2400, 400, 2400))
 	for q in [["frog", MANY], ["locust", 900], ["lampfire", FIRES], ["bitterwood", BOUGHS]]:
-		var m := Mats.multi(Mats.model(q[0])[0].mesh, q[1]); m.custom_aabb = box; add_child(m); m.name = q[0]
+		var mm := Mats.multi(Mats.model(q[0])[0].mesh, q[1]); mm.custom_aabb = box; add_child(mm); mm.name = q[0]
 	_frogs = get_node("frog"); _swarm = get_node("locust"); _fires = get_node("lampfire"); _boughs = get_node("bitterwood"); _swarm.visible = false; _fires.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_locusts()
 	var q := QuadMesh.new(); q.size = Vector2(4.0, 4.4); var m := ShaderMaterial.new(); m.shader = load("res://shaders/aura.gdshader"); q.material = m; _glow = Mats.multi(q, FIRES); _glow.custom_aabb = box; _glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_glow); _seats = Places.new(_frogs.multimesh); _flames = Places.new(_fires.multimesh); _halos = Places.new(_glow.multimesh); _wood = Places.new(_boughs.multimesh)
@@ -112,7 +112,7 @@ func _seat(i: int, q: Dictionary, me: Dictionary) -> Variant:
 	var p: Dictionary = w.ents.people.get(q.by, {}); if p.is_empty() or p.fig < 0 or p.get("vehicle", 0) or not p.has("at"): return null
 	if q.head:
 		if q.by == w.my_id and w.player.inside(): return null
-		var x := Crowns.seat(w.figs, p.fig, w.figs.look_of(p.fig)); return Transform3D(x.basis.orthonormalized() * Basis(Vector3.BACK, deg_to_rad(12.0)), x * Vector3(0.0, 0.185, 0.0)).scaled_local(Vector3.ONE * WORN)
+		var seated := Crowns.seat(w.figs, p.fig, w.figs.look_of(p.fig)); return Transform3D(seated.basis.orthonormalized() * Basis(Vector3.BACK, deg_to_rad(12.0)), seated * Vector3(0.0, 0.185, 0.0)).scaled_local(Vector3.ONE * WORN)
 	var n := 0
 	for j: int in f.frogs:
 		if j == i: break
@@ -274,4 +274,5 @@ func _packs() -> void:
 	for id: int in w.ents.people:
 		var p: Dictionary = w.ents.people[id]; var much: int = f.wood() if id == w.my_id else f.seen.get("wood", {}).get(id, 0); if much < D.blood.wood or p.fig < 0 or p.get("vehicle", 0) or id == w.my_id and w.player.inside(): continue
 		var x: Transform3D = w.figs.nat.shown(p.fig, 1)
+		@warning_ignore("integer_division")
 		for j in mini(3, much / int(D.blood.wood)): _wood.put(PACKS + _wood.of(id, w.ents.people) * 3 + j, x * Transform3D(Basis(Vector3.BACK, 0.9 + 0.35 * j) * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3.ONE * 0.85), Vector3(0.0, 0.22 + 0.03 * j, 0.25 + 0.05 * j)))

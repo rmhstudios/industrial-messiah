@@ -21,8 +21,8 @@ func on(m: String, d: Variant) -> bool:
 		"plans": _hear(d)
 		_: return false
 	return true
-func find(id: int) -> Dictionary:
-	for q in list: if q.id == id: return q
+func find(job: int) -> Dictionary:
+	for q in list: if q.id == job: return q
 	return {}
 ## [id, name, by, corner, packed rows, raw size, left, had, first, hold, shut]
 func _add(d: Array) -> void:
@@ -56,8 +56,8 @@ func _hear(d: Array) -> void:
 	list = now
 	if _seen() != _drawn: _redraw()
 func _show(q: Dictionary, i: int) -> void:
-	var r: Array = q.rows[i]; var t: Vector2i = q.at + Vector2i(r[1], r[2]); var room := Pattern.layer(r[0]) >= 0; var on: bool = not q.floors.is_empty() if room else q.floors.has(Vector2i(r[1], r[2]))
-	q.g.put(i, (q.level if on else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, shut_light() if q.shut.has(i) else open_light())
+	var r: Array = q.rows[i]; var t: Vector2i = q.at + Vector2i(r[1], r[2]); var room := Pattern.layer(r[0]) >= 0; var there: bool = not q.floors.is_empty() if room else q.floors.has(Vector2i(r[1], r[2]))
+	q.g.put(i, (q.level if there else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, shut_light() if q.shut.has(i) else open_light())
 ## A large plan takes a few frames to hang. After that this has nothing to do.
 func step(_dt: float) -> void:
 	var t := 0
@@ -94,16 +94,16 @@ func section(into: VBoxContainer) -> void:
 	into.add_child(UI.caps("Plans", 15, UI.AMBER))
 	for q: Dictionary in all: into.add_child(_card(q, q == all[0]))
 func _card(q: Dictionary, top: bool) -> Control:
-	var id: int = q.id; var p := UI.card(12); var v := UI.v(8); p.add_child(v); var r := UI.h(12); v.add_child(r)
+	var job: int = q.id; var p := UI.card(12); var v := UI.v(8); p.add_child(v); var r := UI.h(12); v.add_child(r)
 	var name_ := UI.label(q.name, 17, UI.BONE, "body", 600); name_.custom_minimum_size.x = 150; name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL; name_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; name_.clip_text = true; r.add_child(name_)
 	var by := UI.label(q.by, 14, UI.EYES_PEN); by.custom_minimum_size.x = 80; by.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; by.clip_text = true; r.add_child(by)
 	var count := UI.label("", 14, UI.DIM, "num"); count.custom_minimum_size.x = 92; count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; r.add_child(count)
 	var bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(140, 10), UI.SPICE); r.add_child(bar)
 	bar.value = float(q.had - q.open.size()) / maxi(q.had, 1); bar.shown = bar.value; bar.m.set_shader_parameter("value", bar.value)   # not from full each time the page is built anew
-	var kinds := _kinds(q); var first := UI.choice(["Nothing first"] + kinds.map(func(k): return "%s first" % k), kinds.find(q.first) + 1, func(i): _first(id, "" if i == 0 else kinds[i - 1]), 170); first.set_meta("what", "plan %d first" % id); r.add_child(first)
-	var up := _button("Move up", func(): _up(id), "plan %d up" % id); up.disabled = top; r.add_child(up)
-	var hold := _button("Go on" if q.hold else "Hold", func(): _hold(id), "plan %d hold" % id); hold.custom_minimum_size.x = 70; r.add_child(hold)
-	var drop := _button("Give up", func(): pass, "plan %d drop" % id); drop.pressed.connect(_drop.bind(id, drop)); r.add_child(drop)
+	var kinds := _kinds(q); var first := UI.choice(["Nothing first"] + kinds.map(func(k): return "%s first" % k), kinds.find(q.first) + 1, func(i): _first(job, "" if i == 0 else kinds[i - 1]), 170); first.set_meta("what", "plan %d first" % job); r.add_child(first)
+	var up := _button("Move up", func(): _up(job), "plan %d up" % job); up.disabled = top; r.add_child(up)
+	var hold := _button("Go on" if q.hold else "Hold", func(): _hold(job), "plan %d hold" % job); hold.custom_minimum_size.x = 70; r.add_child(hold)
+	var drop := _button("Give up", func(): pass, "plan %d drop" % job); drop.pressed.connect(_drop.bind(job, drop)); r.add_child(drop)
 	var short := UI.h(10); v.add_child(short); var had := {a = null}
 	var live := func() -> void:
 		var done: int = q.had - q.open.size(); count.text = "%d of %d" % [done, q.had]; bar.value = float(done) / maxi(q.had, 1)
@@ -113,16 +113,16 @@ func _card(q: Dictionary, top: bool) -> Control:
 	live.call(); w.hud.live.append(live); return p
 func _button(t: String, f: Callable, what: String) -> Button: var b := UI.button(t, f, false, 13); b.set_meta("what", what); return b
 ## Each shows at once. The host's word on the plans corrects it.
-func _up(id: int) -> void:
-	var q := find(id); var i := list.find(q); if i > 0: list.remove_at(i); list.insert(i - 1, q)
-	Net.send("plan_up", [id]); _redraw()
-func _hold(id: int) -> void:
-	var q := find(id); if q.is_empty(): return
-	q.hold = not q.hold; Net.send("plan_hold", [id, q.hold]); _redraw()
-func _first(id: int, kind: String) -> void:
-	var q := find(id); if q.is_empty(): return
-	q.first = kind; Net.send("plan_first", [id, kind]); _redraw()
-func _drop(id: int, b: Button) -> void:
+func _up(job: int) -> void:
+	var q := find(job); var i := list.find(q); if i > 0: list.remove_at(i); list.insert(i - 1, q)
+	Net.send("plan_up", [job]); _redraw()
+func _hold(job: int) -> void:
+	var q := find(job); if q.is_empty(): return
+	q.hold = not q.hold; Net.send("plan_hold", [job, q.hold]); _redraw()
+func _first(job: int, kind: String) -> void:
+	var q := find(job); if q.is_empty(): return
+	q.first = kind; Net.send("plan_first", [job, kind]); _redraw()
+func _drop(job: int, b: Button) -> void:
 	if not UI.sure(b, "Give up?"): return
-	var q := find(id); if q.is_empty(): return
-	q.gone = true; q.g.visible = false; Net.send("plan_drop", [id]); _redraw()
+	var q := find(job); if q.is_empty(): return
+	q.gone = true; q.g.visible = false; Net.send("plan_drop", [job]); _redraw()

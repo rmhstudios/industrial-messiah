@@ -77,7 +77,7 @@ func slide(from: Vector3, mv: Vector3, r := R, step := STEP) -> Vector3: return 
 func floor_y(p: Vector3, step := STEP) -> float: return y + nat.floor_under(local(p), step)
 ## The height of the lowest thing over the head, INF for none.
 func head(p: Vector3) -> float: return y + nat.head(local(p))
-func reach(from: Vector3, way: Vector3, far: float) -> float: return nat.reach(local(from), _way(way), far)
+func reach(from: Vector3, dir: Vector3, far: float) -> float: return nat.reach(local(from), _way(dir), far)
 func sees(a: Vector3, b: Vector3) -> bool: return nat.sees(local(a), local(b))
 ## The next corner to walk to, `from` itself if there is no way, and how long it is.
 func way(from: Vector2, to: Vector2) -> Vector2: var f := _from * from; var w := nat.way(f, _from * to); return from if w == f else _to * w

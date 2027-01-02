@@ -11,12 +11,12 @@ var _new := {}                     ## peers whose own numbers have changed since
 var _here := {}                    ## peer -> seconds without a calling, until they are told that there are any
 
 # ---------------------------------------------------------------- shared with the client
-static func grade(had: float) -> int: return C.steps.filter(func(n): return had >= n).size()
-static func numeral(k: String, had: float) -> String: return Data.CALLINGS[k].name + " " + ["I", "II", "III"][grade(had) - 1]
+static func grade(amount: float) -> int: return C.steps.filter(func(n): return amount >= n).size()
+static func numeral(k: String, amount: float) -> String: return Data.CALLINGS[k].name + " " + ["I", "II", "III"][grade(amount) - 1]
 ## What a gift is worth to somebody of that calling, or what everybody else has instead.
-static func worth(now: String, had: float, gift: String) -> float:
-	var i: int = Data.CALLINGS[now].gifts.find(gift) if now != "" else -1; return float(Data.GIFTS[gift][0 if i >= 0 and grade(had) > i else 1])
-static func says(gift: String) -> String: var g: Array = Data.GIFTS[gift]; return g[2] % int(g[0]) if "%d" in g[2] else g[2]
+static func worth(current: String, amount: float, boon: String) -> float:
+	var i: int = Data.CALLINGS[current].gifts.find(boon) if current != "" else -1; return float(Data.GIFTS[boon][0 if i >= 0 and grade(amount) > i else 1])
+static func says(boon: String) -> String: var g: Array = Data.GIFTS[boon]; return g[2] % int(g[0]) if "%d" in g[2] else g[2]
 ## Can this one be calmed? Not one that carries people, that hunts a lure, that has swallowed somebody, or the old one.
 static func calms(sub: String, state_: String) -> bool: return sub == "" and state_ in ["approach", "circle"]
 

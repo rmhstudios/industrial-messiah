@@ -6,9 +6,9 @@ const WRONG := [NAN, INF, -INF, 1e38, 0.5, -3.7, 1e300]
 var R := RandomNumberGenerator.new(); var last := ""; var file: FileAccess
 func _init() -> void: go.call_deferred()
 func go() -> void:
-	await process_frame; var a := OS.get_cmdline_user_args(); R.seed = int(a[1]); seed(int(a[1])); file = FileAccess.open(a[2], FileAccess.WRITE); var n: int = TIMES[a[0]]; var bad: Array = guest(n) if a[0] == "guest" else host(n)
+	await process_frame; var a := OS.get_cmdline_user_args(); R.seed = int(a[1]); seed(int(a[1])); file = FileAccess.open(a[2], FileAccess.WRITE); var times: int = TIMES[a[0]]; var bad: Array = guest(times) if a[0] == "guest" else host(times)
 	for b in bad: print("  FAIL ", b)
-	print("HOSTILE %s %s: %d sent, %d did harm" % [a[0], a[1], n, bad.size()]); quit(1 if bad else 0)
+	print("HOSTILE %s %s: %d sent, %d did harm" % [a[0], a[1], times, bad.size()]); quit(1 if bad else 0)
 ## Written down before it is tried, so that it can be read after a crash.
 func about(what: String) -> void: last = what.left(600); file.seek(0); file.store_string(last.rpad(700) + "\n"); file.flush()
 func one(l: Array) -> Variant: return l[R.randi() % l.size()]
@@ -57,10 +57,10 @@ func harm(s: Sim) -> String:
 	for p: Sim.P in s.players.values(): if not p.pos.is_finite() or not is_finite(p.hp) or not is_finite(p.yaw): return "%s stands at %s" % [p.name, p.pos]
 	for k in s.storage: if not s.storage[k] is int or s.storage[k] < 0: return "%s of %s in store" % [s.storage[k], k]
 	return "" if is_finite(s.credits) else "%s talents" % s.credits
-func guest(n: int) -> Array:
+func guest(times: int) -> Array:
 	var all := acts(); var s := garden(); var bad := {}; var net = root.get_node("Net").get_script().new()
 	if all.size() < 200: bad["only %d requests found" % all.size()] = 1
-	for i in n:
+	for i in times:
 		var act: String = one(all); var a := []; for k in R.randi() % 6: a.append(any(s))
 		if R.randi() % 3 == 0 and a: a[0] = one(s.fac.all.keys()) if s.fac.all else 0
 		if R.randi() % 3 == 0 and a: a[0] = one(s.ents.keys()) if s.ents else 0
@@ -74,7 +74,7 @@ func guest(n: int) -> Array:
 	net.free(); return bad.keys()
 
 ## ---- a host: bytes into all that reads them off the line
-func host(n: int) -> Array:
+func host(times: int) -> Array:
 	var s := garden(); var bad := {}; var D := preload("res://scripts/sim/parts/damage.gd"); var ear: NativeEar = NativeEar.at(1); var belts: Object = ClassDB.instantiate("NativeBeltView"); var herd: Object = ClassDB.instantiate("NativeHerdView"); var clay: Object = ClassDB.instantiate("NativeClayView")
 	var net = root.get_node("Net").get_script().new(); var heard := [0]
 	var into := {voice = func(b: PackedByteArray): b.resize(mini(b.size(), 160)); if b.size() > 8: b[3] = one([0x10, 0x30, 0x50]); heard[0] += int(NativeEar.sane(b)); ear.push(b); ear.pull(640),
@@ -82,7 +82,7 @@ func host(n: int) -> Array:
 		ledger = func(b): s.parts.ledger.nat.load(b, PackedStringArray(Data.KEYS)), chart = s.parts.ledger.decode, ruins = func(b): D.opened([b, one(WHOLE)]), streams = func(b): net._belts(b, one(WHOLE)),
 		faces = func(_b): var o := s.fac.add(one(["belt1", "sorter", "miner", "tunnel", "track"]), Vector2i(300, 300), one(WHOLE)); s.fac.set_rot(o, one(WHOLE)); s.fac.nat.belt_bytes(); s.fac.remove(o)}
 	var was := OS.get_static_memory_peak_usage()
-	s.parts.land.nat.fill(blob([65536])); for i in n: var k: String = one(into.keys()); var b := blob([0, 3, 4, 5, 9, 14, 30, 160]); about(k + " " + b.hex_encode()); into[k].call(b)
+	s.parts.land.nat.fill(blob([65536])); for i in times: var k: String = one(into.keys()); var b := blob([0, 3, 4, 5, 9, 14, 30, 160]); about(k + " " + b.hex_encode()); into[k].call(b)
 	if heard[0] == 0: bad["no voice got as far as being heard"] = 1
 	var took := (OS.get_static_memory_peak_usage() - was) >> 20; if took > 300: bad["%d MB taken for a few bytes" % took] = 1
 	net.free(); return bad.keys()

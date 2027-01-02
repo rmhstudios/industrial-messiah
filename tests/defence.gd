@@ -15,12 +15,12 @@ func _init() -> void:
 		var rank: int = RANKS[row]; var line := "%4d %5.1f  " % [rank, Data.raid_size(rank)]
 		for q in WAYS:
 			if q[1] and rank < 7: line += "%14s" % "-"; continue
-			var r := several(rank, q, verses); line += "%6s%4.0f %3d%%" % ["%d+%d:" % q, r[0], r[1]]
+			var result := several(rank, q, verses); line += "%6s%4.0f %3d%%" % ["%d+%d:" % q, result[0], result[1]]
 		print(line); quit(); return
 	if "styles" in a:
 		if row >= 4: quit(); return
 		var line := "%-10s" % Raids.R.way[row]
-		for rank in [5, 7, 9, 12, 15]: for q in [[4, 0], [8, 0], [8, 2], [12, 4]]: if q[1] == 0 or rank >= 7: var r := several(rank, q, verses, row); line += " %d/%d+%d:%.1f %d%%" % [rank, q[0], q[1], r[0], r[1]]
+		for rank in [5, 7, 9, 12, 15]: for q in [[4, 0], [8, 0], [8, 2], [12, 4]]: if q[1] == 0 or rank >= 7: var result := several(rank, q, verses, row); line += " %d/%d+%d:%.1f %d%%" % [rank, q[0], q[1], result[0], result[1]]
 		print(line); quit(); return
 	var all := promises(); if row >= all.size(): quit(); return
 	var q: Array = all[row]; var r := several(q[0], q[1], verses, q[4]); var good: bool = r[0] >= q[2] and r[0] <= q[3] and r[1] >= q[5]
@@ -33,6 +33,7 @@ func promises() -> Array:
 func several(rank: int, q: Array, verses: int, house := -1) -> Array:
 	var lost := 0.0; var won := 0; const N := 4
 	for i in N: var r := raid(rank, q, i, verses, i % 4 if house < 0 else house); lost += r[0]; won += r[1]
+	@warning_ignore("integer_division")
 	return [lost / N, won * 100 / N]
 
 func raid(rank: int, q: Array, i: int, verses: int, house: int) -> Array:

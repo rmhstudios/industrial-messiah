@@ -20,7 +20,7 @@ var sim: Sim:
 	get: return Net.sim
 
 func _process(dt: float) -> void:
-	super(dt); var now = get_parent().world; w = now if is_instance_valid(now) else null   # another one after leaving and coming back
+	super(dt); var world_now = get_parent().world; w = world_now if is_instance_valid(world_now) else null   # another one after leaving and coming back
 	if t > LIMIT and not over: fail("not over after %d s, waiting for %s" % [LIMIT, _doing]); finish()
 func run() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; Net.message.connect(_hear); Net.failed.connect(func(why: String): if not over: fail("lost the other game: %s" % why); finish())
@@ -29,7 +29,7 @@ func run() -> void:
 	if sim: sim.raid_t = 1e9; sim.storm_t = 1e9; sim.rogue_t = 1e9; sim.worm_cd = 1e9
 	w.player.pos = w.terrain.at(STAND[part]); w.player.vel = Vector3.ZERO; var other: String = "guest" if part == "host" else "host"
 	await until(func(): return w.ents.people.has(friend()) and Vector2(w.ents.people[friend()].pos.x, w.ents.people[friend()].pos.z).distance_to(STAND[other]) < 1.0, 60, "the %s to stand beside" % other); mark("_here"); await wait_mark("_here", 60)
-	var play: CrewScene = s.new(); await play.call(part, self); finish()
+	var scene_: CrewScene = s.new(); await scene_.call(part, self); finish()
 
 ## The last of these in a log says where a game stood when it was ended from outside.
 func _wait_for(what: String) -> void: if what != _doing: _doing = what; note("...   " + what)
@@ -54,17 +54,17 @@ func click(b := MOUSE_BUTTON_LEFT) -> void:
 	mouse(true, b); for i in 2: await get_tree().process_frame
 	mouse(false, b); await get_tree().process_frame
 ## A real click on the button that says this in the open window. beside: something written on the same card, when there are several.
-func click_on(says: String, beside := "") -> void:
-	var at := [Vector2.INF]; await until(func(): var q := _button(says, beside); var lies: bool = q.is_finite() and q == at[0]; at[0] = q; return lies, 3, "the button \"%s\"" % says)   # a window that was just made is laid out a frame later
+func click_on(label_: String, beside := "") -> void:
+	var at := [Vector2.INF]; await until(func(): var q := _button(label_, beside); var lies: bool = q.is_finite() and q == at[0]; at[0] = q; return lies, 3, "the button \"%s\"" % label_)   # a window that was just made is laid out a frame later
 	await click_at(at[0])
 func click_at(at: Vector2) -> void: await hold_at(at, true); await hold_at(at, false)
 ## The left button goes down or up there, by way of `Input` like a real one: a window is not made anew while it is down.
 func hold_at(at: Vector2, down: bool) -> void:
 	var to: Vector2 = get_viewport().get_final_transform() * at; var m := InputEventMouseMotion.new(); m.position = to; m.global_position = to; Input.parse_input_event(m); Input.flush_buffered_events(); await wait(0.05)
 	var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = to; e.global_position = to; Input.parse_input_event(e); Input.flush_buffered_events(); await wait(0.05)
-func _button(says: String, beside: String) -> Vector2:
-	if w.hud.win: for q: Button in w.hud.win.find_children("*", "Button", true, false): if (q.text == says or q.text.begins_with(says + "  ")) and q.is_visible_in_tree() and not q.disabled and (beside == "" or q.get_parent().find_children("*", "Label", true, false).any(func(l): return l.text == beside)): return q.get_global_transform_with_canvas() * (q.size * 0.5)
-	if w.hud.win and beside == "": for q: Button in w.hud.win.find_children("*", "Button", true, false): if q.text == "" and q.is_visible_in_tree() and not q.disabled and q.find_children("*", "Label", true, false).any(func(l): return l.text == says): return q.get_global_transform_with_canvas() * (q.size * 0.5)   # a card that is a button
+func _button(label_: String, beside: String) -> Vector2:
+	if w.hud.win: for q: Button in w.hud.win.find_children("*", "Button", true, false): if (q.text == label_ or q.text.begins_with(label_ + "  ")) and q.is_visible_in_tree() and not q.disabled and (beside == "" or q.get_parent().find_children("*", "Label", true, false).any(func(l): return l.text == beside)): return q.get_global_transform_with_canvas() * (q.size * 0.5)
+	if w.hud.win and beside == "": for q: Button in w.hud.win.find_children("*", "Button", true, false): if q.text == "" and q.is_visible_in_tree() and not q.disabled and q.find_children("*", "Label", true, false).any(func(l): return l.text == label_): return q.get_global_transform_with_canvas() * (q.size * 0.5)   # a card that is a button
 	return Vector2.INF
 func look_at(pos: Vector3) -> void: await look(pos)
 ## pos: Vector3 or Vector2 on the ground.
@@ -78,12 +78,12 @@ func friend() -> int:
 	return 0
 
 ## Marks go as chat messages, so they arrive after everything that was sent before them.
-func mark(name: String) -> void: Net.send("chat", ["crew:%s:%s" % [part, name]])
-func keep(name: String, what: Variant) -> void: var f := FileAccess.open(OS.get_environment("CREW_DIR").path_join("%s.%s.var" % [scene, name]), FileAccess.WRITE); f.store_var(what); f.close()
-func kept(name: String) -> Variant: var f := FileAccess.open(OS.get_environment("CREW_DIR").path_join("%s.%s.var" % [scene, name]), FileAccess.READ); return f.get_var() if f else null
-func heard(name: String) -> bool: return _marks.get(name, 0) > 0
-func wait_mark(name: String, limit := 30.0) -> void: await until(heard.bind(name), limit, "the mark \"%s\" from the %s" % [name, "guest" if part == "host" else "host"]); _marks[name] -= 1
+func mark(mark_name: String) -> void: Net.send("chat", ["crew:%s:%s" % [part, mark_name]])
+func keep(mark_name: String, what: Variant) -> void: var f := FileAccess.open(OS.get_environment("CREW_DIR").path_join("%s.%s.var" % [scene, mark_name]), FileAccess.WRITE); f.store_var(what); f.close()
+func kept(what: String) -> Variant: var f := FileAccess.open(OS.get_environment("CREW_DIR").path_join("%s.%s.var" % [scene, what]), FileAccess.READ); return f.get_var() if f else null
+func heard(what: String) -> bool: return _marks.get(what, 0) > 0
+func wait_mark(what: String, limit := 30.0) -> void: await until(heard.bind(what), limit, "the mark \"%s\" from the %s" % [what, "guest" if part == "host" else "host"]); _marks[what] -= 1
 func _hear(m: String, d: Variant) -> void:
 	if m != "chat" or not String(d[1]).begins_with("crew:") or String(d[1]).get_slice(":", 1) == part: return
-	var name := String(d[1]).get_slice(":", 2); _marks[name] = _marks.get(name, 0) + 1
-	if name == "_gave_up" and not over: over = true; print("CREW %s stops: the other side gave up while this one waited for %s" % [part, _doing]); await wait(0.2); ended.emit(false)
+	var what := String(d[1]).get_slice(":", 2); _marks[what] = _marks.get(what, 0) + 1
+	if what == "_gave_up" and not over: over = true; print("CREW %s stops: the other side gave up while this one waited for %s" % [part, _doing]); await wait(0.2); ended.emit(false)

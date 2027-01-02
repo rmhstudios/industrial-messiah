@@ -16,7 +16,7 @@ static func walk_in(b, side: float) -> void:
 	var into := Vector2(0, signf(i.y - g.y)) if d[1] else Vector2(signf(i.x - g.x), 0); var off := Vector2(into.y, -into.x) * side
 	put(b, world(b, g - into * 5.0 + off)); await b.wait(1.5); await b.until(func(): return not Scene.running() and b.w.player.control, 30, "the scene at the gate to end")
 	await b.walk_to(world(b, g + into * 4.0 + off), 1.2, 20)
-static func keeper(b, i: int) -> Array: return KeepRules.plan(O).keepers[i]
+static func keeper(_b, i: int) -> Array: return KeepRules.plan(O).keepers[i]
 static func free_tile(n: int, by: Vector2i) -> Vector2i:
 	var p := KeepRules.plan(O); var best := by; var far := INF
 	for t: Vector2i in p.of:

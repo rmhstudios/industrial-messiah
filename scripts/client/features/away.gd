@@ -27,8 +27,8 @@ func step(_dt: float) -> void:
 
 # ---------------------------------------------------------------- the page
 var _before := {}
-func rehearse(on: bool) -> void:
-	if not on: data = _before; return
+func rehearse(start: bool) -> void:
+	if not start: data = _before; return
 	_before = data; data = sample()
 ## Much of everything, for the loading cover and for the pictures of all windows.
 static func sample() -> Dictionary:
@@ -61,8 +61,8 @@ func draw_page(c: Control) -> void:
 	v.add_child(UI.line()); names.sort_custom(func(a, b): return _weight(data.by[a]) > _weight(data.by[b]))
 	for n: String in names: v.add_child(_who(n, data.by[n]))
 ## A row with its name in front, what belongs to it behind, broken where it does not fit.
-static func _flow(v: Control, name: String, sep: int) -> HFlowContainer:
-	var r := UI.h(12); v.add_child(r); var l := UI.label(name, 15, UI.DIM); l.custom_minimum_size.x = 112; l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; r.add_child(l)
+static func _flow(v: Control, label_text: String, sep: int) -> HFlowContainer:
+	var r := UI.h(12); v.add_child(r); var l := UI.label(label_text, 15, UI.DIM); l.custom_minimum_size.x = 112; l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; r.add_child(l)
 	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", sep); f.add_theme_constant_override("v_separation", 8); f.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(f); return f
 ## Its picture as the build menu shows it, the number beside it and the name below.
 static func _building(k: String, n: int, tone: Color) -> Control:
@@ -72,8 +72,8 @@ static func _weight(d: Dictionary) -> float:
 	var x := 0.0; for k in d: x += d[k] * Data.AWAY.worth.get(k, 0.0)
 	return x
 ## One of the others and the most they did, the greatest first.
-static func _who(name: String, d: Dictionary) -> Control:
-	var r := UI.h(20); var l := UI.label(name, 16, UI.EYES_PEN, "body", 600); l.custom_minimum_size.x = 220; r.add_child(l)
+static func _who(who_name: String, d: Dictionary) -> Control:
+	var r := UI.h(20); var l := UI.label(who_name, 16, UI.EYES_PEN, "body", 600); l.custom_minimum_size.x = 220; r.add_child(l)
 	var did := d.keys().filter(func(k): return DEEDS.has(k)); did.sort_custom(func(a, b): return d[a] * Data.AWAY.worth.get(a, 0.0) > d[b] * Data.AWAY.worth.get(b, 0.0))
 	for k: String in did.slice(0, Data.AWAY.deeds): r.add_child(UI.label(DEEDS[k] % Data.fmt(d[k]), 15))
 	return r

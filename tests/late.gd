@@ -8,6 +8,7 @@ func _init() -> void:
 	var n := 0; var kinds := ["smelter", "assembler", "turret", "crate", "wind", "refinery"].filter(func(k): return Data.BUILDINGS.has(k))
 	for r in range(20, 100, 4):
 		for a in 80:
+			@warning_ignore("integer_division")
 			var q := Vector2i(Vector2.from_angle(a * TAU / 80) * r); if n < 600 and s.fac.add(kinds[(a / 7) % kinds.size()], q, 0): n += 1
 	var m := 0; for x in range(-60, 60): for y in range(-60, 60, 5): if m < 1500 and s.fac.add("belt1", Vector2i(x, y), 0): m += 1
 	for i in 60: var e := s.spawn("enemy", Vector2.from_angle(i * 0.3) * (90 + i % 9 * 4), ["raider", "duelist", "gunner", "saboteur"][i % 4]); e.maxhp = 99999; e.hp = 99999; e.house = i % 4

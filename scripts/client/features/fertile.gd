@@ -27,11 +27,11 @@ func map_side(_v: VBoxContainer) -> void:
 	_names = UI.h(6); r.add_child(_names); _switch = UI.toggle(_lit, _turn); r.add_child(_switch); _show_names()
 	for i in D.grades.size(): var c := ColorRect.new(); c.color = UI.SOILS[i].lerp(UI.SPICE, TINT); c.custom_minimum_size = Vector2(12, 12); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _names.add_child(c); _names.add_child(UI.label(D.grades[i].name, 13, UI.DIM)); _names.add_child(UI.gap())
 ## The same without a hand, for staged pictures and for the other layer to put this one out.
-func light(on: bool) -> void:
-	_turn(on); if is_instance_valid(_switch): _switch.on = on; _switch.k = float(on); _switch.queue_redraw()
-func _turn(on: bool) -> void:
-	_lit = on; _show_names()
-	if on: w.feature("land").light(false)
+func light(lit: bool) -> void:
+	_turn(lit); if is_instance_valid(_switch): _switch.on = lit; _switch.k = float(lit); _switch.queue_redraw()
+func _turn(lit: bool) -> void:
+	_lit = lit; _show_names()
+	if lit: w.feature("land").light(false)
 func _show_names() -> void:
 	if is_instance_valid(_names): _names.visible = _lit; w.feature("land").keys.visible = not _lit
 func on_map(m: Control, to_map: Callable, k: float) -> void:

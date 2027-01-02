@@ -54,6 +54,7 @@ func _goods(kind: String, what: String) -> Node3D:
 			for i in 4: m.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, (i - 1.5) * 0.25), Vector3((i - 1.5) * 0.5, 0, 0.35 * (i % 2)))); m.multimesh.set_instance_color(i, Color((i * 3 + 1) / 12.0, 0.9 + i * 0.03, 0.0, 0.92 + i * 0.03)); m.multimesh.set_instance_custom_data(i, Color(0, 0, 0, 0))
 		"item":
 			var m := Mats.multi(w.builds.item_nodes[BuildView.SHAPES.get(what, 0)].multimesh.mesh, 14, false, true); m.multimesh.visible_instance_count = 14; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.add_child(m); var c: Color = (Data.ITEMS[what].color as Color).lightened(0.22).srgb_to_linear() if Data.ITEMS.has(what) else Color.WHITE
+			@warning_ignore("integer_division")
 			for i in 14: var row := 0 if i < 9 else 1 if i < 13 else 2; var j: int = i - [0, 9, 13][row]; var n: int = [3, 2, 1][row]; m.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, sin(i * 7.3) * 0.3).scaled(Vector3.ONE * 0.62), Vector3((j % n - (n - 1) * 0.5) * 0.62, 0.05 + row * 0.3, (j / n - (n - 1) * 0.5) * 0.62))); m.multimesh.set_instance_color(i, c)
 	return r
 ## That model on its own feet, not wider or taller than `most` metres and not more than `up` times as large as it is.

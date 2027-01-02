@@ -22,11 +22,11 @@ func row(i: int) -> Array:
 static func called(q: Array) -> String: return q[2] if q[2] != "" else WORDS.get(q[3], "")
 
 # ---------------------------------------------------------------- what you do
-func put(i: int, at: Vector2, name: String, sign: String, own: bool) -> void:
-	var l := rows.duplicate(true); name = Beasts.clean(name).left(C.letters).strip_edges(); var q := []; for x: Array in l: if x[0] == i and i != 0: q = x
-	if q: q[1] = at; q[2] = name; q[3] = sign; q[4] = own
-	else: l.append([-1, at, name, sign, own, w.my_stat()[1], true])   # the host gives it its number
-	_send("pin_put", [i, at, name, sign, own], l)
+func put(i: int, at: Vector2, label_text: String, symbol: String, own: bool) -> void:
+	var l := rows.duplicate(true); label_text = Beasts.clean(label_text).left(C.letters).strip_edges(); var q := []; for x: Array in l: if x[0] == i and i != 0: q = x
+	if q: q[1] = at; q[2] = label_text; q[3] = symbol; q[4] = own
+	else: l.append([-1, at, label_text, symbol, own, w.my_stat()[1], true])   # the host gives it its number
+	_send("pin_put", [i, at, label_text, symbol, own], l)
 func drop(i: int) -> void: _send("pin_drop", [i], rows.filter(func(q): return q[0] != i))
 func _send(act: String, a: Array, l: Array) -> void:
 	if Net.sim: Net.send(act, a); return   # answered before this is over

@@ -58,15 +58,15 @@ func _quiet(far: float) -> bool:
 ## it or is winding up. A shooter stands where he is: he is after you if, as the host judges it, his chamber goes for whoever is where you are.
 func _asleep(e: Dictionary) -> bool:
 	if not e.get("state", "") in ["walk", "idle"]: return false
-	var id := Keeps.here(w.terrain, e.pos); if id == "" or int(e.get("house", -1)) != Keeps.IDS.find(id): return false
-	var of := KeepRules.plan(id); var on := func(t: Vector2i) -> bool: return KeepRules.spot(w.terrain, id, t).distance_to(e.pos) < 1.5
+	var keep_id := Keeps.here(w.terrain, e.pos); if keep_id == "" or int(e.get("house", -1)) != Keeps.IDS.find(keep_id): return false
+	var of := KeepRules.plan(keep_id); var on := func(tile: Vector2i) -> bool: return KeepRules.spot(w.terrain, keep_id, tile).distance_to(e.pos) < 1.5
 	var c := -1
 	for q: Dictionary in [of.posts, of.shots]:
 		for n: int in q: if q[n].any(on): c = n
 	for q: Array in of.keepers: if on.call(q[1]): c = q[0]
 	if c < 0: return false
 	var me := w.player.p2(); var far: float = Data.ENEMIES[e.sub].range; if far <= 6.0 or e.pos.distance_to(me) >= far: return true
-	var r := KeepRules.room(w.terrain, id, me); return r != c and not of.near.get(c, {}).has(r)
+	var r := KeepRules.room(w.terrain, keep_id, me); return r != c and not of.near.get(c, {}).has(r)
 
 ## The scene `name_` in the frame `at_`, where a keep stands in its place. folk: [the captain], else he is looked for. False: not now.
 func begin(name_: String, at_: Transform3D, folk: Array = []) -> bool:
@@ -131,12 +131,12 @@ func _watch() -> void:
 		if KeepRules.plan(q).of.get(tile, KeepRules.OUT) == KeepRules.COURT: stop(); begin(q + "_wake", k.props(q).gate_at())
 
 ## One thing of the row. past: it went by before the scene began, so only what stays is done.
-func _cue(q: Array, past: bool) -> void:
+func _cue(q: Array, gone: bool) -> void:
 	match q[1]:
 		"pose":
 			var c := _captains(); if c and who: c.pose(who, q[2], t - float(q[0]))
-		"sound": if not past: Sfx.play(q[2], at * q[3] if q[3] != null else null, q[4], q[5])
-		"dust": if not past: w.fx.burst("land", at * q[2])
+		"sound": if not gone: Sfx.play(q[2], at * q[3] if q[3] != null else null, q[4], q[5])
+		"dust": if not gone: w.fx.burst("land", at * q[2])
 		"print":
 			var p: Vector3 = at * q[2]; p.y = w.terrain.height(p.x, p.z); w.tv.stamp(p, at.basis.get_euler().y + deg_to_rad(q[3]), 0.8, 1.8, 0.11, 0.04)
 func _during(what: String) -> Array:

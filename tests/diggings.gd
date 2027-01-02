@@ -3,8 +3,8 @@ extends "res://tests/raids.gd"
 ## tests/run.sh.
 
 ## A quiet garden in which the houses hold their rocks, somebody who nothing hurts, and the works of the first field.
-func dug_(n := 1, level := 5, covenant := "") -> Array:
-	var q := held_(n, level, covenant); var s: Sim = q[0]; run(s, 1.1); q[1].clear(); var d: Diggings = s.parts.diggings; return [s, q[1], d, d.list[0] if d.list else null]
+func dug_(count := 1, level := 5, covenant := "") -> Array:
+	var q := held_(count, level, covenant); var s: Sim = q[0]; run(s, 1.1); q[1].clear(); var d: Diggings = s.parts.diggings; return [s, q[1], d, d.list[0] if d.list else null]
 ## So many metres off it, towards the field: away from the rock in the middle.
 func near_(s: Sim, w: Diggings.Works, far: float, peer := 1) -> void: to_(s, w.q.at + (w.q.at - s.terrain.outposts[w.q.field]).normalized() * far, peer)
 ## Somebody comes up to it and strikes it down.
@@ -23,7 +23,9 @@ func test_works_places() -> void:
 			ok(absf(angle_difference(to.angle(), (q.at - o).angle())) >= 0.399, "%d f%d: beside the way to the field" % [sd, q.field]); ok(t.ores.all(func(r): return r.pos.distance_to(q.at) >= Data.DIGGINGS.level + r.r), "%d f%d: off the ore" % [sd, q.field])
 			var f := Vector2(-sin(q.yaw), -cos(q.yaw)); ok(f.dot((Data.erg_center(q.field) - q.at).normalized()) > 0.999, "%d f%d: looks at the field" % [sd, q.field])
 		if sd == 1: Terrain._cache.clear(); ok(Diggings.places(Terrain.new(sd)) == l, "and the same on another machine")
+	@warning_ignore("integer_division")
 	up.sort(); off.sort(); print("  metres up and down within 7 m of a works, 20 seeds: median %.2f, 9 in 10 %.2f, most %.2f. spots of 17 off dry rock: most %d" % [up[up.size() / 2], up[up.size() * 9 / 10], up[-1], off[-1]])
+	@warning_ignore("integer_division")
 	ok(up[up.size() / 2] < 2.0 and off[-1] <= 3, "even enough: %.2f, %d" % [up[up.size() / 2], off[-1]])
 
 ## A few numbers until somebody is near, then the thing and about half the guards of a camp, and gone again with whoever saw them.
@@ -37,9 +39,9 @@ func test_works_wake() -> void:
 	var was := e.pos; run(s, 4.0); ok(e.pos == was and e.state == "walk", "it never moves")
 	ok(d._crowd(w, 4).size() > d._crowd(w, 1).size() and d._crowd(w, 1) == d._crowd(w, 1), "more for more, the same each time")
 	s.hurt_enemy(e, e.maxhp * 0.25, 1); if l.size() > 0: s.hurt_enemy(l[0], 1e9, 1)
-	run(s, 0.3); var n := l.size() - 1; ok(absf(w.hp - 0.75) < 0.01 and w.guards.size() == n, "hurt and one less: %.2f, %d" % [w.hp, w.guards.size()])
-	near_(s, w, 150.0); near_(s, w, 150.0, 2); run(s, 1.2); ok(w.id == 0 and w.band == 0 and not s.ents.values().any(func(x): return x.sub == "works") and not s.parts.wrath.bands.values().any(func(b): return b.kind == "hold" and b.at == w.q.at) and w.guards.size() == n, "numbers again")
-	near_(s, w, 40.0); run(s, 1.2); ok(w.id and absf(s.ents[w.id].hp / s.ents[w.id].maxhp - 0.75) < 0.01 and guards_(s, w).size() == n, "as they were left")
+	run(s, 0.3); var count := l.size() - 1; ok(absf(w.hp - 0.75) < 0.01 and w.guards.size() == count, "hurt and one less: %.2f, %d" % [w.hp, w.guards.size()])
+	near_(s, w, 150.0); near_(s, w, 150.0, 2); run(s, 1.2); ok(w.id == 0 and w.band == 0 and not s.ents.values().any(func(x): return x.sub == "works") and not s.parts.wrath.bands.values().any(func(b): return b.kind == "hold" and b.at == w.q.at) and w.guards.size() == count, "numbers again")
+	near_(s, w, 40.0); run(s, 1.2); ok(w.id and absf(s.ents[w.id].hp / s.ents[w.id].maxhp - 0.75) < 0.01 and guards_(s, w).size() == count, "as they were left")
 	near_(s, w, 150.0); run(s, 1.2); w.gone = Data.HELD.refill - 1.5; run(s, 3.0); ok(w.guards == null and w.hp == 1.0, "replaced and mended once everybody was long gone")
 	var out: Vector2 = (w.q.at - s.terrain.outposts[1]).normalized(); ok(s.fac.holder(w.q.at + out * (D.room - 0.5)) == "The manna works of the House of Gihon stand here" and s.fac.holder(w.q.at + out * (D.room + 0.5)) == "", "nobody builds on it, a small circle: %s" % s.fac.holder(w.q.at + out * (D.room - 0.5)))
 	# more friends, more guards
@@ -47,14 +49,14 @@ func test_works_wake() -> void:
 
 ## It pays what is in its store, once, and the house minds.
 func test_works_break() -> void:
-	var D := Data.DIGGINGS; var q := dug_(); var s: Sim = q[0]; var said: Array = q[1]; var d: Diggings = q[2]; var w: Diggings.Works = q[3]; var wr: Wrath = s.parts.wrath; var heard := Probe_.new(); s.add_part("probe", heard)
+	var D := Data.DIGGINGS; var q := dug_(); var s: Sim = q[0]; var told: Array = q[1]; var d: Diggings = q[2]; var w: Diggings.Works = q[3]; var wr: Wrath = s.parts.wrath; var heard := Probe_.new(); s.add_part("probe", heard)
 	var had := s.storage.duplicate(); var angry: float = wr.full_of[1]; var kills: int = s.stats.get("kills", 0); var credits := s.credits; var reserve := float(s.crew_def().reserve)
 	ok(wr.might(1) == 1.0 and not d.down(1), "whole"); s.parts.war.take({at = [1]}); smash_(s, w)
 	for k: String in D.pay: ok(s.storage[k] - had[k] == roundi(D.pay[k][0] * reserve), "%s: %d, full the first time" % [k, s.storage[k] - had[k]])
 	ok(w.broken and w.id == 0 and d.down(1) and d.broken_of(1) == 1 and d.broken_of(2) == 0 and d.state().at[0] == [1, 1, 100], "broken")
 	ok(s.rep[1] == Data.BONDS.works and s.rep[3] == 0.0 and wr.full_of[1] - angry == Data.WRATH.works and wr.full_of[3] == 0.0 and wr.last[1] == ["works", -6], "the house minds, its rival does not: %s %s" % [s.rep, wr.full_of]); ok(Wrath.WHY.works != "" and Data.WRATH.say.works != "", "in words")
 	ok(absf(wr.might(1) - (1.0 - D.less)) < 0.001 and wr.might(2) == 1.0, "raids %.2f" % wr.might(1)); wr.held[1] = 9; ok(is_equal_approx(wr.might(1), 0.2), "never below the floor"); wr.held[1] = 0
-	ok(heard.told.filter(func(o): return o[0] == "works") == [["works", "A", [1]]] and told_(said, "fx").filter(func(o): return o[1][0] == "works_broken").size() == 1 and not told_(said, "fx").any(func(o): return o[1][0] == "death" and o[1][2][1] == "works"), "told once"); ok(told_(said, "toast").any(func(o): return o[1][0].begins_with("A broke the manna works of the House of Gihon: ")), "%s" % [told_(said, "toast")])
+	ok(heard.told.filter(func(o): return o[0] == "works") == [["works", "A", [1]]] and told_(told, "fx").filter(func(o): return o[1][0] == "works_broken").size() == 1 and not told_(told, "fx").any(func(o): return o[1][0] == "death" and o[1][2][1] == "works"), "told once"); ok(told_(told, "toast").any(func(o): return o[1][0].begins_with("A broke the manna works of the House of Gihon: ")), "%s" % [told_(told, "toast")])
 	ok(s.stats.get("kills", 0) == kills and s.credits == credits and s.parts.strongholds.spoils.is_empty() and heard.told.all(func(o): return o[0] != "felled"), "no raider has fallen")
 	had = s.storage.duplicate(); run(s, 3.0); ok(w.id == 0 and s.storage.refined == had.refined, "and pays no more")
 	# mended, it has stored nothing yet, and fills in forty minutes
@@ -66,8 +68,8 @@ func test_works_break() -> void:
 ## Nothing that only guards the base strikes it, a blow and the jawbone do, and it counts for none of the raiders.
 func test_works_struck() -> void:
 	var q := dug_(); var s: Sim = q[0]; var w: Diggings.Works = q[3]; near_(s, w, 12.0); run(s, 1.1); var e: Sim.Ent = s.ents[w.id]; for x in guards_(s, w): s.ents.erase(x.id)
-	var t := Vector2i(((w.q.at + Vector2(12, 0)) / Data.TILE).floor()); var b := s.fac.add("turret", t, 0); var shot := []; var foe := s.spawn("enemy", w.q.at + Vector2(14, 0), "raider"); foe.hp = 1e9; foe.maxhp = 1e9
-	s.watch([b], 1.0, func(x: Factory.B): return s.terrain.at(x.center()), func(_b, to): shot.append(to)); ok(shot.size() == 1 and foe.hp < 1e9 and e.hp == e.maxhp, "a watching eye strikes the raider, not the works"); s.ents.erase(foe.id); shot.clear()
+	var t := Vector2i(((w.q.at + Vector2(12, 0)) / Data.TILE).floor()); var b := s.fac.add("turret", t, 0); var shot := []; var enemy := s.spawn("enemy", w.q.at + Vector2(14, 0), "raider"); enemy.hp = 1e9; enemy.maxhp = 1e9
+	s.watch([b], 1.0, func(x: Factory.B): return s.terrain.at(x.center()), func(_b, to): shot.append(to)); ok(shot.size() == 1 and enemy.hp < 1e9 and e.hp == e.maxhp, "a watching eye strikes the raider, not the works"); s.ents.erase(enemy.id); shot.clear()
 	s.watch([b], 1.0, func(x: Factory.B): return s.terrain.at(x.center()), func(_b, to): shot.append(to)); ok(shot.is_empty() and e.hp == e.maxhp, "nor with nobody else there"); s.fac.remove(b)
 	var home := s.fac.add("barracks", Vector2i(((w.q.at + Vector2(20, 0)) / Data.TILE).floor()), 0); var g := s.spawn("guard", w.q.at + Vector2(1.5, 0)); g.home = home.id; g.hp = 1e6; g.maxhp = 1e6; e.leash = 0.0; for i in 20: s._guard(g, 0.1)
 	ok(e.hp == e.maxhp and g.state != "wind", "nor do the watchmen: %s" % g.state); e.leash = Strongholds.STILL; s.ents.erase(g.id)
@@ -86,7 +88,7 @@ func test_works_share() -> void:
 ## With the stronghold the works go, unpaid, and come back whole with it. A keep holds the far fields.
 func test_works_fall() -> void:
 	var q := dug_(); var s: Sim = q[0]; var d: Diggings = q[2]; var w: Diggings.Works = q[3]; near_(s, w, 12.0); run(s, 1.1); ok(w.id and w.band, "awake"); s.hurt_enemy(s.ents[w.id], 100.0, 1); run(s, 0.2)
-	var had := s.storage.duplicate(); var camp: Strongholds = s.parts.strongholds; camp.list[4].broken = true; run(s, 1.1); ok(not w.present and w.id == 0 and w.band == 0 and not s.parts.wrath.bands.values().any(func(b): return b.kind == "hold" and b.at == w.q.at) and s.storage.refined == had.refined and d.state().at.map(func(r): return r[0]) == [2, 3, 4, 5, 6, 7] and not s.fac.holder(w.q.at).contains("manna works") and w.row.is_empty(), "gone, and nothing paid")
+	var had := s.storage.duplicate(); var camp: Strongholds = s.parts.strongholds; camp.list[4].broken = true; run(s, 1.1); ok(not w.present and w.id == 0 and w.band == 0 and not s.parts.wrath.bands.values().any(func(item): return item.kind == "hold" and item.at == w.q.at) and s.storage.refined == had.refined and d.state().at.map(func(r): return r[0]) == [2, 3, 4, 5, 6, 7] and not s.fac.holder(w.q.at).contains("manna works") and w.row.is_empty(), "gone, and nothing paid")
 	camp.list[4].broken = false; run(s, 1.1); ok(w.present and w.hp == 1.0 and not w.broken and w.id, "back, whole")
 	smash_(s, w); ok(w.broken, "broken"); camp.list[4].broken = true; run(s, 1.1); ok(not w.broken and not w.present and d.broken_of(1) == 0 and s.parts.wrath.might(1) == 1.0, "nothing left of it"); camp.list[4].broken = false; run(s, 1.1); ok(w.present and not w.broken, "whole when retaken")
 	var k := Holds.new(); s.add_part("keep", k); run(s, 1.1); ok(not d.list[3].present, "nobody holds the fourth"); k.on[4] = true; run(s, 1.1); ok(d.list[3].present and s.fac.holder(d.list[3].q.at) != "", "a keep does"); k.on.clear(); run(s, 1.1); ok(not d.list[3].present, "and no more")

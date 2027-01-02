@@ -19,9 +19,11 @@ func _ready() -> void:
 	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png(a[0])
 	for i in range(0, views.size(), 2):
 		var x: Image = views[i][2].get_texture().get_image(); var y: Image = views[i + 1][2].get_texture().get_image(); var tone := [Color(0, 0, 0), Color(0, 0, 0)]; var off := 0.0; var n := x.get_width() * x.get_height()
+		@warning_ignore("integer_division")
 		for p in n: var q := Vector2i(p % x.get_width(), p / x.get_width()); var u := x.get_pixelv(q); var v := y.get_pixelv(q); tone[0] += u; tone[1] += v; off += absf(u.get_luminance() - v.get_luminance())
 		print("LEVELS %s %d m: step %d, tone %s, %s, off by %.3f" % [views[i][0], views[i][1], views[i + 1][3], (tone[0] / n).to_html(false), (tone[1] / n).to_html(false), off / n])
 	get_tree().quit()
 static func _count(m: ArrayMesh) -> int:
+	@warning_ignore("integer_division")
 	var t := 0; for i in m.get_surface_count(): t += m.surface_get_array_index_len(i) / 3
 	return t

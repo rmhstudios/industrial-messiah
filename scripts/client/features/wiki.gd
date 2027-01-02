@@ -8,7 +8,7 @@ var view: WikiView
 func page() -> Array: return [id, "Wiki"]
 func page_size() -> Vector2: return Vector2(1156, 704)
 func draw_page(c: Control) -> void: w.hud._head(c, "Wiki"); view = WikiView.new(576.0); c.add_child(view)
-func rehearse(on: bool) -> void: if on: Wiki.ready_()
+func rehearse(start: bool) -> void: if start: Wiki.ready_()
 func command(a: String) -> bool:
 	if a != "wiki": return false
 	var to := subject(); var open_: bool = w.hud.win != null and w.hud.tab == id

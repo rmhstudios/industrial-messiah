@@ -27,7 +27,7 @@ static func own(program: String, pck: String) -> Dictionary:
 	f.seek(at + 24); var base := at + f.get_64(); f.seek(at + f.get_64()); var count := f.get_32(); if count > COUNT: return r
 	for i in count:
 		var n := f.get_32(); if n > 4096 or f.eof_reached(): break
-		f.seek(f.get_position() + n); var o := base + f.get_64(); var size := f.get_64(); r["%s %d" % [f.get_buffer(16).hex_encode(), size]] = [pck, o]; f.get_32()
+		f.seek(f.get_position() + n); var where := base + f.get_64(); var size := f.get_64(); r["%s %d" % [f.get_buffer(16).hex_encode(), size]] = [pck, where]; f.get_32()
 	var p := f if program == pck else FileAccess.open(program, FileAccess.READ); if p == null: return r
 	var end := at if program == pck else p.get_length(); p.seek(0); var o := 0
 	while o < end:

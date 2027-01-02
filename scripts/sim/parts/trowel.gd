@@ -32,7 +32,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "raise": return false
 	if a.size() != 2 or not (a[0] is Array or a[0] is PackedInt32Array) or not a[1] is int or p.dead > 0.0: return true
 	var l := []; var seen := {}
-	for id in Array(a[0]).slice(0, MOST): if id is int and not seen.has(id): seen[id] = true; var b: Factory.B = s.fac.all.get(id); if b and Factory.gap(b, p.p2()) <= REACH: l.append(b)
+	for bid in Array(a[0]).slice(0, MOST): if bid is int and not seen.has(bid): seen[bid] = true; var b: Factory.B = s.fac.all.get(bid); if b and Factory.gap(b, p.p2()) <= REACH: l.append(b)
 	l.sort_custom(func(x, y): return x.center().distance_squared_to(p.p2()) < y.center().distance_squared_to(p.p2()))
 	var done := work(p, s.fac, l, a[1])
 	if done: _said(done, p.peer, p.seq); s.happen("raised", p.name, [done.size()])
@@ -66,5 +66,5 @@ func hello(_p: Sim.P) -> Dictionary: return {tiers = s.fac.raised} if s.fac.rais
 func keep() -> Dictionary: return {tiers = s.fac.raised.duplicate()} if s.fac.raised else {}
 func take(d: Dictionary) -> void:
 	var t: Variant = d.get("tiers"); if not t is Dictionary: return
-	for id in t: var b: Factory.B = s.fac.all.get(id) if id is int else null; if b and t[id] is int and t[id] > 1 and t[id] <= Tiers.count(b.type) and not b.type in Tiers.ROADS: s.fac.refit(b, t[id], false)
+	for bid in t: var b: Factory.B = s.fac.all.get(bid) if bid is int else null; if b and t[bid] is int and t[bid] > 1 and t[bid] <= Tiers.count(b.type) and not b.type in Tiers.ROADS: s.fac.refit(b, t[bid], false)
 	s._count_buildings(false); s.parts.land.forget_balms()

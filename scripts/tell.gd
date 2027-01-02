@@ -42,25 +42,25 @@ static func _names() -> Array:
 	for s: Dictionary in Saves.list(): r.append_array([s.name, s.title]); for q in s.sum.get("who", []): r.append(q[0])
 	return r
 ## Everything comes out of the log, as the game that broke off may have been another version. {} if it is not one of ours. line: its first line, for when there is no log.
-static func report(log: String, line: String, kind: String, names := []) -> Dictionary:
-	var first := _find("(?m)^.*\\d\\d:\\d\\d:\\d\\d GAME (\\d+\\.\\d+\\.\\d+(?: of [0-9a-f]+)?.*)$", log); if line != "": first = line
+static func report(lines: String, line: String, kind: String, names := []) -> Dictionary:
+	var first := _find("(?m)^.*\\d\\d:\\d\\d:\\d\\d GAME (\\d+\\.\\d+\\.\\d+(?: of [0-9a-f]+)?.*)$", lines); if line != "": first = line
 	var v := RegEx.create_from_string("^(\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})(?: of ([0-9a-f]{1,9}))?").search(first); var p := first.split(", ", false); if v == null or p.size() < 6 + int("not a released build" in first): return {}
-	var i := 2 + int("not a released build" in first); var drive := _last("(?m) GAME driver (.+)$", log)
-	var r := {version = v.get_string(1), commit = v.get_string(2), os = _cut(p[i], 80, names), processor = _cut(", ".join(p.slice(i + 1, -2)), 80, names), graphics = _cut(_find("Using Device[^:]*: (.+)", log), 120, names), driver = _cut(drive, 80, names),
-		preset = _cut(_last("(?m) GAME preset ([^,\\n]+)", log), 20, names), kind = kind, seconds = _ran(log), errors = _errors(log, names)}
+	var i := 2 + int("not a released build" in first); var drive := _last("(?m) GAME driver (.+)$", lines)
+	var r := {version = v.get_string(1), commit = v.get_string(2), os = _cut(p[i], 80, names), processor = _cut(", ".join(p.slice(i + 1, -2)), 80, names), graphics = _cut(_find("Using Device[^:]*: (.+)", lines), 120, names), driver = _cut(drive, 80, names),
+		preset = _cut(_last("(?m) GAME preset ([^,\\n]+)", lines), 20, names), kind = kind, seconds = _ran(lines), errors = _errors(lines, names)}
 	while JSON.stringify(r).to_utf8_buffer().size() > ROOM: r.errors.pop_back()
 	return r
 static func _find(re: String, t: String) -> String: var m := RegEx.create_from_string(re).search(t); return m.get_string(1).strip_edges() if m else ""
 static func _last(re: String, t: String) -> String: var l := RegEx.create_from_string(re).search_all(t); return l[-1].get_string(1).strip_edges() if l else ""
 ## From the first line with a time to the last one. A day longer than that is not seen.
-static func _ran(log: String) -> int:
-	var l := RegEx.create_from_string("(?m)^(\\d\\d):(\\d\\d):(\\d\\d) ").search_all(log); if l.size() < 2: return 0
+static func _ran(lines_: String) -> int:
+	var l := RegEx.create_from_string("(?m)^(\\d\\d):(\\d\\d):(\\d\\d) ").search_all(lines_); if l.size() < 2: return 0
 	var at := func(m: RegExMatch) -> int: return int(m.get_string(1)) * 3600 + int(m.get_string(2)) * 60 + int(m.get_string(3))
 	return posmod(at.call(l[-1]) - at.call(l[0]), 86400)
 ## Those of the engine, of our scripts and of the Rust core, each once: [{text, at: [calls]}]. Our own lines stay out, they may say how a world is called.
-static func _errors(log: String, names: Array) -> Array:
+static func _errors(lines: String, names: Array) -> Array:
 	var r := []; var seen := {}; var now := {}
-	for l: String in log.split("\n"):
+	for l: String in lines.split("\n"):
 		var m := RegEx.create_from_string("^(?:SCRIPT |SHADER |USER )?ERROR: (.+)").search(l); var bare := l.strip_edges()
 		if m:
 			now = {text = _cut(m.get_string(1), 300, names), at = []}; if seen.has(now.text) or r.size() >= ERRORS: now = {}

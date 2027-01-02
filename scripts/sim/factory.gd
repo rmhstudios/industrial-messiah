@@ -183,11 +183,11 @@ func falling() -> Array:
 	var r := []; var seen := {}
 	for k in shell:
 		if k.z != 1 or seen.has(k): continue
-		var part := []; var q := [k]; var held := false; seen[k] = true
+		var cells := []; var q := [k]; var edged := false; seen[k] = true
 		while q:
-			var c: Vector3i = q.pop_back(); part.append(shell[c]); held = held or edges(Vector2i(c.x, c.y)).any(func(e): return e != null)
+			var c: Vector3i = q.pop_back(); cells.append(shell[c]); edged = edged or edges(Vector2i(c.x, c.y)).any(func(e): return e != null)
 			for d in DIRS: var n := c + Vector3i(d.x, d.y, 0); if shell.has(n) and not seen.has(n): seen[n] = true; q.append(n)
-		if not held: r.append_array(part)
+		if not edged: r.append_array(cells)
 	return r
 ## A whole room as single pieces: [type, tile, rot]. The doorway is always the tenth and faces the way the room is turned.
 static func kit(pos: Vector2i, rot: int) -> Array:
@@ -224,6 +224,7 @@ func level_for(type: String, pos: Vector2i, rot: int) -> float:
 	var l: int = Data.BUILDINGS[type].get("layer", 0); var f := piece(pos, 0); if f == null and l == 2: f = piece(pos - (Vector2i(1, 0) if rot & 1 == 0 else Vector2i(0, 1)), 0)
 	if f: return f.level
 	for d in DIRS: var o := piece(pos + d, 0); if o and l == 0: return o.level
+	@warning_ignore("integer_division")
 	var hi := -1e9; for i in 4: hi = maxf(hi, sim.terrain.bed_height((pos.x + i % 2) * 2.0, (pos.y + i / 2) * 2.0))
 	return snappedf(hi + 0.2, 0.05)
 ## As if this piece of a room stood there, so that what is meant to stand on, in or beside it can be asked about. Never without `wake` after it.
@@ -271,20 +272,20 @@ static func worth(b: B, covenant := "") -> Dictionary:
 	var less := part(r, Data.MEND * hurt); for k in r: r[k] -= less[k]
 	return r
 ## What it takes to build this here, and what is left over: [items, items]. Drawn over a stream of another kind, that one counts towards the price. kept: as in Trowel.bill.
-func bill(type: String, pos: Vector2i, cost: Dictionary, covenant := "", kept := 1.0) -> Array:
+func bill(type: String, pos: Vector2i, cost: Dictionary, covenant := "", fraction := 1.0) -> Array:
 	var o := at(pos); if o == null or o.kind != "belt" or Data.BUILDINGS[type].kind != "belt" or o.type == type: return [cost, {}]
-	var due := cost.duplicate(); var left := Data.scaled(worth(o, covenant), kept).duplicate()
+	var due := cost.duplicate(); var left := Data.scaled(worth(o, covenant), fraction).duplicate()
 	for k in left.keys(): var n: int = mini(left[k], due.get(k, 0)); left[k] -= n; if n: due[k] -= n
 	for d: Dictionary in [due, left]: for k in d.keys(): if d[k] <= 0: d.erase(k)
 	return [due, left]
-static func _stand(at: Vector3, out: Vector3, k := Vector3.ONE) -> Transform3D: return Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)).scaled_local(k), at)
+static func _stand(foot: Vector3, out: Vector3, k := Vector3.ONE) -> Transform3D: return Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)).scaled_local(k), foot)
 ## Stonework that a room gets for free at this tile: [model, where]. See BuildView.
 func stonework(p: Vector2i) -> Array:
 	var r := []; var here := piece(p, 1) != null; var v := Vector3(p.x * 2.0, 0, p.y * 2.0)
 	for s in 2:   # the walls on two sides of this tile
 		var w := piece(p, 2 + s); var step := Vector2i(1 - s, s); if w == null or here == (piece(p - step, 1) != null): continue
-		var out := Vector3(step.x, 0, step.y) * (-1.0 if here else 1.0); var at := v + Vector3(s, 0, 1 - s) + Vector3.UP * w.level
-		r.append(["crest", _stand(at, out)]); if w.type != "door" and at(p - step if here else p) == null: r.append(["talus", _stand(at, out)])
+		var out := Vector3(step.x, 0, step.y) * (-1.0 if here else 1.0); var foot := v + Vector3(s, 0, 1 - s) + Vector3.UP * w.level
+		r.append(["crest", _stand(foot, out)]); if w.type != "door" and at(p - step if here else p) == null: r.append(["talus", _stand(foot, out)])
 	var q := []; var mid := Vector2.ZERO   # the corner of this tile
 	for d in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]: if piece(p + d, 1): q.append(d); mid += Vector2(d) + Vector2(0.5, 0.5)
 	var side := [piece(p, 2), piece(p + Vector2i(0, -1), 2), piece(p, 3), piece(p + Vector2i(-1, 0), 3)]; var o := Vector3(-signf(mid.x), 0, -signf(mid.y))
@@ -404,6 +405,7 @@ static func track_shape(has: Array) -> Vector2i:
 func stop_tile(b: B) -> Vector2i:
 	var front: Vector2i = DIRS[b.rot]; var right: Vector2i = DIRS[(b.rot + 1) % 4]; var n: int = b.size
 	var from := b.pos + Vector2i(maxi(0, front.x) * n - maxi(0, -front.x), maxi(0, front.y) * n - maxi(0, -front.y)) + Vector2i(maxi(0, -right.x), maxi(0, -right.y)) * (n - 1)   # the leftmost tile before it
+	@warning_ignore("integer_division")
 	for i in n: var k := (n - 1) / 2 + (i + 1) / 2 * (1 if i % 2 else -1); var t := from + right * k; if rails.has_rail(t.x, t.y): return t
 	return Vector2i.MAX
 ## So low that whoever comes on foot or on wheels goes over it.
@@ -414,32 +416,32 @@ static func berth(pos: Vector2i, rot: int, n: int) -> Vector2: return (Vector2(p
 
 ## Why it may not stand in the caverns, or may not lead there. "" if nothing of them is against it.
 func _cave(type: String, pos: Vector2i, deep: bool) -> String:
-	var nat: NativeTerrain = sim.terrain.nat; var n: int = Data.BUILDINGS[type].size
+	var native: NativeTerrain = sim.terrain.nat; var n: int = Data.BUILDINGS[type].size
 	if deep and not type in Data.CAVERN.may: return "Not under the rock"
 	if not deep and type == "pillar": return "Only under the rock"
 	for y in n: for x in n:
 		var t := pos + Vector2i(x, y); var o := Data.other_end(t); var c := (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE; var there := at(o)
 		if deep:
-			if not nat.hollow(t): return "Dig here first"
-			if nat.ceiling(c.x, c.y) - sim.terrain.height(c.x, c.y) < Data.TOP.get(type, 2.0): return "The rock is too low"
+			if not native.hollow(t): return "Dig here first"
+			if native.ceiling(c.x, c.y) - sim.terrain.height(c.x, c.y) < Data.TOP.get(type, 2.0): return "The rock is too low"
 			if there and there.kind == "shaft": return "The ladder stands here"
 		if type == "shaft":
-			if not nat.solid(o) and not nat.hollow(o): return "Too far from your landing"
+			if not native.solid(o) and not native.hollow(o): return "Too far from your landing"
 			if there: return "Something stands below it"
 		elif type == "hoist":
-			if not deep and not nat.hollow(o): return "Nothing is dug below it"
+			if not deep and not native.hollow(o): return "Nothing is dug below it"
 			if there: return "Something stands %s it" % ("above" if deep else "below")
 			if deep: var no := _barred((Vector2(o) + Vector2(0.5, 0.5)) * Data.TILE); if no: return no
 			if deep and sim.terrain.wet(c.x - Data.CAVERN.aside * Data.TILE, c.y): return "Water stands above it"
 	return ""
 ## The same for the clouds.
 func _cloudy(type: String, pos: Vector2i, up: bool) -> String:
-	var nat: NativeTerrain = sim.terrain.nat; var n: int = Data.BUILDINGS[type].size
+	var native: NativeTerrain = sim.terrain.nat; var n: int = Data.BUILDINGS[type].size
 	if up and not type in Data.CLOUD.may: return "Not in the clouds"
 	if not up and type != "jacob": return "Only in the clouds"
 	for y in n: for x in n:
 		var o := Data.loft(pos + Vector2i(x, y))
-		if not nat.cloud(pos + Vector2i(x, y) if up else o): return "There is no cloud here" if up else "No cloud hangs over this place"
+		if not native.cloud(pos + Vector2i(x, y) if up else o): return "There is no cloud here" if up else "No cloud hangs over this place"
 		var there := at(o); if there and (there.kind == "jacob" or not up): return "The ladder stands here" if up else "Something stands above it"
 	if type != "pot": return ""
 	var c := (Vector2(pos) + Vector2(n, n) * 0.5) * Data.TILE; if sim.terrain.ore_at(c) != "raw_spice": return "Needs a drift of manna"
@@ -453,7 +455,7 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		for q in kit(pos, rot): if not shell.has(key(q[0], q[1], q[2])): some = true; if q[0] == "floor": var no := can_shell("floor", q[1], 0); if no != "": return no
 		return "" if some else "Something is already here"
 	if count.get(type, 0) >= def.get("max", 1 << 30): return "You already have one. Take it down first"
-	var decks := 0; var under := 0.0; var deep := Data.below(pos.x * Data.TILE)
+	var decks := 0; var deep := Data.below(pos.x * Data.TILE)
 	if deep or def.kind in ["shaft", "pillar", "hoist"]: var no := _cave(type, pos, deep); if no: return no
 	var up := Data.above(pos.x * Data.TILE)
 	if up or type in ["jacob", "pot", "rod"]: var no := _cloudy(type, pos, up); if no: return no
@@ -467,7 +469,7 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		var y: float = sim.terrain.bed_height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y)
 		if not sim.terrain.is_rock(p.x, p.y): sand += 1
 		if shell.is_empty(): continue
-		var f := piece(t, 0); if f: decks += 1; under = f.level; if def.get("indoor", false) and not indoors(t): return "Needs a finished room"
+		var f := piece(t, 0); if f: decks += 1; if def.get("indoor", false) and not indoors(t): return "Needs a finished room"
 		if tx > 0 and piece(t, 2) or ty > 0 and piece(t, 3): return "A wall is in the way"
 	if def.get("indoor", false) and decks == 0: return "Needs a finished room"
 	if decks > 0 and decks < n * n: return "Half on a mosaic floor"
@@ -494,6 +496,7 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		"rail":
 			if sim.terrain.wet(c.x, c.y): return "Not in water"
 			var h: float = sim.terrain.bed_height(c.x, c.y); var low_ := INF; var high := -INF
+			@warning_ignore("integer_division")
 			for i in 4: var y: float = sim.terrain.bed_height((pos.x + i % 2) * Data.TILE, (pos.y + i / 2) * Data.TILE); low_ = minf(low_, y); high = maxf(high, y)
 			if high - low_ > RISE: return "Too steep"
 			for d in DIRS: if rails.has_rail(pos.x + d.x, pos.y + d.y) and absf(sim.terrain.bed_height(c.x + d.x * Data.TILE, c.y + d.y * Data.TILE) - h) > RISE: return "Too steep"
@@ -511,10 +514,10 @@ var raised := {}                       ## id -> tier, of all that are not the fi
 ## Another tier of the same thing, in place: what is in it, on it and set stays, and so does how worn it is. `to` as in Tiers.at. hp: false while a world is
 ## opened, where the health of it is already known.
 func refit(b: B, to: int, hp := true) -> void:
-	var q := Tiers.become(b.type, to); var share := b.hp / b.maxhp
+	var q := Tiers.become(b.type, to); var ratio := b.hp / b.maxhp
 	if q[0] != b.type:   # a stream
 		count[b.type] -= 1; b.type = q[0]; count[b.type] = count.get(b.type, 0) + 1; _touched[b.id] = true
-	b.tier = q[1]; b.def = Tiers.row(b.type, b.tier); b.maxhp = b.def.hp; b.hp = b.maxhp * share if hp else b.hp
+	b.tier = q[1]; b.def = Tiers.row(b.type, b.tier); b.maxhp = b.def.hp; b.hp = b.maxhp * ratio if hp else b.hp
 	if b.tier > 1: raised[b.id] = b.tier
 	else: raised.erase(b.id)
 	if b.kind != "shell": nat.refit(b.id, _nums(b, Data.IDX.get(b.data.get("item", ""), 0)))
@@ -669,7 +672,7 @@ static func rows(c: Array) -> Array:
 	for id in c[0]:
 		var q: Array = c[1][id]; var w := q.duplicate(); var m: int = mach.get(id, -1); var k: Array = c[2].get(id, [0.0, 0.0])
 		if m < 0 and Data.BUILDINGS[q[1]].kind in ["shell", "track"]: w.append_array([0, 0.0])   # pieces of a room and track have no goods
-		elif Data.BUILDINGS[q[1]].kind in LOGISTICS: var at: Vector2 = belt.get(id, Vector2.ZERO); w.append_array([int(at.x), at.y])
+		elif Data.BUILDINGS[q[1]].kind in LOGISTICS: var cell: Vector2 = belt.get(id, Vector2.ZERO); w.append_array([int(cell.x), cell.y])
 		elif m < 0: w.append_array([{}, {}, PackedFloat32Array(), k[0], k[1]])
 		else: w.append_array([unpack(s[3].slice(m * n, m * n + n)), unpack(s[4].slice(m * n, m * n + n)), s[5].slice(m * 5, m * 5 + 5), k[0], k[1]])
 		r.append(w)

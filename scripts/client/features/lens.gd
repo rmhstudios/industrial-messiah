@@ -117,10 +117,10 @@ func _process(dt: float) -> void:
 	if hud.frozen: _follow(minf(real, 0.1))
 	elif w.between: w.between.process_mode = PROCESS_MODE_INHERIT
 func _drive(dt: float) -> void:
-	var p := w.player; var on := func(a: String) -> float: return float(Binds.down(a))
+	var p := w.player; var held_down := func(a: String) -> float: return float(Binds.down(a))
 	var held: bool = not Con.shown() and not w.hud.chat.visible
 	var go := Vector2.ZERO; var up := 0.0
-	if held: go = (Vector2(on.call("right") - on.call("left"), on.call("back") - on.call("forward")) + Pad.move()).limit_length(); up = maxf(on.call("jump"), on.call("climb")) - maxf(on.call("sneak"), on.call("descend")) + Pad.trigger("rt") - Pad.trigger("lt")
+	if held: go = (Vector2(held_down.call("right") - held_down.call("left"), held_down.call("back") - held_down.call("forward")) + Pad.move()).limit_length(); up = maxf(held_down.call("jump"), held_down.call("climb")) - maxf(held_down.call("sneak"), held_down.call("descend")) + Pad.trigger("rt") - Pad.trigger("lt")
 	var fast := Binds.down("run") or Pad.on and Input.is_joy_button_pressed(Pad.dev, JOY_BUTTON_LEFT_STICK)
 	var look := Pad.look(dt); if look != Vector2.ZERO: _turn(look)
 	var to := (Basis(Vector3.UP, yaw) * Vector3(go.x, 0, go.y) + Vector3.UP * clampf(up, -1.0, 1.0)) * (FAST if fast else PACE); vel = vel.lerp(to, 1.0 - exp(-dt * 6.0))
@@ -133,8 +133,8 @@ func held_in(at: Vector3) -> Vector3:
 ## A real lens: the longer and the wider open, the less is sharp, and the farther you focus, the more.
 func _optics() -> void:
 	var h := mm * mm / (lerpf(STOPS.x, STOPS.y, blur) * CIRCLE) * 0.001   ## focused from there on, all behind is sharp
-	var on := blur > 0.0; _attr.dof_blur_amount = blur * AMOUNT; _attr.dof_blur_near_enabled = on; _attr.dof_blur_far_enabled = on and dist < h
-	if not on: return
+	var blurred := blur > 0.0; _attr.dof_blur_amount = blur * AMOUNT; _attr.dof_blur_near_enabled = blurred; _attr.dof_blur_far_enabled = blurred and dist < h
+	if not blurred: return
 	var near := h * dist / (h + dist); _attr.dof_blur_near_distance = near; _attr.dof_blur_near_transition = near * 0.75
 	if dist < h: var far := h * dist / (h - dist); _attr.dof_blur_far_distance = far; _attr.dof_blur_far_transition = far
 ## What `World._process` keeps round the camera, with no time passing for the world. Frame generation draws every picture anew meanwhile.
@@ -153,7 +153,7 @@ func aimed() -> float:
 	var hit: Vector3 = w.terrain.nat.raycast(o, d, best); if hit.is_finite() and not _under: best = o.distance_to(hit)
 	best = minf(best, w.solid.reach(o, d, best))
 	var bodies := [[w.player.pos + Vector3.UP, 0.6]]
-	for id in w.ents.people: var q: Dictionary = w.ents.people[id]; if id != w.my_id and q.has("at"): bodies.append([q.at + Vector3.UP, 0.6])
+	for who in w.ents.people: var q: Dictionary = w.ents.people[who]; if who != w.my_id and q.has("at"): bodies.append([q.at + Vector3.UP, 0.6])
 	for e: Dictionary in w.ents.view.values(): if e.get("node"): bodies.append([e.node.global_position + Vector3.UP, 8.0 if Data.GIANTS.has(e.sub) else (3.0 if e.kind == "harvester" else 0.8)])
 	for q: Array in bodies:
 		var along := (q[0] - o).dot(d) as float; if along > 0.0 and along < best and (o + d * along).distance_to(q[0]) < q[1]: best = along
@@ -173,6 +173,7 @@ func save() -> void:
 # ---------------------------------------------------------------- on the screen
 func _show() -> void:
 	if w.hour < 0.0: _rows.hour[0].set_value_no_signal(w.sky.clock * 24.0)
+	@warning_ignore("integer_division")
 	var t := int(roundf(_rows.hour[0].value * 60.0)) % 1440; _rows.hour[1].text = "%02d:%02d" % [t / 60, t % 60]
 	_rows.lens[1].text = "%d mm" % roundf(mm); _rows.focus[1].text = "%.1f m" % dist if dist < 10.0 else "%d m" % roundf(dist); _rows.blur[1].text = "%d%%" % roundf(blur * 100.0)
 	panel.visible = not _bare; _hints.visible = not _bare; _mark.visible = not _bare and blur > 0.0; if _mark.visible: _mark.queue_redraw()

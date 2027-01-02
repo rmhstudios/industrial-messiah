@@ -22,7 +22,7 @@ static var lens := 1.0   ## the same without the setting, for what has one of it
 ## Metres from which a plain model takes the place of a whole one: where the two can no longer be told apart at 1080p, so a long lens sends it further out.
 static func plain(m: float) -> float: return m * now
 ## Something drawn only from so many metres and until so many, which go along with the lens. 0: no such limit.
-static func between(n: GeometryInstance3D, from: float, to: float) -> void: n.set_meta("between", Vector2(from, to)); n.add_to_group(&"between"); _range(n)
+static func between(n: GeometryInstance3D, near_end: float, to: float) -> void: n.set_meta("between", Vector2(near_end, to)); n.add_to_group(&"between"); _range(n)
 static func _range(n: GeometryInstance3D) -> void: var q: Vector2 = n.get_meta("between") * now; n.visibility_range_begin = q.x; n.visibility_range_end = q.y
 ## The lens or a setting has changed.
 static func turn(r: float, tree: SceneTree) -> void:

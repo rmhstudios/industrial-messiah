@@ -10,9 +10,9 @@ func potter_(got: Array = [], wake := 1) -> Sim:
 func home_(s: Sim) -> Factory.B: return s.fac.of("potter")[0]
 func clay_(s: Sim) -> Array: return s.parts.servants.house(home_(s)).all
 func sum_(s: Sim, item: String) -> int:
-	var n: int = s.storage.get(item, 0); for b: Factory.B in s.fac.all.values(): n += b.inv.get(item, 0)
-	for v in clay_(s): n += v.n if v.item == item else 0
-	return n
+	var total: int = s.storage.get(item, 0); for b: Factory.B in s.fac.all.values(): total += b.inv.get(item, 0)
+	for v in clay_(s): total += v.n if v.item == item else 0
+	return total
 
 func test_clay_wake() -> void:
 	var s := potter_([], 0); var b := home_(s); var sand: int = s.storage.sand

@@ -40,6 +40,7 @@ static func _work(files: Array, old: Dictionary, out: Array) -> void:
 	for q in files:
 		if r.size() >= Data.TABLET.shelf: break
 		var e: Variant = old.get(q[0])
+		@warning_ignore("incompatible_ternary")
 		if e == null or e.at != [q[2], q[3]]: var t := read(q[0]); e = {name = t.name, folder = q[1], tablet = t, file = q[0], at = [q[2], q[3]]} if t else null
 		if e: r.append(e)
 	r.sort_custom(_before); out.append(r)

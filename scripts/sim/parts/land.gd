@@ -21,7 +21,7 @@ func _open() -> void:
 	_begun = true; _rng.seed = s.seed + 17; nat.grove = Vector2(D.grove.reach, D.grove.full); nat.setup(s.terrain.nat, s.seed); nat.fill(_saved)
 	if _saved.size() != CELLS: _rest(); nat.fill(nat.bytes())   # so that nobody is told of it as if it had changed
 	_saved = PackedByteArray(); var had := thorns; thorns = {}
-	for id in had: if _stream(id): _thorn(id)
+	for bid in had: if _stream(bid): _thorn(bid)
 	_dry = _streams(); _feel(); _count(false)   # whoever is about to join would not hear it yet
 func at(p: Vector2) -> float: _open(); return nat.at(p)
 ## Height of open water.
@@ -65,8 +65,8 @@ func _count(say := true) -> void:
 
 # ---------------------------------------------------------------- thorns
 ## Which thorns a blow from `at` towards `way` clears: in reach and before you or under your feet, nearest first. thorns: [[id, middle of its stream]]. Whoever strikes decides it.
-static func reach(all: Array, at: Vector2, way: Vector2, most: int) -> Array:
-	var l := all.map(func(q): return [at.distance_to(q[1]), q[0], way.dot(at.direction_to(q[1]))]).filter(func(q): return q[0] <= D.thorn.reach and (q[2] > D.thorn.arc or q[0] < D.thorn.on))
+static func reach(all: Array, from_pos: Vector2, way: Vector2, most: int) -> Array:
+	var l := all.map(func(q): return [from_pos.distance_to(q[1]), q[0], way.dot(from_pos.direction_to(q[1]))]).filter(func(q): return q[0] <= D.thorn.reach and (q[2] > D.thorn.arc or q[0] < D.thorn.on))
 	l.sort_custom(func(a, b): return a[0] < b[0]); return l.slice(0, most).map(func(q): return q[1])
 func second() -> void:
 	_open(); if s.resting(): return
@@ -74,10 +74,10 @@ func second() -> void:
 	_due -= 1.0; if thorns.size() >= floori(_dry.size() * float(D.thorn.most)): return
 	var by := _balms()
 	for i in 8:
-		var id := _dry[_rng.randi() % _dry.size()]; if thorns.has(id): continue
-		if s.fac.nat.cleared(PackedInt32Array([id]), D.grove.reach, by, 0, 1): return   # it would go at once, or the stream is gone since the round
-		_thorn(id); s.emit.call("thorns", [PackedInt32Array([id]), PackedInt32Array()], 0)
-		if not told: told = true; s.toast("Thorns on your streams. One blow clears them", "info", 0, s.fac.all[id].center() if s.fac.all.has(id) else Vector2.INF)
+		var bid := _dry[_rng.randi() % _dry.size()]; if thorns.has(bid): continue
+		if s.fac.nat.cleared(PackedInt32Array([bid]), D.grove.reach, by, 0, 1): return   # it would go at once, or the stream is gone since the round
+		_thorn(bid); s.emit.call("thorns", [PackedInt32Array([bid]), PackedInt32Array()], 0)
+		if not told: told = true; s.toast("Thorns on your streams. One blow clears them", "info", 0, s.fac.all[bid].center() if s.fac.all.has(bid) else Vector2.INF)
 		return
 ## Balms that have power, flat [x, z, reach]. Not `fac.sat`: that is 0.12 even where nothing gives power.
 func _balms() -> PackedFloat32Array:
@@ -89,18 +89,18 @@ func _balms() -> PackedFloat32Array:
 func forget_balms() -> void: _had = []
 ## Streams that thorns may grow over: all of them, or one part of a round.
 func _streams(part := 0, of := 1) -> PackedInt32Array: return s.fac.nat.dry_streams(nat, D.dry, part, of)
-func _thorn(id: int) -> void: thorns[id] = true; s.fac.hinder(id, "thorn", D.thorn.pace)
-func _stream(id: Variant) -> bool: var b: Factory.B = s.fac.all.get(id) if id is int else null; return b != null and b.kind == "belt"
+func _thorn(bid: int) -> void: thorns[bid] = true; s.fac.hinder(bid, "thorn", D.thorn.pace)
+func _stream(bid: Variant) -> bool: var b: Factory.B = s.fac.all.get(bid) if bid is int else null; return b != null and b.kind == "belt"
 ## Takes these thorns away, whoever did it. How many there were.
 func clear(ids: Array) -> int:
-	var gone := PackedInt32Array(); for id in ids: if thorns.erase(id): s.fac.hinder(id, "thorn", 1.0); gone.append(id)
+	var gone := PackedInt32Array(); for bid in ids: if thorns.erase(bid): s.fac.hinder(bid, "thorn", 1.0); gone.append(bid)
 	if gone: s.emit.call("thorns", [PackedInt32Array(), gone], 0)
 	return gone.size()
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "thorns": return false
 	if p.dead > 0.0 or p.vehicle or p.worm or p.on or a.is_empty() or not a[0] is Array: return true
-	var hit := []; for id in (a[0] as Array).slice(0, 16): if hit.size() < D.thorn.blow and not id in hit and thorns.has(id) and _stream(id) and s.fac.all[id].center().distance_to(p.p2()) <= D.thorn.far: hit.append(id)
-	clear(hit); var none := PackedInt32Array(); for id in (a[0] as Array).slice(0, 16): if id is int and not thorns.has(id) and not id in hit: none.append(id)
+	var hit := []; for bid in (a[0] as Array).slice(0, 16): if hit.size() < D.thorn.blow and not bid in hit and thorns.has(bid) and _stream(bid) and s.fac.all[bid].center().distance_to(p.p2()) <= D.thorn.far: hit.append(bid)
+	clear(hit); var none := PackedInt32Array(); for bid in (a[0] as Array).slice(0, 16): if bid is int and not thorns.has(bid) and not bid in hit: none.append(bid)
 	if none: s.emit.call("thorns", [PackedInt32Array(), none], p.peer)   # they saw one that is not there: else it would be back for them after every blow
 	return true
 
@@ -118,4 +118,4 @@ func take(d: Dictionary) -> void:
 	clear(thorns.keys()); _begun = false; _saved = PackedByteArray(); told = d.get("told") is bool and d.told; away = d.get("away") is bool and d.away
 	if d.get("life") is PackedByteArray and d.life.size() > 16: _saved = d.life if d.life.size() == CELLS else d.life.decompress(CELLS, FileAccess.COMPRESSION_ZSTD)
 	if _saved.size() != CELLS: _saved = PackedByteArray()
-	if d.get("thorns") is Array or d.get("thorns") is PackedInt32Array: for id in d.thorns: if id is int: thorns[id] = true
+	if d.get("thorns") is Array or d.get("thorns") is PackedInt32Array: for bid in d.thorns: if bid is int: thorns[bid] = true

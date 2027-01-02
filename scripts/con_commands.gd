@@ -11,10 +11,10 @@ static var con: Node; static var c: Cvars
 static var first := ""                 ## `--exec`: run once, as soon as there is something to run it on
 static var dir := "user://cfg/"        ## tests have their own
 
-static func add(on: Node) -> void:
-	con = on; c = on.c; c.remote = _remote; c.cheats = func() -> bool: return c.on("sv_cheats")
+static func add(host: Node) -> void:
+	con = host; c = host.c; c.remote = _remote; c.cheats = func() -> bool: return c.on("sv_cheats")
 	_host_side(); _settings(); _keys(); _files(); _sessions(); _views()
-	Net.failed.connect(func(t): if t != "": say(t, "warn")); on.tree_exiting.connect(keep)
+	Net.failed.connect(func(t): if t != "": say(t, "warn")); host.tree_exiting.connect(keep)
 static func say(t: String, kind := "") -> void: con.say(t, kind)
 static func world() -> World: return con.w if con and is_instance_valid(con.w) and not con.w.is_queued_for_deletion() else null
 static func _dev() -> Feature: var w := world(); return w.feature("dev") if w else null
@@ -222,10 +222,10 @@ static func _quiet(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: return
 	var q: InputEvent = e.duplicate(); q.device = MINE; q.pressed = false; Input.parse_input_event(q)
 ## by, did: the key that was let go, and what its line began while it was down. A `+` that still waits there comes too late.
-static func _end(line: String, by := "", did := {}) -> void:
+static func _end(line: String, by := "", seen := {}) -> void:
 	for a: PackedStringArray in Cvars.split(line):
 		var n := a[0].substr(1).to_lower(); if not a[0].begins_with("+"): continue
-		_by = by; c.run("-" + n); _by = ""; if by != "" and PAIRS.has(n) and not did.has(n): _owed[n] = _owed.get(n, 0) + 1
+		_by = by; c.run("-" + n); _by = ""; if by != "" and PAIRS.has(n) and not seen.has(n): _owed[n] = _owed.get(n, 0) + 1
 ## Somebody walks about, and every key is the game's.
 static func playing() -> bool: var w := world(); return w != null and not Net.hold and w.player.control and not con.shown() and not Settings.away
 ## Nothing stays down when a window or the console opens, the focus goes or the world does. What is typed as `+forward` in the console waits for its end.
@@ -248,8 +248,8 @@ static func _sync() -> void:
 static func _down(code: int) -> bool: return code > 0 and (Input.is_mouse_button_pressed(code) if code < 16 else Input.is_physical_key_pressed(code))
 static func _press(code: int, down: bool) -> void:
 	var e: InputEvent
-	if code < 16: var b := InputEventMouseButton.new(); b.button_index = code; b.position = con.get_viewport().get_mouse_position(); b.global_position = b.position; b.pressed = down; e = b
-	else: var k := InputEventKey.new(); k.physical_keycode = code; k.keycode = code; k.pressed = down; e = k
+	if code < 16: var b := InputEventMouseButton.new(); b.button_index = code as MouseButton; b.position = con.get_viewport().get_mouse_position(); b.global_position = b.position; b.pressed = down; e = b
+	else: var k := InputEventKey.new(); k.physical_keycode = code as Key; k.keycode = code as Key; k.pressed = down; e = k
 	e.device = MINE; Input.parse_input_event(e)
 
 # ---------------------------------------------------------------- files
@@ -309,7 +309,7 @@ static func _sessions() -> void:
 	c.add_cmd("disconnect", func(_a, _r): _disconnect(), "Disconnect game from server."); c.add_cmd("killserver", func(_a, _r): _kill(), "Shutdown the server."); c.add_cmd("connect", _connect, "Connect to specified server.", 0, func(a): return [Settings.profile.last_ip] if a.size() == 1 and Settings.profile.last_ip != "" else [])
 	c.add_cmd("retry", func(_a, _r): _retry(), "Retry connection to last server."); c.add_cmd("ping", func(_a, _r): _ping(), "Display ping to server."); for n in ["quit", "exit"]: c.add_cmd(n, func(_a, _r): _quit(), "Exit the engine.")
 	c.add_cmd("benchmark", func(_a, _r): _bench(), "Measure how fast the game runs here: the same lap over the same base for everybody.")
-	c.add_cmd("version", func(_a, _r): say("Industrial Messiah %s   %s" % [Data.VERSION, Net.build()]), "Print version info string.")
+	c.add_cmd("version", func(_a, _r): say("Industrial Messiah %s   %s" % [Data.VERSION, preload("res://scripts/net.gd").build()]), "Print version info string.")
 	c.add_cmd("pause", func(_a, _r): var w := world(); _pause("pause", not (w and w.hud.frozen)), "Toggle the server pause state. Only alone."); c.add_cmd("setpause", func(_a, _r): _pause("setpause", true), "Set the pause state of the server."); c.add_cmd("unpause", func(_a, _r): _pause("unpause", false), "Unpause the game.")
 	c.add_var("password", "", "Current server access password.", Cvars.PROTECTED, {read = func(): return Net.key, write = func(x): Net.key = x})
 	c.add_var("name", "", "Current user name. Counts from the next session on.", 0, {read = func(): return Settings.profile.name, write = func(x): Settings.profile.name = x.strip_edges().left(32); Settings.save()})
@@ -409,7 +409,7 @@ static func _there(args: PackedStringArray, raw: String, n: String) -> void:
 	elif f == null or Net.hold: say(LOST % n, "warn")   # behind the loading picture nobody stands anywhere yet
 	elif f.does(n, args, raw) and HERE[n][1] & Cvars.CHEAT: did(n)
 static func draw_as() -> void:
-	var x: int = DRAW_AS[maxi(0, DRAWS.find(c.text("mat_debugdraw")))]; for vp: Viewport in [con.get_viewport(), Settings.scene]: if vp: vp.debug_draw = x
+	var x: int = DRAW_AS[maxi(0, DRAWS.find(c.text("mat_debugdraw")))]; for vp: Viewport in [con.get_viewport(), Settings.scene]: if vp: vp.debug_draw = x as Viewport.DebugDraw
 static func sounds() -> Dictionary:
 	var r := {}; for n in Sfx.bank: r[SOUNDS.get(n, n)] = n
 	return r

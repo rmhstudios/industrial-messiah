@@ -37,10 +37,10 @@ func step(dt: float) -> void:
 func _smite() -> void:
 	var p := w.player; if p.dead or p.vehicle or p.worm or p.on and not p.aboard(): return
 	w.blow(p.pos, p.fwd(), Data.LAND.thorn.blow); var o := p.p2(); var f := Vector2(-sin(p.yaw), -cos(p.yaw)); var peers := []; var ids := []; var at := Vector3.INF
-	if Sim.stands(p.on, p.seat): for id: int in w.ents.people:   # from a seat it meets raiders only
-		var a: Dictionary = w.ents.people[id]; if id == w.my_id or not a.has("at") or not Sim.stands(a.on, a.seat) or a.dead or a.vehicle or a.worm or w.ents.over.has(id) or not w.may_prank(id) or _rests(id): continue
+	if Sim.stands(p.on, p.seat): for who: int in w.ents.people:   # from a seat it meets raiders only
+		var a: Dictionary = w.ents.people[who]; if who == w.my_id or not a.has("at") or not Sim.stands(a.on, a.seat) or a.dead or a.vehicle or a.worm or w.ents.over.has(who) or not w.may_prank(who) or _rests(who): continue
 		if not _meets(o, f, a.at) or w.fac.wall(p.pos, a.at, false): continue   # nobody is shown a blow the host would refuse
-		peers.append(id); rest[id] = _now + J.rest; _struck[id] = _now + 1.0; at = a.at; w.fx.burst("puff", at + Vector3.UP * 1.1)
+		peers.append(who); rest[who] = _now + J.rest; _struck[who] = _now + 1.0; at = a.at; w.fx.burst("puff", at + Vector3.UP * 1.1)
 	for e: Dictionary in w.ents.view.values():
 		var there := w.terrain.at((e.pos as Vector2).move_toward(o, Data.ENEMIES.get(e.sub, {}).get("girth", 0.0))); if e.kind != "enemy" or not _meets(o, f, there, Data.VILLAGE.below if p.on else HIGH) or not KeepWalls.clear(w.terrain, p.pos, e.pos): continue
 		ids.append(e.id); at = there; w.fx.sparks(at + Vector3.UP * 1.2, 8); if w.ents.wound(e, J.harm) or e.sub == "works": continue
@@ -63,6 +63,6 @@ func _smitten(by: int, from: Vector2, v: Vector3, back: bool) -> void:
 	if not back: Net.send("smitten_as", [by, ""])
 func state(d: Dictionary) -> void:
 	rest = {}; for q: Array in d.get("rest", []): rest[q[0]] = _now + q[1]
-	for id: int in _struck.keys():
-		if _now > _struck[id]: _struck.erase(id)
-		else: rest[id] = maxf(rest.get(id, 0.0), _struck[id] - 1.0 + J.rest)
+	for eid: int in _struck.keys():
+		if _now > _struck[eid]: _struck.erase(eid)
+		else: rest[eid] = maxf(rest.get(eid, 0.0), _struck[eid] - 1.0 + J.rest)

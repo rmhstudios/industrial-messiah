@@ -69,11 +69,11 @@ static func order(rows: Array) -> Array:
 			2: walls.append(r); edge[Vector3i(r[1], r[2], r[3])] = true
 			_: rest.append(r)
 	var q := over.keys().filter(func(t): return edge.has(Vector3i(t.x, t.y, 0)) or edge.has(Vector3i(t.x, t.y, 1)) or edge.has(Vector3i(t.x + 1, t.y, 0)) or edge.has(Vector3i(t.x, t.y + 1, 1)))
-	var seen := {}; var i := 0; for t in q: seen[t] = true
+	var marked := {}; var i := 0; for t in q: marked[t] = true
 	while i < q.size():
-		for d in Factory.DIRS: var n: Vector2i = q[i] + d; if over.has(n) and not seen.has(n): seen[n] = true; q.append(n)
+		for d in Factory.DIRS: var n: Vector2i = q[i] + d; if over.has(n) and not marked.has(n): marked[n] = true; q.append(n)
 		i += 1
-	for t in over: if not seen.has(t): q.append(t)   # they rest on what stands there already, if on anything
+	for t in over: if not marked.has(t): q.append(t)   # they rest on what stands there already, if on anything
 	return floors + walls + q.map(func(t): return over[t]) + rest
 
 ## Whether each of up to n ordered rows from `from` on can stand with the pattern's corner at `at`. Gives where it stopped, so that a big one
@@ -134,6 +134,7 @@ static func sound(t: Dictionary) -> Array:
 		var d: Dictionary = Data.BUILDINGS[type]; var l := layer(type); var x: int = r[1]; var y: int = r[2]; var rot: int = r[3]; var n: int = d.size
 		if rot < 0 or rot > (1 if l == 2 else 3) or x < 0 or y < 0 or x > most or y > most or x + n > size.x + int(l == 2 and rot == 0) or y + n > size.y + int(l == 2 and rot == 1): continue
 		var keys := [Factory.key(type, Vector2i(x, y), rot)] if l >= 0 else []
+		@warning_ignore("integer_division")
 		if l < 0: for i in n * n: keys.append(Vector2i(x + i % n, y + i / n))
 		if keys.any(func(k): return used.has(k)): continue
 		for k in keys: used[k] = true

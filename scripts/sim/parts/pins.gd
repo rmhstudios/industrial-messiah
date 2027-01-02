@@ -23,15 +23,15 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	for q: Sim.P in s.players.values(): if crew or q == p: _tell(q)   # whoever asked hears of it in any case, for their machine has already shown what they wanted
 	return true
 ## True: the others have to hear of it.
-func _put(p: Sim.P, id_: int, at: Vector2, name: String, sign: String, own: bool) -> bool:
-	if not _place(at) or not sign in C.signs: return false
+func _put(p: Sim.P, id_: int, at: Vector2, name: String, symbol: String, own: bool) -> bool:
+	if not _place(at) or not symbol in C.signs: return false
 	var was: Dictionary = all.get(id_, {}); if id_ != 0 and (was.is_empty() or not seen(was, p)): return false
 	if own and was and was.by != key(p): return false   # what another set for all is not taken away from them
 	if was.is_empty() or was.own != own:
 		var n := all.values().filter(func(q): return q.own == own and (not own or q.by == key(p))).size()
 		if n >= (C.own if own else C.most): s.toast("You have %d pins of your own already" % n if own else "The crew has %d pins already" % n, "bad", p.peer); return false
 	if was.is_empty(): was = {by = key(p), who = p.name}; id_ = next; next += 1; all[id_] = was
-	var crew: bool = not own or not was.get("own", true); was.at = at; was.name = Beasts.clean(name).left(C.letters).strip_edges(); was.sign = sign; was.own = own; return crew
+	var crew: bool = not own or not was.get("own", true); was.at = at; was.name = Beasts.clean(name).left(C.letters).strip_edges(); was.sign = symbol; was.own = own; return crew
 static func _place(at: Vector2) -> bool: return at.is_finite() and maxf(absf(at.x), absf(at.y)) <= EDGE
 
 func keep() -> Dictionary: return {next = next, all = all.keys().map(func(i): var q: Dictionary = all[i]; return [i, q.at, q.name, q.sign, q.own, q.by, q.who])} if all else {}

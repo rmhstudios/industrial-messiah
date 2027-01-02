@@ -44,11 +44,11 @@ func _footing(e: Dictionary) -> void:
 					block.size = Vector3(to - from - 0.07, high - 0.07, 0.4 + 0.08 * ((i * 7 + c * 3 + side) % 3))
 					st.append_from(block, 0, Transform3D(turn, Vector3(0, -q[1] - (c + 0.5) * high, 0) + turn * Vector3((from + to) * 0.5, 0, out - 0.2)))
 	var mesh := st.commit(); core.commit(mesh); mesh.surface_set_material(0, Mats.slot("stone")); mesh.surface_set_material(1, Mats.slot("concrete2")); var node := MeshInstance3D.new(); node.mesh = mesh; e.root.add_child(node)
-	var tris := Transform3D(Basis(Vector3.UP, e.q.yaw), Vector3.ZERO) * plain; var at: Vector3 = e.root.position
-	var tile := Vector2i(floori(at.x / Data.TILE), floori(at.z / Data.TILE)) - Vector2i.ONE * 6; var mid := Vector2(tile * 2) + Vector2.ONE * 12.0
-	for i in tris.size(): tris[i] += Vector3(at.x - mid.x, deep, at.z - mid.y)
+	var tris := Transform3D(Basis(Vector3.UP, e.q.yaw), Vector3.ZERO) * plain; var spot: Vector3 = e.root.position
+	var tile := Vector2i(floori(spot.x / Data.TILE), floori(spot.z / Data.TILE)) - Vector2i.ONE * 6; var mid := Vector2(tile * 2) + Vector2.ONE * 12.0
+	for i in tris.size(): tris[i] += Vector3(spot.x - mid.x, deep, spot.z - mid.y)
 	var shape := "footing/%d" % e.q.field; w.solid.shape(shape, 12, tris)
-	e.solid = [-(90000 + e.q.field), shape, tile, Transform3D(Basis(), Vector3(mid.x, at.y - deep, mid.y))]
+	e.solid = [-(90000 + e.q.field), shape, tile, Transform3D(Basis(), Vector3(mid.x, spot.y - deep, mid.y))]
 ## A model and its plain shape for the distance, the cloth of both in the colour of the house.
 func _both(n: String, house: int) -> Node3D:
 	var r := Node3D.new(); r.name = n

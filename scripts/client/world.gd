@@ -175,6 +175,7 @@ func _exit_tree() -> void:
 	if Con.w == self: Con.w = null
 	if Con.w == null: Engine.time_scale = 1.0; RenderingServer.global_shader_parameter_set("strokes_lens", 1.0); RenderingServer.global_shader_parameter_set("season", Vector4.ZERO)   # else the next garden stands already and has its own
 	Voice.leave(self); Sfx.leave()
+	@warning_ignore("incompatible_ternary")
 	if _pm: for k in ["held", "seeds_a", "seeds_b"]: _pm.set_shader_parameter(k, false if k == "held" else null)   # it may end before it was all there
 	for t in daubs.tex: t.texture_rd_rid = RID()
 	RenderingServer.call_on_render_thread(daubs.release)
@@ -402,7 +403,7 @@ func _scenery() -> void:
 		if Data.below(o.pos.x): _bare(n, c)
 		n.position = terrain.bed_at(o.pos); n.rotation.y = o.pos.x; add_child(n); statics.append(["veins", n.transform])
 	for k in ["duck", "pyramid", "box", "monkey"]: var n := Mats.node(k); n.position = terrain.bed_at(terrain.landmarks[k]); n.rotation.y = 0.7; add_child(n); statics.append([k, n.transform])
-	var sign := Label3D.new(); sign.text = "23,426 BRICKS\n(we counted)"; sign.font_size = 48; sign.pixel_size = 0.004; sign.position = terrain.bed_at(terrain.landmarks.pyramid) + Vector3(0, 0.55, 2.1); sign.modulate = Color(0.2, 0.12, 0.06); sign.visibility_range_end = 30.0; add_child(sign)
+	var symbol := Label3D.new(); symbol.text = "23,426 BRICKS\n(we counted)"; symbol.font_size = 48; symbol.pixel_size = 0.004; symbol.position = terrain.bed_at(terrain.landmarks.pyramid) + Vector3(0, 0.55, 2.1); symbol.modulate = Color(0.2, 0.12, 0.06); symbol.visibility_range_end = 30.0; add_child(symbol)
 	var rng := RandomNumberGenerator.new(); rng.seed = terrain.seed; var lists := {}
 	for i in 5200:
 		var p := Vector2(rng.randf_range(-930, 930), rng.randf_range(-930, 930)); var near := false
@@ -428,9 +429,9 @@ func _air(c: Vector3) -> void:
 		var to := c + Vector3.UP * (3.0 if g == drifting[0] else 0.5); var far := g.position.distance_to(to) > 25.0; g.position = to; g.emitting = not player.cab.on; g.visible = g != drifting[0] or not player.within and not Data.apart(c.x) and depths.under == 0.0 and year.w < 0.5
 		if far and g.emitting: g.restart()
 	_year_air(c)
-func foot(p: Vector3, yaw: float, spd: float, soft := false) -> void:
+func foot(p: Vector3, yaw: float, spd: float, is_soft := false) -> void:
 	steps += 1; if pool.deep(p) > 0.03 or p.y < fac.water: return   # the water itself answers, see pool.gd
-	var v := 0.05 if soft else (0.12 if spd > 5.0 else 0.10)   # your own feet are so near that all above 0.27 is equally loud, see `max_db` of the players in sfx.gd
+	var v := 0.05 if is_soft else (0.12 if spd > 5.0 else 0.10)   # your own feet are so near that all above 0.27 is equally loud, see `max_db` of the players in sfx.gd
 	var g := terrain.height(p.x, p.z); if terrain.is_rock(p.x, p.z) or p.y > g + 0.2 or terrain.frozen(Vector2(p.x, p.z)): Sfx.play("step_rock", p, v); return
 	tv.stamp(p, yaw, 0.13, 0.23, 0.15 if spd > 5.0 else 0.115, 0.05); fx.burst("step" if spd > 5.0 else "puff", p); Sfx.play("step_sand", p, v)
 
@@ -570,8 +571,8 @@ func _drums(dt: float, c: Vector3) -> void:
 
 ## A garden is finished and the next begins. That is a deed, and no world in which a cheat has had an effect gives one. st: of the one that ended, or of the
 ## one that follows it, which bears the same mark.
-static func onward(st: Dictionary) -> void:
-	var d: Variant = st.get("parts", {}).get("dev"); if d is Dictionary and d.get("cheated") == true: return
+static func onward(state_: Dictionary) -> void:
+	var d: Variant = state_.get("parts", {}).get("dev"); if d is Dictionary and d.get("cheated") == true: return
 	Settings.profile.planets += 1; Settings.save(); Settings.unlock("ng_plus")
 ## By the console, see features/dev.gd: how fast time goes by, whether building costs nothing, and 2: nothing hurts you, 1: you are hurt but never fall.
 var speed := 1.0; var gratis := false; var ward := 0

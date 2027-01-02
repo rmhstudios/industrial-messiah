@@ -9,6 +9,7 @@ const HALF := 1024.0
 const OUTPOST_R := 40.0
 const PLATEAU_H := 5.0
 
+@warning_ignore("shadowed_global_identifier")
 var seed := 1
 var nat := NativeTerrain.new()
 var walls := {}                     ## keeps that stand, id -> KeepWalls, see there
@@ -151,6 +152,7 @@ func _place_seams() -> void:
 		var h: Vector3 = halls[i % halls.size()]; var best := Vector2.INF; var most := -INF
 		for k in 24:
 			var q := (Vector2(h.x, h.z) + Vector2.from_angle(r.randf() * TAU) * h.y * r.randf_range(0.55, 0.85)).snapped(Vector2(2, 2)); var free := 0
+			@warning_ignore("integer_division")
 			for a in 9: free += int(nat.hollow(Vector2i(floori(q.x * 0.5) - 1 + a % 3, floori(q.y * 0.5) - 1 + a / 3)))
 			var apart := INF; for o in ores: apart = minf(apart, o.pos.distance_to(q))
 			var v := free + minf(apart, 14.0); if v > most: most = v; best = q
@@ -163,6 +165,7 @@ func _place_drifts() -> void:
 		var h: Vector3 = l[order[i % order.size()]]; var best := Vector2.INF; var most := -INF
 		for k in 24:
 			var q := (Vector2(h.x, h.z) + Vector2.from_angle(r.randf() * TAU) * h.y * r.randf_range(0.35, 0.65)).snapped(Vector2(2, 2)); var free := 0
+			@warning_ignore("integer_division")
 			for a in 16: free += int(nat.cloud(Vector2i(floori(q.x * 0.5) - 2 + a % 4, floori(q.y * 0.5) - 2 + a / 4)))
 			var apart := INF; for o in ores: apart = minf(apart, o.pos.distance_to(q))
 			var v := free * 2 + minf(apart, 16.0); if v > most: most = v; best = q

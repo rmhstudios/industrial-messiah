@@ -8,7 +8,7 @@ const NEAR := 9.0; const HAND := 14.0; const SLACK := 4.0   ## metres from the t
 const LONG := 20.0; const WIDE := 7.0   ## half the hull, metres
 const STEP := 2                    ## tiles between two places it is tried at
 enum {NONE, RAIN, DARK, LIGHT, LAND}   ## it rains and people come aboard, the door is shut, the new light, the ark has landed
-var phase := NONE; var t := 0.0    ## t: seconds in this phase. They only pass while somebody is there
+var phase: int = NONE; var t := 0.0    ## t: seconds in this phase. They only pass while somebody is there
 var ark := 0                       ## its entity
 var at := Vector2.INF; var yaw := 0.0   ## where it was laid down
 var have := {}                     ## item -> how many were handed over
@@ -106,7 +106,7 @@ func safe(p: Sim.P) -> bool: return _aboard(p)
 func keeps(p: Sim.P) -> bool: return phase > RAIN and _aboard(p)
 ## [middle, yaw] of the free rock nearest to home. If there is none, of the place near home with the least on it, which `_lay` clears. [] if there is no even rock at all.
 func _keel() -> Array:
-	var h := Vector2i((s.home() / Data.TILE).floor()); var no := _obstacles(); var best := []; var least := INF
+	var h := Vector2i((s.home() / Data.TILE).floor()); var no := _obstacles()
 	var f := s.terrain.nat.berth(h, int(_far / Data.TILE), EDGE, maxi(A.size.x, A.size.y), mini(A.size.x, A.size.y), SLOPE, s.terrain.level, _taken(no))
 	if f: var turn := PI * 0.5 if f[2] else 0.0; return [Vector2(_place(Vector2i.ZERO, turn).size + Vector2i(f[0], f[1]) * 2), turn]
 	var w := _weights(h); var l := []; for r in range(0, int(110.0 / Data.TILE), STEP): for o in _ring(r): for turn in [0.0, PI * 0.5]:
@@ -123,7 +123,8 @@ func _weights(h: Vector2i) -> PackedFloat64Array:
 		for y in b.size: for x in b.size: var u: Vector2i = b.pos + Vector2i(x, y) - h + Vector2i(HALF, HALF); if u.x >= 0 and u.y >= 0 and u.x < SIDE - 1 and u.y < SIDE - 1: w[(u.y + 1) * SIDE + u.x + 1] += k
 	for y in range(1, SIDE): for x in range(1, SIDE): w[y * SIDE + x] += w[(y - 1) * SIDE + x] + w[y * SIDE + x - 1] - w[(y - 1) * SIDE + x - 1]
 	return w
-static func _place(t: Vector2i, turn: float) -> Rect2i: var n: Vector2i = A.size if turn != 0.0 else Vector2i(A.size.y, A.size.x); return Rect2i(t - n / 2, n)
+@warning_ignore("integer_division")
+static func _place(tile: Vector2i, turn: float) -> Rect2i: var n: Vector2i = A.size if turn != 0.0 else Vector2i(A.size.y, A.size.x); return Rect2i(tile - n / 2, n)
 ## Tiles about that far from the middle, always in the same order.
 static func _ring(r: int) -> Array:
 	if r == 0: return [Vector2i.ZERO]
@@ -246,8 +247,8 @@ func unload(r: Dictionary) -> void:
 # ---------------------------------------------------------------- the next garden
 func _seed() -> int: return absi(hash([s.seed, s.planet, "flood"])) % 1000000
 ## The three covenants there are to choose from before the garden with this seed.
-static func offered(seed: int) -> Array:
-	var g := RandomNumberGenerator.new(); g.seed = hash([seed, "covenant"]); var l := Data.COVENANTS.keys().map(func(k): return String(k))
+static func offered(world_seed: int) -> Array:
+	var g := RandomNumberGenerator.new(); g.seed = hash([world_seed, "covenant"]); var l := Data.COVENANTS.keys().map(func(k): return String(k))
 	for i in range(l.size() - 1, 0, -1): var j := g.randi() % (i + 1); var k: String = l[i]; l[i] = l[j]; l[j] = k
 	return l.slice(0, 3)
 ## Asks until there is an answer: nobody remembers the question when a save is opened again.
@@ -313,6 +314,7 @@ func _step_off(p: Sim.P) -> void:
 static func beside(f: Factory, c: Vector2, turn: float) -> Vector2:
 	var along := Vector2(1, 0) if turn != 0.0 else Vector2(0, 1)
 	for i in 17: for side in [1.0, -1.0]:
+		@warning_ignore("integer_division")
 		var q: Vector2 = c + along * ((i + 1) / 2 * (2.0 if i % 2 else -2.0)) + along.orthogonal() * side * (WIDE + 1.6); var b := f.at(Vector2i(floori(q.x / Data.TILE), floori(q.y / Data.TILE))); if b == null or Factory.low(b): return q
 	return Vector2.INF
 ## Out of the water, a wheel, a belly or a friend's hands into a place aboard, whole and with their pack. Whoever lay there stands again.
@@ -368,7 +370,7 @@ func _swim_by() -> void:
 func _gauge() -> void: _dry = PackedVector2Array(); _next = 0; _known = 0; _again = s.fac.again; _more(); _sink(0)
 func _more() -> void:
 	if s.fac.again != _again:   # some are back under an old number, or stand elsewhere
-		for id: int in s.fac.hindered.keys(): s.fac.hinder(id, "flood", 1.0)
+		for bid: int in s.fac.hindered.keys(): s.fac.hinder(bid, "flood", 1.0)
 		_gauge(); _sink(1 << 30); return
 	var l := PackedVector2Array(); var from := _known; _known = s.fac.next_id
 	for b: Factory.B in (s.fac.all.values() if from == 0 else range(from, _known).map(func(i): return s.fac.all.get(i)).filter(func(b): return b != null)):
@@ -407,6 +409,6 @@ static func _whole(r: Variant) -> bool: return r is Dictionary and ["part", "kin
 ## As if it had never been laid down.
 func _undo() -> void:
 	s.ents.erase(ark); ark = 0; for q in _bare: s.fac.keep_out.erase(q)
-	_bare = []; s.fac.water = -INF; for id in s.fac.hindered.keys(): s.fac.hinder(id, "flood", 1.0)
+	_bare = []; s.fac.water = -INF; for bid in s.fac.hindered.keys(): s.fac.hinder(bid, "flood", 1.0)
 	_dry = PackedVector2Array(); _next = 0
 func _undone() -> void: at = Vector2.INF; yaw = 0.0; for b: Factory.B in s.fac.of("hatch").duplicate(): s.refund(b.inv); s._kill_building(b, false)

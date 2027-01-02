@@ -16,6 +16,7 @@ static func seat(figs: Figures, fig: int, look: PackedByteArray) -> Transform3D:
 ## Where it is on somebody, or null when it cannot be seen: they are not there, sit in a vehicle, stand too far off, or the camera is in their head.
 func at(id: int) -> Variant:
 	var p: Dictionary = w.ents.people.get(id, {}); if p.is_empty() or p.fig < 0 or p.get("vehicle", 0) or id == w.my_id and w.player.inside(): return null
+	@warning_ignore("incompatible_ternary")
 	var x := seat(w.figs, p.fig, w.figs.look_of(p.fig)); var far := x.origin.distance_to(w.cam_pos()); return x if far > 0.5 and far < Settings.v.crowd else null
 func step() -> void:
 	var n := 0

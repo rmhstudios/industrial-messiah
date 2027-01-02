@@ -29,7 +29,7 @@ func _stand(b: Factory.B, high: float) -> void: w.builds.fill(b, 1.0 if b.type =
 func hello(d: Dictionary) -> void: fed = 0.0; tables = []; _ate.clear(); state(d)
 func state(d: Dictionary) -> void:
 	var left := float((d.get("fed", {}) as Dictionary).get(w.my_stat()[1], 0.0)); if absf(left - fed) > 1.5 or left == 0.0: _all = maxf(T.time, left) if left > fed + 1.5 else _all; fed = left   # else it would jump to and fro
-	_lay(d.get("tables", [])); for id in _ate.keys(): if not id in tables and _t - _ate[id] > WAIT: _ate.erase(id)
+	_lay(d.get("tables", [])); for table in _ate.keys(): if not table in tables and _t - _ate[table] > WAIT: _ate.erase(table)
 func _lay(now: Array) -> void:
 	if now == tables: return
 	tables = now.duplicate(); for b: Factory.B in w.fac.of("table"): w.builds.fill(b, float(b.id in tables))
@@ -43,6 +43,7 @@ func on(m: String, d: Variant) -> bool:
 	if not mine and not w.title and w.player.p2().distance_to(b.center()) < F.near: w.hud.toast("%s joined the feast" % d[0] if _ate.has(d[1]) else "%s keeps a feast. Join within %d s" % [d[0], T.together], "good")
 	return true
 func swift(r: PackedByteArray) -> void:
+	@warning_ignore("integer_division")
 	for i in r.size() / Farm.ROW:
 		var b: Factory.B = w.fac.all.get(r.decode_u32(i * Farm.ROW)); if b == null or b.kind != "grower" or _done.has(b.id): continue   # that was said before you were there
 		b.data.ripe = r[i * Farm.ROW + 5]; _to(b, r[i * Farm.ROW + 4] / 255.0)

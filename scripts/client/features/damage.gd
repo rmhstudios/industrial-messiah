@@ -79,9 +79,9 @@ func groups() -> Array:
 		_low = {}; _low_of = [_ver, w.covenant, w.kept() * w.gift("thrift")]; for k: Array in rows: var r: Array = rows[k]; _into(_low, r[0], true, k, r[5], Sim.mend_cost(r, w.covenant, w.kept() * w.gift("thrift")))
 	var by := {}; for b: Factory.B in w.fac.all.values(): if hurt(b): _into(by, b.type, false, b.id, b.center(), Sim.hurt_cost(b, w.covenant, w.kept() * w.gift("thrift")))
 	var l := _low.values() + by.values(); l.sort_custom(func(a, b): return worth(a.cost) > worth(b.cost) if a.rubble == b.rubble else a.rubble); return l
-static func _into(by: Dictionary, type: String, rubble: bool, id: Variant, at: Vector2, c: Dictionary) -> void:
+static func _into(by: Dictionary, type: String, rubble: bool, bid: Variant, at: Vector2, c: Dictionary) -> void:
 	var g: Dictionary = by.get_or_add(type, {type = type, rubble = rubble, n = 0, cost = {}, ids = [], at = PackedVector2Array()})
-	g.n += 1; _add(g.cost, c); g.ids.append(id); g.at.append(at)
+	g.n += 1; _add(g.cost, c); g.ids.append(bid); g.at.append(at)
 static func total(l: Array) -> Dictionary:
 	var c := {}; for g: Dictionary in l: _add(c, g.cost)
 	return c
@@ -161,7 +161,7 @@ func _count_broken() -> int:
 ## Its row stands in the head of the map, beside "Charters": the legend beside the map is full to the bottom.
 func map_side(v: VBoxContainer) -> void:
 	var head: HBoxContainer = UI.band(v.get_parent().get_parent()); var r := UI.h(8); head.add_child(r); head.move_child(r, head.get_child_count() - 3)
-	var sign := Control.new(); sign.custom_minimum_size = Vector2(12, 12); sign.size_flags_vertical = Control.SIZE_SHRINK_CENTER; sign.draw.connect(func(): sign.draw_set_transform(sign.size * 0.5); _cross(sign, 4.0)); r.add_child(sign)
+	var dot := Control.new(); dot.custom_minimum_size = Vector2(12, 12); dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER; dot.draw.connect(func(): dot.draw_set_transform(dot.size * 0.5); _cross(dot, 4.0)); r.add_child(dot)
 	var b := UI.button("", func(): w.hud.open("damage")); b.set_meta("what", "damage"); r.add_child(b)
 	var f := func(): var n := _count_broken(); r.visible = n > 0; b.text = "Damage %d" % n
 	f.call(); w.hud.live.append(f)

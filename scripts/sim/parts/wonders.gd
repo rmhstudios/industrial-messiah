@@ -17,12 +17,12 @@ static func way(yaw: float) -> Vector2: return Vector2(-sin(yaw), -cos(yaw))
 ## A sandbar on which two feet have no room is not the other bank.
 static func crossing(t: Terrain, at: Vector2, yaw: float) -> Array:
 	var d := way(yaw); var m := D.waters; if t.open(at.x, at.y): return []
-	var s := 0.0; while s <= m.shore and not t.open(at.x + d.x * s, at.y + d.y * s): s += STEP
-	if s > m.shore: return []
-	var from := s; var land := 0.0
-	while s <= from + m.long:
-		s += STEP; land = land + STEP if not t.open(at.x + d.x * s, at.y + d.y * s) else 0.0
-		if land >= 3.0: return [at + d * maxf(0.0, from - 2.0), at + d * s]
+	var reach := 0.0; while reach <= m.shore and not t.open(at.x + d.x * reach, at.y + d.y * reach): reach += STEP
+	if reach > m.shore: return []
+	var from := reach; var land := 0.0
+	while reach <= from + m.long:
+		reach += STEP; land = land + STEP if not t.open(at.x + d.x * reach, at.y + d.y * reach) else 0.0
+		if land >= 3.0: return [at + d * maxf(0.0, from - 2.0), at + d * reach]
 	return []
 ## Where the rock would stand, INF: not here.
 static func site(f: Factory, t: Terrain, at: Vector2, yaw: float) -> Vector2:
@@ -66,7 +66,7 @@ func _no(k: String) -> String:
 	return "It was already called today" if spent(k) else ""
 func _call(p: Sim.P, k: String, a: Array) -> void:
 	if not ready.has(k): return
-	var no := _no(k); var r := {t = float(D[k].last), who = p.name}; if no == "" and not s.stands(p.on, p.seat) and p.on or p.vehicle or p.worm: no = "Stand on your feet to call it"
+	var no := _no(k); var r := {t = float(D[k].last), who = p.name}; if no == "" and not Sim.stands(p.on, p.seat) and p.on or p.vehicle or p.worm: no = "Stand on your feet to call it"
 	if no == "" and k in ["waters", "rock"]:
 		var at := Vector2(a[0], a[1]) if a.size() == 3 and a.all(func(x): return x is float and is_finite(x)) else Vector2.INF
 		if not at.is_finite() or p.on or at.distance_to(p.p2()) > D[k].slack: no = "Too far away"

@@ -63,8 +63,8 @@ func card(v: Control, hud: Node) -> void:
 	told.call(); hud.live.append(told)
 	for k: String in a:
 		var c := UI.h(12); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(c); var pic := icon(k, 56); pic.custom_minimum_size.x = 56; c.add_child(pic)
-		var t := UI.v(3); c.add_child(t); t.add_child(UI.label(Data.ITEMS[k].name, 15)); var line := UI.h(10); t.add_child(line)
-		var n := UI.label("", 17, UI.AMBER, "num", 600); line.add_child(n); var have := UI.label("", 13, UI.DIM); have.size_flags_vertical = Control.SIZE_SHRINK_CENTER; line.add_child(have)
+		var t := UI.v(3); c.add_child(t); t.add_child(UI.label(Data.ITEMS[k].name, 15)); var box_row := UI.h(10); t.add_child(box_row)
+		var n := UI.label("", 17, UI.AMBER, "num", 600); box_row.add_child(n); var have := UI.label("", 13, UI.DIM); have.size_flags_vertical = Control.SIZE_SHRINK_CENTER; box_row.add_child(have)
 		var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(200, 10), Data.ITEMS[k].color); t.add_child(g)
 		var b := UI.button("Give", give.bind(k), a.size() == 1, 13); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; c.add_child(b)
 		var f := func() -> void:

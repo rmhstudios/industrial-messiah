@@ -15,7 +15,7 @@ func _ready() -> void:
 	Settings.changed.connect(func(): for k in ["soft", "thin", "smoke", "spice", "fire", "soil", "clod"]: _dust[k].set_shader_parameter("soft", Settings.v.soft)); Settings.changed.connect(_emitters); _emitters(); Settings.changed.emit()
 
 ## life s, size m, vel m/s range, up bias, spread deg, box emission half extents, gravity
-func proc(life: float, size: float, vel: Vector2, dir: Vector3, spread: float, box: Vector3, grav: Vector3, grow := 2.4, alpha := 1.0) -> ParticleProcessMaterial:
+func proc(_life: float, size: float, vel: Vector2, dir: Vector3, spread: float, box: Vector3, grav: Vector3, grow := 2.4, alpha := 1.0) -> ParticleProcessMaterial:
 	var p := ParticleProcessMaterial.new(); p.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; p.emission_box_extents = box; p.direction = dir; p.spread = spread; p.initial_velocity_min = vel.x; p.initial_velocity_max = vel.y; p.gravity = grav; p.damping_min = 0.8; p.damping_max = 1.8
 	p.scale_min = size * 0.6; p.scale_max = size * 1.4; p.angle_min = 0; p.angle_max = 360; p.lifetime_randomness = 0.4
 	var c := Curve.new(); c.add_point(Vector2(0, 0.35)); c.add_point(Vector2(1, 1.0)); c.max_value = 1.0; var ct := CurveTexture.new(); ct.curve = c; p.scale_curve = ct; p.scale_min *= grow; p.scale_max *= grow

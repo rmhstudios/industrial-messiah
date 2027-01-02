@@ -3,8 +3,8 @@ extends "res://tests/servants_test.gd"
 
 const KN := 15
 ## A quiet evening with that many people of that rank, the houses in place. -> [sim, what was said, the part]
-func dusk_(n := 1, level := 5) -> Array:
-	var q := calm_(n, level); var s: Sim = q[0]; s.old_hub(); s.storm_t = 1e9; s.rogue_t = 1e9; s.contract_t = 1e9; s.raid_t = 0.0; run(s, 1.1); s.days = 6; s.clock = 0.5; q[1].clear(); return [s, q[1], s.parts.visions]
+func dusk_(crew := 1, level := 5) -> Array:
+	var q := calm_(crew, level); var s: Sim = q[0]; s.old_hub(); s.storm_t = 1e9; s.rogue_t = 1e9; s.contract_t = 1e9; s.raid_t = 0.0; run(s, 1.1); s.days = 6; s.clock = 0.5; q[1].clear(); return [s, q[1], s.parts.visions]
 ## They walk to the light, kneel and see all of it.
 func kneel_(s: Sim, sec := 14.0, peers := [1]) -> void:
 	var v: Visions = s.parts.visions; var at: Vector2 = v.light.at
@@ -48,13 +48,13 @@ func test_vision_seen() -> void:
 
 func test_vision_bones() -> void:
 	var q := dusk_(2); var s: Sim = q[0]; var v: Visions = q[2]; var w: Wrath = s.parts.wrath; s.rep = [-50.0, 0.0, 0.0, -40.0]; ok(v.truth("bones", Vector2.ZERO, v._dice(1)).is_empty(), "nobody is about to come")
-	w.full_of = [w.need(0) * 0.7, 0.0, 0.0, w.need(3) * 0.4]; var d := vision_(s, "bones"); ok(d.house == 0 and not d.dark, "who it is: %s" % d); var line: String = told_(q[1], "toast")[-1][1][0]; ok(Data.HOUSES[0].name in line and Visions.way(d.ang) in line, line)
+	w.full_of = [w.need(0) * 0.7, 0.0, 0.0, w.need(3) * 0.4]; var d := vision_(s, "bones"); ok(d.house == 0 and not d.dark, "who it is: %s" % d); var words_: String = told_(q[1], "toast")[-1][1][0]; ok(Data.HOUSES[0].name in words_ and Visions.way(d.ang) in words_, words_)
 	w.full_of = [w.need(0) * 1.1, 0.0, 0.0, w.need(3) * 2.0]; s.days = 6; s.clock = 0.9; run(s, 3.0); ok(s.raid.is_empty() and w.coming < 0, "not before the hour"); s.days = 7; s.clock = 0.4; run(s, 3.0); ok(s.raid.is_empty() and w.coming < 0, "nor in the morning")
 	for p: Sim.P in s.players.values(): p.pos = s.terrain.at(Vector2(4 * p.peer, 24))
 	s.clock = 0.51; run(s, 2.2); ok(w.coming == 0, "the house that was shown, though another is angrier: %d" % w.coming); run(s, 63.0); ok(s.raid.get("house") == 0 and s.raid.ang == d.ang, "from that side: %s" % s.raid); s.raid.t = 0.5; run(s, 1.2)
 	var host := s.ents.values().filter(func(e): return e.kind == "guard" and e.sub == "light"); ok(s.raid.state == "fight" and host.size() == 4, "two for each player: %d" % host.size()); ok(host.all(func(e): return absf(angle_difference(e.pos.angle(), d.ang)) < 0.4 and e.pos.length() < 90.0), "between them and home")
-	var men := s.parts.raids.men() as Array; var foe: Sim.Ent = men[0]; foe.pos = host[0].pos + Vector2(3, 0); foe.maxhp = 1e6; foe.hp = 1e6; for i in 40: s.tick(); s.players[1].hp = 100.0; s.players[2].hp = 100.0
-	ok(foe.hp < 1e6, "they fight"); s._end_raid(true); run(s, 0.2); ok(s.ents.values().all(func(e): return e.sub != "light") and told_(q[1], "fx").any(func(x): return x[1][0] == "light_dust") and not v.signs.has("bones"), "and are dust again")
+	var men := s.parts.raids.men() as Array; var enemy: Sim.Ent = men[0]; enemy.pos = host[0].pos + Vector2(3, 0); enemy.maxhp = 1e6; enemy.hp = 1e6; for i in 40: s.tick(); s.players[1].hp = 100.0; s.players[2].hp = 100.0
+	ok(enemy.hp < 1e6, "they fight"); s._end_raid(true); run(s, 0.2); ok(s.ents.values().all(func(e): return e.sub != "light") and told_(q[1], "fx").any(func(x): return x[1][0] == "light_dust") and not v.signs.has("bones"), "and are dust again")
 	# won over meanwhile, and one that comes by night
 	s = dusk_()[0]; s.rep = [-50.0, 0.0, 0.0, 0.0]; s.parts.wrath.full_of[0] = 1e3; vision_(s, "bones"); s.rep[0] = 0.0; run(s, 1.2); ok(s.parts.visions.signs.is_empty(), "peace was made")
 	s = dusk_()[0]; s.rep = [-50.0, 0.0, 0.0, 0.0]; s.parts.wrath.full_of[0] = 1e3; vision_(s, "bones"); s.parts.parley.pacts.append([0, "peace", 3600.0, -1]); run(s, 1.2); ok(s.parts.visions.signs.is_empty() and s.parts.wrath.coming < 0 and s.rep[0] < 0.0, "a peace pact counts as well: %s" % s.parts.visions.signs)
@@ -69,15 +69,15 @@ func test_vision_wheels() -> void:
 	s = dusk_(1, 9)[0]; had = s.storage.get("motor", 0); d = vision_(s, "wheels"); to_(s, d.place); s.players[1].mine = true; run(s, 7.0); ok(s.storage.motor == had + 8, "what fits the rank"); d = vision_(s, "wheels", Vector2(0, 90)); s.days += 2; run(s, 1.2); ok(s.parts.visions.signs.is_empty(), "only until the next day is over")
 
 func test_vision_statue() -> void:
-	for house in [1, 2]:
-		var q := dusk_(); var s: Sim = q[0]; var v: Visions = q[2]; var h: Strongholds = s.parts.strongholds; for f in [1, 2]: if f != house: h.list[3 + f].broken = true
-		var d := vision_(s, "statue"); ok(d.field == house, "the one that stands: %s" % d); var m: Vector2 = Forts.WEAK[house][0]; var n := m.normalized() if house == 1 else Vector2.RIGHT; var out := Forts.out(s.terrain, house, m + n * 3.0); var inside := Forts.out(s.terrain, house, m - n * 3.0)
-		ok(not h.fort.shut(out) and not h.fort.shut(inside) and not h.sees(out, inside), "%d: a wall %s" % [house, [h.fort.shut(out), h.fort.shut(inside), h.sees(out, inside)]]); s.request(1, "vision_blow", []); ok(d.blows == 4, "not from afar"); to_(s, out)
+	for kept in [1, 2]:
+		var q := dusk_(); var sim_: Sim = q[0]; var v: Visions = q[2]; var h: Strongholds = sim_.parts.strongholds; for f in [1, 2]: if f != kept: h.list[3 + f].broken = true
+		var d := vision_(sim_, "statue"); ok(d.field == kept, "the one that stands: %s" % d); var m: Vector2 = Forts.WEAK[kept][0]; var away := m.normalized() if kept == 1 else Vector2.RIGHT; var out := Forts.out(sim_.terrain, kept, m + away * 3.0); var inside := Forts.out(sim_.terrain, kept, m - away * 3.0)
+		ok(not h.fort.shut(out) and not h.fort.shut(inside) and not h.sees(out, inside), "%d: a wall %s" % [kept, [h.fort.shut(out), h.fort.shut(inside), h.sees(out, inside)]]); sim_.request(1, "vision_blow", []); ok(d.blows == 4, "not from afar"); to_(sim_, out)
 		for i in 9:
-			ok(d.open == (i >= 4), "%d blows" % i); s.request(1, "vision_blow", []); run(s, 0.4); if d.open and i > 3: break
-		ok(d.open and h.fort.connected(out, inside) and h.sees(out, inside) and not h.fort.shut(Forts.out(s.terrain, house, m)), "%d: open" % house); var by := m.rotated(PI) if house == 2 else m.rotated(-0.6); ok(not h.sees(Forts.out(s.terrain, house, by * 1.12), Forts.out(s.terrain, house, by * 0.88)), "%d: the rest of it stands" % house)
-		var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); t.join(1, "A"); run(t, 0.2); ok(t.parts.strongholds.sees(out, inside), "%d: also after loading" % house)
-		s.days += 2; run(s, 1.2); ok(h.sees(out, inside), "no wall rises before your eyes"); to_(s, Vector2(0, 20)); run(s, 1.2); ok(not h.sees(out, inside) and v.signs.is_empty(), "%d: whole again" % house)
+			ok(d.open == (i >= 4), "%d blows" % i); sim_.request(1, "vision_blow", []); run(sim_, 0.4); if d.open and i > 3: break
+		ok(d.open and h.fort.connected(out, inside) and h.sees(out, inside) and not h.fort.shut(Forts.out(sim_.terrain, kept, m)), "%d: open" % kept); var by := m.rotated(PI) if kept == 2 else m.rotated(-0.6); ok(not h.sees(Forts.out(sim_.terrain, kept, by * 1.12), Forts.out(sim_.terrain, kept, by * 0.88)), "%d: the rest of it stands" % kept)
+		var t := Sim.from_save(bytes_to_var(var_to_bytes(sim_.to_save()))); t.join(1, "A"); run(t, 0.2); ok(t.parts.strongholds.sees(out, inside), "%d: also after loading" % kept)
+		sim_.days += 2; run(sim_, 1.2); ok(h.sees(out, inside), "no wall rises before your eyes"); to_(sim_, Vector2(0, 20)); run(sim_, 1.2); ok(not h.sees(out, inside) and v.signs.is_empty(), "%d: whole again" % kept)
 	var s: Sim = dusk_()[0]; for f in [1, 2]: s.parts.strongholds.list[3 + f].broken = true
 	ok(s.parts.visions.force("statue", Vector2(0, 80)) != "", "the ruin of Euphrates has gaps enough")
 

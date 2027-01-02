@@ -53,13 +53,13 @@ func step(c: Dictionary, t0: float, _dt: float) -> void:
 			if m.name.begins_with("hot"): m.visible = hot > 0.0 and c.act != "fall"
 			elif m.name.begins_with("cold"): m.visible = not (hot > 0.0 and c.act != "fall")
 	_light.visible = hot > 0.0 and c.act != "fall"; if _light.visible: _light.position = c.view.reach(1.36) + Vector3.UP * 0.3
-	var f := Vector3(-sin(c.yaw), 0.0, -cos(c.yaw))
+	var ahead := Vector3(-sin(c.yaw), 0.0, -cos(c.yaw))
 	for h: float in c.hits:
 		if not _passed(c, t0, h): continue
-		if c.act == "tongs": Sfx.play("clang", c.at + f * 3.0 + Vector3.UP, 1.4)
-		else: var end: Vector3 = c.at + f * 3.0; w.fx.burst("land", end); w.fx.sparks(end + Vector3.UP * 0.2, 16); Sfx.play("clang", end, 0.55); w.shake(0.4 * (1.0 - clampf(w.cam_pos().distance_to(end) / 30.0, 0.0, 1.0)))
+		if c.act == "tongs": Sfx.play("clang", c.at + ahead * 3.0 + Vector3.UP, 1.4)
+		else: var end: Vector3 = c.at + ahead * 3.0; w.fx.burst("land", end); w.fx.sparks(end + Vector3.UP * 0.2, 16); Sfx.play("clang", end, 0.55); w.shake(0.4 * (1.0 - clampf(w.cam_pos().distance_to(end) / 30.0, 0.0, 1.0)))
 	_tongs.visible = c.act == "tongs" and c.t > 0.75 and c.t < 1.3
-	if _tongs.visible: _tongs.position = c.at + f * lerpf(0.5, 18.0, (c.t - 0.75) / 0.55) + Vector3.UP * 1.4; _tongs.rotation = Vector3(c.t * 17.0, c.yaw, 0.0)
+	if _tongs.visible: _tongs.position = c.at + ahead * lerpf(0.5, 18.0, (c.t - 0.75) / 0.55) + Vector3.UP * 1.4; _tongs.rotation = Vector3(c.t * 17.0, c.yaw, 0.0)
 	if c.act == "charge" and c.t > 0.5 and c.t < 1.8: var tip: Vector3 = c.view.reach(1.36); tip.y = w.terrain.height(tip.x, tip.z) + 0.1; w.fx.sparks(tip, 4)
 	if c.act == "heat" and _passed(c, t0, 1.0): w.fx.burst("fire", anvil() + Vector3.UP); Sfx.play("clang", anvil(), 0.8)
 	if c.act == "rung" and _passed(c, t0, 0.05): w.fx.sparks(anvil() + Vector3.UP, 30); Sfx.play("clang", anvil(), 1.6)

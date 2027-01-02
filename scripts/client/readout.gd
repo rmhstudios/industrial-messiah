@@ -90,15 +90,15 @@ func _row(r: HBoxContainer, goods: Array, nums: Array, tail := "", bad: Array = 
 	var made: Array = _made.get(r, [null, []])
 	if made[0] != goods:
 		for c in r.get_children(): r.remove_child(c); c.queue_free()
-		var l: Array = []
+		var labels: Array = []
 		for k: String in goods:
-			if k == "": r.add_child(UI.label("→", 16, UI.DIM)); l.append(null); continue
-			var q := UI.h(4); var n := UI.label("", 14, UI.BONE, "num", 600); q.add_child(n); q.add_child(UI.Chip.make(k, 18)); r.add_child(q); l.append(n)
-		var t := UI.label("", 14, UI.BONE, "num", 600); r.add_child(t); l.append(t); made = [goods.duplicate(), l]; _made[r] = made
+			if k == "": r.add_child(UI.label("→", 16, UI.DIM)); labels.append(null); continue
+			var q := UI.h(4); var n := UI.label("", 14, UI.BONE, "num", 600); q.add_child(n); q.add_child(UI.Chip.make(k, 18)); r.add_child(q); labels.append(n)
+		var amount := UI.label("", 14, UI.BONE, "num", 600); r.add_child(amount); labels.append(amount); made = [goods.duplicate(), labels]; _made[r] = made
 	var l: Array = made[1]
 	for i in goods.size():
 		if l[i] == null: continue
-		var n: Label = l[i]; var k: String = goods[i]
+		var n: Label = l[i]
 		n.visible = nums[i] != ""
 		_say(n, Hues.lack(nums[i], i in bad), UI.BAD if i in bad else UI.BONE)
 	var t: Label = l.back(); t.visible = tail != ""; _say(t, tail)

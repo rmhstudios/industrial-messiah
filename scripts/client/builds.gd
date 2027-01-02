@@ -25,6 +25,7 @@ func setup(f: Factory, terrain: Terrain) -> void:
 		var from: Mesh = Mats.model(n)[0].mesh; var mesh := ArrayMesh.new()
 		for i in from.get_surface_count():   # a model keeps shade, wear and dirt in its colours, here only the shade counts
 			var q := from.surface_get_arrays(i); var shade: PackedColorArray = q[Mesh.ARRAY_COLOR] if q[Mesh.ARRAY_COLOR] else PackedColorArray(); for k in shade.size(): var l := lerpf(0.72, 1.0, shade[k].r); shade[k] = Color(l, l, l)
+			@warning_ignore("incompatible_ternary")
 			q[Mesh.ARRAY_COLOR] = shade if shade.size() else null; mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q); mesh.surface_set_material(i, {white = m, stem = lily, marble = foam}.get(Mats.kind(from.surface_get_material(i)), trim))
 		var mi := Mats.multi(mesh, 256, false, true); mi.custom_aabb = AABB(Vector3(-1100, -50, -1100), Vector3(2200, 300, 2200)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); item_nodes.append(mi); item_rids.append(mi.multimesh.get_rid())
 	for b in fac.all.values(): touch(b); _near(b); _arm(b)
@@ -106,7 +107,7 @@ var gear := {}; var clock := 0.0; var wind := 0.0; var shares := PackedFloat32Ar
 static func pack(now: float, then: float) -> float: return roundf(clampf(now, 0.0, 1.0) * 250.0) * 256.0 + roundf(clampf(then, 0.0, 1.0) * 250.0)
 ## How fast it turns right now, and how far it has turned.
 func _pace(g: Color, lag: float) -> Vector2:
-	var a := floorf(g.g / 256.0) / 250.0; var b := fmod(g.g, 256.0) / 250.0; var t := maxf(clock - g.a, 0.0); var e := exp(-t / lag); return Vector2(lerpf(b, a, e), g.r + b * t + (a - b) * lag * (1.0 - e))
+	var a := floorf(g.g / 256.0) / 250.0; var b := fmod(g.g, 256.0) / 250.0; var age := maxf(clock - g.a, 0.0); var e := exp(-age / lag); return Vector2(lerpf(b, a, e), g.r + b * age + (a - b) * lag * (1.0 - e))
 func _who(id: int) -> Factory.B: var b: Factory.B = fac.all.get(id); return b if b or not sinking.has(id) else sinking[id][0]
 func _state(id: int) -> Color:
 	var b := _who(id); if b == null: return Color(0, 0, 1, -99)
@@ -124,7 +125,7 @@ func _spin(id: int, on: bool) -> void:
 func _tick(dt: float) -> void:
 	var w := get_parent() as World; var storm := 0.0
 	if w:
-		storm = w.sky.storm; var s: PackedFloat32Array = w.st.get("shares", PackedFloat32Array()); if shares.size() != s.size() or range(s.size()).any(func(k): return absf(s[k] - shares[k]) > 0.04): shares = s.duplicate(); for id in active: turn[id] = true
+		storm = w.sky.storm; var s: PackedFloat32Array = w.st.get("shares", PackedFloat32Array()); if shares.size() != s.size() or range(s.size()).any(func(part): return absf(s[part] - shares[part]) > 0.04): shares = s.duplicate(); for id in active: turn[id] = true
 		var d := w.sky.sun_dir(); var up := smoothstep(0.02, 0.25, d.y); var k := 1.0 - exp(-dt * 0.4); _tilt = lerpf(_tilt, 0.4189 * up * clampf(1.6 - d.y, 0.0, 1.0), k); if up > 0.0: _az = lerp_angle(_az, atan2(d.x, d.z), k)
 	if not turn.is_empty(): var n := 12; for id: int in turn.keys(): turn.erase(id); _spin(id, active.has(id)); n -= 1; if n == 0: break
 	clock += dt; wind = fposmod(wind + dt * (1.1 + storm * 2.5), TAU * 20.0)
@@ -159,7 +160,7 @@ func _aim(id: int) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null or not b.data.has("vk"): return
 	var c: Dictionary = cells[b.data.vk]; if b.data.vi >= c.cap: return
 	for i: int in c.get("own", []): if i < c.nodes.size(): c.nodes[i].multimesh.set_instance_custom_data(b.data.vi, _own(id))
-static func _turned(g: Dictionary, t: float) -> float: var x := clampf((t - g.since) / 1.3, 0.0, 1.0); return lerpf(g.from, g.to, x * x * x * (x * (x * 6.0 - 15.0) + 10.0))
+static func _turned(g: Dictionary, time: float) -> float: var x := clampf((time - g.since) / 1.3, 0.0, 1.0); return lerpf(g.from, g.to, x * x * x * (x * (x * 6.0 - 15.0) + 10.0))
 func _guns(dt: float, cam: Vector3) -> void:
 	if guns.is_empty(): return
 	_scan -= dt; if _scan <= 0.0:

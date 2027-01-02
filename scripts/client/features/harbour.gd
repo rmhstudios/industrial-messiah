@@ -74,7 +74,7 @@ func _course(side: float) -> Curve3D:
 	for i in int(SEEN / 4.0):
 		var best := -INF; var to := h
 		for k in range(-6, 7):
-			var g := h.rotated(k * 0.075); var n := -absf(k) * 0.12; for m: float in [4.0, 8.0, 12.0, 18.0, 24.0]: for o: float in [-3.0, 0.0, 3.0]: var q := p + g * m + g.orthogonal() * o; if w.terrain.wet(q.x, q.y): n += 1.0
+			var g := h.rotated(k * 0.075); var n := -absf(k) * 0.12; for m: float in [4.0, 8.0, 12.0, 18.0, 24.0]: for o: float in [-3.0, 0.0, 3.0]: var spot := p + g * m + g.orthogonal() * o; if w.terrain.wet(spot.x, spot.y): n += 1.0
 			if n > best: best = n; to = g
 		var q := p + to * 4.0; if not w.terrain.wet(q.x, q.y): break
 		h = to; p = q; c.add_point(Vector3(p.x, w.terrain.level, p.y))
@@ -89,7 +89,6 @@ func round(p: Vector2, r: float) -> Vector2:
 func warm(stand: Node3D) -> void: var n := Mats.node("tarshish"); n.scale = Vector3.ONE * 0.04; stand.add_child(n)
 
 # ---------------------------------------------------------------- the window
-var _was: Array
 func page_size() -> Vector2: return Vector2(1040, 640)
 func _redraw() -> void: if w.hud.win and w.hud.tab == "harbour" and w.hud.cur: w.hud.renew()
 func _go(id_: String) -> void: at = id_; left = {}; right = {}; w.hud._rebuild()
@@ -185,14 +184,14 @@ func _baskets(v: Control, a: String, most_a: Dictionary, b: String, most_b: Dict
 		for k: String in q[1]: rows.add_child(_good(k, q[1], int(q[2].get(k, q[1][k]))))
 		var g := HFlowContainer.new(); g.add_theme_constant_override("h_separation", 5); g.add_theme_constant_override("v_separation", 5); g.custom_minimum_size.x = 326; c.add_child(g)
 		for k: String in q[2]: if not q[1].has(k): var t := UI.button("", _put.bind(q[1], k, int(q[2][k]))); t.custom_minimum_size = Vector2(36, 36); t.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 22); ch.position = Vector2(7, 7); ch.size = Vector2(22, 22); t.add_child(ch); g.add_child(t)
-	var foot := UI.h(12); v.add_child(foot); var say := UI.label("", 14, UI.DIM); foot.add_child(say); foot.add_child(UI.gap()); foot.add_child(UI.button("Back", _go.bind(""))); var yes := UI.button(done, go, true); foot.add_child(yes)
+	var footer := UI.h(12); v.add_child(footer); var say := UI.label("", 14, UI.DIM); footer.add_child(say); footer.add_child(UI.gap()); footer.add_child(UI.button("Back", _go.bind(""))); var yes := UI.button(done, go, true); footer.add_child(yes)
 	w.hud.live.append(func():
 		for q in notes: var n := Harbour.stacks(q[1]); q[0].text = "%d / %d stacks" % [n, D.hold]; q[0].add_theme_color_override("font_color", UI.BAD if n > D.hold else UI.DIM)
 		say.text = "Arrives there within %s" % UI.clock(Harbour.worth(left) / maxf(1.0, f.about.ashore) * 60.0) if f and left else ""
 		yes.disabled = not _here() or trouble != "" or left.is_empty() or Harbour.stacks(left) > D.hold or Harbour.stacks(right) > D.hold or not can.call()); w.hud.live.back().call()
 func _put(to: Dictionary, k: String, most: int) -> void: to[k] = clampi(int(Data.ITEMS[k].stack), 1, maxi(1, most)); w.hud._rebuild()
 func _good(k: String, of: Dictionary, most: int) -> Control:
-	var r := UI.h(10); r.add_child(UI.Chip.make(k, 28)); var c := UI.v(0); r.add_child(c); c.add_child(UI.label(Data.ITEMS[k].name, 13)); var s := UI.number(of[k], [1, maxi(most, 1), 1], func(x): return "%d" % x, 1.0, func(x): of[k] = int(x)); s.get_child(0).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; s.get_child(0).custom_minimum_size.x = 48; s.get_child(-1).custom_minimum_size.x = 166; c.add_child(s)
+	var r := UI.h(10); r.add_child(UI.Chip.make(k, 28)); var c := UI.v(0); r.add_child(c); c.add_child(UI.label(Data.ITEMS[k].name, 13)); var s := UI.number(of[k], [1, maxi(most, 1), 1], func(amount): return "%d" % amount, 1.0, func(amount): of[k] = int(amount)); s.get_child(0).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; s.get_child(0).custom_minimum_size.x = 48; s.get_child(-1).custom_minimum_size.x = 166; c.add_child(s)
 	var x := UI.button("✕", func(): of.erase(k); w.hud._rebuild(), false, 12); x.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(x); return r
 static func _full(l: Array) -> Dictionary:
 	var r := {}; for k in l: r[k] = D.hold * int(Data.ITEMS[k].stack)
@@ -209,6 +208,7 @@ func _loading(v: Control, f: Dictionary) -> void:
 func _leave(f: Dictionary, b: Button) -> void:
 	if not UI.sure(b, "Part ways?"): return
 	_ask("ship_part", [f.id]); _go("")
+@warning_ignore("integer_division")
 static func _ago(s: int) -> String: return "%d min" % (s / 60) if s < 3600 else "%d h" % (s / 3600) if s < 86400 else "1 day" if s < 172800 else "%d days" % (s / 86400)
 func _bargain(v: Control, q: Dictionary) -> void:
 	var mine: bool = q.side == "from"; var f := {}; for x: Dictionary in friends: if x.name == q.name: f = x

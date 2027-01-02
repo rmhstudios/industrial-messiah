@@ -201,8 +201,8 @@ func wheel_(s: Sim) -> Sim.Ent:
 func test_callings_dig() -> void:
 	var got := []
 	for q in [true, false]:
-		var s: Sim = both_("pilot", 1)[0 if q else 1]
-		var e := wheel_(s); e.dig = true; s._harvester(e, 1.0); got.append(e.hopper)
+		var world: Sim = both_("pilot", 1)[0 if q else 1]
+		var wheel := wheel_(world); wheel.dig = true; world._harvester(wheel, 1.0); got.append(wheel.hopper)
 	ok(got[1] > 0.0 and is_equal_approx(got[0] / got[1], Data.GIFTS.dig[0]), "digs a fifth faster: %s" % [got])
 	var s: Sim = both_("pilot", 1)[0]; var e := wheel_(s); e.driver = 0; ok(part_(s).wheel(e, "dig") == 1.0, "not without them")
 func test_callings_hull() -> void:

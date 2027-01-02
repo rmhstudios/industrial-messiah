@@ -164,13 +164,13 @@ func _ground(dt: float) -> void:
 
 ## Lines of coals where its breath fell.
 func _fire() -> void:
-	var lit := 0; var n := 0
+	var lit := 0
 	for c: Array in coals:
 		var a := Vector2(c[0], c[1]); var b := Vector2(c[2], c[3]); var rng := RandomNumberGenerator.new(); rng.seed = int(c[4]) * 7919
 		var die := clampf(float(c[5]) / 3.0, 0.15, 1.0); var count := int(a.distance_to(b) / 1.1) + 1
 		for i in count + 1:
 			var p := a.lerp(b, float(i) / count) + Vector2(rng.randf_range(-0.8, 0.8), rng.randf_range(-0.8, 0.8))
-			_put("coal", Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3.ONE * rng.randf_range(1.4, 2.6) * die), w.terrain.at(p))); n += 1
+			_put("coal", Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3.ONE * rng.randf_range(1.4, 2.6) * die), w.terrain.at(p)))
 		if lit < _lamps.size(): var l: OmniLight3D = _lamps[lit]; l.visible = true; l.position = w.terrain.at((a + b) * 0.5) + Vector3.UP * 2.0; l.light_energy = 2.4 * die + 0.4 * sin(_time * 11.0 + lit * 2.0); lit += 1
 		if randf() < 0.04: w.fx.burst("fire", w.terrain.at(a.lerp(b, randf())) + Vector3.UP * 0.3)
 	for i in range(lit, _lamps.size()): _lamps[i].visible = false
@@ -198,7 +198,7 @@ func _hurt(a: float, b: float) -> void:
 
 # ---------------------------------------------------------------- your blows on it
 ## A blow of yours came down, see EntView.cut. -> the part of it that was met, "" for none.
-func cut(o: Vector2, yaw: float, weapon: String, blow: int) -> String:
+func cut(o: Vector2, yaw: float, weapon: String, strike: int) -> String:
 	if not fighting() or act == "wake": return ""
 	var reach: float = Data.WEAPONS[weapon].reach; var f := Vector2(-sin(yaw), -cos(yaw))
 	var at := Vector3(o.x, w.player.pos.y + 1.2, o.y) + Vector3(f.x, 0, f.y) * reach * 0.6
@@ -208,13 +208,13 @@ func cut(o: Vector2, yaw: float, weapon: String, blow: int) -> String:
 			if Geometry2D.get_closest_point_to_segment(o, Vector2(c[0], c[1]), Vector2(c[2], c[3])).distance_to(o) <= D.douse: part = "coal"; break
 	if part == "": return ""
 	var dashed := _time - _dash <= Data.ARMS.stepped; _dash = -1e9
-	Net.send("serpent_hit", [weapon, blow, part, dashed]); _ring_of(part, at, blow); return part
+	Net.send("serpent_hit", [weapon, strike, part, dashed]); _ring_of(part, at, strike); return part
 ## What is seen and heard of it: the blow rings and sparks on shut scales, sinks in where they stand up or the head lies.
-func _ring_of(part: String, at: Vector3, blow: int) -> void:
+func _ring_of(part: String, at: Vector3, strike: int) -> void:
 	if part == "coal": w.fx.burst("smoke", at + Vector3.DOWN); Sfx.play("sift", at, 1.4, 0.7); return
 	var bared := open or part == "back" or part == "head" and Serpent.lies(act, since)
 	if bared: w.fx.burst("ink", at); w.fx.sparks(at, 8); Sfx.play("hit", at, 1.4, 0.7)
-	else: w.fx.sparks(at, 30); w.fx.flash(at, Color(1.0, 0.9, 0.65), 3.0, 8.0, 0.15); Sfx.play("clang", at, 1.6, 0.7 if blow < 3 else 0.55)
+	else: w.fx.sparks(at, 30); w.fx.flash(at, Color(1.0, 0.9, 0.65), 3.0, 8.0, 0.15); Sfx.play("clang", at, 1.6, 0.7 if strike < 3 else 0.55)
 	_struck = _time
 
 # ---------------------------------------------------------------- what you can do there
@@ -238,9 +238,9 @@ func use(t: Dictionary) -> bool:
 	return false
 func released(_a: String) -> void: _hold = -1.0
 func _holding(dt: float) -> void:
-	var t: Dictionary = w.player.target; var on: bool = _hold >= 0.0 and t.get("by", "") == id and t.get("use", "") == _what
-	_hold = _hold + dt if on else -1.0; _ring.visible = on
-	if not on: return
+	var t: Dictionary = w.player.target; var holding: bool = _hold >= 0.0 and t.get("by", "") == id and t.get("use", "") == _what
+	_hold = _hold + dt if holding else -1.0; _ring.visible = holding
+	if not holding: return
 	var long: float = WAKE_HOLD if _what == "serpent_wake" else D.tame; _ring.value = _hold / long; _ring.position = _ring.get_parent_control().size * 0.5 + Vector2(36, -27)
 	if _hold >= long: Net.send(_what, [t.horn] if _what == "serpent_wake" else []); w.player.gesture(Figures.USE); _hold = -1.0; _ring.visible = false
 

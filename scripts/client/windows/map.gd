@@ -257,8 +257,8 @@ func _map_buttons(sheet: Control) -> void:
 	var step := func(by: float) -> void:
 		hud.chart.closer(by)
 		hud._redraw_map()
-	tell.call(UI.signed("closer", "", step.bind(1.5), false, true), "Closer", "map_in")
-	tell.call(UI.signed("farther", "", step.bind(1.0 / 1.5), false, true), "Farther", "map_out")
+	tell.call(UI.signed("closer", "", step.bind(1.5), false, true), "Zoom in", "map_in")
+	tell.call(UI.signed("farther", "", step.bind(1.0 / 1.5), false, true), "Zoom out", "map_out")
 	tell.call(
 			UI.signed(
 					"me",

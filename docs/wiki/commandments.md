@@ -7,7 +7,7 @@ The crew carves up to ten rules into two tables of stone, and the machines keep 
 
 ## Carving
 
-1. Learn *The law* at the [scriptorium](research.md), then build the [tables of stone](buildings.md). There is one pair to a garden.
+1. Research *The law* at the [scriptorium](research.md), then build the [tables of stone](buildings.md). There is one pair to a garden.
 2. Press **E** within 6 m of them.
 3. Put the sentence together from the menus below the list, and type any number up to 1,000,000.
 4. Press *Carve*.

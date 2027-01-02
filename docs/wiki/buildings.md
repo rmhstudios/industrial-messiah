@@ -30,9 +30,9 @@ They are kept with your settings on this computer and hold in every world. One y
 | Rotate before placing | R, Shift+R for the other way |
 | Take one like what stands there | Middle mouse button, see [below](#take-one-like-it) |
 | Draw a line | Hold the left mouse and drag. Everything of one tile goes in lines of up to 80, walls up to 40, floors and roofs in fields of up to 9 by 9 |
-| Rotate what stands | E, *Rotate*, on machines with a window: those where you choose something. [Pick up](#pick-up-and-set-down) any other and press R |
+| Turn what stands | E, *Turn*, on machines with a window: those where you choose something. [Pick up](#pick-up-and-set-down) any other and press R |
 | [Move](#pick-up-and-set-down) what stands, one or many | X, then Q. Or *Move* in the machine's window |
-| Take down | X, then left mouse. What will go glows red. Or *Dismantle* in the machine's window |
+| Take down | X, then left mouse. What will go glows red. Or *Take down* in the machine's window |
 | Take down a [whole area](#take-down-an-area) | Tab, then X, and drag a frame |
 | [Switch off](factory.md#rest-a-machine) one machine | *Rest* in its window |
 | Raise to a higher [tier](tiers.md) | Shift + X for the trowel. Q while building |

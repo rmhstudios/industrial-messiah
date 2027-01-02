@@ -238,6 +238,9 @@ func stop(keep := true) -> void:
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
+var _pace := 0.0   # how long a frame has taken of late
+## Whether the save of every minute goes now. Copying the world takes a few milliseconds, so it waits for a frame in which the world did not move on and that does not follow a slow one, but 10 s at most.
+static func calm(waited: float, busy: bool, dt: float, pace: float) -> bool: return waited > 60.0 and (waited > 70.0 or not busy and dt < pace * 1.25)
 ## tell: the player asked for it and wants to hear that it worked.
 func save(tell := false) -> void:
 	if sim == null or not _saves(): return
@@ -531,7 +534,8 @@ func _process(dt: float) -> void:
 	if _tsp >= 1.0:
 		_tsp = 0.0; var s := sim.spice.nat.drain_dirty(); if s.size() > 0: _emit("spice", s)
 		Probe.lap("spice")
-	if _save_t > 60.0: Probe.go(); save(); routine = true; Probe.lap("save")
+	if calm(_save_t, n > 0 or _ts == 0.0 or _ta == 0.0 or _tsp == 0.0, dt, _pace): Probe.go(); save(); routine = true; Probe.lap("save")
+	_pace = lerpf(_pace, dt, 0.1)
 	_said(saver.poll())
 	_beacon(real)
 ## What parts have to say to each player by themselves, see `Part.swift`.

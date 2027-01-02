@@ -17,6 +17,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	chronicles = "res://scripts/client/features/chronicles.gd",
 	callings = "res://scripts/client/features/callings.gd",
 	fruit = "res://scripts/client/features/fruit.gd",
+	hulls = "res://scripts/client/features/hulls.gd",
 	jawbone = "res://scripts/client/features/jawbone.gd",
 	arms = "res://scripts/client/features/arms.gd",
 	writings = "res://scripts/client/features/writings.gd",
@@ -458,7 +459,7 @@ func _on(m: String, d: Variant) -> void:
 			elif d[0] and player.worm != d[0]: player.ride(d[0])
 		"held": player.told(d)
 		"strike": blows.append(d)   # you see enemies a moment late, so the blow lands when its swing does
-		"hurt": tempo.strike(4); hurt = minf(1.0, hurt + d[0] * 0.02); shake(0.35); Sfx.play("hurt", player.pos); Pad.buzz(0.5, clampf(0.25 + d[0] * 0.02, 0.3, 1.0), 0.22)
+		"hurt": player.stop_dig(); tempo.strike(4); hurt = minf(1.0, hurt + d[0] * 0.02); shake(0.35); Sfx.play("hurt", player.pos); Pad.buzz(0.5, clampf(0.25 + d[0] * 0.02, 0.3, 1.0), 0.22)
 		"died": player.fall()
 		"spawn": player.dead = false; player.pos = d; player.vel = Vector3.ZERO; player.yaw = atan2(-d.x, -d.z)
 		"obj": obj = d

@@ -72,8 +72,10 @@ func _left_alone() -> void:
 
 ## Somebody drags a window, a disk wakes up, a driver thinks: both sides wait for each other.
 func _standstill() -> void:
-	var net: Node = root.get_node("Net"); var a := Far.new(); var port := Door.open(func(p): return a.p.create_server(p, 1), ok); a.start(); var lost := []; net.failed.connect(func(t): lost.append(t)); net.join("127.0.0.1", port)
-	var h := _hall("Hall", true); var host: Node = h[0]; port = h[1]; var b := Far.new(); b.p.create_client("127.0.0.1", port); b.start()
+	var net: Node = root.get_node("Net"); var a := Far.new(); var lost := []; net.failed.connect(func(t): lost.append(t))
+	# first the world, which may take seconds on a busy machine, then the lines: nobody would answer meanwhile
+	var h := _hall("Hall", true); var host: Node = h[0]; var port: int = h[1]; var b := Far.new(); b.p.create_client("127.0.0.1", port); b.start()
+	port = Door.open(func(p): return a.p.create_server(p, 1), ok); a.start(); net.join("127.0.0.1", port)
 	ok(await _wait(func(): return a.here and host.multiplayer.get_peers().size() == 1, 5.0), "both in"); net.multiplayer.multiplayer_peer.get_peer(1).ping_interval(50); await create_timer(1.5).timeout
 	a.still = Time.get_ticks_msec() + int(FREEZE * 1000.0); b.still = a.still; var end := a.still + 1500
 	# how long the host has said nothing. The far side never sends a word itself, so that is up to here

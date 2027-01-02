@@ -2,19 +2,13 @@ extends CanvasLayer
 ## The first page: a painting that moves, the name of the game and what you can do. No world runs behind it, so it is there at once and
 ## costs next to nothing. The files of the game come in meanwhile, see Ahead. "Your likeness" stands on a stage of its own, see Booth.
 
-var root := Control.new(); var panel: Control; var note: Label; var o := {open = false, name = "First Expedition", rules = {}}; var lan := PacketPeerUDP.new(); var found := {}; var page := "home"; var hud_tools; var bg: ColorRect
+var root := Control.new(); var panel: Control; var note: Label; var o := {open = false, name = "First Expedition", rules = {}}; var lan := PacketPeerUDP.new(); var found := {}; var page := "home"; var settings_page: Page; var bg: ColorRect
 func _ready() -> void:
 	layer = 10; root.theme = UI.theme(); root.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(root); root.resized.connect(_fit); bg = ColorRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); var m := ShaderMaterial.new(); m.shader = load("res://shaders/title.gdshader"); m.set_shader_parameter("noise_t", Mats.tex("noise")); for q in [["art", "title.jpg"], ["sky_t", "title_sky.jpg"], ["cut_t", "title_cut.png"]]: m.set_shader_parameter(q[0], load("res://assets/ui/" + q[1]))
 	bg.material = m; get_viewport().disable_3d = true; root.add_child(bg)
 	if Settings.profile.name == "": Settings.profile.name = ["Asher", "Ilyra", "Tahn", "Sefa", "Odrin", "Keziah"].pick_random()
-	ip = Settings.profile.last_ip; hud_tools = load("res://scripts/client/hud.gd").new(); lan.bind(Net.LAN_PORT); note = UI.label("", 16, UI.AMBER, "body", 600); note.add_theme_color_override("font_outline_color", UI.INK); note.add_theme_constant_override("outline_size", 8); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; note.anchor_right = 1.0; note.anchor_top = 0.94; note.anchor_bottom = 1.0; root.add_child(note); Pad.host = self; Pad.mouse(true); me.changed.connect(_someone); safe.changed.connect(_moved); get_window().files_dropped.connect(_take_in); go("news" if Settings.updated() else "home"); Sfx.music("title")
-func _exit_tree() -> void: lan.close(); _put_away(hud_tools)
-## Most parts of a HUD are made with it and hang on it only once it is on the screen. This one never was, so nobody else would free them.
-static func _put_away(hud: Node) -> void:
-	for p: Dictionary in hud.get_property_list():
-		if not p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE: continue
-		var x: Variant = hud.get(p.name); if is_instance_valid(x) and x is Node and x.get_parent() == null and not x.is_inside_tree(): x.free()
-	hud.free()
+	ip = Settings.profile.last_ip; settings_page = load("res://scripts/client/windows/settings.gd").new(); lan.bind(Net.LAN_PORT); note = UI.label("", 16, UI.AMBER, "body", 600); note.add_theme_color_override("font_outline_color", UI.INK); note.add_theme_constant_override("outline_size", 8); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; note.anchor_right = 1.0; note.anchor_top = 0.94; note.anchor_bottom = 1.0; root.add_child(note); Pad.host = self; Pad.mouse(true); me.changed.connect(_someone); safe.changed.connect(_moved); get_window().files_dropped.connect(_take_in); go("news" if Settings.updated() else "home"); Sfx.music("title")
+func _exit_tree() -> void: lan.close()
 func notice(t: String) -> void: note.text = t
 func redo_settings() -> void: go("settings", false)
 var row: VBoxContainer; var emblem: Control; var star: TextureRect   ## the first page: words below the name, all on one middle line. The star turns
@@ -47,7 +41,7 @@ var legal := 0   ## which half of the credits
 var told := 0   ## which version of News
 const THANKS := [["Creator", "RMH Studios"],
 	["Piano", "Salamander Grand Piano V3, recorded by Alexander Holm. Licensed under Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0). Pitched and softened for this game."],
-	["Clocks", "OwlStorm and cabled_mess on freesound.org"], ["Stone, metal and leather", "Poly Haven"], ["People", "Shaped from the base mesh of MakeHuman"],
+	["Voices of the songs", "Kokoro-82M by hexgrad, Apache License 2.0. Mixed and set to our own tunes. The words are from the Aramaic of Daniel."], ["Clocks", "OwlStorm and cabled_mess on freesound.org"], ["Stone, metal and leather", "Poly Haven"], ["People", "Shaped from the base mesh of MakeHuman"],
 	["Letters", "Nunito, Forum, Jost and DejaVu Sans"], ["Engine", "Godot Engine, with godot-rust"], ["Verses", "The King James Bible"]]
 ## One text a frame, so that the page opens at once.
 func _fill(l: Control) -> void:
@@ -125,7 +119,7 @@ func go(p: String, anim := true) -> void:
 					if q[1] != "": t.add_child(UI.wrap(UI.label(q[1], 15), 610))
 			"wiki": sz = Vector2(1156, 704); _top(c, "Wiki"); c.add_child(WikiView.new(576.0))
 			"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); glass = Likeness.new(); root.add_child(glass); glass.fill(c, g, go.bind("home"))
-			"settings": sz = Vector2(996, 684); hud_tools.settings_page(c, self, go.bind("home"))
+			"settings": sz = Vector2(996, 684); settings_page.build(c, self, go.bind("home"))
 		g.custom_minimum_size = sz; g.anchor_left = 0.5; g.anchor_right = 0.5; g.anchor_top = 0.5; g.anchor_bottom = 0.5; g.offset_left = -sz.x / 2; g.offset_right = sz.x / 2; g.offset_top = -sz.y / 2; g.offset_bottom = sz.y / 2; g.pivot_offset = sz * 0.5; root.add_child(g)
 		if p == "likeness": g.anchor_left = 1.0; g.anchor_right = 1.0; g.offset_left = -sz.x - 24.0; g.offset_right = -24.0; g.pivot_offset.x = sz.x
 	_fit(); panel.set_meta("slot", p); panel.set_meta("keep", p == "home"); panel.set_meta("back", "" if p == "home" else "back"); if anim: UI.appear(panel)

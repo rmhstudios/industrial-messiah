@@ -124,6 +124,8 @@ Godot 4.8 traces only with Vulkan. Its Metal driver refuses, but hands out its o
 
 Free Macs at GitHub are rare, so only one job needs one. The job *Rust core (mac)* cross-compiles on Linux (`tools/ci/mac_core.sh`), and Godot exports and signs there too. Only shaders need a Mac: Godot files each under a fingerprint of its code, so `tools/ci/mac_shaders.sh` takes them from the newest build of `main` and `addons/mac_shaders` packs them.
 
+Godot packs every texture twice into a build for Apple chips, for the graphics of a PC (s3tc, bptc) and for those of a phone (etc2, astc), and then a Mac reads the first that it can. That is always the one for a PC. `addons/mac_textures` leaves the other out, and `tools/ci/pck.py has` fails on a build that holds both.
+
 *Builds complete* counts what the Mac build lacks. Only if that is something, as after a change to a shader or a new Godot version, *Shaders (mac)* builds it again on a real Mac, and that build is the one that is released. By hand: *Actions, Build, Run workflow*.
 
 - **Only new shaders are compiled there.** Godot starts Apple's compiler twice for each of 2400 pieces, every time. `tools/ci/metal/xcrun` stands in for it: it looks up the source among the pieces of the last build (`pck.py keep`) and calls Apple only for what is new. Apple's own `xcrun` accepts no other compiler, so a small library (`turn.c`), loaded beside Godot for this one export, sends Godot's call to the script. Engine and Xcode stay as they are. The job ends with *Shader pieces: … compiled, … used again*. `tests/metal.sh` tests it without a Mac

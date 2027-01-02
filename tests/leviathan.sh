@@ -23,6 +23,6 @@ print('  host and client:',', '.join(f'{k} {far[k]:.2f} m apart at most ({n[k]} 
 PY
 # A crew of two: the host flies the airlifter, the other one sits in the giant it carries
 timeout -k 5 300 $G --headless --path . --max-fps 60 -- --nosave --host x --port $((P + 2)) --bot wing > "$D/wing_host.log" 2>&1 & A=$!; sleep 4
-timeout -k 5 300 $G --headless --path . --max-fps 60 -- --join 127.0.0.1:$((P + 2)) --name Bot2 --bot wing > "$D/wing_client.log" 2>&1 & B=$!; wait $A $B
+timeout -k 5 295 $G --headless --path . --max-fps 60 -- --join 127.0.0.1:$((P + 2)) --name Bot2 --bot wing > "$D/wing_client.log" 2>&1 & B=$!; wait $A $B
 for f in host client; do grep -E '^BOT|FAIL|SCRIPT ERROR|handle_crash' "$D/wing_$f.log"; grep -q "BOT wing OK" "$D/wing_$f.log" || R=1; grep -qE 'SCRIPT ERROR|handle_crash' "$D/wing_$f.log" && R=1; done
 echo "logs: $D"; exit $R

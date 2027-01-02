@@ -3,11 +3,9 @@ pck.py lacks GAME.pck: of the shaders named line by line on its input, those tha
 pck.py keep SHADERS DIR [KEPT]: takes them apart, every compiled piece into a file named after its source, for metal/xcrun. Fails if one holds only its source, a library cut short, or another
 than metal/xcrun has in KEPT for that source: the source goes into DIR/bad/, for metal/xcrun why.
 pck.py one GAME.exe OUT.exe: the Windows build as one file, with GAME.pck and messiah_native.dll from beside it inside. See scripts/core.gd.
-pck.py parts FILE ...: writes the list of pieces of each, a single exe, a .zip or a .tar, into FILE.parts. See scripts/pieces.gd.
-pck.py store MAC.zip OUT.zip: the same with the big files not packed.
 pck.py icon GAME.exe: fails unless Windows shows our icon for it, and not the one of Godot.
 pck.py has BUILD: fails unless there are at least as many compiled as shaders/ready/ has materials (Windows and Linux). And unless the wiki of docs/wiki is in there."""
-import glob, hashlib, os, struct, subprocess, sys, tarfile, zipfile
+import glob, hashlib, os, struct, subprocess, sys, zipfile
 def index(b, under='.godot/shader_cache/'):
     base = struct.unpack_from('<Q', b, 24)[0]; at = struct.unpack_from('<Q', b, 32)[0]; n = struct.unpack_from('<I', b, at)[0]; at += 4; r = {}
     for _ in range(n):
@@ -32,30 +30,6 @@ def one(exe, out):
     page, = struct.unpack_from('<I', e, pe+24+32); size, = struct.unpack_from('<I', e, pe+24+56); struct.pack_into('<I', e, k-32, struct.unpack_from('<I', e, k-32)[0]+page)   # no gap where it stood
     e[k:z] = e[k+40:z]+struct.pack('<8s6I2HI', b'pck', 8, size, len(p), start, 0, 0, 0, 0, 0x40000000); struct.pack_into('<I', e, pe+24+56, size+page)
     open(out, 'wb').write(e+p+struct.pack('<Q', len(p))+b'GDPC'); print('%s: %d files, %d MB' % (out, len(rows), os.path.getsize(out) >> 20))
-def store(p, out):
-    """The same .zip, but what is big lies in there as it is, so that a game finds its own pieces again. It packs by 8 % only."""
-    with zipfile.ZipFile(p) as a, zipfile.ZipFile(out, 'w') as b:
-        for i in a.infolist(): x = a.read(i); i.compress_type = zipfile.ZIP_STORED if len(x) > 1 << 23 else zipfile.ZIP_DEFLATED; b.writestr(i, x)
-def parts(p):
-    """The list of what a file is made of, from its first byte to its last, for scripts/pieces.gd: a line `MD5 size` for each file in the .pck and for each MB of all else, `0 size` for zeros."""
-    b = open(p, 'rb').read(); stretches = []; rows = []
-    if p.endswith('.zip'):
-        for i in zipfile.ZipFile(p).infolist(): o = i.header_offset; o += 30+sum(struct.unpack_from('<2H', b, o+26)); stretches.append((o, i.compress_size, i.compress_type == 0 and i.filename.endswith('.pck')))
-    elif p.endswith('.tar'):
-        for i in tarfile.open(p): stretches.append((i.offset_data, i.size, i.name.endswith('.pck'))) if i.isfile() else None
-    else: n = struct.unpack_from('<Q', b, len(b)-12)[0]; assert b[-4:] == b'GDPC'; o = len(b)-12-n; stretches = [(0, o, False), (o, n, True)]
-    def add(o, e):
-        for k in range(o, e, 1 << 20): x = b[k:min(e, k+(1 << 20))]; rows.append('%s %d' % (hashlib.md5(x).hexdigest() if any(x) else '0', len(x)))
-    at = 0
-    for o, size, pck in sorted(stretches):
-        add(at, o); at = o+size
-        if not pck: add(o, at); continue
-        assert b[o:o+4] == b'GDPC' and struct.unpack_from('<I', b, o+4)[0] in (3, 4); base, d = struct.unpack_from('<QQ', b, o+24); n = struct.unpack_from('<I', b, o+d)[0]; d += o+4; files = set(); k = o
-        for _ in range(n): d += 4+struct.unpack_from('<I', b, d)[0]; files.add((o+base+struct.unpack_from('<Q', b, d)[0], struct.unpack_from('<Q', b, d+8)[0], bytes(b[d+16:d+32]).hex())); d += 36
-        for f, s, m in sorted(files):
-            if s and f >= k: add(k, f); rows.append('%s %d' % (m, s)); k = f+s
-        add(k, at)
-    add(at, len(b)); assert sum(int(r.split()[1]) for r in rows) == len(b); return '\n'.join(rows)+'\n'
 def icons(exe):
     """The pictures of the icon that Windows shows for a program, the first group in there, by their size in pixels."""
     b = open(exe, 'rb').read(); pe = struct.unpack_from('<I', b, 60)[0]; root = struct.unpack_from('<I', b, pe+24+112+2*8)[0]; first = pe+24+struct.unpack_from('<H', b, pe+20)[0]
@@ -99,8 +73,6 @@ def pieces(d, bad=None, kept=None):
         elif bad is not None: bad.setdefault(k, (b[a-src:a], []))[1].append(name)
 if __name__ == '__main__':
     if sys.argv[1] == 'one': sys.exit(one(sys.argv[2], sys.argv[3]))
-    if sys.argv[1] == 'store': sys.exit(store(sys.argv[2], sys.argv[3]))
-    if sys.argv[1] == 'parts': [open(f+'.parts', 'w').write(parts(f)) for f in sys.argv[2:]]; sys.exit()
     if sys.argv[1] == 'icon': sys.exit(icon(sys.argv[2]))
     if sys.argv[1] == 'keep':
         o = sys.argv[3]; os.makedirs(o, exist_ok=True); bad = {}; n = 0

@@ -32,8 +32,8 @@ if listens; then echo "UDP $PORT is in use already"; exit 1; fi
 OLD=$T/old; mkdir "$OLD"; cp "$B"/IndustrialMessiah.{pck,"${1##*.}"} "$B/$LIB" "$OLD/"; chmod +x "$OLD"/IndustrialMessiah.*; cp "$OLD"/* "$T/next/"; echo newer >> "$T/next/$LIB"
 if [ $WIN ]; then
 	"$PY" -I tools/ci/pck.py one "$OLD/IndustrialMessiah.exe" "$T/one.exe" && "$PY" -I tools/ci/pck.py one "$T/next/IndustrialMessiah.exe" "$T/new.exe" || exit 1; cp "$T/one.exe" "$T/old.exe"; cp "$T/new.exe" "$H/IndustrialMessiah-v99.0.0-windows.exe"
-	"$PY" -c "import sys, zipfile, os; z = zipfile.ZipFile(sys.argv[2], 'w', zipfile.ZIP_DEFLATED, compresslevel=1); [z.write(os.path.join(sys.argv[1], f), f) for f in os.listdir(sys.argv[1])]" "$T/next" "$H/IndustrialMessiah-v99.0.0-windows.zip" && "$PY" -I tools/ci/pck.py parts "$H/IndustrialMessiah-v99.0.0-windows.exe" || exit 1
-else (cd "$T/next" && tar cf - . | gzip -1 > "$H/IndustrialMessiah-v99.0.0-linux.tar.gz" && tar cf "$H/IndustrialMessiah-v99.0.0-linux.tar" *) && "$PY" -I tools/ci/pck.py parts "$H/IndustrialMessiah-v99.0.0-linux.tar" || exit 1; fi
+	"$PY" -c "import sys, zipfile, os; z = zipfile.ZipFile(sys.argv[2], 'w', zipfile.ZIP_DEFLATED, compresslevel=1); [z.write(os.path.join(sys.argv[1], f), f) for f in os.listdir(sys.argv[1])]" "$T/next" "$H/IndustrialMessiah-v99.0.0-windows.zip" && "$PY" -I tools/ci/parts.py list "$H/IndustrialMessiah-v99.0.0-windows.exe" || exit 1
+else (cd "$T/next" && tar cf - . | gzip -1 > "$H/IndustrialMessiah-v99.0.0-linux.tar.gz" && tar cf "$H/IndustrialMessiah-v99.0.0-linux.tar" *) && "$PY" -I tools/ci/parts.py list "$H/IndustrialMessiah-v99.0.0-linux.tar" || exit 1; fi
 if command -v cygpath > /dev/null; then "$PY" tests/update.py "$(cygpath -w "$H")" & else "$PY" tests/update.py "$H" & fi; HUB=$!; until_ 60 test -f "$H/address" || { echo "The stand-in for GitHub did not start"; exit 1; }; export MESSIAH_UPDATE_FEED=$(cat "$H/address"); G=$H; KIND=
 
 for KIND in ${KINDS:-$([ $WIN ] && echo zip one || echo tar)}; do echo "$KIND"

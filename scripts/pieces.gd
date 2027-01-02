@@ -1,6 +1,6 @@
 class_name Pieces
 ## A new version is mostly the old one: of 347 MB in 0.6.3, 36 were new. So scripts/update.gd puts the published file together from what lies here already and loads
-## only the rest. Beside the file lies a list of its pieces (`parts` in tools/ci/pck.py), from the first byte to the last: a line `MD5 size` each, or `0 size` for
+## only the rest. Beside the file lies a list of its pieces (tools/ci/parts.py), from the first byte to the last: a line `MD5 size` each, or `0 size` for
 ## zeros. Nothing in here is trusted or has to be right: what comes out counts only once its SHA-256 is the one that GitHub names, as ever.
 
 const END := ".parts"; const MOST := 1 << 22; const COUNT := 60000   ## bytes and rows of a list. Ours have 300 KB and 7,000

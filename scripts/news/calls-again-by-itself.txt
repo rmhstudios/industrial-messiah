@@ -1,2 +1,2 @@
-Back by yourself when the line breaks
-On your own network and on a dedicated server too the game now calls again for a minute and a half and puts you back where you stood.
+Automatic reconnect on local networks and dedicated servers
+If the connection drops, the game tries to reconnect for 90 seconds and puts you back where you stood. What you carried is in the stores.

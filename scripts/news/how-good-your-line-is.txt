@@ -1,2 +1,2 @@
-You see how good the connection is
-The Crew page shows how long a word takes to each friend and back. While your own connection is bad, a tag under the radar says so.
+Round-trip times on the Crew page
+The Crew page in the pause menu shows each player's round-trip time to the host. While your own connection is slow, "Slow connection" appears under the radar.

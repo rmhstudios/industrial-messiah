@@ -8,7 +8,7 @@ import concurrent.futures, datetime, glob, json, os, re, subprocess, sys, urllib
 REPO = os.environ.get("GITHUB_REPOSITORY", "rmhstudios/industrial-messiah")
 TITLE = "Nightly run: something fails on main"
 TIMES = 3  # a test that fails once in three goes unseen for weeks otherwise
-ONCE = ["load", "words", "workflows", "releases", "rust"]  # nothing in them can depend on luck
+ONCE = ["load", "shell", "words", "workflows", "releases", "rust"]  # nothing in them can depend on luck
 LONG = [
     ("Raids at every rank", "tests/raid.sh all"),
     ("Every kind of defence", "tests/defence.sh all"),

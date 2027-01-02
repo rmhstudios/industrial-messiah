@@ -1105,10 +1105,11 @@ func _room(from: Vector3, back: Vector3, step: float) -> int:
 	var far: float = KeepWalls.reach_at(w.terrain, from, back, solid.reach(from, back, step * 12.0 + 0.3)) - 0.29
 	for i in 12: var n := from + back * step * (i + 1); if step * (i + 1) > far or surface(n, 0.0)[0] + 0.35 > n.y or not overview and w.terrain.nat.ceiling(n.x, n.z) < n.y + 0.3 or w.fac.wall(from + back * step * i, n + back * 0.3) or _roof(from + back * step * i, n + Vector3.UP * 0.3) or decked() and w.feature("village").shut(from + back * step * i, n): return i
 	return 12
-## Does the camera come closer when something is in between? Else it stays back and looks past it, see `_farthest`. Under a roof, in the caverns,
+## Does the camera come closer when something is in between? Else it stays back and looks past it, see `_farthest`. Under a roof, in the temple, in the caverns,
 ## on the Behemoth and within a keep it always does: out there is nothing to see but the other side of a wall.
-func _tied() -> bool: return Settings.v.seen or decked() or Data.below(pos.x) or _under_roof(pos) or KeepWalls.at(w.terrain, pos) != null
+func _tied() -> bool: return Settings.v.seen or decked() or Data.below(pos.x) or _under_roof(pos) or _in_temple(pos) or KeepWalls.at(w.terrain, pos) != null
 func _under_roof(p: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(p), 1); return r != null and p.y < r.level + Data.ROOM_H
+func _in_temple(p: Vector3) -> bool: var b: Factory.B = w.fac.at(Factory.tile(p)); return b != null and b.type == "temple"
 ## Metres from there to where the camera stands, d at most.
 func _stand_off(from: Vector3, back: Vector3, d: float, tied: bool) -> float: return d / 12.0 * _room(from, back, d / 12.0) if tied else _farthest(from, back, d)
 ## The farthest place on the way back where a camera can be, whatever lies before it. Searched from the far end, where it nearly always is.
@@ -1122,9 +1123,9 @@ func _farthest(from: Vector3, back: Vector3, d: float) -> float:
 		if _open(from + back * m): t = m
 		else: shut = m
 	return t
-## Room for a camera: not in the ground, in a building, in or against the wall of a room, under its roof or in a keep.
+## Room for a camera: not in the ground, in a building, in or against the wall of a room, under its roof, in the halls of the temple or in a keep.
 func _open(p: Vector3) -> bool:
-	if surface(p, 0.0)[0] + 0.35 > p.y or solid.fills(p, 0.3) or KeepWalls.at(w.terrain, p) != null: return false
+	if surface(p, 0.0)[0] + 0.35 > p.y or solid.fills(p, 0.3) or KeepWalls.at(w.terrain, p) != null or _in_temple(p) and solid.head(p) < INF: return false
 	return w.fac.shell.is_empty() or not (_under_roof(p + Vector3.DOWN * 0.3) or w.fac.wall(p - Vector3(0.3, 0, 0.3), p + Vector3(0.3, 0, 0.3), false) or w.fac.wall(p - Vector3(0.3, 0, -0.3), p + Vector3(0.3, 0, -0.3), false))
 var _pivot := Vector3.ZERO   ## what the camera turns round
 ## [from, direction] of the middle of the picture. From behind it begins beside your head: what stands between the camera and you is not what you point at.

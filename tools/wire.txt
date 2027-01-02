@@ -68,6 +68,7 @@ message duel: *
 message duel_struck: 3
 message ears: *
 message feast: 3
+message feud: 5
 message finale: *
 message fish: 6
 message flow: 2 or 5

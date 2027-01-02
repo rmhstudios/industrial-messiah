@@ -104,6 +104,11 @@ func fear(house: int) -> float:
 	return minf(r, D.fear.most)
 func sight(house: int) -> Dictionary: return see(house, s.level, s.cost_mul(), s.rep, fear(house), purse[house], oath, pacts, s.parts.wrath.truce[house], _war(house), s.parts.leaders.bargains(house))
 func _war(house: int) -> bool: var p: Part = s.parts.get("war"); return p != null and p.at_war(house)
+## A pact that they give for nothing. One that runs already begins anew.
+func grant(house: int, which: String) -> void:
+	pacts = pacts.filter(func(q): return q[0] != house or q[1] != which); pacts.append([house, which, float(D.pacts[which].last), -1]); s.parts.leaders.struck(house, which)
+	var w: Wrath = s.parts.wrath
+	if which == "passage" and w._ask[house].get("what", "") in ["dig", "load"]: w._ask[house] = {}
 ## Every pact with them is over, and their offer with it. Nobody's word is broken, see `War`.
 func drop(house: int) -> void: pacts = pacts.filter(func(q): return q[0] != house); offers.erase(house)
 

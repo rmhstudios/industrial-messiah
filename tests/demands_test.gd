@@ -114,7 +114,7 @@ func test_demands_saved() -> void:
 	var good := {id = 3, kind = "talents", house = 1, left = 50.0, item = "", n = 100}
 	q.take({matter = good}); ok(q.matter.id == 3 and q.ids == 3, "read")
 	q.take({matter = good.merged({left = 1e9}, true)}); ok(q.matter.left == D.time, "never longer than it may be")
-	for bad: Dictionary in [{id = 0}, {id = "3"}, {kind = "tribute"}, {kind = 5}, {house = 4}, {house = 1.0}, {left = INF}, {left = NAN}, {left = -1.0}, {left = "x"}, {n = 0}, {n = 2.5}, {item = "glass"}, {item = 4}, {kind = "goods", item = "nothing"}, {kind = "goods", item = "bread"}]:
+	for bad: Dictionary in [{id = 0}, {id = "3"}, {kind = "levy"}, {kind = 5}, {house = 4}, {house = 1.0}, {left = INF}, {left = NAN}, {left = -1.0}, {left = "x"}, {n = 0}, {n = 2.5}, {item = "glass"}, {item = 4}, {kind = "goods", item = "nothing"}, {kind = "goods", item = "bread"}]:
 		q.take({matter = good.merged(bad, true)}); ok(q.matter.is_empty(), "left out: %s" % [bad])
 	q.take({matter = [1], greeted = "yes", greet = INF, wait = NAN, ids = []}); ok(q.matter.is_empty() and not q.greeted and q.greet == 0.0 and q.wait == 0.0 and q.ids == 0, "garbage")
 func test_demands_console() -> void:

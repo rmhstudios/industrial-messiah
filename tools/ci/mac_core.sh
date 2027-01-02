@@ -10,7 +10,7 @@ stub "$F/Metal.framework/Metal.tbd" /System/Library/Frameworks/Metal.framework/V
 stub "$F/AudioToolbox.framework/AudioToolbox.tbd" /System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox "_AudioQueueNewInput, _AudioQueueAllocateBuffer, _AudioQueueEnqueueBuffer, _AudioQueueSetProperty, _AudioQueueStart, _AudioQueueStop, _AudioQueueDispose"
 stub "$F/CoreAudio.framework/CoreAudio.tbd" /System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio "_AudioObjectGetPropertyData"
 stub "$F/AVFoundation.framework/AVFoundation.tbd" /System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation ""
-export RUSTUP_TOOLCHAIN=1.97.0   # fixed: another version calls other system functions
-rustup toolchain install $RUSTUP_TOOLCHAIN --profile minimal --target aarch64-apple-darwin --no-self-update; cd native; ln -sfn "$S" target/mac_sdk 2>/dev/null || { mkdir -p target; ln -sfn "$S" target/mac_sdk; }
+cd native; rustup target add aarch64-apple-darwin   # to the version in rust-toolchain.toml: another one calls other system functions
+ln -sfn "$S" target/mac_sdk 2>/dev/null || { mkdir -p target; ln -sfn "$S" target/mac_sdk; }
 export SDKROOT=$S MACOSX_DEPLOYMENT_TARGET=13.0 CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER=rust-lld CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="-C linker-flavor=ld64.lld -C link-arg=-syslibroot -C link-arg=$PWD/target/mac_sdk"   # the same path every time, or cargo starts over
 cargo build --release --locked --target aarch64-apple-darwin; mkdir -p bin; cp target/aarch64-apple-darwin/release/libmessiah_native.dylib bin/; rm -f target/mac_sdk; ls -la bin/libmessiah_native.dylib

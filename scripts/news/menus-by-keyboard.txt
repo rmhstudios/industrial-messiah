@@ -1,0 +1,2 @@
+Menus and windows by keyboard
+In the title menu or an open window, press an arrow key or Tab. Enter presses what is lit, Ctrl + Tab turns the tabs.

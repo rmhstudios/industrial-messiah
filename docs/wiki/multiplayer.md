@@ -95,15 +95,15 @@ Everybody needs the same version of the game. It [updates itself](settings.md#up
 | Wrong password | Ask the owner. Capitals count |
 | This crew has a password | Type it below the address |
 | This crew is full | 8 players are in |
-| Gardens of others cannot be joined at the moment | The service of RMH Studios that connects players is off. Your own worlds work |
+| Worlds of other players cannot be joined at the moment | The service of RMH Studios that connects players is off. Your own worlds work |
 | The server that connects players does not answer | The service of RMH Studios is off, or your router or firewall blocks UDP ports 24600 to 25000. If nobody can join, it is the service. Try another network, or play [on your own network](#without-an-account) |
 | Nobody can join: the server that connects players does not answer | The same, said to the host. Playing alone works |
-| The host of that garden has no line to the server that connects players | It is the host's router or firewall that blocks these ports |
-| The host of that garden does not answer | The host's game or line has just broken off. Try again |
-| That garden is changing hands | Another computer is taking it over. Try again in a moment |
-| The owner of this garden has shut you out | It holds for this world only |
+| The host of this world cannot reach the server that connects players | It is the host's router or firewall that blocks these ports |
+| The host of this world does not answer | The host's game or line has just broken off. Try again |
+| This world is changing hosts | Another computer is taking it over. Try again in a moment |
+| The owner of this world has banned you | It holds for this world only |
 | You and the host both have the same version, but not the same build of it | Both should get the newest one |
-| You came in again from somewhere else | Your account is in this world on another computer, and that one goes on |
+| You joined this world from another computer | Your account is in this world on another computer, and that one goes on |
 | No answer, by address | The server is off, or a router or firewall blocks UDP port 24545 |
 
 Nobody has to forward a port for an online world, and no player ever learns the address of another. The world runs on the host's computer, and RMH Studios passes on what the games tell each other.

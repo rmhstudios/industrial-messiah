@@ -29,6 +29,7 @@ def plan(suites):
     rows += [{"name": name, "half": "", "times": 1, "command": command} for name, command in LONG]
     for i, row in enumerate(rows):
         row["id"] = i
+        row["report_only"] = row["name"] in REPORT_ONLY
     print(json.dumps(rows))
 
 
@@ -100,7 +101,7 @@ def report(folder):
         row = left.get(job["id"])
         said = f"{row['passed']} of {job['times']}" if row else "did not finish"
         print(f"| {job['name']} | {said} | {', '.join(map(str, row['seconds'])) if row else ''} |")
-        if job["name"] not in REPORT_ONLY and (not row or row["passed"] < job["times"]):
+        if not job["report_only"] and (not row or row["passed"] < job["times"]):
             bad.append(f"- **{job['name']}**: {said}. `{job['command']}`")
     if os.environ.get("HOLES") != "success":
         bad.append("- **Rust libraries**: a known hole, or they could not be checked")

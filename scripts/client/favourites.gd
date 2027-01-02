@@ -80,12 +80,12 @@ func refresh() -> void:
 	for q in _nums: _tell(q[0], q[1])
 ## The building under the mouse pointer, or "".
 func pointed() -> String:
-	var c: Node = get_viewport().gui_get_hovered_control() if not Pad.on else null
+	var c: Node = Pad.at if Pad.keys and is_instance_valid(Pad.at) else get_viewport().gui_get_hovered_control() if not Pad.on else null   # the highlight of the keys goes before a pointer that rests
 	while c is Control:
 		if c.has_meta("building"): return c.get_meta("building")
 		c = c.get_parent()
 	return ""
-## A key from 1 to 9: keeps what the mouse points at, else builds what is kept there.
+## A key from 1 to 9: keeps what the mouse points at or the keys have lit, else builds what is kept there.
 func press(i: int) -> void:
 	var k := pointed(); if k != "": put(i, k); Sfx.play("click"); refresh()
 	elif at(i) != "": h.take(at(i))

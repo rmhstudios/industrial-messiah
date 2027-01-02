@@ -3562,7 +3562,7 @@ func test_dash_or_undo() -> void:
 	key.call(KEY_CTRL, true); ok(not p.gait.dashing(), "who builds waits"); key.call(KEY_CTRL, false); ok(p.gait.dashing(), "until it is let go"); p.unbind(); p.set_build(""); p.gait.spend(-9.0); key.call(KEY_CTRL, true); ok(p.gait.dashing(), "with free hands at once"); key.call(KEY_CTRL, false); leave(w)
 ## The page of the keys: found by name or by key, and parts that shut.
 func test_keys_page_search() -> void:
-	var was := Pad.on; Pad.on = false; Binds.as_it_was(); KeysPage.shut = {}; var w := world(); await frames(3); var h = w.hud; h.set_tab = 6; h.open("settings"); await frames(3)
+	var was := Pad.on; Pad.on = false; Binds.as_it_was(); KeysPage.shut = {}; var w := world(); await frames(3); var h = w.hud; h.pages.settings.tab = 6; h.open("settings"); await frames(3)
 	var shown := func() -> KeysPage: return h.win.find_children("*", "KeysPage", true, false)[0]
 	var seen := func() -> Array: var q: KeysPage = shown.call(); return q.rows.keys().filter(func(id): return q.rows[id].key.is_visible_in_tree())
 	var head := func(g: String) -> Button: return shown.call().groups.filter(func(q): return q[0] == g)[0][1]
@@ -3576,7 +3576,7 @@ func test_keys_page_search() -> void:
 	await type_.call("build"); ok("build" in seen.call() and head.call("Windows").get_meta("sign").open, "a search opens all"); head.call("Windows").pressed.emit(); await type_.call(""); ok(seen.call().size() == few, "and shut stays shut")
 	_tap(KEY_ESCAPE); _tap(KEY_ESCAPE, false); await frames(2); h.close(); h.open("settings"); await frames(3); page = shown.call(); ok(seen.call().size() == few and page.edit.text == "", "also in the next window"); head.call("Windows").pressed.emit(); await frames(2); ok(seen.call().size() == all, "until it is pressed again")
 	Pad.on = true; Pad.changed.emit(); await frames(3); var by: String = Pad.WORDS.xbox[Binds.to("foot", "lb")] if not Pad.sony else Pad.WORDS.sony[Binds.to("foot", "lb")]; await type_.call(by.to_lower()); ok("foot/lb" in seen.call() and not "foot/a" in seen.call(), "a controller's button: %s" % [seen.call()]); await type_.call("jump"); ok(seen.call() == ["foot/a"], "and what it does: %s" % [seen.call()])
-	h.close(); h.set_tab = 0; KeysPage.shut = {}; Pad.on = was; leave(w)
+	h.close(); h.pages.settings.tab = 0; KeysPage.shut = {}; Pad.on = was; leave(w)
 ## The ledger and the marks: what matters first, the rest folded behind one row, and nothing moves while numbers do.
 func test_goods_folded() -> void:
 	var on := Pad.on; Pad.on = false; var pins: Array = Settings.profile.pins; Settings.profile.pins = []; var w := world(true); await frames(3); var h = w.hud; var s: Sim = Net.sim

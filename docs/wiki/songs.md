@@ -1,12 +1,14 @@
 <!-- from: scripts/client/sfx.gd Data.SUNG_RANK tools/audio/songs.py tools/audio/sing.py -->
 # Songs
 
-Two pieces of the music have words. They are sung in Aramaic, the language of these verses in the book of Daniel. Most of the Hebrew Bible is in Hebrew, but parts of Daniel and Ezra are in Aramaic, and Jesus spoke it.
+Four pieces of the music have words. They are sung in Aramaic, the language of these verses in the book of Daniel. Most of the Hebrew Bible is in Hebrew, but parts of Daniel and Ezra are in Aramaic, and Jesus spoke it.
 
 | Song | When you hear it |
 |---|---|
 | Blessed be the name | every other night, in turn with the piece without words |
 | The throne of flame | once, when you reach the rank *Voice in the Wilderness* or any later one. A fight cuts it short |
+| He delivereth and rescueth | while you pray. The more friends pray beside you, the more voices sing |
+| It shall stand for ever | in a raid, in turn with the piece without words. Each raid begins with it, and a serpent ends it |
 
 How loud they are: *Settings*, *Music*.
 
@@ -48,6 +50,38 @@ Daniel 7:9-10. One man begins, and by the river of fire everybody sings.
 | דִּינָא יְתִב וְסִפְרִין פְּתִיחוּ | diná yetív vesifrín petíkhu | the judgment was set, and the books were opened. |
 
 The two lines of the thousands come twice, and so does the last: first quietly by one man, then by all.
+
+## He delivereth and rescueth
+
+Daniel 6:26-27, in the Aramaic 6:27-28. King Darius writes it to all nations after the lions did Daniel no harm. One man sings. It begins with the second of the two verses, goes on with the end of the first, and then round again.
+
+| Aramaic | Sung as | King James Bible |
+|---|---|---|
+| מְשֵׁיזִב וּמַצִּל | meshezív umatsíl | He delivereth and rescueth, |
+| וְעָבֵד אָתִין וְתִמְהִין | ve'avéd atín vetimhín | and he worketh signs and wonders |
+| בִּשְׁמַיָּא וּבְאַרְעָא | bishmayyá uve'ar'á | in heaven and in earth, |
+| דִּי שֵׁיזִיב לְדָנִיֵּאל | di shezív ledaniyél | who hath delivered Daniel |
+| מִן יַד אַרְיָוָתָא | min yád aryavatá | from the power of the lions. |
+| דִּי הוּא אֱלָהָא חַיָּא | di hú elahá khayyá | for he is the living God, |
+| וְקַיָּם לְעָלְמִין | vekayyám le'almín | and stedfast for ever, |
+| וּמַלְכוּתֵהּ דִּי לָא תִתְחַבַּל | umalkhutéh di lá titkhabbál | and his kingdom that which shall not be destroyed, |
+| וְשָׁלְטָנֵהּ עַד סוֹפָא | vesholtanéh ad sofá | and his dominion shall be even unto the end. |
+
+## It shall stand for ever
+
+Daniel 2:44. Daniel tells the king what the statue in his dream means. Low voices begin, and by the fifth line everybody sings.
+
+| Aramaic | Sung as | King James Bible |
+|---|---|---|
+| וּבְיוֹמֵיהוֹן דִּי מַלְכַיָּא אִנּוּן | uvyomehón di malkhayyá innún | And in the days of these kings |
+| יְקִים אֱלָהּ שְׁמַיָּא | yekím eláh shemayyá | shall the God of heaven set up |
+| מַלְכוּ דִּי לְעָלְמִין לָא תִתְחַבַּל | malkhú di le'almín lá titkhabbál | a kingdom, which shall never be destroyed: |
+| וּמַלְכוּתָה לְעַם אָחֳרָן לָא תִשְׁתְּבִק | umalkhutá le'ám okhorán lá tishtevík | and the kingdom shall not be left to other people, |
+| תַּדִּק וְתָסֵיף | taddík vetaséf | but it shall break in pieces and consume |
+| כָּל אִלֵּין מַלְכְוָתָא | kol illén malkhevatá | all these kingdoms, |
+| וְהִיא תְּקוּם לְעָלְמַיָּא | vehí tekúm le'almayyá | and it shall stand for ever. |
+
+The last three lines are sung three times, and the very last once more.
 
 ## How it is said
 

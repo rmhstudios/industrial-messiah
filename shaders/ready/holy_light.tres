@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/holy_light.gdshader" id="1_r57bk"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_r57bk")
+shader_parameter/col = null
+shader_parameter/shown = null
+shader_parameter/grown = null

@@ -135,6 +135,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	damage = "res://scripts/sim/parts/damage.gd",
 	alerts = "res://scripts/sim/parts/alerts.gd",
 	servants = "res://scripts/sim/parts/servants.gd",
+	prayer = "res://scripts/sim/parts/prayer.gd",
 	moving = "res://scripts/sim/parts/moving.gd",
 	switches = "res://scripts/sim/parts/switches.gd",
 	visions = "res://scripts/sim/parts/visions.gd",
@@ -1044,7 +1045,7 @@ func _end_pranks() -> void: for p: P in players.values(): if p.on < 0 and p.seat
 ## Something swings at a player. Their own machine judges whether they dodged or blocked in time, by what they saw.
 func hurt_player(p: P, n: float, from: Vector2, melee := true, by := 0, reach := 0.0) -> void:
 	if p.dead > 0.0 or _safe(p) or parts.dev.god.has(p.peer): return
-	n *= parts.scapegoat.ward(p) * parts.callings.gift(p, "ward"); if parts.dev.buddha.has(p.peer): n = minf(n, p.hp - 1.0); if n <= 0.0: return   # or their own machine would see them fall
+	n *= parts.scapegoat.ward(p) * float(parts.prayer.ward(p)) * parts.callings.gift(p, "ward"); if parts.dev.buddha.has(p.peer): n = minf(n, p.hp - 1.0); if n <= 0.0: return   # or their own machine would see them fall
 	if trust: emit.call("strike", [n, from, melee, by, reach, time], p.peer); return
 	if p.dodge > 0.0: return
 	var up := p.block and absf(angle_difference(p.yaw, atan2(-(from.x - p.pos.x), -(from.y - p.pos.z)))) < 1.3

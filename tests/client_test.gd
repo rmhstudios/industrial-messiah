@@ -81,7 +81,7 @@ func test_sounds_there() -> void:
 	for s: String in all: ok(have.has(s), "%s plays %s" % [all[s], s])
 	for s: String in Sfx.LOOPS: ok(have.has(s), "loop " + s)
 	for s: String in ["wind", "storm", "birds"]: ok(have.has(s), s)
-	for s in ["battle", "night", "work", "calm", "title"] + Sfx.NIGHTS + Sfx.SONGS.keys(): ok(ResourceLoader.exists("res://assets/audio/music_%s.ogg" % s), "music " + s)
+	for s in ["battle", "night", "work", "calm", "title", "deliver", "deliver_many"] + Sfx.NIGHTS + Sfx.SONGS.keys() + Sfx.FIGHTS.keys(): ok(ResourceLoader.exists("res://assets/audio/music_%s.ogg" % s), "music " + s)
 ## What one side says the other must know.
 func test_heard() -> void:
 	var client := ""; for f in scripts("res://scripts/client") + PackedStringArray(["res://scripts/net.gd"]): client += FileAccess.get_file_as_string(f)
@@ -317,6 +317,19 @@ func test_songs() -> void:
 	Sfx.track = "battle"; Sfx.sing("throne"); ok(Sfx._hold == 0.0, "nobody sings in a fight"); Sfx.track = "calm"; Sfx.sing("throne"); ok(Sfx._hold == Sfx.SONGS.throne, "the song is let finish")
 	for n: String in Sfx.SONGS: var s: AudioStream = load("res://assets/audio/music_%s.ogg" % n); ok(absf(s.get_length() - Sfx.SONGS[n]) < 1.0, "%s lasts %.1f s" % [n, s.get_length()])
 	ok(Data.SUNG_RANK < Data.PROPHECIES.size(), "there is a rank for it"); Sfx.track = was[0]; Sfx._hold = was[1]; Sfx._night = was[2]
+## Who prays hears it at once and with as many voices as there are friends. A raid begins with its song, and a serpent is louder than both.
+func test_raid_songs() -> void:
+	var was := [Sfx.track, Sfx._fight, Sfx._praying, Sfx._hold]; Sfx.track = "work"; Sfx._fight = ""; Sfx._praying = 0
+	ok(Sfx.fight(false, false) == "battle", "a fight that is no raid is as before"); ok(Sfx.fight(true, false) == "stand", "a raid begins with the song"); Sfx.track = "stand"; ok(Sfx.fight(true, false) == "stand", "and it goes on")
+	Sfx._fight = "stand"; ok(Sfx._ends(150.5) and not Sfx._ends(149.0), "to its end"); ok(Sfx.fight(false, false) == "stand", "the raid is over: they finish the line"); Sfx._fight = "stand"
+	ok(Sfx.fight(true, true) == "battle", "a serpent ends it"); Sfx.track = "battle"; ok(Sfx.fight(true, false) == "battle", "and what plays then is not cut either"); ok(Sfx.fight(false, false) == "battle" and Sfx.fight(true, false) == "stand", "the next raid has the song again")
+	Sfx.pray(1); ok(Sfx.fight(true, false) == "deliver", "one prays even while they come"); ok(Sfx.fight(true, true) == "battle", "not while a serpent does"); Sfx.track = "calm"; Sfx._hold = 0.0; Sfx.sing("throne"); ok(Sfx._hold == 0.0, "no other song comes between")
+	var v: AudioStreamSynchronized = Sfx.vow(); ok(v.stream_count == 2 and absf(v.get_sync_stream(0).get_length() - v.get_sync_stream(1).get_length()) < 0.001, "both halves are as long as each other"); ok(v.get_sync_stream(0).loop and v.get_sync_stream(1).loop, "and go round")
+	ok(v.get_sync_stream_volume(1) < -50.0, "alone: one voice"); var old := -60.0
+	for i in [2, 3, 4, 5]: Sfx.pray(i); ok(v.get_sync_stream_volume(1) > old, "%d pray: more voices" % i); old = v.get_sync_stream_volume(1)
+	Sfx.pray(9); ok(v.get_sync_stream_volume(1) == 0.0, "no louder than all"); Sfx.pray(0); ok(Sfx._praying == 0 and Sfx.fight(false, false) == "battle", "nobody prays any more")
+	for n: String in Sfx.FIGHTS: var s: AudioStream = load("res://assets/audio/music_%s.ogg" % n); ok(absf(s.get_length() - Sfx.FIGHTS[n]) < 0.1, "%s lasts %.1f s" % [n, s.get_length()])
+	ok(absf(fposmod(Sfx.FIGHTS.stand + 0.001, Sfx.LINE)) < 0.01, "whole lines"); Sfx.track = was[0]; Sfx._fight = was[1]; Sfx._hold = was[3]; Sfx.pray(was[2])
 ## In the background the game falls silent for whoever wants that, the crew does not. 100 % is half as loud to the ear as the files are.
 func test_hush() -> void:
 	var kept := Settings.v.duplicate(); var was: bool = Settings.away; var bus := func(b: String) -> Array: var i := AudioServer.get_bus_index(b); return [AudioServer.get_bus_volume_db(i), AudioServer.is_bus_mute(i)]
@@ -3511,6 +3524,7 @@ func test_beckon_look() -> void:
 func test_keys_moved() -> void:
 	var was := Pad.on; Pad.on = false; var w := world(); await frames(3); var p := w.player; var h = w.hud
 	var free := [KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10]; for k in range(KEY_A, KEY_Z + 1): if not k in [KEY_W, KEY_B]: free.append(k)   # those two are to do nothing further down
+	free.append_array([KEY_KP_PERIOD, KEY_KP_ENTER, KEY_PAUSE, KEY_SCROLLLOCK, KEY_F13, KEY_F14])
 	for k in range(KEY_KP_0, KEY_KP_9 + 1): free.append(k)
 	free.append_array([KEY_COMMA, KEY_PERIOD, KEY_SLASH, KEY_SEMICOLON, KEY_APOSTROPHE, KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_BACKSLASH, KEY_MINUS, KEY_EQUAL, KEY_INSERT, KEY_DELETE, KEY_HOME, KEY_END, KEY_PAGEUP, KEY_PAGEDOWN, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_KP_ADD, KEY_KP_SUBTRACT, KEY_KP_MULTIPLY, KEY_KP_DIVIDE])
 	var given := {}; var n_ := 0; for a: String in Binds.all(): while free[n_] == Binds.first(a): n_ += 1
@@ -3603,8 +3617,8 @@ func test_keys_file() -> void:
 ## The second key on the page, and every button of the mouse.
 ## The dash took the key of the broken steps, they that of the kneeling, and that the one of the dash. What somebody chose stays.
 func test_keys_changed_places() -> void:
-	var own := Binds.own; var sec := Binds.second; var pads := Binds.pads; var c := ConfigFile.new(); c.set_value("keys", "jump", KEY_F7); Binds.read(c); ok(Binds.code("roll") == KEY_CTRL and Binds.code("sneak") == KEY_C and Binds.code("kneel") == KEY_ALT, "the new places")
-	c = ConfigFile.new(); c.set_value("keys", "sneak", KEY_F7); c.set_value("keys", "map", KEY_CTRL); Binds.read(c); ok(Binds.code("map") == KEY_CTRL and Binds.code("roll") == KEY_ALT and Binds.code("sneak") == KEY_F7, "their own key stays, and the dash where it was: %s" % [Binds.own])
+	var own := Binds.own; var sec := Binds.second; var pads := Binds.pads; var c := ConfigFile.new(); c.set_value("keys", "jump", KEY_F8); Binds.read(c); ok(Binds.code("roll") == KEY_CTRL and Binds.code("sneak") == KEY_C and Binds.code("kneel") == KEY_ALT, "the new places")
+	c = ConfigFile.new(); c.set_value("keys", "sneak", KEY_F8); c.set_value("keys", "map", KEY_CTRL); Binds.read(c); ok(Binds.code("map") == KEY_CTRL and Binds.code("roll") == KEY_ALT and Binds.code("sneak") == KEY_F8, "their own key stays, and the dash where it was: %s" % [Binds.own])
 	for a: String in Binds.BEFORE: ok(Binds.clash(a, Binds.code(a)) == "", "%s has a key of its own" % a)
 	Binds.own = own; Binds.second = sec; Binds.pads = pads; Binds.version += 1
 ## Ctrl+Z takes back what was built and throws nobody.

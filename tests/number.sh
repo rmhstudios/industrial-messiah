@@ -78,6 +78,14 @@ P
 # pack.sh and release.sh, with builds of a few bytes
 printf 'import shutil, sys\nif sys.argv[1] == "one": shutil.copy(sys.argv[2], sys.argv[3])\n' > tools/ci/pck.py; printf '#!/bin/sh\ncp "$1" "$2"\n' > tools/ci/dmg.sh; mkdir -p "$T/dist"
 for f in windows/IndustrialMessiah.exe linux/IndustrialMessiah.x86_64 macos/IndustrialMessiah.zip; do mkdir -p "$T/dist/IndustrialMessiah-${f%/*}"; echo "$f" > "$T/dist/IndustrialMessiah-$f"; done
+python3 -I - "$T/dist" <<'E2'   # with a .pck in each as Godot makes it: two files, and zeros between them
+import hashlib, struct, sys, zipfile
+d = sys.argv[1]+'/IndustrialMessiah-'; files = [(b'res://a\0', b'bread'), (b'res://b\0', b'wine')]; body = b''; rows = struct.pack('<I', 2)
+for n, x in files: rows += struct.pack('<I', len(n))+n+struct.pack('<2Q16sI', len(body), len(x), hashlib.md5(x).digest(), 0); body += x+bytes(-len(x) % 16)
+pck = b'GDPC'+struct.pack('<5I2Q', 3, 4, 8, 0, 2, 112, 112+len(body))+bytes(72)+body+rows
+open(d+'windows/IndustrialMessiah.exe', 'wb').write(b'program'+pck+struct.pack('<Q', len(pck))+b'GDPC'); open(d+'linux/IndustrialMessiah.pck', 'wb').write(pck)
+with zipfile.ZipFile(d+'macos/IndustrialMessiah.zip', 'w', zipfile.ZIP_DEFLATED) as z: z.writestr('a.app/Contents/Resources/a.pck', pck+bytes(9 << 20)); z.writestr('a.app/Contents/MacOS/a', 'program')
+E2
 export GITHUB_SHA=abcdef012345 VERSION=0.5.10 LAST=0.5.10
 cat > "$T/merged" <<'M'
 ## What's Changed
@@ -94,7 +102,17 @@ go() { : > "$T/said"; { tools/ci/pack.sh && tools/ci/release.sh; } > "$T/log" 2>
 ln -s "$T/dist" dist; is "without a new number there is only the pre-release" "$(go)" "create main-abcdef0 delete main-1234567 "; is "which says so" "$(grep -c 'create main-abcdef0.*--prerelease' "$T/said")" 1
 VERSION=0.5.11; is "a new number is published" "$(go)" "create v0.5.11 create main-abcdef0 delete main-1234567 "
 is "with one file for each system" "$(grep -oE 'IndustrialMessiah-0.5.11[a-z.]+' <<< "$(grep 'create v' "$T/said")" | sort | tr '\n' ' ')" "IndustrialMessiah-0.5.11.dmg IndustrialMessiah-0.5.11.exe IndustrialMessiah-0.5.11.tar.gz "
-is "and those that games look for" "$(grep -oE 'IndustrialMessiah-v0.5.11-[a-z.]+#' <<< "$(grep 'create v' "$T/said")" | sort | tr '\n' ' ')" "IndustrialMessiah-v0.5.11-linux.tar.gz# IndustrialMessiah-v0.5.11-macos.zip# IndustrialMessiah-v0.5.11-windows.exe# IndustrialMessiah-v0.5.11-windows.zip# "
+is "and those that games look for" "$(grep -oE 'IndustrialMessiah-v0.5.11-[a-z.]+#' <<< "$(grep 'create v' "$T/said")" | grep -vE '(parts|tar)#' | sort | tr '\n' ' ')" "IndustrialMessiah-v0.5.11-linux.tar.gz# IndustrialMessiah-v0.5.11-macos.zip# IndustrialMessiah-v0.5.11-windows.exe# IndustrialMessiah-v0.5.11-windows.zip# "
+is "and, for games that lack only a part of it, what each is made of" "$(grep -oE 'IndustrialMessiah-v0.5.11-[a-z.]+(parts|tar)#' <<< "$(grep 'create v' "$T/said")" | sort | tr '\n' ' ')" "IndustrialMessiah-v0.5.11-linux.tar# IndustrialMessiah-v0.5.11-linux.tar.parts# IndustrialMessiah-v0.5.11-macos.zip.parts# IndustrialMessiah-v0.5.11-windows.exe.parts# "
+for f in windows.exe macos.zip linux.tar; do
+	is "every piece of $f is where the list says" "$(python3 -I - "pack/$f" <<'E2'
+import hashlib, sys
+b = open(sys.argv[1], 'rb').read(); at = 0; seen = set()
+for l in open(sys.argv[1]+'.parts'):
+    m, n = l.split(); x = b[at:at+int(n)]; at += int(n); assert n != '0' and (not any(x) if m == '0' else hashlib.md5(x).hexdigest() == m), (at, l); seen.add(x)
+print(at == len(b) and b'bread' in seen and b'wine' in seen)
+E2
+)" True; done
 is "the page links to them" "$(grep -c '](https://github.com/o/r/releases/download/v0.5.11/IndustrialMessiah-0.5.11\.' "$T/notes")" 3
 is "titles are plain text there" "$(grep '^\* .*/pull/[123]$' "$T/notes" | head -3)" '* Links are https\://r.com/join/\<code\> by @a in https://github.com/o/r/pull/1
 * 1\. \`x\` \*b\* \_i\_ \[l\]\(u\) \\ \&amp; @&#8203;export by @&#8203;me in it by @b in https://github.com/o/r/pull/2

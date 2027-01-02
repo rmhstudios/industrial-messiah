@@ -142,4 +142,36 @@ func _ready() -> void:
 	# as a guest in somebody else's game, whose word goes on while this world comes up
 	Net.stop(); m._failed("bye"); await seconds(0.3); m.menu._join("127.0.0.1:%s" % m.args.crew); check("into a friend's game", await until(func(): return m.world != null)); await until(func(): return m.world.ents.people.size() == 2, 10.0)
 	check("both are there", m.world.ents.people.size() == 2 and Net.sim == null and not Net.hold); check("and the host speaks", await until(func(): return Net.quiet >= 0.0 and not Net.unanswered(), 10.0))
+	await _again(m)
 	print("BOT title ", "FAILED" if bad else "OK"); get_tree().quit(1 if bad else 0)
+
+## The way to a host, on a thread of its own. `cut`: whoever is on it now is heard no more, on either side, and whoever calls anew gets through. So it is
+## when an address changes.
+class Way:
+	var near := UDPServer.new(); var th := Thread.new(); var go := true; var cut := false
+	func _init(port: int, to: int) -> void: near.listen(port, "127.0.0.1"); th.start(_run.bind(to))
+	func _run(to: int) -> void:
+		var all := []
+		while go:
+			near.poll(); if cut: cut = false; for q in all: q[2] = true
+			while near.is_connection_available(): var far := PacketPeerUDP.new(); far.connect_to_host("127.0.0.1", to); all.append([near.take_connection(), far, false])
+			for q in all:
+				for i in 2: while q[i].get_available_packet_count() > 0: var b: PackedByteArray = q[i].get_packet(); if not q[2]: q[1 - i].put_packet(b)
+			OS.delay_msec(2)
+	func stop() -> void: go = false; th.wait_to_finish(); near.stop()
+## The line to a friend breaks, and the game comes back by itself to where you stood.
+func _again(m) -> void:
+	var said := []; var hear := func(t: String): said.append(t)
+	var port := int(m.args.crew); var way := Way.new(port + 1, port); Net.stop(); m._failed("bye"); await seconds(0.3); m.menu._join("127.0.0.1:%d" % (port + 1)); await until(func(): return m.world != null and Net.quiet >= 0.0)
+	Net.failed.connect(hear); var r: Returning = m.returning; var old: int = m.world.get_instance_id(); var anew := func() -> bool: return m.world != null and m.world.get_instance_id() != old and not r.on
+	m.world.player.pos = m.world.terrain.at(Vector2(33, 21)); m.world.player.yaw = 1.2; await seconds(1.0); way.cut = true
+	check("the world stays while nothing is sure", await until(func(): return Net.unanswered(), 8.0) and not r.on and m.world.get_instance_id() == old)
+	check("a second line comes up, and the picture stays over it", await until(func(): return r.on, 15.0) and Crossing.lies()); check("in again", await until(anew, 30.0)); if m.world == null: way.stop(); return
+	check("where you stood", m.world.player.p2().distance_to(Vector2(33, 21)) < 1.0 and absf(m.world.player.yaw - 1.2) < 0.01); check("nobody is there twice", await until(func(): return m.world.ents.people.size() == 2 and m.world.st.players.size() == 2, 5.0))
+	check("the picture goes", await until(func(): return not Crossing.lies(), 20.0) and m.menu == null and m.world.can_process())
+	# given up by ENet, and the first calls are in vain
+	old = m.world.get_instance_id(); var to: Array = Net._to; Net._to = ["127.0.0.1", 9]; Net._fail(Net.LOST, true); check("covered, with a way out", r.on and Crossing.lies() and r.pad_root() != null and m.world.get_instance_id() == old); await seconds(3.0); check("it waits: %s" % [said], r.on and said.is_empty())
+	Net._to = to; check("and finds the way", await until(anew, 30.0)); await until(func(): return not Crossing.lies(), 20.0)
+	Net._to = ["127.0.0.1", 9]; Net._fail(Net.LOST, true); r.pad_back(); await seconds(0.3); check("whoever does not want to wait is in the menu: %s" % [said], said == [""] and not r.on and m.menu != null and m.world == null and not Net.online)
+	m.menu._join("127.0.0.1:%d" % port); await until(func(): return m.world != null); Net._fail("Wrong password"); await seconds(0.3); check("nobody comes back who was sent away: %s" % [said], said == ["", "Wrong password"] and not r.on and m.world == null)
+	Net.failed.disconnect(hear); way.stop()

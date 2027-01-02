@@ -420,7 +420,7 @@ func _cover(words: String) -> void:
 func _uncover() -> void: _seen = {}; Crossing.done(); if main and main.world: main.world.process_mode = PROCESS_MODE_INHERIT
 ## The next one stands: we are where we were and look where we looked.
 func back(w: World) -> void:
-	for k in TerrainView.kept.keys(): if not k.begins_with("%d " % w.terrain.seed): TerrainView.kept.erase(k)   # after a flood it is another land
+	if TerrainView.kept: for k in TerrainView.kept.keys(): if not k.begins_with("%d " % w.terrain.seed): TerrainView.kept.erase(k)   # after a flood it is another land
 	if _seen.is_empty() or _seen.seed != w.terrain.seed: _seen = {}; return
 	var p := w.player; if _seen.walks and p.vehicle == 0 and p.worm == 0 and p.on == 0 and not p.dead: p.pos = _seen.pos
 	p.yaw = _seen.yaw; p.pitch = _seen.pitch; p.body_yaw = p.yaw; for q in w.st.players: if q[1] in _seen.muted: Voice.mute(q[0], true)

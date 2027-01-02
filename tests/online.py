@@ -378,7 +378,7 @@ def blocked(s):
     if os.environ.get('CROSSING'): return
     adam, eve = s.crew('Adam', 'Eve'); s.crossing.deaf = 'HG'; w = adam.on('create', 'Shut', 'unlisted', '')['world']; adam('enter', dict(id=w['id'])); adam('stands', 60000)
     s.till(lambda: 'the crossing does not answer' in adam.log(), 20, 'the host hears that nobody can join'); r = eve('enter', dict(code=w['code'])); s.ok('server that connects players does not answer' in r.get('error', '') and r.get('code') == 'no_way', f'nothing gets through: {r}'); s.ok(not eve('state')['part'], 'and she is out again')
-    s.crossing.deaf = 'H'; r = eve('enter', dict(code=w['code'])); s.ok('has no line to the server' in r.get('error', ''), f'only the host does not get through: {r}')
+    s.crossing.deaf = 'H'; r = eve('enter', dict(code=w['code'])); s.ok('cannot reach the server' in r.get('error', ''), f'only the host does not get through: {r}')
     s.crossing.deaf = ''; time.sleep(1.5); r = eve('enter', dict(code=w['code'])); s.ok(r.get('role') == 'guest', f'open again, and she is in: {r}'); eve('stands', 60000); s.together([adam, eve], 90, 'two in one garden')
 
 def cut(s):   # the line of a guest dies and the host goes on, as when the crossing is started anew

@@ -49,9 +49,11 @@ func _left_alone() -> void:
 
 ## Somebody drags a window, a disk wakes up, a driver thinks: both sides wait for each other.
 func _standstill() -> void:
-	var net: Node = root.get_node("Net"); var a := Far.new(); var port := Door.open(func(p): return a.p.create_server(p, 1), ok); a.start(); var lost := []; net.failed.connect(func(t): lost.append(t)); net.join("127.0.0.1", port)
+	var net: Node = root.get_node("Net"); var a := Far.new(); var lost := []; net.failed.connect(func(t): lost.append(t))
+	# first the world, which may take seconds on a busy machine, then the lines: nobody would answer meanwhile
 	var hall := Node.new(); hall.name = "Hall"; root.add_child(hall); set_multiplayer(SceneMultiplayer.new(), hall.get_path()); var host: Node = load("res://scripts/net.gd").new(); host.name = "Net"; host.dedicated = true; host.awake = true; hall.add_child(host)
-	port = Door.open(func(p): return host.host({seed = 5, name = "line"}, true, p), ok); ok(port > 0, "a host of our own"); var b := Far.new(); b.p.create_client("127.0.0.1", port); b.start()
+	var port := Door.open(func(p): return host.host({seed = 5, name = "line"}, true, p), ok); ok(port > 0, "a host of our own"); var b := Far.new(); b.p.create_client("127.0.0.1", port); b.start()
+	port = Door.open(func(p): return a.p.create_server(p, 1), ok); a.start(); net.join("127.0.0.1", port)
 	ok(await _wait(func(): return a.here and host.multiplayer.get_peers().size() == 1, 5.0), "both in"); net.multiplayer.multiplayer_peer.get_peer(1).ping_interval(50); host._door[host.multiplayer.get_peers()[0]] = []   # or the silent one is sent away for never saying hello
 	await create_timer(1.5).timeout
 	a.still = Time.get_ticks_msec() + int(FREEZE * 1000.0); b.still = a.still; var end := a.still + 1500

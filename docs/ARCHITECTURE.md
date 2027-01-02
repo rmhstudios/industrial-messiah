@@ -157,6 +157,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `squatters`, `stronghold` | nothing, house | `who` drove a camp out of the plateau, a house off its rock |
 | `retaken` | house | The house is back on it, for nothing was built there |
 | `fell`, `rose` | | A player died, and stands again |
+| `vision` | the kind, as in `Data.VISIONS.time` | `who`: whoever knelt first |
+| `wall` | the house | `who`: the last to strike the wall that stood on clay |
 | `worm_slain` | | `who`: the last player who struck it, `""` if none did |
 | `worm_ridden` | | Somebody climbed on |
 | `giant_lost` | sub | Behemoth or Leviathan |
@@ -196,6 +198,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `commanded` | what it asks, in words | `who` carved a commandment, or gave one new words |
 
 **Pictures without a hitch.** `features/chronicles.gd` turns a great moment into a page: the gauges are not drawn for one frame, a small viewport sees that frame one later, `texture_get_data_async` fetches it, a worker makes the picture. Its class `Press` does this for any viewport. Never call `get_image()` during play, it waits for the graphics card.
+
+**A window of the HUD** is a `Page` (`scripts/client/windows/page.gd`), one file each, named in `HUD.WINDOWS`, and the hud makes one of each when it is ready. `draw` fills it, `size` says afterwards how big it is, `key` when a kept one is out of date, `slot` which of its tabs it is, `back` that it leads back, `keeps` that it stays when closed. What one window alone needs lives in its page (`hud.pages.market.tab`), what several windows or features use stays on the hud. A page that holds a lambda of its own in a variable is never let go. The settings are also the main menu's: it makes that page alone and calls `build`. Any tab without a page is the window of the feature of that name.
 
 **Something over a window.** What lies on top of an open window goes into `hud.over`. Escape and B take it away first, and the controller moves through it meanwhile.
 
@@ -469,7 +473,7 @@ The part `arms` owns who has which weapon at what tier and what is set into it (
 
 ## Saves
 
-`user://saves/NAME.sav`, every minute, on leaving, on quitting and when the system ends the game (Ctrl+C, service manager, logout). `Sim.to_save()` copies the world between two ticks, `scripts/saves.gd` packs it on another thread, `native/src/saves.rs` puts it on disk.
+`user://saves/NAME.sav`, every minute (in the next frame that has time for it, `Net.calm`), on leaving, on quitting and when the system ends the game (Ctrl+C, service manager, logout). `Sim.to_save()` copies the world between two ticks, `scripts/saves.gd` packs it on another thread, `native/src/saves.rs` puts it on disk.
 
 **Rule: at every moment one complete save exists.** Written beside the old one, forced onto the disk, read back, then the names are swapped. A failed write leaves the old one alone, tells the player and is tried again a minute later. Leaving with a failed save needs a second click, and so does closing the window (`Net._may_close`). Two copies are at least 3 minutes apart (`Saves.gap`).
 
@@ -512,13 +516,15 @@ Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each
 
 What a part saves needs no new format: `Sim.FORMAT` stays, `keep` returns a dictionary, and `take` bears a missing or strange key by leaving its default. What was saved by a part this version does not have is kept and saved again.
 
-**A new key in a save gets its check** in `Sim.cleaned`, which runs on the dictionary before anything is built from it. A table of entries gets a line with `_entries` and a rule for one entry, a list one with `_elements` and a function that says why an element is dropped, a plain number a row in `RANGES`. A value that `from_save` already filters needs none, and what a part saves is checked by its `take`. Refuse whatever `from_save`, the first ticks or the Rust core would index or compute with, and nothing that any published version has written: a removed tech goes into `GONE_TECHS`. Keys and names in a live world can be a `StringName` (`Data._word`). Add a row to `test_save_cleaned`. Every test fails in which a save that the game wrote loses anything on opening (`Sim.strays`, `tests/tidy.gd`). `Sim.fault` is only for what leaves no world to open.
+**A new key in a save gets its check** in `Sim.cleaned`, which runs on the dictionary before anything is built from it. A table of entries gets a line with `_entries` and a rule for one entry, a list one with `_elements` and a function that says why an element is dropped, a plain number a row in `RANGES`. A value that `from_save` already filters needs none, and what a part saves is checked by its `take`. Refuse whatever `from_save`, the first ticks or the Rust core would index or compute with, and nothing that any published version has written: what data.gd no longer has is translated or dropped and named in `Older.GONE`. Keys and names in a live world can be a `StringName` (`Data._word`). Add a row to `test_save_cleaned`. Every test fails in which a save that the game wrote loses anything on opening (`Sim.strays`, `tests/tidy.gd`). `Sim.fault` is only for what leaves no world to open.
 
 A new building needs one, also when a part brings it, but only one for each version that is published. Without it the last save that the older game can open is not kept on purpose. And 0.4.19 takes a save of its own format with a building it does not know for damaged, and goes on with an older copy.
 
 A building that the crew has only one of and that is moved by building it again (the tent): `one = true` in its row, see `Sim.outlay` and `Guess._moved`.
 
-Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves in `Sim.from_save`, teach `Sim.fault` and `Sim.cleaned` what must be there, add a test beside `test_old_save`. `tests/saves.sh` kills a real server in the middle of writing, fills its disk and takes its files away.
+**Older saves are translated in one place.** `scripts/sim/older.gd` brings the dictionary of a save from any published version to today's layout, between `Sim.fault` and `Sim.cleaned`, so that `cleaned`, `from_save` and the parts know only today's. It has one step for each format that laid something out anew, run in order from the file's format on, and then those for changes that came without a higher format, which go by a key that is missing or still there. The steps see a save that only `fault` has looked at, so they leave what they do not understand to `cleaned` and the parts. What needs the built world stays in `from_save`, which asks for a key that `Older` leaves: `amt`, the whole ground of formats below 6, and `settle`, no camp has been pitched yet. `Older.bring` works on a copy, and `Saves._open` still says which format the file had.
+
+Changing anything else that is saved: raise `Sim.FORMAT`, add the step to `Older`, teach `Sim.fault` and `Sim.cleaned` what must be there, add a test beside `test_old_save`. `tests/saves.sh` kills a real server in the middle of writing, fills its disk and takes its files away.
 
 ## The console
 
@@ -636,5 +642,7 @@ static var EXTRA := {
 `Player.held("dye")` is true while it is held, and `released` says when that ends. A key that is only ever held goes into `Binds.HELD` too, so that nobody puts two keys on it. `test_features` fails for a key that another action has where both count, for a button that is taken, and for a row that no script in `scripts/client/features/` answers. A key without a feature does nothing, and its button under View still opens the map. Tests put rows of their own into `Pad.EXTRA`.
 
 **Keys that can be changed** (`scripts/client/keys.gd`, `Binds`): the one table of what a key, a mouse button and the wheel do, with where each action counts (on foot, at a wheel or mount, both). An action has a first and an optional second code (`code(a, i)`, `codes(a)`); `SECOND` gives the preset second ones, which give way to whoever takes them. A mouse code is its `MouseButton`. `fits` keeps the wheel from what is held, and the left and right button from what the HUD does over windows. Menus, dragging and the map read the left button and the wheel directly. Ask `Binds.down("jump")` or `Player.key("jump")` for what is held and `Binds.action(event)` for a press, never `KEY_` itself: the player may have moved it. Two keys together go before one alone. A new action of the game's own is one row in `Binds.ACTIONS` and a branch in `Player._unhandled_input` or `HUD._unhandled_input`. The controller keeps `Pad.MAP` as it is and exchanges buttons in front of it, one exchange table each for on foot, vehicles and View held. `settings.cfg` holds only what differs, in the sections `keys` (first), `keys2` (second, 0 for emptied) and `pad`, and leaves out what it does not know.
+
+**A window** that belongs to no feature: a file in `scripts/client/windows/` that extends `Page`, and its row in `HUD.WINDOWS`. One that turns with the shoulder buttons also stands in `HUD.ORDER`, one that leads back in `HUD.UP`.
 
 **An achievement**: a row in `Data.ACHIEVEMENTS` and a call to `Sim.ach(id, peer)` or, for local ones, `Settings.unlock(id)`.

@@ -1,4 +1,4 @@
-<!-- from: scripts/client/settings.gd scripts/client/sfx.gd scripts/client/features/captions.gd scripts/client/hud.gd scripts/client/keys_page.gd scripts/saves.gd scripts/sim/parts/tally.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
+<!-- from: scripts/client/settings.gd scripts/client/sfx.gd scripts/client/features/captions.gd scripts/client/hud.gd scripts/client/windows/settings.gd scripts/client/keys_page.gd scripts/saves.gd scripts/sim/parts/tally.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
 # Settings and saves
 
 Settings are in the title menu and the pause menu and are kept at once. This page also tells how worlds are saved, how you get an earlier one back, and how the game updates itself.

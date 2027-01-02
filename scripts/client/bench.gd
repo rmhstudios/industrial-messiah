@@ -7,7 +7,7 @@ extends VBoxContainer
 const SHADE := Color(0.3, 0.2, 0.42, 0.4)   ## what nobody knows how to make is seen as its shadow
 const HOLDS := ["first", "second", "third"]   ## strongholds by their pattern, 4 5 6: the field they stand at
 
-static var page := 0        ## 0 the weapons, 1 the other things made here, see `Hud._workshop`
+static var page := 0        ## 0 the weapons, 1 the other things made here, see windows/workshop.gd
 static var pick := "sword"  ## the weapon on the right
 static var mark := "coal"   ## the imbuement of which the line at the foot tells
 

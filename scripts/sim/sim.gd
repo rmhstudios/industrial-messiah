@@ -1960,9 +1960,6 @@ func to_pass(staying: Array, whole := true) -> Dictionary:
 	for p: P in players.values(): if p.peer in staying and p.id != "" and not kept.has(p.id): kept[p.id] = Passing.of(self, p); _take_out(d.storage, Passing.goods(kept[p.id]))
 	d.aboard = kept; d.now = Passing.now(self); return d
 static func _take_out(from: Dictionary, g: Dictionary) -> void: for k in g: from[k] -= g[k]
-## Ids that a published version wrote into saves and that data.gd no longer has, because from_save or a part translates or drops them: group as in
-## tools/lint_saves.gd -> ids. That check lets such an id go only if it is named here.
-const GONE := {}
 ## Can this be opened? Asked before anything is built from it, so a strange file ends in a message and not in half a world.
 static func sound(d: Variant) -> bool: return fault(d) == ""
 ## Why it cannot, in a few words for the log that name the key: "credits is nan". "" when it can. Also asked before a save is written, on a worker thread,
@@ -2008,14 +2005,14 @@ static func strange(d: Dictionary) -> bool: return d.get("buildings") is Array a
 # ---------------------------------------------------------------- single bad entries
 ## Puts right what is inside a save before anything is built from it: a bad entry is taken out or mended in `d`, so that one wrong value does not stop
 ## `from_save` halfway or the core altogether. Says what is lost by it, in a few words each for the log: "building 412 smelter: direction x". What is mended
-## without loss is only printed. `d` has passed `fault`. What `from_save`, `Passing` or a part's `take` filters themselves is left to them.
+## without loss is only printed. `d` has passed `fault` and `Older.bring`. What `from_save`, `Passing` or a part's `take` filters themselves is left to them.
 ## A new key in a save gets its row here.
 static func cleaned(d: Dictionary) -> Array:
 	var lost: Array = []
 	_entries(d, "storage", lost, func(k, v): return Data.ITEMS.has(k) and v >= -1.0 and v <= MOST_STORED)
 	_entries(d, "made", lost, func(k, v): return Data.IDX.has(k) and _number(v) and v >= 0 and v <= MOST_STORED)
 	_entries(d, "glut", lost, func(k, v): return Data.ITEMS.has(k) and _number(v) and absf(v) <= MOST_STORED)
-	_entries(d, "techs", lost, func(k, _v): return Data.TECHS.has(k) or Data.RECIPES.get(k, {}).has("writ") or Data.TROPHIES.has(k) or k in GONE_TECHS)   # writings and what captains leave stand there too
+	_entries(d, "techs", lost, func(k, _v): return Data.TECHS.has(k) or Data.RECIPES.get(k, {}).has("writ") or Data.TROPHIES.has(k) or k in Older.GONE.TECHS)   # writings and what captains leave stand there too
 	_entries(d, "psalms", lost, func(k, v): return Data.PSALMS.has(k) and v is int and v >= 0 and v <= 10000)
 	_entries(d, "stats", lost, func(k, v): return Data._word(k) and _number(v))
 	_entries(d, "beds", lost, func(k, v): return Data._word(k) and v is int)
@@ -2033,13 +2030,12 @@ static func cleaned(d: Dictionary) -> Array:
 		if _number(v) and v >= r[0] and v <= r[1]: continue
 		lost.append("%s is %s" % [k, _short(v)]); d[k] = r[0]
 	if d.has("clock") and (d.clock < 0.0 or d.clock >= 1.0): print("SAVE mended clock ", d.clock); d.clock = fposmod(d.clock, 1.0)
-	if d.format < 6:   # the whole ground. The sum is finite only if all of it is
+	if d.has("amt"):   # the whole ground, of an older save. The sum is finite only if all of it is
 		var sum := 0.0; for v in d.amt: sum += v
 		if not is_finite(sum): lost.append("the ground: not a number"); for i in d.amt.size(): if not is_finite(d.amt[i]): d.amt[i] = 0.0
 	return lost
 const MOST_STORED := 2e9           ## what the core counts in, see `Factory.pack`
 const MOST_ID := 1 << 29
-const GONE_TECHS := ["hooks"]      ## researched once and no longer there: they are no damage
 ## Numbers that something is counted or laid out with: key -> [least, most]. `fault` has seen that they are numbers.
 const RANGES := {planet = [1, 100], days = [0, 1000000000], next_ent = [1, MOST_ID], raids_won = [0, 1000000000], time = [0.0, 1e12], storm = [0.0, 1.0], obj_n = [0.0, 1e12], extracted = [0.0, 1e15]}
 static func _short(v: Variant) -> String: return str(v).left(30)
@@ -2119,40 +2115,30 @@ static func tell_lost(lost: Array) -> void:
 	if lost.size() > 20: printerr("SAVE and %d more" % (lost.size() - 20))
 ## `lost`: an Array that gets what `cleaned` had to drop. Without one it goes to the log.
 static func from_save(d: Dictionary, lost: Variant = null) -> Sim:
-	var gone := cleaned(d); if strays != null: strays.append_array(gone)
+	var gone: Array = []; d = Older.bring(d, gone); gone.append_array(cleaned(d)); if strays != null: strays.append_array(gone)
 	if lost is Array: lost.append_array(gone)
 	else: tell_lost(gone)
-	if d.format < 2 and d.crew > 0: d.crew += 1   # 0.1.0 had two sizes of group, now kept behind the new one
 	var s := Sim.new(d.seed, d.crew, d.planet, d.covenant if d.get("covenant") is String and Data.COVENANTS.has(d.covenant) else "")
 	var own := s.rules; var word := s.salt; var vow := s.covenant; for k in SAVE_KEYS: if d.has(k) and k != "brought": s.set(k, d[k])
 	var lay := s.ruins; s.ruins = []; for r: Array in lay: s._to_rubble(r)   # until 0.6.0 several could lie on the same ground
 	s.covenant = vow; if not d.get("put_off") is String or Data.step(d.put_off) >= Data.OBJECTIVES.size(): s.put_off = ""
-	var aims: Array = d.get("goals", []); if not d.has("goals") and d.get("pin", []).size() == 2: aims = [["tech"] + d.pin]   # until 0.5.7 there was one, and always research
-	s.goals = aims.filter(func(g): return g is Array and g.size() == 3 and Data.is_goal(g[0], g[1]) and g[2] is String and not (g[0] == "tech" and s.techs.has(g[1]))).slice(0, Data.GOALS)
+	s.goals = d.goals.filter(func(g): return g is Array and g.size() == 3 and Data.is_goal(g[0], g[1]) and g[2] is String and not (g[0] == "tech" and s.techs.has(g[1]))).slice(0, Data.GOALS)
 	s.hoard = {}; for k in d.get("hoard", {}): if Data.ITEMS.has(k) and _number(d.hoard[k]) and d.hoard[k] >= 1: s.hoard[k] = mini(int(d.hoard[k]), Data.HOARD_MOST)
 	s.brought = d.brought.filter(func(k): return k is String and Data.BUILDINGS.has(k)) if d.get("brought") is Array else []
 	s.salt = hex_id(d.get("salt")); s.folk = _known_folk(d.get("folk")) if s.salt != "" else {}; s.stays = _known_stays(d.get("stays"), s.folk); if s.salt == "": s.salt = word
 	s.rules = own; if d.get("rules") is Dictionary: s.take_rules(d.rules)   # before the manna is laid out: how much there is hangs on them
-	var st: String = ("serpent" if d.step == "ride" else d.step) if d.get("step") is String else (Data.OLD_STEPS[d.objective] if d.get("objective") is int and d.objective >= 0 and d.objective < Data.OLD_STEPS.size() else ""); s.objective = Data.step(st); if not d.has("step"): s.obj_n = 0.0
+	s.objective = Data.step(d.step)
 	s.fac.load_from(d.buildings); s.fac.load_made(d.made); if d.get("next_id") is int and d.next_id < 1 << 29: s.fac.next_id = maxi(s.fac.next_id, d.next_id)   # an id is never given twice: stops and bunks are known by it
-	if d.format < 6: s.spice.nat.load_amounts(d.amt)
+	if d.has("amt"): s.spice.nat.load_amounts(d.amt)
 	else: s.spice.nat.load_dug(d.dug, d.held)
 	s.spice.nat.extracted = d.extracted; s.spice.set_claims(s.claims)
 	for h in d.harvesters: var e := Ent.new(); e.id = h[0]; e.kind = h[1]; e.pos = h[2]; e.yaw = h[3]; e.hp = h[4]; e.maxhp = h[5]; e.hopper = h[6]; e.auto = h[7]; e.sub = h[8] if h.size() > 8 and h[8] in Data.BIG else ""; e.quiet = Data.GIANTS.leviathan.old[1]; e.state = "seek"; e.wroth = e.hopper > 0.5; s.ents[e.id] = e; s.next_ent = maxi(s.next_ent, e.id + 1)
 	for e: Ent in s.ents.values(): if lands(e): e.y = s.fac.floor_at(e.pos, s.terrain.height(e.pos.x, e.pos.y)); e.state = "idle"
 	var up := s.crane(); if up: up.hopper = 0.0; up.y = s.terrain.height(up.pos.x, up.pos.y); up.state = "idle"
 	elif s.giants(): up = s.spawn("airlifter", s.home()); up.state = "away"
-	if not d.has("days"): s.days = maxi(0, roundi(s.time / 1440.0 + 0.30 - s.clock))
-	if not d.has("gifts"): s.gifts = {study = 1, garage = 1}; if Data.knows(Data.BUILDINGS.airfield, s.techs): s.gifts.airfield = 1
-	if not d.has("gear"):
-		s.gear = {"*": (Data.GEAR.keys() + ["blade2", "blade3"]).filter(func(k): return s.techs.has(k))}; if Data.knows(Data.BUILDINGS.workshop, s.techs): s.gifts.workshop = 1
-	for who in s.gear: s.gear[who] = s.gear[who].filter(func(k): return Data.GEAR.has(k) or k in ["blade2", "blade3"])   # what is made no more is taken off
 	s._count_buildings(false)   # how many pilgrims there really are says the part `land`, once it knows its land
-	if d.get("parts") is Dictionary: s._kept = d.parts.duplicate(); for k in s.parts: s.add_part(k, s.parts[k])   # last, so that a part finds the whole world
-	if s.stats.get("rides", 0) > 0 and not s._kept.has("brood"): s.parts.brood.open = true   # somebody has ridden here before serpents had to be tamed
-	if s.techs.has("hooks"):   # the crook was researched once: whoever knew it keeps it
-		s.techs.erase("hooks"); if not "hooks" in s.gear.get("*", []): s.gear["*"] = s.gear.get("*", []) + ["hooks"]
-	if d.format < 7: s.parts.strongholds.settle()   # no camps before 0.6.0
+	s._kept = d.parts.duplicate(); for k in s.parts: s.add_part(k, s.parts[k])   # last, so that a part finds the whole world
+	if d.has("settle"): s.parts.strongholds.settle()
 	s.aboard = Passing.clean(d.get("aboard")); s._kept_t = Passing.WAIT; Passing.resume(s, d.get("now"))
 	s.good = s.numbers()
 	return s

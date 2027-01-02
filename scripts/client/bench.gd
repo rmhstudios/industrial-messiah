@@ -143,7 +143,7 @@ func _draw_imbues() -> void:
 	if at == pick: return   # its place above takes it out
 	var free := range(Arms.places(t)).filter(func(i): return row().own[pick][1][i] == "")
 	var why := "Already in the Flaming sword" if mark == "coal" and pick == "sword" and t >= 5 else "Tier 3" if t and t < 3 else "No free place" if t and free.is_empty() else ""
-	if t and free and d.get("won", false): var other: String = row().own[pick][1][1 - free[0]]; if other and Data.IMBUE[other].get("won", false): why = "One of the captains' to a weapon"
+	if t and free and d.get("won", false): var other: String = row().own[pick][1][1 - free[0]]; if other and Data.IMBUE[other].get("won", false): why = "A weapon can hold only one of the captains' gifts"
 	if t == 0: return
 	if why: _foot.add_child(_quiet(UI.label(why, 14, UI.DIM))); return
 	_foot.add_child(_button("Set", "imbue", _place.bind(pick, free[0], mark), true))

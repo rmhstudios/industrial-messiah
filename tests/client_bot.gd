@@ -654,7 +654,7 @@ func status() -> bool:
 	for e: Sim.Ent in s.ents.values(): if e.kind == "enemy": e.pos = Vector2(10, 14); e.hp = 1e5; e.maxhp = 1e5
 	await put_at(Vector2(0, 12)); await says("Fighting House of Gihon, \\d+ left"); s.players[1].shield_hp = 0.0; s.hurt_player(s.players[1], 1e4, Vector2(3, 12), false); await says("Returned to dust.*"); for e: Sim.Ent in s.ents.values(): if e.kind == "enemy": s.ents.erase(e.id)
 	# ranks: on the way, and beyond the last one
-	s.spice.nat.extracted = s.spice.reserve * 1.32; s.level = Data.PROPHECIES.size() - 1; var end := await until(func(): return Discord.it.activity().state == "Keeper of Eden 7, 39 % to the next step" or Discord.it.activity().state == "Keeper of Eden 7, 40 % to the next step", 5.0); step("beyond the last rank: %s" % Discord.it.activity().state, end); if not end: _missed += 1
+	s.spice.nat.extracted = s.spice.reserve * 1.32; s.level = Data.PROPHECIES.size() - 1; var end := await until(func(): return Discord.it.activity().state == "Keeper of Eden 7, 39% to the next step" or Discord.it.activity().state == "Keeper of Eden 7, 40% to the next step", 5.0); step("beyond the last rank: %s" % Discord.it.activity().state, end); if not end: _missed += 1
 	await until(func(): return s.players.size() == 1, 20.0); await wait(6.0)   # the pipe is slower than this bot
 	for i in 40: if Discord.it._n < 8: s.spice.nat.extracted *= 1.05; await wait(1.0)   # a quick run has said too little to show that it keeps to five in 20 s
 	return _missed == 0

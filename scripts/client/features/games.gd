@@ -152,7 +152,7 @@ func draw_page(c: Control) -> void:
 		var p := UI.card(6); var r := UI.h(16); p.add_child(r); var v := UI.v(0); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v); var n := UI.h(14); v.add_child(n); n.add_child(UI.label(G[g].name, 20, UI.BONE, "body", 600))
 		var mine: float = best.get(w.my_stat()[1], 0.0) if g == "race" else 0.0; if mine > 0.0: var b := UI.label("Your best " + tenths(mine), 15, UI.AMBER, "body", 600); b.size_flags_vertical = Control.SIZE_SHRINK_END; n.add_child(b)
 		v.add_child(UI.wrap(UI.label(HOW[g], 15, UI.DIM), 560)); var q := UI.button("Call", _ask.bind(g)); q.custom_minimum_size = Vector2(130, 38); q.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(q); c.add_child(p); hud.live.append(_label.bind(q, g)); _label(q, g)
-	var f := UI.h(16); c.add_child(f); if w.st.rules.pranks: f.add_child(UI.wrap(UI.label("In a game pranks are fair, whatever you chose.", 14, UI.DIM), 480))
+	var f := UI.h(16); c.add_child(f); if w.st.rules.pranks: f.add_child(UI.wrap(UI.label("Pranks are always allowed in games.", 14, UI.DIM), 480))
 	f.add_child(UI.gap()); var on_ := UI.button("Work on", func(): Net.send("work_on"); hud.close()); f.add_child(on_); var late := func(): on_.disabled = w.feature("sabbath").rest <= Data.SABBATH.late
 	hud.live.append(late); late.call()
 func _label(q: Button, g: String) -> void:

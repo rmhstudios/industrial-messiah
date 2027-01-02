@@ -101,6 +101,15 @@ func grant(p: Sim.P, id: String) -> bool:
 func equip(p: Sim.P, weapon: String, t: int) -> void:
 	var q := _mine(p.name); var was: Array = q.own.get(weapon, [0, ["", ""]]); q.own[weapon] = [maxi(was[0], clampi(t, 1, 5)), was[1]]; s.fx("gear", p.pos, weapon)
 func gift(p: Sim.P, id: String) -> void: var q := _mine(p.name); if not id in q.have: q.have.append(id)
+## Of two of a kind the better one stays, with what is set into it, and all that was made or won. What they hold is what came in their hands.
+func renamed(from: String, to: String, shared: bool) -> void:
+	if not rows.has(from): return
+	var q: Dictionary = rows[from].duplicate(true); var had: Dictionary = rows.get(to, {own = {}, have = []})
+	for w: String in had.own:
+		var a: Array = had.own[w]; var b: Array = q.own.get(w, [0, ["", ""]])
+		if a[0] > b[0] or a[0] == b[0] and b[1] == ["", ""]: q.own[w] = a.duplicate(true)
+	for i: String in had.have: if not i in q.have: q.have.append(i)
+	rows[to] = q; if not shared: rows.erase(from)
 
 # ---------------------------------------------------------------- the shop
 ## Whether anybody knows yet how this one is made: the pattern lies in a stronghold. Where no house has any, the rank of its field teaches it.
@@ -109,7 +118,7 @@ func known(weapon: String) -> bool:
 	if s.promise().get("mods", {}).get("raids", 1.0) <= 0.0: return s.level >= Data.ERGS[int(d.pattern) - 3].level
 	return s.parts.strongholds.won(d.pattern)
 func _paid(p: Sim.P, goods: Dictionary) -> bool:
-	if not s.can_afford(goods): s.toast("Not enough materials", "bad", p.peer); return false
+	if s.lacks(p, goods): return false
 	s.pay(goods); return true
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:

@@ -15,6 +15,15 @@ func second() -> void: pass
 func joined(_p: Sim.P) -> void: pass
 ## Before anything of theirs is given back or let go.
 func left(_p: Sim.P) -> void: pass
+## Somebody who is about to come in was called `from` here and is `to` now: what this part stores under a name goes along, see `pass_on`. Shared:
+## somebody else goes by `from`, so nothing is taken from under that name: only gear and weapons are copied then, see `arms`. Whoever is renamed is not
+## in `s.players` yet. What only tells who did something keeps the old name.
+func renamed(_from: String, _to: String, _shared: bool) -> void: pass
+## Moves `d[from]` to `d[to]`. Where `to` has one already, `both.call(theirs, old)` says what `to` has from then on. Without `both` nothing moves
+## then: it is a thing of which somebody has one.
+static func pass_on(d: Dictionary, from: String, to: String, both := Callable()) -> bool:
+	if not d.has(from) or d.has(to) and not both.is_valid(): return false
+	d[to] = both.call(d[to], d[from]) if d.has(to) else d[from]; d.erase(from); return true
 ## Out of everybody's reach: nothing hurts them.
 func safe(_p: Sim.P) -> bool: return false
 ## What serpents hear of it: [place, loudness, id of an entity or 0]. A fourth value makes it a lure, and names the peer who is one. The

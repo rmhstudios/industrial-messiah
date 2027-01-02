@@ -11,7 +11,7 @@ Chariots carry goods over golden tracks from stop to stop, by orders you give on
 
 - **Golden track.** 1 fireforged steel and 1 iron plate for 2 tiles. Not in water, and no more than 0.7 m up or down from tile to tile.
 - **Chariot stop.** 4 × 4 tiles, 40 iron plates and 10 fireforged steel. Its front has to face a track that runs along it.
-- **Signal lamp.** 2 iron plates and 2 copper wire. It is set on a tile of track. Dismantle it and the track stays.
+- **Signal lamp.** 2 iron plates and 2 copper wire. It is set on a tile of track. Take it down and the track stays.
 - **Chariot.** Bought at a stop: 4,000 talents for a crew of one, more for a bigger [crew](multiplayer.md), and 25 fireforged steel, 8 motors, 10 gearsets and 5 iron plates. The first cart is included. A garden holds 16 chariots.
 
 ## Your first line

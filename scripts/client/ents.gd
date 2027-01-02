@@ -199,7 +199,8 @@ func _make(a: Array) -> Dictionary:
 		"enemy" when e.sub in CAPTAINS: pass   # the feature `captains` draws him
 		"enemy", "guard" when not e.sub in ["cover", "works"]:   # the features `raids` and `diggings` draw those
 			e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), (1.18 if Figures.KIND.get(e.sub, 0) == 2 else 1.0) * (0.96 + 0.08 * fposmod(e.id * 0.618, 1.0)))
-			if e.kind == "guard": _brother(e.fig, e.id)
+			if e.kind == "guard" and e.sub == "light": w.figs.wear(e.fig, Look.light(), "light")
+			elif e.kind == "guard": _brother(e.fig, e.id)
 			if e.kind == "enemy" and Data.ENEMIES[e.sub].shield: e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
 	return e
 ## How large a serpent of that kind is.

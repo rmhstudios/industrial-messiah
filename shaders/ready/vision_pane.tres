@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/vision_pane.gdshader" id="1_j5o5o"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_j5o5o")
+shader_parameter/tone = Color(0.15, 0.07, 0.09, 1)
+shader_parameter/warm = Color(0.6, 0.3, 0.16, 1)
+shader_parameter/metres = Vector2(10, 4.4)
+shader_parameter/candle = Vector2(0.5, 0.5)
+shader_parameter/show = 1.0
+shader_parameter/fade = 1.0
+shader_parameter/power = 1.0
+shader_parameter/dim = 1.0

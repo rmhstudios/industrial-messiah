@@ -26,16 +26,22 @@ func _ready() -> void:
 # ---------------------------------------------------------------- made behind the loading cover
 func _build(field: int) -> void:
 	var c: Vector2 = w.terrain.outposts[field]; var at := w.terrain.at(c); var house: int = field % Data.HOUSES.size()
-	var f := {field = field, house = house, at = at, up = false, t = FALL, pieces = [], near = null, far = null, fall = [], blocks = [], lamps = []}
+	var f := {field = field, house = house, at = at, up = false, t = FALL, pieces = [], near = null, far = null, fall = [], blocks = [], lamps = [], loose = {}, soft = [], open = false, slip = FALL}   # loose: which of the pieces stand on clay, soft: they alone, see features/visions.gd
 	var kinds := {}
 	for q: Array in Forts.stands(w.terrain, field):
 		var x := Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[1].x - at.x, 0, q[1].y - at.z))   # from the middle
 		kinds.get_or_add(q[0], []).append(x)
+		if Forts.weak_at(w.terrain, field, q[0], q[1]): f.loose.get_or_add(q[0], {})[kinds[q[0]].size() - 1] = true
 	for n: String in kinds:
 		var short := n.get_slice("_", 1) if n.begins_with("forts/") else n
 		if short in LIT: var top := _flame(n); for x: Transform3D in kinds[n]: f.lamps.append(at + x * top)
-	f.near = _bake(kinds, house, false); f.far = _bake(kinds, house, true); _place(f.near, at, 0.0, NEAR); _place(f.far, at, NEAR, 0.0)
-	f.pieces = _fall(kinds, house, at, f.fall); _solid(f, kinds)
+	var firm := {}; var clay := {}
+	for n: String in kinds:
+		for i in kinds[n].size(): (clay if f.loose.get(n, {}).has(i) else firm).get_or_add(n, []).append(kinds[n][i])
+	if clay: f.soft = _bake(clay, house, false)
+	_place(f.soft, at, 0.0, 0.0); f.near = _bake(firm, house, false); f.far = _bake(firm, house, true); _place(f.near, at, 0.0, NEAR); _place(f.far, at, NEAR, 0.0)
+	f.pieces = _fall(kinds, house, at, f.fall); for p: Dictionary in f.pieces: p.soft = f.loose.get(p.n, {}).has(p.i)
+	_solid(f, kinds)
 	forts[field] = f
 ## Where the light of a lamp or a fire is in its model: the middle of what glows.
 func _flame(n: String) -> Vector3:
@@ -80,7 +86,7 @@ func _fall(kinds: Dictionary, house: int, at: Vector3, nodes: Array) -> Array:
 		for i in kinds[n].size():
 			var x: Transform3D = kinds[n][i]; var mid := x * box.get_center(); var d := Vector2(mid.x, mid.z).length()
 			var small := maxf(box.size.x, box.size.z) < 14.0
-			r.append({x = x, top = box.end.y, mid = Vector3(mid.x, 0, mid.z), delay = clampf(d / Forts.R, 0.0, 1.0) * 1.9 + fmod(r.size() * 0.618, 1.0) * 0.3, lean = (0.45 if small else 0.0) * (0.6 + fmod(r.size() * 0.317, 0.8)), mms = mms, i = i, dust = false})
+			r.append({n = n, x = x, top = box.end.y, mid = Vector3(mid.x, 0, mid.z), delay = clampf(d / Forts.R, 0.0, 1.0) * 1.9 + fmod(r.size() * 0.618, 1.0) * 0.3, lean = (0.45 if small else 0.0) * (0.6 + fmod(r.size() * 0.317, 0.8)), mms = mms, i = i, dust = false})
 	return r
 ## The shapes that stop a body: all pieces in the fortress's place, cut into squares of BLOCK tiles, since a piece may be turned by any angle and wider
 ## than the biggest shape there is. Nothing of them is put anywhere yet, see `_stand`.
@@ -93,21 +99,29 @@ func _solid(f: Dictionary, kinds: Dictionary) -> void:
 		var tris: PackedVector3Array = seen[n]; if tris.is_empty(): continue
 		var lo := Vector2.INF; var hi := -Vector2.INF
 		for v in tris: lo = lo.min(Vector2(v.x, v.z)); hi = hi.max(Vector2(v.x, v.z))
-		for x: Transform3D in kinds[n]:
-			var box := Rect2(Vector2(x.origin.x, x.origin.z), Vector2.ZERO)
+		for i in kinds[n].size():
+			var x: Transform3D = kinds[n][i]; var box := Rect2(Vector2(x.origin.x, x.origin.z), Vector2.ZERO)
 			for q: Vector2 in [lo, hi, Vector2(lo.x, hi.y), Vector2(hi.x, lo.y)]: var v := x * Vector3(q.x, 0, q.y); box = box.expand(Vector2(v.x, v.z))
-			parts.append([x * tris, box.grow(1.0)])
+			parts.append([x * tris, box.grow(1.0), f.loose.get(n, {}).has(i)])
 	var at: Vector3 = f.at; var side := BLOCK * Data.TILE; var from := Vector2i(floori((at.x - Forts.R) / side), floori((at.z - Forts.R) / side)); var to := Vector2i(floori((at.x + Forts.R) / side), floori((at.z + Forts.R) / side))
 	var names := PackedStringArray(); var tris: Array[PackedVector3Array] = []; var where := []
 	for bz in range(from.y, to.y + 1):
 		for bx in range(from.x, to.x + 1):
-			var mid := Vector2((bx + 0.5) * side - at.x, (bz + 0.5) * side - at.z); var room := Rect2(mid - Vector2.ONE * (side * 0.5 + 1.0), Vector2.ONE * (side + 2.0)); var all := PackedVector3Array()
-			for q: Array in parts: if room.intersects(q[1]): all.append_array(q[0])
+			var mid := Vector2((bx + 0.5) * side - at.x, (bz + 0.5) * side - at.z); var room := Rect2(mid - Vector2.ONE * (side * 0.5 + 1.0), Vector2.ONE * (side + 2.0)); var all := PackedVector3Array(); var rest := PackedVector3Array(); var gap := false
+			for q: Array in parts:
+				if not room.intersects(q[1]): continue
+				all.append_array(q[0])
+				if q[2]: gap = true
+				else: rest.append_array(q[0])
 			if all.is_empty(): continue
 			names.append("fort/%d/%d" % [f.field, names.size()]); tris.append(Transform3D(Basis(), Vector3(-mid.x, 0, -mid.y)) * all)
-			where.append([Vector2i(bx, bz) * BLOCK, Transform3D(Basis(), Vector3(at.x + mid.x, at.y, at.z + mid.y))])
+			where.append([Vector2i(bx, bz) * BLOCK, Transform3D(Basis(), Vector3(at.x + mid.x, at.y, at.z + mid.y)), false])
+			if gap: names.append(names[-1] + "o"); tris.append(Transform3D(Basis(), Vector3(-mid.x, 0, -mid.y)) * rest); where.append([where[-1][0], where[-1][1], true])   # the same square with the gap in it
 	var solid_: PackedInt64Array = w.solid.shapes(names, BLOCK, tris)
-	for i in names.size(): if solid_[i] > 0: f.blocks.append([-(f.field * 1000 + i + 1), names[i], where[i][0], where[i][1]])
+	for i in names.size():
+		if where[i][2]:
+			if f.blocks and f.blocks[-1][1] + "o" == names[i]: f.blocks[-1][4] = names[i] if solid_[i] > 0 else "-"
+		elif solid_[i] > 0: f.blocks.append([-(f.field * 1000 + i + 1), names[i], where[i][0], where[i][1], ""])   # the last: its name once the wall on clay is down, "-": nothing is left there
 
 # ---------------------------------------------------------------- stands or falls
 func state(_d: Dictionary) -> void: _watch()
@@ -118,22 +132,42 @@ func _watch() -> void:
 		var p := Strongholds.place(w.terrain, q[0]); if not p.is_empty(): here[p.field] = not bool(q[6])
 	for field: int in here: if here[field] and not forts.has(field) and Vector2(w.player.pos.x, w.player.pos.z).distance_to(w.terrain.outposts[field]) < SOON: _build(field)
 	for f: Dictionary in forts.values():
-		var up: bool = here.get(f.field, false); if up == f.up: continue
+		var up: bool = here.get(f.field, false); var open: bool = up and w.feature("visions") != null and w.feature("visions").breached(f.field)
+		if up and f.up and open != f.open: _breach(f, open)
+		if up == f.up: continue
 		f.up = up
-		if up: _stand(f)
+		if up:
+			_stand(f); if open: _breach(f, true)
 		else: _fell(f, here.has(f.field) and w.cam_pos().distance_to(f.at) < TOLD)
 func _stand(f: Dictionary) -> void:
 	f.t = FALL
-	for n: MeshInstance3D in f.near + f.far: n.visible = true
+	for n: MeshInstance3D in f.near + f.far + f.soft: n.visible = true
+	f.open = false
 	for m: MultiMeshInstance3D in f.fall: m.visible = false
 	for b: Array in f.blocks: w.solid.lay(b[0], b[1], b[2], BLOCK, b[3])
 	if w.terrain.fort == null: _walls = NativeFort.new(); w.terrain.fort = _walls; var p := Forts.plans(); for n: int in p: _walls.plan(n, p[n])   # for blows. The host has its own already
 	if _walls: _walls.put(f.field, f.house, Vector2(f.at.x, f.at.z), Forts.heading(w.terrain, f.field), Data.HELD.fort.leash)
+## The stretch of wall on clay goes down, or stands again.
+func _breach(f: Dictionary, open: bool) -> void:
+	var near: bool = w.cam_pos().distance_to(f.at) < TOLD and is_processing(); f.open = open; f.slip = 0.0 if open and near else FALL
+	for n: MeshInstance3D in f.soft: n.visible = not open or near; n.transform = Transform3D(Basis(), f.at)
+	for b: Array in f.blocks:
+		if b[4] == "": continue
+		w.solid.drop_it(b[0]); if not open: w.solid.lay(b[0], b[1], b[2], BLOCK, b[3])
+		elif b[4] != "-": w.solid.lay(b[0], b[4], b[2], BLOCK, b[3])
+	if _walls:
+		if open: _walls.plan(0, Forts.broken(f.house))
+		_walls.put(f.field, 0 if open else f.house, Vector2(f.at.x, f.at.z), Forts.heading(w.terrain, f.field), Data.HELD.fort.leash)
+	if open and near: var p := w.terrain.at(Forts.out(w.terrain, f.field, Forts.WEAK[f.house][0])); Sfx.play("rumble", p, 2.0, 0.9); Sfx.play("explode", p, 0.4, 0.7); for i in 7: w.fx.burst("land", p + Vector3(cos(i * 0.9) * 3.5, 0.4 + 0.5 * (i % 3), sin(i * 0.9) * 3.5))
+func _slide(f: Dictionary, dt: float) -> void:
+	f.slip = f.slip + dt; var k := clampf(f.slip / 1.8, 0.0, 1.0); var m: Vector2 = Forts.out(w.terrain, f.field, Forts.WEAK[f.house][0]) - Vector2(f.at.x, f.at.z); var out := Vector3(m.x, 0, m.y).normalized(); var turn := Basis(Vector3.UP.cross(out).normalized(), 0.5 * k * k); var pivot := Vector3(m.x, 0, m.y)
+	for n: MeshInstance3D in f.soft: n.transform = Transform3D(turn, f.at + pivot - turn * pivot + Vector3.DOWN * 9.0 * k * k * k); n.visible = k < 1.0
+	if f.slip >= 1.8: f.slip = FALL
 ## The banner is cut. seen: somebody is near and watches it come down, else it is simply gone. Nothing is solid from now on.
 func _fell(f: Dictionary, seen: bool) -> void:
 	for b: Array in f.blocks: w.solid.drop_it(b[0])
 	if _walls: _walls.drop_(f.field)
-	for n: MeshInstance3D in f.near + f.far: n.visible = false
+	for n: MeshInstance3D in f.near + f.far + f.soft: n.visible = false
 	f.t = 0.0 if seen else FALL
 	for m: MultiMeshInstance3D in f.fall: m.visible = seen
 	if not seen: return
@@ -146,7 +180,7 @@ func _pose(f: Dictionary) -> void:
 		if p.lean > 0.0 and k > 0.0:
 			var out: Vector3 = p.mid.normalized(); var turn := Basis(Vector3.UP.cross(out).normalized(), p.lean * minf(1.0, k * 1.5)); var pivot: Vector3 = p.mid
 			x = Transform3D(turn, pivot - turn * pivot) * x
-		x.origin.y -= sink
+		x.origin.y -= sink; if p.soft and f.open: x.origin.y -= 60.0   # that wall lies already
 		for m: Array in p.mms: m[0].set_instance_transform(p.i, x * (m[1] as Transform3D))
 		if not p.dust and k > 0.0:
 			p.dust = true; var at: Vector3 = f.at + p.mid; w.fx.burst("land", at)
@@ -160,6 +194,7 @@ func step(dt: float) -> void:
 		if f.up:
 			var d := Vector2(cam.x - f.at.x, cam.z - f.at.z).length()
 			for n: MeshInstance3D in f.far: n.visible = d < reach + 40.0
+			if f.slip < FALL: _slide(f, dt)
 		elif f.t < FALL:
 			f.t += dt; _pose(f)
 			var near := 1.0 - smoothstep(20.0, 90.0, cam.distance_to(f.at)); w.player.trauma = maxf(w.player.trauma, 0.55 * near * (1.0 - f.t / FALL))
@@ -185,7 +220,7 @@ func bars(p: Vector2) -> bool:
 	return false
 func warm(stand: Node3D) -> void:
 	for f: Dictionary in forts.values():
-		for n: MeshInstance3D in f.near + f.far:
+		for n: MeshInstance3D in f.near + f.far + f.soft:
 			var m := MeshInstance3D.new(); m.mesh = n.mesh; m.scale = Vector3.ONE * 0.002; stand.add_child(m)
 		for n: MultiMeshInstance3D in f.fall:
 			var m := Mats.multi(n.multimesh.mesh, 1, false); m.multimesh.visible_instance_count = 1; m.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.002), Vector3.ZERO)); stand.add_child(m)

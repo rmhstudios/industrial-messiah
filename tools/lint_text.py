@@ -53,5 +53,9 @@ for f in sorted(glob.glob('scripts/**/*.gd', recursive=True)):
         for m in re.finditer(r'toast\(' + STR, l):
             n += 1
             if len(m[1]) > LONG: bad.append(f'{f}:{i}: {len(m[1])} characters, keep it under {LONG}: "{m[1]}"')
+for f in sorted(glob.glob('scripts/**/*.gd', recursive=True)):
+    for i, l in enumerate(open(f), 1) if f not in STAGED else ():
+        m = re.search(r'\.text\s*(?:==|!=)\s*"[^"]', l)
+        if m: bad.append(f'{f}:{i}: compares what stands on screen. In another language it reads otherwise: ask a variable, or UI.sure for a second press, see docs/TEXT.md')
 for b in bad: print(b)
 print(f'text lint ok ({n} checked)' if not bad else f'{len(bad)} redundant or unclear texts'); sys.exit(bool(bad))

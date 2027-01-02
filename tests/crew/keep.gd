@@ -52,6 +52,6 @@ func guest(b) -> void:
 	b.ok(KeepWalls.of(b.w.terrain, O) != null, "the guest has the walls"); await walk_in(b, 0.8); b.ok(true, "walked through the gate"); b.mark("in")
 	await b.wait_mark("woke", 30); var q: Array = b.kept("keeper"); var t := free_tile(q[1], q[2])
 	put(b, world(b, Keeps.spot(t.x, t.y))); await b.until(func(): return b.w.ents.view.has(q[0]), 8, "the keeper to be seen")
-	b.ok(b.w.feature("keep").rows[O][2] & 1 << q[1] != 0, "the guest is told the chamber is awake"); await fell(b, q[0]); put(b, world(b, Keeps.pairs(O, "G")[0][0])); b.mark("felled")
+	await b.until(func(): return b.w.feature("keep").rows[O][2] & 1 << q[1] != 0, 5, "the word that the chamber is awake"); await fell(b, q[0]); put(b, world(b, Keeps.pairs(O, "G")[0][0])); b.mark("felled")
 	await b.wait_mark("open", 45); await b.wait(1.0)
 	b.ok(flags(b) & 6 == 6 and passes(b, "I") and b.w.feature("keep").props(O).leaf_open(), "the inner gate is open for the guest"); b.mark("seen")

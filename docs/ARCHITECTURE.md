@@ -385,6 +385,10 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 - **A post that breaks** remembers its cords (`fallen`) and has them back when it is mended. One that is taken down forgets them.
 - **Drawing.** One MultiMesh, one tube for each cord, bent by the shader. It is written when something was built or tied, never by the frame.
 
+## Vehicles and what is in their way
+
+`Factory.roads()` is the ground plan of everything built that nothing can roll over, laid anew after such a thing was built or taken down. `native/src/roads.rs` answers two questions on it: how deep a hull is in something (`depth`), and the way round it all (`way`). `scripts/sim/tracks.gd` drives by that: `drive` for the autopilot on the host, `step` for whoever sits at the wheel, so both meet the same walls. A hull that is in something already, because it was built over, may move wherever it is less deep. The feature `hulls` keeps people on foot out of them.
+
 ## Scrolls in jars
 
 `scripts/sim/parts/scrolls.gd`, words in `scripts/sim/riddles.gd`, numbers in `Data.SCROLLS`. From a rank on, five jars lie hidden one after the other, then the treasury. The order of the kinds of place comes from the seed, but the host picks each place only when it becomes the next one, keeps it in the save and tells it (`scrolls`, the same as in `hello`), so no client has to work out where it is. `place` never fails: a kind of which there is no spot becomes open grass. Its `keep_out` rows are round, so the ark, which ignores rows like that, weighs them itself. A new garden begins a new chain. The relic goes along with the other trophies. The writing in the treasury (`lost` in `Data.RECIPES`) has no `field` and nobody else teaches it.

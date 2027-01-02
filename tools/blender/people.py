@@ -7,6 +7,7 @@ from mathutils.kdtree import KDTree
 from mathutils.bvhtree import BVHTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import mat, shade, DRAFT
+import places
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../assets/models')
 D = np.load(os.path.join(HERE, 'human.npz')); BV, BW = D['v'], D['w']; J = ['body','torso','head','cape','armL','foreL','legL','shinL','armR','foreR','legR','shinR','w1','w2','footL','footR']
 used = sorted({i for f in D['body'] for i in f}); KD = KDTree(len(used)); [KD.insert(BV[i], i) for i in used]; KD.balance()
@@ -206,7 +207,7 @@ class Person:
                         q = [(x,y), (x+1,y), (x+1,y+1), (x,y+1)]; q = q if side else q[::-1]; f = out.faces.new([g[b][a] for a, b in q]); f.material_index = mi; f.smooth = True
                         for l, (a, b) in zip(f.loops, q): l[uv].uv = (1 + a/X, 1 - b/Y); l[col] = (1, 0, 0, side)
         me = bpy.data.meshes.new(s.name); out.to_mesh(me); [me.materials.append(mat(n)) for n in names]; me.set_sharp_from_angle(angle=rad(50)); soft_ = [i for i, n in enumerate(names) if n.startswith('hair')]; sharp = me.attributes.get('sharp_edge'); ek = {e.key: e.index for e in me.edges}; [setattr(sharp.data[ek[k]], 'value', False) for p in me.polygons if sharp and p.material_index in soft_ for k in p.edge_keys]; me.color_attributes.active_color = me.color_attributes['Color']; me.color_attributes.render_color_index = 0
-        o = bpy.data.objects.new('body', me); bpy.context.collection.objects.link(o); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, folder, s.name + '.glb'), export_apply=True, export_yup=True, export_animations=False, export_texcoords=True, export_vertex_color='ACTIVE')
+        o = bpy.data.objects.new('body', me); bpy.context.collection.objects.link(o); path = places.file(os.path.join(OUT, folder), s.name, 'people'); os.makedirs(os.path.dirname(path), exist_ok=True); bpy.ops.export_scene.gltf(filepath=path, export_apply=True, export_yup=True, export_animations=False, export_texcoords=True, export_vertex_color='ACTIVE')
         [print('  %-9s %6d tris' % (q[0], sum(len(f.verts)-2 for f in q[1].faces))) for q in s.l if DRAFT and len(q[1].faces) > 700]; print('PERSON %-9s %d tris' % (s.name, sum(len(p.vertices)-2 for p in me.polygons)))
 
     def sheet(s, part, rows, rig, ring=True, cap=0):
@@ -229,7 +230,7 @@ class Person:
                 g = out.faces.new([new[v.index] for v in f.verts]); g.smooth = True
                 for l, v in zip(g.loops, f.verts): l[u1].uv = (v[a], 1 - v[b]); l[u2].uv = ((part + .5)/16, 1 - sky[v.index][1][0])
         me = bpy.data.meshes.new(s.name); out.to_mesh(me); me.materials.append(mat('pilgrim')); o = bpy.data.objects.new('body', me); bpy.context.collection.objects.link(o)
-        bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, s.name + '.glb'), export_apply=True, export_yup=True, export_animations=False, export_texcoords=True, export_vertex_color='NONE'); print('PERSON %-9s %d corners, %d tris' % (s.name, len(me.vertices), sum(len(p.vertices)-2 for p in me.polygons)))
+        path = places.file(OUT, s.name, 'people'); os.makedirs(os.path.dirname(path), exist_ok=True); bpy.ops.export_scene.gltf(filepath=path, export_apply=True, export_yup=True, export_animations=False, export_texcoords=True, export_vertex_color='NONE'); print('PERSON %-9s %d corners, %d tris' % (s.name, len(me.vertices), sum(len(p.vertices)-2 for p in me.polygons)))
 
 
 # ---------------------------------------------------------------- shared layers

@@ -97,7 +97,7 @@ func test_look() -> void:
 	for v in [null, "", "zz", "0", 5, [], PackedByteArray(), PackedByteArray([99, 1, 1]), {}]: ok(Look.clean(v) == Look.plain() and Look.from_text(v) == Look.plain(), "%s is the first pilgrim" % [v])
 	ok(Look.clean(PackedByteArray([1, 4]))[Look.HAIR] == 4 and Look.clean(PackedByteArray([1, 4]))[Look.TALL] == Look.MID, "a row from before a list was added keeps what it says")
 	for i in Look.SAINTS.size(): ok(Look.clean(Look.saint(i)) == Look.saint(i), "%s is valid" % Look.SAINTS[i][0])
-	for i: int in Look.PARTS: for q: Array in Look.PARTS[i]: ok(q[0] == "" or ResourceLoader.exists("res://assets/models/wear/%s.glb" % q[0]), "there is a model for %s" % q[1])
+	for i: int in Look.PARTS: for q: Array in Look.PARTS[i]: ok(q[0] == "" or Models.has("wear/" + q[0]), "there is a model for %s" % q[1])
 	@warning_ignore("standalone_ternary")
 	var t := load("res://assets/ui/likeness.png") as Texture2D; for r in Look.ROWS.size(): var count: int = Look.SAINTS.size() if Look.ROWS[r] == Look.SIZE else Look.span(Look.ROWS[r]); ok(count * Look.CELL <= t.get_width() and (r + 1) * Look.CELL <= t.get_height(), "there is a picture for every choice, run tools/looks.sh assets/ui/likeness.png icons") if count * Look.CELL > t.get_width() or (r + 1) * Look.CELL > t.get_height() else null
 	var s := Sim.new(5); var told := []; s.emit = func(m, d, peer): if m == "look": told.append([d, peer])

@@ -88,7 +88,7 @@ func _ready() -> void:
 	var out: String = a[0]; var L := KeepView.lay(id); var open := OS.get_environment("OPEN") != ""; if open: _opened(L)
 	var draws := 0; var tris := 0; var corners := 0; var kinds := 0
 	for n: String in L:
-		var m_ := n + "_far" if OS.get_environment("FAR") != "" and ResourceLoader.exists("res://assets/models/%s_far.glb" % n) else n
+		var m_ := n + "_far" if OS.get_environment("FAR") != "" and Models.has(n + "_far") else n
 		for q: Dictionary in Mats.model(m_):
 			var mesh: Mesh = q.mesh
 			for i in mesh.get_surface_count(): if Mats.kind(mesh.surface_get_material(i)) == "house": var h: ShaderMaterial = mesh.surface_get_material(i).duplicate(); h.set_shader_parameter("tint", Data.HOUSES[STYLE.keys().find(id)].color); mesh.surface_set_material(i, h)

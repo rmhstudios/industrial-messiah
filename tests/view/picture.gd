@@ -46,7 +46,7 @@ func test_leaves() -> void:
 ## Somebody puts on the same as another whose clothes are loaded but not on yet: both wear them.
 func test_same_clothes() -> void:
 	var g := Figures.new(); add_child(g); var a := g.nat.spawn(0, 1.0); var b := g.nat.spawn(0, 1.0); var look := Look.any(9); look[Look.ROBE] = 3; look[Look.CLOAK] = 1; g.wear(a, look, 1)
-	while g._coming.keys().any(func(k): return ResourceLoader.load_threaded_get_status("res://assets/models/wear/%s.glb" % k) == ResourceLoader.THREAD_LOAD_IN_PROGRESS): OS.delay_msec(5)
+	while g._coming.keys().any(func(k): return ResourceLoader.load_threaded_get_status(Models.path("wear/" + k)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS): OS.delay_msec(5)
 	g.wear(b, look, 2); while not g.dressed(): g._arrive()
 	ok(g._on[a].parts == g._on[b].parts and g._on[a].parts[Look.PARTS.keys().find(Look.ROBE)] > 0, "both: %s, %s" % [g._on[a].parts, g._on[b].parts]); g.free()
 ## Called forth in linen, one person alone: over fig leaves, never dyed, no slime on it, and in no look.
@@ -198,8 +198,8 @@ func test_view_behind() -> void:
 # ---------------------------------------------------------------- the world
 ## A building is drawn into the shadows once for each way it moves and not once for each of its materials, and nothing of it is missing there.
 func test_one_shadow() -> void:
-	var drawn := 0; var dark := 0; var types := Data.BUILDINGS.keys().filter(func(k: String) -> bool: return k != "temple" and ResourceLoader.exists("res://assets/models/%s.glb" % k)); var of := func(m: ShaderMaterial) -> Array: return [m.shader, m.get_shader_parameter("anim"), m.get_shader_parameter("sway")]
-	for t: String in types + Array(ResourceLoader.list_directory("res://assets/models")).filter(func(f: String) -> bool: return f.begins_with("trim_")).map(func(f: String) -> String: return f.get_basename()):
+	var drawn := 0; var dark := 0; var types := Data.BUILDINGS.keys().filter(func(k: String) -> bool: return k != "temple" and Models.has(k)); var of := func(m: ShaderMaterial) -> Array: return [m.shader, m.get_shader_parameter("anim"), m.get_shader_parameter("sway")]
+	for t: String in types + Array(Models.names()).filter(func(f: String) -> bool: return f.begins_with("trim_")):
 		for p: Dictionary in Mats.model(t):
 			var ways := []; var seen := 0; var box := AABB(); var mesh: Mesh = p.mesh
 			for i in mesh.get_surface_count(): var m: ShaderMaterial = mesh.surface_get_material(i); if not "shadows_disabled" in m.shader.code: seen += 1; if not of.call(m) in ways: ways.append(of.call(m))

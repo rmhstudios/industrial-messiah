@@ -123,7 +123,7 @@ func test_carry_fruit() -> void:
 	var blue := Color("5f8fd0"); w.looks[2] = Look.dyed(Look.saint(3), blue); w.ents.dress(2); while not w.figs.dressed(): OS.delay_msec(5); w.figs._arrive()
 	var fig: int = w.ents.people[2].fig; var R := Look.PARTS.keys().find(Look.ROBE); var had: int = w.figs._on[fig].parts[R]; t.curses.shame = 600.0; stand.call(along * 0.9); c.take_up(2, "lift", Data.CARRY.pace); r.go.call(0.4); ok(bo.on == -1 and w.figs._on[fig].parts[R] == w.figs._made.robe_leaves, "leaves up there as well"); w.looks[2] = Look.dyed(w.looks[2], Color("b06a90")); w.ents.dress(2); t.curses.clear(); r.go.call(0.4)
 	ok(bo.on == -1 and w.figs._on[fig].parts[R] == had and Look.robe_of(w.figs.look_of(fig)) == Color("b06a90"), "the robe is back in the colour it took meanwhile")
-	var sewn: Node = load("res://assets/models/wear/robe_leaves.glb").instantiate(); var of := []; for m: MeshInstance3D in sewn.find_children("*", "MeshInstance3D", true, false): for i in m.mesh.get_surface_count(): of.append(m.mesh.surface_get_material(i).resource_name)
+	var sewn: Node = load(Models.path("wear/robe_leaves")).instantiate(); var of := []; for m: MeshInstance3D in sewn.find_children("*", "MeshInstance3D", true, false): for i in m.mesh.get_surface_count(): of.append(m.mesh.surface_get_material(i).resource_name)
 	sewn.free(); ok(of.size() > 2 and not of.any(func(q): return Mats.DYE.has(q) and q != "skin"), "nothing on the leaves takes a dye: %s" % [of])
 	_leave(r); w.queue_free(); await get_tree().process_frame
 ## Hands, shoulder, stream and Tower through the real client. The other one is a person of the host's own making.

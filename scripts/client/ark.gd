@@ -17,7 +17,7 @@ func _make() -> void:
 	for q: Vector3 in LAMPS: var o := OmniLight3D.new(); o.position = q; o.light_color = Color(1.0, 0.74, 0.42); o.omni_range = 11.0; o.light_energy = 0.0; o.shadow_enabled = false; add_child(o); _lamps.append(o)
 ## The eight places of that name in a model, which `Mats.node` leaves out because nothing is drawn there.
 static func places(model: String, what: String) -> Array:
-	var root: Node3D = (load("res://assets/models/%s.glb" % model) as PackedScene).instantiate(); var r := range(1, 9).map(func(i): var n := root.get_node_or_null(what + str(i)) as Node3D; return n.transform if n else Transform3D.IDENTITY); root.free(); return r
+	var root: Node3D = (load(Models.path(model)) as PackedScene).instantiate(); var r := range(1, 9).map(func(i): var n := root.get_node_or_null(what + str(i)) as Node3D; return n.transform if n else Transform3D.IDENTITY); root.free(); return r
 func lay(c: Vector2, turn: float) -> void:
 	if visible and at == c and yaw == turn: return
 	_make(); at = c; yaw = turn; visible = true; floor_ = -INF; var g := ground()

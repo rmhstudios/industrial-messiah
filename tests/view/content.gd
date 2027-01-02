@@ -5,7 +5,15 @@ extends "res://tests/view_spec.gd"
 func test_files_there() -> void:
 	var all := found("\"(res://[A-Za-z0-9_./]+\\.[a-z0-9]+)\""); ok(all.size() > 40, "%d files named" % all.size())
 	for f: String in all: ok(ResourceLoader.exists(f) or FileAccess.file_exists(f), "%s names %s" % [all[f], f])
-	for b in Data.BUILDINGS: if Data.BUILDINGS[b].kind not in ["belt", "kit"]: ok(ResourceLoader.exists("res://assets/models/%s.glb" % b), "a model for %s" % b)
+	for b in Data.BUILDINGS: if Data.BUILDINGS[b].kind not in ["belt", "kit"]: ok(Models.has(b), "a model for %s" % b)
+## `Models` finds a model by its name alone, so no two of its folders may hold the same one, and none lies outside of them.
+func test_models_in_folders() -> void:
+	var seen := {}
+	for folder: String in Models.FOLDERS:
+		for f in ResourceLoader.list_directory(Models.ROOT + folder):
+			if f.ends_with(".glb"): ok(not seen.has(f), "%s lies in %s and in %s" % [f, seen.get(f), folder]); seen[f] = folder
+	ok(seen.size() > 200 and seen.size() == Models.names().size(), "%d models in folders" % seen.size())
+	for f in ResourceLoader.list_directory(Models.ROOT): ok(not f.ends_with(".glb"), "%s lies loose, see scripts/models.gd" % f)
 func test_sounds_there() -> void:
 	var have := {}; for f in ResourceLoader.list_directory("res://assets/audio"): if f.ends_with(".ogg"): have[f.trim_suffix(".ogg").rstrip("0123456789")] = true
 	var all := found("Sfx\\.play\\(\"([a-z_]+)\""); ok(all.size() > 40, "%d sounds named" % all.size())
@@ -92,7 +100,7 @@ func test_buildings_seen() -> void:
 		for r in 4:
 			id += 1; at.x += Data.BUILDINGS[b].get("size", 1) + 1; if at.x > 100: at = Vector2i(60, at.y + 7)
 			w.placed([id, b, at, r, 1.0, "", ""], false); var q: Factory.B = w.fac.all.get(id); ok(q != null, "%s stands" % b); if q == null: continue
-			ids.append(id); ok(w.builds.transform_of(q).is_finite() and not is_zero_approx(w.builds.transform_of(q).basis.determinant()), "%s turned %d" % [b, r]); ok(ResourceLoader.exists("res://assets/models/%s.glb" % w.builds.shape(q)), "%s is drawn as %s" % [b, w.builds.shape(q)])
+			ids.append(id); ok(w.builds.transform_of(q).is_finite() and not is_zero_approx(w.builds.transform_of(q).basis.determinant()), "%s turned %d" % [b, r]); ok(Models.has(w.builds.shape(q)), "%s is drawn as %s" % [b, w.builds.shape(q)])
 	for i in 10: w.builds.update(0.1, w.player.pos); await get_tree().process_frame
 	for i in ids: w.gone(i, false)
 	for i in 30: w.builds.update(0.2, w.player.pos)

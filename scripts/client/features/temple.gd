@@ -84,7 +84,7 @@ func _needs() -> Array:
 ## Is it here? If not it is read, and with `now` the world waits for it.
 func _there(n: String, now: bool) -> bool:
 	if _tri.has(n): return true
-	var path := "res://assets/models/%s.glb" % n; var scene: PackedScene
+	var path := Models.path(n); var scene: PackedScene
 	if now: scene = load(path)
 	elif not _asked.has(n): _asked[n] = true; ResourceLoader.load_threaded_request(path); return false
 	elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return false

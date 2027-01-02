@@ -1,6 +1,7 @@
 """Small modelling kit on top of bpy. Units are metres, Blender axes: +Y is the model's front, Z up.
 Godot sees front as -Z. Every material name is a slot that scripts/client/mats.gd replaces at load."""
 import bpy, bmesh, math, os
+import places
 from mathutils import Vector, Matrix, Euler
 
 COL = dict(laurel=(.30,.42,.16), laurel2=(.42,.52,.26), twig=(.30,.20,.12), drupe=(.25,.20,.30), bloom1=(.95,.55,.55), bloom2=(.95,.86,.70), bloom3=(.70,.60,.92), band=(.80,.62,.42), cape=(.42,.34,.25), pearl=(.95,.92,.88), holy=(1,1,1), gleam=(1,1,1), flame=(1,.4,.15), stem=(.12,.45,.2), hollow=(0,0,0), peach=(.95,.62,.42), lilac=(.58,.48,.85), eye=(.95,.55,.06), iris=(.20,.08,.03), pupil=(.02,.01,.015), sclera=(.88,.82,.76), lip=(.46,.23,.17), hairlight=(.34,.18,.09), wool=(.40,.27,.17), stubble=(.37,.23,.16), hair=(.24,.12,.06), sash=(.42,.07,.07), halo=(1,.80,.38), gild=(.80,.55,.18), rust=(.36,.18,.10), hull=(.56,.44,.31), hull2=(.33,.27,.22), dark=(.09,.085,.08), steel=(.42,.41,.40), concrete=(.63,.53,.41), concrete2=(.45,.37,.29), copper=(.62,.32,.17),
@@ -162,5 +163,6 @@ class Model:
         for n, p in s.parts.items():
             par = p['parent'] or ('body' if n != 'body' else None)
             if par: objs[n].parent = objs[par]; objs[n].location = p['at'] - s.parts[par]['at']
-        bpy.ops.export_scene.gltf(filepath=os.path.join(out, s.name + '.glb'), export_apply=True, export_yup=True, export_animations=False, export_texcoords=any('rig' in o.data.uv_layers for o in objs.values()), export_extras=False, export_vertex_color='NAME', export_vertex_color_name='Color', export_all_vertex_colors=False)
+        path = places.file(out, s.name); os.makedirs(os.path.dirname(path), exist_ok=True)
+        bpy.ops.export_scene.gltf(filepath=path, export_apply=True, export_yup=True, export_animations=False, export_texcoords=any('rig' in o.data.uv_layers for o in objs.values()), export_extras=False, export_vertex_color='NAME', export_vertex_color_name='Color', export_all_vertex_colors=False)
         return sum(sum(len(q.vertices)-2 for q in o.data.polygons) for o in objs.values())

@@ -52,7 +52,7 @@ static func of(n: String) -> Array[ArrayMesh]:
 	for k: int in how.steps.size():
 		var out := []
 		for i in kinds.size():
-			if k >= how.get("trunk", INF) and kinds[i] == "bark" and ResourceLoader.exists("res://assets/models/%sfar.glb" % n): out.append((Mats.model(n + "far")[0].mesh.get("_surfaces") as Array)[0]); continue
+			if k >= how.get("trunk", INF) and kinds[i] == "bark" and Models.has(n + "far"): out.append((Mats.model(n + "far")[0].mesh.get("_surfaces") as Array)[0]); continue
 			if (made[i][k][Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty(): continue
 			var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[i][k], [], {}, Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); m.surface_set_material(0, mesh.surface_get_material(i)); out.append((m.get("_surfaces") as Array)[0])
 		var a := ArrayMesh.new(); a.set("_surfaces", out); r.append(a)

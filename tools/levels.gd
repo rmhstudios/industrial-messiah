@@ -4,7 +4,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var names := (a[1] if a.size() > 1 else "olive,cypress,pomegranate").split(","); var dists := Array((a[2] if a.size() > 2 else "40,60,90,140,240,400").split(",")).map(func(q): return float(q)); var near := OS.get_environment("REACH")
 	RenderingServer.global_shader_parameter_set("reach", float(near) if near else 1.0); RenderingServer.global_shader_parameter_set("storm", 0.0); var root := get_window(); var cell := Vector2(root.size) / Vector2(dists.size(), names.size() * 2); var views := []
 	for j in names.size():
-		var n := names[j]; var plain := ResourceLoader.exists("res://assets/models/%s_far.glb" % n); var box := AABB(); for q: Dictionary in Mats.model(n): box = box.merge(q.xf * (q.mesh as Mesh).get_aabb()) if box.has_volume() else q.xf * (q.mesh as Mesh).get_aabb()
+		var n := names[j]; var plain := Models.has(n + "_far"); var box := AABB(); for q: Dictionary in Mats.model(n): box = box.merge(q.xf * (q.mesh as Mesh).get_aabb()) if box.has_volume() else q.xf * (q.mesh as Mesh).get_aabb()
 		var t0 := Time.get_ticks_msec(); var steps: Array = [] if plain else Levels.of(n); if not plain: print("LEVELS %s made in %d ms: %s thousand triangles" % [n, Time.get_ticks_msec() - t0, steps.map(func(m): return _count(m) / 1000.0)])
 		for i in dists.size():
 			var d: float = dists[i]; var see := maxf(box.size.y, box.size.x) * 1.2; var px := clampi(roundi(see * 899.0 / d), 8, 700)

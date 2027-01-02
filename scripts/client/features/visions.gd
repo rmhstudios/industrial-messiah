@@ -54,7 +54,7 @@ func _motes(n: Node3D, p: Vector3, box: Vector3, count: int, over := {}) -> Shad
 	return m
 ## {part: [mesh, where]} of a model, painted as a vision: each kind of surface as `by` says, over what `over` says.
 func _model(n: String, l: Array, over := {}, by := {}, sh := "vision") -> Dictionary:
-	var d := {}; var root: Node = (load("res://assets/models/vision_%s.glb" % n) as PackedScene).instantiate(); var paint := {}
+	var d := {}; var root: Node = (load(Models.path("vision_%s" % n)) as PackedScene).instantiate(); var paint := {}
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false) + ([root] if root is MeshInstance3D else []):
 		if mi.mesh == null or mi.mesh.get_surface_count() == 0: continue
 		var mesh: Mesh = mi.mesh.duplicate()

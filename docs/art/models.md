@@ -2,6 +2,8 @@
 
 `tools/blender/eden.py` builds plants, creatures and most machines, `farm.py` what a crew sows, keeps and eats at, `models.py` the rest, all from code with the helpers in `kit.py` (box, lathe, tube, cloth, ball). Units are metres, Z up, front is +Y. Material names (`concrete`, `hull`, `glow`, ...) map to game materials in `Mats.SLOTS`. Parts that move are separate objects made with `M.part(name, pivot)`.
 
+Every model lies in a folder of `assets/models`, and code names it by its name alone, which `scripts/models.gd` finds: `buildings` (tiers in `buildings/trims`), `temple`, `trophies`, `vehicles`, `beasts`, `people`, `garden` (plants and rocks), `goods` (what rides on streams), `visions` and `things` (all else). Folders that belong to one part of the game, such as `wear` or `captains`, are named with it: `captains/nimrod`. A tool writes a model where it lies already and a new one to `buildings` (`tools/blender/places.py`): move it if it is something else, and give a new building or trim `tools/shade_import.gd` as `import_script/path` in its `.import` file.
+
 ```bash
 python tools/blender/eden.py serpent_head serpent_seg
 ```

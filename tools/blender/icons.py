@@ -1,6 +1,7 @@
 """Renders transparent menu icons from the models. Usage: python tools/blender/icons.py NAME..."""
 import bpy, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from kit import COL
+import places
 from mathutils import Vector, Matrix
 import re; lin = lambda h: tuple(((int(h[i:i+2], 16)/255 + .055)/1.055)**2.4 for i in (0, 2, 4))
 H = os.path.dirname(os.path.abspath(__file__)); IN, OUT = H + '/../../assets/models/', H + '/../../assets/icons/'
@@ -10,40 +11,40 @@ def room():
     # a whole room, half its roof left off
     q = [('floor', x*2, y*2, 0) for x in range(3) for y in range(3)] + [('roof', x*2, 0, 0) for x in range(3)] + [('panel', x*2, -1, 0) for x in range(3)] + [('panel', -1, y*2, 90) for y in range(3)] + [(('panel','door','window')[x], x*2, 5, 0) for x in range(3)] + [(('window','panel','panel')[y], 5, y*2, 90) for y in range(3)]
     for m, x, y, a in q:
-        bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + m + '.glb')
+        bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=places.file(IN, m))
         for o in [o for o in bpy.context.selected_objects if o.parent is None]: o.matrix_world = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(a), 4, 'Z') @ o.matrix_world
 def chariot():
     """The car on its two wheels, without the horses and the train of fire: they would leave no room for it."""
     import bmesh
     for m, x, z in (('chariot',0,0),('chariot_wheel',-.95,.55),('chariot_wheel',.95,.55)):
-        bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + m + '.glb')
+        bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=places.file(IN, m))
         for o in [o for o in bpy.context.selected_objects if o.parent is None]: o.matrix_world = Matrix.Translation((x, 0, z)) @ o.matrix_world
     for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
         b = bmesh.new(); b.from_mesh(o.data); far = [v for v in b.verts if not -1.05 < (o.matrix_world @ v.co).y < .95]; bmesh.ops.delete(b, geom=far, context='VERTS'); b.to_mesh(o.data); b.free()
 def lampstand():
     """With its seven flames, which are a model of their own, and without what stands in the ground."""
     import bmesh
-    for m in ('lampstand', 'lampfire'): bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + m + '.glb')
+    for m in ('lampstand', 'lampfire'): bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=places.file(IN, m))
     bpy.context.view_layer.update()
     for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
         b = bmesh.new(); b.from_mesh(o.data); b.transform(o.matrix_world); o.matrix_world = Matrix(); bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=(0,0,-.03), plane_no=(0,0,1), clear_inner=True); b.to_mesh(o.data); b.free()
 def jacob():
     """The foot of Jacob's ladder, on the top step of its dais: the whole of it would be a stroke. Not the Behemoth's rung, which the model `ladder` is."""
     import bmesh
-    bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + 'jacob.glb'); bpy.data.objects.remove(bpy.data.objects['rise']); bpy.context.view_layer.update()
+    bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=places.file(IN, 'jacob')); bpy.data.objects.remove(bpy.data.objects['rise']); bpy.context.view_layer.update()
     for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
         b = bmesh.new(); b.from_mesh(o.data); b.transform(o.matrix_world); o.matrix_world = Matrix(); bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=(0,0,6.3), plane_no=(0,0,1), clear_outer=True)
         bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.z < .75 and math.hypot(v.co.x, v.co.y) > 2.1], context='VERTS'); b.to_mesh(o.data); b.free()
 def rod():
     """With a length of its stem left out and the rest a little stouter, or it would be a hair."""
-    bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + 'rod.glb'); bpy.context.view_layer.update()
+    bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=places.file(IN, 'rod')); bpy.context.view_layer.update()
     for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
         M = o.matrix_world.copy(); o.parent = None; o.data.transform(M); o.matrix_world = Matrix()
         for v in o.data.vertices: z = v.co.z; v.co.z = z if z < 1.6 else 1.6 + (z-1.6)*.28 if z < 5.3 else z - 2.66; v.co.x *= 1.25; v.co.y *= 1.25
 def law():
     """Without the court they stand in, which would leave little room for them, and with the writing that the game puts on them."""
     import bmesh; from kit import mat
-    bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + 'law.glb'); bpy.context.view_layer.update()
+    bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=places.file(IN, 'law')); bpy.context.view_layer.update()
     for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
         court = [k for k, m in enumerate(o.data.materials) if m.name in ('concrete2', 'stone', 'bough', 'petal')]; b = bmesh.new(); b.from_mesh(o.data); b.transform(o.matrix_world); o.matrix_world = Matrix(); bmesh.ops.delete(b, geom=[f for f in b.faces if f.material_index in court], context='FACES'); bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=(0,0,.13), plane_no=(0,0,1), clear_inner=True)
         loose = [v for v in b.verts if v.co.z < .44 and (abs(v.co.x) > 1.5 or v.co.y < -.9)]; bmesh.ops.delete(b, geom=loose, context='VERTS'); b.to_mesh(o.data); b.free()
@@ -52,7 +53,7 @@ def law():
 def seller():
     """The Tower of Babel is 300 m high. Its picture has the steps and two floors, and the cloud comes down to them."""
     import bmesh; from kit import mat
-    bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + 'seller.glb'); bpy.context.view_layer.update()
+    bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=places.file(IN, 'seller')); bpy.context.view_layer.update()
     for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
         b = bmesh.new(); b.from_mesh(o.data); b.transform(o.matrix_world); o.matrix_world = Matrix(); high = o.name in ('pod', 'cloud'); o.parent = None
         bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=(0,0,-1 if high else 15.5), plane_no=(0,0,1), clear_outer=True); b.to_mesh(o.data); b.free()
@@ -60,11 +61,11 @@ def seller():
         bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=q, location=(x,y,z)); o = bpy.context.object; o.scale = (1,1,.85); o.data.materials.append(mat(m)); bpy.ops.object.shade_smooth()
 def temple():
     """The house as it stands in the end: all seven stages, not the bare site."""
-    for m in ['temple'] + ['temple%d' % k for k in range(1, 8)]: bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + m + '.glb')
+    for m in ['temple'] + ['temple%d' % k for k in range(1, 8)]: bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=places.file(IN, m))
 def harbour():
     """The quay without its feet in the water."""
     import bmesh
-    bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + 'harbour.glb'); bpy.context.view_layer.update()
+    bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=places.file(IN, 'harbour')); bpy.context.view_layer.update()
     for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
         b = bmesh.new(); b.from_mesh(o.data); b.transform(o.matrix_world); o.matrix_world = Matrix(); o.parent = None; bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=(0,0,-.45), plane_no=(0,0,1), clear_inner=True); b.to_mesh(o.data); b.free()
 def gear(n):
@@ -173,7 +174,7 @@ def wonder(n):
     d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/' + n + '.glb')
 def bird(n):
     """A made bird with its wings up: lying flat they would be two lines."""
-    bpy.ops.import_scene.gltf(filepath=IN + n + '.glb'); bpy.context.view_layer.update(); R = lambda a, x: Matrix.Rotation(math.radians(a), 4, x); up, back, tip, bend = (46, 8, -10, 12) if n == 'dove' else (38, 4, -8, 8)
+    bpy.ops.import_scene.gltf(filepath=places.file(IN, n)); bpy.context.view_layer.update(); R = lambda a, x: Matrix.Rotation(math.radians(a), 4, x); up, back, tip, bend = (46, 8, -10, 12) if n == 'dove' else (38, 4, -8, 8)
     for s, q in ((-1,'L'),(1,'R')):
         a, h = bpy.data.objects['arm'+q], bpy.data.objects['hand'+q]; A, H = a.matrix_world.copy(), h.matrix_world.copy(); W = A @ R(-s*up, 'Y') @ R(-s*back, 'Z'); a.matrix_world = W; h.matrix_world = W @ A.inverted() @ H @ R(-s*tip, 'Y') @ R(-s*bend, 'Z')
     l = bpy.data.objects['legs']; l.matrix_world = l.matrix_world @ R(-70, 'X')
@@ -210,7 +211,7 @@ for n in sys.argv[1:]:
     elif n == 'blessing': blessing(n); s = bpy.context.scene
     elif n.startswith('wonder_'): wonder(n); s = bpy.context.scene
     elif n in ('dove', 'eagle'): bird(n)
-    else: bpy.ops.import_scene.gltf(filepath=IN + n + '.glb')
+    else: bpy.ops.import_scene.gltf(filepath=places.file(IN, n))
     import bmesh
     hair = .0009 if not n.startswith('beast_') else .00005
     for o in [o for o in s.objects if o.type == 'MESH']:   # two faces in one plane trace black: lift every loose piece by its own hair's breadth

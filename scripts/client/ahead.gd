@@ -3,17 +3,17 @@ extends Node
 ## Reads from disk what a game will need while you are still in the menu, off the main thread and one thing at a time, so that neither the
 ## menu nor the start of a game stands still. Under the loading picture nobody minds a busy disk, then it takes several at once.
 
-const FIRST := ["models/worker.glb", "models/trooper.glb", "models/champion.glb", "models/wear"]   ## what "Your likeness" shows
-const REST := ["textures", "models"]
+const FIRST := ["worker", "trooper", "champion"]   ## with assets/models/wear what "Your likeness" shows
 static var _kept := {}; static var _left := PackedStringArray(); static var _listed := false; static var hurry := false
 var _on := PackedStringArray()
 
 func _ready() -> void:
 	if _listed: return
 	_listed = true; var seen := {}
-	for q: String in FIRST + REST:
-		for f: String in ([q] if q.contains(".") else Array(ResourceLoader.list_directory("res://assets/" + q)).map(func(n): return q + "/" + n)):
-			if f.get_extension() in ["glb", "png"] and not seen.has(f) and not f.begins_with("models/temple"): seen[f] = true; _left.append("res://assets/" + f)
+	var models := FIRST + Array(Models.names("wear")); var textures := Array(ResourceLoader.list_directory("res://assets/textures")).filter(func(f: String): return f.get_extension() in ["glb", "png"])
+	var rest := Array(Models.names()).filter(func(n: String): return not n.begins_with("temple"))
+	for p: String in models.map(Models.path) + textures.map(func(f: String): return "res://assets/textures/" + f) + rest.map(Models.path):
+		if not seen.has(p): seen[p] = true; _left.append(p)
 	_left.reverse()
 func _process(_dt: float) -> void:
 	for p in _on.duplicate():
@@ -23,6 +23,6 @@ func _process(_dt: float) -> void:
 	if done(): hurry = false; set_process(false)
 func done() -> bool: return _left.is_empty() and _on.is_empty()
 ## Is everything here that "Your likeness" shows?
-func folk() -> bool: return not _left.has("res://assets/models/wear") and not Array(_left).any(func(p: String): return p.contains("/wear/")) and not Array(_on).any(func(p: String): return p.contains("/wear/"))
+func folk() -> bool: return not Array(_left).any(func(p: String): return p.contains("/wear/")) and not Array(_on).any(func(p: String): return p.contains("/wear/"))
 ## The world is up and holds what it uses.
 static func forget() -> void: _kept.clear()

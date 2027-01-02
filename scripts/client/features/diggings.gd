@@ -52,7 +52,7 @@ func _footing(e: Dictionary) -> void:
 ## A model and its plain shape for the distance, the cloth of both in the colour of the house.
 func _both(n: String, house: int) -> Node3D:
 	var r := Node3D.new(); r.name = n
-	var both := ResourceLoader.exists("res://assets/models/diggings/%s_far.glb" % n)   # what lies broken is low: it needs none
+	var both := Models.has("diggings/%s_far" % n)   # what lies broken is low: it needs none
 	for far: bool in [false, true] if both else [false]:
 		var node := Mats.node("diggings/" + n + ("_far" if far else "")); r.add_child(node)
 		for m: MeshInstance3D in node.get_children():

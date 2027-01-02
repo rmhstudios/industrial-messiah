@@ -12,7 +12,7 @@ func test_held_places() -> void:
 			var c := Strongholds.camp(t, q.id); ok(c == Strongholds.camp(t, q.id) and c[0][0] == "banner" and c[0][1] == q.at, "the same camp each time"); ok(q.kind == 0 or q.at == t.outposts[q.field] and q.house == q.field % 4, "%s" % [q])
 			if q.kind == 1: ok(c.size() == 1 and Strongholds.posts(t, q.id).size() == Data.HELD.fort.most, "%d: a banner and the posts of a fortress, see tests/rules/forts.gd" % sd); continue
 			for i in c.size():
-				var m: Array = c[i]; var y := t.height(m[1].x, m[1].y); ok(ResourceLoader.exists("res://assets/models/camps/%s.glb" % m[0]) and is_finite(m[2]) and t.is_rock(m[1].x, m[1].y) and absf(y - t.height(q.at.x, q.at.y)) < 1.5, "%d: %s on flat rock" % [sd, m[0]])
+				var m: Array = c[i]; var y := t.height(m[1].x, m[1].y); ok(Models.has("camps/" + m[0]) and is_finite(m[2]) and t.is_rock(m[1].x, m[1].y) and absf(y - t.height(q.at.x, q.at.y)) < 1.5, "%d: %s on flat rock" % [sd, m[0]])
 				for k in i: ok(c[k][1].distance_to(m[1]) >= Strongholds.ROOM[m[0]] + Strongholds.ROOM[c[k][0]] - 0.01, "%s stands in %s" % [m[0], c[k][0]])
 				ok(m[1].distance_to(q.at) < 20.0, "near its banner"); if fails: return
 			var count := func(what: String) -> int: return c.filter(func(m): return m[0].begins_with(what)).size()

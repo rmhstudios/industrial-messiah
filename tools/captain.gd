@@ -203,7 +203,7 @@ func string(n: Node3D, nock: Vector3, house: int, tail: String) -> void:
 		var tip := Vector3(0, 0, 0.20 * e) + Basis(Vector3.UP, a * e) * Vector3(0.29, 0, 1.40 * e); var d := tip - nock; c.transform = Transform3D(Basis(Quaternion(Vector3.FORWARD, d.normalized())) * Basis.from_scale(Vector3(1, 1, d.length())), nock)
 	if pull > 0.0: thing("nimrod_arrow" + tail, house).transform = n.transform * Transform3D(Basis(Quaternion(Vector3.FORWARD, (Vector3(-0.03, 0, 0) - nock).normalized())), nock)
 func thing(n: String, house: int) -> Node3D:
-	var r := Mats.node("captains/" + n if ResourceLoader.exists("res://assets/models/captains/%s.glb" % n) else n)
+	var r := Mats.node("captains/" + n if Models.has("captains/" + n) else n)
 	for mi: MeshInstance3D in r.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count(): if Mats.kind(mi.mesh.surface_get_material(i)) == "house": var h: ShaderMaterial = mi.mesh.surface_get_material(i).duplicate(); h.set_shader_parameter("tint", Data.HOUSES[house - 1].color); mi.set_surface_override_material(i, h)
 	add_child(r); nodes.append(r); return r
@@ -220,7 +220,7 @@ func keep(id: String) -> Array:
 	return [all, lamps]
 
 func _ready() -> void:
-	build = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/captains/build.json")); var a := OS.get_cmdline_user_args(); var out: String = a[0]; var want := a.slice(1)
+	build = JSON.parse_string(FileAccess.get_file_as_string(Models.ROOT + "captains/build.json")); var a := OS.get_cmdline_user_args(); var out: String = a[0]; var want := a.slice(1)
 	for f: String in want: if f.ends_with(".json"): SHOTS = JSON.parse_string(FileAccess.get_file_as_string(f)); want.remove_at(want.find(f)); break
 	if want.is_empty(): want = PackedStringArray(SHOTS.keys())
 	img = Image.create_empty(55, 32, false, Image.FORMAT_RGBAF); tex = ImageTexture.create_from_image(img); var figs := Figures.new(); add_child(figs)

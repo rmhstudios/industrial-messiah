@@ -88,7 +88,7 @@ func _parts(look: PackedByteArray, before: PackedInt32Array, now := false, wrapp
 	return r
 func _part(slot: int, n: Array, now: bool, arrived := false) -> int:   ## -1: on its way
 	var name_: String = n[0]; if _made.has(name_): return _made[name_]
-	var path := "res://assets/models/wear/%s.glb" % name_
+	var path := Models.path("wear/" + name_)
 	if not now:
 		if not _coming.has(name_): ResourceLoader.load_threaded_request(path); _coming[name_] = [slot, n]; return -1
 		if not arrived: return -1   # only `_arrive` puts it on, for all who wait for it at once
@@ -99,7 +99,7 @@ func _part(slot: int, n: Array, now: bool, arrived := false) -> int:   ## -1: on
 var _keep := []
 func _arrive() -> void:   ## one a frame, so nobody sees it
 	for k: String in _coming:
-		if ResourceLoader.load_threaded_get_status("res://assets/models/wear/%s.glb" % k) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
+		if ResourceLoader.load_threaded_get_status(Models.path("wear/" + k)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
 		_part(_coming[k][0], _coming[k][1], false, true); for f: int in _on: _again(f)
 		return
 ## Is everything on that was asked for?

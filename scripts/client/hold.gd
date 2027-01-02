@@ -59,7 +59,7 @@ func _goods(kind: String, what: String) -> Node3D:
 	return r
 ## That model on its own feet, not wider or taller than `most` metres and not more than `up` times as large as it is.
 func _sized(model: String, most: float, up: float) -> Node3D:
-	if not ResourceLoader.exists("res://assets/models/%s.glb" % model): model = "crate"
+	if not Models.has(model): model = "crate"
 	var n := Mats.node(model); var b := AABB(); var first := true
 	for m: MeshInstance3D in n.get_children(): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var q: AABB = m.transform * m.get_aabb(); b = q if first else b.merge(q); first = false
 	b = AABB(Vector3(b.position.x, 0.0, b.position.z), Vector3(b.size.x, b.end.y, b.size.z)) if b.position.y < 0.0 and b.end.y > 0.6 else b   # a building stands on ground that is not there: what reaches into it stays under the straw

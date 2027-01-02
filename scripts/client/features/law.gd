@@ -136,7 +136,7 @@ func rehearse(yes: bool) -> void:
 	else: laws = _kept[0]; on_ = _kept[1]; _at = _kept[2]; _r = _kept[3]
 
 # ---------------------------------------------------------------- the stone
-const FACE := -0.183; const TOP := 1.79; const ROW := 0.29; const PX := 0.0006   ## of assets/models/law.glb: where the letters lie, the middle of the first row, how far to the next, metres in a point
+const FACE := -0.183; const TOP := 1.79; const ROW := 0.29; const PX := 0.0006   ## of the model law: where the letters lie, the middle of the first row, how far to the next, metres in a point
 const GLOW := 34; const DEEP := 9   ## how far the light reaches round the letters of one that applies, and how much bolder the others are cut
 var _night := 0.0; var stone := Node3D.new(); var _num: Array[Label3D] = []; var _txt: Array[Label3D] = []
 func _letter() -> void:

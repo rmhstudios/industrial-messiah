@@ -88,6 +88,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `shaders/` | Godot shaders. `surf.gdshaderinc` is shared by all solid surfaces, `post.gdshader` paints the finished picture |
 | `scripts/client/daubs.gd`, `shaders/daubs.glsl` | Paint texture *Screen*: keeps every dab on its place in the world. See "The painter" in `docs/RENDERING.md` |
 | `scripts/client/levels.gd`, `native/src/levels.rs`, `shaders/levels.gdshaderinc` | How plants get plainer with the distance, piece by piece. Nothing may swap or shrink before one's eyes. Read "Levels of detail" in `docs/RENDERING.md`, and look with `tools/levels.sh` |
+| `assets/models/`, `scripts/models.gd` | Models lie in folders by what they are (`buildings`, `vehicles`, `beasts` ...) and code names them by name alone, through `Models`. Names are unique across those folders. The `.import` of a new building or trim needs `tools/shade_import.gd` as its import script |
 | `scripts/look.gd`, `scripts/client/likeness.gd` | What a pilgrim looks like, and the screen to choose it. Read "Your likeness" in `docs/art/people.md` before adding hair or raiment |
 | `tools/blender/models.py`, `eden.py`, `people.py`, `wear.py` | All models as code: buildings, creatures and plants, people, what people wear. `tools/audio/synth.py` sound effects, `tools/audio/music.py` the music, `tools/art/` textures |
 | `tests/crew/`, `tests/data/` | Scenes for two real clients, and worlds as older versions left them |

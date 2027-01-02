@@ -253,7 +253,7 @@ func _dress() -> void:
 func _hang(g: Node3D, t: String, q: int) -> void:
 	g.set_meta("tier", q)
 	for c in g.get_children(): if c.has_meta("trim"): c.queue_free()
-	var trim := "trim_%s_%d" % [t, q]; if q < 2 or not ResourceLoader.exists("res://assets/models/%s.glb" % trim): return
+	var trim := "trim_%s_%d" % [t, q]; if q < 2 or not Models.has(trim): return
 	for part in Mats.model(trim):
 		var m := MeshInstance3D.new(); m.mesh = part.mesh; m.transform = part.xf; m.material_override = w.player.ghosts.ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.set_meta("trim", true); g.add_child(m)
 ## What would be raised glows, gold where it can be and red where it cannot.

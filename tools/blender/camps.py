@@ -4,6 +4,7 @@ the colour of whoever holds the place. NAME_far is the same thing for the distan
 import sys, os, math, random, json, struct
 sys.path.insert(0, os.path.dirname(__file__))
 from kit import Model
+import places
 import bmesh
 from eden import put, side, ring_, beam, spline, limb, tidy
 from mathutils import Vector, Matrix, noise
@@ -333,7 +334,7 @@ def corners(path):
     return v, t
 def report(M, out):
     """Writes it, and says what it costs and how much room it takes."""
-    n = M.name; P = [v.co+p['at'] for p in M.parts.values() for v in p['bm'].verts]; lo, hi = ([g(p[i] for p in P) for i in range(3)] for g in (min, max)); foot = max((math.hypot(p.x, p.y) for p in P if p.z < 1.0), default=0); M.export(out); path = os.path.join(out, n+'.glb'); c, t = corners(path); d = open(path, 'rb').read(); d = json.loads(d[20:20+struct.unpack('<I', d[12:16])[0]])
+    n = M.name; P = [v.co+p['at'] for p in M.parts.values() for v in p['bm'].verts]; lo, hi = ([g(p[i] for p in P) for i in range(3)] for g in (min, max)); foot = max((math.hypot(p.x, p.y) for p in P if p.z < 1.0), default=0); M.export(out); path = places.file(out, n); c, t = corners(path); d = open(path, 'rb').read(); d = json.loads(d[20:20+struct.unpack('<I', d[12:16])[0]])
     print('MODEL %-15s %5d corners %5d tris %2d draws   %.2f wide %.2f deep %.2f high   reaches %.2f from the middle below 1 m   parts %s' % (n, c, t, sum(len(m['primitives']) for m in d['meshes']), hi[0]-lo[0], hi[1]-lo[1], hi[2], foot, ' '.join(M.parts)), flush=True)
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)

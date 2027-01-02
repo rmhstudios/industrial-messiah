@@ -408,7 +408,7 @@ class DeckView extends Node3D:
 		var all := []
 		for k: String in Deck.kinds():
 			all.append(k)
-			for t in range(2, Tiers.count(k) + 1) if Tiers.has(k) else []: if ResourceLoader.exists("res://assets/models/%s.glb" % _trim(k, t)): all.append(_trim(k, t))
+			for t in range(2, Tiers.count(k) + 1) if Tiers.has(k) else []: if Models.has(_trim(k, t)): all.append(_trim(k, t))
 		for k: String in all:
 			var s := {parts = Mats.model(k), nodes = [], ids = [], own = -1}; sets[k] = s; s.own = s.parts.find_custom(func(p): return p.name == "head" or p.name == "leaf")
 			for p in s.parts: var n := Mats.multi(p.mesh, Data.VILLAGE.pieces); n.visible = false; add_child(n); s.nodes.append(n)

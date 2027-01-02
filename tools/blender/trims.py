@@ -1,4 +1,4 @@
-"""What tells one tier of a building from another, as a model of its own laid over the unchanged building (assets/models/trim_<type>_<tier>.glb),
+"""What tells one tier of a building from another, as a model of its own laid over the unchanged building (assets/models/buildings/trims/trim_<type>_<tier>.glb),
 so that its body, its room and the shape one walks against stay as they are: python tools/blender/trims.py [type ...]
 II: bands of polished bronze and a small white lamp. III: gold at the edges and blossoms. IV: the same with more of both and a light that swells
 slowly. The third tier of watching eye and great bow is a choice: 3 far-seeing (a long tube, pale plumes, a blue lamp), 4 fierce (thorns, embers).
@@ -8,6 +8,7 @@ import sys, os, math, random
 sys.path.insert(0, os.path.dirname(__file__))
 import bpy, bmesh, kit
 from kit import Model
+import places
 from mathutils import Vector, Matrix
 kit.COL.update(bronze=(.42,.19,.05), ember=(1,.18,.03), bloom1=(.95,.55,.55), bloom2=(.95,.86,.70), bloom3=(.70,.60,.92), sea=(.45,.68,.9), russet=(.74,.18,.07), gilt=(.95,.55,.05), rose=(.85,.04,.18), thorn=(.20,.02,.015))
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau
@@ -18,7 +19,7 @@ _base = {}
 def base(kind):
     """Edges of the body of a building, in the coordinates of eden.py."""
     if kind not in _base:
-        bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=os.path.join(OUT, kind+'.glb')); E = []
+        bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=places.file(OUT, kind)); E = []
         for o in bpy.context.scene.objects:
             if o.type != 'MESH' or o.name != 'body': continue
             P = [o.matrix_world @ v.co for v in o.data.vertices]; E += [(P[a], P[b]) for a, b in (e.vertices for e in o.data.edges)]

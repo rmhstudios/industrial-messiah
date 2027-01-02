@@ -78,7 +78,7 @@ func _key(b: Factory.B) -> String: return "%d,%d,%s" % [floori(b.pos.x / float(C
 ## What a building of this tier is drawn with: its own parts, and over them those of its trim (tools/blender/trims.py), which move with the
 ## part of the same name. Streams have models of their own and no trim. A ghost of a higher tier can use it too.
 static func parts_of(type: String, tier := 1) -> Array:
-	var trim := "trim_%s_%d" % [type, tier]; return Mats.model(type) + Mats.model(trim) if tier > 1 and ResourceLoader.exists("res://assets/models/%s.glb" % trim) else Mats.model(type)
+	var trim := "trim_%s_%d" % [type, tier]; return Mats.model(type) + Mats.model(trim) if tier > 1 and Models.has(trim) else Mats.model(type)
 func touch(b: Factory.B) -> void:
 	var k := _key(b)
 	if b.data.get("vk", "") != k:

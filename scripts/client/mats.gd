@@ -144,7 +144,7 @@ static func dyed(n: String, part: int, hang := 0.0) -> ShaderMaterial:
 ## -> [{name, mesh, xf}] with materials assigned. What people build has `shade` too: all that casts its shadow, see tools/shade_import.gd
 static func model(n: String, figure := false, part := 0, hang := 0.0) -> Array:
 	if _model.has(n): return _model[n]
-	var r := []; var root: Node = (load("res://assets/models/%s.glb" % n) as PackedScene).instantiate()
+	var r := []; var root: Node = (load(Models.path(n)) as PackedScene).instantiate()
 	var of := n.substr(5, n.rfind("_") - 5) if n.begins_with("trim_") else n   # what the trim of a tier is laid over moves like the building, part for part
 	var shades: Dictionary = {} if figure else root.get_meta("shades", {})
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):

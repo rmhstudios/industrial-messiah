@@ -143,7 +143,7 @@ static func parts(model: String, house_: int) -> Array:
 			var m: ShaderMaterial = q.mesh.surface_get_material(i).duplicate(); Hues.dye(m, house_); mesh.surface_set_material(i, m)
 		o.append({name = q.name, mesh = mesh, xf = q.xf})
 	_meshes[key] = o; return o
-static func _there(model: String) -> bool: return ResourceLoader.exists("res://assets/models/%s.glb" % model)
+static func _there(model: String) -> bool: return Models.has(model)
 ## What stands for a piece in the distance, "" for nothing: only the shape against the sky is kept.
 static func distant(model: String) -> String:
 	if _there(model + "_far"): return model + "_far"

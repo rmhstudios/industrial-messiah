@@ -55,7 +55,7 @@ func _ready() -> void:
 	for q: Array in _rows(): L.get_or_add(q[0], []).append(_xf(q))
 	var far := OS.get_environment("FAR") != ""; var draws := 0; var tris := [0, 0]; var pieces := 0
 	for n: String in L:
-		var has := ResourceLoader.exists("res://assets/models/%s_far.glb" % n)
+		var has := Models.has(n + "_far")
 		@warning_ignore("integer_division")
 		var both := [_faces(n).size() / 3, _faces(n + "_far" if has else n).size() / 3]; parts[n] = both
 		for k in 2: tris[k] += both[k] * L[n].size()

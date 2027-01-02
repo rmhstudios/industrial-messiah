@@ -60,7 +60,7 @@ func _cloth(m: Material, house: int) -> Material:
 func _bake(kinds: Dictionary, house: int, far: bool) -> Array:
 	var by := {}
 	for n: String in kinds:
-		var model := n + "_far" if far and ResourceLoader.exists("res://assets/models/%s_far.glb" % n) else n
+		var model := n + "_far" if far and Models.has(n + "_far") else n
 		for p: Dictionary in Mats.model(model):
 			for i in p.mesh.get_surface_count():
 				var m := _cloth(p.mesh.surface_get_material(i), house)

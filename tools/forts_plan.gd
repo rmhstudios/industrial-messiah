@@ -5,7 +5,7 @@ extends SceneTree
 
 ## Three corners for each triangle of what stops a body, in the model's frame.
 static func tris(model: String) -> PackedVector3Array:
-	var r := PackedVector3Array(); var model_root: Node = (load("res://assets/models/%s.glb" % model) as PackedScene).instantiate()
+	var r := PackedVector3Array(); var model_root: Node = (load(Models.path(model)) as PackedScene).instantiate()
 	for mi: MeshInstance3D in model_root.find_children("*", "MeshInstance3D", true, false):
 		var x := mi.transform; var q := mi.get_parent()
 		while q is Node3D and q != model_root: x = q.transform * x; q = q.get_parent()

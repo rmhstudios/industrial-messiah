@@ -283,8 +283,8 @@ func test_temple_rises() -> void:
 		var e := now() + int(limit * 1000.0); while now() < e and not q.call(): await frames(1)
 		return q.call()
 	ok(b != null and b.data.get("firm", false) and f.visible and f._up.is_empty() and not f._works.visible and not f._rise.visible, "a bare site, firm at once"); ok(not b.data.stays and not b.data.begun and w.fac.held(b) == "" and Factory.turns(b), "that can go and turn"); ok(f.bodies().is_empty(), "nothing for the rays")
-	for count in f._tri: ok(not f._tri[count].is_empty() and load("res://assets/models/%s.glb" % count).instantiate().has_meta("firm"), "%s brings what is firm of it, see tools/solid_import.gd" % count)
-	for i in range(1, 8): for count in ["temple%d", "temple_works%d"]: var q: Node = load("res://assets/models/%s.glb" % (count % i)).instantiate(); ok(q.has_meta("firm"), count % i); q.free()
+	for count in f._tri: ok(not f._tri[count].is_empty() and load(Models.path(count)).instantiate().has_meta("firm"), "%s brings what is firm of it, see tools/solid_import.gd" % count)
+	for i in range(1, 8): for count in ["temple%d", "temple_works%d"]: var q: Node = load(Models.path(count % i)).instantiate(); ok(q.has_meta("firm"), count % i); q.free()
 	# half of the goods: walls as high as that, firm in steps, and not a floor of the finished thing
 	var c := Data.temple_cost(0, s.crew); for k in c: t.have[k] = int(c[k] * 0.6)
 	t._look(); told.call(); ok(b.data.begun and not b.data.stays and not Factory.turns(b), "begun: it keeps its place"); await frames(2); ok(f._works.visible and f._shown < 0.1, "scaffolding at once, walls slowly"); var was: float = f._shown; ok(await till.call(func(): return absf(f._shown - 0.6 * f.OPEN) < 0.01), "up to where the goods are: %.2f" % f._shown); ok(was < f._shown, "they rose")

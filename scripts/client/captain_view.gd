@@ -18,7 +18,7 @@ static func pivots(who: String) -> PackedVector3Array:
 	return p
 static var _build := {}
 static func build(who: String) -> Dictionary:
-	if _build.is_empty(): _build = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/captains/build.json"))
+	if _build.is_empty(): _build = JSON.parse_string(FileAccess.get_file_as_string(Models.ROOT + "captains/build.json"))
 	return _build.get(who, {})
 
 func _init(who := "og") -> void:

@@ -24,8 +24,8 @@ func _build() -> void:
 	fx = RTEffect.new(); comp = Compositor.new(); comp.compositor_effects = [fx]; var t: Array = w.terrain.nat.rt_mesh(2); var sand := _ground.srgb_to_linear(); var rock := Color("a08fae").srgb_to_linear()
 	fx.add_mesh("terrain", [[t[0], t[1], t[2], sand, 1.0, Color.BLACK, 0.0, 1]]); fx.mats.append([rock, 1.0, Color.BLACK, 0.0, 1, 0, 0]); fx.add_mesh("person/", [_person()])
 	var moving := func(m: ShaderMaterial, kind: int) -> bool: var form = m.get_shader_parameter("form"); return not kind in STILL or (form != null and int(form) in [1, 2, 3])
-	for f in ResourceLoader.list_directory("res://assets/models"):
-		var n := f.get_basename(); if not f.ends_with(".glb") or n in ["worker", "trooper", "champion", "pilgrim", "pilgrim_far", "pilgrim_shade"]: continue
+	for n in Models.names():
+		if n in ["worker", "trooper", "champion", "pilgrim", "pilgrim_far", "pilgrim_shade"]: continue
 		var parts := Mats.model(n); known[n] = true
 		for p in parts:
 			if p.name == "cloud": continue   # the one over the Tower of Babel throws no shadow, with rays or without

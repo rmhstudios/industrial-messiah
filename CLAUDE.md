@@ -69,6 +69,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
 | `native/src/gait.rs`, `Player._physics` | How feet, momentum and slopes make a speed: hops, slides, dashes, ramps, walls. Numbers in `Data.GAIT`, tests in `tests/gait_test.gd`. Read "Swift feet" in `docs/ARCHITECTURE.md` |
+| `scripts/client/windows/` | One file for each window of the HUD, a `Page`. New window: a file here and a row in `HUD.WINDOWS`. What lies over the picture and the handling of windows stay in `hud.gd` |
 | `scripts/client/solid.gd`, `native/src/solid.rs` | Where bodies and the camera meet buildings: shapes made from the models. What counts as leaf or cloth: `Data.SOFT`. See "Buildings are solid where their models are" in `docs/ARCHITECTURE.md` |
 | `scripts/client/keys.gd`, `scripts/client/keys_page.gd` | `Binds`: every key by the name of its action, and the page where players choose their own. New key: one row in `ACTIONS`, never a `KEY_` in the game's code. Read "A key for the game itself" in `docs/ARCHITECTURE.md` |
 | `scripts/client/pad.gd` | Controllers: which device is in use, what each button does (`MAP`), the highlight in menus. New action: add it to `MAP` and to `command` in `player.gd` or `hud.gd`. For a feature: one row in `EXTRA`. New window: `hud.pad_root` already covers it. Write hints with `UI.Keys` and `{action}` |

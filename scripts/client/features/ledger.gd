@@ -16,7 +16,7 @@ var _mark_left := 0.0; var _on := false; var _ask := 0.0; var _look := 0.0; var 
 
 static func talents() -> int: return Data.KEYS.size()
 static func power() -> int: return Data.KEYS.size() + 1
-func shown() -> bool: return w.hud != null and w.hud.win != null and w.hud.tab == "stores" and w.hud.stores_tab == 1
+func shown() -> bool: return w.hud != null and w.hud.win != null and w.hud.tab == "stores" and w.hud.pages.stores.tab == 1
 
 func on(m: String, d: Variant) -> bool:
 	if m != "ledger": return false
@@ -101,7 +101,7 @@ static func _right(l: Label, wide: float) -> Label: l.custom_minimum_size.x = wi
 static func _room(wide: float) -> Control: var c := Control.new(); c.custom_minimum_size.x = wide; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
 static func _line_up(r: HBoxContainer) -> MarginContainer: var m := MarginContainer.new(); m.add_theme_constant_override("margin_left", 10); m.add_child(r); return m
 
-## Fills the window under its title, see `HUD._stores`.
+## Fills the window under its title, see windows/stores.gd.
 func sheet(c: Control) -> void:
 	var top := UI.h(8); var sub := UI.h(8)
 	for r in [top, sub]: for wide in [14.0, 24.0, NAME]: r.add_child(_room(wide))

@@ -1,6 +1,6 @@
 extends Feature
 ## What is seen of the part `writings`: the writings that the scriptorium teaches in this world, at the head of the Research window, and the mark on
-## supplied defence, a column that is full, low or empty. A machine's window lists a writing beside the usual recipe, see `HUD._machine`.
+## supplied defence, a column that is full, low or empty. A machine's window lists a writing beside the usual recipe, see windows/machine.gd.
 
 var study: Array = []          ## writings the scriptorium teaches here
 var sup := {}                  ## building id -> 0 empty, 1 low, 2 full

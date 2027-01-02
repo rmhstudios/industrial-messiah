@@ -160,6 +160,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `squatters`, `stronghold` | nothing, house | `who` drove a camp out of the plateau, a house off its rock |
 | `retaken` | house | The house is back on it, for nothing was built there |
 | `fell`, `rose` | | A player died, and stands again |
+| `vision` | the kind, as in `Data.VISIONS.time` | `who`: whoever knelt first |
+| `wall` | the house | `who`: the last to strike the wall that stood on clay |
 | `worm_slain` | | `who`: the last player who struck it, `""` if none did |
 | `worm_ridden` | | Somebody climbed on |
 | `giant_lost` | sub | Behemoth or Leviathan |
@@ -474,7 +476,7 @@ The part `arms` owns who has which weapon at what tier and what is set into it (
 
 ## Saves
 
-`user://saves/NAME.sav`, every minute, on leaving, on quitting and when the system ends the game (Ctrl+C, service manager, logout). `Sim.to_save()` copies the world between two ticks, `scripts/saves.gd` packs it on another thread, `native/src/saves.rs` puts it on disk.
+`user://saves/NAME.sav`, every minute (in the next frame that has time for it, `Net.calm`), on leaving, on quitting and when the system ends the game (Ctrl+C, service manager, logout). `Sim.to_save()` copies the world between two ticks, `scripts/saves.gd` packs it on another thread, `native/src/saves.rs` puts it on disk.
 
 **Rule: at every moment one complete save exists.** Written beside the old one, forced onto the disk, read back, then the names are swapped. A failed write leaves the old one alone, tells the player and is tried again a minute later. Leaving with a failed save needs a second click, and so does closing the window (`Net._may_close`). Two copies are at least 3 minutes apart (`Saves.gap`).
 

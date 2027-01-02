@@ -20,7 +20,9 @@ func _ready() -> void:
 	if args.has("nosave"): Settings.temp = true
 	ConCommands.first = args.get("exec", "")
 	if args.has("server"):
-		Net.dedicated = true; Net.awake = args.has("awake"); var o := {crew = clampi(int(args.get("crew", "1")), 0, 1), name = args.get("name", "Dedicated"), lock = args.get("password", OS.get_environment("MESSIAH_PASSWORD"))}; if args.has("load"): o.save = Saves.named(args.load) if Saves.named(args.load) != "" else args.load
+		Net.dedicated = true; Net.awake = args.has("awake"); var o := {crew = clampi(int(args.get("crew", "1")), 0, 1), name = args.get("name", "Dedicated"), lock = args.get("password", OS.get_environment("MESSIAH_PASSWORD"))}
+		if args.has("seed"): o.seed = int(args.seed)
+		if args.has("load"): o.save = Saves.named(args.load) if Saves.named(args.load) != "" else args.load
 		if not args.has("load") and not args.has("fresh") and not Settings.temp and Saves.named(o.name) != "": o.save = Saves.named(o.name)   # started again: go on
 		var e := Net.host(o, true, int(args.get("port", str(Net.PORT)))); Note.info("SERVER", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed]) if e == "" else Note.error("SERVER", e); if e != "": get_tree().quit(1)
 		if e == "" and args.has("rich"): Stage.rich(Net.sim)

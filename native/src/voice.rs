@@ -1,6 +1,6 @@
 //! Voices of the crew, from the microphone to packets and from packets to the ear. No sound is ever kept: buffers hold
 //! what is on its way and nothing else. Who hears what and how loud is decided in scripts/client/voice.gd, the host
-//! only passes packets on (scripts/net.gd). See "Voices" in docs/NETWORKING.md.
+//! only passes packets on (scripts/net.gd). See "Voices" in docs/networking/voices.md.
 //!
 //! A packet: flags and burst number (1 byte), place in the burst (2 bytes), 40 ms of Opus at 16 kHz.
 use crate::dice::Dice;

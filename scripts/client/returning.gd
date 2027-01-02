@@ -2,7 +2,7 @@ class_name Returning
 extends Node
 ## A guest whose line to a host breaks calls again by itself and goes on where they stood. For games without the site: in a world online `Online` sees to it.
 ## Two cases. The line is silent but not given up yet: then a second one is tried beside it, for often only ours is dead. It is given up: then the last
-## picture stays, and we call for TRY. See "Coming back by yourself" in docs/NETWORKING.md.
+## picture stays, and we call for TRY. See "Coming back by yourself" in docs/networking/line.md.
 const QUIET := 8.0    ## seconds without a word from the host until a second line is tried
 const SURE := 1000    ## ms that the old line gets to speak again once the second one stands: a host who only stood still answers on both
 const CALL := 5000    ## ms for one call

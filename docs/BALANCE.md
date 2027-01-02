@@ -17,7 +17,7 @@ The bot builds up to three potter's houses once it has learned of them, and each
 
 ## Tiers and offerings
 
-A crew gets on by making its works better (`docs/superpowers/specs/2026-12-30-31-tiers-design.md`). Three things make it so:
+A crew gets on by making its works better (`docs/designs/2026-12-30-31-tiers-design.md`). Three things make it so:
 
 - **Fittings.** A step to II is paid in brass fittings, to III in gold fittings, to IV in cunning work (`Tiers.OF`). Each is made of the one before and takes long: 12, 60 and 180 seconds.
 - **Offerings** (`offer` in `PROPHECIES`, for one, times the crew's `cost`). From rank 5 the next rank asks for goods besides manna. The first ones are small. Later ones are thousands of fittings: too many for halls that stand at I.

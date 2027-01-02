@@ -1,6 +1,6 @@
 //! Hardware rays on Apple chips. Godot 4.8 traces only with Vulkan, but hands out its own Metal device, queue and
 //! textures. So the acceleration structures are built and the rays traced here, on that same queue, and Godot's
-//! passes go on with the result. See "On a Mac" in docs/RENDERING.md. Elsewhere `open` answers null.
+//! passes go on with the result. See "On a Mac" in docs/rendering/ray-tracing.md. Elsewhere `open` answers null.
 use godot::prelude::*;
 
 #[derive(GodotClass)]

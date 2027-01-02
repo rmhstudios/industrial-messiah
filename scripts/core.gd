@@ -4,7 +4,7 @@ extends Node
 ## here instead is too late: scripts only know the classes that were there before them, and low latency has to come before the graphics card.
 ## In all other builds that does nothing. Has to be the first autoload and may name no script or class of ours: they need the core.
 ## And it is here that a newer version, which scripts/update.gd has laid down beside the game, takes the place of this one: nothing else is read from
-## our files yet. See "Updates" in docs/ARCHITECTURE.md.
+## our files yet. See "Updates" in docs/architecture/updates.md.
 
 const IN := "res://native/bin/"; const TO := "user://native/"; const AGAIN := "MESSIAH_AGAIN"
 

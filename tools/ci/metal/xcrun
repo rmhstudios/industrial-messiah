@@ -2,7 +2,7 @@
 # Stands in for Apple's shader compiler while Godot packs shaders: it starts `metal` and `metal-dsymutil` once for every variant, 2400 times, every
 # time. What was compiled before from the same source with the same flags lies in $METAL_KEPT and is copied. The rest goes to Apple and is kept too.
 # xcrun why SOURCE...: compiles once more what Apple would not, for us to read: its message with the lines it means. Says it nothing, the source itself.
-# turn.c sends Godot here, ../mac_bake.sh sets it up, ../pck.py keep fills $METAL_KEPT, docs/RENDERING.md tells more.
+# turn.c sends Godot here, ../mac_bake.sh sets it up, ../pck.py keep fills $METAL_KEPT, docs/rendering/mac-builds.md tells more.
 apple() { "${METAL_APPLE:-/usr/bin/xcrun}" "$@"; }
 FLAGS="-sdk macosx metal -O3 -Wno-unused-variable -Wno-uninitialized -Wno-unused-function -mtargetos=macos13.0"
 why() {

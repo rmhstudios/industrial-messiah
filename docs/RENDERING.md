@@ -84,57 +84,6 @@ The global `season` holds a weight for spring, summer, autumn and winter. All ze
 
 `tools/look.sh OUT.png @concrete @metal` shows materials on a wall, a ball and a drum.
 
-## Ray tracing (`scripts/rt`)
-
-Hybrid: the frame is rasterized without shadows, then *re-lit*. For each pixel
-
-```
-new colour = colour x (traced irradiance / assumed raster irradiance)
-```
-
-Albedo cancels out, so no G-buffer is needed. The fog share of the colour is left alone.
-
-| Level | Rays per pixel | Replaces |
-|---|---|---|
-| Shadows | 1 to the sun disc | shadow maps |
-| + ambient | + 1 to the sky or a surface, + sun from there | SSAO, SSIL, SDFGI |
-| Full | + 1 reflection on smooth surfaces | SSR |
-
-*Rays per pixel* at Half traces every other pixel in a checkerboard that swaps each frame. The filters fill the gaps, and the picture is hard to tell from Full.
-
-Passes: `raygen` traces and packs depth and normal into one guide texture that all later passes read, `temporal` reprojects and clamps history, `blur` is a 3 to 4 step wavelet filter with 12 taps in a diamond, `composite` applies. Shadow rays stop at the first hit and run no hit shader. It runs at internal resolution, before FSR, so upscaling makes it cheaper.
-
-`RayTracing` mirrors the scene. Terrain, buildings and rocks are kept in cells of 64 m. Only cells that changed are listed again. Vehicles, serpents, people and beasts are listed every frame, and what is not on that list throws no shadow with rays on, for then there are no shadow maps. A feature that draws something of its own gives it out in `bodies()` (chariots, beasts, pilgrims, the ark). The flood is the river's surface at another height (`fx.sea`), and none in the hold. People are simple boxes in a layer of their own that only shadow rays look at, from 70 cm on: the drawn body is inside its boxes. Pilgrims within 60 m have the same boxes, lower for whoever kneels, sits or lies, so they cast shadows and are not seen in reflections, like everybody else. Mills, small wheels, trees and flowers have such a layer too. Meshes share one vertex and one index buffer.
-
-Debug views: `--set-rt 7` normals, `8` ray distance against depth (green is right), `9` sun visibility. Set the environment variable `RT_DEBUG=1` to print the projection.
-
-Limits: smoke and dust do not cast traced shadows. Lamps in shadow are dimmed slightly.
-
-### On a Mac
-
-Godot 4.8 traces only with Vulkan. Its Metal driver refuses, but hands out its own device, command queue and textures (`get_driver_resource`). So on a Mac `MacRays` (`native/src/mac_rays.rs`, shader `mac_rays.metal`) builds the acceleration structures and traces with Apple's own interface, on Godot's queue. M3 and later do it in dedicated hardware, M1 and M2 on the normal cores. The three filters stay with Godot.
-
-- **One frame late.** While effects run, Godot only takes notes and draws later. Depth and normals still hold the last frame, so that is what is traced, with last frame's camera and scene. `temporal.txt` with `LATE` looks up where each spot was. `RT_LATE=1` does the same on Vulkan, to compare. The pictures match
-- **Order.** Godot leaves its textures untracked. An event makes the trace wait for the last frame and this frame wait for the trace
-- **A late pass is skipped.** Its time limit runs while it waits for the last frame. Up to six in a row may run out of time (`PATIENCE`), after that, or with any other error, rays are off for the session
-- **`mac_rays.metal` is `raygen.txt`, `hit.txt` and `common.txt` once more.** Change them together
-- **Testing.** By hand on a real Mac: CI only builds, and GitHub's Macs are virtual and cannot trace. `MAC_RAYS_SOFT=1` puts our own box tree (`native/src/tree.rs`) in place of Apple's on such a machine. After changing `find`, `load` or `plan`, take a picture with rays and one without and compare
-
-### Mac builds without a Mac
-
-Free Macs at GitHub are rare, so only one job needs one. The job *Rust core (mac)* cross-compiles on Linux (`tools/ci/mac_core.sh`), and Godot exports and signs there too. Only shaders need a Mac: Godot files each under a fingerprint of its code, so `tools/ci/mac_shaders.sh` takes them from the newest build of `main` and `addons/mac_shaders` packs them.
-
-Godot packs every texture twice into a build for Apple chips, for the graphics of a PC (s3tc, bptc) and for those of a phone (etc2, astc), and then a Mac reads the first that it can. That is always the one for a PC. `addons/mac_textures` leaves the other out, and `tools/ci/pck.py has` fails on a build that holds both.
-
-*Builds complete* counts what the Mac build lacks. Only if that is something, as after a change to a shader or a new Godot version, *Shaders (mac)* builds it again on a real Mac, and that build is the one that is released. By hand: *Actions, Build, Run workflow*.
-
-- **Only new shaders are compiled there.** Godot starts Apple's compiler twice for each of 2400 pieces, every time. `tools/ci/metal/xcrun` stands in for it: it looks up the source among the pieces of the last build (`pck.py keep`) and calls Apple only for what is new. Apple's own `xcrun` accepts no other compiler, so a small library (`turn.c`), loaded beside Godot for this one export, sends Godot's call to the script. Engine and Xcode stay as they are. The job ends with *Shader pieces: … compiled, … used again*. `tests/metal.sh` tests it without a Mac
-- **Godot does not compile for itself.** `GODOT_MTL_SHADER_LOAD_STRATEGY=lazy` keeps it from building its whole renderer only to show a window during the export, which took every core for as long as the packing
-- **The job turns red if a piece was packed as source only**, because every player's Mac would compile it then. Also if its library is cut short, or is another than the stand-in has for that source. It says which, and what Apple's compiler makes of it
-- **One piece at a time.** Godot names temporary files by date and microsecond (`FileAccess.create_temp`) and packs shaders on several threads. Two that pack the same source in the same microsecond share a name, one then reads a file that is no longer in its place: *Metal compiler created empty library*, with no word from the compiler. The editor takes no setting for its threads, so `addons/mac_shaders` keeps all but one busy while that job exports. *… while another was at work* above 0 or *Two pieces at once share the file …* mean that this no longer works, as after a new Godot version. Do not mend it with a clock of our own in `turn.c`: with more than `popen` replaced there Godot died at the start, without a word
-- **"with flags … does not know":** a new Godot version calls the compiler differently. Put the flags the job prints into `FLAGS` in `tools/ci/metal/xcrun`, or every shader is compiled each time
-- **"undefined symbol" in *Rust core (mac)*:** the core calls a system function it did not call before, or the Rust version in `native/rust-toolchain.toml` was raised. Add it to `tools/ci/mac_symbols.txt`
-
 ## When something blinks or turns black
 
 `tests/blink.sh OUT hub faces works` plays a scene frame by frame, counts broken pixels (`tests/sick.gd`) and marks every spot that goes dark and comes back in `OUT/<scene>_blinks.png`. Scenes are in `BLINK` in `director.gd`. `EXTRA="--set-post 0.0 --ink"` shows the outlines without the paint, `--set-rt 1` to `3` traces, `--set-rt 7` and `9` show directions and sunlight, `--day 1` runs through a day.
@@ -148,31 +97,10 @@ What it has found so far, and the rules that follow:
 - **The light glides.** `SkyView._light` runs every frame, the colours of the sky in steps. The clock is drawn towards the server's, and only jumps when it is off by more than half a minute
 - **What turns or sways is not traced against itself.** In the tracer it stands still, in the layer `MOV`, which rays only see from 70 cm on. Beasts have a layer of their own, `LOW`, which a ray from a drawn surface to the sun sees from 25 cm on. So the lamb throws a shadow on the grass, and fox, hare, dove and raven, who hardly rise above it, still next to none. The copy of one that lies is let down with it. Frogs, locusts, bitter wood and the flames of lampstands are in no layer: rays do not see them, and with rays they throw no shadow. A frog is 35 cm high, so even in `LOW` almost nothing of it would
 
-## Upscaling
+## Where to read on
 
-FSR 1, FSR 2.2 and MetalFX come with Godot. FSR 2.2 also replaces anti-aliasing. No preset uses it, nor MetalFX Temporal or TAA: they shift the picture by a part of a pixel from frame to frame, and outlines, which are drawn after the solid things, jump with it. With the camera still 2.4 % of a distant view changed by more than 30 of 255 from one picture to the next, 0.6 % with SMAA. At full size `Settings.view` takes SMAA in their place. DLSS, XeSS and FSR 4 are not in the engine, and an extension cannot add them: the engine calls its own upscaler between the last effect and the tone curve, so they need a changed engine.
-
-## Frame generation
-
-`Between` makes 2, 3 or 4 pictures out of each drawn one, on every card and system. It is ours: no maker's kit covers Windows, Linux and Mac.
-
-- The world and its paint go into a `SubViewport` that is drawn every nth frame. `between.gdshader` moves that painting to the eye of now, from the depth and the motion that `between.glsl` notes. The HUD is drawn on top every frame, so letters are never bent
-- **It looks ahead, not back.** The next drawn picture is not waited for, so nothing arrives later than without it. The view turns with the mouse in every frame. Only what moves by itself is a guess, for at most three frames
-- **Nothing in the world moves in between.** The engine takes motion from one frame to the next, and upscaling needs all of it. `World._process` asks `Between.step` first; anything else with a `_process` that moves things in the world must look at `between.fresh`
-- **What moves by itself goes on across the screen as it did**, and only what the mouse did since is added. It is not moved as part of the world with its own motion taken out again: that is a straight line through a curve, and a dashboard 70 cm away jumped 10 pixels
-- In a vehicle the world's step turns the view as well (`_carry`). The mouse alone would leave that out
-- **It rests while it cannot keep the beat.** With vsync each picture stands for one refresh. When the next drawn one takes longer than n of them, the made ones rush by and the screen stands still: at 4x and 280 Hz a picture has to be drawn every 14 ms. `Pace` averages the real time between drawn pictures over 2 s, and after two stretches beyond n + 0.5 refreshes `Settings.rests` turns it off (`Settings.made`). Under a frame rate limit nothing queues up, so there the graphics time of the world counts as well. It tries again after 20 s with room to spare, twice as long after each rest, up to 10 minutes. A changed graphics option starts anew
-- `Settings.fit` moves the render scale a little: the engine shifts the picture by parts of a pixel in a round, and every second frame would only meet half of a round of even length
-- The engine loses the graphics time of a picture that is not drawn every frame. `Between._clock` reads it from the `RenderingDevice`, and `Settings.spent` is what each shown picture costs
-- The painting is 3 % wider on both sides, for what a turn brings in
-- Look at it: `--shot glide` with and without `--set-gen 1`, then `tests/between.py`. Without paint (`--set-post 0`) a made picture was 6.5 of 255 away from the drawn one, two drawn runs 5.4 from each other, and the last picture held still 13.4. In a cab: `--shot cab --only harvester/turn --row 12`
-
-## Low latency
-
-NVIDIA Reflex (`VK_NV_low_latency2`, Windows and Linux) and AMD Anti-Lag 2 (`VK_AMD_anti_lag`, Windows) let the driver say how long to wait before the next picture is begun, so that nothing queues up in front of the graphics card. Godot offers neither, so `native/src/swift.rs` is a small Vulkan layer between the engine and the driver.
-
-- The setting writes `user://swift`. The next start finds it before the graphics card is opened and tells Vulkan's loader about the layer. Without the file nothing is loaded and nothing changes
-- The wait is at the end of `vkQueuePresentKHR`: the engine reads the mouse right after it
-- A driver that refuses gets the engine's own request again. `user://swift.try` lies there until 30 pictures were shown. A start that finds it knows that the last one crashed, and does without
-- It rests while frame generation is on, and works again while that rests: there one picture in n is heavy, and the driver would pace all of them after it
-- **Never run on a real card so far.** `tests/latency/run.sh` checks every call against a pretend driver of each maker, which knows the order and the numbers the specifications ask for
+| Read | When |
+|---|---|
+| [rendering/ray-tracing.md](rendering/ray-tracing.md) | Traced light, on Vulkan and on a Mac |
+| [rendering/mac-builds.md](rendering/mac-builds.md) | How CI builds for the Mac and compiles its shaders |
+| [rendering/frames.md](rendering/frames.md) | Upscaling, frame generation, latency |

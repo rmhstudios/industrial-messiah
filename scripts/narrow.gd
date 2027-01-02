@@ -1,5 +1,5 @@
 class_name Narrow
-## Whether the line to one guest can keep up. See "Narrow lines" in docs/NETWORKING.md.
+## Whether the line to one guest can keep up. See "Narrow lines" in docs/networking/line.md.
 ## What does not fit waits in a router, so the way there and back takes longer than it can. That is all there is to see of it from here.
 
 const MORE := 120.0; const SHARE := 0.4   ## ms longer than the quickest, or so much of it if that is more: a long way is also an uneven one

@@ -218,7 +218,7 @@ func ending() -> bool: return parts.flood.phase > 0
 ## Nothing new comes upon the crew by itself: it rests, or its world ends.
 func calm() -> bool: return resting() or ending()
 const HUSH := "Not today. The serpents rest too"
-## Tells every part of something worth telling. who: a player's name or nobody. The names are in docs/ARCHITECTURE.md.
+## Tells every part of something worth telling. who: a player's name or nobody. The names are in docs/architecture/happenings.md.
 func happen(what: String, who := "", data := []) -> void:
 	for q: Part in having(&"heard"): q.heard(what, who, data)
 ## The only place that decides whether one player may do to another what they did not ask for.

@@ -2,7 +2,7 @@ extends Node
 ## The player's own worlds, kept on their account as well, so that they can go on with them on any computer. The file on this disk is always the first: it is
 ## written as ever, and goes up afterwards, in the background. What has not gone up yet is found out by comparing, never by remembering, so nothing is lost by
 ## a line that breaks, a crash or a month without the internet. Two computers never write over each other: the site refuses a save that was not made from the
-## newest it has, and then the player chooses. Whatever is replaced stays among the earlier saves. The contract: docs/NETWORKING.md, "Worlds on the account".
+## newest it has, and then the player chooses. Whatever is replaced stays among the earlier saves. The contract: docs/networking/cloud.md, "Worlds on the account".
 
 signal changed
 const AT := "/api/cloud-saves"; const LEDGER := "user://cloud.json"

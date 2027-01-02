@@ -1,5 +1,5 @@
 class_name Allowance
-## How much one guest may ask of the host. See "How much a guest may ask" in docs/NETWORKING.md.
+## How much one guest may ask of the host. See "How much a guest may ask" in docs/networking/trust.md.
 ## No game that works comes near it: what a line held back for ten seconds still fits in at once.
 
 const RATE := 60.0; const BURST := 600.0            ## requests a second, and how many at once

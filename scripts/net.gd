@@ -1,6 +1,6 @@
 extends Node
 ## Session and transport. One process may be server, client or both. The host's own client gets messages by direct
-## call, remote clients by RPC, so both follow exactly the same path. See docs/NETWORKING.md.
+## call, remote clients by RPC, so both follow exactly the same path. See docs/networking/messages.md.
 
 signal message(name: String, data: Variant)
 signal ents(stamp: float, rows: Array, part: int, parts: int)
@@ -51,7 +51,7 @@ func _look_back() -> void:
 	if reached in [CALLING, GREETED]: _heard += maxi(now - _frame - HITCH, 0)   # nobody can answer a game that stands still: see _patience
 	_frame = now
 ## Nor does it keep anything back. When the round trip gets longer than it was, ENet throws away up to 31 of 32 packets that are not reliable, and
-## goes on with that for seconds, in which others stand still. 5000: as ENet has it. 32: at once back to full. 0: it never slows down. What that costs: docs/NETWORKING.md.
+## goes on with that for seconds, in which others stand still. 5000: as ENet has it. 32: at once back to full. 0: it never slows down. What that costs: docs/networking/line.md.
 func _be_patient(id: int) -> void:
 	var q := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id); q.set_timeout(32, PATIENCE, LONGEST); q.throttle_configure(5000, 32, 0)
 
@@ -363,7 +363,7 @@ static func proof(salt: PackedByteArray, spoken: String) -> PackedByteArray: ret
 ## ---- who is who
 ## A host who heard the same word from us as every other host could take our place with them. So each world hears another one: made of ours (`who`), of its
 ## mark (`Sim.mark`) and of the address where we first came to it. Anybody can show a mark. So a world that has moved first shows that it knows us (`ASK`):
-## only it and we have been told under what it keeps us. If it does not, it is a new one to us. See "Who is who" in docs/NETWORKING.md.
+## only it and we have been told under what it keeps us. If it does not, it is a new one to us. See "Who is who" in docs/networking/joining.md.
 const SAY := 0; const ASK := 1; const NO_WORD := "0000000000000000"; const CLAIMS := 4
 var _claim := {}   ## as guest, from the door to the welcome: {nonce, mark, from, own, met}
 static func word(own: String, mark: String, from: String) -> String: return ("%s %s %s" % [own, mark, from]).sha256_text().left(16)
@@ -417,7 +417,7 @@ func _greet(id: int, over: bool) -> void:
 # ---------------------------------------------------------------- into the next world
 ## The ark has landed: everybody who is here goes over into `next`, on the line they are on. `host` would close it. Who was who and how many of
 ## their requests are done comes along, and so do the port, the password, the party, who listens and who still stands at the door or has yet to say hello. A guest hears of
-## it as of any other world, with a second `welcome`. See "Passing over into another world" in docs/NETWORKING.md.
+## it as of any other world, with a second `welcome`. See "Passing over into another world" in docs/networking/passing.md.
 func pass_on(next: Sim) -> void:
 	var old := sim; next.trust = true; next.dedicated = dedicated; next.archive = _archive; next.desk = _desk; next.save_name = old.save_name
 	for p: Sim.P in old.players.values(): next.join(p.peer, p.name, "", p)
@@ -478,7 +478,7 @@ func _apply_state(id: int, s: Array) -> void:
 	if e and e.driver == id and e.lift <= 0.0 and s[10] == e.id: e.pos = (s[5] as Vector2).limit_length(1300.0); e.y = s[6]; e.yaw = s[7]; e.dig = s[8] and e.kind == "harvester"; p.pos = Vector3(e.pos.x, e.y if e.kind in Data.FLIES or e.kind == "boat" else sim.terrain.height(e.pos.x, e.pos.y), e.pos.y)
 
 # ---------------------------------------------------------------- voices
-## The host passes packets on, see "Voices" in docs/NETWORKING.md. It never opens one and trusts none: size and kind are
+## The host passes packets on, see "Voices" in docs/networking/voices.md. It never opens one and trusts none: size and kind are
 ## checked, everyone has a budget, only so many speak at once, and who does not listen gets nothing.
 var ears := {}; var _flow := {}; var _ears_told := []   ## ears: who listens. _flow: speaker -> [budget, when last, when last passed on]
 func listen(on: bool) -> void:

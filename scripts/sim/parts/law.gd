@@ -1,5 +1,5 @@
 class_name Law extends Part
-## The ten commandments: rules the crew carves and the factory keeps, as long as the tables of stone stand. See docs/superpowers/specs/2026-12-31-ten-commandments-design.md.
+## The ten commandments: rules the crew carves and the factory keeps, as long as the tables of stone stand. See docs/designs/2026-12-31-ten-commandments-design.md.
 
 const D := Data.LAW
 const WHEN := ["over", "under", "power", "night", "raid"]   ## the first two name a good and an amount

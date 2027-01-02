@@ -1,4 +1,4 @@
-"""What tests/online.sh runs: a stand-in for RMH Studios (sign in, the worlds, who hosts) and for its crossing, by the contract in docs/NETWORKING.md, and real
+"""What tests/online.sh runs: a stand-in for RMH Studios (sign in, the worlds, who hosts) and for its crossing, by the contract in docs/networking/online.md, and real
 games that play against them. Each scene has its own of all of it, so they run side by side. `online.py PORT [scene ...]`, `online.py browse URL` is the browser."""
 import atexit, base64, hashlib, hmac, json, os, re, secrets, select, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer

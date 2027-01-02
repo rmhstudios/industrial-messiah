@@ -1,5 +1,5 @@
 class_name Duel extends Part
-## Friends who cross blades, see docs/superpowers/specs/2026-12-30-21-strife-design.md section 5. It costs seconds and never progress: a duel
+## Friends who cross blades, see docs/designs/2026-12-30-21-strife-design.md section 5. It costs seconds and never progress: a duel
 ## has health of its own, whoever has none left yields, kneels and stands again. Nothing else of theirs is touched.
 ## Whoever is struck says on their own machine whether they blocked, parried or were gone, as with the jawbone. Numbers in Data.DUEL.
 

@@ -1,5 +1,5 @@
 class_name Arms extends Part
-## The weapons: who owns which at what tier, what is set into them, and what their blows do, see docs/superpowers/specs/2026-12-30-22-armoury-design.md.
+## The weapons: who owns which at what tier, what is set into them, and what their blows do, see docs/designs/2026-12-30-22-armoury-design.md.
 ## The client says whom a blow met. What it does to them is decided by the static functions here, the same for host and client, as `Sim.struck` does.
 ## Numbers are in Data.WEAPONS, Data.ARM_TIERS, Data.IMBUE and Data.ARMS.
 

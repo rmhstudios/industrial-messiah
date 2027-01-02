@@ -5,7 +5,7 @@
 //!  * torso and head follow the eyes
 //!  * a change of action keeps the motion of the old one and lets it fade (`Blend`), so nothing jumps
 //!
-//! docs/ART_GUIDE.md, "Movement", explains how to add an action.
+//! docs/art/people.md, "Movement", explains how to add an action.
 use crate::arms::{self, Arm, Hold, Stroke, Trail, ARMS};
 use crate::cloth::{Cape, N as POINTS};
 use crate::crowd::{HOP, POSES, RATE};

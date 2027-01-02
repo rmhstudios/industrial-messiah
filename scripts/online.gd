@@ -1,7 +1,7 @@
 extends Node
 ## Worlds that live on the site: anybody who may can open one, and whoever is in first runs it on their own machine. When they leave another one of the crew
 ## takes over, and the last one puts the save back. So nobody's computer has to stay on. The contract with the site, and how the hosts change:
-## docs/NETWORKING.md, "Online worlds". Every question answers with what the site says, or {error, code}: words for a player and one of the site's codes.
+## docs/networking/online.md, "Online worlds". Every question answers with what the site says, or {error, code}: words for a player and one of the site's codes.
 
 signal changed
 const ACCOUNT := preload("res://scripts/account.gd"); const NET := preload("res://scripts/net.gd")   ## their static functions, which the autoloads `Account` and `Net` are not to be asked for
@@ -306,7 +306,7 @@ func _tell_all(msg: String, d: Array) -> void: for id: int in Net.ready_peers: i
 func _heirs() -> Array:   # whoever stands in the world, the best line first
 	var l := _people.keys().filter(func(id): return Net._stands.has(id) and Net._alive(id)); l.sort_custom(func(a, b): return Net._desk("ping", a) < Net._desk("ping", b)); return l
 func taken(peer: int, ok: bool) -> void: if peer == _leaving: _took = 1 if ok else -1
-## Gives the world away or puts it back. Afterwards nobody needs us any more. See "Online worlds" in docs/NETWORKING.md for the order, which matters.
+## Gives the world away or puts it back. Afterwards nobody needs us any more. See "Online worlds" in docs/networking/online.md for the order, which matters.
 func _hand_over() -> void:
 	var id: String = world.id; var ep := _epoch; var heirs := _heirs(); _leaving = -1; _held = true; _run += 1; var t0 := Time.get_ticks_msec()
 	_cover("%s becomes the host" % _name(heirs[0]) if heirs else "Saving and closing the world"); _tell_all("passing", [heirs[0], _name(heirs[0])] if heirs else [0, ""]); var talk := [true]; _go_on_talking(talk)

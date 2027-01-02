@@ -1,6 +1,6 @@
 # Text
 
-How the words in the game are written. What needs no words at all is in `docs/ART_GUIDE.md`, "Words on screen".
+How the words in the game are written. What needs no words at all is in `docs/art/interface.md`, "Words on screen".
 
 ## Voice
 

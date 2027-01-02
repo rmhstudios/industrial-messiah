@@ -1,5 +1,5 @@
 """What a pilgrim can put on: hair, beards, raiment, crowns, lights and the cloak, one GLB each in assets/models/wear.
-All of it is made on the same body as people.py and carries the same joints, so any part goes with any other. See docs/ART_GUIDE.md, "Your likeness".
+All of it is made on the same body as people.py and carries the same joints, so any part goes with any other. See docs/art/people.md, "Your likeness".
 Usage: python tools/blender/wear.py [hair_long beard_full ..]"""
 import random
 from people import *

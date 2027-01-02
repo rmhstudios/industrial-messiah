@@ -26,7 +26,7 @@ There are 17 ranks from *Dust of the Ground* to *Keeper of Eden*. They unlock by
 
 ## Getting better
 
-Whatever does work of its own has higher tiers, raised where it stands with the trowel (`scripts/tiers.gd`, design 31 in `docs/superpowers/specs`). Goods have none. Each kind grows in what it is short of: miners give more out of the same vein, works run quicker for much more power, stores hold more, flowers and fires give more power, eyes and bows choose at the third tier between far and fierce. More of the first tier stays the cheaper way, and a higher one saves ground, room, streams and fuel.
+Whatever does work of its own has higher tiers, raised where it stands with the trowel (`scripts/tiers.gd`, design 31 in `docs/designs`). Goods have none. Each kind grows in what it is short of: miners give more out of the same vein, works run quicker for much more power, stores hold more, flowers and fires give more power, eyes and bows choose at the third tier between far and fierce. More of the first tier stays the cheaper way, and a higher one saves ground, room, streams and fuel.
 
 ## Fertile land
 

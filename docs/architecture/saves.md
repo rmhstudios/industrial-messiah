@@ -1,0 +1,55 @@
+# Saves
+
+`user://saves/NAME.sav`, every minute (in the next frame that has time for it, `Net.calm`), on leaving, on quitting and when the system ends the game (Ctrl+C, service manager, logout). `Sim.to_save()` copies the world between two ticks, `scripts/saves.gd` packs it on another thread, `native/src/saves.rs` puts it on disk.
+
+**Rule: at every moment one complete save exists.** Written beside the old one, forced onto the disk, read back, then the names are swapped. A failed write leaves the old one alone, tells the player and is tried again a minute later. Leaving with a failed save needs a second click, and so does closing the window (`Net._may_close`). Two copies are at least 3 minutes apart (`Saves.gap`).
+
+| What goes wrong | What happens |
+|---|---|
+| Crash, kill, power cut while writing | The last save is still whole |
+| File damaged (CRC-32 over everything) or gone | The newest copy that can be read is opened, and the player is told. The damaged file is set aside, not deleted |
+| A fault in the Rust core | The call that ran into it gives nothing back and the game goes on (`native/src/faults.rs`). The player is told once, and the last save from before is kept for good, as the world may no longer be whole |
+| Player regrets something | *Continue*, *…*, *Earlier saves*: any copy. The save it replaces is kept too |
+| A number in the world went bad (a fault in a calculation made it `nan` or `inf`) | Every save is checked with `Sim.fault` on the worker before it is written. One that could not be opened is never written. The numbers of `Sim.NUMBERS`, `Sim.MAYBE`, the standing with the houses and the stores go back to what they were at the last good save, or to what the world was begun or opened with (`Sim.good`, `Sim.mend`), the crew is told, and it is saved once more |
+| Something else that `Sim.fault` refuses | Nothing is written, the last save stays, and the player is told it could not save. The log names the key (`SAVE check failed`) |
+| A single entry inside a save is wrong (a building's direction is no number, an item nobody knows, a vehicle of a wrong kind) | `Sim.cleaned` drops that entry and keeps the world. The log names each one, the file is kept as it was (`-first`), and the player is told. What can be put right without losing anything, such as a direction of 7, is only logged |
+| File whole, but this version cannot open it | Not called damaged. It is kept for good (`-first`), the newest copy that opens is used, and the player and the log are told |
+| New version of the game | The last save of the old version is kept on purpose, see `-keep` below. Also when only `Sim.FORMAT` has gone up and both builds have the same number, and when it was a copy because the main file is damaged or gone |
+| Save from a newer version | Refused and left untouched. Also one with our format and a building we do not know |
+| New expedition with a name in use | Becomes "NAME 2" |
+| Two games, one save | The second is refused |
+| Server started again | Goes on with the world of its `--name`. `--fresh` starts a new one |
+
+**What a world is called** stands in the save, in the small part before the packed world that lists can read without opening it: `{v, format, time, part, name, born, at, sum, view}`, at most 64 KB. A player may type anything there. The file has a name of its own, made from that one once (`Saves.key`): plain letters, digits and a few signs, nothing Windows keeps for itself. It never changes, so another name moves no file and no copy. In the code a world goes by its file (`Net.save_name`), and people read the title (`Saves.title`, `Sim.save_name`). A save from 0.5.7 or before has none and goes by its file. `Saves.called` cleans a name as the site does.
+
+**What stands beside a world** in the list comes from there too. `sum` is `Tally.sum`: the day, the rank, how much is built, how far the guide is, and for the 16 who played longest their time and what `parts/tally.gd` has counted for them. Nothing hangs on these numbers. Inside the save it also keeps `steps`: after how much playing time each step of the guide was first finished, which shows where people get stuck. `view` is how the world looked last, 320 by 180 points as WebP, usually 5 to 15 KB (`Saves.small`). `chronicles.gd` takes it when the pause menu opens, with every great moment, once in a new world, and when the window is closed out of the game. Never at an autosave: the gauges are gone for one frame, and nobody should see them blink. Both may have been written by a stranger, so `Tally.read` and `Saves.seen` take nothing of another kind or size.
+
+Small files besides the settings go through `Saves.put` (`NativeSaves.put_small`: the tablet shelf, the account's key, `owed.json`, the console's files): written as `NAME.PID.part`, forced onto the disk, read back and swapped in while the caller waits, so never every frame. The key can only be read by its owner from its first byte.
+
+A file from elsewhere (`Cloud.bring_in`) is opened and checked like one from the site before it becomes a world. A deleted world goes to the bin of the system if there is one.
+
+Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `-first` is the garden as it was before the flood (`Saves.aside`), one of two that went on without each other (`Cloud`) or a save that this version could not open (`Saves.open`), and is never removed. Autosaves never push out one of those. A sixth does, the oldest goes: every load of an earlier save keeps the save it replaces that way, and so does every new version. The copy that is just being opened never makes room for another (`pin_but`). `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
+
+**Online worlds** have their save on the site, see "Online worlds" in `docs/networking/online.md`. What the host wrote last lies in `user://online/ID.sav` with copies like any other, but not in the list of saves: it is there so that nothing is lost while the site is away. `owed.json` beside it names those the site has not got yet. A save that comes from the site or from another player is checked like one from the disk (`Saves._open`): the checksum, the size, `Sim.sound`, which is `Sim.fault` finding nothing, and single bad entries are dropped as above.
+
+**Your own worlds are on your account too**, see "Worlds on the account" in `docs/networking/cloud.md`. The file here comes first, and nothing about writing it waits for the site.
+
+**Settings.** Every value of `settings.cfg` is read by itself: one that is missing or of the wrong kind comes from the `.bak`, else it is as the game comes. If the whole file cannot be read, `Settings.lost` says so, and the menu shows it once. Two games on one computer share the file, so it is read again before it is written (`Settings.merge`): what this game has not changed since stays as the disk says, achievements and what only grows (`GROWN`) are joined, and all key bindings count as one value.
+
+**Size.** A new world is about 1 KB, 2,247 buildings on a whole planet 14 KB, and 22 KB with 1,240 places dug. Until format 5 it was 27 and 40 KB: every save had the spice of all 65,536 places in it. Since 6 it has only those where some is gone (`dug`), as the ground follows from the seed. Think of that before you save an array of the whole map.
+
+**The shelf** (`scripts/client/shelf.gd`) is tablets of the player's own, outside every world: `user://tablets/`, one text file each as `Pattern.to_text` writes it, a folder being a directory one level deep. It is read once on a thread, from then on all of it is in memory, and writes are single ones on the main thread, under a name on the side first. A file that does not read as a tablet is never changed or deleted. The host knows nothing of it: "Carve here" is a `tablet_paste`.
+
+**What is checked.** `tools/lint_saves.gd` (run by `tools/check.sh`) fails on a new building without a higher `Sim.FORMAT`, and on an id of `data.gd` that saves hold and that is gone, against `tests/data/published.json`. `tests/old_worlds_test.gd` opens a world of every published version. Neither asks what the current number is: right after a release, `tools/published.sh VERSION` writes that file and the new world, in a pull request of its own.
+
+What a part saves needs no new format: `Sim.FORMAT` stays, `keep` returns a dictionary, and `take` bears a missing or strange key by leaving its default. What was saved by a part this version does not have is kept and saved again.
+
+**A new key in a save gets its check** in `Sim.cleaned`, which runs on the dictionary before anything is built from it. A table of entries gets a line with `_entries` and a rule for one entry, a list one with `_elements` and a function that says why an element is dropped, a plain number a row in `RANGES`. A value that `from_save` already filters needs none, and what a part saves is checked by its `take`. Refuse whatever `from_save`, the first ticks or the Rust core would index or compute with, and nothing that any published version has written: what data.gd no longer has is translated or dropped and named in `Older.GONE`. Keys and names in a live world can be a `StringName` (`Data._word`). Add a row to `test_save_cleaned`. Every test fails in which a save that the game wrote loses anything on opening (`Sim.strays`, `tests/tidy.gd`). `Sim.fault` is only for what leaves no world to open.
+
+A new building needs one, also when a part brings it, but only one for each version that is published. Without it the last save that the older game can open is not kept on purpose. And 0.4.19 takes a save of its own format with a building it does not know for damaged, and goes on with an older copy.
+
+A building that the crew has only one of and that is moved by building it again (the tent): `one = true` in its row, see `Sim.outlay` and `Guess._moved`.
+
+**Older saves are translated in one place.** `scripts/sim/older.gd` brings the dictionary of a save from any published version to today's layout, between `Sim.fault` and `Sim.cleaned`, so that `cleaned`, `from_save` and the parts know only today's. It has one step for each format that laid something out anew, run in order from the file's format on, and then those for changes that came without a higher format, which go by a key that is missing or still there. The steps see a save that only `fault` has looked at, so they leave what they do not understand to `cleaned` and the parts. What needs the built world stays in `from_save`, which asks for a key that `Older` leaves: `amt`, the whole ground of formats below 6, and `settle`, no camp has been pitched yet. `Older.bring` works on a copy, and `Saves._open` still says which format the file had.
+
+Changing anything else that is saved: raise `Sim.FORMAT`, add the step to `Older`, teach `Sim.fault` and `Sim.cleaned` what must be there, add a test beside `test_old_save`. `tests/saves.sh` kills a real server in the middle of writing, fills its disk and takes its files away.

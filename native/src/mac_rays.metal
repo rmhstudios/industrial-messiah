@@ -103,7 +103,7 @@ kernel void trace(constant Cfg &C [[buffer(0)]],
 		float3 d = normalize(n + T.sph() * 0.999f), o = w + n * bias; Hit p = T.near(o, w + n * (0.12f + bias + z * 0.006f), d, 90.0f); float3 g = T.seen(p, o, d);
 		E += min(g, float3(4.0f)) - A; E = max(E, 0.10f * A);
 	}
-	if (level == 7) { o_irr.write(float4(n * 0.5f + 0.5f, 1.0f), q); o_ref.write(float4(0.0f), q); return; }   // debug views, see docs/RENDERING.md
+	if (level == 7) { o_irr.write(float4(n * 0.5f + 0.5f, 1.0f), q); o_ref.write(float4(0.0f), q); return; }   // debug views, see docs/rendering/ray-tracing.md
 	if (level == 8) { Hit p = T.go(OBJ | TER | MOV | LOW, eye, v, 0.05f, 2000.0f); float e = p.t < 0.0f ? 9.0f : abs(p.t - length(w - eye)) / length(w - eye); o_irr.write(float4(p.t < 0.0f ? 1.0f : 0.0f, exp(-e * 40.0f), 0.0f, 1.0f), q); o_ref.write(float4(0.0f), q); return; }
 	if (level == 9) { o_irr.write(float4(float3(T.visible(w, n, bias)), 1.0f), q); o_ref.write(float4(0.0f), q); return; }
 	o_irr.write(float4(E / max(A + S, float3(1e-4f)), 1.0f), q); float4 ref = float4(0.0f);

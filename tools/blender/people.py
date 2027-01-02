@@ -1,5 +1,5 @@
 """The people: one anatomical body (human.npz) dressed in layers that are cut from its own surface, so everything fits.
-Every vertex carries two joints and a weight (UV), and baked wear and shade (colour). See docs/ART_GUIDE.md, "People".
+Every vertex carries two joints and a weight (UV), and baked wear and shade (colour). See docs/art/people.md, "Movement".
 Usage: python tools/blender/people.py [worker trooper champion pilgrim]"""
 import bisect, sys, os, math, numpy as np, bpy, bmesh
 from mathutils import Vector, Matrix, noise

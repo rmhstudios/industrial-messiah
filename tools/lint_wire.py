@@ -60,5 +60,5 @@ if '--write' in sys.argv:
     open(LIST, 'w', encoding='utf-8').write('\n'.join([f'WIRE {wire}, raised after {raised}'] + now) + '\n'); print(f'{LIST}: {len(now)}'); sys.exit()
 if changed or not was or wire != int(was[1]):
     for l in changed[:12]: print(('  new   ' if l in now else '  gone  ') + l)
-    sys.exit('What is said over the line has changed: run tools/lint_wire.py --write, and read "Changed messages" in CLAUDE.md')
+    sys.exit('What is said over the line has changed: run tools/lint_wire.py --write, and read "Changed messages or saves need no new version" in CLAUDE.md')
 print(f'wire ok ({len(now)})')

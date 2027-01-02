@@ -1,4 +1,4 @@
-"""Finds redundant on-screen text. The rule is in docs/ART_GUIDE.md, "Words on screen", and in docs/TEXT.md. Usage: lint_text.py [repo root]"""
+"""Finds redundant on-screen text. The rule is in docs/art/interface.md, "Words on screen", and in docs/TEXT.md. Usage: lint_text.py [repo root]"""
 import re, sys, os, glob
 os.chdir(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 # The only places where a small capital label is right: it names a group in a list, or a number that means nothing alone.

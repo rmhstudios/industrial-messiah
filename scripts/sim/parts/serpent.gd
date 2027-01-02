@@ -1,5 +1,5 @@
 class_name Serpent extends Part
-## The crooked serpent: its waking, its fight and how it bows. Contract: docs/superpowers/plans/2026-12-30-32-crooked-serpent.md. Numbers in Data.SERPENT.
+## The crooked serpent: its waking, its fight and how it bows. Contract: docs/designs/2026-12-30-25-serpent-design.md, "As built". Numbers in Data.SERPENT.
 
 const D := Data.SERPENT
 var act := ""                     ## what it does, a key of Data.SERPENT.acts. "": it sleeps

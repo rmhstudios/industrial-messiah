@@ -1,6 +1,6 @@
 """The four captains of the keeps and the four angels that are held there: python3 tools/blender/captains.py [name ...]
 Bodies are carved as distances (sculpt.py) and hang on the sixteen joints of everybody else. What makes a giant of them is `BUILD`: where a joint sits in
-the resting body. figures.rs has one table of joints for all, so it has to learn this one, see docs/superpowers/specs/2026-12-30-28-captains-design.md.
+the resting body. figures.rs has one table of joints for all, so it has to learn this one, see docs/designs/2026-12-30-28-captains-design.md.
 Units: a body is modelled as large as a man, and the game draws it `scale` times larger. Weapons, wings and what else is held are in true metres, the hand at
 the origin and the blade along +y as in arms.py. NAME_far is the same for the distance. Nothing hostile has a mouth: a beard, a veil or a scarf lies over it."""
 import sys, os, math, json, struct, random

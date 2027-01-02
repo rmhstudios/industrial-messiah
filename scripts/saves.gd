@@ -1,5 +1,5 @@
 class_name Saves extends RefCounted
-## Saves, their copies and which of them to open. native/src/saves.rs puts them on disk. See docs/ARCHITECTURE.md, "Saves".
+## Saves, their copies and which of them to open. native/src/saves.rs puts them on disk. See docs/architecture/saves.md, "Saves".
 ## An object of this class writes one save at a time. The static part lists and opens them.
 
 static var dir := "user://saves/"

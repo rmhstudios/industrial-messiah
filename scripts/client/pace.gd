@@ -1,6 +1,6 @@
 class_name Pace extends RefCounted
 ## Can frame generation keep the beat of the screen? Each picture stands for one beat. When the next drawn one takes longer than the n of them, the made
-## ones rush by and the screen then stands still, which is worse than no frame generation. Only arithmetic: `Between` measures. See docs/RENDERING.md.
+## ones rush by and the screen then stands still, which is worse than no frame generation. Only arithmetic: `Between` measures. See docs/rendering/frames.md.
 
 const LOOK := 2000.0      ## ms of drawn pictures that one judgement is made of
 const HITCH := 250.0      ## a single longer cycle is loading or a dragged window, and says nothing. Several in a row are a slow machine

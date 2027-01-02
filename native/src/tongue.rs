@@ -4,7 +4,7 @@
 //!
 //! It still sounds like the speaker, because the beats of the vocal cords are theirs: single periods of the voice with
 //! its words filtered out (the residual of linear prediction), taken from earlier vowels and set at the pitch of now.
-//! The throat length and the colour of the microphone are measured and kept as well. See "Voices" in docs/NETWORKING.md.
+//! The throat length and the colour of the microphone are measured and kept as well. See "Voices" in docs/networking/voices.md.
 use crate::dice::Dice;
 use std::f32::consts::{PI, TAU};
 
@@ -15,7 +15,7 @@ pub const HOP: usize = 160;
 pub const LAG: usize = 6;
 
 // ---------------------------------------------------------------- the language
-/// Words, with syllables apart. Particles come first, they join the others. Meanings are in docs/NETWORKING.md.
+/// Words, with syllables apart. Particles come first, they join the others. Meanings are in docs/networking/voices.md.
 const PARTICLES: usize = 7;
 #[rustfmt::skip]
 const WORDS: [&str; 52] = [

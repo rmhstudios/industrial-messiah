@@ -3,7 +3,7 @@ extends Node
 ## Frame generation for every graphics card. The world is drawn, painted and moved only every second to fourth time, into a picture of its own.
 ## In between the last painting is moved to where you look now, which takes one light shader, and the HUD is drawn on top as always.
 ## Nothing in the world may move in between: the engine measures motion from one frame to the next, and upscaling needs it. So World._process asks `step`.
-## See "Frame generation" in docs/RENDERING.md.
+## See "Frame generation" in docs/rendering/frames.md.
 
 var w: World; var n := 1   ## pictures shown for each one drawn. 1: off, and nothing here exists
 var sub: SubViewport; var eye: Camera3D; var sheet: CanvasLayer; var mat: ShaderMaterial; var fx: Flow

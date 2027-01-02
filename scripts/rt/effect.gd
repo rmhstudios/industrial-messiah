@@ -1,7 +1,7 @@
 class_name RTEffect
 extends CompositorEffect
 ## The GPU half: one TLAS rebuild, one trace dispatch, temporal filter, wavelet blur, composite.
-## On a Mac the first two happen in MacRays, one frame late. See "On a Mac" in docs/RENDERING.md.
+## On a Mac the first two happen in MacRays, one frame late. See "On a Mac" in docs/rendering/ray-tracing.md.
 
 var layer := {"terrain": 2, "person/": 4}   ## what turns or sways is 8, beasts are 16, the rest is 1. See raygen.txt
 var sea := -INF   ## how high the flood stands

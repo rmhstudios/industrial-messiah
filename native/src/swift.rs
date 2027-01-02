@@ -2,7 +2,7 @@
 //! NVIDIA calls it Reflex (`VK_NV_low_latency2`), AMD Anti-Lag 2 (`VK_AMD_anti_lag`). The engine knows neither, so this library also is a Vulkan layer:
 //! it stands between engine and driver, asks for the extension when the card is opened, and waits after each picture as long as the driver says.
 //! It only comes in when `user://swift` exists, which the setting writes. `user://swift.try` lies there until pictures have been shown: a start that
-//! finds it knows that the last one failed, and does without. See "Low latency" in docs/RENDERING.md.
+//! finds it knows that the last one failed, and does without. See "Low latency" in docs/rendering/frames.md.
 use godot::classes::Os;
 use godot::prelude::*;
 use std::ffi::{c_char, c_void, CStr};

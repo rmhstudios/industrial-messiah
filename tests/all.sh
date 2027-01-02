@@ -37,7 +37,7 @@ password|A password keeps strangers out|1|1|tests/password.sh|scripts/net.gd scr
 defence|A base defends itself|1|1|tests/defence.sh|$FIGHT tests/defence.gd
 title|From the menu into a game|1|1|tests/title.sh|VERSION scripts native project.godot tests/title_bot.gd
 load|Scripts load|1|1|tools/check.sh game|scripts shaders tools/*.gd tests/*.gd tests/*.sh project.godot tools/check.sh tools/lint_*.py tools/lint_ui.py tests/data/published.json
-words|Words and wiki|1|1|tools/check.sh words|scripts docs/wiki tools/wiki.sh tools/wiki.gd tools/lint_text.py tools/lint_wiki.py tools/check.sh
+words|Words, wiki and docs|1|1|tools/check.sh words|scripts docs *.md native/src shaders tests tools .github tools/wiki.sh tools/wiki.gd tools/lint_text.py tools/lint_wiki.py tools/lint_docs.py tools/check.sh
 workflows|Workflows are sound|1|1|tools/ci/lint.sh|.github/workflows tools/ci/lint.sh
 releases|Packing and publishing|1|1|tests/metal.sh && tests/number.sh|tools/ci VERSION
 dye|The dye reads the right spot|1|1|tests/dye.sh|tests/dye.gd scripts/client/features/dye.gd scripts/client/features/dye_eye.gd scripts/client/ui.gd scripts/client/settings.gd"

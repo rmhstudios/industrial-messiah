@@ -1,7 +1,7 @@
 class_name Figures
 extends Node3D
 ## Everyone on two legs. Posed in Rust, skinned on the GPU, drawn with one MultiMesh per model.
-## Pilgrims put on parts: hair, beard, raiment, crown, light, cloak. See `wear` and docs/ART_GUIDE.md, "Your likeness".
+## Pilgrims put on parts: hair, beard, raiment, crown, light, cloak. See `wear` and docs/art/people.md, "Your likeness".
 
 const ROWS := 128; const WIDTH := 55   ## texels of a figure: 16 joints, what it holds, two hands
 enum { IDLE = 0, SNEAK = 3, LIGHT, HEAVY, BLOCK, DODGE, MINE, STAGGER, WIND, DEAD, RIDE, FALL, SIT, KNEEL, AIM, PLACE, USE, CARRY, CARRIED, TUMBLE, FLOAT, SMITE, POUND, CLIMB, SWIM, SLIDE, WALL_L, WALL_R, VAULT, HANG }

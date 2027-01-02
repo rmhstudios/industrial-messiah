@@ -1,5 +1,5 @@
 //! Plays back something that moves on another machine. Every position carries the time at which it was true on the sender's clock, so it is shown at
-//! that pace however unevenly the packets arrive. Asked for every creature and person in every frame. See docs/NETWORKING.md.
+//! that pace however unevenly the packets arrive. Asked for every creature and person in every frame. See docs/networking/trust.md.
 use godot::prelude::*;
 use std::{collections::VecDeque, f64::consts::TAU};
 

@@ -31,4 +31,4 @@ took=sorted(t for x in r for t in x.get('took',[])) or [0]; print('  a request i
 print('NETWORK OK: %d clients, %d players seen, %d buildings, identical worlds'%(len(r),r[0]['players'] if r else 0,r[0]['buildings'] if r else 0) if not bad else 'NETWORK FAILED\n  '+'\n  '.join(bad)); sys.exit(bool(bad))
 PY
 R=$?; MOST=; [ "$N" != 8 ] || [ -n "${FULL:-}" ] || MOST=150   # young and with all eight. In a full world more is right
-awk '/KB.s/ {n++; l[n]=$5} END {m=0; for (i in l) if (l[i]>m) m=l[i]; if (n) printf "  at most %.0f KB/s to all of them over 5 s\n", m; exit !(most && m > most)}' most="$MOST" "$D/proxy.txt" && { echo "NETWORK FAILED: more than $MOST KB/s, see \"What a guest needs\" in docs/NETWORKING.md"; R=1; }; [ $R = 0 ] && rm -rf "$D" || echo "logs: $D"; exit $R
+awk '/KB.s/ {n++; l[n]=$5} END {m=0; for (i in l) if (l[i]>m) m=l[i]; if (n) printf "  at most %.0f KB/s to all of them over 5 s\n", m; exit !(most && m > most)}' most="$MOST" "$D/proxy.txt" && { echo "NETWORK FAILED: more than $MOST KB/s, see \"What a guest needs\" in docs/networking/line.md"; R=1; }; [ $R = 0 ] && rm -rf "$D" || echo "logs: $D"; exit $R

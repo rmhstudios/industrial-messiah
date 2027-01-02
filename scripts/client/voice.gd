@@ -1,7 +1,7 @@
 extends Node
 ## Voices of the crew. Opens the microphone while it is needed, sends what is said, and plays the others: from where they
 ## stand while they are near, on the wind beyond. Sound is worked on in Rust (native/src/voice.rs) and never kept. With the tongue
-## of angels on, the words are gone before anything leaves this machine. See "Voices" in docs/NETWORKING.md.
+## of angels on, the words are gone before anything leaves this machine. See "Voices" in docs/networking/voices.md.
 
 const RATE := 32000.0; const SLOTS := 7; const IDLE := 20.0   ## the microphone closes this long after the last word
 var w: World; var ears := []; var muted := {}; var mirror: Control; var trouble := ""   ## ears: who listens. mirror: a switch in the settings, while it is on and in view you hear yourself

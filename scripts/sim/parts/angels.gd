@@ -1,5 +1,5 @@
 class_name Angels extends Part
-## The four angels in bonds, see docs/superpowers/specs/2026-12-30-23-strife-and-the-garden-design.md, "Four angels in bonds". Once freed they are the crew's for good, in
+## The four angels in bonds, see docs/designs/2026-12-30-23-strife-and-the-garden-design.md, "Four angels in bonds". Once freed they are the crew's for good, in
 ## every garden. One goes with the crew at a time: it follows whoever chose it, else it stands on a watchmen's tower. Nobody sends where it is: each machine puts
 ## it beside its friend. What saves or shields somebody is decided on their own machine, see World._struck. Numbers in Data.ANGELS.
 

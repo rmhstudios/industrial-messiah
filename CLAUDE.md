@@ -9,7 +9,7 @@ tools/build_native.sh          # build the Rust core. Needed once after cloning 
 tools/ci/mac_core.sh          # link it for the Mac as CI does, 2 to 3 minutes. Before pushing Rust with new maths or new calls to the system (files, processes): an "undefined symbol" goes into tools/ci/mac_symbols.txt
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
 tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 1 minute
-tools/check.sh                 # parse every script, plus lints for the dangling else trap, lines that go past the log and redundant on-screen text. ~2 s. Run after every edit. A GDScript warning is an error, set in `project.godot`, see "Traps"
+tools/check.sh                 # parse every script, plus lints for the dangling else trap, lines that go past the log, redundant on-screen text and dead pointers into the docs. ~2 s. Run after every edit. A GDScript warning is an error, set in `project.godot`, see "Traps"
 tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side, or some by name. With --mine those that CI will run for your branch: before every pull request, see "Pull requests"
 cargo clippy --manifest-path native/Cargo.toml --release --locked --all-targets -- -D warnings  # after a change in native/src. What is allowed everywhere: native/Cargo.toml
 cargo fmt --manifest-path native/Cargo.toml   # writes native/src as native/rustfmt.toml says, which the suite `rust` of tests/all.sh checks
@@ -58,38 +58,38 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 |---|---|
 | `scripts/data.gd` | Every number and name in the game: items, recipes, buildings, tech, ranks, houses, achievements. Start here |
 | `scripts/sim/` | The rules. No nodes, no rendering, no input. Runs on the server |
-| `scripts/sim/parts/`, `scripts/client/features/` | Every larger feature on its own: its rules in a `Part`, what is seen of it in a `Feature`, by the same name. Read "Parts and features" in `docs/ARCHITECTURE.md` |
+| `scripts/sim/parts/`, `scripts/client/features/` | Every larger feature on its own: its rules in a `Part`, what is seen of it in a `Feature`, by the same name. Read "Parts and features" in `docs/architecture/parts.md` |
 | `scripts/sim/pattern.gd`, `scripts/sim/deck.gd` | What is carved into a tablet, and the back of the Behemoth with what is built there |
 | `scripts/verses.gd` | What the chronicle says. A new happening gets a row here |
 | `scripts/news/`, `scripts/news.gd` | What each version brought, one file for each piece of news, and up to 0.6.3 in the script. Shown once after an update, and under *What's new* in the menu |
-| `scripts/wiki.gd`, `scripts/client/wiki_view.gd`, `addons/wiki/` | The wiki inside the game: pages read from `docs/wiki`, search, which page F4 opens. Read "The wiki in the game" in `docs/ARCHITECTURE.md` |
+| `scripts/wiki.gd`, `scripts/client/wiki_view.gd`, `addons/wiki/` | The wiki inside the game: pages read from `docs/wiki`, search, which page F4 opens. Read "The wiki in the game" in `docs/architecture/wiki.md` |
 | `scripts/net.gd`, `scripts/invite.gd` | Transport, LAN discovery, addresses for friends |
-| `scripts/online.gd`, `scripts/account.gd`, `scripts/crossing_line.gd`, `scripts/errand.gd` | Worlds that live on RMH Studios and pass from host to host, signing in there, the way through the site's crossing, one request. Read "Online worlds" in `docs/NETWORKING.md`. The site's side: `docs/hosted-worlds.md` in its repo |
+| `scripts/online.gd`, `scripts/account.gd`, `scripts/crossing_line.gd`, `scripts/errand.gd` | Worlds that live on RMH Studios and pass from host to host, signing in there, the way through the site's crossing, one request. Read "Online worlds" in `docs/networking/online.md`. The site's side: `docs/hosted-worlds.md` in its repo |
 | `scripts/sim/passing.gd` | What goes along when another machine takes over a world that people are in |
 | `scripts/core.gd`, `tools/ci/pck.py one` | Windows as one single exe: the Rust core inside it, and how it gets onto the disk |
-| `scripts/update.gd` | The game updates itself: asks GitHub, loads, unpacks. `scripts/core.gd` swaps at the next start. `scripts/pieces.gd`: only what is new is loaded. Read "Updates" in `docs/ARCHITECTURE.md` |
-| `scripts/sim/parts/harbour.gd`, `scripts/ships.gd` | Ships that trade goods with the gardens of friends, and who speaks of them with the site. Read "Ships between gardens" in `docs/NETWORKING.md` first. The site's side: `docs/harbours.md` in its repo |
-| `scripts/cloud.gd` | The player's own worlds on their account, so that they go on with them on any computer. Read "Worlds on the account" in `docs/NETWORKING.md` first |
+| `scripts/update.gd` | The game updates itself: asks GitHub, loads, unpacks. `scripts/core.gd` swaps at the next start. `scripts/pieces.gd`: only what is new is loaded. Read "Updates" in `docs/architecture/updates.md` |
+| `scripts/sim/parts/harbour.gd`, `scripts/ships.gd` | Ships that trade goods with the gardens of friends, and who speaks of them with the site. Read "Ships between gardens" in `docs/networking/ships.md` first. The site's side: `docs/harbours.md` in its repo |
+| `scripts/cloud.gd` | The player's own worlds on their account, so that they go on with them on any computer. Read "Worlds on the account" in `docs/networking/cloud.md` first |
 | `scripts/note.gd` | The log: one function for every line. Read "Logs and errors" below |
-| `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
+| `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/architecture/saves.md` before changing what is saved |
 | `scripts/sim/older.gd` | Brings a save of any published version to today's layout, before anything reads it |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
-| `native/src/gait.rs`, `Player._physics` | How feet, momentum and slopes make a speed: hops, slides, dashes, ramps, walls. Numbers in `Data.GAIT`, tests in `tests/gait_test.gd`. Read "Swift feet" in `docs/ARCHITECTURE.md` |
+| `native/src/gait.rs`, `Player._physics` | How feet, momentum and slopes make a speed: hops, slides, dashes, ramps, walls. Numbers in `Data.GAIT`, tests in `tests/gait_test.gd`. Read "Swift feet" in `docs/architecture/movement.md` |
 | `scripts/client/windows/` | One file for each window of the HUD, a `Page`. New window: a file here and a row in `HUD.WINDOWS`. What lies over the picture and the handling of windows stay in `hud.gd` |
-| `scripts/client/solid.gd`, `native/src/solid.rs` | Where bodies and the camera meet buildings: shapes made from the models. What counts as leaf or cloth: `Data.SOFT`. See "Buildings are solid where their models are" in `docs/ARCHITECTURE.md` |
-| `scripts/client/keys.gd`, `scripts/client/keys_page.gd` | `Binds`: every key by the name of its action, and the page where players choose their own. New key: one row in `ACTIONS`, never a `KEY_` in the game's code. Read "A key for the game itself" in `docs/ARCHITECTURE.md` |
+| `scripts/client/solid.gd`, `native/src/solid.rs` | Where bodies and the camera meet buildings: shapes made from the models. What counts as leaf or cloth: `Data.SOFT`. See "Buildings are solid where their models are" in `docs/architecture/solid-buildings.md` |
+| `scripts/client/keys.gd`, `scripts/client/keys_page.gd` | `Binds`: every key by the name of its action, and the page where players choose their own. New key: one row in `ACTIONS`, never a `KEY_` in the game's code. Read "A key for the game itself" in `docs/architecture/keys.md` |
 | `scripts/client/pad.gd` | Controllers: which device is in use, what each button does (`MAP`), the highlight in menus. New action: add it to `MAP` and to `command` in `player.gd` or `hud.gd`. For a feature: one row in `EXTRA`. New window: `hud.pad_root` already covers it. Write hints with `UI.Keys` and `{action}` |
-| `scripts/console.gd`, `scripts/cvars.gd`, `scripts/con_commands.gd`, `scripts/sim/parts/dev.gd` | The developer console: its window and keys, its language, what it does on this machine, what the host lets it do. Read "The console" in `docs/ARCHITECTURE.md` before adding a command |
-| `scripts/client/voice.gd`, `scripts/talk.gd` | Voice chat and the tongue of angels. The sound itself is `native/src/voice.rs` and `tongue.rs`. See "Voices" in `docs/NETWORKING.md` |
+| `scripts/console.gd`, `scripts/cvars.gd`, `scripts/con_commands.gd`, `scripts/sim/parts/dev.gd` | The developer console: its window and keys, its language, what it does on this machine, what the host lets it do. Read "The console" in `docs/architecture/console.md` before adding a command |
+| `scripts/client/voice.gd`, `scripts/talk.gd` | Voice chat and the tongue of angels. The sound itself is `native/src/voice.rs` and `tongue.rs`. See "Voices" in `docs/networking/voices.md` |
 | `scripts/rt/` | Hardware ray tracing. GLSL lives in `.txt` files. On a Mac `mac_rays.metal` traces, a copy to keep in step |
 | `native/src/` | Rust: terrain, spice, factory, belts, ground, figures, `strokes` (sword paths), `tempo` (time in a fight), cloth, `garden` (plants, flow of water), `leaves` (loose ones), `water` (what bodies do to it), `rails` (tracks and chariots), `land` (what lives and withers), `herd` (beasts), `crowd` (pilgrims), `track` (how others move), `faults` (a panic is an error and not the end), worms, vehicles, `install` (locks and names while an update takes over), rays on a Mac |
 | `shaders/` | Godot shaders. `surf.gdshaderinc` is shared by all solid surfaces, `post.gdshader` paints the finished picture |
 | `scripts/client/daubs.gd`, `shaders/daubs.glsl` | Paint texture *Screen*: keeps every dab on its place in the world. See "The painter" in `docs/RENDERING.md` |
 | `scripts/client/levels.gd`, `native/src/levels.rs`, `shaders/levels.gdshaderinc` | How plants get plainer with the distance, piece by piece. Nothing may swap or shrink before one's eyes. Read "Levels of detail" in `docs/RENDERING.md`, and look with `tools/levels.sh` |
-| `scripts/look.gd`, `scripts/client/likeness.gd` | What a pilgrim looks like, and the screen to choose it. Read "Your likeness" in `docs/ART_GUIDE.md` before adding hair or raiment |
+| `scripts/look.gd`, `scripts/client/likeness.gd` | What a pilgrim looks like, and the screen to choose it. Read "Your likeness" in `docs/art/people.md` before adding hair or raiment |
 | `tools/blender/models.py`, `eden.py`, `people.py`, `wear.py` | All models as code: buildings, creatures and plants, people, what people wear. `tools/audio/synth.py` sound effects, `tools/audio/music.py` the music, `tools/art/` textures |
 | `tests/crew/`, `tests/data/` | Scenes for two real clients, and worlds as older versions left them |
-| `docs/` | Read the one for the area you touch. `docs/ARCHITECTURE.md` first |
+| `docs/` | Read the one for the area you touch, `docs/README.md` says which. `docs/ARCHITECTURE.md` first |
 | `docs/TEXT.md` | How words on screen are written, and which word we use for what |
 | `docs/wiki/` | The wiki for players, one page for each part of the game. Read "The wiki" below |
 
@@ -129,18 +129,18 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 ## Rules
 
 1. **Rules live in `Sim`, clients only ask.** Add an action to `Sim.request`, tell clients with `emit`. Shared state changes only there. `sim` never names anything of the client, which `tools/lint_layers.py` checks. That every request the client sends is looked for in `sim` or `net.gd`, and every message of the rules in the client, `tools/lint_names.py` checks: both are plain strings, and a mistyped one does nothing.
-2. **Nothing a player does waits for the line.** Co-op, so the client is trusted: it moves, hits, dodges, drives and rides by itself, and `Guess` shows the result of requests at once. Others' movement goes through `NativeTrack`. See `docs/NETWORKING.md`.
+2. **Nothing a player does waits for the line.** Co-op, so the client is trusted: it moves, hits, dodges, drives and rides by itself, and `Guess` shows the result of requests at once. Others' movement goes through `NativeTrack`. See `docs/networking/trust.md`.
 3. **Numbers go in `data.gd`.**
 4. **What runs every frame or over many things is Rust or a shader.** Physics, cloth, animation, worms, belts, sand. GDScript is for rules, menus and glue, where Rust gains nothing. Measure with `tests/frames.sh` before and after a move. See `docs/PERFORMANCE.md`.
 5. **Nothing for the first time during play.** Models, shaders, windows and pools are made behind the loading cover, see `Warm` and `docs/PERFORMANCE.md`.
 6. **One MultiMesh, not many nodes.** Repeated machines, belts, rocks and people never get their own node.
 7. **UI is built only from `UI` helpers** in `scripts/client/ui.gd`. No raw colours or fonts elsewhere.
-8. **No redundant text.** No small label above a title (eyebrow), and no line that repeats what a name, icon, number or control already shows. A description is optional and `""` is the normal value. Write one only for what a player could not guess: a cost, a limit, a side effect, a unit, a place. Full rule with examples: `docs/ART_GUIDE.md`, "Words on screen". `tools/lint_text.py` checks it.
+8. **No redundant text.** No small label above a title (eyebrow), and no line that repeats what a name, icon, number or control already shows. A description is optional and `""` is the normal value. Write one only for what a player could not guess: a cost, a limit, a side effect, a unit, a place. Full rule with examples: `docs/art/interface.md`, "Words on screen". `tools/lint_text.py` checks it.
 9. **New option?** Add one row to `Settings.DEFS`. The settings page builds itself. Leave its help empty unless rule 8 calls for one.
 10. **Eden, never Dune.** Names and quotes come from scripture in King James wording, or are plain words. Nothing from desert novels or films. God is never shown, and nobody says who the messiah is.
 11. **Record every outside asset** in `docs/ASSETS.md`. CC0, OFL or a font licence that is as free.
 12. **Changed messages or saves need no new version.** Raise `Net.WIRE` by one when network messages change without a new part. For saves and `Sim.FORMAT`, see "Saves".
-13. **A higher number is a release.** Whatever is merged into `main` replaces the pre-release *Latest build from main*, whose tag is `main-` and the commit, for people who want to try it early. Everybody else gets it once the number in `VERSION` is raised, the only place that holds it (`Data.VERSION` reads it from there): that merge is published under the number and every player's game goes over to it by itself, see "Updates" in `docs/ARCHITECTURE.md`. Raise it only when the maintainer asks for a release, by the last part if they name no number, and in a pull request that does nothing else, see "Releases". Main has to work at any time all the same. Anything players should hear of gets a file of its own, `scripts/news/what-it-is-about.txt`, in words for players: its name on the first line, and below it what they could not guess from that, if there is anything. The same text is the list of changes on the Releases page, so it is short and factual: what changed, where it is, how to use it. No imagery, no verse, no jokes. No list has to be touched, so no two features conflict. A release touches none of them: each build sorts them by the versions that are out (`tools/ci/news.py`), and the menu shows what is new once after the update. The text can still be mended once it is out, but leave the file its name.
+13. **A higher number is a release.** Whatever is merged into `main` replaces the pre-release *Latest build from main*, whose tag is `main-` and the commit, for people who want to try it early. Everybody else gets it once the number in `VERSION` is raised, the only place that holds it (`Data.VERSION` reads it from there): that merge is published under the number and every player's game goes over to it by itself, see "Updates" in `docs/architecture/updates.md`. Raise it only when the maintainer asks for a release, by the last part if they name no number, and in a pull request that does nothing else, see "Releases". Main has to work at any time all the same. Anything players should hear of gets a file of its own, `scripts/news/what-it-is-about.txt`, in words for players: its name on the first line, and below it what they could not guess from that, if there is anything. The same text is the list of changes on the Releases page, so it is short and factual: what changed, where it is, how to use it. No imagery, no verse, no jokes. No list has to be touched, so no two features conflict. A release touches none of them: each build sorts them by the versions that are out (`tools/ci/news.py`), and the menu shows what is new once after the update. The text can still be mended once it is out, but leave the file its name.
 14. **The wiki is part of every change.** Whatever a player can see, do or run into is in `docs/wiki`, and the pages change in the same commit as the game. A change that leaves them wrong or incomplete is not finished. See "The wiki".
 
 15. **Lists that many add to have one entry on each line**, by the alphabet: `TOP`, `NOT_ALONE` and `TABLET_NOT` in `data.gd`, `PLAYED` and `UI_OF` in `director.gd`. Put yours in its place, never at the end: two features that both add there would conflict. The same goes for any list you see growing with every feature, and where the order matters, as in `UI_WINDOWS`, put yours beside what it belongs to.
@@ -154,7 +154,7 @@ People play with strangers, so whatever comes off the line, out of a file or fro
 - **Rust never indexes with a number from outside.** `get`, `chunks_exact`, `rem_euclid`. Sizes are checked before room is made.
 - **Nothing that runs is ever unpacked.** `bytes_to_var`, never `bytes_to_var_with_objects`. No `load()` of a path and no `Expression` from a message, a save or the site.
 - **No secret in the repository, in a log or in the arguments of a command.** Passes lie in files only their owner can read.
-- **A host is a stranger too.** `Settings.me` goes to nobody. Tell a host nothing that it could use with another host or the site, see "Who is who" in `docs/NETWORKING.md`.
+- **A host is a stranger too.** `Settings.me` goes to nobody. Tell a host nothing that it could use with another host or the site, see "Who is who" in `docs/networking/joining.md`.
 - **A fault in the Rust core ends one call, not the game.** That is the last net, not a check: see `native/src/faults.rs`.
 - **A new request** is tried by `tests/hostile.sh` by itself. **New bytes that are read** get a row in its `host`.
 - A hole is told in private, see `SECURITY.md`, and its mend brings the test that finds it.
@@ -195,7 +195,7 @@ How it is written: what to do or know comes first. Second person, short sentence
 
 ## Logs and errors
 
-Read "The log" in `docs/ARCHITECTURE.md` first.
+Read `docs/architecture/log.md` first.
 
 - **Every line goes through `Note`**: `Note.info("SERVER", "...")`, `warn` when the game goes on without something, `error` when somebody loses something or has to act. `tools/lint_note.py` finds a bare `print`. `push_error` is for a mistake in our own code, as it adds where it was made.
 - **Nothing fails in silence.** A file that cannot be written, a request without an answer, a value nobody expected: one line that says what was tried and why it did not work (`error_string`, the status, the step). What the player has to know they are told as well.
@@ -231,7 +231,7 @@ Read `docs/NETWORKING.md` before changing what is sent. What holds for everythin
 - **Trying again is done with growing pauses**, never every picture and never for ever without a word on the screen.
 - **Only what has changed is sent**, and nothing that nobody reads. What is sent many times a second is measured in a full world (`FULL=1 tests/net.sh`), and `tests/net.sh` holds the budget of a young one.
 - **Two builds that say something else must not meet.** When messages change, `tools/check.sh` fails until `tools/lint_wire.py --write` has run. It says if `Net.WIRE` has to go up first. A value that means something else than before it cannot see: then raise it yourself.
-- **Each fault of a line gets a test that makes it**: cut, slow, lossy, flooded, another address. See "Testing" in `docs/NETWORKING.md`.
+- **Each fault of a line gets a test that makes it**: cut, slow, lossy, flooded, another address. See "Testing" in `docs/networking/testing.md`.
 
 ## Branches
 

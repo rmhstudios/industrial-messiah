@@ -1,7 +1,7 @@
 class_name Flood extends Part
 ## The end of a finished garden. At the table by the tree the crew agrees on the rain. Then an ark lies on the ground, the water rises over
 ## everything that was built, and after twenty minutes the door shuts behind them. The old garden is on the disk before the first drop
-## falls, under a name of its own: nothing in here may ever cost it. See "The flood" in docs/ARCHITECTURE.md.
+## falls, under a name of its own: nothing in here may ever cost it. See "The flood" in docs/architecture/flood.md.
 
 const F := Data.FLOOD; const A := Data.ARK; const R := Data.ROAM; const KEY := "rain"; const VOW := "covenant"
 const NEAR := 9.0; const HAND := 14.0; const SLACK := 4.0   ## metres from the table to ask, from the hull to hand something over. SLACK: online the host sees people where they were a moment ago
@@ -48,7 +48,7 @@ func _ask(p: Sim.P) -> void:
 	s.parts.votes.ask(KEY, "%s asks: shall the rain come?" % p.name, ["Let it rain", "Not yet"], s.players.keys(), F.ask, _answered.bind(p.name), -1, 1)
 ## On a server nobody drowns behind their back what others have built: all who count have to be among these peers. "" when they are, or somebody plays on the
 ## machine itself, who is always asked and has the old garden. When they have all been away for a week nobody waits for them, but strangers alone
-## still drown nothing: one of these peers has to have the hour, unless nobody has it yet. See "The flood" in docs/ARCHITECTURE.md.
+## still drown nothing: one of these peers has to have the hour, unless nobody has it yet. See "The flood" in docs/architecture/flood.md.
 func _without(there: Array) -> String:
 	if not s.dedicated: return ""
 	var ids := there.filter(func(q): return s.players.has(q)).map(func(q): return s.players[q].id); var l := s.folk.keys().filter(func(k): return not k in ids and s.counts(k)).map(func(k): return s.folk[k][1])

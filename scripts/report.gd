@@ -1,5 +1,5 @@
 class_name Report
-## What a player can send us when something went wrong, see "The log" in docs/ARCHITECTURE.md. Nothing leaves this computer by itself: it becomes one file,
+## What a player can send us when something went wrong, see docs/architecture/log.md. Nothing leaves this computer by itself: it becomes one file,
 ## the player reads beforehand what is in it, and hands it in on GitHub, where everybody can read it. So no name of the computer's user, no address and
 ## no account may be in it. And it notices at the start that an earlier game on this computer never came to its end.
 

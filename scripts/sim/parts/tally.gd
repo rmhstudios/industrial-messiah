@@ -36,7 +36,7 @@ static func _numbers(d: Dictionary, l: Array) -> Dictionary:
 	var r := {}; for k in l: var x = d.get(k); if (x is float or x is int) and is_finite(x) and x > 0: r[k] = minf(x, 1e15)
 	return r
 
-## The world in a few numbers. It stands in the save outside of the packed world, so that a list can read it, see "Saves" in docs/ARCHITECTURE.md.
+## The world in a few numbers. It stands in the save outside of the packed world, so that a list can read it, see "Saves" in docs/architecture/saves.md.
 func sum() -> Dictionary:
 	var l := s.stays.keys().filter(func(k): return s.folk.has(k)); l.sort_custom(func(a, b): return s.stays[a][0] > s.stays[b][0])
 	return {built = s.fac.all.size(), days = s.day(), rank = s.level, planet = s.planet, won = s.raids_won, guide = s.objective, folk = s.folk.size(), who = l.slice(0, MOST).map(func(k): return [s.folk[k][1], s.stays[k][0], s.stays[k][1], by.get(k, {}).duplicate()])}

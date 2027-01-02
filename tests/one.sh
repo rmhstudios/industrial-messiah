@@ -21,7 +21,7 @@ for n in first second updated; do
 	over; wait $P 2> /dev/null; bad=$(grep -aE 'SCRIPT ERROR|Parse Error|^ERROR' "$L")
 	if [ "$up" ] && [ -z "$bad" ] && { [ $n != second ] || [ "$again" = 0 ]; }; then echo "ok   $n start"; else echo "FAIL $n start"; tail -n 30 "$U"/logs/* "$T/$n.txt"; R=1; fi
 done
-# An early build has to say where a script went wrong, a numbered one must not pay for it. ERRORS as for tools/export.sh. See "The log" in docs/ARCHITECTURE.md.
+# An early build has to say where a script went wrong, a numbered one must not pay for it. ERRORS as for tools/export.sh. See docs/architecture/log.md.
 rm -f "$U"/logs/*; APPDATA=$D ${RUN:-} "$X" --headless -- --server x --nosave --port 24551 --fault x > "$T/fault.txt" 2>&1 & P=$!; for _ in $(seq 25); do listens && break; sleep 1; done; sleep 1; over; wait $P 2> /dev/null
 said=; grep -qaE '^SCRIPT ERROR: ' "$L" && grep -qa 'at: _fault (res://scripts/client/main.gd' "$L" && said=1; what="an error in a script is $([ "${ERRORS:-}" ] || echo "not ")in the log"
 if [ "$said" = "${ERRORS:-}" ]; then echo "ok   $what"; else echo "FAIL $what"; tail -n 20 "$L"; R=1; fi

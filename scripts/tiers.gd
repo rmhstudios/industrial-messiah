@@ -1,5 +1,5 @@
 class_name Tiers extends RefCounted
-## Better ones of the same thing, raised where they stand with the trowel (docs/superpowers/specs/2026-12-30-31-tiers-design.md). A tier belongs to one
+## Better ones of the same thing, raised where they stand with the trowel (docs/designs/2026-12-30-31-tiers-design.md). A tier belongs to one
 ## building, not to its type: `Factory.B.tier`, and `b.def` is what `row` makes of it. So whatever asks for `b.type` never has to know of tiers, and
 ## whatever wants a number asks `b.def` and not `Data.BUILDINGS`.
 ## Each kind of thing grows in its own way, for each has its own shortage. Tier 1 is always what stands in Data.BUILDINGS.

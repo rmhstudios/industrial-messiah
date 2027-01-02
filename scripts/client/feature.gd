@@ -1,5 +1,5 @@
 class_name Feature extends Node3D
-## What one feature shows and asks, hung into the client. `World.FEATURES` lists them, docs/ARCHITECTURE.md, "Parts and features",
+## What one feature shows and asks, hung into the client. `World.FEATURES` lists them, docs/architecture/parts.md, "Parts and features",
 ## says when each of these is called. Its rules are in a Part of the same name. Make nodes in `_ready`: `w` and `id` are there by then,
 ## the other features may not be.
 

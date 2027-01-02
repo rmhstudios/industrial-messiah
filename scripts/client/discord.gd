@@ -1,6 +1,6 @@
 class_name Discord
 extends Node
-## Your Discord status. Says what you do, where, and what threatens you, and how far the crew has come. See "Discord" in docs/NETWORKING.md.
+## Your Discord status. Says what you do, where, and what threatens you, and how far the crew has come. See "Discord" in docs/networking/discord.md.
 
 const GAME := "https://github.com/rmhstudios/industrial-messiah"; const ART := "https://raw.githubusercontent.com/rmhstudios/industrial-messiah/main/"
 const GAP := 4.2      ## Discord takes five updates in twenty seconds. A little slower: what arrives a moment early would be the sixth

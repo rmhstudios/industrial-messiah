@@ -1,5 +1,5 @@
 class_name Talk
-## Rules for voices: what the host lets through and how loud a voice arrives. See "Voices" in docs/NETWORKING.md.
+## Rules for voices: what the host lets through and how loud a voice arrives. See "Voices" in docs/networking/voices.md.
 
 const TALKERS := 4; const RATE := 32.0; const BURST := 16.0   ## a voice needs 25 packets a second. The rest is for a line that delivers in lumps
 const NEAR := 9.0; const GONE := 42.0; const AFAR := 0.6   ## metres, metres, loudness

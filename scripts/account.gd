@@ -1,6 +1,6 @@
 extends Node
 ## Signed in with RMH Studios: the browser asks the player, this game only gets a key for the worlds on the site (OAuth 2.1 with PKCE, RFC 7636 and 8252, no
-## secret in the game). And every question to the site goes through here, see `api`. The contract with the site: docs/NETWORKING.md, "Online worlds".
+## secret in the game). And every question to the site goes through here, see `api`. The contract with the site: docs/networking/online.md, "Online worlds".
 
 signal changed
 signal step        ## once a frame, and while the game stands still for a last word to the site. Whatever goes on there and here waits for this and not for a frame

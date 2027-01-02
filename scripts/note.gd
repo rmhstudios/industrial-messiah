@@ -3,7 +3,7 @@ class_name Note
 ##   21:04:07 SERVER Asher joined, 2 here
 ##   21:04:09 WARN SITE GET /api/worlds: no connection
 ## WARN: it went on without something. ERROR: somebody lost something or has to do something. Both are kept to once a minute, and the next one says how
-## many were left out. What may not go in: see "The log" in docs/ARCHITECTURE.md. tests/ look for many of these lines, so search there before changing one.
+## many were left out. What may not go in: see "The log" in docs/architecture/log.md. tests/ look for many of these lines, so search there before changing one.
 
 const AGAIN := 60000   ## ms
 static var _seen := {}   ## what -> [ms of the last one written, how many since]

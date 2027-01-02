@@ -1,7 +1,7 @@
 class_name Update extends Node
 ## The game keeps itself up to date: asks GitHub for the newest numbered version, loads it in a thread, also while somebody plays, unpacks it beside the game,
 ## starts it once for a trial and writes `ready`. The next start puts it in the place of this one, see scripts/core.gd. Nothing in here touches the game that
-## is installed, and whatever goes wrong is printed and otherwise kept quiet. The whole way, and what can go wrong on it: "Updates" in docs/ARCHITECTURE.md.
+## is installed, and whatever goes wrong is printed and otherwise kept quiet. The whole way, and what can go wrong on it: "Updates" in docs/architecture/updates.md.
 
 signal changed   ## `state` or `version`, on the main thread
 const RELEASES := "https://github.com/rmhstudios/industrial-messiah/releases/"; const ASK := "https://api.github.com/repos/rmhstudios/industrial-messiah/releases/latest"

@@ -1,6 +1,6 @@
 class_name Watchmen extends Part
 ## Watchmen who come along: {use} at their tower, and its three go with you until you send them home, see
-## docs/superpowers/specs/2026-12-30-23-strife-and-the-garden-design.md section 1. Who follows whom is all that is kept. Numbers in Data.WATCH.
+## docs/designs/2026-12-30-23-strife-and-the-garden-design.md section 1. Who follows whom is all that is kept. Numbers in Data.WATCH.
 
 const W := Data.WATCH
 

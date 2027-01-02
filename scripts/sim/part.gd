@@ -1,5 +1,5 @@
 class_name Part extends RefCounted
-## One feature's rules, hung into the sim. `Sim.PARTS` lists them, docs/ARCHITECTURE.md, "Parts and features", says when each of
+## One feature's rules, hung into the sim. `Sim.PARTS` lists them, docs/architecture/parts.md, "Parts and features", says when each of
 ## these is called. Every player a part is given is in `s.players`.
 
 var s: Sim
@@ -35,7 +35,7 @@ func spare(_p: Sim.P, n: float, _e: Sim.Ent) -> float: return n
 ## after `joined`. It was written by another machine: believe nothing of it unread.
 func luggage(_p: Sim.P) -> Dictionary: return {}
 func unpack(_p: Sim.P, _d: Dictionary) -> void: pass
-## Something worth telling happened, see `Sim.happen`. For recording and counting. No rule may hang on it, but for the few that docs/ARCHITECTURE.md names.
+## Something worth telling happened, see `Sim.happen`. For recording and counting. No rule may hang on it, but for the few that docs/architecture/happenings.md names.
 func heard(_what: String, _who: String, _data: Array) -> void: pass
 ## For everyone, twice a second, so keep it small. Empty is not sent.
 func state() -> Dictionary: return {}

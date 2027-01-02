@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # fresh.sh GAME [OUT] : starts a build the way a new player does, with nothing stored, and takes a picture of the menu's stage and one of a fight.
-# Fails when the player's computer had to compile a shader of ours: that is a freeze with every core busy. See "Warm" in docs/PERFORMANCE.md.
+# Fails when the player's computer had to compile a shader of ours: that is a freeze with every core busy. See `Warm` in docs/PERFORMANCE.md.
 set -uo pipefail; X=$(cd "$(dirname "$1")" && pwd)/$(basename "$1"); O=${2:-fresh}; mkdir -p "$O"; O=$(cd "$O" && pwd); R=0
 OWN='c0a9bee3317f|60fbb158a5f4|MotionVectorsStoreShaderRD'   # the engine always makes these for itself: two before the game begins, one on Macs
 T=$(cd "$(dirname "$0")" && pwd)

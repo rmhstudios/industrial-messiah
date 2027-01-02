@@ -161,7 +161,7 @@ const MEASURES := {
 static func reserve(crew: int, planet: int, rules: Dictionary) -> float: return RESERVE * float(CREWS[crew].reserve) * pow(1.7, planet - 1) * measure(rules, "manna")
 static func measure(rules: Dictionary, k: String) -> float: return MEASURES[k].steps[rules.get(k, "usual")]
 
-## What a feature can turn up or down for everybody, see `Sim.mod`. 1 is as always. docs/ARCHITECTURE.md says what each one multiplies.
+## What a feature can turn up or down for everybody, see `Sim.mod`. 1 is as always. docs/architecture/world-changes.md says what each one multiplies.
 const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "heal", "wane", "sun", "halo", "flight", "build_cost", "land_heal", "dry_gift", "day", "storm", "price", "scales", "draw"]
 const FOLD := 20.0                 ## seconds to come down once nobody can fly
 ## The host's side of the console, see Dev. slow, quick: how the world may go. mod: how much of anything in MODS. each: things in one command, most: of a kind in the world at a time. pieces: buildings and
@@ -812,7 +812,7 @@ const GEAR := {
 ## What the two blades of worlds from before the weapons are worth. Only for those who ask what a crew's steel is like, see `Arms`.
 static func sword(has: Callable) -> float: return 2.0 if has.call("blade3") else 1.5 if has.call("blade2") else 1.0
 
-## The weapons, see the part `arms` and docs/superpowers/specs/2026-12-30-22-armoury-design.md. num: its number on the wire. gap: seconds between
+## The weapons, see the part `arms` and docs/designs/2026-12-30-22-armoury-design.md. num: its number on the wire. gap: seconds between
 ## quick blows, slow: after a heavy one. quick, heavy: harm at tier 1. reach: metres. arc: the least cosine to where the striker looks. two: both hands.
 ## pattern: the stronghold whose first fall shows how it is made. teeth: it is cut from a serpent's tooth. Damage a second is within a tenth for all.
 const WEAPONS := {   ## rows in the long form: `class` is a word of the language
@@ -858,7 +858,7 @@ const PRESS := {plate = {ore_fe = 15}, wire = {ore_cu = 10}, gear = {plate = 15}
 const PRESS_MAKES := 5
 const PRESS_TIME := 10.0
 const THOPTER := {cost = {motor = 6, frame = 2}, price = 4000.0, most = 8, hp = 200.0}
-## The two made birds, see docs/superpowers/specs/2026-12-30-26-wings-design.md. What Rust flies by is `Data.wings`, in this order: glide, stoop: m/s at which it sinks slowest and with folded
+## The two made birds, see docs/designs/2026-12-30-26-wings-design.md. What Rust flies by is `Data.wings`, in this order: glide, stoop: m/s at which it sinks slowest and with folded
 ## wings. slow: m/s below which the wings no longer carry it. sink: m/s it loses at `glide` in still air. push: m/s² of a full beat, climb: m/s it goes up by it. breath: seconds of full beats,
 ## rest: seconds of gliding until all of it is back. turn: rad/s at most. walk: m/s on the ground.
 const BIRDS := {
@@ -1590,7 +1590,7 @@ const CAPTAINS := {
 		raged = {}},
 }
 
-## The crooked serpent, see the part `serpent` and docs/superpowers/plans/2026-12-30-32-crooked-serpent.md. big: times a serpent of the grass. ring: metres from the
+## The crooked serpent, see the part `serpent` and docs/designs/2026-12-30-25-serpent-design.md. big: times a serpent of the grass. ring: metres from the
 ## middle of its deep to the body that lies round it. near: metres from the middle within which somebody fights. empty: seconds with nobody there until it lies down again.
 ## hp: for one, crew: share more for each further one. body: share of a blow that lands anywhere but on the head. rung: the same while its scales are shut. mend: share
 ## of its health it wins back in a second, by how many of its guards nobody there can break. shy: seconds in which it leans away from whoever struck it.

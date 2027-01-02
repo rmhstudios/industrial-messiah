@@ -33,6 +33,7 @@ const WINDOWS := {
 	market = "res://scripts/client/windows/market.gd",
 	nest = "res://scripts/client/windows/fleet.gd",
 	pause = "res://scripts/client/windows/pause.gd",
+	problem = "res://scripts/client/windows/problem.gd",
 	research = "res://scripts/client/windows/research.gd",
 	rules = "res://scripts/client/windows/rules.gd",
 	settings = "res://scripts/client/windows/settings.gd",
@@ -60,7 +61,7 @@ func _ready() -> void:
 	var col := UI.v(6); right = col; _pin(col, 1, 0, Vector2(-W_ - 12.0, 10), Vector2(W_, 0), root); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	radar = Control.new(); radar.custom_minimum_size = RC * 2.0; radar.size_flags_horizontal = Control.SIZE_SHRINK_END; radar.mouse_filter = Control.MOUSE_FILTER_IGNORE; radar.draw.connect(_draw_radar); col.add_child(radar); var across := (RR + RIM + 12.0) * 2.0; disc = _land(Vector2(across, across), false); disc.position = RC - disc.size * 0.5; disc.show_behind_parent = true; radar.add_child(disc)
 	sign_l = UI.label("", 13, UI.BAD, "body", 700); _shadow(sign_l); sign_l.custom_minimum_size.x = RC.x * 2.0; sign_l.size_flags_horizontal = Control.SIZE_SHRINK_END; sign_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; sign_l.visible = false; col.add_child(sign_l)
-	tr = UI.tag(Vector4(12, 5, 14, 6)); tr.size_flags_horizontal = Control.SIZE_SHRINK_END; col.add_child(tr); var rv := UI.v(2); tr.add_child(rv); var mh := UI.h(12); rv.add_child(mh); money_box = UI.h(5); mh.add_child(money_box); money_box.add_child(UI.label("◎", 15, UI.SPICE)); credits = UI.glow(UI.label("0", 17, UI.AMBER, "num", 600)); money_box.add_child(credits); clock = UI.label("", 15, UI.DIM, "num", 500); clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL; clock.size_flags_vertical = Control.SIZE_SHRINK_CENTER; clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; mh.add_child(clock)
+	tr = UI.tag(Vector4(12, 5, 14, 6)); tr.size_flags_horizontal = Control.SIZE_SHRINK_END; col.add_child(tr); var rv := UI.v(2); tr.add_child(rv); var mh := UI.h(12); rv.add_child(mh); money_box = UI.h(5); mh.add_child(money_box); money_box.add_child(UI.label("◎", 15, UI.SPICE_PEN)); credits = UI.glow(UI.label("0", 17, UI.AMBER, "num", 600)); money_box.add_child(credits); clock = UI.label("", 15, UI.DIM, "num", 500); clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL; clock.size_flags_vertical = Control.SIZE_SHRINK_CENTER; clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; mh.add_child(clock)
 	pw_box = UI.v(0); rv.add_child(pw_box); pw_l = UI.label("", 13, UI.BONE, "body", 600); pw_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; pw_box.add_child(pw_l); pw_box.visible = false
 	bare = UI.Keys.make("", 13, 1.0); rv.add_child(bare)   # always there: whoever misses a gauge has to find the key without looking for it
 	# who is speaking, under the compass
@@ -374,7 +375,7 @@ func _frame(dt: float) -> void:
 	bare.text = Pad.held_row("{bare} hide all" if Settings.v.hud == 1 else "{bare} show all")
 	if whole() != _whole: _whole = whole(); _state()
 	if _why_t > 0.0: _why_t -= dt; if _why_t <= 0.0: _unfold()
-	_fade_keys(dt); silent.visible = Net.unanswered(); _talkers(Voice.speaking()); overlay.queue_redraw(); main.visible = win == null and not covered and not still; radar.visible = main.visible; right.visible = main.visible or not still and win and tab != "likeness" and win.size.x * win.scale.x <= root.size.x - 2.0 * W_ + 16.0; dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[4])
+	_fade_keys(dt); silent.visible = Net.unanswered(); _talkers(Voice.speaking()); overlay.queue_redraw(); main.visible = win == null and not covered and not still; radar.visible = main.visible; right.visible = main.visible or not still and win and tab != "likeness" and win.size.x * win.scale.x <= root.size.x - 2.0 * (W_ + 12.0); dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[4])
 	_follow_map(dt); _breathe(dt); if Engine.get_process_frames() % 10 == 0: _hint()
 	perf.visible = Settings.v.stats; if perf.visible: perf.text = "%d fps   frame %.1f ms   script %.2f ms   sim %.2f ms\n%d draws   %.2f M tris   %d streams   scale %d %%" % [Engine.get_frames_per_second(), 1000.0 / maxf(1, Engine.get_frames_per_second()), w.frame_ms, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, w.fac.belts, (Settings.scene if Settings.scene else get_viewport()).scaling_3d_scale * 100]
 
@@ -510,13 +511,18 @@ func on_message(m: String, d: Variant) -> void:
 	match m:
 		"state": _state()
 		"toast": toast(d[0], d[1], d[2] if d.size() > 2 and d[2] is Vector2 and d[2].is_finite() else Vector2.INF)
+		"warn": warn(d[0], d[1], d[2] if d.size() > 2 and d[2] is Vector2 and d[2].is_finite() else Vector2.INF)
 		"chat": toast("%s   %s" % [d[0], d[1]], "chat")
 		"prophecy": prophecy(d)
 		"finale": finale(d)
 		"obj": _card_now()
+## A danger, said once and large, see `Warning`.
+func warn(code: String, about := [], at := Vector2.INF) -> void:
+	var say := Warning.of(code, about); if say.is_empty(): return
+	if not say.has("big"): toast(say.line, say.kind, at); return
+	w.feature("tidings").put(say.line, say.kind, at); Sfx.play("note"); big(say.big, say.sub, UI.AMBER if say.kind == "worm" else UI.BAD, 3.0, true)
 func toast(t: String, kind := "info", at := Vector2.INF) -> void:
 	w.feature("tidings").put(t if kind == "chat" else Pad.say(t), kind, at)
-	if kind == "worm" and t.begins_with("SERPENT") or kind == "raid": Sfx.play("note"); big(t.get_slice(".", 0).get_slice(":", 0), t.get_slice("\"", 1) if kind == "raid" else (t.get_slice(": ", 1) if ": " in t else "Get onto rock, or stand still"), UI.AMBER if kind == "worm" else UI.BAD, 3.0, true); return   # said once, large
 	if kind != "chat": t = Pad.say(t)
 	var c: Color = {good = UI.GOOD, bad = UI.BAD, worm = UI.SPICE, raid = UI.BAD, faith = UI.EYES}.get(kind, UI.STONE); var g := UI.Plate.new(Vector4(22, 6, 12, 7), {cut = Vector4(0, 9, 9, 0), bar = c, bar_w = 9.0}); var l := UI.label(t, 14, UI.BONE if c == UI.STONE else UI.BONE.lerp(c, 0.45), "body", 500); if l.get_theme_font("font").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > 306.0: UI.wrap(l, 306)
 	g.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; g.add_child(l); toasts.add_child(g); if toasts.get_child_count() > (2 if kind != "chat" else 5): var old := toasts.get_child(0); toasts.remove_child(old); old.queue_free()
@@ -625,7 +631,7 @@ var over: Control   ## lies on the window until the next "back", whatever it is 
 func lift() -> bool:
 	if not is_instance_valid(over): return false
 	over.queue_free(); over = null; Sfx.play("close"); return true
-const UP := {settings = "pause", journal = "pause", crew = "pause", invite = "crew", rules = "crew"}   ## where "back" leads from there
+const UP := {settings = "pause", journal = "pause", problem = "pause", crew = "pause", invite = "crew", rules = "crew"}   ## where "back" leads from there
 func pad_back() -> void:
 	if _lens(): _lens().stop(); return
 	if is_instance_valid(last): _stay()

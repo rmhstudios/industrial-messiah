@@ -161,8 +161,15 @@ func rehearse(on_: bool) -> void:
 	_stale = false
 func page_size() -> Vector2: return Vector2(1040, 600)
 func draw_page(c: Control) -> void:
-	var hud = w.hud; hud._head(c, "Tasks", UI.button("New task", func(): ask(), true)); var v := UI.v(8); hud._scroll(c, v, Vector2(976, 460))
+	var hud = w.hud; hud._head(c, "Tasks", UI.button("New task", func(): ask(), true))
+	if rows.is_empty(): _first(c); return
+	var v := UI.v(8); hud._scroll(c, v, Vector2(976, 460))
 	hud._rows(listed(), func(q: Array): v.add_child(_line(q)))
+## With none written yet: what they are for, and the first in the middle of the page.
+func _first(c: Control) -> void:
+	var m := UI.v(14); m.size_flags_vertical = Control.SIZE_EXPAND_FILL; m.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(m)
+	var t := UI.label("Note what is to be done, and where. Your crew sees it and can take it on." if _named() else "Note what is to be done, and where, and follow the mark there.", 16, UI.DIM); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; m.add_child(t)
+	var b := UI.button("Write the first one", func(): ask(), true, 17); b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; m.add_child(b); w.hud._making.win.set_meta("first", b)   # on a controller: what there is to do
 func _line(q: Array) -> Control:
 	var hud = w.hud; var done: bool = q[6] > 0.0; var p := UI.card(10, q[5] and not done); var r := UI.h(10); p.add_child(r)
 	var tick := UI.signed("check" if done else "task", "Open again" if done else "Done", tick_off.bind(q[0], not done), false, true); tick.custom_minimum_size = Vector2(40, 36); tick.disabled = q[0] < 0; r.add_child(tick)

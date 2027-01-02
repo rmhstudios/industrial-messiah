@@ -168,8 +168,9 @@ func _firm(b: Factory.B, there: bool) -> void:
 	if b.kind in Solid.NONE: return
 	if there and b.data.has("xf"): b.data.firm = solid.put(b.id, b.type, b.pos, b.size, b.data.xf)
 	else: solid.drop_it(b.id)
+static var bare := false   ## for tools/ready.gd: does without the forts, which take a minute and are made of nothing new, and without warming up
 ## Does it show everything once before play starts, see Warm?
-static func warms() -> bool: return DisplayServer.get_name() != "headless" or Probe.on
+static func warms() -> bool: return not bare and DisplayServer.get_name() != "headless" or Probe.on
 func add_feature(id: String, f: Feature) -> void:
 	f.w = self; f.id = id; features[id] = f; add_child(f)
 	if title: f.set_process_input(false); f.set_process_unhandled_input(false); f.set_process_unhandled_key_input(false)

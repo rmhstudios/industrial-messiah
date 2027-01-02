@@ -21,6 +21,7 @@ var halt := false   ## Time stands still. Only alone: while the menu is open, se
 ## Set while we are in a world that lives on the site, or on the way into one: Online. It decides then who comes in, what becomes of a dead line and what
 ## happens before we leave. `ticket`: what a guest shows the host of such a world.
 var keeper: Node = null; var ticket := ""
+var returning: Node = null   ## Returning: calls again when the line of a guest breaks in any other game. null for a bare `Net` and a server
 var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status := ""; var host_label := ""
 
 func _ready() -> void:
@@ -31,7 +32,8 @@ func _ready() -> void:
 	multiplayer.connection_failed.connect(func(): _fail(NOBODY % _joined, true))
 	multiplayer.server_disconnected.connect(func(): _fail(_why_over(), true))
 ## It is over. dead: nobody has said so, the line is gone.
-func _fail(why: String, dead := false) -> void: if keeper == null or not keeper.fell(why, dead): stop(); failed.emit(why)
+func _fail(why: String, dead := false) -> void:
+	var by := keeper if keeper else returning; if by == null or not by.fell(why, dead): stop(); failed.emit(why)
 
 ## Whoever stands still for a while (a window that is dragged, a slow disk) is not gone. By itself ENet gives up after 5 s on a good
 ## line, and does not say so to the one it gives up. PATIENCE, LONGEST: ms without a sign of life.
@@ -42,7 +44,8 @@ const PATIENCE := 20000; const LONGEST := 30000
 var _heard := 0; var _frame := 0; var _woke := 0; var _stood := 0   ## ms on the clock: the last word from the host, our last frame, and when we last went on after we had stood still for `_stood` ms
 func _why_over() -> String:
 	_look_back(); if _stood > 0: return "Your game stood still for %d seconds. The line to the host was lost" % roundi(_stood * 0.001)
-	return "The line to the host was lost" if _frame - _heard >= PATIENCE - 1000 else "The host closed the session"
+	return LOST if _frame - _heard >= PATIENCE - 1000 else OVER
+const LOST := "The line to the host was lost"; const OVER := "The host closed the session"
 func _look_back() -> void:
 	var now := ms(); if now - _frame >= PATIENCE - 1000: _stood = now - _frame; _woke = now
 	if reached in [CALLING, GREETED]: _heard += maxi(now - _frame - HITCH, 0)   # nobody can answer a game that stands still: see _patience
@@ -99,7 +102,7 @@ func way_in() -> String:
 const HITCH := 100   ## ms that one frame counts at most
 func _patience() -> void:
 	var t := ms() - _heard; if not (reached == CALLING and t > CALL or reached == GREETED and t > GREET): return
-	_fail((NOBODY if reached == CALLING else DUMB) % _joined)
+	_fail((NOBODY if reached == CALLING else DUMB) % _joined, true)
 
 ## The clock by which a line is silent, a call has been long enough and a voice has had its share. A test that runs on a time of its own sets `clock`
 ## to it, see tests/crew_pair.gd. Else it is the wall. Only how long we block the game to say goodbye always goes by the wall.
@@ -153,7 +156,7 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 	if not dedicated:
 		var id_ := ""; if who != "" and keeper == null: id_ = word(who, sim.mark(), ""); sim.claim(id_, my_name, sim.folk_key(who))
 		_welcome(1, my_name, id_ if keeper == null else who); if id_ != "": Settings.met(sim.mark(), "", sim.players[1].id, "")
-	if note != "": print("SAVE ", note); sim.toast(note, "bad", 1)
+	if note != "": Note.warn("SAVE", note); sim.toast(note, "bad", 1)
 	return ""
 ## Keeps the world as it is under a name of its own, see Sim.archive. What is never saved has nothing to lose.
 func _archive(n: String) -> String: return "" if Settings.temp or title else Saves.aside(sim, n, saver.view)
@@ -217,9 +220,13 @@ func join(ip: String, port := PORT) -> String:
 	stop(); var to := Invite.parse(ip, port); if to.is_empty(): return "That address does not look right"
 	ip = to[0]; port = to[1]; _joined = Invite.written(ip, port)
 	if not ip.is_valid_ip_address(): var four := IP.resolve_hostname(ip, IP.TYPE_IPV4); if four != "": ip = four   # a home with both kinds of address forwards its port for this one
-	var p := ENetMultiplayerPeer.new(); if p.create_client(ip, port) != OK: return "That address does not look right"
-	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; reached = CALLING; _frame = ms(); _heard = _frame; _stood = 0; NativeEnd.listen(); return ""   # told to end, a guest too says goodbye first, see _process
-## Goes on with a line that stands already, see CrossingLine.Way. called: what the player reads in place of an address.
+	_to = [ip, port]; var p := call_again(); if p == null: return "That address does not look right"
+	multiplayer.multiplayer_peer = p; online = true; reached = CALLING; _frame = ms(); _heard = _frame; _stood = 0; NativeEnd.listen(); return ""   # told to end, a guest too says goodbye first, see _process
+var _to := []   ## the number and port behind `_joined`: nobody waits for a name to be looked up twice
+func call_again() -> ENetMultiplayerPeer:
+	var p := ENetMultiplayerPeer.new(); if _to.is_empty() or p.create_client(_to[0], _to[1]) != OK: return null
+	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); return p
+## Goes on with a line that stands already, see CrossingLine.Way and Returning. called: what the player reads in place of an address.
 func take(p: ENetMultiplayerPeer, called: String, pass_: String, by: Node) -> void:
 	stop(); keeper = by; ticket = pass_; _joined = called; multiplayer.multiplayer_peer = p; online = true; reached = CALLING; _frame = ms(); _heard = _frame; _stood = 0; NativeEnd.listen(); p.peer_connected.emit(1)   # it was said before anybody listened
 ## A guest says that it leaves and waits until the host has heard it, for half a second at most. `close` alone says it once, and when that
@@ -239,7 +246,7 @@ func stop(keep := true) -> void:
 	if keeper: var k := keeper; k.leave_now(); if keeper == k: keeper = null; keep = false
 	ticket = ""
 	if sim == null: _goodbye(multiplayer.multiplayer_peer as ENetMultiplayerPeer)
-	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
+	if sim and keep: var e := save_now(); if e != "": Note.error("SAVE", "could not save: " + e)
 	saver.release(); Terrain.drop_levelled()
 	Invite.enough = true; if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
 	_claim = {}; _let_go(sim); _late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _afresh(); _save_t = 0.0; ears.clear(); _flow.clear(); ready_peers.clear(); _door.clear(); _deaf.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _mute.clear(); _box = PackedByteArray(); _boxed = []; _after = []; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
@@ -270,7 +277,7 @@ func _before_fault() -> void: if _faults == 0 and NativeFaults.count() > 0: _fau
 func _said(r: int) -> void:
 	if r != Saves.DONE or sim == null: return
 	saved.emit(saver.error)
-	if saver.error != "": printerr("SAVE FAILED ", saver.error); sim.toast("Could not save: %s" % saver.error, "bad", 1)   # again in a minute
+	if saver.error != "": Note.error("SAVE", "could not save: " + saver.error); sim.toast("Could not save: %s" % saver.error, "bad", 1)   # again in a minute
 	else: _kept(); if _tell: sim.toast("Saved", "good", 1)
 	_tell = false
 
@@ -604,7 +611,7 @@ func _may_close() -> bool:
 	if keeper and keeper.close(): return false
 	var e := save_now()
 	if e != "":
-		printerr("SAVE FAILED ", e); var now := Time.get_ticks_msec()
+		Note.error("SAVE", "could not save: " + e); var now := Time.get_ticks_msec()
 		if not dedicated and now - _warned > SURE: _warned = now; sim.toast("Could not save: %s. Close the window again to leave without saving." % e, "bad", 1); return false
 	stop(false); return true
 ## A guest to whom the world of the site was given: they run it now, or could not.

@@ -29,14 +29,14 @@ There are eight fields. The first is yours. For each of the others you buy a **c
 
 | Field | Rank | Charter, talents | Metres from home | Share of the manna |
 |---|--:|--:|--:|--:|
-| **First Meadow** | 0 | yours | 235 | 3 % |
-| **Valley of Achor** | 3 | 8,000 | 285 | 5 % |
-| **Singing Hills** | 5 | 30,000 | 330 | 8 % |
-| **Sea of Glass** | 7 | 70,000 | 480 | 11 % |
-| **Vale of Siddim** | 8 | 180,000 | 560 | 15 % |
-| **Valley of Dry Bones** | 10 | 420,000 | 620 | 17 % |
-| **Field of Blood** | 11 | 800,000 | 740 | 19 % |
-| **Land of Nod** | 13 | 1,400,000 | 790 | 22 % |
+| **First Meadow** | 0 | yours | 235 | 3% |
+| **Valley of Achor** | 3 | 8,000 | 285 | 5% |
+| **Singing Hills** | 5 | 30,000 | 330 | 8% |
+| **Sea of Glass** | 7 | 70,000 | 480 | 11% |
+| **Vale of Siddim** | 8 | 180,000 | 560 | 15% |
+| **Valley of Dry Bones** | 10 | 420,000 | 620 | 17% |
+| **Field of Blood** | 11 | 800,000 | 740 | 19% |
+| **Land of Nod** | 13 | 1,400,000 | 790 | 22% |
 
 <!-- /data -->
 
@@ -47,7 +47,7 @@ The share says how much of the garden's manna lies in a field. A garden holds 9,
 **Growing back.** Every spot fills up again, from empty to full in 8 hours of play, and never beyond what it held at the start.
 
 - In a storm it grows 5 times as fast. With the usual storms 8 hours become about 6.
-- On [living land](land.md) it grows 25 % faster, and the gift of [Husbandry](forbidden-fruit.md) adds 15 %.
+- On [living land](land.md) it grows 25% faster, and the gift of [Husbandry](forbidden-fruit.md) adds 15%.
 - It grows on fields without a charter, too.
 - Manna that has grown back counts for your rank like any other.
 
@@ -171,6 +171,6 @@ With rank come other things:
 
 ## After the last rank
 
-Every further 5 % of the garden's first manna is a step: 450,000, or 900,000 in a world that has grown. Your title gets a number, and with each step the [market](trade.md#prices) takes 3 % more before prices fall. There is no last step.
+Every further 5% of the garden's first manna is a step: 450,000, or 900,000 in a world that has grown. Your title gets a number, and with each step the [market](trade.md#prices) takes 3% more before prices fall. There is no last step.
 
 [All pages](README.md) · [Harvesters](harvesters.md) · [Research](research.md) · [Trade](trade.md) · [Living and withered land](land.md)

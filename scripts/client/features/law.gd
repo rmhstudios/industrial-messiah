@@ -122,6 +122,7 @@ func _builder(i: int, all: Array) -> Control:
 	for l in [[_word("When"), what, many, n], [_word("thou shalt"), act, aim_]]:
 		var line := UI.h(8); f.add_child(line); for q in l: line.add_child(q)
 	for q in [["what", what], ["many", many], ["n", n], ["act", act], ["aim", aim_]]: q[1].set_meta("what", "law_" + q[0])
+	many.set_meta("down", act)   # a controller could not get to the choices at the left otherwise: left and right change one
 	_field = n; _menus = [what, many, act, aim_]; fill.call(); counts.call(); w.hud._making.win.set_meta("first", what)
 	if _at: var no := UI.button("Cancel", func(): _at = 0; _r = []; _again()); no.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(no)
 	var ok := UI.button("Carve", _carve, true); ok.set_meta("what", "law_carve"); ok.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(ok); _here(ok, func(): return all.all(func(l): return l[1] != _whole())); return p

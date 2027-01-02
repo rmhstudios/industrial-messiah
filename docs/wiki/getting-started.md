@@ -100,7 +100,7 @@ A thing is on the screen only while it matters.
 | Under it | Raids, [plagues](plagues.md) and other news that lasts, and what the offering still asks for | while it lasts |
 | Top left | The next step. Why, for its first 12 seconds | while the guide is on |
 | Top right | Compass, talents and the hour | always |
-| Round the compass | The [serpent](serpents.md) | from 15 %. The number from 75 % |
+| Round the compass | The [serpent](serpents.md) | from 15%. The number from 75% |
 | Under the hour | The key that shows everything, F1 | always |
 | Under the hour | Power drawn and made | while it is short, or while you build |
 | Bottom | Health and halo | while you are hurt or your sword is drawn |

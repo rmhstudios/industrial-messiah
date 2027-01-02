@@ -25,7 +25,7 @@ The numbers are those of tier 1. All do about the same damage a second with quic
 |---|---|
 | **Sword** | A blow within half a second of your parry is a thrust that no guard and no halo stops. At tier 5 it is the **Flaming sword**, with the coal from the altar in it |
 | **Sword of Gideon** | Strikes everybody in the half circle before you. The third quick blow cannot be stopped |
-| **Spear of Abishai** | Set it against the ground: whoever runs onto it is stopped and takes a quick blow |
+| **Spear of Abishai** | Set it against the ground: an enemy who runs onto it is stopped and takes a quick blow |
 | **Rock breaker** | The slow blow runs 6 m along the ground |
 | **Rahab's Fang** | Each cut leaves a drop of venom. Five within 6 s stagger, and for 4 s everybody does a third more harm to that enemy |
 
@@ -129,7 +129,7 @@ What is in a weapon is carved into it, and its light shines out of the grooves. 
 | The hunter's eye | A row of eyes | gold |
 | The first furnace | Tongues of fire | deep orange |
 
-On an enemy: orange wisps while burning, pale blue ones about the legs while slowed, green for the fang's venom, violet while the gall weakens them, a broken gold ring overhead while their halo is out, an eye above whom you have marked.
+On an enemy: orange wisps while burning, pale blue ones about the legs while slowed, green for the fang's venom, violet while the gall weakens them, a broken gold ring overhead while their halo is out, an eye above an enemy you have marked.
 
 The four that cannot be made come from the captains. A weapon holds one of them at most. Imbuements do nothing to serpents.
 

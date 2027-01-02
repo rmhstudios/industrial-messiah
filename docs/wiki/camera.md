@@ -16,7 +16,7 @@ Press F9, or pick *Camera* in the *Journal* (with a controller, this is the way)
 | Hour | the light of any time of day, for your eyes alone. It goes back when you leave |
 | Lens | 14 to 200 mm, as on a picture 36 mm wide. Starts at your field of view. A long lens brings far things close |
 | Focus | how far away the picture is sharp, up to 200 m |
-| Blur | 0 % keeps everything sharp. More blurs what is nearer and farther than the focus. A long lens and a near focus leave less sharp |
+| Blur | 0% keeps everything sharp. More blurs what is nearer and farther than the focus. A long lens and a near focus leave less sharp |
 | Focus on middle | focuses on what is in the middle of the picture |
 | Save | the view alone, without panel or anything else of the screen, in the folder `shots` of the [game's user folder](console.md#files) |
 | Done | back into the game |

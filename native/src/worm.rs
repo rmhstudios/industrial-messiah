@@ -237,4 +237,42 @@ mod tests {
             let way = (rider - b.origin).normalized(); assert!(way.distance_to(f) < 1e-3 && (-b.basis.col_c()).distance_to(f) < 1e-3 && (b.basis.col_b() - Vector3::UP).length() < 1e-3, "ring {k} is out of line");
         }
     }
+    /// The leap: it comes from below, is up where the simulation bites, hangs, and is down again with the slam. No jump anywhere on the way.
+    #[test]
+    fn the_leap_comes_from_below_and_lands() {
+        let y = |t: f32| glide(&LEAP, t).0; let ahead = |t: f32| glide(&AHEAD, t).0;
+        assert!(y(0.45) < -6.0 && y(1.1) == 7.0 && ahead(1.1) == 1.0 && y(2.7) == 24.0 && y(SLAM) < 2.5);
+        let mut old = (y(0.45), ahead(0.0));
+        for i in 1..=550 { let t = i as f32 * 0.01; let new = (y(t.max(0.45)), ahead(t)); assert!((new.0 - old.0).abs() < 0.3 && new.1 >= old.1 - 0.02 && new.1 - old.1 < 0.15, "at {t}: {old:?} {new:?}"); old = new; }
+    }
+    /// A back is up when it crawls, and over the top of the leap it does not roll round.
+    #[test]
+    fn the_back_stays_on_top() {
+        let f = Vector3::new(0.0, 0.0, -1.0); assert!(frame(f, f, 0.0).1.distance_to(Vector3::UP) < 1e-4);
+        let mut old = Vector3::UP;
+        for i in 0..=180 { let a = (90.0 - i as f32).to_radians(); let dir = f * a.cos() + Vector3::UP * a.sin(); let (x, up) = frame(dir, f, 0.0); assert!(up.dot(dir).abs() < 1e-4 && x.dot(dir).abs() < 1e-4 && (x.length() - 1.0).abs() < 1e-4); if i > 0 { assert!(up.distance_to(old) < 0.05, "rolled at {i}"); } old = up; }
+    }
+    /// A serpent lying straight along -z, its back `R` above its middle.
+    fn straight() -> NativeWorms {
+        let mut ring = [Vector3::ZERO; RINGS]; for (k, r) in ring.iter_mut().enumerate() { *r = Vector3::new(0.0, 0.0, NECK + GAP * k as f32); }
+        let worm = Worm { way: VecDeque::new(), does: Does::Circle, from: 0.0, high: 0.0, look: Vector3::FORWARD, aim: Vector3::FORWARD, head: Vector3::ZERO, ring, up: [Vector3::UP; RINGS], fat: [1.0; RINGS], gone: 0.0, yaw: 0.0, turn: 0.0, sway: 0.0, crawl: 0.0, fall: 0.0, since: 0.0, thud: 9.0, off: Vector3::ZERO, base: Vector3::ZERO, slip: Vector2::ZERO, arch: 0.0, grip: Vector3::ZERO, big: 1.0, under: false, full: Vector2::ZERO, throw: Vector2::ZERO, beat: 0.0 };
+        let mut w = NativeWorms { land: None, sea: f32::NEG_INFINITY, w: FxHashMap::default(), xf: vec![], buf: vec![], apart: FxHashMap::default() }; w.w.insert(1, worm); w
+    }
+    /// Whoever climbs up from either side goes over the hide, never through it, and ends where a rider sits.
+    #[test]
+    fn the_way_up_goes_over_the_hide() {
+        let mut w = straight(); let c = w.w[&1].ring[RIDER];
+        for side in [-1.0, 1.0] {
+            let from = c + Vector3::new(side * (R + 1.0), -2.0, 1.0); w.grab(1, from); assert!(w.climb(1, from, 0.0).distance_to(from) < 1e-4);
+            for i in 1..=50 { let p = w.climb(1, from, i as f32 * 0.02); if i >= 25 { let out = Vector2::new(p.x - c.x, p.y - c.y).length(); assert!(out >= BACK - 0.01 && p.x * side >= -1e-4, "{side} {i}: {out}"); } }
+            assert!(w.climb(1, from, 1.0).distance_to(w.seat(1)) < 1e-3);
+        }
+    }
+    /// The camera is pushed out of the hide, and left alone where there is none.
+    #[test]
+    fn the_camera_stays_out_of_the_hide() {
+        let mut w = straight(); let c = w.w[&1].ring[5];
+        for d in [Vector3::new(1.0, 0.0, 0.0), Vector3::new(0.0, -2.0, 0.0), Vector3::new(R - 0.5, 0.0, 0.0), Vector3::ZERO] { let p = w.clear(c + d, 0.5); let off = Vector2::new(p.x - c.x, p.y - c.y).length(); assert!(off > R + 0.4, "{d:?}: {off}"); }
+        let far = c + Vector3::new(20.0, 0.0, 0.0); assert_eq!(w.clear(far, 0.5), far); w.forget(1); assert_eq!(w.clear(c, 0.5), c);
+    }
 }

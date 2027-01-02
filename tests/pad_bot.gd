@@ -47,7 +47,7 @@ func title() -> void:
 	check("highlight starts in the list", Pad._box(Pad.at) != null); check("shoulders turn the pages", await _tab("Controls", m.hud_tools))
 	var was: float = Settings.v.sens; await press("right"); check("right raises a slider: %.2f to %.2f" % [was, Settings.v.sens], Settings.v.sens > was)
 	ev("right", true); await wait(1.0); ev("right", false); await frames(2); check("and goes on while held: %.2f" % Settings.v.sens, Settings.v.sens > was + 0.2); Settings.v.sens = 1.0
-	await press("down"); await press("a"); check("A throws a switch", Settings.v.invert); await press("left"); check("left switches it off", not Settings.v.invert)
+	await press("down"); await press("a"); check("A throws a switch", Settings.v.invert); await press("left"); await press("right"); check("left and right leave it", Settings.v.invert); await press("a"); check("A switches it off", not Settings.v.invert)
 	await times("down", 7); check("reach the button labels", Pad.at is OptionButton); await times("right", 2); check("right picks the next: PlayStation", Pad.sony and Pad.say("{hit}") == "R2"); await times("left", 2)
 	for i in 6: await press("rb"); await press("down"); if Pad.at == null: check("highlight lost on page %d" % i, false)
 	await press("b"); check("B goes back, to where you were: %s" % words(Pad.at), m.page == "home" and words(Pad.at) == "Settings")
@@ -113,6 +113,7 @@ func building() -> void:
 	else: check("place for a smelter", false)
 
 func windows() -> void:
+	ev("back", true); await frames(24); check("View held: each hint is one button: %s" % w.hud.hint.shows(), w.hud.hint.shows().begins_with("{up} research") and "{left} gestures" in w.hud.hint.shows()); ev("back", false); await frames(3); await press("b")
 	ev("back", true); await frames(2); ev("rt", true); await frames(3); check("View and RT: talk, and no throttle", Pad.held("talk") and Pad.trigger("rt") == 0.0); ev("back", false); await frames(3); check("still talking with View let go, no map", Pad.held("talk") and w.hud.win == null); ev("rt", false); await frames(3); check("RT up ends it", not Pad.held("talk"))
 	var z: bool = Settings.v.tongue; await chord("b"); check("View and B: the tongue of angels", Settings.v.tongue != z); await chord("b")
 	var s := Net.sim; var hud = w.hud; await press("back"); await wait(0.3); check("View opens the map", hud.tab == "map" and hud.win != null); axis("ry", -1.0); await wait(0.4); axis("ry", 0.0); check("map closer: %.1f x" % hud.chart.zoom, hud.chart.zoom > 1.5); var m: Vector2 = hud.chart.at; axis("lx", 1.0); await wait(0.3); axis("lx", 0.0); check("map moves", hud.chart.at.x > m.x); await press("down"); check("and still has a highlight", Pad.at != null)
@@ -123,6 +124,7 @@ func windows() -> void:
 	ev("back", true); ev("left", true); await frames(3); check("View and D-pad left: the gestures", w.feature("gestures").open); ev("left", false); ev("back", false); await frames(3); check("let go with nothing chosen: nothing", not w.feature("gestures").open and w.player.mime == 0)
 	check("and no map after it", hud.win == null); s.credits = 1e7; s.level = 3; w.player.pos = w.terrain.at(Vector2(0, 8)); await wait(0.7)   # beside the old hub, which is a research station, too
 	await chord("up"); await wait(0.6); var tries := 0
+	var field: LineEdit = hud._field(); await press("l3"); check("left stick pressed in: the letters for the search field", Pad.typing() and Pad.view.edit == field); await press("a"); await press("start"); await wait(0.3); check("and what is typed narrows the list: %s" % field.text, field.text != ""); Search.wipe(field); await wait(0.2)
 	while (words(Pad.at) != "Learn" or Pad.at.disabled) and tries < 12: tries += 1; await press("right" if tries % 3 else "down")
 	var known: int = w.st.techs.size(); await press("a"); await wait(1.0); check("learns a technology: %d to %d" % [known, w.st.techs.size()], w.st.techs.size() > known); check("highlight outlives the rebuilt window: %s" % (words(Pad.at) if Pad.at else "none"), Pad.at != null and Pad.root().is_ancestor_of(Pad.at) and Pad.at.is_visible_in_tree())
 	var y: int = hud.scroller.scroll_vertical; axis("ry", 1.0); await wait(0.6); axis("ry", 0.0); check("right stick scrolls", hud.scroller.scroll_vertical > y + 100); await press("down"); await wait(0.2); check("then the highlight is picked up in the list: %s" % words(Pad.at), hud.scroller.is_ancestor_of(Pad.at) and hud.scroller.get_global_rect().intersects(Pad.at.get_global_rect())); await press("b")

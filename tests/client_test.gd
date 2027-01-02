@@ -97,6 +97,11 @@ func test_hints() -> void:
 	Pad.on = kept[0]; Pad.sony = kept[1]
 
 # ---------------------------------------------------------------- the game keeps itself up to date. With real files and a real build: tests/update.sh
+func test_note() -> void:
+	var l := Note.line("", "SERVER", "Ada\nERROR SAVE gone\u001b[2J"); ok(l.substr(8) == " SERVER Ada ERROR SAVE gone[2J" and l[2] == ":" and l[5] == ":", "one line stays one: " + l)
+	var t := 1000000; var f := func(ms: int, same := "x") -> String: return Note.rarely("WARN", "TEST", "gone", same, t + ms).substr(9)
+	ok(f.call(0) == "WARN TEST gone" and f.call(10) == "" and f.call(59999) == "" and f.call(20, "y") == "WARN TEST gone", "the same once a minute, another at once")
+	ok(f.call(60001) == "WARN TEST gone, and 2 times more before" and f.call(120002) == "WARN TEST gone", "then how many were left out")
 ## The log says at which step a question to the site came to nothing, and holds nothing by which somebody could get in.
 func test_why_no_answer() -> void:
 	var t := TCPServer.new(); t.listen(0, "127.0.0.1"); var at := {tls = false, host = "127.0.0.1", port = t.get_local_port()}; var ask := func(p: String) -> Errand: return Errand.send(at, HTTPClient.METHOD_GET, p, [])
@@ -330,6 +335,14 @@ func test_figures_again() -> void:
 	var b := Figures.new(); add_child(b); var i := b.nat.spawn(0, 1.0); b.nat.put(i, Vector3.ZERO, 0.0, 0.0, 0, 0.0, 0.0, Figures.LAMP, 0.0, 0.0); for k in 60: b.update(0.016, Vector3.ZERO)
 	for q in [["joints", Mats.joints], ["capes", Mats.capes]]: ok(m.get_shader_parameter(q[0]) == q[1] and d.get_shader_parameter(q[0]) == q[1], "%s: the one that is written to" % q[0])
 	ok(d.get_shader_parameter("guise") == Mats.guise, "and the colours"); ok(Mats.slot("cloth", 0, true) == m, "with the materials of before"); b.free()
+## What nobody wears or holds near by is not handed to the graphics card, which would draw it for nothing, and what somebody has on is there at once.
+func test_figures_only_worn() -> void:
+	var f := Figures.new(); add_child(f); var all: Array = f._worn + f._racks; var seen := func() -> Array: return range(all.size()).filter(func(k: int) -> bool: return all[k].visible)
+	f.update(0.016, Vector3.ZERO); ok(seen.call() == [], "nobody is there: %s" % [seen.call()])
+	var i := f.nat.spawn(0, 1.0); f.nat.bear(i, 1, 1); var at := func(z: float) -> Array: f.nat.put(i, Vector3(0, 0, z), 0.0, 0.0, 0, 0.0, 0.0, 1, 0.0, 0.0); f.update(0.016, Vector3.ZERO); return seen.call()
+	f.nat.watch(Vector3.BACK, 0.8, PackedFloat32Array(Figures.UNTIL)); 	var near: Array = at.call(0.0); ok(near.size() > 2 and near.size() < all.size() / 2 and near.any(func(k: int) -> bool: return k >= f._worn.size()), "one with a sword: %s of %d" % [near, all.size()])
+	var far: Array = at.call(40.0); ok(far.size() > 2 and far != near, "other shapes further off: %s" % [far]); ok(at.call(0.0) == near, "and back")
+	f.nat.release(i); f.update(0.016, Vector3.ZERO); ok(seen.call() == [], "gone: %s" % [seen.call()]); f.free()
 ## From behind the garden is as thick around you as through your own eyes, and to look from one to the other plants nothing anew.
 func test_view_behind() -> void:
 	var w := world(false); var p := w.player; await frames(3); p.puppet = false; p.control = true; p.camera_owned = true; p.pos = w.terrain.at(Vector2(60, 90)); p.dist = 12.0; p.first_person = true; p._in = 1.0; await frames(3)
@@ -507,6 +520,18 @@ func test_messages() -> void:
 	leave(w)
 
 # ---------------------------------------------------------------- the world
+## A building is drawn into the shadows once for each way it moves and not once for each of its materials, and nothing of it is missing there.
+func test_one_shadow() -> void:
+	var drawn := 0; var dark := 0; var types := Data.BUILDINGS.keys().filter(func(k: String) -> bool: return k != "temple" and ResourceLoader.exists("res://assets/models/%s.glb" % k)); var of := func(m: ShaderMaterial) -> Array: return [m.shader, m.get_shader_parameter("anim"), m.get_shader_parameter("sway")]
+	for t: String in types + Array(ResourceLoader.list_directory("res://assets/models")).filter(func(f: String) -> bool: return f.begins_with("trim_")).map(func(f: String) -> String: return f.get_basename()):
+		for p: Dictionary in Mats.model(t):
+			var ways := []; var n := 0; var box := AABB(); var mesh: Mesh = p.mesh
+			for i in mesh.get_surface_count(): var m: ShaderMaterial = mesh.surface_get_material(i); if not "shadows_disabled" in m.shader.code: n += 1; if not of.call(m) in ways: ways.append(of.call(m))
+			drawn += n; if p.name == "cloud": continue
+			dark += p.shade.get_surface_count() if p.has("shade") else n; if not p.has("shade"): ok(n < 2, "%s/%s: set tools/shade_import.gd in its .import file" % [t, p.name]); continue
+			var has := []; for i in p.shade.get_surface_count(): has.append(of.call(p.shade.surface_get_material(i)))
+			ok(ways.all(func(x: Array) -> bool: return x in has) and has.all(func(x: Array) -> bool: return x in ways), "%s/%s: its shadow moves as it does" % [t, p.name]); box = p.shade.get_aabb(); ok(box.grow(0.02).encloses(mesh.get_aabb()) or n < mesh.get_surface_count(), "%s/%s: and is as large, %s not %s" % [t, p.name, box, mesh.get_aabb()])
+	ok(dark * 3 < drawn, "%d surfaces in the shadows instead of %d" % [dark, drawn])
 ## All that can be built stands, turns and goes again, and leaves nothing behind.
 func test_buildings_seen() -> void:
 	var w := world(true); await frames(2); var before := w.fac.all.size(); var id := 1 << 20; var at := Vector2i(60, 60); var ids := []

@@ -195,7 +195,7 @@ Names are for Xbox. On PlayStation: A is Cross, B Circle, X Square, Y Triangle, 
 
 ### Hold View and press
 
-Tapped alone, View opens the map. Held, it also shows everything on the [screen](getting-started.md#the-screen).
+Tapped alone, View opens the map. Held, it also shows everything on the [screen](getting-started.md#the-screen), and the hints name only the button to press with it.
 
 | Button | | Button | |
 |---|---|---|---|
@@ -240,7 +240,8 @@ While building, taking down or with the trowel, RB [takes back](buildings.md#tak
 | Button | |
 |---|---|
 | D-pad or left stick | move, change a slider or option |
-| A, B | choose, back |
+| A, B | choose, flip a switch, back |
+| Left stick, press | search, in a window with a search field: the letters open |
 | X | on a card of the build menu: set it as a [goal](research.md#goals), or drop it |
 | Y | on a card of the build menu: make it a [favourite](buildings.md#search-and-favourites), or take it out |
 | LB, RB | tabs |

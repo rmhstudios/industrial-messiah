@@ -18,6 +18,12 @@ objc2 = "0.6"
 objc2-foundation = { version = "0.3", features = ["NSArray", "NSString", "NSError"] }
 objc2-metal = "0.3"
 
+# `cargo clippy --release --locked --all-targets -- -D warnings` must pass.
+[lints.clippy]
+too_many_arguments = "allow" # the maths takes many numbers, bundling them only for the lint says nothing
+type_complexity = "allow"    # tuples and function pointers written where they are used
+needless_range_loop = "allow" # one index walks several arrays at once, as the formulas are written
+
 [profile.release]
 opt-level = 3
 lto = "fat"

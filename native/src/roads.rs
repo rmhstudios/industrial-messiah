@@ -102,12 +102,14 @@ impl Roads {
         let mut best = vec![f32::MAX; nx * nz]; let mut back = vec![u32::MAX; nx * nz]; let mut open = BinaryHeap::new(); let (mut near, mut least) = (from, left(from));
         best[from] = 0.0; open.push(Open(least, from as u32));
         while let Some(Open(f, i)) = open.pop() {
-            let i = i as usize; let l = left(i); if f > best[i] + l + 1e-3 { continue; } if l < least { least = l; near = i; } if i == to { break; }
+            let i = i as usize; let l = left(i); if f > best[i] + l + 1e-3 { continue; }
+            if l < least { least = l; near = i; }
+            if i == to { break; }
             let (x, z) = ((i % nx) as i32, (i / nx) as i32);
             for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
                 let (u, v) = (x + dx, z + dz); if u < 0 || v < 0 || u >= nx as i32 || v >= nz as i32 { continue; }
                 let k = u as usize + v as usize * nx; if cost[k] >= SHUT { continue; }
-                let g = best[i] + if dx != 0 && dz != 0 { 1.4142 } else { 1.0 } * (cost[k] + cost[i]) * 0.5;
+                let g = best[i] + if dx != 0 && dz != 0 { std::f32::consts::SQRT_2 } else { 1.0 } * (cost[k] + cost[i]) * 0.5;
                 if g < best[k] - 1e-4 { best[k] = g; back[k] = i as u32; open.push(Open(g + left(k), k as u32)); }
             }
         }
@@ -130,11 +132,11 @@ impl Roads {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct NativeRoads { r: Roads }
-fn hulls(l: &PackedFloat32Array) -> Vec<Hull> { l.as_slice().chunks_exact(5).map(|q| Hull::new(q[0], q[1], q[2], q[3], q[4])).collect() }
+fn hulls(l: &PackedFloat32Array) -> Vec<Hull> { l.as_slice().as_chunks::<5>().0.iter().map(|q| Hull::new(q[0], q[1], q[2], q[3], q[4])).collect() }
 #[godot_api]
 impl NativeRoads {
     /// Everything built, [x0, z0, x1, z1, 1 for a pad] each. Only a harvester may roll onto a pad, a giant may not.
-    #[func] fn lay(&mut self, l: PackedFloat32Array) { self.r.all = l.as_slice().chunks_exact(5).map(|q| Block { x0: q[0], z0: q[1], x1: q[2], z1: q[3], pad: q[4] > 0.0 }).collect(); }
+    #[func] fn lay(&mut self, l: PackedFloat32Array) { self.r.all = l.as_slice().as_chunks::<5>().0.iter().map(|q| Block { x0: q[0], z0: q[1], x1: q[2], z1: q[3], pad: q[4] > 0.0 }).collect(); }
     /// Metres a hull is in what is built and in the others, [x, z, yaw, half its width, half its length] each. 0: it touches nothing.
     #[func] fn depth(&self, at: Vector2, yaw: f32, half: Vector2, giant: bool, others: PackedFloat32Array) -> f32 { self.r.depth(&Hull::new(at.x, at.y, yaw, half.x, half.y), giant, &hulls(&others)) }
     #[func] fn clear(&self, a: Vector2, b: Vector2, r: f32, giant: bool) -> bool { self.r.clear((a.x, a.y), (b.x, b.y), r, giant) }

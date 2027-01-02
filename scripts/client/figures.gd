@@ -5,7 +5,7 @@ extends Node3D
 
 const ROWS := 128; const WIDTH := 55   ## texels of a figure: 16 joints, what it holds, two hands
 enum { IDLE = 0, SNEAK = 3, LIGHT, HEAVY, BLOCK, DODGE, MINE, STAGGER, WIND, DEAD, RIDE, FALL, SIT, KNEEL, AIM, PLACE, USE, CARRY, CARRIED, TUMBLE, FLOAT, SMITE, POUND, CLIMB, SWIM, SLIDE, WALL_L, WALL_R, VAULT, HANG }
-const WAVE := 16; const NOD := 17; const BOW := 18; const CHEER := 19; const CALL := 20; const REST := 21   ## signs, in the byte of what only a weapon can, see `Data.GESTURES`
+const WAVE := Data.SIGN.WAVE; const NOD := Data.SIGN.NOD; const BOW := Data.SIGN.BOW; const CHEER := Data.SIGN.CHEER; const CALL := Data.SIGN.CALL; const REST := Data.SIGN.REST   ## signs, see `Data.SIGN`
 enum { LAMP = 3, PICK, STAKE, JAWBONE, TABLETS, ARMFUL }   ## what hands can hold besides nothing, a blade (1) and a pan (2). ARMFUL: both arms out, a feature draws what is on them
 const KIND := {worker = 0, raider = 1, duelist = 1, gunner = 1, saboteur = 1, guard = 0, champion = 2, chief0 = 2, chief1 = 2, chief2 = 2, chief3 = 2}
 ## Metres a body may differ from its full shape, from close by to far away, and last the one that only casts shadows. See NativeFigures.watch.
@@ -51,6 +51,7 @@ static var _arm_mats := {}
 ## The surface of everything else, as weapons need it, see shaders/arms.gdshader.
 static func _armed(of: ShaderMaterial, n: String) -> ShaderMaterial:
 	var key := [of, HALF[n]]; if _arm_mats.has(key): return _arm_mats[key]
+	@warning_ignore("incompatible_ternary")
 	var m := of.duplicate() as ShaderMaterial; m.shader = load("res://shaders/arms.gdshader"); for k: String in ["dust", "settle", "anim"]: m.set_shader_parameter(k, 0 if k == "anim" else 0.0)
 	m.set_shader_parameter("half_wide", HALF[n]); m.set_shader_parameter("block", n == "breaker"); m.set_shader_parameter("smooth_", {breaker = Color("ad9d80"), fang = Color("c9b99c")}.get(n, Color("787e98"))); _arm_mats[key] = m; return m
 

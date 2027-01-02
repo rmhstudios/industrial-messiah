@@ -10,9 +10,9 @@ func test_tubal_poses() -> void:
 	var v: Node3D = View.new("tubal"); add_child(v)
 	for a: String in T.acts:
 		if a == "fire": continue
-		var len: float = maxf(T.acts[a].len, 2.0); var good := true; var jump := 0.0; var was := []
-		for i in int(len * 60.0) + 2:
-			v.put(Vector3.ZERO, 0.0, a, i / 60.0, len, PackedFloat32Array(T.acts[a].get("hit", [])), 0.0, 0.0, 1.0 / 60.0, i == 0)
+		var span: float = maxf(T.acts[a].len, 2.0); var good := true; var jump := 0.0; var was := []
+		for i in int(span * 60.0) + 2:
+			v.put(Vector3.ZERO, 0.0, a, i / 60.0, span, PackedFloat32Array(T.acts[a].get("hit", [])), 0.0, 0.0, 1.0 / 60.0, i == 0)
 			good = good and range(16).all(func(j): return v.joint(j).is_finite()) and v.reach(1.36).is_finite()
 			var now := []; for j in 16: now.append(v.joint(j).origin)
 			if was: for j in 16: jump = maxf(jump, (now[j] as Vector3).distance_to(was[j]))

@@ -45,7 +45,7 @@ func hint() -> String:
 	return "{hit} let them go" if _away(w.player.p2()) or _way.is_empty() else "%s     {hit} let them go" % ("Over the edge" if _rim else "To the water")
 func goal() -> Array: return _way if mine and not _away(w.player.p2()) else []
 ## Does that lampstand burn, as far as nobody took its power?
-func burns(id: int) -> bool: return _lit.has(id) or not _unlit.has(id)
+func burns(bid: int) -> bool: return _lit.has(bid) or not _unlit.has(bid)
 
 # ---------------------------------------------------------------- the host's word
 func hello(d: Dictionary) -> void:
@@ -77,8 +77,8 @@ func _frogs(l: Array) -> void:
 	for f: Array in l:
 		var b: Factory.B = w.fac.all.get(f[1]); if f[1]: on_[f[1]] = true
 		_said[f[0]] = {at = f[1], by = f[2], head = f[3], pos = _on(b) if b else w.terrain.at(Vector2(f[4], f[5]))}
-	for id: int in _stand: if not on_.has(id): w.builds.hinder(id, "frogs", 1.0)
-	for id: int in on_: if not _stand.has(id): w.builds.hinder(id, "frogs", 0.0)
+	for bid: int in _stand: if not on_.has(bid): w.builds.hinder(bid, "frogs", 1.0)
+	for bid: int in on_: if not _stand.has(bid): w.builds.hinder(bid, "frogs", 0.0)
 	_stand = on_; _lay()
 ## A stream came back or was replaced, and the host has a frog on it.
 func _built(b: Factory.B, there: bool) -> void: if there and _stand.has(b.id): w.builds.hinder(b.id, "frogs", 0.0)
@@ -123,10 +123,10 @@ func _looked_at(o: Vector3, dir: Vector3) -> int:
 		var d := _off(o, dir, D.frogs.reach + 2.0, f.pos + Vector3.UP * 0.15); if d < near: near = d; best = i
 	return best
 func _friend(o: Vector3, dir: Vector3) -> int:
-	for id: int in w.ents.people:
-		var a: Dictionary = w.ents.people[id]; if id == w.my_id or a.on or a.dead or a.vehicle or a.worm or not a.has("at") or w.ents.over.has(id) or a.at.distance_to(w.player.pos) > D.frogs.give: continue
-		if not w.may_prank(id) or w.feature("carry").weary(id) or frogs.values().any(func(f): return f.head and f.by == id): continue
-		var l := Geometry3D.get_closest_points_between_segments(o, o + dir * 5.0, a.at, a.at + Vector3.UP * 1.9); if l[0].distance_to(l[1]) < 0.45: return id
+	for who: int in w.ents.people:
+		var a: Dictionary = w.ents.people[who]; if who == w.my_id or a.on or a.dead or a.vehicle or a.worm or not a.has("at") or w.ents.over.has(who) or a.at.distance_to(w.player.pos) > D.frogs.give: continue
+		if not w.may_prank(who) or w.feature("carry").weary(who) or frogs.values().any(func(f): return f.head and f.by == who): continue
+		var l := Geometry3D.get_closest_points_between_segments(o, o + dir * 5.0, a.at, a.at + Vector3.UP * 1.9); if l[0].distance_to(l[1]) < 0.45: return who
 	return 0
 ## The foot of a lampstand, INF if there is none. Below zero: one on the Behemoth.
 func stand_at(i: int) -> Vector3:

@@ -10,8 +10,8 @@ var who := ""; var _new := true; var _fell := 99.0; var _from := Transform3D(); 
 func _ready() -> void:
 	worn = Crowns.new(w, "horns"); add_child(worn); add_child(shed); shed.visible = false; w.player.cam.add_child(own); own.visible = false; own.basis = Basis(Vector3.RIGHT, PI).scaled(TIPS)   # over the head and down into the picture
 	for m: MeshInstance3D in own.get_children(): m.visible = m.name == "tips"; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-func _peer(name: String) -> int:
-	for r in w.st.players: if r[1] == name: return r[0]
+func _peer(who_name: String) -> int:
+	for r in w.st.players: if r[1] == who_name: return r[0]
 	return 0
 ## Your blows count for more while you wear them. The same number the host uses, so what you see fall has fallen.
 func might() -> float: return Data.GOAT.might if who != "" and who == w.my_stat()[1] else 1.0

@@ -10,6 +10,7 @@ const TRIES := 5      ## lost lines one after the other without a single byte
 const SILENT := 30000 ## ms without a byte: the line is lost
 const PACE := 500000  ## bytes a second while others are in the game. So much a narrow line has left beside it
 const LIMIT := 60     ## seconds the new version has for its trial
+const CORE := preload("res://scripts/core.gd")   ## its static functions, which the autoload `Core` is not to be asked for
 var version := ""     ## of the newer one, "" if there is none
 var state := ""       ## "", "coming", "ready" or "byhand": there is one, but this folder cannot be written, or it could not take over
 var share := 0.0      ## while it is coming
@@ -104,19 +105,22 @@ static func wipe(p: String) -> bool:
 	d.include_hidden = true; for f in d.get_files() + d.get_directories(): wipe(p + "/" + f)
 	return DirAccess.remove_absolute(p) == OK
 ## Windows holds a program for a while after it has ended, sometimes longer than 15 s. If it is still held after a minute, `_sweep` comes back for it.
-func _rid(p: String) -> void: for i in 240: if wipe(p) or _stop: return; _nap(0.25)
+func _rid(p: String) -> void:
+	for i in 240:
+		if wipe(p) or _stop: return
+		_nap(0.25)
 static func _link(p: String) -> bool: var d := DirAccess.open(p.get_base_dir()); return d != null and d.is_link(p)
 func _look() -> void:
-	var b: String = _here.beside; var r := Core.staged(_here); if r and r.by == Data.VERSION and Core.newer(r.version, Data.VERSION): _tell("ready", r.version); return
+	var b: String = _here.beside; var r := CORE.staged(_here); if r and r.by == Data.VERSION and CORE.newer(r.version, Data.VERSION): _tell("ready", r.version); return
 	if r or _others(): return   # the next start decides about that one, see Core._go_over
 	var rel := _newest(); if rel.is_empty(): return   # nobody answered
 	if rel.has("none"): _tell(""); return
-	var was: String = Core.noted(Core.exe).tags.get(rel.tag, ""); if was == "installed" or _bad.has(rel.tag): _tell(""); return
+	var was: String = CORE.noted(Core.exe).tags.get(rel.tag, ""); if was == "installed" or _bad.has(rel.tag): _tell(""); return
 	if was == "failed": _sweep()
 	if was == "failed" or not _room(): _tell("byhand", rel.version); return
 	if not _there(func() -> bool: return _mine.take([b + "/lock"], true)): return   # another game is at it
 	var why := _bring(rel); if why == "": _tell("ready", rel.version); return
-	if why.begins_with("!") and not _stop: Core.note(Core.exe, rel.tag, "failed")   # first of all, so that it is not loaded again if the game ends meanwhile
+	if why.begins_with("!") and not _stop: CORE.note(Core.exe, rel.tag, "failed")   # first of all, so that it is not loaded again if the game ends meanwhile
 	_clear(b)
 	if _stop: return
 	if why.begins_with("!"): _tell("byhand", rel.version, why.trim_prefix("!"))
@@ -144,7 +148,7 @@ const PIECED := {"linux.tar.gz": "linux.tar"}   ## the same, but not packed: not
 ## What GitHub says of its newest version, as far as we can use it. Only a file from our own releases with a SHA-256 counts.
 static func pick(d: Variant, end: String, mine: String, feed := "") -> Dictionary:
 	if not d is Dictionary or d.get("draft") or d.get("prerelease") or not d.get("tag_name") is String or not d.get("assets") is Array: return {}
-	var tag: String = d.tag_name; var v := tag.trim_prefix("v"); if end == "" or not Core.newer(v, mine): return {}
+	var tag: String = d.tag_name; var v := tag.trim_prefix("v"); if end == "" or not CORE.newer(v, mine): return {}
 	for a in d.assets:
 		if not a is Dictionary or a.get("name") != called(tag, end) or not a.get("browser_download_url") is String or not a.get("digest") is String or not a.get("size") is float: continue
 		var u: String = a.browser_download_url; var sha: String = a.digest.to_lower().trim_prefix("sha256:")
@@ -178,7 +182,7 @@ func _whole() -> bool:
 func _bring(rel: Dictionary) -> String:
 	var b: String = _here.beside; var part: String = "%s/%s.part" % [b, rel.sha.left(16)]; for f in DirAccess.get_files_at(b): if f.ends_with(".part") and b + "/" + f != part: wipe(b + "/" + f)
 	for f in ["ready", "ready.tmp", "old", "new"]: if not wipe(b + "/" + f): return "%s/%s cannot be removed" % [b, f]   # the game before this one may still be running
-	if DirAccess.open(b).get_space_left() + maxi(Core.weight(part), 0) < rel.size * 3: return "%s does not fit on this disk" % rel.version
+	if DirAccess.open(b).get_space_left() + maxi(CORE.weight(part), 0) < rel.size * 3: return "%s does not fit on this disk" % rel.version
 	_tell("coming", rel.version); var why := _piece(rel, part); if why == "": why = _load(rel, part)
 	if why != "": return why
 	why = _unpack(part, b + "/new"); if why != "": _bad[rel.tag] = true; wipe(part); return why
@@ -188,12 +192,12 @@ func _bring(rel: Dictionary) -> String:
 	_run(x, ["--headless", "--log-file", b + "/trial.log", "--", "--trial", b + "/tried"], LIMIT); if not FileAccess.file_exists(b + "/tried"): DirAccess.remove_absolute("user://swift.try")   # else the next start takes the low latency away
 	if _stop: return "stopped"
 	if not FileAccess.file_exists(b + "/tried"): return "!%s does not run on this machine" % rel.version
-	for f: Array in files: f.append(Core.weight(to + f[0]))
+	for f: Array in files: f.append(CORE.weight(to + f[0]))
 	var e := _settle(b + "/new"); if e != "": _bad[rel.tag] = true; return e   # not again every hour
 	var f := FileAccess.open(b + "/ready.tmp", FileAccess.WRITE); if f == null: return "ready cannot be written"
 	f.store_string(JSON.stringify({version = rel.version, tag = rel.tag, by = Data.VERSION, own = _here.own, files = files})); f.close()
 	e = _settle(b + "/ready.tmp"); if e != "": _bad[rel.tag] = true; return e
-	DirAccess.rename_absolute(b + "/ready.tmp", b + "/ready"); _settle(b); return "" if Core.staged(_here) else "!the names here are too strange"
+	DirAccess.rename_absolute(b + "/ready.tmp", b + "/ready"); _settle(b); return "" if CORE.staged(_here) else "!the names here are too strange"
 
 ## Writes as much of the file as it can from what is here, and loads only the pieces that are not, see pieces.gd. It grows from its first byte to its last, so `_load`
 ## goes on from wherever this ends: it checks the sum, loads what is left, and all of it anew if the sum is wrong. "" also when there is no list or it is of no use.
@@ -210,14 +214,14 @@ func _piece(rel: Dictionary, part: String) -> String:
 	var pck: String = Core.exe if _single() else _here.dir + "/" + _here.own.get_basename() + ".pck"
 	if OS.get_name() == "macOS": var d := Core.exe.get_base_dir().get_base_dir() + "/Resources"; for f in DirAccess.get_files_at(d): if f.ends_with(".pck"): pck = d + "/" + f
 	var todo := Pieces.plan(list, Pieces.own(Core.exe, pck)); var all := Pieces.missing(todo); if all > rel.size * 0.8: return ""
-	if Core.weight(part) > rel.size: wipe(part)
+	if CORE.weight(part) > rel.size: wipe(part)
 	var o := FileAccess.open(part, FileAccess.READ_WRITE if FileAccess.file_exists(part) else FileAccess.WRITE); if o == null: return "%s cannot be written" % part
-	Note.info("UPDATE", "%s: %d of %d MB are here already" % [rel.version, (rel.size - all) >> 20, rel.size >> 20]); var at := o.get_length(); o.seek(at); var got := 0; var lost := 0; var file: FileAccess; var open := ""
+	Note.info("UPDATE", "%s: %d of %d MB are here already" % [rel.version, (rel.size - all) >> 20, rel.size >> 20]); var at := o.get_length(); o.seek(at); var got := 0; var lost := 0; var source: FileAccess; var open := ""
 	for q: Array in todo:
 		if at >= q[1]: got += q[1] - q[0] if q[2] == "" else 0; continue
 		if q[2] == "": got += at - q[0]
-		if not q[2] in ["", "0", open]: open = q[2]; file = FileAccess.open(open, FileAccess.READ); if file == null: return ""
-		if not q[2] in ["", "0"]: file.seek(q[3] + at - q[0])
+		if not q[2] in ["", "0", open]: open = q[2]; source = FileAccess.open(open, FileAccess.READ); if source == null: return ""
+		if not q[2] in ["", "0"]: source.seek(q[3] + at - q[0])
 		while at < q[1]:
 			if _stop: return "stopped"
 			if q[2] == "":
@@ -228,7 +232,7 @@ func _piece(rel: Dictionary, part: String) -> String:
 				lost = 0 if at > from else lost + 1; if lost >= TRIES: return "nobody answers any more, %d of %d bytes are here" % [at, rel.size]
 				_nap(1 << lost); continue
 			var n: int = mini(1 << 20, q[1] - at); var x := PackedByteArray(); if q[2] == "0": x.resize(n)
-			else: x = file.get_buffer(n)
+			else: x = source.get_buffer(n)
 			if x.size() != n or not o.store_buffer(x): return ""
 			at += n
 	return ""
@@ -241,7 +245,7 @@ func _add(x: PackedByteArray, o: FileAccess, c: Array, to: int, all: int) -> boo
 var _got := 0; var _out: FileAccess; var _hash: HashingContext
 func _load(rel: Dictionary, part: String) -> String:
 	for round_ in 2:
-		if Core.weight(part) > rel.size: wipe(part)
+		if CORE.weight(part) > rel.size: wipe(part)
 		_got = 0; _hash = HashingContext.new(); _hash.start(HashingContext.HASH_SHA256); _out = FileAccess.open(part, FileAccess.READ_WRITE if FileAccess.file_exists(part) else FileAccess.WRITE); if _out == null: return "%s cannot be written" % part
 		while _got < _out.get_length():
 			if _stop: return _shut("stopped")
@@ -276,7 +280,7 @@ func _fetch(u: String, from: int, anew: Callable, sink: Callable, to := 0) -> in
 		var a := address(u, _feed != "" and _same(u, _feed)); if a.is_empty(): return -1
 		var c := _client(); if c.connect_to_host(a.host, a.port, TLSOptions.client() if a.tls else null) != OK: return 0
 		if not _wait(c, [HTTPClient.STATUS_RESOLVING, HTTPClient.STATUS_CONNECTING]) or c.get_status() != HTTPClient.STATUS_CONNECTED: return 0
-		if c.request(HTTPClient.METHOD_GET, a.path, ["User-Agent: IndustrialMessiah", "Accept: */*", "Accept-Encoding: identity"] + (["Range: bytes=%d-%s" % [from, to - 1 if to else ""]] if from or to else [])) != OK: return 0
+		if c.request(HTTPClient.METHOD_GET, a.path, ["User-Agent: IndustrialMessiah", "Accept: */*", "Accept-Encoding: identity"] + (["Range: bytes=%d-%s" % [from, str(to - 1) if to else ""]] if from or to else [])) != OK: return 0
 		if not _wait(c, [HTTPClient.STATUS_REQUESTING]) or not c.has_response(): return 0
 		var code := c.get_response_code(); var h := {}; for l in c.get_response_headers(): h[l.get_slice(":", 0).to_lower()] = l.substr(l.find(":") + 1).strip_edges()
 		if code in [301, 302, 303, 307, 308]: u = h.get("location", ""); continue
@@ -290,8 +294,10 @@ func _fetch(u: String, from: int, anew: Callable, sink: Callable, to := 0) -> in
 			var x := c.read_response_body_chunk()
 			if x.size(): last = Time.get_ticks_msec(); if not sink.call(x): return -1
 			if x.is_empty() and Time.get_ticks_msec() - last > SILENT: return 0
+			@warning_ignore_start("integer_division")
 			if x.is_empty(): OS.delay_msec(4)
 			elif _slow: OS.delay_usec(x.size() * 1000000 / PACE)   # what is not read yet holds the server back, so it comes evenly
+			@warning_ignore_restore("integer_division")
 		return code if c.get_status() == HTTPClient.STATUS_CONNECTED or c.get_status() == HTTPClient.STATUS_DISCONNECTED else 0
 	return -1
 func _client() -> HTTPClient: return HTTPClient.new()
@@ -312,7 +318,7 @@ func _unpack(part: String, to: String) -> String:
 	return unzip(part, to, func() -> bool: return _stop)
 static func unzip(part: String, to: String, stop: Callable) -> String:
 	var z := ZIPReader.new(); if z.open(part) != OK: return "it cannot be opened"
-	for n in z.get_files(): if not Core._flat(n) or n.contains("/") or n.contains("\\"): return "a strange name in it: " + n
+	for n in z.get_files(): if not CORE._flat(n) or n.contains("/") or n.contains("\\"): return "a strange name in it: " + n
 	for n in z.get_files():
 		if stop.call(): return "stopped"
 		var x := z.read_file(n); var f := FileAccess.open(to + "/" + n, FileAccess.WRITE); if f == null or not f.store_buffer(x) or x.is_empty(): return n + " cannot be written"

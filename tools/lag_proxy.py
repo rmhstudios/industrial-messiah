@@ -1,7 +1,7 @@
 """A bad connection for testing multiplayer. Clients join LISTEN, traffic goes to the server on TARGET and back.
 Usage: lag_proxy.py LISTEN TARGET [one way delay ms] [jitter ms] [loss %] [kbit/s] [queue ms]. Order is not kept, like on the real internet.
 kbit/s: every client has a line of its own that is this wide, each way. What does not fit waits in its router, at most `queue ms` long, and is lost beyond that. 0 is as wide as you like."""
-import asyncio, os, random, sys, socket
+import asyncio, os, random, sys
 listen, target = int(sys.argv[1]), int(sys.argv[2]); delay, jitter, loss, wide, queue = [float(x) for x in (sys.argv[3:8] + ['75', '30', '2', os.environ.get('KBIT', '0'), os.environ.get('QUEUE', '300')][len(sys.argv) - 3:])]
 random.seed(1); peers = {}; count = [0, 0, 0]; free = {}
 def later(send, data, way):

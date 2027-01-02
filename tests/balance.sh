@@ -13,7 +13,7 @@
 # temple=1: they raise the temple of Solomon beside it, which has to stay a choice: it may cost ranks, but never bring them early.
 # covenants: the second garden, alone and with four, under each of `Data.COVENANTS`: plain and with fruit in four orders, because one row alone moves by
 # up to 5 %. On average none may be over 15 % away from the first garden, which is as it was.
-cd "$(dirname "$0")/.."; G=${GODOT:-godot}; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; F=0
+cd "$(dirname "$0")/.." || exit 1; G=${GODOT:-godot}; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; F=0
 CREWS=("0" "1 players=2" "1 players=4" "1 players=8"); RESTS=("" " sabbath=1"); ALL=; [ "${1:-}" = all ] && { ALL=1; shift; }
 C=("0" "1 players=2" "1 players=4" "1 players=8" "0 fruit=4" "1 players=2 fruit=4" "1 players=4 fruit=23" "1 players=8 fruit=43"
 	"0 sabbath=1" "1 players=2 sabbath=1" "1 players=4 sabbath=1" "1 players=8 sabbath=1" "0 fruit=3 sabbath=1" "1 players=2 fruit=1 sabbath=1" "1 players=4 fruit=21 sabbath=1" "1 players=8 fruit=54 sabbath=1"

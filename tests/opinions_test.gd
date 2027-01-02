@@ -15,7 +15,7 @@ const O := Data.OPINIONS
 const B := Data.BONDS
 var said: Array = []
 func world_() -> Sim:
-	var s := Sim.new(5); s.parts.leaders.plain = true; said = []; var heard := said; s.emit = func(m, d, to = 0): if m == "toast": heard.append(d)
+	var s := Sim.new(5); s.parts.leaders.plain = true; said = []; var heard := said; s.emit = func(m, d, _to = 0): if m == "toast": heard.append(d)
 	return s
 func op_(s: Sim) -> Opinions: return s.parts.opinions
 func pass_(s: Sim, sec: float) -> void: for i in int(sec): op_(s).second()

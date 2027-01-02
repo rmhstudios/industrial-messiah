@@ -430,6 +430,8 @@ const BECKON := {life = 8.0, most = 3, per = 10.0, reach = 300.0}
 ## The wheel of signs, in its order, clockwise from the top. time: seconds each lasts, 0: until you move. The same as `LASTS` in figures.rs,
 ## and no more than a clip of the crowd holds. reach: how far the mouse goes to choose, and how far it must have gone.
 const GESTURES := {names = ["Wave", "Nod", "Bow", "Cheer", "Beckon", "Sit"], time = [1.9, 1.4, 1.9, 1.8, 1.8, 0.0], reach = 100.0, least = 28.0}
+## The byte of each sign, in the order of `GESTURES.names`, in the place of what only a weapon can do. Here, for the host checks it. The same as in figures.rs.
+const SIGN := {WAVE = 16, NOD = 17, BOW = 18, CHEER = 19, CALL = 20, REST = 21}
 ## The jawbone of an ass. reach: metres. arc: the least cosine to where the striker looks. time, hit: seconds a swing takes, and until it meets anybody. out, up: m/s of a
 ## friend. rest: seconds until any jawbone strikes the same friend again. harm, throw: damage to a raider and metres they fly, heavy: a champion. wall:
 ## damage if something stands in their way. air: seconds they fly. answer: seconds a friend's machine has to say whether they parried.
@@ -1100,17 +1102,17 @@ const ENEMIES := {
 }
 const PLAYER_HP := 100.0
 ## Steps climbed after the last rank.
-static func legend(taken: float, reserve: float) -> int: return maxi(0, floori((taken / reserve - 1.0) / LEGEND + 0.000001))
+static func legend(taken: float, whole: float) -> int: return maxi(0, floori((taken / whole - 1.0) / LEGEND + 0.000001))
 ## Spice taken at the current rank or step, and at the next: [from, to].
-static func climb(rank: int, taken: float, reserve: float) -> Array:
-	if rank + 1 < PROPHECIES.size(): return [PROPHECIES[rank].pct * reserve, PROPHECIES[rank + 1].pct * reserve]
-	var n := legend(taken, reserve); return [(1.0 + n * LEGEND) * reserve, (1.0 + (n + 1) * LEGEND) * reserve]
+static func climb(rank: int, taken: float, whole: float) -> Array:
+	if rank + 1 < PROPHECIES.size(): return [PROPHECIES[rank].pct * whole, PROPHECIES[rank + 1].pct * whole]
+	var n := legend(taken, whole); return [(1.0 + n * LEGEND) * whole, (1.0 + (n + 1) * LEGEND) * whole]
 ## What a crew has to give, besides digging, for this rank: see the part `offering`.
 static func offer(rank: int, crew: int, k := 1.0) -> Dictionary:
 	var r := {}; if rank < 1 or rank >= PROPHECIES.size(): return r
 	for i in PROPHECIES[rank].get("offer", {}): r[i] = maxi(5, int(snappedf(PROPHECIES[rank].offer[i] * float(CREWS[crew].cost) * k, 5.0)))
 	return r
-static func title(rank: int, taken: float, reserve: float) -> String: var n := legend(taken, reserve) if rank + 1 >= PROPHECIES.size() else 0; return PROPHECIES[rank].title + (" %d" % (n + 1) if n > 0 else "")
+static func title(rank: int, taken: float, whole: float) -> String: var n := legend(taken, whole) if rank + 1 >= PROPHECIES.size() else 0; return PROPHECIES[rank].title + (" %d" % (n + 1) if n > 0 else "")
 ## What a decision of the crew stirs up in the house whose land it touches, see the part `wrath`. Field i belongs to house i % 4.
 ## Points: dig: the first manna of a load that somebody digs by hand. giant: of one a giant digs where it was set down. load: a load that an autopilot
 ## brings home, for all of them together never more than one point in `loads` seconds. charter. wreck: a lost harvester hooked on. stronghold: one broken. works: manna works broken.
@@ -1386,6 +1388,7 @@ static func about(type: String, covenant: String) -> String: return BUILDINGS[ty
 static func tile_cost(type: String, pos: Vector2i, cost: Dictionary, covenant := "") -> Dictionary:
 	var n: int = BUILDINGS[type].get("per", 1); if n < 2 or cost.is_empty(): return cost
 	var free := _free(type, covenant); var i := posmod(pos.x + pos.y, n * free); if i % free: return {}
+	@warning_ignore("integer_division")
 	var k: Variant = cost.keys()[i / free % cost.size()]; return {k: cost[k]}
 ## A whole line of them, `path` holds [tile, rot].
 static func line_cost(type: String, path: Array, cost: Dictionary, covenant := "") -> Dictionary:

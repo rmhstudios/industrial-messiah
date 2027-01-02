@@ -12,7 +12,7 @@ func _fall(b, g: int) -> void:
 	await b.until(func(): return b.w.feature("lazarus").bodies.has(g) and b.w.ents.people[g].get("dead", false), 2, "the body"); _put(b, _far() + Vector2(1.6, 0)); await b.wait(0.3); _face(b, b.w.ents.people[g].at); await b.wait(0.2)
 
 func host(b) -> void:
-	var s: Sim = b.sim; var g: int = b.friend(); var q: Sim.P = s.players[g]; var p: Player = b.w.player; var me: int = b.w.my_id; var f: Feature = b.w.feature("lazarus"); var L := Data.LAZARUS; p.weapon = 0
+	var s: Sim = b.sim; var g: int = b.friend(); var q: Sim.P = s.players[g]; var p: Player = b.w.player; var me: int = b.w.my_id; var L := Data.LAZARUS; p.weapon = 0
 	Stage.rich(s, 9, false); s.request(me, "build", ["room", ROOM, 0]); s.request(me, "build", ["bed", BED, 0]); var bed := s.fac.at(BED); b.ok(bed != null and bed.kind == "bed", "a bed in a room"); s.request(g, "bed", [bed.id]); b.mark("come")
 	# 1. home over the shoulder
 	await _fall(b, g); await b.wait_mark("lies"); await b.until(func(): _face(b, b.w.ents.people[g].at); return p.target.get("use", "") == "bear", 3, "the prompt to carry them"); b.ok(p.target.text == "Carry Guest", p.target.text); var t0: float = b.t; await b.press(KEY_E)
@@ -33,7 +33,7 @@ func _down(b) -> float:
 ## What the host tells you of yourself comes twice a second.
 func _has(b, hp: float, pack: Dictionary) -> void: await b.until(func(): return b.w.my_stat()[2] >= hp and b.w.my_stat()[2] < hp + 5.0 and b.w.my_stat()[3] == pack, 1.5, "%.0f health and %s" % [hp, pack])
 func guest(b) -> void:
-	var p: Player = b.w.player; var me: int = b.w.my_id; var f: Feature = b.w.feature("lazarus"); var h: int = b.friend(); var L := Data.LAZARUS; p.weapon = 0; await b.wait_mark("come"); await b.until(func(): return b.w.fac.at(BED) != null, 3, "the bed")
+	var p: Player = b.w.player; var me: int = b.w.my_id; var h: int = b.friend(); var L := Data.LAZARUS; p.weapon = 0; await b.wait_mark("come"); await b.until(func(): return b.w.fac.at(BED) != null, 3, "the bed")
 	await _down(b); await b.until(func(): return p.target.get("use", "") == "wake", 2, "the prompt to wake"); await b.wait(1.5); var up: float = p.cam.global_position.y - p.pos.y; b.ok(up > 3.5 and up < 9.0, "you see yourself from %.1f m above" % up); b.mark("lies")
 	await b.until(func(): return p.on == -h, 10, "a shoulder"); await b.until(func(): return not p.dead, 25, "to rise"); await b.wait_mark("up"); await _has(b, L.hp, LOAD)
 	b.ok(b.w.figs._linen.has(me) and p.on == 0, "in linen"); b.ok(p.p2().distance_to(_mid()) < L.bed + 2.0, "beside the bed: %.1f m" % p.p2().distance_to(_mid())); await b.until(func(): return p.hands() and p.grounded, 2, "your own feet"); await b.walk_to(p.p2() + Vector2(4, 0))

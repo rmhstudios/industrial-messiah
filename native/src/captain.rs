@@ -1,14 +1,11 @@
 //! The captains as they are seen. A captain is one figure of another build, so he is not one of the crowd in `figures`: his acts are keyed poses, blended here and
 //! laid over the joint table of assets/models/captains/build.json, as `solve` in tools/captain.gd does it for still pictures. Lengths are in a man's measure,
 //! x right, y up, -z ahead. A pose is a row of numbers, so that any two of them mix.
+use crate::figures::{J, PARENT, PIVOT};
 use godot::prelude::*;
 use std::f32::consts::{PI, TAU};
 mod agag; mod nimrod; mod parley; mod tubal;
 
-const J: usize = 16;
-const PARENT: [usize; J] = [0, 0, 1, 1, 1, 4, 0, 6, 1, 8, 0, 10, 9, 9, 7, 11];
-const PIVOT: [[f32; 3]; J] = [[0.0, 0.95, 0.0], [0.0, 1.05, 0.0], [0.0, 1.58, 0.0], [0.0, 1.5, 0.02], [-0.208, 1.44, 0.0], [-0.238, 1.16, 0.0], [-0.095, 0.95, 0.0], [-0.10, 0.52, -0.01],
-    [0.208, 1.44, 0.0], [0.238, 1.16, 0.0], [0.095, 0.95, 0.0], [0.10, 0.52, -0.01], [0.240, 0.815, -0.045], [0.240, 0.815, -0.045], [-0.10, 0.10, 0.01], [0.10, 0.10, 0.01]];
 const TORSO: usize = 1; const CAPE: usize = 3; const W1: usize = 12;
 const ARM: [[usize; 2]; 2] = [[4, 5], [8, 9]];
 const LEG: [[usize; 3]; 2] = [[6, 7, 14], [10, 11, 15]];
@@ -204,8 +201,8 @@ impl NativeCaptain {
         let who = self.who.to_string();
         let mut q = if parley::is(&n) { parley::act(&n, t, len, hits.get(0).unwrap_or(0.0), of(&who, "walk", t, 1.0, &[], 0.0, 0.0)) } else { of(&who, &n, t, len, hits.as_slice(), far, going) };
         self.since += dt.max(0.0); if let Some(from) = &self.from { if self.since < 0.3 { q = mix(from, &q, smooth(self.since / 0.3)); } }
-        self.last = Some(q); let lefty = self.who.to_string() == "nimrod";   // his bow is in the left hand
-        let (body, hands, weapon, second) = Body::solve(self.p, &q, self.c, lefty); self.m = body.m; if self.who.to_string() == "og" { self.m[CAPE] = trail(self.m[TORSO], self.p[CAPE], q[12]); } self.weapon = weapon; self.second = second;
+        self.last = Some(q); let lefty = self.who == "nimrod";   // his bow is in the left hand
+        let (body, hands, weapon, second) = Body::solve(self.p, &q, self.c, lefty); self.m = body.m; if self.who == "og" { self.m[CAPE] = trail(self.m[TORSO], self.p[CAPE], q[12]); } self.weapon = weapon; self.second = second;
         let palm = self.p[W1] + PALM; self.fists = [hands[0] * palm, hands[1] * (palm * Vector3::new(-1.0, 1.0, 1.0))];
         let mut tex = vec![0f32; TEXELS * 4];
         for (at, x) in self.m.iter().enumerate().map(|(j, x)| (j * 3, *x)).chain([(49, hands[0]), (52, hands[1])]) {

@@ -2,11 +2,11 @@
 The parts `crop`, `bees` and `dishes` are moved by the game, so nothing in them may be made of what mats.gd calls LEAF."""
 import sys, os, math, random
 sys.path.insert(0, os.path.dirname(__file__))
-import kit, bmesh
+import kit, bmesh  # noqa: F401  (kit first: bmesh exists only once bpy is loaded)
 from kit import Model
 from mathutils import Vector, Matrix, noise
 from models import plinth
-from eden import OUT, put, side, leaves, limb, grow, petal, tongues, ring_, column, sheet, arch, shape, rose, bloom, moved, beast_lamb, spline
+from eden import OUT, put, side, leaves, limb, grow, petal, tongues, ring_, column, sheet, arch, shape, bloom, moved, beast_lamb
 sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
 def model(f): REG[f.__name__] = f; return f
 
@@ -126,7 +126,7 @@ def hive(M):
     daisies(M, g, [(cos(a)*r, sin(a)*r, .08) for a, r in ((.95,1.36),(.70,1.05),(1.18,1.05),(-.75,1.45),(3.9,1.5))], 'petal', .12); daisies(M, g, [(cos(a)*r, sin(a)*r, .08) for a, r in ((2.35,.95),(2.55,1.42),(.32,.98),(5.0,1.52),(2.02,1.45))], 'petalwhite', .12)
     M.part('bees', (0,0,1.2))
     for i in range(14):   # they fly the way the part turns, against the clock seen from above
-        a = i*2.39996; r = .85+.85*((i*5) % 14)/13; p = Vector((cos(a)*r, sin(a)*r, 1.02+1.02*((i*3) % 14)/13)); r > 1.3 or p.z > 1.3 or setattr(p, 'z', p.z+.6); yaw = math.degrees(a); d = Vector((-sin(a), cos(a), 0)); x = Vector((cos(a), sin(a), 0)); R = [(.02,-.115),(.055,-.092),(.078,-.050),(.082,0),(.074,.045),(.05,.085),(.02,.10)]
+        a = i*2.39996; r = .85+.85*((i*5) % 14)/13; p = Vector((cos(a)*r, sin(a)*r, 1.02+1.02*((i*3) % 14)/13)); r > 1.3 or p.z > 1.3 or setattr(p, 'z', p.z+.6); d = Vector((-sin(a), cos(a), 0)); x = Vector((cos(a), sin(a), 0)); R = [(.02,-.115),(.055,-.092),(.078,-.050),(.082,0),(.074,.045),(.05,.085),(.02,.10)]
         for (m, k0, k1) in (('duck',0,2),('leather',2,3),('duck',3,4),('leather',4,5),('duck',5,6)): bm = bmesh.new(); V = [[bm.verts.new(p+d*z+(x*cos(b)+Vector((0,0,1))*sin(b))*q) for b in [k/10*tau for k in range(10)]] for q, z in R[k0:k1+1]]; [bm.faces.new((u[k], u[(k+1)%10], v[(k+1)%10], v[k])) for u, v in zip(V, V[1:]) for k in range(10)]; k0 == 0 and bm.faces.new(V[0][::-1]); k1 == 6 and bm.faces.new(V[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, m, bm)
         for s in (-1,1): petal(M, 'white', p+d*.02+Vector((0,0,.07)), x*s-d*.45+Vector((0,0,.75)), d, .19, .125, .1, .1, .1, 4, 2, .012); M.ball('pit', p+d*.082+x*s*.036+Vector((0,0,.022)), .016, seg=6)
     M.cur = M.parts['body']
@@ -138,7 +138,7 @@ def flock(M, p, turn, big, less, lying=False, coat=None):
 @model
 def fold(M):
     """A yard of loose stone, a gate of wood that stands ajar, a roof of straw and those that live there."""
-    M.fine = 99; M.floor = .45; M.grime = .8; g = random.Random(3); w = lambda *k: 'leather'
+    M.fine = 99; M.floor = .45; M.grime = .8; g = random.Random(3)
     M.poly('stem', [(sx*2.55+1.18*cos(a), sy*2.55+1.18*sin(a)) for sx, sy, q in ((1,1,0),(-1,1,1),(-1,-1,2),(1,-1,3)) for a in [(q+k/6)*pi/2 for k in range(7)]], .50, (0,0,-.46), bevel=0)
     dry(M, g, 3.62, 3.62, 1.25, [(.05,.24,1.),(.42,.19,1.),(.74,.16,1.),(.98,.12,.62)], .96, .24, .92)
     for x, y, r in ((-.6,-1.9,1.5),(1.3,-2.1,1.3),(.4,.6,.9)): shape(M, 'tawny', lambda u, v: Vector((x+cos(u*tau)*r*v*(1+.16*sin(u*tau*5)+.1*sin(u*tau*3)), y+sin(u*tau)*r*.72*v*(1+.16*sin(u*tau*5)), .06+.035*(1-v**2)-.05*(v == 1))), 30, 3)

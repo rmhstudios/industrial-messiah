@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # all.sh [NAME ...] : every test that needs neither Windows nor a Mac, as many side by side as this machine has cores for. Without a name all of them.
 # CI runs those that a change can break, each on a machine of its own. Here one runs them by name, to know sooner.
-cd "$(dirname "$0")/.."; export GODOT=${GODOT:-godot}; CORES=${CORES:-$(nproc 2> /dev/null || sysctl -n hw.ncpu)}; T0=$SECONDS; KEEP=$(git rev-parse --path-format=absolute --git-common-dir)/tested; mkdir -p "$KEEP"
+cd "$(dirname "$0")/.." || exit 1; export GODOT=${GODOT:-godot}; CORES=${CORES:-$(nproc 2> /dev/null || sysctl -n hw.ncpu)}; T0=$SECONDS; KEEP=$(git rev-parse --path-format=absolute --git-common-dir)/tested; mkdir -p "$KEEP"
 # LOGS=FOLDER: of a suite that fails, all that its games wrote goes there as one NAME.tgz. Else only the last lines are shown and the rest is gone.
 # A suite that has passed on this machine with the same files is not run again. FORCE=1 runs it all the same.
 # name | what is broken if it fails, the name of the check in CI | cores it keeps busy | on how many machines CI shares it out | what is run | the files it depends on
@@ -36,7 +36,7 @@ hostile|Strangers do no harm|2|1|tests/hostile.sh|scripts/data.gd scripts/net.gd
 password|A password keeps strangers out|1|1|tests/password.sh|scripts/net.gd scripts/client/main.gd scripts/client/menu.gd
 defence|A base defends itself|1|1|tests/defence.sh|$FIGHT tests/defence.gd
 title|From the menu into a game|1|1|tests/title.sh|VERSION scripts native project.godot tests/title_bot.gd
-load|Scripts load|1|1|tools/check.sh game|scripts shaders tools/*.gd tests/*.gd tests/*.sh project.godot tools/check.sh tools/lint_else.py tools/lint_note.py tools/lint_tests.py tests/data/published.json
+load|Scripts load|1|1|tools/check.sh game|scripts shaders tools/*.gd tests/*.gd tests/*.sh project.godot tools/check.sh tools/lint_*.py tests/data/published.json
 words|Words and wiki|1|1|tools/check.sh words|scripts docs/wiki tools/wiki.sh tools/wiki.gd tools/lint_text.py tools/lint_wiki.py tools/check.sh
 workflows|Workflows are sound|1|1|tools/ci/lint.sh|.github/workflows tools/ci/lint.sh
 releases|Packing and publishing|1|1|tests/metal.sh && tests/number.sh|tools/ci VERSION

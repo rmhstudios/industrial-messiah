@@ -66,8 +66,8 @@ static func works(w: World) -> String:
 	var n: int = w.ents.view.values().reduce(func(k, e): return k + int(e.kind == "harvester" and e.sub not in Data.LENT), 0); if n: t.append(_many(n, "harvester"))
 	t.append("◎ %s" % UI.short(snappedf(w.st.credits, 100.0))); return ", ".join(t)
 ## [what you are doing, large picture, small picture, its text]
-static func doing(w: World, seen: Dictionary) -> Array:
-	var s := w.st; var p := w.player; var here := Vector2(p.vpos) if p.vehicle or p.worm else p.p2(); var at := place(w, here); var home := here.length() < Data.PLATEAU_R; var e: Dictionary = w.ents.view.get(p.vehicle, {}); var load := w.pack_load(); var pack := ["rack", "%d in the pack" % load] if load else ["", ""]
+static func doing(w: World, shown: Dictionary) -> Array:
+	var s := w.st; var p := w.player; var here := Vector2(p.vpos) if p.vehicle or p.worm else p.p2(); var at := place(w, here); var home := here.length() < Data.PLATEAU_R; var e: Dictionary = w.ents.view.get(p.vehicle, {}); var carried := w.pack_load(); var pack := ["rack", "%d in the pack" % carried] if carried else ["", ""]
 	if Net.halt: return ["Paused", "desert", "", ""]
 	if p.dead: return ["Returned to dust", "desert", "", ""]
 	if p.worm: return ["Riding a serpent %s" % at, "worm", "", ""]
@@ -91,15 +91,15 @@ static func doing(w: World, seen: Dictionary) -> Array:
 	if w.terrain.deep_at(here) >= 0: for b: Factory.B in w.fac.machines: if b.kind == "thumper" and w.builds.active.has(b.id) and b.center().distance_to(here) < 90.0: return ["Calling a serpent %s" % at, "worm", "thumper", "Ram's horn"]
 	if p.build != "": return ["Building %s" % at, "factory", p.build, Data.BUILDINGS[p.build].name]
 	if p.removing: return ["Dismantling %s" % at, "factory", "", ""]
-	if seen.open > READ and w.hud.win:
+	if shown.open > READ and w.hud.win:
 		if w.hud.tab == "machine" and w.hud.machine: return ["Setting up a machine %s" % at, "factory", w.hud.machine.type, w.hud.machine.def.name]
 		if WINDOWS.has(w.hud.tab): var q: Array = WINDOWS[w.hud.tab]; return [q[0], "factory" if home else "desert", q[1], q[0]]
-	if seen.left > 0.0:
-		if seen.work == "mend": return ["Mending %s" % at, "factory", "repair", "Repairs"]
-		return ["%s by hand %s" % ["Sifting manna" if seen.work == "spice" else "Digging " + Data.ITEMS[seen.work].name.to_lower(), at], "desert"] + pack
+	if shown.left > 0.0:
+		if shown.work == "mend": return ["Mending %s" % at, "factory", "repair", "Repairs"]
+		return ["%s by hand %s" % ["Sifting manna" if shown.work == "spice" else "Digging " + Data.ITEMS[shown.work].name.to_lower(), at], "desert"] + pack
 	var roof := w.fac.indoors(Factory.tile(p.pos)); var bare := w.fac.all.is_empty()
 	if s.storm > 0.5: return ["Sheltering from a whirlwind %s" % at if roof else "Out in a whirlwind %s" % at, "desert"] + pack
-	if seen.still > REST: return ["Taking a break %s" % at, "factory" if home and not bare else "desert", "", ""]
+	if shown.still > REST: return ["Taking a break %s" % at, "factory" if home and not bare else "desert", "", ""]
 	if home and bare: return ["Just landed, no roof yet", "desert"] + pack
 	if home: return [("Indoors at home" if roof else ("Running the works at home" if w.fac.machines.any(func(b): return b.kind in ["miner", "derrick", "crafter", "grower"]) else "Settling in at home")) + night(w), "factory"] + pack
 	return [("Treading softly %s" if p.anim & 31 == Figures.SNEAK else "On foot %s") % at + night(w), "desert"] + pack

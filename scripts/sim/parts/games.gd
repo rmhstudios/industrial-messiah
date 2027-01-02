@@ -109,23 +109,23 @@ func _lead() -> Array:
 			var home := who.keys().filter(func(q): return who[q].score == G.race.gates)
 			if home: home.sort_custom(func(a, b): return who[a].t < who[b].t); return [home[0]] if _began > 1 or who[home[0]].t < who[home[0]].was else []
 			if _began == 1: return []
-			var l := who.keys(); var way := func(q): return s.ents[who[q].ent].pos.distance_to(_gates[who[q].score])
-			l.sort_custom(func(a, b): return who[a].score > who[b].score or who[a].score == who[b].score and way.call(a) < way.call(b)); return [l[0]]
-		"derby": var l := _ring(); l.sort_custom(func(a, b): return a.pos.distance_to(spot) < b.pos.distance_to(spot)); return [l[0].driver] if l and l[0].driver else []
+			var entrants := who.keys(); var way := func(q): return s.ents[who[q].ent].pos.distance_to(_gates[who[q].score])
+			entrants.sort_custom(func(a, b): return who[a].score > who[b].score or who[a].score == who[b].score and way.call(a) < way.call(b)); return [entrants[0]]
+		"derby": var entrants := _ring(); entrants.sort_custom(func(a, b): return a.pos.distance_to(spot) < b.pos.distance_to(spot)); return [entrants[0].driver] if entrants and entrants[0].driver else []
 	if game == "contest": return [] if points[0] == points[1] else _side(0 if points[0] > points[1] else 1)
 	var l := _hidden(); return l if l else seeker.slice(0, 1)
 func _over(winners: Array) -> void:
-	var g := game; var names := winners.map(func(q): return who[q].name); var t: float = who[winners[0]].t if g == "race" and winners and who[winners[0]].score == G.race.gates else 0.0
+	var g := game; var champions := winners.map(func(q): return who[q].name); var t: float = who[winners[0]].t if g == "race" and winners and who[winners[0]].score == G.race.gates else 0.0
 	if g == "derby" and winners.is_empty() and who and phase == "run": s.toast("Nobody won the derby")
 	if g == "contest":
 		if winners.is_empty() and phase == "run": s.toast("Nobody won")
 		for peer: int in who: s.parts.duel.mend(peer)
 	var l := who; _clear(); for peer: int in l: _send_back(s.players[peer], l[peer])
 	for e: Sim.Ent in s.ents.values(): if e.sub in Data.LENT: s.ents.erase(e.id)
-	s._end_pranks(); for n in names: crown(n)
-	_tell(); s.emit.call("game_end", [g, names, t], 0); for n in names: s.happen("game", n, [g])
+	s._end_pranks(); for n in champions: crown(n)
+	_tell(); s.emit.call("game_end", [g, champions, t], 0); for n in champions: s.happen("game", n, [g])
 ## Until the next seventh day, or the one after it on such a day. For whoever did most against a plague, too.
-func crown(who: String) -> void: var d: int = s.parts.sabbath.next_day(); wreaths[who] = d if d > s.day() else d + Data.SABBATH.every
+func crown(winner: String) -> void: var d: int = s.parts.sabbath.next_day(); wreaths[winner] = d if d > s.day() else d + Data.SABBATH.every
 func _clear() -> void: game = ""; phase = ""; time_left = 0.0; who = {}; seeker = []; houses = []; bases = []; bear = [0, 0]; points = [0, 0]; _marks.clear(); _last = -1.0
 func _send_back(p: Sim.P, w: Dictionary) -> void:
 	s.holder_gone(-p.peer); if p.on: s.let_go(p, w.back)
@@ -155,16 +155,16 @@ static func _wide(ter: Terrain, c: Vector2) -> bool:
 	for r in 3: for i in 24: var q := c + Vector2.from_angle(i * TAU / 24.0) * G.race.wide * r * 0.5; if ter.is_rock(q.x, q.y): return false
 	return true
 func _set_race() -> void:
-	_gates = gates(s.terrain); spot = _gates[-1]; var f := (_gates[0] - spot).normalized(); var row := func(k: int): return who.size() * 0.5 - 0.5 - k
-	var off := 0.0; while off < 60.0 and range(who.size()).any(func(k): var q: Vector2 = spot * (1.0 + off / spot.length()) - f * 26.0 + f.orthogonal() * 9.0 * row.call(k); return s.terrain.is_rock(q.x, q.y)): off += 4.0
+	_gates = gates(s.terrain); spot = _gates[-1]; var f := (_gates[0] - spot).normalized(); var row := func(slot: int): return who.size() * 0.5 - 0.5 - slot
+	var off := 0.0; while off < 60.0 and range(who.size()).any(func(slot): var q: Vector2 = spot * (1.0 + off / spot.length()) - f * 26.0 + f.orthogonal() * 9.0 * row.call(slot); return s.terrain.is_rock(q.x, q.y)): off += 4.0
 	var k := 0; for peer: int in who: var q: Vector2 = spot * (1.0 + off / spot.length()) - f * 26.0 + f.orthogonal() * 9.0 * row.call(k); _lend("worm", q, q + f, s.players[peer]); k += 1
 ## What the host knows of a rider are places, and none while the line is dead. `by`: the gates that lie near the way from one to the next, or
 ## near any way as long as they had time for. Kept, for word of the gate comes later than the place behind it. Whoever stands still says so with
 ## every word of theirs (`stamp`), and is no further than that.
 func _follow(p: Sim.P, w: Dictionary) -> void:
-	var to: Vector2 = s.ents[w.ent].pos; var from: Vector2 = w.at; var heard: bool = p.stamp != w.stamp; w.stamp = p.stamp
+	var to: Vector2 = s.ents[w.ent].pos; var from: Vector2 = w.at; var moved: bool = p.stamp != w.stamp; w.stamp = p.stamp
 	if to == from:
-		if heard: w.when = s.time
+		if moved: w.when = s.time
 		return
 	if not from.is_finite(): from = to; w.when = s.time
 	for i in range(w.score, mini(w.score + 4, G.race.gates if w.score > 3 else G.race.gates - 1)):   # two or three in one outage. The last one stands where they begin

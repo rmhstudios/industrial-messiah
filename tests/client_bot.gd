@@ -36,6 +36,7 @@ func rays() -> bool:
 	var s: Sim = Net.sim; Stage.rich(s, 9, false); Stage.stations(s, false); var c: Vector2 = Vector2(w.player.pos.x, w.player.pos.z); var i := 0
 	for k in ["harvester", "leviathan", "behemoth", "thopter"]: s.spawn("thopter" if k == "thopter" else "harvester", c + Vector2(60 + i * 70, 60), k if k in Data.GIANTS else ""); i += 1
 	w.fac.load_from(s.welcome().buildings); for b in w.fac.all.values(): w.builds.touch(b)
+	@warning_ignore("integer_division")
 	i = 0; for k: String in Deck.kinds(): s.parts.village.deck.put(k, Vector2i(i % 3 * 2, i / 3 * 2), 0); i += 1   # one of each on the back of the Behemoth
 	w._on("deck", s.parts.village.deck.rows())
 	await wait(1.5); for g in ["leviathan", "behemoth"]: for e in s.ents.values(): if e.sub == g: e.call = 12.0; e.to = e.pos + Vector2(200, 0)
@@ -57,7 +58,7 @@ func speech(dt: float) -> PackedVector2Array:
 ## tests/voice.sh. Everyone has a part, by name: Mouth speaks, Ear and Far listen, Deaf has voices off, Flood misbehaves.
 var _got := {}
 func voices() -> bool:
-	var me := Net.my_name; var ok := true; var ids := {}; Net.voice.connect(func(id: int, b: PackedByteArray): var g: Dictionary = _got.get_or_add(id, {n = 0, odd = 0, plain = 0, tongue = 0, bytes = 0}); g.n += 1; g.bytes += b.size(); g["tongue" if b[0] & 1 else "plain"] += 1; g.odd += int(not NativeEar.sane(b)))
+	var me := Net.my_name; var ok := true; var ids := {}; Net.voice.connect(func(who: int, b: PackedByteArray): var g: Dictionary = _got.get_or_add(who, {n = 0, odd = 0, plain = 0, tongue = 0, bytes = 0}); g.n += 1; g.bytes += b.size(); g["tongue" if b[0] & 1 else "plain"] += 1; g.odd += int(not NativeEar.sane(b)))
 	Voice.fake = speech; ok = step("all are here", await until(func(): return w.st.players.size() >= 5, 90.0)) and ok; for p in w.st.players: ids[p[1]] = p[0]
 	var id: int = ids.get("Mouth", -1)
 	match me:
@@ -70,6 +71,7 @@ func voices() -> bool:
 			var m := NativeMouth.at(48000.0, 1); var good := []; while good.size() < 40: good.append_array(m.feed(speech(0.1), true, false))
 			await until(func(): return _got.has(id), 90.0); var e := t + 8.0; var sent := 0; var odd := [PackedByteArray(), PackedByteArray([1, 2, 3]), good[0] + good[1] + good[2]]; var bad := PackedByteArray(); bad.resize(120); odd.append(bad)
 			while t < e:
+				@warning_ignore("integer_division")
 				for i in 12: Net.talk(good[(sent + i) % good.size()] if i % 3 else odd[i / 3]); sent += 1
 				await get_tree().process_frame
 			note("sent %d packets" % sent)
@@ -118,14 +120,14 @@ func nearest(type: String, to: Vector2i) -> Vector2i:
 	var best := to; var far := INF
 	for y in range(-8, 9): for x in range(-8, 9): var o := Vector2i(x, y); if o.length() < far and w.fac.can_place(type, to + o) == "": best = to + o; far = o.length()
 	return best
-func place(type: String, tile: Vector2i, rot := 0, to := Vector2i(9999, 0)) -> bool:
-	var n: int = Data.BUILDINGS[type].size; var c := (Vector2(tile) + Vector2(n, n) * 0.5) * 2.0; var goal := (Vector2(to) + Vector2(0.5, 0.5)) * 2.0 if to.x != 9999 else c
+func place(type: String, cell: Vector2i, rot := 0, to := Vector2i(9999, 0)) -> bool:
+	var n: int = Data.BUILDINGS[type].size; var c := (Vector2(cell) + Vector2(n, n) * 0.5) * 2.0; var goal := (Vector2(to) + Vector2(0.5, 0.5)) * 2.0 if to.x != 9999 else c
 	if not await walk((c + goal) * 0.5 + (Vector2(0, 7) if to.x == 9999 else Vector2(0, 9)), 2.5): note("could not reach " + type)
-	w.player.set_build(type); w.player.rot = rot; await look(w.terrain.at(c)); if w.player.why != "": note("%s: %s at %s, wanted %s" % [type, w.player.why, w.player.path, tile])
+	w.player.set_build(type); w.player.rot = rot; await look(w.terrain.at(c)); if w.player.why != "": note("%s: %s at %s, wanted %s" % [type, w.player.why, w.player.path, cell])
 	mouse(true); if to.x != 9999: await look(w.terrain.at(goal))
-	var placed: Vector2i = w.player.path[0][0] if w.player.path else tile; mouse(false); await wait(0.4); w.player.set_build(""); var b := w.fac.at(tile if to.x == 9999 or mode != "play" else placed); if b == null or b.type != type: note("%s was not placed" % type); return false
+	var placed: Vector2i = w.player.path[0][0] if w.player.path else cell; mouse(false); await wait(0.4); w.player.set_build(""); var b := w.fac.at(cell if to.x == 9999 or mode != "play" else placed); if b == null or b.type != type: note("%s was not placed" % type); return false
 	return true
-func step(name: String, ok: bool) -> bool: note(("ok    " if ok else "FAIL  ") + name); return ok
+func step(what: String, ok: bool) -> bool: note(("ok    " if ok else "FAIL  ") + what); return ok
 
 func opening() -> bool:
 	var s := Net.sim; var ok := true; var p := w.player; await wait(0.5); s.raid_t = 1e9
@@ -191,7 +193,7 @@ func _keep(id: String) -> void: DirAccess.make_dir_recursive_absolute(out); var 
 func have(cost: Dictionary, n := 1) -> void:
 	var t0 := t; await until(func(): return w.cant_afford(cost, n) == "", 600.0); if t - t0 > 3.0: note("        waited %.0f s for %s" % [t - t0, cost])
 ## Places it as soon as it can be paid for. Lines are drawn from inside one machine to inside the other.
-func put(type: String, tile: Vector2i, rot := 0, to := Vector2i(9999, 0)) -> void: await have(Data.BUILDINGS[type].cost, 1 if to.x == 9999 else absi(to.x - tile.x) + absi(to.y - tile.y) + 1); await place(type, tile, rot, to)
+func put(type: String, cell: Vector2i, rot := 0, to := Vector2i(9999, 0)) -> void: await have(Data.BUILDINGS[type].cost, 1 if to.x == 9999 else absi(to.x - cell.x) + absi(to.y - cell.y) + 1); await place(type, cell, rot, to)
 func tile(v: Vector2) -> Vector2i: return Vector2i(floori(v.x / 2), floori(v.y / 2))
 func _do_reach(g: Array) -> void: await walk(g[0], 3.0)
 ## The nearest camp of squatters, by hand: fight whoever gets up, then hold {use} at the banner.
@@ -290,7 +292,7 @@ func haul(n: float) -> void:
 		if p.dig: mouse(true); mouse(false)
 		await steer(pad, 4.0); await until(func(): return not w.ents.view.has(p.vehicle) or w.ents.view[p.vehicle].hopper < 1.0, 30.0)
 func _do_pad(_g: Array) -> void:
-	var p := w.player; await tap(KEY_E); await wait(0.4); await put("pad", pad_at); await put("belt1", pad_at + Vector2i(4, 1), 0, Vector2i(-2, 1)); var h := _nearest(); await walk(h.pos, 7.0); await tap(KEY_E); await wait(0.4); await haul(301.0)
+	await tap(KEY_E); await wait(0.4); await put("pad", pad_at); await put("belt1", pad_at + Vector2i(4, 1), 0, Vector2i(-2, 1)); var h := _nearest(); await walk(h.pos, 7.0); await tap(KEY_E); await wait(0.4); await haul(301.0)
 func _do_power(_g: Array) -> void:
 	if w.player.vehicle: await tap(KEY_E); await wait(0.4)
 	await put("turbine", Vector2i(-18, 6))
@@ -318,14 +320,14 @@ func _do_refine(_g: Array) -> void:
 	var made := func() -> bool: return s.fac.made.get("refined", 0) >= 50
 	if not await until(made, 60.0): note("        the pad is empty: one more load"); await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4); await haul(200.0)
 func _do_lift(_g: Array) -> void:
-	var s := Net.sim; await _earn(3500); await tap(KEY_E)
+	await _earn(3500); await tap(KEY_E)
 	await have({plate = 120, gear = 40}); await learn("orbital"); await wait(0.6); await put("seller", Vector2i(6, -12)); await put("port", Vector2i(3, -10)); w.guess.act("filter", [w.fac.at(Vector2i(3, -10)).id, "refined"]); await put("belt1", Vector2i(4, -10), 0, Vector2i(7, -10))
 ## Drives and sells until there is enough money. Gets into a harvester for it and stays there.
 func _earn(n: float) -> void:
 	var s := Net.sim; var k := 0; if not w.player.vehicle: await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4)
 	while s.credits < n and k < 40: await haul(280.0); k += 1; w.guess.act("sell", ["raw_spice", 999999]); w.guess.act("sell", ["refined", 999999]); w.guess.act("sell", ["gear", maxi(0, s.storage.get("gear", 0) - 100)]); await wait(0.4)
 	note("        %d trips for %.0f talents" % [k, n])
-func _do_stake(g: Array) -> void:
+func _do_stake(_g: Array) -> void:
 	await _earn(900); await have({gear = 20}); await tap(KEY_E); await learn("thumpers"); await wait(0.6); await have(Data.BUILDINGS.thumper.cost); await walk(w.hud.goal()[0], 6.0); await tap(KEY_H)
 	await until(func(): return w.fac.count.get("thumper", 0) > 0, 6.0); note("        ram's horns standing: %d" % w.fac.count.get("thumper", 0))
 
@@ -363,12 +365,12 @@ func raid() -> bool:
 	print("RAID %s %d %d %d" % [a.who, rank, held, tries]); return true
 ## A base has machines by then, three for each rank: furnaces, halls and wind flowers in the open round the cottage. -> [type, tile].
 func _works(n: int) -> Array:
-	var out := []; var cells := []; for y in range(-5, 6): for x in range(-5, 6): cells.append(Vector2i(x * 6, y * 6))
+	var around := []; var cells := []; for y in range(-5, 6): for x in range(-5, 6): cells.append(Vector2i(x * 6, y * 6))
 	cells.sort_custom(func(a, b): return a.length_squared() * 1000 + a.x * 13 + a.y < b.length_squared() * 1000 + b.x * 13 + b.y)
 	for q: Vector2i in cells:
-		var type: String = ["smelter", "assembler", "turbine", "smelter"][out.size() % 4]
-		if out.size() < n and q.length() > 8.0 and Net.sim.fac.can_place(type, q) == "": out.append([type, q])
-	return out
+		var type: String = ["smelter", "assembler", "turbine", "smelter"][around.size() % 4]
+		if around.size() < n and q.length() > 8.0 and Net.sim.fac.can_place(type, q) == "": around.append([type, q])
+	return around
 var _wound := {}; var _coming := {}; var _from := -1.0; var _early := 0.1; var _whom := 0; var _parried := 0   ## who has drawn back: when that blow lands. When a slow blow was begun, how long before it lands the blade is raised
 var _out := 0.0; var _most := 0.6; var _free := 0.0; var _last := Vector2.ZERO; var _stuck := 0.0; var _side := 0.0; var _way := 1.2; var _back := false
 ## One picture of somebody who knows how to fight, by what they see and no more.
@@ -376,10 +378,10 @@ func _fence() -> void:
 	var p := w.player; var o := p.p2(); var best := {}; var least := INF
 	for e: Dictionary in w.ents.view.values():
 		if e.kind != "enemy" or Data.ENEMIES[e.sub].range <= 0.0: continue
-		var k: Dictionary = Data.ENEMIES[e.sub]; var far := o.distance_to(e.pos); var at_me: bool = far < k.range + 0.8 and absf(angle_difference(e.yaw, atan2(e.pos.x - o.x, e.pos.y - o.y))) < 0.6
+		var k: Dictionary = Data.ENEMIES[e.sub]; var gap_ := o.distance_to(e.pos); var at_me: bool = gap_ < k.range + 0.8 and absf(angle_difference(e.yaw, atan2(e.pos.x - o.x, e.pos.y - o.y))) < 0.6
 		if e.state == "wind" and at_me and not _coming.has(e.id): _coming[e.id] = t + k.wind - e.t + w.ents.beat.lag
 		# one archer is chased to the end, and whoever burns machines cannot wait
-		var worth := far + (4.0 if e.state == "guard" and far < 4.0 else -3.0 if e.state in ["open", "stagger"] else 0.0) - ((6.0 if k.range > 6.0 else 0.5) if e.id == _whom else 0.0) + (3.0 if e.pos.length() > 70.0 else 0.0) - (15.0 if e.sub in ["saboteur", "chief3"] else 0.0); if worth < least: least = worth; best = e
+		var worth := gap_ + (4.0 if e.state == "guard" and gap_ < 4.0 else -3.0 if e.state in ["open", "stagger"] else 0.0) - ((6.0 if k.range > 6.0 else 0.5) if e.id == _whom else 0.0) + (3.0 if e.pos.length() > 70.0 else 0.0) - (15.0 if e.sub in ["saboteur", "chief3"] else 0.0); if worth < least: least = worth; best = e
 	# whoever has just struck gets their breath, and that is when a slow blade has time
 	for e: Dictionary in w.ents.view.values(): if e.kind == "enemy": if e.state == "wind": _wound[e.id] = t + Data.ENEMIES[e.sub].wind - e.t
 	var window: bool = w.ents.view.values().all(func(e): return e.kind != "enemy" or Data.ENEMIES[e.sub].range <= 0.0 or o.distance_to(e.pos) > 3.2 or e.state in ["stagger", "open"] or t - _wound.get(e.id, -9.0) < 0.9)
@@ -400,8 +402,8 @@ func _fence() -> void:
 	elif p.act == 0 and slow and soon > 0.9: _from = t; mouse(true)
 	elif p.act == 0 and not slow and soon > 0.45: mouse(true); mouse(false)
 ## Forward or not, at a run or not, and round whatever is in the way: further to the side each time, and if that is no good into the open, by the door or away from the base in turn.
-func _go(on: bool, run: bool) -> void:
-	var p := w.player; key(KEY_S, false); key(KEY_W, on or _out > 0.0); key(KEY_SHIFT, run or _out > 0.0); _side = maxf(0.0, _side - 1.0 / 30.0); _out = maxf(0.0, _out - 1.0 / 30.0); _free += 1.0 / 30.0
+func _go(on: bool, sprint: bool) -> void:
+	var p := w.player; key(KEY_S, false); key(KEY_W, on or _out > 0.0); key(KEY_SHIFT, sprint or _out > 0.0); _side = maxf(0.0, _side - 1.0 / 30.0); _out = maxf(0.0, _out - 1.0 / 30.0); _free += 1.0 / 30.0
 	_stuck = _stuck + 1.0 / 30.0 if (on or _out > 0.0) and p.p2().distance_to(_last) < 0.04 else 0.0; _last = p.p2(); if _free > 4.0: _most = 0.6
 	if _stuck > 0.3: _stuck = 0.0; _free = 0.0; _side = _most; _most += 0.6; _way = -_way if _most > 1.8 else _way; if _most > 3.0: _most = 0.6; _out = 4.0; _back = not _back
 	if _out > 0.0: var d := Vector2(0, 14) - p.p2() if _back else p.p2(); p.yaw = atan2(-d.x, -d.y)
@@ -441,9 +443,9 @@ func leviathan() -> bool:
 	ok = step("hold %.0f after %.0f s and %.0f m" % [e.hopper, t - t0, way], ran) and ok; ok = step("client shows it: %d" % _big().hopper, absf(_big().hopper - e.hopper) < 5.0) and ok; if p.dig: mouse(true); await wait(0.1); mouse(false)
 	var item := "refined" if Data.GIANTS[big].refines else "raw_spice"; var had: float = s.storage.get(item, 0); var hold := e.hopper; await tap(KEY_L); ok = step("carried home", await until(func(): return e.lift <= 0.0 and e.call <= 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y), 90.0)) and ok; await wait(12.0)
 	var got: float = s.storage.get(item, 0) - had; ok = step("stores full at %d, the rest stays on board: %.0f" % [s.storage[item], e.hopper], s.storage[item] == int(s._cap) and absf(got + e.hopper + e.dist - hold) < 1.0) and ok
-	s.techs.silos = true; var put := 0; for k in Data.BUILDINGS.silo.cost: s.storage[k] = 9999
-	for y in range(-40, 40): for x in range(-40, 40): if put < 12 and Vector2(x, y).length() > 12 and s.fac.can_place("silo", Vector2i(x, y)) == "" and e.pos.distance_to(Vector2(x, y) * 2.0) > 40.0: s.fac.add("silo", Vector2i(x, y), 0); put += 1
-	s._count_buildings(); s._cap = s.hub_cap(); await until(func(): return e.hopper <= 0.5, 40.0); ok = step("with %d silos the hold empties: %.1f left" % [put, e.hopper], e.hopper <= 0.5) and ok; got = s.storage[item] - had; ok = step("nothing lost: %.0f of %.0f" % [got + e.hopper + e.dist, hold], absf(got + e.hopper + e.dist - hold) < 1.0) and ok
+	s.techs.silos = true; var placed := 0; for k in Data.BUILDINGS.silo.cost: s.storage[k] = 9999
+	for y in range(-40, 40): for x in range(-40, 40): if placed < 12 and Vector2(x, y).length() > 12 and s.fac.can_place("silo", Vector2i(x, y)) == "" and e.pos.distance_to(Vector2(x, y) * 2.0) > 40.0: s.fac.add("silo", Vector2i(x, y), 0); placed += 1
+	s._count_buildings(); s._cap = s.hub_cap(); await until(func(): return e.hopper <= 0.5, 40.0); ok = step("with %d silos the hold empties: %.1f left" % [placed, e.hopper], e.hopper <= 0.5) and ok; got = s.storage[item] - had; ok = step("nothing lost: %.0f of %.0f" % [got + e.hopper + e.dist, hold], absf(got + e.hopper + e.dist - hold) < 1.0) and ok
 	await tap(KEY_L); await until(func(): return e.lift <= 0.0 and e.call <= 0.0 and s.spice.amount_at(e.pos) > 0.0, 90.0); await wait(1.0); e.quiet = 3.0; mouse(true); await wait(0.1); mouse(false); ok = step("an old serpent comes", await until(func(): return s.hunter(e) != null, 12.0)) and ok
 	await wait(1.0); await tap(KEY_L); ok = step("lifted out at once called", await until(func(): return e.lift > 0.0, 30.0)) and ok; ok = step("safe on the rock", await until(func(): return e.lift <= 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y), 60.0) and s.giant(big) == e and not p.dead) and ok
 	await wait(1.0); await tap(KEY_E); await wait(0.5); return step("climbs out", p.vehicle == 0 and not p.dead) and ok
@@ -467,17 +469,17 @@ func pilot() -> bool:
 	ok = step("stands %.0f m from the giant, seen %.1f m above the ground" % [e.pos.distance_to(g.pos), v.node.position.y - w.terrain.height(e.pos.x, e.pos.y)], v.node.visible and absf(v.node.position.y - w.terrain.height(e.pos.x, e.pos.y) - Data.AIRLIFTER.perch) < 0.5) and ok
 	await walk(e.pos + (p.p2() - e.pos).normalized() * 7.0, 2.0); await tap(KEY_E); ok = step("climbs in", await until(func(): return p.vehicle == e.id, 3.0)) and ok; if p.vehicle != e.id: return false
 	ok = step("over the giant", await fly_to(g.pos, 14.0, 9.0)) and ok; ok = step("prompt: %s" % w.hud._lift_hint(v).get_slice("     ", 3), "hook" in w.hud._lift_hint(v)) and ok
-	await tap(KEY_E); ok = step("hooks on", await until(func(): return g.lift > 0.0 and v.dock >= 1.0, 8.0)) and ok; await wait(0.5); var field: Vector2 = SpiceField.center(s.spice.seek(g.pos, [])); var most := 0.0
+	await tap(KEY_E); ok = step("hooks on", await until(func(): return g.lift > 0.0 and v.dock >= 1.0, 8.0)) and ok; await wait(0.5); var erg: Vector2 = SpiceField.center(s.spice.seek(g.pos, [])); var most := 0.0
 	var gv := _big(); var hang := func() -> float: return gv.node.position.distance_to(v.node.position - v.node.basis.orthonormalized().y * Data.AIRLIFTER.high)
 	var claws := func() -> float:   # how far the worst of the four is from where it bites
 		var h: Dictionary = Lifter.HOLD[big]; var far := 0.0
 		for i in 2: for side in [-1.0, 1.0]: var at: Vector2 = h.back if i else h.front; far = maxf(far, (gv.node.global_transform * (Vector3((at.x + 1.7) * side, at.y + 1.7, h.z[i]) * float(h.size))).distance_to(v.node.body.get_node("claw%s%d" % ["L" if side < 0.0 else "R", i]).global_position))
 		return far
 	ok = step("the claws hold on: %.2f m off" % claws.call(), claws.call() < 1.0) and ok
-	var lag := [0.0]; var look := func() -> void: lag[0] = maxf(lag[0], Vector2(v.node.position.x, v.node.position.z).distance_to(p.vpos))
-	get_tree().process_frame.connect(look)
-	var t0 := t; ok = step("over the manna %.0f m away" % field.distance_to(g.pos), await fly_to(field, 25.0, 8.0, 120.0)) and ok; most = hang.call(); ok = step("%.0f s in the air; the hull hangs %.2f m off its hooks, host and client %.1f m apart" % [t - t0, most, g.pos.distance_to(p.vpos)], most < 0.1 and g.pos.distance_to(p.vpos) < 1.5) and ok
-	get_tree().process_frame.disconnect(look); ok = step("drawn where it is flown: %.2f m behind at most" % lag[0], lag[0] < 0.05) and ok
+	var lag := [0.0]; var watch_lag := func() -> void: lag[0] = maxf(lag[0], Vector2(v.node.position.x, v.node.position.z).distance_to(p.vpos))
+	get_tree().process_frame.connect(watch_lag)
+	var t0 := t; ok = step("over the manna %.0f m away" % erg.distance_to(g.pos), await fly_to(erg, 25.0, 8.0, 120.0)) and ok; most = hang.call(); ok = step("%.0f s in the air; the hull hangs %.2f m off its hooks, host and client %.1f m apart" % [t - t0, most, g.pos.distance_to(p.vpos)], most < 0.1 and g.pos.distance_to(p.vpos) < 1.5) and ok
+	get_tree().process_frame.disconnect(watch_lag); ok = step("drawn where it is flown: %.2f m behind at most" % lag[0], lag[0] < 0.05) and ok
 	ok = step("and still do in the air: %.2f m off" % claws.call(), claws.call() < 1.0) and ok
 	await tap(KEY_E); await wait(0.3); ok = step("too high to let go", int(e.hopper) == g.id) and ok
 	ok = step("comes down", await fly_to(p.vpos, 0.0, 9.0, 40.0)) and ok; var top: float = v.node.position.y; await tap(KEY_E); ok = step("set down on manna", await until(func(): return e.hopper == 0.0 and g.lift == 0.0, 3.0) and s.spice.amount_at(g.pos) > 0.0) and ok; await wait(0.3); ok = step("without a jump: %.1f m" % absf(v.node.position.y - top), absf(v.node.position.y - top) < 2.5) and ok
@@ -485,7 +487,7 @@ func pilot() -> bool:
 	await wait(2.0); return step("and it stays there: %s" % e.state, e.state == "idle" and e.pos.distance_to(v.pos) < 1.0) and ok
 ## Host and one client write down where they see the crawler, by the wall clock. See tests/leviathan.sh.
 func crawl() -> bool:
-	var r := []; var p := w.player; var host := Net.sim != null; var ok := true; var note_ := func(): var b := _big(); if not b.is_empty(): r.append([Time.get_unix_time_from_system(), b.pos.x, b.pos.y, b.yaw, b.x, w.ents.high(b), b.node.position.y])
+	var r := []; var host := Net.sim != null; var ok := true; var note_ := func(): var b := _big(); if not b.is_empty(): r.append([Time.get_unix_time_from_system(), b.pos.x, b.pos.y, b.yaw, b.x, w.ents.high(b), b.node.position.y])
 	get_tree().process_frame.connect(note_)
 	if host:
 		ok = await until(func(): return w.ents.people.size() >= 1 or w.st.players.size() >= 2, 40.0); ok = await _board() and ok; await tap(KEY_L); await wait(2.0); await until(func(): return Net.sim.giant(big).lift <= 0.0 and Net.sim.giant(big).call <= 0.0, 90.0); await wait(1.0); key(KEY_W, true); await wait(4.0); key(KEY_A, true); await wait(5.0); key(KEY_A, false); key(KEY_W, false); await wait(4.0); Net.send("chat", ["done"]); await wait(1.0)
@@ -503,8 +505,8 @@ func wing_pilot() -> bool:
 	for k in Data.GIANTS[big].cost: s.storage[k] = 100
 	await field(); Net.send(big); ok = step("bought and parked", await until(func(): return s.giant(big) != null and s.crane() != null and s.crane().state == "idle" and s.giant(big).lift <= 0.0, 90.0)) and ok; var g := s.giant(big); var e := s.crane(); g.quiet = 1e9; await wait(1.0); await walk(e.pos + (p.p2() - e.pos).normalized() * 7.0, 2.0); await tap(KEY_E); ok = step("pilot in", await until(func(): return p.vehicle == e.id, 3.0)) and ok; if p.vehicle != e.id: return false
 	ok = step("the other one is at the wheel", await until(func(): return g.driver != 0 and g.driver != 1, 60.0)) and ok; var who := g.driver
-	ok = step("over the giant", await fly_to(g.pos, 14.0, 9.0)) and ok; await tap(KEY_E); ok = step("hooked", await until(func(): return g.lift > 0.0, 8.0)) and ok; await wait(0.5); var field: Vector2 = SpiceField.center(s.spice.seek(g.pos, []))
-	ok = step("over the manna", await fly_to(field, 25.0, 8.0, 120.0)) and ok; ok = step("still at the wheel", g.driver == who) and ok; ok = step("down", await fly_to(p.vpos, 0.0, 9.0, 40.0)) and ok; await tap(KEY_E); ok = step("set down", await until(func(): return g.lift == 0.0 and e.hopper == 0.0, 3.0)) and ok; var from := g.pos
+	ok = step("over the giant", await fly_to(g.pos, 14.0, 9.0)) and ok; await tap(KEY_E); ok = step("hooked", await until(func(): return g.lift > 0.0, 8.0)) and ok; await wait(0.5); var erg: Vector2 = SpiceField.center(s.spice.seek(g.pos, []))
+	ok = step("over the manna", await fly_to(erg, 25.0, 8.0, 120.0)) and ok; ok = step("still at the wheel", g.driver == who) and ok; ok = step("down", await fly_to(p.vpos, 0.0, 9.0, 40.0)) and ok; await tap(KEY_E); ok = step("set down", await until(func(): return g.lift == 0.0 and e.hopper == 0.0, 3.0)) and ok; var from := g.pos
 	await fly_to(p.vpos + Vector2(60, 0), 20.0, 10.0, 30.0); ok = step("it drives off by itself and digs: %.0f m, %.0f on board" % [g.pos.distance_to(from), g.hopper], await until(func(): return g.pos.distance_to(from) > 5.0 and g.hopper > 20.0, 40.0)) and ok; await wait(3.0); return ok
 func wing_driver() -> bool:
 	var p := w.player; var ok := step("sees both on the ground", await until(func(): return not _big().is_empty() and _big().x <= 0.0 and not _aboard().is_empty() and _aboard().driver != 0, 150.0)); var g := _big(); await wait(0.5)
@@ -578,6 +580,7 @@ func _carried(r: Dictionary) -> void:
 		key(KEY_W, false); r.lifted = w.ents.load_() == id
 		if num == n: r.left = r.lifted; Net.send("chat", ["carried"]); await wait(0.5); return   # said before they are gone
 		await wait(1.4); mouse(true); mouse(false); Net.send("chat", ["carried"])
+	@warning_ignore("integer_division")
 	await until(func(): return _carry.size() >= n / 2, 60.0)   # a friend stands still until whoever has the longest way was there
 	if n % 2 == 0: await until(func(): return not w.ents.people.has(ids.get(n, 0)), 45.0)
 	await wait(3.0)
@@ -596,7 +599,7 @@ func feel() -> bool:
 		await walk(h.pos, 7.0, 15.0); await wait(0.2); p._use(); await until(func(): return p.vehicle != 0, 3.0); key(KEY_W, true); key(KEY_A, true); await wait(3.0); key(KEY_A, false); await wait(3.5); key(KEY_A, true); await wait(8.5); key(KEY_A, false); key(KEY_W, false)
 	else:
 		await wait(6.0); var id: int = w.ents.people.keys().filter(func(k): return k != w.my_id)[0]; r.walk = await _even(func(): var q: Vector3 = w.ents.people[id].pos; return Vector2(q.x, q.z), 8.0)
-		var b := Vector2i((p.p2() * 0.5).floor()); b += [Vector2i(3, 3), Vector2i(-3, 3), Vector2i(3, -3), Vector2i(-3, -3), Vector2i(-6, 0)].filter(func(q): return w.fac.can_place("belt1", b + q) == "")[0]; p.set_build("belt1"); await look(w.terrain.at((Vector2(b) + Vector2(0.5, 0.5)) * 2.0)); r.build = await _time(func(): b = p.path[0][0]; mouse(true); mouse(false); return w.fac.at(b) == null, func(): return w.fac.at(p.tile_at(p.cursor)) != null); p.set_build("")   # every world has its tree somewhere else
+		var b := Vector2i((p.p2() * 0.5).floor()); b += [Vector2i(3, 3), Vector2i(-3, 3), Vector2i(3, -3), Vector2i(-3, -3), Vector2i(-6, 0)].filter(func(q): return w.fac.can_place("belt1", b + q) == "")[0]; p.set_build("belt1"); await look(w.terrain.at((Vector2(b) + Vector2(0.5, 0.5)) * 2.0)); r.build = await _time(func(): var laid: Vector2i = p.path[0][0]; mouse(true); mouse(false); return w.fac.at(laid) == null, func(): return w.fac.at(p.tile_at(p.cursor)) != null); p.set_build("")   # every world has its tree somewhere else
 		var car := func(): return w.ents.view.values().filter(func(q): return q.driver == id)
 		await until(func(): return car.call().size() > 0, 25.0); await wait(3.0)
 		if car.call().size() > 0: var c: Dictionary = car.call()[0]; r.drive = await _even(func(): return c.pos, 7.0)
@@ -616,6 +619,7 @@ func _time(f: Callable, done: Callable) -> float:
 func _even(at: Callable, secs: float) -> Dictionary:
 	var v := []; var last: Vector2 = at.call(); var e := t + secs
 	while t < e: await get_tree().process_frame; var q: Vector2 = at.call(); v.append(q.distance_to(last) / maxf(get_process_delta_time(), 0.001)); last = q
+	@warning_ignore("integer_division")
 	var s := v.duplicate(); s.sort(); var m: float = s[s.size() / 2]; var bad := 0; var dev := 0.0
 	for x in v: bad += int(x < m * 0.3 or x > m * 2.0); dev += absf(x - m)
 	return {speed = m, stutter = 100.0 * bad / v.size(), uneven = 100.0 * dev / v.size() / maxf(m, 0.01)}
@@ -694,7 +698,7 @@ func _turn(a: Basis, b: Basis) -> Vector3: var q := (b * a.inverse()).get_rotati
 ## `_watch` looks on while there is no world at all. --crew: how many let it rain, --full: how many make the covenant and land, --lead x: asks and gives without being the host.
 ## --die now: the host is killed in the first frame after the landing, --die written: once the new garden is on the disk, at the latest when its own world stands.
 static var _f := {}
-static func _fails(t: String) -> void: _f.failed.append(t)
+static func _fails(what: String) -> void: _f.failed.append(what)
 static func _hears(m: String, d: Variant) -> void:
 	if m == "me": _f.seq = d[5]
 	if m == "welcome": _f.welcomes += 1; _f.looks = d.looks.size(); _f.asked = Time.get_ticks_msec(); _f.work = _work(); _f.pos = {}
@@ -742,8 +746,8 @@ func _over(full: int) -> bool:
 		var from := p.p2(); p.yaw = -out_ - PI * 0.5 + PI * 0.5 * i; key(KEY_W, true); await wait(1.5); key(KEY_W, false); moved = maxf(moved, p.p2().distance_to(from)); if moved > 5.0: break
 	var chests := func() -> Array: return w.fac.all.values().filter(func(b): return b.type == "crate")
 	var turn := mini(["Eden", "Abel", "Enoch", "Seth"].find(Net.my_name), full - 1); await until(func(): return chests.call().size() >= turn, 15.0)   # two may arrive on one spot, and would want the same tile
-	var spot := nearest("crate", Vector2i((p.p2() * 0.5).floor()) + Vector2i(2, 2)); w.guess.act("build", ["crate", spot, 0])
-	_said(step("everybody's chest", await until(func(): return chests.call().size() >= full and w.guess._temps.is_empty(), 40.0)), [spot, chests.call().map(func(b): return b.pos)]); await wait(maxf(0.0, 10.0 - t)); await until(func(): return _f.seq == Net.sent, 5.0)
+	var crate_at := nearest("crate", Vector2i((p.p2() * 0.5).floor()) + Vector2i(2, 2)); w.guess.act("build", ["crate", crate_at, 0])
+	_said(step("everybody's chest", await until(func(): return chests.call().size() >= full and w.guess._temps.is_empty(), 40.0)), [crate_at, chests.call().map(func(b): return b.pos)]); await wait(maxf(0.0, 10.0 - t)); await until(func(): return _f.seq == Net.sent, 5.0)
 	var worn := func(i: int) -> PackedByteArray: return World.mine() if i == w.my_id else w.looks.get(i, PackedByteArray())
 	var all: Array = w.fac.all.values().map(func(b): return [b.id, b.type, b.pos, b.rot]); all.sort()
 	var r := {name = Net.my_name, mine = w.my_stat()[1], id = w.my_id, seed = w.terrain.seed, planet = w.planet, covenant = w.covenant, buildings = all.size(), hash = hash(all), chests = chests.call().size(), gifts = w.st.gifts, plates = w.st.storage.get("plate", 0), psalms = w.st.psalms, names = w.st.players.map(func(q): return q[1]), naked = w.ents.people.keys().filter(func(i): return worn.call(i) != Look.any(i)).size(),

@@ -153,7 +153,7 @@ func go(p: String, anim := true) -> void:
 ## A large interface scale leaves little room: what is up shrinks until all of it can be seen.
 func _fit() -> void:
 	if not is_instance_valid(panel): return
-	if page != "home": var z := panel.get_combined_minimum_size(); panel.scale = Vector2.ONE * minf(1.0, minf((root.size.x - 16.0) / z.x, (root.size.y - 16.0) / z.y)); return
+	if page != "home": var need := panel.get_combined_minimum_size(); panel.scale = Vector2.ONE * minf(1.0, minf((root.size.x - 16.0) / need.x, (root.size.y - 16.0) / need.y)); return
 	var z := row.get_combined_minimum_size(); var k := minf(1.0, (root.size.y - 40.0) / (z.y + 520.0)); var mid := minf(400.0 * k, root.size.x * 0.5); var gap := minf(1.0, (root.size.y - 40.0 - (z.y + 520.0) * k) / 200.0) * 34.0   # the emblem is 450 tall
 	emblem.scale = Vector2.ONE * k * 0.94; emblem.position = Vector2(mid, 240.0 * k + gap); row.size = z; row.scale = Vector2.ONE * k; row.position = Vector2(mid - z.x * k * 0.5, 490.0 * k + gap * 1.6)
 func _paint(f: String, r: Rect2) -> TextureRect:
@@ -226,7 +226,7 @@ func _worlds(c: Control) -> void:
 	_room(c); var l := UI.h(10); c.add_child(l); var n := UI.button("New world", func(): made = {name = o.name, visibility = "unlisted", password = "", save = ""}; go("found"), true, 16); l.add_child(n); l.add_child(UI.button("By address", go.bind("address"))); l.add_child(UI.gap()); l.add_child(_clip(me.user.get("name", ""), 160, 14, UI.DIM)); l.add_child(UI.button("Sign out", func(): me.sign_out()))
 static func _cut(t: Variant, n := 28) -> String: var x := str(t); return x if x.length() <= n else x.left(n - 1) + "…"
 ## A name others have chosen: it never pushes anything else aside.
-func _clip(t: Variant, w: float, size := 15, tone := UI.BONE) -> Label: var l := UI.label(_cut(t, 40), size, tone); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.custom_minimum_size.x = minf(w, l.get_theme_font("font").get_string_size(l.text, 0, -1, size).x + 3.0); return l
+func _clip(t: Variant, w: float, size := 15, tone := UI.BONE) -> Label: var l := UI.label(_cut(t, 40), size, tone); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.custom_minimum_size.x = minf(w, l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 3.0); return l
 ## Asks the site for what the page shows. A later question makes the answer to an earlier one worthless.
 func _fetch(more := false) -> void:
 	_turn += 1; _again = 20.0; var turn := _turn; var p := page; var t := tab; var a: Dictionary
@@ -290,7 +290,7 @@ func _create() -> void:
 func _open(w: Dictionary) -> void: pick = w; made = {name = w.name, password = ""}; go("own")
 ## One world: what everybody can do who has been in it, and what only its owner can.
 func _own(c: Control) -> void:
-	_top(c, _cut(pick.name), "worlds"); var name_: Label = UI.band(c).get_child(1).get_child(0); name_.custom_minimum_size.x = minf(430.0, name_.get_theme_font("font").get_string_size(name_.text, 0, -1, name_.get_theme_font_size("font_size")).x + 3.0); name_.clip_text = true; name_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # others have chosen it, and it may be all W. Not yet in the tree, the label cannot tell its own size
+	_top(c, _cut(pick.name), "worlds"); var name_: Label = UI.band(c).get_child(1).get_child(0); name_.custom_minimum_size.x = minf(430.0, name_.get_theme_font("font").get_string_size(name_.text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_.get_theme_font_size("font_size")).x + 3.0); name_.clip_text = true; name_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # others have chosen it, and it may be all W. Not yet in the tree, the label cannot tell its own size
 	var k := UI.h(10); k.add_child(UI.label(pick.get("code", ""), 20, UI.BONE, "body", 600)); k.add_child(UI.button("Copy link", func(): DisplayServer.clipboard_set(there.link(pick.code)); notice("Link copied", "good"), true)); c.add_child(_row("Code", k)); var l := UI.h(10); var take := [UI.signed("download", "Download", _download), UI.signed("import", "Save a copy", _copy)]
 	if not pick.get("mine"):
 		c.add_child(UI.gap()); _room(c); c.add_child(l); for b in take + [UI.gap(), UI.signed("leave", "Remove", go.bind("leave"))]: l.add_child(b)

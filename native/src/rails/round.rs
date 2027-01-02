@@ -38,7 +38,8 @@ fn count(c: &Cell) -> u32 { c.mask().count_ones() }
 fn follow(cells: &[Cell], mut k: u32, mut h: u8, each: &mut dyn FnMut(u32, u8)) -> (u32, u8) {
     let first = (k, h); loop {
         let to = cells[k as usize].n[h as usize]; if to == NONE { return (NONE, h); } each(to, h); let ways = count(&cells[to as usize]); if ways == 3 { return (to, h); }
-        k = to; if ways != 4 { h = through(cells, to, h); } if (k, h) == first { return (k, h); }
+        k = to; if ways != 4 { h = through(cells, to, h); }
+        if (k, h) == first { return (k, h); }
     }
 }
 /// The bits of a tile's one track, or of one of the two on a crossing.
@@ -103,7 +104,8 @@ impl Graph {
     fn way(&mut self, a: u32, end: impl Fn(u32) -> bool, may: impl Fn(&Graph, u32, bool) -> bool, out: &mut Vec<(u32, bool)>) -> u32 {
         let mut heap = std::mem::take(&mut self.heap); for p in self.seen.drain(..) { self.cost[p as usize] = u32::MAX; } heap.clear(); out.clear(); self.cost[a as usize] = 0; self.seen.push(a); heap.push(Reverse((0, a))); let mut found = u32::MAX;
         while let Some(Reverse((c, p))) = heap.pop() {
-            if c > self.cost[p as usize] { continue; } if p != a && end(p) { self.back(a, p, out); found = c; break; }
+            if c > self.cost[p as usize] { continue; }
+            if p != a && end(p) { self.back(a, p, out); found = c; break; }
             for e in self.port[p as usize] { if e == NONE { continue; } for on in [true, false] {
                 let g = &self.edges[e as usize]; let q = g.to(on); if g.to(!on) != p || p == q || !may(self, e, on) { continue; } let c = c + g.len;
                 if c < self.cost[q as usize] { if self.cost[q as usize] == u32::MAX { self.seen.push(q); } self.cost[q as usize] = c; self.from[q as usize] = (e, p); heap.push(Reverse((c, q))); }
@@ -117,7 +119,8 @@ impl Graph {
     /// How many can wait behind one another in a ring, by its lamps.
     fn room(&self, ring: impl Iterator<Item = (u32, bool)>) -> u32 {
         let (mut n, mut run, mut first) = (0, 0, NONE); let mut lamp = |n: &mut u32, run: &mut u32| { if first == NONE { first = *run; } else if *run >= ROOM { *n += 1; } *run = 0; };
-        for (e, on) in ring { let g = &self.edges[e as usize]; let (h, t) = if on { (g.head, g.tail) } else { (g.tail, g.head) }; run += h; if g.lamp { lamp(&mut n, &mut run); run = t; n += g.room; } if self.lit[g.to(on) as usize] { lamp(&mut n, &mut run); } else { run += 1; } }
+        for (e, on) in ring { let g = &self.edges[e as usize]; let (h, t) = if on { (g.head, g.tail) } else { (g.tail, g.head) }; run += h; if g.lamp { lamp(&mut n, &mut run); run = t; n += g.room; }
+        if self.lit[g.to(on) as usize] { lamp(&mut n, &mut run); } else { run += 1; } }
         if first == NONE { 1 } else { n + (run + first >= ROOM) as u32 }
     }
     /// Begins with a big ring, and each further stretch runs as the shorter way that is there already between its ends.

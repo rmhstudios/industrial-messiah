@@ -28,10 +28,10 @@ static func named(x: Variant) -> String:
 	if x is int or x is float: for k: String in Data.WEAPONS: if Data.WEAPONS[k].num == int(x): return k
 	return ""
 ## Weapon and tier in the one byte that goes with the pose. 0: none of these in hand.
-static func byte(weapon: String, tier: int) -> int: return Data.WEAPONS[weapon].num | clampi(tier, 1, 5) << 5 if Data.WEAPONS.has(weapon) else 0
+static func byte(weapon: String, grade: int) -> int: return Data.WEAPONS[weapon].num | clampi(grade, 1, 5) << 5 if Data.WEAPONS.has(weapon) else 0
 ## The harm of one blow. 0 1 2 are quick, 3 heavy, 4 what only this weapon can. What the imbuements add depends on what came before and is added by the host.
-static func hit(weapon: String, tier: int, blow: int, _imbues: Array = []) -> float:
-	var d: Dictionary = Data.WEAPONS.get(weapon, Data.WEAPONS.sword); return float(d.heavy if blow >= 3 else d.quick) * float(Data.ARM_TIERS[clampi(tier, 1, 5) - 1].factor)
+static func hit(weapon: String, grade: int, blow: int, _imbues: Array = []) -> float:
+	var d: Dictionary = Data.WEAPONS.get(weapon, Data.WEAPONS.sword); return float(d.heavy if blow >= 3 else d.quick) * float(Data.ARM_TIERS[clampi(grade, 1, 5) - 1].factor)
 ## Does a blow of this weapon from `o`, looking `yaw`, meet who stands at `at`? Reach and arc, and the line the breaker's heavy blow runs along the ground.
 static func met(weapon: String, blow: int, o: Vector2, yaw: float, at: Vector2, girth := 0.0) -> bool:
 	var w: Dictionary = Data.WEAPONS[weapon]; var d := at - o; var f := Vector2(-sin(yaw), -cos(yaw))
@@ -49,8 +49,8 @@ static func through(weapon: String, blow: int, e: Variant, ctx: Dictionary) -> i
 	return r
 ## The one rule for a blow of any weapon, host and client alike. `e` is an Ent or what the client keeps of it, as for `Sim.struck`, and so is what comes back.
 static func meet(e: Variant, weapon: String, blow: int, ctx: Dictionary, up: bool, now: float) -> String:
-	var imbues: Array = ctx.get("imbues", [])
-	if blow >= 3 and Data.ENEMIES[e.sub].shield and (weapon == "breaker" or "stars" in imbues): e.shorn = now + A.shorn * (2.0 if weapon == "breaker" and "stars" in imbues else 1.0)
+	var marks: Array = ctx.get("imbues", [])
+	if blow >= 3 and Data.ENEMIES[e.sub].shield and (weapon == "breaker" or "stars" in marks): e.shorn = now + A.shorn * (2.0 if weapon == "breaker" and "stars" in marks else 1.0)
 	return Sim.struck(e, blow >= 3, up, now, through(weapon, blow, e, ctx))
 
 # ---------------------------------------------------------------- what they cost
@@ -59,7 +59,7 @@ static func _with_teeth(goods: Dictionary, n: int) -> Dictionary: return goods.m
 static func start_tier(best_own: int) -> int: return clampi(best_own - 1, 1, 4)
 static func make_cost(weapon: String, start: int) -> Dictionary: return _with_teeth(Data.ARM_TIERS[start - 1].goods, (1 + int(start >= 3)) if Data.WEAPONS[weapon].get("teeth", false) else 0)
 static func raise_cost(weapon: String, to: int) -> Dictionary: return _with_teeth(Data.ARM_TIERS[to - 1].goods, int(Data.WEAPONS[weapon].get("teeth", false) and to in [3, 5]))
-static func places(tier: int) -> int: return int(tier >= 3) + int(tier >= 5)
+static func places(grade: int) -> int: return int(grade >= 3) + int(grade >= 5)
 
 # ---------------------------------------------------------------- who has what
 ## The tier the blade of an older version is worth.
@@ -94,13 +94,13 @@ func sane(p: Sim.P, x: Variant) -> int:
 	var w := named(x & 31); var t := tier(p.name, w) if w != "" else 0
 	return byte(w, t) if t > 0 else 0
 ## One of the four that cannot be made. False when they have it, or it is none of them.
-func grant(p: Sim.P, id: String) -> bool:
-	if not Data.IMBUE.get(id, {}).get("won", false) or id in row(p.name).have: return false
-	_mine(p.name).have.append(id); s.toast("%s is yours" % Data.IMBUE[id].name, "good", p.peer); return true
+func grant(p: Sim.P, imbue: String) -> bool:
+	if not Data.IMBUE.get(imbue, {}).get("won", false) or imbue in row(p.name).have: return false
+	_mine(p.name).have.append(imbue); s.toast("%s is yours" % Data.IMBUE[imbue].name, "good", p.peer); return true
 ## For the console: the weapon at that tier, or the imbuement, for nothing.
 func equip(p: Sim.P, weapon: String, t: int) -> void:
 	var q := _mine(p.name); var was: Array = q.own.get(weapon, [0, ["", ""]]); q.own[weapon] = [maxi(was[0], clampi(t, 1, 5)), was[1]]; s.fx("gear", p.pos, weapon)
-func gift(p: Sim.P, id: String) -> void: var q := _mine(p.name); if not id in q.have: q.have.append(id)
+func gift(p: Sim.P, imbue: String) -> void: var q := _mine(p.name); if not imbue in q.have: q.have.append(imbue)
 ## Of two of a kind the better one stays, with what is set into it, and all that was made or won. What they hold is what came in their hands.
 func renamed(from: String, to: String, shared: bool) -> void:
 	if not rows.has(from): return
@@ -143,18 +143,18 @@ func _hold(p: Sim.P, first: String, second_: Variant) -> void:
 	var own: Dictionary = row(p.name).own; var two := named(second_)
 	if not own.has(first) or two != "" and not own.has(two) or two == first: return
 	_mine(p.name).hold = [first, two]
-func _imbue_make(p: Sim.P, id: String) -> void:
-	var d: Dictionary = Data.IMBUE.get(id, {}); if d.is_empty() or d.get("won", false) or id in row(p.name).have or s._at(p, "workshop") == null or not _paid(p, d.goods): return
-	_mine(p.name).have.append(id); s.toast("%s is yours" % d.name, "good", p.peer); s.fx("gear", p.pos, id)
+func _imbue_make(p: Sim.P, imbue: String) -> void:
+	var d: Dictionary = Data.IMBUE.get(imbue, {}); if d.is_empty() or d.get("won", false) or imbue in row(p.name).have or s._at(p, "workshop") == null or not _paid(p, d.goods): return
+	_mine(p.name).have.append(imbue); s.toast("%s is yours" % d.name, "good", p.peer); s.fx("gear", p.pos, imbue)
 ## Moved as often as they like. It leaves whatever it sat in, and no weapon holds two of the captains' or one twice.
-func _imbue_set(p: Sim.P, w: String, place: int, id: String) -> void:
+func _imbue_set(p: Sim.P, w: String, place: int, imbue: String) -> void:
 	var q := row(p.name); if w == "" or not q.own.has(w) or place < 0 or place >= places(q.own[w][0]) or s._at(p, "workshop") == null: return
-	if id != "":
-		if not id in q.have or id == "coal" and w == "sword" and q.own[w][0] >= 5: return
-		var other: String = q.own[w][1][1 - place]; if other != id and other != "" and Data.IMBUE[id].get("won", false) and Data.IMBUE[other].get("won", false): return
+	if imbue != "":
+		if not imbue in q.have or imbue == "coal" and w == "sword" and q.own[w][0] >= 5: return
+		var other: String = q.own[w][1][1 - place]; if other != imbue and other != "" and Data.IMBUE[imbue].get("won", false) and Data.IMBUE[other].get("won", false): return
 	q = _mine(p.name)
-	if id != "": for r: Array in q.own.values(): for i in 2: if r[1][i] == id: r[1][i] = ""
-	q.own[w][1][place] = id
+	if imbue != "": for r: Array in q.own.values(): for i in 2: if r[1][i] == imbue: r[1][i] = ""
+	q.own[w][1][place] = imbue
 
 # ---------------------------------------------------------------- blows
 func strike(p: Sim.P, heavy: bool, yaw: float, hits: Array, turned: Variant, with: Variant, blow_: Variant) -> void:
@@ -229,10 +229,10 @@ func dulled(e: Sim.Ent) -> float: return A.gall if s.time < _dull.get(e.id, 0.0)
 
 # ---------------------------------------------------------------- time
 func tick(dt: float) -> void:
-	for id: int in _burn.keys():
-		var b: Array = _burn[id]; var e: Sim.Ent = s.ents.get(id); if e == null: _burn.erase(id); continue
+	for eid: int in _burn.keys():
+		var b: Array = _burn[eid]; var e: Sim.Ent = s.ents.get(eid); if e == null: _burn.erase(eid); continue
 		b[3] += dt; if b[3] < 0.5 and b[1] > b[3]: continue   # it bites twice a second, not ten times
-		var n: float = b[0] * minf(1.0, b[3] / b[1]); b[0] -= n; b[1] -= b[3]; b[3] = 0.0; if b[1] <= 0.001: _burn.erase(id)
+		var n: float = b[0] * minf(1.0, b[3] / b[1]); b[0] -= n; b[1] -= b[3]; b[3] = 0.0; if b[1] <= 0.001: _burn.erase(eid)
 		_harm(e, n, s.players.get(b[2]), b[4])
 	for p: Sim.P in s.players.values():
 		if p.dodge > 0.0 and not _dashing.get(p.name, false): _dashed[p.name] = s.time
@@ -244,7 +244,7 @@ func _set_spear(p: Sim.P) -> void:
 	for e: Sim.Ent in s.ents.values():
 		if Sim.on_foot(e) and e.state == "walk" and e.pos.distance_to(o) <= float(d.reach) and f.dot(o.direction_to(e.pos)) > float(d.arc) and not behind(e, o) and Sim.reel(e, false, s.time): s.hurt_enemy(e, hit("abishai", tier(p.name, "abishai"), 0), p.peer)
 func second() -> void:
-	for l: Dictionary in [sick, _chill, _dull, _drops, _bees]: for id: int in l.keys(): if not s.ents.has(id): l.erase(id)
+	for l: Dictionary in [sick, _chill, _dull, _drops, _bees]: for eid: int in l.keys(): if not s.ents.has(eid): l.erase(eid)
 
 # ---------------------------------------------------------------- told and kept
 func state() -> Dictionary:

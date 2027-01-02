@@ -79,7 +79,8 @@ impl Gait {
     /// Steep land is met: a ramp is glided along, a wall leads along itself, and whoever has hardly any speed left stands there as one always could,
     /// if the land is near under the feet.
     fn meet(&mut self, v: Vector3, n: Vector3, near: bool) -> Vector3 {
-        let r = self.r; let c = clip(v, n); if self.mode == CLIMB { return c; } if near && c.length() < r.surf_least && self.dash <= 0.0 { self.fresh(); self.mode = GROUND; self.leapt = false; self.off = 0.0; self.stood = Vector3::ZERO; return flat(c); }
+        let r = self.r; let c = clip(v, n); if self.mode == CLIMB { return c; }
+        if near && c.length() < r.surf_least && self.dash <= 0.0 { self.fresh(); self.mode = GROUND; self.leapt = false; self.off = 0.0; self.stood = Vector3::ZERO; return flat(c); }
         if n.y >= r.ramp { self.fresh(); if self.mode != SURF { self.mode = SURF; self.leapt = false; } self.off = 9.0; } else if self.mode != WALL { self.mode = AIR; self.off = self.off.max(r.edge); } c
     }
 
@@ -141,7 +142,8 @@ impl Gait {
     /// One step of a body that touches what `a` says. `turn`: how far the wish turned meanwhile. -> its velocity, and the way it went.
     fn step(&mut self, dt: f32, v: Vector3, a: Ask, turn: f32) -> (Vector3, Vector3) {
         let (mut v, mut way) = (v, Vector3::ZERO); let dt = dt.clamp(0.0, 0.25); if dt <= 0.0 || !v.is_finite() { return (if v.is_finite() { v } else { Vector3::ZERO }, way); }
-        if self.mode == SWIM || self.mode == CLIMB { self.mode = AIR; } let mut stands = a.floor != Vector3::ZERO; if stands && self.mode == SURF { let out = v.dot(a.floor); if out > (a.floor.y * self.r.fall).max(1.0) * dt { stands = false; } else { v -= a.floor * out; } } else if stands { if self.mode == AIR || self.mode == WALL { self.mode = GROUND; } if self.wanted <= 0.0 && !(a.hop && self.dash <= 0.0) { v = self.follow(dt, v, &a); stands = self.mode != AIR; } }
+        if self.mode == SWIM || self.mode == CLIMB { self.mode = AIR; } let mut stands = a.floor != Vector3::ZERO; if stands && self.mode == SURF { let out = v.dot(a.floor); if out > (a.floor.y * self.r.fall).max(1.0) * dt { stands = false; } else { v -= a.floor * out; } } else if stands { if self.mode == AIR || self.mode == WALL { self.mode = GROUND; }
+        if self.wanted <= 0.0 && !(a.hop && self.dash <= 0.0) { v = self.follow(dt, v, &a); stands = self.mode != AIR; } }
         let n = (dt / H - 0.01).ceil().max(1.0) as i32; let h = dt / n as f32;
         for i in 0..n {
             let mut a = a; a.wish = turned(a.wish, -turn * (1.0 - (i as f32 + 0.5) / n as f32)); self.rest = (self.rest - h).max(0.0); self.breathe(h);
@@ -170,7 +172,8 @@ impl Gait {
     /// The wish in deep water. Speed beyond it wears off slowly whatever the keys say, and they turn it without making any: only against the way one goes
     /// do they brake. What one swims oneself is gone sooner without a key.
     fn stroke(&self, h: f32, v: Vector3, wish: Vector3, top: f32) -> Vector3 {
-        let t = top * wish.length().min(1.0); let l = v.length(); let to = wish.normalized_or_zero() * t; if l <= top && t <= 0.0 { return v * (-self.s.stop * h).exp(); } if l <= t { let gap = to - v; let g = gap.length(); let a = self.s.stroke * t * h; return if g <= a { to } else { v + gap * (a / g) }; }
+        let t = top * wish.length().min(1.0); let l = v.length(); let to = wish.normalized_or_zero() * t; if l <= top && t <= 0.0 { return v * (-self.s.stop * h).exp(); }
+        if l <= t { let gap = to - v; let g = gap.length(); let a = self.s.stroke * t * h; return if g <= a { to } else { v + gap * (a / g) }; }
         let l = t + (l - t) * (-self.s.drag * h).exp(); let v = Self::push(sized(v, l), wish, t, self.s.stroke * t * h); let most = l.max(t); if v.length() > most { sized(v, most) } else { v }
     }
     /// How the water carries whoever does not dive: as a spring that never swings past, so a fall goes under as deep as it is fast, and comes up again.
@@ -194,7 +197,8 @@ impl Gait {
             }
             if self.mode != SWIM { v = self.in_air(h, v, &air); way += (was + v) * (0.5 * h); continue; }
             let waits = free && !self.dived && self.wanted > 0.0 && (self.stay > 0.0 || on > s.near);
-            if self.dash > 0.0 { self.dash -= h; let l = v.length(); if self.dash < self.r.dash_ease && l > self.after { v = sized(v, (l - self.over * h).max(self.after)); } if !self.dived { v.y = self.carry(h, v.y, on, free, 0.0); } }
+            if self.dash > 0.0 { self.dash -= h; let l = v.length(); if self.dash < self.r.dash_ease && l > self.after { v = sized(v, (l - self.over * h).max(self.after)); }
+            if !self.dived { v.y = self.carry(h, v.y, on, free, 0.0); } }
             else if self.dived { let drift = if wish.length_squared() < 1e-4 { Vector3::UP * s.rise } else { Vector3::ZERO }; v = drift + self.stroke(h, v - drift, wish, top); }
             else { v = self.stroke(h, flat(v), flat(wish), top) + Vector3::UP * self.carry(h, v.y, on, free && !waits, if waits { s.float } else if wish.y > 0.0 { top } else { 0.0 }); }
             way += (was + v) * (0.5 * h); if !waits { self.wanted = (self.wanted - h).max(0.0); } self.stay = (self.stay - h).max(0.0);
@@ -234,7 +238,6 @@ impl NativeGait {
     #[func] fn aloft(&self) -> f32 { self.g.off }
     /// One step. `floor`: the way out of what the feet are on, `wall`: of a wall beside a body in the air, both ZERO for nothing. `ask`: LOW, HEAVY, FLOWN, HOP together.
     #[func]
-    #[allow(clippy::too_many_arguments)]
     fn step(&mut self, dt: f32, v: Vector3, wish: Vector3, turn: f32, top: f32, floor: Vector3, wall: Vector3, wade: f32, ask: i64) -> Vector3 {
         let a = Ask { wish: flat(wish), top, floor, wall, wade, low: ask & LOW != 0, heavy: ask & HEAVY != 0, flown: ask & FLOWN != 0, hop: ask & HOP != 0 }; let (v, way) = self.g.step(dt, v, a, turn); self.way = way; v
     }

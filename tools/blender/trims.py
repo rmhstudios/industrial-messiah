@@ -387,7 +387,6 @@ def repair(T):
 @trim()
 def barracks(T):
     M = T.M; T.rim(3, .30)
-    mid = (0,-.1)
     band(M, T.metal, circle((0,-.1,1.15), 2.12, 19), .10, .28)
     band(M, T.metal, circle((0,-.1,3.12), 2.01, 19), .10, .22)
     band(M, T.metal, circle((0,-.1,6.05), 1.12, 20), .09, .2)

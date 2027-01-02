@@ -7,8 +7,8 @@ in the frame of the fortress, and are placed at its middle."""
 import sys, os, math, random
 sys.path.insert(0, os.path.dirname(__file__))
 import camps
-from camps import V, mix, ease, drape, hew, cobble, shut, line, report, Model, noise, Matrix, bmesh
-from eden import put, ring_, beam, limb
+from camps import V, mix, ease, drape, hew, cobble, shut, report, Model, noise, Matrix, bmesh
+from eden import put, ring_, beam
 from keeps import Stone, plane, fold
 sin, cos, pi, tau, rad = math.sin, math.cos, math.pi, math.tau, math.radians
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models/forts'); REG = {}; DEEP = -2.5
@@ -219,7 +219,6 @@ def shaft(M, H, seed):
     turned(M, 'rubber', (0,0,0), [(1.66,H-.1),(1.76,H+.25),(2.30,H+1.05),(2.34,H+1.35)], 8, 22.5)
     turned(M, 'dusk', (0,0,0), [(2.20,H+1.30),(2.16,H+2.25),(2.34,H+2.35),(2.34,H+2.6),(1.5,H+2.62)], 8, 22.5)
     if FAR(): return
-    g = random.Random(seed)
     for i in range(8):
         a = i*pi/4; n = V(cos(a), sin(a), 0); P = lambda s, a=a: (V(cos(a)*1.0+(-sin(a))*s, sin(a)*1.0+cos(a)*s, 0), V(cos(a), sin(a), 0))
         corbels(M, 'rubber', lambda s, P=P: P(s), -.4, .4, H+1.05, lambda z: .76, 1, .8, .46, .9)
@@ -479,7 +478,7 @@ def gihon_lamp(M):
 @piece
 def gihon_lines(M):
     """Cloths from the dyer, on a rope high over the way from wall to wall: 15 m along x, the end at +x the higher one."""
-    M.fine = 99; M.floor = .7; h = lambda u: mix(6.1, 7.9, u)-1.1*sin(u*pi); X = lambda u: -8.4+16.8*u; g = random.Random(5)
+    M.fine = 99; M.floor = .7; h = lambda u: mix(6.1, 7.9, u)-1.1*sin(u*pi); X = lambda u: -8.4+16.8*u
     if not FAR(): M.tube('leather', [V(X(i/14), 0, h(i/14)) for i in range(15)], .045, 5)
     for k, (u, w, l) in enumerate(((.14,1.5,3.0),(.29,1.2,3.4),(.47,1.7,2.5),(.63,1.1,3.8),(.80,1.5,3.4))):
         f = lambda a, b, u=u, w=w, l=l, k=k: V(X(u)+(a-.5)*w*(1-.12*sin(b*pi)), .28*sin(a*5+b*3+k)*b+.10*b, h(u+(a-.5)*w/16.8)-b*l*(1-(.22*(1-abs(2*a-1)) if k % 2 == 0 else .18*a)*ease(.6,1,b)))

@@ -28,7 +28,7 @@ func test_fight_seen() -> void:
 	s.ents.clear(); await frames(8); e = await foe(w, "champion", Vector2(0, -2.4)); v = w.ents.view[e.id]; p._cut(true); await frames(3); ok(v.state != "stagger" and e.state != "stagger" and e.hp < 1e6, "nor a champion at all"); w.ents.parried(e.pos); ok(v.state == "stagger", "but by a parry"); leave(w)
 ## Whoever crouches leaps aside in the picture in which you draw back, and the host puts them in the same place.
 func test_fight_leap() -> void:
-	var w := await arena(); var s: Sim = Net.sim; var p := w.player; var e: Sim.Ent = await foe(w, "raider", Vector2(0, -2)); var v: Dictionary = w.ents.view[e.id]
+	var w := await arena(); var p := w.player; var e: Sim.Ent = await foe(w, "raider", Vector2(0, -2)); var v: Dictionary = w.ents.view[e.id]
 	ok(await until(func(): return v.auto and v.act == Figures.SNEAK), "he crouches"); p.control = true; p.pos = w.terrain.at(v.pos + Vector2(0, 2)); p.yaw = 0.0; await frames(2); var was: Vector2 = v.pos; p.lmb = true; p.lmb_t = 0.0; var t := 0.0
 	while v.state != "aside" and t < 1.0: t += 1.0 / 60.0; await get_tree().process_frame
 	ok(t < 0.27, "off he goes after %.2f s" % t); ok(v.has("leap"), "by your own eyes"); await frames(24); var far: float = v.pos.distance_to(p.p2()); ok(far > 3.7, "%.1f m from you when the blade could be down" % far); var worst := 0.0; var last: Vector2 = v.pos

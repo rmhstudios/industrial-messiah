@@ -7,7 +7,13 @@ func ok(c: bool, what: String) -> void:
 ## The seat of every machine: view inside and outside remembered apart, the eye goes with the hull, smoothly and alike at any frame rate, and the hull gets its missing piece back.
 class Stand:   # as much of the world and the player as a cockpit asks for
 	var ents = self; var st := {techs = {}}; var fx = self; var sky = self; var spice = self; var nat = self; var terrain = self; var view := {}; var _dust := {}
-	var vehicle := 0; var overview := false; var dead := false; var puppet := false; var yaw := 0.0; var pitch := -0.1; var trauma := 0.0; var cam := Camera3D.new(); var _fov := 70.0; var vspd := 0.0; var vpos := Vector2.ZERO; var vyaw := 0.0; var helm := Vector3.ZERO; var dig := false; var first_person := false; var _in := 0.0; var _eye := Vector3.ZERO
+	var vehicle := 0; var overview := false; var dead := false; var puppet := false; var yaw := 0.0; var pitch := -0.1; var trauma := 0.0; var cam := Camera3D.new(); var vspd := 0.0; var vpos := Vector2.ZERO; var vyaw := 0.0; var helm := Vector3.ZERO; var dig := false; var first_person := false
+	@warning_ignore("unused_private_class_variable")
+	var _fov := 70.0   # cockpit.gd reads and writes these three through a player it does not type
+	@warning_ignore("unused_private_class_variable")
+	var _in := 0.0
+	@warning_ignore("unused_private_class_variable")
+	var _eye := Vector3.ZERO
 	func sun_dir() -> Vector3: return Vector3(0.0, -0.2, -1.0).normalized()
 	func rich_at(_p: Vector2) -> float: return 0.5
 	func gift(_what: String) -> float: return 1.0
@@ -21,23 +27,23 @@ func test_cockpit() -> void:
 	for k: String in Cockpit.CABS:
 		var ends := []; id += 1
 		for fps in [20, 60, 60.5]:   # 60.5: frames of uneven length
-			var n: Node3D = Mats.node(k); var hull: MeshInstance3D = n.get_node("body"); var e := {id = id, kind = "harvester" if k in ["harvester", "behemoth", "leviathan"] else k, sub = k if Data.GIANTS.has(k) else "", node = n, hp = 0.8, hopper = 300.0, pos = Vector2.ZERO}
-			if k == "airlifter": n = Lifter.new(); hull.owner = null; n.body = hull.get_parent(); e.node = n; n.add_child(hull.get_parent()); e.hopper = 0.0; e.dock = 0.0
-			add_child(n); b.view = {id: e}; b.vehicle = id; b.yaw = 0.0; b.trauma = 0.0; var t := 0.0; var bad := 0; var last := Vector3.ZERO; var was := Vector3.ZERO; var worst := 0.0; var off := 0.0; 
+			var count: Node3D = Mats.node(k); var hull: MeshInstance3D = count.get_node("body"); var e := {id = id, kind = "harvester" if k in ["harvester", "behemoth", "leviathan"] else k, sub = k if Data.GIANTS.has(k) else "", node = count, hp = 0.8, hopper = 300.0, pos = Vector2.ZERO}
+			if k == "airlifter": count = Lifter.new(); hull.owner = null; count.body = hull.get_parent(); e.node = count; count.add_child(hull.get_parent()); e.hopper = 0.0; e.dock = 0.0
+			add_child(count); b.view = {id: e}; b.vehicle = id; b.yaw = 0.0; b.trauma = 0.0; var t := 0.0; var bad := 0; var last := Vector3.ZERO; var was := Vector3.ZERO; var worst := 0.0; var off := 0.0; 
 			var i := 0
 			while t < 4.0 - 0.001:
 				var dt: float = 1.0 / fps if fps != 60.5 else [0.008, 0.025, 0.016, 0.017][i % 4]; dt = minf(dt, 4.0 - t); t += dt; i += 1; var s := smoothstep(0.3, 1.5, t); b.vspd = 12.0 * s; b.helm = Vector3(sin(t), s, 0.2); b.trauma = maxf(0.0, 0.5 - t) if t < 0.5 else 0.0; b.dig = t > 2.0
 				var h := t - dt; s = smoothstep(0.3, 1.5, h)   # hulls stand where the frame before put them
-				n.transform = Transform3D(Basis.from_euler(Vector3(sin(h * 1.3) * 0.08, h * 0.3 * s, sin(h) * 0.10)), Vector3(0, 40, 0) + Vector3(0, 0, -1) * 6.0 * maxf(0.0, h - 0.9) * s); b.vyaw = n.rotation.y; if not c.look(dt): bad += 1; continue
-				var at: Vector3 = n.global_transform.orthonormalized().affine_inverse() * c.eye.origin; if not c.eye.is_finite() or not b.cam.global_transform.is_finite(): bad += 1
+				count.transform = Transform3D(Basis.from_euler(Vector3(sin(h * 1.3) * 0.08, h * 0.3 * s, sin(h) * 0.10)), Vector3(0, 40, 0) + Vector3(0, 0, -1) * 6.0 * maxf(0.0, h - 0.9) * s); b.vyaw = count.rotation.y; if not c.look(dt): bad += 1; continue
+				var at: Vector3 = count.global_transform.orthonormalized().affine_inverse() * c.eye.origin; if not c.eye.is_finite() or not b.cam.global_transform.is_finite(): bad += 1
 				var seat: Vector3 = Cockpit.CABS[k].at + Cockpit.CABS[k].eye; off = maxf(off, at.distance_to(seat)); var v := (at - was) / dt; if i > 2: worst = maxf(worst, (v - last).length()); 
 				last = v; was = at
 				for m in c._cab.get_children(): if not m.transform.is_finite(): bad += 1
-			ok(bad == 0, "%s at %s fps: view and controls stay whole (%d bad)" % [k, fps, bad]); ok(off < 0.16 and worst < 0.35, "%s at %s fps: the head stays within %.3f m of its place, no jerk over %.2f m/s" % [k, fps, off, worst]); ends.append([n.global_transform.orthonormalized().affine_inverse() * c.eye, c._x.speed.x, c._x.steer.x])
+			ok(bad == 0, "%s at %s fps: view and controls stay whole (%d bad)" % [k, fps, bad]); ok(off < 0.16 and worst < 0.35, "%s at %s fps: the head stays within %.3f m of its place, no jerk over %.2f m/s" % [k, fps, off, worst]); ends.append([count.global_transform.orthonormalized().affine_inverse() * c.eye, c._x.speed.x, c._x.steer.x])
 			if fps == 60:
 				var t0 := Time.get_ticks_usec(); for q in 300: c.look(0.0166)
 				print("    %s: %.0f us a frame" % [k, (Time.get_ticks_usec() - t0) / 300.0])
-			ok(hull.get_surface_override_material(0) != null and c._cab.visible, "%s: the hull makes room" % k); conf.v.cab = false; ok(not c.look(0.016) and hull.get_surface_override_material(0) == null and not c._cab.visible and not c._lamp.visible, "%s: and is whole from outside" % k); conf.v.cab = true; n.free()
+			ok(hull.get_surface_override_material(0) != null and c._cab.visible, "%s: the hull makes room" % k); conf.v.cab = false; ok(not c.look(0.016) and hull.get_surface_override_material(0) == null and not c._cab.visible and not c._lamp.visible, "%s: and is whole from outside" % k); conf.v.cab = true; count.free()
 		for q in [1, 2]: ok(ends[0][0].origin.distance_to(ends[q][0].origin) < 0.03 and ends[0][0].basis.z.angle_to(ends[q][0].basis.z) < 0.02 and absf(ends[0][1] - ends[q][1]) < 0.03 and absf(ends[0][2] - ends[q][2]) < 0.06, "%s: the same end at any frame rate %s" % [k, [ends[0], ends[q]]])
 	conf.v.shake = 0.0; b.vehicle = 0; c.look(0.1); ok(not c.on, "nobody drives: no cockpit"); c.free(); b.cam.free(); conf.v.cab = kept[0]; conf.v.eyes = kept[1]; conf.v.shake = kept[2]
 
@@ -65,6 +71,7 @@ func test_held_ride() -> void:
 	var w := Hall.new(); w.terrain = s.terrain; w.fac = s.fac; w.ents.w = w; w.player.w = w; w.nat.setup(8); var v := w.ents; var p := w.player; Net.sim = s; s.trust = true; s.emit = func(m, d, to = 0): if m == "held" and to == 1: p.told(d)
 	var folk := func() -> void: v.crowd(Wire.unpack_people(Wire.pack_people(s.player_snapshot())))
 	var draw := func() -> void:
+		@warning_ignore("standalone_ternary")
 		for i in 3: v._carried(0.016, false); p._held(0.016) if p.on else null; v.own(0.016); w.nat.update(0.016, p.pos, 200.0, [], 8)
 	var n3 := Node3D.new(); n3.transform = Transform3D(Basis.from_euler(Vector3(0.1, 2.0, 0.05)), at + Vector3(0, 0.3, 0)); v.view[h.id] = {id = h.id, kind = "harvester", sub = "", pos = h.pos, yaw = 2.0, x = 0.0, node = n3}
 	b.anim = 0; b.stamp = 1.0; c.stamp = 1.0; p.pos = at; s.hold(b, h.id, 0); s.hold(c, -2, 0); folk.call(); v._up_person(2, v.people[2], 0.016); draw.call(); var top: Vector3 = n3.transform * (EntView.SEATS.harvester[0] as Transform3D).origin
@@ -90,20 +97,24 @@ func test_owed() -> void:
 
 ## Worlds that live on the site: codes, tickets, the crossing's packets, addresses. How it all plays together: tests/online.sh.
 func test_online_words() -> void:
+	@warning_ignore_start("static_called_on_instance")
 	for q in ["ABCD-EFGH", "abcd efgh", " abcdefgh ", "abcd - efgh", "https://rmhstudios.com/join/ABCD-EFGH", "https://rmhstudios.com/im/join/ABCD-EFGH", "https://rmhstudios.com/en/im/join/abcd-efgh?from=x", "Come in: https://rmhstudios.com/im/join/ABCD-EFGH!", "the code is ABCD-EFGH, hurry"]: ok(Online.code_in(q) == "ABCD-EFGH", "a code in '%s': %s" % [q, Online.code_in(q)])
 	for q in ["", "ABCD-EFG", "ABCDEFGHJ", "ABCI-EFGH", "ABC0-EFGH", "xABCD-EFGH", "ABCD-EFGH-JKLM", "come to my garden", "192.168.1.20", "https://rmhstudios.com/join/ABCD-EFGHJ", "ABCD EFGH and more"]: ok(Online.code_in(q) == "", "no code in '%s': %s" % [q, Online.code_in(q)])
 	ok(Online.link("ABCD-EFGH") == Account.site + "/join/ABCD-EFGH" and Online.code_in(Online.link("QRST-2345")) == "QRST-2345", "a link and back")
-	var word := "0f1e2d"; var sign_ := func(t: String, k: String) -> String: return t + "." + Account.b64(Crypto.new().hmac_digest(HashingContext.HASH_SHA256, k.to_utf8_buffer(), t.to_utf8_buffer()))
-	var made := func(d: Dictionary, k := word) -> String: return sign_.call(Account.b64(JSON.stringify(d).to_utf8_buffer()), k)
+	var word := "0f1e2d"; var sign_ := func(item: String, k: String) -> String: return item + "." + Account.b64(Crypto.new().hmac_digest(HashingContext.HASH_SHA256, k.to_utf8_buffer(), item.to_utf8_buffer()))
+	var made := func(entry: Dictionary, k := word) -> String: return sign_.call(Account.b64(JSON.stringify(entry).to_utf8_buffer()), k)
 	var d := {w = "w1", e = 3, u = "u1", i = "00ff00ff00ff00ff", n = "Zoë of Ur", x = 2000}; var t: String = made.call(d); ok(Online.vouch(t, word, "w1", 3, 1000.0) == {u = "u1", n = "Zoë of Ur", i = "00ff00ff00ff00ff"}, "a good ticket: %s" % Online.vouch(t, word, "w1", 3, 1000.0))
 	for q in [["another world", t, word, "w2", 3, 1000.0], ["another epoch", t, word, "w1", 4, 1000.0], ["too late", t, word, "w1", 3, 2001.0], ["another key", t, "0f1e2e", "w1", 3, 1000.0], ["no key", made.call(d, ""), "", "w1", 3, 1000.0], ["changed", Account.b64(JSON.stringify(d.merged({u = "u2"}, true)).to_utf8_buffer()) + "." + t.get_slice(".", 1), word, "w1", 3, 1000.0], ["no proof", t.get_slice(".", 0), word, "w1", 3, 1000.0],
 		["a short proof", t.left(-4), word, "w1", 3, 1000.0], ["nothing", "", word, "w1", 3, 1000.0], ["long", "a".repeat(5000) + "." + t.get_slice(".", 1), word, "w1", 3, 1000.0], ["no words in it", sign_.call("!!", word), word, "w1", 3, 1000.0], ["no list", sign_.call(Account.b64("[1]".to_utf8_buffer()), word), word, "w1", 3, 1000.0]]: ok(Online.vouch(q[1], q[2], q[3], q[4], q[5]).is_empty(), "no way in with: %s" % q[0])
 	for k in [["i", "xyz"], ["i", null], ["u", ""], ["u", 5], ["n", null], ["x", "9999"], ["e", "3"]]: var x := d.duplicate(); x[k[0]] = k[1]; ok(Online.vouch(made.call(x), word, "w1", 3, 1000.0).is_empty(), "nor with %s" % [k])
+	@warning_ignore_restore("static_called_on_instance")
 	ok(CrossingLine.packet("H", "to.ken") == "RMHXHto.ken".to_ascii_buffer() and CrossingLine.packet("L", "", 24601) == "RMHXL".to_ascii_buffer() + PackedByteArray([0x60, 0x19]), "what we say to the crossing")
 	ok(CrossingLine.read(CrossingLine.packet("g", "", 24601)) == {kind = "g", port = 24601} and CrossingLine.read(CrossingLine.packet("l", "", 65535)) == {kind = "l", port = 65535}, "and what it says"); ok(CrossingLine.read("RMHXw".to_ascii_buffer()).kind == "w", "wait")
 	for b: PackedByteArray in [PackedByteArray(), "RMHX".to_ascii_buffer(), "abcdefghij".to_ascii_buffer(), "RMHXg\u0001".to_ascii_buffer(), "RMHXg".to_ascii_buffer()]: ok(CrossingLine.read(b).is_empty(), "nothing in %s" % b)
 	ok(not CrossingLine.sane(null) and not CrossingLine.sane({host = "h", port = 0, token = "t"}) and CrossingLine.sane({host = "h", port = 24600.0, token = "t"}), "a crossing that is none")
+	@warning_ignore("static_called_on_instance")
 	ok(Account._address("http://rmhstudios.com").is_empty() and Account._address("ftp://x").is_empty() and Account._address("http://127.0.0.1:27000").port == 27000 and Account._address("https://example.org").tls, "without encryption only on this machine")
+	@warning_ignore("static_called_on_instance")
 	ok(Account.b64(PackedByteArray([251, 255, 254])) == "-__-" and Account.un64("-__-") == PackedByteArray([251, 255, 254]) and Account.un64("a b").is_empty() and Account.un64("abcde").is_empty(), "letters for bytes")
 
 class Bench_ extends Part:   # stands for any feature with seats
@@ -166,15 +177,15 @@ class Slow_ extends Node:
 	func _process(_dt: float) -> void: OS.delay_msec(ms)
 ## A calm line that gets slower is no reason to keep quiet: ENet would throw away nearly every snapshot for seconds, see `Net._be_patient`.
 func test_uneven() -> void:
-	var was: bool = Settings.temp; Settings.temp = true; var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Uneven"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = true; host.awake = true; var port: int = Door.open(func(p): return host.host({seed = 5, name = "uneven"}, true, p), ok)
+	var was: bool = Settings.temp; Settings.temp = true; var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Uneven"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = true; host.awake = true; var port: int = Door.open(func(port_no): return host.host({seed = 5, name = "uneven"}, true, port_no), ok)
 	var slow := Slow_.new(); add_child(slow)   # every picture takes as long, so the round trip does: from the first word on, by which ENet judges the rest
-	var a: Node = (await _guest(port, "Asher", "00000000000000aa"))[0]; var ia: int = a.my_id(); var came := [0]; a.swift.connect(func(id, _b): came[0] += int(id == "test")); var sent := 0; var n := 0; var low := [32, 32]; var heard := 0; var p: Sim.P = host.sim.players[ia]; var t0 := Time.get_ticks_msec()
+	var a: Node = (await _guest(port, "Asher", "00000000000000aa"))[0]; var ia: int = a.my_id(); var came := [0]; a.swift.connect(func(id, _b): came[0] += int(id == "test")); var sent := 0; var count := 0; var low := [32, 32]; var heard := 0; var p: Sim.P = host.sim.players[ia]; var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() < t0 + 6000:
-		n += 1; slow.ms = 10 if Time.get_ticks_msec() < t0 + 1000 else 45; host._swift.rpc_id(ia, "test", PackedByteArray([1])); sent += 1; a.send_state([Vector3(3, 0, 0), 0.0, 0.0, 0, 0, Vector2.ZERO, 0.0, 0.0, false, float(n), 0, 0.0]); await get_tree().process_frame
+		count += 1; slow.ms = 10 if Time.get_ticks_msec() < t0 + 1000 else 45; host._swift.rpc_id(ia, "test", PackedByteArray([1])); sent += 1; a.send_state([Vector3(3, 0, 0), 0.0, 0.0, 0, 0, Vector2.ZERO, 0.0, 0.0, false, float(count), 0, 0.0]); await get_tree().process_frame
 		heard += int(p.stamp > 0.0); p.stamp = 0.0
 		for i in 2: low[i] = mini(low[i], int(([host, a][i].multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer([ia, 1][i]).get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE)))
 	for i in 10: await get_tree().process_frame
-	ok(low == [32, 32], "neither side slows down: %s of 32" % [low]); ok(came[0] > sent * 0.95, "the guest gets what the host sends: %d of %d" % [came[0], sent]); ok(heard > n * 0.9, "and the host where the guest is: %d of %d" % [heard, n])
+	ok(low == [32, 32], "neither side slows down: %s of 32" % [low]); ok(came[0] > sent * 0.95, "the guest gets what the host sends: %d of %d" % [came[0], sent]); ok(heard > count * 0.9, "and the host where the guest is: %d of %d" % [heard, count])
 	slow.free(); host.stop(); a.stop(); a.get_parent().free(); hall.free(); Settings.temp = was
 ## A guest whose world is still being built throws every picture of it away, and on a narrow line they would keep the world itself from arriving. What it is told of
 ## the state of things is all of it once and then only what is new, and still it always holds the whole.
@@ -184,6 +195,7 @@ func _alike(l: Dictionary, s: Sim) -> bool:
 	return Wire.diff(x, y) == [] and Wire.diff(y, x) == []
 func test_lean() -> void:
 	var was: bool = Settings.temp; Settings.temp = true; var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Lean"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = true; host.awake = true; var port: int = Door.open(func(p): return host.host({seed = 5, name = "lean"}, true, p), ok)
+	@warning_ignore("integer_division")
 	var s: Sim = host.sim; s.spawn("harvester", Vector2(50, 60)); for i in 300: s.fac.add("belt1", Vector2i(-60 + i % 100, 40 + i / 100), 0)
 	var a: Node = (await _guest(port, "Asher", "00000000000000aa"))[0]; var la := _tap(a)
 	var no := func() -> bool: return false
@@ -238,7 +250,7 @@ func _even(g: Node) -> void:
 	var m := g.multiplayer.multiplayer_peer as ENetMultiplayerPeer; for id in g.multiplayer.get_peers(): if id == 1 or g.sim: m.get_peer(id).throttle_configure(5000, 32, 0)
 func test_pass_on() -> void:
 	var was: bool = Settings.temp; Settings.temp = true; var A := "00000000000000aa"; var B := "00000000000000bb"
-	var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Ark"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = true; host.awake = true; var port: int = Door.open(func(p): return host.host({seed = 5, name = "ark", lock = "manna"}, true, p), ok)
+	var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Ark"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = true; host.awake = true; var port: int = Door.open(func(port_no): return host.host({seed = 5, name = "ark", lock = "manna"}, true, port_no), ok)
 	var a: Node = (await _guest(port, "Asher", A, "manna"))[0]; var b: Node = (await _guest(port, "Asher", B, "manna"))[0]; var la := _tap(a); var lb := _tap(b); var ia: int = a.my_id(); var ib: int = b.my_id(); var old: Sim = host.sim
 	var no := func() -> bool: return false
 	var at := func(x: float, clock: float) -> Array: return [Vector3(x, 0, 0), 0.0, 0.0, 0, 0, Vector2.ZERO, 0.0, 0.0, false, clock, 0, 0.0]
@@ -260,7 +272,7 @@ func test_pass_on() -> void:
 	var next := Sim.new(6, 0, 2); next.salt = old.salt; next.folk = old.folk.duplicate(true); next.kin = old.kin.duplicate(); var ida: String = old.players[ia].id; var idb: String = old.players[ib].id; old.heir = next; var party: String = host.party.id
 	ok(await _within(5.0, func(): return [la, lb, lc].all(func(l): return l.msgs.any(func(q): return q[0] == "welcome"))), "everybody is welcomed again"); var w: Dictionary = la.msgs.filter(func(q): return q[0] == "welcome")[0][1]
 	ok(old.dedicated and next.dedicated, "both know that nobody plays on this machine"); ok(host.sim == next and next.save_name == "ark" and next.trust and next.archive.is_valid() and old.parts.is_empty(), "the host has let go of the old one"); ok(w.over and w.seed == 6 and w.planet == 2 and w.you == ia and w.looks.size() == 2 and w.looks[ib] == Look.any(ib), "with everything one has to know: %s" % [w.looks.keys()]); ok(la.msgs.filter(func(q): return q[0] == "toast").is_empty(), "nobody has joined")
-	ok(next.players.values().map(func(p): return p.name) == ["Asher", "Asher 2", "Cyrus"] and next.players[ia].id == ida and next.folk.has(ida), "who they were, in the order they came"); ok(host._deaf.size() == 3 and host.ears.size() == 2 and host.lock == "manna" and host.party.id == party and a.party.id == party and host.online, "the lines and all about them stay")
+	ok(next.players.values().map(func(pilgrim): return pilgrim.name) == ["Asher", "Asher 2", "Cyrus"] and next.players[ia].id == ida and next.folk.has(ida), "who they were, in the order they came"); ok(host._deaf.size() == 3 and host.ears.size() == 2 and host.lock == "manna" and host.party.id == party and a.party.id == party and host.online, "the lines and all about them stay")
 	b.hold = false; ok(not lb.msgs.any(func(q): return q[0] == "toast" and q[1] == ["of the old world"]), "what waited about the old world is not told in the new one")
 	# deaf: what they still say is about the old one
 	var p: Sim.P = next.players[ia]; var from := p.pos; await _within(0.3, no); la.ents = 0; la.people = 0; a.send("look", [Look.any(99)]); a.send("here", [5, 8.0]); await _within(0.7, walk.bind(20.0, 8.0, no))
@@ -348,17 +360,17 @@ func test_hello() -> void:
 func test_word() -> void:
 	var was: bool = Settings.temp; Settings.temp = true; var id := "%016x" % 77
 	for alone in [true, false]:
-		var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Inn"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = alone; host.awake = true; var port: int = Door.open(func(p): return host.host({seed = 5, name = "inn"}, true, p), ok)
-		var s: Sim = host.sim; var c: Sim.P = s.players.get(1); var name := "a server" if alone else "a host who plays"
+		var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Inn"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = alone; host.awake = true; var port: int = Door.open(func(port_no): return host.host({seed = 5, name = "inn"}, true, port_no), ok)
+		var s: Sim = host.sim; var c: Sim.P = s.players.get(1); var host_name := "a server" if alone else "a host who plays"
 		if c == null: c = s.join(9, "Cain")
 		else: ok(not c.fair, "the host before their world stands"); host.send("fair", [true])
-		ok(c.fair, "%s: one who takes part" % name); var g: Array = await _guest(port, "Abel", id); var of := func() -> Sim.P: return s.players.values().filter(func(q): return q != c)[0]
+		ok(c.fair, "%s: one who takes part" % host_name); var g: Array = await _guest(port, "Abel", id); var of := func() -> Sim.P: return s.players.values().filter(func(q): return q != c)[0]
 		var p: Sim.P = of.call(); var lift := func(q: Sim.P) -> bool: c.pos = q.pos; s.time += 20.0; return s.parts.carry.lift(c, q)
-		ok(g[1] == "in" and not p.fair and not lift.call(p) and p.on == 0, "%s: nobody lifts them while they load" % name); ok(s.slow_state().players.filter(func(q): return q[0] == p.peer)[0][10] == false, "and nobody is offered to")
+		ok(g[1] == "in" and not p.fair and not lift.call(p) and p.on == 0, "%s: nobody lifts them while they load" % host_name); ok(s.slow_state().players.filter(func(q): return q[0] == p.peer)[0][10] == false, "and nobody is offered to")
 		for word in [false, true]:
 			g[0].send("fair", [word]); var end := Time.get_ticks_msec() + 3000; while (not p.seq or p.fair != word) and Time.get_ticks_msec() < end: await get_tree().process_frame
-			await get_tree().create_timer(0.1).timeout; ok(p.fair == word and lift.call(p) == word, "%s: their word is %s" % [name, word]); s.let_go(p)
-		p.heard = Time.get_ticks_msec() - 3000; var back := await _guest(port, "Abel", id); p = of.call(); ok(s.players.size() == 2 and back[1] == "in" and p.name == "Abel" and not p.fair and not lift.call(p), "%s: nor when they come back" % name)
+			await get_tree().create_timer(0.1).timeout; ok(p.fair == word and lift.call(p) == word, "%s: their word is %s" % [host_name, word]); s.let_go(p)
+		p.heard = Time.get_ticks_msec() - 3000; var back := await _guest(port, "Abel", id); p = of.call(); ok(s.players.size() == 2 and back[1] == "in" and p.name == "Abel" and not p.fair and not lift.call(p), "%s: nor when they come back" % host_name)
 		host.stop(); for q in [g, back]: q[0].stop()
 		for q in [g, back]: q[0].get_parent().free()
 		hall.free()
@@ -399,6 +411,7 @@ func test_seats() -> void:
 	var folk := func() -> void: v.crowd(Wire.unpack_people(Wire.pack_people(s.player_snapshot())))
 	var draw := func() -> void:
 		for i in 3: for k in [2, 3]: if not v.people[k].on: v._up_person(k, v.people[k], 0.016)
+		@warning_ignore("standalone_ternary")
 		for i in 3: v._carried(0.016, false); p._held(0.016) if p.on else null; v.own(0.016); w.nat.update(0.016, p.pos, 200.0, [], 8)
 	b.stamp = 1.0; c.stamp = 1.0; b.pos = at; folk.call(); draw.call(); s.request(2, "enter", [h.id]); ok(b.vehicle == h.id, "they drive"); folk.call(); draw.call(); ok(p.pos.y > at.y - 2.0, "drawn above ground before you hear of it: %.1f" % p.pos.y); mail.call(); ok(p.on == 0 and p.pos.distance_to(at) < 3.0, "then you stand"); s.request(2, "exit", [])
 	# you carry and get in: it shows before the host knows
@@ -419,10 +432,10 @@ func test_late_wheel() -> void:
 	var s := Sim.new(5); s.trust = true; var a := s.join(1, "A"); var w := Hall.new(); w.terrain = s.terrain; w.fac = s.fac; w.ents.w = w; w.player.w = w; w.nat.setup(8); var p := w.player; Net.sim = s; Net.sent = 0; p.control = true
 	var post := []; s.emit = func(m, d, to = 0): if to == 1 and m in ["drive", "ride"]: post.append([m, d])
 	var mail := func(far: bool) -> bool:   # far: whether what you showed by yourself stands after every single one
-		var at := [p.vehicle, p.worm]; var kept := true
-		while post: var q: Array = post.pop_front(); if q[0] == "drive": p.driven(q[1]) else: p.ridden(q[1]); kept = kept and (not far or [p.vehicle, p.worm] == at)
+		var spot := [p.vehicle, p.worm]; var kept := true
+		while post: var q: Array = post.pop_front(); if q[0] == "drive": p.driven(q[1]) else: p.ridden(q[1]); kept = kept and (not far or [p.vehicle, p.worm] == spot)
 		return kept and p.vehicle == a.vehicle and p.worm == a.worm
-	var h := s.spawn("harvester", Vector2(75, 70)); var at := s.terrain.at(Vector2(70, 70)); a.pos = at; p.pos = at; var n := Node3D.new(); n.position = s.terrain.at(h.pos); w.ents.view[h.id] = {id = h.id, kind = "harvester", sub = "", pos = h.pos, yaw = 0.0, x = 0.0, node = n, driver = 0, track = NativeTrack.new()}
+	var h := s.spawn("harvester", Vector2(75, 70)); var at := s.terrain.at(Vector2(70, 70)); a.pos = at; p.pos = at; var count := Node3D.new(); count.position = s.terrain.at(h.pos); w.ents.view[h.id] = {id = h.id, kind = "harvester", sub = "", pos = h.pos, yaw = 0.0, x = 0.0, node = count, driver = 0, track = NativeTrack.new()}
 	var into := func(): p.enter(h.id, h.pos, h.yaw); p._steer("enter", [h.id])
 	var out := func(): p._steer("exit", [p.vpos, p.vy, p.vyaw]); p.enter(0, p.vpos, p.vyaw)
 	into.call(); out.call(); ok(post.size() == 2 and mail.call(true) and p.vehicle == 0, "in and out: you stay out")
@@ -432,7 +445,7 @@ func test_late_wheel() -> void:
 	p.ride(77); p._steer("mount", [77]); p._steer("dismount"); p.ride(0); p.ride(77); p._steer("mount", [77]); var last: Array = post.pop_back(); while post: p.ridden(post.pop_front()[1])
 	ok(p.worm == 77, "the no to the first does not throw you off the second time"); p.ridden(last[1]); ok(p.worm == 0, "the last one does")
 	Net.sim = null; Net.sent = 0; s.emit = func(_m, _d, _p = 0): pass
-	n.free(); w.ents.free(); p.free()
+	count.free(); w.ents.free(); p.free()
 
 ## An illuminated page: its file, its name, and that everything the chronicle may say has room on it.
 func test_leaf() -> void:
@@ -446,9 +459,9 @@ func test_leaf() -> void:
 	var other := {}; for q in made: other[q] = 1; DirAccess.remove_absolute(q)
 	ok(other.size() == 12 and made.all(func(q): return q.ends_with(".png")), "kept within one second they do not write over each other: %s" % [other.keys()]); if not had: DirAccess.remove_absolute("user://pages")
 	var P = load("res://scripts/client/features/chronicles.gd").Press; P._come(PackedByteArray([1]), 999); ok(P.mail.is_empty(), "an answer nobody waits for is not kept")
-	var long := "W".repeat(40); var small := 0; for k in Verses.GREAT:
+	var long := "W".repeat(40); for k in Verses.GREAT:
 		for q in Verses.ROWS[k][1]:
-			var said := Verses.fill(q, Verses.words(k, long, [long], 12, 77)); var l := Leaf.lay(said); small += int(l.px < 64); ok(l.fits, "no room for: " + said)
+			var said := Verses.fill(q, Verses.words(k, long, [long], 12, 77)); var l := Leaf.lay(said); ok(l.fits, "no room for: " + said)
 			var again: String = said.left(1) + " ".join(l.rows.map(func(r): return r[1])); ok(again.replace(" ", "") == said.replace(" ", ""), "nothing is lost of: " + said)
 			for r in l.rows: var wide: float = UI.font("title", 600).get_string_size(r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, l.px).x; ok(r[0].x + wide <= 1460.5 and r[0].x >= (470.0 if r[0].y < 1530.0 else 140.0) and r[0].y + l.px <= Leaf.LOW, "inside the border: %s" % [r])
 	ok(Leaf.lay("And it was so.").px == 64 and Leaf.lay("And they laughed. ".repeat(30)).px < 64, "small letters only when it must be"); ok(Leaf.lay("").rows.is_empty() and Leaf.lay("A").rows.is_empty(), "nothing to say is no trouble")
@@ -472,10 +485,10 @@ func test_fruit_seen() -> void:
 	var f := w.feature("fruit"); var p := w.player; var h = w.hud; var tell := func() -> void: w._on("state", s.slow_state())
 	var e := func(on: bool) -> void: var k := InputEventKey.new(); k.physical_keycode = KEY_E; k.pressed = on; Input.parse_input_event(k); Input.flush_buffered_events()
 	var go := func(sec: float) -> void: for i in roundi(sec * 20.0): p._features(); p._aim(); f.step(0.05)
-	ok(f.at == t.at and not f._fruit.visible, "the tree stands where the host has it, without fruit"); ok(w.statics.any(func(q): return q[0] == "knowledge" and q[1].origin.distance_to(w.terrain.at(t.at)) < 0.01), "the rays know of it")
+	ok(f.at == t.at and not f._fruit.visible, "the tree stands where the host has it, without fruit"); ok(w.statics.any(func(row): return row[0] == "knowledge" and row[1].origin.distance_to(w.terrain.at(t.at)) < 0.01), "the rays know of it")
 	var tile := Vector2i((t.at / Data.TILE).floor()); ok(w.fac.can_place("belt1", tile + Vector2i(3, 0)) == "Nothing may stand by the tree" and s.fac.can_place("belt1", tile + Vector2i(3, 0)) == "Nothing may stand by the tree", "nor may anything be built there")
 	p.pos = w.terrain.at(t.at + Vector2(0.2, 0)); w.garden._boles(p.pos); var out: Vector2 = w.garden.nat.round(p.p2(), 0.35); ok(out.distance_to(t.at) > 0.9, "you are pushed out of the trunk, to %.2f m" % out.distance_to(t.at))
-	var grass := func() -> Array: var room: PackedByteArray = w.garden.nat.room_bytes(); return [Vector2i(60, 45), Vector2i(63, 45)].map(func(q): return room[(q.y + 512) * 1024 + q.x + 512])
+	var grass := func() -> Array: var room: PackedByteArray = w.garden.nat.room_bytes(); return [Vector2i(60, 45), Vector2i(63, 45)].map(func(entry): return room[(entry.y + 512) * 1024 + entry.x + 512])
 	ok(grass.call().min() > 0, "grass in the meadow: %s" % [grass.call()]); w.garden.root(Vector2(121, 91), 0.9, 3); ok(grass.call()[0] == 0 and grass.call()[1] > 0, "none through the roots of a tree there: %s" % [grass.call()]); w.garden._built(); ok(grass.call()[0] == 0, "nor when all is counted anew"); w.garden.unroot(Vector2(121, 91)); ok(grass.call()[0] > 0, "and it comes back: %s" % [grass.call()])
 	# aiming
 	t.hang = ["discernment", "toil", 1]; tell.call(); var hang: Vector3 = f._fruit.global_position; var under := Vector2(hang.x, hang.z); ok(f._fruit.visible and absf(under.distance_to(t.at) - Fruit.BOUGH.length()) < 0.01 and under.distance_to(s.home()) < t.at.distance_to(s.home()) - 1.0, "it hangs on the low bough, on the side of home")
@@ -503,8 +516,8 @@ func test_fruit_seen() -> void:
 			elif h.ban_t.text != last[0]: last[0] = h.ban_t.text; said.append([snappedf(clock[0], 0.1), h.ban_t.text, h.ban_s.text])
 	t.hang = ["discernment", "shame", 2]; tell.call(); stand.call(2.0); var old := s.slow_state(); e.call(true); p.command("use"); go.call(1.45); ok(t.eaten.is_empty(), "not yet"); p._features(); p._aim(); var t0 := Time.get_ticks_usec(); f.step(0.05); print("    the bite: %d us" % (Time.get_ticks_usec() - t0)); e.call(false); ok(t.eaten == {discernment = 1} and Net.sent == 2 and not f._fruit.visible, "eaten"); hear.call(1.0)
 	var horn := AudioStreamPlayer.new(); w.add_child(horn); var full := [Sfx.muted, Sfx.bank, Sfx.flat]; Sfx.muted = false; Sfx.bank = {prophecy = [AudioStreamWAV.new()]}; Sfx.flat = [horn]; Sfx._last.erase("prophecy"); h.prophecy(3); hear.call(6.0); var early: bool = Sfx._last.has("prophecy"); hear.call(14.0); ok(not early and Sfx._last.has("prophecy"), "the fanfare of a rank waits with its banner")
-	ok(said.map(func(q): return q[1]) == ["Ada did eat.", "Discernment", "Shame", Data.PROPHECIES[3].title] and said[1][2] == f.words("discernment") and said[2][2] == "Robes turn to fig leaves, for 20 minutes" and said[1][0] - said[0][0] > 3.0 and said[2][0] - said[1][0] > 3.4 and said[3][0] - said[2][0] > 3.4, "told one after the other, and a rank waits for it: %s" % [said]); ok(not h.banner.visible, "and then it is quiet")
-	said.clear(); h.prophecy(4); hear.call(1.0); Sfx._last.erase("prophecy"); h.warn("serpent"); hear.call(1.0); h.warn("raid", [0]); hear.call(20.0); ok(said.map(func(q): return q[1]) == [Data.PROPHECIES[4].title, "SERPENT", "House of Hiddekel approaches", Data.PROPHECIES[4].title], "a warning does not wait, and what it cut off is said again: %s" % [said]); ok(not Sfx._last.has("prophecy"), "but not with the fanfare once more"); Sfx.muted = full[0]; Sfx.bank = full[1]; Sfx.flat = full[2]; horn.free(); h.big("A", "", UI.BONE, 1.0); h.banner.visible = false; h.big("B", "", UI.BONE, 1.0); ok(h.ban_t.text == "B" and h.banner.visible, "nobody waits for what is gone")
+	ok(said.map(func(row): return row[1]) == ["Ada did eat.", "Discernment", "Shame", Data.PROPHECIES[3].title] and said[1][2] == f.words("discernment") and said[2][2] == "Robes turn to fig leaves, for 20 minutes" and said[1][0] - said[0][0] > 3.0 and said[2][0] - said[1][0] > 3.4 and said[3][0] - said[2][0] > 3.4, "told one after the other, and a rank waits for it: %s" % [said]); ok(not h.banner.visible, "and then it is quiet")
+	said.clear(); h.prophecy(4); hear.call(1.0); Sfx._last.erase("prophecy"); h.warn("serpent"); hear.call(1.0); h.warn("raid", [0]); hear.call(20.0); ok(said.map(func(row): return row[1]) == [Data.PROPHECIES[4].title, "SERPENT", "House of Hiddekel approaches", Data.PROPHECIES[4].title], "a warning does not wait, and what it cut off is said again: %s" % [said]); ok(not Sfx._last.has("prophecy"), "but not with the fanfare once more"); Sfx.muted = full[0]; Sfx.bank = full[1]; Sfx.flat = full[2]; horn.free(); h.big("A", "", UI.BONE, 1.0); h.banner.visible = false; h.big("B", "", UI.BONE, 1.0); ok(h.ban_t.text == "B" and h.banner.visible, "nobody waits for what is gone")
 	old.parts.fruit.hang = ["discernment", 2]; w._on("state", old); ok(not f._fruit.visible and f.hang.is_empty(), "a state from before does not hang it up again"); t.curses.shame = 1191.0; tell.call()
 	# the curses
 	var q: Array = f._marks.shame; f.step(0.05); ok(q[0].visible and absf(f.curses.shame - 1190.9) < 2.0 and q[2].text.begins_with("19:5"), "counted down between two states: %s" % q[2].text); h._show_known(true); ok(h.keep_vitals and h.vit.visible, "and to be seen though no gauge asks for it")
@@ -569,7 +582,7 @@ func _shore(at: Vector2) -> Dictionary:
 func _leave(r: Dictionary) -> void: Net.sim = null; r.s.emit = func(_m, _d, _p = 0): pass
 ## What a stream says of itself, the sides that go first and their arrows, and the windows where one chooses them, five goods and a group of power.
 func test_flow_windows() -> void:
-	var r := await _shore(Vector2(61, 121)); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f: Feature = w.feature("flow"); var h = w.hud; s.raid_t = 1e9; s.storm_t = 1e9; s.storage.plate = 900
+	var r := await _shore(Vector2(61, 121)); var s: Sim = r.s; var w: World = r.w; var f: Feature = w.feature("flow"); var h = w.hud; s.raid_t = 1e9; s.storm_t = 1e9; s.storage.plate = 900
 	var texts := func() -> Array: return h.win.find_children("*", "Button", true, false).map(func(b): return b.text)
 	var press := func(what: String) -> void: for b: Button in h.win.find_children("*", "Button", true, false): if (b.text == what or b.tooltip_text == what) and not b.disabled: b.pressed.emit(); return
 	var pt: Factory.B = r.put.call("port", Vector2i(24, 60)); s.request(1, "filter", [pt.id, "plate"]); for x in 6: r.put.call("belt1", Vector2i(25 + x, 60), Factory.DIRS.find(Vector2i.RIGHT))
@@ -618,7 +631,7 @@ func test_deck_below() -> void:
 func test_swallowed() -> void:
 	var c := Data.erg_center(0); var r := await _shore(c); var s: Sim = r.s; var p: Player = r.p; var a: Sim.P = s.players[1]; s.raid_t = 1e9; s.join(2, "Benjamin").pos = s.terrain.at(c + Vector2(80, 0)); var part: Part = s.parts.jonah
 	var see := func(sec: float, each := Callable()) -> void: r.go.call(sec, func(): r.w.ents.snapshot(s.time, s.ent_snapshot(), 0, 1); if each: each.call())
-	var jaws := func(at: Vector2) -> Sim.Ent: var w := s.spawn("worm", at); w.state = "circle"; w.maxhp = 900.0; w.hp = 900.0; see.call(0.3); w.pos = at; s._bite(w); return w
+	var jaws := func(at: Vector2) -> Sim.Ent: var worm := s.spawn("worm", at); worm.state = "circle"; worm.maxhp = 900.0; worm.hp = 900.0; see.call(0.3); worm.pos = at; s._bite(worm); return worm
 	var w: Sim.Ent = jaws.call(p.p2() + Vector2(8, 0)); see.call(0.6, func(): p.dodge_t = 0.3); ok(p.on == 0 and a.on == 0 and a.hp == 100.0 and part.bites == 0, "rolled away"); p.dodge_t = 0.0; s.ents.erase(w.id)
 	run_away_(s, p, c); w = jaws.call(p.p2() + Vector2(8, 0)); run_away_(s, p, c + Vector2(40, 0)); see.call(0.6); ok(a.on == 0 and part.bites == 0, "far away by then"); s.ents.erase(w.id); see.call(4.0)
 	run_away_(s, p, c); w = jaws.call(p.p2() + Vector2(8, 0)); see.call(0.6); ok(p.on == w.id and p.seat == Sim.BELLY and s.in_belly(a) and part.bites == 1, "swallowed")
@@ -632,11 +645,12 @@ func test_streams_three() -> void: await _streams(1)
 func test_streams_two() -> void: await _streams(2)
 func test_streams_four() -> void: await _streams(3)
 func test_streams_six() -> void: await _streams(4)
-func _streams(n: int) -> void:
+func _streams(count: int) -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var f: Feature = r.f
 	# belt, tiles, does the second one run the other way
-	for q in [[["belt1", 1, true], ["belt1", 3, true], ["belt2", 2, true], ["belt3", 4, true], ["belt1", 6, false]][n]]:
-		var O := Vector2i(5 + 14 * (n % 3), 57 + 9 * (n / 3)); var l: int = q[1]; var name := "%d tiles of %s, %s" % [l, q[0], "one against the other" if q[2] else "side by side"]
+	for q in [[["belt1", 1, true], ["belt1", 3, true], ["belt2", 2, true], ["belt3", 4, true], ["belt1", 6, false]][count]]:
+		@warning_ignore("integer_division")
+		var O := Vector2i(5 + 14 * (count % 3), 57 + 9 * (count / 3)); var l: int = q[1]; var what := "%d tiles of %s, %s" % [l, q[0], "one against the other" if q[2] else "side by side"]
 		for i in l: r.put.call(q[0], O + Vector2i(i, 0), 0); r.put.call(q[0], O + Vector2i(i, 1), 2 if q[2] else 0)
 		r.put.call("crate", O + Vector2i(l, 0)); if q[2]: r.put.call("crate", O + Vector2i(-2, 1))
 		else: r.put.call("crate", O + Vector2i(l - 2, 2)); r.put.call("crate", O + Vector2i(l + 2, 0))
@@ -649,12 +663,12 @@ func _streams(n: int) -> void:
 				saw.was = p.tumbling; saw.afloat = saw.afloat or f.drift != null
 				if f.drift == null and p.hands(): saw.free += 0.02; saw.all += 0.02
 				else: saw.least = minf(saw.least, saw.free) if saw.free > 0.0 else saw.least; saw.free = 0.0)
-			if k: r.key.call(k, false); ok(not saw.afloat and saw.free > 3.5, "%s, %s held: on their feet, free for %.1f s" % [name, OS.get_keycode_string(k), saw.free])
-			else: ok(saw.spat > 0 and saw.all > 4.0 and minf(saw.least, saw.free) >= 2.0, "%s: spat out %d times in 14 s, free for %.1f s of it, %.1f s at least" % [name, saw.spat, saw.all, minf(saw.least, saw.free)])
+			if k: r.key.call(k, false); ok(not saw.afloat and saw.free > 3.5, "%s, %s held: on their feet, free for %.1f s" % [what, OS.get_keycode_string(k), saw.free])
+			else: ok(saw.spat > 0 and saw.all > 4.0 and minf(saw.least, saw.free) >= 2.0, "%s: spat out %d times in 14 s, free for %.1f s of it, %.1f s at least" % [what, saw.spat, saw.all, minf(saw.least, saw.free)])
 			if k in [KEY_A, KEY_D]: far = maxf(far, absf(p.pos.z - c.y - 1.0))
-		ok(far > 5.0, "%s: walking gets them away, %.1f m" % [name, far])
+		ok(far > 5.0, "%s: walking gets them away, %.1f m" % [what, far])
 	# but a stream still takes whoever falls into it later, and whoever lies down in it
-	if n < 4: _leave(r); r.w.queue_free(); await get_tree().process_frame; return
+	if count < 4: _leave(r); r.w.queue_free(); await get_tree().process_frame; return
 	var there: Vector3 = r.s.terrain.at((Vector2(5 + 14, 57 + 9) + Vector2(0.5, 0.5)) * 2.0); r.go.call(2.1); p.unbind(); p.fling(Vector3(0, 5, 0), there); r.go.call(1.0); ok(f.drift != null, "2 s later it takes them again"); f._spit(); r.go.call(1.0); p.unbind(); p.pos = there + Vector3.UP * 0.4; p.vel = Vector3.ZERO; r.key.call(KEY_ALT, true); r.go.call(0.7); r.key.call(KEY_ALT, false); ok(f.drift != null, "and by your own wish at any time")
 	_leave(r); r.w.queue_free(); await get_tree().process_frame
 ## What E does beside a friend, and what the row of keys says about lying down.
@@ -700,25 +714,25 @@ func test_carry_tablets() -> void:
 	_leave(r); w.queue_free(); await get_tree().process_frame
 ## Who may not erase a tablet has a button that does nothing, and learns of it while the page is open.
 func test_tablet_page() -> void:
-	var r: Dictionary = await _shore(Vector2(76, 77)); var w: World = r.w; var f: Feature = w.feature("tablets"); var tell := func(may: Array) -> void: w._on("tablets", range(2).map(func(i): return [i + 1, ["Mill", "Hall"][i], "Ann", 2, 2, 4, true, 0, may[i]])); r.go.call(0.1)
+	var r: Dictionary = await _shore(Vector2(76, 77)); var w: World = r.w; var tell := func(may: Array) -> void: w._on("tablets", range(2).map(func(i): return [i + 1, ["Mill", "Hall"][i], "Ann", 2, 2, 4, true, 0, may[i]])); r.go.call(0.1)
 	var gone := func() -> Array: return w.hud.win.find_children("*", "Button", true, false).filter(func(b): return b.text == "Erase").map(func(b): return b.disabled)
 	tell.call([false, true]); w.hud.open("tablets"); r.go.call(0.3); ok(gone.call() == [false, true], "the newest first, and hers: %s" % [gone.call()]); tell.call([true, true]); r.go.call(0.3); ok(gone.call() == [false, false], "Ann is gone, and you have the hour: %s" % [gone.call()])
 	w.hud.close(); _leave(r); w.queue_free(); await get_tree().process_frame
 ## Why it is over, by what a guest can know: ENet reports a host that closes and a line that died alike.
 func test_why_over() -> void:
-	var n: Node = load("res://scripts/net.gd").new(); var t := Time.get_ticks_msec(); var P: int = n.PATIENCE; var closed := "The host closed the session"; var lost := "The line to the host was lost"
-	var when := func(heard: int, frame: int, stood := 0, woke := 0) -> String: t = Time.get_ticks_msec(); n._heard = t - heard; n._frame = t - frame; n._stood = stood; n._woke = t - woke; return n._why_over()
+	var count: Node = load("res://scripts/net.gd").new(); var P: int = count.PATIENCE; var closed := "The host closed the session"; var lost := "The line to the host was lost"
+	var when := func(heard: int, frame: int, stood := 0, woke := 0) -> String: var t := Time.get_ticks_msec(); count._heard = t - heard; count._frame = t - frame; count._stood = stood; count._woke = t - woke; return count._why_over()
 	ok(when.call(30, 16) == closed, "heard a moment ago: they closed it"); ok(when.call(9000, 16) == closed, "their game stood still a while and then they closed it"); ok(when.call(P + 5000, 16) == lost, "silent as long as a line may be: %s" % when.call(P + 5000, 16))
 	ok(when.call(31000, 31000) == "Your game stood still for 31 seconds. " + lost, "we stood still, and it is over at once: %s" % when.call(31000, 31000)); ok(when.call(26000, 16, 45000, 26000) == "Your game stood still for 45 seconds. " + lost, "or only when nobody has answered since: %s" % when.call(26000, 16, 45000, 26000)); ok(when.call(3000, 3000) == closed, "a hitch is no reason")
 	# what was still on its way is no answer, what comes later is
-	n._frame = Time.get_ticks_msec() - 25000; n._look_back(); n._word(); ok(n._stood > 24000, "read just after: %d" % n._stood); n._woke -= 2100; n._word(); ok(n._stood == 0 and n._why_over() == closed, "they are still there, and then they close")
+	count._frame = Time.get_ticks_msec() - 25000; count._look_back(); count._word(); ok(count._stood > 24000, "read just after: %d" % count._stood); count._woke -= 2100; count._word(); ok(count._stood == 0 and count._why_over() == closed, "they are still there, and then they close")
 	# and all of it where it is needed: every frame looks back, a world that takes long to build is no standing still, and it is what the guest reads
-	var hall := Node.new(); hall.name = "Hung"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); hall.add_child(n); n.set_process(false); var read := []; n.failed.connect(func(m): read.append(m))
-	var over := func(heard: int) -> String: read.clear(); n._heard = Time.get_ticks_msec() - heard; n.multiplayer.server_disconnected.emit(); return "" if read.size() != 1 else read[0]
-	n._stood = 0; n._frame = Time.get_ticks_msec() - 25000; n._process(0.016); n._process(0.016); var said: String = over.call(25000); ok(said == "Your game stood still for 25 seconds. " + lost, "after a frame that took so long: %s" % said)
-	n._stood = 0; n._frame = Time.get_ticks_msec(); n._meanwhile(func(): n._frame -= 25000); n._process(0.016); said = over.call(30); ok(said == closed, "after a long time of building: %s" % said)
-	n._answer_for_us(null, [true]); ok(n._wire.try_lock(), "with no line left there is nobody to answer, and nothing stays locked"); n._wire.unlock()   # it comes back at once
-	n._stood = 0; n._frame = Time.get_ticks_msec(); for i in 3: n._frame -= 10000; n._process(0.016)
+	var hall := Node.new(); hall.name = "Hung"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); hall.add_child(count); count.set_process(false); var read := []; count.failed.connect(func(m): read.append(m))
+	var over := func(heard: int) -> String: read.clear(); count._heard = Time.get_ticks_msec() - heard; count.multiplayer.server_disconnected.emit(); return "" if read.size() != 1 else read[0]
+	count._stood = 0; count._frame = Time.get_ticks_msec() - 25000; count._process(0.016); count._process(0.016); var said: String = over.call(25000); ok(said == "Your game stood still for 25 seconds. " + lost, "after a frame that took so long: %s" % said)
+	count._stood = 0; count._frame = Time.get_ticks_msec(); count._meanwhile(func(): count._frame -= 25000); count._process(0.016); said = over.call(30); ok(said == closed, "after a long time of building: %s" % said)
+	count._answer_for_us(null, [true]); ok(count._wire.try_lock(), "with no line left there is nobody to answer, and nothing stays locked"); count._wire.unlock()   # it comes back at once
+	count._stood = 0; count._frame = Time.get_ticks_msec(); for i in 3: count._frame -= 10000; count._process(0.016)
 	said = over.call(30); ok(said == closed, "half a minute in which no frame took long: %s" % said); hall.free()
 ## The dye and friends: a body that is not your own takes no colour, whoever hangs on you is not in your eye, and what hangs before you is put away.
 func test_carry_dye() -> void:
@@ -774,7 +788,7 @@ func test_crane() -> void:
 	var turn := func(a: Basis, b: Basis) -> Vector3: var q := (b * a.inverse()).get_rotation_quaternion(); return q.get_axis() * wrapf(q.get_angle(), -PI, PI) if q.get_angle() > 1e-5 else Vector3.ZERO
 	var dt := 1.0 / 30.0; var g: Dictionary = Lifter.HOLD.behemoth; var hull := Transform3D(Basis(Vector3.UP, 0.7), Vector3(40, 5, 30)); var way := Vector3(-40, 0, -30)
 	for away: float in [0.5, 3.0, 5.0, 7.0, 9.0, 11.0, 13.0]:
-		var l := Lifter.new(); l.kind = "airlifter"; l.body = Mats.node("airlifter"); l._dust = GPUParticles3D.new(); for n in [l.body, l._dust, l._lamp]: l.add_child(n)
+		var l := Lifter.new(); l.kind = "airlifter"; l.body = Mats.node("airlifter"); l._dust = GPUParticles3D.new(); for count in [l.body, l._dust, l._lamp]: l.add_child(count)
 		add_child(l); var tape := []; var fly := func(left: float, held: bool) -> void: l.fly(dt, left, held, hull, 0.0, false, 0.0); tape.append([l.position, l.basis])
 		l.fetch(g, 20.0, hull, way, dt); for i in 600: fly.call(20.0 - i * dt, false)
 		for i in 30: fly.call(0.0, true)
@@ -801,8 +815,8 @@ func test_burrow() -> void:
 			while f.drift and p.pos.x < mouth + 14.0:
 				r.go.call(1.0 / 60.0, Callable(), 1.0 / 60.0); var c: Vector3 = p.cam.global_position; var d: float = c.distance_to(saw.last); saw.last = c; if d > saw.most: saw.most = d; saw.where = p.pos.x - mouth
 				saw.low = minf(saw.low, c.y - s.terrain.height(c.x, c.z)); saw.within += int(p.surface(c, 0.0).size() > 2); saw.deep += int(f.drift != null and f.drift.under)
-			var fast: float = Data.BUILDINGS[q[0]].speed * 20.0 / 60.0; var name := "%s%s, eyes %s, looking %.1f" % [q[0], " under a machine" if q[1] else "", eyes, pitch]
-			ok(saw.deep > 5 and saw.most < fast + 0.4, "%s: %.2f m in a frame at %.1f m from the mouth" % [name, saw.most, saw.where]); ok(saw.low > 0.2 and saw.within == 0, "%s: %.2f m above the ground, %d frames inside something" % [name, saw.low, saw.within])
+			var fast: float = Data.BUILDINGS[q[0]].speed * 20.0 / 60.0; var what := "%s%s, eyes %s, looking %.1f" % [q[0], " under a machine" if q[1] else "", eyes, pitch]
+			ok(saw.deep > 5 and saw.most < fast + 0.4, "%s: %.2f m in a frame at %.1f m from the mouth" % [what, saw.most, saw.where]); ok(saw.low > 0.2 and saw.within == 0, "%s: %.2f m above the ground, %d frames inside something" % [what, saw.low, saw.within])
 	_leave(r); r.w.queue_free(); await get_tree().process_frame
 ## Hands, shoulder, stream and Tower through the real client. The other one is a person of the host's own making.
 func test_carry_ride() -> void:
@@ -812,8 +826,8 @@ func test_carry_ride() -> void:
 	s.fac.add("crate", T + Vector2i(8, 0), 0); var tower := s.fac.add("seller", T + Vector2i(8, 7), 0); var mast := s.fac.add("mast", T + Vector2i(-12, 0), 0)
 	ok(tower != null and mast != null, "a place to try it"); var home := s.terrain.at(Vector2(T) * 2.0 + Vector2(6, 7)); a.pos = home; b.pos = home + Vector3(0, 0, -1.6); b.pos.y = s.terrain.height(b.pos.x, b.pos.z)
 	Net.sim = s; Net.ready_peers = {}; var mute := [false]; var w := World.new(); add_child(w); w.set_process(false)
-	var lost := []; s.emit = func(m, d, to = 0):
-		if not (to in [0, 1] or to < -1): return
+	var lost := []; s.emit = func(m, d, goal = 0):
+		if not (goal in [0, 1] or goal < -1): return
 		if mute[0]: lost.append([m, d])
 		else: w._on(m, d)
 	var hi := s.welcome(1); hi.you = 1; hi.pos = home; w.setup(hi); var p := w.player; var v := w.ents; var f: Feature = w.feature("carry"); var clock := [1.0, 0.0]
@@ -823,12 +837,12 @@ func test_carry_ride() -> void:
 			clock[0] += 0.02; clock[1] += 0.02; b.stamp = clock[0]; if clock[1] >= 0.0999: clock[1] = 0.0; s.tick(); w._on("state", s.slow_state())
 			if p.on == 0: a.pos = p.pos; a.yaw = p.body_yaw; a.anim = p.anim
 			v.crowd(Wire.unpack_people(Wire.pack_people(s.player_snapshot()))); w._process(0.02); w.hud._frame(0.02)
-			if v.people.has(2) and v.people[2].has("at"): var at: Vector3 = v.people[2].at; if saw.last.is_finite(): saw.jump = maxf(saw.jump, at.distance_to(saw.last)); saw.last = at
+			if v.people.has(2) and v.people[2].has("at"): var spot: Vector3 = v.people[2].at; if saw.last.is_finite(): saw.jump = maxf(saw.jump, spot.distance_to(saw.last)); saw.last = spot
 			if saw.was.is_finite(): saw.own = maxf(saw.own, p.pos.distance_to(saw.was)); saw.was = p.pos
 			if saw.eye.is_finite(): saw.cam = maxf(saw.cam, p.cam.global_position.distance_to(saw.eye))
 			saw.eye = p.cam.global_position
 	var press := func(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
-	var look := func(at: Vector3) -> void: var d: Vector3 = at - (p.pos + Vector3.UP * 1.7); p.yaw = atan2(-d.x, -d.z); p.body_yaw = p.yaw; p.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	var look := func(spot: Vector3) -> void: var d: Vector3 = spot - (p.pos + Vector3.UP * 1.7); p.yaw = atan2(-d.x, -d.z); p.body_yaw = p.yaw; p.pitch = atan2(d.y, Vector2(d.x, d.z).length())
 	p.control = true; p.pos = home; await get_tree().process_frame; look.call(b.pos + Vector3.UP); go.call(0.5)
 	ok(p.target.get("use", "") == "lift" and p.target.text == "Carry Benjamin" and p.target.by == "carry", "somebody to carry: %s" % [p.target]); p.yaw += 1.2; go.call(0.1); ok(p.target.get("use", "") != "lift", "only who you look at")
 	var near_: bool = p.first_person; p.first_person = false; p.dist = 6.0; p.yaw -= 1.2; p.pitch = -0.1; go.call(1.0); ok(p.target.get("use", "") == "lift", "from behind as well"); p.yaw += 1.2; go.call(0.3); ok(p.target.get("use", "") != "lift", "but not to the side"); p.first_person = near_; go.call(1.0)
@@ -872,6 +886,7 @@ func test_carry_ride() -> void:
 	ok(steep < 0.25, "a stream turned underneath takes you round, not across: %.2f m in a frame" % steep); w.fac.set_rot(under, 0); if f.drift: f._stand(Vector3.ZERO)
 	for x in [2, 6]: var o: Factory.B = w.fac.at(T + Vector2i(x, 0)); w.gone(o.id, false, true); w.placed([900 + x, "tunnel", T + Vector2i(x, 0), 0, 50.0, "", ""], false)
 	go.call(0.3); p.pos = s.terrain.at(stream) + Vector3.UP * 0.4; go.call(0.1); f._into(true); var deep := 0; var eye := 9.0; saw.was = p.pos; saw.own = 0.0
+	@warning_ignore("standalone_ternary")
 	for i in 150: go.call(0.02); if f.drift and f.drift.under: deep += 1; ok(p.pos.y < s.terrain.height(p.pos.x, p.pos.z) - 2.0, "below") if deep == 5 else null; eye = minf(eye, p.cam.global_position.y - s.terrain.height(p.cam.global_position.x, p.cam.global_position.z)) if deep > 5 else eye
 	ok(deep > 34 and deep < 46 and eye > 0.2, "under the ground for %d frames, the camera never: %.2f" % [deep, eye]); ok(p.pos.y > s.terrain.height(p.pos.x, p.pos.z) - 0.1, "and up again"); ok(saw.own < 1.2, "down and up again without a jump: %.2f m in a frame" % saw.own)
 	if f.drift: f._stand(Vector3.ZERO)
@@ -945,6 +960,7 @@ func test_carry_ride() -> void:
 	p.pos = home; b.pos = flat.call(home + Vector3(1, 0, 0)); go.call(0.3); s.request(2, "lift", [1]); go.call(0.1); ok(p.on == -2 and p.target.bar < 0.05, "and anew after the rest: %.2f" % p.target.get("bar", 1.0)); s.let_go(a, home); go.call(0.3)
 	for late in [0.1, 0.3]: hit = hurl.call(late, false, "dead"); ok(hit.step < 0.45 and hit.up < 0.45 and hit.off < 0.1 and v.people[2].act == Figures.DEAD, "whoever falls in the air: %.1f s late, %.2f m in a frame, %.2f up or down" % [late, hit.step, hit.up]); b.dead = 0.0
 	# against the wall of a house, on both machines
+	@warning_ignore("standalone_ternary")
 	lone.call(); var post := Factory.tile(home + Vector3(0, 0, 17)); for x in range(-2, 3): var o := s.fac.add("panel", post + Vector2i(x, 0), 1); ok(o != null, "a wall") if x == 0 else null; if o: w.placed([o.id, o.type, o.pos, o.rot, o.hp, "", ""], false)
 	p.pos = flat.call(home + Vector3(0, 0, 14)); p.yaw = PI; p.body_yaw = PI; b.pos = flat.call(p.pos + Vector3(0, 0, 1.4)); go.call(0.5); f.take_up(2, "lift", C.pace); go.call(0.3); p._press(); p._release(); var deepest := 0.0; for i in 40: go.call(0.02); deepest = maxf(deepest, v.people[2].at.z)
 	ok(b.on == 0 and deepest < post.y * 2.0 and deepest > p.pos.z, "a house wall stops them: %.2f m before it" % (post.y * 2.0 - deepest)); go.call(2.5)
@@ -958,6 +974,7 @@ func test_carry_ride() -> void:
 			"left": s.parts.carry.left(b); s.players.erase(2)
 			"nothing": go.call(4.2)
 		go.call(0.1); ok(not v.over.has(2) and f.gone.is_empty(), "seen again: " + how); b.dead = 0.0; b.vehicle = 0; if how == "left": s.players[2] = b; go.call(0.1)
+	@warning_ignore("standalone_ternary")
 	ok(v.people.has(2) and not v.over.has(2), "and back"); f._into(false) if f._wet(p.pos) else null; p.pos = s.terrain.at(stream) + Vector3.UP * 0.4; go.call(0.1); f._into(true); ok(f.drift != null, "once more"); p.fall(); go.call(0.1); ok(f.drift == null and p.manner == 0 and not p.guide.is_valid(), "whoever falls floats no further"); p.dead = false
 	Net.sim = null; s.emit = func(_m, _d, _p = 0): pass
 	w.queue_free(); await get_tree().process_frame
@@ -965,15 +982,16 @@ func test_carry_ride() -> void:
 class Page_:
 	func on_build(_t: String) -> void: pass
 func test_dye_ride() -> void:
-	var was: bool = Settings.temp; Settings.temp = true; var had = Settings.profile.look; var s := Sim.new(5); Net.sim = s; var a := s.join(1, "A"); s.join(2, "B"); var told := []; s.emit = func(m, d, _to = 0): if m == "look": told.append(d[1])
+	var was: bool = Settings.temp; Settings.temp = true; var had = Settings.profile.look; var s := Sim.new(5); Net.sim = s; var a := s.join(1, "A"); s.join(2, "B"); var told := []; s.emit = func(m, row, _to = 0): if m == "look": told.append(row[1])
 	var w := World.new(); w.terrain = s.terrain; w.fac = s.fac; w.hud = Page_.new(); w.ents.w = w; w.player.w = w; add_child(w.player); add_child(w.fx); var p := w.player; w.my_id = 1
 	var at := s.terrain.at(Vector2(4, 60)); p.pos = at; var cam := p.cam; w.ents.people = {1: {fig = -1, pos = at, at = at}, 2: {fig = -1, pos = Vector3(0, 900, 0)}}
 	var f: Feature = load(World.FEATURES.dye).new(); f.id = "dye"; f.w = w; w.features.dye = f; add_child(f); Settings.profile.look = Look.to_text(Look.saint(1)); var plain := World.mine(); ok(not f.eye.sees() and f.eye.render_target_update_mode == SubViewport.UPDATE_DISABLED, "no picture without a screen")
+	@warning_ignore("integer_division")
 	for q: Vector2i in [Vector2i(960, 540), Vector2i(1600, 900), Vector2i(2561, 1439)]: f.eye.fit(q); ok(f.eye._pic.size == Vector2(q) and f.eye._pic.position == -Vector2((q - Vector2i(9, 9)) / 2), "one to one in a window of %s" % q)
 	var look := func(to: Vector3) -> void: cam.global_transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * 1.6).looking_at(to)
 	var key := func(down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = KEY_U; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
-	var frames := func(n: int) -> void: for i in n: p._features(); f.step(0.05)
-	var hold := func(n := 5) -> void: key.call(true); p.command("dye"); frames.call(n)
+	var frames := func(times: int) -> void: for i in times: p._features(); f.step(0.05)
+	var hold := func(times := 5) -> void: key.call(true); p.command("dye"); frames.call(times)
 	var go := func() -> void: key.call(false); frames.call(1)
 	# what is there gives its colour
 	var spot := Factory.tile(at + Vector3(0, 0, -14)); var b := s.fac.add("windtrap", spot, 0); b.data.xf = Transform3D(Basis.IDENTITY, s.terrain.at(b.center())); var top: Vector3 = b.data.xf.origin + Vector3.UP; look.call(top); hold.call(); var c: Color = f.colour
@@ -993,7 +1011,7 @@ func test_dye_ride() -> void:
 	p.worm = 0; p.removing = true; hold.call(); ok(not p.removing, "what you were about to build is put away"); go.call(); ok(not f.command("else"), "other keys are not its own")
 	# answers of the picture come late and may belong to something else by then
 	var px := PackedByteArray(); for i in 81: px.append_array([0xf4, 0xa5, 0x92, 255])
-	key.call(true); p.command("dye"); var n: int = f._asked + 1; f._seen(px, n - 1); ok(not f.known, "an answer from the time before"); f._seen(px, n + 1); ok(f.colour == Color("f4a592"), "its own"); f._seen(PackedByteArray(), n); ok(f.colour == Color("f4a592"), "an older one overtaken"); f._end(); f._seen(px, n + 9); ok(not f.known, "nobody asks any more"); key.call(false); p._kept.clear()
+	key.call(true); p.command("dye"); var count: int = f._asked + 1; f._seen(px, count - 1); ok(not f.known, "an answer from the time before"); f._seen(px, count + 1); ok(f.colour == Color("f4a592"), "its own"); f._seen(PackedByteArray(), count); ok(f.colour == Color("f4a592"), "an older one overtaken"); f._end(); f._seen(px, count + 9); ok(not f.known, "nobody asks any more"); key.call(false); p._kept.clear()
 	# twelve in a moment: the first goes at once, then the last
 	w._told -= 500; told.clear(); for i in 12: w.wear(Look.dyed(plain, Color.from_hsv(i / 12.0, 0.3, 0.9)))
 	ok(told.size() == 1 and World.mine() == Look.dyed(plain, Color.from_hsv(11 / 12.0, 0.3, 0.9)), "you wear the last, one was told"); w._tell_look(); ok(told.size() == 1, "not before half a second"); w._told -= 500; w._tell_look(); w._told -= 500; w._tell_look(); ok(told.size() == 2 and told[1] == World.mine(), "then the last, once")
@@ -1118,7 +1136,7 @@ func test_bells_hands() -> void:
 func test_plague_hands() -> void:
 	ok(Data.RULES.has("plagues"), "a crew can do without them")
 	var r: Dictionary = await _shore(Vector2(20, 60)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = w.feature("plagues"); var q: Plagues = s.parts.plagues; var me: Sim.P = s.players[1]; s.raid_t = 1e9; s.storm_t = 1e9; s.level = 9; ok(f != null, "there is a feature"); if f == null: return
-	s.emit = func(m, d, to = 0): if to in [0, 1] or to < -1: w._on(m, d)
+	s.emit = func(msg, d, goal = 0): if goal in [0, 1] or goal < -1: w._on(msg, d)
 	# everything it asks for is known to the rules
 	var asked := {}; for m in RegEx.create_from_string("(?:_ask|_do)\\(\"(\\w+)\"").search_all(FileAccess.get_file_as_string("res://scripts/client/features/plagues.gd")): asked[m.get_string(1)] = true
 	for a: String in asked: ok(q.request(me, a, []) and q.request(me, a, ["x"]) and q.request(me, a, [null, {}]), "the rules answer " + a)
@@ -1132,17 +1150,17 @@ func test_plague_hands() -> void:
 	w.st.shares = PackedFloat32Array([1.0, 0.2, 0.2]); says.call({kind = "darkness", on = true, left = 210.0, n = 0}, "Darkness   ·   lampstands lack power   ·   3:30"); w.st.shares = PackedFloat32Array([1.0, 1.0, 1.0]); w.fac.count.lampstand = was + 1; w.fac.remove(stand)
 	var springs := [[0.0, 0.0, true], [30.0, 0.0, false], [60.0, 0.0, false]]
 	says.call({kind = "blood", on = true, left = 480.0, n = 1, springs = springs, wood = {1: 10}}, "Blood   ·   1 of 3 springs healed   ·   10 wood   ·   8:00"); says.call({kind = "blood", on = true, left = 480.0, n = 1, springs = springs, wood = {}}, "Blood   ·   1 of 3 springs healed   ·   8:00")
-	ok(f.marks().filter(func(m): return m[1] == "Spring").size() == 2, "the two that are left are marked"); f.state({})
+	ok(f.marks().filter(func(msg): return msg[1] == "Spring").size() == 2, "the two that are left are marked"); f.state({})
 	r.go.call(0.6); ok(f.line() == "" and w.hud.rank.text != "", "over, and the rank is back")
 	# a frog
 	var a: Factory.B = r.put.call("crate", Vector2i(-32, 20)); a.inv = {plate = 2000}; for i in 60: r.put.call("belt1", Vector2i(i - 30, 20))
 	r.put.call("crate", Vector2i(30, 20)); for i in 300: s.tick()
 	q.begin("frogs"); r.go.call(0.6); ok(w.hud.rank.text.begins_with("Frogs   ·   ") and f.frogs.size() == q.frogs.size() and f.mine.is_empty(), "seen: %s, %d of %d" % [w.hud.rank.text, f.frogs.size(), q.frogs.size()])
-	var to := func(at: Vector3) -> void:   # beside it, with an eye on it
-		p.pos = w.terrain.at(Vector2(at.x, at.z) + Vector2(0, 2.0)); p.vel = Vector3.ZERO; for i in 8: _look_at(p, at); r.go.call(0.04)
+	var to := func(spot: Vector3) -> void:   # beside it, with an eye on it
+		p.pos = w.terrain.at(Vector2(spot.x, spot.z) + Vector2(0, 2.0)); p.vel = Vector3.ZERO; for i in 8: _look_at(p, spot); r.go.call(0.04)
 	var take := func() -> int:
 		var l: Array = f.frogs.keys().filter(func(i): return f.frogs[i].at != 0); for i: int in l: to.call(f.frogs[i].pos); if p.target.get("use", "") == "frog": break
-		ok(p.target.get("text", "") == "Take the frog", "offered: %s" % p.target); var n: int = f.mine.size(); p.lmb = true; p._use(); ok(f.mine.size() == n + 1 and not p.lmb, "in hand at once"); r.go.call(0.3); ok(f.mine.size() == n + 1 and q._in_hand(me).size() == n + 1, "and by the host's word"); return f.mine[-1]
+		ok(p.target.get("text", "") == "Take the frog", "offered: %s" % p.target); var count: int = f.mine.size(); p.lmb = true; p._use(); ok(f.mine.size() == count + 1 and not p.lmb, "in hand at once"); r.go.call(0.3); ok(f.mine.size() == count + 1 and q._in_hand(me).size() == count + 1, "and by the host's word"); return f.mine[-1]
 	p.weapon = 1; take.call(); ok(p.able() and not p.hands() and p.tool() == Figures.ARMFUL, "both arms full, blade put away")
 	p.set_build("belt1"); ok(p.build == "", "no building"); p.command("remove"); ok(not p.removing, "no digging"); p.command("swap"); ok(p.weapon == 1, "no other tool"); w.hud.open("stores"); ok(w.hud.win != null, "windows open"); w.hud.close(); p.control = true
 	var pad_: bool = Pad.on; Pad.on = true; p._run = true; p._slow = 0.0; p._pad(0.02); Pad.on = pad_; ok(p._run, "whoever runs with a controller runs on")
@@ -1175,8 +1193,8 @@ func test_plague_hands() -> void:
 	var by_ := Vector2(0, -1) if s.fac.can_place("smelter", Factory.tile(p.pos + Vector3(-1, 0, -6))) == "" else Vector2(0, 1); var oven: Factory.B = r.put.call("smelter", Factory.tile(p.pos + Vector3(-1, 0, by_.y * 5.0 - 1.0))); for i in 4: _look_at(p, w.terrain.at(oven.center()) + Vector3.UP); r.go.call(0.04)
 	ok(p.target.get("use", "") == "panel", "but not in front of a machine: %s" % p.target); w.fac.remove(w.fac.at(oven.pos)); s.fac.remove(oven); r.go.call(0.1); ok(p.target.get("use", "") == "free", "and then again: %s" % p.target); var many: int = q.frogs.size(); p._use(); ok(f.mine.is_empty() and f.frogs.values().filter(func(o): return not o.head).size() == many - 1, "one less at once"); r.go.call(0.3); ok(q.frogs.size() == many - 1, "for good"); q.finish(false); r.go.call(0.6); ok(w.fac.hindered.is_empty() and f.line() == "", "nothing stands after them")
 	# blood
-	s.parts.land.fix(1.0); w.garden.nat.follow(s.parts.land.nat); q.begin("blood"); r.go.call(0.6); var trees: Array = []; for i in 200: r.go.call(0.02); trees = f.marks().filter(func(m): return m[1] == "Tree"); if trees and f._woods.size() >= 81: break
-	ok(f.marks().filter(func(m): return m[1] == "Spring").size() == 3 and trees.size() == 1, "three springs and a tree to find: %s" % [f.marks()]); if trees.is_empty(): _leave(r); w.free(); return
+	s.parts.land.fix(1.0); w.garden.nat.follow(s.parts.land.nat); q.begin("blood"); r.go.call(0.6); var trees: Array = []; for i in 200: r.go.call(0.02); trees = f.marks().filter(func(msg): return msg[1] == "Tree"); if trees and f._woods.size() >= 81: break
+	ok(f.marks().filter(func(msg): return msg[1] == "Spring").size() == 3 and trees.size() == 1, "three springs and a tree to find: %s" % [f.marks()]); if trees.is_empty(): _leave(r); w.free(); return
 	var at: Vector2 = f._nearest(); f._ver = -1; f._near = [w.terrain.at(at)]; f._ver = w.garden.changes; to.call(w.terrain.at(at) + Vector3.UP); f._near = [w.terrain.at(at)]; f._ver = w.garden.changes; r.go.call(0.02); ok(p.target.get("text", "") == "Cut bitter wood", "offered: %s" % p.target)
 	for why: String in ["blow", "plan", "swap"]:
 		p._use(); r.go.call(0.2); ok(not f._cutting.is_empty(), "cutting")
@@ -1212,14 +1230,14 @@ func test_plague_marks() -> void:
 	r.go.call(1.0); q.begin("darkness"); r.go.call(0.4); asked.clear(); f.map(pic, where); ok(f._unlit.size() == 2 and asked == [by.center()], "both are out, one is marked: %s" % [asked]); pic.free(); _leave(r); w.free()
 ## Where the harm is and where to go with it, lampstands lit by hand, how far one sees in the darkness, and what answers a blow at the swarm.
 func test_plague_signs() -> void:
-	var r: Dictionary = await _shore(Vector2(20, 60)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = w.feature("plagues"); var q: Plagues = s.parts.plagues; var me: Sim.P = s.players[1]; s.raid_t = 1e9; s.storm_t = 1e9; s.level = 9; var view: PlagueView = f.view
-	s.emit = func(m, d, to = 0): if to in [0, 1] or to < -1: w._on(m, d)
+	var r: Dictionary = await _shore(Vector2(20, 60)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = w.feature("plagues"); var q: Plagues = s.parts.plagues; s.raid_t = 1e9; s.storm_t = 1e9; s.level = 9; var view: PlagueView = f.view
+	s.emit = func(m, d, goal = 0): if goal in [0, 1] or goal < -1: w._on(m, d)
 	var asked := []; var pic := Control.new(); add_child(pic); pic.size = Vector2(400, 400); var where := func(at: Vector2) -> Vector2: asked.append(at); return Vector2.INF   # what is asked for is drawn, where it can be seen
 	var on_map := func() -> Array: asked.clear(); f.map(pic, where); return asked
 	r.put.call("crate", Vector2i(-32, 20)).inv = {plate = 2000}; for i in 60: r.put.call("belt1", Vector2i(i - 30, 20))
 	r.put.call("crate", Vector2i(30, 20)); for i in 300: s.tick()
 	# frogs: all of those on streams, and with some in hand the way to the water
-	ok(on_map.call().is_empty() and w.hud.goal().size() < 3, "nothing without a plague"); q.begin("frogs"); r.go.call(0.6); var sit: Array = q.frogs.map(func(o): return Vector2(o.x, o.z)); ok(on_map.call().size() == sit.size() and sit.all(func(c): return asked.any(func(a): return a.distance_to(c) < 0.1)), "every frog is on the map: %d of %d" % [asked.size(), sit.size()])
+	ok(on_map.call().is_empty() and w.hud.goal().size() < 3, "nothing without a plague"); q.begin("frogs"); r.go.call(0.6); var sit: Array = q.frogs.map(func(other): return Vector2(other.x, other.z)); ok(on_map.call().size() == sit.size() and sit.all(func(c): return asked.any(func(a): return a.distance_to(c) < 0.1)), "every frog is on the map: %d of %d" % [asked.size(), sit.size()])
 	var o: Dictionary = q.frogs[0]; p.pos = w.terrain.at(Vector2(o.x, o.z)); r.go.call(0.2); f._do("frog_take", [o.i], [o.i], {at = 0, by = w.my_id, head = false, pos = p.pos}); r.go.call(0.6); ok(f.mine.size() == 1 and on_map.call().size() == sit.size() - 1, "not the one in hand")
 	var g: Array = w.hud.goal(); var best := INF; for i in 72: for d in range(2, 270, 2): var c := p.p2() + Vector2.from_angle(i * TAU / 72.0) * d; if w.terrain.wet(c.x, c.y): best = minf(best, d); break
 	var rim: float = Data.PLATEAU_R - p.p2().length(); ok(g.size() == 2 and f._away(g[0]) and p.p2().distance_to(g[0]) < minf(best, rim + 3.0) + 8.0, "the nearest place they do not come back from: %s, water at %.0f m, the edge at %.0f m" % [g, best, rim]); if g.size() != 2: return
@@ -1231,10 +1249,10 @@ func test_plague_signs() -> void:
 	p.pos = w.terrain.at(Vector2(20, 60)); r.go.call(0.4); var kept: Dictionary = view._seats._of.duplicate(); ok(kept.size() == q.frogs.size() and view._seats.drawn() == kept.size(), "each has a place: %d, %d" % [kept.size(), view._seats.drawn()]); var l: Array = q.frogs.slice(0, 5); for x: Dictionary in l: q.frogs.erase(x)
 	q._changed(); r.go.call(1.2); ok(view._seats.drawn() == q.frogs.size() and q.frogs.all(func(x): return view._seats._of[x.i] == kept[x.i]), "none has moved into another's: %d drawn" % view._seats.drawn()); r.go.call(1.0); ok(view._lively.is_empty() and view._calm.size() == q.frogs.size(), "who sits still is not asked again with every picture: %d of %d" % [view._lively.size(), q.frogs.size()]); ok(q.frogs.all(func(x): return view.frogs[x.i].x.origin.distance_to(f.frogs[x.i].pos) < 0.02 and view._seats._rest.has(kept[x.i])), "all are where they sit"); var last: Dictionary = q.frogs.filter(func(x): return kept[x.i] == view._frogs.multimesh.visible_instance_count - 1)[0]; q.frogs.erase(last); q._changed(); r.go.call(1.2); var top_: int = q.frogs.map(func(x): return kept[x.i]).max() + 1; ok(view._frogs.multimesh.visible_instance_count == top_, "nor is the place of the last to go still counted: %d, not %d" % [view._frogs.multimesh.visible_instance_count, top_]); q.finish(false); r.go.call(1.0); ok(view._seats.drawn() == 0 and view._frogs.multimesh.visible_instance_count == 0, "all gone")
 	# what goes is made too small to see while it still counts as visible: what does not is never sent to the graphics card, and would be back with the next one
-	var field := Mats.multi(QuadMesh.new(), 8); var few := PlagueView.Places.new(field.multimesh); for n in 4: few.put(n, Transform3D(Basis.IDENTITY, Vector3(n, 0, 0)))
+	var field := Mats.multi(QuadMesh.new(), 8); var few := PlagueView.Places.new(field.multimesh); for count in 4: few.put(count, Transform3D(Basis.IDENTITY, Vector3(count, 0, 0)))
 	few.close(); ok(few.mm.visible_instance_count == 4 and few.drawn() == 4, "four"); few.put(1, Transform3D.IDENTITY); few.close(); ok(few.drawn() == 1 and few.mm.visible_instance_count == 4, "three go, and that is still drawn"); few.put(1, Transform3D.IDENTITY); few.close(); ok(few.mm.visible_instance_count == 2 and not few.idle(), "then they are not")
 	few.close(); ok(few.drawn() == 0 and few.mm.visible_instance_count == 2 and not few.idle(), "the last one as well"); few.close(); ok(few.mm.visible_instance_count == 0 and few.idle(), "then nothing is")
-	few.put(2, Transform3D.IDENTITY); few.close(); few.rest(2, Transform3D.IDENTITY); for n in 3: few.close()
+	few.put(2, Transform3D.IDENTITY); few.close(); few.rest(2, Transform3D.IDENTITY); for count in 3: few.close()
 	ok(few.drawn() == 1 and few.mm.visible_instance_count == 3, "one that rests stays without a word"); few.rise(2); few.close(); ok(few.drawn() == 0 and not few.idle(), "until it rises"); few.close(); ok(few.idle(), "and is gone"); field.free()
 	# the swarm: a ring, and a blow at it is answered
 	r.put.call("turbine", Vector2i(10, 40)); q.begin("locusts"); r.go.call(0.3); ok(on_map.call().size() == 41 and asked.all(func(a): return absf(a.distance_to(f.swarm()) - Data.PLAGUE.locusts.wide) < 0.1), "a ring as wide as the swarm, round it")
@@ -1267,7 +1285,7 @@ func _look_at(p: Player, at: Vector3) -> void:
 
 # ---------------------------------------------------------------- the beasts of the field
 ## Somebody on open land with one beast before them, told of it as by a host. `see` lets time pass, `look` turns to it and that many degrees past it.
-func _meadow(kind: String, n := 1) -> Dictionary:
+func _meadow(kind: String, count := 1) -> Dictionary:
 	var r: Dictionary = await _shore(Vector2(300, 0)); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; s.raid_t = 1e9; s.storm_t = 1e9; s.worm_cd = 1e9; s.parts.land.fix(1.0); s.players[1].pack = {}; p.yaw = 0.0; p.first_person = true
 	var f: Feature = w.feature("beasts"); var b: Beasts = s.parts.beasts; b._open(); var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to]); if to in [0, 1] or to < -1: w._on(m, d)
 	var go: Callable = r.go   # by itself: a function in `r` that holds `r` would keep it, and the world, for good
@@ -1276,7 +1294,7 @@ func _meadow(kind: String, n := 1) -> Dictionary:
 			if s.time - last[0] >= 0.19: last[0] = s.time; f.swift(b.swift(s.players[1])); var q: Sim.P = s.players[1]; w._on("me", [q.hp, q.pack, q.dead, q.shield_hp, 100.0, q.seq])
 			if each: each.call())
 	r.look = func(id: int, past := 0.0) -> void: var at: Vector3 = f._place_of(id) + Vector3.UP * 0.6; var to: Vector3 = at - (p.pos + Vector3.UP * 1.66); p.yaw = atan2(-to.x, -to.z) + deg_to_rad(past); p.pitch = atan2(to.y, Vector2(to.x, to.z).length())
-	r.id = b.bring(kind, p.p2() + Vector2(0, -4.5), n); r.f = f; r.b = b; r.said = said; r.see.call(1.0); return r
+	r.id = b.bring(kind, p.p2() + Vector2(0, -4.5), count); r.f = f; r.b = b; r.said = said; r.see.call(1.0); return r
 func _toasts(w: World) -> Array: return w.hud.toasts.get_children().filter(func(c): return not c.is_queued_for_deletion()).map(func(c): return c.find_children("*", "Label", true, false)[0].text)
 ## Whoever meets a beast first finds its name: the field, the ring, a refusal, and what everybody reads.
 func test_beast_field() -> void:
@@ -1310,8 +1328,8 @@ func test_beast_aim() -> void:
 ## Eight friends in the grass leave room for the beasts.
 func test_beast_grass() -> void:
 	var r: Dictionary = await _meadow("lamb", 3); var w: World = r.w; var s: Sim = r.s; for i in 7: s.join(i + 2, "P%d" % i).pos = r.p.pos + Vector3(i - 3, 0, 2)
-	r.see.call(0.8); var a := Array(w.garden._wade(r.p.pos)); var n := func(l: Array) -> int: return a.filter(func(q): return l.any(func(o): return Vector3(q.x, q.y, q.z).distance_to(o) < 0.1)).size()
-	ok(n.call(w.ents.people.values().filter(func(o): return o.has("at")).map(func(o): return o.at)) == 8 and n.call([r.f._place_of(r.id)]) == 1 and a.size() == 11, "eight people and three lambs: %s, %s, %s" % [a, r.f._place_of(r.id), w.ents.people.values().map(func(o): return o.get("at"))]); _leave(r); w.queue_free(); await get_tree().process_frame
+	r.see.call(0.8); var a := Array(w.garden._wade(r.p.pos)); var count := func(l: Array) -> int: return a.filter(func(q): return l.any(func(o): return Vector3(q.x, q.y, q.z).distance_to(o) < 0.1)).size()
+	ok(count.call(w.ents.people.values().filter(func(o): return o.has("at")).map(func(o): return o.at)) == 8 and count.call([r.f._place_of(r.id)]) == 1 and a.size() == 11, "eight people and three lambs: %s, %s, %s" % [a, r.f._place_of(r.id), w.ents.people.values().map(func(o): return o.get("at"))]); _leave(r); w.queue_free(); await get_tree().process_frame
 func beast_(b: Beasts, id: int) -> Vector2: var q := b.herd.row(id); return Vector2(q[1], q[2])
 ## Two who press E at the same beast in the same moment: one of them may, the other loses nothing but the field.
 func test_beast_both() -> void:
@@ -1368,7 +1386,7 @@ func test_beast_helps() -> void:
 	var fox := b.bring("fox", p.p2() + Vector2(0, -2), 1); r.see.call(0.6); w.blow(p.pos + Vector3(0, 0, -1.5), Vector3.FORWARD); r.see.call(1.2); ok(beast_(b, fox).distance_to(p.p2()) > 7.0, "a blow scares it: %.1f m" % beast_(b, fox).distance_to(p.p2())); ok(f.herds().any(func(g): return g[0] == "fox" and g[2] == 1), "on the map: %s" % [f.herds()]); _leave(r); w.queue_free(); await get_tree().process_frame
 ## The page: eight cards. Whoever decides about the world puts names right.
 func test_beast_page() -> void:
-	var r: Dictionary = await _meadow("lion"); var w: World = r.w; var s: Sim = r.s; var f: Feature = r.f; var h = w.hud; var says := func() -> Array: return h.win.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)
+	var r: Dictionary = await _meadow("lion"); var w: World = r.w; var s: Sim = r.s; var h = w.hud; var says := func() -> Array: return h.win.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)
 	s.join(2, "Bo").pos = r.p.pos; s.request(2, "name_ask", [r.id]); s.request(2, "name_give", ["lion", "Leo"]); r.see.call(0.6); h.open("deeds"); for i in 30: h._frame(0.05)
 	var to: Array = h.win.find_children("*", "Button", true, false).filter(func(b): return b.text == "Beasts"); ok(to.size() == 1, "from the deeds"); if to: to[0].pressed.emit()
 	for i in 30: h._frame(0.05)
@@ -1474,15 +1492,15 @@ func test_games_outage() -> void:
 func test_gate_mark() -> void:
 	var r: Dictionary = await _rest(["Ada", "Bo"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var g: Games = s.parts.games; var h = w.hud; s.parts.sabbath.begin(); s.request(1, "game_call", ["race"]); s.request(2, "game_join", []); g.time_left = 0.0; r.go.call(0.3); g.time_left = 0.0; r.go.call(0.3); p.set_physics_process(false); var l := g._gates; var size := get_window().content_scale_factor
 	for ui in [1.0, 1.2, 1.4]:
-		get_window().content_scale_factor = ui; await get_tree().process_frame; var jump := 0.0; var lost := 0; var n := 0
+		get_window().content_scale_factor = ui; await get_tree().process_frame; var jump := 0.0; var lost := 0; var count := 0
 		for i in range(1, 8):
 			r.f._times.resize(i); var a := l[i - 1]; var d := (l[i] - a).normalized(); var last := Vector2.INF; var e: Dictionary = w.ents.view[p.worm]; e.yaw = atan2(-d.x, -d.y)
 			for k in 280:
 				e.pos = a + d * k * 0.35; if e.pos.distance_to(l[i]) < 26.0: break
 				p.vpos = e.pos; p.pos = w.terrain.at(e.pos); p.yaw = e.yaw + 0.22 * sin(k * 0.05); p.pitch = -0.1 + 0.06 * sin(k * 0.031); p._camera(1.0 / 60.0); var m: Array = h._gate_mark(h.goal(), (e.pos as Vector2).distance_to(l[i])); if k < 60: continue   # the camera has come to rest
-				n += 1; lost += int(m[1] == Vector2.INF); if last.is_finite(): jump = maxf(jump, last.distance_to(m[0]))
+				count += 1; lost += int(m[1] == Vector2.INF); if last.is_finite(): jump = maxf(jump, last.distance_to(m[0]))
 				last = m[0]
-		ok(n > 500 and lost == 0 and jump < 30.0 / ui, "size %.1f: %d of %d without its stem, largest step %.0f px" % [ui, lost, n, jump])
+		ok(count > 500 and lost == 0 and jump < 30.0 / ui, "size %.1f: %d of %d without its stem, largest step %.0f px" % [ui, lost, count, jump])
 	get_window().content_scale_factor = size; _leave(r); w.free()
 ## What can still be had is offered, what cannot is grey. And a time is remembered whoever won.
 func test_games_late_calls() -> void:
@@ -1556,7 +1574,7 @@ func test_games_seek() -> void:
 	f.now = {}; r.go.call(1.0); ok(off.call() > 15.0, "and it is back when the game is gone, however it went: %.1f m" % off.call()); s.emit = was; g._tell(); p.overview = false; p.see(eyes); p.first_person = true; r.go.call(0.6); f._look = 0.0; g.who[3].t = 0.0
 	look.call(bo.pos + Vector3.UP); p.yaw += 0.6; r.go.call(0.3); look.call(bo.pos + Vector3.UP); p.yaw += 0.6; r.go.call(1.0); ok(f._look == 0.0 and w.hidden(2), "beside him it says nothing")
 	look.call(bo.pos + Vector3.UP); r.go.call(0.4); ok(f._look > 0.1 and f._eye.visible and w.hidden(2), "a ring closes: %.2f" % f._look); r.go.call(0.6); ok(not w.hidden(2) and 2 in g.seeker, "found"); ok(_words(w.hud.toasts).contains("You found Bo"), "and said once: %s" % _words(w.hud.toasts))
-	var near: Vector3 = cy.pos; var toasts := []; w.hud.toasts.child_entered_tree.connect(func(t): toasts.append(t)); f._find(3); ok(w.hud.seen().has(3) and not 3 in g.seeker, "20 m away for the host"); r.go.call(0.3); ok(not 3 in g.seeker and w.hud.seen().has(3), "refused, and still found for me"); r.go.call(1.5); ok(g.phase == "", "asked again until the host agrees"); ok(toasts.size() == 1, "said once: %d" % toasts.size())
+	var toasts := []; w.hud.toasts.child_entered_tree.connect(func(t): toasts.append(t)); f._find(3); ok(w.hud.seen().has(3) and not 3 in g.seeker, "20 m away for the host"); r.go.call(0.3); ok(not 3 in g.seeker and w.hud.seen().has(3), "refused, and still found for me"); r.go.call(1.5); ok(g.phase == "", "asked again until the host agrees"); ok(toasts.size() == 1, "said once: %d" % toasts.size())
 	# once more, and touched
 	s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); s.request(3, "game_join", []); g.time_left = 0.0; r.go.call(0.1); g.time_left = 0.0; r.go.call(0.1); g.seeker = [1, 2]; g._tell(); p.pos = s.terrain.at(T); cy.pos = s.terrain.at(T + Vector2(20, 0)); r.go.call(0.3); ok(g.phase == "run" and w.hidden(3), "hidden again")
 	p.yaw += 2.0; cy.pos = s.terrain.at(p.p2() + Vector2(0.8, 0)); r.go.call(0.3); r.go.call(0.4); ok(g.phase == "" and "Bo" not in g.wreaths and toasts.size() > 1, "touched is found, too: %s %s" % [g.phase, g.wreaths]); _leave(r); w.free()
@@ -1592,28 +1610,29 @@ func _hunted(sub: String, lag := 0.0, far := 14.0) -> Dictionary:
 			if each.is_valid(): each.call()
 	r.h = h; r.wr = wr; r.me = me
 	r.come = func() -> int:
-		wr._ask[1] = {what = "dig", id = h.id}; wr.parties = 1; wr._set_out(1); var id: int = wr.bands.keys().back(); wr.bands[id].t = 0.0; wr._come(id, wr.bands[id]); var n := 0
-		for e in wr.of_band(id): var wide: float = wr.bands[id].get("wide", far) + (Data.GIANTS[sub].half.x if sub else 0.0); e.pos = h.pos + Vector2(wide * (1 if n % 2 else -1), 3.0 * (n / 2)); e.post = e.pos; n += 1
+		wr._ask[1] = {what = "dig", id = h.id}; wr.parties = 1; wr._set_out(1); var id: int = wr.bands.keys().back(); wr.bands[id].t = 0.0; wr._come(id, wr.bands[id]); var count := 0
+		@warning_ignore("integer_division")
+		for e in wr.of_band(id): var wide: float = wr.bands[id].get("wide", far) + (Data.GIANTS[sub].half.x if sub else 0.0); e.pos = h.pos + Vector2(wide * (1 if count % 2 else -1), 3.0 * (count / 2)); e.post = e.pos; count += 1
 		return id
 	r.go.call(0.6); return r
 
 ## Chains hold a harvester on the machine of whoever drives it as well: it stops where the host holds it, once, and stands there.
 func test_chains_hold() -> void:
 	for sub in ["", "leviathan"]: for lag in [0.0, 0.08]:
-		var name := "%s at %d ms" % [sub if sub else "harvester", lag * 1000]; var r: Dictionary = await _hunted(sub, lag); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var h: Sim.Ent = r.h; var f: Feature = r.f
-		r.key.call(KEY_W, true); r.go.call(2.0); ok(p.vspd > 2.0 and not f.holds(h.id), "%s drives %.1f m/s" % [name, p.vspd]); r.come.call(); p.dig = true
-		var t := [0.0]; r.go.call(6.0, func(): t[0] += float(h.chain == 0)); ok(h.chain != 0, "%s: they got it" % name); ok(f.holds(h.id) and not p.dig and not h.dig, "%s: it is known, and digs no more" % name)
-		var at: Vector2 = s.parts.wrath.bands[h.chain].hold.at; ok(p.vpos.distance_to(at) < 0.03, "%s stands %.3f m from where it is held" % [name, p.vpos.distance_to(at)])
+		var what := "%s at %d ms" % [sub if sub else "harvester", lag * 1000]; var r: Dictionary = await _hunted(sub, lag); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var h: Sim.Ent = r.h; var f: Feature = r.f
+		r.key.call(KEY_W, true); r.go.call(2.0); ok(p.vspd > 2.0 and not f.holds(h.id), "%s drives %.1f m/s" % [what, p.vspd]); r.come.call(); p.dig = true
+		var t := [0.0]; r.go.call(6.0, func(): t[0] += float(h.chain == 0)); ok(h.chain != 0, "%s: they got it" % what); ok(f.holds(h.id) and not p.dig and not h.dig, "%s: it is known, and digs no more" % what)
+		var at: Vector2 = s.parts.wrath.bands[h.chain].hold.at; ok(p.vpos.distance_to(at) < 0.03, "%s stands %.3f m from where it is held" % [what, p.vpos.distance_to(at)])
 		var was := [p.vpos, w.ents.view[h.id].node.position]; var worst := [0.0, 0.0]; r.key.call(KEY_A, true); p.dig = true
 		r.go.call(3.0, func(): worst[0] = maxf(worst[0], p.vpos.distance_to(was[0])); worst[1] = maxf(worst[1], Vector2(w.ents.view[h.id].node.position.x - was[1].x, w.ents.view[h.id].node.position.z - was[1].z).length()))
-		ok(worst[0] < 0.01 and worst[1] < 0.12, "%s: full throttle moves it by %.3f m, drawn %.3f m" % [name, worst[0], worst[1]]); ok(not p.dig and p.helm.y > 0.9 and f.tug > 0.9, "%s: the lever is down all the same" % name)
-		ok(w.hud.hint.text.contains("{use} get out") and w.hud.hint.text.contains(UI.clock(f.left(h.id))) and f.left(h.id) < 180.0, "%s says how long: %s" % [name, w.hud.hint.text])
+		ok(worst[0] < 0.01 and worst[1] < 0.12, "%s: full throttle moves it by %.3f m, drawn %.3f m" % [what, worst[0], worst[1]]); ok(not p.dig and p.helm.y > 0.9 and f.tug > 0.9, "%s: the lever is down all the same" % what)
+		ok(w.hud.hint.text.contains("{use} get out") and w.hud.hint.text.contains(UI.clock(f.left(h.id))) and f.left(h.id) < 180.0, "%s says how long: %s" % [what, w.hud.hint.text])
 		# out at once, whoever holds it, and in again
-		p._use(); ok(p.vehicle == 0, "%s: out at once" % name); r.go.call(0.4); ok(r.me.vehicle == 0 and f.marks().size() == 1 and f.marks()[0][1] == "Chains " + UI.clock(f.left(h.id)), "%s: and it stands over it: %s" % [name, f.marks()])
-		r.me.vehicle = h.id; h.driver = 1; p.enter(h.id, h.pos, h.yaw); r.go.call(0.4); ok(p.vpos.distance_to(at) < 0.03, "%s holds whoever climbs in" % name)
+		p._use(); ok(p.vehicle == 0, "%s: out at once" % what); r.go.call(0.4); ok(r.me.vehicle == 0 and f.marks().size() == 1 and f.marks()[0][1] == "Chains " + UI.clock(f.left(h.id)), "%s: and it stands over it: %s" % [what, f.marks()])
+		r.me.vehicle = h.id; h.driver = 1; p.enter(h.id, h.pos, h.yaw); r.go.call(0.4); ok(p.vpos.distance_to(at) < 0.03, "%s holds whoever climbs in" % what)
 		# your last blow frees it, before the host has heard of it
 		for e in s.parts.wrath.of_band(h.chain): w.ents.fallen[e.id] = w.ents.now + 3.0; w.ents.view.erase(e.id)
-		ok(not f.holds(h.id), "%s: free with the last of them" % name); for e in s.parts.wrath.of_band(h.chain): s.hurt_enemy(e, 1e9, 1)
-		r.go.call(2.5); ok(h.chain == 0 and p.vpos.distance_to(at) > 3.0 and h.pos.distance_to(p.vpos) < 3.0, "%s drives on, %.1f m by now, for the host %.1f m" % [name, p.vpos.distance_to(at), h.pos.distance_to(at)]); ok(f.chained.is_empty(), "%s: nothing is left of it" % name)
+		ok(not f.holds(h.id), "%s: free with the last of them" % what); for e in s.parts.wrath.of_band(h.chain): s.hurt_enemy(e, 1e9, 1)
+		r.go.call(2.5); ok(h.chain == 0 and p.vpos.distance_to(at) > 3.0 and h.pos.distance_to(p.vpos) < 3.0, "%s drives on, %.1f m by now, for the host %.1f m" % [what, p.vpos.distance_to(at), h.pos.distance_to(at)]); ok(f.chained.is_empty(), "%s: nothing is left of it" % what)
 		for k in [KEY_W, KEY_A]: r.key.call(k, false)   # or whoever comes next walks off
 		_leave(r); w.free()

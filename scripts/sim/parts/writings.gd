@@ -11,39 +11,39 @@ static func ids() -> Array: return Data.RECIPES.keys().filter(func(r): return Da
 ## The recipes of a machine, each writing right after the usual way to the same.
 static func beside(machine: String) -> Array:
 	var l := Data.recipes_for(machine).filter(func(r): return not Data.RECIPES[r].has("writ"))
-	for id in ids(): if Data.RECIPES[id].machine == machine: var i := l.find(Data.RECIPES[id].of); l.insert(i + 1 if i >= 0 else l.size(), id)   # the usual one may be made elsewhere
+	for recipe in ids(): if Data.RECIPES[recipe].machine == machine: var i := l.find(Data.RECIPES[recipe].of); l.insert(i + 1 if i >= 0 else l.size(), recipe)   # the usual one may be made elsewhere
 	return l
-static func price(id: String, crew: int) -> Dictionary:
-	var p: Dictionary = Data.WRITING_PRICES[Data.RECIPES[id].field]; var r := {}; var m := lerpf(1.0, float(Data.CREWS[crew].cost), 0.6)
+static func price(recipe: String, crew: int) -> Dictionary:
+	var p: Dictionary = Data.WRITING_PRICES[Data.RECIPES[recipe].field]; var r := {}; var m := lerpf(1.0, float(Data.CREWS[crew].cost), 0.6)
 	for k in p.items: r[k] = int(ceil(p.items[k] * m))
 	return r
-func cost(id: String) -> float: return float(Data.WRITING_PRICES[Data.RECIPES[id].field].cost) * float(s.crew_def().cost) * s.mod("research")
-static func rank(id: String) -> int: return Data.ERGS[Data.RECIPES[id].field].level
+func cost(recipe: String) -> float: return float(Data.WRITING_PRICES[Data.RECIPES[recipe].field].cost) * float(s.crew_def().cost) * s.mod("research")
+static func rank(recipe: String) -> int: return Data.ERGS[Data.RECIPES[recipe].field].level
 
 ## Found: from now on every machine of its kind offers it. False: no writing, or known already. A machine that ran goes on as it was.
-func learn(id: String, by := "") -> bool:
-	if not Data.RECIPES.get(id, {}).has("writ") or s.techs.has(id): return false
-	s.techs[id] = true; var d: Dictionary = Data.RECIPES[id]
+func learn(recipe: String, by := "") -> bool:
+	if not Data.RECIPES.get(recipe, {}).has("writ") or s.techs.has(recipe): return false
+	s.techs[recipe] = true; var d: Dictionary = Data.RECIPES[recipe]
 	s.toast("%s%s: a writing for the %s" % [by + " found " if by != "" else "", d.name, Data.BUILDINGS[d.machine].name.to_lower()], "good")
 	return true
 ## The stronghold beside that field has fallen. 0, the squatters, hold none.
 func field(f: int) -> void:
-	for id in ids(): if Data.RECIPES[id].get("field") == f and not Data.RECIPES[id].has("keep"): learn(id)
+	for recipe in ids(): if Data.RECIPES[recipe].get("field") == f and not Data.RECIPES[recipe].has("keep"): learn(recipe)
 
 ## The keep that holds a writing. The four stand beside the fields after those of the strongholds, in the same order.
-func _keep(id: String) -> KeepRules.Held:
-	var i: int = Data.RECIPES[id].get("field", 0) - Data.HELD.fields.size() - 1; var l: Array = s.parts.keep.list; return l[i] if Data.RECIPES[id].has("keep") and i >= 0 and i < l.size() else null
+func _keep(recipe: String) -> KeepRules.Held:
+	var i: int = Data.RECIPES[recipe].get("field", 0) - Data.HELD.fields.size() - 1; var l: Array = s.parts.keep.list; return l[i] if Data.RECIPES[recipe].has("keep") and i >= 0 and i < l.size() else null
 ## Those that the scriptorium teaches in this world, whatever the rank.
 func taught() -> Array:
 	var peace: bool = s.promise().get("mods", {}).get("raids", 1.0) <= 0.0
-	return ids().filter(func(id): return not s.techs.has(id) and not Data.RECIPES[id].has("lost") and (peace or (_keep(id) != null and _keep(id).never if Data.RECIPES[id].has("keep") else _settled(Data.RECIPES[id].field))))
+	return ids().filter(func(recipe): return not s.techs.has(recipe) and not Data.RECIPES[recipe].has("lost") and (peace or (_keep(recipe) != null and _keep(recipe).never if Data.RECIPES[recipe].has("keep") else _settled(Data.RECIPES[recipe].field))))
 func _settled(f: int) -> bool: return s.parts.strongholds.list.any(func(h): return h.q.id == Data.HELD.squat.size() + f - 1 and h.free == 2)
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "writ": return false
 	if a.size() != 1 or not a[0] is String or not a[0] in taught() or s.level < rank(a[0]) or not s._at(p, "study"): return true
-	var id: String = a[0]; var it := price(id, s.crew)
-	if s.lacks(p, it, cost(id)): return true
-	s.pay(it, cost(id)); learn(id); s.happen("research", p.name, [id]); return true
+	var recipe: String = a[0]; var it := price(recipe, s.crew)
+	if s.lacks(p, it, cost(recipe)): return true
+	s.pay(it, cost(recipe)); learn(recipe); s.happen("research", p.name, [recipe]); return true
 
 # ---------------------------------------------------------------- supplied defence
 func fed(b: Factory.B) -> bool: return b.def.has("burn") and not s.fac.rested.has(b.id) and s.fac.nat.supply(b.id) > 0.0
@@ -78,7 +78,7 @@ func _towers() -> void:
 
 func second() -> void:
 	for f in range(1, Data.HELD.fields.size() + 1): if s.parts.strongholds.won(Data.HELD.squat.size() + f - 1): field(f)   # fallen before there were writings
-	for id in ids(): var k := _keep(id); if k and k.given: learn(id, k.striker)
+	for recipe in ids(): var k := _keep(recipe); if k and k.given: learn(recipe, k.striker)
 	_towers()
 
 ## sup: [id, how full: 0 empty, 1 low, 2 full] for each defence that has some or has a stream beside it. The others show no mark: nobody meant to feed them.

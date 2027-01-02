@@ -20,6 +20,7 @@ static func way(a: Vector2, b: Vector2) -> int: var d := b - a; return posmod(ro
 ## Hundreds of cubits from a to b, never less than one.
 static func far(a: Vector2, b: Vector2) -> int: return maxi(1, roundi(a.distance_to(b) / STEP))
 static func cubits(hundreds: int) -> String:
+	@warning_ignore("integer_division")
 	var t := hundreds / 10; var h := hundreds % 10; var l := []
 	if t: l.append("%s thousand" % ("a" if t == 1 else NUMBERS[mini(t, 9)]))
 	if h: l.append("%s hundred" % NUMBERS[h])

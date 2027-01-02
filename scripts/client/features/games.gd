@@ -21,7 +21,7 @@ var _want := ""; var _until := 0.0; var _left := 0.0                            
 var _gates := []; var _lamp := []; var _reeds := []; var _at := PackedVector2Array(); var _grown := 0.0; var _next := -1; var _r := 0.0; var _from := 0.0; var _walk := 9.0
 var _plate := UI.tag(Vector4(24, 8, 24, 9)); var _score_ := UI.h(8); var _us := UI.label("", 28, UI.BONE, "num", 600); var _them := UI.label("", 28, UI.BONE, "num", 600); var _a := UI.label("", 28, UI.BONE, "num", 600); var _b := UI.label("", 28, UI.AMBER, "num", 600); var _count := UI.glow(UI.label("", 100, UI.AMBER, "num", 600)); var _said := 0
 var _dark := ColorRect.new(); var _dark_n := UI.label("", 90, UI.AMBER, "num", 500); var _eye := Control.new()
-var _leave := UI.tag(Vector4(10, 6, 18, 7)); var _ring := UI.Ring.new(50.0); var _held := false; var _hold := 0.0; var _linger := 0.0
+var _leave := UI.tag(Vector4(10, 6, 18, 7)); var _ring := UI.use_ring(50.0); var _held := false; var _hold := 0.0; var _linger := 0.0
 
 # ---------------------------------------------------------------- who asks from outside
 func _mine() -> Array:
@@ -43,9 +43,9 @@ func _house(k: int) -> Color: return Hues.house(now.houses[k]).lightened(0.35)
 ## Everybody waits for the start, except those who look for a place to hide.
 func still() -> bool: return now.get("phase", "") == "set" and now.id != "hide" and playing()
 ## They hide, and it is not yourself: nothing may tell where they are.
-func hidden(id: int) -> bool: return now.get("id", "") == "hide" and now.phase in ["set", "run"] and id != w.my_id and not id in now.seeker and not _got.has(id) and now.who.any(func(q): return q[0] == id)
+func hidden(who: int) -> bool: return now.get("id", "") == "hide" and now.phase in ["set", "run"] and who != w.my_id and not who in now.seeker and not _got.has(who) and now.who.any(func(q): return q[0] == who)
 ## You and somebody else are in it of your own will, so what you do to each other is fair. The mirror of Games.both.
-func both(id: int) -> bool: return playing() and now.who.any(func(q): return q[0] == id)
+func both(who: int) -> bool: return playing() and now.who.any(func(q): return q[0] == who)
 ## May you strike them with a blade? The mirror of Games.foes.
 func foes(q: int) -> bool:
 	if now.get("id", "") != "contest" or now.phase != "run" or not playing(): return false
@@ -58,6 +58,7 @@ func goal() -> Array:
 	return [_at[_times.size()], "Gate", 6.0] if playing() and now.id == "race" and _times.size() < _at.size() else []
 ## Did this step go past within the width of a gate? A long one may jump over it.
 static func gate_passed(from: Vector2, to: Vector2, at: Vector2) -> bool: return Geometry2D.get_closest_point_to_segment(at, from, to).distance_to(at) <= G.race.wide
+@warning_ignore("integer_division")
 static func tenths(t: float) -> String: return "%d:%04.1f" % [int(t) / 60, floorf(fmod(t, 60.0) * 10.0) / 10.0]
 
 # ---------------------------------------------------------------- what is there from the start
@@ -70,7 +71,7 @@ func _ready() -> void:
 	_dark.color = UI.INK; _dark.set_anchors_preset(Control.PRESET_FULL_RECT); var v := UI.v(10); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.alignment = BoxContainer.ALIGNMENT_CENTER; _dark.add_child(v); w.hud.root.add_child(_dark)
 	var t := UI.title(G.hide.name, 46); for l: Label in [t, _dark_n]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 	_eye.set_anchors_preset(Control.PRESET_FULL_RECT); _eye.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud.main.add_child(_eye); _eye.draw.connect(func(): _eye.draw_arc(_eye.size * 0.5, lerpf(34.0, 13.0, _look / G.hide.look), 0, TAU, 48, UI.SPICE, 2.0, true))
-	var k := UI.Keys.make("{use}", 16, 0.5); k.set_anchors_preset(Control.PRESET_FULL_RECT); k.size_flags_vertical = Control.SIZE_FILL; _ring.add_child(k); _ring.color = UI.SPICE; var r := UI.h(10); _leave.add_child(r); r.add_child(_ring); r.add_child(UI.label("Hold to leave", 16, UI.BONE, "body", 500))
+	var r := UI.h(10); _leave.add_child(r); r.add_child(_ring); r.add_child(UI.label("Hold to leave", 16, UI.BONE, "body", 500))
 	w.hud._pin(_leave, 0.5, 0.5, Vector2(0, 84), Vector2.ZERO); _leave.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	for c: Control in [_plate, _count, _dark, _eye, _leave]: c.visible = false; c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 ## One MultiMesh per surface of a model: [[MultiMesh, where the part sits in the model]].
@@ -97,7 +98,7 @@ func on(m: String, d: Variant) -> bool:
 		"gate_no": if _mine() and d[0] == _mine()[1] and _clock >= _no: _no = _clock + SOON * 0.6; _asked += 1   # what piled up on the line counts once
 		_: return false
 	return true
-func _name(id: int) -> String: return w.stat(id)[1]
+func _name(who: int) -> String: return w.stat(who)[1]
 func _take(d: Dictionary, first := false) -> void:
 	var was := now; now = d.duplicate(true); var phase: String = now.get("phase", ""); var new: bool = phase != was.get("phase", "") or now.get("id", "") != was.get("id", "")   # on the host its lists go on changing
 	if new and phase in ["", "set"]: _took = -1.0; _brought = -1.0; _barred = 0.0; _times.clear(); _cut.clear(); _sure.clear(); _no = 0.0; _t = 0.0; _was = Vector2.INF; _near = false; _over = 0.0; _seen.clear(); _hit.clear(); _got.clear(); _look = 0.0; _far = false; _asked = 0; _score = 0; _seated = 0; _said = 0; _held = false; _linger = 0.0
@@ -112,7 +113,7 @@ func _take(d: Dictionary, first := false) -> void:
 	else:
 		if phase == "call": _redraw()
 		if now.id == "contest" and phase == "run": _flag_news(was)
-		if now.id == "hide" and playing(): for id: int in now.seeker: if not id in was.seeker: _told_found(id)
+		if now.id == "hide" and playing(): for who: int in now.seeker: if not who in was.seeker: _told_found(who)
 		if now.id == "derby": for q: Array in now.who: if q[2] and was.who.any(func(o): return o[0] == q[0] and not o[2]): w.hud.toast("You are out" if q[0] == w.my_id else "%s is out" % _name(q[0]), "bad" if q[0] == w.my_id else "note")
 ## Who took a banner and who brought one, and whether the host agrees with what your machine showed long ago.
 func _flag_news(was: Dictionary) -> void:
@@ -125,9 +126,9 @@ func _flag_news(was: Dictionary) -> void:
 	if now.bear[1 - s] == w.my_id: _took = -1.0
 	elif now.bear[1 - s] or was.bear[1 - s] == w.my_id: _took = -1.0; _brought = -1.0
 func _said_took(q: int, k: int) -> void: w.hud.toast("%s took the banner of the %s" % ["You" if q == w.my_id else _name(q), Data.HOUSES[now.houses[k]].name], "good" if _side() >= 0 and k != _side() else "bad")
-func _told_found(id: int) -> void:
-	_got.erase(id); if _sure.has(id): return   # your own find, said long ago
-	w.hud.toast("You are found" if id == w.my_id else "%s is found" % _name(id), "bad" if id == w.my_id else "note")
+func _told_found(who: int) -> void:
+	_got.erase(who); if _sure.has(who): return   # your own find, said long ago
+	w.hud.toast("You are found" if who == w.my_id else "%s is found" % _name(who), "bad" if who == w.my_id else "note")
 func _end(g: String, names: Array, t: float) -> void:
 	if g == "race" and names and t > 0.0: best[names[0]] = minf(t, best.get(names[0], INF))
 	if g == "race" and _home > 0.0: var me: String = w.my_stat()[1]; best[me] = minf(_home, best.get(me, INF))   # yours counts whoever won
@@ -174,13 +175,13 @@ func _banners() -> void:
 		var x: Variant = _on(q[0], Seen.PENNON); if x != null: small[q[1]].append(x)
 	for k in 2: _friends[k].show_(small[k], now.houses[k])
 ## On somebody's back, or null when it cannot be seen there: they are gone, or it is you and the camera is in your head.
-func _on(id: int, k: float) -> Variant:
+func _on(who: int, k: float) -> Variant:
 	var at: Vector3; var yaw: float
-	if id == w.my_id:
+	if who == w.my_id:
 		if w.player.inside(): return null
 		at = w.player.pos; yaw = w.player.yaw
 	else:
-		var a: Dictionary = w.ents.people.get(id, {}); if not a.has("at") or a.dead: return null
+		var a: Dictionary = w.ents.people.get(who, {}); if not a.has("at") or a.dead: return null
 		at = a.at; yaw = a.yaw
 	var b := Basis(Vector3.UP, yaw); return Transform3D(b * Basis(Vector3.RIGHT, 0.08) * Basis.from_scale(Vector3.ONE * k), at + b * (Seen.BACK + Vector3.UP * (Seen.POLE - k) * 2.4))
 
@@ -191,6 +192,7 @@ func _lay() -> void:
 	_show(_gates, 0); _show(_lamp, 0); _show(_reeds, 0); for m in _flags + _friends: m.show_([], 0)
 	if not on_ or race: return
 	if now.id == "contest":   # a small ring round each base, where a banner counts as brought home
+		@warning_ignore("integer_division")
 		for i in RING * 2: var q: Vector2 = now.bases[i % 2] + Vector2.from_angle(i / 2 * TAU / RING) * G.contest.home; _put(_reeds, i, Transform3D(Basis(Vector3.UP, i * 0.4).scaled(Vector3.ONE * 0.4), w.terrain.at(q)))
 		_show(_reeds, RING * 2); return
 	_r = _wide(); _from = _r; _stand(1.0); _show(_reeds, REEDS)
@@ -299,8 +301,8 @@ func _run_hide(dt: float) -> void:
 	if not w.my_id in now.seeker:
 		var far: bool = w.player.p2().distance_to(now.spot) > G.hide.area; if far and not _far: w.hud.toast("Back into the ring, or you are found", "bad")
 		_far = far; _look = 0.0; return
-	for id: int in _got.keys(): if not now.who.any(func(q): return q[0] == id): _got.erase(id)   # gone home
-	if _got and _clock >= _tell: _tell = _clock + SOON; for id: int in _got.keys(): Net.send("found", [id, _clock - _got[id]])
+	for who: int in _got.keys(): if not now.who.any(func(q): return q[0] == who): _got.erase(who)   # gone home
+	if _got and _clock >= _tell: _tell = _clock + SOON; for who: int in _got.keys(): Net.send("found", [who, _clock - _got[who]])
 	var seen := false
 	for q: Array in now.who:
 		var o: Dictionary = w.ents.people.get(q[0], {}); if not hidden(q[0]) or not o.has("at"): continue
@@ -308,9 +310,9 @@ func _run_hide(dt: float) -> void:
 		elif not seen and _in_view(o.at): seen = true; _look += dt; if _look >= G.hide.look: _look = 0.0; _find(q[0])
 	if not seen: _look = 0.0
 ## Said again until the host agrees: it may still see the two of you further apart, and allows more the longer ago it was. You read it once.
-func _find(id: int) -> void:
-	if not _sure.has(id): _sure[id] = true; w.hud.toast("You found %s" % _name(id), "good")
-	_got[id] = _clock; _tell = _clock + SOON; Net.send("found", [id, 0.0])
+func _find(who: int) -> void:
+	if not _sure.has(who): _sure[who] = true; w.hud.toast("You found %s" % _name(who), "good")
+	_got[who] = _clock; _tell = _clock + SOON; Net.send("found", [who, 0.0])
 ## Under the crosshair, near enough, and nothing between that somebody could stand behind.
 func _in_view(at: Vector3) -> bool:
 	var p := w.player; var o := p.cam.global_position; var d := -p.cam.global_basis.z; var to := at + Vector3.UP; var along := (to - o).dot(d)
@@ -362,7 +364,7 @@ func warm(stand: Node3D) -> void:
 	var at := Transform3D(Basis.from_scale(Vector3.ONE * 0.02), stand.position); for l in [_gates, _lamp, _reeds, worn._all]: _put(l, 0, at); _show(l, 1)
 	_a.text = "0123456789 / : . m left hidden"; _b.text = _a.text; _count.text = "0123456789"; _dark_n.text = _count.text; for c: Control in [_plate, _count, _leave, _eye]: c.visible = true
 	_dark.visible = true; _dark.modulate.a = 0.01
-	var id := -9; var e := w.ents._make([id, "worm", "young", w.player.pos.x, w.player.pos.z - 40.0, 0.0, "ride", 0.0, 1.0, 0, 0, 0, false, 0, false]); e.merge({track = NativeTrack.new(), driver = 0, hopper = 0, hp = 1.0, x = 0.0, flag = false, auto = false, gone = 1.0}); e.state = "ride"; e.track.seat(w.ents.beat, w.ents._at3(e), 0.0); w.ents.view[id] = e
+	var eid := -9; var e := w.ents._make([eid, "worm", "young", w.player.pos.x, w.player.pos.z - 40.0, 0.0, "ride", 0.0, 1.0, 0, 0, 0, false, 0, false]); e.merge({track = NativeTrack.new(), driver = 0, hopper = 0, hp = 1.0, x = 0.0, flag = false, auto = false, gone = 1.0}); e.state = "ride"; e.track.seat(w.ents.beat, w.ents._at3(e), 0.0); w.ents.view[eid] = e
 	for m in _flags + _friends: m.show_([at], 0)
 	_score_.visible = true; _us.text = _count.text; _them.text = _count.text
 	for i in 5:
@@ -370,5 +372,5 @@ func warm(stand: Node3D) -> void:
 	for l in [_gates, _lamp, _reeds]: _show(l, 0)
 	for m in _flags + _friends: m.show_([], 0)
 	for c: Control in [_plate, _count, _leave, _eye, _dark]: c.visible = false
-	_dark.modulate.a = 1.0; if w.ents.view.has(id): w.ents._drop(e); w.ents.view.erase(id)
+	_dark.modulate.a = 1.0; if w.ents.view.has(eid): w.ents._drop(e); w.ents.view.erase(eid)
 	_shown = false; _lay()

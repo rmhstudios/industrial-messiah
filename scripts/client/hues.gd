@@ -41,11 +41,13 @@ static func _again(id: int) -> void:
 	m.set_shader_parameter("tint", house(q[2]).lightened(q[3])); m.set_shader_parameter("blazon", q[2] + 1)
 ## Labels, gauges and plates that were made in the good or the bad colour of before take the new one. All else is drawn anew.
 static func _repaint(x: Node, good: Color, bad: Color) -> void:
+	@warning_ignore("incompatible_ternary")
 	var now := func(c: Variant) -> Variant: return UI.GOOD if c == good else UI.BAD if c == bad else null
 	if x is Control and x.has_theme_color_override("font_color"): var c: Variant = now.call(x.get_theme_color("font_color")); if c != null: x.add_theme_color_override("font_color", c)
 	var plate: bool = x is UI.Plate
 	if plate or x is CanvasItem and "color" in x:
 		var c: Variant = now.call(x.m.get_shader_parameter("bar") if plate else x.get("color"))
+		@warning_ignore("standalone_ternary")
 		if c != null: x.call("put", "bar", c) if plate else x.set("color", c)
 	if x is CanvasItem: x.queue_redraw()
 	for k in x.get_children(true): _repaint(k, good, bad)

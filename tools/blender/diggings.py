@@ -9,7 +9,7 @@ import bmesh
 from mathutils import Vector, Matrix, noise
 from eden import put, side, ring_, beam, spline, limb
 import camps
-from camps import hew, cobble, rope, wound, hooked, shut, drape, V
+from camps import hew, cobble, hooked, shut, drape, V
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models/diggings'); sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
 FAR = False
 def model(far=False):
@@ -105,7 +105,7 @@ def wheel_piece(M, Q, a0, a1, scoops=12, spokes=8, first=0.):
             scoop(M, Q, a)
             if not FAR: M.tube('strut', [Q @ (radial(a)*(R-.34)+V(-.9,0,0)), Q @ (radial(a)*(R-.34)+V(.9,0,0))], .065, 6)
 def hub(M, Q):
-    seg = lod(16, 8); e = Q.to_euler(); rot = lambda b: tuple(math.degrees(k) for k in (Q.to_3x3() @ Matrix.Rotation(b, 3, 'Y')).to_euler())
+    seg = lod(16, 8); rot = lambda b: tuple(math.degrees(k) for k in (Q.to_3x3() @ Matrix.Rotation(b, 3, 'Y')).to_euler())
     if FAR: M.cyl('leather', Q @ V(-1.05,0,0), .50, 2.10, seg=7, rot=rot(pi/2), bevel=0); M.cyl('strut', Q @ V(-1.72,0,0), .26, 3.44, seg=5, rot=rot(pi/2), bevel=0); return
     M.cyl('leather', Q @ V(-1.05,0,0), .50, 2.10, seg=seg, rot=rot(pi/2), bevel=lod(.06, 0))
     M.cyl('strut', Q @ V(-1.72,0,0), .24, 3.44, seg=lod(10, 6), rot=rot(pi/2), bevel=0)
@@ -450,7 +450,7 @@ def works_3(M):
     # tall bundles round the yard
     for i, (bx, by, h, r, lx, ly) in enumerate(((2.5,-5.0,5.6,.36,-.3,-.2),(3.8,-5.2,6.8,.42,.1,-.3),(5.2,-5.0,5.0,.34,.4,.0),(6.3,-4.6,5.9,.36,.2,.1),(-6.5,-1.35,4.4,.30,-.2,.1),(6.55,-2.2,4.8,.32,.2,.2))): reeds(M, (bx, by, 0), h, r, (lx, ly), 10, i+5)
     # roots: they come out of the rock and take the frame of the wheel
-    Y, Z = AXLE.y, AXLE.z
+    Y = AXLE.y
     for s in (-1, 1):
         root(M, [(s*3.3, Y+2.9, -.45), (s*2.35, Y+2.55, .30), (s*1.78, Y+2.0, .80), (s*1.90, Y+1.25, 2.2), (s*1.62, Y+.55, 3.3), (s*1.72, Y-.10, 4.7), (s*1.55, Y-.70, 5.2), (s*1.35, Y-1.05, 4.7)], .36, .09, s+2)
         FAR or root(M, [(s*2.9, Y-3.2, -.45), (s*1.95, Y-2.6, .45), (s*1.62, Y-1.75, 1.5), (s*1.88, Y-.95, 2.3), (s*1.70, Y-.35, 3.6), (s*1.75, Y+.60, 4.35), (s*1.50, Y+1.05, 3.9)], .32, .08, s+7)

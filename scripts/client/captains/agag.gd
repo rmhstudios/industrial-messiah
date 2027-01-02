@@ -21,7 +21,7 @@ func _back(v: Node3D) -> void: v.visible = false; var k: String = v.get_meta("ki
 func warm(stand: Node3D) -> void:
 	for kind in ["agag_shade", "agag_shade", "agag", "agag"]:
 		var v := _take(kind); v.put(Vector3.ZERO, 0.0, "walk", 0.0, 1.0, PackedFloat32Array(), 0.0, 0.0, 0.016)
-		var w: Node3D = View.new(kind); stand.add_child(w); w.scale = Vector3.ONE * 0.02; w.put(Vector3.ZERO, 0.0, "walk", 0.0, 1.0, PackedFloat32Array(), 0.0, 0.0, 0.016)
+		var figure: Node3D = View.new(kind); stand.add_child(figure); figure.scale = Vector3.ONE * 0.02; figure.put(Vector3.ZERO, 0.0, "walk", 0.0, 1.0, PackedFloat32Array(), 0.0, 0.0, 0.016)
 		_back(v)
 func _place(three_: bool, ids: Array) -> void:
 	if three_ != three:

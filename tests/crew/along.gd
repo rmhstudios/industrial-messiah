@@ -39,9 +39,9 @@ func guest(b) -> void:
 		if not b.w.ents.view.has(foes[0].id) or b.w.ents.view[foes[0].id].hp < 1.0: break
 		await b.look_at(b.w.terrain.at(foes[0].pos) + Vector3.UP); await b.click(); await b.wait(0.8)
 	b.ok(p.on == id, "still on the seat"); await b.press(KEY_E); b.ok(p.on == 0, "off"); await b.until(func(): return p.grounded, 4, "the ground"); b.mark("off")
-	await b.wait_mark("thopter", 25); await _climb(b, "thopter"); await _sits(b); await b.wait_mark("leap", 5); var was: float = b.w.feature("village")._vel.length(); await b.press(KEY_E); await b.get_tree().process_frame; var now := Vector2(p.vel.x, p.vel.z).length(); b.ok(p.on == 0 and was > 15.0 and now > was * 0.7, "leaps with %.1f of %.1f m/s" % [now, was]); b.mark("leapt"); await b.until(func(): return p.grounded, 8, "the ground"); b.ok(not p.dead, "alive")
+	await b.wait_mark("thopter", 25); await _climb(b, "thopter"); await _sits(b); await b.wait_mark("leap", 5); var was: float = b.w.feature("village")._vel.length(); await b.press(KEY_E); await b.get_tree().process_frame; var speed := Vector2(p.vel.x, p.vel.z).length(); b.ok(p.on == 0 and was > 15.0 and speed > was * 0.7, "leaps with %.1f of %.1f m/s" % [speed, was]); b.mark("leapt"); await b.until(func(): return p.grounded, 8, "the ground"); b.ok(not p.dead, "alive")
 func _climb(b, kind: String) -> void:
-	var p: Player = b.w.player; await b.until(func(): return b.w.ents.view.values().any(func(e): return e.kind == kind and e.driver == b.friend()), 5, "somebody at the reins"); var e: Dictionary = b.w.ents.view.values().filter(func(x): return x.kind == kind and x.driver == b.friend())[0]
+	var p: Player = b.w.player; await b.until(func(): return b.w.ents.view.values().any(func(ent): return ent.kind == kind and ent.driver == b.friend()), 5, "somebody at the reins"); var e: Dictionary = b.w.ents.view.values().filter(func(x): return x.kind == kind and x.driver == b.friend())[0]
 	if kind != "worm": await b.walk_to(e.pos, 7.0 if kind == "harvester" else 6.0)
 	await b.until(func(): return p.target.get("use", "") == "along", 15, "the word beside it"); b.ok(p.target.text == "Ride along", "\"%s\"" % p.target.text); await b.press(KEY_E); b.ok(p.on == e.id, "on it at once: %d" % p.on); await b.wait(0.5); b.ok(p.on == e.id, "and the host has it so"); b.mark("sits")
 func _sits(b) -> void:

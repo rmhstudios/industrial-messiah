@@ -97,6 +97,7 @@ func way_in() -> String:
 	if keeper and reached < GREETED: return keeper.busy
 	if reached == CALLING: return "Calling %s" % _joined
 	if reached != GREETED: return ""
+	@warning_ignore("integer_division")
 	return "Connected. Waiting for the world" if _boxed.is_empty() else "Connected. The world is on its way, %d%%" % (100 * _box.size() / maxi(1, _boxed[0]))
 ## Only time in which we listened counts. A slow computer that makes its shaders for 15 s right after the call would else give up on a host who is there.
 const HITCH := 100   ## ms that one frame counts at most
@@ -321,12 +322,12 @@ func _said(r: int) -> void:
 # ---------------------------------------------------------------- client -> server
 ## Two arguments for good: a host that takes another number of them never runs this, and the guest waits for ever. Whatever else there is to
 ## say stands behind the version: "-", where the id of the machine was until 0.6.3, then `build`. "0.7.0 - 1a2b3c4d". To the oldest hosts that is another version, and they say so.
-@rpc("any_peer", "reliable") func _hello(name: String, version: String) -> void:
+@rpc("any_peer", "reliable") func _hello(asked: String, version: String) -> void:
 	var id := multiplayer.get_remote_sender_id(); if sim == null: return
 	if ready_peers.has(id) or _door.has(id): return
 	var why := misfit(version); if why != "": _turn_away(id, why); return
 	if keeper: keeper.greet(id, version.get_slice(" ", 3)); return
-	_door[id] = [Crypto.new().generate_random_bytes(16), name.left(40)]; _msg.rpc_id(id, "lock", [_door[id][0], sim.mark()])
+	_door[id] = [Crypto.new().generate_random_bytes(16), asked.left(40)]; _msg.rpc_id(id, "lock", [_door[id][0], sim.mark()])
 	_wait(10.0).connect(func(): if _door.has(id): _turn_away(id, "No answer from you"))
 
 ## Raise it by hand when a message changes, comes or goes and `Sim.PARTS` stays the same. Several builds can carry one version number, and two that
@@ -349,7 +350,7 @@ static func misfit(version: String) -> String:
 ## A crew can have a password. It never travels: the host sends 16 random bytes, the guest sends back what those and the
 ## password make together. One try for each connection, and the refusal takes a second, so guessing is slow.
 var lock := ""; var key := ""; var _door := {}   ## lock: ours as host, key: what we try as guest, _door: who still has to answer
-static func proof(salt: PackedByteArray, word: String) -> PackedByteArray: return Crypto.new().hmac_digest(HashingContext.HASH_SHA256, ("messiah" + word).to_utf8_buffer(), salt)
+static func proof(salt: PackedByteArray, spoken: String) -> PackedByteArray: return Crypto.new().hmac_digest(HashingContext.HASH_SHA256, ("messiah" + spoken).to_utf8_buffer(), salt)
 @rpc("any_peer", "reliable") func _answer(b: PackedByteArray) -> void:
 	var id := multiplayer.get_remote_sender_id(); if sim == null or not _door.has(id) or _door[id].size() < 2: return
 	if b.size() > 1 and b[0] == ASK: if _door[id].size() == 2: _door[id].append(true); _msg.rpc_id(id, "lock", [_show(b)])
@@ -383,6 +384,7 @@ func _say(from: String) -> void:
 ## What shows that we know one of those who ask, or nothing.
 func _show(b: PackedByteArray) -> PackedByteArray:
 	if b.size() < 25 or b.size() > 17 + 8 * CLAIMS: return PackedByteArray()
+	@warning_ignore("integer_division")
 	for i in (b.size() - 17) / 8: for k: String in sim.folk: if _hint(k) == b.slice(17 + i * 8, 25 + i * 8): return proof(b.slice(1, 17), k)
 	return PackedByteArray()
 
@@ -402,9 +404,9 @@ func _again(id_: Variant) -> String:
 		if p.peer == 1 or ms() - p.heard < SILENT: return ""
 		_gone(p.peer, "left without a word"); _lose(p.peer); if _alive(p.peer): multiplayer.multiplayer_peer.disconnect_peer(p.peer)
 	return id_
-func _welcome(id: int, name: String, id_: Variant = "") -> void:
+func _welcome(id: int, asked: String, id_: Variant = "") -> void:
 	var who_ := _again(id_); var k := sim.folk_key(who_); if sim.players.values().filter(func(q): return k == "" or q.id != k).size() >= Data.MAX_PLAYERS: _turn_away(id, "This crew is full"); return   # their own old self takes no place
-	sim.join(id, name, who_); ready_peers[id] = true; _greet(id, false); sim.greeted(id); if dedicated: Note.info("SERVER", "%s joined, %d here" % [sim.players[id].name, sim.players.size()])
+	sim.join(id, asked, who_); ready_peers[id] = true; _greet(id, false); sim.greeted(id); if dedicated: Note.info("SERVER", "%s joined, %d here" % [sim.players[id].name, sim.players.size()])
 ## over: they come from the garden before this one, on the same line, see `pass_on`.
 func _greet(id: int, over: bool) -> void:
 	_stands.erase(id); _told = {}; _busy = [-1]   # from here on everything anew, for whoever has only the welcome. No machine has this number, so also that none works
@@ -464,7 +466,7 @@ func _apply_state(id: int, s: Array) -> void:
 	var turn := hull.yaw if hull and deck else 0.0; var new := deck != p.from and (deck == 0 or sim.time - p.left > Data.VILLAGE.late * Engine.time_scale); if new: p.from = deck   # up and off again before the first such word was here: it comes late and puts nobody up. A line is late by the clock on the wall, whatever `host_timescale` says
 	p.yaw = s[1] + turn; p.pitch = s[2]; p.anim = s[3]; p.look = s[11] + turn
 	p.run = f & 1; p.sneak = f & 2; p.block = f & 4; p.moving = f & 16; p.mine = f & 32
-	p.arm = sim.parts.arms.sane(p, s[13] if s.size() > 13 else 0); var o: int = s[14] if s.size() > 14 and s[14] is int else 0; p.only = o if o >= Figures.WAVE and o <= Figures.REST or p.arm and o > 0 and o < Figures.WAVE else 0   # the weapon in hand, and what only it does or a sign, which needs none
+	p.arm = sim.parts.arms.sane(p, s[13] if s.size() > 13 else 0); var o: int = s[14] if s.size() > 14 and s[14] is int else 0; p.only = o if o >= Data.SIGN.WAVE and o <= Data.SIGN.REST or p.arm and o > 0 and o < Data.SIGN.WAVE else 0   # the weapon in hand, and what only it does or a sign, which needs none
 	if f & 64 and p.dodge <= 0.0 and p.cd <= 0.0: p.dodge = 0.35
 	if new and deck and p.on == 0: sim.parts.village.board(p, hull, s[0])   # `deck_on` got lost and comes again, but here they are up there. Only the first such word: later ones may be from before they left
 	if deck and deck == p.on and p.seat == Sim.WALKS and p.dead <= 0.0: p.turn = turn; p.deck = s[0].limit_length(60.0); p.pos = sim.seat_pos(p); return   # an old one from before they climbed up, or after, is about something else

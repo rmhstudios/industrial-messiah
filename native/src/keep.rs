@@ -78,7 +78,7 @@ impl Keep {
     pub fn lay(&mut self, rows: &[Vec<u8>], blocks: &[f32], high: f32) {
         self.high = high; self.tiles = vec![b' '; (N * N) as usize]; for (r, row) in rows.iter().take(N as usize).enumerate() { for (c, k) in row.iter().take(N as usize).enumerate() { self.tiles[r * N as usize + c] = *k; } }
         self.roof = (0..N * N).map(|i| self.roofed(i % N, i / N)).collect();
-        self.blocks = blocks.chunks_exact(8).filter(|b| b.iter().all(|v| v.is_finite())).map(|b| Block { id: b[0] as i32, mid: [b[1], b[2]], half: [b[3], b[4]], turn: b[5] as i32, y: [b[6], b[7]], on: true }).collect();
+        self.blocks = blocks.as_chunks::<8>().0.iter().filter(|b| b.iter().all(|v| v.is_finite())).map(|b| Block { id: b[0] as i32, mid: [b[1], b[2]], half: [b[3], b[4]], turn: b[5] as i32, y: [b[6], b[7]], on: true }).collect();
         self.cells.clear(); self.steps.clear(); self.fields.clear(); self.dirty.clear();
     }
     /// A block is another than before there: the grid is made again round it alone.
@@ -159,6 +159,7 @@ impl Keep {
         [p[0], y, p[1]]
     }
     /// How far one gets from there along `way`, `far` when nothing is in between.
+    #[allow(clippy::neg_cmp_op_on_partial_ord)] // meant: a NaN length or reach stops here
     pub fn reach(&self, from: P3, way: P3, far: f32) -> f32 {
         let l = (way[0] * way[0] + way[1] * way[1] + way[2] * way[2]).sqrt(); if !(l > 1e-6) || !(far > 0.0) { return far.max(0.0); }
         if !from.iter().all(|v| v.is_finite()) { return far; } let s = far.min(150.0); let d = [way[0] / l * s, way[1] / l * s, way[2] / l * s];
@@ -208,7 +209,8 @@ impl Keep {
         let (x, z) = cell_of(p); let y = self.height(p); let mut best = (f32::MAX, None);
         for r in 0..=4i32 {
             for b in -r..=r { for a in -r..=r { if a.abs().max(b.abs()) != r { continue; } let (i, j) = (x + a, z + b); if i < 0 || j < 0 || i >= W || j >= W { continue; } let k = (j * W + i) as usize; let Some(h) = self.cells[k] else { continue };
-                let m = cell_mid(k); let mut d = long([m[0] - p[0], m[1] - p[1]]) + (h - y).abs(); if !self.sees([p[0], y + 0.9, p[1]], [m[0], h + 0.9, m[1]]) { d += 100.0; } if d < best.0 { best = (d, Some(k)); }
+                let m = cell_mid(k); let mut d = long([m[0] - p[0], m[1] - p[1]]) + (h - y).abs(); if !self.sees([p[0], y + 0.9, p[1]], [m[0], h + 0.9, m[1]]) { d += 100.0; }
+                if d < best.0 { best = (d, Some(k)); }
             } }
             if best.1.is_some() && best.0 < r as f32 { break; }
         }
@@ -252,7 +254,7 @@ use godot::prelude::*;
 fn p3(v: Vector3) -> P3 { [v.x, v.y, v.z] }
 fn v3(v: P3) -> Vector3 { Vector3::new(v[0], v[1], v[2]) }
 
-/// One keep, see scripts/client/keep_walls.gd. `mid` and `turn`: where its map lies in the world, for who asks in world coordinates, see foes.rs.
+/// One keep, see scripts/sim/keep_walls.gd. `mid` and `turn`: where its map lies in the world, for who asks in world coordinates, see foes.rs.
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeKeep { pub k: Keep, pub mid: [f32; 2], pub turn: i32, pub base_y: f32, base: Base<RefCounted> }

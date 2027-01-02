@@ -1,5 +1,6 @@
 extends RefCounted
 ## Stands in for Cloud: says at once what it would say, and keeps what the menu asked for.
+@warning_ignore("unused_signal")
 signal changed
 var busy := ""; var known := true; var up := true; var did := []; var fail := {}   ## up: somebody is signed in. fail: what it answers to, by the name of the question
 var own := [r("The Long River", "same", 1798600000), r("First Expedition", "both", 1798500000), r("W".repeat(60), "down", 1798400000), r("Bethel", "up", 1798300000), r("Shiloh", "here", 1798200000), r("Kidron", "there", 1798100000)]

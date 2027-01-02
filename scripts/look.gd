@@ -39,6 +39,7 @@ static func clean(v: Variant) -> PackedByteArray:
 	return dyed(r, robe_of(r)) if r[DYE] and v.size() >= SIZE else undyed(r)
 static func span(i: int) -> int: return CHOICES[i].size() if CHOICES.has(i) else COLOURS[i].size() if COLOURS.has(i) else 21 if i < DYE else 2 if i == DYE else 256
 static func to_text(b: PackedByteArray) -> String: return clean(b).hex_encode()
+@warning_ignore("incompatible_ternary")
 static func from_text(s: Variant) -> PackedByteArray: return clean((s as String).hex_decode() if s is String and s.length() % 2 == 0 and s.is_valid_hex_number() else null)
 ## Pilgrims to begin from.
 const SAINTS := [["Pilgrim", {}],
@@ -62,8 +63,8 @@ static func tall(b: PackedByteArray) -> float: return 1.0 + 0.07 * slide(b, TALL
 static func broad(b: PackedByteArray) -> float: return 1.0 + (0.16 if b[BROAD] > MID else 0.09) * slide(b, BROAD)
 
 ## Any pilgrim at all, but one whose colours go together. seed: the same number gives the same one.
-static func any(seed: int) -> PackedByteArray:
-	var g := RandomNumberGenerator.new(); g.seed = hash(seed); var b := plain()
+static func any(of_seed: int) -> PackedByteArray:
+	var g := RandomNumberGenerator.new(); g.seed = hash(of_seed); var b := plain()
 	b[HAIR] = g.randi() % HAIRS.size(); b[SKIN] = g.randi() % 8; b[HAIRC] = g.randi() % 9 if g.randf() < 0.85 else 9 + g.randi() % 4; b[BEARD] = g.randi() % BEARDS.size() if g.randf() < 0.55 else 6; b[ROBE] = g.randi() % ROBES.size()
 	b[CROWN] = 0 if g.randf() < 0.45 else 1 + g.randi() % (CROWNS.size() - 1 - LOCKED[CROWN].size()); b[LIGHT] = g.randi() % (LIGHTS.size() - 1); b[LIGHTC] = 0 if g.randf() < 0.5 else g.randi() % LIGHTCS.size(); b[CLOAK] = int(g.randf() < 0.25)
 	var set_: Array = [[0, 3, 12, 9], [0, 4, 14, 10], [0, 5, 11, 12], [13, 2, 14, 10], [0, 8, 12, 12], [6, 1, 12, 14], [3, 0, 9, 9], [2, 0, 10, 10], [5, 0, 11, 11], [7, 13, 14, 9], [4, 0, 9, 9], [0, 1, 12, 9]][g.randi() % 12]
@@ -86,6 +87,7 @@ const WASH := 0.65   ## by eye: in full sun half of it still passes for white
 static func linen_of(b: PackedByteArray) -> Color: var c := Color(CLOTHS[b[LINEN]] as String); return robe_of(b) if b[ROBE] == 1 else c.lerp(robe_of(b), WASH) if b[DYE] else c
 ## The average of RGBA8 pixels.
 static func mean(px: PackedByteArray) -> Color:
+	@warning_ignore("integer_division")
 	var n := px.size() / 4; if n == 0: return Color.WHITE
 	var s := Vector3.ZERO; for i in n: s += Vector3(px[i * 4], px[i * 4 + 1], px[i * 4 + 2])
 	s /= n * 255.0; return Color(s.x, s.y, s.z)

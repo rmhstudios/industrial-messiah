@@ -96,21 +96,21 @@ static func laws(s: Sim, n := 4) -> void:
 
 ## A shaft that is open above the largest hall it can reach, a dug way with pillars, seams with diggers, and a hoist. -> the shaft, the hall, both ends of the way.
 static func caverns(s: Sim) -> Array:
-	var nat := s.terrain.nat; var halls := Array(nat.halls()); halls.sort_custom(func(a, b): return Vector2(a.x - Data.CAVERN.aside * 2.0, a.z).length() < Vector2(b.x - Data.CAVERN.aside * 2.0, b.z).length()); var b: Factory.B; var hall := Vector3.ZERO
+	var nat := s.terrain.nat; var halls := Array(nat.halls()); halls.sort_custom(func(a, other): return Vector2(a.x - Data.CAVERN.aside * 2.0, a.z).length() < Vector2(other.x - Data.CAVERN.aside * 2.0, other.z).length()); var b: Factory.B = null; var shaft_at := Vector3.ZERO
 	for h: Vector3 in halls:
 		for i in 400:
-			var t := Data.other_end(Factory.tile(h)) + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.4); if b == null and s.fac.can_place("shaft", t) == "": b = s.fac.add("shaft", t, 0); hall = h
+			var tile := Data.other_end(Factory.tile(h)) + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.4); if b == null and s.fac.can_place("shaft", tile) == "": b = s.fac.add("shaft", tile, 0); shaft_at = h
 		if b: break
-	b.recipe = Caverns.OPEN; s.parts.caverns._cut(Caverns.room(b)); var o := Factory.tile(Vector3(hall.x, 0, hall.z)); var t := o; var from := Vector2.ZERO; var pits := 0
+	b.recipe = Caverns.OPEN; s.parts.caverns._cut(Caverns.room(b)); var o := Factory.tile(Vector3(shaft_at.x, 0, shaft_at.z)); var t := o; var from := Vector2.ZERO; var pits := 0
 	for i in 40:
 		t.x += 1; if not nat.solid(t): continue
 		if from == Vector2.ZERO: from = Vector2(t) * 2.0 + Vector2(-3, 1)
 		s.parts.caverns._cut([t, t + Vector2i(0, 1)]); pits += 1; if pits % 4 == 0: put(s, "pillar", t)
 		if pits > 16: break
-	for v in s.terrain.ores: if Data.below(v.pos.x) and Vector2(hall.x, hall.z).distance_to(v.pos) < hall.y: put(s, "miner", Factory.tile(Vector3(v.pos.x, 0, v.pos.y)) - Vector2i.ONE)
+	for v in s.terrain.ores: if Data.below(v.pos.x) and Vector2(shaft_at.x, shaft_at.z).distance_to(v.pos) < shaft_at.y: put(s, "miner", Factory.tile(Vector3(v.pos.x, 0, v.pos.y)) - Vector2i.ONE)
 	for q in [[-2, 3], [3, -3], [0, -5]]: put(s, "lampstand", o + Vector2i(q[0], q[1]))
 	for q in [[-4, 0], [4, 2], [-1, 5], [5, -2], [-5, -3]]: if put(s, "hoist", o + Vector2i(q[0], q[1])): break
-	s._count_buildings(); return [b, hall, from, Vector2(t) * 2.0]
+	s._count_buildings(); return [b, shaft_at, from, Vector2(t) * 2.0]
 ## A harbour on the nearest shore, with friends, a ship of theirs at the quay and two more under way.
 static func harbour(s: Sim) -> void:
 	for i in range(200, 20000):
@@ -194,9 +194,11 @@ static func tiers(s: Sim) -> Dictionary:
 	for g: String in TIERED:
 		var wide := 0; var deep := 0; var rows := 0
 		for k: String in TIERED[g]: var n: int = Data.BUILDINGS[k].size; wide += n + 1; deep = maxi(deep, n); rows = maxi(rows, Tiers.count(k))
+		@warning_ignore("integer_division")
 		var x := -wide / 2; var mid := z + (deep + 1) * rows / 2
 		for k: String in TIERED[g]:
 			var n: int = Data.BUILDINGS[k].size
+			@warning_ignore("integer_division")
 			for t in range(1, Tiers.count(k) + 1): var b := s.fac.add(k, Vector2i(x + (n - 1) / 2 * 0, z + (deep + 1) * (rows - t)), 1); if t > 1: s.fac.refit(b, t)
 			x += n + 1
 		out[g] = [Vector2(0.0, mid * 2.0), wide * 2.0, (deep + 1) * rows * 2.0]; z += (deep + 1) * rows + 8
@@ -218,6 +220,7 @@ static func vale(s: Sim) -> void:
 ## A closed hall of n by n tiles with something in every one, its pieces in the order in which they would be carved.
 static func hall(n: int) -> Array:
 	var h := []; for y in n: for x in n: h.append(["floor", x, y, 0, "", ""]); h.append(["roof", x, y, 0, "", ""]); h.append(["rack", x, y, 0, "", ""])
+	@warning_ignore("integer_division")
 	for i in n: for q in [["panel", 0, i, 0], ["panel", n, i, 0], ["door" if i == n / 2 else "panel", i, 0, 1], ["panel", i, n, 1]]: h.append(q + ["", ""])
 	return h
 ## One of everything that takes friends along, with somebody at the reins and every place taken. `key`: its kind, for a giant its sub. The
@@ -242,7 +245,7 @@ static func cords(s: Sim) -> void:
 ## eye, each with room before it to the south. Round `c`, in tiles.
 const READOUT := {smelter = ["smelter", Vector2i(-8, 0)], hall = ["assembler", Vector2i(2, 0)], pump = ["sandpump", Vector2i(-9, 9)], chest = ["crate", Vector2i(-1, 9)], bush = ["generator", Vector2i(4, 9)], eye = ["turret", Vector2i(10, 9)]}
 static func readout(s: Sim, c: Vector2i) -> void:
-	var made := {}; var right := Factory.DIRS.find(Vector2i.RIGHT)
+	var made := {}
 	for k in READOUT: made[k] = put(s, READOUT[k][0], c + READOUT[k][1], 0, {smelter = "plate", hall = "circuit"}.get(k, ""))
 	for q in [["ore_fe", -12, 1, -9], ["wire", -2, 1, 1]]: var pt := put(s, "port", c + Vector2i(q[1], q[2])); if pt: s.fac.set_filter(pt, q[0]); belt(s, "belt1", c + Vector2i(q[1] + 1, q[2]), c + Vector2i(q[3], q[2]))
 	for q in [[-6, 1, -5], [-7, 10, -6]]: belt(s, "belt1", c + Vector2i(q[0], q[1]), c + Vector2i(q[2], q[1])); put(s, "crate", c + Vector2i(q[2] + 1, q[1]))
@@ -264,18 +267,19 @@ static func flows(s: Sim, c: Vector2i) -> void:
 ## them on the stair. `full`: with as much as it bears and seven, for tests/frames.sh.
 const VILLAGE := [["bed", 2, 1, 0], ["rack", 4, 1, 0], ["crate", 0, 6, 0], ["turret", 0, 0, 0], ["turret", 6, 0, 0], ["repair", 6, 5, 0], ["mast", 0, 9, 0], ["lampstand", 1, 5, 0], ["lampstand", 4, 6, 0], ["wall", 1, 0, 0], ["wall", 2, 0, 0], ["wall", 4, 0, 0], ["wall", 5, 0, 0], ["wall", 0, 1, 0], ["wall", 0, 2, 0], ["wall", 0, 3, 0], ["wall", 6, 1, 0], ["wall", 6, 2, 0], ["wall", 6, 7, 0], ["wall", 6, 8, 0]]
 const FOLK := [[Vector3(-1.6, 17.75, 5.4), 2.6], [Vector3(-4.4, 17.75, 9.6), -0.6], [Vector3(2.7, 18.0, 18.4), 0.2], [Vector3(3.9, 17.75, 10.6), 1.9], [Vector3(-1.5, 17.75, 11.4), 0.4], [Vector3(4.0, 17.75, 6.4), 2.8], [Vector3(-3.6, 17.75, 4.4), 1.2]]   ## where they stand and to where they look from the hull
-static func village(s: Sim, at: Vector2, yaw := 0.7, full := false) -> Sim.Ent:
+static func village(s: Sim, at: Vector2, yaw := 0.7, manned := false) -> Sim.Ent:
 	var e := s.spawn("harvester", at, "behemoth"); e.maxhp = 9e9; e.hp = 9e9; e.quiet = 1e9; e.yaw = yaw; e.to = at; e.state = "idle"; var d: Deck = s.parts.village.deck; var l := []
 	for i in 3: l.append_array([["window" if i == 1 else "panel", 2, 1 + i, 0], ["window" if i == 1 else "panel", 5, 1 + i, 0], ["panel", 2 + i, 1, 1], ["door" if i == 1 else "panel", 2 + i, 4, 1]])
 	for y in 3: for x in 3: l.append(["roof", 2 + x, 1 + y, 0])
-	l.append_array(VILLAGE); if full: for y in Deck.TILES.y: for x in Deck.TILES.x: l.append(["wall", x, y, 0])
+	l.append_array(VILLAGE); if manned: for y in Deck.TILES.y: for x in Deck.TILES.x: l.append(["wall", x, y, 0])
 	for q in l: if d.why(q[0], Vector2i(q[1], q[2]), q[3]) == "": d.put(q[0], Vector2i(q[1], q[2]), q[3])
 	for q in [["crate", 3], ["turret", 2], ["wall", 2]]: for b: Factory.B in d.of(q[0]): d.fac.refit(b, q[1])   # as the trowel leaves them
-	var who := crew(s, 7 if full else 4); for i in who.size(): var q: Sim.P = who[i]; q.deck = FOLK[i][0]; q.yaw = yaw + FOLK[i][1]; q.look = q.yaw; s.hold(q, e.id, Sim.WALKS)
+	var who := crew(s, 7 if manned else 4); for i in who.size(): var q: Sim.P = who[i]; q.deck = FOLK[i][0]; q.yaw = yaw + FOLK[i][1]; q.look = q.yaw; s.hold(q, e.id, Sim.WALKS)
 	return e
 static func city(s: Sim) -> void:
 	for r in 12: for x in 14:
 		var p := Vector2i(-110 + x * 4 + (r % 2) * 60, 40 + r * 7); var b := put(s, "smelter", p, 1); if b: belt(s, "belt2", p + Vector2i(1, -3), p + Vector2i(1, -1)); belt(s, "belt2", p + Vector2i(1, 2), p + Vector2i(1, 3))
+	@warning_ignore("standalone_ternary")
 	for r in 12: belt(s, "belt3", Vector2i(-50, 124 + r), Vector2i(50, 124 + r)); s.fac.give(s.fac.at(Vector2i(-50, 124 + r)), "plate", 1) if s.fac.has_method("give") else null
 ## What a host would tell of beasts that stand where the picture wants them, see NativeHerd.rows. l: [[kind, place, yaw, gait, metres a second, height over the ground]].
 static func beasts(t: float, l: Array) -> PackedByteArray:
@@ -301,10 +305,10 @@ static func chariots(s: Sim) -> void:
 	l[1].orders = [[to.id, 2, 5], [from.id, 2, 5]]; l[2].low = Data.CHARIOT.low
 ## Two more face to face on one track, with a free block behind each: one will pass over the other. tight: without one, so that it hangs until the other is gone.
 ## The rain has fallen for so many seconds, with so many storeys on the raft and these things aboard: [part, id].
-static func flood(s: Sim, sec: float, storeys := 1, load := []) -> void:
+static func flood(s: Sim, sec: float, storeys := 1, cargo := []) -> void:
 	var f: Flood = s.parts.flood; s.level = Data.PROPHECIES.size() - 1; s.finished = true; s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.rules.plagues = false; f._begin(f._keel(), "Dana")
 	for i in Data.ARK.storeys.size(): for k in Data.ARK.storeys[i]: f.have[k] = Data.ARK.storeys[i][k] if i < storeys else int(Data.ARK.storeys[i][k] * 0.35)
-	for q in load: for r: Dictionary in s.parts[q[0]].cargo(): if r.id == q[1]: r.part = q[0]; r.who = "Ilyra"; f.rows.append(r); break
+	for q in cargo: for r: Dictionary in s.parts[q[0]].cargo(): if r.id == q[1]: r.part = q[0]; r.who = "Ilyra"; f.rows.append(r); break
 	f.t = sec; f._sink(1 << 30)
 static func overhead(s: Sim, o: Vector2i, tight := false) -> void:
 	var c: Part = s.parts.chariots; belt(s, "track", o - Vector2i(32, 0), o + Vector2i(32, 0)); for x in ([0] if tight else [-16, 0, 16]): var b := s.fac.at(o + Vector2i(x, 0)); if b: s.fac.remove(b); s.fac.add("beacon", b.pos, 0)

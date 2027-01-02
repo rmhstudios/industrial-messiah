@@ -51,10 +51,10 @@ func _ask(p: Sim.P, a: Array) -> String:
 	if a.size() != 3 or not (a[0] is Array or a[0] is PackedInt32Array) or not a[1] is Vector2i or not a[2] is int or a[2] < 0 or a[2] >= Pattern.WAYS: return ""
 	var ids := Array(a[0]); if ids.is_empty() or ids.size() > Data.CLEAR.pieces: return ""
 	var l := []; var seen := {}; var far := Undo.REACH + Undo.SLACK + (20.0 if s.trust else 0.0)
-	for id in ids:
-		var b: Factory.B = s.fac.all.get(id) if id is int else null; if b == null or seen.has(id) or not may(b): return "It is gone" if b == null else ""
+	for bid in ids:
+		var b: Factory.B = s.fac.all.get(bid) if bid is int else null; if b == null or seen.has(bid) or not may(b): return "It is gone" if b == null else ""
 		if b.center().distance_to(p.p2()) > far: return "Too far away"
-		seen[id] = true; l.append(b)
+		seen[bid] = true; l.append(b)
 	var to := places(l, a[1], a[2]); if to.any(func(q): return (Vector2(q[0]) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach + 2.0 * Data.CLEAR.side): return "Too far away"
 	return go(p, l, to, true)
 ## "yes", or why not. deed: they can take it back.

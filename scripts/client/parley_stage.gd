@@ -133,18 +133,18 @@ func _frame() -> void:
 	_turn = u.turn
 
 ## One of `hear`, `speak`, `yes`, `no`, `threat`.
-func gesture(name: String) -> void: act = name; t = 0.0; _again = true
+func gesture(called: String) -> void: act = called; t = 0.0; _again = true
 
 ## Puts him where he stands at this moment.
 func pose(dt: float) -> void:
-	var u: Dictionary = HALL[house]; var len: float = LENGTH.get(act, 3600.0)
-	t += dt; if act != "hear" and t >= len: act = "hear"; t = 0.0; _again = true
+	var u: Dictionary = HALL[house]; var long: float = LENGTH.get(act, 3600.0)
+	t += dt; if act != "hear" and t >= long: act = "hear"; t = 0.0; _again = true
 	var at := Vector3(u.shift * height(), 0.0, 0.0); var toward := atan2(-at.x, cam.position.z) - _turn
-	if not down: actors[house].put(at, PI + _turn, act, t, len, PackedFloat32Array([toward]), 0.0, 0.0, dt, _again)
-	else: _pose_steward(at, toward, dt, len)
+	if not down: actors[house].put(at, PI + _turn, act, t, long, PackedFloat32Array([toward]), 0.0, 0.0, dt, _again)
+	else: _pose_steward(at, toward, dt, long)
 	_again = false
-func _pose_steward(at: Vector3, toward: float, dt: float, len: float) -> void:
-	var e := smoothstep(0.0, 0.5, t) * smoothstep(0.0, 0.6, len - t); var yaw := PI + _turn; var anim := Figures.IDLE
+func _pose_steward(at: Vector3, toward: float, dt: float, long: float) -> void:
+	var e := smoothstep(0.0, 0.5, t) * smoothstep(0.0, 0.6, long - t); var yaw := PI + _turn; var anim: int = Figures.IDLE
 	match act:
 		"yes": anim = Figures.NOD
 		"speak": anim = Figures.CALL

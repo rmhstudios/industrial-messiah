@@ -45,29 +45,31 @@ static func places(ter: Terrain) -> Array:
 static func _beside(ter: Terrain, vein: Vector2, open: Array) -> Vector2:
 	var best := vein + vein.normalized() * 13.0; var least := INF
 	for r: float in [12.0, 14.0, 16.0]: for i in 15:
+		@warning_ignore("integer_division")
 		var c := vein + vein.normalized().rotated((i + 1) / 2 * (0.25 if i % 2 else -0.25)) * r; var lo := INF; var hi := -INF; var bad := i * 0.03 + (r - 12.0) * 0.04
 		for q: Vector2 in ter.outposts.slice(1): bad += maxf(0.0, 46.0 - q.distance_to(c)) * 0.3
 		for q: Vector2 in open: bad += maxf(0.0, H.build + 7.0 - q.distance_to(c)) * 0.3
 		for k in 17: var o := c + Vector2.from_angle(k * TAU / 8.0) * (9.0 if k < 8 else 5.0 if k < 16 else 0.0); var y := ter.bed_height(o.x, o.y); lo = minf(lo, y); hi = maxf(hi, y); bad += 9.0 * float(not ter.is_rock(o.x, o.y) or ter.wet(o.x, o.y))
 		bad += hi - lo; if bad < least: least = bad; best = c
 	return best
-static func place(ter: Terrain, id: int) -> Dictionary:
-	for q in places(ter): if q.id == id: return q
+static func place(ter: Terrain, camp_id: int) -> Dictionary:
+	for q in places(ter): if q.id == camp_id: return q
 	return {}
 static func _facing(d: Vector2) -> float: return atan2(-d.x, -d.y)
 ## What stands in a camp: [[model of assets/models/camps, place in the world, heading], ...], the banner first. A heading is that of everything here:
 ## the way in of a tent and the points of the stakes look to -z of the model.
-static func camp(ter: Terrain, id: int) -> Array:
-	var q := place(ter, id); if q.is_empty(): return []
-	var c: Vector2 = q.at; var way: Vector2 = (Data.erg_center(q.field) if q.kind != SQUATTERS else Vector2.ZERO) - c; if q.kind == HOLD: return [["banner", c, _facing(way)]]   # the rest is the fortress
-	var a := way.angle(); var fire := c + way.normalized() * 3.6; var l := [["banner", c, _facing(way)], ["campfire", fire, 0.0]]
+static func camp(ter: Terrain, camp_id: int) -> Array:
+	var q := place(ter, camp_id); if q.is_empty(): return []
+	var c: Vector2 = q.at; var front: Vector2 = (Data.erg_center(q.field) if q.kind != SQUATTERS else Vector2.ZERO) - c; if q.kind == HOLD: return [["banner", c, _facing(front)]]   # the rest is the fortress
+	var a := front.angle(); var fire := c + front.normalized() * 3.6; var l := [["banner", c, _facing(front)], ["campfire", fire, 0.0]]
 	var put := func(m: String, turn: float, r: float, look: int) -> void:   # as near to that side as there is room. look: 1 to the fire, -1 away from the banner
 		for i in 25:
+			@warning_ignore("integer_division")
 			var p := c + Vector2.from_angle(a + turn + (i + 1) / 2 * (0.13 if i % 2 else -0.13)) * r; if not _clear(ter, l, p, ROOM[m]): continue
 			l.append([m, p, _facing(fire - p if look > 0 else p - c)]); return
 	if q.kind == SQUATTERS:
-		for t in [2.6, -2.6].slice(0, 1 if id == 0 else 2): put.call("tent_small", t, 6.4, 1)
-		put.call("bales", 1.5, 4.4, 1); if id: put.call("stakes", 0.8, 9.5, -1)
+		for t in [2.6, -2.6].slice(0, 1 if camp_id == 0 else 2): put.call("tent_small", t, 6.4, 1)
+		put.call("bales", 1.5, 4.4, 1); if camp_id: put.call("stakes", 0.8, 9.5, -1)
 		return l
 	put.call("tent_big", PI, 7.0, 1); for t in [2.0, -2.0, 1.2].slice(0, mini(3, 1 + q.field)): put.call("tent_small", t, 8.0, 1)
 	put.call("rack", -1.0, 6.0, 1); put.call("bales", 1.7, 4.6, 1); put.call("bales", -2.5, 11.0, 1)
@@ -76,8 +78,8 @@ static func camp(ter: Terrain, id: int) -> Array:
 static func _clear(ter: Terrain, l: Array, p: Vector2, r: float) -> bool:
 	return ter.is_rock(p.x, p.y) and not ter.wet(p.x, p.y) and l.all(func(o): return o[1].distance_to(p) >= r + ROOM[o[0]]) and ter.ores.all(func(o): return o.pos.distance_to(p) >= r + o.r - 1.0)
 ## Where they stand, as many as there is room for: those by the stakes first, who see somebody coming.
-static func posts(ter: Terrain, id: int) -> Array:
-	var q := place(ter, id); var l := camp(ter, id); var r := []; if q.is_empty(): return r
+static func posts(ter: Terrain, camp_id: int) -> Array:
+	var q := place(ter, camp_id); var l := camp(ter, camp_id); var r := []; if q.is_empty(): return r
 	if q.kind == HOLD: return Forts.posts(q.house).map(func(p: Vector2) -> Vector2: return Forts.out(ter, q.field, p))
 	for far: float in ([11.5, 6.0, 8.8, 4.2] if q.kind else [7.6, 4.6]): for i in 9:
 		var p: Vector2 = q.at + Vector2.from_angle(i * 2.399963 + far) * far; if _clear(ter, l, p, 0.5) and r.all(func(o): return o.distance_to(p) > 2.2): r.append(p)
@@ -88,10 +90,10 @@ static func bar(kind: int, house: int, at: Vector2) -> Array: return [at, F.buil
 # ---------------------------------------------------------------- walked around by raiders
 static var _caps := {}
 ## [[from, to, radius], ...] of what is seen standing in a camp. Of a house's stronghold that is the banner only, the rest is another feature's.
-static func caps(ter: Terrain, id: int) -> Array:
-	var key := Vector2i(ter.seed, id); if _caps.has(key): return _caps[key]
-	var l := []; var kind: int = place(ter, id).get("kind", SQUATTERS)
-	for m: Array in camp(ter, id):
+static func caps(ter: Terrain, camp_id: int) -> Array:
+	var key := Vector2i(ter.seed, camp_id); if _caps.has(key): return _caps[key]
+	var l := []; var kind: int = place(ter, camp_id).get("kind", SQUATTERS)
+	for m: Array in camp(ter, camp_id):
 		if kind != SQUATTERS and m[0] != "banner": continue
 		var c: Array = ROUND.get(m[0], []); if c.is_empty(): continue
 		var x := Transform3D(Basis(Vector3.UP, m[2]), Vector3(m[1].x, 0, m[1].y)); var a := x * Vector3(c[0].x, 0, c[0].y); var b := x * Vector3(c[-1].x, 0, c[-1].y); var r := 0.0
@@ -122,6 +124,7 @@ func past(e: Sim.Ent, from: Vector2, to: Vector2) -> Vector2:
 		else:   # the smaller turn, and head on by who he is
 			head = want; var first := 1.0 if e.id % 2 else -1.0; side = first
 			for i in 18:   # +, -, a little more +, ...
+				@warning_ignore("integer_division")
 				var k := (i / 2 + 1) * 0.35 * (-first if i % 2 else first); if deep(l, from + want.rotated(k) * step)[0] <= 0.0: side = signf(k); break
 		var turn := head.rotated(-side * 1.75)
 		for i in 18:
@@ -137,7 +140,7 @@ func held_from(house: int) -> int: return list.filter(func(h: Camp): return h.q.
 ## Does a house hold the rock beside that field (number in Data.ERGS)? `fertile` asks it once a second.
 func holds(field: int) -> bool: return _on and list.any(func(h: Camp): return h.q.kind != SQUATTERS and h.q.field == field and not h.broken)
 ## Was this place ever taken by hand? What one learns there is learnt once.
-func won(id: int) -> bool: return list.any(func(h: Camp): return h.q.id == id and h.ever)
+func won(camp_id: int) -> bool: return list.any(func(h: Camp): return h.q.id == camp_id and h.ever)
 ## Does a banner stand within so many metres?
 func near(p: Vector2, far: float) -> bool: return list.any(func(h: Camp): return not h.broken and h.q.at.distance_to(p) < far)
 ## Does no wall of a fortress stand between the two?
@@ -203,8 +206,8 @@ func _wake(h: Camp) -> void:
 func _rise(h: Camp, late: bool) -> void:
 	var w: Wrath = s.parts.wrath; var at := posts(s.terrain, h.q.id); var tents := camp(s.terrain, h.q.id).filter(func(m): return m[0].begins_with("tent")); var n: int = w.of_band(h.band).size() if h.band else 0
 	while h.inside:
-		var k: String = h.inside[0]; var id := w.muster("hold", h.q.house, h.q.at, Data.ENEMIES[k].cost, {only = k, band = h.band, spread = 0.0, pay = H.pay, leash = STILL}); if id == 0: return
-		h.inside.pop_front(); h.band = id; var e: Sim.Ent = s.ents[s.next_ent - 1]; e.post = _post(h, e, at, late) if h.q.kind == HOLD else at[n % at.size()] if at else h.q.at; e.pos = _mouth(tents[n % tents.size()]) if late and tents else e.post; e.yaw = _facing(e.post - h.q.at); n += 1
+		var k: String = h.inside[0]; var eid := w.muster("hold", h.q.house, h.q.at, Data.ENEMIES[k].cost, {only = k, band = h.band, spread = 0.0, pay = H.pay, leash = STILL}); if eid == 0: return
+		h.inside.pop_front(); h.band = eid; var e: Sim.Ent = s.ents[s.next_ent - 1]; e.post = _post(h, e, at, late) if h.q.kind == HOLD else at[n % at.size()] if at else h.q.at; e.pos = _mouth(tents[n % tents.size()]) if late and tents else e.post; e.yaw = _facing(e.post - h.q.at); n += 1
 ## A free post of a fortress for one of its guards. In the House of Pison archers have the posts at the feet of the towers, the last four, and the others leave them
 ## free. late: rather one that nobody is looking at, else the farthest from everybody.
 func _post(h: Camp, who: Sim.Ent, at: Array, late: bool) -> Vector2:
@@ -272,7 +275,7 @@ func _retake(h: Camp) -> void:
 func _stands(h: Camp, far: float = H.build) -> bool:
 	var b: Factory.B = s.fac.all.get(h.by); var c: Vector2 = h.q.at; if b and b.center().distance_to(c) < far: return true
 	var r := int(far / Data.TILE); var m := Vector2i((c / Data.TILE).floor())
-	var id := s.fac.nat.first_in(m.x, m.y, r); if id: h.by = id; return true
+	var bid := s.fac.nat.first_in(m.x, m.y, r); if bid: h.by = bid; return true
 	for k in s.fac.shell: if k.z == 0 and Vector2(k.x - m.x, k.y - m.y).length() < r: h.by = s.fac.shell[k].id; return true
 	return false
 ## A world from before anybody held ground: whoever has a charter for the field or anything on the ground keeps it.
@@ -314,9 +317,9 @@ func fell(e: Sim.Ent) -> void:
 	spoils[_next] = [LEFT.find(H.leaves[e.sub]), e.pos, H.lie]; _next += 1
 func _pick(dt: float) -> void:
 	var folk := s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and p.on == 0)
-	for id in spoils.keys():
-		var q: Array = spoils[id]; q[2] -= dt; if q[2] <= 0.0: spoils.erase(id); continue
-		for p: Sim.P in folk: if p.p2().distance_to(q[1]) < H.pick: s.refund({LEFT[q[0]]: 1}); spoils.erase(id); break
+	for bid in spoils.keys():
+		var q: Array = spoils[bid]; q[2] -= dt; if q[2] <= 0.0: spoils.erase(bid); continue
+		for p: Sim.P in folk: if p.p2().distance_to(q[1]) < H.pick: s.refund({LEFT[q[0]]: 1}); spoils.erase(bid); break
 
 # ---------------------------------------------------------------- told and kept
 ## at: [id, x, z, house, kind, how many live, broken]. What was settled before is not in it: there is nothing to see. spoils: id, number in LEFT, x, z in
@@ -324,7 +327,7 @@ func _pick(dt: float) -> void:
 func state() -> Dictionary:
 	if not _on: return {}
 	var d := {at = list.filter(func(h: Camp): return h.free == 0).map(func(h: Camp): return [h.q.id, roundi(h.q.at.x), roundi(h.q.at.y), h.q.house, h.q.kind, _living(h), int(h.broken)])}
-	if spoils: var l := PackedInt32Array(); for id in spoils: l.append_array([id, spoils[id][0], roundi(spoils[id][1].x * 10.0), roundi(spoils[id][1].y * 10.0)]); d.spoils = l
+	if spoils: var l := PackedInt32Array(); for bid in spoils: l.append_array([bid, spoils[bid][0], roundi(spoils[bid][1].x * 10.0), roundi(spoils[bid][1].y * 10.0)]); d.spoils = l
 	return d
 func keep() -> Dictionary:
 	var d := {}; var p := {}

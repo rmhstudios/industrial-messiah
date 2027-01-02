@@ -53,8 +53,8 @@ func _again() -> void:
 			"ready": willing.erase(w.my_id); if q[2]: willing.append(w.my_id)
 func _row(part: String, what: String) -> int: return rows.find_custom(func(r): return r[4] == part and r[5] == what)
 func wanted(item: String) -> int: return maxi(0, Flood.need(item) - int(have.get(item, 0)))
-func storeys() -> Array: return A.storeys.map(func(q): return q.keys().all(func(k): return have.get(k, 0) >= q[k]))
-func room() -> int: var l := storeys(); return A.most - l.count(false) if l[0] else int(A.raft)
+func storeys() -> Array: return Flood.built(have)
+func room() -> int: return Flood.holds(storeys())
 func give(item: String) -> void:
 	var n := mini(wanted(item), int(w.st.storage.get(item, 0))); if n <= 0: return
 	w.guess.act("ark_give", [item, n]); Sfx.play("drop"); _do(["give", item, int(have.get(item, 0)) + n])
@@ -133,12 +133,12 @@ func bodies() -> Array:
 	return r
 func aim(o: Vector3, d: Vector3) -> Dictionary:
 	var p := w.player; if p.vehicle or p.worm or p.tumbling or p.dead: return {}
-	var hold := {use = "ark_hold", text = "Open the hold"}
-	if sits(): return hold if d.dot((ship.to_global(Vector3(0, 4.5, 3.0)) - o).normalized()) > 0.94 else {use = "ark_out", text = "Step off"}
+	var hold_use := {use = "ark_hold", text = "Open the hold"}
+	if sits(): return hold_use if d.dot((ship.to_global(Vector3(0, 4.5, 3.0)) - o).normalized()) > 0.94 else {use = "ark_out", text = "Step off"}
 	if p.on: return {}
 	if now == Flood.NONE: return {use = "rain", text = "Call the rain"} if _spot.is_finite() and p.p2().distance_to(_spot) < 3.6 and d.dot((w.terrain.at(_spot) + Vector3.UP * 0.5 - o).normalized()) > 0.8 and not w.feature("votes").open_ else {}
 	if now != Flood.RAIN or ship.gap(p.p2()) > A.reach: return {}
-	var door := ship.door(); var to := door - o; if Vector2(door.x, door.z).distance_to(p.p2()) < 9.0 and d.cross(to).length() < 2.6 and d.dot(to) > 0.0: return hold
+	var door := ship.door(); var to := door - o; if Vector2(door.x, door.z).distance_to(p.p2()) < 9.0 and d.cross(to).length() < 2.6 and d.dot(to) > 0.0: return hold_use
 	return {use = "ark_in", text = "Come aboard"} if ship.seen(o, d) < 22.0 else {}
 func use(q: Dictionary) -> bool:
 	var p := w.player

@@ -40,7 +40,7 @@ func at_peace(house: int) -> bool: return truce[house] > 0.0 or friendly(house) 
 func hostile(house: int) -> bool: return truce[house] <= 0.0 and not _still(house) and s.rep[house] < B.levels.neutral
 ## What was bargained, see the part `parley`.
 func _still(house: int) -> bool: var p: Part = s.parts.get("parley"); return p != null and p.still(house)
-func _pact(house: int, id: String) -> bool: var p: Part = s.parts.get("parley"); return p != null and p.holds(house, id)
+func _pact(house: int, which: String) -> bool: var p: Part = s.parts.get("parley"); return p != null and p.holds(house, which)
 ## A blow without a war: then `War` has taken the price of it already.
 func _struck(house: int) -> bool: var p: Part = s.parts.get("war"); return p != null and p.struck(house)
 func _war(house: int) -> bool: var p: Part = s.parts.get("war"); return p != null and p.at_war(house)
@@ -180,30 +180,30 @@ func _set_out(h: int) -> void:
 
 # ---------------------------------------------------------------- bands
 func _new() -> int: _ids += 1; return _ids - 1
-func of_band(id: int) -> Array[Sim.Ent]:
-	var l: Array[Sim.Ent] = []; for e: Sim.Ent in s.ents.values(): if e.kind == "enemy" and e.band == id: l.append(e)
+func of_band(band: int) -> Array[Sim.Ent]:
+	var l: Array[Sim.Ent] = []; for e: Sim.Ent in s.ents.values(): if e.kind == "enemy" and e.band == band: l.append(e)
 	return l
 ## Raiders of that house around a place, worth `budget`. Gives the id of their band, or 0 if as many are awake as there may be: ask again later. A large one is cut.
 ## opts: band: they join that one. only: one sort of them. spread: metres. pay: what one is worth of the usual. leash: each keeps the place where they stand.
 func muster(kind: String, house: int, at: Vector2, budget: float, opts := {}) -> int:
 	var room: int = W.awake - s.count_ents("enemy"); if room < 1: return 0
-	var id: int = opts.get("band", 0); if not bands.has(id): id = _new(); bands[id] = {kind = kind, house = house, at = at, from = at, t = 0.0, after = 0, hold = {}}
-	var left := budget; var comp: Dictionary = {opts.only: 1} if opts.has("only") else Data.HOUSES[house].comp; var far: float = opts.get("spread", 22.0)
-	while left > 0.4 and room > 0:
+	var band: int = opts.get("band", 0); if not bands.has(band): band = _new(); bands[band] = {kind = kind, house = house, at = at, from = at, t = 0.0, after = 0, hold = {}}
+	var unspent := budget; var comp: Dictionary = {opts.only: 1} if opts.has("only") else Data.HOUSES[house].comp; var far: float = opts.get("spread", 22.0)
+	while unspent > 0.4 and room > 0:
 		# champions wait for rank 5, and nobody brings a shield to your first raid: that would ask for the slow blade before anything has taught it
-		var no := func(k: String) -> bool: return not opts.get("sure", false) and (k == "champion" and (s.level < 5 or left < 6.0) or s.raids_won == 0 and Data.ENEMIES[k].shield)
+		var no := func(k: String) -> bool: return not opts.get("sure", false) and (k == "champion" and (s.level < 5 or unspent < 6.0) or s.raids_won == 0 and Data.ENEMIES[k].shield)
 		var sum := 0; for k in comp: sum += 0 if no.call(k) else comp[k]
 		var x := s.rng.randi_range(1, maxi(1, sum)); var pick := "raider"
 		for k in comp: x -= 0 if no.call(k) else comp[k]; if x <= 0 and not no.call(k): pick = k; break
 		var e := s.spawn("enemy", at + Vector2(s.rng.randf_range(-far, far), s.rng.randf_range(-far, far)), pick); e.house = house; e.maxhp = Data.ENEMIES[pick].hp * (1.0 + s.level * 0.07) * s.difficulty; e.hp = e.maxhp; e.state = "walk"
-		e.band = id; e.pay = opts.get("pay", 1.0); e.post = e.pos; e.leash = opts.get("leash", 0.0); if kind == "party" and Data.RAIDS.way[house] == "shoot" and Data.ENEMIES[pick].range > 6.0: e.way = Raids.WAYS.find("shoot")   # her archers keep away here too
-		left -= Data.ENEMIES[pick].cost; room -= 1
-	return id
+		e.band = band; e.pay = opts.get("pay", 1.0); e.post = e.pos; e.leash = opts.get("leash", 0.0); if kind == "party" and Data.RAIDS.way[house] == "shoot" and Data.ENEMIES[pick].range > 6.0: e.way = Raids.WAYS.find("shoot")   # her archers keep away here too
+		unspent -= Data.ENEMIES[pick].cost; room -= 1
+	return band
 ## All of them are gone, and nothing is said about it.
-func drop(id: int) -> void:
-	if not bands.has(id): return
-	_free(bands[id]); for e in of_band(id): s.ents.erase(e.id)
-	bands.erase(id)
+func drop(band: int) -> void:
+	if not bands.has(band): return
+	_free(bands[band]); for e in of_band(band): s.ents.erase(e.id)
+	bands.erase(band)
 ## The more friends stand at the walls, the more come behind the first. Gives how many.
 func wave() -> int:
 	var r := s.raid; var n := s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and p.p2().distance_to(s.home()) <= W.home).size(); if n < 2: return 0
@@ -230,6 +230,7 @@ func near(e: Sim.Ent) -> bool:
 func _from(at: Vector2, a: float, far: float) -> Vector2:
 	var best := at; var least := INF
 	for i in 16:
+		@warning_ignore("integer_division")
 		var d := Vector2.from_angle(a + (i + 1) / 2 * (1 if i % 2 else -1) * TAU / 16.0) * far; var q := at + d; var n := i * 0.3
 		for k in 10: n += float(not _open(at + d * (k + 1) * 0.1))
 		if not _open(q) or maxf(absf(q.x), absf(q.y)) > 930.0: n += 100.0
@@ -238,32 +239,32 @@ func _from(at: Vector2, a: float, far: float) -> Vector2:
 ## Where they sit, so they come from there: the nearer rock of that house.
 func _seat(h: int, at: Vector2) -> float:
 	var l: Array = [h, h + 4].filter(func(i): return i > 0).map(func(i): return s.terrain.outposts[i]); l.sort_custom(func(a, b): return a.distance_to(at) < b.distance_to(at)); return (l[0] - at).angle()
-func _come(id: int, b: Dictionary) -> void:
+func _come(pack: int, b: Dictionary) -> void:
 	if b.after: var e: Sim.Ent = s.ents.get(b.after); if e and _open(e.pos): b.at = e.pos
 	var n := s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and p.p2().distance_to(b.at) < W.near).size()
 	var size := maxf(W.least, Data.raid_size(s.level) * s.measure("raids") * W.size * s.difficulty * (1.0 + W.crew * maxi(0, n - 1))); var from := _from(b.at, (-b.at).angle(), _half(b.at)) if b.lie else _from(b.at, _seat(b.house, b.at), W.off)
-	if muster("party", b.house, from, size if parties else W.least, {band = id, spread = 6.0, pay = W.pay}.merged({} if parties else {only = "raider"})) == 0: b.t = 1.0; return
+	if muster("party", b.house, from, size if parties else W.least, {band = pack, spread = 6.0, pay = W.pay}.merged({} if parties else {only = "raider"})) == 0: b.t = 1.0; return
 	parties += 1; b.from = from; b.at = from; b.state = "lie" if b.lie else "go"; b.t = 0.0
 ## The harvester they came for, or the one that pulls the wreck, as long as they can get at it: in the open, and with no serpent after it. That one they leave to the serpent.
 func _prey(b: Dictionary) -> Sim.Ent:
 	var e: Sim.Ent = s.ents.get(b.after); if e and e.kind == "wreck": e = s.ents.get(int(e.hopper))
 	return e if e and e.kind == "harvester" and e.lift <= 0.0 and _open(e.pos) and s.hunter(e) == null else null
 func tick(dt: float) -> void:
-	for id: int in bands.keys():
-		var b: Dictionary = bands[id]
-		if b.kind == "party": _party(id, b, dt)
-		elif b.kind == "raid" and id != s.raid.get("band", 0): drop(id)   # called off
-func _party(id: int, b: Dictionary, dt: float) -> void:
-	if s.calm(): drop(id); return
+	for band: int in bands.keys():
+		var b: Dictionary = bands[band]
+		if b.kind == "party": _party(band, b, dt)
+		elif b.kind == "raid" and band != s.raid.get("band", 0): drop(band)   # called off
+func _party(band: int, b: Dictionary, dt: float) -> void:
+	if s.calm(): drop(band); return
 	if b.state == "gather":
-		b.t -= dt; if at_peace(b.house): bands.erase(id)
-		elif b.t <= 0.0: _come(id, b)
+		b.t -= dt; if at_peace(b.house): bands.erase(band)
+		elif b.t <= 0.0: _come(band, b)
 		return
-	var L := of_band(id); if L.is_empty(): _free(b, true); bands.erase(id); s.happen("party_won", "", [b.house]); return
+	var L := of_band(band); if L.is_empty(): _free(b, true); bands.erase(band); s.happen("party_won", "", [b.house]); return
 	var on := L.filter(Sim.on_foot); if on: b.at = on.reduce(func(sum, e): return sum + e.pos, Vector2.ZERO) / on.size()   # not where an eagle bears one of them
 	if b.state == "leave":
 		b.t -= dt; for e in L: e.goal = b.from; e.reach = 3.0
-		if b.t <= 0.0 and (_crew(b.at, 40.0) == null or b.t < -60.0): drop(id)   # nobody vanishes before your eyes
+		if b.t <= 0.0 and (_crew(b.at, 40.0) == null or b.t < -60.0): drop(band)   # nobody vanishes before your eyes
 		return
 	if b.hold and s.ents.has(b.hold.id): _hold(b.hold)
 	var h := _prey(b); b.t += dt
@@ -281,7 +282,7 @@ func _party(id: int, b: Dictionary, dt: float) -> void:
 		for e in L:
 			var hull: Vector2 = Data.GIANTS[h.sub].half if Data.GIANTS.has(h.sub) else Vector2.ZERO; var f := Vector2(-sin(h.yaw), -cos(h.yaw))
 			e.goal = h.pos + f * clampf((e.pos - h.pos).dot(f), 8.0 - hull.y, hull.y - 10.0) if hull else h.pos; e.reach = hull.x + 2.0 if hull else 5.0
-			if b.hold.is_empty() and Sim.on_foot(e) and e.state != "thrown" and Sim.gap("harvester", h.sub, h.pos, h.yaw, e.pos) < W.cast: _cast(id, b, h)
+			if b.hold.is_empty() and Sim.on_foot(e) and e.state != "thrown" and Sim.gap("harvester", h.sub, h.pos, h.yaw, e.pos) < W.cast: _cast(band, b, h)
 
 ## With no harvester to take, a tent in the field that they come near is what they go for: whoever stands before them they fight first, see native/src/foes.rs.
 func _camp(b: Dictionary, L: Array) -> void:
@@ -291,8 +292,8 @@ func _camp(b: Dictionary, L: Array) -> void:
 
 # ---------------------------------------------------------------- chains
 ## It stands where it is and digs no more. Nobody hurts it.
-func _cast(id: int, b: Dictionary, h: Sim.Ent) -> void:
-	h.chain = id; h.dig = false; b.hold = {id = h.id, at = h.pos, yaw = h.yaw, left = W.hold}; s.toast("Raiders have chained your %s. Defeat them or lose its load" % (h.sub if h.sub else "harvester"), "bad", 0, h.pos); s.fx("hook", s.terrain.at(h.pos), h.id)
+func _cast(band: int, b: Dictionary, h: Sim.Ent) -> void:
+	h.chain = band; h.dig = false; b.hold = {id = h.id, at = h.pos, yaw = h.yaw, left = W.hold}; s.toast("Raiders have chained your %s. Defeat them or lose its load" % (h.sub if h.sub else "harvester"), "bad", 0, h.pos); s.fx("hook", s.terrain.at(h.pos), h.id)
 ## Back to where they caught it: whoever steers it does so on their own machine, and may not know yet.
 func _hold(q: Dictionary) -> void:
 	var e: Sim.Ent = s.ents[q.id]; if e.lift > 0.0: return
@@ -311,9 +312,9 @@ func _free(b: Dictionary, say := false) -> void:
 ## why: `last`. gift: how many gifts each house still remembers. truce: seconds, in whole minutes. The relationships are in the state of the world.
 func state() -> Dictionary:
 	var l := []; var fast := []
-	for id: int in bands:
-		var b: Dictionary = bands[id]; if b.kind == "hold": continue
-		var L := of_band(id); var at: Vector2 = b.at if L.is_empty() else L.reduce(func(sum, e): return sum + e.pos, Vector2.ZERO) / L.size(); l.append([id, b.kind, b.house, roundi(at.x), roundi(at.y), L.size(), b.after]); if b.hold: fast.append([b.hold.id, ceili(b.hold.left)])
+	for band: int in bands:
+		var b: Dictionary = bands[band]; if b.kind == "hold": continue
+		var L := of_band(band); var at: Vector2 = b.at if L.is_empty() else L.reduce(func(sum, e): return sum + e.pos, Vector2.ZERO) / L.size(); l.append([band, b.kind, b.house, roundi(at.x), roundi(at.y), L.size(), b.after]); if b.hold: fast.append([b.hold.id, ceili(b.hold.left)])
 	var d := {}; if l: d.bands = l
 	if fast: d.chains = fast
 	if last.any(func(q): return q): d.why = last
@@ -341,7 +342,7 @@ func keep() -> Dictionary:
 static func _num(x: Variant, lo: float, hi: float, other: float) -> float: return clampf(x, lo, hi) if (x is float or x is int) and is_finite(x) else other
 static func _four(x: Variant, lo: float, hi: float) -> Array: return range(4).map(func(i): return _num(x[i], lo, hi, 0.0)) if x is Array and x.size() == 4 else [0.0, 0.0, 0.0, 0.0]
 func take(d: Dictionary) -> void:
-	for id: int in bands.keys(): drop(id)
+	for band: int in bands.keys(): drop(band)
 	_ask = [{}, {}, {}, {}]; _fleet = 1.0
 	full_of = _four(d.get("w"), 0.0, 1e6); grown = _four(d.get("grown"), -W.gift, 1e6); dear = _four(d.get("dear"), 0.0, B.cool * 20.0); truce = _four(d.get("truce"), 0.0, B.truce)
 	held = _four(d.get("held"), 0.0, 4.0).map(func(x): return int(x)); eased = _num(d.get("eased"), 0.0, B.loads, 0.0); lesson = d.get("lesson") is bool and d.lesson

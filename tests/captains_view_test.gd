@@ -17,8 +17,8 @@ func finite(v: Node3D) -> bool: return range(16).all(func(j): return v.joint(j).
 func test_captain_poses() -> void:
 	var v: Node3D = View.new("og"); add_child(v)
 	for a: String in ACTS:
-		var len: float = OG.acts[a].len; var good := true; var jump := 0.0; var was := []
-		for i in int(len * 60.0) + 2:
+		var span: float = OG.acts[a].len; var good := true; var jump := 0.0; var was := []
+		for i in int(span * 60.0) + 2:
 			pose(v, a, i / 60.0, i == 0); good = good and finite(v)
 			var now := []; for j in 16: now.append(v.joint(j).origin)
 			if was: for j in 16: jump = maxf(jump, (now[j] as Vector3).distance_to(was[j]))

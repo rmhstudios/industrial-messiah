@@ -1,7 +1,7 @@
 """title.py WHOLE.png SKY.png : the three pictures of the menu from two renders of tools/trailer/still.gd, one with `--sky x`. See docs/CONTRIBUTING.md."""
 import sys, os
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
 from scipy import ndimage as nd
 O = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/ui/')
 whole, sky = (Image.open(p).convert('RGB') for p in sys.argv[1:3])

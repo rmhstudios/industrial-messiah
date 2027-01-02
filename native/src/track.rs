@@ -5,6 +5,15 @@ use std::{collections::VecDeque, f64::consts::TAU};
 
 pub fn turn(a: f64, b: f64) -> f64 { let d = (b - a) % TAU; (2.0 * d) % TAU - d }
 fn mix(a: f64, b: f64, k: f64) -> f64 { a + (b - a) * k }
+/// The head of a word from the host, which rows of `row` bytes follow: its stamp in ms, and `time`, the seconds the host has been speaking, moved on with it.
+/// None: not a whole word, or one that comes late. true: another host speaks, so forget all there was.
+pub fn head(b: &[u8], row: usize, last: u32, time: &mut f64) -> Option<(u32, bool)> {
+    if b.len() < 4 + row || !(b.len() - 4).is_multiple_of(row) { return None; }
+    let ms = u32::from_le_bytes([b[0], b[1], b[2], b[3]]); let by = ms.wrapping_sub(last) as i32;
+    let mut anew = false;
+    if *time < 0.0 { *time = 0.0; } else if by > 0 { *time += by as f64 * 0.001; } else if by > -1000 { return None; } else { *time = 0.0; anew = true; }
+    Some((ms, anew))
+}
 
 /// One sender's clock. Follows it at a small delay that grows with the unevenness of the line and shrinks again.
 #[derive(GodotClass)]
@@ -22,11 +31,12 @@ impl IRefCounted for NativeBeat { fn init(base: Base<RefCounted>) -> Self { Self
 impl NativeBeat {
     #[func]
     pub fn heard(&mut self, stamp: f64) {
-        if !stamp.is_finite() { return; } if stamp < self.last - 1.0 { self.last = -1.0; self.seen.clear(); } // the sender started over
+        if !stamp.is_finite() { return; }
+        if stamp < self.last - 1.0 { self.last = -1.0; self.seen.clear(); } // the sender started over
         if stamp <= self.last { return; }
         if self.last >= 0.0 { self.gap = mix(self.gap, (stamp - self.last).clamp(0.01, 0.3), 0.1); }
         self.last = stamp; self.seen.push_back((self.now, self.now - stamp)); while self.seen.len() > 64 || self.seen[0].0 < self.now - 4.0 { self.seen.pop_front(); }
-        self.n += 1; if self.n % 4 != 0 && self.n > 8 { return; }
+        self.n += 1; if !self.n.is_multiple_of(4) && self.n > 8 { return; }
         let mut off: Vec<f64> = self.seen.iter().map(|s| s.1).collect(); off.sort_by(f64::total_cmp); self.first = off[0]; let late = off[((off.len() - 1) as f64 * 0.95) as usize] - off[0]; self.lag = mix(self.lag, (self.gap * 1.15 + late + 0.01).clamp(0.03, 0.4).max(self.least), 0.25);
     }
     #[func]
@@ -70,7 +80,8 @@ impl NativeTrack {
     #[func] fn enter(&mut self, b: Gd<NativeBeat>, at: Vector3, to: Vector3, yaw: f64) { self.seat(b, to, yaw); self.err = at - to; self.pos = at; }
     #[func]
     fn push(&mut self, stamp: f64, at: Vector3, yaw: f64) {
-        if !stamp.is_finite() || !at.is_finite() || !yaw.is_finite() { return; } if self.way.back().is_some_and(|l| stamp <= l.0) { return; }
+        if !stamp.is_finite() || !at.is_finite() || !yaw.is_finite() { return; }
+        if self.way.back().is_some_and(|l| stamp <= l.0) { return; }
         if self.way.back().is_some_and(|l| put(l, stamp, at)) { self.way.clear(); self.guess = false; } // do not slide there
         if self.guess { self.fix = true; }
         let yaw = self.way.back().map_or(yaw, |l| l.2 + turn(l.2, yaw)); self.way.push_back((stamp, at, yaw)); if self.way.len() > 15 { self.way.pop_front(); }

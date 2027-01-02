@@ -29,6 +29,7 @@ func second() -> void:
 func _built_over(r: Array) -> bool:
 	if Data.BUILDINGS[r[0]].kind == "shell": return s.fac.shell.has(Factory.key(r[0], r[1], r[2]))
 	var n: int = Data.BUILDINGS[r[0]].size
+	@warning_ignore("integer_division")
 	for j in n * n: var o := s.fac.at(r[1] + Vector2i(j % n, j / n)); if o and not (r[0] == "beacon" and o.type == "track"): return true
 	return false
 

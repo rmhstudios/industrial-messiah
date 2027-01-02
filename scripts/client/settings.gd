@@ -342,7 +342,7 @@ func _process(dt: float) -> void:
 	if _save_in >= 0.0: _save_in -= dt; if _save_in < 0.0: _write()
 	if not (v.dynres or auto) or away or calm or trying or DisplayServer.get_name() == "headless": return
 	var vp := scene if scene else get_viewport(); var g := spent(); var hz := DisplayServer.screen_get_refresh_rate(); var want := goal() if auto else 1000.0 / float(v.target)
-	if g <= 0.0: want = maxf(want, 1000.0 / minf(hz if hz > 0.0 else 60.0, Engine.max_fps if Engine.max_fps > 0 else 1e9))   # no more than the screen shows
+	if g <= 0.0: want = maxf(want, 1000.0 / minf(hz if hz > 0.0 else 60.0, float(Engine.max_fps) if Engine.max_fps > 0 else 1e9))   # no more than the screen shows
 	_avg = lerpf(_avg, felt(g, minf(dt * 1000.0, want * 4.0), want), 0.06); _t += dt; if _t < 0.7: return
 	_all += 1; _low += int(auto and _step > first_step(v.scale) + 1); _t = 0.0; var i := next_step(_step, _avg, want); _calm = _calm + 0.7 if i < _step else 0.0
 	if i == _step or (i < _step and _calm < _wait): return
@@ -357,7 +357,7 @@ static func first_step(s: float) -> int:
 ## grown too much for the card shows in `_low`, and the next start is one lower.
 const LOAD := [0.25, 0.45, 0.7, 1.0, 1.9]   ## how much work a preset is beside High
 var trying := false; var _low := 0; var _all := 0
-func goal() -> float: var hz := DisplayServer.screen_get_refresh_rate(); return 1000.0 / clampf(minf(hz if hz > 0.0 else 60.0, Engine.max_fps if Engine.max_fps > 0 else 1e9), 30.0, 120.0)
+func goal() -> float: var hz := DisplayServer.screen_get_refresh_rate(); return 1000.0 / clampf(minf(hz if hz > 0.0 else 60.0, float(Engine.max_fps) if Engine.max_fps > 0 else 1e9), 30.0, 120.0)
 func automatic() -> void: auto = true; card.top = 99; _choose(); apply(); save()
 func _choose() -> void:
 	var n := RenderingServer.get_video_adapter_name(); if n != card.name: card = {name = n, best = -1, top = 99, starts = 0}
@@ -380,6 +380,7 @@ func tried(ms: float, last := false) -> bool:
 	card.best = mini(i, preset); save(); if i == preset: return false
 	use_preset(i, true, false); return true
 func _heavy() -> void:
+	@warning_ignore("integer_division")
 	if auto and _all > 170 and _low > _all / 2 and preset > 0: card.top = preset; card.best = preset - 1   # for two minutes at least
 ## Apple's driver does not say how long the chip took. Then only the frame tells, and most of it is waiting for the screen: one that
 ## arrives in time says nothing but that it is in time.

@@ -26,18 +26,18 @@ func _pilots(p: Sim.P) -> void:
 	var l := s.ents.values().filter(func(e): return takes(e) and not e.auto and e.driver == 0 and e.state != "out" and not _pulls(e)); for e: Sim.Ent in l: s.self_drive(e, true)
 	if l and s.players.size() > 1: s.toast("%s put all harvesters on autopilot" % p.name)
 func _pulls(e: Sim.Ent) -> bool: return s.ents.values().any(func(o): return o.kind == "wreck" and int(o.hopper) == e.id)
-func _ours(field: int) -> bool: return field >= 0 and field < s.claims.size() and s.claims[field]
+func _ours(erg: int) -> bool: return erg >= 0 and erg < s.claims.size() and s.claims[erg]
 func _pad(id_: int) -> Factory.B: var b: Factory.B = s.fac.all.get(id_); return b if b and b.kind == "pad" else null
 static func takes(e: Sim.Ent) -> bool: return e != null and e.kind == "harvester" and e.sub not in Data.LENT
-func _order(who: int, field: int, to: int) -> void:
-	var e: Sim.Ent = s.ents.get(who); if not takes(e) or field != -1 and not _ours(field) or to != 0 and (e.sub != "" or _pad(to) == null): return
-	if field < 0 and to == 0: of.erase(who)
-	else: of[who] = [field, to]
-func _shut(p: Sim.P, field: int, on: bool) -> void:
-	if not _ours(field) or on == (field in shut): return
-	if on: shut.append(field)
-	else: shut.erase(field)
-	_count(); if s.players.size() > 1: s.toast("%s %s %s to harvesters" % [p.name, "closed" if on else "opened", Data.ERGS[field].name])
+func _order(who: int, erg: int, to: int) -> void:
+	var e: Sim.Ent = s.ents.get(who); if not takes(e) or erg != -1 and not _ours(erg) or to != 0 and (e.sub != "" or _pad(to) == null): return
+	if erg < 0 and to == 0: of.erase(who)
+	else: of[who] = [erg, to]
+func _shut(p: Sim.P, erg: int, on: bool) -> void:
+	if not _ours(erg) or on == (erg in shut): return
+	if on: shut.append(erg)
+	else: shut.erase(erg)
+	_count(); if s.players.size() > 1: s.toast("%s %s %s to harvesters" % [p.name, "closed" if on else "opened", Data.ERGS[erg].name])
 func _count() -> void: _mask = 0; for i in shut: _mask |= 1 << i
 
 # ---------------------------------------------------------------- what an autopilot asks

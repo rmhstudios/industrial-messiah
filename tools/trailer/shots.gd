@@ -56,11 +56,11 @@ func side3(on: float, side: float, up: float) -> Vector3: return Vector3(SUN.x *
 ## The Serpent posed along curves out of the ground, its head at the end of the first, looking at the hero.
 func _serpent(gd: Garden) -> void:
 	for k in S.serpent.size():
-		var c := Curve3D.new(); c.bake_interval = 0.5; var P: Array = S.serpent[k].map(func(q): return o(q[0], q[1]) * Vector3(1, 0, 1) + Vector3(0, g(E0.x, E0.y).y + q[2], 0)); for i in P.size(): var tan: Vector3 = (P[mini(i + 1, P.size() - 1)] - P[maxi(i - 1, 0)]) * 0.17; c.add_point(P[i], -tan, tan)
-		var L := c.get_baked_length(); var s := 0.0
-		while s < L - (4.2 if k == 0 else 0.5):
-			var at := c.sample_baked(s, true); _part(gd, "serpent_seg", at, c.sample_baked(minf(s + 0.4, L), true), 1.0); s += 3.0
-		if k == 0: var at: Vector3 = P.back(); _part(gd, "serpent_head", at, o(0, 0, 2.0), 1.12)
+		var c := Curve3D.new(); c.bake_interval = 0.5; var P: Array = S.serpent[k].map(func(q): return o(q[0], q[1]) * Vector3(1, 0, 1) + Vector3(0, g(E0.x, E0.y).y + q[2], 0)); for i in P.size(): var lead: Vector3 = (P[mini(i + 1, P.size() - 1)] - P[maxi(i - 1, 0)]) * 0.17; c.add_point(P[i], -lead, lead)
+		var L := c.get_baked_length(); var along := 0.0
+		while along < L - (4.2 if k == 0 else 0.5):
+			var spot := c.sample_baked(along, true); _part(gd, "serpent_seg", spot, c.sample_baked(minf(along + 0.4, L), true), 1.0); along += 3.0
+		if k == 0: var spot: Vector3 = P.back(); _part(gd, "serpent_head", spot, o(0, 0, 2.0), 1.12)
 ## Things that move and that the rays must see move: [node, where in w.statics].
 var movers: Array = []
 func _mover(gd: Garden, m: String) -> void: var d := Mats.node(m); gd.add_child(d); movers.append([d, w.statics.size()]); w.statics.append([m, Transform3D.IDENTITY])
@@ -68,30 +68,30 @@ func _move(i: int, x: Transform3D) -> void: movers[i][0].transform = x; w.static
 func _moving() -> void:
 	var q: float = (t + 1.0) / (S.d + 1.0); if movers.is_empty(): return
 	if S.has("slither"):   # the head goes first, the rest takes the same road
-		var c := Curve3D.new(); c.bake_interval = 0.4; var P: Array = S.slither.map(func(v): return o(v[0], v[1]) * Vector3(1, 0, 1) + Vector3(0, g(E0.x, E0.y).y + v[2], 0)); for i in P.size(): var tan: Vector3 = (P[mini(i + 1, P.size() - 1)] - P[maxi(i - 1, 0)]) * 0.17; c.add_point(P[i], -tan, tan)
+		var c := Curve3D.new(); c.bake_interval = 0.4; var P: Array = S.slither.map(func(v): return o(v[0], v[1]) * Vector3(1, 0, 1) + Vector3(0, g(E0.x, E0.y).y + v[2], 0)); for i in P.size(): var lead: Vector3 = (P[mini(i + 1, P.size() - 1)] - P[maxi(i - 1, 0)]) * 0.17; c.add_point(P[i], -lead, lead)
 		var L := c.get_baked_length(); var head := L * lerpf(0.50, 1.0, 1.0 - pow(1.0 - clampf(q, 0.0, 1.0), 2.2)); var sway := Vector3(0, 0.5 * sin(t * 1.4), 0) + side3(0, 0.9 * sin(t * 0.9), 0)
 		for i in movers.size():
-			var s_ := head - (0.0 if i == 0 else 4.2 + (i - 1) * 3.0); var u := clampf(1.0 - (head - s_) / 26.0, 0.0, 1.0); var at := c.sample_baked(maxf(s_, 0.0), true) + sway * u; var to: Vector3 = c.sample_baked(minf(s_ + 0.5, L), true) + sway * u if s_ + 0.5 < L else at + (P[-1] - P[-2])
-			if i == 0: to = at + at.direction_to(to).slerp(at.direction_to(o(0, 0, 2.0)), smoothstep(0.72, 0.93, head / L))   # it turns to look at you
-			if s_ < 0.3: at.y -= 40.0; to.y -= 40.0
-			var x := Transform3D(Basis.IDENTITY, at); if at.distance_to(to) > 0.05: x = x.looking_at(to, Vector3.UP)
+			var s_ := head - (0.0 if i == 0 else 4.2 + (i - 1) * 3.0); var u := clampf(1.0 - (head - s_) / 26.0, 0.0, 1.0); var spot := c.sample_baked(maxf(s_, 0.0), true) + sway * u; var to: Vector3 = c.sample_baked(minf(s_ + 0.5, L), true) + sway * u if s_ + 0.5 < L else spot + (P[-1] - P[-2])
+			if i == 0: to = spot + spot.direction_to(to).slerp(spot.direction_to(o(0, 0, 2.0)), smoothstep(0.72, 0.93, head / L))   # it turns to look at you
+			if s_ < 0.3: spot.y -= 40.0; to.y -= 40.0
+			var x := Transform3D(Basis.IDENTITY, spot); if spot.distance_to(to) > 0.05: x = x.looking_at(to, Vector3.UP)
 			x.basis = x.basis.scaled(Vector3.ONE * (1.12 if i == 0 else 1.0)); _move(i, x)
 		EntView.lids(movers[0][0], 0.12, 0.11 + maxf(0.0, t - 0.9) * 0.30)   # asleep until it sees you
 	if S.has("wheels"):
 		var P: Array = S.wheels.call(q); var x := Transform3D(Basis.IDENTITY, P[0]).looking_at(P[1], Vector3.UP); x.basis = x.basis * Basis(Vector3.BACK, 0.22 * sin(q * 3.0 - 0.6)); x.origin.y += 0.3 * sin(t * 2.6); var T := (t + 3.0)
 		_move(0, x); _move(1, x * Transform3D(Basis(Vector3.RIGHT, T * 0.55), Vector3.ZERO)); _move(2, x * Transform3D(Basis(Vector3.UP, -T * 0.85), Vector3.ZERO))
 	w.rt._rocks = {}; w.rt._key = []
-func _part(gd: Garden, m: String, at: Vector3, to: Vector3, sc: float) -> void: var x := Transform3D(Basis.IDENTITY, at).looking_at(to, Vector3.UP); x.basis = x.basis.scaled(Vector3.ONE * sc); var d := Mats.node(m); d.transform = x; gd.add_child(d); w.statics.append([m, x])
+func _part(gd: Garden, m: String, spot: Vector3, to: Vector3, sc: float) -> void: var x := Transform3D(Basis.IDENTITY, spot).looking_at(to, Vector3.UP); x.basis = x.basis.scaled(Vector3.ONE * sc); var d := Mats.node(m); d.transform = x; gd.add_child(d); w.statics.append([m, x])
 ## Along the long stream, metres from its spring, the bends rounded: soft is how far the eye cuts a corner.
 func _wind(m: float, soft: float) -> Vector3:
-	var a := Vector2.ZERO; var L := Stage.WINDS
+	var middle := Vector2.ZERO; var L := Stage.WINDS
 	for k in 9:
-		var left := maxf(m + (k - 4) * soft * 0.5, 0.0); var at := Vector2(L[0]) * 2.0 + Vector2.ONE
+		var left := maxf(m + (k - 4) * soft * 0.5, 0.0); var spot := Vector2(L[0]) * 2.0 + Vector2.ONE
 		for i in L.size() - 1:
-			var to := Vector2(L[i + 1]) * 2.0 + Vector2.ONE; var d := at.distance_to(to); if left < d or i == L.size() - 2: at = at.move_toward(to, left); break
-			left -= d; at = to
-		a += at / 9.0
-	return g(a.x, a.y)
+			var to := Vector2(L[i + 1]) * 2.0 + Vector2.ONE; var d := spot.distance_to(to); if left < d or i == L.size() - 2: spot = spot.move_toward(to, left); break
+			left -= d; spot = to
+		middle += spot / 9.0
+	return g(middle.x, middle.y)
 var F := Vector2.ZERO   ## where the river is knee deep
 func _vale() -> Dictionary: return {water = 0.10, near = Vector2(-4, 84), open = 30.0, trees = 700, clear = [[0.0, 0.0, 30.0]]}
 func _ford_() -> Dictionary: return {water = 0.30, near = o2(0, 0), open = 12.0, trees = 620, clear = []}
@@ -216,6 +216,7 @@ func _process(_d: float) -> void:
 	if S.get("eaten"): _eaten()
 	_moving()
 	if not S.has("eyes") and not S.has("stroll") and not S.has("wade"): _aim()
+	@warning_ignore("integer_division")
 	var total := int(S.d * fps); var probe := a.has("probe"); var marks := []; if probe: marks = Array(str(a.probe).split(",")).map(func(x): return int(x)) if str(a.probe) != "x" else [3, total / 2, total - 3]
 	if probe: var due := false; for k: int in marks: due = due or (t * fps > k - float(a.get("lead", 16)) and t * fps < k + 2.0); get_viewport().disable_3d = not due; w.post.visible = due   # skip drawing between samples
 	if not probe: get_viewport().disable_3d = t * fps < float(a.get("from", 0)) - 20.0   # the run-up is never seen

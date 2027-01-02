@@ -69,7 +69,7 @@ def harbour():
         b = bmesh.new(); b.from_mesh(o.data); b.transform(o.matrix_world); o.matrix_world = Matrix(); o.parent = None; bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=(0,0,-.45), plane_no=(0,0,1), clear_inner=True); b.to_mesh(o.data); b.free()
 def gear(n):
     """What people make at the workshop. Only its picture is needed, so the model is not kept."""
-    import tempfile; from kit import Model; from detail import Quad
+    import tempfile; from kit import Model
     M = Model(n); M.fine = .3; U = (0, 0, 0)
     flat = lambda m, pts, t=.022, at=U, b=.006: M.poly(m, pts, t, at, (90,0,0), b)   # upright in the picture plane
     def sword(m, k=1.):
@@ -103,7 +103,7 @@ def gear(n):
     d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/' + n + '.glb')
 def curse(n):
     """What the fruit does to people, see Data.FRUIT. Each has to be told from the others at 34 px: one shape, no scenery."""
-    import tempfile; from kit import Model; from people import rad
+    import tempfile; from kit import Model
     M = Model(n); M.fine = .3; n = n[6:]
     flat = lambda m, pts, t=.05, at=(0,0,0), b=.010: M.poly(m, pts, t, at, (90,0,0), b)
     def thorn(m, p, a, l=.17, r=.040): M.lathe(m, p, [(r*1.5,0),(r*.8,l*.25),(r*.35,l*.65),(.003,l)], 10, rot=(0,a,0))
@@ -153,7 +153,7 @@ def blessing(n):
     d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/' + n + '.glb')
 def wonder(n):
     """The four wonders, each as one thing that reads at 40 px."""
-    import tempfile, random; from kit import Model; from eden import sheet, fieldstone, horeb
+    import tempfile, random; from kit import Model; from eden import sheet, horeb
     M = Model(n); M.fine = .3; g = random.Random(4); w = n[7:]
     if w == 'waters':   # two walls of water that curl away from a road
         for s in (-1,1):
@@ -173,7 +173,7 @@ def wonder(n):
     d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/' + n + '.glb')
 def bird(n):
     """A made bird with its wings up: lying flat they would be two lines."""
-    bpy.ops.import_scene.gltf(filepath=IN + n + '.glb'); bpy.context.view_layer.update(); T = Matrix.Translation; R = lambda a, x: Matrix.Rotation(math.radians(a), 4, x); up, back, tip, bend = (46, 8, -10, 12) if n == 'dove' else (38, 4, -8, 8)
+    bpy.ops.import_scene.gltf(filepath=IN + n + '.glb'); bpy.context.view_layer.update(); R = lambda a, x: Matrix.Rotation(math.radians(a), 4, x); up, back, tip, bend = (46, 8, -10, 12) if n == 'dove' else (38, 4, -8, 8)
     for s, q in ((-1,'L'),(1,'R')):
         a, h = bpy.data.objects['arm'+q], bpy.data.objects['hand'+q]; A, H = a.matrix_world.copy(), h.matrix_world.copy(); W = A @ R(-s*up, 'Y') @ R(-s*back, 'Z'); a.matrix_world = W; h.matrix_world = W @ A.inverted() @ H @ R(-s*tip, 'Y') @ R(-s*bend, 'Z')
     l = bpy.data.objects['legs']; l.matrix_world = l.matrix_world @ R(-70, 'X')

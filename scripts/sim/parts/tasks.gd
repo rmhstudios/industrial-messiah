@@ -14,9 +14,9 @@ func hello(p: Sim.P) -> Dictionary: return {rows = rows(p)} if all else {}
 func _tell(p: Sim.P) -> void: s.emit.call("tasks", [rows(p), p.seq], p.peer)
 ## Whoever comes back under another name is still on what they took.
 func joined(p: Sim.P) -> void:
-	var renamed := false
-	for q: Dictionary in all.values(): for o: Array in q.on: if o[0] == Pins.key(p) and o[1] != p.name: o[1] = p.name; renamed = true
-	if renamed: for q: Sim.P in s.players.values(): if q != p: _tell(q)
+	var changed := false
+	for q: Dictionary in all.values(): for o: Array in q.on: if o[0] == Pins.key(p) and o[1] != p.name: o[1] = p.name; changed = true
+	if changed: for q: Sim.P in s.players.values(): if q != p: _tell(q)
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if not act in ["task_put", "task_take", "task_done", "task_drop"]: return false

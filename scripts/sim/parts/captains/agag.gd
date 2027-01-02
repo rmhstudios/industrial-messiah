@@ -34,7 +34,7 @@ func unseen(folk: Array, dt: float) -> void:
 	if far > c.stop: part._go(f, (((last if last.is_finite() else p.p2()) if far > 5.5 else p.p2()) - f.e.pos).limit_length(c.step * dt))
 	if f.rest <= 0.0 and far < 5.5 and _through[0] <= 0.0: _through = [c.stir, p.peer]; f.rest = c.stir + c.rest; tell(["stir", veil_between(s.terrain, f.e.pos, p.p2(), down)])
 func _near(folk: Array) -> Sim.P:
-	var o: Sim.P
+	var o: Sim.P = null
 	for p: Sim.P in folk: if o == null or p.p2().distance_squared_to(f.e.pos) < o.p2().distance_squared_to(f.e.pos): o = p
 	return o
 ## "veil" [which, the weapon in their hand]: a blade has met it. Coals on it burn the cloth away.
@@ -64,7 +64,7 @@ func hurt(n: float, peer: int) -> float:
 	var c: Dictionary = Data.CAPTAINS.agag
 	if f.act != "walk" or n > c.quick or peer == 0 or s.time < _low: return n
 	_owed = peer; return n * c.turned
-func _strike(o: Array, after: float) -> void: if o[0] and o[2] < 0.0 and o[3] < 0.0: o[2] = after
+func _strike(o: Array, pause: float) -> void: if o[0] and o[2] < 0.0 and o[3] < 0.0: o[2] = pause
 func tick(folk: Array, dt: float) -> void:
 	var c: Dictionary = Data.CAPTAINS.agag
 	if _through[0] > 0.0:

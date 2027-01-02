@@ -5,9 +5,9 @@ var won := {}   ## id of Data.BOONS.of -> wins, as the host says
 
 func hello(d: Dictionary) -> void: state(d)
 func state(d: Dictionary) -> void: won = d.get("won", {})
-func wins(id: String) -> int: return won.get(id, 0)
+func wins(boss: String) -> int: return won.get(boss, 0)
 ## What the crew would have of this one after beating it once more.
-func next(id: String) -> String: return Boons.says(id, wins(id) + 1)
+func next(boss: String) -> String: return Boons.says(boss, wins(boss) + 1)
 ## Who can still be beaten in this garden: [id, name, colour of the mark].
 func left() -> Array:
 	var out := []; var keeps: Feature = w.feature("keep")

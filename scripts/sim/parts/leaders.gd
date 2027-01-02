@@ -73,10 +73,10 @@ func struck(house: int, pact: String) -> void:
 	doomed[house][pact] = Data.PARLEY.pacts[pact].last * (1.0 - _dice.randf_range(L.broke.x, L.broke.y))
 ## A second of a pact has gone by, a row of `Parley.pacts`. True if he breaks it now, which costs the crew nothing.
 func ran(q: Array) -> bool:
-	var h: int = q[0]; var id: String = q[1]; if id == "trade": return false
-	if doomed[h].has(id):
-		if q[2] > doomed[h][id]: return false
-		doomed[h].erase(id); s.toast("The leader of the %s broke his word. This pact is over: %s" % [Data.HOUSES[h].name, Data.PARLEY.pacts[id].name], "bad"); s.parts.parley.emit_(h, "quit", [id], ""); learn(h, "faithless"); return true
+	var h: int = q[0]; var which: String = q[1]; if which == "trade": return false
+	if doomed[h].has(which):
+		if q[2] > doomed[h][which]: return false
+		doomed[h].erase(which); s.toast("The leader of the %s broke his word. This pact is over: %s" % [Data.HOUSES[h].name, Data.PARLEY.pacts[which].name], "bad"); s.parts.parley.emit_(h, "quit", [which], ""); learn(h, "faithless"); return true
 	if q[2] <= 0.0 and "faithful" in _leader(h)[1] and not "faithful" in learned[h]:
 		kept[h] += 1; if kept[h] >= L.proven: learn(h, "faithful"); _found(h, "faithful")
 	return false
@@ -87,7 +87,7 @@ func keep() -> Dictionary:
 	var d := {}
 	if not learned.all(func(l): return l.is_empty()) or not seen.all(func(x): return x.is_empty()): d = {known = learned.duplicate(true), seen = seen.duplicate(true)}
 	var p: Parley = s.parts.get("parley"); var due := [{}, {}, {}, {}]
-	for h in 4: for id: String in doomed[h]: if p != null and p.holds(h, id): due[h][id] = doomed[h][id]
+	for h in 4: for which: String in doomed[h]: if p != null and p.holds(h, which): due[h][which] = doomed[h][which]
 	if not due.all(func(x): return x.is_empty()): d.doomed = due
 	if kept.max() > 0: d.kept = kept.duplicate()
 	return d
@@ -99,7 +99,7 @@ func take(d: Dictionary) -> void:
 		if c is Array and h < c.size() and c[h] is Dictionary:
 			for t in traits(h): var n = c[h].get(t); if n is int and n > 0 and not t in learned[h]: seen[h][t] = mini(n, L.notice - 1)
 		if due is Array and h < due.size() and due[h] is Dictionary:
-			for id in due[h]:
-				if not (id is String and id != "trade" and Data.PARLEY.pacts.has(id)): continue
-				var left: float = Wrath._num(due[h][id], 0.0, Data.PARLEY.pacts[id].last, 0.0); if left > 0.0: doomed[h][id] = left
+			for which in due[h]:
+				if not (which is String and which != "trade" and Data.PARLEY.pacts.has(which)): continue
+				var rest: float = Wrath._num(due[h][which], 0.0, Data.PARLEY.pacts[which].last, 0.0); if rest > 0.0: doomed[h][which] = rest
 		if won is Array and h < won.size() and won[h] is int: kept[h] = clampi(won[h], 0, L.proven - 1)

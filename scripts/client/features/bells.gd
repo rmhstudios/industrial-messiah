@@ -28,10 +28,10 @@ func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
 	if p.anim & 31 == Figures.KNEEL: return {} if _own else {use = "pin", peer = w.my_id, text = "Pin the bells on yourself", late = true}
 	if p.anim & 31 != Figures.SNEAK: return {}
 	var best := {}; var near := B.pin as float
-	for id: int in w.ents.people:
-		var a: Dictionary = w.ents.people[id]; if id == w.my_id or not a.has("at") or not Sim.stands(a.on, a.seat) or a.dead or a.vehicle or a.worm or id in worn or w.ents.over.has(id) or not w.may_prank(id): continue
+	for who: int in w.ents.people:
+		var a: Dictionary = w.ents.people[who]; if who == w.my_id or not a.has("at") or not Sim.stands(a.on, a.seat) or a.dead or a.vehicle or a.worm or who in worn or w.ents.over.has(who) or not w.may_prank(who): continue
 		var d: float = p.pos.distance_to(a.at); var way: Vector3 = p.pos.direction_to(a.at); if d > near or way.dot(p.fwd()) < 0.6 or Vector3(-sin(a.yaw), 0, -cos(a.yaw)).dot(way) <= B.back: continue
-		near = d; best = {use = "pin", peer = id, text = "Pin the bells"}
+		near = d; best = {use = "pin", peer = who, text = "Pin the bells"}
 	return best
 func use(t: Dictionary) -> bool:
 	if t.get("use", "") != "pin": return false
@@ -40,10 +40,10 @@ func use(t: Dictionary) -> bool:
 
 # ---------------------------------------------------------------- how they ring and look
 func foot(fig: int, at: Vector3) -> void:
-	for id: int in worn:
-		if w.ents.people.get(id, {}).get("fig", -1) != fig: continue
-		var s: Array = _sway.get_or_add(id, [0.0, 0.0]); s[1] += 5.0 if s[1] >= 0.0 else -5.0
-		if id == w.my_id and not _own: _beside(); return
+	for who: int in worn:
+		if w.ents.people.get(who, {}).get("fig", -1) != fig: continue
+		var s: Array = _sway.get_or_add(who, [0.0, 0.0]); s[1] += 5.0 if s[1] >= 0.0 else -5.0
+		if who == w.my_id and not _own: _beside(); return
 		var d := at.distance_to(w.player.pos); if d < B.hear: Sfx.play("bell", at + Vector3.UP, 0.9 * (1.0 - d / B.hear))
 		return
 ## Your own, as if somebody else wore them: now left of you, now right, never before you.
@@ -53,9 +53,9 @@ func _beside() -> void:
 func place() -> Vector3: var p := w.player; return p.pos + Vector3.UP + p.fwd().cross(Vector3.UP) * _side * BESIDE
 func step(dt: float) -> void:
 	_now += dt; var k := 0
-	for id: int in worn:
-		var a: Dictionary = w.ents.people.get(id, {}); if a.is_empty() or a.fig < 0 or a.dead or a.vehicle or id == w.my_id and not _own or w.ents.over.get(id, [0]).is_empty() or k >= Data.MAX_PLAYERS: continue
-		var s: Array = _sway.get_or_add(id, [0.0, 0.0]); s[1] += (-s[0] * 90.0 - s[1] * 3.0) * dt; s[0] = clampf(s[0] + s[1] * dt, -0.7, 0.7)
+	for who: int in worn:
+		var a: Dictionary = w.ents.people.get(who, {}); if a.is_empty() or a.fig < 0 or a.dead or a.vehicle or who == w.my_id and not _own or w.ents.over.get(who, [0]).is_empty() or k >= Data.MAX_PLAYERS: continue
+		var s: Array = _sway.get_or_add(who, [0.0, 0.0]); s[1] += (-s[0] * 90.0 - s[1] * 3.0) * dt; s[0] = clampf(s[0] + s[1] * dt, -0.7, 0.7)
 		_mm.multimesh.set_instance_transform(k, hang(a.fig, s[0])); _mm.multimesh.set_instance_custom_data(k, Color(0, 0, 0, 0)); k += 1
 	_mm.multimesh.visible_instance_count = k
 ## On the back of the girdle, or sewn to the cloak over it, wherever that flies.

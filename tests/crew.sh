@@ -6,7 +6,7 @@
 # SHARE=1/2 takes every other one of them, 2/2 the rest: for two machines. Only all shares together are all.
 # LAG=one way ms puts tools/lag_proxy.py between the two, with JITTER=ms and LOSS=% (30 and 2). A line is late by the wall, so then every scene has two games of its own that
 # run side by side at 60 pictures a second, a pair for every two cores. WALL=1 is the same on a straight line.
-cd "$(dirname "$0")/.."; G=${GODOT:-godot}; P=${PORT:-24850}; LAG=${LAG:-0}; WALL=${WALL:-}; [ "$LAG" = 0 ] || WALL=1; D=$(mktemp -d); export CREW_DIR=$D; R=0
+cd "$(dirname "$0")/.." || exit 1; G=${GODOT:-godot}; P=${PORT:-24850}; LAG=${LAG:-0}; WALL=${WALL:-}; [ "$LAG" = 0 ] || WALL=1; D=$(mktemp -d); export CREW_DIR=$D; R=0
 SHARE=${SHARE:-1/1}; [[ $SHARE =~ ^([1-9])/([1-9])$ ]] && [ "${SHARE%/*}" -le "${SHARE#*/}" ] || { echo "SHARE is 1/4 to 4/4 or the like"; exit 1; }
 JOBS=${JOBS:-$(($(nproc 2> /dev/null || sysctl -n hw.ncpu) / (${WALL:-0} + 1)))}; [ "$JOBS" -ge 1 ] || JOBS=1
 LONGEST=${LONGEST:-${WALL:+120}}; LONGEST=${LONGEST:-300}   # seconds on the wall. A bot gives up by itself after 100 of the game, this is for one that cannot
@@ -44,7 +44,7 @@ judge() {
 pair() {
 	local n=$1 s=$2 port=$((P + $1 * 2)) k=0 A B X to L c done_ gone t0 had line late how_; local -A how
 	while :; do
-		k=$((k + 1)); L=$D/pair$n.$k; A= B= X= line= late= had= c=0 done_=0 gone=0 t0=$SECONDS to=$port how=(); touch "$L.host" "$L.guest"; how_=(--pool "$D/pool" --turns "$port"); [ -z "$s" ] || how_=(--scene "$s")
+		k=$((k + 1)); L=$D/pair$n.$k; A='' B='' X='' line='' late='' had='' c=0 done_=0 gone=0 t0=$SECONDS to=$port how=(); touch "$L.host" "$L.guest"; how_=(--pool "$D/pool" --turns "$port"); [ -z "$s" ] || how_=(--scene "$s")
 		game "$L" host "${how_[@]}" --port "$port" & A=$!
 		if [ -n "$s" ]; then while runs $A && ! grep -q '^CREW host ready' "$L.host" && ! broken "$L"; do sleep 0.1; done; fi
 		if [ "$LAG" != 0 ]; then
@@ -63,12 +63,15 @@ pair() {
 		[ "$LAG" = 0 ] || runs $X || line="$(grep -q '^PROXY ready' "$L.proxy" && echo stopped || echo "did not start"): $(tail -n 1 "$L.proxy")"
 		ended host "$A"; ended guest "$B"; stop; c=$(grep -c '^CREW host begins ' "$L.host")
 		if [ "$c" = 0 ]; then echo "two games did not begin: ${how[host]:-the host left}, ${how[guest]:-the guest left}"; touch "$D/failed"; for q in host guest; do errors "$L.$q"; tail -n 3 "$L.$q"; done | sed 's/^/  /'; return; fi
+		# shellcheck disable=SC2046  # the words are meant to be split
 		while [ $done_ -lt "$c" ]; do done_=$((done_ + 1)); judge $done_ $([ $done_ = "$c" ] && echo last); done
 		[ -z "$s" ] && [ -n "$(ls "$D/pool")" ] || return
 	done
 }
 if [ $# -eq 0 ]; then
+	# shellcheck disable=SC2046  # the words are meant to be split
 	set -- $LONG $(for f in tests/crew/*.gd; do f=$(basename "$f" .gd); [[ " $LONG " == *" $f "* ]] || echo "$f"; done)
+	# shellcheck disable=SC2046  # the words are meant to be split
 	set -- $(printf '%s\n' "$@" | awk -v i="${SHARE%/*}" -v n="${SHARE#*/}" 'NR % n == i % n')
 fi
 mkdir "$D/pool" "$D/pool.taken"; n=0; all=()

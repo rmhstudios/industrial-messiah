@@ -16,10 +16,10 @@ func warm(stand: Node3D) -> void:
 ## [weapon, tier] of what those near `at` carry in their second place.
 func near(at: Vector3) -> Array:
 	var out := []; var arms = w.feature("arms")
-	for id: int in w.ents.people:
-		var p: Dictionary = w.ents.people[id]
-		if not p.has("at") or w.hidden(id) or (p.at as Vector3).distance_to(at) > NEAR: continue
-		var n: String = arms.held(id, 1); if n != "" and out.size() < HOOKS.size(): out.append([n, arms.tier(id, n)])
+	for who: int in w.ents.people:
+		var p: Dictionary = w.ents.people[who]
+		if not p.has("at") or w.hidden(who) or (p.at as Vector3).distance_to(at) > NEAR: continue
+		var n: String = arms.held(who, 1); if n != "" and out.size() < HOOKS.size(): out.append([n, arms.tier(who, n)])
 	return out
 func _hang() -> void:
 	var l: Array = []; var door: Array = w.fac.of("trophy_antlers"); var b: Factory.B = door[0] if door else null

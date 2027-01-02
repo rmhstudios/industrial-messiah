@@ -17,6 +17,7 @@ func open(times := UPDATE_ALWAYS) -> void: if sees(): fit(get_tree().root.size);
 func shut() -> void: render_target_update_mode = UPDATE_DISABLED
 ## Lays the middle of a window of that many pixels over the nine. Not by the size of the texture: that is in units of the interface, and at
 ## any other scale than 1 the picture would shrink until the ring round the middle was in it.
+@warning_ignore("integer_division")
 func fit(window: Vector2i) -> void: _pic.size = Vector2(window); _pic.position = -Vector2((window - Vector2i(N, N)) / 2)
 ## to: gets the pixels, RGBA8.
 func ask(to: Callable) -> void:

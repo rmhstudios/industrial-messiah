@@ -20,6 +20,7 @@ func ground(c: Color) -> void:
 func add_mesh(name: String, parts: Array) -> void:
 	first[name] = mats.size(); var g := []
 	for p in parts:
+		@warning_ignore("integer_division")
 		var base := pos_b.size() / 12; g.append([pos_b.size() / 12, p[0].size() / 12, idx_b.size() / 4, p[2].size() / 4]); mats.append([p[3], p[4], p[5], p[6], p[7], 0, idx_b.size() / 4]); pos_b.append_array(p[0]); nrm_b.append_array(p[1]); idx_b.append_array(NativeTerrain.rebase(p[2], base))
 	geos[name] = g
 ## new_cells: scenery that changed since the last call. names: which cells to trace now, or null for the same as before.
@@ -31,7 +32,7 @@ func submit(new_cells: Dictionary, names: Variant, d: Array, sky: SkyView) -> vo
 		 hz = hz * k * 1.40, zn = zn * k * 1.6, fog = Color(f.r * e.fog_light_energy, f.g * e.fog_light_energy, f.b * e.fog_light_energy, e.fog_density * 2.6)}; mx.unlock()
 
 func _u(t: int, b: int, r: RID, s := RID()) -> RDUniform:
-	var x := RDUniform.new(); x.uniform_type = t; x.binding = b; if s.is_valid(): x.add_id(s)
+	var x := RDUniform.new(); x.uniform_type = t as RenderingDevice.UniformType; x.binding = b; if s.is_valid(): x.add_id(s)
 	x.add_id(r); return x
 func _src(n: String) -> String: return FileAccess.get_file_as_string("res://scripts/rt/%s.txt" % n)
 func _setup() -> void:
@@ -55,6 +56,7 @@ func _setup_vulkan(m: PackedByteArray) -> void:
 	var B := RenderingDevice.BUFFER_CREATION_DEVICE_ADDRESS_BIT | RenderingDevice.BUFFER_CREATION_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT; var hd := "#version 460\n#extension GL_EXT_ray_tracing : require\n" + _src("common"); var src := RDShaderSource.new(); src.source_raygen = hd + _src("raygen"); src.source_miss = hd + _src("miss"); src.source_closest_hit = hd + _src("hit")
 	var sp := rd.shader_compile_spirv_from_source(src); failed = sp.compile_error_raygen + sp.compile_error_miss + sp.compile_error_closest_hit; if failed != "": push_error("RT shader: " + failed); return
 	sh.trace = rd.shader_create_from_spirv(sp); var ps := RDPipelineShader.new(); ps.shader = sh.trace; var hg := RDHitGroup.new(); hg.closest_hit_shader = ps; pipe = rd.raytracing_pipeline_create([ps], [ps], [hg], 1); sbt = rd.hit_sbt_create(pipe, 1); hr = rd.hit_sbt_range_alloc(sbt, 1); rd.hit_sbt_range_update(sbt, hr, 0, [0])
+	@warning_ignore("integer_division")
 	bufs.v = rd.vertex_buffer_create(pos_b.size(), pos_b, B); bufs.i = rd.index_buffer_create(idx_b.size() / 4, RenderingDevice.INDEX_BUFFER_FORMAT_UINT32, idx_b, false, B); bufs.n = rd.storage_buffer_create(nrm_b.size(), nrm_b); bufs.ix = rd.storage_buffer_create(idx_b.size(), idx_b); bufs.m = rd.storage_buffer_create(m.size(), m); var total := pos_b.size() / 12
 	for k in geos:
 		var L: Array[RDAccelerationStructureGeometry] = []
@@ -107,6 +109,7 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	f.append_array([pj.x.x, absf(pj.y.y), near_far.x, near_far.y, s.x, s.y, 1.0 / s.x, 1.0 / s.y, k.sun.x, k.sun.y, k.sun.z, 0.011, k.col.r, k.col.g, k.col.b, 1.0 if half else 0.0, k.zn.r, k.zn.g, k.zn.b, maxf(sea, -999.0), k.hz.r, k.hz.g, k.hz.b, float(sea > -INF), k.fog.r, k.fog.g, k.fog.b, k.fog.a, level, frame % 65536, 1.0 if reset else 0.0, 28.0]); var fb := f.to_byte_array(); rd.buffer_update(bufs.cfg, 0, fb.size(), fb)
 	var SB := RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER; var IM := RenderingDevice.UNIFORM_TYPE_IMAGE; var TX := RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE; var dep := rb.get_depth_layer(0); var nor := rb.get_texture("forward_clustered", "normal_roughness"); var cfg := _u(SB, 15, bufs.cfg); var cs := UniformSetCacheRD
 	var trace := func() -> void:
+		@warning_ignore("integer_division")
 		var us := cs.get_cache(sh.trace, 0, [_u(RenderingDevice.UNIFORM_TYPE_ACCELERATION_STRUCTURE, 0, tlas), _u(IM, 1, tex.irr), _u(IM, 2, tex.ref), _u(SB, 3, bufs.n), _u(SB, 4, bufs.ix), _u(SB, 5, bufs.m), _u(TX, 6, dep, near), _u(TX, 7, nor, near), cfg]); var L := rd.raytracing_list_begin(); rd.raytracing_list_bind_raytracing_pipeline(L, pipe); rd.raytracing_list_bind_uniform_set(L, us, 0); rd.raytracing_list_trace_rays(L, 0, sbt, (s.x + 1) / 2 if half else s.x, s.y, 1); rd.raytracing_list_end()
 	if mac and frame % 20 == 0 and OS.has_environment("RT_DEBUG"): print("RT chip ms %.1f" % mac.ms())
 	if mac:   # Godot only takes notes now and draws later. So what lies in these textures is still the last frame, and that is what gets traced
@@ -121,6 +124,7 @@ func _render_callback(_t: int, data: RenderData) -> void:
 func _metal(r: RID) -> int: return rd.get_driver_resource(RenderingDevice.DRIVER_RESOURCE_TEXTURE, r, 0)
 func _run(n: String, u: Array, pc := PackedByteArray()) -> void:
 	var us := UniformSetCacheRD.get_cache(sh[n], 0, u); var L := rd.compute_list_begin(); rd.compute_list_bind_compute_pipeline(L, cp[n]); rd.compute_list_bind_uniform_set(L, us, 0); if pc: rd.compute_list_set_push_constant(L, pc, pc.size())
+	@warning_ignore("integer_division")
 	rd.compute_list_dispatch(L, (size.x + 7) / 8, (size.y + 7) / 8, 1); rd.compute_list_end()
 func release() -> void:
 	if rd == null: return

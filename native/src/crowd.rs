@@ -4,6 +4,7 @@
 //!  * Behind somebody they walk in rows on the way that one took, and copy what they do, the first row at once and the last a moment later (`Lead`).
 //!  * They never block anybody: whoever comes near makes them step aside, and there is nothing to bump into.
 //!  * They are drawn with three bodies, the plainer the further off, see `Crowd::show`.
+//!
 //! The movements are baked by the figures themselves, see `figures::bake`. A new act: a number here, a clip there, both in the same order.
 use crate::terrain::NativeTerrain;
 use godot::prelude::*;
@@ -82,7 +83,7 @@ impl Solid {
     const W: i32 = 1024;
     fn of(tiles: &[i32]) -> Self {
         let mut s = Self { bits: vec![0; (Self::W * Self::W / 64) as usize], any: false };
-        for t in tiles.chunks_exact(3) { let n = t[2].clamp(0, 16); for y in 0..n { for x in 0..n { if let Some((i, b)) = Self::bit(t[0].saturating_add(x), t[1].saturating_add(y)) { s.bits[i] |= b; s.any = true; } } } } s
+        for t in tiles.as_chunks::<3>().0 { let n = t[2].clamp(0, 16); for y in 0..n { for x in 0..n { if let Some((i, b)) = Self::bit(t[0].saturating_add(x), t[1].saturating_add(y)) { s.bits[i] |= b; s.any = true; } } } } s
     }
     fn bit(x: i32, y: i32) -> Option<(usize, u64)> { let h = Self::W / 2; if x < -h || y < -h || x >= h || y >= h { return None; } let k = ((y + h) * Self::W + x + h) as usize; Some((k / 64, 1 << (k % 64))) }
     fn on(&self, p: Vector2) -> bool { self.any && Self::bit((p.x * 0.5).floor() as i32, (p.y * 0.5).floor() as i32).is_some_and(|(i, b)| self.bits[i] & b != 0) }
@@ -247,9 +248,11 @@ impl Person {
     }
     /// Where they belong when they follow nobody: place, act and heading.
     fn goal(&mut self, lay: &Lay, now: f64) -> (Vector2, u8, f32) {
-        let up = lay.up(self.s, now); if up != self.up { self.up = up; self.stale = true; } if self.stale { self.choir = lay.choir(self); self.refuge = lay.refuge(self); }
+        let up = lay.up(self.s, now); if up != self.up { self.up = up; self.stale = true; }
+        if self.stale { self.choir = lay.choir(self); self.refuge = lay.refuge(self); }
         if self.stale || now >= self.life.until || now < self.life.t0 { self.life = lay.climb(self, now).unwrap_or_else(|| lay.life(self, now)); } self.stale = false; let to = |a: Vector2, b: Vector2| (b - a).try_normalized().map_or(0.0, yaw_of);
-        if up > 0 { return self.life.at(now); } if lay.alarm { return (self.refuge, STAND, self.life.yaw); }
+        if up > 0 { return self.life.at(now); }
+        if lay.alarm { return (self.refuge, STAND, self.life.yaw); }
         if lay.sing { return (self.choir, SING, to(self.choir, lay.shrines[self.s])); }
         self.life.at(now)
     }
@@ -281,14 +284,16 @@ impl Person {
             Does::Follows => if let Some((j, r)) = row {
                 let to = self.place(lay, j, &r); let far = self.at.distance_to(to); if far > 1.5 || lay.solid.on(self.at) { self.late = true; }
                 if far > if self.caught { LOST } else { 3.0 * LOST } { self.lost = true; }
-                if self.late || !r.still { let v = (lead.speed + 1.5 * far).min((1.4 * lead.speed).max(0.3 * far).clamp(HOME, HASTE).max(KEEPS * lead.speed)); if self.go(lay, to, v, dt).0 < 0.02 { self.late = false; } if far < 1.5 { self.caught = true; } }
+                if self.late || !r.still { let v = (lead.speed + 1.5 * far).min((1.4 * lead.speed).max(0.3 * far).clamp(HOME, HASTE).max(KEEPS * lead.speed)); if self.go(lay, to, v, dt).0 < 0.02 { self.late = false; }
+                if far < 1.5 { self.caught = true; } }
                 if self.at.distance_to(was) > 0.3 * dt { act = if r.act == SNEAK { SNEAK } else { WALK }; } else { act = if matches!(r.act, WALK | RUN | JUMP) { STAND } else { r.act }; yaw = r.yaw; }
                 if r.act == JUMP && self.told != JUMP && self.hop < 0.0 { self.hop = 0.0; } self.told = r.act;
             },
             Does::Brings(to) => { let (far, hit) = self.go(lay, to, HOME, dt); act = CARRY; if far < 1.0 || hit && far < 9.0 { self.does = Does::Follows; self.caught = false; self.late = true; } }
             Does::Hauls(to) => { let (far, hit) = self.go(lay, to, HOME, dt); act = CARRY; if far < 1.0 || hit && far < 9.0 { self.does = Does::Returns; } }
         }
-        let moved = self.at - was; let l = if sudden { 0.0 } else { moved.length() }; if l > 0.3 * dt { yaw = yaw_of(moved); } if act == WALK && l > RUNS[(self.act != RUN) as usize] * dt { act = RUN; }
+        let moved = self.at - was; let l = if sudden { 0.0 } else { moved.length() }; if l > 0.3 * dt { yaw = yaw_of(moved); }
+        if act == WALK && l > RUNS[(self.act != RUN) as usize] * dt { act = RUN; }
         if self.hop >= 0.0 { self.hop += dt; if self.hop > HOP + 0.2 { self.hop = -1.0; } else { act = JUMP; } }
         if lay.dark { return (Self::halts(act), yaw, 0.0); } (act, yaw, l)
     }
@@ -316,14 +321,16 @@ impl Person {
     /// Which drawing. Whoever walks sets one foot before the other as fast as the way goes by.
     fn show(&mut self, act: u8, l: f32, dt: f32, beat: bool) {
         let still = l <= 0.3 * dt; let new = act != self.act || self.fresh || act == SNEAK && still != self.still; if new { self.before = self.row; self.act = act; self.still = still; self.pose = if once(act) || matches!(act, WALK | RUN | SNEAK | CARRY) { 0.0 } else { rnd(self.own, act as i64, 12) * POSES as f32 }; }
-        let walks = |k: usize| l / WAY[k] * POSES as f32; self.pose += match act { WALK | CARRY => walks(0), RUN => walks(1), SNEAK => if still { 0.0 } else { walks(2) }, _ => dt * RATE }; if act == JUMP { self.pose = self.hop.max(0.0) * RATE; } if once(act) { self.pose = self.pose.min(POSES as f32 - 1.0); }
+        let walks = |k: usize| l / WAY[k] * POSES as f32; self.pose += match act { WALK | CARRY => walks(0), RUN => walks(1), SNEAK => if still { 0.0 } else { walks(2) }, _ => dt * RATE }; if act == JUMP { self.pose = self.hop.max(0.0) * RATE; }
+        if once(act) { self.pose = self.pose.min(POSES as f32 - 1.0); }
         self.pose = self.pose.rem_euclid(POSES as f32); if beat || new || self.strides() { self.row = (act as usize * POSES + (self.pose as usize).min(POSES - 1)) as f32; }
         self.blend = if self.fresh { self.before = self.row; 1.0 } else if new { 0.0 } else { (self.blend + dt / 0.25).min(1.0) };
     }
     fn strides(&self) -> bool { matches!(self.act, WALK | RUN | CARRY) || self.act == SNEAK && !self.still }
     /// From which drawing to which, and how far. Drawings change on twos. But whoever walks goes on all the time, and so must their feet, or they would slide until the next one.
     fn drawn(&self) -> [f32; 3] {
-        if self.blend < 1.0 { return [self.before, self.row, self.blend * self.blend * (3.0 - 2.0 * self.blend)]; } if !self.strides() { return [self.before, self.row, 1.0]; }
+        if self.blend < 1.0 { return [self.before, self.row, self.blend * self.blend * (3.0 - 2.0 * self.blend)]; }
+        if !self.strides() { return [self.before, self.row, 1.0]; }
         let k = (self.pose as usize).min(POSES - 1); let on = self.act as usize * POSES; [(on + k) as f32, (on + (k + 1) % POSES) as f32, self.pose - k as f32]
     }
     /// As far as it can be told from the rest of the body: 20 numbers, see `Crowd::picture`.
@@ -334,7 +341,8 @@ impl Person {
     /// Another body, or none. Whoever had one keeps it for this picture, since the new place knows nothing yet of the last one, and motion would be wrong. now: there was no last picture worth anything.
     fn take(&mut self, want: Option<usize>, shade: bool, now: bool, taken: &mut [Vec<bool>; LEVELS]) {
         let mine = |s: &Seat| (s.level == LEVELS - 1) == shade && !s.out; let had = self.seats.iter().position(mine);
-        if let Some(i) = had { let s = self.seats[i]; if want == Some(s.level) { return; } if want.is_none() { taken[s.level][s.slot] = false; self.seats.remove(i); return; } }
+        if let Some(i) = had { let s = self.seats[i]; if want == Some(s.level) { return; }
+        if want.is_none() { taken[s.level][s.slot] = false; self.seats.remove(i); return; } }
         let Some(level) = want else { return }; let Some(slot) = taken[level].iter().position(|t| !t) else { return }; taken[level][slot] = true;
         if let Some(i) = had { if now { let s = self.seats.remove(i); taken[s.level][s.slot] = false; } else { self.seats[i].out = true; } } self.seats.push(Seat { level, slot, new: !now, out: false });
     }
@@ -605,7 +613,9 @@ mod tests {
     #[test] fn crowd_seats() {
         let l = grid(24, 11.0); let mut c = Crowd::new(4, WAVE); c.gather(230, 240, &l[..23]); let mut last: [Vec<f32>; LEVELS] = Default::default(); let mut wide = [0usize; LEVELS]; let mut moves = 0; let mut level = std::collections::HashMap::new();
         for k in 0..1800 {
-            let t = k as f64 * DT as f64; if k == 500 { c.gather(240, 240, &l); } if k == 900 { c.gather(230, 240, &l[1..]); } if k == 1300 { c.gather(120, 120, &l[1..]); }
+            let t = k as f64 * DT as f64; if k == 500 { c.gather(240, 240, &l); }
+            if k == 900 { c.gather(230, 240, &l[1..]); }
+            if k == 1300 { c.gather(120, 120, &l[1..]); }
             c.step(DT, 50.0 + t, NONE, 0.0, 0, &[], &flat); let a = t as f32 * 0.35; let eye = Vector3::new(38.0 + 45.0 * a.cos(), 2.0, 12.0 + 45.0 * (a * 1.7).sin()); let ahead = Vector3::new(-(a * 1.3).sin(), 0.0, -(a * 1.3).cos()); let cut = k % 600 == 0;
             let eye = if k >= 600 { eye + Vector3::new(0.0, (k / 600) as f32 * 9.0, 0.0) } else { eye }; c.show(View { eye, ahead, wide: 0.9, near: 12.0, shade: 60.0 });
             for (b, batch) in c.batch.iter().enumerate() {
@@ -615,7 +625,8 @@ mod tests {
             }
             for p in c.p.iter().chain(&c.going) {
                 let shown: Vec<_> = p.seats.iter().filter(|s| !s.new).collect(); let light = shown.iter().filter(|s| s.level < LEVELS - 1).count(); let dark = shown.len() - light; assert!(light < 2 && dark < 2, "drawn twice");
-                let q = p.at + p.off; let d = Vector3::new(q.x, 0.9, q.y) - eye; let along = d.dot(ahead); if p.gone < 0.9 && along > 0.0 && (d.length_squared() - along * along).max(0.0).sqrt() < along * 0.9 { assert_eq!(light, 1, "picture {k}: not drawn, {p:?}", p = p.seats); } if p.gone < 0.9 && d.length() < 57.0 { assert_eq!(dark, 1, "no shadow"); }
+                let q = p.at + p.off; let d = Vector3::new(q.x, 0.9, q.y) - eye; let along = d.dot(ahead); if p.gone < 0.9 && along > 0.0 && (d.length_squared() - along * along).max(0.0).sqrt() < along * 0.9 { assert_eq!(light, 1, "picture {k}: not drawn, {p:?}", p = p.seats); }
+                if p.gone < 0.9 && d.length() < 57.0 { assert_eq!(dark, 1, "no shadow"); }
                 if let Some(s) = shown.iter().find(|s| s.level < LEVELS - 1) { if level.insert(p.own, s.level).is_some_and(|o| o != s.level) { moves += 1; } }
             }
         }
@@ -726,7 +737,8 @@ mod tests {
         let ok = |c: &Crowd| c.picture().iter().all(|v| v.is_finite()) && c.choir().is_finite() && (0..c.count()).all(|i| c.place(i).is_finite()); let nan = Vector3::new(f32::NAN, 0.0, f32::INFINITY); let bad = |_: f32, _: f32| f32::NAN;
         let mut c = Crowd::new(0, WAVE); c.step(0.0, 0.0, nan, f32::NAN, -7, &[nan], &flat); assert!(ok(&c) && c.count() == 0); c.gather(240, 240, &[]); c.follow(1, &[0, 5, -1]); c.bring(9, Vector2::ZERO); c.step(1.0, f64::NAN, nan, 0.0, 99, &[nan], &flat); assert!(ok(&c)); assert_eq!(c.place(77), Vector3::ZERO);
         c.gather(-5, 240, &grid(3, 10.0)); assert_eq!(c.count(), 0); c.gather(30, 240, &[Vector2::ZERO, Vector2::ZERO, Vector2::new(f32::NAN, 1.0)]); c.solid(&[0, 0, i32::MAX, i32::MIN, i32::MAX, -4, 3]); c.follow(1, &[0, 0, 1, 900]); c.bring(-3, Vector2::new(f32::NAN, 0.0)); c.bring(i64::MAX, Vector2::new(5.0, 5.0)); c.haul(i64::MAX, Vector2::new(5.0, 5.0));
-        for (k, dt) in [0.0f32, 1.0, 0.016, f32::NAN, -1.0, 1e9, 0.0].into_iter().cycle().take(200).enumerate() { let p = if k % 3 == 0 { nan } else { Vector3::new(k as f32, 0.0, 0.0) }; if k == 90 { c.sing(true); } if k == 130 { c.alarm(true); } c.step(dt, [k as f64, f64::INFINITY, -1e30, 1e30][k % 4], p, if k % 5 == 0 { f32::NAN } else { 1.0 }, k as i64 % 14 - 1, &[p, nan], if k % 7 == 0 { &bad } else { &flat }); assert!(ok(&c), "step {k}"); }
+        for (k, dt) in [0.0f32, 1.0, 0.016, f32::NAN, -1.0, 1e9, 0.0].into_iter().cycle().take(200).enumerate() { let p = if k % 3 == 0 { nan } else { Vector3::new(k as f32, 0.0, 0.0) }; if k == 90 { c.sing(true); }
+        if k == 130 { c.alarm(true); } c.step(dt, [k as f64, f64::INFINITY, -1e30, 1e30][k % 4], p, if k % 5 == 0 { f32::NAN } else { 1.0 }, k as i64 % 14 - 1, &[p, nan], if k % 7 == 0 { &bad } else { &flat }); assert!(ok(&c), "step {k}"); }
     }
     #[test] fn crowd_choir() {
         let mut c = Crowd::new(6, WAVE); let shrines = grid(2, 60.0); c.gather(20, 240, &shrines); assert_eq!(c.choir().w, 0.0); c.sing(true); let t = stay(&mut c, 0.0, 60.0, Vector2::new(50.0, 0.0), 0); let v = c.choir(); assert_eq!(v.w, 20.0); assert!(Vector2::new(v.x, v.z).distance_to(shrines[1]) < 8.0, "{v}");
@@ -836,7 +848,8 @@ mod tests {
         let made = |t: f32| { let mut c = Crowd::new(1, WAVE); c.gather(240, 240, &grid(24, 30.0)); c.solid(&walls); c.banks(&land); c.flood(level(t), 300.0, &rise, ark, &land); c }; let mut c = made(0.0); let mut worst = [0.0f32; 3]; let (mut some, mut late) = (0, vec![]); let dt = 1.0 / 30.0;
         for k in 0..(700.0 / dt) as i32 {
             let t = k as f32 * dt; if k % 15 == 0 { c.flood(level(t), 300.0, &rise, ark, &land); } c.step(dt, 300.0 + t as f64, NONE, 0.0, 0, &[], &land);
-            if k % 1210 == 1209 { late.push((k, made(t))); } for (from, d) in &mut late { if k % 15 == 0 { d.flood(level(t), 300.0, &rise, ark, &land); } d.step(if k == *from { 0.0 } else { dt }, 300.0 + t as f64, NONE, 0.0, 0, &[], &land); let far = (0..240).filter(|&i| c.p[i].gone < 0.5).map(|i| c.p[i].at.distance_to(d.p[i].at)).fold(0.0, f32::max); let n = ((k - *from) as f32 * dt / 30.0) as usize; if n < 3 { worst[n] = worst[n].max(far); } if k == *from { some += (0..240).filter(|&i| c.p[i].up > 0 && 300.0 + (t as f64) < c.p[i].life.t0 + c.p[i].life.walk as f64).count(); } } late.retain(|l| k - l.0 < 3000);
+            if k % 1210 == 1209 { late.push((k, made(t))); } for (from, d) in &mut late { if k % 15 == 0 { d.flood(level(t), 300.0, &rise, ark, &land); } d.step(if k == *from { 0.0 } else { dt }, 300.0 + t as f64, NONE, 0.0, 0, &[], &land); let far = (0..240).filter(|&i| c.p[i].gone < 0.5).map(|i| c.p[i].at.distance_to(d.p[i].at)).fold(0.0, f32::max); let n = ((k - *from) as f32 * dt / 30.0) as usize; if n < 3 { worst[n] = worst[n].max(far); }
+            if k == *from { some += (0..240).filter(|&i| c.p[i].up > 0 && 300.0 + (t as f64) < c.p[i].life.t0 + c.p[i].life.walk as f64).count(); } } late.retain(|l| k - l.0 < 3000);
         } println!("{some} were on their way. At worst {worst:?} m apart in the first 30 s and the next"); assert!(some > 60, "only {some} were on their way"); assert!(worst.iter().all(|w| *w < 4.0), "{worst:?} m from where the others see them");
     }
     /// 240 of them, on a machine that may have other things to do: measured against plain sums made at the same moment.

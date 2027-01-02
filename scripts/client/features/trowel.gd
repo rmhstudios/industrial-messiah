@@ -23,7 +23,7 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- what the part says
 func hello(d: Dictionary) -> void:
-	var t: Dictionary = d.get("tiers", {}); for id in t: _fit(id, t[id], false)
+	var t: Dictionary = d.get("tiers", {}); for bid in t: _fit(bid, t[bid], false)
 func on(m: String, d: Variant) -> bool:
 	if m != "raised" and m != "draised": return false
 	var above := m == "draised"; var later := {}
@@ -33,20 +33,20 @@ func on(m: String, d: Variant) -> bool:
 	for q in d[0]: if not later.has(q[0]): _fit(q[0], q[1], d[1] != 0, above)
 	return true
 ## `to` as in Tiers.at. Its view is made anew: a stream has another model, everything else other marks.
-func _fit(id: int, tier: int, loud: bool, above := false) -> void:
-	if above: _fit_above(id, tier, loud); return
-	var b: Factory.B = w.fac.all.get(id); if b == null or Tiers.at(b.type, b.tier) == tier: return
+func _fit(bid: int, tier: int, loud: bool, above := false) -> void:
+	if above: _fit_above(bid, tier, loud); return
+	var b: Factory.B = w.fac.all.get(bid); if b == null or Tiers.at(b.type, b.tier) == tier: return
 	w.builds.removed(b, true); w.fac.refit(b, tier); w.builds.added(b, true); w.builds.around(b.pos, b.size); _lit_key = -1; if not loud: return
 	var c := w.terrain.at(b.center()); if c.distance_to(w.player.pos) < 150.0: w.fx.burst("land", c); Sfx.play("build", c, 0.6 + b.size * 0.1)
 
 ## On the deck only its trim changes, see Village.DeckView.
-func _fit_above(id: int, tier: int, loud: bool) -> void:
-	var v := w.feature("village"); var b: Factory.B = v.deck.piece(id); if b == null or b.tier == tier: return
+func _fit_above(bid: int, tier: int, loud: bool) -> void:
+	var v := w.feature("village"); var b: Factory.B = v.deck.piece(bid); if b == null or b.tier == tier: return
 	v.deck.fac.refit(b, tier); v._show(); _lit_key = -1; if loud: v._noise("build", b)
 ## What stands where you stand, on the ground or on the deck, and one of it or null.
 func _fac() -> Factory: return w.feature("village").deck.fac if w.player.decked() else w.fac
-func _one(id: int, above: bool) -> Factory.B: return w.feature("village").deck.piece(id) if above else w.fac.all.get(id)
-func _there(id: int) -> Factory.B: return _one(id, w.player.decked())
+func _one(bid: int, above: bool) -> Factory.B: return w.feature("village").deck.piece(bid) if above else w.fac.all.get(bid)
+func _there(bid: int) -> Factory.B: return _one(bid, w.player.decked())
 ## Metres to it, and how far the trowel reaches.
 func _far(b: Factory.B) -> float: return Deck.place(b).distance_to(w.feature("village").q) if w.player.decked() else Factory.gap(b, w.player.p2())
 func _reach() -> float: return Data.VILLAGE.arm if w.player.decked() else Trowel.REACH
@@ -82,7 +82,7 @@ func caught_up(q: int) -> void:
 ## What asking for these at that tier comes to, the nearest first: what the host will do, as far as one can tell from here.
 ## {rows = [[id, was, to, pay, back], ...] of those that can be paid for, pay, back: of all of them, all: how many there are}
 func reckon(ids: Array, tier: int) -> Dictionary:
-	var l := []; for id in ids: var b := _there(id); if b and b.id < Guess.TEMP: l.append(b)
+	var l := []; for bid in ids: var b := _there(bid); if b and b.id < Guess.TEMP: l.append(b)
 	l.sort_custom(func(x, y): return _far(x) < _far(y) if w.player.decked() else x.center().distance_squared_to(w.player.p2()) < y.center().distance_squared_to(w.player.p2()))
 	var stock: Dictionary = w.stock().duplicate(); var r := {rows = [], pay = {}, back = {}, all = 0}
 	for b: Factory.B in l:
@@ -158,7 +158,7 @@ func press() -> bool:
 func release() -> void:
 	if not drawing: return
 	drawing = false; var ids := marked.keys(); marked.clear(); if ids.is_empty() or not w.player.control: return   # a window that opens is no letting go
-	var each := {}; for id in ids: var b := _there(id); if b: each[aim_tier(b, to)] = true
+	var each := {}; for bid in ids: var b := _there(bid); if b: each[aim_tier(b, to)] = true
 	ask(ids, each.keys()[0] if each.size() == 1 else to)   # by name where all become the same: a friend who was faster raises nothing twice
 
 ## The building under the crosshair, however far off within reach.
@@ -261,7 +261,7 @@ func _light() -> void:
 	var l := []; var ok := {}
 	if out:
 		if drawing: var r := reckon(marked.keys(), to); for x in r.rows: ok[x[0]] = true
-		for id in marked: var b := _there(id); if b: l.append([b, ok.has(id)])
+		for bid in marked: var b := _there(bid); if b: l.append([b, ok.has(bid)])
 		if here and _there(here.id) and not marked.has(here.id):
 			var t := aim_tier(here, to); l.append([here, t != 0 and Trowel.why(here, t, w.st.techs) == "" and not reckon([here.id], to).rows.is_empty()])
 	var above: bool = w.player.decked(); var over: Transform3D = w.feature("village").view.transform if above else Transform3D.IDENTITY
@@ -286,8 +286,8 @@ func card() -> Dictionary:
 	var p := w.player
 	if p.build != "":
 		if not choosable(p.build): return {}
-		var t := build_tier(p.build); var cost := line_cost(p.build, p.path) if p.path.size() > 1 else build_cost(p.build)
-		return {name = Tiers.row(p.build, t).name, type = p.build, tier = t, says = Tiers.says(p.build, t) if t > 1 else "", pay = cost, back = {}, note = ""}
+		var grade := build_tier(p.build); var cost := line_cost(p.build, p.path) if p.path.size() > 1 else build_cost(p.build)
+		return {name = Tiers.row(p.build, grade).name, type = p.build, tier = grade, says = Tiers.says(p.build, grade) if grade > 1 else "", pay = cost, back = {}, note = ""}
 	if not out: return {}
 	var b := here if here and _there(here.id) else null; if b == null and marked.is_empty(): return {}
 	if b == null: b = _there(marked.keys()[0]); if b == null: return {}

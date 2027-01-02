@@ -9,7 +9,7 @@ class NoWarm extends RefCounted:   ## the world takes it for a director, and so 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var out := a[0]; var name_ := a[1] if a.size() > 1 else "og_gate"; var wakes := name_.begins_with("wakes")
 	var only := name_.get_slice(":", 1).split(",") if ":" in name_ else PackedStringArray(Keeps.IDS)
-	var names: Array = Array(only).map(func(k): return k + "_wake") if wakes else [name_]; var d := Scene.read(names[0]); var times: Array = Array(a.slice(2)).map(func(x): return float(x))
+	var names: Array = Array(only).map(func(wake): return wake + "_wake") if wakes else [name_]; var d := Scene.read(names[0]); var times: Array = Array(a.slice(2)).map(func(x): return float(x))
 	if times.is_empty(): times = [1.0, 3.4, 5.9, 7.2] if wakes else range(12).map(func(i): return (i + 0.5) * float(d.len) / 12.0)
 	DirAccess.make_dir_recursive_absolute(out); Settings.temp = true;
 	Net.host({seed = 5, crew = 0, name = "scene"}, false); var s: Sim = Net.sim; s.raid_t = 1e9; var q := s.welcome(1); q.you = 1; q.pos = s.players[1].pos; var w := World.new(); w.director = NoWarm.new(); add_child(w); w.setup(q); for n: String in names: w.terrain.level_keep(Scene.read(n).keep)
@@ -37,6 +37,7 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw; var img := get_viewport().get_texture().get_image(); RenderingServer.render_loop_enabled = false
 			img.save_png("%s/%s_%04.1f.png" % [out, name_, at])
 			if sheet == null: sheet = Image.create(img.get_width() * cols, img.get_height() * names.size() * ceili(times.size() / float(cols)), false, img.get_format())
+			@warning_ignore("integer_division")
 			sheet.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(i % cols, row + i / cols) * img.get_size()); sheet.save_png("%s/%s.png" % [out, "wakes" if wakes else name_])
 			print("SHOT %s %.1f s" % [name_, at])
 		w.cine.stop()

@@ -34,8 +34,8 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 ## Back to their post. Whoever is far off and seen by nobody is there at once: nothing is lost on the way.
 func _home(name: String) -> void:
 	if not with.has(name): return
-	var id: int = with[name]; with.erase(name); _seen.erase(id); var b: Factory.B = s.fac.all.get(id); if b == null: return
-	for e: Sim.Ent in _of(id):
+	var bid: int = with[name]; with.erase(name); _seen.erase(bid); var b: Factory.B = s.fac.all.get(bid); if b == null: return
+	for e: Sim.Ent in _of(bid):
 		if e.pos.distance_to(b.center()) > W.jump and s.players.values().all(func(p: Sim.P): return p.p2().distance_to(e.pos) > W.unseen): e.pos = b.center() + Vector2(4.5, 0)
 
 func renamed(from: String, to: String, shared: bool) -> void:
@@ -67,18 +67,18 @@ func _answer(e: Sim.Ent, foe: Sim.Ent, dt: float) -> void:
 	if e.hp <= 0.0: s.ents.erase(e.id); s.fx("death", s.terrain.at(e.pos), [e.id, "guard", e.yaw])
 
 func tick(dt: float) -> void:
-	for id: int in _down.keys():
-		var l: Array = _down[id]; var b: Factory.B = s.fac.all.get(id)
+	for bid: int in _down.keys():
+		var l: Array = _down[bid]; var b: Factory.B = s.fac.all.get(bid)
 		for i in range(l.size() - 1, -1, -1):
 			l[i] -= dt; if l[i] > 0.0: continue
 			l.remove_at(i)
-			if b and _of(id).size() < b.def.guards: var g := s.spawn("guard", b.center() + Vector2(4.5, 0)); g.home = id; g.maxhp = 120.0 + s.level * 12.0; g.hp = g.maxhp
-		if l.is_empty() or b == null: _down.erase(id)
-	for id: int in with.values():
-		if s.fac.all.get(id) == null: with.erase(with.find_key(id)); _seen.erase(id); continue
-		var now := _of(id).map(func(e): return e.id)
-		for was: int in _seen.get(id, []): if not was in now and not s.ents.has(was): _down.get_or_add(id, []).append(W.again); _struck.erase(was)
-		_seen[id] = now
+			if b and _of(bid).size() < b.def.guards: var g := s.spawn("guard", b.center() + Vector2(4.5, 0)); g.home = bid; g.maxhp = 120.0 + s.level * 12.0; g.hp = g.maxhp
+		if l.is_empty() or b == null: _down.erase(bid)
+	for bid: int in with.values():
+		if s.fac.all.get(bid) == null: with.erase(with.find_key(bid)); _seen.erase(bid); continue
+		var now := _of(bid).map(func(e): return e.id)
+		for was: int in _seen.get(bid, []): if not was in now and not s.ents.has(was): _down.get_or_add(bid, []).append(W.again); _struck.erase(was)
+		_seen[bid] = now
 
 func state() -> Dictionary: return {with = with.duplicate()} if with else {}
 func keep() -> Dictionary: return {with = with.duplicate()} if with else {}

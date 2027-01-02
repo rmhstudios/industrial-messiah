@@ -1,7 +1,8 @@
 extends Feature
 ## The banner that somebody bears, and the sash of whoever bore it last. The rules are in scripts/sim/parts/bearer.gd.
 
-const D := Data.BEARER; const Raids := preload("res://scripts/client/features/raids.gd")
+const D := Data.BEARER; @warning_ignore("shadowed_global_identifier")
+const Raids := preload("res://scripts/client/features/raids.gd")
 ## The band of a sash, from the joint of the chest: half its width, its depth to the front and to the back, how high that is, how far it climbs to the right shoulder, how broad.
 const BAND := {rx = 0.188, front = 0.198, back = 0.205, mid = 0.17, rise = 0.25, broad = 0.085}
 var b := {}   ## as the part tells it
@@ -55,12 +56,12 @@ func step(dt: float) -> void:
 	elif who() and not (who() == w.my_id and p.inside()):
 		var a: Dictionary = w.ents.people.get(who(), {}); if a.has("at") and not a.vehicle: flag.append(_on(a))
 	_flag.show_(flag, b.get("house", 0))
-	var sash: Dictionary = b.get("sash", {}); var on := [[], [], [], []]
+	var sash: Dictionary = b.get("sash", {}); var sashes := [[], [], [], []]
 	if sash:
-		for id: int in w.ents.people:
-			var a: Dictionary = w.ents.people[id]; var n: Array = w.stat(id); if not a.has("at") or a.fig < 0 or a.vehicle or n[0] != id or not sash.has(n[1]) or id == w.my_id and p.inside() or w.hidden(id): continue
-			if (a.at as Vector3).distance_to(w.cam_pos()) < Settings.v.crowd: on[sash[n[1]]].append(w.figs.nat.shown(a.fig, 1))
-	for h in on.size(): _sashes[h].show_(on[h], h)
+		for wearer: int in w.ents.people:
+			var a: Dictionary = w.ents.people[wearer]; var n: Array = w.stat(wearer); if not a.has("at") or a.fig < 0 or a.vehicle or n[0] != wearer or not sash.has(n[1]) or wearer == w.my_id and p.inside() or w.hidden(wearer): continue
+			if (a.at as Vector3).distance_to(w.cam_pos()) < Settings.v.crowd: sashes[sash[n[1]]].append(w.figs.nat.shown(a.fig, 1))
+	for h in sashes.size(): _sashes[h].show_(sashes[h], h)
 ## On their back as the leader of a raid has it, upright, and it leans a little with every step.
 func _on(a: Dictionary) -> Transform3D:
 	var t := Basis(Vector3.UP, a.yaw); var lean := 0.06 + minf(a.spd, 6.0) * 0.012 * (1.0 + 0.5 * sin(Time.get_ticks_msec() * 0.009))

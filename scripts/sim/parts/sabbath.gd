@@ -19,6 +19,7 @@ static func work_on() -> String: return "Work on, and lose the %d%% blessing?" %
 static func faster() -> int: return roundi((C.bless - 1.0) * 100.0)   ## percent
 func blessed() -> bool: return till > 0 and (s.day() < till or s.day() == till and s.clock < C.clock)
 ## The next one that may still be kept.
+@warning_ignore("integer_division")
 func next_day() -> int: var d := s.day(); return d if d % C.every == 0 and asked != d and s.clock < C.till else (d / C.every + 1) * C.every
 
 # ---------------------------------------------------------------- the question
@@ -26,7 +27,7 @@ func second() -> void:
 	if till > 0 and not blessed(): till = 0; s.mods_changed()
 	if phase != "" or s.day() % C.every != 0 or asked == s.day() or s.clock < C.clock or s.clock >= C.till or not s.raid.is_empty() or s.parts.wrath.fighting() or s.parts.plagues.now or s.players.is_empty() or s.ending(): return   # what is under way ends first
 	if _ask(KEY, question(), _answered): phase = "ask"
-func _ask(key: String, question: String, done: Callable, silent := -1) -> bool: return s.parts.votes.ask(key, question, ["Yes", "No"], s.players.keys(), C.ask, done, silent)
+func _ask(key: String, prompt: String, done: Callable, silent := -1) -> bool: return s.parts.votes.ask(key, prompt, ["Yes", "No"], s.players.keys(), C.ask, done, silent)
 func _answered(i: int, _v: Vote) -> void:
 	phase = ""; asked = s.day(); if i == 0: begin()
 func request(_p: Sim.P, act: String, _a: Array) -> bool:

@@ -28,7 +28,7 @@ func test_goods_drawn() -> void:
 			ok(q[0].lstrip("-~") in ["c", "hi", "lo"] and (count >= 4 and count % 2 == 0 if line else count == 3 or count >= 6 and count % 2 == 0), "%s: what is %s" % [k, q])
 			var out := false; for i in range(2 if line else 1, 3 if count == 3 else q.size()): out = out or q[i] < half or q[i] > Goods.SIDE - half
 			ok(not out, "%s leaves its square: %s" % [k, q])
-		var i := Goods.texture(k).get_image(); ok(i.get_width() == Goods.PX and not i.get_used_rect().size.x < Goods.PX / 2, "%s comes out as a picture" % k)
+		var i := Goods.texture(k).get_image(); ok(i.get_width() == Goods.PX and not i.get_used_rect().size.x < Goods.PX / 2.0, "%s comes out as a picture" % k)
 
 func test_goods_apart() -> void:
 	var of := {}; for k: String in Data.ITEMS: if Goods.DRAWN.has(k): of[k] = shadow(k)

@@ -98,7 +98,7 @@ func test_parley_word() -> void:
 	ok(P.pacts.is_empty() and s.rep[1] == Data.WAR.treachery + D.broken and P.oath == D.shame, "works: %s %s" % [P.pacts, s.rep[1]]); ok(told_() == [[1, "broken", ["passage", "trade"], ""]] and toasts_().any(func(x): return "broke your word" in x), "%s" % [told_()])
 	ok(Parley.weigh(P.sight(2), fair_(s, 2, ["trade"])).any(func(q): return q[0] == "oath"), "every house holds it against you"); w.broke(1, "works", Vector2.ZERO); ok(s.rep[1] == Data.BONDS.works + Data.WAR.treachery + D.broken, "only once")
 	pass_(s, D.shame); ok(P.oath == 0.0, "forgotten in the end")
-	for h in [2, 3]: W.take({}); s.rep = [0.0, 0.0, 0.0, 0.0]; strike_(s, h, ["passage"]); s.rep[h] = 0.0; w.captain(h) if h == 3 else w.stronghold(h, Vector2.ZERO); ok(not P.holds(h, "passage") and s.rep[h] == Data.WAR.treachery + D.broken and P.oath == D.shame, "a fortress and a captain: %s" % s.rep[h]); P.oath = 0.0
+	for h in [2, 3]: W.take({}); s.rep = [0.0, 0.0, 0.0, 0.0]; strike_(s, h, ["passage"]); s.rep[h] = 0.0; (w.captain.bind(h) if h == 3 else w.stronghold.bind(h, Vector2.ZERO)).call(); ok(not P.holds(h, "passage") and s.rep[h] == Data.WAR.treachery + D.broken and P.oath == D.shame, "a fortress and a captain: %s" % s.rep[h]); P.oath = 0.0
 	# a declared war ends the pacts, and no word is broken
 	W.take({}); s.rep = [0.0, 0.0, 0.0, 0.0]; strike_(s, 1, ["trade"]); P.oath = 0.0; s.request(1, "war", [1]); ok(P.pacts.is_empty() and P.oath == 0.0 and s.rep[1] == Data.WAR.declared, "declared: %s %s" % [P.pacts, s.rep[1]])
 func test_parley_quit() -> void:
@@ -130,7 +130,7 @@ func test_parley_garbage() -> void:
 # ---------------------------------------------------------------- they come to you
 func test_parley_offers() -> void:
 	var s := world_(); var P := pl_(s); s.rep = [-40.0, 0.0, 30.0, -80.0]; var l := P.offerable()
-	ok(l.all(func(q): return q[1] in (["peace"] if q[0] in [0, 3] else ["trade", "passage"] if q[0] == 1 else ["aid", "hold"])) and range(4).all(func(h): return l.any(func(q): return q[0] == h)), "each offers what fits: %s" % [l])
+	ok(l.all(func(q): return q[1] in (["peace"] if q[0] in [0, 3] else ["trade", "passage"] if q[0] == 1 else ["aid", "hold"])) and range(4).all(func(house): return l.any(func(q): return q[0] == house)), "each offers what fits: %s" % [l])
 	var waited := 0; while P.offers.is_empty() and waited < 2000: P.second(); waited += 1
 	ok(waited >= int(D.offers.x) and waited <= int(D.offers.y) + 1, "every so often: %d s" % waited); var h: int = P.offers.keys()[0]; var t: Dictionary = P.offers[h].terms; ok(told_() == [[h, "offer", t.pacts, ""]] and toasts_().any(func(x): return "offer" in x), "%s" % [told_()])
 	var full := Parley.balanced(P.sight(h), t.merged({item = "", n = 0, give = 0.0}, true)); ok(t.item != "" or t.give <= full.give and t.give >= full.give * (1.0 - D.cheap) - 10.0, "a little cheaper: %s of %s" % [t.give, full.give])
@@ -156,3 +156,9 @@ func test_parley_saved() -> void:
 	b.parts.erase("parley"); b.parts.wrath.broke(1, "works", Vector2.ZERO); ok(b.parts.wrath.at_peace(1) == false, "and without the part the houses go on")
 func test_parley_at_once() -> void:
 	var s := world_(2); var t := fair_(s, 1, ["passage"]); var had := s.credits; s.request(1, "parley", [1, t]); s.request(2, "parley", [1, t]); ok(s.credits == had - t.give and pl_(s).pacts.size() == 1, "paid once: %s" % [toasts_()])
+
+## The leader is told which pact it is: some of them mean to break it, which only `Leaders` knows.
+func test_parley_told_to_the_leader() -> void:
+	var s := world_(); var l: Leaders = s.parts.leaders; l.plain = false; var tries := 0
+	while l.doomed[1].is_empty() and tries < 200: tries += 1; pl_(s).pacts = []; strike_(s, 1, ["peace"])
+	ok(pl_(s).holds(1, "peace") and l.doomed[1].keys() == ["peace"], "%d tries: %s" % [tries, l.doomed[1]])

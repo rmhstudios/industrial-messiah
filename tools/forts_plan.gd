@@ -5,16 +5,16 @@ extends SceneTree
 
 ## Three corners for each triangle of what stops a body, in the model's frame.
 static func tris(model: String) -> PackedVector3Array:
-	var r := PackedVector3Array(); var root: Node = (load("res://assets/models/%s.glb" % model) as PackedScene).instantiate()
-	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+	var r := PackedVector3Array(); var model_root: Node = (load("res://assets/models/%s.glb" % model) as PackedScene).instantiate()
+	for mi: MeshInstance3D in model_root.find_children("*", "MeshInstance3D", true, false):
 		var x := mi.transform; var q := mi.get_parent()
-		while q is Node3D and q != root: x = q.transform * x; q = q.get_parent()
+		while q is Node3D and q != model_root: x = q.transform * x; q = q.get_parent()
 		for i in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(i)
 			if Forts.soft(model, m.resource_name if m else ""): continue
 			var a: Array = mi.mesh.surface_get_arrays(i); var at: PackedVector3Array = x * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
 			for k: int in (a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] else range(at.size())): r.append(at[k])
-	root.free(); return r
+	model_root.free(); return r
 
 ## The plan of one house as text.
 static func bake(house: int) -> String:

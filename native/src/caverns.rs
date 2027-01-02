@@ -90,14 +90,15 @@ impl Caverns {
     pub fn hem(&self, p: Vector2) -> Vector2 {
         let mut q: Vector2 = p; let mut best = (f32::MAX, p); for _ in 0..12 {
             let (fx, fz) = cell(X0, q.x, q.y, 0.0, 1.001); let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * SIDE + i; let g: &[f32] = &self.gap; let (c, d, e, f) = (g[k], g[k + 1], g[k + SIDE], g[k + SIDE + 1]);
-            let deep = ROOM - lerp(lerp(c, d, a), lerp(e, f, a), b); if deep < best.0 { best = (deep, q); } if deep <= 0.001 { break; }
+            let deep = ROOM - lerp(lerp(c, d, a), lerp(e, f, a), b); if deep < best.0 { best = (deep, q); }
+            if deep <= 0.001 { break; }
             let way = Vector2::new(lerp(d - c, f - e, b), lerp(e - c, f - d, a)); let steep: f32 = way.length_squared(); if steep < 1e-4 { break; } q += way * (deep / steep).min(0.25 / steep.sqrt());
         } best.1
     }
-    pub fn dig_all(&mut self, l: &[i32]) { self.dug.fill(false); for q in l.chunks_exact(2) { self.mark((q[0], q[1]), true); } for k in 0..SIDE * SIDE { self.shape(k); } }
+    pub fn dig_all(&mut self, l: &[i32]) { self.dug.fill(false); for q in l.as_chunks::<2>().0 { self.mark((q[0], q[1]), true); } for k in 0..SIDE * SIDE { self.shape(k); } }
     /// The caverns as a map has them, height for height a point a metre: hollow is low and rock is high. Only what one can walk to from the tiles `from` is on it.
     pub fn chart(&mut self, from: &[i32]) -> Vec<f32> {
-        let was = std::mem::replace(&mut self.known, vec![false; (TILES * TILES) as usize]); let mut l: Vec<(i32, i32)> = from.chunks_exact(2).map(|q| (q[0], q[1])).collect();
+        let was = std::mem::replace(&mut self.known, vec![false; (TILES * TILES) as usize]); let mut l: Vec<(i32, i32)> = from.as_chunks::<2>().0.iter().map(|q| (q[0], q[1])).collect();
         while let Some(t) = l.pop() { let Some(k) = Self::tile(t) else { continue }; if self.known[k] || !self.gapes(k) { continue; } self.known[k] = true; l.extend([(t.0 + 1, t.1), (t.0 - 1, t.1), (t.0, t.1 + 1), (t.0, t.1 - 1)]); }
         let (n, per) = (TILES - 1, PART as i32 / 2);
         for k in (0..was.len()).filter(|&k| was[k] != self.known[k]) { let (x, y) = (k as i32 % TILES, k as i32 / TILES); for b in [-1, 1] { for a in [-1, 1] { self.fresh[(((y + b).clamp(0, n) / per) * 8 + (x + a).clamp(0, n) / per) as usize] = true; } } }
@@ -128,7 +129,7 @@ impl Caverns {
                 v.push(Vector3::new(x as f32, if up > 0.0 { h[k].min(self.top[k] + 1.2) } else { h[k] }, z as f32)); let s = Vector3::new(near(h, x - 1, z) - near(h, x + 1, z), 2.0, near(h, x, z - 1) - near(h, x, z + 1)).normalized() * up; no.push(s);
                 let shade = 0.35 + 0.65 * smooth(0.0, 4.0, room(k)); co.push(Color::from_rgba(shade, 0.0, 0.0, 1.0));
             } }
-            let ix = if up > 0.0 { ix.clone() } else { ix.chunks_exact(3).flat_map(|t| [t[0], t[2], t[1]]).collect() }; (v, no, co, ix)
+            let ix = if up > 0.0 { ix.clone() } else { ix.as_chunks::<3>().0.iter().flat_map(|t| [t[0], t[2], t[1]]).collect() }; (v, no, co, ix)
         }).collect()
     }
 }
@@ -144,7 +145,7 @@ mod tests {
     }
     #[test] fn nobody_gets_into_the_rock() {
         for seed in 1..12 { let mut c = Caverns::new(seed); let h = c.halls[0]; let mut t = ((h.0 / 2.0) as i32, (h.1 / 2.0).floor() as i32); for _ in 0..30 { t.0 += 1; c.dig(t, true); }
-            for i in 0..16 { let a = i as f32 * 0.3927; let mut p = Vector2::new(h.0, h.1); for _ in 0..1500 { p = c.hem(p + Vector2::new(a.cos(), a.sin()) * 0.08); let head = level(&c.top, X0, p.x, p.y) - level(&c.floor, X0, p.x, p.y); assert!(head > 1.75, "{seed} {a} {p:?} {head}"); } }
+            for i in 0..16 { let a = i as f32 * std::f32::consts::FRAC_PI_8; let mut p = Vector2::new(h.0, h.1); for _ in 0..1500 { p = c.hem(p + Vector2::new(a.cos(), a.sin()) * 0.08); let head = level(&c.top, X0, p.x, p.y) - level(&c.floor, X0, p.x, p.y); assert!(head > 1.75, "{seed} {a} {p:?} {head}"); } }
             let mut p = Vector2::new(h.0, t.1 as f32 * 2.0 + 1.0); for _ in 0..2000 { p = c.hem(p + Vector2::new(0.05, 0.0)); } let end = t.0.min(ASIDE + TILES / 2 - RIM - 1); assert!(p.x > end as f32 * 2.0 - 1.0, "{seed}: a dug way is walked to its end, {} of {}", p.x, t.0 * 2); }
     }
 }

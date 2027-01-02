@@ -69,6 +69,7 @@ func plant() -> void:
 func uproot() -> void: s.fac.keep_out.erase(_bare); at = Vector2.INF; _next = -1
 ## Eight places at a time, one lot a tick: a full plateau takes up to 70 ms to search.
 func _look() -> void:
+	@warning_ignore("integer_division")
 	var c := s.home(); var a0 := fposmod(s.seed * 2.399963, TAU); var r: float = Data.FRUIT.away + _next / RING * 2.0
 	for i in 8:
 		var q := c + Vector2.from_angle(a0 + _next % RING * TAU / RING) * r; _next += 1
@@ -95,8 +96,8 @@ func _free(q: Vector2) -> bool:
 # ---------------------------------------------------------------- told and kept
 ## The curse of a fruit that hangs is told to nobody.
 func state() -> Dictionary:
-	var left := {}; for k in curses: left[k] = ceili(curses[k])
-	var host := s.chief(); return {at = at, turn = turn, hang = [hang[0], hang[2]] if hang else [], eaten = eaten.duplicate(), curses = left, only = host.peer if host and not s.rules.fruit_free else 0}
+	var remaining := {}; for k in curses: remaining[k] = ceili(curses[k])
+	var host := s.chief(); return {at = at, turn = turn, hang = [hang[0], hang[2]] if hang else [], eaten = eaten.duplicate(), curses = remaining, only = host.peer if host and not s.rules.fruit_free else 0}
 func hello(_p: Sim.P) -> Dictionary: return state()
 func keep() -> Dictionary:
 	if not at.is_finite() and hang.is_empty() and eaten.is_empty() and curses.is_empty(): return {}

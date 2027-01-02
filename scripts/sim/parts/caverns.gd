@@ -32,6 +32,7 @@ func _sink(p: Sim.P, b: Factory.B) -> void:
 	s._upd(b, p)
 ## The tiles one comes down into: those under the shaft, and one around them.
 static func room(b: Factory.B) -> Array:
+	@warning_ignore("integer_division")
 	var r := []; var o := Data.other_end(b.pos); for i in 16: r.append(o + Vector2i(i % 4 - 1, i / 4 - 1))
 	return r
 func _delve(p: Sim.P, t: Vector2i) -> void:

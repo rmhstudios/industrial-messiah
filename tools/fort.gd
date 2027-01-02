@@ -56,6 +56,7 @@ func _ready() -> void:
 	var far := OS.get_environment("FAR") != ""; var draws := 0; var tris := [0, 0]; var pieces := 0
 	for n: String in L:
 		var has := ResourceLoader.exists("res://assets/models/%s_far.glb" % n)
+		@warning_ignore("integer_division")
 		var both := [_faces(n).size() / 3, _faces(n + "_far" if has else n).size() / 3]; parts[n] = both
 		for k in 2: tris[k] += both[k] * L[n].size()
 		pieces += L[n].size()
@@ -79,7 +80,9 @@ func _kinds(n: String) -> Array:
 	for q: Dictionary in Mats.model(n): for i in q.mesh.get_surface_count(): r.append(Mats.kind(q.mesh.surface_get_material(i)))
 	return r
 
+@warning_ignore("integer_division")
 static func _cell(p: Vector2) -> Vector2i: return Vector2i(floori(p.x / CELL) + N / 2, floori(p.y / CELL) + N / 2)
+@warning_ignore("integer_division")
 static func _mid(c: Vector2i) -> Vector2: return Vector2(c - Vector2i(N / 2, N / 2)) * CELL + Vector2(CELL, CELL) * 0.5
 static func _mark(g: PackedByteArray, p: Vector2) -> void:
 	var c := _cell(p)

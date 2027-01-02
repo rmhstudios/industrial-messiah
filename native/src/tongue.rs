@@ -5,6 +5,7 @@
 //! It still sounds like the speaker, because the beats of the vocal cords are theirs: single periods of the voice with
 //! its words filtered out (the residual of linear prediction), taken from earlier vowels and set at the pitch of now.
 //! The throat length and the colour of the microphone are measured and kept as well. See "Voices" in docs/NETWORKING.md.
+use crate::dice::Dice;
 use std::f32::consts::{PI, TAU};
 
 pub const SR: f32 = 16000.0;
@@ -41,28 +42,6 @@ pub fn syllable(s: &str) -> Syl {
     let con = |t: &str| NAMES.iter().find(|q| t.starts_with(q.0)).map_or(Con::None, |q| q.1);
     let at = s.find(['a', 'e', 'i', 'o', 'u']).unwrap_or(0);
     Syl { on: if at > 0 { con(s) } else { Con::None }, v: "aeiou".find(&s[at..at + 1]).unwrap_or(0), coda: con(s[at + 1..].trim_start_matches(['a', 'e', 'i', 'o', 'u'])) }
-}
-pub struct Dice(u32);
-impl Dice {
-    pub fn new(seed: u32) -> Self {
-        Dice(seed | 1)
-    }
-    fn next(&mut self) -> u32 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 17;
-        self.0 ^= self.0 << 5;
-        self.0
-    }
-    pub fn roll(&mut self) -> f32 {
-        (self.next() >> 8) as f32 / 16777216.0
-    }
-    /// 0 to n - 1.
-    pub fn roll_to(&mut self, n: usize) -> usize {
-        ((self.roll() * n as f32) as usize).min(n - 1)
-    }
-    pub fn noise(&mut self) -> f32 {
-        (self.roll() + self.roll() + self.roll() - 1.5) * 2.0
-    }
 }
 /// Goes on speaking for ever: a word, now and then a particle, never the same word twice in a row.
 struct Speech {

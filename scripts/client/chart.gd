@@ -44,6 +44,11 @@ static func ground(m: Control, to_map: Callable, k: float) -> void: var o: Vecto
 static func done(m: Control) -> void: m.draw_set_transform(Vector2.ZERO)
 ## A picture of the whole garden.
 static func sheet(m: Control, to_map: Callable, k: float, t: Texture2D) -> void: ground(m, to_map, k); m.draw_texture_rect(t, Rect2(-LAND * 0.5, -LAND * 0.5, LAND, LAND), false); done(m)
+## A picture of the whole land from 256 x 256 texels of RGBA8, in the texture there already is or in a new one.
+static func picture(t: ImageTexture, px: PackedByteArray) -> ImageTexture:
+	var im := Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8, px)
+	if t: t.update(im); return t
+	return ImageTexture.create_from_image(im)
 
 ## Points north, whichever way the map lies.
 class Needle extends Control:

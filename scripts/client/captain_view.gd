@@ -42,8 +42,8 @@ func show_far(far: bool) -> void:
 	for i in _second.size(): _second[i].visible = (i == 1) == far
 
 ## at: his feet. The rest as NativeCaptain.pose.
-func put(at: Vector3, yaw: float, act: String, t: float, len: float, hits: PackedFloat32Array, far_walked: float, going: float, dt: float, again := false) -> void:
-	var b := nat.pose(act, t, len, hits, far_walked, going, dt, again); img.set_data(55, 1, false, Image.FORMAT_RGBAF, b); tex.update(img)
+func put(at: Vector3, yaw: float, act: String, t: float, span: float, hits: PackedFloat32Array, far_walked: float, going: float, dt: float, again := false) -> void:
+	var b := nat.pose(act, t, span, hits, far_walked, going, dt, again); img.set_data(55, 1, false, Image.FORMAT_RGBAF, b); tex.update(img)
 	root = Transform3D(Basis(Vector3.UP, yaw), at); var big := root * Transform3D(Basis.from_scale(Vector3.ONE * c), Vector3.ZERO)
 	for m in _body: m.multimesh.set_instance_transform(0, big)
 	var w := nat.weapon(); for n in _weapon: n.transform = root * Transform3D(w.basis.orthonormalized(), w.origin * c)

@@ -64,8 +64,8 @@ func host(b) -> void:
 func guest(b) -> void:
 	Settings.put("scenes", false); var id := await open_guest(b)
 	await blow_guest(b, id); await blow_guest(b, id)
-	await b.wait_mark("trail", 30); var trail: Array = b.kept("trail"); var c := seen(b, id); var here := Vector2(c.at.x, c.at.z); var now: float = b.now(); var best := INF; var lag := 0.0
-	for q: Array in trail: var d: float = here.distance_to(q[1]); if d < best: best = d; lag = now - q[0]
+	await b.wait_mark("trail", 30); var trail: Array = b.kept("trail"); var c := seen(b, id); var here := Vector2(c.at.x, c.at.z); var at_time: float = b.now(); var best := INF; var lag := 0.0
+	for q: Array in trail: var d: float = here.distance_to(q[1]); if d < best: best = d; lag = at_time - q[0]
 	b.ok(best < 0.6, "walking, the guest sees him %.2f m off where he was %.2f s ago, act %s, the host said %s" % [best, lag, c.act, trail[-1][2]]); b.mark("compared")
 	await hurt_guest(b, id)
 	await b.wait_mark("drop"); var me: int = b.w.my_id; var old = b.multiplayer.multiplayer_peer; b.multiplayer.multiplayer_peer = null; await b.wait(3.0)

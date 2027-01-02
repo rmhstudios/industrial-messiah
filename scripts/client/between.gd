@@ -72,6 +72,7 @@ func _draw(c: Camera3D, dt: float) -> void:
 	if _was.origin.distance_to(_at.origin) > 6.0 or absf(_carry) > 0.5: _was = _at; _look_was = _look; _hub_was = _hub; _carry = 0.0   # a jump, not a movement
 	eye.global_transform = _at; eye.fov = c.fov; eye.near = c.near; eye.far = c.far; eye.keep_aspect = c.keep_aspect; eye.cull_mask = c.cull_mask; eye.environment = c.environment; eye.attributes = c.attributes
 	var list: Array = c.compositor.compositor_effects.duplicate() if c.compositor else []; list.append(fx); if eye.compositor.compositor_effects != list: eye.compositor.compositor_effects = list
+	@warning_ignore("integer_division")
 	var proj := eye.get_camera_projection(); fx.now(_at, Vector2(1.0 / proj.x.x, 1.0 / proj.y.y), Vector2(c.near, 1.0 / c.far), (size + Vector2i.ONE) / 2); sub.render_target_update_mode = SubViewport.UPDATE_ONCE; mat.set_shader_parameter("ahead", 0.0); mat.set_shader_parameter("part", float(get_viewport().size.x) / size.x)
 func _follow(c: Camera3D, dt: float) -> void:
 	if not fx.tex.texture_rd_rid.is_valid(): return   # nothing noted yet: the last painting stays
@@ -112,6 +113,7 @@ class Flow extends CompositorEffect:
 		var u := []; for q in [[0, RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, [_near, dep]], [1, RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, [_near, mot]], [2, RenderingDevice.UNIFORM_TYPE_IMAGE, [_rid]]]:
 			var x := RDUniform.new(); x.binding = q[0]; x.uniform_type = q[1]; for i in q[2]: x.add_id(i)
 			u.append(x)
+		@warning_ignore("integer_division")
 		var l := rd.compute_list_begin(); rd.compute_list_bind_compute_pipeline(l, _pipe); rd.compute_list_bind_uniform_set(l, UniformSetCacheRD.get_cache(_sh, 0, u), 0); rd.compute_list_set_push_constant(l, push, push.size()); rd.compute_list_dispatch(l, (_size.x + 7) / 8, (_size.y + 7) / 8, 1); rd.compute_list_end()
 	func _make(rd: RenderingDevice, s: Vector2i) -> void:
 		var o := _rid; _size = s; var f := RDTextureFormat.new(); f.width = s.x; f.height = s.y; f.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT; f.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT

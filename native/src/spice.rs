@@ -92,7 +92,7 @@ impl NativeSpice {
     #[func]
     fn fat_rgba(&self, from: PackedFloat32Array, cols: PackedColorArray) -> PackedByteArray {
         let (from, cols) = (from.as_slice(), cols.as_slice()); let mut r = vec![0u8; self.first.len() * 4];
-        for (k, px) in r.chunks_exact_mut(4).enumerate() {
+        for (k, px) in r.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             if self.first[k] <= 0.0 { continue; }
             let y = self.yields(k); let c = cols[from.iter().rposition(|&f| y >= f - 0.0001).unwrap_or(0)];
             px.copy_from_slice(&[c.r, c.g, c.b, c.a].map(|v| (v * 255.0).round() as u8));
@@ -101,7 +101,6 @@ impl NativeSpice {
     }
     #[func] fn set_claim(&mut self, e: i64, on: bool) { self.claims[e as usize] = on; }
     #[func] fn index_of(&self, p: Vector2) -> i64 { cell(p.x, p.y) as i64 }
-    #[func] fn center_of(&self, i: i64) -> Vector2 { let c = center(i as i32); Vector2::new(c.0, c.1) }
     #[func] fn amount_at(&self, p: Vector2) -> f32 { let k = cell(p.x, p.y); if k < 0 { 0.0 } else { self.amt[k as usize] } }
     /// Fraction of the original amount left in this cell, for tinting and prospecting.
     #[func] fn rich_at(&self, p: Vector2) -> f32 { let k = cell(p.x, p.y); if k < 0 || self.first[k as usize] <= 0.0 { 0.0 } else { self.amt[k as usize] / self.first[k as usize] } }
@@ -180,7 +179,7 @@ impl NativeSpice {
         for k in 0..self.amt.len() { if self.erg[k] > 0 { self.left[self.erg[k] as usize - 1] += self.amt[k] as f64; } }
     }
     fn paint(&mut self, b: &[u8]) {
-        for c in b.chunks_exact(3) { let k = u16::from_le_bytes([c[0], c[1]]) as usize; if !self.erg.get(k).is_some_and(|&e| e > 0) { continue; }
+        for c in b.as_chunks::<3>().0 { let k = u16::from_le_bytes([c[0], c[1]]) as usize; if !self.erg.get(k).is_some_and(|&e| e > 0) { continue; }
             let e = self.erg[k] as usize - 1; let full = self.total[e] as f32 / 400.0; let v = c[2] as f32 / 255.0 / (0.45 + 0.55 * (self.first[k] / full.max(0.01)).min(1.0)) * self.first[k]; self.left[e] += (v - self.amt[k]) as f64; self.amt[k] = v; }
     }
     fn changed(&mut self) -> Vec<u8> {

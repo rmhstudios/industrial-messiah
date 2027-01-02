@@ -65,8 +65,8 @@ func call_now(house := -1) -> bool:
 		_open("goods", house, D.time, item, maxi(1, roundi(half / float(Data.ITEMS[item].value))))
 	else: _open("talents", house, D.time, "", int(maxf(10.0, snappedf(half, 10.0))))
 	return true
-func _open(kind: String, house: int, left: float, item := "", n := 0) -> void:
-	ids += 1; matter = {id = ids, kind = kind, house = house, left = left, item = item, n = n, warned = false}
+func _open(kind: String, house: int, seconds: float, item := "", n := 0) -> void:
+	ids += 1; matter = {id = ids, kind = kind, house = house, left = seconds, item = item, n = n, warned = false}
 	s.toast(("The leader of the %s has come to greet you" if kind == "greeting" else "The %s has a demand for you") % Data.HOUSES[house].name); emit_(house, "came", "")
 ## After a demand the next one is drawn. After the greeting the first one still is to come.
 func _close() -> void:
@@ -128,8 +128,8 @@ func take(d: Dictionary) -> void:
 ## A matter of a save, or {} if it makes no sense.
 static func _read(x: Variant) -> Dictionary:
 	if not x is Dictionary: return {}
-	var id: Variant = x.get("id"); var kind: Variant = x.get("kind"); var h: Variant = x.get("house"); var item: Variant = x.get("item", ""); var n: Variant = x.get("n", 0)
-	if not (id is int and id > 0 and id <= 1000000000 and kind is String and ANSWERS.has(kind) and h is int and h >= 0 and h < 4 and item is String and n is int): return {}
-	var left: float = Wrath._num(x.get("left"), 0.0, D.answer if kind == "greeting" else D.time, 0.0)
-	if left <= 0.0 or kind == "goods" and not item in Data.HOUSES[h].wants or kind != "goods" and item != "" or kind != "greeting" and (n < 1 or n > 1000000000000000): return {}
-	return {id = id, kind = kind, house = h, left = left, item = item, n = n, warned = x.get("warned") is bool and x.warned}
+	var which: Variant = x.get("id"); var kind: Variant = x.get("kind"); var h: Variant = x.get("house"); var item: Variant = x.get("item", ""); var n: Variant = x.get("n", 0)
+	if not (which is int and which > 0 and which <= 1000000000 and kind is String and ANSWERS.has(kind) and h is int and h >= 0 and h < 4 and item is String and n is int): return {}
+	var seconds: float = Wrath._num(x.get("left"), 0.0, D.answer if kind == "greeting" else D.time, 0.0)
+	if seconds <= 0.0 or kind == "goods" and not item in Data.HOUSES[h].wants or kind != "goods" and item != "" or kind != "greeting" and (n < 1 or n > 1000000000000000): return {}
+	return {id = which, kind = kind, house = h, left = seconds, item = item, n = n, warned = x.get("warned") is bool and x.warned}

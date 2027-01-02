@@ -58,7 +58,8 @@ func test_trophies_saved() -> void:
 	var q := world(); var s: Sim = q[0]; all_(s); var at := {}
 	for type: String in Data.TROPHIES: var b := put(s, type); if b: at[type] = b.pos
 	ok(at.size() == 6, "all placed: %s" % [at.keys()])
-	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var said := []; t.emit = func(m, d, _to = 0): said.append([m, d]); run(t, 2.0)
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var said := []; t.emit = func(m, d, _to = 0): said.append([m, d])
+	run(t, 2.0)   # a line of its own: after the lambda it would belong to it
 	for type: String in at: var b := t.fac.at(at[type]); ok(b != null and b.type == type and t.parts.trophies.won(type), "loaded: " + type)
 	ok(toasts(said).is_empty(), "not told again")
 func test_trophies_unhurt() -> void:

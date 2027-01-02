@@ -46,7 +46,7 @@ func _take(name_: String, out: String) -> void:
 		var an: Vector2 = Keeps.things(keep, "tubal_anvil")[0][1]; at = v.world_at(an + o.at); eye = v.world_at(an + Vector2(1.9, 1.7)); to = at.lerp(v.world_at(an), 0.25)
 	else: at = v.world_at(o.get("at", o.get("to", Vector2.ZERO))); eye = v.world_at(o.eye); to = at
 	p.control = true; p.camera_owned = true; p.yaw = _yaw(to - eye); p.pitch = o.up; angel.state({})
-	var id := 900 + SHOTS.keys().find(name_); var x_ := {}
+	var id := 900 + SHOTS.keys().find(name_)
 	var friend: Camera3D = null; var me := -1
 	if o.has("friend"):   # what a friend sees: you, the angel at your back, the captain before you
 		friend = Camera3D.new(); friend.fov = 68.0; add_child(friend); var way := (at - eye).normalized(); var side := way.cross(Vector3.UP)

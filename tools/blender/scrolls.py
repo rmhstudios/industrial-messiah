@@ -3,7 +3,7 @@
 door is the part `stone`, which rolls to +x. `trophy_manna` is what comes home from it."""
 import sys, os, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bpy, bmesh
+import bpy, bmesh  # noqa: F401  (bpy first: bmesh exists only once it is loaded)
 import kit
 from kit import Model
 from camps import report

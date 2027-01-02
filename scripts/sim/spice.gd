@@ -32,6 +32,7 @@ func _total() -> PackedFloat32Array:
 	return r
 ## Whether there is any at all: a field without manna has no charter.
 func bears(i: int) -> bool: return nat.erg_total(i) > 0.0
+@warning_ignore("integer_division")
 static func center(i: int) -> Vector2: return Vector2((i % 256 + 0.5) * Data.CELL - 1024.0, (i / 256 + 0.5) * Data.CELL - 1024.0)
 func set_claims(c: Array) -> void: for i in c.size(): nat.set_claim(i, c[i])
 func fraction() -> float: return clampf(nat.extracted / nat.reserve, 0.0, 1.0)

@@ -14,7 +14,7 @@ var chain := {}                ## peer -> [first lift, kicks, when it is forgott
 var gone := {}                 ## peer who was sold -> until when they are hidden at most
 var _shop := 0; var _shop_t := 0.0   ## the Tower you floated into, and how long you have waited for its answer
 var _air := {}                 ## peer you threw -> their flight as you see it, see _fly
-var _now := 0.0; var _anew := -1.0
+var _now := 0.0
 
 func _ready() -> void: w.player.came_down.connect(_down)
 func _me() -> Player: return w.player
@@ -34,11 +34,11 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if p.bound or p.extra or not p.hands(): return {}   # what another feature puts in them fills them
 	# from where you stand on, not from the camera behind you. That one looks past your shoulder, so whoever is straight ahead of you counts too
 	var best := {}; var near := C.reach as float; o += dir * maxf(0.0, (p.pos - o).dot(dir)); var eyes := p.pos + Vector3.UP * 1.7; var far := near + 1.0
-	for id: int in w.ents.people:
-		var a: Dictionary = w.ents.people[id]; if id == w.my_id or not Sim.stands(a.on, a.seat) or a.dead or a.vehicle or a.worm or not a.has("at") or w.ents.over.has(id): continue
-		var d: float = p.pos.distance_to(a.at); if d > near or weary(id) or not w.may_prank(id) or (a.at - p.pos).dot(p.fwd()) <= d * 0.3: continue
+	for who: int in w.ents.people:
+		var a: Dictionary = w.ents.people[who]; if who == w.my_id or not Sim.stands(a.on, a.seat) or a.dead or a.vehicle or a.worm or not a.has("at") or w.ents.over.has(who): continue
+		var d: float = p.pos.distance_to(a.at); if d > near or weary(who) or not w.may_prank(who) or (a.at - p.pos).dot(p.fwd()) <= d * 0.3: continue
 		var there := _off(o, dir * far, a.at) < 0.45; if not there and (p.inside() or _off(eyes, dir * far, a.at) > 0.45): continue
-		near = d; best = {use = "lift", id = id, text = "Carry %s" % w.stat(id)[1], late = true, aside = not there}   # who wants to drive off does not lift whoever stands in the way
+		near = d; best = {use = "lift", id = who, text = "Carry %s" % w.stat(who)[1], late = true, aside = not there}   # who wants to drive off does not lift whoever stands in the way
 	return best
 ## The host would refuse: free from the last prank, or this one has lasted long enough.
 func weary(q: int) -> bool: var c: Array = chain.get(q, [_now, 0, 0.0]); return rest.get(q, 0.0) > _now or _now < c[2] and _now - c[0] >= C.most

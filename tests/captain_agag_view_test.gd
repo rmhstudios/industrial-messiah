@@ -14,9 +14,9 @@ func tip(v: Node3D, hand: int) -> Vector3: var w: Transform3D = (v._weapon if ha
 func test_agag_poses() -> void:
 	var v: Node3D = View.new("agag"); add_child(v); ok(v._second.size() == 2, "a blade in the left hand too")
 	for a: String in C.acts:
-		var len: float = maxf(C.acts[a].len, 1.0); var good := true; var jump := 0.0; var was := []
+		var span: float = maxf(C.acts[a].len, 1.0); var good := true; var jump := 0.0; var was := []
 		if a == "walk": continue
-		for i in int(len * 60.0) + 2:
+		for i in int(span * 60.0) + 2:
 			pose(v, a, i / 60.0, i == 0); var now := []; for j in 16: now.append(v.joint(j).origin)
 			now.append_array([tip(v, 0), tip(v, 1)]); good = good and now.all(func(p): return p.is_finite())
 			if was: for j in 16: jump = maxf(jump, (now[j] as Vector3).distance_to(was[j]))

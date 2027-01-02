@@ -97,13 +97,13 @@ func _whole() -> Array: return [_r[0], "", 0, _r[3], _r[4]] if _r[0] in OTHERS e
 func _builder(i: int, all: Array) -> Control:
 	var p := UI.card(12, true); var r := UI.h(12); p.add_child(r); r.add_child(_numeral(i)); var f := UI.v(8); f.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(f)
 	if _r[1] == "": _r[1] = "plate"; _r[2] = D.ask   # what the menus fall back to, see `_whole`
-	var goods := _goods(_r[1]); var about: Array = OTHERS + goods; var state := {aims = []}
+	var goods := _goods(_r[1]); var about: Array = OTHERS + goods; var draft := {aims = []}
 	var many := UI.choice(["", ""], int(_r[0] == "under"), func(k: int): _r[0] = ["over", "under"][k], 96); var n := UI.edit(str(_r[2]), "", func(_t): pass, 104); n.max_length = 12
-	var aim_ := UI.choice([], -1, func(k: int): _r[4] = String(state.aims[k]), 170)
-	var aims := func() -> void: state.aims = _aims(_r[3], _r[4] if Law.sound(_whole()) else ""); if _r[4] not in state.aims: _r[4] = String(state.aims[0])
+	var aim_ := UI.choice([], -1, func(k: int): _r[4] = String(draft.aims[k]), 170)
+	var aims := func() -> void: draft.aims = _aims(_r[3], _r[4] if Law.sound(_whole()) else ""); if _r[4] not in draft.aims: _r[4] = String(draft.aims[0])
 	var fill := func() -> void:
-		aims.call(); aim_.clear(); for k in state.aims: aim_.add_item(_called(_r[3], k))
-		aim_.select(state.aims.find(_r[4])); aim_.disabled = state.aims.size() < 2
+		aims.call(); aim_.clear(); for k in draft.aims: aim_.add_item(_called(_r[3], k))
+		aim_.select(draft.aims.find(_r[4])); aim_.disabled = draft.aims.size() < 2
 	var counts := func() -> void:
 		var x: bool = _r[0] not in OTHERS; many.visible = x; n.visible = x; for k in 2: many.set_item_text(k, ("are " if D.many.has(_r[1]) else "is ") + ["over", "under"][k])
 		many.select(int(_r[0] == "under"))
@@ -111,7 +111,7 @@ func _builder(i: int, all: Array) -> Control:
 		if k < OTHERS.size(): _r[0] = OTHERS[k]
 		else:
 			var same: bool = _r[3] != "rest" and _r[4] == _r[1]; _r[1] = String(about[k]); if _r[0] in OTHERS: _r[0] = "over"
-			if same and _r[1] in state.aims: _r[4] = _r[1]; aim_.select(state.aims.find(_r[4]))   # "when there is enough of it, make no more of it" is what most of them say
+			if same and _r[1] in draft.aims: _r[4] = _r[1]; aim_.select(draft.aims.find(_r[4]))   # "when there is enough of it, make no more of it" is what most of them say
 		counts.call(), 170)
 	var act := UI.choice(["not make", "rest the", "not give out"], Law.ACTS.find(_r[3]), func(k: int): _r[3] = Law.ACTS[k]; fill.call(), 120)
 	n.text_changed.connect(func(t: String):
@@ -120,7 +120,7 @@ func _builder(i: int, all: Array) -> Control:
 		_r[2] = q.to_int(); if q != t: var at_ := n.caret_column - (t.length() - q.length()); n.text = q; n.caret_column = maxi(0, at_))
 	n.focus_exited.connect(func(): n.text = str(_r[2])); n.text_submitted.connect(func(_t): n.release_focus())
 	for l in [[_word("When"), what, many, n], [_word("thou shalt"), act, aim_]]:
-		var line := UI.h(8); f.add_child(line); for q in l: line.add_child(q)
+		var row := UI.h(8); f.add_child(row); for q in l: row.add_child(q)
 	for q in [["what", what], ["many", many], ["n", n], ["act", act], ["aim", aim_]]: q[1].set_meta("what", "law_" + q[0])
 	many.set_meta("down", act)   # a controller could not get to the choices at the left otherwise: left and right change one
 	_field = n; _menus = [what, many, act, aim_]; fill.call(); counts.call(); w.hud._making.win.set_meta("first", what)

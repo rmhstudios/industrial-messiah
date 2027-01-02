@@ -32,7 +32,7 @@ func _ready() -> void:
 	_crown = Mats.multi(_ball, PUFFS * 8); _crown.material_override = _mats[1].duplicate(); _crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _crown.multimesh.visible_instance_count = 0; add_child(_crown)
 	for i in 3: var m := MeshInstance3D.new(); m.mesh = _streak(i); m.material_override = _lit(Color(0.72, 0.84, 1.0, 1.0)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visible = false; add_child(m); _bolts.append(m)
 	w.builds.changed.connect(_built)
-static func _lit(c: Color) -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.disable_fog = true; m.albedo_color = c; return m
+static func _lit(c: Color) -> StandardMaterial3D: var m := Mats.additive(c); m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.disable_fog = true; return m
 ## A bolt, 90 m from the sky to the tip of a rod: two bands across each other, bent alike.
 static func _streak(k: int) -> ArrayMesh:
 	var r := RandomNumberGenerator.new(); r.seed = 11 + k; var v := PackedVector3Array(); var ix := PackedInt32Array(); var at := Vector3.ZERO
@@ -47,13 +47,13 @@ func _built(b: Factory.B, there: bool) -> void:
 	if there and above: _head(b)
 func _head(b: Factory.B) -> void:
 	if not _heads.has(b.id): var n := Mats.node("ladder_head"); var c := Data.skyward(b.center()); n.position = Vector3(c.x, w.terrain.height(c.x, c.y), c.y); n.rotation.y = BuildView.yaw(b.rot); _loft.add_child(n); _heads[b.id] = n
-func hello(d: Dictionary) -> void: for id: int in d.get("full", {}): _full[id] = float(d.full[id])
+func hello(d: Dictionary) -> void: for bid: int in d.get("full", {}): _full[bid] = float(d.full[bid])
 func on(m: String, d: Variant) -> bool:
 	if m != "bolt": return false
 	var b: Factory.B = w.fac.all.get(d[0]); if b == null: return true
-	_full[b.id] = D.charge; w.builds.fill(b, 1.0); var tip := w.terrain.at(b.center()) + Vector3.UP * 6.1; if not above: return true
-	Sfx.play("thunder", tip, 0.8, 1.15); w.fx.sparks(tip, 10)
-	for q in _bolts: if not q.visible: q.position = tip; q.rotation.y = randf() * TAU; q.visible = true; q.set_meta("t", 0.0); break
+	_full[b.id] = D.charge; w.builds.fill(b, 1.0); var top := w.terrain.at(b.center()) + Vector3.UP * 6.1; if not above: return true
+	Sfx.play("thunder", top, 0.8, 1.15); w.fx.sparks(top, 10)
+	for q in _bolts: if not q.visible: q.position = top; q.rotation.y = randf() * TAU; q.visible = true; q.set_meta("t", 0.0); break
 	return true
 
 # ---------------------------------------------------------------- what is seen
@@ -124,9 +124,7 @@ func _drifts() -> void:
 func warm(stand: Node3D) -> void:
 	for n: Node in _loft.get_children():
 		if n is MultiMeshInstance3D: var q := Mats.multi(n.multimesh.mesh, 1); q.material_override = n.material_override; q.multimesh.set_instance_transform(0, Transform3D()); q.multimesh.visible_instance_count = 1; q.cast_shadow = n.cast_shadow; stand.add_child(q)
-	for i in 4:
-		var l := []; l.resize(Mesh.ARRAY_MAX); l[0] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP]); l[1] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK]); if i == 0 or i == 2: l[3] = PackedColorArray([Color.RED, Color.RED, Color.RED])
-		l[12] = PackedInt32Array([0, 2, 1]); _shown(_mesh(l), _mats[i], stand)
+	for i in 4: _shown(Mats.triangle(i == 0 or i == 2), _mats[i], stand)
 	_shown(_bolts[0].mesh, _bolts[0].material_override, stand); var a := Mats.multi(_ball, 1); a.material_override = _angels.material_override; a.multimesh.set_instance_transform(0, Transform3D()); a.multimesh.visible_instance_count = 1; a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stand.add_child(a); stand.add_child(Mats.node("ladder_head"))
 
 func step(dt: float) -> void:
@@ -141,20 +139,20 @@ func step(dt: float) -> void:
 	if above: _hush()
 ## Rods that a bolt has filled, and the bolts themselves, each one soft swell of light: nothing here may flicker.
 func _shine(dt: float) -> void:
-	for id: int in _full.keys():
-		_full[id] -= dt; var b: Factory.B = w.fac.all.get(id); if b == null: _full.erase(id); continue
-		w.builds.fill(b, clampf(_full[id] / 4.0, 0.0, 1.0)); if _full[id] <= 0.0: _full.erase(id)
+	for bid: int in _full.keys():
+		_full[bid] -= dt; var b: Factory.B = w.fac.all.get(bid); if b == null: _full.erase(bid); continue
+		w.builds.fill(b, clampf(_full[bid] / 4.0, 0.0, 1.0)); if _full[bid] <= 0.0: _full.erase(bid)
 	for q in _bolts: if q.visible: var t: float = q.get_meta("t") + dt; q.set_meta("t", t); q.material_override.albedo_color.a = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.15, 0.9, t)); q.visible = t < 0.9 and above
 ## "And behold the angels of God ascending and descending on it": small lights, half of them up and half of them down.
 func _climbers() -> void:
 	var c := w.cam_pos(); var n := 0
 	if not above: for b: Factory.B in w.fac.of("jacob"):
-		var foot := w.terrain.at(b.center()); if Vector2(c.x - foot.x, c.z - foot.z).length() > 500.0: continue
+		var base := w.terrain.at(b.center()); if Vector2(c.x - base.x, c.z - base.z).length() > 500.0: continue
 		var turn := Basis(Vector3.UP, BuildView.yaw(b.rot))
 		for i in ANGELS:
 			if n >= 64: break
 			var up := i % 2 == 0; var y := fposmod(_t * CLIMB * (0.8 + 0.05 * i) * (1.0 if up else -1.0) + i * RISE / ANGELS * 2.0, RISE); var side := (0.42 if up else -0.42) + 0.12 * sin(_t * 0.9 + i)
-			var fade := smoothstep(0.0, 5.0, y) * (1.0 - smoothstep(RISE - 9.0, RISE, y)); _angels.multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(0.11, 0.19, 0.11) * fade), foot + turn * Vector3(side, y + 0.9, -(0.80 - 1.45 * y / 60.0)))); n += 1
+			var fade := smoothstep(0.0, 5.0, y) * (1.0 - smoothstep(RISE - 9.0, RISE, y)); _angels.multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(0.11, 0.19, 0.11) * fade), base + turn * Vector3(side, y + 0.9, -(0.80 - 1.45 * y / 60.0)))); n += 1
 	_angels.multimesh.visible_instance_count = n
 	_crown.visible = not above; var ids := w.fac.of("jacob").map(func(b): return b.id); if ids != _crowned: _crowned = ids; _crowns()
 ## A small cloud round the upper end, so that no ladder just stops in the open sky.
@@ -206,7 +204,7 @@ func _go(up: bool) -> void:
 func _hush() -> void:
 	for c: Dictionary in w.builds.cells.values():
 		var b: Factory.B = w.fac.all.get(c.ids[0]) if not c.ids.is_empty() else null; if b == null: continue
-		var on := not above or Data.above(b.center().x); for n: Node3D in c.nodes: n.visible = on
+		var seen := not above or Data.above(b.center().x); for n: Node3D in c.nodes: n.visible = seen
 func _exit_tree() -> void: if above: _go(false)
 
 func map(c: Control, at: Callable) -> void:

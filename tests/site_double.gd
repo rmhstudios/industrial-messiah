@@ -5,6 +5,7 @@ var state := "out"; var user := {}; var error := ""; var busy := ""; var world :
 const ME := {id = "u1", name = "Ilyra", handle = "ilyra"}
 var own := [w("w1", "The Long River", ME, 3, true, true, "KQ7M-2XHD"), w("w2", "First Expedition", ME, 0, false, false, "PLMR-88TB"), w("w3", "W".repeat(60), {id = "u2", name = "W".repeat(40), handle = null}, 5, true, true, "AAAA-BBBB")]
 static func w(id: String, called: String, by: Dictionary, inside: int, lock: bool, open: bool, code := "") -> Dictionary:
+	@warning_ignore("incompatible_ternary")
 	var r := {id = id, name = called, owner = by, visibility = "public" if open else "unlisted", locked = lock, running = inside > 0, players = float(inside), maxPlayers = 8.0, version = Data.VERSION, playedSeconds = 51234.0, lastPlayedAt = "2026-12-28T10:00:00.000Z" if inside == 0 and code == "" else null, createdAt = "2026-12-01T10:00:00.000Z", mine = by.id == "u1", member = code != ""}
 	if code: r.code = code
 	return r
@@ -13,6 +14,7 @@ func sign_in() -> void: did.append(["sign_in"]); be("asking")
 func cancel() -> void: be("out")
 func sign_out() -> void: did.append(["sign_out"]); be("out")
 func _say(q: Array, a: Dictionary) -> Dictionary: did.append(q); return fail.get(q[0], a)
+@warning_ignore("incompatible_ternary")
 func list(q := "", cursor := "") -> Dictionary: return _say(["list", q, cursor], {worlds = range(12).map(func(i): return w("p%d%s" % [i, cursor], "Bethel %d" % i, {id = "o%d" % i, name = "Tahn", handle = null}, maxi(0, 6 - i), i % 4 == 1, true)), nextCursor = "x" if cursor == "" else null})
 func mine() -> Dictionary: return _say(["mine"], {worlds = own.duplicate(true)})
 func create(called: String, seen: String, password: String, save := "") -> Dictionary: return _say(["create", called, seen, password, save], {world = w("w9", called, ME, 0, password != "", seen == "public", "NEWW-CDEE")})

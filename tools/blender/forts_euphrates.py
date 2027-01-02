@@ -6,10 +6,10 @@ frame of the fortress, x to the right and y towards the field's far side, and is
 import sys, os, math, random
 sys.path.insert(0, os.path.dirname(__file__))
 import camps
-from camps import V, mix, ease, drape, hew, cobble, report, Model, noise, Matrix, bmesh
-from eden import put, ring_, beam, limb, leaves, grow, crown, spline, lump as blob
+from camps import V, mix, ease, drape, hew, cobble, report, Model, Matrix, bmesh
+from eden import put, ring_, limb, leaves, spline, lump as blob
 from keeps import plane, fold
-from forts import hanging_at, hanging, quad
+from forts import hanging_at, hanging
 sin, cos, pi, tau, rad = math.sin, math.cos, math.pi, math.tau, math.radians
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models/forts'); REG = {}; DEEP = -2.5
 def piece(f): REG[f.__name__] = (f, False); REG[f.__name__+'_far'] = (f, True); return f
@@ -550,7 +550,6 @@ def euphrates_flags(M):
     """Old paving with the grass coming through."""
     M.fine = 99; M.floor = .8
     if FAR(): return plane(M, 'ash', [[V(-.4,-.4,.02),V(.4,-.4,.02),V(.4,.4,.02),V(-.4,.4,.02)]])
-    g = random.Random(2)
     for i, (x, y, a, b) in enumerate(((-.6,-.5,.5,.42),(.55,-.55,.45,.36),(-.45,.45,.55,.40),(.6,.4,.40,.46),(1.35,-.05,.28,.3))):
         hew(M, 'ash', [(V(x,y,-.1), V(a,.04*sin(i*3),0), V(0,b,0)), (V(x,y,.045), V(a*.93,.04*sin(i*3),0), V(0,b*.93,0))], i+1, .03, .12, True)
 

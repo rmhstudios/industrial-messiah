@@ -25,7 +25,9 @@ func _ready() -> void:
 		if args.has("seed"): o.seed = int(args.seed)
 		if args.has("load"): o.save = Saves.named(args.load) if Saves.named(args.load) != "" else args.load
 		if not args.has("load") and not args.has("fresh") and not Settings.temp and Saves.named(o.name) != "": o.save = Saves.named(o.name)   # started again: go on
-		var e := Net.host(o, true, int(args.get("port", str(Net.PORT)))); Note.info("SERVER", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed]) if e == "" else Note.error("SERVER", e); if e != "": get_tree().quit(1)
+		var e := Net.host(o, true, int(args.get("port", str(Net.PORT))))
+		if e == "": Note.info("SERVER", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed])
+		else: Note.error("SERVER", e); get_tree().quit(1)
 		if e == "" and args.has("rich"): Stage.rich(Net.sim)
 		if e == "" and args.has("flood") and Net.sim.planet == 1: Stage.last_day(Net.sim)
 		if e == "" and args.has("giants"): Stage.parade(self, Net.sim)
@@ -141,7 +143,7 @@ func _raise(d: Dictionary, clock: float) -> void:
 func _cross(d: Dictionary, clock: float) -> void:
 	_coming += 1; if not is_instance_valid(Loading.now) or Loading.now.leaving: Crossing.open(get_tree())
 	Voice.over = true; if world: world.free(); world = null
-	Net.hold = true; get_viewport().disable_3d = true; await _raise(d, clock); if not world.warms(): Crossing.done(); Loading.done()
+	Net.hold = true; get_viewport().disable_3d = true; await _raise(d, clock); if not World.warms(): Crossing.done(); Loading.done()
 	_bot()
 var next: World   ## not up yet
 func _failed(t: String) -> void:

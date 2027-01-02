@@ -6,7 +6,7 @@ const BEFORE := "No room for a burrow in front of it"; const BEHIND := "No room 
 
 ## `path` as Player draws it, [tile, turn] each. Gives {path, under: the tiles it passes below, as [tile, turn], why}. With a `why`, or where nothing is in the
 ## way, `path` is as it was. "" together with something in the way: the line ends before it could come up again.
-static func plan(fac: Factory, type: String, path: Array, tier: int) -> Dictionary:
+static func plan(fac: Factory, type: String, path: Array, grade: int) -> Dictionary:
 	var no := func(why: String) -> Dictionary: return {path = path, under = [], why = why}
 	var r := []; var under := []; var i := 0; var n := path.size()
 	while i < n:
@@ -24,7 +24,7 @@ static func plan(fac: Factory, type: String, path: Array, tier: int) -> Dictiona
 			if path[j][1] == way and _free(fac, path[j][0]) and (j == n - 1 or not _shut(fac, type, path[j + 1])): up = j
 			j += 1
 		if up < 0: return no.call(BEHIND if path[-1][1] != way else "")
-		r[-1] = [from[0], way, tier]; under.append_array(path.slice(i, up)); r.append([path[up][0], way, tier]); i = up + 1
+		r[-1] = [from[0], way, grade]; under.append_array(path.slice(i, up)); r.append([path[up][0], way, grade]); i = up + 1
 	return {path = r if r else path, under = under, why = ""}
 ## Behind a burrow that runs the way of the line: where it goes on. The same number if there is none.
 static func _along(fac: Factory, path: Array, i: int) -> int:

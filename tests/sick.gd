@@ -15,6 +15,7 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	if not pipe.is_valid(): return
 	var b := data.get_render_scene_buffers() as RenderSceneBuffersRD; var z := b.get_internal_size(); if z.x == 0: return
 	var u := RDUniform.new(); u.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE; u.binding = 0; u.add_id(b.get_color_layer(0)); var o := RDUniform.new(); o.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER; o.binding = 1; o.add_id(buf)
+	@warning_ignore("integer_division")
 	var set_ := UniformSetCacheRD.get_cache(sh, 0, [u, o]); var l := rd.compute_list_begin(); rd.compute_list_bind_compute_pipeline(l, pipe); rd.compute_list_bind_uniform_set(l, set_, 0); rd.compute_list_dispatch(l, (z.x + 7) / 8, (z.y + 7) / 8, 1); rd.compute_list_end()
 ## Broken pixels since the last call. Stalls the graphics card, for tests only.
 func take() -> int:

@@ -42,8 +42,8 @@ func on(m: String, d: Variant) -> bool:
 	ties = Cords.read(d); _due = true; return true
 func state(_d: Dictionary) -> void: for q: Array in _wish.values(): if q[2] == INF and w.my_stat()[7] >= q[1]: q[2] = _now + LATE
 ## Yours, before the host has said so. Whoever hosts has heard of it already.
-func _want(k: Vector4i, tied: bool) -> void:
-	if not Net.sim: _wish[k] = [tied, Net.sent, INF]
+func _want(k: Vector4i, want: bool) -> void:
+	if not Net.sim: _wish[k] = [want, Net.sent, INF]
 	_due = true
 func _built(b: Factory.B, there: bool) -> void:
 	if b.kind == "shell" and posts: _due = true   # a floor lifts what stands on it
@@ -74,10 +74,10 @@ func _asleep() -> bool: return w.title or w.player.puppet
 func _me() -> Player: return w.player
 ## The post whose stem you look at from close by. high: how far up that counts.
 func _post(o: Vector3, dir: Vector3, high: float) -> Vector2i:
-	var p := _me(); o += dir * maxf(0.0, (p.pos - o).dot(dir)); var best := NONE; var near: float = D.near
+	var p := _me(); o += dir * maxf(0.0, (p.pos - o).dot(dir)); var best := NONE; var closest: float = D.near
 	for t: Vector2i in posts:
-		var r: Vector3 = posts[t]; var d := Vector2(r.x - p.pos.x, r.z - p.pos.z).length(); if d > near or absf(r.y - D.hook - p.pos.y) > 2.0: continue
-		var f := r + Vector3.DOWN * D.hook; var q := Geometry3D.get_closest_points_between_segments(o, o + dir * (D.near + 2.0), f, f + Vector3.UP * high); if q[0].distance_to(q[1]) < LOOK.off: near = d; best = t
+		var r: Vector3 = posts[t]; var d := Vector2(r.x - p.pos.x, r.z - p.pos.z).length(); if d > closest or absf(r.y - D.hook - p.pos.y) > 2.0: continue
+		var f := r + Vector3.DOWN * D.hook; var q := Geometry3D.get_closest_points_between_segments(o, o + dir * (D.near + 2.0), f, f + Vector3.UP * high); if q[0].distance_to(q[1]) < LOOK.off: closest = d; best = t
 	return best
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	var p := _me(); if _key != Vector4i.ZERO: return {use = "cord_off", text = "Let go"} if _t < LOOK.shown else {use = "cord_off"}
@@ -124,7 +124,7 @@ var _key := Vector4i.ZERO             ## the cord you hang on, ZERO: none. Two p
 var _to := NONE; var _a: Vector3; var _b: Vector3   ## the post you come to, the ring behind you and the one ahead
 var _s := 0.0; var _v := 0.0; var _pace := 0.0      ## metres along it, m/s, and those it goes back to
 var _t := 0.0; var _ease := 0.0; var _off := Vector3.ZERO   ## since when you hang, seconds until you do, and from where you came
-var _side := Vector3.ZERO; var _legs := 0.0; var _down := Vector3.DOWN   ## aside round a post, how far your legs are drawn up
+var _side := Vector3.ZERO; var _legs := 0.0   ## aside round a post, how far your legs are drawn up
 
 func _may() -> bool:
 	var p := _me(); return p.control and not p.idle() and not p.vehicle and not p.worm and p.on == 0 and not p.bound and not p.tumbling and not p.guide.is_valid() and not w.full() and w.ents.load_() == 0 and not w.feature("games").still()
@@ -146,7 +146,7 @@ func _under(p: Vector3) -> float:
 func _shut(a: Vector3, b: Vector3) -> bool: var n := maxi(1, ceili(a.distance_to(b) / 1.5)); return range(n).any(func(i): return _bar(a.lerp(b, float(i) / n), a.lerp(b, (i + 1.0) / n)))
 func _bar(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); var far := a.distance_to(b); return w.solid.reach(a, b - a, far) < far - 0.05 or w.fac.wall(a, b) != null or r != null and minf(a.y, b.y) < r.level + Data.ROOM_H and maxf(a.y, b.y) > r.level + Data.ROOM_H
 func hold(k: Vector4i, u: float) -> void:
-	var p := _me(); var q := lines.filter(func(l): return l[0] == k); if q.is_empty() or not _may(): return
+	var p := _me(); var q := lines.filter(func(row): return row[0] == k); if q.is_empty() or not _may(): return
 	var came := p.vel; var a: Vector3 = q[0][1]; var b: Vector3 = q[0][2]; var l := a.distance_to(b); var d := Cords.way(a, b, u); var flat := Vector3(d.x, 0, d.z).normalized(); var ahead := p.fwd().dot(flat); if absf(ahead) < 0.15 and absf(came.dot(d)) > 1.0: ahead = came.dot(d)
 	var e := Cords.ends(k); var there := ahead >= 0.0
 	if (l * (1.0 - u) if there else l * u) < 3.0 and _next(e[1] if there else e[0], k, flat if there else -flat).is_empty(): there = not there   # who takes hold at the last post looking out goes back along it, or would fall off at once
@@ -205,10 +205,10 @@ func step(dt: float) -> void:
 	if _key != Vector4i.ZERO and (p.guide != _glide or p.dead): _key = Vector4i.ZERO   # something else has your body now
 	if _from != NONE and (not posts.has(_from) or not p.hands() or p.on or p.build != "" or p.removing or p.pos.distance_to(posts[_from]) > D.reach + 8.0): _from = NONE
 	_dreams()
-	for id: int in w.ents.people:
-		var a: Dictionary = w.ents.people[id]; var hangs: bool = id != w.my_id and a.get("act", 0) == Figures.HANG; if hangs == _hung.has(id): continue
-		if hangs: _hung[id] = true; Sfx.play("cord_take", a.at)
-		else: _hung.erase(id)
+	for who: int in w.ents.people:
+		var a: Dictionary = w.ents.people[who]; var hangs: bool = who != w.my_id and a.get("act", 0) == Figures.HANG; if hangs == _hung.has(who): continue
+		if hangs: _hung[who] = true; Sfx.play("cord_take", a.at)
+		else: _hung.erase(who)
 ## The cords that are not there yet: from the post you would put up, and the one in your hand.
 func _dreams() -> void:
 	var p := _me(); var l := []
@@ -221,7 +221,7 @@ func _dreams() -> void:
 ## Who rides nearest to an ear at `c`, for the whirr: [metres, where, null, how high it sounds], or [].
 func heard_at(c: Vector3) -> Array:
 	var p := _me(); if _key != Vector4i.ZERO: return [0.0, p.pos + Vector3.UP * D.hang, null, _pitch(_v)]
-	var best := []; for id: int in _hung: var a: Dictionary = w.ents.people.get(id, {}); if a and a.has("at") and (best.is_empty() or c.distance_to(a.at) < best[0]): best = [c.distance_to(a.at), a.at + Vector3.UP * D.hang, null, _pitch(a.spd)]
+	var best := []; for who: int in _hung: var a: Dictionary = w.ents.people.get(who, {}); if a and a.has("at") and (best.is_empty() or c.distance_to(a.at) < best[0]): best = [c.distance_to(a.at), a.at + Vector3.UP * D.hang, null, _pitch(a.spd)]
 	return best
 static func _pitch(v: float) -> float: return clampf(0.62 + v * 0.028, 0.6, 2.2)
 func warm(stand: Node3D) -> void:

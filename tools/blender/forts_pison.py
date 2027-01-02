@@ -5,10 +5,10 @@ The wall is straight and 3.6 m a piece; it stands 28 m and more from the middle,
 import sys, os, math, random
 sys.path.insert(0, os.path.dirname(__file__))
 import camps
-from camps import V, mix, ease, drape, hew, cobble, line, report, Model, Matrix, bmesh
+from camps import V, mix, ease, drape, cobble, report, Model, Matrix, bmesh
 from eden import put, ring_, beam
 from keeps import Stone, plane, fold
-from forts import blocks, band, quad, finish, turned, shutter, hanging, hanging_at, crate, spike, OUT, DEEP
+from forts import blocks, band, turned, hanging, hanging_at, spike, OUT, DEEP
 sin, cos, pi, tau, rad = math.sin, math.cos, math.pi, math.tau, math.radians
 REG = {}
 def piece(f): REG[f.__name__] = (f, False); REG[f.__name__+'_far'] = (f, True); return f
@@ -380,7 +380,6 @@ def pison_bales(M):
     M.fine = 99; M.floor = .45
     if FAR(): box(M, 'band', 0, 0, 0, 1.2, .7, 1.1); box(M, 'house', 0, 0, 1.1, .7, .5, .45); return
     for x in (-.9,.9): box(M, 'leather', x, 0, 0, .09, .9, .12)
-    g = random.Random(5)
     for x, y, z, a, b, h, m in ((-.65,0,.12,.62,.55,.62,'band'),(.65,.05,.12,.58,.58,.66,'leather'),(-.15,-.05,.76,.66,.52,.55,'house'),(.05,.02,1.3,.45,.40,.42,'band')):
         box(M, m, x, y, z, a, b, h, (a*.93,b*.93), .12)
         for k in (-.4,.4): box(M, 'leather', x+k*a, y, z-.005, .03, b+.012, h+.012, (.03,b*.93+.012))

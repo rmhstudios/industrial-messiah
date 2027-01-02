@@ -99,7 +99,7 @@ class Model:
     def tube(s, m, pts, r, seg=10, r2=None):
         pts = [Vector(p) for p in pts]; bm = bmesh.new(); rings = []; up = Vector((0,0,1)); n = len(pts)
         for i, p in enumerate(pts):
-            d = (pts[min(i+1,n-1)] - pts[max(i-1,0)]).normalized(); x = d.cross(up) if i == 0 else x - d*x.dot(d); x = Vector((1,0,0)) if x.length < 1e-3 else x.normalized(); y = d.cross(x).normalized(); rr = r + ((r2 if r2 is not None else r) - r)*i/(n-1)
+            d = (pts[min(i+1,n-1)] - pts[max(i-1,0)]).normalized(); x = d.cross(up) if i == 0 else x - d*x.dot(d); x = Vector((1,0,0)) if x.length < 1e-3 else x.normalized(); y = d.cross(x).normalized(); rr = r + ((r2 if r2 is not None else r) - r)*i/(n-1)  # noqa: F821  (x is read only after the first round has set it)
             rings.append([bm.verts.new(p + x*math.cos(k/seg*math.tau)*rr + y*math.sin(k/seg*math.tau)*rr) for k in range(seg)])
         for a, b in zip(rings, rings[1:]):
             for i in range(seg): bm.faces.new((a[i], a[(i+1)%seg], b[(i+1)%seg], b[i]))
@@ -118,7 +118,7 @@ class Model:
             k = j/(n-1); a = amp*k; R.append([bm.verts.new(((rx+a*math.sin(folds*t))*math.cos(t), (ry+a*math.sin(folds*t+.7))*math.sin(t)+oy, z+.03*k*math.sin(folds*t*.5))) for t in [math.pi/2+math.radians(open_front)/2 + i/seg*(math.tau-math.radians(open_front)) for i in range(seg+1)]])
         for a, b in zip(R, R[1:]):
             for i in range(seg): bm.faces.new((a[i], b[i], b[i+1], a[i+1]))
-        g = bm.faces[:]; ret = bmesh.ops.solidify(bm, geom=g, thickness=.015); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return s._add(bm, m, (0,0,0), (0,0,0), 0)
+        g = bm.faces[:]; bmesh.ops.solidify(bm, geom=g, thickness=.015); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return s._add(bm, m, (0,0,0), (0,0,0), 0)
     def bolts(s, m, at, r, n, size=.05, rot=(0,0,0), h=.05):
         M = Euler([math.radians(a) for a in rot]).to_matrix()
         for i in range(n):

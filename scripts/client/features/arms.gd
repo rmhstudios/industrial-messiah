@@ -10,24 +10,24 @@ func state(d: Dictionary) -> void:
 	fx.eyes = d.get(Arms.EYE, {}).values()
 func step(dt: float) -> void: fx.step(dt)
 ## A blow of theirs has landed.
-func struck(id: int) -> void: fx.struck(id)
+func struck(who: int) -> void: fx.struck(who)
 ## A blow was turned aside at `at`: whoever stands there with almond blossom is seen to heal.
 func parry(at: Vector3) -> void:
-	for id: int in fx.held: if Data.IMBUE.blossom.num in fx.held[id][1] and fx._edge(id) and fx._edge(id)[0].distance_to(at) < 2.6: fx.blossom(at); return
-func row(id: int) -> Dictionary: var p: Array = w.stat(id); return rows.get(p[1], {}) if p.size() > 1 else {}
+	for who: int in fx.held: if Data.IMBUE.blossom.num in fx.held[who][1] and fx._edge(who) and fx._edge(who)[0].distance_to(at) < 2.6: fx.blossom(at); return
+func row(who: int) -> Dictionary: var p: Array = w.stat(who); return rows.get(p[1], {}) if p.size() > 1 else {}
 ## -> the weapon in their first (0) or second (1) place, "" for none. Everybody has the sword.
-func held(id: int, place: int) -> String:
-	var r := row(id); var n: String = r.hold[place] if r else "sword" if place == 0 else ""; return n
-func tier(id: int, weapon: String) -> int: return row(id).get("own", {}).get(weapon, [1])[0]
+func held(who: int, place: int) -> String:
+	var r := row(who); var n: String = r.hold[place] if r else "sword" if place == 0 else ""; return n
+func tier(who: int, weapon: String) -> int: return row(who).get("own", {}).get(weapon, [1])[0]
 ## What acts in it: what is set into the places its tier has, and the coal of the flaming sword.
-func imbues(id: int, weapon: String) -> Array: return ImbueFx.acting(weapon, row(id).get("own", {}).get(weapon, [1, []]))
+func imbues(who: int, weapon: String) -> Array: return ImbueFx.acting(weapon, row(who).get("own", {}).get(weapon, [1, []]))
 ## The byte that goes with the pose while this place is in the hand.
-func byte(id: int, place: int) -> int: var n := held(id, place); n = n if n else held(id, 0); return Arms.byte(n, tier(id, n))
+func byte(who: int, place: int) -> int: var n := held(who, place); n = n if n else held(who, 0); return Arms.byte(n, tier(who, n))
 ## Arms a figure for this frame. arm: the byte of what is in the hand, 0 for none: then the first weapon hangs on their back. only: what only it can, while it lasts, or a sign, which needs no weapon.
-func bear(fig: int, id: int, arm: int, only: int) -> void:
-	var b := arm if arm else byte(id, 0); var n := Arms.named(b & 31)
+func bear(fig: int, who: int, arm: int, only: int) -> void:
+	var b := arm if arm else byte(who, 0); var n := Arms.named(b & 31)
 	w.figs.nat.bear(fig, b & 31, b >> 5); w.figs.nat.only(fig, only if arm or only >= Figures.WAVE else 0)
-	var acts := imbues(id, n) if n != "" else []; var set_ := fx.pair(acts); fx.hold(id, fig, acts if arm else []); w.figs.nat.imbue(fig, set_.x, set_.y, 1.0)
+	var acts := imbues(who, n) if n != "" else []; var set_ := ImbueFx.pair(acts); fx.hold(who, fig, acts if arm else []); w.figs.nat.imbue(fig, set_.x, set_.y, 1.0)
 ## The key of the weapon, see Pad.EXTRA.
 func command(a: String) -> bool:
 	if a != "only": return false

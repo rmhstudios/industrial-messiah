@@ -41,6 +41,7 @@ func _ready() -> void:
 	m.set_shader_parameter("rough", 1.0); g.material_override = m; g.position.y = -0.12; add_child(g); var figs := Figures.new(); add_child(figs)
 	var ly := CanvasLayer.new(); ly.layer = 0; add_child(ly); var post := ColorRect.new(); var ps := ShaderMaterial.new(); ps.shader = load("res://shaders/post.gdshader"); ps.set_shader_parameter("noise_t", Mats.tex("noise")); post.material = ps; post.set_anchors_preset(Control.PRESET_FULL_RECT); ly.add_child(post)
 	var qm := QuadMesh.new(); var im := ShaderMaterial.new(); im.shader = load("res://shaders/ink.gdshader"); im.set_shader_parameter("noise_t", Mats.tex("noise")); im.render_priority = -128; qm.material = im; var ink := MeshInstance3D.new(); ink.mesh = qm; ink.extra_cull_margin = 16384.0; ink.position.z = -1.0; cam.add_child(ink)
+	@warning_ignore("incompatible_ternary")
 	for v: String in a.slice(1) if a.size() > 1 else VIEWS.keys():
 		var q: Array = VIEWS[v]; var stood := []; var F := []; var n: int = q[0].size()
 		for i in n:

@@ -5,6 +5,7 @@ extends Node
 signal printed(text: String, kind: String)
 const KEEP := 2000; const PAST := 64; const WIDE := 2000   ## rows of log, lines remembered over starts, letters in a row
 const FILE := "user://console.cfg"
+@warning_ignore("shadowed_global_identifier")
 var c := Cvars.new(); var w: World; var log: Array = []
 var total := 0          ## rows there have been. `log` has the last of them
 var past: Array = []    ## what was typed, the last at the end

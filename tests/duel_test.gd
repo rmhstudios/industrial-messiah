@@ -17,7 +17,7 @@ func test_duel_asked() -> void:
 	s.request(1, "duel_offer", [2]); ok(D.offers.has(2), "asked"); run(s, Data.DUEL.answer + 0.2); ok(D.offers.is_empty(), "forgotten"); s.request(2, "duel_take", [1]); ok(D.duels.is_empty(), "too late")
 	s.request(2, "duel_take", [1]); s.request(1, "duel_hit", [2, 3, 1]); ok(b.hp == Data.PLAYER_HP and D.duels.is_empty(), "nobody is struck unasked")
 func test_duel_yield() -> void:
-	var got := []; var s := pair_(got); var D: Duel = s.parts.duel; var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; b.pack = {plate = 3}; var d := meet_(s)
+	var got := []; var s := pair_(got); var D: Duel = s.parts.duel; var b: Sim.P = s.players[2]; b.pack = {plate = 3}; var d := meet_(s)
 	ok(d.phase == "fight" and d.of == 1 and s.parts.arms.tier("Ada", "sword") == 5, "a duel, and Ada carries the flaming sword")
 	hit_(s, 0); ok(is_equal_approx(d.hp[1], 100.0 - 18.0 * Data.DUEL.harm), "plain numbers, no tier: %s" % [d.hp])
 	for i in 8: hit_(s, 0)
@@ -99,5 +99,5 @@ func test_bearer_passed_on() -> void:
 	t.join(1, "Eve", EVE); run(t, 0.3); ok(T.who == 1, "and Eve bears it again")
 ## A stronghold that is broken leaves its banner, squatters leave none.
 func test_bearer_laid() -> void:
-	var s := pair_(); s.raid_t = 0.0; var H: Strongholds = s.parts.strongholds; H._look(); var B: Bearer = s.parts.bearer; var of := func(k: int) -> Strongholds.Camp: return H.list.filter(func(h): return h.q.kind == k)[0]
+	var s := pair_(); s.raid_t = 0.0; var H: Strongholds = s.parts.strongholds; H._look(); var B: Bearer = s.parts.bearer; var of := func(k: int) -> Strongholds.Camp: return H.list.filter(func(held): return held.q.kind == k)[0]
 	H._break(of.call(Strongholds.SQUATTERS), s.players[1]); ok(B.house == -1, "nobody's banner"); var h: Strongholds.Camp = of.call(Strongholds.HOLD); H._break(h, s.players[1]); ok(B.house == h.q.house and B.at == h.q.at and B.who == 0, "it lies where it stood: %s" % [B.state()])

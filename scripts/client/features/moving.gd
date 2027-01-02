@@ -117,8 +117,8 @@ func _ask() -> void:
 	if new: _asked_of = now; _late = false; _i = 0; _dream = {}; if way.floors: _level = w.fac.level_for("floor", at + (way.floors.keys()[0] as Vector2i), 0)
 	var i := _i; _i = Pattern.check(w.fac, Moving.ALL, rows, at, _states, _i, Tablets.SLICE, _dream, Tablets.SLICE_US)
 	for k in range(i, _i):
-		var r: Array = rows[k]; var t := at + Vector2i(r[1], r[2]); var room := Pattern.layer(r[0]) >= 0; var on: bool = not way.floors.is_empty() if room else way.floors.has(Vector2i(r[1], r[2]))
-		_g.put(r[6], (_level if on else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, Tablets.can() if _states[k] == Pattern.FREE else Tablets.taken())
+		var r: Array = rows[k]; var t := at + Vector2i(r[1], r[2]); var room := Pattern.layer(r[0]) >= 0; var there: bool = not way.floors.is_empty() if room else way.floors.has(Vector2i(r[1], r[2]))
+		_g.put(r[6], (_level if there else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, Tablets.can() if _states[k] == Pattern.FREE else Tablets.taken())
 	w.fac.rejoin(); _g.send()
 	if _i == rows.size(): _red = rows.size() - _states.count(Pattern.FREE);
 func _put() -> void:

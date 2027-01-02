@@ -165,12 +165,12 @@ func reply(yes: bool) -> void:
 	pending = [h, "yes" if yes else "no"]; answer(pending[1]); Net.send("parley_answer", [h, yes]); told.offers.erase(h); drafts.erase(h); _refresh()
 func balance() -> void:
 	var h := house; var q := Parley.balanced(see(h), terms(h)); drafts[h] = q; _refresh()
-func quit_pact(id: String) -> void: Net.send("parley_quit", [house, id]); _refresh()
-func set_pact(id: String, on_: bool) -> void:
+func quit_pact(which: String) -> void: Net.send("parley_quit", [house, which]); _refresh()
+func set_pact(which: String, on_: bool) -> void:
 	var t := draft(house)
-	if on_ and not id in t.pacts: t.pacts.append(id)
-	elif not on_: t.pacts.erase(id)
-	if id == "hold": t.foe = -1
+	if on_ and not which in t.pacts: t.pacts.append(which)
+	elif not on_: t.pacts.erase(which)
+	if which == "hold": t.foe = -1
 	_refresh()
 func set_foe(h: int) -> void: var t := draft(house); t.foe = h; if not "hold" in t.pacts: t.pacts.append("hold")
 func set_item(k: String) -> void:
@@ -228,9 +228,9 @@ func _leader_chips(h: int) -> void:
 	if key_ == _ui.traits_key: return
 	_ui.traits_key = key_; _clear(_ui.traits)
 	if l.known.is_empty(): return
-	var said: Array = [Data.LEADERS.aims[aim_]] if aim_ != "" else []
-	for t: String in known: said.append(Data.LEADERS.traits[t])
-	for q: Dictionary in said: _chip(_ui.traits, q.name).get_parent().tooltip_text = q.text
+	var words: Array = [Data.LEADERS.aims[aim_]] if aim_ != "" else []
+	for t: String in known: words.append(Data.LEADERS.traits[t])
+	for q: Dictionary in words: _chip(_ui.traits, q.name).get_parent().tooltip_text = q.text
 	for i in 2 - known.size(): _chip(_ui.traits, "?", UI.DIM).get_parent().tooltip_text = "Gifts, wrongs, pacts and raids can show you this"
 ## Why his house thinks of you what it does: each reason with its points and the time until it has faded away.
 func _reason_chips(h: int) -> void:
@@ -316,10 +316,10 @@ func _yours() -> Control:
 ## The five pacts, each with what it does or why it cannot be had.
 func _treaty() -> Control:
 	var wide := RIGHT - 164.0 - 12.0; var v := _column("Treaty", wide); _ui.pacts = {}
-	for id: String in PACTS:
-		var r := UI.h(8); v.add_child(r); var s: UI.Switch = UI.toggle(false, func(x: bool): set_pact(id, x)); s.set_meta("what", "pact_" + id); s.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; r.add_child(s)
-		var t := UI.v(0); r.add_child(t); var name_ := UI.label(D.pacts[id].name, 14, UI.BONE, "body", 700); t.add_child(name_); var d := UI.wrap(UI.label("", 12, UI.DIM), wide - 56.0); t.add_child(d)
-		_ui.pacts[id] = {row = r, switch = s, name = name_, desc = d}
+	for which: String in PACTS:
+		var r := UI.h(8); v.add_child(r); var s: UI.Switch = UI.toggle(false, func(x: bool): set_pact(which, x)); s.set_meta("what", "pact_" + which); s.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; r.add_child(s)
+		var t := UI.v(0); r.add_child(t); var name_ := UI.label(D.pacts[which].name, 14, UI.BONE, "body", 700); t.add_child(name_); var d := UI.wrap(UI.label("", 12, UI.DIM), wide - 56.0); t.add_child(d)
+		_ui.pacts[which] = {row = r, switch = s, name = name_, desc = d}
 	var foes := UI.h(4); v.add_child(foes); _ui.foes = {}; _ui.foe_row = foes
 	for h in 4:
 		if h == house: continue
@@ -375,15 +375,15 @@ func _refresh() -> void:
 	_ui.have.text = "of %s" % UI.short(w.have(t.item)) if t.item != "" else ""
 	# treaty
 	var can_hold := Parley.why_not(c, "hold", -1)
-	for id: String in PACTS:
-		var q: Dictionary = _ui.pacts[id]; var on_: bool = id in t.pacts; var why := Parley.why_not(c, id, t.foe if id == "hold" else -1)
-		if id == "hold" and why == "Choose a house": why = ""
-		var off := why != "" and not on_
+	for which: String in PACTS:
+		var q: Dictionary = _ui.pacts[which]; var on_: bool = which in t.pacts; var reason := Parley.why_not(c, which, t.foe if which == "hold" else -1)
+		if which == "hold" and reason == "Choose a house": reason = ""
+		var off := reason != "" and not on_
 		if q.switch.on != on_: q.switch.on = on_; q.switch.k = float(on_); q.switch.queue_redraw()
 		q.switch.mouse_filter = Control.MOUSE_FILTER_IGNORE if off else Control.MOUSE_FILTER_STOP; q.row.modulate.a = 0.55 if off else 1.0
-		q.desc.text = why if why != "" else D.pacts[id].desc; q.desc.add_theme_color_override("font_color", UI.BAD if why != "" and on_ else UI.DIM)
+		q.desc.text = reason if reason != "" else D.pacts[which].desc; q.desc.add_theme_color_override("font_color", UI.BAD if reason != "" and on_ else UI.DIM)
 		if off: q.switch.f = func(_x): q.switch.on = false; q.switch.k = 0.0; Sfx.play("bad", null, 0.5)
-		else: q.switch.f = func(v: bool): set_pact(id, v)
+		else: q.switch.f = func(value: bool): set_pact(which, value)
 	_ui.foe_row.visible = "hold" in t.pacts or can_hold == "Choose a house"
 	for i: int in _ui.foes:
 		var b: Button = _ui.foes[i]; var bad: bool = Parley.why_not(c, "hold", i) != "" and t.foe != i; b.disabled = bad or can_hold != "Choose a house" and t.foe != i

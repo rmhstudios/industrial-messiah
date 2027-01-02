@@ -21,7 +21,7 @@ fn corner(seed: i32, i: i32, j: i32, x: f32, y: f32) -> f32 {
 }
 
 fn simplex(seed: i32, x: f32, y: f32) -> f32 {
-    const F: f32 = 0.36602540; const K: f32 = 0.21132487;
+    const F: f32 = 0.366_025_4; const K: f32 = 0.211_324_87;
     let s = (x + y) * F; let (i, j) = ((x + s).floor(), (y + s).floor()); let t = (i + j) * K;
     let (x0, y0) = (x - (i - t), y - (j - t)); let (i1, j1) = if x0 > y0 { (1, 0) } else { (0, 1) };
     let (ii, jj) = (i as i32, j as i32);

@@ -83,6 +83,7 @@ static func _fit(t: Texture2D) -> Texture2D:
 	var soft := RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU
 	if not soft and Settings.v.tex > 0: return t
 	var i := t.get_image()
+	@warning_ignore("integer_division")
 	if Settings.v.tex == 0 and i.has_mipmaps(): i = Image.create_from_data(i.get_width() / 2, i.get_height() / 2, i.get_mipmap_count() > 1, i.get_format(), i.get_data().slice(i.get_mipmap_offset(1)))
 	if soft and i.is_compressed(): i.decompress()
 	return ImageTexture.create_from_image(i)
@@ -174,6 +175,21 @@ static func plainer(mesh: ArrayMesh, off: float) -> ArrayMesh:
 		if lods and lods[0] > 0.0001: for i in range(0, lods.size(), 2): if lods[i] <= off: q.index_data = lods[i + 1]; q.index_count = lods[i + 1].size() / wide
 		out.append(q)
 	r.set("_surfaces", out); return r
+## Light that is added to what lies behind it, without shading.
+static func additive(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_color = c; return m
+## One triangle with the vertex layout of a mesh that is built later, to draw behind the loading cover.
+static func triangle(coloured := true) -> ArrayMesh:
+	var l := []; l.resize(Mesh.ARRAY_MAX); l[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP]); l[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK]); l[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 2, 1])
+	if coloured: l[Mesh.ARRAY_COLOR] = PackedColorArray([Color.RED, Color.RED, Color.RED])
+	var a := ArrayMesh.new(); a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, l); return a
+## A copy of a building, a little larger, all in one material: the glow on what the crosshair is on. Added to `into`.
+static func glow_copy(into: Node, shape: String, xf: Transform3D, mat: Material) -> Array[MultiMeshInstance3D]:
+	var l: Array[MultiMeshInstance3D] = []
+	for part in model(shape):
+		var n := multi(part.mesh, 1, false); n.material_override = mat; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; into.add_child(n); l.append(n)
+		n.multimesh.set_instance_transform(0, xf.scaled_local(Vector3.ONE * 1.02) * part.xf); n.multimesh.visible_instance_count = 1
+	return l
 static func multi(mesh: Mesh, cap: int, custom := true, colors := false) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = custom; mm.use_colors = colors; mm.mesh = mesh; mm.instance_count = cap; mm.visible_instance_count = 0
 	var i := MultiMeshInstance3D.new(); i.multimesh = mm; return i

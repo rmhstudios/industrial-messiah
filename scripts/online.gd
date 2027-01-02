@@ -4,6 +4,7 @@ extends Node
 ## docs/NETWORKING.md, "Online worlds". Every question answers with what the site says, or {error, code}: words for a player and one of the site's codes.
 
 signal changed
+const ACCOUNT := preload("res://scripts/account.gd"); const NET := preload("res://scripts/net.gd")   ## their static functions, which the autoloads `Account` and `Net` are not to be asked for
 const GAME := "industrial-messiah"; const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const DIR := "user://online/"
 const MOST := 16 << 20      ## bytes of a save, as the site has it
 const BEAT := 10000         ## ms between two signs of life for the site. It waits for 30 s
@@ -158,7 +159,7 @@ func enter(what: Dictionary) -> Dictionary:
 	return r
 ## Every question on the way in.
 func _ask_in(q: Dictionary, lost := 0) -> Dictionary:
-	var d := q.merged({game = GAME, version = Data.VERSION, build = Net.build(), format = Sim.FORMAT}); if lost: d.lost = lost
+	var d := q.merged({game = GAME, version = Data.VERSION, build = NET.build(), format = Sim.FORMAT}); if lost: d.lost = lost
 	var j := await _write(_AT + "/join", d, 10000); if j.has("error"): return j
 	if not j.get("world") is Dictionary or not j.world.get("id") is String or not j.world.get("owner") is Dictionary or not j.get("role") in ["host", "guest", "wait"]: return {error = Account.AWAY, code = "away"}
 	return j
@@ -238,7 +239,7 @@ func _drop() -> void:
 # ---------------------------------------------------------------- the host
 func _party(id: String) -> String: return ("crew " + id).sha256_text().left(16)   # the same whoever runs it, and nobody reads the world out of it
 ## The world is ours. `sim`: as the last host gave it to us, else it comes from the site. ready: called once others can come in.
-func _run_it(j: Dictionary, me: int, sim: Sim = null, ready := Callable()) -> Dictionary:
+func _run_it(j: Dictionary, me: int, sim: Sim = null, opened := Callable()) -> Dictionary:
 	_is_in(j); _hold_key = str(j.get("hostKey", "")); var id: String = j.world.id; var ep := _epoch; var o := {keeper = self, name = str(j.world.name), file = _file(id), party = _party(id), crew = 0}; var lease := [true]
 	if sim: o.sim = sim
 	elif j.get("hasSave", false):
@@ -249,7 +250,7 @@ func _run_it(j: Dictionary, me: int, sim: Sim = null, ready := Callable()) -> Di
 		o.sim = r.sim
 	lease[0] = false; o.peer = _open_port(); if o.peer == null: await _rest(id, ep); return {error = "No network port is free on this computer. Close other programs that use the network and try again", code = "no_port"}
 	_people = {}; _line = CrossingLine.Host.new(j.crossing, o.peer.host) if CrossingLine.sane(j.get("crossing")) else null
-	if ready.is_valid(): await ready.call(); if me != _run: _rest(id, ep); return {}
+	if opened.is_valid(): await opened.call(); if me != _run: _rest(id, ep); return {}
 	_drop(); Net.my_name = _me.name; Net.who = _me.who; _set_part("host"); _held = false; var e := Net.host(o, true, 0)
 	if e != "": _line = null; await _rest(id, ep); return {error = e, code = "no_port"}
 	_until_it_stands(ep); Note.info("ONLINE", "host, epoch %d, UDP %d" % [ep, Net.my_port]); Net._save_t = 50.0 if not o.has("sim") else 30.0; _keep(ep); return {role = "host", world = world}   # a new garden is on the site after a few seconds
@@ -285,8 +286,8 @@ func greet(peer: int, ticket: String) -> void:
 ## What a ticket says, or {}: made by the site for this world, this epoch and this moment. Its proof is looked at before anything that stands in it.
 static func vouch(ticket: String, hold_key: String, id: String, epoch: int, at: float) -> Dictionary:
 	var q := ticket.split("."); if q.size() != 2 or hold_key == "" or ticket.length() > 2048: return {}
-	var mac := Account.un64(q[1]); if mac.size() != 32 or not Crypto.new().constant_time_compare(Crypto.new().hmac_digest(HashingContext.HASH_SHA256, hold_key.to_utf8_buffer(), q[0].to_utf8_buffer()), mac): return {}
-	var d = JSON.parse_string(Account.un64(q[0]).get_string_from_utf8()); if not d is Dictionary or d.get("w") != id or not d.get("e") is float or int(d.e) != epoch or not d.get("x") is float or d.x < at: return {}
+	var mac := ACCOUNT.un64(q[1]); if mac.size() != 32 or not Crypto.new().constant_time_compare(Crypto.new().hmac_digest(HashingContext.HASH_SHA256, hold_key.to_utf8_buffer(), q[0].to_utf8_buffer()), mac): return {}
+	var d = JSON.parse_string(ACCOUNT.un64(q[0]).get_string_from_utf8()); if not d is Dictionary or d.get("w") != id or not d.get("e") is float or int(d.e) != epoch or not d.get("x") is float or d.x < at: return {}
 	if not d.get("u") is String or d.u == "" or not d.get("n") is String or Sim.hex_id(d.get("i")) == "": return {}
 	return {u = d.u, n = d.n, i = d.i}
 ## The site has given the world to somebody else, for we were silent for too long. What we have since then stays on our disk, and we go in again like anybody.
@@ -320,6 +321,7 @@ func _hand_over() -> void:
 		if r.get("code") in ["not_host", "away"]: break   # somebody else has it already, or nobody can get it now
 		if r.has("error"): continue   # the site does not want this one
 		await Account.until(func(): return not up[0].is_empty(), maxi(0, PUT - (Time.get_ticks_msec() - t0)))   # the save first, but nobody waits long for it: the next host brings his own
+		@warning_ignore("integer_division")
 		Net._emit("go", [ep], p); given = await Account.until(func(): return _took != 0 or not Net._alive(p), TAKE + b.size() / 16) and _took == 1; if given: break
 	_leaving = -1
 	if not given: await Account.until(func(): return not up[0].is_empty(), 30000)
@@ -389,10 +391,10 @@ func _take_over() -> void:
 		if j.get("role") == "host" or j.has("error") and j.code != "away": break
 		await Account.wait(200)
 	if j.get("role") != "host": Net._yours.rpc_id(1, false); _asking = false; return
-	var ready := func() -> void:   # we stand and have called the crossing, so everybody may hear that there is a way
+	var opened := func() -> void:   # we stand and have called the crossing, so everybody may hear that there is a way
 		await _beat(j.world.id, int(j.epoch)); if Net._linked(): Net._yours.rpc_id(1, true)
 		_passed = false; await Account.until(func(): return _passed or not Net._linked(), 700)
-	var r := await _run_it(j, me, s, ready); if me != _run: return
+	var r := await _run_it(j, me, s, opened); if me != _run: return
 	if r.has("error"): _again_in(me); return
 	busy = ""; _asking = false; Crossing.say("You are the host now"); var up := await _put(world.id, int(j.epoch), b); if up.has("error") and up.code != "away": Note.error("ONLINE", "the world is not on the site: %s" % up.error)   # so that the site has it, whatever became of his own
 var _passed := false

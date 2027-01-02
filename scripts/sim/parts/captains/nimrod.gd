@@ -86,7 +86,7 @@ static func hatch(ter: Terrain, n: int) -> Vector3:
 	var at := Keeps.frame(ter, "nimrod") * (m + out); return Vector3(at.x, Keeps.floor_y(ter, "nimrod") + float(t[3]) + 0.3, at.y)
 
 func _nearest(folk: Array) -> Sim.P:
-	var o: Sim.P
+	var o: Sim.P = null
 	for p: Sim.P in folk: if o == null or p.p2().distance_squared_to(f.e.pos) < o.p2().distance_squared_to(f.e.pos): o = p
 	return o
 func _sees(p: Sim.P) -> bool: var w := KeepWalls.of(s.terrain, f.id); return w == null or w.sees(part._up(f.e.pos), part._up(p.p2()))

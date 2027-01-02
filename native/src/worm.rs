@@ -11,6 +11,7 @@ const MAX: usize = RINGS * 8; // rings in the buffer
 const W: usize = 16; // numbers per ring: a 3x4 matrix and four for the shader
 const SIZE: f32 = 1.75; // models are built smaller
 const R: f32 = 3.05 * SIZE;
+#[allow(clippy::approx_constant)] // a height that happens to look like pi
 const BACK: f32 = 3.14 * SIZE; // from the middle of a ring to the top of its plates, where a rider stands
 const NECK: f32 = 5.0 * SIZE; // head to first ring
 const GAP: f32 = 3.3 * SIZE * 0.98;
@@ -23,7 +24,8 @@ fn near(half: f32, dt: f32) -> f32 { 1.0 - (-dt * half).exp() }
 fn bell(x: f32) -> f32 { (-x * x * 0.5).exp() }
 /// A smooth curve through (time, value) points, and how fast it changes.
 fn glide(keys: &[(f32, f32)], t: f32) -> (f32, f32) {
-    let n = keys.len(); if t <= keys[0].0 { return (keys[0].1, 0.0); } if t >= keys[n - 1].0 { return (keys[n - 1].1, (keys[n - 1].1 - keys[n - 2].1) / (keys[n - 1].0 - keys[n - 2].0)); }
+    let n = keys.len(); if t <= keys[0].0 { return (keys[0].1, 0.0); }
+    if t >= keys[n - 1].0 { return (keys[n - 1].1, (keys[n - 1].1 - keys[n - 2].1) / (keys[n - 1].0 - keys[n - 2].0)); }
     let i = keys.partition_point(|k| k.0 <= t) - 1; let slope = |i: usize| if i == 0 { 0.0 } else { let j = (i + 1).min(n - 1); (keys[j].1 - keys[i - 1].1) / (keys[j].0 - keys[i - 1].0) };
     let ((a, x), (b, y)) = (keys[i], keys[i + 1]); let h = b - a; let u = (t - a) / h; let (u2, u3) = (u * u, u * u * u); let (m, n) = (slope(i) * h, slope(i + 1) * h);
     (x * (2.0 * u3 - 3.0 * u2 + 1.0) + m * (u3 - 2.0 * u2 + u) + y * (3.0 * u2 - 2.0 * u3) + n * (u3 - u2), ((x - y) * (6.0 * u2 - 6.0 * u) + m * (3.0 * u2 - 4.0 * u + 1.0) + n * (3.0 * u2 - 2.0 * u)) / h)
@@ -186,7 +188,7 @@ impl NativeWorms {
     #[func] fn head(&self, id: i64) -> Vector3 { self.w.get(&id).map_or(Vector3::ZERO, |w| w.head) }
     #[func] fn count(&self) -> i64 { self.xf.len() as i64 }
     #[func] fn buffer(&mut self) -> PackedFloat32Array {
-        for (m, o) in self.xf.iter().zip(self.buf.chunks_exact_mut(W)) { let (b, p) = (m.basis.rows, m.origin); o[..12].copy_from_slice(&[b[0].x, b[0].y, b[0].z, p.x, b[1].x, b[1].y, b[1].z, p.y, b[2].x, b[2].y, b[2].z, p.z]); }
+        for (m, o) in self.xf.iter().zip(self.buf.as_chunks_mut::<W>().0) { let (b, p) = (m.basis.rows, m.origin); o[..12].copy_from_slice(&[b[0].x, b[0].y, b[0].z, p.x, b[1].x, b[1].y, b[1].z, p.y, b[2].x, b[2].y, b[2].z, p.z]); }
         PackedFloat32Array::from(&self.buf[..])
     }
     #[func] fn rings(&self) -> Array<Transform3D> { self.xf.iter().copied().collect() }

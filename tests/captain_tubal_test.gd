@@ -96,7 +96,7 @@ func test_tubal_half_and_fall() -> void:
 
 ## A bot with the first sword that answers each blow as `meets` says: the jump for what runs low, the dash for the rest, and that stays off the fire. One that only stands dies.
 func test_tubal_bot() -> void:
-	var s := court_(); var p: Sim.P = s.players[1]; run(s, Data.KEEPS.waking); var t := 0.0; var struck := 0.0; var until := -1.0; var air := 0.0
+	var s := court_(); var p: Sim.P = s.players[1]; run(s, Data.KEEPS.waking); var t := 0.0; var struck := 0.0; var air := 0.0
 	while f_(s) != null and p.dead <= 0.0 and t < 420.0:
 		var f := f_(s); var e := f.e; var at := p.p2()
 		var want := e.pos + toward_(s).rotated(t * 0.1) * 2.6; if not s.parts.captains._in_court(O, want): want = e.pos + (seat_(s) - e.pos).limit_length(2.6)

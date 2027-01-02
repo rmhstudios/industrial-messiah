@@ -22,11 +22,11 @@ func row(i: int) -> Array:
 static func called(q: Array) -> String: return q[2] if q[2] != "" else WORDS.get(q[3], "")
 
 # ---------------------------------------------------------------- what you do
-func put(i: int, at: Vector2, name: String, sign: String, own: bool) -> void:
-	var l := rows.duplicate(true); name = Beasts.clean(name).left(C.letters).strip_edges(); var q := []; for x: Array in l: if x[0] == i and i != 0: q = x
-	if q: q[1] = at; q[2] = name; q[3] = sign; q[4] = own
-	else: l.append([-1, at, name, sign, own, w.my_stat()[1], true])   # the host gives it its number
-	_send("pin_put", [i, at, name, sign, own], l)
+func put(i: int, at: Vector2, label_text: String, symbol: String, own: bool) -> void:
+	var l := rows.duplicate(true); label_text = Beasts.clean(label_text).left(C.letters).strip_edges(); var q := []; for x: Array in l: if x[0] == i and i != 0: q = x
+	if q: q[1] = at; q[2] = label_text; q[3] = symbol; q[4] = own
+	else: l.append([-1, at, label_text, symbol, own, w.my_stat()[1], true])   # the host gives it its number
+	_send("pin_put", [i, at, label_text, symbol, own], l)
 func drop(i: int) -> void: _send("pin_drop", [i], rows.filter(func(q): return q[0] != i))
 func _send(act: String, a: Array, l: Array) -> void:
 	if Net.sim: Net.send(act, a); return   # answered before this is over
@@ -73,9 +73,8 @@ func ask(at: Vector2, i := 0) -> void:
 	if (Net.online or d.own) and (q.is_empty() or q[6]): var whose := UI.h(0); v.add_child(whose); _whose(whose, d)
 	var r := UI.h(8); v.add_child(r); var done := func(): put(i, at, e.text, d.sign, d.own); w.hud.lift()
 	if q: r.add_child(UI.button("Stop following" if follow == i else "Follow", func(): chase(i); w.hud.lift())); r.add_child(UI.button("Remove", func(): drop(i); w.hud.lift()))
-	r.add_child(UI.gap()); r.add_child(UI.button("Save" if q else "Set", done, true)); e.text_submitted.connect(func(_t): done.call())
-	e.gui_input.connect(func(x: InputEvent): if x is InputEventKey and x.pressed and x.physical_keycode == KEY_ESCAPE: e.accept_event(); w.hud.lift())
-	o.set_meta("slot", "pin"); if not Pad.on: e.grab_focus(); e.caret_column = e.text.length()
+	r.add_child(UI.gap()); r.add_child(UI.button("Save" if q else "Set", done, true))
+	o.set_meta("slot", "pin"); UI.answers(e, done, w.hud.lift)
 static func _mark(of: Dictionary, k: String) -> void: for i in of: UI.faces(of[i], i == k, 6.0)
 func _whose(h: Control, d: Dictionary) -> void:
 	for z in h.get_children(): z.queue_free()

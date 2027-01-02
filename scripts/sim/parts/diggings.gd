@@ -77,12 +77,12 @@ func _people(at: Vector2, far: float) -> int: return s.players.values().filter(f
 # ---------------------------------------------------------------- it and its guards
 ## Who guards it when so many people come: about half of a camp of that field. The same for the same world, and with more people the same and some more.
 func _crowd(w: Works, n: int) -> Array:
-	var r := RandomNumberGenerator.new(); r.seed = hash([s.seed, w.q.field, "works"]); var left := Data.raid_size(Data.ERGS[w.q.field].level) * H.size * D.guards * (1.0 + H.crew * maxi(0, n - 1)); var comp: Dictionary = Data.HOUSES[w.q.house].comp; var l := []
-	while left > 0.4:
-		var may := comp.keys().filter(func(k): return k != "champion" and not (s.raids_won == 0 and Data.ENEMIES[k].shield) and Data.ENEMIES[k].cost <= maxf(1.0, left))
+	var r := RandomNumberGenerator.new(); r.seed = hash([s.seed, w.q.field, "works"]); var unspent := Data.raid_size(Data.ERGS[w.q.field].level) * H.size * D.guards * (1.0 + H.crew * maxi(0, n - 1)); var comp: Dictionary = Data.HOUSES[w.q.house].comp; var l := []
+	while unspent > 0.4:
+		var may := comp.keys().filter(func(k): return k != "champion" and not (s.raids_won == 0 and Data.ENEMIES[k].shield) and Data.ENEMIES[k].cost <= maxf(1.0, unspent))
 		var x := r.randi_range(1, maxi(1, may.reduce(func(a, k): return a + comp[k], 0))); var pick := "raider"
 		for k in may: x -= comp[k]; if x <= 0: pick = k; break
-		l.append(pick); left -= Data.ENEMIES[pick].cost
+		l.append(pick); unspent -= Data.ENEMIES[pick].cost
 	return l
 ## Where they stand: round it, on dry rock.
 func posts(w: Works) -> Array:
@@ -96,8 +96,8 @@ static func girth_of() -> float: return Data.ENEMIES.works.girth
 func _rise(w: Works) -> void:
 	var wr: Wrath = s.parts.wrath; var at := posts(w); var n: int = wr.of_band(w.band).size() if w.band else 0
 	while w.inside:
-		var k: String = w.inside[0]; var id := wr.muster("hold", w.q.house, w.q.at, Data.ENEMIES[k].cost, {only = k, band = w.band, spread = 0.0, pay = H.pay, leash = Strongholds.STILL}); if id == 0: return
-		w.inside.pop_front(); w.band = id; var e: Sim.Ent = s.ents[s.next_ent - 1]; e.post = at[n % at.size()]; e.pos = e.post; var d: Vector2 = e.post - w.q.at; e.yaw = atan2(-d.x, -d.y); n += 1
+		var k: String = w.inside[0]; var eid := wr.muster("hold", w.q.house, w.q.at, Data.ENEMIES[k].cost, {only = k, band = w.band, spread = 0.0, pay = H.pay, leash = Strongholds.STILL}); if eid == 0: return
+		w.inside.pop_front(); w.band = eid; var e: Sim.Ent = s.ents[s.next_ent - 1]; e.post = at[n % at.size()]; e.pos = e.post; var d: Vector2 = e.post - w.q.at; e.yaw = atan2(-d.x, -d.y); n += 1
 func _raise(w: Works) -> void:
 	var e := s.spawn("enemy", w.q.at, "works"); e.house = w.q.house; e.maxhp = D.hp[w.q.field - 1] * (1.0 + s.level * 0.07) * s.difficulty; e.hp = e.maxhp * w.hp; e.state = "walk"
 	e.yaw = w.q.yaw; e.post = e.pos; e.leash = Strongholds.STILL; w.id = e.id; w.seen_hp = e.hp

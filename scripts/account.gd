@@ -54,6 +54,7 @@ func now() -> float: return Time.get_unix_time_from_system() + _skew
 func _clock(date: String) -> void:   # "Tue, 29 Dec 2026 10:00:00 GMT"
 	var q := date.replace(",", "").split(" ", false); if q.size() < 5: return
 	var m := "JanFebMarAprMayJunJulAugSepOctNovDec".find(q[2]); if m < 0 or m % 3: return
+	@warning_ignore("integer_division")
 	var t := Time.get_unix_time_from_datetime_string("%s-%02d-%02dT%s" % [q[3], m / 3 + 1, int(q[1]), q[4]]); if t > 0: _skew = t + 0.5 - Time.get_unix_time_from_system()
 ## A key that still holds, or "". `stale`: the site has just refused this one. Whoever comes while it is being renewed waits for the same one:
 ## the old one is worth nothing after its first use.

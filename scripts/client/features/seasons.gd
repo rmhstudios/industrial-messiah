@@ -14,10 +14,10 @@ func state(d: Dictionary) -> void: _take(d); _freeze(d.get("ice", false))
 func _take(d: Dictionary) -> void:
 	left = d.get("left", 0); var to: String = d.get("now", "spring"); if to == now: return
 	_from = weights; _k = 0.0; now = to
-func _freeze(on: bool, first := false) -> void:
-	if on == _ice and not first: return
-	_ice = on; w.terrain.freeze(on)
-	if first: _seen = float(on); w.garden.ice(_seen)
+func _freeze(still: bool, first := false) -> void:
+	if still == _ice and not first: return
+	_ice = still; w.terrain.freeze(still)
+	if first: _seen = float(still); w.garden.ice(_seen)
 func _goal() -> Vector4: var v := Vector4.ZERO; v[Y.rows.keys().find(now)] = 1.0; return v
 func step(dt: float) -> void:
 	if _k < 1.0: _k = minf(1.0, _k + dt / Y.glide); _show()

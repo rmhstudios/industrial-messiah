@@ -17,7 +17,7 @@ static func names_(v: Variant) -> Array:
 	var l: Array = v.keys() if v is Dictionary else v.map(func(x): return x.id if x is Dictionary else x)
 	return l.map(func(x): return String(x))
 
-## What is wrong, one line each. published: as in PUBLISHED. now: `ids` of today. gone: Sim.GONE.
+## What is wrong, one line each. published: as in PUBLISHED. now: `ids` of today. gone: Older.GONE.
 static func wrong(published: Dictionary, now: Dictionary, format: int, gone: Dictionary) -> Array:
 	var r := []; var v: String = published.version; var old := int(published.format)
 	if format < old: r.append("Sim.FORMAT is %d, and %s was published with %d: it never goes down" % [format, v, old])
@@ -25,10 +25,10 @@ static func wrong(published: Dictionary, now: Dictionary, format: int, gone: Dic
 	if new_ and format == old: r.append("New buildings (%s) and Sim.FORMAT is still %d, that of the published %s: raise it by one in scripts/sim/sim.gd, once for all that is new until the next version is out" % [", ".join(new_), format, v])
 	for g: String in published.ids:
 		var lost: Array = published.ids[g].filter(func(k): return not k in now.get(g, []) and not k in gone.get(g, []))
-		if lost: r.append("%s of %s is gone from data.gd: %s. Saves hold these ids. Keep them, or translate them in Sim.from_save and name them in Sim.GONE" % [g, v, ", ".join(lost)])
+		if lost: r.append("%s of %s is gone from data.gd: %s. Saves hold these ids. Keep them, or translate them in scripts/sim/older.gd and name them in Older.GONE" % [g, v, ", ".join(lost)])
 	return r
 
 static func run() -> Array:
 	var p: Variant = JSON.parse_string(FileAccess.get_file_as_string(PUBLISHED))
 	if not p is Dictionary or not p.get("ids") is Dictionary or not p.ids.get("BUILDINGS") is Array: return [PUBLISHED + " cannot be read: tools/published.sh writes it"]
-	return wrong(p, ids(load("res://scripts/data.gd")), Sim.FORMAT, Sim.GONE)
+	return wrong(p, ids(load("res://scripts/data.gd")), Sim.FORMAT, Older.GONE)

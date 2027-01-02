@@ -81,6 +81,7 @@ func test_boons_old_world() -> void:
 	var d := s.to_save(); d.parts.erase("boons"); var t := Sim.from_save(bytes_to_var(var_to_bytes(d)))
 	ok(t.parts.boons.won == {agag = 1, nimrod = 1, crooked = 1} and near(t.mod("draw"), 0.85), "one win for each: %s" % [t.parts.boons.won])
 	ok(again(t).parts.boons.won == t.parts.boons.won, "and only once")
+	d = s.to_save(); d.parts.erase("boons"); d.parts.keep.agag.erase("given"); d.parts.keep.nimrod = 7; d.parts.erase("serpent"); ok(Sim.from_save(bytes_to_var(var_to_bytes(d))).parts.boons.won == {agag = 1}, "who has fallen counts, rubbish does not")
 	ok(again(world()[0]).parts.boons.won.is_empty(), "nothing where nothing was beaten")
 func test_boons_rubbish() -> void:
 	var s: Sim = world()[0]; var b: Boons = s.parts.boons

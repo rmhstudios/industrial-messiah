@@ -220,9 +220,9 @@ static func _open(f: String) -> Dictionary:
 	var bad := {newer = false}; var r := NativeSaves.read(_os(f)); if r.size() < 3 or r[0] <= 0 or r[0] > 1 << 28: return bad
 	var b: PackedByteArray = r[2].decompress(r[0], FileAccess.COMPRESSION_ZSTD); if b.size() != r[0]: return bad
 	var d = bytes_to_var(b); if d is Dictionary and d.get("format") is int and (d.format > Sim.FORMAT or Sim.strange(d)): return {newer = true}
-	var why := Sim.fault(d); var lost := []; var s = Sim.from_save(d, lost) if why == "" else null; var m = bytes_to_var(r[1]) if r[1].size() >= 4 else {}
+	var why := Sim.fault(d); var was: int = d.format if why == "" else 0; var lost := []; var s = Sim.from_save(d, lost) if why == "" else null; var m = bytes_to_var(r[1]) if r[1].size() >= 4 else {}
 	if not s is Sim: return {newer = false, refused = why if why != "" else "no world came of it"}
-	return {sim = s, note = "", lost = lost, newer = false, format = d.get("format", 0), v = m.get("v", "") if m is Dictionary else ""}
+	return {sim = s, note = "", lost = lost, newer = false, format = was, v = m.get("v", "") if m is Dictionary else ""}
 
 ## A time of day for today, with the date for older ones.
 static func when(at: int) -> String:

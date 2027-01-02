@@ -23,11 +23,6 @@ func tough(id: String) -> float: return health(wins(id)) if s.parts.has("keep") 
 func win(id: String) -> void:
 	if not B.of.has(id): return
 	won[id] = mini(wins(id) + 1, MOST); s.mods_changed(); s.toast("Won for the works: %s" % says(id, won[id]), "good")
-## A world from before this was counted: one win for whatever has been beaten in it.
-func recall() -> void:
-	for k in s.parts.keep.list: if k.given: won[k.id] = maxi(wins(k.id), 1)
-	if s.parts.serpent.tamed: won["crooked"] = maxi(wins("crooked"), 1)
-	s.mods_changed()
 
 func mod(key: String) -> float:
 	var k := 1.0; for id: String in won: if B.of[id].key == key: k *= factor(id, won[id])

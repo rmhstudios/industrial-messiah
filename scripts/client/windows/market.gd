@@ -143,7 +143,7 @@ func _contracts(list: Control) -> void:
 	if state.contracts.is_empty():
 		var none: String = (
 				"No offers. A house sends one every few minutes." if state.level >= 2
-				else "Houses send contracts once you are a %s." % Data.PROPHECIES[2].title
+				else "No offers yet. Houses send contracts from the rank %s on." % Data.PROPHECIES[2].title
 		)
 		list.add_child(UI.label(none, 15, UI.DIM))
 	for i in state.contracts.size():
@@ -217,7 +217,7 @@ func _charter(list: Control, i: int) -> void:
 			else "Needs " + Data.PROPHECIES[info.level].title
 	)
 	var buy := func(): Net.send("charter", [i])
-	var button := UI.button("Yours" if have else offer, buy, not have)
+	var button := UI.button("Claimed" if have else offer, buy, not have)
 	button.disabled = have or state.level < info.level or state.credits < cost
 	row.add_child(button)
 	list.add_child(card)

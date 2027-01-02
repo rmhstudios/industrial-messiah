@@ -61,6 +61,11 @@ func test_hostile_sizes() -> void:
 	var net = Net.get_script().new(); var got := []; net.belts.connect(func(q): got.append(q)); var raw := PackedByteArray([1, 2, 3, 4]); net._belts(raw.compress(FileAccess.COMPRESSION_ZSTD), 4); ok(got == [raw], "streams arrive")
 	net._belts(raw.compress(FileAccess.COMPRESSION_ZSTD), 1500000000); net._belts(raw, -1); ok(got.size() == 1, "none of a size nobody has"); net.free()
 
+## The save of every minute looks for a frame that has time for it.
+func test_save_waits() -> void:
+	ok(not Net.calm(59.0, false, 0.016, 0.016), "not before its minute"); ok(Net.calm(60.1, false, 0.016, 0.016), "a frame with time for it")
+	ok(not Net.calm(60.1, true, 0.016, 0.016), "the world moved on in this one"); ok(not Net.calm(60.1, false, 0.04, 0.016), "right after a slow one"); ok(Net.calm(70.1, true, 0.1, 0.016), "but it never waits long")
+
 # ---------------------------------------------------------------- what scripts name must be there
 func test_files_there() -> void:
 	var all := found("\"(res://[A-Za-z0-9_./]+\\.[a-z0-9]+)\""); ok(all.size() > 40, "%d files named" % all.size())

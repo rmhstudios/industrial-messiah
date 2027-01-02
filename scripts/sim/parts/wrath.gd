@@ -143,9 +143,11 @@ func grown_up() -> void: if s.raid_t < W.never: coming = angriest(); lesson = tr
 ## Asked every second: the house that raids now, or -1. A minute goes by between the last drop and the horn, and the raid waits until a party is gone.
 func due() -> int:
 	if s.level < 3 or s.mod("raids") <= 0.0: return -1
+	var seen: Visions = s.parts.get("visions"); var next := seen.bound() if seen else -1   # a vision has said who comes, and when
 	if coming >= 0 and (_still(coming) or not lesson and not hostile(coming)): coming = -1; lesson = false   # they think better of you by now, or gave their word
+	if next >= 0 and seen.early(): return -1
 	if coming < 0:
-		for h in 4: if _raids(h) and (coming < 0 or full_of[h] / need(h) > full_of[coming] / need(coming)): coming = h
+		for h in 4: if _raids(h) and (next < 0 or h == next) and (coming < 0 or full_of[h] / need(h) > full_of[coming] / need(coming)): coming = h
 		if coming >= 0: s.raid_t = W.warn
 	if coming >= 0 and fighting(): s.raid_t = maxf(s.raid_t, W.warn)
 	return coming if s.raid_t <= 0.0 else -1

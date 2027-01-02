@@ -14,7 +14,7 @@ func _ready() -> void:
 	pen.set_anchors_preset(Control.PRESET_FULL_RECT); pen.mouse_filter = Control.MOUSE_FILTER_IGNORE; pen.draw.connect(_ring)
 	var c := UI.v(8); board.add_child(c); var top := UI.h(8); c.add_child(top); line.custom_minimum_size = Vector2(528, 30); line.clip_text = true; line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; var lw := UI.lit(Vector2(12, 6)); lw.add_child(line); top.add_child(lw)
 	for i in 4: var r := UI.h(8); c.add_child(r); for k in 10: var b := UI.button(LOW[i][k], _type.bind(i, k), false, 16); b.custom_minimum_size = Vector2(48, 40); r.add_child(b); _btns.append(b)
-	var r := UI.h(8); c.add_child(r); for q in [["Shift", _shift, 104], ["Space", _put.bind(" "), 216], ["Delete", _del, 104], ["Done", shut.bind(true), 104]]: var b := UI.button(q[0], q[1], q[0] == "Done", 14); b.custom_minimum_size = Vector2(q[2], 40); r.add_child(b)
+	var r := UI.h(8); c.add_child(r); for q in [["Shift", _shift, 104], ["Space", _put.bind(" "), 216], ["Delete", _del, 104], ["Done", shut.bind(true), 104, true]]: var b := UI.button(q[0], q[1], q.size() > 3, 14); b.custom_minimum_size = Vector2(q[2], 40); r.add_child(b)
 	board.set_meta("slot", "board"); board.set_meta("first", _btns[10]); board.visible = false; tip.add_child(tip_l); bar.add_child(keys)
 	for n in [board, bar, tip]: n.mouse_filter = Control.MOUSE_FILTER_IGNORE; n.visible = false; add_child(n)
 	add_child(pen)

@@ -5,7 +5,7 @@ Give goods at an altar, then call a wonder where you need it. There are four, an
 
 ## From the offering to the call
 
-1. Learn *Signs and wonders* ([research](research.md), rank 5) and build an **altar**.
+1. Research *Signs and wonders* ([research](research.md), rank 5) and build an **altar**.
 2. Go to the altar, press **E** and offer the goods for a wonder. They are taken from the stores.
 3. The wonder now waits for the whole crew, however long. One of each can wait.
 4. Anybody calls it, wherever they are: *Signs and wonders* in the Journal of the pause menu, then *Call it*. For the river it is enough to stand on the bank and press **E**.

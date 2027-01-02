@@ -47,7 +47,7 @@ func draw(c: Control) -> void:
 						UI.button("Send away", func(): Net.sim.desk.call("kick", [peer, "The host sent you away"]))
 				)
 			if Online.who(peer) != "":
-				var bar := UI.button("Never again", func(): pass)
+				var bar := UI.button("Ban", func(): pass)
 				bar.pressed.connect(_bar.bind(bar, peer))
 				row.add_child(bar)
 		hud.live.append(
@@ -87,12 +87,11 @@ func _owner() -> bool:
 
 ## Asked once more before somebody is shut out for good.
 func _bar(button: Button, peer: int) -> void:
-	if button.text != "Really?":
-		button.text = "Really?"
+	if not UI.sure(button, "Really?"):
 		return
 	button.disabled = true
 	var answer: Dictionary = await Online.ban(Online.world.id, Online.who(peer), true)
 	if answer.has("error"):
 		hud.toast(answer.error, "bad")
 	elif is_instance_valid(button):
-		button.text = "Shut out"
+		button.text = "Banned"

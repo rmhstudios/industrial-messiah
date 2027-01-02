@@ -84,7 +84,8 @@ func _store(to := FILE) -> void:
 	if to == FILE and (Settings.temp or not _dirty): return
 	var f := ConfigFile.new(); f.set_value("console", "place", place); f.set_value("console", "past", past.filter(func(l): return not _veiled.has(l)).slice(-PAST)); Saves.put(to, f.encode_to_text()); _dirty = false
 func _recall(from: String) -> void:
-	var f := ConfigFile.new(); if not FileAccess.file_exists(from) or f.load(from) != OK: return
+	var f := ConfigFile.new(); if not FileAccess.file_exists(from): return
+	var e := f.load(from); if e != OK: Note.warn("CONSOLE", "%s is left out, it cannot be read: %s" % [from.get_file(), error_string(e)]); return
 	var r = f.get_value("console", "place", place); if r is Rect2 and r.is_finite(): place = r
 	var l = f.get_value("console", "past", []); if l is Array: past = l.filter(func(q): return q is String and q != "").slice(-PAST)
 

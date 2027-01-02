@@ -97,6 +97,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	switches = "res://scripts/client/features/switches.gd",
 	clear = "res://scripts/client/features/clear.gd",
 	alerts = "res://scripts/client/features/alerts.gd",
+	visions = "res://scripts/client/features/visions.gd",
 	wiki = "res://scripts/client/features/wiki.gd",
 	lens = "res://scripts/client/features/lens.gd",   # last: while it is on, it hears every key before the others
 }
@@ -457,12 +458,8 @@ func _on(m: String, d: Variant) -> void:
 				b.recipe = d[3]; b.filter = d[4]; builds.touch(b); builds.around(b.pos)
 		"bdel":
 			guess.lost(d[0]); gone(d[0], d[1])
-		"drive":   # mostly confirms what you did yourself. Otherwise the host puts you in or throws you out
-			if d[0] and player.vehicle != d[0]: player.enter(d[0], d[1], d[2])
-			elif d[0] == 0 and player.vehicle == d[3]: player.enter(0, d[1], d[2])
-		"ride":
-			if d[0] == 0 and player.worm == d[1]: player.ride(0)
-			elif d[0] and player.worm != d[0]: player.ride(d[0])
+		"drive": player.driven(d)
+		"ride": player.ridden(d)
 		"held": player.told(d)
 		"strike": blows.append(d)   # you see enemies a moment late, so the blow lands when its swing does
 		"hurt": player.stop_dig(); tempo.strike(4); hurt = minf(1.0, hurt + d[0] * 0.02); shake(0.35); Sfx.play("hurt", player.pos); Pad.buzz(0.5, clampf(0.25 + d[0] * 0.02, 0.3, 1.0), 0.22)
@@ -557,6 +554,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"objective": Sfx.play("objective")
 		"charter": Sfx.play("objective")
 		"launch": builds.throw(Vector2(p.x, p.z)); fx.burst("land", p); Sfx.play("catapult", p)
+		"light_up", "light_dust", "jars", "ladder": feature("visions").fx(n, p, x)
 
 ## All drumstakes strike together: the collar lands, sand jumps off the ground in a ring, and you feel it in your feet.
 var beat := 0.0

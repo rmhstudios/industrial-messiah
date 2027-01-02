@@ -174,6 +174,23 @@ How it is written: what to do or know comes first. Second person, short sentence
 - **Whole sentences with gaps, never glued together,** and nothing is decided by what a text says: both make translation impossible.
 - `tools/lint_text.py` checks what can be checked, in every window and message.
 
+## Fast and small
+
+The aim is 60 pictures a second at 1080p on a middling PC that is five years old. Measured numbers and how to get them: `docs/PERFORMANCE.md`.
+
+| What | At most | Who checks |
+|---|---|---|
+| A frame of the scripts over the big base, on a cloud machine | 12 ms on average, 30 ms for one in a thousand | `tests/frames.sh` in CI |
+| A build | 400 MB for Linux, 430 for Windows, 440 for the Mac | `fits` in `tools/export.sh` in CI |
+| Draw calls in the picture `hub` | 4,000 | You: `tools/shot.sh OUT 960x540 hub` prints them, before and after anything that is drawn in a new way |
+
+- **A limit is raised on purpose**, in the pull request that needs it, with the reason in its description. First look whether it can be had for less.
+- **A new model:** its `.import` is a copy of one of the same kind. No shadow twins (`create_shadow_meshes=false`, `tools/check.sh`), and for a building, trim or track `tools/shade_import.gd` (`test_one_shadow`). It keeps that when it moves to another folder.
+- **A new texture:** no bigger than it is ever seen, and 1024 unless most of a picture shows it.
+- **A batch without anything in it is hidden**, not drawn with zero pieces. Its bounds are those of what is in it, never the whole map, or the engine can leave nothing out.
+- **Nobody walks through all machines or buildings every frame or tick.** `Factory.of` has them by kind. What stands still is not worked out again.
+- **What is made by hand is freed by hand:** a node that never gets a parent stays for ever. `test_menu_leaves_nothing` shows how to find one.
+
 ## Branches
 
 - **A name says what the work is.** `claude/keybind-menu`, not `claude/magical-fermi-spve59`. If you were given a random name, make a branch with a real one before the first push. The same goes for the title of a thread.

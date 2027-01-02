@@ -358,7 +358,7 @@ func _refresh() -> void:
 	var wars := war(); var demands := w.feature("demands")
 	for i in 4:   # the swords at the end of its tab, and further in where a seal has that place
 		var seal: bool = told.offers.has(i) or demands.about(i); _ui.marks[i].on = seal; _ui.swords[i].on = wars.with(i); var in_ := 23.0 if seal else 6.0; _ui.swords[i].offset_left = -in_ - 14.0; _ui.swords[i].offset_right = -in_
-	_ui.gauge.put(x, true, w.hud.bond_tone(k)); _ui.bond.text = Data.BONDS.names[k]; _ui.bond.add_theme_color_override("font_color", w.hud.bond_tone(k))
+	_ui.gauge.put(x, true, w.hud.pages.market.bond_tone(k)); _ui.bond.text = Data.BONDS.names[k]; _ui.bond.add_theme_color_override("font_color", w.hud.pages.market.bond_tone(k))
 	var notes := []; if c.truce > 0.0: notes.append("Truce " + UI.clock(c.truce))
 	if told.oath > 0.0: notes.append("Your broken word is held against you " + UI.clock(told.oath))
 	_ui.note.text = "   ".join(notes)

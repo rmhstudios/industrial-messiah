@@ -208,7 +208,7 @@ func start() -> void:
 	if a.shot in STATION: for b: Factory.B in w.fac.machines: if b.kind == "station": b.data.life = 1.0   # somebody has been at work for a while
 	if a.shot in STATION and STATION[a.shot].size() > 6: w.hud.open(STATION[a.shot][6])
 	if a.shot in STATION: p.pos = _at_station(STATION[a.shot][4]); var at: Vector2 = w.fac.station(STATION[a.shot][1], Vector2.ZERO).center() - p.p2(); p.body_yaw = atan2(-at.x, -at.y); p.yaw = p.body_yaw
-	if a.has("open"): w.hud.cat = int(a.get("tab", "0")); w.hud.market_tab = w.hud.cat; w.hud.set_tab = w.hud.cat; w.hud.open(a.open)
+	if a.has("open"): var k := int(a.get("tab", "0")); w.hud.pages.build.cat = k; w.hud.pages.market.tab = k; w.hud.pages.settings.tab = k; w.hud.open(a.open)
 	if a.shot.begins_with("worm"): w._fx("emerge", w.terrain.at(Data.erg_center(0)), 0)
 	place()
 ## `--shot tent`: where the tent in the field stands, on the rock of the first outpost towards its rim.
@@ -571,7 +571,7 @@ func _chains() -> void:
 		if a.has("only") and not q in String(a.only).split(","): continue
 		p.camera_owned = q == "wheel"; p.control = false; w.hud.visible = q != "hull"; if q == "wheel": p.enter(h.id, h.pos, h.yaw); cam.fov = 60.0
 		if q == "map": w.hud.open("map")
-		if q == "market": w.hud.open("market"); w.hud.market_tab = 2; w.hud._rebuild()
+		if q == "market": w.hud.open("market"); w.hud.pages.market.tab = 2; w.hud._rebuild()
 		var t0 := t
 		while t - t0 < 1.5:
 			get_viewport().disable_3d = t - t0 < 1.2; s.players[w.my_id].hp = 100.0; if q == "hull": cam.fov = 50.0; cam.look_at_from_position(w.terrain.at(c + Vector2(10, 10) * big) + Vector3.UP * 4.0 * big, w.terrain.at(c) + Vector3.UP * 1.2 * big)
@@ -935,7 +935,7 @@ func _dream() -> void:
 	RenderingServer.render_loop_enabled = false; f._dream = ""; f._hide(); Net.sim.storage.merge({glass = 380, gear = 412, plate = 640, refined = 210, canned = 96}, true)
 	for q in ["told", "lean"]:
 		if a.has("only") and not q in String(a.only).split(","): continue
-		_years(q); w.st = Net.sim.slow_state(); w.hud.market_tab = 0; w.hud.open("market"); w.hud.market_tab = 0; w.hud._rebuild(); for i in 40: await get_tree().process_frame
+		_years(q); w.st = Net.sim.slow_state(); w.hud.pages.market.tab = 0; w.hud.open("market"); w.hud.pages.market.tab = 0; w.hud._rebuild(); for i in 40: await get_tree().process_frame
 		await drawn.call(4); await snap.call("_" + q); RenderingServer.render_loop_enabled = false; w.hud.close()
 	get_tree().quit()
 ## `--shot chronicle`: a line read over the garden, then the window with days and pages that were really taken. `--shot leaf`: one page large, and the same page kept.
@@ -2566,7 +2566,7 @@ func _ui() -> void:
 		if q in ["parley_greet", "parley_demand"]: _demand(s, 1, "greeting" if q == "parley_greet" else "goods", 99999999)
 		if a.has("reach"): Pad.on = true; Pad.changed.emit()
 		if UI_WINDOWS.has(q):
-			var i: int = UI_WINDOWS[q]; h.cat = i; h.market_tab = i; h.set_tab = i; h.stores_tab = {ledger = 1, marks = 2, idle = 3, idle_none = 3}.get(q, 0)
+			var i: int = UI_WINDOWS[q]; h.pages.build.cat = i; h.pages.market.tab = i; h.pages.settings.tab = i; h.pages.stores.tab = {ledger = 1, marks = 2, idle = 3, idle_none = 3}.get(q, 0)
 			if q in ["crafter", "port", "living", "withered"]:
 				for b in w.fac.machines: if b.type == {crafter = "assembler", port = "port"}.get(q, "smelter"): h.machine = b
 				h.open("machine")
@@ -2626,11 +2626,11 @@ func _ui() -> void:
 			if q in ["harbour_load", "harbour_haggle"]:
 				var f := w.feature("harbour"); f._go(f.friends[0].id if q == "harbour_load" else f.voyages[0].id); f.left = {plate = 300, wire = 150, gear = 40}; f.right = {steel = 100}; h._rebuild()
 			if h.tab == "likeness": p.vehicle = 0; h.cur.glass.look = Look.any(i); h.cur.glass.look[Look.TRIM] = 3; h.cur.glass.look[Look.CLOAK] = 1; h.cur.glass.go(i)   # with every row there can be
-			h.market_tab = i; if h.tab == "market": h._rebuild()
+			h.pages.market.tab = i; if h.tab == "market": h._rebuild()
 			if q == "build_found": Settings.profile.favourites = ["belt1", "miner", "smelter", "assembler", "", "panel", "", "statue"]; h._shelf().edit.text = "st"; h._shelf().look("st")
 			elif q.begins_with("recipes"): w.feature("recipes").choose({recipes_long = "elixir", recipes_spoil = "shroud"}.get(q, "motor"))
 			if q == "build" and a.has("tip"):   # the note on one card, as a controller shows it
-				var d: Dictionary = Data.BUILDINGS[a.tip]; h.cat = Data.CATS.find(d.cat); h._rebuild(); await get_tree().process_frame; Pad.on = true; Pad.changed.emit()
+				var d: Dictionary = Data.BUILDINGS[a.tip]; h.pages.build.cat = Data.CATS.find(d.cat); h._rebuild(); await get_tree().process_frame; Pad.on = true; Pad.changed.emit()
 				for frame in 60:   # cards are made a few at a time, and the highlight takes the first by itself
 					await get_tree().process_frame; for b: Button in h.win.find_children("*", "Button", true, false): if b.tooltip_text == Data.about(a.tip, w.covenant) and Pad.at != b: Pad._focus(b)
 			elif q == "research" and a.has("tip"):   # down to one card of the list

@@ -1,4 +1,4 @@
-<!-- from: scripts/client/features/gestures.gd Data.GESTURES native/src/figures.rs scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.MEASURES Data.VOTE_SHOWN scripts/crossing_line.gd scripts/client/hud.gd -->
+<!-- from: scripts/client/features/gestures.gd Data.GESTURES native/src/figures.rs scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.MEASURES Data.VOTE_SHOWN scripts/crossing_line.gd scripts/client/hud.gd scripts/client/windows/crew.gd scripts/client/windows/invite.gd scripts/client/windows/rules.gd -->
 # Multiplayer
 
 Up to 8 players share one garden, one store and one purse. Anybody can come in at any time.
@@ -61,6 +61,8 @@ You get no copy once the owner has shut you out. After a new password, join once
 Everybody else sees a short pause and goes on where they stood, with what they carried. Vehicles, raids and serpents go on too. If somebody does not come back within a minute, what they carried goes into the stores.
 
 If the host's game or line breaks off, the world goes on from its last save, which is at most a minute old.
+
+If only your own line broke, you are back with the same host after some ten seconds, where you stood. What you carried is then in the stores.
 
 ## Without an account
 

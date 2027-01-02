@@ -792,6 +792,69 @@ func test_autopilot() -> void:
 	var t := sim(); t.join(1, "A"); t.credits = 1e6; var d := t.spawn("harvester", Data.erg_center(0)); d.auto = true; d.state = "away"; var q: Sim.P = t.players[1]; q.pos = t.terrain.at(d.pos + Vector2(4, 0)); t.request(1, "enter", [d.id]); ok(q.vehicle == d.id, "you can climb into one that runs")
 
 ## An autopilot that cannot go on finds another way or says why: the hud reads it from the states "idle" and "wait".
+## Drives a harvester by itself for so many seconds. Gives how deep it ever was in anything and how near its middle came to a wall.
+func _rolls(s: Sim, l: Array, seconds: float, until := Callable()) -> Array:
+	var deep := 0.0; var near := INF; var roads := s.fac.roads(); var n := 0
+	while n < seconds / Data.TICK:
+		n += 1; s.tick(); if until.is_valid() and until.call(): break
+		for h: Sim.Ent in l:
+			if h.state == "out": continue
+			deep = maxf(deep, s.fac.roads().depth(h.pos, h.yaw, Tracks.half(h.kind, h.sub), Data.GIANTS.has(h.sub), Tracks.others(s, h)))
+			if n % 5 == 0: for b: Factory.B in s.fac.machines: if not Factory.low(b) and b.kind != "pad": near = minf(near, Factory.gap(b, h.pos))
+	return [deep, near, n * Data.TICK]
+func _tracked(s: Sim, at: Vector2, yaw := 0.0) -> Sim.Ent: var h := s.spawn("harvester", at); h.maxhp = 600.0; h.hp = 600.0; h.yaw = yaw; h.state = "idle"; return h
+## A piece of rock near the cottage where a square of so many metres is free of everything.
+func _bare(s: Sim, wide: int) -> Vector2:
+	for i in 900:
+		var q := (Vector2.from_angle(i * 2.4) * sqrt(i) * 5.0 / 4.0).round() * 4.0; var free := true
+		for y in range(-wide / 2, wide / 2 + 1, 4): for x in range(-wide / 2, wide / 2 + 1, 4): if free: var u := q + Vector2(x, y); free = s.terrain.is_rock(u.x, u.y) and s.fac.at(Factory.tile(Vector3(u.x, 0, u.y))) == null
+		if free: return q
+	return Vector2.INF
+func test_tracks_round() -> void:
+	var s: Sim = calm_()[0]; var c := _bare(s, 60); ok(c.is_finite(), "room for it"); if not c.is_finite(): return
+	var t := Vector2i((c / Data.TILE).round()); for x in range(-3, 3): s.fac.add("silo", t + Vector2i(x * 3, -1), 0)
+	var h := _tracked(s, c + Vector2(0, 26)); var to := c - Vector2(0, 26); var there := [false]
+	var r := [0.0, INF]; for i in int(60.0 / Data.TICK): there[0] = Tracks.drive(s, h, to, 8.0, Data.TICK); s.time += Data.TICK; r[0] = maxf(r[0], s.fac.roads().depth(h.pos, h.yaw, Vector2(3.5, 6.5), false, PackedFloat32Array())); for b: Factory.B in s.fac.machines: if b.type == "silo": r[1] = minf(r[1], Factory.gap(b, h.pos)); if there[0]: break
+	ok(there[0] and h.pos.distance_to(to) < 3.0, "round a row of silos to the other side"); ok(r[0] == 0.0, "touching none of them, %.2f m" % r[0]); ok(r[1] > 8.0, "with room to spare, %.1f m from its middle" % r[1])
+func test_tracks_pad() -> void:
+	var s: Sim = calm_()[0]; var c := _bare(s, 92); if not c.is_finite(): ok(false, "room for it"); return
+	var t := Vector2i((c / Data.TILE).round()); var pad := s.fac.add("pad", t + Vector2i(-2, -2), 0); s.fac.add("silo", t + Vector2i(2, -2), 0); s.fac.add("silo", t + Vector2i(-5, -2), 0); s.fac.add("silo", t + Vector2i(-1, -5), 0)
+	var h := _tracked(s, c - Vector2(0, 36)); h.auto = true; h.hopper = 200.0; h.state = "home"
+	var r := _rolls(s, [h], 90.0, func() -> bool: return h.hopper <= 1.0); ok(h.hopper <= 1.0, "it unloads on a pad with silos on three sides, %.0f left after %.0f s" % [h.hopper, r[2]]); ok(r[0] == 0.0, "through none of them, %.2f m" % r[0])
+	h.state = "away"; h.target = c - Vector2(0, 36); r = _rolls(s, [h], 60.0, func() -> bool: h.state = "away"; h.target = c - Vector2(0, 36); return h.pos.distance_to(h.target) < 4.0); ok(h.pos.distance_to(c - Vector2(0, 36)) < 5.0 and r[0] == 0.0, "and gets out again the way it came, %.2f m" % r[0])
+	# nobody gets in any more: it says so and goes to the cottage, or waits outside
+	for i in range(-3, 3): for q: Vector2i in [Vector2i(i * 3, 9), Vector2i(i * 3, -11), Vector2i(-11, i * 3), Vector2i(9, i * 3)]: if s.fac.at(t + q) == null: s.fac.add("silo", t + q, 0)
+	h.pos = c - Vector2(0, 36); h.auto = true; h.hopper = 200.0; h.state = "home"; h.pad = pad.id; h.trip = null; r = _rolls(s, [h], 60.0); ok(r[0] == 0.0, "a pad that is walled in is not driven into, %.2f m" % r[0]); ok(h.trip.shut.has(pad.id), "and it knows"); ok(h.pos.distance_to(c) > 24.0, "it stands outside")
+func test_tracks_meet() -> void:
+	var s: Sim = calm_()[0]; var c := _bare(s, 60); if not c.is_finite(): ok(false, "room for it"); return
+	var a := _tracked(s, c + Vector2(0, 24)); var b := _tracked(s, c - Vector2(0, 24), PI); var deep := 0.0; var done := [false, false]; var n := 0
+	while n < 90.0 / Data.TICK and not (done[0] and done[1]):
+		n += 1; s.time += Data.TICK; if not done[0]: done[0] = Tracks.drive(s, a, c - Vector2(0, 26), 8.0, Data.TICK)
+		if not done[1]: done[1] = Tracks.drive(s, b, c + Vector2(0, 26), 8.0, Data.TICK)
+		deep = maxf(deep, s.fac.roads().depth(a.pos, a.yaw, Vector2(3.5, 6.5), false, Tracks.others(s, a)))
+	ok(done[0] and done[1], "two that meet get past each other, in %.0f s" % (n * Data.TICK)); ok(deep < 0.01, "and not through each other, %.2f m" % deep)
+	# built over, it still gets out
+	s.fac.add("silo", Vector2i((a.pos / Data.TILE).floor()) - Vector2i(1, 1), 0); var to := c + Vector2(20, 0); b.pos = c + Vector2(-20, 20); for i in int(40.0 / Data.TICK): s.time += Data.TICK; if Tracks.drive(s, a, to, 8.0, Data.TICK): break
+	ok(a.pos.distance_to(to) < 5.0, "one that was built over drives out of it")
+## Bought one after another without a garage: nobody is boxed in, whichever one they board.
+func test_tracks_parked() -> void:
+	for world in 4:
+		var s := Sim.new(world + 1); s.join(1, "A"); var l: Array[Sim.Ent] = []
+		for i in 5: var e := s.spawn("harvester", Vector2(-9999, 0)); e.pos = s._apron(s.home() + Vector2(-16.0, 18.0)); l.append(e)
+		for e in l:
+			var deep := 0.0; for i in 16: deep = maxf(deep, s.fac.roads().depth(e.pos, i * TAU / 16.0, Tracks.half("harvester", ""), false, Tracks.others(s, e)))
+			ok(deep <= 0.0, "world %d: number %d turns where it stands, %.2f m in the way" % [world + 1, e.id, deep])
+func test_tracks_fleet() -> void:
+	var s: Sim = calm_()[0]; var c := _bare(s, 60); if not c.is_finite(): ok(false, "room for it"); return
+	s.fac.add("pad", Vector2i((c / Data.TILE).round()) - Vector2i(2, 2), 0); s.fac.add("silo", Vector2i((c / Data.TILE).round()) + Vector2i(4, -1), 0); var l := []; var brought := {}
+	for i in 5: var h := _tracked(s, c + Vector2.from_angle(i * TAU / 5.0 + 0.3) * 24.0, i); h.auto = true; h.hopper = 200.0; h.state = "home"; l.append(h)
+	var pad: Factory.B = s.fac.of("pad")[0]; s.fac.all[pad.id].filter = ""; s.storage.clear()
+	var r := _rolls(s, l, 170.0, func() -> bool:
+		for h: Sim.Ent in l:
+			if h.hopper <= 1.0 and not brought.has(h.id): brought[h.id] = true
+			if brought.has(h.id): h.auto = true; h.state = "away"; h.target = c + (h.pos - c).normalized() * 60.0; h.cd = 9.0
+		return brought.size() == l.size())
+	ok(brought.size() == l.size(), "five at one pad all get rid of their load, %d in %.0f s" % [brought.size(), r[2]]); ok(r[0] < 0.01, "and none drives through another, %.2f m" % r[0])
 func test_autopilot_stops() -> void:
 	var said := []; var told := func(m: String, d: Variant, to := 0) -> void: if m == "toast": said.append([d[0], to])
 	var new := func(pads: Array, cottage: bool) -> Array:
@@ -5305,7 +5368,9 @@ func test_land_speed() -> void:
 		for id in all.slice(0, floori(streams * float(Data.LAND.thorn.most))): l._thorn(id)
 		var row := []; row.resize(20); row.fill(1 << 40); bases.append([s, l, l.thorns.size()]); parts.append(row)
 	var big: Land = bases[1][1]; var s: Sim = bases[1][0]; var whole := NativeLand.new(); whole.grove = big.nat.grove; whole.setup(s.terrain.nat, s.seed); var look := 1 << 40; var land := 1 << 40
-	for turn in 12:   # of each part of a round the quickest, or the neighbours on this machine decide
+	var fit := func(whole_land: int, whole_look: int) -> bool: return parts[0].max() < whole_land * 0.5 and range(20).map(func(i): return parts[1][i] - parts[0][i]).max() < whole_look * 0.3 and parts[1].max() < 1500
+	for turn in 60:   # of each part of a round the quickest, or the neighbours on this machine decide. On a busy one twelve turns are too few for all twenty parts to be left alone once. Work that is really too dear stays so in every turn
+		if turn >= 12 and fit.call(land, look): break
 		var t := Time.get_ticks_usec(); big._streams(); look = mini(look, Time.get_ticks_usec() - t)
 		t = Time.get_ticks_usec(); whole.settle(s.spice.nat, s.fac.nat, s.spice.fraction(), big._digs); land = mini(land, Time.get_ticks_usec() - t)
 		for i in 20: for k in 2:

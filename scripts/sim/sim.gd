@@ -374,6 +374,7 @@ func _obj(id: String, n: float) -> void:
 func _obj_at(n: float) -> void:
 	var was := obj_n; obj_n = n
 	if obj_n >= Data.OBJECTIVES[objective].goal:
+		parts.tally.step(Data.OBJECTIVES[objective].id)
 		credits += 15.0 * (objective + 1); fx("objective", Vector3.ZERO); _step_to(Data.step(put_off) if put_off != "" else objective + 1); put_off = ""; _obj_look()
 	elif int(obj_n) != int(was): emit.call("obj", [objective, obj_n], 0)
 ## `put_off`: where the guide goes on after a step it came back to, or "".

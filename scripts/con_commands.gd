@@ -304,8 +304,8 @@ static func _put(p: String, t: String) -> bool: return Saves.put(p, t) == ""
 
 # ---------------------------------------------------------------- sessions
 static func _sessions() -> void:
-	c.add_cmd("map", _map, "Start a new expedition in the garden with that number. A second number above 0 is for a crew."); c.add_cmd("maps", func(_a, _r): _maps(), "Which garden this is.")
-	c.add_cmd("load", _load, "Go on with an expedition.", 0, func(a): return Saves.list().map(func(s): return s.title) if a.size() == 1 else []); c.add_cmd("saves_list", func(_a, _r): _saves(), "List your expeditions.")
+	c.add_cmd("map", _map, "Start a new world with that number. A second number above 0 is for a crew."); c.add_cmd("maps", func(_a, _r): _maps(), "Which garden this is.")
+	c.add_cmd("load", _load, "Open a saved world.", 0, func(a): return Saves.list().map(func(s): return s.title) if a.size() == 1 else []); c.add_cmd("saves_list", func(_a, _r): _saves(), "List your worlds.")
 	c.add_cmd("disconnect", func(_a, _r): _disconnect(), "Disconnect game from server."); c.add_cmd("killserver", func(_a, _r): _kill(), "Shutdown the server."); c.add_cmd("connect", _connect, "Connect to specified server.", 0, func(a): return [Settings.profile.last_ip] if a.size() == 1 and Settings.profile.last_ip != "" else [])
 	c.add_cmd("retry", func(_a, _r): _retry(), "Retry connection to last server."); c.add_cmd("ping", func(_a, _r): _ping(), "Display ping to server."); for n in ["quit", "exit"]: c.add_cmd(n, func(_a, _r): _quit(), "Exit the engine.")
 	c.add_cmd("benchmark", func(_a, _r): _bench(), "Measure how fast the game runs here: the same lap over the same base for everybody.")
@@ -316,7 +316,7 @@ static func _sessions() -> void:
 ## The lap runs in a game of its own beside this one, with your settings and window, so that nothing here changes. What it found comes back in a file. Nothing is sent.
 const LAP := "user://benchmark.txt"; static var _lap := 0
 static func _bench() -> void:
-	if world() or Net.dedicated or _main() == null or _main().menu == null: say("Only from the menu: a garden beside it would slow it down", "warn"); return
+	if world() or Net.dedicated or _main() == null or _main().menu == null: say("Only from the menu, because an open world would slow it down", "warn"); return
 	if _lap: say("It is running", "warn"); return
 	DirAccess.remove_absolute(LAP); _lap = maxi(0, OS.create_instance(["--", "--shot", "bench", "--report", LAP])); say("A second window flies over a base. Leave it in front until it closes" if _lap else "The system did not start it", "" if _lap else "bad")
 static func _landed() -> void:
@@ -334,7 +334,7 @@ static func _out_of_it() -> bool:
 	_sure = false; Net.stop(false); left(); return true   # at once: the rest of the line is no longer in that world
 static func _go(what: String, f: Callable) -> void:
 	var m := _main(); if m == null or Net.dedicated: say("Can't \"%s\" from here" % what, "warn"); return
-	if Net.hold or world() == null and is_instance_valid(Loading.now) and not Loading.now.leaving: say("A garden is already on its way", "warn"); return
+	if Net.hold or world() == null and is_instance_valid(Loading.now) and not Loading.now.leaving: say("A world is already loading", "warn"); return
 	if not _out_of_it(): return
 	if m.menu == null: Net.failed.emit("")
 	f.call(m.menu)
@@ -352,7 +352,7 @@ static func _load(args: PackedStringArray, _raw: String) -> void:
 	_go("continue", func(m): m._host({save = l[0].name}))
 static func _saves() -> void:
 	var l := Saves.list(); for s in l: say("%s   %s" % [s.title, Saves.when(s.at)])
-	if l.is_empty(): say("No expeditions yet")
+	if l.is_empty(): say("No worlds yet")
 static func _disconnect() -> void:
 	if Net.dedicated: _kill(); return
 	if world() == null and Net.reached == Net.AWAY and Net.sim == null: say("Not connected"); return

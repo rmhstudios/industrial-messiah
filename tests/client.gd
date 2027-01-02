@@ -5,6 +5,7 @@ const LONG := ["test_carry_ride", "test_chariots_seen", "test_streams_one", "tes
 ## More of the same, a line for each, so that two who add one do not conflict.
 const MORE := [
 	"demands_client",
+	"goods_test",
 	"hues_test",
 	"lens_test",
 	"parley_client",

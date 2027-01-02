@@ -60,6 +60,10 @@ func found(pattern: String, at := "res://scripts") -> Dictionary:
 func test_hostile_sizes() -> void:
 	var net = Net.get_script().new(); var got := []; net.belts.connect(func(q): got.append(q)); var raw := PackedByteArray([1, 2, 3, 4]); net._belts(raw.compress(FileAccess.COMPRESSION_ZSTD), 4); ok(got == [raw], "streams arrive")
 	net._belts(raw.compress(FileAccess.COMPRESSION_ZSTD), 1500000000); net._belts(raw, -1); ok(got.size() == 1, "none of a size nobody has"); net.free()
+func test_flood_refused() -> void:
+	var net = Net.get_script().new(); var s := Sim.new(1); var got := []; s.emit = func(m, d, to = 0): if m in ["chat", "toast"]: got.append([m, to]); d.size()
+	net.sim = s; var p := s.join(7, "A"); got.clear(); for i in 50: net._asks(7, "chat", ["hello"])
+	ok(got.count(["chat", 0]) == 10 and got.count(["toast", 7]) == 1, "the crew reads ten, the writer is told: %s" % [got]); ok(p.seq == 50, "every one is counted: %d" % p.seq); net.sim = null; net.free()
 
 ## The save of every minute looks for a frame that has time for it.
 func test_save_waits() -> void:
@@ -3245,6 +3249,19 @@ func test_offering_hud() -> void:
 	ok(w.hud._lack(o[0]) == 0.0 and w.hud._owes(o[0]) and w.hud.obj_text.text == "Make what the offering asks for", "the guide: %s" % w.hud.obj_text.text)
 	s.storage[a.keys()[0]] = 500; w.hud.refresh(); await seconds(0.7); ok(w.hud.obj_text.text == "Give the offering at the scriptorium" and w.hud.goal()[1] == Data.BUILDINGS.study.name, "and shows the way: %s %s" % [w.hud.obj_text.text, w.hud.goal()])
 	f.give(a.keys()[0]); await seconds(0.7); ok(w.hud.bar.value > 0.0 and says.call()[0] == "%s / %s" % [UI.short(a.values()[0]), UI.short(a.values()[0])], "given: %s" % [says.call()]); leave(w)
+## What a rank asks for in a fight stands where its goods do, and the guide leads there.
+func test_boons_hud() -> void:
+	var h: Array = await giver_(); var w: World = h[0]; var s: Sim = h[1]; var f = h[3]; s.raid_t = 900.0; s.level = 9; s._step_to(Data.step("captain"))
+	var was: bool = Settings.v.guide; Settings.v.guide = true; s.spice.nat.extracted = s.spice.reserve * Data.PROPHECIES[10].pct * 1.01; await seconds(1.5)
+	var texts := func() -> Array: return w.hud.win.find_children("*", "Label", true, false).filter(func(q): return q.is_visible_in_tree()).map(func(q): return q.text)
+	ok(f.foe(10) == {captains = 1} and f.waits(), "told by the host: %s" % [f.foe(10)])
+	w.hud.open("research"); await frames(30); ok("Defeat a captain in his keep" in texts.call() and "and a captain defeated" in texts.call(), "on the card and in the list: %s" % [texts.call().filter(func(x): return x.contains("captain"))])
+	w.hud.close(); var o: Offering = s.parts.offering; o.given(); o._given = s.offer(10).duplicate(); s.emit.call("offered", [o._given.duplicate(), 10], 0); await seconds(1.5); w.hud.refresh()
+	ok(w.hud.rank.text.contains("captain") and w.hud.obj_text.text.begins_with("Defeat\u0020a captain"), "on the line and the card: %s / %s" % [w.hud.rank.text, w.hud.obj_text.text])
+	ok(w.hud.obj_why.text.replace("\u00a0", " ").ends_with("Declare war on his house first") and Offering.first({captains = 2}) == "Declare war on their houses first" and Offering.first({serpent = true}) == "", "and what comes before: %s" % w.hud.obj_why.text)
+	var g: Array = w.hud.goal(); ok(not g.is_empty() and g[1] in Data.KEEPS.captains, "and the mark leads to a keep: %s" % [g])
+	w.hud.open("map"); await frames(30); var l: Array = texts.call(); ok("Og of Bashan" in l and "Stores +20%" in l and "Crooked serpent" in l and "Regrowth +25%" in l, "who can be beaten stands beside the map: %s" % [l]); w.hud.close()
+	Settings.v.guide = was; leave(w)
 func test_offering_guess() -> void:
 	var h: Array = await giver_(); var w: World = h[0]; var f = h[3]
 	var a: Dictionary = f.asks(); var had: Dictionary = w.st.storage.duplicate(); var sim: Sim = Net.sim; Net.sim = null   # as a guest
@@ -3610,6 +3627,43 @@ func test_dash_or_undo() -> void:
 	var key := func(k: Key, down: bool, ctrl := false) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = down; e.ctrl_pressed = ctrl; p._pressed(e)
 	p.set_build("crate"); key.call(KEY_CTRL, true); key.call(KEY_Z, true, true); key.call(KEY_Z, false, true); key.call(KEY_CTRL, false); ok(not p.gait.dashing(), "with another key it is no dash")
 	key.call(KEY_CTRL, true); ok(not p.gait.dashing(), "who builds waits"); key.call(KEY_CTRL, false); ok(p.gait.dashing(), "until it is let go"); p.unbind(); p.set_build(""); p.gait.spend(-9.0); key.call(KEY_CTRL, true); ok(p.gait.dashing(), "with free hands at once"); key.call(KEY_CTRL, false); leave(w)
+## The page of the keys: found by name or by key, and parts that shut.
+func test_keys_page_search() -> void:
+	var was := Pad.on; Pad.on = false; Binds.as_it_was(); KeysPage.shut = {}; var w := world(); await frames(3); var h = w.hud; h.pages.settings.tab = 6; h.open("settings"); await frames(3)
+	var shown := func() -> KeysPage: return h.win.find_children("*", "KeysPage", true, false)[0]
+	var seen := func() -> Array: var q: KeysPage = shown.call(); return q.rows.keys().filter(func(id): return q.rows[id].key.is_visible_in_tree())
+	var head := func(g: String) -> Button: return shown.call().groups.filter(func(q): return q[0] == g)[0][1]
+	var type_ := func(t: String) -> void: var e: LineEdit = shown.call().edit; e.text = t; e.text_changed.emit(t); await frames(2)
+	var page: KeysPage = shown.call()
+	var all: int = page.rows.size(); ok(seen.call().size() == all and h.cur.win.get_meta("search") == page.edit and not page.is_ancestor_of(page.edit), "all open, and a field above the list")
+	await type_.call("map: clo"); ok(seen.call() == ["map_in"] and head.call("Windows").visible and page.groups.filter(func(q): return q[1].visible).size() == 1, "by name, without empty headings: %s" % [seen.call()])
+	await type_.call("f4"); ok(seen.call() == ["wiki"], "by key: %s" % [seen.call()]); await type_.call("zzzz"); ok(seen.call().is_empty() and page._none.visible, "nothing")
+	_tap(KEY_SLASH); _tap(KEY_SLASH, false); await frames(2); ok(h.tab == "settings" and page.edit.is_editing(), "/ goes into it"); _tap(KEY_ESCAPE); _tap(KEY_ESCAPE, false); await frames(2); ok(h.tab == "settings" and page.edit.text == "" and seen.call().size() == all and not page._none.visible, "Escape empties first")
+	head.call("Windows").pressed.emit(); await frames(2); var few: int = seen.call().size(); ok(few < all and not "build" in seen.call() and head.call("Windows").visible and not head.call("Windows").get_meta("sign").open, "a press shuts: %d" % few)
+	await type_.call("build"); ok("build" in seen.call() and head.call("Windows").get_meta("sign").open, "a search opens all"); head.call("Windows").pressed.emit(); await type_.call(""); ok(seen.call().size() == few, "and shut stays shut")
+	_tap(KEY_ESCAPE); _tap(KEY_ESCAPE, false); await frames(2); h.close(); h.open("settings"); await frames(3); page = shown.call(); ok(seen.call().size() == few and page.edit.text == "", "also in the next window"); head.call("Windows").pressed.emit(); await frames(2); ok(seen.call().size() == all, "until it is pressed again")
+	Pad.on = true; Pad.changed.emit(); await frames(3); var by: String = Pad.WORDS.xbox[Binds.to("foot", "lb")] if not Pad.sony else Pad.WORDS.sony[Binds.to("foot", "lb")]; await type_.call(by.to_lower()); ok("foot/lb" in seen.call() and not "foot/a" in seen.call(), "a controller's button: %s" % [seen.call()]); await type_.call("jump"); ok(seen.call() == ["foot/a"], "and what it does: %s" % [seen.call()])
+	h.close(); h.pages.settings.tab = 0; KeysPage.shut = {}; Pad.on = was; leave(w)
+## The ledger and the marks: what matters first, the rest folded behind one row, and nothing moves while numbers do.
+func test_goods_folded() -> void:
+	var on := Pad.on; Pad.on = false; var pins: Array = Settings.profile.pins; Settings.profile.pins = []; var w := world(true); await frames(3); var h = w.hud; var s: Sim = Net.sim
+	var tell := func() -> void: w.st = s.slow_state().duplicate(true); h._state(); await frames(3)
+	s.storage = {plate = 40}; s.fac.load_made({plate = 40, wire = 3, gear = 2}); await tell.call()
+	var shown := func() -> Array: return h.win.find_children("*", "", true, false).filter(func(c): return c.has_meta("find") and c is Control and c.is_visible_in_tree()).map(func(c): return c.get_meta("find")[0][0])
+	var more := func() -> Button:
+		for b: Button in h.win.find_children("*", "Button", true, false): if str(b.get_meta("what", "")).ends_with(" more") and b.is_visible_in_tree(): return b
+		return null
+	var type_ := func(t: String) -> void: var e: LineEdit = h._field(); e.text = t; e.text_changed.emit(t); await frames(2)
+	for tab in [2, 1]:
+		var name_ := "marks" if tab == 2 else "ledger"; s.storage = {plate = 40}; await tell.call(); h.pages.stores.tab = tab; h.open("stores"); await seconds(0.6)
+		var first: Array = shown.call(); ok("Iron plate" in first and not "Copper wire" in first and more.call() != null, "%s: what matters, and a row for the rest: %s" % [name_, first])
+		s.storage = {wire = 9}; await tell.call(); await seconds(1.5); ok(shown.call() == first, "%s: nothing moves while numbers change: %s" % [name_, shown.call()])
+		await type_.call("wire"); ok(shown.call() == ["Copper wire"] and more.call() == null, "%s: search goes over all: %s" % [name_, shown.call()]); await type_.call(""); ok(shown.call() == first and more.call() != null, "%s: and back: %s" % [name_, shown.call()])
+		more.call().pressed.emit(); await seconds(0.6); ok("Copper wire" in shown.call() and "Gearset" in shown.call() and more.call().get_meta("sign").open, "%s: unfolded: %s" % [name_, shown.call()])
+		more.call().pressed.emit(); await seconds(0.6); ok(shown.call() == first, "%s: folded again: %s" % [name_, shown.call()]); more.call().pressed.emit(); await seconds(0.6)
+		h.close(); await frames(3); h.open("stores"); await seconds(0.6); ok("Copper wire" in shown.call() and not "Gearset" in shown.call() and not more.call().get_meta("sign").open, "%s: decided anew when it opens: %s" % [name_, shown.call()]); h.close(); await frames(3)
+	w.feature("alerts").limits = {gear = [5, -1]}; h.pages.stores.tab = 2; h.open("stores"); await seconds(0.6); ok("Gearset" in shown.call(), "a mark matters: %s" % [shown.call()]); h.close(); await frames(2)
+	w.feature("alerts").limits = {}; h.pages.stores.tab = 0; Settings.profile.pins = pins; Pad.on = on; leave(w)
 func test_keys_page_mouse() -> void:
 	var was := Pad.on; Pad.on = false; Binds.as_it_was(); var w := world(); await frames(3); var h = w.hud; h.pages.settings.tab = 6; h.open("settings"); await frames(3)
 	if is_instance_valid(Loading.now): Loading.now.visible = false   # without a screen nobody takes the cover away, and it is in the way of the pointer
@@ -4024,7 +4078,7 @@ func test_search_lists() -> void:
 	h.pages.market.tab = 0; h._rebuild(); await seconds(0.3); ok(h._field().text == "" and shown.call() == held, "and back, empty: %s" % [shown.call()]); h.pages.market.tab = 2; h._rebuild(); await seconds(0.3); ok(h._field() == null, "contracts have none"); h.close()
 	h.pages.stores.tab = 0; h.open("stores"); await seconds(0.5); e = h._field(); e.text = "gear"; e.text_changed.emit("gear"); ok(shown.call() == ["Gearset"], "stores: %s" % [shown.call()])
 	h.pages.stores.tab = 2; h._rebuild(); await seconds(0.5); e = h._field(); ok(e != null and e.text == "" and shown.call().size() == 3, "marks: %s" % [shown.call()]); e.text = "wire"; e.text_changed.emit("wire"); ok(shown.call() == ["Copper wire"], "one of them: %s" % [shown.call()])
-	h.pages.stores.tab = 3; h._rebuild(); await seconds(0.3); ok(h.win != null and h._field() == null, "not what stands still"); h.pages.stores.tab = 1; h._rebuild(); await seconds(0.3); ok(h._field() == null, "not the ledger"); _tap(KEY_SLASH); _tap(KEY_SLASH, false); ok(h.tab == "build" and h._field().is_editing(), "there / opens the build menu as ever"); h.close()
+	h.pages.stores.tab = 1; h._rebuild(); await seconds(0.3); ok(h._field() != null, "the ledger has one"); h.pages.stores.tab = 3; h._rebuild(); await seconds(0.3); ok(h.win != null and h._field() == null, "not what stands still"); _tap(KEY_SLASH); _tap(KEY_SLASH, false); ok(h.tab == "build" and h._field().is_editing(), "there / opens the build menu as ever"); h.close()
 	Pad.on = true; h.pages.stores.tab = 0; h.open("stores"); await seconds(0.5); e = h._field(); Pad._focus(e); Pad._press(); ok(Pad.view.board.visible and Pad.view.edit == e, "letters for a controller"); for c in "gear": Pad.view._put(c)
 	ok(e.text == "gear" and shown.call() == ["Gearset"], "they narrow: %s" % [shown.call()])
 	win = h.win; s.storage = {}; h.cur.key = "old"; h.kept.clear(); await tell.call(); await seconds(0.3); ok(h.win == win and Pad.view.edit == e, "not made anew while they are up"); Pad.view.shut(true); await seconds(0.5); ok(h.win != win and h._field().text == "gear", "and after, with what was typed")

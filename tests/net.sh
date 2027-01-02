@@ -26,6 +26,8 @@ if any(x['herd'][0]<20 or x['herd'][1]>1200 for x in r): bad.append(f"packets ab
 errs=[l for f in glob.glob(d+'/*.log') for l in open(f) if re.search('SCRIPT ERROR|handle_crash|^ERROR',l) and 'leaked' not in l and 'still in use' not in l]
 if r and r[0]["buildings"]<n*4: bad.append("only %d buildings"%r[0]["buildings"])
 if errs: bad.append('errors: '+' '.join(sorted(set(errs))[:4]))
+took=sorted(t for x in r for t in x.get('took',[])) or [0]; print('  a request is done and known after %d ms, 95 of 100 after %d'%(took[len(took)//2],took[int(len(took)*.95)]))
 print('NETWORK OK: %d clients, %d players seen, %d buildings, identical worlds'%(len(r),r[0]['players'] if r else 0,r[0]['buildings'] if r else 0) if not bad else 'NETWORK FAILED\n  '+'\n  '.join(bad)); sys.exit(bool(bad))
 PY
-R=$?; awk '/KB.s/ {n++; l[n]=$5} END {m=0; for (i in l) if (l[i]>m) m=l[i]; if (n) printf "  at most %.0f KB/s to all of them over 5 s\n", m}' "$D/proxy.txt"; [ $R = 0 ] && rm -rf "$D" || echo "logs: $D"; exit $R
+R=$?; MOST=; [ "$N" != 8 ] || [ -n "${FULL:-}" ] || MOST=150   # young and with all eight. In a full world more is right
+awk '/KB.s/ {n++; l[n]=$5} END {m=0; for (i in l) if (l[i]>m) m=l[i]; if (n) printf "  at most %.0f KB/s to all of them over 5 s\n", m; exit !(most && m > most)}' most="$MOST" "$D/proxy.txt" && { echo "NETWORK FAILED: more than $MOST KB/s, see \"What a guest needs\" in docs/NETWORKING.md"; R=1; }; [ $R = 0 ] && rm -rf "$D" || echo "logs: $D"; exit $R

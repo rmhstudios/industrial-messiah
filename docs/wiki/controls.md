@@ -18,6 +18,9 @@ Keys go by their place on an English keyboard. Where the game can tell, it shows
 
 *Settings*, *Keys*, in the title menu or the pause menu. It lists every action with two places: its first key, and a second one if you want it. Both do the same. Hints show the first.
 
+- *Search*, or /, finds a row by the name of the action or by its key or button. Escape empties it first.
+- Click a heading to shut its part, and again to open it. What you shut stays shut until you quit. A search looks through all of them.
+
 - Click a place, then press the new key or mouse button, or turn the wheel. Escape gives up.
 - The left mouse button counts only when you click the waiting button itself. Anywhere else it gives up. The other buttons and the wheel count wherever the pointer is.
 - *Leave empty* takes the second key away. The first is never empty.

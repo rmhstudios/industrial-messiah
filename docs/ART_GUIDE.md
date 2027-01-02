@@ -257,6 +257,8 @@ Pages of an illuminated book, not a computer.
 - **Loading screens** are black with a white verse, a quiet clock underneath.
 - Sounds are small wooden ticks, never beeps.
 
+**Goods are told apart by shape, never by colour alone:** many share a colour, and some players see fewer. Each has its own drawing in `scripts/client/goods.gd`, a few large flat shapes that still read at 14 px, and `tests/goods_test.gd` fails for a good without one, or one whose shadow is nearly that of another. A new good: a row in `Data.ITEMS`, then its shapes under the same key, then look at it small and large.
+
 `tools/shot.sh OUT 1600x900 ui` shows every situation and every window. `EXTRA="--hud x --only main,map --bg OUT/x.png"` takes a few of them over a picture, which is much quicker. Menu pictures come from `tools/blender/icons.py`, which reads the colours from `Mats`.
 
 ### Words on screen

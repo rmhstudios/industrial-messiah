@@ -112,7 +112,7 @@ func cut(heavy: bool, yaw: float, weapon := "sword", blow := -1) -> Array:
 	if blow < 0: blow = 3 if heavy else 0
 	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []; turned = []
 	var arms: Feature = w.feature("arms"); var tier: int = arms.tier(w.my_id, weapon); var num: int = Data.WEAPONS[weapon].num
-	var low: float = w.player.pos.y - Data.VILLAGE.below; var dmg: float = Arms.hit(weapon, tier, blow) * w.feature("scapegoat").might() * w.feature("farm").might() * w.gift("might")
+	var low: float = w.player.pos.y - Data.VILLAGE.below; var dmg: float = Arms.hit(weapon, tier, blow) * w.feature("scapegoat").might() * w.feature("farm").might() * w.feature("prayer").might() * w.gift("might")
 	var ctx := {from = o, run = w.player.ground_speed > 4.0, parried = now - w.player.parried_at <= Data.ARMS.after, imbues = arms.imbues(w.my_id, weapon)}
 	for e in view.values():
 		var d: Vector2 = e.pos - o; var girth: float = Data.ENEMIES[e.sub].get("girth", 0.0) if e.kind == "enemy" else 0.0; var far := d.length() - girth

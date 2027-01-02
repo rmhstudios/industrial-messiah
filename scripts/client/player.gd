@@ -189,6 +189,7 @@ func command(a: String) -> void:
 		"swap" when _dug.is_finite(): stop_dig(); command(a)   # whatever comes into your hands, the digging ends
 		"swap" when hands() and weapon == 1 and place == 0 and _other(): place = 1; Sfx.play(wielded() + "_draw", pos)
 		"swap": if hands(): place = 0; var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play(wielded() + "_draw" if weapon == 1 else "cloth", pos)
+		"remove" when Pad.on and w.command("remove") != null: pass   # with a blade in hand the same button calls the sword of light
 		"remove": var was := removing and build == ""; set_build(""); removing = not was and stands() and not bound and not swims and not clings() and not w.full()
 		"use": _use()
 		"auto":

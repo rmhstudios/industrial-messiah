@@ -48,7 +48,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: pack, path: pack, run-id: '${{ needs.find.outputs.run }}', github-token: '${{ github.token }}' }
       - env: { GH_TOKEN: '${{ github.token }}', VERSION: '${{ needs.find.outputs.version }}', LAST: '${{ needs.find.outputs.last }}' }
-        run: tools/ci/release.sh
+        run: tools/ci/release.sh || { sleep 60; tools/ci/release.sh; } || { sleep 300; tools/ci/release.sh; }   # GitHub has errors of its own at times. What is out already stays, half a release goes
 
   # Pull requests and the merge queue only see what they kept themselves and what main has kept.
   keep:

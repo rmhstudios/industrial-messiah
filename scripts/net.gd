@@ -48,6 +48,7 @@ func _why_over() -> String:
 const LOST := "The line to the host was lost"; const OVER := "The host closed the session"
 func _look_back() -> void:
 	var now := ms(); if now - _frame >= PATIENCE - 1000: _stood = now - _frame; _woke = now
+	if reached in [CALLING, GREETED]: _heard += maxi(now - _frame - HITCH, 0)   # nobody can answer a game that stands still: see _patience
 	_frame = now
 ## Nor does it keep anything back. When the round trip gets longer than it was, ENet throws away up to 31 of 32 packets that are not reliable, and
 ## goes on with that for seconds, in which others stand still. 5000: as ENet has it. 32: at once back to full. 0: it never slows down. What that costs: docs/NETWORKING.md.
@@ -97,6 +98,8 @@ func way_in() -> String:
 	if reached == CALLING: return "Calling %s" % _joined
 	if reached != GREETED: return ""
 	return "Connected. Waiting for the world" if _boxed.is_empty() else "Connected. The world is on its way, %d%%" % (100 * _box.size() / maxi(1, _boxed[0]))
+## Only time in which we listened counts. A slow computer that makes its shaders for 15 s right after the call would else give up on a host who is there.
+const HITCH := 100   ## ms that one frame counts at most
 func _patience() -> void:
 	var t := ms() - _heard; if not (reached == CALLING and t > CALL or reached == GREETED and t > GREET): return
 	_fail((NOBODY if reached == CALLING else DUMB) % _joined, true)

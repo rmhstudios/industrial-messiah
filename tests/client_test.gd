@@ -386,6 +386,8 @@ func test_way_in() -> void:
 		said.clear(); ok(Net.join(" 127.0.0.1:9 ") == "" and Net.reached == Net.CALLING and "127.0.0.1:9" in Net.way_in(), "calling: " + Net.way_in())
 		Net.reached = stage[0]; Net._heard = Time.get_ticks_msec() - stage[1] + 2000; Net._patience(); ok(said.is_empty() and Net.way_in() != "", "waits: " + Net.way_in())
 		Net._heard -= 2100; Net._patience(); ok(said.size() == 1 and "127.0.0.1:9" in said[0] and not Net.online and Net.way_in() == "", "gives up and says why: %s" % [said])
+		said.clear(); Net.join("127.0.0.1:9"); Net.reached = stage[0]; Net._heard -= 1000; Net._frame -= stage[1] + 1000; Net._heard -= stage[1]; Net._look_back(); Net._patience(); ok(said.is_empty(), "our own game stood still, and that does not count")
+		Net._heard -= stage[1]; Net._patience(); ok(said.size() == 1, "after that it does")
 	Net.reached = Net.IN; Net._heard = 0; Net._patience(); ok(said.size() == 1, "whoever is in stays in"); Net.reached = Net.AWAY; Net.failed.disconnect(hear)
 	var m = load("res://scripts/client/menu.gd").new(); add_child(m); var words := func() -> Array: return m.panel.find_children("*", "Label", true, false).map(func(l): return l.text)
 	for p in ["new", "continue"]: m.go(p, false); await frames(1); ok(not words.call().any(func(t): return t in ["Port (UDP)", "Crew", "Let others join"]), p + ": one kind of world, and nobody is asked who may come: %s" % [words.call()])

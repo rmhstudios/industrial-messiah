@@ -125,7 +125,7 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | Game | **Entrance scenes** |  |
 | Game | **Blades** | Friends may fight you, and you them. |
 | Game | **Discord status** |  |
-| Game | **Automatic updates** | 300 to 450 MB each. A new version takes over with the next start. |
+| Game | **Automatic updates** | 50 to 450 MB each. A new version takes over with the next start. |
 | Game | **Camera shake** |  |
 | Game | **Slow blows** | Time catches its breath when a sword lands. |
 | Game | **Drawn movement** | Poses change 12 times a second, like in a painted film. Off: as often as the picture. |

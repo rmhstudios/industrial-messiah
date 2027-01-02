@@ -137,7 +137,10 @@ func _others() -> bool:
 ## {tag, version, url, sha, size}, {none} if nothing is newer, {} if nobody answered.
 func _newest() -> Dictionary:
 	var b := PackedByteArray(); if _fetch(_feed if _feed else ASK, 0, Callable(), func(x: PackedByteArray) -> bool: b.append_array(x); return b.size() < 1 << 22) != 200: return {}
-	var r := pick(JSON.parse_string(b.get_string_from_utf8()), file(OS.get_name(), Engine.get_architecture_name(), _single()), Data.VERSION, _feed); return r if r else {none = true}
+	var d: Variant = JSON.parse_string(b.get_string_from_utf8()); var end := file(OS.get_name(), Engine.get_architecture_name(), _single()); var r := pick(d, PIECED.get(end, end), Data.VERSION, _feed)
+	if not r.has("list") and PIECED.has(end): r = pick(d, end, Data.VERSION, _feed)
+	return r if r else {none = true}
+const PIECED := {"linux.tar.gz": "linux.tar"}   ## the same, but not packed: nothing can be put together inside of one that is
 ## What GitHub says of its newest version, as far as we can use it. Only a file from our own releases with a SHA-256 counts.
 static func pick(d: Variant, end: String, mine: String, feed := "") -> Dictionary:
 	if not d is Dictionary or d.get("draft") or d.get("prerelease") or not d.get("tag_name") is String or not d.get("assets") is Array: return {}
@@ -146,7 +149,10 @@ static func pick(d: Variant, end: String, mine: String, feed := "") -> Dictionar
 		if not a is Dictionary or a.get("name") != called(tag, end) or not a.get("browser_download_url") is String or not a.get("digest") is String or not a.get("size") is float: continue
 		var u: String = a.browser_download_url; var sha: String = a.digest.to_lower().trim_prefix("sha256:")
 		if not a.digest.begins_with("sha256:") or sha.length() != 64 or not sha.is_valid_hex_number() or a.size < 1.0 or a.size > 4e9: continue
-		if ours(u, feed): return {tag = tag, version = v, url = u, sha = sha, size = int(a.size)}
+		if not ours(u, feed): continue
+		var r := {tag = tag, version = v, url = u, sha = sha, size = int(a.size)}
+		for l in d.assets: if l is Dictionary and l.get("name") == called(tag, end) + Pieces.END and l.get("browser_download_url") is String and ours(l.browser_download_url, feed): r.list = l.browser_download_url
+		return r
 	return {}
 static func ours(u: String, feed := "") -> bool:
 	return RegEx.create_from_string("^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9_-][A-Za-z0-9._-]*\\z").search(u.trim_prefix(RELEASES + "download/")) != null if u.begins_with(RELEASES + "download/") else feed != "" and _same(u, feed)
@@ -173,7 +179,8 @@ func _bring(rel: Dictionary) -> String:
 	var b: String = _here.beside; var part: String = "%s/%s.part" % [b, rel.sha.left(16)]; for f in DirAccess.get_files_at(b): if f.ends_with(".part") and b + "/" + f != part: wipe(b + "/" + f)
 	for f in ["ready", "ready.tmp", "old", "new"]: if not wipe(b + "/" + f): return "%s/%s cannot be removed" % [b, f]   # the game before this one may still be running
 	if DirAccess.open(b).get_space_left() + maxi(Core.weight(part), 0) < rel.size * 3: return "%s does not fit on this disk" % rel.version
-	_tell("coming", rel.version); var why := _load(rel, part); if why != "": return why
+	_tell("coming", rel.version); var why := _piece(rel, part); if why == "": why = _load(rel, part)
+	if why != "": return why
 	why = _unpack(part, b + "/new"); if why != "": _bad[rel.tag] = true; wipe(part); return why
 	wipe(part); var to := b + "/new/"; var files := names(DirAccess.get_files_at(to) + DirAccess.get_directories_at(to), _here.own, _single(), OS.get_name())
 	if files.is_empty(): _bad[rel.tag] = true; return "that is no game"
@@ -187,6 +194,42 @@ func _bring(rel: Dictionary) -> String:
 	f.store_string(JSON.stringify({version = rel.version, tag = rel.tag, by = Data.VERSION, own = _here.own, files = files})); f.close()
 	e = _settle(b + "/ready.tmp"); if e != "": _bad[rel.tag] = true; return e
 	DirAccess.rename_absolute(b + "/ready.tmp", b + "/ready"); _settle(b); return "" if Core.staged(_here) else "!the names here are too strange"
+
+## Writes as much of the file as it can from what is here, and loads only the pieces that are not, see pieces.gd. It grows from its first byte to its last, so `_load`
+## goes on from wherever this ends: it checks the sum, loads what is left, and all of it anew if the sum is wrong. "" also when there is no list or it is of no use.
+func _piece(rel: Dictionary, part: String) -> String:
+	if not rel.has("list"): return ""
+	var b := PackedByteArray(); var take := func(x: PackedByteArray) -> bool: b.append_array(x); return b.size() <= Pieces.MOST
+	if _fetch(rel.list, 0, Callable(), take) != 200: return "stopped" if _stop else ""
+	var pck: String = Core.exe if _single() else _here.dir + "/" + _here.own.get_basename() + ".pck"
+	if OS.get_name() == "macOS": var d := Core.exe.get_base_dir().get_base_dir() + "/Resources"; for f in DirAccess.get_files_at(d): if f.ends_with(".pck"): pck = d + "/" + f
+	var todo := Pieces.plan(Pieces.read(b.get_string_from_ascii(), rel.size), Pieces.own(Core.exe, pck)); var all := Pieces.missing(todo); if todo.is_empty() or all > rel.size * 0.8: return ""
+	if Core.weight(part) > rel.size: wipe(part)
+	var o := FileAccess.open(part, FileAccess.READ_WRITE if FileAccess.file_exists(part) else FileAccess.WRITE); if o == null: return "%s cannot be written" % part
+	print("UPDATE %s: %d of %d MB are here already" % [rel.version, (rel.size - all) >> 20, rel.size >> 20]); var at := o.get_length(); o.seek(at); var got := 0; var lost := 0; var file: FileAccess; var open := ""
+	for q: Array in todo:
+		if at >= q[1]: got += q[1] - q[0] if q[2] == "" else 0; continue
+		if q[2] == "": got += at - q[0]
+		if not q[2] in ["", "0", open]: open = q[2]; file = FileAccess.open(open, FileAccess.READ); if file == null: return ""
+		if not q[2] in ["", "0"]: file.seek(q[3] + at - q[0])
+		while at < q[1]:
+			if _stop: return "stopped"
+			if q[2] == "":
+				var from := at; var c := [at, got]; share = float(got) / all
+				var code := _fetch(rel.url, at, func() -> bool: return false, _add.bind(o, c, q[1], all), q[1])
+				at = c[0]; got = c[1]; if at >= q[1]: lost = 0; break
+				if code != 0 and not _stop: return ""   # no pieces to be had there, so all that is left in one go
+				lost = 0 if at > from else lost + 1; if lost >= TRIES: return "nobody answers any more, %d of %d bytes are here" % [at, rel.size]
+				_nap(1 << lost); continue
+			var n: int = mini(1 << 20, q[1] - at); var x := PackedByteArray(); if q[2] == "0": x.resize(n)
+			else: x = file.get_buffer(n)
+			if x.size() != n or not o.store_buffer(x): return ""
+			at += n
+	return ""
+## Not a byte more than was asked for.
+func _add(x: PackedByteArray, o: FileAccess, c: Array, to: int, all: int) -> bool:
+	if c[0] + x.size() > to or not o.store_buffer(x): return false
+	c[0] += x.size(); c[1] += x.size(); share = float(c[1]) / all; return true
 
 ## Loads the file, from where an earlier try or an earlier start left off. Only one whose SHA-256 is right stays.
 var _got := 0; var _out: FileAccess; var _hash: HashingContext
@@ -221,17 +264,18 @@ func _nap(s: float) -> void: var e := Time.get_ticks_msec() + int(s * 1000.0); w
 
 ## Answers 200 or 206 once all of it went to `sink`, another number if the server said so, 0 when the line was lost and -1 when no other try helps.
 ## GitHub sends us on to an address that is only good for half an hour, so every try begins at the first one.
-func _fetch(u: String, from: int, anew: Callable, sink: Callable) -> int:
+## `to`: only up to there, and not that byte any more.
+func _fetch(u: String, from: int, anew: Callable, sink: Callable, to := 0) -> int:
 	for hop in 6:
 		var a := address(u, _feed != "" and _same(u, _feed)); if a.is_empty(): return -1
 		var c := _client(); if c.connect_to_host(a.host, a.port, TLSOptions.client() if a.tls else null) != OK: return 0
 		if not _wait(c, [HTTPClient.STATUS_RESOLVING, HTTPClient.STATUS_CONNECTING]) or c.get_status() != HTTPClient.STATUS_CONNECTED: return 0
-		if c.request(HTTPClient.METHOD_GET, a.path, ["User-Agent: IndustrialMessiah", "Accept: */*", "Accept-Encoding: identity"] + (["Range: bytes=%d-" % from] if from else [])) != OK: return 0
+		if c.request(HTTPClient.METHOD_GET, a.path, ["User-Agent: IndustrialMessiah", "Accept: */*", "Accept-Encoding: identity"] + (["Range: bytes=%d-%s" % [from, to - 1 if to else ""]] if from or to else [])) != OK: return 0
 		if not _wait(c, [HTTPClient.STATUS_REQUESTING]) or not c.has_response(): return 0
 		var code := c.get_response_code(); var h := {}; for l in c.get_response_headers(): h[l.get_slice(":", 0).to_lower()] = l.substr(l.find(":") + 1).strip_edges()
 		if code in [301, 302, 303, 307, 308]: u = h.get("location", ""); continue
 		if not code in [200, 206]: return code if code > 0 else 0
-		if h.get("content-encoding", "identity") != "identity" or (code == 206 and not String(h.get("content-range", "")).begins_with("bytes %d-" % from)): return -1
+		if h.get("content-encoding", "identity") != "identity" or ((code == 206 or to) and not String(h.get("content-range", "")).begins_with("bytes %d-" % from)): return -1
 		if code == 200 and from and not anew.call(): return -1
 		var last := Time.get_ticks_msec()
 		while c.get_status() == HTTPClient.STATUS_BODY:
@@ -257,7 +301,7 @@ func _unpack(part: String, to: String) -> String:
 	DirAccess.make_dir_recursive_absolute(to)
 	if _single(): return "" if DirAccess.rename_absolute(part, to + "/IndustrialMessiah-windows.exe") == OK else "it cannot be put in its place"
 	match OS.get_name():
-		"Linux": return "" if _run("tar", ["xzf", part, "--no-same-owner", "-C", to]) == 0 else "tar could not unpack it"
+		"Linux": return "" if _run("tar", ["xf", part, "--no-same-owner", "-C", to]) == 0 else "tar could not unpack it"
 		"macOS": return "" if _run("ditto", ["-x", "-k", part, to]) == 0 else "ditto could not unpack it"
 	return unzip(part, to, func() -> bool: return _stop)
 static func unzip(part: String, to: String, stop: Callable) -> String:

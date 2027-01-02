@@ -140,6 +140,21 @@ func test_update_pick() -> void:
 	for bad: String in ["http" + url.trim_prefix("https"), url.replace("github.com", "github.com.evil.org"), url.replace("rmhstudios", "someone"), url.replace("v9.0.0/", "../../../x/"), url.replace("v9.0.0/", "../"), Update.RELEASES + "download/v9.0.0/../" + n, url + "?a", url + "#a", "https://a@github.com", "file:///etc/passwd", "http://127.0.0.1:80/" + n, ""]: ok(say.call("v9.0.0", {browser_download_url = bad}).is_empty(), "not from " + bad)
 	ok(Update.ours("http://127.0.0.1:81/x", "http://127.0.0.1:81/latest") and not Update.ours("http://127.0.0.1:82/x", "http://127.0.0.1:81/latest"), "a test may name its own place, and only that")
 	ok(Update.address("https://a.b/c?d=e%2F") == {tls = true, host = "a.b", port = 443, path = "/c?d=e%2F"}, "an address"); for bad in ["http://a.b/", "https://u@a.b/", "https://a.b/\r\nx", "ftp://a.b/", "a.b", ""]: ok(Update.address(bad).is_empty(), "no address: " + bad)
+## A new version is put together from the old one, and only what is missing is loaded.
+func test_update_pieces() -> void:
+	var at := OS.get_user_data_dir() + "/pieces"; DirAccess.make_dir_recursive_absolute(at); var was := PackedByteArray(); was.resize(300000); was.fill(7); var stays := was.duplicate(); stays.fill(9)
+	for q in [["a", was], ["b", stays]]: var o := FileAccess.open(at + "/" + q[0], FileAccess.WRITE); o.store_buffer(q[1]); o.close()
+	var k := PCKPacker.new(); k.pck_start(at + "/g.pck"); k.add_file("res://a", at + "/a"); k.add_file("res://b", at + "/b"); k.flush(); _put(at + "/g", "the program"); var pack := FileAccess.get_file_as_bytes(at + "/g.pck")
+	var one := FileAccess.open(at + "/one", FileAccess.WRITE); one.store_buffer("the program".to_utf8_buffer() + pack); one.store_64(pack.size()); one.store_buffer(Pieces.MAGIC); one.close(); var key := "%s %d" % [Pieces.md5(stays), stays.size()]; var prog := "%s 11" % Pieces.md5("the program".to_utf8_buffer())
+	for q in [[at + "/g", at + "/g.pck"], [at + "/one", at + "/one"]]:
+		var mine := Pieces.own(q[0], q[1]); ok(mine.size() == 3 and mine.get(prog) == [q[0], 0] and mine.has(key), "what is in %s: %s" % [q[1].get_file(), mine]); var f := FileAccess.open(q[1], FileAccess.READ); f.seek(mine[key][1]); ok(f.get_buffer(stays.size()) == stays, "and where")
+	for f in ["nothing", "a", "g"]: ok(Pieces.own(at + "/g", at + "/" + f).is_empty(), "no game in " + f)
+	var m := "ab".repeat(16); var n := "cd".repeat(16); ok(Pieces.read("%s 5\n0 3\n" % m, 8) == [[m, 5], ["0", 3]], "a list")
+	for t in ["", "x", m + " 5", m + " 5\n0 4", m + " -5\n0 13", m + " 8.0", m + " 0\n0 8", "zz 8", "zz".repeat(16) + " 8", m + " 99999999999", "0 1\n".repeat(Pieces.COUNT + 1)]: ok(Pieces.read(t, 8).is_empty(), "no list of eight bytes: " + t.left(50))
+	var mine := {m + " 90000": ["x", 7], m + " 10": ["x", 1]}; ok(Pieces.plan([[n, 5], [m, 90000], [n, 6], [m, 10], ["0", 4], [n, 7], ["0", 2]], mine) == [[0, 5, "", 0], [5, 90005, "x", 7], [90005, 90032, "", 0], [90032, 90034, "0", 0]], "what lies close together is one request")
+	ok(Pieces.missing(Pieces.plan([[n, 5], [m, 90000], [n, 6]], mine)) == 11, "so much has to come"); Update.wipe(at)
+	var said := {tag_name = "v9.0.0", assets = []}; for e in ["linux.tar", "linux.tar.parts"]: said.assets.append({name = Update.called("v9.0.0", e), browser_download_url = Update.RELEASES + "download/v9.0.0/" + Update.called("v9.0.0", e), size = 3.0, digest = "sha256:" + "ab".repeat(32)})
+	ok(Update.pick(said, "linux.tar", "0.5.2").get("list") == said.assets[1].browser_download_url, "the list beside the file"); said.assets[1].browser_download_url = "https://else.org/x"; ok(not Update.pick(said, "linux.tar", "0.5.2").has("list"), "but from nowhere else")
 func test_update_names() -> void:
 	ok(Update.names(["IndustrialMessiah.pck", "libmessiah_native.so", "IndustrialMessiah.x86_64"], "My Garden.x86_64", false, "Linux") == [["IndustrialMessiah.x86_64", "My Garden.x86_64"], ["libmessiah_native.so", "libmessiah_native.so"], ["IndustrialMessiah.pck", "My Garden.pck"]], "under the player's name, the .pck last")
 	ok(Update.names(["IndustrialMessiah.x86_64", "IndustrialMessiah.pck"], "messiah", false, "Linux")[1][1] == "messiah.pck", "a name without an ending")

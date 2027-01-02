@@ -101,7 +101,7 @@ func draw(c: Control) -> void:
 		rows -= 40.0 # the row to rest it needs that on a small screen
 	hud._scroll(c, column, Vector2(568, rows))
 	var foot := UI.h(10)
-	foot.add_child(UI.button("Rotate", func(): w.guess.act("rotate", [building.id])))
+	foot.add_child(UI.button("Turn", func(): w.guess.act("rotate", [building.id])))
 	w.feature("moving").window(foot, building, hud)
 	foot.add_child(UI.gap())
 	if Factory.draws(building.type):
@@ -110,7 +110,7 @@ func draw(c: Control) -> void:
 	w.feature("switches").window(c, building, hud)
 	foot.add_child(
 			UI.button(
-					"Dismantle",
+					"Take down",
 					func():
 						w.guess.act("remove", [building.id])
 						hud.close(),

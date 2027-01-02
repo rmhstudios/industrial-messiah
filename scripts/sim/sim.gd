@@ -86,6 +86,8 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	harbour = "res://scripts/sim/parts/harbour.gd",
 	boats = "res://scripts/sim/parts/boats.gd",
 	wrath = "res://scripts/sim/parts/wrath.gd",
+	parley = "res://scripts/sim/parts/parley.gd",
+	war = "res://scripts/sim/parts/war.gd",
 	farm = "res://scripts/sim/parts/farm.gd",
 	fish = "res://scripts/sim/parts/fish.gd",
 	seasons = "res://scripts/sim/parts/seasons.gd",
@@ -704,7 +706,7 @@ func request(peer: int, act: String, a: Array) -> void:
 			if p != chief(): toast("Only %s can change the rules" % chief().name, "bad", peer); return
 			_rule(a[0], a[1]); toast("%s: %s" % [Data.MEASURES[a[0]].name, a[1]] if Data.MEASURES.has(a[0]) else Data.RULE_SAID[a[0]][int(a[1])]); _end_pranks()
 		"finale": pass
-		_: for q: Part in parts.values(): if q.request(p, act, a): break
+		_: if not parts.values().any(func(q: Part) -> bool: return q.request(p, act, a)): Note.warn("SIM", "nobody took the request '%s'" % act.left(32))
 
 func gift_cost() -> float: return snappedf(200.0 * pow(2.1, minf(level, 12)) * cost_mul(), 10.0)
 func _upd(b: Factory.B, by: P = null) -> void: emit.call("bupd", [b.id, b.rot, b.hp, b.recipe, b.filter, by.peer if by else 0, by.seq if by else 0], 0)
@@ -1869,7 +1871,8 @@ func _contracts_second() -> void:
 	contract_t -= mod("contracts")
 	if contract_t <= 0.0 and level >= 2:
 		contract_t = rng.randf_range(300.0, 540.0); if contracts.size() >= 3: return
-		var h := rng.randi_range(0, 3); var opts := []
+		var l := range(4); if parts.has("parley"): l += parts.parley.traders()   # a trade pact: drawn twice as often
+		var h: int = l[rng.randi_range(0, l.size() - 1)]; var opts := []
 		for w in Data.HOUSES[h].wants: if fac.made.get(w, 0) > 30: opts.append(w)
 		if fac.made.get("plate", 0) > 100 and opts.is_empty(): opts = ["plate", "gear"] if fac.made.get("gear", 0) > 30 else ["plate"]
 		if opts.is_empty(): return

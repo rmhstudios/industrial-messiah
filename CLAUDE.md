@@ -140,6 +140,20 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 
 15. **Lists that many add to have one entry on each line**, by the alphabet: `TOP`, `NOT_ALONE` and `TABLET_NOT` in `data.gd`, `PLAYED` and `UI_OF` in `director.gd`. Put yours in its place, never at the end: two features that both add there would conflict. The same goes for any list you see growing with every feature, and where the order matters, as in `UI_WINDOWS`, put yours beside what it belongs to.
 
+## Security
+
+People play with strangers, so whatever comes off the line, out of a file or from the site may have been made to do harm.
+
+- **Check it where it comes in, once.** Every number finite and in range, every size against a largest one that stands in the code, every key and index looked up before it is used. What is wrong is left out without a word. `Wire.sane` has done the numbers and places of a request before `Sim.request` hands it on: a new kind of value is named there.
+- **Trusted is where a player is and what they hit, and nothing more.** What it costs and whether it may be is for the host to say.
+- **Rust never indexes with a number from outside.** `get`, `chunks_exact`, `rem_euclid`. Sizes are checked before room is made.
+- **Nothing that runs is ever unpacked.** `bytes_to_var`, never `bytes_to_var_with_objects`. No `load()` of a path and no `Expression` from a message, a save or the site.
+- **No secret in the repository, in a log or in the arguments of a command.** Passes lie in files only their owner can read.
+- **A host is a stranger too.** `Settings.me` goes to nobody. Tell a host nothing that it could use with another host or the site, see "Who is who" in `docs/NETWORKING.md`.
+- **A fault in the Rust core ends one call, not the game.** That is the last net, not a check: see `native/src/faults.rs`.
+- **A new request** is tried by `tests/hostile.sh` by itself. **New bytes that are read** get a row in its `host`.
+- A hole is told in private, see `SECURITY.md`, and its mend brings the test that finds it.
+
 ## The wiki
 
 `docs/wiki/README.md` lists all pages. It must always be **up to date**, **complete** (every mechanic, item, key, window and option) and **concise**. For every change to the game:

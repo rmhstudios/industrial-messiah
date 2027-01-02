@@ -34,6 +34,20 @@ ENet over UDP 24545, up to 8 players. **Rule: nothing a player does may wait for
 
 A new action needs: a case in `Sim.request`, and if the player would notice a 150 ms wait, a case in `Guess.act`.
 
+### What is checked all the same
+
+Trust ends where one player could spoil the game of another. Nobody is asked whether they cheat, but nobody's game may end and nothing impossible may stay in the world.
+
+| Comes from | Checked |
+|---|---|
+| A guest, any request | `Wire.sane`: every number finite, every place within `FAR` of the middle. Else nothing happens |
+| A guest, where they are | `Wire.stands`: the same, and the right kind in each place |
+| A host, packed rows | The size it names before room is made for it, and whether all of it is there |
+| A host, bytes for the Rust core | Only whole rows, and cells that exist |
+| Anybody, voices | Size and order before the decoder sees them |
+
+`tests/hostile.sh` sends both sides everything there is with anything in it.
+
 ## Showing what others do
 
 `NativeTrack` (`native/src/track.rs`). Every position carries the time at which it was true **on the sender's clock**. A `NativeBeat` per sender plays those times back a little late, 60 to 150 ms depending on how uneven the line is, and changes pace by at most 8 %. Between positions the path is a curve. If a packet is missing it carries on for up to 0.25 s and then slides to the truth.
@@ -224,7 +238,7 @@ At 256 kbit/s all 8 are in a full world as soon as on a wide line, nobody stands
 
 **Discovery**: the host broadcasts on UDP 24546 every 2 seconds, with the port it listens on.
 
-**The way in.** `Net.reached` says how far a guest has come, and the menu shows it (`Net.way_in`): calling, connected, so many percent of the world here. After 15 s without an answer or 20 s without a word from who answered it gives up and says which of the two it was (`Net._patience`). ENet alone would call for 31 s, and wait for a world without end.
+**The way in.** `Net.reached` says how far a guest has come, and the menu shows it (`Net.way_in`): calling, connected, so many percent of the world here. After 15 s without an answer or 20 s without a word from who answered it gives up and says which of the two it was (`Net._patience`). Only time in which it listened counts: of a frame that takes longer, 100 ms. ENet alone would call for 31 s, and wait for a world without end.
 
 **Getting in from outside.** Players come together by worlds online, see below. A world opened in the menu is for the own network only: no UPnP, and nobody is asked for our address. What follows is for `--host`. `Net.look_out` runs on a thread. It asks two public STUN servers for our address (`Invite.outside`), and with UPnP on, the default, the router to forward the port. The address is shown whether or not the router agreed: it may forward the port by hand, and then says no to us. Nobody can tell from inside whether a port is open, so nothing is promised. The port is `Settings.profile.port`, for servers `--port`. Dedicated servers and tests ask nobody.
 

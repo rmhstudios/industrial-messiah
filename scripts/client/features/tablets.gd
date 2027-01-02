@@ -460,7 +460,7 @@ func _copied(t: Dictionary, b: Button) -> void:
 	DisplayServer.clipboard_set(Pattern.to_text(t)); if not is_instance_valid(b): return
 	b.text = "Copied"; var tw := b.create_tween(); tw.tween_interval(2.0); tw.tween_callback(func(): b.text = "Copy text")
 func _erase(tablet: int, b: Button) -> void:
-	if b.text != "Erase?": b.text = "Erase?"; return
+	if not UI.sure(b, "Erase?"): return
 	if up == tablet: _have(0)
 	Net.send("tablet_erase", [tablet]); _hear(heads.filter(func(h): return h[0] != tablet))
 func _paste() -> void:
@@ -503,7 +503,7 @@ func _call_mine(name: String, file: String) -> void:
 	if not shelf.rename(file, name): _not_kept()
 	_redraw.call_deferred()
 func _erase_mine(file: String, b: Button) -> void:
-	if b.text != "Erase?": b.text = "Erase?"; return
+	if not UI.sure(b, "Erase?"): return
 	if not shelf.erase(file): w.hud.toast("Could not erase it: %s" % shelf.trouble, "bad")
 	_redraw()
 func _paste_shelf() -> void:

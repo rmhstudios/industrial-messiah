@@ -43,7 +43,7 @@ To put a world online that you are playing, open the pause menu, *Crew, Invite f
 - *Earlier saves* goes back to one of the last ten, while nobody is in the world.
 - *Delete* takes the world away for everybody, with its saves.
 
-In the game, *Crew* in the pause menu has two more buttons for the owner. *Send away* is there while your computer runs the world, and that player can come back. *Never again* shuts somebody out of this world for good.
+In the game, *Crew* in the pause menu has two more buttons for the owner. *Send away* is there while your computer runs the world, and that player can come back. *Ban* shuts somebody out of this world for good.
 
 ## Download a world
 

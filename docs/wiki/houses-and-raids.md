@@ -38,6 +38,8 @@ The rivals are Hiddekel and Pison, Gihon and Euphrates. While one of the two is 
 
 A gift costs 200 talents at rank 0 and about twice as much with every rank, see [Trade](trade.md#gifts). Each further gift to the same house costs twice the last. For every hour of play the price falls back by one step.
 
+With a [pact](negotiations.md#pacts) a house keeps the peace, lets you dig or helps you, whatever it thinks of you.
+
 ## Contracts
 
 From rank 2 a house makes an offer every 5 to 9 minutes. Up to three lie in the market at once, each for 10 minutes. Once you accept, you have 20 minutes to deliver from your stores, in as many parts as you like.
@@ -68,16 +70,15 @@ The map (M) rings each field in the colour of its house, and with [patterns](set
 | Tie a lost harvester to yours | -4 | the house of the nearest field |
 | Set a [giant](giants-and-flight.md) digging | -5 | the house of the field |
 | Buy a [charter](manna-and-ranks.md#fields) | -8 | the house of the field |
-| Break [manna works](held-ground.md#manna-works), ×2 for a friend, ×3 for an ally | -6 | the house whose works they are |
-| Break a [fortress](held-ground.md#the-fortresses), ×2 for a friend, ×3 for an ally | -12 | the house that holds it |
+| Break [manna works](held-ground.md#manna-works) | -6 | the house whose works they are |
+| Break a [fortress](held-ground.md#the-fortresses) | -12 | the house that holds it |
 | Miss the time of a contract you accepted | -8 | the house that made the offer |
 
 <!-- /data -->
 
 - Leave a house alone for 20 minutes and it thinks 2 better of you, until it is back at 0. The autopilots on its fields must rest as well.
-- Breaking a fortress or manna works of a friend or an ally is betrayal, and costs more. What counts is how the house stood before the blow.
-- Fell the captain of a friend and the house turns hostile, at -30. Fell that of an ally and it is your sworn enemy, at -70. Neither keeps a truce. See [Keeps](keeps.md#when-the-captain-has-fallen).
-- Whatever costs you its favour also stirs a house up. That sends its parties, and its raids once it is hostile. A friend is stirred up by nothing but betrayal.
+- Attacking works, a fortress or a captain without [declaring war](negotiations.md#declaring-war) is [treachery](negotiations.md#treachery). It costs far more than this table says, and other houses may turn on you too.
+- Whatever costs you its favour also stirs a house up. That sends its parties, and its raids once it is hostile. A friend is not stirred up, and neither is a house under a pact of peace.
 - Sifting by hand, building, buying and selling anger nobody.
 
 ## Parties
@@ -104,4 +105,4 @@ A party comes out to where you angered a house, at any rank, unless that house i
 
 Neither raids nor parties come on the [seventh day](seventh-day.md), in thick darkness ([plagues](plagues.md)), during the [flood](flood.md) or under the covenant Swords into plowshares.
 
-[All pages](README.md) · [Raids](raids.md) · [Combat](combat.md) · [Defence](defence.md) · [Trade](trade.md)
+[All pages](README.md) · [Negotiations and war](negotiations.md) · [Raids](raids.md) · [Combat](combat.md) · [Defence](defence.md) · [Trade](trade.md)

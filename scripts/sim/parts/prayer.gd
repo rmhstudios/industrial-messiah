@@ -57,10 +57,10 @@ func _call(p: Sim.P, id_: int) -> String:
 	if Data.below(p.pos.x): return NO_SKY
 	if e == null or not Sim.on_foot(e) or not foe(e.sub) or e.pos.distance_to(p.p2()) > W.reach + SLACK: return NO_FOE
 	if Data.CAPTAINS.has(e.sub) and _sleeps(e): return SLEEPS
-	if left_(p) > LINE: return "The sword resteth, %d s" % ceili(left_(p))
+	if left_(p) > LINE: return "The sword is ready in %d s" % ceili(left_(p))
 	var free := gift.has(p.name)
 	if not free:
-		var c := lacks(p.pack); if not s.can_afford(c): return "It asketh %d refined manna" % W.cost.refined
+		var c := lacks(p.pack); if not s.can_afford(c): return "The sword needs %d refined manna" % W.cost.refined
 		if not s.parts.dev.gratis(): for k: String in W.cost: var n: int = W.cost[k] - c.get(k, 0); if n: p.pack[k] -= n; if p.pack[k] <= 0: p.pack.erase(k)
 		s.pay(c)
 	gift.erase(p.name); rest[p.name] = s.time + pause(s.players.size()); falling.append({id = e.id, at = e.pos, peer = p.peer, t = W.fall}); s.emit.call("sword", [e.id, e.pos, p.peer, free], 0); s.happen("sword", p.name, [e.sub]); return ""

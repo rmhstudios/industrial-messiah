@@ -88,7 +88,7 @@ func on(m: String, d: Variant) -> bool:
 			ready_in = 0.0; _mine = 0.0; for f in _fall: if f.mine and f.id == d and not f.hit: _fall.erase(f); break
 		"blessed":
 			var p: Dictionary = w.ents.people.get(d[0], {}); if p: var at: Vector3 = w.player.pos if d[0] == w.my_id else p.pos; w.fx.flash(at + Vector3.UP * 1.4, Color(1.0, 0.85, 0.5), 5.0, 9.0, 0.7); Sfx.play("prayed", at)
-			if d[0] == w.my_id: w.hud.toast("Thy prayer is heard. The first sword is given thee", "good")
+			if d[0] == w.my_id: w.hud.toast("Your prayer is heard. The first sword costs nothing", "good")
 		_: return false
 	return true
 
@@ -113,7 +113,7 @@ func aimed() -> Dictionary:
 func _seen(o: Vector3, at: Vector3) -> bool: var v := at - o; var far := v.length() - 0.6; return far <= 0.0 or w.feature("beckon")._blocked(o, v.normalized(), far)[0] >= far - 0.01
 func _why(e: Dictionary) -> String:
 	if e.is_empty(): return PART.NO_FOE
-	if ready_in > 0.0: return "The sword resteth, %d s" % ceili(ready_in)
+	if ready_in > 0.0: return "The sword is ready in %d s" % ceili(ready_in)
 	return "" if _name() in gift else w.cant_afford(PART.lacks(w.my_stat()[3]))
 func command(a: String) -> bool:
 	var pad: bool = a == "remove" and Pad.on; if a != "smite" and not pad: return false

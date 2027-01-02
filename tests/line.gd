@@ -58,10 +58,10 @@ func _standstill() -> void:
 	await create_timer(1.5).timeout
 	a.still = Time.get_ticks_msec() + int(FREEZE * 1000.0); b.still = a.still; var end := a.still + 1500
 	# how long the host has said nothing. The far side never sends a word itself, so that is up to here
-	await create_timer(3.6).timeout; ok(not net.unanswered(), "before the first state nobody is late: the world is still being built"); net._msg("state", {}); await create_timer(2.0).timeout; ok(not net.unanswered(), "2 s is a bad line")
+	await create_timer(3.6).timeout; ok(not net.unanswered(), "before the first state nobody is late: the world is still being built"); net._msg("state", {players = {}}); await create_timer(2.0).timeout; ok(not net.unanswered(), "2 s is a bad line")
 	await create_timer(1.6).timeout; ok(net.unanswered(), "after 3 s the host does not answer"); net._msg("ears", []); ok(not net.unanswered(), "any word will do"); await create_timer(1.0).timeout; OS.delay_msec(1800); await _wait(func(): return false, 0.2); ok(not net.unanswered(), "a hitch of our own is not theirs")
 	await create_timer((end - Time.get_ticks_msec()) / 1000.0).timeout
-	ok(lost.is_empty() and net.online, "a guest waits for a host who stands still: %s" % [lost]); ok(host.multiplayer.get_peers().size() == 1 and b.here, "a host waits for a guest who stands still"); a.stop(); b.stop(); host.stop(); net._msg("state", {}); net.stop(); ok(net.quiet < 0.0 and not net.unanswered(), "nor is anybody late when it is over")
+	ok(lost.is_empty() and net.online, "a guest waits for a host who stands still: %s" % [lost]); ok(host.multiplayer.get_peers().size() == 1 and b.here, "a host waits for a guest who stands still"); a.stop(); b.stop(); host.stop(); net._msg("state", {players = {}}); net.stop(); ok(net.quiet < 0.0 and not net.unanswered(), "nor is anybody late when it is over")
 
 ## Bare connections that never say hello. They are only polled, here. Their time is set forward by hand, so nobody waits it out.
 func _silent() -> void:

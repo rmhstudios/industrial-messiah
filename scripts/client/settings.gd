@@ -55,6 +55,7 @@ const DEFS := {
 	hud = ["On screen", "Game", "opt", 0, ["What matters", "Everything"], [], ""],
 	eyes = ["First person on foot", "Game", "bool", true, [], [], ""],
 	cab = ["First person in vehicles", "Game", "bool", true, [], [], ""],
+	seen = ["Always see yourself in third person", "Game", "bool", false, [], [], "The camera comes closer when something is between you and it. Off: it stays back."],
 	compass_turn = ["Compass turns with you", "Game", "bool", true, [], [], ""],
 	map_turn = ["Map turns with you", "Game", "bool", false, [], [], ""],
 	sens = ["Mouse sensitivity", "Controls", "range", 1.0, [0.1, 4.0, 0.01], [], ""],

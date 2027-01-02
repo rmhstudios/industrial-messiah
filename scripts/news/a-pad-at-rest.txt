@@ -1,2 +1,2 @@
-Harvesters pass by a pad at rest
-One that is ordered to a pad unloads at any other while somebody has switched its own off.
+Harvesters skip a pad that is switched off
+If the pad a harvester is assigned to is switched off, it unloads at another one.

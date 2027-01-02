@@ -5,5 +5,5 @@
 [resource]
 render_priority = 0
 shader = ExtResource("1_avqxo")
-shader_parameter/above = null
-shader_parameter/sea = null
+shader_parameter/above = 1.0
+shader_parameter/sea = 0.0

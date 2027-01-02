@@ -70,7 +70,7 @@ func point() -> Vector2:
 	var v := p.get_viewport(); return v.get_visible_rect().size * 0.5 if not points() else _from if turns else v.get_mouse_position()
 ## [from, direction] of what you mean: under the pointer, or in the middle of the picture.
 func ray() -> Array[Vector3]:
-	if not points(): return [p.cam.global_position, -p.cam.global_basis.z]
+	if not points(): return p.gaze()
 	var q := point(); return [p.cam.project_ray_origin(q), p.cam.project_ray_normal(q)]
 ## The building there, whatever stands before your feet. `ground`: where the sight meets the land, or INF. shells: parts of rooms, too.
 func pick(ground: Vector3, shells: bool) -> Factory.B:

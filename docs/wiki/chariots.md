@@ -62,7 +62,7 @@ A chariot that does not move says why above itself, once you are within 40 m:
 | *Waiting for* another chariot | Nothing, or add a signal lamp between the two |
 | *No way to* a stop | Join the tracks, or free the way |
 | A stop *is broken* | Mend the stop |
-| *Burns low, 42 s* | Wait. A serpent bit it |
+| *Bitten, 42 s left* | Wait. A serpent bit it |
 
 Without orders it stands until you give it a stop. *No stop unloads* in its window means that its carts are full and all its stops are set to *Load*.
 

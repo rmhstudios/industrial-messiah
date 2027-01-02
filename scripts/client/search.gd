@@ -61,4 +61,4 @@ func sift() -> void:
 			g[0].visible = any; if g[1]: g[1].visible = any
 	var narrowed := edit.text.strip_edges() != "" or pay != null and pay.on
 	none.visible = narrowed and not found and jobs.is_empty()
-	none.text = "Nothing you can pay for now" if pay != null and pay.on and (named or edit.text.strip_edges() == "") else "None in your stores" if gone else "Nothing is called that"
+	none.text = "Nothing you can pay for yet" if pay != null and pay.on and (named or edit.text.strip_edges() == "") else "None in your stores" if gone else "Nothing found"

@@ -52,7 +52,7 @@ func _ask(p: Sim.P, a: Array) -> String:
 	var ids := Array(a[0]); if ids.is_empty() or ids.size() > Data.CLEAR.pieces: return ""
 	var l := []; var seen := {}; var far := Undo.REACH + Undo.SLACK + (20.0 if s.trust else 0.0)
 	for id in ids:
-		var b: Factory.B = s.fac.all.get(id) if id is int else null; if b == null or seen.has(id) or not may(b): return "It is not there any more" if b == null else ""
+		var b: Factory.B = s.fac.all.get(id) if id is int else null; if b == null or seen.has(id) or not may(b): return "It is gone" if b == null else ""
 		if b.center().distance_to(p.p2()) > far: return "Too far away"
 		seen[id] = true; l.append(b)
 	var to := places(l, a[1], a[2]); if to.any(func(q): return (Vector2(q[0]) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach + 2.0 * Data.CLEAR.side): return "Too far away"
@@ -60,7 +60,7 @@ func _ask(p: Sim.P, a: Array) -> String:
 ## "yes", or why not. deed: they can take it back.
 func go(p: Sim.P, l: Array, to: Array, deed: bool) -> String:
 	var no := why(s.fac, l); if no: return no
-	var q := fit(s.fac, l, to); if q.is_empty(): return "No room there"
+	var q := fit(s.fac, l, to); if q.is_empty(): return "It does not fit there"
 	l = q[0]; to = q[1]; var due := {} if s.parts.dev.gratis() else owed(l, to, s.covenant, s.back); var from := l.map(func(b): return [b.pos, b.rot, b.filter]); var flat := PackedInt32Array(); var words := {}
 	s.fac.move(l, to); var pay := {}; var get_ := {}
 	for k in due: if due[k] > 0: pay[k] = mini(due[k], s.storage.get(k, 0))

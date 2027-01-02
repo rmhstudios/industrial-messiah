@@ -19,7 +19,7 @@ func tick(_dt: float) -> void:
 		_now = now; var q: Dictionary = Y.rows[now]; s.fac.nat.season_by(PackedFloat32Array([q.get("grow", 1.0), q.get("harvest", 1.0), q.get("fuel", 1.0)])); s.mods_changed()
 		if not first: s.toast("%s. %s" % [q.name, q.say], "faith"); s.happen("season", "", [now])
 	if s.days != _day:
-		if _day >= 0 and now != "winter" and not s.promise().has("season") and Data.season_of(s.days + 1) == "winter": s.toast("Winter comes tomorrow. Lay up what you will need", "faith")
+		if _day >= 0 and now != "winter" and not s.promise().has("season") and Data.season_of(s.days + 1) == "winter": s.toast("Winter comes tomorrow. Store what you will need", "faith")
 		_day = s.days
 	var on := ice()
 	if first or on != _ice:   # the first time as well: another world may have left this ground frozen

@@ -19,7 +19,6 @@ pub struct NativeSpice {
     pub claims: Vec<bool>,
     dirty: Vec<i32>, mark: Vec<bool>,
     fat: Vec<f32>, held: Vec<bool>, most: f32,   // fertility of every cell, see `fertile`. Empty: 1 everywhere. most: what held ground gives
-    base: Base<RefCounted>,
 }
 
 fn center(i: i32) -> (f32, f32) { (((i % W) as f32 + 0.5) * CELL - HALF, ((i / W) as f32 + 0.5) * CELL - HALF) }
@@ -120,17 +119,7 @@ impl NativeSpice {
     /// Best nearby cell for an automatic harvester: close, rich, fertile, and not where another one is heading.
     /// only: the one field it may be on, or -1. shut: a bit for each field that is closed.
     #[func]
-    fn seek(&self, p: Vector2, avoid: PackedVector2Array, only: i64, shut: i64) -> i64 {
-        let dens = self.reserve as f32 * 0.00002; let mut best = (-1i64, f32::MAX);
-        for k in 0..self.amt.len() {
-            let a = self.amt[k]; if a <= self.first[k] * SPENT || !self.claims[self.erg[k] as usize - 1] { continue; }
-            let f = self.erg[k] as i64 - 1; if only >= 0 && f != only || shut >> f & 1 == 1 { continue; }
-            let q = center(k as i32); let s = ((q.0 - p.x).powi(2) + (q.1 - p.y).powi(2)).sqrt() * (1.0 + dens / (a + 0.1)) / self.yields(k); if s >= best.1 { continue; }
-            if avoid.as_slice().iter().any(|v| (v.x - q.0).powi(2) + (v.y - q.1).powi(2) < 400.0) { continue; }
-            best = (k as i64, s);
-        }
-        best.0
-    }
+    fn seek(&self, p: Vector2, avoid: PackedVector2Array, only: i64, shut: i64) -> i64 { self.nearest(p, avoid.as_slice(), only, shut) }
     /// Middle of the cell with the most in it, on a field that is ours and within reach. `Vector2.INF` where all are as good as empty.
     #[func]
     fn richest(&self, p: Vector2, reach: f32) -> Vector2 {
@@ -142,46 +131,63 @@ impl NativeSpice {
     }
     #[func] fn amounts(&self) -> PackedFloat32Array { PackedFloat32Array::from(self.amt.clone()) }
     #[func]
-    fn load_amounts(&mut self, a: PackedFloat32Array) {
-        self.amt = a.to_vec(); self.left.iter_mut().for_each(|v| *v = 0.0);
-        for k in 0..self.amt.len() { if self.erg[k] > 0 { self.left[self.erg[k] as usize - 1] += self.amt[k] as f64; } }
-    }
+    fn load_amounts(&mut self, a: PackedFloat32Array) { self.fill(a.to_vec()); }
     /// For a save: only the cells from which something is missing, first their numbers as u16, then what is left in them as f32. The rest follows from the seed.
     /// A difference in the last digits is none, those come from `widen` and from other machines.
     #[func]
-    fn dug(&self) -> PackedByteArray {
-        let c: Vec<usize> = (0..self.amt.len()).filter(|&k| (self.amt[k] - self.first[k]).abs() > self.first[k] * 1e-6).collect();
-        PackedByteArray::from(c.iter().flat_map(|&k| (k as u16).to_le_bytes()).chain(c.iter().flat_map(|&k| self.amt[k].to_le_bytes())).collect::<Vec<u8>>())
-    }
+    fn dug(&self) -> PackedByteArray { PackedByteArray::from(self.missing()) }
     /// The same again on the ground as it was laid. held: the `reserve` of that time. Where a later version lays out more or less, what is left goes along with it.
     #[func]
-    fn load_dug(&mut self, b: PackedByteArray, held: f64) {
-        let k = if held > 0.0 && (self.reserve / held - 1.0).abs() > 1e-6 { (self.reserve / held) as f32 } else { 1.0 };
-        let b = b.as_slice(); let n = b.len() / 6; let mut a = self.first.clone();
-        for i in 0..n {
-            let c = u16::from_le_bytes([b[i * 2], b[i * 2 + 1]]) as usize; let v = f32::from_le_bytes(b[n * 2 + i * 4..n * 2 + i * 4 + 4].try_into().unwrap()) * k;
-            if v.is_finite() { a[c] = v.clamp(0.0, self.first[c]); }
-        }
-        self.load_amounts(PackedFloat32Array::from(a));
-    }
+    fn load_dug(&mut self, b: PackedByteArray, held: f64) { let a = self.dig(b.as_slice(), held); self.fill(a); }
     /// 256 x 256 R8 richness map: 0 none, 255 richest untouched sand.
     #[func]
     fn map_bytes(&self) -> PackedByteArray { PackedByteArray::from((0..self.amt.len()).map(|k| self.tint(k)).collect::<Vec<_>>()) }
     /// Client side: apply the triples made by drain_dirty(). They come from another machine: what is no cell or not whole is left out.
     #[func]
-    fn apply_tints(&mut self, b: PackedByteArray) {
-        for c in b.as_slice().chunks_exact(3) { let k = u16::from_le_bytes([c[0], c[1]]) as usize; if !self.erg.get(k).is_some_and(|&e| e > 0) { continue; }
-            let e = self.erg[k] as usize - 1; let full = self.total[e] as f32 / 400.0; let v = c[2] as f32 / 255.0 / (0.45 + 0.55 * (self.first[k] / full.max(0.01)).min(1.0)) * self.first[k]; self.left[e] += (v - self.amt[k]) as f64; self.amt[k] = v; }
-    }
+    fn apply_tints(&mut self, b: PackedByteArray) { self.paint(b.as_slice()); }
     /// Changed cells since the last call as [index u16, tint u8] triples, ready for the network.
     #[func]
-    fn drain_dirty(&mut self) -> PackedByteArray {
+    fn drain_dirty(&mut self) -> PackedByteArray { PackedByteArray::from(self.changed()) }
+}
+// What of the above needs no engine, so that the tests below reach it.
+impl NativeSpice {
+    fn nearest(&self, p: Vector2, avoid: &[Vector2], only: i64, shut: i64) -> i64 {
+        let dens = self.reserve as f32 * 0.00002; let mut best = (-1i64, f32::MAX);
+        for k in 0..self.amt.len() {
+            let a = self.amt[k]; if a <= self.first[k] * SPENT || !self.claims[self.erg[k] as usize - 1] { continue; }
+            let f = self.erg[k] as i64 - 1; if only >= 0 && f != only || shut >> f & 1 == 1 { continue; }
+            let q = center(k as i32); let s = ((q.0 - p.x).powi(2) + (q.1 - p.y).powi(2)).sqrt() * (1.0 + dens / (a + 0.1)) / self.yields(k); if s >= best.1 { continue; }
+            if avoid.iter().any(|v| (v.x - q.0).powi(2) + (v.y - q.1).powi(2) < 400.0) { continue; }
+            best = (k as i64, s);
+        }
+        best.0
+    }
+    fn missing(&self) -> Vec<u8> {
+        let c: Vec<usize> = (0..self.amt.len()).filter(|&k| (self.amt[k] - self.first[k]).abs() > self.first[k] * 1e-6).collect();
+        c.iter().flat_map(|&k| (k as u16).to_le_bytes()).chain(c.iter().flat_map(|&k| self.amt[k].to_le_bytes())).collect()
+    }
+    fn dig(&self, b: &[u8], held: f64) -> Vec<f32> {
+        let k = if held > 0.0 && (self.reserve / held - 1.0).abs() > 1e-6 { (self.reserve / held) as f32 } else { 1.0 };
+        let n = b.len() / 6; let mut a = self.first.clone();
+        for i in 0..n {
+            let c = u16::from_le_bytes([b[i * 2], b[i * 2 + 1]]) as usize; let v = f32::from_le_bytes(b[n * 2 + i * 4..n * 2 + i * 4 + 4].try_into().unwrap()) * k;
+            if v.is_finite() { a[c] = v.clamp(0.0, self.first[c]); }
+        }
+        a
+    }
+    fn fill(&mut self, a: Vec<f32>) {
+        self.amt = a; self.left.iter_mut().for_each(|v| *v = 0.0);
+        for k in 0..self.amt.len() { if self.erg[k] > 0 { self.left[self.erg[k] as usize - 1] += self.amt[k] as f64; } }
+    }
+    fn paint(&mut self, b: &[u8]) {
+        for c in b.chunks_exact(3) { let k = u16::from_le_bytes([c[0], c[1]]) as usize; if !self.erg.get(k).is_some_and(|&e| e > 0) { continue; }
+            let e = self.erg[k] as usize - 1; let full = self.total[e] as f32 / 400.0; let v = c[2] as f32 / 255.0 / (0.45 + 0.55 * (self.first[k] / full.max(0.01)).min(1.0)) * self.first[k]; self.left[e] += (v - self.amt[k]) as f64; self.amt[k] = v; }
+    }
+    fn changed(&mut self) -> Vec<u8> {
         let mut v = Vec::with_capacity(self.dirty.len() * 3); let d = std::mem::take(&mut self.dirty);
         for k in d { self.mark[k as usize] = false; v.extend((k as u16).to_le_bytes()); v.push(self.tint(k as usize)); }
-        PackedByteArray::from(v)
+        v
     }
-}
-impl NativeSpice {
     fn regrow(&mut self, part: impl Fn(usize) -> f32) {
         for k in 0..self.amt.len() {
             let full = self.first[k]; let old = self.amt[k]; if old >= full { continue; }
@@ -190,4 +196,103 @@ impl NativeSpice {
         }
     }
     fn tint(&self, k: usize) -> u8 { if self.first[k] <= 0.0 { 0 } else { let e = self.erg[k] as usize - 1; let full = self.total[e] as f32 / 400.0; ((self.amt[k] / self.first[k]) * (0.45 + 0.55 * (self.first[k] / full.max(0.01)).min(1.0)) * 255.0) as u8 } }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two fields of 5 x 5 cells, 10 in every cell. The first is ours. Their middles are the cells (50, 50) and (80, 50).
+    fn fields() -> NativeSpice {
+        let n = (W * W) as usize; let mut s = NativeSpice { amt: vec![0.0; n], first: vec![0.0; n], erg: vec![0; n], reserve: 500.0, extracted: 0.0, left: vec![250.0; 2], total: vec![250.0; 2],
+            centers: vec![], claims: vec![true, false], dirty: vec![], mark: vec![false; n], fat: vec![], held: vec![false; 2], most: 1.0 };
+        for (e, x) in [(1u8, 50), (2, 80)] { for j in 48..53 { for i in x - 2..=x + 2 { let k = at(i, j); s.amt[k] = 10.0; s.first[k] = 10.0; s.erg[k] = e; } } }
+        s
+    }
+    fn at(i: i32, j: i32) -> usize { (j * W + i) as usize }
+    fn mid(i: i32, j: i32) -> Vector2 { let c = center(at(i, j) as i32); Vector2::new(c.0, c.1) }
+    fn dig(s: &mut NativeSpice, i: i32, j: i32, want: f32, radius: f32) -> f32 { let p = mid(i, j); s.take_at(p.x, p.y, want, radius) }
+    /// What is left of a field is always what lies in its cells.
+    fn adds_up(s: &NativeSpice) { for e in 0..2 { let sum: f64 = (0..s.amt.len()).filter(|&k| s.erg[k] as usize == e + 1).map(|k| s.amt[k] as f64).sum(); assert!((sum - s.left[e]).abs() < 0.01, "field {e}: {sum} in its cells, {} on the books", s.left[e]); } }
+
+    #[test]
+    fn cells_and_places_agree() {
+        for k in [0, 1, W - 1, W, W * W / 2 + 7, W * W - 1] { let c = center(k); assert_eq!(cell(c.0, c.1), k); }
+        for (x, z) in [(-HALF - 0.1, 0.0), (HALF, 0.0), (0.0, -HALF - 0.1), (0.0, HALF)] { assert_eq!(cell(x, z), -1, "{x}, {z} is outside"); }
+    }
+
+    #[test]
+    fn digging_takes_from_the_nearest_cells_first() {
+        let mut s = fields(); assert_eq!(dig(&mut s, 50, 50, 4.0, 16.0), 4.0); assert_eq!(s.amt[at(50, 50)], 6.0);
+        assert!((dig(&mut s, 50, 50, 10.0, 16.0) - 10.0).abs() < 1e-3); assert_eq!(s.amt[at(50, 50)], 0.0); assert_eq!(s.amt[at(48, 48)], 10.0, "the corner is two cells away and has to wait");
+        assert!((s.extracted - 14.0).abs() < 1e-3); adds_up(&s);
+    }
+
+    #[test]
+    fn digging_stays_within_reach() { let mut s = fields(); assert_eq!(dig(&mut s, 50, 50, 1000.0, 0.0), 10.0); assert!((dig(&mut s, 50, 50, 1000.0, 8.0) - 80.0).abs() < 1e-3, "the eight cells around it"); adds_up(&s); }
+
+    #[test]
+    fn nobody_digs_where_the_ground_is_not_ours() {
+        let mut s = fields(); assert_eq!(dig(&mut s, 80, 50, 5.0, 16.0), 0.0); s.claims[1] = true; assert_eq!(dig(&mut s, 80, 50, 5.0, 16.0), 5.0);
+        assert_eq!(s.take_at(5000.0, 0.0, 5.0, 16.0), 0.0, "outside the garden");
+    }
+
+    #[test]
+    fn the_last_dusting_goes_with_the_wind_and_counts() { let mut s = fields(); dig(&mut s, 50, 50, 9.9, 0.0); assert_eq!(s.amt[at(50, 50)], 0.0); assert!((s.extracted - 10.0).abs() < 1e-5); adds_up(&s); }
+
+    #[test]
+    fn manna_grows_back_but_never_beyond_what_was_there() {
+        let mut s = fields(); dig(&mut s, 50, 50, 8.0, 0.0); s.regrow(|_| 0.5); assert!((s.amt[at(50, 50)] - 7.0).abs() < 1e-5); adds_up(&s);
+        s.regrow(|_| 0.5); assert_eq!(s.amt[at(50, 50)], 10.0); assert_eq!(s.amt[at(51, 50)], 10.0); adds_up(&s);
+    }
+
+    #[test]
+    fn held_ground_yields_no_more_than_its_share() {
+        let mut s = fields(); let p = mid(50, 50); assert_eq!(s.yield_at(p.x, p.y), 1.0, "without grades every ground gives the same");
+        s.fat = vec![1.5; s.amt.len()]; s.most = 0.4; assert_eq!(s.yield_at(p.x, p.y), 1.5); s.held[0] = true; assert_eq!(s.yield_at(p.x, p.y), 0.4); let q = mid(80, 50); assert_eq!(s.yield_at(q.x, q.y), 1.5);
+        s.most = 2.0; assert_eq!(s.yield_at(p.x, p.y), 1.5, "a house never makes ground better"); assert_eq!(s.yield_at(5000.0, 0.0), 1.0);
+    }
+
+    #[test]
+    fn a_harvester_goes_to_the_nearest_good_cell_that_is_free() {
+        let mut s = fields(); let p = mid(40, 50); let go = |s: &NativeSpice, avoid: &[Vector2], only, shut| s.nearest(p, avoid, only, shut);
+        assert_eq!(go(&s, &[], -1, 0), at(48, 50) as i64);
+        assert_ne!(go(&s, &[mid(48, 50)], -1, 0), at(48, 50) as i64, "another one is heading there");
+        assert_eq!(go(&s, &[], 1, 0), -1, "the second field is not ours"); assert_eq!(go(&s, &[], -1, 1), -1, "the first one is closed");
+        s.claims[1] = true; assert_eq!(go(&s, &[], -1, 1), at(78, 50) as i64); assert_eq!(go(&s, &[], 1, 0), at(78, 50) as i64);
+        for k in 0..s.amt.len() { s.amt[k] = s.first[k] * 0.05; } assert_eq!(go(&s, &[], -1, 0), -1, "spent ground is left to recover");
+    }
+
+    #[test]
+    fn a_harvester_prefers_rich_ground() { let mut s = fields(); s.fat = vec![0.1; s.amt.len()]; s.fat[at(52, 50)] = 2.0; assert_eq!(s.nearest(mid(40, 50), &[], -1, 0), at(52, 50) as i64); }
+
+    #[test]
+    fn a_save_holds_only_what_is_missing_and_brings_it_back() {
+        let mut s = fields(); assert!(s.missing().is_empty()); dig(&mut s, 50, 50, 13.0, 8.0); let b = s.missing(); assert_eq!(b.len(), 2 * 6);
+        let mut t = fields(); let a = t.dig(&b, 500.0); t.fill(a); assert_eq!(t.amt, s.amt); adds_up(&t);
+    }
+
+    #[test]
+    fn a_save_from_a_poorer_garden_grows_with_it() {
+        let mut s = fields(); dig(&mut s, 50, 50, 6.0, 0.0); let b = s.missing(); let t = fields();
+        assert!((t.dig(&b, 250.0)[at(50, 50)] - 8.0).abs() < 1e-4); assert_eq!(t.dig(&b, 50.0)[at(50, 50)], 10.0, "never more than the ground holds");
+    }
+
+    #[test]
+    fn a_broken_save_harms_nothing() {
+        let t = fields(); let k = (at(50, 50) as u16).to_le_bytes();
+        for v in [f32::NAN, f32::INFINITY] { let b: Vec<u8> = k.iter().copied().chain(v.to_le_bytes()).collect(); assert_eq!(t.dig(&b, 500.0)[at(50, 50)], 10.0); }
+        let b: Vec<u8> = k.iter().copied().chain((-3.0f32).to_le_bytes()).collect(); assert_eq!(t.dig(&b, 500.0)[at(50, 50)], 0.0);
+        assert_eq!(t.dig(&[1, 2, 3], 500.0), t.first, "cut off in the middle");
+    }
+
+    #[test]
+    fn a_guest_sees_what_the_host_dug() {
+        let (mut host, mut guest) = (fields(), fields()); dig(&mut host, 50, 50, 5.0, 0.0); let b = host.changed(); assert_eq!(b.len(), 3, "one cell, told once"); assert!(host.changed().is_empty());
+        guest.paint(&b); assert!((guest.amt[at(50, 50)] - 5.0).abs() < 0.1, "{}", guest.amt[at(50, 50)]); adds_up(&guest);
+        guest.paint(&[0, 0, 255, 1]); guest.paint(&[255, 255, 9]); adds_up(&guest); assert_eq!(guest.amt[0], 0.0, "no field, no manna");
+    }
+
+    #[test]
+    fn regrowth_is_only_told_when_it_can_be_seen() { let mut s = fields(); dig(&mut s, 50, 50, 5.0, 0.0); s.changed(); s.regrow(|_| 0.0001); assert!(s.changed().is_empty()); s.regrow(|_| 0.2); assert_eq!(s.changed().len(), 3); }
 }

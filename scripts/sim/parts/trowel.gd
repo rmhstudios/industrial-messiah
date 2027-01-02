@@ -9,7 +9,7 @@ const MOST := 200                  ## at once
 static func why(b: Factory.B, to: int, techs: Variant) -> String:
 	var now := Tiers.at(b.type, b.tier)
 	if not Tiers.has(b.type) or to < 1 or to > Tiers.count(b.type) or to == now: return "It cannot be raised"
-	if not Tiers.known(b.type, to, techs): return "%s has to be learned first" % Data.TECHS[missing(b.type, to, techs)].name
+	if not Tiers.known(b.type, to, techs): return "Research %s first" % Data.TECHS[missing(b.type, to, techs)].name
 	var room: int = Tiers.row(b.type, to).get("cap", 0)
 	if b.def.has("cap") and room < int(b.def.cap) and holds(b) > room: return "Empty it first"
 	return ""
@@ -40,17 +40,17 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	return true
 ## Raises those of `l`, which stand in `fac`, in this order, as far as there are goods, and says what stood in the way. -> [[id, tier], ...]
 func work(p: Sim.P, fac: Factory, l: Array, tier: int) -> Array:
-	var done := []; var deed := []; var no := ""; var short := false
+	var done := []; var deed := []; var no := ""; var short := {}
 	for b: Factory.B in l:
 		var to := tier
 		if to == 0:
 			var n := Tiers.next(b.type, Tiers.at(b.type, b.tier)); if n.is_empty(): continue
 			to = n[0]
 		var w := why(b, to, s.techs); if w != "": no = w; continue
-		var c := bill(b, to, s.covenant, s.mod("build_cost"), s.kept()); if not s.can_afford(c[0]): short = true; continue
+		var c := bill(b, to, s.covenant, s.mod("build_cost"), s.kept()); if not s.can_afford(c[0]): short = c[0] if short.is_empty() else short; continue
 		s.pay(c[0]); s.refund(c[1]); deed.append([b.id, Tiers.at(b.type, b.tier), to, {} if s.parts.dev.gratis() else c[0], c[1], b.hp / b.maxhp]); fac.refit(b, to); done.append([b.id, to])
 	if deed and fac == s.fac: s.parts.undo.raised(p, deed)   # not on the back of the Behemoth
-	if short: s.toast("Not enough materials", "bad", p.peer)
+	if short: s.toast(s.missing(short), "bad", p.peer)
 	elif done.is_empty() and no: s.toast(no, "bad", p.peer)
 	return done
 func _said(rows: Array, by := 0, nth := 0) -> void: s.emit.call("raised", [rows, by, nth], 0); s._count_buildings(); s.parts.land.forget_balms()

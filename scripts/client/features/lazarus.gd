@@ -61,7 +61,7 @@ func beside() -> int:
 	return best
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	var p := w.player; if _whom:
-		var n: String = w.stat(_whom)[1]; if _near: return {text = "An enemy is too near", bar = 0.0}
+		var n: String = w.stat(_whom)[1]; if _near: return {text = "An enemy is too close", bar = 0.0}
 		return {text = ("Call %s forth" if _long() < L.here else "Raise %s up") % n, bar = minf(_knelt / _long(), 1.0)}
 	var q := beside(); if q == 0: return {}
 	var at: Vector3 = w.ents.people[q].at; var way := at - p.pos; if Vector2(way.x, way.z).length() > 0.6 and way.normalized().dot(p.fwd()) < 0.3: return {}

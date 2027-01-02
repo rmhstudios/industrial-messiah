@@ -152,7 +152,9 @@ var save_name := ""                ## what it is saved under
 var due := false                   ## something is done that nobody wants to do twice: Net saves at once
 var hush := false                  ## nothing more is said to anybody by itself, see Net._process
 var heir: Sim                      ## the garden after this one, once it is there: Net.pass_on takes everybody over
+var good := {}                     ## `numbers` as they were in the last save, or as this world was begun or opened, see `mend`
 
+static var strays = null ## what `cleaned` has dropped since, while tests see to it that no world of today writes what it would not take back
 static var born = null   ## every world made since, while tests keep count of them, see tests/tidy.gd
 func _init(s := 1, crew_i := 0, planet_n := 1, covenant_ := "") -> void:
 	if born != null: born.append(weakref(self))
@@ -163,6 +165,7 @@ func _init(s := 1, crew_i := 0, planet_n := 1, covenant_ := "") -> void:
 	difficulty = 1.0 + 0.35 * (planet - 1)
 	storage = {plate = 100, gear = 10}
 	for k in PARTS: add_part(k, load(PARTS[k]).new())
+	good = numbers()
 ## What was promised before this garden began, one of `Data.COVENANTS`, or "" as in most.
 var covenant := ""
 func promise() -> Dictionary: return Data.COVENANTS.get(covenant, {})
@@ -326,6 +329,15 @@ func can_afford(items: Dictionary, solars := 0.0) -> bool:
 	if credits < solars: return false
 	for k in items: if stock(k) < items[k]: return false
 	return true
+## What is short of that price, for the player.
+func missing(items: Dictionary, solars := 0.0) -> String:
+	var l := []; var c := ceilf(solars - credits); if c > 0.0: l.append("1 talent" if c == 1.0 else "%s talents" % Data.fmt(c))
+	for k in items: if stock(k) < items[k]: l.append("%s %s" % [Data.fmt(items[k] - stock(k)), Data.ITEMS[k].name.to_lower()])
+	return "Missing: " + ", ".join(l)
+## Whether the stores are short of that price, and the player is told of what.
+func lacks(p: P, items: Dictionary, solars := 0.0) -> bool:
+	if can_afford(items, solars): return false
+	toast(missing(items, solars), "bad", p.peer); return true
 func pay(items: Dictionary, solars := 0.0) -> void:
 	if parts.dev.gratis(): return
 	credits -= solars
@@ -406,7 +418,7 @@ func join(peer: int, name: String, id: Variant = "", was: P = null) -> P:
 	var back: Dictionary = aboard.get(who, {}) if was == null else {}; aboard.erase(who)
 	var p := P.new(); p.peer = peer; p.id = who; var had := players.values().filter(func(o: P): return o.peer != peer).map(func(o: P): return o.place); while p.place in had: p.place += 1
 	var asked := name.strip_escapes().strip_edges().left(20).strip_edges(); if asked == "": asked = "Worker"   # no new line in a name: it stands in chat, toasts and the log of a server
-	p.name = was.name if was else _own_name(peer, asked, who)
+	p.name = was.name if was else _own_name(peer, asked, who, not back.is_empty())
 	players[peer] = p; p.pos = _arrival(peer)
 	if was:
 		p.seq = was.seq; p.guise = was.guise; p.out = was.out; p.heard = was.heard; for q: Part in parts.values(): q.joined(p)
@@ -461,19 +473,33 @@ func grow(who := "") -> void:
 	if crew != 0: return
 	var k: float = Data.CREWS[1].reserve / crew_def().reserve; crew = 1; _widen(k); _cap = hub_cap()
 	emit.call("grown", [crew, k], 0); toast("%s is a stranger no more. The garden gives twice as much, and asks twice as much" % who if who != "" else "There are many of you. The garden gives twice as much, and asks twice as much", "faith"); happen("grown", who)
+## What the machine behind this `folk_key` was called when it was last here: [name asked for, name given], or [] for one that was never here.
+func known_as(k: String) -> Array: return folk.get(k, [])
 ## The name as asked for, or with a number if somebody here has it, in whatever letters. Beds, gear, votes and saves go by name.
-## Who was here before under that name has the one they were given then. Names of people who are away are not kept for them.
-func _own_name(peer: int, asked: String, who: String) -> String:
+## Who was here before under that name has the one they were given then. Names of people who are away are not kept for them. Who asks for another
+## name than last time takes what is theirs along, see `_renamed`. Not who is `aboard`: nothing of theirs is touched until they come as anybody does.
+func _own_name(peer: int, asked: String, who: String, aboard_ := false) -> String:
 	var had := players.values().filter(func(p: P): return p.peer != peer).map(func(p: P): return p.name.to_lower()) + ["console"]; var name := asked; var n := 2   # as that the console of a server speaks, see Dev
 	while name.to_lower() in had: var tail := " %d" % n; name = asked.left(20 - tail.length()).strip_edges() + tail; n += 1
 	if who == "": return name
-	var was: Array = folk.get(who, [asked, name]); if was[0].to_lower() != asked.to_lower(): was = [asked, name]
+	var last := known_as(who); var was: Array = last if last else [asked, name]; var other: bool = was[0].to_lower() != asked.to_lower(); if other: was = [asked, name]
 	if not was[1].to_lower() in had: name = was[1]   # taken today: theirs again next time
-	folk.erase(who); folk[who] = was; if not stays.has(who): stays[who] = [0.0, wall.call()]
+	folk.erase(who); folk[who] = last if other and aboard_ else was; if not stays.has(who): stays[who] = [0.0, wall.call()]
+	if other and last and not aboard_: _renamed(last[1], was[1], who)
 	for k: String in folk.keys().filter(func(q): return not settled(q)) + folk.keys().filter(settled):   # who counts stays, however many strangers come by. That many cannot be: each of them has played for an hour this week. And strangers go before anybody who ever had the hour, see `Flood._without`
 		if folk.size() <= FOLK: break
 		if k != who and not counts(k) and not players.values().any(func(p: P): return p.id == k): folk.erase(k); stays.erase(k)
 	return name
+## What was stored under the name `from` is `to`'s now, here and in every part, see `Part.renamed`. Shared: somebody else goes by `from`, so nothing
+## is taken from under that name. "*" is what everybody has, and no name of anybody's.
+func _renamed(from: String, to: String, who: String) -> void:
+	if from == to or from == "*" or to == "*": return
+	var low := from.to_lower(); var shared := players.values().any(func(p: P): return p.id != who and p.name.to_lower() == low) or folk.keys().any(func(k: String): return k != who and folk[k][1].to_lower() == low)
+	if gear.has(from):
+		var l: Array = gear.get(to, []).duplicate(); for k in gear[from]: if not k in l: l.append(k)
+		gear[to] = l; if not shared: gear.erase(from)
+	if not shared: Part.pass_on(beds, from, to); goals = goals.map(func(g): return [g[0], g[1], to] if g[2] == from else g)
+	for q: Part in parts.values(): q.renamed(from, to, shared)
 static func _known_folk(x: Variant) -> Dictionary:
 	var r := {}; if x is Dictionary: for k in x: var v = x[k]; if hex_id(k) != "" and v is Array and v.size() == 2 and v[0] is String and v[1] is String: r[hex_id(k)] = [v[0], v[1]]
 	return r
@@ -639,7 +665,7 @@ func request(peer: int, act: String, a: Array) -> void:
 		"gift":
 			if a.size() == 1 and a[0] is int and a[0] >= 0 and a[0] < 4: parts.wrath.gift(p, a[0])
 		"shield":
-			if a[0] and mod("halo") <= 0.0: toast("No halo works now", "bad", peer); return
+			if a[0] and mod("halo") <= 0.0: toast("Halos do not work now", "bad", peer); return
 			p.shield = a[0] and has_gear(p, "shield"); if a[0] and not p.shield and techs.has("shield"): toast("Make a halo at a carpenter's shop first", "bad", peer)
 		"craft": _craft(p, str(a[0]))
 		"press":
@@ -1913,28 +1939,172 @@ func to_pass(staying: Array, whole := true) -> Dictionary:
 	for p: P in players.values(): if p.peer in staying and p.id != "" and not kept.has(p.id): kept[p.id] = Passing.of(self, p); _take_out(d.storage, Passing.goods(kept[p.id]))
 	d.aboard = kept; d.now = Passing.now(self); return d
 static func _take_out(from: Dictionary, g: Dictionary) -> void: for k in g: from[k] -= g[k]
+## Ids that a published version wrote into saves and that data.gd no longer has, because from_save or a part translates or drops them: group as in
+## tools/lint_saves.gd -> ids. That check lets such an id go only if it is named here.
+const GONE := {}
 ## Can this be opened? Asked before anything is built from it, so a strange file ends in a message and not in half a world.
-static func sound(d: Variant) -> bool:
-	if not d is Dictionary or not d.get("format") is int or d.format < 1 or d.format > FORMAT: return false
-	for k in KINDS: if typeof(d.get(k)) != KINDS[k]: return false
-	if d.format < 6 and (not d.get("amt") is PackedFloat32Array or d.amt.size() != 65536) or d.format > 5 and (not d.get("dug") is PackedByteArray or d.dug.size() % 6 or d.dug.size() > 65536 * 6 or not _number(d.get("held"))): return false
-	if d.crew < 0 or d.crew >= Data.CREWS.size() or not d.has("made"): return false
-	if d.format > 2 and not d.get("parts") is Dictionary: return false
-	for k in SHAPES: if d.has(k) and typeof(d[k]) != SHAPES[k]: return false
-	for k in NUMBERS: if not _number(d.get(k)): return false
-	for k in MAYBE: if d.has(k) and not _number(d[k]): return false
-	for k in d.storage: if not _number(d.storage[k]): return false
-	if d.has("rep") and (d.rep.size() != 4 or not d.rep.all(_number)) or d.level < 0 or d.level >= Data.PROPHECIES.size() or d.claims.size() != Data.ERGS.size(): return false
-	for b in d.buildings: if not b is Array or b.size() < 9 or not Data.BUILDINGS.has(b[1]): return false
-	for h in d.harvesters: if not h is Array or h.size() < 8: return false
-	return true
+static func sound(d: Variant) -> bool: return fault(d) == ""
+## Why it cannot, in a few words for the log that name the key: "credits is nan". "" when it can. Also asked before a save is written, on a worker thread,
+## so it looks at nothing but what it is given.
+static func fault(d: Variant) -> String:
+	if not d is Dictionary: return "no save"
+	if not d.get("format") is int or d.format < 1 or d.format > FORMAT: return "format is %s" % [d.get("format")]
+	for k in KINDS: if typeof(d.get(k)) != KINDS[k]: return "%s is %s" % [k, type_string(typeof(d.get(k)))]
+	if d.format < 6 and (not d.get("amt") is PackedFloat32Array or d.amt.size() != 65536): return "amt is not the ground"
+	if d.format > 5 and (not d.get("dug") is PackedByteArray or d.dug.size() % 6 or d.dug.size() > 65536 * 6): return "dug is not what was dug"
+	if d.format > 5 and not _number(d.get("held")): return "held is %s" % [d.get("held")]
+	if d.crew < 0 or d.crew >= Data.CREWS.size(): return "crew is %d" % d.crew
+	if not d.has("made"): return "made is missing"
+	if d.format > 2 and not d.get("parts") is Dictionary: return "parts is missing"
+	for k in SHAPES: if d.has(k) and typeof(d[k]) != SHAPES[k]: return "%s is %s" % [k, type_string(typeof(d[k]))]
+	for k in NUMBERS: if not _number(d.get(k)): return "%s is %s" % [k, d.get(k)]
+	for k in MAYBE: if d.has(k) and not _number(d[k]): return "%s is %s" % [k, d[k]]
+	for k in d.storage: if not _number(d.storage[k]): return "storage %s is %s" % [k, d.storage[k]]
+	if d.has("rep") and (d.rep.size() != 4 or not d.rep.all(_number)): return "rep is %s" % [d.rep]
+	if d.level < 0 or d.level >= Data.PROPHECIES.size(): return "level is %d" % d.level
+	if d.claims.size() != Data.ERGS.size(): return "claims has %d fields" % d.claims.size()
+	return ""
+## The numbers of `NUMBERS`, `MAYBE`, the standing and the stores, as a copy.
+func numbers() -> Dictionary:
+	var r := {storage = storage.duplicate(), rep = rep.duplicate()}
+	for k in NUMBERS + MAYBE: r[k] = spice.extracted if k == "extracted" else get(k)
+	return r
+## Puts those that went bad, as a fault in a calculation leaves them, back to what they are in `good`. True if there was one.
+func mend() -> bool:
+	var was := numbers(); var r := false
+	for k in NUMBERS + MAYBE:
+		if _number(was[k]): continue
+		r = true
+		if k == "extracted": spice.nat.extracted = good[k]
+		else: set(k, good[k])
+	for k in storage.keys(): if not _number(storage[k]): storage[k] = good.storage.get(k, 0); r = true
+	for i in rep.size(): if not _number(rep[i]): rep[i] = good.rep[i]; r = true
+	for p: P in players.values(): for k in p.pack.keys(): if not _number(p.pack[k]): p.pack.erase(k); r = true   # they are saved with the stores
+	return r
 ## Holds a building this version does not know: a later build wrote it, though it kept our format.
 static func strange(d: Dictionary) -> bool: return d.get("buildings") is Array and d.buildings.any(func(b): return b is Array and b.size() > 1 and b[1] is String and not Data.BUILDINGS.has(b[1]))
-static func from_save(d: Dictionary) -> Sim:
+
+# ---------------------------------------------------------------- single bad entries
+## Puts right what is inside a save before anything is built from it: a bad entry is taken out or mended in `d`, so that one wrong value does not stop
+## `from_save` halfway or the core altogether. Says what is lost by it, in a few words each for the log: "building 412 smelter: direction x". What is mended
+## without loss is only printed. `d` has passed `fault`. What `from_save`, `Passing` or a part's `take` filters themselves is left to them.
+## A new key in a save gets its row here.
+static func cleaned(d: Dictionary) -> Array:
+	var lost: Array = []
+	_entries(d, "storage", lost, func(k, v): return Data.ITEMS.has(k) and v >= -1.0 and v <= MOST_STORED)
+	_entries(d, "made", lost, func(k, v): return Data.IDX.has(k) and _number(v) and v >= 0 and v <= MOST_STORED)
+	_entries(d, "glut", lost, func(k, v): return Data.ITEMS.has(k) and _number(v) and absf(v) <= MOST_STORED)
+	_entries(d, "techs", lost, func(k, _v): return Data.TECHS.has(k) or Data.RECIPES.get(k, {}).has("writ") or Data.TROPHIES.has(k) or k in GONE_TECHS)   # writings and what captains leave stand there too
+	_entries(d, "psalms", lost, func(k, v): return Data.PSALMS.has(k) and v is int and v >= 0 and v <= 10000)
+	_entries(d, "stats", lost, func(k, v): return Data._word(k) and _number(v))
+	_entries(d, "beds", lost, func(k, v): return Data._word(k) and v is int)
+	_entries(d, "gifts", lost, func(k, v): return Data.BUILDINGS.has(k) and v is int and v >= 0 and v <= MOST_STORED)
+	_entries(d, "gear", lost, func(k, v): return Data._word(k) and v is Array)
+	_entries(d, "wrecks", lost, func(k, v): return k is int and k >= 0 and k < Data.WRECKS.size() and v is Array and (v.is_empty() or v.size() == 2 and _on_map(v[0], 1.0) and _number(v[1])))
+	_elements(d, "contracts", lost, _contract_wrong)
+	_elements(d, "ruins", lost, _ruin_wrong)
+	_elements(d, "buildings", lost, _building_wrong.bind({}))
+	_elements(d, "harvesters", lost, _harvester_wrong.bind({}))
+	for i in d.claims.size(): if not d.claims[i] is bool: lost.append("claim %d: %s" % [i, _short(d.claims[i])]); d.claims[i] = i == 0
+	for k: String in RANGES:
+		if not d.has(k): continue
+		var r: Array = RANGES[k]; var v: Variant = d[k]
+		if _number(v) and v >= r[0] and v <= r[1]: continue
+		lost.append("%s is %s" % [k, _short(v)]); d[k] = r[0]
+	if d.has("clock") and (d.clock < 0.0 or d.clock >= 1.0): print("SAVE mended clock ", d.clock); d.clock = fposmod(d.clock, 1.0)
+	if d.format < 6:   # the whole ground. The sum is finite only if all of it is
+		var sum := 0.0; for v in d.amt: sum += v
+		if not is_finite(sum): lost.append("the ground: not a number"); for i in d.amt.size(): if not is_finite(d.amt[i]): d.amt[i] = 0.0
+	return lost
+const MOST_STORED := 2e9           ## what the core counts in, see `Factory.pack`
+const MOST_ID := 1 << 29
+const GONE_TECHS := ["hooks"]      ## researched once and no longer there: they are no damage
+## Numbers that something is counted or laid out with: key -> [least, most]. `fault` has seen that they are numbers.
+const RANGES := {planet = [1, 100], days = [0, 1000000000], next_ent = [1, MOST_ID], raids_won = [0, 1000000000], time = [0.0, 1e12], storm = [0.0, 1.0], obj_n = [0.0, 1e12], extracted = [0.0, 1e15]}
+static func _short(v: Variant) -> String: return str(v).left(30)
+## A table of the save, entry by entry. ok: (key, value) -> bool.
+static func _entries(d: Dictionary, key: String, lost: Array, ok: Callable) -> void:
+	var t: Variant = d.get(key); if not t is Dictionary: return
+	for k in t.keys(): if not ok.call(k, t[k]): lost.append("%s %s: %s" % [key, _short(k), _short(t[k])]); t.erase(k)
+## A list of the save, element by element. wrong: (element) -> why it is dropped, "" if it stays, and it may put the element right.
+static func _elements(d: Dictionary, key: String, lost: Array, wrong: Callable) -> void:
+	var l: Variant = d.get(key); if not l is Array: return
+	var r := []
+	for x in l:
+		var why: String = wrong.call(x)
+		if why == "": r.append(x)
+		else: lost.append(why)
+	if r.size() != l.size(): d[key] = r
+## A place in metres, or in tiles with `tile` metres to one: in the garden, in the caverns beside it or in the clouds on the other side.
+static func _on_map(p: Variant, tile: float) -> bool: return (p is Vector2 or p is Vector2i) and absf(p.x) * tile <= Data.WORLD * 2.5 and absf(p.y) * tile <= Data.WORLD * 0.75
+static func _contract_wrong(c: Variant) -> String:
+	if c is Dictionary and c.get("house") is int and c.house >= 0 and c.house < Data.HOUSES.size() and Data._word(c.get("item")) and Data.ITEMS.has(c.item) and c.get("n") is int and c.n > 0 and _number(c.get("pay")) and _number(c.get("left")) and c.get("on") is bool and _number(c.get("got", 0)): return ""
+	return "contract %s" % _short(c)
+## What a building of this type can have been told to make or keep. Others have words of their own there, such as how deep a shaft is.
+static func _recipe_fits(type: String, recipe: String) -> bool:
+	var r := recipe.trim_prefix(Factory.GIFT); var kind: String = Data.BUILDINGS[type].kind
+	if r == "": return true
+	if kind in ["crafter", "grower"]: return Data.RECIPES.has(r) and Data.RECIPES[r].machine == type
+	return Data.port_word(r) if kind == "port" else r.length() <= 64
+## [type, tile, rot, recipe, filter, centre, tier, id], the last two are missing in older worlds.
+static func _ruin_wrong(r: Variant) -> String:
+	if not r is Array or r.size() < 6 or not Data._word(r[0]) or not Data.BUILDINGS.has(r[0]) or not r[1] is Vector2i or not _on_map(r[1], Data.TILE) or not r[2] is int or not Data._word(r[3]) or not Data._word(r[4]) or not r[5] is Vector2 or not r[5].is_finite() or r.size() > 6 and not r[6] is int or r.size() > 7 and not r[7] is int: return "ruin %s" % _short(r)
+	r[2] = posmod(r[2], 4); if r.size() > 6: r[6] = clampi(r[6], 1, Tiers.count(r[0]))
+	if r.size() > 7 and (r[7] < 0 or r[7] >= MOST_ID): r[7] = 0
+	if not _recipe_fits(r[0], r[3]): r[3] = ""
+	return ""
+## A row of `Factory.rows`: [id, type, tile, rot, hp, recipe, filter] and then, by its kind, nothing that is read, [item, progress] on a conveyor,
+## or [goods in, goods out, five numbers of the core, progress, timer]. `ids`: those seen so far. What the row can do without is mended in it, and
+## is said in `lost` if something goes with it. Thousands of rows: words are only put together for one that has something wrong.
+static func _building_wrong(b: Variant, ids: Dictionary) -> String:
+	if not b is Array or b.size() < 7 or not Data._word(b[1]) or not Data.BUILDINGS.has(b[1]): return "building row %s" % _short(b)
+	var type: String = b[1]; var kind: String = Data.BUILDINGS[type].kind
+	if not b[0] is int or b[0] < 1 or b[0] >= MOST_ID or ids.has(b[0]): return _bad(b, "its number", b[0])
+	if not b[2] is Vector2i or not _on_map(b[2], Data.TILE): return _bad(b, "place", b[2])
+	if not b[3] is int or b[3] < 0 or b[3] > 3:
+		if not _number(b[3]): return _bad(b, "direction", b[3])
+		print("SAVE mended building ", b[0], " ", type, ": direction ", b[3]); b[3] = posmod(int(b[3]), 4)
+	if not _number(b[4]): return _bad(b, "health", b[4])
+	if not Data._word(b[5]) or not Data._word(b[6]): return _bad(b, "set to", [b[5], b[6]])
+	if kind in Factory.LOGISTICS:
+		if b.size() < 9 or not b[7] is int or b[7] < 0 or b[7] >= Data.KEYS.size() or not _number(b[8]): return _bad(b, "what lies on it", b.slice(7))
+	elif kind != "shell" and kind not in Factory.RAILS:
+		if b.size() < 12 or not b[7] is Dictionary or not b[8] is Dictionary or not b[9] is PackedFloat32Array or not _number(b[10]) or not _number(b[11]): return _bad(b, "state", b.slice(7))
+		var c: PackedFloat32Array = b[9]; if c.size() < 5 or not is_finite(c[0] + c[1] + c[2] + c[3] + c[4]): return _bad(b, "state", c)
+		if b[7] and not _goods_fit(b[7]): return _bad(b, "goods", b[7])
+		if b[8] and not _goods_fit(b[8]): return _bad(b, "goods", b[8])
+	ids[b[0]] = true
+	if b[5] != "" and not _recipe_fits(type, b[5]): print("SAVE mended building ", b[0], " ", type, ": recipe ", b[5]); b[5] = ""
+	if b[6] != "" and kind in ["port", "sorter", "splitter", "belt"]:
+		var f: String = b[6].trim_prefix(Factory.GIFT); var fit := Factory.proper(type, f)
+		if fit != f: print("SAVE mended building ", b[0], " ", type, ": filter ", b[6]); b[6] = b[6].left(b[6].length() - f.length()) + fit
+	return ""
+static func _bad(b: Array, what: String, v: Variant) -> String: return "building %s %s: %s %s" % [_short(b[0]), b[1], what, _short(v)]
+static func _goods_fit(g: Dictionary) -> bool:
+	for k in g: if not Data.IDX.has(k) or not _number(g[k]) or absf(g[k]) > MOST_STORED: return false
+	return true
+## [id, kind, place, heading, health, most health, load, works by itself, which kind of it]. The last is missing in older worlds.
+static func _harvester_wrong(h: Variant, ids: Dictionary) -> String:
+	if not h is Array or h.size() < 8 or not Data._word(h[1]) or not h[1] in Data.DRIVEN: return "vehicle %s" % _short(h)
+	var who := "vehicle %s %s" % [_short(h[0]), h[1]]   # a few dozen at most
+	if not h[0] is int or h[0] < 1 or h[0] >= MOST_ID or ids.has(h[0]): return who + ": its number"
+	if not h[2] is Vector2 or not _on_map(h[2], 1.0): return who + ": place %s" % _short(h[2])
+	if not _number(h[3]) or not _number(h[4]) or not _number(h[5]) or h[5] <= 0 or not _number(h[6]) or not h[7] is bool: return who + ": its state"
+	if h.size() > 8 and not (Data._word(h[8]) and (h[8] == "" or h[1] == "harvester" and Data.GIANTS.has(h[8]))): return who + ": kind %s" % _short(h[8])
+	ids[h[0]] = true; return ""
+## The log's share of it: at most 20, then how many more.
+static func tell_lost(lost: Array) -> void:
+	for i in mini(lost.size(), 20): printerr("SAVE dropped ", lost[i])
+	if lost.size() > 20: printerr("SAVE and %d more" % (lost.size() - 20))
+## `lost`: an Array that gets what `cleaned` had to drop. Without one it goes to the log.
+static func from_save(d: Dictionary, lost: Variant = null) -> Sim:
+	var gone := cleaned(d); if strays != null: strays.append_array(gone)
+	if lost is Array: lost.append_array(gone)
+	else: tell_lost(gone)
 	if d.format < 2 and d.crew > 0: d.crew += 1   # 0.1.0 had two sizes of group, now kept behind the new one
 	var s := Sim.new(d.seed, d.crew, d.planet, d.covenant if d.get("covenant") is String and Data.COVENANTS.has(d.covenant) else "")
 	var own := s.rules; var word := s.salt; var vow := s.covenant; for k in SAVE_KEYS: if d.has(k) and k != "brought": s.set(k, d[k])
-	var lay := s.ruins; s.ruins = []; for r in lay: if r is Array and r.size() > 5 and r[0] is String and Data.BUILDINGS.has(r[0]): s._to_rubble(r)   # until 0.6.0 several could lie on the same ground
+	var lay := s.ruins; s.ruins = []; for r: Array in lay: s._to_rubble(r)   # until 0.6.0 several could lie on the same ground
 	s.covenant = vow; if not d.get("put_off") is String or Data.step(d.put_off) >= Data.OBJECTIVES.size(): s.put_off = ""
 	var aims: Array = d.get("goals", []); if not d.has("goals") and d.get("pin", []).size() == 2: aims = [["tech"] + d.pin]   # until 0.5.7 there was one, and always research
 	s.goals = aims.filter(func(g): return g is Array and g.size() == 3 and Data.is_goal(g[0], g[1]) and g[2] is String and not (g[0] == "tech" and s.techs.has(g[1]))).slice(0, Data.GOALS)
@@ -1947,7 +2117,7 @@ static func from_save(d: Dictionary) -> Sim:
 	if d.format < 6: s.spice.nat.load_amounts(d.amt)
 	else: s.spice.nat.load_dug(d.dug, d.held)
 	s.spice.nat.extracted = d.extracted; s.spice.set_claims(s.claims)
-	for h in d.harvesters: var e := Ent.new(); e.id = h[0]; e.kind = h[1]; e.pos = h[2]; e.yaw = h[3]; e.hp = h[4]; e.maxhp = h[5]; e.hopper = h[6]; e.auto = h[7]; e.sub = h[8] if h.size() > 8 and h[8] in Data.BIG else ""; e.quiet = Data.GIANTS.leviathan.old[1]; e.state = "seek"; e.wroth = e.hopper > 0.5; s.ents[e.id] = e
+	for h in d.harvesters: var e := Ent.new(); e.id = h[0]; e.kind = h[1]; e.pos = h[2]; e.yaw = h[3]; e.hp = h[4]; e.maxhp = h[5]; e.hopper = h[6]; e.auto = h[7]; e.sub = h[8] if h.size() > 8 and h[8] in Data.BIG else ""; e.quiet = Data.GIANTS.leviathan.old[1]; e.state = "seek"; e.wroth = e.hopper > 0.5; s.ents[e.id] = e; s.next_ent = maxi(s.next_ent, e.id + 1)
 	for e: Ent in s.ents.values(): if lands(e): e.y = s.fac.floor_at(e.pos, s.terrain.height(e.pos.x, e.pos.y)); e.state = "idle"
 	var up := s.crane(); if up: up.hopper = 0.0; up.y = s.terrain.height(up.pos.x, up.pos.y); up.state = "idle"
 	elif s.giants(): up = s.spawn("airlifter", s.home()); up.state = "away"
@@ -1963,4 +2133,5 @@ static func from_save(d: Dictionary) -> Sim:
 		s.techs.erase("hooks"); if not "hooks" in s.gear.get("*", []): s.gear["*"] = s.gear.get("*", []) + ["hooks"]
 	if d.format < 7: s.parts.strongholds.settle()   # no camps before 0.6.0
 	s.aboard = Passing.clean(d.get("aboard")); s._kept_t = Passing.WAIT; Passing.resume(s, d.get("now"))
+	s.good = s.numbers()
 	return s

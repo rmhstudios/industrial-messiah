@@ -24,7 +24,7 @@ func hello(p: Sim.P) -> Dictionary: return {n = have.get(p.peer, 0)}
 func _cast(p: Sim.P) -> void:
 	if have.has(p.peer): s.toast("You carry bells already", "bad", p.peer); return
 	if s._at(p, "workshop") == null: return
-	if not s.can_afford(B.cost): s.toast("Not enough materials", "bad", p.peer); return
+	if s.lacks(p, B.cost): return
 	s.pay(B.cost); have[p.peer] = B.most
 func _pin(p: Sim.P, q: Sim.P) -> void:
 	if not have.has(p.peer) or worn.has(q.peer) or p.dead > 0.0 or not _afoot(p) or not _afoot(q) or s._safe(q): return

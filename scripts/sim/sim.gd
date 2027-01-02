@@ -16,6 +16,7 @@ class P:
 	var id := ""; var heard := 0   ## id: `folk_key` of their machine, never told to anybody. heard: Net's, ms of the last word from them
 	var fair := true; var out := false   ## fair: takes part in pranks, giving and taking. out: has said themselves that they do not. Whoever is still loading may be neither
 	var on := 0; var seat := 0   ## what gives them their place: an entity, or minus the peer of a friend, and which place there. Only `hold` and `let_go` change it
+	var deeds := {}            ## what `deed` has told them
 	var turn := 0.0            ## where the hull under them looked when their yaw and eyes were last counted from it
 	var deck := Vector3.ZERO   ## where they are on the deck, in the frame of the hull. Counts for seat WALKS
 	var from := 0              ## the hull their last word about their place counted from, or 0: the ground. See Net._apply_state
@@ -262,6 +263,8 @@ func sunlight() -> float: return clampf(sin((clock - 0.25) * TAU) * 1.6, 0.0, 1.
 func warn(code: String, about := [], peer := 0, at := Vector2.INF) -> void: emit.call("warn", [code, about, at] if at.is_finite() else [code, about], peer)   ## a danger everybody has to see. `Warning` has the words
 func toast(text: String, kind := "info", peer := 0, at := Vector2.INF) -> void: emit.call("toast", [text, kind, at] if at.is_finite() else [text, kind], peer)
 func ach(id: String, peer := 0) -> void: if not parts.has("dev") or not (parts.dev.cheated or parts.dev.busy): emit.call("ach", id, peer)
+## A deed that stays done: each of the crew hears of it once, also who comes later.
+func deed(id: String) -> void: for p: P in players.values(): if not p.deeds.has(id) and not (parts.has("dev") and (parts.dev.cheated or parts.dev.busy)): p.deeds[id] = true; ach(id, p.peer)
 func fx(name: String, p: Vector3, extra = 0) -> void: emit.call("fx", [name, p, extra], 0)
 ## The same, but not for the player who has shown it already.
 func fx_others(name: String, p: Vector3, extra, peer: int) -> void: emit.call("fx", [name, p, extra], -peer if trust else 0)
@@ -581,7 +584,7 @@ func slow_state() -> Dictionary:
 	for k in Data.MODS: var m := mod(k); if m != 1.0: md[k] = m
 	return {storage = storage, credits = credits, techs = techs.keys(), psalms = psalms, level = level, claims = claims, price = pr, gen = fac.gen, draw = fac.draw, sat = fac.sat, shares = fac.nat.shares(), clock = clock, storm = storm, omen = ceili(storm_in()),
 		threat = threat, raid = parts.raids.told() if parts.has("raids") else raid, raid_t = raid_t, contracts = contracts, rep = rep, raids_won = raids_won, gifts = gifts, brought = brought, gear = gear, goals = goals, hoard = hoard, ext = spice.extracted, reserve = spice.reserve, left = spice.erg_left, time = time, cap = _cap, pil = _pil, made = fac.made,
-		players = ps, stat = stats, won = raids_won, done = finished, parts = ex, rules = rules, mods = md}
+		players = ps, won = raids_won, done = finished, parts = ex, rules = rules, mods = md}
 
 func request(peer: int, act: String, a: Array) -> void:
 	var p: P = players.get(peer); if not p: return
@@ -1807,11 +1810,11 @@ func _second() -> void:
 		guards_t = 20.0; var have := {}
 		for e: Ent in ents.values(): if e.kind == "guard": have[e.home] = have.get(e.home, 0) + 1
 		for b: Factory.B in fac.of("barracks"): if not fac.rested.has(b.id) and have.get(b.id, 0) + parts.watchmen.down(b.id) < b.def.guards: var g := spawn("guard", b.center() + Vector2(4.5, 0)); g.home = b.id; g.maxhp = 120.0 + level * 12.0; g.hp = g.maxhp
-	if fac.made.get("plate", 0) > 0: ach("first_plate")
+	if fac.made.get("plate", 0) > 0: deed("first_plate")
 	_obj_look()
-	if credits >= 1000000.0: ach("million")
-	if time >= 108000.0: ach("clock_30")
-	if stats.get("auto_sold", 0) > 0: ach("first_sale")
+	if credits >= 1000000.0: deed("million")
+	if time >= 108000.0: deed("clock_30")
+	if stats.get("auto_sold", 0) > 0: deed("first_sale")
 	for q: Part in having(&"second"): q.second()
 
 ## Horns that sound and pits that starve. On the day of rest and in the flood both wait where they are.

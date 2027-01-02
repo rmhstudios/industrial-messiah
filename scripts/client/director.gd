@@ -2531,10 +2531,10 @@ func _ui() -> void:
 				Con.deaf = false; Con.wipe(); Con.place = Rect2(40, 60, 1, 1) if q == "console_small" else Rect2(); Con.open(); Con.run("cvarlist"); var v = Con.view; v._line("c"); v._ask()
 				if q == "console_small": v._rows = [["voice_enable", "Open microphone"], ["engine_no_focus_sleep_and_longer_than_any", "Exclusive fullscreen"], ["cl_firstperson_vehicle", "1"], ["condump", ""]]; v._put_list()   # below the title, or it would rightly be over that
 			"tip": h.r_pack.visible = true; h.vit.visible = true; h._tips.append(["pack", h.GAUGES.pack[1] % w.pack_max(), h.r_pack]); h._say()
-			"warn": s.raid = {house = 0, state = "warn", t = 42.0, ang = 0.0, budget = 3, lost = 0, n = 0}; h.toast("RAID. House of Hiddekel \"Thou art weighed, and found wanting.\"", "raid"); secs = 1.4
+			"warn": s.raid = {house = 0, state = "warn", t = 42.0, ang = 0.0, budget = 3, lost = 0, n = 0}; h.warn("raid", [0]); secs = 1.4
 			"raid": s.raid = {house = 2, state = "on", t = 0.0, ang = 0.0, budget = 3, lost = 0, n = 7}
 			"frogs", "locusts", "darkness", "blood": s.parts.plagues.begin(q); s.parts.plagues.now.wood[s.players[1].name] = 20; secs = 1.2   # with wood it is the longest line there is
-			"worm": s.threat = 100.0; h.toast("SERPENT. It heads for your harvester", "worm"); secs = 1.4
+			"worm": s.threat = 100.0; h.warn("serpent"); secs = 1.4
 			"rank": h.prophecy(9); secs = 1.4
 			"dead", "dead_silent": p.dead = true; m[2] = 0.0; m[4] = 7.0; if q == "dead_silent": Net.quiet = 99.0
 			"chat": h.toast("Ilyra   The harvester is full, I bring it home", "chat"); h.toast("Tahn   Serpent at the second field", "chat"); h._chat(true); h.chat.text = "On my way"
@@ -2610,7 +2610,7 @@ func _ui() -> void:
 				var f := w.feature("callings"); var were: Array = w.st.players; w.st.players = [m] + range(2, 9).map(func(k): return [k, "W".repeat(24), 100.0, {}, 0.0, 0.0, 100.0, 0]); f.mine = ["scribe", {scribe = 100.0, smith = 400.0, pilot = 90.0}, 0.0]; f.crew = {}; for k in range(2, 9): f.crew[k] = ["shepherd", 3]
 				h.open(q); w.st.players = were
 			elif q == "tidings":
-				Tidings.lines.clear(); for n in [["Contract delivered. House of Pison pays ◎ 3,900", "good"], ["SERPENT", "worm", Vector2(140, -60)], ["%s approaches. \"%s\"" % [Data.HOUSES[0].name, Data.HOUSES[0].motto], "raid", Vector2(0, 215)], ["The wind turns. A whirlwind comes in a minute", "worm"], ["Not enough water in your stores", "bad"], ["Research complete: %s" % Data.TECHS.values()[3].name, "good"], ["%s   %s" % ["W".repeat(24), "the serpent took the harvester by the river, bring plates and a cable " + "M".repeat(60)], "chat"], ["A raven cries out. A serpent is under you", "bad"]]: w.feature(q).callv("put", n)
+				Tidings.lines.clear(); for n in [["Contract delivered. House of Pison pays ◎ 3,900", "good"], ["Serpent", "worm", Vector2(140, -60)], ["%s approaches. \"%s\"" % [Data.HOUSES[0].name, Data.HOUSES[0].motto], "raid", Vector2(0, 215)], ["The wind turns. A whirlwind comes in a minute", "worm"], ["Not enough water in your stores", "bad"], ["Research complete: %s" % Data.TECHS.values()[3].name, "good"], ["%s   %s" % ["W".repeat(24), "the serpent took the harvester by the river, bring plates and a cable " + "M".repeat(60)], "chat"], ["A raven cries out. A serpent is under you", "bad"]]: w.feature(q).callv("put", n)
 				for n in 3: w.feature(q).put("Not enough iron plate", "bad")
 				h.open(q)
 			elif q in ["set_pad", "set_asks"]:   # the page of the keys for a controller, and with a key that is taken

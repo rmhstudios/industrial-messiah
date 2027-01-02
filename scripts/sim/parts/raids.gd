@@ -48,7 +48,7 @@ func _begin(house: int, scale: float, great := false, share := -1.0) -> void:
 	if how == "hunt" and not great: s.raid.hush = true; s.raid.t = R.near; s.raid.dark = _dark(); s.happen("raid", "", [house]); return
 	if how == "shoot" and not great and _ask(): return
 	_announce()
-func _announce() -> void: var d: Dictionary = Data.HOUSES[s.raid.house]; s.toast("%s approaches. \"%s\"" % [d.name, d.motto], "raid", 0, Vector2.from_angle(s.raid.ang) * 215.0); s.fx("horn", Vector3.ZERO); s.happen("raid", "", [s.raid.house])
+func _announce() -> void: s.warn("raid", [s.raid.house], 0, Vector2.from_angle(s.raid.ang) * 215.0); s.fx("horn", Vector3.ZERO); s.happen("raid", "", [s.raid.house])
 func _dark() -> bool: return s.clock >= R.night.x or s.clock < R.night.y
 func _day() -> bool: return s.clock >= R.dawn and s.clock < 0.75
 ## Once a second.
@@ -132,7 +132,7 @@ func _come() -> void:
 	elif r.style == "shoot": _covers(far, covers)
 	_fit(0); _ways(); r.n = men().size()
 	for e: Sim.Ent in men(): while s._tile(e.pos) and e.pos.distance_to(far) > 2.0: e.pos = e.pos.move_toward(far, 1.0); e.post = e.pos   # nobody rises out of a wall
-	if r.get("hush", false): var d: Dictionary = Data.HOUSES[r.house]; s.toast("%s is upon you. \"%s\"" % [d.name, d.motto], "raid")
+	if r.get("hush", false): s.warn("raid_sudden", [r.house])
 ## They rise out of the dark around those they hunt, up to three at once. Whoever stands together is hunted together.
 func _around(hunted: Array) -> Array:
 	var l := []; var out := []

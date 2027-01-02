@@ -508,13 +508,18 @@ func on_message(m: String, d: Variant) -> void:
 	match m:
 		"state": _state()
 		"toast": toast(d[0], d[1], d[2] if d.size() > 2 and d[2] is Vector2 and d[2].is_finite() else Vector2.INF)
+		"warn": warn(d[0], d[1], d[2] if d.size() > 2 and d[2] is Vector2 and d[2].is_finite() else Vector2.INF)
 		"chat": toast("%s   %s" % [d[0], d[1]], "chat")
 		"prophecy": prophecy(d)
 		"finale": finale(d)
 		"obj": _card_now()
+## A danger, said once and large, see `Warning`.
+func warn(code: String, about := [], at := Vector2.INF) -> void:
+	var say := Warning.of(code, about); if say.is_empty(): return
+	if not say.has("big"): toast(say.line, say.kind, at); return
+	w.feature("tidings").put(say.line, say.kind, at); Sfx.play("note"); big(say.big, say.sub, UI.AMBER if say.kind == "worm" else UI.BAD, 3.0, true)
 func toast(t: String, kind := "info", at := Vector2.INF) -> void:
 	w.feature("tidings").put(t if kind == "chat" else Pad.say(t), kind, at)
-	if kind == "worm" and t.begins_with("SERPENT") or kind == "raid": Sfx.play("note"); big(t.get_slice(".", 0).get_slice(":", 0), t.get_slice("\"", 1) if kind == "raid" else (t.get_slice(": ", 1) if ": " in t else "Get to rock. Break your step."), UI.AMBER if kind == "worm" else UI.BAD, 3.0, true); return   # said once, large
 	if kind != "chat": t = Pad.say(t)
 	var c: Color = {good = UI.GOOD, bad = UI.BAD, worm = UI.SPICE, raid = UI.BAD, faith = UI.EYES}.get(kind, UI.STONE); var g := UI.Plate.new(Vector4(22, 6, 12, 7), {cut = Vector4(0, 9, 9, 0), bar = c, bar_w = 9.0}); var l := UI.label(t, 14, UI.BONE if c == UI.STONE else UI.BONE.lerp(c, 0.45), "body", 500); if l.get_theme_font("font").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > 306.0: UI.wrap(l, 306)
 	g.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; g.add_child(l); toasts.add_child(g); if toasts.get_child_count() > (2 if kind != "chat" else 5): var old := toasts.get_child(0); toasts.remove_child(old); old.queue_free()

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # all.sh [NAME ...] : every test that needs neither Windows nor a Mac, as many side by side as this machine has cores for. Without a name all of them.
 # CI runs those that a change can break, each on a machine of its own. Here one runs them by name, to know sooner.
-cd "$(dirname "$0")/.."; export GODOT=${GODOT:-godot}; CORES=${CORES:-$(nproc 2> /dev/null || sysctl -n hw.ncpu)}; T0=$SECONDS; KEEP=$(git rev-parse --path-format=absolute --git-common-dir)/tested; mkdir -p "$KEEP"
+cd "$(dirname "$0")/.." || exit 1; export GODOT=${GODOT:-godot}; CORES=${CORES:-$(nproc 2> /dev/null || sysctl -n hw.ncpu)}; T0=$SECONDS; KEEP=$(git rev-parse --path-format=absolute --git-common-dir)/tested; mkdir -p "$KEEP"
 # LOGS=FOLDER: of a suite that fails, all that its games wrote goes there as one NAME.tgz. Else only the last lines are shown and the rest is gone.
 # A suite that has passed on this machine with the same files is not run again. FORCE=1 runs it all the same.
 # name | what is broken if it fails, the name of the check in CI | cores it keeps busy | on how many machines CI shares it out | what is run | the files it depends on

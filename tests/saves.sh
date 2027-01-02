@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Mistreats a real dedicated server: killed while writing, stopped politely, given no disk space. No world may be lost.
-cd "$(dirname "$0")/.."; G=${GODOT:-godot}; D=$(mktemp -d); S=; trap '[ -n "$S" ] && kill -9 $S 2>/dev/null' EXIT; export XDG_DATA_HOME="$D/data" HOME="$D"; F=0; P=${PORT:-24690}
+# shellcheck disable=SC2319  # here $? after a test is what is meant: say reports whether it held
+cd "$(dirname "$0")/.." || exit 1; G=${GODOT:-godot}; D=$(mktemp -d); S=; trap '[ -n "$S" ] && kill -9 $S 2>/dev/null' EXIT; export XDG_DATA_HOME="$D/data" HOME="$D"; F=0; P=${PORT:-24690}
 say() { if [ "$1" = 0 ]; then echo "  ok   $2"; else echo "  FAIL $2"; F=1; fi; }
 up() { rm -f "$D/log"; : > "$D/log"; ( [ -z "$LIMIT" ] || ulimit -f "$LIMIT"; exec "$G" --headless --path . --max-fps 60 -- --server x --port "$P" --name Rough "$@" ) > >(cat >> "$D/log") 2>&1 & S=$!; for _ in $(seq 400); do grep -q "SERVER listening" "$D/log" && return 0; sleep 0.1; done; return 1; }
 seed() { grep -o 'seed [0-9]*' "$D/log"; }; look() { "$G" --headless --path . -s tests/saves_look.gd 2>/dev/null | grep '^LOOK'; }
 
 up --rich x || { cat "$D/log"; echo "SAVES FAILED: no start"; exit 1; }; A=$(seed); kill -TERM $S; wait $S; say $? "ends by itself when told to"
-up; [ "$A" = "$(seed)" ] && [ -n "$A" ]; say $? "goes on with the same world when started again"; T=$(look)
+up; [ "$A" = "$(seed)" ] && [ -n "$A" ]; say $? "goes on with the same world when started again"; look > /dev/null
 timeout -k 5 90 "$G" --headless --path . -- --server x --port $((P + 1)) --name Rough > "$D/log2" 2>&1; grep -q "already running" "$D/log2"; say $? "a second server keeps its hands off"
 kill -9 $S; wait $S 2>/dev/null
 
@@ -16,7 +17,9 @@ say $BAD "killed 12 times while writing, last save always good"; look
 
 B=$(look | cut -d' ' -f3); trap '' XFSZ; LIMIT=1 up --savestorm x; sleep 1; kill -9 $S; wait $S 2>/dev/null; cp "$D/log" "$D/full"; trap - XFSZ
 grep -q "SAVE FAILED" "$D/full"; say $? "says so when the disk is full"; L=$(look); [ -n "$B" ] && [ "$(echo "$L" | cut -d' ' -f2)" = good ]; say $? "and the save from before is untouched"
-rain() { ( [ -z "$LIMIT" ] || ulimit -f "$LIMIT"; exec "$G" --headless --path . -s tests/saves_flood.gd 2>&1 ) | tee "$D/log_rain" | grep '^RAIN'; }; kept() { (cd "$D"/data/godot/app_userdata/*/saves && ls | grep -c 'before the flood'); }
+rain() { ( [ -z "$LIMIT" ] || ulimit -f "$LIMIT"; exec "$G" --headless --path . -s tests/saves_flood.gd 2>&1 ) | tee "$D/log_rain" | grep '^RAIN'; }
+# shellcheck disable=SC2010  # counts files the test made itself, their names are known
+kept() { (cd "$D"/data/godot/app_userdata/*/saves && ls | grep -c 'before the flood'); }
 trap '' XFSZ; R=$(LIMIT=1 rain); trap - XFSZ; [[ $R == "RAIN 0 The old garden could not be kept"* ]] && [ "$(kept)" = 0 ] && [ "$(look)" = "$L" ]; say $? "no rain falls while the disk is full, and the save is untouched"
 R=$(rain); [[ $R == "RAIN 1 "* ]] && [ "$(kept)" = 1 ] && [ "$(look)" = "$L" ]; say $? "it falls once the old garden is kept under a name of its own"; rain > /dev/null; [ "$(kept)" = 2 ]; say $? "and a second one beside the first"
 T=$(timeout -k 5 60 "$G" --headless --path . -s tests/saves_close.gd 2>&1 | grep '^CLOSE'); [[ $T == *"stays, Could not save"*"then ends"* ]] && [[ $T == *"saved and ends"* ]]; say $? "a closed window waits once when the world cannot be saved"; echo "$T" | sed "s/^/       /"

@@ -209,7 +209,7 @@ def og(P):
 def agag_(P, shade_):
     """He came delicately: a crown that opens like a lily with the crest of a heron on it, a dark veil in which only the shape of a face stands, long thin arms, and feet that touch the ground with their tips. What is "the ankle" of everybody else is
     the ball of his foot. shade_: one of the two that are only veil. Nobody is in it: no feet, no gold."""
-    B = P.B; r = random.Random(7); H = (0,.018,1.668); s = .94; veil = 'lilac'
+    B = P.B; H = (0,.018,1.668); s = .94; veil = 'lilac'
     T = [(.86,.098,.088,.0),(.95,.108,.094,-.005),(1.06,.092,.078,.0),(1.16,.098,.082,.004),(1.30,.128,.094,.004),(1.40,.138,.086,-.004),(1.46,.105,.070,-.006),(1.52,.052,.052,.0)]
     # the veil: it lies on brow, nose and chin, and is dark there
     C = [(1.38,.120,.108,.014),(1.45,.098,.098,.018),(1.52,.078,.092,.020),(1.60,.080,.096,.018),(1.70,.084,.100,.012),(1.78,.078,.092,.006),(1.82,.050,.060,.0)]

@@ -43,11 +43,11 @@ impl NativeLeaves {
 impl NativeLeaves {
     #[func]
     fn setup(&mut self, land: Gd<NativeTerrain>, count: i64) {
-        self.land = Some(land); self.dice = 0x2f6e_2b1; self.next = 0; self.pile = vec![0; PILE * PILE]; self.all = vec![Leaf { p: Vector3::ZERO, v: Vector3::ZERO, at: At::Gone, age: 0.0, seed: 0.0, size: 0.0, kind: 0, tilt: 0.0 }; count.max(0) as usize];
+        self.land = Some(land); self.dice = 0x02f6_e2b1; self.next = 0; self.pile = vec![0; PILE * PILE]; self.all = vec![Leaf { p: Vector3::ZERO, v: Vector3::ZERO, at: At::Gone, age: 0.0, seed: 0.0, size: 0.0, kind: 0, tilt: 0.0 }; count.max(0) as usize];
     }
     /// Trees that stand near enough to be watched: flat [x, y, z, size, kind] with 0 olive, 1 cypress, 2 pomegranate.
     #[func]
-    fn stand(&mut self, at: PackedFloat32Array) { self.trees = at.as_slice().chunks_exact(5).map(|c| Tree { p: Vector3::new(c[0], c[1], c[2]), size: c[3], kind: c[4] as u8 }).collect(); }
+    fn stand(&mut self, at: PackedFloat32Array) { self.trees = at.as_slice().as_chunks::<5>().0.iter().map(|c| Tree { p: Vector3::new(c[0], c[1], c[2]), size: c[3], kind: c[4] as u8 }).collect(); }
     /// The time of year, weights as the shaders have them: petals in spring, many coloured leaves in autumn, white flakes in winter.
     #[func]
     fn season(&mut self, weights: Vector4) { self.year = weights; }
@@ -91,7 +91,8 @@ impl NativeLeaves {
                     if up == Vector3::ZERO && storm > 0.3 && l.age > 1.0 + l.seed * 5.0 { up = wind * 0.6 + Vector3::UP * 1.4; }
                     if up != Vector3::ZERO { let c = Self::cell(l.p); self.pile[c] = self.pile[c].saturating_sub(1); l.v = up; l.p.y += 0.04; l.at = At::Air; l.age = 0.0; } else if l.age > 90.0 || l.p.distance_squared_to(cam) > 70.0 * 70.0 { let c = Self::cell(l.p); self.pile[c] = self.pile[c].saturating_sub(1); l.at = At::Gone; }
                 }
-                At::Water => { let q = g.current(l.p.x, l.p.z); let n = Vector3::new(l.p.x + q.x * dt, level + 0.02, l.p.z + q.y * dt); if land.height(n.x, n.z) < level { l.p = n; } if l.age > 40.0 { l.at = At::Gone; } }
+                At::Water => { let q = g.current(l.p.x, l.p.z); let n = Vector3::new(l.p.x + q.x * dt, level + 0.02, l.p.z + q.y * dt); if land.height(n.x, n.z) < level { l.p = n; }
+                if l.age > 40.0 { l.at = At::Gone; } }
             }
             self.all[k] = l; if l.at == At::Gone { out.extend([0.0; 16]); continue; }
             let turn = w + l.age * if l.at == At::Air { 2.0 + l.seed } else if l.at == At::Water { 0.25 } else { 0.0 }; let tip = if l.at == At::Air { Vector2::new((l.age * 3.1 + w).sin(), (l.age * 2.3 + w).cos()) * 0.9 } else { Vector2::new(l.tilt - 0.25, (l.seed - 0.5) * 0.6) };

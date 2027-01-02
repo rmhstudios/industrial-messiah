@@ -8,7 +8,7 @@
 # --flood x: the garden is finished and the water rises over it, or --flood 320 for that second of the rain.
 # Usage: tests/frames.sh [more flags, e.g. --preset 4 --seconds 20]. LIMIT_MS fails the run when one frame in a thousand takes longer than that, LIMIT_AVG when all do on average.
 # A machine that is busy with something else only ever makes it slower. So what is above a limit is flown again, and it fails when all three flights are.
-cd "$(dirname "$0")/.."; for i in 1 2 3; do
+cd "$(dirname "$0")/.." || exit 1; for _ in 1 2 3; do
 	O=$(timeout 170 "${GODOT:-godot}" --headless --path . --fixed-fps 60 -- --shot frames --preset 3 "$@" 2>&1); echo "$O" | grep -vE '^Godot|^$|Initialize'
 	read -r A T <<< "$(echo "$O" | awk '$1=="FRAME"{print $2, $4}')"; [ -n "$T" ] || { echo "FRAMES FAILED: no report"; exit 1; }
 	if [[ " $* " == *" --lay "* ]] && [ "$(echo "$O" | grep -cE "^LAID (all|and all taken back)")" != 2 ]; then echo "FRAMES FAILED: the tablet was not laid as it should be"; exit 1; fi

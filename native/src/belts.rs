@@ -73,9 +73,11 @@ fn advance(v: &[V], links: &[Link], st: &mut [(u8, f32)], k: &[f32], n: i32, ope
 /// Place, heading and size of a thing. None where a tunnel hides it.
 fn place(vs: &[V], links: &[Link], t: &It) -> Option<([f32; 3], [f32; 3], f32)> {
     let (mut s, mut k) = (t.s, 0usize); while s < 0.0 && k + 1 < t.n as usize && t.trail[k + 1] != NONE { s += 1.0; k += 1; }
-    let i = t.trail[k] as usize; let v = &vs[i]; if v.speed <= 0.0 { return None; } if v.kind == TUNNEL && s > 0.0 && s < 1.0 && if links[i].entry { s > 0.4 } else { s < 0.45 } { return None; }
+    let i = t.trail[k] as usize; let v = &vs[i]; if v.speed <= 0.0 { return None; }
+    if v.kind == TUNNEL && s > 0.0 && s < 1.0 && if links[i].entry { s > 0.4 } else { s < 0.45 } { return None; }
     let beside = |o: u32| { let q = &vs[o as usize]; let d = [(q.c[0] - v.c[0]) * 0.5, 0.0, (q.c[2] - v.c[2]) * 0.5]; if (d[0].abs() + d[2].abs() - 1.0).abs() < 0.1 { Some(d) } else { None } };
-    let (mut a, mut b) = (v.a, v.b); if k + 1 < t.n as usize && t.trail[k + 1] != NONE { if let Some(d) = beside(t.trail[k + 1]) { if d[0] * a[0] + d[2] * a[2] < 0.9 { a = d; } } } if k > 0 { if let Some(d) = beside(t.trail[k - 1]) { if d[0] * b[0] + d[2] * b[2] < 0.9 { b = d; } } }
+    let (mut a, mut b) = (v.a, v.b); if k + 1 < t.n as usize && t.trail[k + 1] != NONE { if let Some(d) = beside(t.trail[k + 1]) { if d[0] * a[0] + d[2] * a[2] < 0.9 { a = d; } } }
+    if k > 0 { if let Some(d) = beside(t.trail[k - 1]) { if d[0] * b[0] + d[2] * b[2] < 0.9 { b = d; } } }
     let size = if s < 0.0 { let q = (1.0 + s / 0.6).clamp(0.0, 1.0); q * q * (3.0 - 2.0 * q) } else if s > 1.0 { let q = (1.6 - s).clamp(0.0, 0.5) * 2.0; q * q * (3.0 - 2.0 * q) } else { 1.0 };
     let y = if s < 0.5 { a[1] * (1.0 - 2.0 * s.max(0.0)) } else { b[1] * (2.0 * s.min(1.0) - 1.0) }; let along = a[0] * b[0] + a[2] * b[2];
     let (p, d) = if s < 0.0 { ([a[0] * (1.0 - 2.0 * s), a[2] * (1.0 - 2.0 * s)], [-a[0], -a[2]]) } else if s > 1.0 { ([b[0] * (2.0 * s - 1.0), b[2] * (2.0 * s - 1.0)], [b[0], b[2]]) }
@@ -204,12 +206,14 @@ impl NativeBeltView {
     }
     /// Advance, cull to `radius` around the camera and upload one buffer per item shape. Returns instances drawn.
     #[func]
+    #[allow(clippy::approx_constant)] // not TAU and PI: 6.283 and 3.14 kept, the boats lie as they did
     fn draw(&mut self, dt: f32, cam: Vector3, radius: f32, meshes: Array<Rid>, capacity: i64) -> i64 {
         self.since += dt; let mut rest = dt * self.pace; let mut waiting = false;
         loop {   // one report after the other, each for as long as it took
             if self.left <= 0.0 { if let Some((q, hint, turns)) = self.wait.pop_front() { self.turn(&turns); let q = if q.len() == self.v.len() * 2 { q } else { continue }; self.left += self.step(&q, hint); } else { waiting = true; self.left = 0.0; if self.started && rest > 0.0 { self.slack = (self.slack + rest * 0.5).min(0.35); } } }
             let h = if waiting { rest } else { rest.min(self.left) }; if h > 0.0 { let (v, k) = (&self.v, &self.k); for t in &mut self.it { if t.gone { t.s += t.v * h; } else if waiting { let o = t.trail[0] as usize; let sp = if self.stands { 0.0 } else { v[o].speed * k[o] }; t.s = t.s.max((t.s + sp * h).min(1.0)); } else { t.s = t.s.max((t.s + t.v * h).min(t.goal)); } } }
-            rest -= h; if !waiting { self.left -= h; } if rest <= 1e-6 { break; }
+            rest -= h; if !waiting { self.left -= h; }
+            if rest <= 1e-6 { break; }
         }
         let r2 = radius * radius; let cap = capacity as usize; for b in &mut self.bufs { b.clear(); } let mut n_ = 0; let mut it = std::mem::take(&mut self.it); let time = self.time; let water = self.water.clone(); let water = water.as_ref().map(|w| w.bind());
         for t in &mut it {

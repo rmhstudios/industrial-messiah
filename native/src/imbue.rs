@@ -57,7 +57,7 @@ impl NativeImbue {
     fn step(&mut self, now: f32, dt: f32, cam: Vector3, share: f32, who: PackedInt32Array, blades: PackedVector3Array, foes: PackedVector4Array, eyes: PackedVector2Array) {
         self.now = now; let before = self.used; self.used = 0;
         let mut tips = HashMap::with_capacity(who.len() / 3);
-        for (h, e) in who.as_slice().chunks_exact(3).zip(blades.as_slice().chunks_exact(4)) {
+        for (h, e) in who.as_slice().as_chunks::<3>().0.iter().zip(blades.as_slice().as_chunks::<4>().0) {
             let (id, first, second) = (h[0], h[1] as i64, h[2] as i64); let (a, b) = (e[0], e[1]); let v = b - a; let far = cam.distance_to(a);
             let from = self.tip.get(&id).copied().unwrap_or(b); let moved = b - from; let swung = (moved.length() / dt.max(0.001)).min(30.0); tips.insert(id, b);
             let outer = if second > 0 { second } else { first }; // the glow has the colour of the line along the edge
@@ -68,7 +68,7 @@ impl NativeImbue {
             let hard = ((swung - 3.0) * 0.1).clamp(0.0, 1.0); let rate = (self.rate.get(first as usize).copied().unwrap_or(1.5) + 170.0 * hard) * share;
             for n in 0..self.spray(rate * dt) {
                 let r = self.roll(); let s = if hard > 0.0 { 0.25 + 0.75 * r.sqrt() } else { 0.1 + 0.85 * r }; let back = self.roll(); let at = a + v * s - moved * (s * back) * hard.min(1.0);
-                let kind = if second > 0 && n % 2 == 1 { second } else if second > 0 && self.roll() < 0.5 { second } else { first };
+                let kind = if second > 0 && (n % 2 == 1 || self.roll() < 0.5) { second } else { first };
                 let push = if dt > 0.0 { moved * (s / dt) * 0.07 } else { Vector3::ZERO }; let vel = push.limit_length(Some(1.6)) + self.scatter(0.22) + Vector3::new(0.0, 0.18, 0.0);
                 let (o, life, size) = (at + self.scatter(0.03), self.range(0.7, 1.3), self.big(kind) * self.range(0.65, 1.2));
                 self.leave(kind, o, vel, life, size, if self.next % 4 == 3 { 0 } else { WISP });

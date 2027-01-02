@@ -29,6 +29,7 @@ printf 'MOVING\n' > "$T/m.metal"; is "a source that changes while it is compiled
 failed $(ls "$T/kept" | wc -l)"
 printf 'RACING\n' > "$T/r1.metal"; cp "$T/r1.metal" "$T/r2.metal"; for i in 1 2; do "$X" $F -fmetal-math-mode=fast "$T/r$i.metal" -o "$T/r$i.metallib" & done; wait
 is "two at once of one source: both get the library that is kept" "$(cat "$T/race" | wc -l | tr -d ' ') made, $(cmp "$T/r1.metallib" "$T/r2.metallib" && cmp "$T/r1.metallib" "$T/kept/$(sha256sum < "$T/r1.metal" | cut -d' ' -f1)" && echo the same)" "2 made, the same"
+# shellcheck disable=SC2010  # counts files the test made itself, their names are known
 is "nothing half done stays" "$(ls "$T/kept" | grep -c '\.')" 0
 python3 - "$T/s" <<'E2'   # as Godot packs them: compiled, only the source, cut short, and with the library of another
 import hashlib, os, struct, sys
@@ -65,7 +66,7 @@ printf 'extends SceneTree\nfunc _init() -> void:\n\tvar o := []; var r := OS.exe
 O=$(METAL_XCRUN=$X timeout 60 env LD_PRELOAD="$T/turn.so" "$(command -v "${GODOT:-godot}")" --headless --path "$T/p" -s a.gd 2>&1 || true)
 is "Godot ends up here, only with that, and its shells load nothing" "$(cat "$T/g.metallib" 2> /dev/null) $(grep -c 'CODE 0' <<<"$O") $(grep -c '\["other\\\?n\?"\]\|\["other$' <<<"$O")" "from before 1 1"
 # An export with addons/mac_shaders that packs 24 pieces the way Godot's shader baker does. They go to the stand-in one at a time
-mkdir -p "$T/p/addons/x"; cp -r addons/mac_shaders "$T/p/addons/"; printf '[plugin]\nname="x"\ndescription=""\nauthor=""\nversion="1"\nscript="x.gd"\n' > "$T/p/addons/x/plugin.cfg"
+mkdir -p "$T/p/addons/x"; cp -R addons/mac_shaders "$T/p/addons/"; printf '[plugin]\nname="x"\ndescription=""\nauthor=""\nversion="1"\nscript="x.gd"\n' > "$T/p/addons/x/plugin.cfg"
 printf '\n[editor_plugins]\nenabled=PackedStringArray("res://addons/mac_shaders/plugin.cfg", "res://addons/x/plugin.cfg")\n' >> "$T/p/project.godot"
 printf '[preset.0]\nname="Linux"\nplatform="Linux"\nrunnable=true\nexport_filter="all_resources"\nexclude_filter="addons/*"\nexport_path=""\n[preset.0.options]\nbinary_format/architecture="x86_64"\n' > "$T/p/export_presets.cfg"
 cat > "$T/p/addons/x/x.gd" <<'E2'
@@ -91,5 +92,6 @@ E2
 rm -rf "$T/kept"; mkdir "$T/kept" "$T/one"
 O=$(PIECES=$T/one HOW=$F METAL_XCRUN=$X timeout 60 env LD_PRELOAD="$T/turn.so" "$(command -v "${GODOT:-godot}")" --headless --path "$T/p" --export-pack Linux "$T/one.pck" 2>&1 || true)
 n=$(grep -c '' "$T/kept/together" 2> /dev/null || true)
+# shellcheck disable=SC2010  # counts files the test made itself, their names are known
 is "Godot packs one piece at a time" "$(ls "$T/one" | grep -c metallib) made, ${n:-0} while another was at work, $(grep -c 'ONE THREAD' <<<"$O") said" "24 made, 0 while another was at work, 1 said"
 [ $bad = 0 ] && echo "METAL OK" || { echo "$O" | tail -5; echo "METAL FAILED"; exit 1; }

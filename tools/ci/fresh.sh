@@ -15,6 +15,8 @@ run() {   # NAME flags
 	ls "$O/$n"*.png > /dev/null || { tail -20 "$O/$n.log"; R=1; }
 	return $R
 }
-run title --menushot likeness & run fight --shot fight --frames 6 & W=($(jobs -p)); for p in "${W[@]}"; do wait "$p" || R=1; done
+run title --menushot likeness & run fight --shot fight --frames 6 &
+# shellcheck disable=SC2207  # process ids, and macOS has no mapfile
+W=($(jobs -p)); for p in "${W[@]}"; do wait "$p" || R=1; done
 [ -z "$(grep -lE 'SCRIPT ERROR|SHADER ERROR' "$O"/*.log)" ] || R=1
 exit $R

@@ -45,7 +45,7 @@ func _ready() -> void:
 	for i in 3: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.55, 0.22); l.omni_range = 22.0; l.light_energy = 3.0; l.light_specular = 0.3; add_child(l); _lamps.append(l)
 	bar = UI.v(3); bar.mouse_filter = Control.MOUSE_FILTER_IGNORE; var name_l := UI.glow(UI.label("The crooked serpent", 17, UI.BONE, "title", 600)); name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bar.add_child(name_l)
 	_gauge = UI.Gauge.new(UI.Gauge.BAR, Vector2(400, 12), UI.RUST); bar.add_child(_gauge); bar.visible = false; w.hud.main.add_child(bar)
-	_ring = UI.Ring.new(54.0); var key := UI.Keys.make("{use}", 16, 0.5); key.set_anchors_preset(Control.PRESET_FULL_RECT); key.size_flags_vertical = Control.SIZE_FILL; _ring.add_child(key); _ring.color = UI.SPICE; _ring.visible = false; w.hud.main.add_child(_ring)
+	_ring = UI.use_ring(); _ring.visible = false; w.hud.main.add_child(_ring)
 	_lie_of_the_land()
 
 func warm(stand: Node3D) -> void:

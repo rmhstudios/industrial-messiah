@@ -79,7 +79,7 @@ impl NativeFoes {
     /// Per sort of raider: speed, range, seconds of drawing back, seconds between blows, how far it sees people, does it step aside, does it wait for its turn, is it the first to have one.
     /// fight: seconds a guard stays up, seconds open after it, metres aside, seconds until the next step, how many strike at one person, metres at which the others go round.
     #[func] fn setup(&mut self, v: PackedFloat32Array, fight: PackedFloat32Array) {
-        self.sorts = v.as_slice().chunks_exact(8).map(|c| Sort { speed: c[0], range: c[1], wind: c[2], cd: c[3], see: c[4], steps: c[5] > 0.0, waits: c[6] > 0.0, first: c[7] > 0.0 }).collect();
+        self.sorts = v.as_slice().as_chunks::<8>().0.iter().map(|c| Sort { speed: c[0], range: c[1], wind: c[2], cd: c[3], see: c[4], steps: c[5] > 0.0, waits: c[6] > 0.0, first: c[7] > 0.0 }).collect();
         if let [up, open, aside, again, ring, round] = *fight.as_slice() { self.f = Fight { up, open, aside, again, ring: ring as usize, round }; }
     }
     /// The fortresses that stand, see the part `strongholds`.
@@ -97,13 +97,12 @@ impl NativeFoes {
     /// people: those on foot who live, x and z and where they look, draws: 1 for each who draws back for a slow blow. guards: the brothers. goat: who bears the blame, x and z and from how
     /// far off raiders want nobody else. walls, works: what a wall of raiders and a saboteur go for first, x and z and which building. Only asked for if there is one of them.
     #[func]
-    #[allow(clippy::too_many_arguments)]
     fn step(&mut self, dt: f32, rows: PackedFloat32Array, people: PackedVector3Array, draws: PackedByteArray, guards: PackedVector2Array, goat: Vector3, lions: PackedVector3Array, shy: PackedInt32Array, walls: PackedVector3Array, works: PackedVector3Array, fac: Gd<NativeFactory>, land: Gd<NativeTerrain>) -> PackedFloat32Array {
         let (fac, land) = (fac.bind(), land.bind()); let mut out = rows.as_slice().to_vec(); let n = out.len() / ROW; let guards = guards.as_slice().iter().map(|p| [p.x, p.y, 0.0]).collect::<Vec<_>>();
         let folk = people.as_slice().iter().enumerate().map(|(i, p)| Man { at: [p.x, p.y], look: p.z, draws: draws.as_slice().get(i).is_some_and(|d| *d > 0) }).collect::<Vec<_>>(); let people = folk.iter().map(|m| [m.at[0], m.at[1], 0.0]).collect::<Vec<_>>();
         let fortress = self.fort.clone(); let held = fortress.as_ref().map(|f| f.bind()); let fort = held.as_ref().map(|f| &f.walls).filter(|w| !w.none()); let was = std::mem::take(&mut self.stood); let mut stood = FxHashMap::default();
         // whoever was thrown into a wall or through one since the last tick is back on the side they came from
-        if let Some(w) = fort { for e in out.chunks_exact_mut(ROW) {
+        if let Some(w) = fort { for e in out.as_chunks_mut::<ROW>().0 {
             let (id, p) = (e[0] as i32, [e[2], e[3]]); let old = was.get(&id).copied();
             if self.sorts.get(e[1] as usize).is_none() { if let Some(o) = old { stood.insert(id, o); } continue; } // flying: judged when they land
             if !w.near(p) { continue; }
@@ -191,16 +190,17 @@ impl NativeFoes {
         hand_out(&self.sorts, &self.f, rows, c.folk, c.fort, &at);
         at
     }
-    #[allow(clippy::too_many_arguments)]
     fn one(&self, e: &mut [f32; ROW], p: &mut [f32; 2], d: &Sort, dt: f32, c: &Scene, who: Option<(f32, [f32; 2], Option<usize>)>, march: f32, crowd: bool, keep: Option<&mut NativeKeep>, memory: Option<[f32; 2]>) {
         let fac = c.fac; let f = &self.f;
         if e[5] == STAGGER { if e[6] > 0.9 { e[5] = WALK; } return; }
         if e[5] == OPEN { if e[6] >= f.open { e[5] = WALK; } return; }
-        if e[5] == ASIDE { let k = (dt / (LEAP - e[6] + dt).max(dt)).min(1.0); let q = [p[0] + (e[8] - p[0]) * k, p[1] + (e[9] - p[1]) * k]; if self.free(*p, q, c) { *p = q; } if e[6] >= LEAP - 0.001 { e[5] = WALK; } return; }
+        if e[5] == ASIDE { let k = (dt / (LEAP - e[6] + dt).max(dt)).min(1.0); let q = [p[0] + (e[8] - p[0]) * k, p[1] + (e[9] - p[1]) * k]; if self.free(*p, q, c) { *p = q; }
+        if e[6] >= LEAP - 0.001 { e[5] = WALK; } return; }
         if e[5] == WIND { if e[6] >= d.wind { e[5] = STRUCK; e[7] = d.cd; e[6] = 0.0; } return; }
         if e[5] == GUARD {
             // whoever struck it has an answer coming as soon as it is down, and only then are they open
-            let near = nearest(*p, c.people, d.range + 1.0).filter(|q| c.sees(*p, q.1)); if let Some((_, q)) = near { e[4] = turn(e[4], (p[0] - q[0]).atan2(p[1] - q[1]), dt * 7.0); } if e[6] < f.up { return; }
+            let near = nearest(*p, c.people, d.range + 1.0).filter(|q| c.sees(*p, q.1)); if let Some((_, q)) = near { e[4] = turn(e[4], (p[0] - q[0]).atan2(p[1] - q[1]), dt * 7.0); }
+            if e[6] < f.up { return; }
             e[6] = 0.0; if let (Some((_, q)), true) = (near, e[OWES] > 0.0) { e[5] = WIND; e[8] = q[0]; e[9] = q[1]; e[11] = 1.0; } else { e[5] = OPEN; e[OWES] = 0.0; } return;
         }
         // somebody before them draws back for a slow blow: out of its reach
@@ -241,14 +241,12 @@ impl NativeFoes {
     /// Can they stand there, and get there from here?
     fn free(&self, p: [f32; 2], q: [f32; 2], c: &Scene) -> bool { c.fac.id_on(q[0], q[1]).is_none_or(|id| c.fac.low(id)) && c.fac.wall_between(p, q, c.land.height(q[0], q[1])).is_none() }
     /// Along a circle round somebody, the shorter way to their back. Once behind them they stand, and what keeps them apart from each other spreads them.
-    #[allow(clippy::too_many_arguments)]
     fn circle(&self, p: &mut [f32; 2], d: &Sort, dt: f32, m: &Man, round: f32, way: [f32; 2], c: &Scene) {
         let l = len([p[0] - m.at[0], p[1] - m.at[1]]); let off = turn(0.0, (p[0] - m.at[0]).atan2(p[1] - m.at[1]) - m.look, PI); // 0: right behind them
         let by = if off.abs() > 0.5 { -off.signum() } else { 0.0 }; let side = [-way[1] * by, way[0] * by]; let k = d.speed * 0.6 * dt; let back = (round - l).clamp(-k, d.speed * dt);
         let q = [p[0] + side[0] * k - way[0] * back, p[1] + side[1] * k - way[1] * back]; if self.free(*p, q, c) { *p = q; }
     }
     /// One step that way: round what is not worth it, and through what is.
-    #[allow(clippy::too_many_arguments)]
     fn walk(&self, e: &mut [f32; ROW], p: &mut [f32; 2], d: &Sort, dt: f32, way: [f32; 2], c: &Scene, pace: f32) {
         let (fac, land) = (c.fac, c.land); let v = d.speed * pace; let step = [way[0] * v * dt, way[1] * v * dt]; let on = |k: f32| [p[0] + way[0] * k, p[1] + way[1] * k]; let a = on(1.0);
         let hit = fac.wall_between(*p, a, land.height(a[0], a[1])).or_else(|| { let q = on(1.2); fac.id_on(q[0], q[1]) });
@@ -258,7 +256,8 @@ impl NativeFoes {
             let (x, z, _) = fac.place(id).unwrap_or_default(); let side = if e[12] != 0.0 { e[12].signum() } else if step[0] * (z - p[1]) - step[1] * (x - p[0]) >= 0.0 { -1.0 } else { 1.0 }; e[12] = side * 3.0;
             for a in [0.6f32, 1.1, 1.6, 2.2, 2.8] { let (s, c) = (a * side).sin_cos(); let w = [way[0] * c - way[1] * s, way[0] * s + way[1] * c]; if fac.id_on(p[0] + w[0] * 1.2, p[1] + w[1] * 1.2).is_none() { p[0] += w[0] * v * dt; p[1] += w[1] * v * dt; return; } }
             e[12] = -e[12]; return;
-        } if !fac.low(id) { if e[7] <= 0.0 && d.range > 0.0 { let (x, z, _) = fac.place(id).unwrap_or_default(); e[10] = id as f32; e[5] = WIND; e[6] = 0.0; e[8] = x; e[9] = z; e[11] = 0.0; } return; } }
+        }
+        if !fac.low(id) { if e[7] <= 0.0 && d.range > 0.0 { let (x, z, _) = fac.place(id).unwrap_or_default(); e[10] = id as f32; e[5] = WIND; e[6] = 0.0; e[8] = x; e[9] = z; e[11] = 0.0; } return; } }
         p[0] += step[0]; p[1] += step[1];
     }
 }
@@ -302,8 +301,8 @@ mod tests {
     /// Who of `rows` may strike, all of them after one man at the middle.
     fn turns(sorts: &[Sort], rows: &mut [f32]) -> Vec<f32> {
         let folk = [Man { at: [0.0, 0.0], look: 0.0, draws: false }];
-        let at: Vec<_> = rows.chunks_exact(ROW).map(|e| Some((len([e[2], e[3]]), [0.0, 0.0], Some(0)))).collect();
-        hand_out(sorts, &FIGHT, rows, &folk, None, &at); rows.chunks_exact(ROW).map(|e| e[TURN]).collect()
+        let at: Vec<_> = rows.as_chunks::<ROW>().0.iter().map(|e| Some((len([e[2], e[3]]), [0.0, 0.0], Some(0)))).collect();
+        hand_out(sorts, &FIGHT, rows, &folk, None, &at); rows.as_chunks::<ROW>().0.iter().map(|e| e[TURN]).collect()
     }
     #[test]
     fn two_strike_at_a_time_and_as_many_shoot() {

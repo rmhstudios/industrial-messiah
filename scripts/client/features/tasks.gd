@@ -133,9 +133,8 @@ func _write(d: Dictionary) -> void:
 	var done := func():
 		if e.text.strip_edges() == "": return
 		put(d.id, e.text, d.at); w.hud.lift()
-	r.add_child(UI.button("Save" if d.id else "Add", done, true)); e.text_submitted.connect(func(_t): done.call())
-	e.gui_input.connect(func(x: InputEvent): if x is InputEventKey and x.pressed and x.physical_keycode == KEY_ESCAPE: e.accept_event(); w.hud.lift())
-	w.hud.over.set_meta("slot", "task"); if not Pad.on: e.grab_focus(); e.caret_column = e.text.length()
+	r.add_child(UI.button("Save" if d.id else "Add", done, true))
+	w.hud.over.set_meta("slot", "task"); UI.answers(e, done, w.hud.lift)
 ## The place: none, where you stand, or one on the map. In the caverns and in the clouds there is no map of the garden to choose on.
 func _where(h: Control, d: Dictionary, e: LineEdit) -> void:
 	for z in h.get_children(): h.remove_child(z); z.queue_free()

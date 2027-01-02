@@ -3,13 +3,13 @@ import re, glob, sys
 def strip(s):  # blank out strings and comments
     s = re.sub(r'"(\\.|[^"\\])*"', '""', s); return s.split('#')[0]
 def nested(s):  # an inline `if`/`for`/`while` statement after the first colon of the line, outside brackets
-    d = 0; seen = False; i = 0
+    d = 0; i = 0
     while i < len(s):
         c = s[i]
         if c in '([{': d += 1
         elif c in ')]}': d -= 1
         elif d == 0 and c == ':' and s[i+1:i+2] != '=': 
-            m = re.match(r':\s*(.*)', s[i:]); seen = True; body = s[i+1:]
+            body = s[i+1:]
             q = 0; parts = ['']
             for ch in body:
                 if ch in '([{': q += 1

@@ -312,7 +312,7 @@ def cloud(s):   # one player, two computers
     q = a('cloud', 'fetch', row(a, 'Eden')); s.ok(q == {'name': 'Eden'} and row(a, 'Eden')['state'] == 'same', f'the first one takes what is newer {q}'); n = played(s, a, 'Eden', 1); s.ok(n == m + 1, f'and goes on with {m}'); at(s, a, 'Eden', 'same', 'up again')
     s.site.spoil = True; b('cloud', 'look'); r = at(s, b, 'Eden', 'down', 'newer elsewhere'); q = b('cloud', 'fetch', r); s.ok(q.get('code') == 'damaged' and row(b, 'Eden')['sha'] == r['sha'], f'what comes damaged replaces nothing {q}'); s.site.spoil = False
     # Both go on without each other. Whichever is chosen, the other one stays
-    s.site.down = True; x = played(s, b, 'Eden', 3); s.ok(row(b, 'Eden')['state'] == 'both', 'played on without the newer one'); played(s, a, 'Eden', 1); at(s, a, 'Eden', 'up', 'no line, so it waits'); s.site.down = False; a('cloud', 'look'); at(s, a, 'Eden', 'same', 'and goes up when there is one'); b('cloud', 'look')
+    s.site.down = True; played(s, b, 'Eden', 3); s.ok(row(b, 'Eden')['state'] == 'both', 'played on without the newer one'); played(s, a, 'Eden', 1); at(s, a, 'Eden', 'up', 'no line, so it waits'); s.site.down = False; a('cloud', 'look'); at(s, a, 'Eden', 'same', 'and goes up when there is one'); b('cloud', 'look')
     r = at(s, b, 'Eden', 'both', 'two computers'); q = b('cloud', 'fetch', r); s.ok(q.get('code') == 'both', 'the player is asked'); rev = newest(s, 'Eden')['rev']; o = b('cloud', 'other', 'Eden'); s.ok(o.get('time', -1) >= 0 and o.get('device') == 'Linux', f'and told what the other is {o}')
     theirs = newest(s, 'Eden')['sha256']; q = b('cloud', 'choose', 'Eden', True); s.ok(q == {'name': 'Eden'} and theirs in row(b, 'Eden')['older'], f'ours: the other one lies among the copies {q}'); r = at(s, b, 'Eden', 'same', 'ours goes up'); s.ok(newest(s, 'Eden')['rev'] == rev + 1 and newest(s, 'Eden')['sha256'] == r.get('sha'), 'as the next version')
     s.site.hold = 4; played(s, a, 'Eden', 1); a('cloud', 'look'); r = at(s, a, 'Eden', 'both', 'the other way round, chosen while ours is still on its way'); s.ok(a('cloud', 'other', 'Eden').get('device') == 'Linux', 'and told of it'); q = a('cloud', 'choose', 'Eden', False); t = row(a, 'Eden'); s.ok(q == {'name': 'Eden'} and t['state'] == 'same' and t['sha'] == newest(s, 'Eden')['sha256'] and r['sha'] in t['older'], f'theirs: ours lies among the copies {q} {t} {r["sha"]} {newest(s, "Eden")["sha256"]}'); s.site.hold = 0
@@ -371,7 +371,7 @@ def crash(s):
 
 def line(s):
     adam, eve = s.crew('Adam', 'Eve'); w = s.play(adam, eve); s.together([adam, eve], 90, 'by the crossing'); s.ok(s.crossing.passed > 20000, f'by the crossing, {s.crossing.passed} bytes'); s.places([adam, eve]); before = s.together([adam, eve], 90, 'built')
-    s.ok(all(l['h'] and l['g'] for l in s.crossing.lines.values()), 'both ends have said who they are'); n = s.crossing.passed; adam('leave'); after = s.together([eve], 40, 'handed over through the crossing'); s.same(before[1:], after, 'by the line'); r = adam('enter', dict(id=w['id'])); s.ok(r.get('role') == 'guest', 'and back in on another line'); adam('stands', 60000); s.together([adam, eve], 90, 'two again')
+    s.ok(all(l['h'] and l['g'] for l in s.crossing.lines.values()), 'both ends have said who they are'); adam('leave'); after = s.together([eve], 40, 'handed over through the crossing'); s.same(before[1:], after, 'by the line'); r = adam('enter', dict(id=w['id'])); s.ok(r.get('role') == 'guest', 'and back in on another line'); adam('stands', 60000); s.together([adam, eve], 90, 'two again')
     s.till(lambda: sorted(adam('state')['folk']) == ['u_adam', 'u_eve'], 5, 'the owner knows who is who'); s.ok(eve('state')['part'] == 'host', 'though she hosts'); adam.on('ban', w['id'], 'u_eve', True); s.together([adam], 40, 'he shuts her out, and holds it himself'); s.till(lambda: 'shut you out' in eve('state')['note'], 10, 'she reads why')
 
 def blocked(s):
@@ -383,14 +383,14 @@ def blocked(s):
 
 def cut(s):   # the line of a guest dies and the host goes on, as when the crossing is started anew
     if os.environ.get('CROSSING'): return
-    adam, eve = s.crew('Adam', 'Eve'); w = s.play(adam, eve); s.places([adam, eve]); before = s.together([adam, eve], 10, 'built'); n = len(before[1]['gaps']); lines = len(s.crossing.lines); s.crossing.cut(); t = time.time()
+    adam, eve = s.crew('Adam', 'Eve'); s.play(adam, eve); s.places([adam, eve]); before = s.together([adam, eve], 10, 'built'); n = len(before[1]['gaps']); lines = len(s.crossing.lines); s.crossing.cut(); t = time.time()
     # how long the world takes to build is the machine's affair, so that is not counted
     q = s.till(lambda: (lambda q: q if len(q['gaps']) > n and q['plays'] else None)(eve('state')), 60, 'Eve is back'); t = time.time() - t; built = q['gaps'][-1] / 1000 if q else 0; s.ok(q and t - built <= 15, f'{t - built:.1f} s after the line died, and {built:.1f} s more to build the world'); time.sleep(1); after = s.together([adam, eve], 20, 'two again')
     s.ok([g['part'] for g in after] == ['host', 'guest'] and after[1]['epoch'] == before[1]['epoch'] and sum(l[2] == 'hosts' for l in s.site.log) == 1 and len(s.crossing.lines) > lines, 'with the same host, on a new line'); s.same(before, after, 'back', pack=False)   # what a guest carried goes to the stores when their line dies, as ever
 
 def moved(s):   # the address of a guest changes, then that of the host, and nobody notices much. The pass of the host is renewed, and he hears it when the crossing falls silent later on
     if os.environ.get('CROSSING'): return
-    adam, eve = s.crew('Adam', 'Eve'); w = s.play(adam, eve); s.together([adam, eve], 20, 'both in'); h = next(iter(s.crossing.hosts.values())); x = h['x']; lines = len(s.crossing.lines); gaps = len(eve('state')['gaps'])
+    adam, eve = s.crew('Adam', 'Eve'); s.play(adam, eve); s.together([adam, eve], 20, 'both in'); h = next(iter(s.crossing.hosts.values())); x = h['x']; lines = len(s.crossing.lines); gaps = len(eve('state')['gaps'])
     for who, name in (('g', 'the guest'), ('h', 'the host')):
         s.crossing.moved(who); t = time.time(); n = s.crossing.passed; s.till(lambda: s.crossing.passed - n > 2000, 10, f'{name} has a new address, and the game goes on'); s.ok(time.time() - t < 7, f'after {time.time() - t:.1f} s'); time.sleep(2)
     a = s.together([adam, eve], 10, 'the same two'); s.ok(len(a[1]['gaps']) == gaps and len(s.crossing.lines) == lines, 'without coming in anew'); s.till(lambda: h['x'] > x, 25, 'he calls with a new pass')
@@ -412,7 +412,7 @@ def ships(s):   # two gardens of two players who are never asked whether the oth
     adam, eve = s.crew('Adam', 'Eve'); G = dict(plate=1000, glass=1000, wire=1000)
     for g, n in ((adam, 'Eden'), (eve, 'Nod')): s.ok(g('local', n) == '', n); s.ok(g('harbour', G), f'{n} has a harbour')
     see = lambda g: g('ships'); a = s.till(lambda: see(adam).get('code'), 30, 'Adam has a code'); s.till(lambda: see(eve).get('code'), 30, 'Eve too'); eve('send', 'ship_friend', ['nonsense']); time.sleep(1); s.ok(not see(eve)['friends'], 'a wrong code'); eve('send', 'ship_friend', [a.replace('-', ' ').lower()])
-    f = s.till(lambda: see(adam)['friends'] and see(eve)['friends'], 20, 'friends on both sides'); to = see(adam)['friends'][0]['id']; frm = see(eve)['friends'][0]['id']; mine = lambda g, side: next((v for v in see(g)['voyages'] if v['side'] == side and v['id'] not in see(g)['landed']), None)
+    s.till(lambda: see(adam)['friends'] and see(eve)['friends'], 20, 'friends on both sides'); to = see(adam)['friends'][0]['id']; mine = lambda g, side: next((v for v in see(g)['voyages'] if v['side'] == side and v['id'] not in see(g)['landed']), None)
     def total(k): return sum(sum(q[w].get(k, 0) for w in ('storage', 'yard', 'lying')) for q in (see(adam), see(eve)))   # one look at each: goods are carried from one place to the other all the time
     adam('send', 'ship_send', [to, dict(plate=300), dict(glass=200)]); s.till(lambda: see(adam)['storage']['plate'] == 700, 5, 'loaded'); v = s.till(lambda: (lambda v: v if v and v['wait'] == 0 else None)(mine(eve, 'to')), 40, 'it lies at Eve\'s quay'); s.ok(v['take'] == dict(plate=300), f'{v}')
     eve('send', 'ship_answer', [v['id'], v['rev'], 'offer', dict(plate=300), dict(glass=100)]); s.till(lambda: see(eve)['storage']['glass'] == 900, 5, 'she offers half and sets it aside'); v = s.till(lambda: (lambda v: v if v and v['turn'] == 'from' else None)(mine(adam, 'from')), 40, 'Adam reads it')

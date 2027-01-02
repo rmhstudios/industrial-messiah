@@ -81,7 +81,7 @@ def metal():
     # painted plate: 3.3 m a tile. The scan's one lap joint would repeat across every hull, so only its scuffs stay
     t = Tex('metal'); g = blur(np.abs(t.nx), (60, 3)); m = smooth(1.2, 2.2, g); m = nd.maximum_filter(m, (1, 41), mode='wrap'); m = blur(m, (0, 9))
     for k in ('r', 'a'): c = getattr(t, k); c = c-(blur(c, 100) if k == 'r' else 0); setattr(t, k, c*(1-m)+np.roll(c, 620, 1)*m)
-    t.nx = t.nx*0; t.ny = t.ny*0; sp = np.clip(t.r, 0, 60)
+    t.nx = t.nx*0; t.ny = t.ny*0
     t.add(noise(30, 2, 9, 1.2), 26, 1.5); t.add(noise(31, 90, 700, .5), 2.2, 1.0, 2); t.r += noise(32, 40, 1000, .6, .05, 1)*1.5   # buckled sheet, orange peel, brushed
     s1 = scratches(33, 420, 20, 420, 0, .5); s2 = scratches(34, 900, 6, 90); s3 = scratches(35, 26, 200, 900, .1, .5, 3); s = np.maximum(np.maximum(s1, s2*.8), s3); t.add(-blur(s, .6), 34); t.r += s*34; t.a -= s*22
     c = noise(36, 5, 700, 1.35)+noise(37, 2, 6, 1.5)*.55; c = blur(c, .8); chip = smooth(2.05, 2.25, c+noise(28, 60, 500, .8)*.12); rim = smooth(1.8, 2.05, c)*.35*(1-chip); t.add(-blur(chip, .8), 40); t.r += chip*24-rim*20; t.a += chip*30   # chipped paint, grime along its rim

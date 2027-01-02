@@ -98,7 +98,7 @@ def banner(M):
 @model()
 def banner_cut(M):
     """After somebody held {use} for three seconds. The stump stands where the pole stood."""
-    M.fine = 9; M.floor = .5; limb(M, 'twig', [V(0,0,-.6),V(.01,.0,.2),V(.02,.01,.62)], .085, .078, 9, .05, 3); rng = random.Random(4); g = .062
+    M.fine = 9; M.floor = .5; limb(M, 'twig', [V(0,0,-.6),V(.01,.0,.2),V(.02,.01,.62)], .085, .078, 9, .05, 3); rng = random.Random(4)
     for i in range(6): a = i/6*tau; q = V(cos(a), sin(a), 0); h = rng.uniform(.08,.34); M.tube('tawny', [V(.02,.01,.56)+q*.046, V(.02,.01,.62+h*.5)+q*.055, V(.02,.01,.62+h)+q*(.050+.03*h)], .034, 5, .004)
     for i in range(8): a = i*2.4+.5; r = .16+.24*((i*7) % 5)/5; cobble(M, 'rock' if i % 3 else 'ash', (cos(a)*r*1.25, sin(a)*r*1.25, .07), .17+.05*(i % 3), i+1)
     A, B = V(.55,-.42,.34), V(2.95,.62,.085); d = (B-A).normalized(); limb(M, 'twig', [A, A.lerp(B,.3)+V(0,0,-.02), A.lerp(B,.65)+V(0,.02,.0), B], .078, .058, 9, .05, 9); wound(M, 'pit', A.lerp(B,.93), .074, .07, 2, 9, d); [M.tube('tawny', [A+V(0,0,.0)+q*.03, A-d*l+q*.05], .034, 5, .004) for q, l in ((V(0,.7,.7),.26),(V(0,-.7,.3),.16),(V(.2,0,-.8),.20))]
@@ -138,7 +138,7 @@ def tent_small(M):
     def skin(u, v):   # u from the back to the front, v from the ground on the left over the ridge to that on the right
         y = mix(Y0, Y1, u); h = 2.10*(.30+.70*u**1.15)*ease(-.16,.20,u)-.10*sin(u*pi); w = mix(.80,1.42,u**.8); t = 2*v-1; a = abs(t); return V(math.copysign(w*(1-(1-a)**1.05), t)*(1+.03*sin(u*11)), y+.20*(1-a)*u**3-.12*a*u**4, h*(1-a)**.86-.13*sin(a*pi)*(.5+u)-.05*(a > .99))
     n, m = lod((14,16), (5,6)); pat = ('dusk','ash','dusk','dusk','house','dusk','dusk','ash','dusk','dusk','house','dusk','dusk','house') if not FAR else ('dusk','ash','dusk','house','dusk')
-    drape(M, skin, [i/n for i in range(n+1)], [j/m for j in range(m+1)], lambda i, j: pat[i], 'pit', (0,0,1), .035, 'house'); r = skin(1,.5)
+    drape(M, skin, [i/n for i in range(n+1)], [j/m for j in range(m+1)], lambda i, j: pat[i], 'pit', (0,0,1), .035, 'house')
     for s in (-1, 1): a = V(s*1.36,Y1+.10,-.3); b = V(-s*.42,Y1+.16+.06*s,2.82); pole(M, 'twig', a, b, .065, .045, lod(7,4), .01, lod(4,2), s); hooked(M, 'steel', b-V(0,0,.05), .50, -s*-1, .05, -s*.30)
     if not FAR: wound(M, 'wool', (0,Y1+.18,2.28), .10, .16, 3)
     pole(M, 'twig', (0,Y0+.24,-.2), (0,Y0+.20,1.05), .05, .04, lod(6,4), .01, 2)
@@ -235,7 +235,7 @@ def gate(M):
         F = lambda a, b, s=s: (V(s*(2.92-.14*(b-0)*.95)+a, .72-.032*b, b), V(0,1,.03)); G = lambda a, b, s=s: (V(s*(2.92-.14*b*.95)-a, -.72+.032*b, b), V(0,-1,.03))
         for D in (F, G):
             for k in range(5): z = .75+k*.56; line(M, 'ash', D, [(-.34*s,z+.16,.03),(-.06*s,z-.02,.065),(.20*s,z+.02,.060),(.34*s,z+.17,.045),(.30*s,z+.33,.004)], .05)   # hooks, one over the other, as one counts
-        c = 4.15; w = lambda z: (2.40-.14*(z-4.15), .80, .60)
+        w = lambda z: (2.40-.14*(z-4.15), .80, .60)
         for i, z in enumerate((3.98,4.18,4.38)): x, a, b = w(z); hew(M, 'house', [(V(s*x,0,z-.11),V(a+.02,0,0),V(0,b+.02,0)),(V(s*x,0,z),V(a+.09,0,.02*(i-1)),V(0,b+.08,0)),(V(s*x,0,z+.11),V(a+.01,0,0),V(0,b+.01,0))], i, .02, .30)
         for x0, l, ww in ((s*2.05,1.75,.34),(s*2.50,1.25,.28)): f = lambda u, v, x0=x0, l=l, ww=ww: V(x0+(u-.5)*ww*(1+.25*v)+.05*sin(v*5), .74+.05*sin(u*5+v*6)*v+.03*v, 4.02-v*(l-.22*abs(sin(u*7)))); drape(M, f, [i/4 for i in range(5)], [j/7 for j in range(8)], 'house', 'house', (0,1,0), .02)
     N = [(-3.42,5.42,.30,.50),(-3.20,5.40,.47,.66),(-1.7,5.60,.62,.72),(0,5.66,.70,.76),(1.7,5.62,.62,.72),(3.25,5.50,.46,.66),(3.60,5.52,.25,.44)]; N = N if not FAR else N[1:-1:2]+[N[-2]]

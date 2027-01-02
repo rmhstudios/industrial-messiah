@@ -27,7 +27,7 @@ func _ready() -> void:
 ## A soft round light on the ground, in the colour of what lies on it.
 static func _halo(c: Color) -> PlaneMesh:
 	var g := Gradient.new(); g.set_color(0, Color.WHITE); g.set_color(1, Color(1, 1, 1, 0)); var t := GradientTexture2D.new(); t.gradient = g; t.width = 48; t.height = 48; t.fill = GradientTexture2D.FILL_RADIAL; t.fill_from = Vector2(0.5, 0.5); t.fill_to = Vector2(1.0, 0.5)
-	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_texture = t; m.albedo_color = Color(c.lightened(0.15), 0.75)
+	var m := Mats.additive(Color(c.lightened(0.15), 0.75)); m.albedo_texture = t
 	var p := PlaneMesh.new(); p.size = Vector2(1.5, 1.5); p.material = m; return p
 
 # ---------------------------------------------------------------- what the host says

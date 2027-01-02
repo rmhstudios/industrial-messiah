@@ -1,6 +1,7 @@
 //! Planet surface: 1025 x 1025 heights at 2 m. Same seed, same planet, on every machine.
 use crate::caverns::{self, Caverns};
 use crate::clouds::{self, Clouds};
+use crate::dice::Dice;
 use crate::ice::Ice;
 use crate::noise::{lerp, smooth, Noise};
 use godot::classes::mesh::ArrayType;
@@ -57,12 +58,6 @@ fn hollow(h: &[f32], i: i64, j: i64) -> f32 {
 fn bare(h: &[f32], seed: i64, i: i64, j: i64) -> f32 {
     let (x, z) = (i as f32 * STEP - HALF, j as f32 * STEP - HALF); let s = (seed as i32).wrapping_mul(31); let e = 3.0; let (gx, gz) = ((level(h, x + e, z) - level(h, x - e, z)) / (2.0 * e), (level(h, x, z + e) - level(h, x, z - e)) / (2.0 * e));
     let n = Noise::new(s + 91, 0.0042, 2).at(x, z) + Noise::new(s + 92, 0.05, 2).at(x, z) * 0.10; smooth(0.12, 0.40, n + hollow(h, i, j).clamp(-0.4, 0.5) * 0.35 - (gx * gx + gz * gz).sqrt() * 1.25)
-}
-/// Small random numbers that belong to a place.
-struct Dice(u32);
-impl Dice {
-    fn at(seed: i64, x: i64, z: i64) -> Self { let mut h = (seed as u32).wrapping_mul(0x9e37_79b9) ^ (x as u32).wrapping_mul(0x27d4_eb2d) ^ (z as u32).wrapping_mul(0x1656_67b1); h = (h ^ (h >> 15)).wrapping_mul(0x85eb_ca77); Dice((h ^ (h >> 13)) | 1) }
-    fn roll(&mut self) -> f32 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 17; self.0 ^= self.0 << 5; (self.0 >> 8) as f32 / 16_777_216.0 }
 }
 pub fn half(v: f32) -> [u8; 2] {
     let b = v.to_bits(); let s = (b >> 16 & 0x8000) as u16; let e = (b >> 23 & 0xff) as i32 - 112; let m = b & 0x7f_ffff;
@@ -181,7 +176,7 @@ fn moor(ground: &[f32], rock: &[u8], from: Vector2i, far: i64, edge: i64, long: 
     let side = 2 * edge + 2; let at = |x: i64, y: i64| ((y + edge) * side + x + edge) as usize; let mut sum = vec![0u32; (side * side) as usize];
     // what must not be under it, counted so that four numbers tell how much of it lies on any stretch
     let mut bad = vec![false; sum.len()];
-    for r in taken.chunks_exact(4) {
+    for r in taken.as_chunks::<4>().0 {
         let [x, y, w, h] = [r[0] as i64, r[1] as i64, r[2] as i64, r[3] as i64];
         for v in y.max(-edge)..(y + h).min(edge + 1) { for u in x.max(-edge)..(x + w).min(edge + 1) { bad[at(u, v)] = true; } }
     }
@@ -352,6 +347,7 @@ impl NativeTerrain {
     /// What lies about: [kind, middle of its field, MultiMesh buffer] for fields of 128 m. 0 stones, 1 dry scrub, 2 ribs, 3 crests that sand blows off.
     /// Only looks: the same for everyone, nothing collides with it. keep: flat [x, z, radius] to stay clear of.
     #[func]
+    #[allow(clippy::approx_constant)] // 6.2832, not TAU: worlds are made from these bits on every machine
     fn scatter(&self, seed: i64, keep: PackedFloat32Array) -> VarArray {
         const FIELD: i64 = 16; let (h, rock) = (&self.h[..], &self.rock[..]); let clear: Vec<(f32, f32, f32)> = keep.as_slice().chunks(3).map(|c| (c[0], c[1], c[2])).collect();
         let is_rock = |x: f32, z: f32| { let i = ((x + HALF) / STEP + 0.5).clamp(0.0, N as f32 - 1.0) as usize; let j = ((z + HALF) / STEP + 0.5).clamp(0.0, N as f32 - 1.0) as usize; rock[j * N + i] > 40 };
@@ -418,17 +414,7 @@ impl NativeTerrain {
     /// Adds `base` to every u32 index, so many meshes can share one vertex buffer.
     #[func]
     fn rebase(idx: PackedByteArray, base: i64) -> PackedByteArray {
-        let v: Vec<u8> = idx.as_slice().chunks_exact(4).flat_map(|c| (u32::from_le_bytes([c[0], c[1], c[2], c[3]]) + base as u32).to_le_bytes()).collect(); PackedByteArray::from(v)
-    }
-    /// Shaded relief for the map screen, RGB8, n x n.
-    #[func]
-    fn map_rgb(&self, n: i64) -> PackedByteArray {
-        let k = (N as f32 - 1.0) / n as f32; let mut v = Vec::with_capacity((n * n * 3) as usize);
-        for j in 0..n { for i in 0..n {
-            let (x, z) = (i as f32 * k * STEP - HALF, j as f32 * k * STEP - HALF); let d = self.bed_normal(x, z).dot(Vector3::new(-0.62, 0.5, -0.6)).max(0.0); let r = self.rock_at(x, z) as f32 / 255.0; let l = 0.66 + d * 0.50;
-            for c in [lerp(0.66, 0.80, r), lerp(0.93, 0.70, r), lerp(0.62, 0.86, r)] { v.push((c * l * 255.0).clamp(0.0, 255.0) as u8); }
-        } }
-        PackedByteArray::from(v)
+        let v: Vec<u8> = idx.as_slice().as_chunks::<4>().0.iter().flat_map(|c| (u32::from_le_bytes([c[0], c[1], c[2], c[3]]) + base as u32).to_le_bytes()).collect(); PackedByteArray::from(v)
     }
     /// Heights for a HeightMapShape3D of n x n samples (2 m apart) starting at grid cell gx, gz.
     #[func]
@@ -476,7 +462,7 @@ pub struct NativeChunks { at: Vec<(Vector2, [f32; 3], i32, bool)>, base: Base<Re
 impl NativeChunks {
     /// from: see `relief`, `side` chunks to a row.
     #[func]
-    fn setup(&mut self, from: PackedFloat32Array, side: i64) { let n = side.max(1) as usize; self.at = from.as_slice().chunks_exact(3).enumerate().map(|(k, h)| (Vector2::new((k % n) as f32 * 128.0 - 960.0, (k / n) as f32 * 128.0 - 960.0), [h[0], h[1], h[2]], -1, true)).collect(); }
+    fn setup(&mut self, from: PackedFloat32Array, side: i64) { let n = side.max(1) as usize; self.at = from.as_slice().as_chunks::<3>().0.iter().enumerate().map(|(k, h)| (Vector2::new((k % n) as f32 * 128.0 - 960.0, (k / n) as f32 * 128.0 - 960.0), [h[0], h[1], h[2]], -1, true)).collect(); }
     /// Those that change, flat [chunk, shape, 1 if it is near enough to be seen].
     #[func]
     fn look(&mut self, cam: Vector3, detail: f32, view: f32) -> PackedInt32Array {
@@ -570,6 +556,6 @@ mod tests {
         let [x, ..] = find(&h, &rock, &[30, -10, 11, 21]).expect("the other one"); assert!(x < -45, "not onto what stands there: {x}");
         let mut high = h.clone(); for z in (-20..=20).step_by(2) { for x in (60..=82).step_by(2) { set(&mut high, x as f32, z as f32, 20.0 + (x - 60) as f32); } }
         assert!(find(&high, &rock, &[]).expect("level ground")[0] < 0, "not where it slopes");
-        for v in &mut h { *v = 5.0; } assert!(find(&h, &rock, &[]).is_none(), "nothing high enough");
+        h.fill(5.0); assert!(find(&h, &rock, &[]).is_none(), "nothing high enough");
     }
 }

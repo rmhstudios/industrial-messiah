@@ -39,6 +39,4 @@ func on_map(m: Control, to_map: Callable, k: float) -> void:
 	if _lit and _map: Chart.sheet(m, to_map, k, _map)
 func _picture() -> void:
 	_old = false; var from := PackedFloat32Array(D.grades.map(func(g): return g.from))
-	var im := Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8, w.spice.nat.fat_rgba(from, PackedColorArray(UI.SOILS)))
-	if _map: _map.update(im)
-	else: _map = ImageTexture.create_from_image(im)
+	_map = Chart.picture(_map, w.spice.nat.fat_rgba(from, PackedColorArray(UI.SOILS)))

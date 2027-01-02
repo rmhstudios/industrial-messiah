@@ -148,7 +148,7 @@ impl Grid {
         self.tex.resize(N * N * 8, 0); let (q, live, bed) = (&self.q, &self.live, &self.bed); let hop = HOP as usize;
         self.tex.par_chunks_mut(N * 8).enumerate().for_each(|(j, row)| for b in 0..M {
             let near = (-1..=1i32).any(|y| (-1..=1i32).any(|x| { let (i, j) = (b as i32 + x, (j / hop) as i32 + y); i >= 0 && j >= 0 && i < M as i32 && j < M as i32 && live[j as usize * M + i as usize] })); let part = &mut row[b * hop * 8..(b + 1) * hop * 8]; if !near { part.fill(0); continue; }
-            for (w, o) in part.chunks_exact_mut(8).enumerate() { let k = j * N + b * hop + w; let mut c = q[k];
+            for (w, o) in part.as_chunks_mut::<8>().0.iter_mut().enumerate() { let k = j * N + b * hop + w; let mut c = q[k];
                 if bed[k].deep <= 0.0 { let (mut s, mut n) = ([0.0f32; 6], 0.0f32); for e in [k.wrapping_sub(1), k + 1, k.wrapping_sub(N), k + N] { if e < N * N && bed[e].deep > 0.0 { for g in 0..6 { s[g] += q[e][g]; } n += 1.0; } } if n > 0.0 { for g in 0..6 { c[g] = s[g] / n; } } }   // the bank keeps what stands beside it, or every edge would look like a slope
                 for (g, v) in [c[0], c[3], c[4], c[5]].iter().enumerate() { o[g * 2..g * 2 + 2].copy_from_slice(&half(*v).to_le_bytes()); } }
         });
@@ -169,14 +169,15 @@ impl NativeWater {
         let whole = !self.set || dx.abs() >= n || dz.abs() >= n;
         if whole { self.q = Arc::new(vec![[0.0; 6]; N * N]); self.live = vec![false; M * M]; self.bed = Arc::new(vec![Bed::default(); N * N]); self.any = false; self.ox = wx; self.oz = wz; self.set = true; self.tide = garden.level; self.froze = land.froze; self.road = garden.road; self.row = n; self.lines = belts.channels(wx as f32 * D - 2.0, wz as f32 * D - 2.0, (N as f32) * D + 4.0); self.fill(&land, &garden, 0, n, 0, n); }
         else if (dx != 0 || dz != 0) && (fresh || (mid.x / D - (self.ox + n / 2) as f32).abs().max((mid.z / D - (self.oz + n / 2) as f32).abs()) > HOP as f32 * 0.7) {
-            self.shift(dx, dz); if self.row < n { self.row = 0; } self.ox = wx; self.oz = wz; self.rebuilt(&land, &garden, &belts); let (i0, i1) = if dx > 0 { (n - dx, n) } else { (0, -dx) }; let (j0, j1) = if dz > 0 { (n - dz, n) } else { (0, -dz) }; if dx != 0 { self.fill(&land, &garden, i0, i1, 0, n); } if dz != 0 { self.fill(&land, &garden, 0, n, j0, j1); }
+            self.shift(dx, dz); if self.row < n { self.row = 0; } self.ox = wx; self.oz = wz; self.rebuilt(&land, &garden, &belts); let (i0, i1) = if dx > 0 { (n - dx, n) } else { (0, -dx) }; let (j0, j1) = if dz > 0 { (n - dz, n) } else { (0, -dz) }; if dx != 0 { self.fill(&land, &garden, i0, i1, 0, n); }
+            if dz != 0 { self.fill(&land, &garden, 0, n, j0, j1); }
         } else if fresh { self.rebuilt(&land, &garden, &belts); }
         if !whole && self.row >= n && ((garden.level - self.tide).abs() > 0.015 || garden.road != self.road || land.froze != self.froze) { self.froze = land.froze; self.tide = garden.level; self.road = garden.road; self.row = 0; }
         if self.row < n { let j = self.row; self.row += ROWS; self.fill(&land, &garden, 0, n, j, j + ROWS); }
         if dt <= 0.0 { return PackedFloat32Array::new(); }
         self.rest = (self.rest + dt).min(H * 6.0); let steps = (self.rest / H) as i32; self.rest -= steps as f32 * H; let mut act: Vec<Act> = vec![];
         for b in self.bodies.values_mut() { b.seen = false; } self.stand.clear();
-        for c in bodies.as_slice().chunks_exact(5) {
+        for c in bodies.as_slice().as_chunks::<5>().0 {
             let (key, p, r) = (c[0] as i64, Vector3::new(c[1], c[2], c[3]), c[4]); let bed = self.cell(p.x, p.z).map(|k| self.bed[k]).unwrap_or_default(); let under = if bed.deep > 0.0 { ((bed.level + self.lift(p.x, p.z).0 - p.y + r) / (2.0 * r)).clamp(0.0, 1.0) } else { 0.0 };
             let was = self.bodies.get(&key).copied().unwrap_or(Body { at: p, under, wet: 0.0, seen: true }); let v = (p - was.at) / dt; let far = v.length() > 45.0; let v = if far { Vector3::ZERO } else { v }; let rush = if far { 0.0 } else { under - was.under };
             let wet = if under > 0.05 { 1.0 } else { (was.wet - dt * 0.45).max(0.0) }; self.bodies.insert(key, Body { at: p, under, wet, seen: true });
@@ -195,7 +196,8 @@ impl NativeWater {
     /// The picture for the shaders, see Grid::paint. Empty while nothing has changed.
     #[func]
     fn picture(&mut self) -> PackedByteArray {
-        if !std::mem::take(&mut self.fresh) { return PackedByteArray::new(); } if !self.drawn || self.tex.is_empty() { let mut b = PackedByteArray::new(); b.resize(N * N * 8); b.fill(0); return b; }
+        if !std::mem::take(&mut self.fresh) { return PackedByteArray::new(); }
+        if !self.drawn || self.tex.is_empty() { let mut b = PackedByteArray::new(); b.resize(N * N * 8); b.fill(0); return b; }
         PackedByteArray::from(self.tex.as_slice())
     }
     #[func] fn size() -> i64 { N as i64 }

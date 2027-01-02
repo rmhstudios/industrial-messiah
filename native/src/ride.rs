@@ -158,7 +158,8 @@ impl Bird {
         if self.stands {
             // On its feet. Beating it runs until the wings carry it, sooner the stronger they beat, and the ground bears it for so long.
             if r.beat > 0.1 { self.v += r.beat * if self.v < w.slow * 0.5 { w.slow * 2.0 } else { w.push * force } * H; if self.v > w.slow * (1.25 - 0.75 * force) { self.stands = false; self.path = 0.6 * force; } }
-            else { let want = w.walk * r.light * (1.0 - r.brake); if self.v > want { self.v = (self.v - (4.0 + self.v * (0.8 + r.brake)) * H).max(want); } else { self.v = (self.v + 5.0 * H).min(want); } if r.pitch > 0.15 && r.brake < 0.1 && self.v > w.slow * 1.3 { self.stands = false; } }
+            else { let want = w.walk * r.light * (1.0 - r.brake); if self.v > want { self.v = (self.v - (4.0 + self.v * (0.8 + r.brake)) * H).max(want); } else { self.v = (self.v + 5.0 * H).min(want); }
+            if r.pitch > 0.15 && r.brake < 0.1 && self.v > w.slow * 1.3 { self.stands = false; } }
         } else {
             let high = (self.y - under(self.x, self.z)).max(0.0); let open = 1.0 - self.fold; let v = self.v;
             // The wings: a full beat is worth `climb` m/s up at any speed, a light one a third and no more than it takes to stay so high and so fast.
@@ -335,7 +336,7 @@ mod tests {
     #[test] fn a_bird_glides_as_the_numbers_say() {
         for w in both() {
             for v in [0.0, w.slow, w.glide, w.stoop] { let mut b = up_there(v, 200.0); fly(&mut b, &w, STILL, &deep, &Air::default(), 90.0); assert!((b.v - w.glide).abs() < 1.0, "from {v} it ends at {} m/s", b.v); let s = fly(&mut b, &w, STILL, &deep, &Air::default(), 10.0); assert!((s + w.sink).abs() < 0.1, "sinks {s}"); }
-            let mut b = up_there(w.glide, 200.0); assert_eq!(fly(&mut b, &w, STILL, &deep, &Air::default(), 5.0) < 0.0, true); let far = b.x.hypot(b.z) / (200.0 - b.y); println!("one metre down for {far} ahead");
+            let mut b = up_there(w.glide, 200.0); assert!(fly(&mut b, &w, STILL, &deep, &Air::default(), 5.0) < 0.0); let far = b.x.hypot(b.z) / (200.0 - b.y); println!("one metre down for {far} ahead");
             let mut b = up_there(w.glide, 100.0); let s = fly(&mut b, &w, Reins { light: 1.0, ..STILL }, &flat, &Air::default(), 10.0); assert!(s.abs() < 0.1 && (b.v - w.glide).abs() < 1.0, "light beats: {s} m/s up at {}", b.v);
         }
     }

@@ -28,6 +28,9 @@ static func title(t: String, size := 22, c := BONE) -> Label: return label(t, in
 static func caps(t: String, size := 13, c := DIM) -> Label: return label(t, int(size * 1.12), c, "body", 800)
 static func wrap(l: Label, w: float) -> Label: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = w; return l
 static func glow(l: Label) -> Label: l.add_theme_color_override("font_shadow_color", Color(1.0, 0.86, 0.55, 0.55)); l.add_theme_constant_override("shadow_offset_x", 0); l.add_theme_constant_override("shadow_offset_y", 0); l.add_theme_constant_override("shadow_outline_size", 10); return l
+## Words that come and go over the picture, hidden until there are some: centred, `wide` across, `at` of the way down the screen and `down` from there.
+static func subtitle(hud: Object, l: Label, at: float, down: float, wide: float) -> void:
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.add_theme_constant_override("line_spacing", 0); l.visible = false; hud._shadow(l); hud._pin(l, 0.5, at, Vector2(-wide * 0.5, down), Vector2(wide, 0), hud.root)
 static func cast_tex() -> Texture2D: return load("res://assets/textures/ui_cast.png")
 
 ## A sheet of paper. `o` sets anything in shaders/plate.gdshader.
@@ -135,6 +138,11 @@ static func outline(c: Control) -> Control: var m := ShaderMaterial.new(); m.sha
 static func edit(t: String, hint: String, f: Callable, w := 260.0) -> LineEdit:
 	var e := LineEdit.new(); e.text = t; e.placeholder_text = hint; e.custom_minimum_size = Vector2(w, 38); e.add_theme_font_override("font", font()); e.add_theme_font_size_override("font_size", 15); e.add_theme_color_override("font_color", BONE); e.add_theme_color_override("font_placeholder_color", Color(DIM, 0.6)); e.add_theme_stylebox_override("normal", box(SUNK, 6, Vector2(12, 6), "down")); e.add_theme_stylebox_override("focus", box(Color("fffdf8"), 6, Vector2(12, 6), "down")); e.add_theme_color_override("caret_color", AMBER); e.add_theme_color_override("selection_color", Color(SPICE, 0.45)); e.text_changed.connect(f); if hint == "Search": e.add_to_group("search")   # a controller has a button for it, see Pad.search
 	return e
+## For a field that is on screen: Enter calls `done`, Escape calls `gone`, and with mouse and keys one types at once.
+static func answers(e: LineEdit, done: Callable, gone: Callable) -> void:
+	e.text_submitted.connect(func(_t): done.call())
+	e.gui_input.connect(func(x: InputEvent): if x is InputEventKey and x.pressed and x.physical_keycode == KEY_ESCAPE: e.accept_event(); gone.call())
+	if not Pad.on: e.grab_focus(); e.caret_column = e.text.length()
 ## Rows that can be marked and copied, with figures and columns under each other, to stand in `lit`. SAYS: its tones, all of them readable on SUNK, which EYES is not.
 static var SAYS := {"": BONE, "echo": DIM, "warn": AMBER, "bad": BAD, "good": GOOD, "dev": DIM}
 static func journal(size := 14) -> RichTextLabel:
@@ -336,6 +344,9 @@ class Gauge extends Control:
 	func _say(t: String) -> void: if t != text: text = t; if l: l.text = t
 	func _process(dt: float) -> void: if absf(shown - value) > 0.001: shown = lerpf(shown, value, 1.0 - exp(-dt * 7.0)); m.set_shader_parameter("value", shown)
 
+## A ring that fills while {use} is held, with the key in its middle.
+static func use_ring(s := 54.0) -> Ring:
+	var r := Ring.new(s); r.color = SPICE; var k := Keys.make("{use}", 16, 0.5); k.set_anchors_preset(Control.PRESET_FULL_RECT); k.size_flags_vertical = Control.SIZE_FILL; r.add_child(k); return r
 ## One button of a controller, drawn. `b` is its name in Pad.BUTTONS, or lt, rt, ls, rs. `at` is the middle of its left side.
 const FACE := {a = Color("1b7a50"), b = Color("c92a50"), x = EYES, y = Color("d99a1c")}; const CAPS := {xbox = {lb = "LB", rb = "RB", lt = "LT", rt = "RT"}, sony = {lb = "L1", rb = "R1", lt = "L2", rt = "R2"}}
 static func glyph_w(b: String, h_: float) -> float: return h_ * (1.55 if b in CAPS.xbox else (1.3 if b in ["back", "start"] else 1.0))

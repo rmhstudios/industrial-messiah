@@ -107,7 +107,7 @@ static SUBMITTED: AtomicBool = AtomicBool::new(false);
 static MODE: AtomicU64 = AtomicU64::new(u64::MAX); // what the driver was told last
 fn below() -> Option<Below> { *BELOW.lock().unwrap_or_else(|e| e.into_inner()) }
 unsafe fn next_gipa() -> Option<Gipa> { let g = GIPA.load(Relaxed); (g != 0).then(|| std::mem::transmute::<usize, Gipa>(g)) }
-macro_rules! ask { ($g:expr, $of:expr, $n:literal) => { std::mem::transmute($g($of, concat!($n, "\0").as_ptr().cast())) } }
+macro_rules! ask { ($g:expr, $of:expr, $n:literal) => {{ #[allow(clippy::missing_transmute_annotations)] /* each use states the type it lands in */ let f = std::mem::transmute($g($of, concat!($n, "\0").as_ptr().cast())); f }} }
 unsafe fn link(mut h: *const Head, kind: i32) -> Option<*mut Chain> {
     while !h.is_null() { let c = h as *mut Chain; if (*h).kind == kind && (*c).what == 0 { return Some(c); } h = (*h).next; }
     None

@@ -94,6 +94,4 @@ func _light() -> void:
 	var key := [b.id, w.builds.shape(b), b.data.xf, on_] if b else [0]; if key == _key: return
 	_key = key; for n in _glow: n.queue_free()
 	_glow.clear(); if b == null: return
-	for part in Mats.model(key[1]):
-		var n := Mats.multi(part.mesh, 1, false); n.material_override = _mats[int(on_)]; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n); _glow.append(n)
-		n.multimesh.set_instance_transform(0, (b.data.xf as Transform3D).scaled_local(Vector3.ONE * 1.02) * part.xf); n.multimesh.visible_instance_count = 1
+	_glow.append_array(Mats.glow_copy(self, key[1], b.data.xf, _mats[int(on_)]))

@@ -3,7 +3,7 @@
 # not fit: plates that meet, letters cut off or over each other. To see it: tools/shot.sh OUT 1600x900 ui, with EXTRA="--hud x".
 # reach: once more with a controller, and nothing in any window may be out of the D-pad's way.
 # A size is what the interface gets to draw in: the window fitted to 1600x900, divided by the interface scale.
-cd "$(dirname "$0")/.."; R=0
+cd "$(dirname "$0")/.." || exit 1; R=0
 for q in ${SIZES:-1600x900 1600x1000 2150x900 1333x750 1143x643 1000x562 2286x1286 reach}; do
 	s=$q; F=; if [ $q = reach ]; then s=1600x900; F="--reach x"; fi
 	O=$(timeout 200 "${GODOT:-godot}" --headless --path . --fixed-fps 15 -- --shot ui --hud x --preset 0 --out x.png --room $s $F $EXTRA 2>&1); L=$(echo "$O" | grep -E '^UI |SCRIPT ERROR|^ERROR|at: .*res://' | sort | uniq -c)

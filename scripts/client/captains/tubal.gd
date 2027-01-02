@@ -7,16 +7,14 @@ var fires: Array = []   ## [x, z, metres, seconds left, seconds until it burns]
 var hot := 0.0; var wet := 0.0; var bite := 0.0; var spit := 0.0; var who := 0; var knocks := 0; var poured := 0; var smoke := 0.0
 var _mm: MultiMeshInstance3D; var _flame: MultiMeshInstance3D; var _light: OmniLight3D; var _tongs: MeshInstance3D; var _used := false
 
-func _glow(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_color = c; return m
 func _many(mesh: Mesh, n: int) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = n; mm.visible_instance_count = 0
 	var i := MultiMeshInstance3D.new(); i.multimesh = mm; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(i); return i
 func _ready() -> void:
-	var disc := CylinderMesh.new(); disc.top_radius = 1.0; disc.bottom_radius = 1.0; disc.height = 0.05; disc.radial_segments = 16; disc.rings = 1; disc.material = _glow(Color(0.85, 0.28, 0.05, 0.55)); _mm = _many(disc, MOST)
-	var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 0.22; cone.height = 0.8; cone.radial_segments = 6; cone.rings = 1; cone.material = _glow(Color(1.0, 0.55, 0.12, 0.7)); _flame = _many(cone, MOST * 5)
+	var disc := CylinderMesh.new(); disc.top_radius = 1.0; disc.bottom_radius = 1.0; disc.height = 0.05; disc.radial_segments = 16; disc.rings = 1; disc.material = Mats.additive(Color(0.85, 0.28, 0.05, 0.55)); _mm = _many(disc, MOST)
+	var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 0.22; cone.height = 0.8; cone.radial_segments = 6; cone.rings = 1; cone.material = Mats.additive(Color(1.0, 0.55, 0.12, 0.7)); _flame = _many(cone, MOST * 5)
 	_light = OmniLight3D.new(); _light.light_color = Color(1.0, 0.45, 0.15); _light.light_energy = 3.0; _light.omni_range = 7.0; _light.visible = false; add_child(_light)
-	var bar := BoxMesh.new(); bar.size = Vector3(0.5, 0.08, 1.1); bar.material = _glow(Color(1.0, 0.5, 0.2, 0.9)); _tongs = MeshInstance3D.new(); _tongs.mesh = bar; _tongs.visible = false; add_child(_tongs)
+	var bar := BoxMesh.new(); bar.size = Vector3(0.5, 0.08, 1.1); bar.material = Mats.additive(Color(1.0, 0.5, 0.2, 0.9)); _tongs = MeshInstance3D.new(); _tongs.mesh = bar; _tongs.visible = false; add_child(_tongs)
 
 func anvil() -> Vector3:
 	var p: Vector2 = Keeps.frame(w.terrain, "tubal") * (Keeps.things("tubal", "tubal_anvil")[0][1] as Vector2); return Vector3(p.x, w.terrain.height(p.x, p.y), p.y)

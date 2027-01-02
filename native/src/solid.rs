@@ -47,7 +47,7 @@ impl Shape {
     }
     fn raw(n: usize, tris: &[P3]) -> Shape {
         let half = n as f32 * CELL * 0.5; let mut all: Vec<(u32, Span)> = Vec::with_capacity(tris.len());
-        for t in tris.chunks_exact(3) {
+        for t in tris.as_chunks::<3>().0 {
             if !t.iter().flatten().all(|v| v.is_finite()) || t.iter().all(|p| p[1] <= HAIR) { continue; }
             let (u, v) = ([t[2][0] - t[0][0], t[2][1] - t[0][1], t[2][2] - t[0][2]], [t[1][0] - t[0][0], t[1][1] - t[0][1], t[1][2] - t[0][2]]);
             let out = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; let long = (out[0] * out[0] + out[1] * out[1] + out[2] * out[2]).sqrt(); let out = if long > 0.0 && long.is_finite() { [out[0] / long, 0.0, out[2] / long] } else { [0.0; 3] };
@@ -122,7 +122,8 @@ impl Poly {
     /// What of it is over that row of cells.
     fn within(&self, a: usize, c: usize) -> Poly {
         let r = self.reach(a); let (lo, hi) = (c as f32 * CELL, (c + 1) as f32 * CELL); let mut p = *self;
-        if r[0] < lo - 0.0101 { p = p.cut(a, lo, 1.0); } if r[1] > hi + 0.0101 { p = p.cut(a, hi, -1.0); } p
+        if r[0] < lo - 0.0101 { p = p.cut(a, lo, 1.0); }
+        if r[1] > hi + 0.0101 { p = p.cut(a, hi, -1.0); } p
     }
     fn cut(&self, a: usize, at: f32, side: f32) -> Poly {
         let mut o = Poly { n: 0, v: [[0.0; 3]; 7] };
@@ -287,7 +288,8 @@ impl Space {
     fn wall(&self, p: P3) -> bool { self.solid(p) && [0usize, 1].iter().any(|k| DIRS[*k..].iter().step_by(2).filter(|d| self.solid([p[0] + d[0] * 0.25, p[1], p[2] + d[1] * 0.25])).count() > 1) }
     /// How far one sees. Whoever looks out from inside something sees out of it.
     fn reach(&self, from: P3, way: P3, far: f32) -> f32 {
-        let l = (way[0] * way[0] + way[1] * way[1] + way[2] * way[2]).sqrt(); if far.is_nan() { return 0.0; } if !sane(&from) || !sane(&way) || l < 1e-6 || self.all.is_empty() { return far; }
+        let l = (way[0] * way[0] + way[1] * way[1] + way[2] * way[2]).sqrt(); if far.is_nan() { return 0.0; }
+        if !sane(&from) || !sane(&way) || l < 1e-6 || self.all.is_empty() { return far; }
         let at = |t: f32| { let k = t / l; [from[0] + way[0] * k, from[1] + way[1] * k, from[2] + way[2] * k] }; let mut out = !self.wall(from); let mut t = 0.0;
         while t < far.min(100.0) {
             let n = (t + 0.1).min(far); if !self.wall(at(n)) { out = true; } else if out { let (mut a, mut b) = (t, n); for _ in 0..4 { let m = (a + b) * 0.5; if self.wall(at(m)) { b = m; } else { a = m; } } return a; } t = n;
@@ -298,7 +300,8 @@ impl Space {
     fn free(&self, p: P2, floor: f32, out: &mut Vec<(f32, f32, bool)>) {
         let o = [(cell(p[0]) - 3) as f32 * CELL, (cell(p[1]) - 3) as f32 * CELL]; let mut hit: Vec<(f32, f32, bool)> = Vec::with_capacity(48);
         self.each(p, 3, |i, j, w, c, up| for s in c { let d = long(gap(p[0] - o[0] - i as f32 * CELL, p[1] - o[1] - j as f32 * CELL, &w.part(s.b))); if d < NEAR { let (a, b) = (s.lo + up - TALL, s.hi + up - if d < FEET { 0.0 } else { STEP }); if a < b { hit.push((a, b, d < FEET)); } } });
-        hit.sort_unstable_by(|a, b| a.0.total_cmp(&b.0)); let mut y = (floor, true); for h in hit { if h.0 > y.0 + 0.01 { out.push((y.0, h.0, y.1)); } if h.1 > y.0 { y = (h.1, h.2); } } out.push((y.0, f32::INFINITY, y.1));
+        hit.sort_unstable_by(|a, b| a.0.total_cmp(&b.0)); let mut y = (floor, true); for h in hit { if h.0 > y.0 + 0.01 { out.push((y.0, h.0, y.1)); }
+        if h.1 > y.0 { y = (h.1, h.2); } } out.push((y.0, f32::INFINITY, y.1));
     }
     /// No way from there to a tile without a building. Goes over places 12.5 cm apart, and in each knows how high one gets there.
     fn pent(&self, p: P3, floor: f32, hop: f32) -> bool {
@@ -377,7 +380,7 @@ impl NativeSolid {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tongue::Dice;
+    use crate::dice::Dice;
     type Tri = Vec<P3>;
     const STEP: f32 = 0.55;
     /// Six faces, wound as the engine does: clockwise seen from outside.
@@ -400,6 +403,7 @@ mod tests {
     fn last(v: Vec<P2>) -> P2 { *v.last().unwrap() }
     fn near(a: f32, b: f32, by: f32) -> bool { (a - b).abs() <= by }
     /// How far a body is from what is in its way, worked out the slow way: every cell for itself.
+    #[allow(clippy::approx_constant)] // 0.70711, not FRAC_1_SQRT_2: the same numbers as before
     fn room(s: &Space, p: P3, step: f32) -> f32 {
         let mut tops = vec![]; let mut all = vec![]; let (cx, cz) = (cell(p[0]), cell(p[2]));
         for z in cz - 5..=cz + 5 { for x in cx - 5..=cx + 5 { let Some(b) = s.at(x.div_euclid(PER), z.div_euclid(PER)) else { continue };
@@ -554,6 +558,7 @@ mod tests {
         s.drop_it(-1); assert!(s.all.len() == 2 && s.tiles.len() == 2 && !s.ground([3.5, 0.0, -0.2], STEP).1);
     }
     #[test]
+    #[allow(clippy::approx_constant)] // 6.28, not TAU: the dice give the same places as before
     fn walks_at_random() {
         let mut d = Dice::new(3); let mut s = Space::default(); let names: Vec<String> = (0..12).map(|i| i.to_string()).collect();
         for n in &names {
@@ -581,6 +586,7 @@ mod tests {
     }
     /// A model as big as they come, and a town. Only what players run has to be quick, and half of the calls count: the machine has other things to do.
     #[test]
+    #[allow(clippy::approx_constant)] // 6.28, not TAU: the dice give the same places as before
     fn quick() {
         let mut t = vec![]; let mut d = Dice::new(11); while t.len() < 180_000 { let a = d.roll() * 6.28; let r = 1.0 + d.roll() * 4.8; let m = [a.cos() * r, d.roll() * 6.0, a.sin() * r]; for _ in 0..3 { t.push([m[0] + d.roll() * 0.2, m[1] + d.roll() * 0.2, m[2] + d.roll() * 0.2]); } }
         let mut s = Space::default(); let shape = (0..3).map(|_| { let c = std::time::Instant::now(); assert!(s.shape("a", 6, &t) > 0); c.elapsed().as_secs_f32() * 1000.0 }).fold(1e9, f32::min); let mut s2 = Space::default(); s2.shape("o", 2, &odd()); for z in -20..20 { for x in -20..20 { s2.put(z * 100 + x, "o", [x as i32 * 2, z as i32 * 2], 2, quarter((x + z).rem_euclid(4) as usize)); } }

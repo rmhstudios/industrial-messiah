@@ -10,6 +10,7 @@ mod cloth;
 mod clouds;
 mod crooked;
 mod crowd;
+mod dice;
 mod discord;
 mod factory;
 mod faults;

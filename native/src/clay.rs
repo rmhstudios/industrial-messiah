@@ -2,7 +2,7 @@
 //! factory.rs, which asks here with three questions: what a step onto a tile costs, whether a wall bars the edge between two, and where to.
 use rustc_hash::FxHashMap;
 use crate::terrain::NativeTerrain;
-use crate::track::{NativeBeat, turn};
+use crate::track::{head, turn, NativeBeat};
 use godot::prelude::*;
 use std::collections::{BinaryHeap, VecDeque};
 
@@ -77,11 +77,10 @@ impl NativeClayView {
     #[constant] const ROOM: i64 = ROOM as i64;
     #[func]
     fn heard(&mut self, b: PackedByteArray) {
-        let b = b.as_slice(); if b.len() < 4 + ROW || (b.len() - 4) % ROW != 0 { return; }
-        let ms = u32::from_le_bytes([b[0], b[1], b[2], b[3]]); let by = ms.wrapping_sub(self.last) as i32;
-        if self.time < 0.0 { self.time = 0.0; } else if by > 0 { self.time += by as f64 * 0.001; } else if by > -1000 { return; } else { self.time = 0.0; self.all.clear(); } // another host
+        let b = b.as_slice(); let Some((ms, anew)) = head(b, ROW, self.last, &mut self.time) else { return };
+        if anew { self.all.clear(); }
         self.last = ms; self.word = self.now; self.beat.bind_mut().heard(self.time);
-        for r in b[4..].chunks_exact(ROW) {
+        for r in b[4..].as_chunks::<ROW>().0 {
             let id = u16::from_le_bytes([r[0], r[1]]); let u = |i: usize| i16::from_le_bytes([r[i], r[i + 1]]) as f32 / 28.0; let at = Vector2::new(u(2), u(4));
             let i = self.all.iter().position(|q| q.id == id).unwrap_or_else(|| { self.all.push(Shown { id, way: VecDeque::new(), heard: 0.0, item: 0, wet: 1.0, at: Vector3::ZERO, yaw: 0.0, step: id as f32 * 0.37 % 1.0, on: 0.0, hold: 0.0, work: 0.0, grown: 0.0, seen: false }); self.all.len() - 1 });
             let q = &mut self.all[i]; q.heard = self.now; q.item = r[8]; q.wet = (r[9] as f32 - 100.0) / 100.0; let yaw = r[6] as f64 / 256.0 * std::f64::consts::TAU; let yaw = q.way.back().map_or(yaw, |l| l.yaw + turn(l.yaw, yaw));

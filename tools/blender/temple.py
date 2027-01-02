@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, bmesh
 from kit import Model
 from detail import Quad, plates, frustum
-from eden import OUT, put, petal, ring_, arch, beam, flat, sheet, pinion, bench
+from eden import OUT, put, petal, ring_, arch, beam, flat, sheet, pinion
 from mathutils import Vector, Matrix
 sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
 def model(f): REG[f.__name__] = f; return f
@@ -64,7 +64,7 @@ def palm(M, at, x, z0, z1, y=0., m='gild', w=None):
     H = z1-z0; n = at(0, 0, 1)-at(0, 0, 0); q = w or H*.30; top = z0+H*.66
     P = [at(x, z0, y+.04), at(x, z0+H*.35, y+.06), at(x, top, y+.06)]; M.tube(m, P, H*.030, 6, H*.020); panel(M, m, at, x-H*.09, x+H*.09, z0-.02, z0+H*.05, .08, y)
     for a in (90, 52, 128, 18, 162, -22, 202):
-        r = math.radians(a); o = at(x+cos(r), sin(r), 0)-at(x, 0, 0); down = Vector((0,0,-1)); L = q*(1.12 if a in (90, 52, 128) else 1.0); petal(M, m, at(x, top, y+.05), o, n, L, L*.36, .10, .05, .35, 3, 2, .02)
+        r = math.radians(a); o = at(x+cos(r), sin(r), 0)-at(x, 0, 0); L = q*(1.12 if a in (90, 52, 128) else 1.0); petal(M, m, at(x, top, y+.05), o, n, L, L*.36, .10, .05, .35, 3, 2, .02)
     for s in (-1, 1): M.ball(m, at(x+s*q*.16, top-q*.20, y+.08), q*.11, (1,1,1.25), 6)
 def window(M, at, x, z0, z1, w, y=0., m='marble', pane='panegold', t=.14):
     """Narrow, with a round head and light behind it."""
@@ -114,7 +114,7 @@ def rimmon(M, x, y, z, k, m='gild', seg=9):
 @model
 def temple(M):
     """What is staked out: corner stones, pegs and lines, a few stones, and the desk with the plans, which stays."""
-    M.fine = 3.; M.floor = .38; M.grime = .7; rng = random.Random(3); g = .20
+    M.fine = 3.; M.floor = .38; M.grime = .7; g = .20
     def line(P, z=g):
         for a, b in zip(P, P[1:]):
             a, b = Vector((*a, 0)), Vector((*b, 0)); n = max(1, round((b-a).length/3.2)); M.tube('wool', [a.lerp(b, i/(n*2))+Vector((0,0,z-(.05 if i % 2 else 0))) for i in range(n*2+1)], .060, 5)
@@ -164,7 +164,7 @@ def temple1(M):
 TOP = 3.95   # of the great wall
 def tower(M, x, y, w, h, seed, arches=True):
     """A stout square tower on the wall."""
-    rng = random.Random(seed); a = w/2; X = (x-a, x+a, y-a, y+a); blk(M, 'concrete2', *X, COURT-.02, COURT+.55, .07); core = (x-a+.08, x+a-.08, y-a+.08, y+a-.08); blk(M, 'marble', *core, COURT+.4, h, .03)
+    a = w/2; X = (x-a, x+a, y-a, y+a); blk(M, 'concrete2', *X, COURT-.02, COURT+.55, .07); core = (x-a+.08, x+a-.08, y-a+.08, y+a-.08); blk(M, 'marble', *core, COURT+.4, h, .03)
     zs = [COURT+.55+(h-.9-COURT-.55)*k/5 for k in range(6)]
     for i, (z0, z1) in enumerate(zip(zs, zs[1:])):   # corner stones, long and short by turns
         for sx in (-1,1):
@@ -222,7 +222,7 @@ def ox(M):
         M.tube('gild', [(s*.10,.76,1.26),(s*.24,.78,1.33),(s*.31,.84,1.46),(s*.27,.90,1.60)], .055, 6, .015); pad_(M, 'copper', (s*.17,.72,1.20), (s,-.15,-.12), (0,1,.3), .26, .15, .05, .4, 0, .5, 6, 6); M.ball('pit', (s*.165,.945,1.13), .034, seg=6); M.ball('gild', (s*.20,.18,.06), .12, (1,1,.6), 6)
 def sea(M):
     x = y = z = 0; seg = 36
-    M.lathe('marble', (x,y,z-.05), [(3.05,0),(3.05,.13),(2.95,.17),(.02,.17)], 40); Z = z+.12; R = 2.12
+    M.lathe('marble', (x,y,z-.05), [(3.05,0),(3.05,.13),(2.95,.17),(.02,.17)], 40); Z = z+.12
     copies(M, lambda: ox(M), [(x+cos(a)*1.72+cos(b)*k*.66, y+sin(a)*1.72+sin(b)*k*.66, Z, q*90-90, 1) for q in range(4) for k in (-1,0,1) for a in [q*pi/2] for b in [a+pi/2]])
     M.lathe('gild', (x,y,Z), [(1.0,0),(.9,.10),(.62,.35),(.66,.9),(1.1,1.22)], 20); b = Z+1.22
     M.lathe('copper', (x,y,b), [(.02,0),(1.15,.02),(1.62,.16),(1.92,.46),(2.06,.86),(2.09,1.20),(2.20,1.46),(2.46,1.66),(2.50,1.72),(2.42,1.76),(2.16,1.60),(1.98,1.34),(.02,1.30)], seg)   # its brim like the flowers of lilies
@@ -303,7 +303,7 @@ def temple4(M):
 # ---- 5. "And the greater house he cieled with fir tree, which he overlaid with fine gold, and set thereon palm trees and chains" (2 Chronicles 3:5)
 def chambers(M, s, y0, y1, seed):
     """Three floors of rooms against the wall, each a little narrower than the one below it (1 Kings 6:5)."""
-    rng = random.Random(seed); n = max(2, round((y1-y0)/1.5)); w = HALL[1]-.05
+    n = max(2, round((y1-y0)/1.5)); w = HALL[1]-.05
     for k, (x, z0, z1) in enumerate(((7.0,HOUSE-.02,3.9),(6.72,3.9,6.0),(6.44,6.0,8.0))):
         blk(M, 'marble' if k % 2 else 'stone', *sorted((s*w,s*(x-.10))), y0, y1, z0, z1-.2, 0); at = face((s*(x-.10),(y0+y1)/2,0), (s,0,0)); h = (y1-y0)/2; p = 2*h/n
         for i in range(n+1): u = -h+p*i; panel(M, 'marble', at, max(-h, u-.17), min(h, u+.17), z0, z1-.2, .10, 0, .03)
@@ -435,7 +435,7 @@ def scaffold(M, a, b, out, z0, z1, deep=1.05, step=2.1, bay=2.5, stair=0, first=
         if z < z1-.9: pole(M, a+o*deep+Z*(z+.95), b+o*deep+Z*(z+.95), .056)
         for i in range(n+1): p = a+d*L*i/n+Z*(z-.05); pole(M, p-o*.18, p+o*(deep+.18), .056)
         for q, m in ((.27,'wool'),(.73,'tawny')): beam(M, m, [a+o*deep*q-d*.22+Z*(z+.03), b+o*deep*q+d*.22+Z*(z+.03)], deep*.42, .07)
-    for i in range(0, n, 2): t = lv[0] if lv else z1; pole(M, a+d*L*i/n+o*(deep+.09)+Z*(z0+.1), a+d*L*(i+1)/n+o*(deep+.09)+Z*min(z1, z0+(z1-z0)*.6), .056)
+    for i in range(0, n, 2): pole(M, a+d*L*i/n+o*(deep+.09)+Z*(z0+.1), a+d*L*(i+1)/n+o*(deep+.09)+Z*min(z1, z0+(z1-z0)*.6), .056)
     p = a+d*L*(stair+.5)/n; prev = z0
     for i, z in enumerate(lv): q = p+o*(deep+.16); rungs(M, q+Vector((0,0,prev))+o*(.42 if i == 0 else .0), q+Vector((0,0,z+.25)), d); prev = z
 def stack(M, x, y, z, n=3, m=('marble','stone','marble','concrete2'), turn=0, seed=1, w=1.15):

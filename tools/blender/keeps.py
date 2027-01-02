@@ -59,7 +59,7 @@ def fold(M, to):
 COURSE = ((-.4,.92,.96),(.92,2.22,.86),(2.22,3.42,.82),(3.42,4.62,.78),(4.62,5.78,.74))   # from, to, how far out. The same in every piece, so that a stone can run on into the next
 def courses(M, cuts, seed, skip=(), top=5.78):
     """The face of a wall. cuts: for every course where its joints are, and None at an end where the stone runs on."""
-    S = Stone(M, 'ash', seed); C = []; y = .60
+    S = Stone(M, 'ash', seed); C = []
     for i, ((z0, z1, out), row) in enumerate(zip(COURSE, cuts)):
         if z0 >= top: continue
         K = [-1.]+[k for k in row if k is not None and abs(k) < 1]+[1.]; l, r = row[0] is not None, row[-1] is not None
@@ -82,7 +82,7 @@ def wall_b(M):
 @piece()
 def wall_c(M):
     """Stones are missing, and a crack runs through."""
-    M.fine = 9; M.floor = .5; core(M); C = courses(M, ((-1,-.35,1),(None,.35,None),(-1,-.2,.45,1),(None,-.5,.3,None),(-1,.1,1)), 3, ((2,1),(3,1))); S = Stone(M, 'ash', 9); S.box((.15,1.12,0), .20, .16, .26, (.15,.12), .5, .05, lump=.05); S.box((-.45,1.20,0), .12, .11, .16, (.09,.09), 1.1, .03, lump=.03); S.face(-.17, .12, 2.24, 2.62, .78, .04); S.done()
+    M.fine = 9; M.floor = .5; core(M); S = Stone(M, 'ash', 9); S.box((.15,1.12,0), .20, .16, .26, (.15,.12), .5, .05, lump=.05); S.box((-.45,1.20,0), .12, .11, .16, (.09,.09), 1.1, .03, lump=.03); S.face(-.17, .12, 2.24, 2.62, .78, .04); S.done()
     line(M, 'ash', lambda a, b: (V(-a, .885 if b < 2.22 else .845, b), V(0,1,0)), [(-.55,2.2,.03),(-.42,1.9,.045),(-.52,1.6,.04),(-.34,1.25,.03),(-.42,1.0,.004)], .012)
 @piece()
 def wall_d(M):
@@ -150,7 +150,7 @@ def roof(M):
 def roof_gap(M):
     """Here it has fallen in, and the day comes down."""
     M.fine = 9; M.floor = .6; S = Stone(M, 'dusk', 7)
-    for i in range(9): a = i/9*tau; r = (.86,.94,.80,.92,.88,.78,.95,.84,.90)[i]; x, y = cos(a), sin(a); k = max(abs(x), abs(y)); S.box((x/k*(1.0-.17), y/k*(1.0-.17), 5.25), .20+.06*(i % 3), .19+.05*((i+1) % 3), .72+.12*(i % 2), cham=.05, turn=a*.3, under=True, lump=.06)
+    for i in range(9): a = i/9*tau; x, y = cos(a), sin(a); k = max(abs(x), abs(y)); S.box((x/k*(1.0-.17), y/k*(1.0-.17), 5.25), .20+.06*(i % 3), .19+.05*((i+1) % 3), .72+.12*(i % 2), cham=.05, turn=a*.3, under=True, lump=.06)
     S.done()
 @piece()
 def beam_(M):
@@ -182,7 +182,7 @@ def floor_b(M):
 @piece()
 def slime(M):
     """Slime pits (Genesis 14:10), one tile of them: pitch that swells slowly, folds of it that shine, and bubbles. Its edges fit on every side, however it is turned."""
-    M.fine = 9; M.floor = .9; plane(M, 'pit', [[V(-1,-1,.02),V(1,-1,.02),V(1,1,.02),V(-1,1,.02)]]); g = random.Random(6); bm = bmesh.new()
+    M.fine = 9; M.floor = .9; plane(M, 'pit', [[V(-1,-1,.02),V(1,-1,.02),V(1,1,.02),V(-1,1,.02)]]); bm = bmesh.new()
     for x, y, a, b, t in ((-.35,-.40,.52,.20,.5),(.38,.10,.46,.17,-.4),(-.25,.55,.50,.18,.2),(.55,-.66,.34,.14,.9)):   # folds: long low cushions with a bent back
         n = 9; c = [V(x+cos(t)*a*u-sin(t)*.16*sin(u*3), y+sin(t)*a*u+cos(t)*.16*sin(u*3), 0) for u in [-1+2*i/n for i in range(n+1)]]; R = []
         for i, p in enumerate(c): d = (c[min(i+1,n)]-c[max(i-1,0)]).normalized(); w = V(-d.y,d.x,0)*b*math.sqrt(max(1-(2*i/n-1)**2,.004)); R.append([bm.verts.new(p+w*k+V(0,0,z)) for k, z in ((1,.012),(.5,.050*w.length/b+.012),(-.5,.050*w.length/b+.012),(-1,.012))])
@@ -295,7 +295,7 @@ def chain(M):
 @piece()
 def bones(M):
     """Of what was eaten here: oxen, by the size of them."""
-    M.fine = 9; M.floor = .6; g = random.Random(5)
+    M.fine = 9; M.floor = .6
     def bone(p, d, l, r): p, d = Vector(p), Vector(d).normalized(); x = side(d); M.tube('tooth', [p, p+d*l*.5+V(0,0,.02), p+d*l], r, 5, r*.85); [M.ball('tooth', p+d*l*e+x*s*r*1.1, r*1.55, seg=6) for e in (0,1) for s in (-1,1)]
     for p, d, l, r in (((-.55,-.30,.10),(1,.35,.02),.85,.055),((.15,.45,.09),(.8,-.7,.0),.70,.050),((-.45,.35,.09),(.5,.9,0),.55,.045),((.10,-.05,.20),(-.8,.5,.10),.75,.048)): bone(p, d, l, r)
     for i in range(4): x = .28+.17*i; M.tube('tooth', [V(x,-.62,.04),V(x+.02,-.66,.34),V(x+.04,-.46,.52),V(x+.05,-.22,.50)], .030, 5, .010)
@@ -333,7 +333,7 @@ def stool(M):
     """As high as a man's breast."""
     M.fine = 9; M.floor = .5; M.lathe('leather', (0,0,1.12), [(.001,0),(.72,0),(.78,.06),(.78,.18),(.70,.24),(.001,.20)], 12); [M.box('leather', (cos(a)*.60,sin(a)*.60,-.1), (.26,.26,1.28), taper=(.8,.8), rot=(0,0,math.degrees(a)), bevel=.04, shift=(-cos(a)*.10,-sin(a)*.10)) for a in (.5,2.6,4.7)]
 if __name__ == '__main__':
-    import keeps as K, keeps_agag, keeps_nimrod, keeps_tubal; REG = K.REG   # this file runs a second time under its own name: theirs are written there, too
+    import keeps as K, keeps_agag, keeps_nimrod, keeps_tubal; REG = K.REG   # this file runs a second time under its own name: theirs are written there, too  # noqa: F401  (importing them fills REG)
     os.makedirs(OUT, exist_ok=True); names = {n.rstrip('_') if n.endswith('_') else n: n for n in REG}
     for n in ([k for k in names if k in sys.argv[1:] or any(a.endswith('*') and k.startswith(a[:-1]) for a in sys.argv[1:])] or names):
         f, camps.FAR = REG[names[n]]; M = Model(n); f(M); fold(M, K.FOLD.get(n.removesuffix('_far'), {})); report(M, OUT)

@@ -3,7 +3,7 @@ python tools/blender/visions.py [name ...]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from eden import *
 import numpy as np; tau_ = 2*np.pi
-from sculpt import carve, ball as sb, rod as sr, curve as sc, smin, smax, pleat, tube as st
+from sculpt import carve, ball as sb, rod as sr, curve as sc, smin, smax, tube as st
 REG = {}
 def model(f): REG[f.__name__] = f; return f
 
@@ -56,7 +56,7 @@ def vision_jars(M):
 @model
 def vision_stone(M):
     """Genesis 28:18: the stone he had for his pillow, set up, with oil on its top. 1.5 m."""
-    M.fine = .12; from mathutils import noise
+    M.fine = .12; 
     def f(P):
         d = smax(sr(P, (0,0,.1), (.04,0,1.10), .42, .31), np.abs(P[1]*.92+P[0]*.18)-.24, .10); d = smax(d, P[2]-1.42-.12*P[0], .08); return d+.035*np.sin(P[0]*7+P[2]*4)*np.sin(P[1]*6-P[2]*5+1)
     carve(M, 'stone', f, (-.7,-.6,-.1), (.7,.6,1.6), .035, 5200); carve(M, 'gild', lambda P: smax(smax(f(P)-.012, 1.27+.10*np.sin(P[0]*11+1)+.06*np.sin(P[1]*17)-P[2], .03), P[2]-1.6, .02), (-.7,-.6,1.0), (.7,.6,1.6), .03, 1800)
@@ -77,7 +77,7 @@ def rough(P, k=1.): X, Y, Z = P; return .5*np.sin(X*2.1*k+1.7*np.sin(Z*1.3*k+Y*k
 @model
 def vision_statue(M):
     """Daniel 2: a king of 24 m, as they were hewn in Assyria. Fine gold, silver, brass, iron, and feet part of iron and part of clay. His eyes are shut."""
-    M.fine = 2.2; from sculpt import step
+    M.fine = 2.2; 
     # ---------- the head, of fine gold
     def head(P):
         X, Y, Z = P; A = (np.abs(X), Y, Z)

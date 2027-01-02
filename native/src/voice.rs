@@ -3,7 +3,8 @@
 //! only passes packets on (scripts/net.gd). See "Voices" in docs/NETWORKING.md.
 //!
 //! A packet: flags and burst number (1 byte), place in the burst (2 bytes), 40 ms of Opus at 16 kHz.
-use crate::tongue::{soft, Biquad, Dice, Tongue, HOP, SR};
+use crate::dice::Dice;
+use crate::tongue::{soft, Biquad, Tongue, HOP, SR};
 use godot::prelude::*;
 use std::collections::BTreeMap;
 use unsafe_libopus::{self as opus, opus_decoder_ctl, opus_encoder_ctl};
@@ -235,8 +236,8 @@ impl Mouth {
         }
         let mut raw = std::mem::take(&mut self.raw);
         self.down.run(x, &mut raw);
-        for h in raw.chunks_exact(HOP) {
-            self.hop(h.try_into().unwrap(), talk, out);
+        for h in raw.as_chunks::<HOP>().0 {
+            self.hop(h, talk, out);
         }
         raw.drain(..raw.len() / HOP * HOP);
         self.raw = raw;
@@ -344,11 +345,10 @@ impl Hall {
         self.lift = (self.lift + 1.0 / 900.0) % 1.0;
         let up: f32 = [self.lift, (self.lift + 0.5) % 1.0].iter().map(|&p| self.back(2.0 + (1.0 - p) * 900.0) * (1.0 - (2.0 * p - 1.0).abs())).sum();
         let into = self.clear.run(x * 0.5 + many * 0.28 + up * 0.55);
-        let mut y = [0f32; 4];
         for i in 0..4 {
             self.dull[i] += (self.rooms[i][self.ends[i]] - self.dull[i]) * 0.55;
-            y[i] = self.dull[i];
         }
+        let y = self.dull;
         let all = y.iter().sum::<f32>() * 0.5;
         for i in 0..4 {
             self.rooms[i][self.ends[i]] = into * 0.5 + (y[i] - all) * 0.8;
@@ -796,7 +796,7 @@ mod tests {
                 assert!((15900..=16000).contains(&y.len()), "{rate}: {}", y.len());
                 loud(&y[2000..15000])
             };
-            assert!((tone(1000.0) - 0.7071).abs() < 0.02, "{rate}: {}", tone(1000.0));
+            assert!((tone(1000.0) - std::f32::consts::FRAC_1_SQRT_2).abs() < 0.02, "{rate}: {}", tone(1000.0));
             if rate > 40000.0 {
                 assert!(tone(10000.0) < 0.02, "{rate}: {}", tone(10000.0));
             }

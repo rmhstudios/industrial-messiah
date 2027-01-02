@@ -3,7 +3,7 @@ All of it is made on the same body as people.py and carries the same joints, so 
 Usage: python tools/blender/wear.py [hair_long beard_full ..]"""
 import random
 from people import *
-from people import _st, _bt
+from people import _st
 OUTDIR = os.path.join(OUT, 'wear'); os.makedirs(OUTDIR, exist_ok=True)
 del Person.sheet   # the net of the multitude: `save` takes anything of that name for a cape. Nothing here is made with it
 import kit; kit.COL.update(scarlet=(.84,.07,.035), sea=(.45,.68,.9))   # the stones of the crown of pure gold
@@ -190,7 +190,6 @@ def band(P, m, path, w, off, n=5, thick=.0045, R=20, joint=None, side=None, wave
     """A strip of cloth: path gives (middle, across) for u from 0 to 1, laid `off` over everything made so far."""
     T = over(P); bm = bmesh.new(); G = []; K = len(path); L = [0.]
     for a, b in zip(path, path[1:]): L.append(L[-1] + (b[0]-a[0]).length)
-    keep = []
     for i, (c, x, o) in enumerate(path):
         G.append([]); W = w(i/(K-1)) if callable(w) else w
         for j in range(n+1):
@@ -356,7 +355,7 @@ def crown_blossom(P):
 def crown_circlet(P):
     """A thin gold circlet that rises to a point over the brow."""
     f = lambda a: 22 + 7*math.exp(-(a/13)**2) - 10*(1-cos(rad(a)))/2; P.tube('gild', [at(a, f(a), BULK) for a, _ in ring_at(f, 90)], .0040, 8, 'head', flat=.8); P.tube('gild', [at(a, f(a) - 3.4 - 2.5*math.exp(-(a/9)**2), BULK) for a, _ in ring_at(f, 90)], .0026, 7, 'head')
-    p = at(0, 25.5, BULK+.004); o = (p-HEAD).normalized(); b = bmesh.new(); bmesh.ops.create_uvsphere(b, u_segments=12, v_segments=8, radius=.0075); b.transform(Matrix.Translation(p)); P.add('pearl', b, 'head', 0, solid=True)
+    p = at(0, 25.5, BULK+.004); b = bmesh.new(); bmesh.ops.create_uvsphere(b, u_segments=12, v_segments=8, radius=.0075); b.transform(Matrix.Translation(p)); P.add('pearl', b, 'head', 0, solid=True)
     for s in (-1, 1): [P.tube('gild', [at(s*a, f(a)-1.7+2.2*k, BULK+.001) for k in (-1, 1)], .0024, 6, 'head') for a in (12, 24, 36, 48, 60)]
 def crown_pure(P):
     """A crown of pure gold (Psalm 21:3): a broad band set with stones, and lilies round it, the tallest over the brow."""

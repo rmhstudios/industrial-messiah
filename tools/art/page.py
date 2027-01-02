@@ -65,7 +65,7 @@ def tendril(p, a, s, turn):
     ink(q, 2.0, STEM); dot(q[-1], 3.4)
 
 def border():
-    x0, y0, x1, y1 = BAND, BAND, W-BAND, H-BAND; r = 46; w, h = x1-x0, y1-y0
+    x0, y0, x1, y1 = BAND, BAND, W-BAND, H-BAND; r = 46
     way = []   # the middle of the border, round at the corners: (x, y, direction)
     for cx, cy, a in ((x1-r, y0+r, -pi/2), (x1-r, y1-r, 0), (x0+r, y1-r, pi/2), (x0+r, y0+r, pi)):
         way += [(cx + cos(a + t*pi/2)*r, cy + sin(a + t*pi/2)*r) for t in (i/12 for i in range(13))]

@@ -2,10 +2,10 @@
 A fish looks along x. shaders/fish.gdshader bends it by its place along x, so `fish` is one part, 0.7 m long, its middle at 0."""
 import sys, os, math, random
 sys.path.insert(0, os.path.dirname(__file__))
-import kit, bmesh
+import kit, bmesh  # noqa: F401  (kit first: bmesh exists only once bpy is loaded)
 from kit import Model
 from mathutils import Vector, Matrix
-from eden import OUT, put, sheet, beam, ring_, _boat
+from eden import OUT, put, sheet, ring_, _boat
 sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
 def model(f): REG[f.__name__] = f; return f
 

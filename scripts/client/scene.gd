@@ -213,7 +213,7 @@ func _gloom() -> float:
 func _screen() -> void:
 	_ui = Control.new(); _ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud.root.add_child(_ui); _ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade = ColorRect.new(); _shade.color = Color(UI.BONE.darkened(0.8), 0.0); _shade.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ui.add_child(_shade); _shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_ring = UI.Ring.new(54.0); var key := UI.Keys.make("{use}", 16, 0.5); key.set_anchors_preset(Control.PRESET_FULL_RECT); key.size_flags_vertical = Control.SIZE_FILL; _ring.add_child(key); _ring.color = UI.SPICE; _ring.visible = false; _ui.add_child(_ring)
+	_ring = UI.use_ring(); _ring.visible = false; _ui.add_child(_ring)
 	_ring.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 36)
 	_title = null; if data.title.is_empty(): return
 	var v := _titles(Data.KEEPS.names[Keeps.IDS.find(data.keep)], data.title[2]); _title = v; _ui.add_child(v); v.modulate.a = 0.0

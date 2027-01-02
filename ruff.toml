@@ -1,0 +1,13 @@
+# `ruff check` must pass. Only rules that find mistakes, nothing about style. Tested with ruff 0.16.9.
+target-version = "py310"
+
+[lint]
+select = [
+    "E9",  # does not parse
+    "F",   # pyflakes: unused or undefined names, redefinitions
+    # bugbear, those that can only be a mistake
+    "B002", "B003", "B004", "B005", "B012", "B015", "B016", "B017", "B018", "B019", "B020", "B021", "B022", "B025", "B026", "B029", "B030", "B031", "B032", "B033", "B035", "B039",
+]
+ignore = [
+    "F403", "F405",  # the model scripts work by star imports
+]

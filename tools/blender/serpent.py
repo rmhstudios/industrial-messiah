@@ -5,10 +5,10 @@ What tells it from the others at 200 m is the outline, so that comes first: a lo
 like a broken saw, and no wings at all."""
 import sys, os, math, random, json, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bpy, bmesh, kit
+import bpy, bmesh, kit  # noqa: F401  (bpy first: bmesh exists only once it is loaded)
 from kit import Model
 from detail import Loft
-from mathutils import Vector, Matrix, noise
+from mathutils import Vector, noise
 sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; V = lambda *q: Vector(q)
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/models/serpent'); REG = {}; FAR = False
 # Pale: hoary, as Job 41:32 has it. The names are slots in mats.gd.
@@ -29,7 +29,6 @@ def shields(M, m, S, items, lift=0., under=None):
     items: [(u front, u length, v middle, v half width, height)]. lift: they stand up about their front edge, and show what is under them."""
     bm = bmesh.new()
     def N(u, v): e = 1e-3; q = (S(min(1,u+e), v)-S(max(0,u-e), v)).cross(S(u, v+e)-S(u, v-e)); return q.normalized() if q.length > 1e-12 else V(0,0,1)
-    mid = None
     for uf, ul, v, w, t in items:
         L = (S(min(1,uf), v)-S(max(0,uf-ul), v)).length
         def P(a, b, h):   # a: back from the front edge 0..1, b: across -1..1, h: off the skin
@@ -189,7 +188,7 @@ def lid(M, s, name, up):
 @model
 def head(M):
     """A wedge of a skull with long jaws, two eyes like the eyelids of the morning, and a crown of crooked horns. No face of a man anywhere on it."""
-    rng = random.Random(27); S = lof(UPPER); skin_(M, 'hoar2', S, lod(30, 10), lod(28, 10))
+    S = lof(UPPER); skin_(M, 'hoar2', S, lod(30, 10), lod(28, 10))
     half(M, 'maw', UPPER, 'body', lambda p, z: p.z < z-.3)
     # scales over the skull, small on the snout, broad at the back
     A, B = [], []

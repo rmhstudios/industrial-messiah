@@ -176,7 +176,7 @@ mod gpu {
             while at < geos.len() {
                 let n = geos[at] as usize;
                 let parts: Vec<_> = geos[at + 1..at + 1 + n * 2]
-                    .chunks_exact(2)
+                    .as_chunks::<2>().0.iter()
                     .map(|g| {
                         let d = MTLAccelerationStructureTriangleGeometryDescriptor::descriptor();
                         d.setVertexBuffer(Some(&vb));
@@ -245,7 +245,7 @@ mod gpu {
             while at < geos.len() {
                 let n = geos[at] as usize;
                 let (mut boxes, mut names) = (vec![], vec![]);
-                for (part, g) in geos[at + 1..at + 1 + n * 2].chunks_exact(2).enumerate() {
+                for (part, g) in geos[at + 1..at + 1 + n * 2].as_chunks::<2>().0.iter().enumerate() {
                     for f in 0..g[1] as usize / 3 {
                         boxes.push((0..3).fold(NOTHING, |b, k| { let p = spot(g[0] as usize + f * 3 + k); grow(b, [p, p]) }));
                         names.push([part as u32, f as u32]);
@@ -306,7 +306,7 @@ mod gpu {
             }
             // SAFETY: the buffer holds `most` of these, and the frame that read it last is over.
             let out = unsafe { std::slice::from_raw_parts_mut(self.placed[slot].contents().as_ptr() as *mut MTLAccelerationStructureUserIDInstanceDescriptor, count) };
-            for ((o, m), id) in out.iter_mut().zip(at.chunks_exact(12)).zip(ids.chunks_exact(3)) {
+            for ((o, m), id) in out.iter_mut().zip(at.as_chunks::<12>().0).zip(ids.as_chunks::<3>().0) {
                 let col = |i: usize| MTLPackedFloat3 { x: m[i], y: m[i + 1], z: m[i + 2] };
                 *o = MTLAccelerationStructureUserIDInstanceDescriptor {
                     transformationMatrix: MTLPackedFloat4x3 { columns: [col(0), col(3), col(6), col(9)] },
@@ -319,8 +319,8 @@ mod gpu {
             }
             let mut extra = vec![];
             if let Some(s) = &self.soft {
-                let boxes: Vec<Bounds> = at.chunks_exact(12).zip(ids.chunks_exact(3)).take(count).map(|(m, id)| moved(s.bounds[id[0] as usize], m)).collect();
-                let back: Vec<[f32; 12]> = at.chunks_exact(12).take(count).map(invert).collect();
+                let boxes: Vec<Bounds> = at.as_chunks::<12>().0.iter().zip(ids.as_chunks::<3>().0).take(count).map(|(m, id)| moved(s.bounds[id[0] as usize], m)).collect();
+                let back: Vec<[f32; 12]> = at.as_chunks::<12>().0.iter().take(count).map(|m| invert(m)).collect();
                 let (mut top, mut order) = (vec![], vec![]);
                 plant(&boxes, &mut top, &mut order);
                 extra = s.bufs.clone();

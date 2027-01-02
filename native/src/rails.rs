@@ -106,7 +106,8 @@ impl Train {
     /// On by one moment: as fast as `want`, but down to nothing after `w` metres and slower through bends.
     fn roll(&mut self, want: f32, w: f32, dt: f32) {
         let mut want = want.min(brake(w, 0.0, dt)); let first = self.index(self.pos - 6.0, self.nose);
-        for s in &self.path[first..] { let d = s.at - self.pos; if d > need(TOP) + 2.0 { break; } if s.i != s.o { want = want.min(if d > 0.0 { brake(d, BEND, dt) } else { BEND }); } }
+        for s in &self.path[first..] { let d = s.at - self.pos; if d > need(TOP) + 2.0 { break; }
+        if s.i != s.o { want = want.min(if d > 0.0 { brake(d, BEND, dt) } else { BEND }); } }
         self.v = want.clamp((self.v - DOWN * dt).max(0.0), self.v + UP * dt); if self.v < 0.01 && want < 0.01 { self.v = 0.0; } self.turned &= self.v < 1.0; self.pos += self.v * dt; self.run += self.v * dt; self.place();
     }
     fn place(&mut self) { self.nose = self.index(self.pos, self.nose); self.tail = self.index(self.pos - self.long() + 0.001, self.nose); }
@@ -280,18 +281,21 @@ impl Rails {
         // Two in one block after a change of track: the lower number goes first, except when it is the other one that stands in its way.
         let yields = t.under != 0 && self.find(t.under).is_some_and(|j| { let o = &self.trains[j]; o.wants() && !(o.look == id && t.look != o.id) });
         let Rails { cells, trains, cover, covered, events, .. } = self; let t = &mut trains[n];
-        if t.up { fly(t, cells, dt); return; } if t.high > 0.0 { t.high = (t.high - dt / RISE).max(0.0); return; }
+        if t.up { fly(t, cells, dt); return; }
+        if t.high > 0.0 { t.high = (t.high - dt / RISE).max(0.0); return; }
         if t.turn > 0.0 { if !t.still { t.turn -= dt; if t.turn <= 0.0 { t.turn = 0.0; t.turned = true; t.swap(cells); t.seek = t.goal.is_some(); } } return; }
         let broken = t.torn();
         if broken && t.said != Said::Broken { t.said = Said::Broken; events.extend([id as i32, 6, 0]); } else if !broken && t.said == Said::Broken { t.said = Said::Fine; t.told = false; t.seek = t.goal.is_some(); }
         if t.stand() && !broken && !t.still {
             if t.reins && t.throttle < 0.0 { t.back += dt; if t.back >= REIN { t.back = f32::MIN; t.round = true; } } else if t.throttle >= 0.0 { t.back = 0.0; }
-            if t.round { t.round = false; t.turn = TURN; return; } if t.balk { t.balk = false; t.seek = true; }
+            if t.round { t.round = false; t.turn = TURN; return; }
+            if t.balk { t.balk = false; t.seek = true; }
         }
         if t.goal.is_some() || t.reins && t.wants() { t.late += dt; }
         if t.reins && !broken { grow(cells, t, dt); }
         let end = t.path[t.path.len() - 1]; let (mut w, mut by) = (end.mid() - t.pos, 0); if t.grant < t.path.len() { let b = t.path[t.grant].at - 1.0 - t.pos; if b < w { (w, by) = (b, t.deny); } }
-        t.look = 0; for s in t.path[t.nose + 1..].iter() { if s.at - t.pos > SIGHT { break; } if s.slot == NONE { continue; } let c = cover[s.slot as usize]; if c != 0 && c != id { t.look = c; let b = s.at - GAP - t.pos; if b < w { (w, by) = (b, c); } break; } }
+        t.look = 0; for s in t.path[t.nose + 1..].iter() { if s.at - t.pos > SIGHT { break; }
+        if s.slot == NONE { continue; } let c = cover[s.slot as usize]; if c != 0 && c != id { t.look = c; let b = s.at - GAP - t.pos; if b < w { (w, by) = (b, c); } break; } }
         if yields { (w, by) = (0.0, t.under); } t.way_left = if broken { 0.0 } else { w.max(0.0) }; let wants = t.wants() || t.reins && t.throttle < 0.0;
         let want = if broken || yields || t.still || t.round || !t.reins && !wants { 0.0 } else if !t.reins { TOP } else if t.throttle > 0.0 { TOP * t.throttle.min(1.0) } else if t.throttle < 0.0 { 0.0 } else { (t.v - COAST * dt).max(0.0) };
         let was = t.v; t.roll(want, w, dt); spread(t, t.tail, cover, covered);
@@ -338,7 +342,8 @@ impl Rails {
         let (t, cells) = (&self.trains[k], &self.cells); let p = &t.path; let block = |n: usize| if p[n].slot == NONE { NONE } else { cells[p[n].slot as usize].block }; let mut e = t.nose; let only = !t.leads() && p[e..].iter().all(|s| s.slot != NONE);
         while e + 1 < p.len() {
             let a = e + 1; e = a; let b = block(a); while e + 1 < p.len() && block(e + 1) == b { e += 1; } if b == NONE || ![0, but].contains(&self.held[b as usize]) { continue; }
-            let end = e + 1 == p.len(); if !end && only { continue; } if !end && p[e].end() - p[a].at < t.long().min(ROOM as f32 * 2.0) { continue; } let to = (p[a].at + t.long() + 2.0).min(if end { p[e].mid() } else { p[e].end() - 1.0 });
+            let end = e + 1 == p.len(); if !end && only { continue; }
+            if !end && p[e].end() - p[a].at < t.long().min(ROOM as f32 * 2.0) { continue; } let to = (p[a].at + t.long() + 2.0).min(if end { p[e].mid() } else { p[e].end() - 1.0 });
             if to > t.pos && self.empty([t.id, but], t.bed(to)) { return Some(to); }
         }
         None
@@ -357,7 +362,8 @@ impl Rails {
 
     // ------------------------------------------------------------ ways
     fn search(&mut self) {
-        let mut left = STATES; while left > 0 { if self.seek.who == 0 && !self.begin() { return; } if self.look_about(&mut left) { self.decide(); self.seek.who = 0; } }
+        let mut left = STATES; while left > 0 { if self.seek.who == 0 && !self.begin() { return; }
+        if self.look_about(&mut left) { self.decide(); self.seek.who = 0; } }
     }
     /// Of those who are caught in the same ring as this one, who gives way: who arrived last of the ring itself. Who tried in vain is left out. When all in the ring
     /// have, those behind them make room, and then it begins again. Nobody does it twice on one trip, or all others would pass it for ever.
@@ -405,7 +411,8 @@ impl Rails {
         // While it runs, a new way can only branch off where it could still stop, and in the air where there is track again.
         let sure = t.pos + need(t.v) + t.v * 0.5 + 1.0; let mut base = t.nose; if !t.stand() { while base + 1 < t.path.len() && t.path[base].at < sure && t.path[base + 1].slot != NONE { base += 1; } } while t.path[base].slot == NONE { base += 1; }
         (q.who, q.rev, q.base, q.best, q.last) = (t.id, t.rev, base, u32::MAX, NONE); q.heap.clear(); let size = self.cells.len() * 4; if q.seen.len() < size { q.seen.resize(size, 0); q.cost.resize(size, 0); q.deep.resize(size, 0); q.from.resize(size, NONE); }
-        q.gen = q.gen.wrapping_add(1); if q.gen == 0 { q.seen.fill(0); q.gen = 1; } if q.goal == NONE && (plain || shunt) { return true; }
+        q.gen = q.gen.wrapping_add(1); if q.gen == 0 { q.seen.fill(0); q.gen = 1; }
+        if q.goal == NONE && (plain || shunt) { return true; }
         for b in &mut q.body { b.clear(); } if shunt { q.body[0].extend(t.path[t.tail..base].iter().rev().map(|s| s.slot * 4 + s.i as u32)); q.body[1].extend(t.path[t.tail + 1..=t.nose].iter().map(|s| s.slot * 4 + back(s.o) as u32)); }
         let s = t.path[base]; let early = base > t.nose || t.pos <= s.mid() + 0.01; q.lock = [(FRONT, if early { 255 } else { s.o }), (TAIL, 255)]; q.reach(s.slot * 4 + s.i as u32, 0, 0, FRONT); if plain && (early || t.stand()) && s.slot == q.goal { q.best = 0; q.last = FRONT; }
         if t.stand() && t.path[t.tail].slot != NONE { // the other way round: its tail would be its nose
@@ -417,7 +424,8 @@ impl Rails {
     fn look_about(&mut self, left: &mut usize) -> bool {
         let Rails { cells, held, cover, round, seek: q, .. } = self;
         while *left > 0 {
-            let Some(Reverse((cost, node))) = q.heap.pop() else { return true }; if cost >= q.best { return true; } if cost > q.cost[node as usize] { continue; } *left -= 1;
+            let Some(Reverse((cost, node))) = q.heap.pop() else { return true }; if cost >= q.best { return true; }
+            if cost > q.cost[node as usize] { continue; } *left -= 1;
             let (slot, i) = (node / 4, (node % 4) as u8); let c = cells[slot as usize]; let deep = q.deep[node as usize]; q.far = q.far.max(cost);
             // `deep`: mm of free track up to this tile, and one more. A bend is shorter than a straight.
             let place = !c.beacon && if q.shunt { q.from[node as usize] < TAIL } else { (q.lost || q.aside) && deep + 785 > q.long }; if place && !q.asked { q.asked = true; q.judge(cells); *left = left.saturating_sub(q.good.len() / 4); if q.shunt && !q.near() { return true; } }
@@ -435,13 +443,15 @@ impl Rails {
         false
     }
     fn decide(&mut self) {
-        let Some(k) = self.find(self.seek.who) else { return }; let Rails { cells, trains, held, round, seek: q, events, .. } = self; let t = &mut trains[k]; if t.goal.is_none() && !q.up { return; } if t.rev != q.rev || t.turn > 0.0 || t.up != q.up || t.land.is_some() { t.seek = t.goal.is_some(); return; }
+        let Some(k) = self.find(self.seek.who) else { return }; let Rails { cells, trains, held, round, seek: q, events, .. } = self; let t = &mut trains[k]; if t.goal.is_none() && !q.up { return; }
+        if t.rev != q.rev || t.turn > 0.0 || t.up != q.up || t.land.is_some() { t.seek = t.goal.is_some(); return; }
         if q.last == NONE || q.shunt { t.aside = q.went; if !t.leads() { t.aside = None; } } // held up on its way aside it goes on with that, or it would stand on a point it cannot take
         let leads = t.leads() && t.said != Said::NoWay; let lost = q.lost;
         if q.last == NONE && q.up { if lost { t.seek = !leads && t.goal.is_some(); if q.far < q.long { self.fall(k); } } return; } // after a turn it has no way until it finds one
         if q.aside && q.last == NONE { t.tried = true; t.seek = !leads; return; }
         if q.shunt { t.shunt = if leads { Shunt::Goes } else { Shunt::No }; } else if q.last == NONE && q.goal != NONE && (!leads && t.stand() || leads && t.shunt == Shunt::Goes) { (t.shunt, t.seek) = (Shunt::Seeks, true); return; }
-        if q.last == NONE { if leads { return; } if !t.stand() { t.balk = true; } else if t.said != Said::NoWay { t.said = Said::NoWay; t.retry = 0.0; events.extend([t.id as i32, 3, 0]); } return; }
+        if q.last == NONE { if leads { return; }
+        if !t.stand() { t.balk = true; } else if t.said != Said::NoWay { t.said = Said::NoWay; t.retry = 0.0; events.extend([t.id as i32, 3, 0]); } return; }
         // From the goal back to where the way began.
         q.found.clear(); let mut root = q.last; if root < TAIL { q.found.push((q.goal, q.enter)); while q.from[root as usize] < TAIL { q.found.push((root / 4, (root % 4) as u8)); root = q.from[root as usize]; } root = q.from[root as usize]; }
         if lost && q.found.iter().take(q.long as usize / 2000).any(|f| held[cells[f.0 as usize].block as usize] != 0) { return; } // somebody came first
@@ -471,7 +481,8 @@ impl Rails {
         if t.fresh { t.pos = t.long().min(t.path[t.path.len() - 1].mid()); t.nose = 0; } t.place(); if let Some((r, d, v)) = t.early.take() { if r == rev { let up = t.up; self.hear(id, r, d, v, up); } } whole
     }
     fn hear(&mut self, id: i64, rev: i32, dist: f32, speed: f32, up: bool) {
-        let Some(k) = self.find(id) else { return }; let t = &mut self.trains[k]; t.up = up; if !dist.is_finite() || !speed.is_finite() { return; } if rev != t.rev { t.early = Some((rev, dist, speed)); return; }
+        let Some(k) = self.find(id) else { return }; let t = &mut self.trains[k]; t.up = up; if !dist.is_finite() || !speed.is_finite() { return; }
+        if rev != t.rev { t.early = Some((rev, dist, speed)); return; }
         (t.heard, t.pace, t.age) = (dist, speed, 0.0); if t.fresh || (dist - t.pos).abs() > 8.0 { t.pos = dist.clamp(0.0, t.path[t.path.len() - 1].end()); t.v = speed; t.fresh = false; t.place(); }
     }
     /// Everybody but `mine` moves as it was heard. Mine moves by its reins, and is only drawn gently to where the host has it.
@@ -549,7 +560,8 @@ fn fly(t: &mut Train, cells: &[Cell], dt: f32) {
 fn grow(cells: &[Cell], t: &mut Train, dt: f32) {
     let v = t.v + UP * dt; let far = need(v) + v * dt + 4.0; if t.path[t.path.len() - 1].mid() - t.pos >= far { return; } let mut any = false;
     loop {
-        let e = t.path.len() - 1; let s = t.path[e]; if s.slot == NONE || s.mid() - t.pos > far + 30.0 { break; } if e == t.nose && t.pos > s.mid() + 0.01 && s.o == s.i && cells[s.slot as usize].n[s.o as usize] == NONE { break; }
+        let e = t.path.len() - 1; let s = t.path[e]; if s.slot == NONE || s.mid() - t.pos > far + 30.0 { break; }
+        if e == t.nose && t.pos > s.mid() + 0.01 && s.o == s.i && cells[s.slot as usize].n[s.o as usize] == NONE { break; }
         let c = &cells[s.slot as usize]; let ways = (0..4u8).filter(|&o| may(c, s.i, o)).count(); if ways == 0 || ways > 1 && s.at - t.pos > far { break; }
         let side = (s.i as i8 + t.side).rem_euclid(4) as u8; let Some(o) = (if t.side != 0 && may(c, s.i, side) { Some(side) } else if may(c, s.i, s.i) { Some(s.i) } else if ways == 1 { (0..4u8).find(|&o| may(c, s.i, o)) } else { None }) else { break };
         t.bend(e, o); let k = c.n[o as usize]; let mut n = step(cells, k, o, through(cells, k, o)); n.at = t.path[e].end(); t.path.push(n); any = true;
@@ -702,7 +714,8 @@ mod tests {
     /// often nearer than the train is long. One alone always gets there, and with a second one, lamps and the whirlwind both do.
     #[test] fn near_stops() {
         let mut bad = vec![]; let mut all = 0; for carts in [1usize, 2, 3, 4] { for a in [2, 9, 21] { for d in 1..14 { for arm in [false, true] { for two in [false, true] {
-            let mut r = Rails::default(); r.patience = 20.0; line(&mut r, 0, 0, 79, 0); if arm { line(&mut r, a, 1, a, 16); } if arm { r.lay(a, 1, two); }
+            let mut r = Rails { patience: 20.0, ..Default::default() }; line(&mut r, 0, 0, 79, 0); if arm { line(&mut r, a, 1, a, 16); }
+            if arm { r.lay(a, 1, two); }
             if two { line(&mut r, 40, 0, 40, 4); line(&mut r, 40, 4, 60, 4); line(&mut r, 60, 4, 60, 0); for (x, y) in [(39, 0), (41, 0), (40, 1), (59, 0), (61, 0), (60, 1)] { r.lay(x, y, true); } assert!(r.put(2, 56, 4, carts)); } assert!(r.put(1, 56, 0, carts)); let ids: &[i64] = if two { &[1, 2] } else { &[1] }; let stops = if arm { [(a + d, 0), (a, 14), (70, 0)] } else { [(a, 0), (a + d, 0), (70, 0)] };
             all += 1; let (came, long) = served(&mut r, ids, &stops, if two { 1200 } else { 400 }); if came.iter().any(|&n| n < 6) || long > if two { 400 } else { 60 } { bad.push((carts, a, d, arm, two, came, long)); }
         } } } } }
@@ -717,7 +730,7 @@ mod tests {
     /// One cart after the other bought while it goes to and fro, also in the middle of a trip. None of them stops the line.
     #[test] fn more_carts() {
         for two in [false, true] {
-            let mut r = Rails::default(); r.patience = 20.0; line(&mut r, 0, 0, 79, 0); if two { for x in [30, 50] { r.lay(x, 0, true); } assert!(r.put(2, 75, 0, 1)); } assert!(r.put(1, 25, 0, 1)); let ids: &[i64] = if two { &[1, 2] } else { &[1] };
+            let mut r = Rails { patience: 20.0, ..Default::default() }; line(&mut r, 0, 0, 79, 0); if two { for x in [30, 50] { r.lay(x, 0, true); } assert!(r.put(2, 75, 0, 1)); } assert!(r.put(1, 25, 0, 1)); let ids: &[i64] = if two { &[1, 2] } else { &[1] };
             for carts in 2..=4 { let (came, _) = served(&mut r, ids, &[(14, 0), (18, 0), (60, 0)], 600); assert!(came.iter().all(|&n| n > 5), "{carts} {two} {came:?}"); for _ in 0..300 { if t(&r, 1).v == 0.0 && t(&r, 1).turn <= 0.0 && r.carts(1, carts) { break; } tick(&mut r); } assert_eq!(t(&r, 1).carts, carts); }
             let (came, _) = served(&mut r, ids, &[(14, 0), (18, 0), (60, 0)], 600); assert!(came.iter().all(|&n| n > 5), "{two} {came:?}");
         }
@@ -773,7 +786,8 @@ mod tests {
         let mut r = Rails::default(); ring(&mut r, 0, 0, 41, 21); assert_eq!(r.tiles.len(), 120); for &(x, y) in lamps { r.lay(x, y, true); }
         let stops = [(20, 0), (20, 20)]; assert!(r.put(1, 20, 0, 2)); assert!(r.put(2, 20, 20, 2)); let mut n = vec![0, 0]; let mut said = vec![]; let mut shared = 0; let mut to = [1usize, 0]; r.send(1, 20, 20); r.send(2, 20, 0);
         for _ in 0..ticks {
-            for e in tick(&mut r) { let i = e.0 as usize - 1; if e.1 == 1 { n[i] += 1; to[i] ^= 1; let g = stops[to[i]]; r.send(e.0 as i64, g.0, g.1); } if e.1 == 4 { said.push((e.0, e.2)); } }
+            for e in tick(&mut r) { let i = e.0 as usize - 1; if e.1 == 1 { n[i] += 1; to[i] ^= 1; let g = stops[to[i]]; r.send(e.0 as i64, g.0, g.1); }
+            if e.1 == 4 { said.push((e.0, e.2)); } }
             let (a, b) = (under(&r, 1), under(&r, 2)); if a.iter().any(|x| b.contains(x)) { shared += 1; } assert!(gap(&r, 1, 2) > 2.0);
         }
         (n, said, shared)
@@ -934,7 +948,7 @@ mod tests {
         assert!(r.put(1, 12, 0, 1)); assert!(r.put(2, 68, 0, 1)); r.send(1, 75, 0); r.send(2, 5, 0); let mut there = 0; for _ in 0..600 { there += tick(&mut r).iter().filter(|e| e.1 == 1).count(); assert!(gap(&r, 1, 2) > 2.0); } assert_eq!(there, 2); assert!(stands_at(&r, 1, 75, 0) && stands_at(&r, 2, 5, 0));
     }
     /// Two face to face, each on the block that the other needs, and a free block behind both.
-    fn face() -> Rails { let mut r = Rails::default(); r.patience = 20.0; line(&mut r, 0, 0, 160, 0); for x in [40, 80, 120] { r.lay(x, 0, true); } assert!(r.put(1, 60, 0, 2)); assert!(r.put(2, 100, 0, 1)); r.send(1, 150, 0); r.send(2, 5, 0); r }
+    fn face() -> Rails { let mut r = Rails { patience: 20.0, ..Default::default() }; line(&mut r, 0, 0, 160, 0); for x in [40, 80, 120] { r.lay(x, 0, true); } assert!(r.put(1, 60, 0, 2)); assert!(r.put(2, 100, 0, 1)); r.send(1, 150, 0); r.send(2, 5, 0); r }
     /// Until one is in the air.
     fn rises(r: &mut Rails, seconds: usize) -> Option<(usize, i64)> { (0..seconds * 10).find_map(|k| { tick(r); r.trains.iter().find(|t| t.up).map(|t| (k / 10, t.id)) }) }
     /// One of a ring passes over the other when they have stood for a while: up within a second, never higher than it should, down on a free block, and on to where it wanted.
@@ -949,19 +963,19 @@ mod tests {
     }
     /// A dead end with a stop: who wants in waits where the other can come out past it. Without that both would stand face to face each time.
     #[test] fn room_to_come_out() {
-        let mut r = Rails::default(); r.patience = 20.0; ring(&mut r, 0, 0, 40, 20); line(&mut r, 20, 19, 20, 35); for (x, y) in [(19, 19), (21, 19), (20, 20), (13, 0), (27, 0), (0, 10), (39, 10)] { r.lay(x, y, true); }
+        let mut r = Rails { patience: 20.0, ..Default::default() }; ring(&mut r, 0, 0, 40, 20); line(&mut r, 20, 19, 20, 35); for (x, y) in [(19, 19), (21, 19), (20, 20), (13, 0), (27, 0), (0, 10), (39, 10)] { r.lay(x, y, true); }
         assert!(r.put(1, 8, 0, 1) && r.put(2, 23, 0, 1) && r.put(3, 36, 0, 1)); let stops = [(20, 34), (6, 0)]; let (mut at, mut came) = ([0; 3], [0; 3]); for id in 1..=3 { r.send(id, 20, 34); }
         for _ in 0..12000 { for e in tick(&mut r) { if e.1 == 1 { let k = e.0 as usize - 1; came[k] += 1; at[k] ^= 1; r.send(e.0 as i64, stops[at[k]].0, stops[at[k]].1); } } assert!(!r.trains.iter().any(|t| t.up)); } assert!(came.iter().all(|&n| n > 40), "{came:?}");
     }
     /// Both stops of one chariot lie in the same block, so it would have it for ever. It lets the other one pass who waits for it.
     #[test] fn lets_pass() {
-        let mut r = Rails::default(); r.patience = 20.0; ring(&mut r, 0, 0, 31, 23); for (x, y) in [(8, 0), (21, 0), (30, 16), (16, 22), (5, 22), (0, 13)] { r.lay(x, y, true); } assert!(r.put(1, 0, 8, 1) && r.put(2, 25, 22, 1));
+        let mut r = Rails { patience: 20.0, ..Default::default() }; ring(&mut r, 0, 0, 31, 23); for (x, y) in [(8, 0), (21, 0), (30, 16), (16, 22), (5, 22), (0, 13)] { r.lay(x, y, true); } assert!(r.put(1, 0, 8, 1) && r.put(2, 25, 22, 1));
         let stops = [[(0, 7), (0, 13)], [(30, 20), (15, 0)]]; let (mut at, mut came) = ([0, 0], [0, 0]); for k in 0..2 { r.send(k as i64 + 1, stops[k][0].0, stops[k][0].1); }
         for _ in 0..12000 { for e in tick(&mut r) { if e.1 == 1 { let k = e.0 as usize - 1; came[k] += 1; at[k] ^= 1; r.send(e.0 as i64, stops[k][at[k]].0, stops[k][at[k]].1); } } } assert!(came.iter().all(|&n| n > 10), "{came:?}");
     }
     /// A queue is no ring, however long it stands: behind one that loads, behind a stop somebody stands in, behind one whose fire went out, before a gap.
     #[test] fn no_flight_without_a_ring() {
-        let make = || { let mut r = Rails::default(); r.patience = 20.0; line(&mut r, 0, 0, 160, 0); for x in [40, 80, 120] { r.lay(x, 0, true); } assert!(r.put(1, 100, 0, 1)); assert!(r.put(2, 60, 0, 1)); assert!(r.put(3, 20, 0, 1)); r.send(2, 150, 0); r.send(3, 155, 0); r };
+        let make = || { let mut r = Rails { patience: 20.0, ..Default::default() }; line(&mut r, 0, 0, 160, 0); for x in [40, 80, 120] { r.lay(x, 0, true); } assert!(r.put(1, 100, 0, 1)); assert!(r.put(2, 60, 0, 1)); assert!(r.put(3, 20, 0, 1)); r.send(2, 150, 0); r.send(3, 155, 0); r };
         let mut r = make(); assert!(rises(&mut r, 200).is_none()); assert_eq!((t(&r, 2).said, t(&r, 3).said), (Said::Waits(1), Said::Waits(2)));
         let mut r = make(); r.send(1, 150, 0); { let k = r.find(1).unwrap(); r.trains[k].still = true; } assert!(rises(&mut r, 200).is_none()); let mut r = make(); r.send(1, 150, 0); r.lift(140, 0); assert!(rises(&mut r, 200).is_none());
         // Nor with a driver in it: a driver is never carried off. The other one may pass over him.
@@ -970,7 +984,7 @@ mod tests {
     /// Two on a track with two blocks: no place is free. One goes up all the same, holds nothing, and comes down in the block that the other one leaves.
     #[test] fn no_place_at_first() {
         for carts in [1, 2, 4] {
-            let mut r = Rails::default(); r.patience = 20.0; line(&mut r, 0, 0, 160, 0); r.lay(80, 0, true); assert!(r.put(1, 40, 0, carts) && r.put(2, 120, 0, carts)); r.send(1, 150, 0); r.send(2, 10, 0); let (mut there, mut hung) = (vec![], 0);
+            let mut r = Rails { patience: 20.0, ..Default::default() }; line(&mut r, 0, 0, 160, 0); r.lay(80, 0, true); assert!(r.put(1, 40, 0, carts) && r.put(2, 120, 0, carts)); r.send(1, 150, 0); r.send(2, 10, 0); let (mut there, mut hung) = (vec![], 0);
             for _ in 0..3000 { there.extend(tick(&mut r).iter().filter(|e| e.1 == 1).map(|e| e.0)); assert!(r.trains.iter().filter(|t| t.up).count() < 2); for t in r.trains.iter().filter(|t| t.hangs()) { hung += 1; assert!(r.held.iter().all(|&h| h != t.id)); } if r.trains.iter().all(|t| !t.up) { assert!(gap(&r, 1, 2) > 2.0); } }
             there.sort(); assert_eq!(there, [1, 2], "{carts}"); assert!(hung > 0 && stands_at(&r, 1, 150, 0) && stands_at(&r, 2, 10, 0), "{hung}");
         }
@@ -978,12 +992,12 @@ mod tests {
     /// One lamp, two chariots, no place for the one in the air but the one where it rose. It comes down there with a goal or without, and whether or not it can be reached.
     #[test] fn comes_down_where_it_rose() {
         for what in ["cleared", "stop gone", "track cut", "driver", "taken", "saved", "saved, cleared"] { for carts in [2, 4] {
-            let mut r = Rails::default(); r.patience = 20.0; line(&mut r, 0, 0, 40, 0); r.lay(20, 0, true); assert!(r.put(1, 14, 0, carts) && r.put(2, 26, 0, carts)); r.send(1, 38, 0); r.send(2, 2, 0);
+            let mut r = Rails { patience: 20.0, ..Default::default() }; line(&mut r, 0, 0, 40, 0); r.lay(20, 0, true); assert!(r.put(1, 14, 0, carts) && r.put(2, 26, 0, carts)); r.send(1, 38, 0); r.send(2, 2, 0);
             for _ in 0..600 { tick(&mut r); if r.trains.iter().any(|t| t.hangs() && t.high >= 1.0) { break; } } let k = r.trains.iter().position(|t| t.hangs()).unwrap(); let (id, other) = (r.trains[k].id, r.trains[1 - k].id); let to = if id == 1 { 38 } else { 2 };
             match what {
                 "cleared" => { r.halt(1); r.halt(2); } "driver" => { r.halt(id); r.reins(other, true); } "stop gone" => { r.lift(to, 0); r.halt(other); } "track cut" => { r.lift(if id == 1 { 33 } else { 7 }, 0); r.halt(other); }
                 "taken" => { r.halt(1); r.halt(2); let x = if id == 1 { 14 } else { 26 }; assert!(r.put(3, x, 0, 0)); for _ in 0..600 { tick(&mut r); assert!(t(&r, id).hangs()); } r.trains.retain(|t| t.id != 3); }
-                _ => { let mut q = Rails::default(); q.patience = 20.0; line(&mut q, 0, 0, 40, 0); q.lay(20, 0, true); for t in &r.trains { let s = t.path[0]; assert!(q.follow(t.id, carts, 1, (s.x, s.y), &way(&r, t.id), None)); q.hear(t.id, 1, t.rest(), 0.0, false); } for i in [id, other] { let up = i == id; assert!(q.sits(i, up)); } r = q; if what == "saved" { r.send(1, 38, 0); r.send(2, 2, 0); } }
+                _ => { let mut q = Rails { patience: 20.0, ..Default::default() }; line(&mut q, 0, 0, 40, 0); q.lay(20, 0, true); for t in &r.trains { let s = t.path[0]; assert!(q.follow(t.id, carts, 1, (s.x, s.y), &way(&r, t.id), None)); q.hear(t.id, 1, t.rest(), 0.0, false); } for i in [id, other] { let up = i == id; assert!(q.sits(i, up)); } r = q; if what == "saved" { r.send(1, 38, 0); r.send(2, 2, 0); } }
             }
             let mut there = vec![]; let mut down = None; for k in 0..3000 { there.extend(tick(&mut r).iter().filter(|e| e.1 == 1).map(|e| e.0)); if r.trains.iter().all(|t| !t.up && t.high <= 0.0) { assert!(gap(&r, 1, 2) > 2.0); if down.is_none() { down = Some(k); } } }
             assert!(down.is_some_and(|k| k < if what == "saved" { 1200 } else { 120 }), "{what}, {carts} carts: {down:?}"); if what == "saved" { there.sort(); assert_eq!(there, [1, 2], "{carts}"); }
@@ -1057,7 +1071,8 @@ mod tests {
     #[test] fn client_follows() {
         let mut h = Rails::default(); let mut c = Rails::default(); for r in [&mut h, &mut c] { line(r, 0, 0, 100, 0); line(r, 100, 0, 100, 30); line(r, 60, 0, 60, 20); } assert!(h.put(1, 10, 0, 2)); h.send(1, 100, 25); let mut sent: Vec<(i32, i32, f32, f32)> = vec![]; let mut was = vec![]; let (mut even, mut most, mut n) = (0.0f32, 0.0f32, 0);
         for k in 0..400 {
-            for e in tick(&mut h) { if e.1 == 2 { let a = t(&h, 1); let (rev, s) = (a.rev, a.path[0]); assert!(c.follow(1, 2, rev, (s.x, s.y), &way(&h, 1), None)); } if e.1 == 1 { n += 1; let g = [(60, 18), (5, 0), (100, 25)][n % 3]; h.send(1, g.0, g.1); } }
+            for e in tick(&mut h) { if e.1 == 2 { let a = t(&h, 1); let (rev, s) = (a.rev, a.path[0]); assert!(c.follow(1, 2, rev, (s.x, s.y), &way(&h, 1), None)); }
+            if e.1 == 1 { n += 1; let g = [(60, 18), (5, 0), (100, 25)][n % 3]; h.send(1, g.0, g.1); } }
             let a = t(&h, 1); was.push((noses(&h, 1), a.v)); if k % 2 == 0 { sent.push((k + 2, a.rev, a.pos, a.v)); } sent.retain(|s| if s.0 == k { c.hear(1, s.1, s.2, s.3, false); false } else { true }); for _ in 0..6 { c.run(1.0 / 60.0, 0); }
             if k > 5 { let (a, b) = (was[k as usize - 1].0, noses(&c, 1)); let d = (a.0 - b.0).hypot(a.1 - b.1); if d < 9.0 && t(&h, 1).turn <= 0.0 { most = most.max(d); if (was.len() > 12) && was[was.len() - 12..].iter().all(|w| w.1 > 13.99) { even = even.max(d); } } }
         }
@@ -1067,9 +1082,12 @@ mod tests {
         // Host and driver, 0.1 s apart both ways. The driver's own chariot starts at once and stays with the host's.
         let mut h = Rails::default(); let mut c = Rails::default(); for r in [&mut h, &mut c] { line(r, 0, 0, 100, 0); line(r, 60, 0, 60, 60); } assert!(h.put(1, 10, 0, 1)); h.tick(0.1); { let a = t(&h, 1); let s = a.path[0]; c.follow(1, 1, a.rev, (s.x, s.y), &way(&h, 1), None); let a = t(&h, 1); c.hear(1, a.rev, a.pos, 0.0, false); } let mut most = 0.0f32; let mut mail: Vec<(i32, bool, i32, (i32, i32), Vec<u8>, f32, f32)> = vec![];
         for k in 0..260 {
-            let (go, side) = if k < 150 { (1.0, 1) } else { (-1.0, 0) }; if k == 1 { h.reins(1, true); } let i = c.find(1).unwrap(); if k == 1 || k == 0 { c.trains[i].throttle = 0.0; } if t(&c, 1).reins { c.trains[i].throttle = go; c.trains[i].side = side; } if k >= 1 { let i = h.find(1).unwrap(); let (go, side) = if k <= 150 { (1.0, 1) } else { (-1.0, 0) }; h.trains[i].throttle = go; h.trains[i].side = side; }
+            let (go, side) = if k < 150 { (1.0, 1) } else { (-1.0, 0) }; if k == 1 { h.reins(1, true); } let i = c.find(1).unwrap(); if k == 1 || k == 0 { c.trains[i].throttle = 0.0; }
+            if t(&c, 1).reins { c.trains[i].throttle = go; c.trains[i].side = side; }
+            if k >= 1 { let i = h.find(1).unwrap(); let (go, side) = if k <= 150 { (1.0, 1) } else { (-1.0, 0) }; h.trains[i].throttle = go; h.trains[i].side = side; }
             for (_, new, rev, s, w, d, v) in mail.iter().filter(|m| m.0 == k) { if *new { c.follow(1, 1, *rev, *s, w, None); } else { c.hear(1, *rev, *d, *v, false); } } let e = tick(&mut h); let a = t(&h, 1); let s = a.path[0]; if e.iter().any(|e| e.1 == 2) { mail.push((k + 1, true, a.rev, (s.x, s.y), way(&h, 1), 0.0, 0.0)); } mail.push((k + 1, false, a.rev, (0, 0), vec![], a.pos, a.v)); for _ in 0..6 { c.run(1.0 / 60.0, 1); }
-            if k == 6 { assert!(t(&c, 1).v > 0.7, "{}", t(&c, 1).v); } let (a, b) = (noses(&h, 1), noses(&c, 1)); if t(&h, 1).turn <= 0.0 && t(&c, 1).turn <= 0.0 && t(&h, 1).rev == t(&c, 1).rev { most = most.max((a.0 - b.0).hypot(a.1 - b.1)); } if k == 149 { assert!(b.1 > 28.0, "{b:?}"); }
+            if k == 6 { assert!(t(&c, 1).v > 0.7, "{}", t(&c, 1).v); } let (a, b) = (noses(&h, 1), noses(&c, 1)); if t(&h, 1).turn <= 0.0 && t(&c, 1).turn <= 0.0 && t(&h, 1).rev == t(&c, 1).rev { most = most.max((a.0 - b.0).hypot(a.1 - b.1)); }
+            if k == 149 { assert!(b.1 > 28.0, "{b:?}"); }
         }
         assert!(most < 2.0, "{most}"); assert!(t(&h, 1).car(0).3 < -0.99 && t(&c, 1).car(0).3 < -0.99);
     }
@@ -1078,7 +1096,7 @@ mod tests {
     #[test] fn rests_on_the_ground() {
         let (mut begun, mut most) = (0, 0); for seed in 1..200u32 {
             let mut dice = seed.wrapping_mul(2654435761); let mut roll = move |n: i32| { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; (dice % n as u32) as i32 };
-            let mut r = Rails::default(); r.patience = 5.0; ring(&mut r, 0, 0, 25, 13); line(&mut r, 0, 6, 24, 6); line(&mut r, 24, 6, 40, 6); for _ in 0..3 + roll(5) { let (x, y) = (roll(25), [0, 6, 12][roll(3) as usize]); r.lay(x, y, true); }
+            let mut r = Rails { patience: 5.0, ..Default::default() }; ring(&mut r, 0, 0, 25, 13); line(&mut r, 0, 6, 24, 6); line(&mut r, 24, 6, 40, 6); for _ in 0..3 + roll(5) { let (x, y) = (roll(25), [0, 6, 12][roll(3) as usize]); r.lay(x, y, true); }
             for id in 1..=6 { for _ in 0..40 { if r.put(id, roll(41), [0, 6, 12][roll(3) as usize], 1 + roll(2) as usize) { break; } } } let ids: Vec<i64> = r.trains.iter().map(|t| t.id).collect(); let mut go = |r: &mut Rails, id: i64| r.send(id, [3, 20, 38, 12][roll(4) as usize], [0, 6, 12, 6][(id % 4) as usize]);
             for &id in &ids { go(&mut r, id); } let mut found = false; for _ in 0..3000 { for e in tick(&mut r) { if e.1 == 1 { go(&mut r, e.0 as i64); } } if r.trains.iter().any(|t| t.hangs()) { found = true; break; } } if !found { continue; } begun += 1;
             for t in &mut r.trains { t.still = true; } let mut n = 0; while n < 600 && r.trains.iter().any(|t| t.up || t.high > 0.0 || t.v > 0.0) { tick(&mut r); n += 1; } most = most.max(n);
@@ -1105,7 +1123,8 @@ mod tests {
                     let was = air.insert(a.id, (if a.up { air.get(&a.id).map_or(0, |a| a.0) + 1 } else { 0 }, a.up && a.land.is_some())); most = most.max(air[&a.id].0); assert!(!a.up || !a.reins); if !a.up && !was.is_some_and(|w| w.0 > 0 && w.1) || a.hangs() { continue; }
                     let bed = |t: &Train| t.path[t.index(t.rest() - t.long() + 0.001, t.nose)..=t.index(t.rest(), t.nose)].to_vec(); let b = bed(a); assert!(!a.up || b.iter().all(|s| s.slot != NONE), "{seed} {k}: {} above a gap", a.id); for o in &r.trains { if o.id != a.id && !o.hangs() { assert!(!bed(o).iter().any(|s| b.iter().any(|q| (q.x, q.y) == (s.x, s.y))), "{seed} {k}: {} on {}", a.id, o.id); } }
                 }
-                for n in 0..r.trains.len() { let (id, rev) = (r.trains[n].id, r.trains[n].rev); if e.contains(&(id as i32, 2, 0)) { let s = r.trains[n].path[0]; let w = way(&r, id); c.follow(id, r.trains[n].carts, rev, (s.x, s.y), &w, r.trains[n].land); } if roll(3) > 0 { c.hear(id, rev, r.trains[n].pos, r.trains[n].v, r.trains[n].up); } } c.run(0.1, roll(6) as i64 % 2); for a in &c.trains { assert!(a.pos.is_finite()); }
+                for n in 0..r.trains.len() { let (id, rev) = (r.trains[n].id, r.trains[n].rev); if e.contains(&(id as i32, 2, 0)) { let s = r.trains[n].path[0]; let w = way(&r, id); c.follow(id, r.trains[n].carts, rev, (s.x, s.y), &w, r.trains[n].land); }
+                if roll(3) > 0 { c.hear(id, rev, r.trains[n].pos, r.trains[n].v, r.trains[n].up); } } c.run(0.1, roll(6) as i64 % 2); for a in &c.trains { assert!(a.pos.is_finite()); }
             }
         }
         println!("rails: {up} ticks with one in the air, the longest {} s", most / 10); assert!(!wide || up > 100, "{up}");
@@ -1119,7 +1138,8 @@ mod tests {
     /// the ends that all of them share. Lamps in the rows at 30 and 110 if `inner`, and so many tiles from both ends. Arrivals, the longest that anybody went
     /// without one, in seconds, and the ms of each tick.
     fn ladder(inner: bool, ends: Option<i32>, ticks: usize) -> (usize, usize, Vec<f64>) {
-        let mut r = Rails::default(); for y in 0..40 { line(&mut r, 0, y * 3, 140, y * 3); } for y in 0..39 { for x in [0, 140] { line(&mut r, x, y * 3, x, y * 3 + 3); } } for y in 0..40 { if inner { for x in [30, 110] { r.lay(x, y * 3, true); } } if let Some(a) = ends { for x in [a, 140 - a] { r.lay(x, y * 3, true); } } }
+        let mut r = Rails::default(); for y in 0..40 { line(&mut r, 0, y * 3, 140, y * 3); } for y in 0..39 { for x in [0, 140] { line(&mut r, x, y * 3, x, y * 3 + 3); } } for y in 0..40 { if inner { for x in [30, 110] { r.lay(x, y * 3, true); } }
+        if let Some(a) = ends { for x in [a, 140 - a] { r.lay(x, y * 3, true); } } }
         let mut n = 0; while r.tiles.len() < 6000 { r.lay(200 + n % 100, n / 100 * 2, false); n += 1; } for k in 0..16 { assert!(r.put(k + 1, 70, k as i32 * 6, 4)); } let mut dice = 7u32; let mut roll = move |n: u32| { dice = dice.wrapping_mul(1664525).wrapping_add(1013904223); (dice >> 16) % n };
         let mut rows: Vec<u32> = (0..16).map(|k| k * 2).collect(); let mut go = move |r: &mut Rails, k: usize| { let y = loop { let y = roll(40); if !rows.contains(&y) { break y; } }; rows[k] = y; r.send(k as i64 + 1, 70, y as i32 * 3); }; for k in 0..16 { go(&mut r, k); } let (mut done, mut worst, mut last, mut ms) = (0, 0, [0; 16], vec![]);
         for tick in 0..ticks { let c = std::time::Instant::now(); r.tick(0.1); ms.push(c.elapsed().as_secs_f64() * 1000.0); for k in (0..r.events.len()).step_by(3) { if r.events[k + 1] == 1 { done += 1; let i = r.events[k] as usize - 1; last[i] = tick; go(&mut r, i); } } worst = worst.max(tick - last.iter().min().unwrap()); }

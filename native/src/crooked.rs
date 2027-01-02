@@ -163,7 +163,6 @@ fn coil_head(mid: Vector2, big_r: f32, gone: f32, to: Vector2) -> f32 { let d = 
 fn gap_at(tm: &Times, mid: Vector2, gone: f32, to: Vector2) -> f32 { coil_head(mid, tm.ring, gone, to) - tm.gap * 0.5 }
 
 /// `from`: where the middle of its head was when this act began. `ring`: metres a coil closes to.
-#[allow(clippy::too_many_arguments)]
 fn want(tm: &Times, what: &str, t: f32, clock: f32, gone: f32, mid: Vector2, ring: f32, to: Vector2, from: Vector3, unit: f32) -> Want {
     let big_r = tm.ring; let base = on_ring(mid, big_r, gone); let inward = level(flat3(mid - base, 0.0)); let tan = flat3(Vector2::from_angle(gone / big_r).orthogonal() * -1.0, 0.0);
     let breath = (clock * 1.6).sin(); let goal = flat3(to, 0.0);
@@ -252,7 +251,6 @@ struct Fight {
 }
 
 /// One moment: where the joint of its head and each of its parts are, ground at 0, and how it looks. `dt` 0: there at once.
-#[allow(clippy::too_many_arguments)]
 fn fight_step(f: &mut Fight, tm: &Times, what: &str, t: f32, gone: f32, mid: Vector2, ring: f32, to: Vector2, dt: f32, big: f32, ground: &dyn Fn(f32, f32) -> f32) -> Shape {
     let unit = SIZE * big; let places = places(); let snap = dt <= 0.0 || !f.live;
     let ring = if ring > 0.0 && what == "coil" { ring } else { tm.shut_to };
@@ -279,8 +277,7 @@ fn fight_step(f: &mut Fight, tm: &Times, what: &str, t: f32, gone: f32, mid: Vec
         let look = { let a = line.at(0.0); let b = line.at(14.0); let l = Vector3::new(a.x - b.x, 0.0, a.z - b.z).try_normalized().unwrap_or(f.from_look); (l + Vector3::UP * 0.07).normalized() };
         Want { line, look, jaw: 0.0, shut: 0.1, sink: 0.0, swims: 1.0 }
     } else {
-        let w = want(tm, what, t, f.clock, gone, mid, ring, to, f.from, unit);
-        w
+        want(tm, what, t, f.clock, gone, mid, ring, to, f.from, unit)
     };
     f.deep = if snap { w.swims } else { (f.deep + (w.swims * 2.0 - 1.0) * dt * 0.9).clamp(0.0, 1.0) };
     let deep = s(0.0, 1.0, f.deep);

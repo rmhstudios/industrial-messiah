@@ -6,7 +6,7 @@ from mathutils import Vector, Matrix, noise
 from mathutils.kdtree import KDTree
 from mathutils.bvhtree import BVHTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kit import mat, COL, shade, DRAFT
+from kit import mat, shade, DRAFT
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../assets/models')
 D = np.load(os.path.join(HERE, 'human.npz')); BV, BW = D['v'], D['w']; J = ['body','torso','head','cape','armL','foreL','legL','shinL','armR','foreR','legR','shinR','w1','w2','footL','footR']
 used = sorted({i for f in D['body'] for i in f}); KD = KDTree(len(used)); [KD.insert(BV[i], i) for i in used]; KD.balance()
@@ -86,7 +86,7 @@ class Person:
         for f in bm.faces: f.smooth = smooth_
         s.l.append([m, bm, joint, min(wear, .1) if m in ('hair', 'hairlight', 'band') or m == 'leather' and joint == 'head' else wear]); return s
     def body(s, which='body'):
-        bm = bmesh.new(); vs = [bm.verts.new(p) for p in BV]; w = bm.verts.layers.deform
+        bm = bmesh.new(); vs = [bm.verts.new(p) for p in BV]
         for f in D[which]: q = [vs[i] for i in dict.fromkeys(f)]; len(q) > 2 and bm.faces.new(q)
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bm.normal_update(); return bm
     def cut(s, bm, planes):
@@ -347,7 +347,7 @@ def face(P):
         for s in (-1, 1): d = v.co - Vector((s*.0335, .100, 1.6475)); k = 1-smooth(.4, 1., math.hypot(d.x/.026, d.z/.022)); v.co.z += (.0014 if d.z > 0 else -.0022)*k*smooth(0, .003, abs(d.z)) if v.co.y > .06 else 0
         k = smooth(1.62, 1.54, v.co.z)*smooth(0, .05, v.co.y)*smooth(1.50, 1.53, v.co.z); v.co.x *= 1 - .13*k
     global _face; P.fine(bm, 1); _face = BVHTree.FromBMesh(bm); mouth = lambda p: math.hypot(p.x/(.0225), (p.z-1.5762)/.0072) < 1 and p.y > .09   # the skin is parted by colour: lips, a beard's shadow, the rest
-    parts = {'lip': lambda p: mouth(p), 'stubble': lambda p: not mouth(p) and jaw(p) > .5, 'skin': lambda p: not mouth(p) and jaw(p) <= .5}; normals = {tuple(round(c, 5) for c in v.co): v.normal.copy() for v in bm.verts}
+    parts = {'lip': lambda p: mouth(p), 'stubble': lambda p: not mouth(p) and jaw(p) > .5, 'skin': lambda p: not mouth(p) and jaw(p) <= .5}
     for name, f in parts.items(): q = bm.copy(); P.keep(q, f); P.add(name, q, wear=0)
     for s in (-1, 1):
         c = Vector((s*.0335, .0835, 1.6470)); b = bmesh.new(); bmesh.ops.create_uvsphere(b, u_segments=16, v_segments=12, radius=.0148); b.transform(Matrix.Translation(c)); P.add('holy', b, 'head', 0, solid=True)   # white all over, and light goes out from them
@@ -363,7 +363,7 @@ def halo(P):
     for k in range(72):
         a = k/72*tau; big = k % 18 == 0; mid = k % 6 == 0; near = min(abs((math.degrees(a)+45) % 90 - 45), 45); l = .150 if big else .070 if mid else .020 + .055*max(0, 1-near/17); r0 = .218
         if k == 36: continue
-        d = Vector((sin(a), 0, cos(a))); x = Vector((cos(a), 0, -sin(a))); w = .0062 if big else .0030 if mid else .0018; b = bmesh.new(); q = [b.verts.new(C + d*r + x*o + Vector((0, y, 0))) for r, o, y in ((r0,-w,0), (r0,w,0), (r0+l*.35,w*1.25,0), (r0+l,0,0), (r0+l*.35,-w*1.25,0))]; f = b.faces.new(q); b.normal_update(); P.thicken(b, .002); P.add('halo', b, 'head', 0)
+        d = Vector((sin(a), 0, cos(a))); x = Vector((cos(a), 0, -sin(a))); w = .0062 if big else .0030 if mid else .0018; b = bmesh.new(); q = [b.verts.new(C + d*r + x*o + Vector((0, y, 0))) for r, o, y in ((r0,-w,0), (r0,w,0), (r0+l*.35,w*1.25,0), (r0+l,0,0), (r0+l*.35,-w*1.25,0))]; b.faces.new(q); b.normal_update(); P.thicken(b, .002); P.add('halo', b, 'head', 0)
 def pleat(a, u, s=0.): return (abs(sin(9.5*a+.8*sin(3*a+s)+.5*u))**.7 - .55) + .35*sin(4*a+s+u)
 def fray(a, k=1.): return k*(.007*sin(31*a)+.006*sin(47*a+1)+.010*sin(5*a+2))
 def tier(P, mat_, z0, z1, lift=0., slant=0., n=108, Z=26, tw=0.):

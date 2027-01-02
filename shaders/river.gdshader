@@ -8,12 +8,12 @@ uniform highp sampler2D land_t : filter_nearest, repeat_disable; uniform float f
 uniform float ice = 0.0; uniform float surface = 0.0; uniform float rush = 1.0;   // surface: how high it stands while it can freeze, with land_t. rush: how fast the strokes run, in spring faster
 uniform vec4 diver[32]; uniform int divers = 0;   // who is below, two rows each: the hips and how thick they are, then the head and how thick that is. See Depths
 #include "res://shaders/pool.gdshaderinc"
+#include "res://shaders/land.gdshaderinc"
 #include "res://shaders/current.gdshaderinc"
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 // A bank under a flood lies elsewhere at every moment, so the depth comes from the land itself.
-float land(vec2 p) { vec2 f = clamp((p + 1024.0) * 0.5, vec2(0.0), vec2(1023.99)); ivec2 i = ivec2(f); f -= vec2(i); return mix(mix(texelFetch(land_t, i, 0).r, texelFetch(land_t, i + ivec2(1, 0), 0).r, f.x), mix(texelFetch(land_t, i + ivec2(0, 1), 0).r, texelFetch(land_t, i + ivec2(1, 1), 0).r, f.x), f.y); }
-float below(vec2 p) { return flood - land(p); }
+float below(vec2 p) { return flood - height_of(land_t, p); }
 // Somebody under water, seen from above: their shape, bent as water bends what is in it, fainter the deeper they are.
 float shade(vec3 v, vec2 lean) {
 	vec3 d = refract(v, normalize(vec3(lean.x, 1.0, lean.y)), 0.75); float r = 0.0;
@@ -33,10 +33,11 @@ float plates(vec2 p) {
 void fragment() {
 	// ice: from the shallows inwards, with a ragged front. Never in the flood
 	float froze = 0.0, shoal = 0.0;
-	if (ice > 0.0 && flood < -90.0) { vec4 q = textureLod(flow_t, wp.xz / 2048.0 + 0.5, 0.0); shoal = surface - land(wp.xz); froze = smoothstep(0.35, 0.65, q.a) * smoothstep(-0.04, 0.04, ice * 1.55 - clamp(shoal / 3.0, 0.0, 1.0) - (texture(noise_t, wp.xz * 0.05).r - 0.5) * 0.8 - 0.02); }
-	vec2 p = wp.xz, hill = vec2(0.0); float dist = length(CAMERA_POSITION_WORLD - wp); vec4 w_ = vec4(0.0); if (dist < 40.0 && froze < 0.5) { w_ = pool(p); hill = pool_slope(p); p -= w_.zw; } float n = texture(noise_t, p * 0.006).r, l = textureLod(life_t, p / 2048.0 + 0.5, 0.0).r, all = 0.0, red = smoothstep(0.62, 0.15, l + (n - 0.5) * 1.2 * l * (1.0 - l));
+	if (ice > 0.0 && flood < -90.0) { vec4 q = textureLod(flow_t, on_land(wp.xz), 0.0); shoal = surface - height_of(land_t, wp.xz); froze = smoothstep(0.35, 0.65, q.a) * smoothstep(-0.04, 0.04, ice * 1.55 - clamp(shoal / 3.0, 0.0, 1.0) - (texture(noise_t, wp.xz * 0.05).r - 0.5) * 0.8 - 0.02); }
+	vec2 p = wp.xz, hill = vec2(0.0); float dist = length(CAMERA_POSITION_WORLD - wp); vec4 w_ = vec4(0.0); if (dist < 40.0 && froze < 0.5) { w_ = pool(p); hill = pool_slope(p); p -= w_.zw; } float n = texture(noise_t, p * 0.006).r, l = alive(life_t, p), all = 0.0, red = smoothstep(0.62, 0.15, l + (n - 0.5) * 1.2 * l * (1.0 - l));
 	if (blood > 0.0) { all = smoothstep(0.0, 0.35, blood * 1.35 - n); for (int i = 0; i < 3; i++) all *= smoothstep(-1.2, 1.2, length(p - healed[i].xy) - healed[i].z + (n - 0.5) * 5.0 + 1.3 * step(healed[i].z, 0.0)); red = max(red, all); }   // it spreads in clouds
-	vec3 f = textureLod(flow_t, p / 2048.0 + 0.5, 0.0).rgb; vec2 v = f.rg * 2.0 - 1.0; bool up = flood > -90.0; float deep = up ? below(p) : f.b * 4.0; if (up) v *= 1.0 - smoothstep(3.0, 5.0, deep); float run = length(v); vec2 d = run > 0.02 ? v / run : vec2(0.83, 0.56); float speed = (0.5 + 1.6 * run) * rush, w16 = atan(d.y, d.x) / 0.3926991, w0 = floor(w16), turn = smoothstep(0.25, 0.75, w16 - w0); float odd = mod(w0, 2.0); vec2 dir = vec2(w0 + odd, w0 + 1.0 - odd); turn = mix(turn, 1.0 - turn, odd);
+	// beyond the end of the world lies the sea on all sides: the cliffs in the south and east stand before it
+	float off = smoothstep(LAND * 0.5 - 6.0, LAND * 0.5, max(abs(p.x), abs(p.y))); vec3 f = mix(textureLod(flow_t, on_land(p), 0.0).rgb, vec3(0.5, 0.5, 1.0), off); vec2 v = f.rg * 2.0 - 1.0; bool up = flood > -90.0; float deep = up ? mix(below(p), 9.0, off) : f.b * 4.0; if (up) v *= 1.0 - smoothstep(3.0, 5.0, deep); float run = length(v); vec2 d = run > 0.02 ? v / run : vec2(0.83, 0.56); float speed = (0.5 + 1.6 * run) * rush, w16 = atan(d.y, d.x) / 0.3926991, w0 = floor(w16), turn = smoothstep(0.25, 0.75, w16 - w0); float odd = mod(w0, 2.0); vec2 dir = vec2(w0 + odd, w0 + 1.0 - odd); turn = mix(turn, 1.0 - turn, odd);
 	// two layers that take turns, so that nothing ever stretches: each slides along for a while and starts over while the other covers it
 	float t = TIME * 0.22 + n * 0.7, a = fract(t), b = fract(t + 0.5), k = abs(a * 2.0 - 1.0); vec4 s = mix(strokes(p, dir, turn, a / 0.22 * speed, floor(t) * 0.37, 1.0), strokes(p, dir, turn, b / 0.22 * speed, floor(t + 0.5) * 0.37 + 0.21, 1.0), k);
 	// close by the broad strokes break up into finer ones, or one of them would fill the whole view

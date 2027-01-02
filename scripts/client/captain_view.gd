@@ -27,7 +27,7 @@ func _init(who := "og") -> void:
 	for tail: String in ["", "_far"]:
 		var me: Mesh = Mats.model("captains/" + who + tail, true)[0].mesh.duplicate()
 		for i in me.get_surface_count(): var s: ShaderMaterial = me.surface_get_material(i).duplicate(); s.set_shader_parameter("joints", tex); me.surface_set_material(i, s)
-		var mm := Mats.multi(me, 1); mm.multimesh.set_instance_custom_data(0, Color(0, kit[0], 0, 0)); mm.multimesh.visible_instance_count = 1; mm.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(mm); _body.append(mm)
+		var mm := Mats.multi(me, 1); mm.multimesh.set_instance_custom_data(0, Color(0, kit[0], 0, 0)); mm.multimesh.visible_instance_count = 1; mm.custom_aabb = Mats.ALL; add_child(mm); _body.append(mm)
 		for hand in (2 if of in TWIN else 1): _hold("captains/" + String(kit[1]) + tail, kit, _weapon if hand == 0 else _second)
 	show_far(false)
 func _hold(model: String, kit: Array, into: Array[Node3D]) -> void:

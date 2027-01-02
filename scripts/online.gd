@@ -23,7 +23,7 @@ var _people := {}           ## peer -> user id of whoever is in, for the host
 var _seen := {}             ## where we stood and looked when the picture was covered
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS; Net.saved.connect(_on_saved); Account.changed.connect(func(): if Account.state == "in": _pay()); multiplayer.peer_disconnected.connect(func(id): if _people.erase(id): _tell_owner())
+	process_mode = Node.PROCESS_MODE_ALWAYS; Net.saved.connect(_on_saved); Account.changed.connect(func(): if Account.state == "in": _pay()); Net.left.connect(func(id): if _people.erase(id): _tell_owner())
 	if Account.state == "in": _pay.call_deferred()
 func _say(t: String) -> void: if t != busy: busy = t; changed.emit()
 func is_host() -> bool: return _part == "host"

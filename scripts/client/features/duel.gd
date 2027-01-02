@@ -12,7 +12,7 @@ var _stones: MultiMeshInstance3D; var _laid := Vector2.INF; var _bars: Control; 
 func _ready() -> void:
 	var m := SphereMesh.new(); m.radius = 0.11; m.height = 0.12; m.radial_segments = 8; m.rings = 4
 	var mat := StandardMaterial3D.new(); mat.albedo_color = STONE; mat.roughness = 1.0; mat.emission_enabled = true; mat.emission = STONE; mat.emission_energy_multiplier = 0.1; m.material = mat   # a little of its own light, so that the ring is found by night
-	_stones = Mats.multi(m, STONES, false); _stones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _stones.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); _stones.multimesh.visible_instance_count = 0; add_child(_stones)
+	_stones = Mats.multi(m, STONES, false); _stones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _stones.custom_aabb = Mats.ALL; _stones.multimesh.visible_instance_count = 0; add_child(_stones)
 
 func state(d: Dictionary) -> void: duels = d.get("d", []); offers = d.get("o", {}); fray = d.get("f", {})
 func on(m: String, d: Variant) -> bool:

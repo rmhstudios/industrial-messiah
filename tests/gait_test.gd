@@ -264,7 +264,7 @@ func test_gait_fast() -> void:
 				return hv() < 40.0); hits += int(hv() < 40.0 or p._over.size() > 0)
 		w.solid.drop_it(b.id); w.fac.remove(b)
 	ok(bad.is_empty() and hits > 150, "60 m/s into every building: %d stopped, %d in it: %s" % [hits, bad.size(), bad.slice(0, 8)])
-	put(Vector3(960, w.terrain.height(999, 40) + 30.0, 40), -PI * 0.5, Vector3(60, 0, 0), false); keys([KEY_W, KEY_SHIFT]); go(1.5); ok(p.pos.x > Player.EDGE - 1.0 and p.pos.x <= Player.EDGE and absf(p.vel.x) < 1.0 and p.pos.is_finite(), "the end of the world: %s %s" % [p.pos, p.vel])
+	put(Vector3(Player.EDGE - 40.0, maxf(w.terrain.height(Player.EDGE - 40.0, 40), w.terrain.height(Player.EDGE, 40)) + 30.0, 40), -PI * 0.5, Vector3(60, 0, 0), false); keys([KEY_W, KEY_SHIFT]); go(1.5); ok(p.pos.x > Player.EDGE - 1.0 and p.pos.x <= Player.EDGE and absf(p.vel.x) < 1.0 and p.pos.is_finite(), "the end of the world: %s %s" % [p.pos, p.vel])
 	# over crests and through hollows, wherever it leads
 	var r := RandomNumberGenerator.new(); r.seed = 4; var deep := [0.0]; var rise := [0.0]; for i in 40:
 		var q := Vector2(r.randf_range(-800, 800), r.randf_range(-800, 800)); var a := r.randf() * TAU; put(w.terrain.at(q), a, Vector3(-sin(a), 0, -cos(a)) * 60.0); keys([KEY_W, KEY_SHIFT] if i % 2 else [KEY_W, KEY_SHIFT, KEY_C]); var e0 := power()
@@ -640,6 +640,13 @@ func test_swim_any() -> void:
 			most.low = minf(most.low, g); most.jerk = maxf(most.jerk, far); most.fast = maxf(most.fast, p.vel.length()); x.last = p.pos)
 		ok(x.said == "", "%s at %d: %s" % [q, fps, x.said])
 	print("  any keys in 24 waters: %.3f m in the ground, %.2f m in a picture, %.1f m/s at most" % [most.low, most.jerk, most.fast]); close()
+
+## Whoever joins levels the ground under the keeps before anything is made from it. Else all of that is made twice, which is half of the time it takes.
+func test_joined_keeps() -> void:
+	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var up: Array = d.parts.get("keep", {}).get("k", []); ok(up.size() == 4, "keeps stand there: %s" % [up])
+	Terrain._cache.erase(5); w = World.new(); add_child(w); w.setup(d); w.set_process(false); Net.set_process(false); p = w.player   # another machine has a land of its own
+	ok(w.terrain != s.terrain and w.terrain.levelled.size() == up.size() and w.terrain.walls.size() == s.terrain.walls.size(), "level under all of them, and their walls stand: %s" % [w.terrain.levelled.keys()]); ok(w.terrain.nat.heights_bytes() == s.terrain.nat.heights_bytes(), "the same ground as at the host")
+	ok(not w.tv._stale, "and nothing has to be made again"); close()
 
 ## In the clouds: a light body, every island within a leap of the large one or on a neck of cloud, no cliff to hold, and over the edge the way is home, unhurt.
 func test_gait_clouds() -> void:

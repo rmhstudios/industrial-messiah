@@ -1,11 +1,13 @@
 //! Fish: where a shoal stands in the rivers and lakes of a planet, and how its fish swim there. The places are made from the heights alone, so host and
 //! guests have the same. How many fish are left in one is the host's to say, see scripts/sim/parts/fish.gd.
 use crate::noise::smooth;
-use crate::terrain::{level, NativeTerrain, HALF, N, STEP};
+use crate::terrain::{level, NativeTerrain, INNER, N, STEP};
 use godot::prelude::*;
 
 const CELL: usize = 16;            // points of the land to a side of the square that has one shoal at most
-const EDGE: f32 = 960.0;           // metres from the middle beyond which nobody goes
+const EDGE: f32 = 960.0;           // metres from the middle beyond which nobody settles
+/// Fish live in the settled square, as all that the living land feeds. A shoal is known by the number of its square there, in saves too.
+const M: usize = (INNER * 2.0 / STEP) as usize + 1;
 const APART: f32 = 18.0;           // metres between two shoals
 const SHALLOW: f32 = 0.9;          // metres of water a fish needs
 pub const MOST: i32 = 8;           // fish one can see of a shoal
@@ -15,6 +17,7 @@ const DEEP: i32 = 4096;
 const GREAT: i32 = 8192;
 const LOW: f32 = 4.0;              // metres of water they need
 const OUT: f32 = 18.0;             // metres from any bank, further than a line goes
+const OLD: f32 = 930.0;            // the great fish stays within the land as it was before the sea came, or it would have moved in saved worlds
 const WIDE: f32 = 40.0;            // metres between two of them
 const FLED: (f32, f32) = (6.0, 8.5); // seconds after which they come back, and are back
 
@@ -22,22 +25,23 @@ const FLED: (f32, f32) = (6.0, 8.5); // seconds after which they come back, and 
 struct Shoal { cell: i32, at: Vector2, depth: f32, shore: f32, own: f32, n: i32, fled: f32 }
 
 fn hash(k: u32) -> f32 { let mut h = k.wrapping_mul(0x9e37_79b9); h = (h ^ (h >> 15)).wrapping_mul(0x85eb_ca77); h ^= h >> 13; (h >> 8) as f32 / 16_777_216.0 }
-/// Metres from every point of the land to the nearest dry one. Along the grid and across it, which is near enough.
+fn settled(h: &[f32]) -> Vec<f32> { let o = (N - M) / 2; (o..o + M).flat_map(|j| h[j * N + o..j * N + o + M].iter().copied()).collect() }
+/// Metres from every point of the settled land to the nearest dry one. Along the grid and across it, which is near enough.
 fn shores(h: &[f32], sea: f32) -> Vec<f32> {
-    let mut d: Vec<f32> = h[..N * N].iter().map(|&y| if y < sea - 0.05 { 1e6 } else { 0.0 }).collect(); let far = STEP * std::f32::consts::SQRT_2;
-    for j in 0..N { for i in 0..N { let k = j * N + i; if d[k] == 0.0 { continue; } let mut m = d[k];
-        if i > 0 { m = m.min(d[k - 1] + STEP); } if j > 0 { m = m.min(d[k - N] + STEP); if i > 0 { m = m.min(d[k - N - 1] + far); } if i + 1 < N { m = m.min(d[k - N + 1] + far); } } d[k] = m; } }
-    for j in (0..N).rev() { for i in (0..N).rev() { let k = j * N + i; if d[k] == 0.0 { continue; } let mut m = d[k];
-        if i + 1 < N { m = m.min(d[k + 1] + STEP); } if j + 1 < N { m = m.min(d[k + N] + STEP); if i + 1 < N { m = m.min(d[k + N + 1] + far); } if i > 0 { m = m.min(d[k + N - 1] + far); } } d[k] = m; } }
+    let mut d: Vec<f32> = h.iter().map(|&y| if y < sea - 0.05 { 1e6 } else { 0.0 }).collect(); let far = STEP * std::f32::consts::SQRT_2;
+    for j in 0..M { for i in 0..M { let k = j * M + i; if d[k] == 0.0 { continue; } let mut m = d[k];
+        if i > 0 { m = m.min(d[k - 1] + STEP); } if j > 0 { m = m.min(d[k - M] + STEP); if i > 0 { m = m.min(d[k - M - 1] + far); } if i + 1 < M { m = m.min(d[k - M + 1] + far); } } d[k] = m; } }
+    for j in (0..M).rev() { for i in (0..M).rev() { let k = j * M + i; if d[k] == 0.0 { continue; } let mut m = d[k];
+        if i + 1 < M { m = m.min(d[k + 1] + STEP); } if j + 1 < M { m = m.min(d[k + M] + STEP); if i + 1 < M { m = m.min(d[k + M + 1] + far); } if i > 0 { m = m.min(d[k + M - 1] + far); } } d[k] = m; } }
     d
 }
 /// In every square with enough water one shoal: where it is about two metres deep, some of them close to the bank and some further out. After them those of the deep.
 fn survey(h: &[f32], sea: f32) -> Vec<Shoal> {
-    let d = shores(h, sea); let side = N / CELL; let mut r: Vec<Shoal> = vec![];
+    let h = settled(h); let d = shores(&h, sea); let side = M / CELL; let mut r: Vec<Shoal> = vec![];
     for cj in 0..side { for ci in 0..side {
         let cell = (cj * side + ci) as i32; let own = hash(cell as u32 + 7); let like = 4.0 + 7.0 * own; let mut best: Option<(f32, Shoal)> = None;
         for j in cj * CELL..(cj + 1) * CELL { for i in ci * CELL..(ci + 1) * CELL {
-            let k = j * N + i; let depth = sea - h[k]; if depth < SHALLOW || d[k] < 3.0 { continue; } let at = Vector2::new(i as f32 * STEP - HALF, j as f32 * STEP - HALF); if at.x.abs() > EDGE || at.y.abs() > EDGE { continue; }
+            let k = j * M + i; let depth = sea - h[k]; if depth < SHALLOW || d[k] < 3.0 { continue; } let at = Vector2::new(i as f32 * STEP - INNER, j as f32 * STEP - INNER); if at.x.abs() > EDGE || at.y.abs() > EDGE { continue; }
             let v = (depth - 2.0).abs() + (d[k] - like).abs() * 0.35; if best.as_ref().is_some_and(|b| b.0 <= v) || r.iter().any(|s| s.at.distance_squared_to(at) < APART * APART) { continue; }
             best = Some((v, Shoal { cell, at, depth, shore: d[k], own, n: 0, fled: 99.0 }));
         } }
@@ -47,14 +51,14 @@ fn survey(h: &[f32], sea: f32) -> Vec<Shoal> {
     for cj in 0..side { for ci in 0..side {
         let mut best: Option<Shoal> = None;
         for j in cj * CELL..(cj + 1) * CELL { for i in ci * CELL..(ci + 1) * CELL {
-            let k = j * N + i; let depth = sea - h[k]; if depth < LOW || d[k] < OUT || best.is_some_and(|b| b.depth >= depth) { continue; } let at = Vector2::new(i as f32 * STEP - HALF, j as f32 * STEP - HALF); if at.x.abs() > EDGE || at.y.abs() > EDGE { continue; }
+            let k = j * M + i; let depth = sea - h[k]; if depth < LOW || d[k] < OUT || best.is_some_and(|b| b.depth >= depth) { continue; } let at = Vector2::new(i as f32 * STEP - INNER, j as f32 * STEP - INNER); if at.x.abs() > EDGE || at.y.abs() > EDGE { continue; }
             if r[few..].iter().any(|s| s.at.distance_squared_to(at) < WIDE * WIDE) { continue; }
             let cell = (cj * side + ci) as i32; best = Some(Shoal { cell: cell + DEEP, at, depth, shore: d[k], own: hash(cell as u32 + 99), n: 0, fled: 99.0 });
         } }
         if let Some(b) = best { r.push(b); }
     } }
     // the first of the deepest, so that every machine finds the same one
-    let mut top: Option<usize> = None; for i in few..r.len() { if top.is_none_or(|t| r[i].depth > r[t].depth) { top = Some(i); } }
+    let mut top: Option<usize> = None; for i in few..r.len() { let at = r[i].at; if at.x.abs().max(at.y.abs()) > OLD { continue; } if top.is_none_or(|t| r[i].depth > r[t].depth) { top = Some(i); } }
     if let Some(i) = top { let mut g = r.remove(i); g.cell += GREAT - DEEP; r.push(g); }
     r
 }
@@ -119,6 +123,7 @@ impl NativeFish {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::terrain::HALF;
     /// A lake of 60 m across in flat land, five metres deep in the middle.
     fn lake() -> Vec<f32> { (0..N * N).map(|k| { let (x, z) = ((k % N) as f32 * STEP - HALF, (k / N) as f32 * STEP - HALF); let d = ((x - 100.0).powi(2) + (z - 40.0).powi(2)).sqrt(); if d < 30.0 { 5.0 - (30.0 - d) / 6.0 } else { 8.0 } }).collect() }
     #[test] fn stand_in_water_and_apart() {
@@ -127,7 +132,7 @@ mod tests {
         for (i, s) in v.iter().enumerate() { assert!(s.depth >= SHALLOW && s.shore >= 3.0 && s.at.distance_to(Vector2::new(100.0, 40.0)) < 30.0, "{s:?}"); assert!(v[..i].iter().all(|o| o.cell < s.cell && o.at.distance_to(s.at) >= APART), "{s:?}"); }
         assert!(survey(&vec![8.0; N * N], 5.0).is_empty() && survey(&lake(), -999.0).is_empty());
     }
-    #[test] fn shore_is_as_far_as_it_is() { let d = shores(&lake(), 5.0); let k = ((40.0 + HALF) / STEP) as usize * N + ((100.0 + HALF) / STEP) as usize; assert!((d[k] - 30.0).abs() < 3.5, "{}", d[k]); assert_eq!(d[0], 0.0); }
+    #[test] fn shore_is_as_far_as_it_is() { let d = shores(&settled(&lake()), 5.0); let k = ((40.0 + INNER) / STEP) as usize * M + ((100.0 + INNER) / STEP) as usize; assert!((d[k] - 30.0).abs() < 3.5, "{}", d[k]); assert_eq!(d[0], 0.0); }
     #[test] fn swim_near_and_flee() {
         let s = Shoal { cell: 9, at: Vector2::ZERO, depth: 2.0, shore: 6.0, own: 0.3, n: 8, fled: 99.0 }; let room = 3.0;
         for i in 0..400 { let t = i as f32 * 0.37; for k in 0..MOST { assert!(s.swims(k, t, 99.0).length() < room * 1.2); assert!(s.swims(k, t + 0.05, 99.0).distance_to(s.swims(k, t, 99.0)) < 0.1); } }

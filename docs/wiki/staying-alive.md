@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd scripts/sim/parts/pins.gd scripts/sim/parts/tasks.gd scripts/client/features/tasks.gd scripts/client/chart.gd Data.LAZARUS Data.STORM_WARN Data.PLAYER_HP Data.WORLD Data.PLATEAU_R Data.PINS Data.TASKS scripts/client/features/layers.gd -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd scripts/sim/parts/pins.gd scripts/sim/parts/tasks.gd scripts/client/features/tasks.gd scripts/client/chart.gd Data.LAZARUS Data.STORM_WARN Data.PLAYER_HP Data.WORLD Data.SQUARE Data.PLATEAU_R Data.PINS Data.TASKS scripts/client/features/layers.gd -->
 # Staying alive
 
 Serpents and raiders are what wears you down. Dying costs you the pack you carry and nothing else.
@@ -67,7 +67,7 @@ Open ground slows you by 12%, wading by up to 42%, and the river pushes you alon
 
 ## The world and the map
 
-The world is 2,048 m across and you land in its middle. Eight manna fields lie around you. You can walk 1,000 m out and build up to 930 m out.
+The world is 4,096 m across and you land in its middle. The settled land, the inner 2,048 m, holds the eight manna fields, the herds and the merchants, and you can build up to 930 m out. Beyond it lies wild land, up to 2,000 m out: you can walk, ride and fly there, nothing withers there and no serpent digs there. In the south and east cliffs shut it in. In the west, from about 1,300 m out, lies the great sea, 12 to 25 m deep, with seven islands and a harbour bay due west of your home. It runs along the north too, and an arm of it down the east. There is no current in it, but at the end of the world the water carries you back. The map opens on the settled land, or around you if you are out in the wild. Farthest out it shows all of the land.
 
 - The round radar shows 210 m around you: fields, ore, home, crew, harvesters, serpents and raiders.
 - The map shows the whole world, how full each field is, deep grass, buildings, crew and vehicles. It draws a ring round each field in the colour of its [house](houses-and-raids.md#what-angers-them), marks [rubble](raids.md#what-they-broke) with a red cross, and puts a red ring around a harvester in chains. A banner shows where a party is on its way. Lost harvesters only appear once you have been within 260 m.

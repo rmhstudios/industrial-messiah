@@ -32,7 +32,7 @@ var _ring: UI.Ring; var _gauge: UI.Gauge; var _furrow: Array = []; var _bones: A
 
 func _ready() -> void:
 	nat.setup(w.terrain.nat); nat.rules(D); nat.sized(D.big); mid = Serpent.bed(w.terrain)
-	var box := AABB(Vector3(-1100, -80, -1100), Vector3(2200, 500, 2200))
+	var box := Mats.ALL
 	for n: String in MODELS:
 		var lods := []
 		for lod: String in ["", "_far"]:
@@ -68,7 +68,7 @@ func _lie_of_the_land() -> void:
 		var q := mid + Vector2.from_angle(i * 2.4 + 0.7) * rng.randf_range(16.0, D.ring + 18.0); if w.terrain.is_rock(q.x, q.y): continue
 		_bones.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.BACK, rng.randf_range(-0.15, 0.15)) * Basis.from_scale(Vector3.ONE * rng.randf_range(1.2, 2.6)), w.terrain.at(q) + Vector3.DOWN * 0.4))
 	for q: Dictionary in Mats.model("ribs"):
-		var m := Mats.multi(q.mesh, maxi(1, _bones.size())); add_child(m); m.custom_aabb = AABB(Vector3(-1100, -80, -1100), Vector3(2200, 500, 2200))
+		var m := Mats.multi(q.mesh, maxi(1, _bones.size())); add_child(m); m.custom_aabb = Mats.ALL
 		for i in _bones.size(): m.multimesh.set_instance_transform(i, _bones[i] * (q.xf as Transform3D))
 		m.multimesh.visible_instance_count = _bones.size()
 

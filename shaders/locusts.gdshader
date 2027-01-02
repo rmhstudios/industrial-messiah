@@ -5,7 +5,8 @@ render_mode cull_disabled, shadows_disabled;
 uniform vec4 tint : source_color = vec4(1.0); uniform highp sampler2D tall_t : filter_nearest, repeat_disable;
 uniform float lift = 1.0; uniform float thick = 1.0; uniform float high = 0.0; uniform float yaw = 0.0; uniform vec2 off = vec2(0.0);   // thick: how many have come. high: the ground under the middle. yaw: the way they fly. off: from the middle, where the node is, to the middle of the seats
 varying float wing;
-float tall(vec2 p) { vec2 q = clamp((p + 1024.0) * 0.5, vec2(0.0), vec2(1023.99)); ivec2 i = ivec2(q); vec2 f = q - vec2(i); return mix(mix(texelFetch(tall_t, i, 0).r, texelFetch(tall_t, i + ivec2(1, 0), 0).r, f.x), mix(texelFetch(tall_t, i + ivec2(0, 1), 0).r, texelFetch(tall_t, i + ivec2(1, 1), 0).r, f.x), f.y); }
+#include "res://shaders/land.gdshaderinc"
+float tall(vec2 p) { return height_of(tall_t, p); }
 void vertex() {
 	vec4 r = INSTANCE_CUSTOM; vec3 root = MODEL_MATRIX[3].xyz + vec3(off.x, 0.0, off.y), v = VERTEX; float t = TIME, up = smoothstep(r.x * 0.5, r.x * 0.5 + 0.5, lift);   // not all rise at once
 	float roam = root.y < 0.0 ? step(0.5, r.w) : 0.0, own = step(0.965, fract(t * 0.21 + r.y * 7.0)), leap = max(own * sin(fract(t * 0.21 + r.y * 7.0) * 89.76 - 86.6), 0.0) * (1.0 - up) * (1.0 - roam);   // one here and there changes its seat

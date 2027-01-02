@@ -26,7 +26,7 @@ func setup(f: Factory, terrain: Terrain) -> void:
 		for i in from.get_surface_count():   # a model keeps shade, wear and dirt in its colours, here only the shade counts
 			var q := from.surface_get_arrays(i); var shade: PackedColorArray = q[Mesh.ARRAY_COLOR] if q[Mesh.ARRAY_COLOR] else PackedColorArray(); for k in shade.size(): var l := lerpf(0.72, 1.0, shade[k].r); shade[k] = Color(l, l, l)
 			q[Mesh.ARRAY_COLOR] = shade if shade.size() else null; mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q); mesh.surface_set_material(i, {white = m, stem = lily, marble = foam}.get(Mats.kind(from.surface_get_material(i)), trim))
-		var mi := Mats.multi(mesh, 256, false, true); mi.custom_aabb = AABB(Vector3(-1100, -50, -1100), Vector3(2200, 300, 2200)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); item_nodes.append(mi); item_rids.append(mi.multimesh.get_rid())
+		var mi := Mats.multi(mesh, 256, false, true); mi.custom_aabb = Mats.ALL; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); item_nodes.append(mi); item_rids.append(mi.multimesh.get_rid())
 	for b in fac.all.values(): touch(b); _near(b); _arm(b)
 	Settings.changed.connect(_opts); _trims(0.0, true); flush()
 func _opts() -> void:

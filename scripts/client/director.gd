@@ -186,6 +186,7 @@ func start() -> void:
 	if a.shot == "beast": _beast(); return
 	if a.shot == "chains": _chains(); return
 	if a.shot in ["beasts", "beasts_night", "naming"]: _beasts(); return
+	if a.shot == "wild": _wild(); return
 	if a.shot == "dye": _dye(); return
 	if a.shot == "duel": _duel(); return
 	if a.shot in ["ride", "drum", "drive"]: _play(); return
@@ -1884,6 +1885,20 @@ func _mesa() -> Vector3:
 			var u := c + f * 34.0; var h := w.terrain.height(u.x, u.y) - w.terrain.height(c.x, c.y); if free and h > top: top = h; best = Vector3(c.x, c.y, f.angle())
 			break
 	return best
+## `--shot wild`: the land beyond the settled square, which nobody has touched. `--only`: some of WILD, or map, far_map. --clock: another time of day.
+const WILD := {   # where one stands, where one looks, metres above the ground, how far up one looks, time of day
+	old_rim = [Vector2(700, 560), Vector2(1100, 700), 14.0, -2.0, 0.40], meadow = [Vector2(1300, 420), Vector2(1500, 300), 1.8, 1.0, 0.36], ride = [Vector2(300, -1300), Vector2(420, -1500), 2.4, 0.0, 0.44],
+	dusk = [Vector2(-1096, 6), Vector2(-1500, 30), 3.0, 4.0, 0.745], harbour = [Vector2(-1060, 90), Vector2(-1260, -20), 22.0, -14.0, 0.40], haven = [Vector2(-1560, -330), Vector2(-1690, -430), 30.0, -10.0, 0.42], coast = [Vector2(-1250, 640), Vector2(-1500, 1100), 60.0, -45.0, 0.38], sea = [Vector2(-1960, 500), Vector2(-2100, 505), 32.0, 10.0, 0.42], arm = [Vector2(1640, -420), Vector2(1760, -900), 40.0, -30.0, 0.44],
+	rim = [Vector2(1650, 300), Vector2(1950, 380), 2.0, 12.0, 0.42], sky = [Vector2(820, -900), Vector2(1400, -1400), 170.0, -120.0, 0.45]}
+func _wild() -> void:
+	RenderingServer.render_loop_enabled = false; print("WILD"); var p := w.player; var s := Net.sim; cam = p.cam; p.control = false; p.puppet = true; s.worm_cd = 1e9; s.raid_t = 1e9; var out := String(a.out).trim_suffix(".png"); var only := String(a.get("only", "")).split(",", false)
+	for n: String in WILD.keys() + ["map", "far_map"]:
+		if only and not n in only: continue
+		var l: Array = WILD.get(n, WILD.meadow); var eye: Vector2 = l[0]; var to: Vector2 = l[1]; s.clock = float(a.get("clock", str(l[4]))); w.st.clock = s.clock; w.sky.clock = s.clock; w.sky._last = -1.0; p.camera_owned = false; w.hud.visible = "map" in n; cam.fov = 62.0
+		var at := w.terrain.at(eye) + Vector3.UP * float(l[2]); if "map" in n: p.pos = w.terrain.at(eye); w.hud.open("map"); w.hud.chart.zoom = 0.5 if n == "far_map" else 1.0; w.hud.chart.fit(); w.hud._redraw_map()
+		for i in 60: p.pos = Vector3(at.x, w.terrain.height(at.x, at.z), at.z); cam.look_at_from_position(at, w.terrain.at(to) + Vector3.UP * (float(l[3]) + 2.0)); RenderingServer.render_loop_enabled = i > 55; await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_" + n + ".png"); print("SHOT ", n); w.hud.close()
+	get_tree().quit()
 ## `--shot beasts`: all eight kinds on a meadow, half of them walking, as somebody sees them. More with `--only`: far from 20 m away among flowers, where the small ones keep out of them, `lawn` the same on open grass, side and front in line,
 ## `run`, `slope` across a hill, `steps` six moments of one walk. `beasts_night` the lion among lambs, `naming` the field open over a hart.
 func _beasts() -> void:
@@ -1984,6 +1999,7 @@ const PLAYED := [
 	"tiers",
 	"tower",
 	"ui",
+	"wild",
 	"wonders",
 	"works",
 ]

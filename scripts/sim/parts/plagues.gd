@@ -308,7 +308,7 @@ func keep() -> Dictionary:
 	if now: r.now.frogs = frogs.map(func(f): return [f.at, f.x, f.z]) + heads.keys().map(func(k): return [0, s.players[k].pos.x, s.players[k].pos.z])
 	return r
 static func _num(x: Variant, low: float, high: float, other: float) -> float: return clampf(x, low, high) if (x is float or x is int) and is_finite(x) else other
-static func _at(x: Variant, other: Vector2) -> Vector2: return x.limit_length(1300.0) if x is Vector2 and x.is_finite() else other
+static func _at(x: Variant, other: Vector2) -> Vector2: return x.limit_length(Data.BEYOND) if x is Vector2 and x.is_finite() else other
 static func _names(x: Variant, most: int) -> Dictionary:
 	var r := {}; if x is Dictionary: for k in x: if k is String and (x[k] is int or x[k] is float) and x[k] > 0: r[k] = mini(int(x[k]), most)
 	return r
@@ -325,7 +325,7 @@ func _again(n: Dictionary, kind: String) -> void:
 		"frogs":
 			if n.get("frogs") is Array: for q in n.frogs.slice(0, D.frogs.most):
 				if not q is Array or q.size() < 3: continue
-				var c := Vector2(_num(q[1], -1300.0, 1300.0, 0.0), _num(q[2], -1300.0, 1300.0, 0.0)); var b: Factory.B = s.fac.all.get(q[0]) if q[0] is int else null; var f := _frog(0, c)
+				var c := Vector2(_num(q[1], -Data.BEYOND, Data.BEYOND, 0.0), _num(q[2], -Data.BEYOND, Data.BEYOND, 0.0)); var b: Factory.B = s.fac.all.get(q[0]) if q[0] is int else null; var f := _frog(0, c)
 				if b and b.kind == "belt" and not b.id in _streams(): f.at = b.id
 				else: _hop(f)
 			for i in frogs.size(): frogs[i].i = i + 1

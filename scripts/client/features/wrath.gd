@@ -14,7 +14,7 @@ var _lay := {}            ## band -> [where they lie in wait, how many]. Nobody 
 var _mm: MultiMeshInstance3D; var _on := {}; var _hung := []   ## _on: harvester -> how far the chains have come round it, 0 to 1. _hung: how they hung in the last frame
 var _t := 0.0
 
-func _ready() -> void: _mm = Mats.multi(_link(), LINKS * RUNS * 4, false); _mm.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(_mm)
+func _ready() -> void: _mm = Mats.multi(_link(), LINKS * RUNS * 4, false); _mm.custom_aabb = Mats.ALL; add_child(_mm)
 static func _link() -> TorusMesh: var m := TorusMesh.new(); m.inner_radius = 0.11; m.outer_radius = 0.25; m.rings = 10; m.ring_segments = 6; m.material = Mats.slot("dark"); return m
 
 # ---------------------------------------------------------------- what the host says

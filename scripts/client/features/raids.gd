@@ -74,7 +74,7 @@ class Many extends Node3D:
 		for q: Array in parts:
 			var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (q[1] as Mesh).surface_get_arrays(q[2])); var mat := Mats.slot(q[0], q[4])
 			if q[0] == "house": mat = mat.duplicate(); dyed.append(mat)
-			mesh.surface_set_material(0, mat); var m := Mats.multi(mesh, cap, false); m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(m); mm.append([m.multimesh, q[3]])
+			mesh.surface_set_material(0, mat); var m := Mats.multi(mesh, cap, false); m.custom_aabb = Mats.ALL; add_child(m); mm.append([m.multimesh, q[3]])
 	func show_(l: Array, of: int) -> void:
 		if l and of != house: house = of; for m: ShaderMaterial in dyed: Hues.dye(m, of, 0.12)
 		if n == 0 and l.is_empty(): return

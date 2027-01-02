@@ -8,7 +8,7 @@ var w: World; var ids: Array = []; var _all: Array = []
 
 func _init(world: World, model: String) -> void:
 	w = world
-	for q in Mats.model(model): var m := Mats.multi(q.mesh, Data.MAX_PLAYERS, false); m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(m); _all.append([m.multimesh, q.xf])
+	for q in Mats.model(model): var m := Mats.multi(q.mesh, Data.MAX_PLAYERS, false); m.custom_aabb = Mats.ALL; add_child(m); _all.append([m.multimesh, q.xf])
 func wear(who: Array) -> void: ids = who
 ## On a full head of curls it sits further out than on a bald one.
 static func seat(figs: Figures, fig: int, look: PackedByteArray) -> Transform3D:

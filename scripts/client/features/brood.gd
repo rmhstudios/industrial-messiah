@@ -17,7 +17,7 @@ func _ready() -> void:
 func _make(n: String, cap: int) -> void:
 	var l := []
 	for q: Dictionary in Mats.model("serpent/" + n):
-		var i := Mats.multi(q.mesh, cap); i.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 500, 2400)); add_child(i); l.append([i.multimesh, q.xf])
+		var i := Mats.multi(q.mesh, cap); i.custom_aabb = Mats.ALL; add_child(i); l.append([i.multimesh, q.xf])
 	_mm[n] = l
 func _draw(n: String, at: Array) -> void:
 	for q: Array in _mm[n]:

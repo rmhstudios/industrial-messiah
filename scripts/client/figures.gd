@@ -27,7 +27,7 @@ func _ready() -> void:
 func _model(n: String, part := 0, hang := 0.0) -> void:
 	var full: ArrayMesh = Mats.model(n, true, part, hang)[0].mesh
 	for off: float in PLAIN:
-		var m := Mats.multi(Mats.plainer(full, off) if off > 0.0 else full, ROWS); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if off == PLAIN[-1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); m.visible = false; add_child(m); _worn.append(m); rids.append(m.multimesh.get_rid())
+		var m := Mats.multi(Mats.plainer(full, off) if off > 0.0 else full, ROWS); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if off == PLAIN[-1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = Mats.ALL; m.visible = false; add_child(m); _worn.append(m); rids.append(m.multimesh.get_rid())
 
 # ---- what they strike with. One MultiMesh for each kind of weapon, set into the hand or onto the back by NativeFigures, the tier hidden or shown per corner
 const ARMS := ["sword", "gideon", "abishai", "breaker", "fang"]   ## in the order of their numbers, see Data.WEAPONS
@@ -36,7 +36,7 @@ func _armoury() -> void:
 	for n: String in ARMS:
 		var near := Figures.arm_mesh(n); var far := Figures.arm_mesh(n + "_far")
 		for q: Array in [[near, false], [far, false], [far, true]]:
-			var m := Mats.multi(q[0], ROWS); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if q[1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); m.visible = false; add_child(m); _racks.append(m); list.append(m.multimesh.get_rid())
+			var m := Mats.multi(q[0], ROWS); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if q[1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = Mats.ALL; m.visible = false; add_child(m); _racks.append(m); list.append(m.multimesh.get_rid())
 	nat.armoury(list)
 ## The model of a weapon with surfaces that know about tiers.
 static func arm_mesh(n: String) -> Mesh:

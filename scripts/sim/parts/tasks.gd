@@ -4,7 +4,7 @@ class_name Tasks extends Part
 ## scripts/client/features/tasks.gd, the numbers are `Data.TASKS`.
 
 const C := Data.TASKS
-const EDGE := 1024.0               ## metres from the middle to the rim of the map
+const EDGE := Data.WORLD * 0.5      ## metres from the middle to the rim of the map
 var all := {}                      ## id -> {text, at (or null), by, on (rows [key, name]), done (0 or the world time), who}. A key is `Pins.key`, never told to anybody
 var next := 1
 

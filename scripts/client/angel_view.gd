@@ -18,7 +18,7 @@ func _init(one_ := "og", free_ := true) -> void:
 	_img = Image.create_empty(55, 1, false, Image.FORMAT_RGBAF); _tex = ImageTexture.create_from_image(_img)
 	var me: Mesh = Mats.model("captains/" + n, true)[0].mesh.duplicate()
 	for i in me.get_surface_count(): var s: ShaderMaterial = me.surface_get_material(i).duplicate(); s.set_shader_parameter("joints", _tex); me.surface_set_material(i, s)
-	_body = Mats.multi(me, 1); _body.multimesh.set_instance_custom_data(0, Color(0, house, 0, 0)); _body.multimesh.visible_instance_count = 1; _body.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 200, 2200)); add_child(_body)
+	_body = Mats.multi(me, 1); _body.multimesh.set_instance_custom_data(0, Color(0, house, 0, 0)); _body.multimesh.visible_instance_count = 1; _body.custom_aabb = Mats.ALL; add_child(_body)
 	_wear(n + ("_wings" if loosed else "_shut"), TORSO, Vector3(0, 1.36, 0.10))
 	match one:
 		"og": if loosed: _thing("angel_stone", Vector3(0, 3.32, 0.0), Vector3(0.25, 0, 0))

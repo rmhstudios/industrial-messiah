@@ -25,7 +25,7 @@ func _ready() -> void:
 	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/cord.gdshader"); mat.set_shader_parameter("col", Mats.SLOTS.scarlet[1])
 	_mm = _strings(_tube(mat), 32); _dream = _strings(_mm.multimesh.mesh, 4); w.builds.changed.connect(_built)
 func _strings(mesh: Mesh, n: int) -> MultiMeshInstance3D:
-	var m := Mats.multi(mesh, n); m.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 600, 2400)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); return m
+	var m := Mats.multi(mesh, n); m.custom_aabb = Mats.ALL; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); return m
 ## One metre of cord, straight. The shader does the rest.
 static func _tube(mat: Material) -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var ix := PackedInt32Array()

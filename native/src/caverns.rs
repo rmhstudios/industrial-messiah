@@ -15,8 +15,10 @@ const ROOM: f32 = 0.3;                 // metres a body keeps from the rock: tha
 const FIRM: f32 = 3.5;                 // metres beside a hall in which dug rock needs no pillar
 const PART: usize = 32;                // metres to a side of a piece of the mesh
 
-/// Is that a place in the caverns?
-pub fn below(x: f32) -> bool { x > 2048.0 }
+/// From here on along x everything is a place in the caverns, Data.CAVERN.from. It lies between the east rim of the land, at 2048 m, which bodies, bows and
+/// eyes may well look or fly over, and the first rock of the caverns at 2944 m.
+pub const FROM: f32 = 2560.0;
+pub fn below(x: f32) -> bool { x > FROM }
 /// Where a place lies in a square of SIDE points that begins at x0: the clouds have one too, see clouds.rs.
 fn cell(x0: f32, x: f32, z: f32, lo: f32, hi: f32) -> (f32, f32) { ((x - x0).clamp(lo, SIDE as f32 - hi), (z - Z0).clamp(lo, SIDE as f32 - hi)) }
 pub fn level(h: &[f32], x0: f32, x: f32, z: f32) -> f32 {

@@ -40,7 +40,7 @@ var _mm: Array[MultiMeshInstance3D] = []; var _lamp: MultiMeshInstance3D; var _w
 var _lights: Array[OmniLight3D] = []; var _trails := []; var _whirls: Array[GPUParticles3D] = []   ## four lights, three trails of dust and sparks and the sparks of two whirlwinds go to the nearest
 
 func _ready() -> void:
-	for i in 7: var m := Mats.multi(Mats.model(MODELS[i])[1 if i == 3 else 0].mesh, ROOM[i]); m.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 400, 2400)); add_child(m); _mm.append(m)
+	for i in 7: var m := Mats.multi(Mats.model(MODELS[i])[1 if i == 3 else 0].mesh, ROOM[i]); m.custom_aabb = Mats.ALL; add_child(m); _mm.append(m)
 	_lamp = Mats.multi(Mats.model("beacon")[0].mesh, 64); _lamp.custom_aabb = _mm[0].custom_aabb; add_child(_lamp)
 	_rein = Mats.multi(Mats.model("rein")[0].mesh, 32); _rein.custom_aabb = _mm[0].custom_aabb; add_child(_rein)
 	_twist = Mats.multi(_funnel(), 32); _twist.custom_aabb = _mm[0].custom_aabb; add_child(_twist)

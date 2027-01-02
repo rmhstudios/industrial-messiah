@@ -7,7 +7,7 @@ var n := 0; var fails := 0
 func ok(c: bool, what: String) -> void: n += 1; if not c: fails += 1; print("  FAIL ", what)
 func _initialize() -> void:
 	await process_frame; var set_: Node = root.get_node("Settings"); set_.temp = true
-	await _slow_loading(); await _left_alone(); await _standstill(); print("%d checks, %d failed" % [n, fails]); quit(1 if fails or n < 17 else 0)
+	await _slow_loading(); await _slow_host(); await _left_alone(); await _standstill(); print("%d checks, %d failed" % [n, fails]); quit(1 if fails or n < 25 else 0)
 
 ## The far side. still: it stands still until then. here: somebody is at the other end.
 ## worst: the longest round trip it believed in, which is about what it waits before it sends a lost packet again.
@@ -33,6 +33,29 @@ func _slow_loading() -> void:
 	net.message.connect(build); net._msg("welcome", {parts = load("res://scripts/sim/sim.gd").PARTS}); net.message.disconnect(build); await _wait(func(): return false, 0.5)
 	ok(heard == ["welcome"], "the world is built once"); ok(far.here and far.worst < 100.0, "the host hears from a guest who is loading. It took the line for one of %.0f ms" % far.worst); net.stop(); far.stop()
 
+## A `Net` of its own beside ours, in which others can be.
+func _hall(name: String, alone: bool) -> Array:
+	var hall := Node.new(); hall.name = name; root.add_child(hall); set_multiplayer(SceneMultiplayer.new(), hall.get_path()); var host: Node = load("res://scripts/net.gd").new(); host.name = "Net"; host.dedicated = alone; host.awake = true; hall.add_child(host)
+	var port := Door.open(func(p): return host.host({seed = 5, name = "line"}, true, p), ok); ok(port > 0, "a host of our own"); return [host, port]
+## The ark has landed: the host builds its own next world for seconds, and the guests are there already. It must answer them all the same: else it takes their lines
+## for as slow as that, sends what is lost again only after 10 to 20 s, and then gives them up. Whoever leaves meanwhile is gone afterwards, not in the middle of it.
+func _slow_host() -> void:
+	var h := _hall("Slow", false); var host: Node = h[0]; var far := Far.new(); far.p.create_client("127.0.0.1", h[1]); far.start()
+	ok(await _wait(func(): return far.here and host.multiplayer.get_peers().size() == 1, 5.0), "a guest is in"); var id: int = host.multiplayer.get_peers()[0]; host.sim.join(id, "Far"); host.ready_peers[id] = true
+	host.multiplayer.multiplayer_peer.get_peer(id).ping_interval(50); await create_timer(1.5).timeout; far.worst = 0.0; var on := []; var mine: Array = [0.0]
+	var build := func(m, _d): if m == "welcome": on.append(OS.get_thread_caller_id() == OS.get_main_thread_id()); OS.delay_msec(2500); host._emit("toast", ["Here", "good", 0]); host.sim.request(1, "fair", [true])
+	host.message.connect(build); host._greet(1, true); host.message.disconnect(build); var e := Time.get_ticks_msec() + 500
+	while Time.get_ticks_msec() < e: mine[0] = maxf(mine[0], host.multiplayer.multiplayer_peer.get_peer(id).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)); await process_frame
+	ok(on == [true], "its world is built once"); ok(far.worst < 100.0 and mine[0] < 100.0, "a guest hears from a host who is building, and the host from them. They took the line for one of %.0f and %.0f ms" % [far.worst, mine[0]])
+	# somebody new calls in the middle of it, which the engine says on the thread
+	var ear := Ear.new(); OS.add_logger(ear); var new := Far.new(); new.p.create_client("127.0.0.1", h[1]); var called := []
+	build = func(m, _d): if m == "welcome": new.start(); OS.delay_msec(800); called.append(new.here); called.append(host._came.size())
+	host.message.connect(build); host._greet(1, true); host.message.disconnect(build); await _wait(func(): return false, 0.3); OS.remove_logger(ear)
+	ok(called == [true, 1] and host._came.is_empty() and host.multiplayer.get_peers().size() == 2, "whoever calls while it is built is let in: %s" % [called]); ok(ear.heard.is_empty(), "and nobody complains: %s" % [ear.heard]); new.stop()
+	var there := []; build = func(m, _d): if m == "welcome": far.stop(); OS.delay_msec(800); there.append(host.sim.players.has(id))
+	host.message.connect(build); host._greet(1, true); host.message.disconnect(build); there.append(host.sim.players.has(id)); await _wait(func(): return not host.sim.players.has(id), 2.0)
+	ok(there[0] and not host.sim.players.has(id) and not host.ready_peers.has(id), "whoever leaves meanwhile is still there while it is built, and gone then: %s" % [there]); host.stop(false); host.get_parent().queue_free()
+
 ## What the engine complains about, from any thread.
 class Ear extends Logger:
 	var heard := []
@@ -50,8 +73,7 @@ func _left_alone() -> void:
 ## Somebody drags a window, a disk wakes up, a driver thinks: both sides wait for each other.
 func _standstill() -> void:
 	var net: Node = root.get_node("Net"); var a := Far.new(); var port := Door.open(func(p): return a.p.create_server(p, 1), ok); a.start(); var lost := []; net.failed.connect(func(t): lost.append(t)); net.join("127.0.0.1", port)
-	var hall := Node.new(); hall.name = "Hall"; root.add_child(hall); set_multiplayer(SceneMultiplayer.new(), hall.get_path()); var host: Node = load("res://scripts/net.gd").new(); host.name = "Net"; host.dedicated = true; host.awake = true; hall.add_child(host)
-	port = Door.open(func(p): return host.host({seed = 5, name = "line"}, true, p), ok); ok(port > 0, "a host of our own"); var b := Far.new(); b.p.create_client("127.0.0.1", port); b.start()
+	var h := _hall("Hall", true); var host: Node = h[0]; port = h[1]; var b := Far.new(); b.p.create_client("127.0.0.1", port); b.start()
 	ok(await _wait(func(): return a.here and host.multiplayer.get_peers().size() == 1, 5.0), "both in"); net.multiplayer.multiplayer_peer.get_peer(1).ping_interval(50); await create_timer(1.5).timeout
 	a.still = Time.get_ticks_msec() + int(FREEZE * 1000.0); b.still = a.still; var end := a.still + 1500
 	# how long the host has said nothing. The far side never sends a word itself, so that is up to here

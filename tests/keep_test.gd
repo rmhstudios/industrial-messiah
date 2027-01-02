@@ -86,10 +86,10 @@ func test_keep_garden() -> void:
 		var m := Keeps.middle(t, id); t.level_keep(id); g.relaid(PackedFloat32Array([m.x, m.y, half])); g.room(null, 0, 1)
 		var room := g.room_bytes(); var tall := t.nat.heights_bytes().to_float32_array(); var inside := 0; var grown := 0; var off := 0.0
 		for j in range(-60, 61): for i in range(-60, 61):
-			var q := m + Vector2(i, j) * 2.0 + Vector2.ONE; var d := (q - m).abs(); var c := Vector2i(((q + Vector2.ONE * 1024.0) * 0.5).floor())
-			if maxf(d.x, d.y) < half: inside += int(room[c.y * 1024 + c.x] > 0)
-			elif maxf(d.x, d.y) > half + 2.0: grown += int(room[c.y * 1024 + c.x] > 0)
-			var v := Vector2(c) * 2.0 - Vector2.ONE * 1024.0; off = maxf(off, absf(tall[c.y * 1025 + c.x] - t.height(v.x, v.y)))
+			var q := m + Vector2(i, j) * 2.0 + Vector2.ONE; var d := (q - m).abs(); var c := Vector2i(((q + Vector2.ONE * Terrain.HALF) * 0.5).floor())
+			if maxf(d.x, d.y) < half: inside += int(room[c.y * (Terrain.N - 1) + c.x] > 0)
+			elif maxf(d.x, d.y) > half + 2.0: grown += int(room[c.y * (Terrain.N - 1) + c.x] > 0)
+			var v := Vector2(c) * 2.0 - Vector2.ONE * Terrain.HALF; off = maxf(off, absf(tall[c.y * Terrain.N + c.x] - t.height(v.x, v.y)))
 		ok(inside == 0 and grown > 0, "%s: no grass within, %d tiles of it; %d beyond" % [id, inside, grown]); ok(off < 0.001, "%s: the grass goes by the flat ground, off by %.4f" % [id, off])
 		var stood := 0; var floating := 0.0; var beyond := 0
 		for layer in [3, 4]:

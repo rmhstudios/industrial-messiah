@@ -19,7 +19,7 @@ var _ver := 0; var _marks := []; var _marks_of := []   ## marks of the map, and 
 var _sig := ""; var _look := 0.0; var _real := {}; var _low := {}; var _low_of := []   ## the groups of rubble, and the change and covenant they were made of
 
 func _ready() -> void:
-	var mesh: Mesh = Mats.model("rubble")[0].mesh; _rubble = Mats.multi(mesh, 64, false); _rubble.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(_rubble)
+	var mesh: Mesh = Mats.model("rubble")[0].mesh; _rubble = Mats.multi(mesh, 64, false); _rubble.custom_aabb = Mats.ALL; add_child(_rubble)
 	card = UI.Plate.new(Vector4(20, 9, 18, 11), {cut = Vector4(12, 0, 0, 12), bar = UI.BAD, bar_w = 7.0}); w.hud._pin(card, 1, 0, Vector2(-10, 0), Vector2.ZERO); card.visible = false; _still(card)
 
 # ---------------------------------------------------------------- what is told

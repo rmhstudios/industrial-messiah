@@ -1,7 +1,7 @@
 //! The clouds that Jacob's ladder leads to: islands to build on, with nothing between them. Like the caverns they lie beside the planet and not over it,
 //! `ASIDE` tiles along x. One height for each place: an island is the round top of a tower, and past its rim the land falls so steeply that nobody stands there.
 //! Nothing is dug, so all of it follows from the seed.
-use crate::caverns::{Part, Roll, SIDE};
+use crate::caverns::{Part, Roll, FROM, SIDE};
 use crate::noise::{lerp, Noise};
 use godot::prelude::*;
 
@@ -14,7 +14,7 @@ const RIM: f32 = 8.0;                  // metres an island keeps from the edge o
 const PIECE: usize = 32;               // metres to a side of a piece of the mesh
 
 /// Is that a place in the clouds?
-pub fn above(x: f32) -> bool { x < -2048.0 }
+pub fn above(x: f32) -> bool { x < -FROM }
 /// Which of the square's tiles that is.
 pub fn tile(t: (i32, i32)) -> Option<usize> { let (x, y) = (t.0 - ASIDE + TILES / 2, t.1 + TILES / 2); (x >= 0 && y >= 0 && x < TILES && y < TILES).then_some((y * TILES + x) as usize) }
 /// Keeps a body in the square, 1 m from its edge.

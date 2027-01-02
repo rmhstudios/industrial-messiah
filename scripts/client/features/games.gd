@@ -78,7 +78,7 @@ func _many(model: String, n: int, part := "", glow := 0.0) -> Array:   # `glow`:
 	var r := []
 	for q in Mats.model(model):
 		if part and q.name != part: continue
-		var m := Mats.multi(q.mesh, n); m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(m); r.append([m.multimesh, q.xf])
+		var m := Mats.multi(q.mesh, n); m.custom_aabb = Mats.ALL; add_child(m); r.append([m.multimesh, q.xf])
 		if glow: var mat: ShaderMaterial = q.mesh.surface_get_material(0).duplicate(); mat.set_shader_parameter("glow_power", glow); m.material_override = mat
 		for i in n: m.multimesh.set_instance_custom_data(i, Color(1, fmod(i * 0.37, 1.0), 0, 0))
 	return r

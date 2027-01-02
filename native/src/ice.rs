@@ -1,17 +1,17 @@
 //! Which water freezes. Water lies in many separate ponds and stretches of river. A body whose water hardly runs on the whole is still, and
-//! all of it freezes or none, so there is no edge in the middle of a lake. From the seed alone, so host and guests agree without a word, and reckoned
+//! all of it freezes or none, so there is no edge in the middle of a lake. What is joined to the open sea never does. From the seed alone, so host and guests agree without a word, and reckoned
 //! once, with the land, before anything levels it. Ice is max(land, level) on what is still, see `NativeTerrain::height`.
 use crate::garden::{flow, RIVER};
-use crate::terrain::{HALF, N, STEP};
+use crate::terrain::{HALF, INNER, N, STEP};
 
 /// Mean run of a body below which it is still, 0..1 as in the flow. About half of the water of a world lies in such bodies: 54, 47 and 53 percent of seeds 1, 7 and 42.
 pub const STILL: f32 = 0.68;
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Ice {
     pub level: f32,       // how high the water stands, and the top of the ice with it
     still: Vec<bool>,     // for every height of the surface: under water, in a still body
-    pub texels: Vec<u8>,  // 512 x 512 for the picture of the water: 255 on still bodies and a step into their banks
+    pub texels: Vec<u8>,  // 1024 x 1024 for the picture of the water: 255 on still bodies and a step into their banks
 }
 
 /// The bodies: what lies under water and touches, corners too, so that no cell of the ground has water of two. Calls `each` with the places of every body.
@@ -29,12 +29,14 @@ fn bodies(h: &[f32], level: f32, mut each: impl FnMut(&[u32])) {
 }
 
 impl Ice {
-    pub fn new(h: &[f32], level: f32, all_cores: bool) -> Ice {
+    pub fn new(h: &[f32], level: f32, seed: i64, all_cores: bool) -> Ice {
         let mut ice = Ice { level, still: vec![false; N * N], texels: vec![0; RIVER * RIVER] }; if level < -900.0 { return ice; }
-        let run = flow(h, level, all_cores); let size = 2.0 * HALF / RIVER as f32; let texel = |v: usize| ((v as f32 * STEP / size) as usize).min(RIVER - 1);
+        let run = flow(h, level, seed, all_cores); let size = 2.0 * HALF / RIVER as f32; let texel = |v: usize| ((v as f32 * STEP / size) as usize).min(RIVER - 1);
+        let at = |k: u32| ((k as usize % N) as f32 * STEP - HALF, (k as usize / N) as f32 * STEP - HALF);
+        let sea = |body: &[u32]| body.iter().step_by(7).map(|&k| at(k)).any(|(x, z)| x.abs().max(z.abs()) > INNER && crate::sea::offshore(seed, x, z) > 0.0);
         bodies(h, level, |body| {
             let sum: f64 = body.iter().map(|&k| { let f = run[texel(k as usize / N) * RIVER + texel(k as usize % N)]; (f[0].hypot(f[1])) as f64 }).sum();
-            if sum < STILL as f64 * body.len() as f64 { for &k in body { ice.still[k as usize] = true; } }
+            if sum < STILL as f64 * body.len() as f64 && !sea(body) { for &k in body { ice.still[k as usize] = true; } }
         });
         // the picture: a texel has 3 x 3 heights. Running water wins, and a dry one beside still water belongs to it, or the ice would fade out before the bank
         let wide = (size / STEP) as usize; let kind: Vec<u8> = (0..RIVER * RIVER).map(|t| {

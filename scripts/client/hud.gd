@@ -22,7 +22,7 @@ func _ready() -> void:
 	Settings.hues.connect(_hues)
 	layer = 5; root.theme = UI.theme(); for c: Control in [root, overlay, main]: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root); overlay.draw.connect(_draw_overlay); root.add_child(overlay); root.add_child(main)
-	var im := Image.create_from_data(1025, 1025, false, Image.FORMAT_RF, w.terrain.nat.patch(0, 0, 1025).to_byte_array()); im.convert(Image.FORMAT_RH); im.generate_mipmaps(); land = ImageTexture.create_from_image(im)
+	var im := Image.create_from_data(Terrain.N, Terrain.N, false, Image.FORMAT_RF, w.terrain.nat.heights_bytes()); im.convert(Image.FORMAT_RH); im.generate_mipmaps(); land = ImageTexture.create_from_image(im)
 	# news comes down from behind the lintel
 	banner = UI.Plate.new(Vector4(36, 8, 36, 0), {cut = Vector4(0, 0, 14, 14), foot = 28.0}); var bv := UI.v(0); banner.add_child(bv); ban_t = UI.label("", 34, UI.BONE, "title", 300, 10); ban_t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bv.add_child(ban_t); ban_s = UI.label("", 15, UI.STAMP, "body", 600); ban_s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ban_s.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ban_s.custom_minimum_size.y = 28; bv.add_child(ban_s); _pin(banner, 0.5, 0, Vector2.ZERO, Vector2.ZERO); banner.grow_horizontal = Control.GROW_DIRECTION_BOTH; banner.visible = false
 	# the manna strip. The big number: one planet, one counter, everybody watches it climb. Under it only news that lasts
@@ -70,7 +70,7 @@ func _crowd(on: bool) -> void: if on != crowded: crowded = on; _clear(); pin_car
 func whole() -> bool: return Settings.v.hud == 1 or Pad.held("more")
 ## The land as a carving, see shaders/disc.gdshader.
 func _land(s: Vector2, whole: bool) -> ColorRect:
-	var c := ColorRect.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/disc.gdshader"); m.set_shader_parameter("high", land); m.set_shader_parameter("grain_t", UI.cast_tex()); m.set_shader_parameter("size", s); m.set_shader_parameter("whole", whole); m.set_shader_parameter("r", RR); m.set_shader_parameter("rim", RIM); m.set_shader_parameter("span", RADAR * 2.0 / 2048.0); c.material = m; c.size = s; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
+	var c := ColorRect.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/disc.gdshader"); m.set_shader_parameter("high", land); m.set_shader_parameter("level", w.terrain.level); m.set_shader_parameter("grain_t", UI.cast_tex()); m.set_shader_parameter("size", s); m.set_shader_parameter("whole", whole); m.set_shader_parameter("r", RR); m.set_shader_parameter("rim", RIM); m.set_shader_parameter("span", RADAR * 2.0 / Data.WORLD); c.material = m; c.size = s; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
 ## A light edge for letters that stand on the land itself.
 func _shadow(l: Label) -> void: l.add_theme_color_override("font_outline_color", Color(UI.INK, 0.9)); l.add_theme_constant_override("outline_size", 6)
 func _pin(c: Control, ax: float, ay: float, o: Vector2, s: Vector2, to: Control = main) -> void:
@@ -234,10 +234,11 @@ func pick() -> String: var o: int = w.obj[0]; return Data.OBJECTIVES[o].get("pic
 ## What a sheet of land shows: the garden, or the caverns or clouds while you are in them. -> its corner, and how many metres it is wide.
 func _sheet(m: ShaderMaterial) -> Rect2: var k := _where_now(); m.set_shader_parameter("deep", k == "caverns"); m.set_shader_parameter("aloft", k == "clouds"); m.set_shader_parameter("high", w.feature(k).relief if k else land); return _span()
 func _span() -> Rect2:
-	var k := _where_now(); if k == "": return Rect2(-1024, -1024, 2048, 2048)
+	var k := _where_now(); if k == "": return Rect2(Vector2.ONE * Data.WORLD * -0.5, Vector2.ONE * Data.WORLD)
 	var d: Dictionary = Data.CAVERN if k == "caverns" else Data.CLOUD; return Rect2(d.aside * Data.TILE - d.half, -d.half, d.half * 2.0, d.half * 2.0)
 ## The feature whose land the eye is in, "": in the garden.
 func _where_now() -> String: return "caverns" if w.features.has("caverns") and w.features.caverns.below else "clouds" if w.features.has("clouds") and w.features.clouds.above else ""
+func _first() -> float: return 0.0 if _where_now() else Data.SQUARE   ## what of it the map shows at zoom 1, see Chart.over
 func _known(p: Vector2) -> bool: return not Data.below(p.x) or w.features.has("caverns") and not w.features.caverns.unseen(p)
 ## A friend in the caverns or the clouds stands on your maps where they would come out, and the other way round.
 func _level(p: Vector2) -> Vector2: var x := w.player.pos.x; p = Data.under_sun(p); return Data.across(p) if Data.below(x) else Data.skyward(p) if Data.above(x) else p
@@ -655,7 +656,7 @@ func open(t: String) -> void:
 	if t == "pause" and win == null: w.feature("chronicles").glimpse()
 	if w.cine: w.cine.stop()   # it lies over the window, and could not end by itself while the world waits
 	if _lens(): _lens().stop()
-	lift(); aside = null; chart.whole(); tab = t; w.player.control = false; w.player.lmb = false; waits = t == "pause" or UP.has(t) or (waits or frozen) and t in READS; _freeze(waits and _may())
+	lift(); aside = null; chart.over(_span(), _first()); chart.whole(w.player.p2()); tab = t; w.player.control = false; w.player.lmb = false; waits = t == "pause" or UP.has(t) or (waits or frozen) and t in READS; _freeze(waits and _may())
 	Pad.mouse(true); _rebuild(true); Sfx.play("open")
 func open_machine(b: Factory.B) -> void:
 	if b.kind == "stop": w.feature("chariots").open(b.id); return
@@ -1038,12 +1039,13 @@ func _go_online() -> void:
 
 func _map(c: Control) -> void:
 	_making.win.set_meta("pan", _pan); var ways := UI.h(8); var fleet := UI.button("Harvesters", open.bind("orders")); ways.add_child(UI.button("Pins", open.bind("pins"))); ways.add_child(fleet); live.append(func(): fleet.visible = w.st.techs.has("harvester")); live.back().call()
-	ways.add_child(UI.button("Charters", func(): market_tab = 3; open("market"))); var there := _where_now(); var deep := there != ""; chart.over(_span()); _head(c, {caverns = "The caverns", clouds = "The clouds"}.get(there, "The garden"), ways)
+	ways.add_child(UI.button("Charters", func(): market_tab = 3; open("market"))); var there := _where_now(); var deep := there != ""; chart.over(_span(), _first()); _head(c, {caverns = "The caverns", clouds = "The clouds"}.get(there, "The garden"), ways)
 	var r := UI.h(20); c.add_child(r); var m := Control.new(); m.custom_minimum_size = Vector2(600, 600); m.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; m.clip_contents = true; r.add_child(m); var ld := _land(Vector2(600, 600), true); ld.show_behind_parent = true; m.add_child(ld); m.draw.connect(_draw_map.bind(m)); m.gui_input.connect(_touch_map.bind(m)); live.append(m.queue_redraw); _map_buttons(m); var v := UI.v(8); r.add_child(v); var two := UI.h(28); v.add_child(two); var left := UI.v(8); if not deep: two.add_child(left)
 	two.add_child(w.feature("layers").column())
 	if not deep: for i in range(Data.ERGS.size()).filter(w.spice.bears): var q := UI.h(12); left.add_child(q); var g := UI.Ring.new(44); g.color = UI.SPICE if w.claims[i] else UI.DIM; q.add_child(g); live.append(func(): g.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); g.text = "%d" % ceilf(g.value * 100)); live.back().call(); var t := UI.v(0); q.add_child(t); t.add_child(UI.label(Data.ERGS[i].name, 15, UI.BONE if w.claims[i] else UI.DIM, "body", 500)); t.add_child(UI.label("Claimed" if w.claims[i] else "Charter ◎ %s, %s" % [UI.short(Data.charter_cost(i, w.crew)), Data.PROPHECIES[Data.ERGS[i].level].title], 13, UI.DIM))
 	v.add_child(UI.gap()); for q in [["Crew", UI.EYES], ["Harvester", UI.SPICE], ["Serpent or raider", UI.BAD], ["Deep grass", UI.WATER]].filter(func(q): return not deep or q[0] == "Crew"): var h := UI.h(8); var d: Control = _legend(q[0], q[1]); h.add_child(d); h.add_child(UI.label(q[0], 13, UI.DIM)); v.add_child(h)
 	for f: Feature in [w.features[there]] if deep else w.features.values(): f.map_side(v)
+var _named: Array[Rect2] = []   ## where names stand on the map. Zoomed out, one that would lie on another is left out
 ## What a mark on the maps is by its shape, while signs are on: crew round, harvesters square, watchmen three-cornered, the enemy a diamond.
 func _shape(kind: String) -> int: return Hues.SHAPES.square if kind in FRIENDS else Hues.SHAPES.triangle if kind == "guard" else Hues.SHAPES.diamond
 func _legend(what: String, col: Color) -> Control:
@@ -1051,7 +1053,8 @@ func _legend(what: String, col: Color) -> Control:
 	if not Hues.signs or shape < 0: var d := ColorRect.new(); d.color = col; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return d
 	return Hues.swatch(12.0, 12.0, func(c: Control) -> void: Hues.pip(c, c.size * 0.5, 4.5 if shape == 0 else 4.0, col, shape))
 func _draw_map(m: Control) -> void:
-	var lm: ShaderMaterial = (m.get_child(0) as ColorRect).material; _sheet(lm); lm.set_shader_parameter("at", (chart.at - chart.mid) / chart.land + Vector2(0.5, 0.5)); lm.set_shader_parameter("span", 1.0 / chart.zoom); lm.set_shader_parameter("yaw", chart.yaw); var k := chart.scale(); var P := chart.spot
+	_named.clear()
+	var lm: ShaderMaterial = (m.get_child(0) as ColorRect).material; _sheet(lm); lm.set_shader_parameter("at", (chart.at - chart.mid) / chart.full + Vector2(0.5, 0.5)); lm.set_shader_parameter("span", chart.land / chart.full / chart.zoom); lm.set_shader_parameter("yaw", chart.yaw); var k := chart.scale(); var P := chart.spot
 	for f: Feature in w.features.values(): f.on_map(m, P, k)
 	for i in range(Data.ERGS.size()).filter(w.spice.bears): var c: Vector2 = P.call(Data.erg_center(i)); var R: float = Data.ERGS[i].r * k; var f: float = w.st.left[i] / w.spice.nat.erg_total(i); m.draw_circle(c, R, Color(UI.SPICE, 0.08 + 0.26 * f), true, -1, true); m.draw_arc(c, R, 0, TAU, 64, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, R, 0, TAU, 64, UI.SPICE if w.claims[i] else UI.BONE, 1.4, true); _name(m, c, String(Data.ERGS[i].name), 13, UI.BONE)
 	for i in w.terrain.deeps.size(): var c: Vector2 = P.call(w.terrain.deeps[i]); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, UI.WATER, 1.4, true); _name(m, c, Data.DEEPS[i], 13, UI.EYES.darkened(0.42))
@@ -1095,7 +1098,12 @@ func _map_buttons(m: Control) -> void:
 ## Of something on the large map. A number is no name: it says how many are there, or which pad it is.
 func _name(m: Control, at: Vector2, s: String, px: int, c: Color) -> void:
 	if not s.is_valid_int() and not w.feature("layers").shows("names"): return
-	var fo := UI.font("body", 600, 1); var o := at + Vector2(-fo.get_string_size(s, 0, -1, px).x * 0.5, px * 0.36); m.draw_string_outline(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(UI.INK, 0.9)); m.draw_string(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
+	var fo := UI.font("body", 600, 1); var long := fo.get_string_size(s, 0, -1, px).x; var o := at + Vector2(-long * 0.5, px * 0.36)
+	if chart.zoom < 0.8:
+		var room := Rect2(o - Vector2(2, px * 0.8), Vector2(long + 4, px * 1.05))
+		if _named.any(func(q: Rect2) -> bool: return q.intersects(room)): return
+		_named.append(room)
+	m.draw_string_outline(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(UI.INK, 0.9)); m.draw_string(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
 
 func redo_settings() -> void: _rebuild()
 func _preset(i: int, host) -> void:

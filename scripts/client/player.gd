@@ -30,7 +30,7 @@ signal came_down            ## the end of a fling, before it is seen or heard. A
 func unbind() -> void: _over = []; gait.still(); drop_deeds(); pace = 1.0; bound = false; manner = 0; guide = Callable(); focus = Vector3.INF; tumbling = false
 
 func _ready() -> void:
-	add_child(cam); cam.near = 0.08; cam.far = 4200.0; ghost_mat.shader = load("res://shaders/ghost.gdshader"); cam.current = true; _opts(); Settings.changed.connect(_opts); cab.w = w; cab.p = self; add_child(cab); sky.w = w; _dives = _arrows(80); w.add_child(_dives)   # helm: steering, throttle, lift as they are held now
+	add_child(cam); cam.near = 0.08; cam.far = 9000.0; ghost_mat.shader = load("res://shaders/ghost.gdshader"); cam.current = true; _opts(); Settings.changed.connect(_opts); cab.w = w; cab.p = self; add_child(cab); sky.w = w; _dives = _arrows(80); w.add_child(_dives)   # helm: steering, throttle, lift as they are held now
 func _opts() -> void: _fov = Settings.v.fov; first_person = Settings.v.eyes and not puppet
 func _exit_tree() -> void: Pad.point(false)
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT: sky.let_go()
@@ -727,7 +727,7 @@ func _face(dt: float, wd: Vector3) -> void:
 		if turning: body_yaw = rotate_toward(body_yaw, yaw, dt * 5.0); turning = off > 0.12
 
 var push := Vector3.ZERO   ## what the water underfoot adds, m/s
-const EDGE := 1000.0         ## metres to the end of the world
+const EDGE := Data.WORLD * 0.5 - 24.0         ## metres to the end of the world
 var solid := NativeSolid.new()   ## where buildings are in the way, see World.solid
 var feet: Solid: get = _get_feet   ## what they walk on, see Solid.go
 func _get_feet() -> Solid:

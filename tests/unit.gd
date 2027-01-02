@@ -593,6 +593,74 @@ func test_data() -> void:
 	var cum := 0.0
 	for i in Data.ERGS.size() - 1: cum += Data.ERGS[i].share; ok(Data.PROPHECIES[Data.ERGS[i + 1].level].pct < cum, "%s reachable: rank at %.3f, manna available %.3f" % [Data.ERGS[i + 1].name, Data.PROPHECIES[Data.ERGS[i + 1].level].pct, cum])
 
+## What stood on a planet when the world ended at 1024 m still stands there: [seed, water, heights within 880 m, rock there, ores, deeps, wrecks, places, outposts, shoals].
+func test_settled_square() -> void:
+	for q in [[1, -1.252355218, 243469880, 1063043176, 714983778, 1481907376], [5, -1.492305160, 2465616552, 3522225892, 2806303173, 364906461], [7, -1.625736356, 4282910014, 157090492, 2529641640, 3014608218], [90210, -1.756539106, 3278276023, 203277076, 3132007783, 456433144]]:
+		var g := Terrain.new(q[0]); var h := PackedFloat32Array(); var r := PackedByteArray()
+		for j in range(-880, 881, 2): for i in range(-880, 881, 2): h.append(g.height(i, j)); r.append(int(g.is_rock(i, j)))
+		ok(absf(g.level - q[1]) < 1e-6, "seed %d: the water stands at %.6f" % [q[0], g.level]); ok(hash(h.to_byte_array()) == q[2], "seed %d: every height" % q[0]); ok(hash(r) == q[3], "seed %d: every rock" % q[0]); ok(hash([g.ores.filter(func(o): return not Data.apart(o.pos.x)), g.deeps, g.wrecks, g.landmarks, g.outposts]) == q[4], "seed %d: what is found there" % q[0])
+		var f := NativeFish.new(); f.setup(g.nat, g.level); ok(hash(range(f.len()).filter(func(i: int): return maxf(absf(f.at(i).x), absf(f.at(i).y)) < 880.0).map(func(i: int): return [f.cell(i), f.at(i), f.lies(i)])) == q[5], "seed %d: every shoal, by its number" % q[0]); ok(range(f.len()).all(func(i: int): return maxf(absf(f.at(i).x), absf(f.at(i).y)) <= 960.0), "and none out in the sea")
+	var t := Terrain.of(7); var up := 0; var wild := 0
+	var odd := 0; for x in range(-2060, 2061, 2): for z in [-2048, -2047, -1024, 0, 7, 2048]: odd += int(not is_finite(t.height(x, z)) or not t.nat.face(x, z).is_finite() or absf(t.height(x, z) - t.height(x + 0.01, z)) > 0.4)
+	ok(odd == 0, "the ground has no hole on its points or beyond its end: %d" % odd)
+	var r7 := RandomNumberGenerator.new(); r7.seed = 3; var between := []; for i in 200000: var x := r7.randf_range(-850, 850); var z := r7.randf_range(-850, 850); between.append(t.height(x, z)); between.append(t.nat.face(x, z))
+	ok(hash(between) == 4260187691, "nor does anybody stand a hair higher or lower between those points")
+	for i in 400: var a := i * TAU / 400.0; var e := Vector2.from_angle(a); e *= 1.0 / maxf(absf(e.x), absf(e.y)); up += int(t.height(e.x * 2040.0, e.y * 2040.0) > 25.0); wild += int(not t.is_rock(e.x * 960.0, e.y * 960.0))
+	ok(up > 150, "cliffs shut the land in in the south and east, %d of 400" % up); ok(wild > 250, "and none stand any more where they stood before, %d of 400 are open" % wild)
+## The same in the west, where the great sea ends and the clouds begin: who swims or sails at the rim is not in the sky.
+func test_rim_is_not_above() -> void:
+	var t := Terrain.new(7); var n := t.nat; var rim := Data.WORLD * 0.5; var last: float = Data.CLOUD.aside * Data.TILE + Data.CLOUD.half; var odd := 0
+	ok(Data.CAVERN.from - rim >= 400.0 and -Data.CAVERN.from - last >= 300.0, "far from both")
+	for x: float in [-rim + 24.0, -rim, -rim - 1.0, -rim - 300.0, -Data.CAVERN.from]: for z in range(-2040, 2041, 40): odd += int(Data.above(x) or Data.apart(x) or absf(t.height(x, z) - t.height(maxf(x, -rim + 0.01), z)) > 0.05 or n.hem(Vector2(x, z), 2024.0).x != maxf(x, -2024.0))
+	ok(odd == 0, "at the rim and past it the sea goes on as it is at the rim: %d" % odd); var l := n.islands(); ok(l.size() > 1, "islands")
+	for q in l: ok(Data.above(q.x) and n.cloud(Factory.tile(Vector3(q.x, 0, q.z))) and not Data.above(Data.skyward(Vector2(q.x, q.z)).x), "an island is above: %s" % q)
+	var c: NativeTerrain = n.untouched(); ok(l == c.islands() and range(l.size()).all(func(i: int) -> bool: return c.height(l[i].x, l[i].z) == n.height(l[i].x, l[i].z) and c.height(l[i].x, l[i].z) > Data.CLOUD.floor - 20.0), "and so they are in the copy that joining makes")
+## The caverns lie on beyond the east rim. Whoever walks, flies, swims or is thrown there is still under the sky, and the caverns stay what they are, whatever is done to the land.
+func test_rim_is_not_below() -> void:
+	var C := Data.CAVERN; var t := Terrain.new(7); var n := t.nat; var first: float = C.aside * Data.TILE - C.half; var rim := Data.WORLD * 0.5
+	ok(C.from - rim >= 400.0 and first - C.from >= 300.0, "far from both"); ok(is_inf(n.ceiling(C.from, 0)) and not is_inf(n.ceiling(C.from + 1.0, 0)), "Rust and the rules have the same border")
+	var odd := 0; for x: float in [rim - 24.0, rim - 0.01, rim, rim + 0.01, rim + 1.0, rim + 40.0, rim + 300.0, C.from]: for z in range(-2040, 2041, 40): odd += int(Data.below(x) or not is_inf(n.ceiling(x, z)) or absf(t.height(x, z) - t.height(minf(x, rim - 0.01), z)) > 0.05 or t.is_rock(x, z) != t.is_rock(minf(x, rim - 0.01), z) or n.hem(Vector2(x, z), 2024.0).x != minf(x, 2024.0))
+	ok(odd == 0, "at the rim and past it the land goes on as it is at the rim: %d" % odd)
+	for x: float in [first, first + C.half, first + C.half * 2.0]: ok(Data.below(x) and not is_inf(n.ceiling(x, 0)) and t.is_rock(x, 0), "but %.0f is below" % x)
+	for q: Vector2 in [Vector2(5, 9), Vector2(-120, 127), Vector2(127, -127)]: ok(Data.below(Data.across(q).x) and Data.across(Data.across(q)) == q, "down and up again from %s" % q)
+	var s := sim(); s.join(1, "A"); var p: Sim.P = s.players[1]
+	for x: float in [rim - 24.0, rim, rim + 60.0]: p.pos = s.terrain.at(Vector2(x, 300)); s._suits(); ok(s.exposed(p) and not p.inside, "raiders see whoever stands at %.0f" % x)
+	ok(s.fac.can_place("belt1", Vector2i(1023, 0)) == "Outside the survey area" and s.fac.can_place("belt1", Vector2i(1030, 0)) == "Outside the survey area", "nobody builds there, below or not")
+	# digging leaves the land alone, and levelling the caverns
+	var land := hash(n.heights_bytes()); var sun := hash(n.sunlit()); var look := hash(n.ground(7)); var deep := func(m: NativeTerrain) -> int: return hash(range(4000).map(func(i: int): var x := first + 1.0 + i % 80 * 3.1; var z := i / 80 * 5.0 - 125.0; return [m.height(x, z), m.ceiling(x, z)]))
+	var was: int = deep.call(n); var o := Vector2i(C.aside, 0); while not n.solid(o): o.x += 1
+	n.dig(o, true); ok(n.hollow(o) and deep.call(n) != was and hash(n.heights_bytes()) == land and hash(n.sunlit()) == sun and hash(n.ground(7)) == look, "a dug tile changes nothing above"); ok(n.heights_bytes().size() == Terrain.N * Terrain.N * 4, "nor is the land any larger for the caverns")
+	n.level_square(Vector2(rim - 40.0, 0), 30.0, 30.0, 9.0); ok(absf(t.height(rim - 20.0, 5) - 9.0) < 0.01, "level up to the rim"); var c: NativeTerrain = n.untouched()
+	ok(deep.call(c) == was and c.dug().is_empty() and hash(c.heights_bytes()) == land and n.hollow(o), "a copy of it begins whole, above and below, and the one it was made from stays as it is"); c.dig(o, true); ok(deep.call(c) == deep.call(n), "and is dug like it")
+## Ships reach every place out there: from the harbour bay to each landing 24 m of water to both sides together and 4 m of it below, on every planet.
+const LANDINGS := {"Lebanon" = [Vector2(-125, -1441), 200.0], "Babel" = [Vector2(-1516, -1061), 225.0], "the Red Sea" = [Vector2(-1139, 1728), 200.0], "Jericho" = [Vector2(1194, 210), 200.0], "Mount Sinai" = [Vector2(1090, -1260), 300.0], "the haven" = [Vector2(-1690, -430), 40.0]}
+func test_sea_lanes() -> void:
+	for sd in [1, 5, 7, 42, 90210]:
+		var t := Terrain.new(sd); var y := t.level; var wide := 512; var way := {}
+		var open := func(p: Vector2) -> bool:
+			if t.height(p.x, p.y) > y - 4.0: return false
+			for i in 12: var q := p + Vector2.from_angle(i * TAU / 12.0) * 12.5; if t.height(q.x, q.y) > y - 4.0: return false
+			return true
+		var at := func(c: Vector2i) -> Vector2: return Vector2(c) * 8.0 - Vector2.ONE * Terrain.HALF
+		var from := Vector2i.ZERO; var best := INF; for j in range(240, 272): for i in range(90, 120): var d: float = at.call(Vector2i(i, j)).distance_to(Vector2(-1150, 0)); if d < best and open.call(at.call(Vector2i(i, j))): best = d; from = Vector2i(i, j)
+		ok(best < 45.0, "seed %d: a berth %.0f m from (-1150, 0)" % [sd, best]); var l := [from]; way[from] = true; var k := 0; var near := {}; for n in LANDINGS: near[n] = INF
+		while k < l.size():
+			var c: Vector2i = l[k]; k += 1; var p: Vector2 = at.call(c); for n in LANDINGS: near[n] = minf(near[n], p.distance_to(LANDINGS[n][0]))
+			for o in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]: var q: Vector2i = c + o; if not way.has(q) and q.x > 0 and q.y > 0 and q.x < wide and q.y < wide: way[q] = open.call(at.call(q)); if way[q]: l.append(q)
+		for n in LANDINGS: ok(near[n] <= LANDINGS[n][1], "seed %d: by water to %.0f m from %s" % [sd, near[n], n])
+		ok(l.size() > 30000, "seed %d: %d hundred m of open sea" % [sd, l.size() * 64 / 10000]); ok(not l.any(func(c): var p: Vector2 = at.call(c); return maxf(absf(p.x), absf(p.y)) < Data.SQUARE * 0.5), "seed %d: and none of it in the settled square" % sd)
+		var deep := range(-2040, 2041, 40).map(func(z): return y - t.height(-2046.0, z)); ok(deep.min() > 11.0 and deep.max() < 27.0, "seed %d: the west is open sea, %.1f to %.1f m" % [sd, deep.min(), deep.max()])
+## On foot the land is drawn as far as the setting says, from the air all of it.
+func test_land_from_above() -> void:
+	var from := PackedFloat32Array(); for i in 1024: from.append_array([90.0, 260.0, 620.0])
+	var seen := func(y: float) -> int:
+		var n := NativeChunks.new(); n.setup(from, 32); var hid := 0; var l := n.look(Vector3(800, y, -900), 1.0, 1100.0); for i in range(0, l.size(), 3): hid += int(l[i + 2] == 0)
+		return 1024 - hid
+	ok(seen.call(12.0) < 420, "on foot %d of 1024 pieces" % seen.call(12.0)); ok(seen.call(180.0) > 700, "from 180 m up %d" % seen.call(180.0)); ok(seen.call(320.0) == 1024, "from high up all of it: %d" % seen.call(320.0))
+func test_sea_still() -> void:
+	var t := Terrain.of(7); var g := NativeGarden.new(); g.setup(t.nat, 7, PackedFloat32Array(), PackedFloat32Array(), Data.WATER_SHARE); g.flow_bytes()
+	ok(g.stream_at(Vector2(-1700, -800)).length() < 0.01 and g.stream_at(Vector2(1745, -700)).length() < 0.01, "no current out there"); var b := g.stream_at(Vector2(-2015, 600)); ok(b.x > 5.0 and absf(b.y) < 0.01, "but at the end of the world it carries you back: %s" % b)
+	ok(g.stream_at(Vector2(-2015, -2015)).x > 5.0 and g.stream_at(Vector2(-2015, -2015)).y > 5.0, "in a corner both ways")
 func test_terrain() -> void:
 	var a := Terrain.new(3); var b := Terrain.new(3); ok(a.nat.heights_bytes() == b.nat.heights_bytes() and a.nat.rock_bytes() == b.nat.rock_bytes(), "terrain deterministic")
 	ok(a.is_rock(0, 0) and not a.is_rock(Data.erg_center(0).x, Data.erg_center(0).y), "rock and sand")
@@ -2385,7 +2453,7 @@ func test_jawbone_raider() -> void:
 	s.trust = true; hard = s.fac.add("crate", Vector2i(30, 25), 0); e = foe.call("raider"); var fx := []; s.emit = func(m, d, p = 0): if m == "fx" and d[0] == "bash": fx.append(p)
 	s.request(1, "smite", [0.0, [], [e.id]]); ok(fx.is_empty(), "not yet"); run(s, 0.6); ok(e.hp == 9.0 and fx == [0], "a crash for all: %s" % [fx]); s.fac.remove(hard); s.trust = false
 	# never beyond the edge of the world, nor out of a building it already stood in
-	ok(Jawbone.path(s.terrain, s.fac, Vector2(1299.5, 0), Vector2.RIGHT, 9.0)[0].x <= 1300.0, "the world ends at 1300 m"); var in_: Factory.B = s.fac.add("smelter", Vector2i(60, 60), 0); ok(Jawbone.path(s.terrain, s.fac, in_.center(), Vector2.RIGHT, 9.0) == [in_.center(), true], "stuck stays stuck")
+	ok(Jawbone.path(s.terrain, s.fac, Vector2(Data.BEYOND - 0.5, 0), Vector2.RIGHT, 9.0)[0].x <= Data.BEYOND, "nothing flies past the end of the world"); var in_: Factory.B = s.fac.add("smelter", Vector2i(60, 60), 0); ok(Jawbone.path(s.terrain, s.fac, in_.center(), Vector2.RIGHT, 9.0) == [in_.center(), true], "stuck stays stuck")
 	# online the striker's machine says whom it met
 	s.trust = true; e = foe.call("raider"); s.request(1, "smite", [0.0, [], []]); ok(e.hp == 60.0, "a miss is a miss"); run(s, 0.5); s.request(1, "smite", [PI, [], [e.id]]); ok(e.hp == 54.0 and e.state == "thrown", "a hit is a hit"); e = foe.call("raider"); e.pos = out + Vector2(0, -20); s.request(1, "smite", [0.0, [], [e.id, 999, "x"]]); ok(e.hp == 60.0, "not from afar")
 ## In the air a raider neither walks nor turns nor strikes, whatever the others are told by native/src/foes.rs, and those still keep out of their way.
@@ -4017,16 +4085,16 @@ func test_wither() -> void:
 ## The map by which the graphics card plants grass.
 func test_grass_map() -> void:
 	var game := Sim.new(5); var g := NativeGarden.new(); g.setup(game.terrain.nat, 5, PackedFloat32Array([100.0, 100.0, 12.0]), PackedFloat32Array(), 0.075); g.build(PackedInt32Array([-3, -3, 2])); var paths := NativeTraffic.new(); g.room(paths, 0, 1); var a := g.room_bytes()
-	var at := func(b: PackedByteArray, x: float, z: float) -> int: return b[floori(z / 2.0 + 512.0) * 1024 + floori(x / 2.0 + 512.0)]
-	ok(a.size() == 1024 * 1024 and at.call(a, 20.0, 20.0) == 255 and at.call(a, -5.0, -5.0) == 0 and at.call(a, -1.0, -5.0) > 0 and at.call(a, 100.0, 95.0) == 0, "grass on open land, none under a building or in a place kept clear")
+	var at := func(b: PackedByteArray, x: float, z: float) -> int: return b[floori(z / 2.0 + 1024.0) * 2048 + floori(x / 2.0 + 1024.0)]
+	ok(a.size() == 2048 * 2048 and at.call(a, 20.0, 20.0) == 255 and at.call(a, -5.0, -5.0) == 0 and at.call(a, -1.0, -5.0) > 0 and at.call(a, 100.0, 95.0) == 0, "grass on open land, none under a building or in a place kept clear")
 	var bare := 0; for x in range(-899, 900, 60): for z in range(-899, 900, 60): if game.terrain.is_rock(x, z) and at.call(a, x, z) > 0 and game.terrain.nat.normal(x, z).y < 0.9: bare += 1
-	ok(bare == 0, "none on steep rock, %d" % bare); g.rebuild(PackedInt32Array([-3, -3, 2, 0, 5, 5, 1, 1])); a = g.room_bytes(); ok(at.call(a, -5.0, -5.0) == 255 and at.call(a, 11.0, 11.0) == 0, "it follows what is built and taken away at once")
+	ok(bare == 0, "none on steep rock, %d" % bare); var n := NativeGarden.PART; ok(g.room_fresh().size() == 64 and g.room_fresh().is_empty() and g.room_part(27) == PackedByteArray(range(n).reduce(func(l, j): l.append_array(a.slice((3 * n + j) * 2048 + 3 * n, (3 * n + j) * 2048 + 4 * n)); return l, PackedByteArray())), "it comes in 64 pieces"); g.rebuild(PackedInt32Array([-3, -3, 2, 0, 5, 5, 1, 1])); a = g.room_bytes(); ok(at.call(a, -5.0, -5.0) == 255 and at.call(a, 11.0, 11.0) == 0, "it follows what is built and taken away at once"); ok(Array(g.room_fresh()) == [27, 36], "and only two of them are another")
 	for i in 60: paths.scuff(21.0, 21.0, 3.0, 0.2)
 	for i in 64: g.room(paths, i, 64)
 	ok(at.call(g.room_bytes(), 21.0, 21.0) < 60, "and thins out where many walk, %d" % at.call(g.room_bytes(), 21.0, 21.0))
 func test_ground_detail() -> void:
 	var n := NativeChunks.new(); var from := PackedFloat32Array([180.0, 520.0, 1240.0]); for i in 255: from.append_array([90.0, 260.0, 620.0])
-	n.setup(from, 16); var at := Vector3(-960, 0, -960); var shape := {}
+	n.setup(from, 16); var at := Vector3(64.0 - Terrain.HALF, 0, 64.0 - Terrain.HALF); var shape := {}
 	var take := func(cam: Vector3) -> int:
 		var a: PackedInt32Array = n.look(cam, 1.0, 900.0); for i in range(0, a.size(), 3): shape[a[i]] = [a[i + 1], a[i + 2]]
 		return a.size() / 3
@@ -6862,7 +6930,7 @@ func test_flood_water() -> void:
 	var up := true; for i in 1200: up = up and Data.flood_level(i + 1.0, -1.4) > Data.flood_level(i, -1.4) and Data.flood_level(i + 1.0, 4.0) >= Data.flood_level(i, 4.0) and Data.flood_level(i, 4.0) >= 4.0
 	ok(up, "it only rises, and never lies under the river")
 	for i in range(1, 13):
-		var a := Terrain.new(i).nat.heights_bytes().to_float32_array(); var out := 0; for y in range(67, 958): for x in range(67, 958): out += int(a[y * 1025 + x] >= 84.0)   # inside the cliffs that shut the garden in: those are the shore
+		var a := Terrain.new(i).nat.heights_bytes().to_float32_array(); var out := 0; for y in range(67, 958): for x in range(67, 958): out += int(a[(y + 512) * Terrain.N + x + 512] >= 84.0)   # inside the cliffs that shut the garden in: those are the shore
 		ok(out <= 60, "seed %d: %d places of 794 thousand stand out of the water at its highest" % [i, out])
 	var s := rains(); var f: Flood = s.parts.flood; var fac := s.fac; ok(is_equal_approx(f.level(), Data.flood_level(f.t, s.terrain.level)), "level")
 	var spot := Vector2i.MAX; for x in range(-40, 40): for y in range(-40, 40): if spot == Vector2i.MAX and fac.can_place("smelter", Vector2i(x, y)) == "" and fac.can_place("crate", Vector2i(x + 3, y)) == "" and absf(fac.base_y("smelter", Vector2i(x, y)) - 5.0) < 0.05: spot = Vector2i(x, y)
@@ -8134,7 +8202,7 @@ func test_seize_way() -> void:
 	c = m.center() + Vector2(-12, 0); o = go.call(c, 6.0, [Vector3(40, 0, 0)]); ok(s._tile(o.pos) == null and o.pos.x < m.center().x, "it does not fly through one: %s" % [o.pos - m.center()]); s.fac.remove(m)
 	s.players[2].pos = s.terrain.at(Vector2(60, 60)); s.request(2, "build", ["room", Vector2i(28, 28), 0]); ok(s.fac.has_room(), "a room"); c = Vector2(59, 59); o = go.call(c, 20.0, [Vector3.ZERO]); ok(s.fac.piece(Factory.tile(s.terrain.at(o.pos)), 1) == null and o.pos.distance_to(c) < 8.0, "nor through a roof into a room: %s" % [o.pos - c])
 	for i in 24: c = Vector2(50, 59); o = go.call(c, 5.0, [Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 24.0) * 60.0]); if s._tile(o.pos) or s.fac.piece(Factory.tile(s.terrain.at(o.pos)), 1): ok(false, "in a building at %s" % o.pos)
-	c = Vector2(970, 0); o = go.call(c, 200.0, [Vector3(75, 0, 0)]); ok(o.pos.x <= 985.5, "nor out of the world: %.0f" % o.pos.x)
+	var rim := Data.WORLD * 0.5 - 39.0; c = Vector2(rim - 15.0, 0); o = go.call(c, 200.0, [Vector3(75, 0, 0)]); ok(o.pos.x <= rim + 0.5, "nor out of the world: %.0f" % o.pos.x)
 ## However a hold ends early, nobody is left up there.
 func test_seize_ends() -> void:
 	var ends := {"gets off": func(s: Sim, _e): s.request(1, "exit", []), "dies": func(s: Sim, _e): s.kill_player(s.players[1]), "leaves": func(s: Sim, _e): s.leave(1), "loses the eagle": func(s: Sim, e): s.ents.erase(e.id), "is called into a game": func(s: Sim, _e): s.parts.games._add(s.players[1]); s.parts.games._fetch(s.players[1], s.parts.games.who[1]); s.parts.games.who.clear(), "sits in it no more": func(_s, e): e.driver = 0}
@@ -9084,6 +9152,12 @@ func test_ice_still() -> void:
 			if a.bed_height(p.x, p.y) >= y: continue
 			wet += 1; still += int(s); for d in [Vector2(2, 0), Vector2(0, 2), Vector2(2, 2), Vector2(2, -2)]: var q: Vector2 = p + d; if a.bed_height(q.x, q.y) < y and a.still(q) != s: half += 1
 		ok(same, "the same on two machines, seed %d" % seed_); ok(wet > 1000 and still > wet * 0.3 and still < wet * 0.7, "%d: %.0f%% of the water freezes" % [seed_, 100.0 * still / wet]); ok(half == 0, "%d: %d edges in the middle of the water" % [seed_, half])
+## The open sea never freezes, nor what runs into it without a bank between.
+func test_ice_sea() -> void:
+	for seed_ in [1, 7]:
+		var t := Terrain.new(seed_); var wet_ := 0; var ice := 0
+		for z in range(-1700, 1700, 50): var q := Vector2(-1900, z); if t.bed_height(q.x, q.y) < t.level: wet_ += 1; ice += int(t.still(q))
+		ok(wet_ > 40 and ice == 0, "sea of %d: %d places, %d would freeze" % [seed_, wet_, ice])
 ## The nearest still spot with water over it, and nothing but still water for `room` metres round it.
 func still_spot(t: Terrain, deep := 1.0, room := 6.0) -> Vector2:
 	for i in 60000: var q := Vector2.from_angle(i * 2.4) * (60.0 + sqrt(i) * 3.0); if t.still(q) and t.level - t.bed_height(q.x, q.y) > deep and range(16).all(func(k): var o: Vector2 = q + Vector2.from_angle(k * TAU / 8.0) * (room if k < 8 else room * 0.5); return t.still(o) and o.length() < 900.0): return q

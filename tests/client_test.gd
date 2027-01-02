@@ -930,6 +930,13 @@ func test_words_covenant() -> void:
 	ok(Data.about("track", "").begins_with("The price is for 2 tiles") and Data.about("track", "narrow").begins_with("The price is for 4 tiles") and Data.about("silo", "narrow") == Data.BUILDINGS.silo.desc, Data.about("track", "narrow"))
 	var w := world(true); w.covenant = "narrow"; w.hud.open("build"); w.hud.cat = Data.CATS.find("Logistics"); w.hud._rebuild(); await frames(40); ok(w.hud.win.find_children("*", "Button", true, false).any(func(b): return b.tooltip_text == Data.about("track", "narrow")), "in the menu"); w.hud.close(); w.covenant = ""
 	var was: bool = Settings.v.guide; Settings.v.guide = true; w.hud._step = Data.step("raid"); w.hud._done_t = 0.0; w.obj = [Data.step("raid"), 0.0]; w.hud._card_now(); w.obj = [Data.step("auto"), 0.0]; w.hud._card_now(); ok(w.hud.obj_text.text == Pad.say(Data.OBJECTIVES[Data.step("raid")].text), "what was done is told, not what was left out: " + w.hud.obj_text.text); Settings.v.guide = was; leave(w)
+## A guest steers on their own machine, and the host takes their word for it all the way to the ends of the world.
+func test_guest_far_out() -> void:
+	var s := Sim.new(7); s.trust = true; var p := s.join(2, "B"); var n := 0
+	for k: String in ["thopter", "boat", "harvester"]:
+		var e := s.spawn(k, Vector2(60, 0)); e.driver = 2; p.vehicle = e.id
+		for at: Vector2 in [Vector2(-1900, 300), Vector2(1950, 1950), Vector2(400, -1980)]: n += 1; Net.sim = s; Net._apply_state(2, [Vector3(at.x, 5, at.y), 0.0, 0.0, 0, 0, at, 5.0, 0.0, false, float(n), e.id, 0.0, 0]); Net.sim = null; ok(e.pos.distance_to(at) < 0.01, "%s at %s, not at %s" % [k, at, e.pos])
+		e.driver = 0; p.vehicle = 0
 func test_effects() -> void:
 	var w := world(); await frames(2); var p: Vector3 = w.player.pos
 	for k: String in Fx.BURSTS: w.fx.burst(k, p); ok(w.fx._pool.has(k) and w.fx._pool[k].any(func(e): return e.position == p), "burst " + k)
@@ -955,7 +962,7 @@ func test_levels_of_plants() -> void:
 		ok(drawn.size() > 300 and drawn.values().all(func(c: int) -> bool: return c == 1), "%d trees, each drawn by one layer" % drawn.size())
 	ok(bad == 0 and seen.size() >= 6, "no mesh lacks what should be seen: %d, steps %s" % [bad, seen.keys()]); ok(fields / 12 < 1800, "%d fields at a time" % (fields / 12)); leave(w)
 func test_levels_of_plain_models() -> void:
-	var w := world(); var t := w.tv; var was := Levels.now; var l: Array = t.lying.filter(func(q): return q[3] == 0 and q[1] > 20)[0]; var at: Vector3 = l[4]; var n := []
+	var w := world(); var t := w.tv; var was := Levels.now; var l: Array = t.lying.filter(func(q): return q[3] == 0 and q[1] > 20 and t._sizes[q[0]][0] < -2.5)[0]; var at: Vector3 = l[4]; var n := []
 	for d: float in [0.0, 300.0, 600.0, 5000.0]: t.update(at + Vector3(d + 64.0, 5, 0), 0.016); n.append(l[0].visible_instance_count)
 	ok(n[0] >= n[1] and n[1] > n[2] and n[2] >= n[3] and n[3] == 0, "small stones go first: %s of %d" % [n, l[1]])
 	var z: PackedFloat32Array = t._sizes[l[0]]; var up := z.duplicate(); up.sort(); ok(z == up and z[0] < 0.0, "the largest comes first")
@@ -1118,6 +1125,23 @@ func test_swim_lake() -> void:
 	p.gait.spend(9.0); w.hud._gasp = 0.0; press.call(KEY_CTRL, true); await frames(1); ok(p.dodge_t == 0.0 and w.hud._gasp > 0.5, "without breath no dash, and the pips say so: %.2f" % w.hud._gasp); press.call(KEY_CTRL, false); await frames(40); p.gait.spend(-9.0); press.call(KEY_CTRL, true); await frames(1); ok(p.dodge_t > 0.0 and w.hud._gasp == 0.0, "with it there is one: %.2f" % w.hud._gasp); press.call(KEY_CTRL, false)
 	p.dead = true; await frames(4); ok(me.act == Figures.FLOAT and absf(me.at.y - y) < 0.2, "who falls floats where friends see them: %.2f" % (me.at.y - y)); p.dead = false
 	var s: Sim = Net.sim; ok(absf(y - s.ground(w.terrain.at(low)).y - Data.FLOOD.swim) < 0.01, "for the host, too"); p.enter(0, low, 0.0); ok(p.pos.y > y - 1.3, "nobody gets out onto the bed: %.2f" % (p.pos.y - y)); leave(w)
+## Whoever stands far out or at the rim of the world is drawn: the boxes of what may be anywhere hold all of it.
+func test_figures_anywhere() -> void:
+	for p: Vector3 in [Vector3(1090, 320, -1260), Vector3(-1690, 0, -430), Vector3(Data.WORLD * 0.5 - 1.0, 0, 1.0 - Data.WORLD * 0.5)]: ok(Mats.ALL.has_point(p), "%s lies within the box of all" % p)
+	for f: String in DirAccess.get_files_at("res://scripts/client") + DirAccess.get_files_at("res://scripts/client/features"):
+		if not f.ends_with(".gd"): continue
+		var path := "res://scripts/client/" + f; if not FileAccess.file_exists(path): path = "res://scripts/client/features/" + f
+		ok(RegEx.create_from_string("AABB\\(Vector3\\(-1[0-9]{3}").search(FileAccess.get_file_as_string(path)) == null, f + " has no box of its own for the world")
+## A boat goes out onto the open sea, far beyond where the world once ended.
+func test_boat_sea() -> void:
+	var w := world(); await frames(3); var f = w.feature("boats"); var at := Vector2(-1800, -700); var p := w.player; w.ents.ride.take(at, 0.0, w.terrain.level); p.vpos = at; p.vyaw = 0.0; p.vspd = 0.0; var r: PackedFloat32Array
+	for k in 400: r = f.row(1.0, 0.0, 0.05); p.vpos = Vector2(r[0], r[1]); p.vyaw = r[2]; p.vspd = r[3]
+	ok(absf(r[0] - at.x) < 5.0 and at.y - r[1] > 30.0, "20 s of rowing from %s to %s" % [at, p.vpos]); leave(w)
+## The open sea is much deeper than any river.
+func test_swim_sea() -> void:
+	var w := world(); await frames(3); var p := w.player; var y: float = w.garden.level; Net.sim.worm_cd = 1e9; var at := Vector2(-1800, -700); var deep := y - w.terrain.height(at.x, at.y); ok(deep > 10.0, "%.1f m of water" % deep)
+	p.first_person = true; p.pos = Vector3(at.x, y - 0.5, at.y); p.vel = Vector3.ZERO; p.control = true; await seconds(2.5); ok(p.swims and absf(p.pos.y - y + Data.SWIM.eyes) < 0.05, "you swim: %.2f" % (p.pos.y - y)); ok(p.p2().distance_to(at) < 0.5, "and it carries you nowhere: %.2f m" % p.p2().distance_to(at))
+	p.pos = Vector3(-2016, y - 0.5, 600); await seconds(4.0); ok(p.pos.x > -2006.0 and p.swims, "at its end it brings you back: %.1f" % p.pos.x); leave(w)
 ## Winter on a lake: somebody stands on it, walks across it, and swims again when it thaws. Whoever is under it as it forms comes up onto it.
 func test_ice_walk() -> void:
 	var w := world(); await frames(3); var p := w.player; var t := w.terrain; var y := t.level; var low := Vector2.INF; Net.sim.worm_cd = 1e9
@@ -2619,7 +2643,7 @@ func test_con_places() -> void:
 	var w := await con_(true); var p := w.player; Con.run("setpos 60 -40 70"); ok(p.pos.is_equal_approx(Vector3(60, 70, -40)), "x y and the height: %s" % p.pos); Con.run("noclip; setpos 10.5 20.25 55; setang -12.5 135 0"); await frames(2); said_(); Con.run("getpos"); var t := said_().get_slice("\n", 1); var at := p.pos; var yaw := p.yaw; var pitch := p.pitch; ok(t.begins_with("setpos ") and t.contains(";setang "), t)
 	Con.run("setpos 0 0 90;setang 0 0 0"); ok(p.pos.y == 90.0 and p.yaw == 0.0, "elsewhere"); Con.run(t); ok(p.pos.distance_to(at) < 0.001 and absf(p.yaw - yaw) < 0.001 and absf(p.pitch - pitch) < 0.001, "and back"); ok(absf(pitch - deg_to_rad(12.5)) < 0.001, "below zero is up")
 	Con.run("noclip; setpos 60 60 -500"); ok(p.pos.y >= w.terrain.height(60, 60) - 0.05, "not into the ground"); var was := p.pos; for l in ["setpos", "setpos a b", "setpos nan 1 2", "setpos inf 1 2", "setpos 1", "setpos 1 2 3 4"]: Con.run(l)
-	ok(p.pos == was, "rubbish moves nobody"); Con.run("setpos 1e30 -1e30 1e30"); ok(p.pos.is_finite() and absf(p.pos.x) <= 1000.0, "nor out of the world"); Con.run("cam_idealdist 20"); ok(p.dist == 20.0, "the camera"); Con.run("thirdperson"); ok(not Settings.v.eyes, "from behind"); Con.run("sv_cheats 0; setpos 5 5"); ok(said_().contains("sv_cheats"), "a cheat"); await uncon_(w)
+	ok(p.pos == was, "rubbish moves nobody"); Con.run("setpos 1e30 -1e30 1e30"); ok(p.pos.is_finite() and absf(p.pos.x) <= Player.EDGE, "nor out of the world"); Con.run("cam_idealdist 20"); ok(p.dist == 20.0, "the camera"); Con.run("thirdperson"); ok(not Settings.v.eyes, "from behind"); Con.run("sv_cheats 0; setpos 5 5"); ok(said_().contains("sv_cheats"), "a cheat"); await uncon_(w)
 func test_con_cheats() -> void:
 	var w := await con_(true); var c: Cvars = Con.c; var p := w.player; Con.run("host_timescale 3; ent_text 2; mat_debugdraw unshaded; r_drawviewmodel 0; sv_freebuild 1; god; fadeout 0"); await frames(40)
 	ok(c.num("host_timescale") == 3.0 and Engine.time_scale > 1.0 and w.speed == 3.0, "time runs: %.2f" % Engine.time_scale); ok(w.gratis and w.build_cost("refinery").is_empty() and w.cant_afford({plate = 1e9}) == "" and w.line_cost("belt", [[Vector2i.ZERO, 0]]).is_empty(), "nothing costs"); ok(w.ward == 2, "a god"); ok(get_viewport().debug_draw == Viewport.DEBUG_DRAW_UNSHADED, "the bare picture"); ok(w.feature("dev")._fade.color.a == 1.0, "dark")
@@ -3443,7 +3467,7 @@ func test_pins_rules() -> void:
 	s.request(2, "pin_put", [own, at, "x", "flag", false]); s.request(2, "pin_drop", [own]); ok(pins.all[own].name == "mine", "nor may touch it"); s.request(2, "pin_put", [crew, at, "x", "flag", true]); ok(not pins.all[crew].own, "what another set stays the crew's")
 	s.request(2, "pin_put", [crew, Vector2(1, 2), "", "eye", false]); ok(pins.all[crew].at == Vector2(1, 2) and pins.all[crew].name == "" and told.call(1)[0][3] == "eye" and pins.all[crew].who == "Ada", "but anybody may change it")
 	said.clear(); s.request(1, "pin_put", [crew, at, "", "eye", true]); ok(told.call(2) == [], "who set it may take it back"); s.request(1, "pin_put", [crew, at, "", "eye", false]); ok(told.call(2).size() == 1, "and give it again")
-	for x in [[], [0], [0, "x", "", "flag", false], [0, Vector2(INF, 0), "", "flag", false], [0, Vector2(2000, 0), "", "flag", false], [0, at, "", "skull", false], [0, at, 3, "flag", false], [99, at, "", "flag", false], ["1", at, "", "flag", false], [0, at, "", "flag", 1]]: s.request(2, "pin_put", x)
+	for x in [[], [0], [0, "x", "", "flag", false], [0, Vector2(INF, 0), "", "flag", false], [0, Vector2(2100, 0), "", "flag", false], [0, at, "", "skull", false], [0, at, 3, "flag", false], [99, at, "", "flag", false], ["1", at, "", "flag", false], [0, at, "", "flag", 1]]: s.request(2, "pin_put", x)
 	for x in [[], ["1"], [99]]: s.request(2, "pin_drop", x)
 	ok(pins.all.size() == 2, "nonsense changes nothing"); ok(s.goals == [], "the goal of the crew is another thing")
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var c := t.join(7, "Ada", "a1".repeat(8)); var e := t.join(8, "Eve", "e5".repeat(8)); ok(t.parts.pins.rows(c) == pins.rows(a) and t.parts.pins.rows(e).size() == 1, "all is there after loading, and whose it is")
@@ -3489,15 +3513,17 @@ func test_pins_seen() -> void:
 func test_chart_below() -> void:
 	var c := Chart.new(); var half: float = Data.CAVERN.half; var mid := Vector2(Data.CAVERN.aside * Data.TILE, 0); c.over(Rect2(mid - Vector2(half, half), Vector2(half, half) * 2.0)); ok(c.spot(mid).is_equal_approx(Vector2(300, 300)) and absf(c.spot(mid + Vector2(half, 0)).x - 600.0) < 0.1, "all of them fill it")
 	c.closer(3.0, Vector2(100, 100)); var p := c.place(Vector2(420, 80)); ok(c.spot(p).distance_to(Vector2(420, 80)) < 0.1 and Data.below(p.x), "closer, and still in them"); c.move(Vector2(1e5, 0)); ok(c.place(Vector2(600, 300)).x < mid.x + half + 0.1, "not past their rim")
-	c.over(Rect2(-1024, -1024, 2048, 2048)); ok(c.at == Vector2.ZERO and c.zoom == 1.0 and c.spot(Vector2.ZERO).is_equal_approx(Vector2(300, 300)), "back above, the whole garden")
+	c.over(Rect2(-2048, -2048, 4096, 4096), 2048.0); ok(c.at == Vector2.ZERO and c.zoom == 1.0 and c.spot(Vector2.ZERO).is_equal_approx(Vector2(300, 300)) and c.place(Vector2.ZERO).is_equal_approx(Vector2(-1024, -1024)), "back above, the settled square")
+	c.closer(0.1); ok(c.place(Vector2.ZERO).is_equal_approx(Vector2(-2048, -2048)), "and farther out all of the land"); c.whole(Vector2(2040, 5)); ok(c.at.is_equal_approx(Vector2(1024, 5)) and c.place(Vector2(600, 300)).x < 2048.1, "at the east rim it opens there and shows nothing of the caverns")
 ## The large map comes closer at the pointer, is pulled along, and turns with you if you like. A pull sets no pin.
 func test_map_moves() -> void:
 	var was: Dictionary = Settings.v.duplicate(); var pad := Pad.on; Pad.on = false; Settings.v.map_turn = false; Settings.v.compass_turn = true; var w := world(true); await frames(2); var h = w.hud; var c: Chart = h.chart; w.player.yaw = 0.0; h.open("map"); await frames(3)
 	var m: Control = h.win.find_children("*", "Control", true, false).filter(func(q): return q.custom_minimum_size == Vector2(600, 600))[0]
 	var hit := func(b: int, down: bool, at: Vector2) -> void: var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = down; e.position = at; m.gui_input.emit(e)
 	var glide := func(at: Vector2) -> void: var e := InputEventMouseMotion.new(); e.position = at; e.button_mask = MOUSE_BUTTON_MASK_LEFT; m.gui_input.emit(e)
-	ok(c.place(Vector2.ZERO).distance_to(Vector2(-1024, -1024)) < 0.1 and c.place(Vector2(600, 600)).distance_to(Vector2(1024, 1024)) < 0.1, "all of it, north up")
-	hit.call(MOUSE_BUTTON_WHEEL_DOWN, true, Vector2(100, 100)); ok(c.zoom == 1.0 and c.at == Vector2.ZERO, "no farther than all of it")
+	ok(c.place(Vector2.ZERO).distance_to(Vector2(-1024, -1024)) < 0.1 and c.place(Vector2(600, 600)).distance_to(Vector2(1024, 1024)) < 0.1, "it opens on the settled square, north up")
+	for i in 9: hit.call(MOUSE_BUTTON_WHEEL_DOWN, true, Vector2(100, 100))
+	ok(c.zoom == Chart.ALL and c.at == Vector2.ZERO and c.place(Vector2.ZERO).distance_to(Vector2.ONE * Data.WORLD * -0.5) < 0.1, "no farther than all of the land"); c.whole(Vector2(1500, -300)); ok(c.at.distance_to(Vector2(1024, -300)) < 0.1, "it opens around you out in the wild: %s" % c.at); c.whole()
 	var px := Vector2(420, 200); var p := c.place(px); for i in 4: hit.call(MOUSE_BUTTON_WHEEL_UP, true, px)
 	ok(c.zoom > 2.0 and c.place(px).distance_to(p) < 0.5, "closer, and what the pointer is on stays there: %.1f x, %s" % [c.zoom, c.place(px) - p])
 	hit.call(MOUSE_BUTTON_LEFT, true, px); glide.call(px + Vector2(-30, 40)); ok(c.place(px + Vector2(-30, 40)).distance_to(p) < 0.5, "it hangs on the pointer"); hit.call(MOUSE_BUTTON_LEFT, false, px + Vector2(-30, 40)); await frames(2); ok(not is_instance_valid(h.over), "and asks for no pin")
@@ -3509,8 +3535,8 @@ func test_map_moves() -> void:
 	ok(c.place(c.spot(Vector2(77, -55))).distance_to(Vector2(77, -55)) < 0.1, "there and back"); p = c.place(px); hit.call(MOUSE_BUTTON_LEFT, true, px); glide.call(px + Vector2(50, 20)); hit.call(MOUSE_BUTTON_LEFT, false, px + Vector2(50, 20)); ok(c.place(px + Vector2(50, 20)).distance_to(p) < 0.5 and not c.with_me, "pulled while it is turned")
 	var f: Feature = w.feature("pins"); f.put(0, c.place(Vector2(200, 300)), "Ore", "star", false); await frames(2); ok(h._spot_at(Vector2(200, 288)).size() > 0 and h._spot_at(Vector2(200, 288))[1] == "Ore", "the head of a pin is above its foot, however the map lies")
 	for i in 60: hit.call(MOUSE_BUTTON_WHEEL_DOWN, true, px)
-	for q in [Vector2(-1024, -1024), Vector2(1024, 1024), Vector2(1024, -1024)]: c.move(c.spot(q) - Vector2(300, 300)); ok(Rect2(0, 0, 600, 600).has_point(c.spot(q)), "every corner can be reached: %s" % c.spot(q))
-	Settings.v.map_turn = false; await frames(2); ok(c.yaw == 0.0 and c.zoom == 1.0 and c.at == Vector2.ZERO, "north up again, and nothing outside")
+	for q in [Vector2(-2048, -2048), Vector2(2048, 2048), Vector2(2048, -2048)]: c.move(c.spot(q) - Vector2(300, 300)); ok(Rect2(0, 0, 600, 600).has_point(c.spot(q)), "every corner can be reached: %s" % c.spot(q))
+	Settings.v.map_turn = false; await frames(2); ok(c.yaw == 0.0 and c.zoom == Chart.ALL and c.at == Vector2.ZERO, "north up again, and nothing outside")
 	h.close(); await frames(2); var disc: ShaderMaterial = h.disc.material; ok(is_equal_approx(disc.get_shader_parameter("yaw"), 0.9), "the compass turns"); Settings.v.compass_turn = false; await frames(4); ok(disc.get_shader_parameter("yaw") == 0.0, "or does not"); Settings.v = was; Pad.on = pad; leave(w)
 
 ## A guest sees their own pin before the host has answered, and an older word does not take it away.

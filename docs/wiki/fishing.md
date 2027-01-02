@@ -1,7 +1,7 @@
 <!-- from: scripts/sim/parts/fish.gd scripts/client/features/fish.gd native/src/fish.rs scripts/sim/parts/boats.gd scripts/client/features/boats.gd Data.FISH Data.SEINE Data.BOAT -->
 # Fishing
 
-Fish live in the rivers and lakes of every garden, and more of them where the [land lives](land.md). They sell for twice as much as an iron plate and make a [feast](farming.md#a-feast) last longer. Research *Nets and lines* first, at rank 2.
+Fish live in the rivers and lakes of the settled land, and more of them where the [land lives](land.md). There are none in the great sea. They sell for twice as much as an iron plate and make a [feast](farming.md#a-feast) last longer. Research *Nets and lines* first, at rank 2.
 
 ![A friend throws a net over a shoal from the bank, another has a line out](img/fishing.jpg)
 

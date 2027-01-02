@@ -19,7 +19,7 @@ func _ready() -> void:
 	_light = OmniLight3D.new(); _light.visible = false; _light.light_color = Color(1.0, 0.94, 0.8); _light.light_specular = 0.3; add_child(_light)
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.no_depth_test = true; m.albedo_color = Color(1.0, 0.95, 0.75, 0.4)
 	var mesh := CapsuleMesh.new(); mesh.radius = 0.28; mesh.height = 1.7; mesh.material = m
-	_marks = Mats.multi(mesh, MARKS, false); _marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _marks.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 200, 2200)); _marks.multimesh.visible_instance_count = 0; add_child(_marks)
+	_marks = Mats.multi(mesh, MARKS, false); _marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _marks.custom_aabb = Mats.ALL; _marks.multimesh.visible_instance_count = 0; add_child(_marks)
 	var s := m.duplicate(); s.no_depth_test = false; s.albedo_color = Color(0.08, 0.05, 0.1, 0.5)
 	var disc := CylinderMesh.new(); disc.top_radius = 1.0; disc.bottom_radius = 1.0; disc.height = 0.02; disc.material = s
 	_shadow = MeshInstance3D.new(); _shadow.mesh = disc; _shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _shadow.visible = false; add_child(_shadow)

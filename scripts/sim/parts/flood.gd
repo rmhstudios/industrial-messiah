@@ -389,14 +389,14 @@ func keep() -> Dictionary:
 ## Who was aboard is not saved: they sit down again. Neither is what stands under water, that is found out anew.
 func take(d: Dictionary) -> void:
 	var num := func(v: Variant) -> bool: return (v is int or v is float) and is_finite(v)
-	_spot = d.table if d.get("table") is Vector2 and d.table.is_finite() and d.table.length() < 1300.0 else Vector2.INF
+	_spot = d.table if d.get("table") is Vector2 and d.table.is_finite() and d.table.length() < Data.BEYOND else Vector2.INF
 	_undo(); s.hush = false; phase = d.phase if d.get("phase") is int and d.phase > NONE and d.phase <= LAND and num.call(d.get("t")) else NONE
 	_walk = clampf(d.walk, 0.0, R.every) if num.call(d.get("walk")) else R.first; _walks = d.walks if d.get("walks") is int else 0
 	chosen = d.chosen if d.get("chosen") is String and Data.COVENANTS.has(d.chosen) else ""
 	have = {}; rows = []; ready = {}; t = maxf(0.0, d.t) if phase != NONE else 0.0; if phase == NONE: _undone(); s.mods_changed(); return
 	if d.get("have") is Dictionary: for k in d.have: if (k is String or k is StringName) and num.call(d.have[k]) and int(d.have[k]) > 0 and need(k) > 0: have[String(k)] = mini(int(d.have[k]), need(k))
 	if d.get("rows") is Array: rows = d.rows.filter(_whole).slice(0, A.most)
-	var keel := [d.at, PI * 0.5 if d.yaw != 0.0 else 0.0] if d.get("at") is Vector2 and d.at.is_finite() and d.at.length() < 1300.0 and num.call(d.get("yaw")) else _keel()
+	var keel := [d.at, PI * 0.5 if d.yaw != 0.0 else 0.0] if d.get("at") is Vector2 and d.at.is_finite() and d.at.length() < Data.BEYOND and num.call(d.get("yaw")) else _keel()
 	if keel.is_empty(): keel = [Vector2.ZERO, 0.0]
 	_pairs = maxi(0, floori((t - A.pairs.x) / A.pairs.y) + 1); _lay(keel[0], keel[1]); var past: float = t - F.rise[2][0]; _pass = F.past - fmod(past, F.past) if past > 0.0 else 0.0
 	s.hush = phase == LAND; _gauge(); _sink(1 << 30); s.mods_changed()

@@ -39,7 +39,7 @@ func _icing() -> void:
 	_wet.set_shader_parameter("ice", _iced)
 	if _iced > 0.0: _wet.set_shader_parameter("land_t", _tall); _wet.set_shader_parameter("surface", level)   # its banks, to the metre
 var loose := NativeLeaves.new(); var _lm: MultiMeshInstance3D; var _count := -1; var _shook := 0; var _seen := false; var _spot := Vector3.INF
-var _beds := {}; var _spare: Array[MultiMeshInstance3D] = []; var _green: ShaderMaterial; var _tall: ImageTexture; var _room: ImageTexture; var _trod := 0.0; var _path := 0   ## grass: layer -> the squares all of it is made of, by step, squares not in use
+var _beds := {}; var _spare: Array[MultiMeshInstance3D] = []; var _green: ShaderMaterial; var _tall: ImageTexture; var _room: Texture2DArray; var _trod := 0.0; var _path := 0   ## grass: layer -> the squares all of it is made of, by step, squares not in use
 var trees := {}          ## fields of trees for the ray tracer: name -> {ver, xf = [[model, transform]]}
 
 func setup(world: World) -> void:
@@ -48,18 +48,19 @@ func setup(world: World) -> void:
 	for i in Data.ERGS.size(): var c := Data.erg_center(i); fields.append_array([c.x, c.y, float(Data.ERGS[i].r)]); clear.append_array([w.terrain.outposts[i].x, w.terrain.outposts[i].y, Terrain.OUTPOST_R + 4.0])
 	for q in w.terrain.wrecks: clear.append_array([q.x, q.y, 9.0])
 	for k in w.terrain.landmarks: var q: Vector2 = w.terrain.landmarks[k]; clear.append_array([q.x, q.y, 6.0])
-	nat.setup(w.terrain.nat, w.terrain.seed, clear, fields, Data.WATER_SHARE); _pool(); _built(); _opts(); w.terrain.relevelled.connect(_relaid); _keeps()
+	nat.setup(w.terrain.nat, w.terrain.seed, clear, fields, Data.WATER_SHARE); _bare(); _pool(); _built(); _opts(); w.terrain.relevelled.connect(_relaid)
 func _pool() -> void:
-	level = nat.level; _low = -99.0; _grass(); var pm := PlaneMesh.new(); pm.size = Vector2(5000, 5000); water.mesh = pm; water.position.y = level; _wet = ShaderMaterial.new(); _wet.shader = load("res://shaders/river.gdshader"); _wet.set_shader_parameter("noise_t", Mats.tex("noise")); _wet.set_shader_parameter("rush", rush); _icing(); _flow()
+	level = nat.level; _low = -99.0; _grass(); var pm := PlaneMesh.new(); pm.size = Vector2(24000, 24000); water.mesh = pm; water.position.y = level; _wet = ShaderMaterial.new(); _wet.shader = load("res://shaders/river.gdshader"); _wet.set_shader_parameter("noise_t", Mats.tex("noise")); _wet.set_shader_parameter("rush", rush); _icing(); _flow()
 	water.material_override = _wet; water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not water.is_inside_tree(): add_child(water)
 	water.visible = level > -90.0; _paint()
 ## A keep rose, fell or was raised again, or the ground under one was made level: what was made from the old heights is made again, and within standing
 ## walls nothing grows.
 var _stood := ""
+func _bare() -> void: _stood = ",".join(w.terrain.walls.keys()); var bare := PackedFloat32Array(); for k: KeepWalls in w.terrain.walls.values(): bare.append_array([k.mid.x, k.mid.y, Keeps.N * Keeps.TILE * 0.5]); nat.relaid(bare)
 func _relaid(where := Rect2()) -> void:
-	_stood = ",".join(w.terrain.walls.keys()); var bare := PackedFloat32Array(); for k: KeepWalls in w.terrain.walls.values(): bare.append_array([k.mid.x, k.mid.y, Keeps.N * Keeps.TILE * 0.5]); where = where.merge(Rect2(k.mid, Vector2.ZERO).grow(Keeps.N * Keeps.TILE * 0.5)) if where.has_area() else Rect2(k.mid, Vector2.ZERO).grow(Keeps.N * Keeps.TILE * 0.5)
-	nat.relaid(bare); nat.room(w.tv.traffic, 0, 1); _rooms(); _tall.update(Image.create_from_data(1025, 1025, false, Image.FORMAT_RF, w.terrain.nat.heights_bytes()))
+	_bare(); for k: KeepWalls in w.terrain.walls.values(): where = where.merge(Rect2(k.mid, Vector2.ZERO).grow(Keeps.N * Keeps.TILE * 0.5)) if where.has_area() else Rect2(k.mid, Vector2.ZERO).grow(Keeps.N * Keeps.TILE * 0.5)
+	nat.room(w.tv.traffic, 0, 1); _rooms(); _tall.update(Image.create_from_data(Terrain.N, Terrain.N, false, Image.FORMAT_RF, w.terrain.nat.heights_bytes()))
 	_flow()
 	for k: Vector3i in _f:
 		var s := side(k.x) if GRASS.has(k.x) else float(LAYERS[k.x][0]); if where.has_area() and not where.grow(8.0).intersects(Rect2(k.y * s, k.z * s, s, s)): continue
@@ -68,7 +69,7 @@ func _relaid(where := Rect2()) -> void:
 	_at = Vector3.INF
 ## Where the water runs, for its picture.
 func _flow() -> void:
-	var fb := nat.flow_bytes(); if not fb.is_empty(): _wet.set_shader_parameter("flow_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RGBA8, fb)))
+	var fb := nat.flow_bytes(); if not fb.is_empty(): _wet.set_shader_parameter("flow_t", ImageTexture.create_from_image(Image.create_from_data(Terrain.N / 2, Terrain.N / 2, false, Image.FORMAT_RGBA8, fb)))
 func _keeps() -> void: if not w.terrain.walls.is_empty() or _stood != "": _relaid()
 ## The flood: the water stands so high now. Nothing else calls this, so without a flood the river keeps the depth it was reckoned with.
 func lift(y: float) -> void:
@@ -145,13 +146,15 @@ func _box(m: MultiMeshInstance3D, k: Vector3i) -> void:
 ## Where grass may grow, for the graphics card.
 func _rooms() -> void:
 	if _green == null: _grass()
-	var im := Image.create_from_data(1024, 1024, false, Image.FORMAT_R8, nat.room_bytes())
-	if _room: _room.update(im)
-	else: _room = ImageTexture.create_from_image(im); _green.set_shader_parameter("room_t", _room)
+	var n := NativeGarden.PART; var fresh := nat.room_fresh(); var piece := func(k: int) -> Image: return Image.create_from_data(n, n, false, Image.FORMAT_R8, nat.room_part(k))
+	if _room:   # only the pieces that are another than they were
+		for k in fresh: _room.update_layer(piece.call(k), k)
+	else:
+		var l: Array[Image] = []; l.assign(range((Terrain.N / n) ** 2).map(piece)); _room = Texture2DArray.new(); _room.create_from_images(l); _green.set_shader_parameter("room_t", _room)
 func _grass() -> void:
 	if _green == null:
 		_green = ShaderMaterial.new(); _green.shader = load("res://shaders/grass.gdshader"); _green.set_shader_parameter("noise_t", Mats.tex("noise")); for i in 2: _green.set_shader_parameter(["tint", "tint2"][i], Mats.LEAF.leaf[i])
-		_tall = ImageTexture.create_from_image(Image.create_from_data(1025, 1025, false, Image.FORMAT_RF, w.terrain.nat.heights_bytes())); _green.set_shader_parameter("tall_t", _tall)
+		_tall = ImageTexture.create_from_image(Image.create_from_data(Terrain.N, Terrain.N, false, Image.FORMAT_RF, w.terrain.nat.heights_bytes())); _green.set_shader_parameter("tall_t", _tall)
 	_green.set_shader_parameter("level", level)
 func _grow(k: Vector3i) -> void:
 	if GRASS.has(k.x): _sow(k); return

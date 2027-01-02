@@ -73,7 +73,7 @@ static func fall(terrain: Terrain, fac: Factory, at: Vector3, v: Vector3, dt: fl
 	v.y -= C.fall * dt; var step := v * dt; var n := maxi(1, ceili(step.length() / 0.3)); step /= n
 	for i in n:
 		var next := at + step
-		if absf(next.x) > 985.0 or absf(next.z) > 985.0 or next.y < top(terrain, fac, next) - 0.5 and _built(fac, next) or fac.wall(at, next, false): v = Vector3(0, v.y, 0); step = Vector3(0, step.y, 0); next = at + step
+		if maxf(absf(next.x), absf(next.z)) > Data.WORLD * 0.5 - 39.0 or next.y < top(terrain, fac, next) - 0.5 and _built(fac, next) or fac.wall(at, next, false): v = Vector3(0, v.y, 0); step = Vector3(0, step.y, 0); next = at + step
 		at = next; var low := top(terrain, fac, at); if at.y <= low: return [Vector3(at.x, low, at.z), Vector3.ZERO, true]
 	return [at, v, false]
 static func _built(fac: Factory, at: Vector3) -> bool: var b := fac.at(Factory.tile(at)); return b != null and not Factory.low(b)

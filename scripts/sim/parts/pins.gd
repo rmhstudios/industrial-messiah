@@ -3,7 +3,7 @@ class_name Pins extends Part
 ## may see. Not the goal of the crew, that is `Sim.pin`. What is seen of them is in scripts/client/features/pins.gd, the numbers are `Data.PINS`.
 
 const C := Data.PINS
-const EDGE := 1024.0               ## metres from the middle to the rim of the map
+const EDGE := Data.WORLD * 0.5               ## metres from the middle to the rim of the map
 var all := {}                      ## id -> {at, name, sign, own, by, who}. by: whose it is, see `key`, never told to anybody. who: their name
 var next := 1
 

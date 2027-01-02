@@ -3,9 +3,9 @@ extends RefCounted
 ## Deterministic planet surface. Same seed gives the same planet on server and clients,
 ## so terrain is never sent over the network. The heavy lifting is in native/src/terrain.rs.
 
-const N := 1025
+const N := 2049
 const STEP := 2.0
-const HALF := 1024.0
+const HALF := 2048.0
 const OUTPOST_R := 40.0
 const PLATEAU_H := 5.0
 
@@ -56,7 +56,7 @@ func level_keep(id: String) -> void:
 	relevelled.emit(where)
 ## For a new world: a planet of which nothing has been levelled or frozen. Whoever holds the old one keeps it as it is.
 static func clean(s: int) -> Terrain:
-	if _cache.has(s) and not _cache[s].levelled.is_empty(): _cache.erase(s)
+	if _cache.has(s) and not _cache[s].levelled.is_empty(): _cache[s] = Terrain.new(s, _cache[s])
 	var t := of(s); t.freeze(false); return t
 ## A game is over: nobody after it gets ground that was made for it.
 static func drop_levelled() -> void:
@@ -75,7 +75,10 @@ static func _plan(s: int) -> Array:
 	var e := PackedFloat32Array(); for i in Data.ERGS.size(): var c := Data.erg_center(i); var o := _outpost(i); e.append_array([c.x, c.y, float(Data.ERGS[i].r), o.x, o.y])
 	return [s, Data.PLATEAU_R, PLATEAU_H, OUTPOST_R, e, Data.WATER_SHARE]
 
-func _init(s := 1) -> void:
+## from: another one of the same seed, whatever has been levelled there. Then nothing is reckoned again.
+func _init(s := 1, from: Terrain = null) -> void:
+	if from:
+		seed = s; nat = from.nat.untouched(); outposts = from.outposts.duplicate(); ores = from.ores.duplicate(true); landmarks = from.landmarks.duplicate(); deeps = from.deeps.duplicate(); wrecks = from.wrecks.duplicate(); _sea = from._sea; return
 	seed = s; for i in Data.ERGS.size(): outposts.append(_outpost(i))
 	if _soon and _soon[0] == s: nat = _soon[1]; _soon = []
 	nat.generate.callv(_plan(s))
@@ -95,7 +98,7 @@ func _find_deeps() -> void:
 		for k in Data.ERGS.size(): if p.distance_to(Data.erg_center(k)) < float(Data.ERGS[k].r) + 25.0: free = -99
 		if free < 0 or is_rock(p.x, p.y): continue
 		for ring in [30.0, 55.0, 80.0, 110.0, 150.0]:
-			for a in 12: var q: Vector2 = p + Vector2.from_angle(a * TAU / 12.0) * ring; free += int(not is_rock(q.x, q.y))
+			for a in 12: var q: Vector2 = p + Vector2.from_angle(a * TAU / 12.0) * ring; free += int(not nat.was_rock(q.x, q.y))
 			if free % 12: break
 		all.append([free - p.length() * 0.012, p])
 	all.sort_custom(func(a, b): return a[0] > b[0]); var out := []

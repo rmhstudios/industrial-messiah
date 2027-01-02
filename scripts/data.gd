@@ -11,7 +11,9 @@ const LEGEND := 0.05              ## share of RESERVE for every step after the l
 const LEGEND_DEPTH := 0.03        ## how much more the market takes for each of them
 const TILE := 2.0                ## metres per build tile
 const CELL := 8.0                ## metres per spice cell
-const WORLD := 2048.0            ## metres, square, centred on the hub
+const WORLD := 4096.0            ## metres from rim to rim, centred on the hub. The same as LAND in shaders/land.gdshaderinc and twice HALF in native/src/terrain.rs
+const BEYOND := WORLD * 0.72      ## metres from the middle, past every corner: nothing is taken further out, whatever a game or a saved world says
+const SQUARE := 2048.0           ## the settled square in its middle: beyond it nobody builds, no manna falls, nothing withers and no serpent digs. INNER in terrain.rs
 const PLATEAU_R := 135.0         ## rock around the hub: worms cannot surface here
 const TICK := 0.1
 ## Deep sand: far from any rock, marked on the map. A drumstake there always calls a worm.
@@ -978,17 +980,18 @@ const TABLET_NOT := [
 	"track",
 ]
 const WATER_SHARE := 0.075         ## of the open ground lies under water
-## The caverns, see the part `caverns`. aside: tiles they lie beside the planet, half: metres from their middle to the edge. may: what can be built down there.
+## The caverns, see the part `caverns`. aside: tiles they lie beside the planet, half: metres from their middle to the edge. from: metres along x beyond which everything is in them. It lies between the east
+## rim of the land and their first rock, so that nobody at the rim is ever taken for being below. may: what can be built down there.
 ## shaft: blows of a pick until it is open, for all of you together. blows: until a tile of rock is gone, dark: what one counts where no lamp burns, reach: metres to the rock.
 ## hold: metres of rock around a pillar that stay up, fall: seconds dug rock stands without one, creak: how long before that one hears it, crush: what it does to whoever is under it.
 ## air: metres around a shaft or a hoist in which one can breathe, choke: health a second beyond. lit: metres a lampstand lights. seams: how many there are.
-const CAVERN := {aside = 1536, half = 128.0,
+const CAVERN := {aside = 1536, half = 128.0, from = 2560.0,
 	may = ["belt1", "belt2", "belt3", "splitter", "sorter", "tunnel", "hoist", "crate", "miner", "assembler", "lampstand", "pillar", "wall"],
 	shaft = 60, blows = 4.0, dark = 0.5, reach = 5.0,
 	hold = 7.0, fall = 90, creak = 20, crush = 45.0,
 	air = 45.0, choke = 2.5, lit = 11.0, seams = 8}
 ## Is that place in the caverns? See native/src/caverns.rs.
-static func below(x: float) -> bool: return x > 2048.0
+static func below(x: float) -> bool: return x > CAVERN.from
 ## Straight up from there, or straight down.
 static func across(p: Vector2) -> Vector2: return p - Vector2(CAVERN.aside * TILE, 0) * (1.0 if below(p.x) else -1.0)
 static func other_end(t: Vector2i) -> Vector2i: return t - Vector2i(CAVERN.aside, 0) * (1 if below(t.x * TILE) else -1)
@@ -999,7 +1002,7 @@ static func other_end(t: Vector2i) -> Vector2i: return t - Vector2i(CAVERN.aside
 const CLOUD := {aside = -1536, half = 128.0, floor = 160.0, fall = 8.0, gone = 26.0, high = 110.0, drifts = 8, r = 4.0,
 	may = ["belt1", "belt2", "belt3", "splitter", "sorter", "tunnel", "crate", "pot", "rod", "smelter", "assembler", "refinery", "windtrap", "turbine", "solar", "lampstand", "wall"],
 	light = 0.5, wind = 2.0, bolt = 12.0, storm = 4.0, charge = 30.0, near = 1.6}
-static func above(x: float) -> bool: return x < -2048.0
+static func above(x: float) -> bool: return x < -CAVERN.from
 ## The place in the clouds over one of the garden, or the one in the garden below it.
 static func skyward(p: Vector2) -> Vector2: return p - Vector2(CLOUD.aside * TILE, 0) * (1.0 if above(p.x) else -1.0)
 static func loft(t: Vector2i) -> Vector2i: return t - Vector2i(CLOUD.aside, 0) * (1 if above(t.x * TILE) else -1)

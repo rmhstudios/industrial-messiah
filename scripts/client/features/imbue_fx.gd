@@ -22,7 +22,7 @@ func _init() -> void:
 	_mat.shader = load("res://shaders/imbue.gdshader"); _mat.render_priority = 2
 	var q := QuadMesh.new(); q.size = Vector2.ONE; q.material = _mat
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = HELD + LOOSE
-	multimesh = mm; cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200))
+	multimesh = mm; cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; custom_aabb = Mats.ALL
 	var big := PackedFloat32Array(); var rate := PackedFloat32Array(); big.resize(16); rate.resize(16)
 	for k: int in BIG: big[k] = BIG[k]
 	for k: int in RATE: rate[k] = RATE[k]

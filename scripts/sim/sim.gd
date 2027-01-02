@@ -606,7 +606,7 @@ func request(peer: int, act: String, a: Array) -> void:
 				elif e.kind == "thopter": ach("thopter", peer)
 			else: emit.call("drive", [0, Vector2.ZERO, 0.0, a[0]], peer)
 		"exit":
-			var e: Ent = ents.get(p.vehicle); if trust and e and e.driver == peer and e.lift <= 0.0 and a.size() > 2: e.pos = (a[0] as Vector2).limit_length(1300.0); e.y = clampf(a[1], -Wire.FAR, Wire.FAR); e.yaw = a[2]
+			var e: Ent = ents.get(p.vehicle); if trust and e and e.driver == peer and e.lift <= 0.0 and a.size() > 2: e.pos = (a[0] as Vector2).limit_length(Data.BEYOND); e.y = clampf(a[1], -Wire.FAR, Wire.FAR); e.yaw = a[2]
 			_exit(p)
 		"tow":
 			var e: Ent = ents.get(a[0])

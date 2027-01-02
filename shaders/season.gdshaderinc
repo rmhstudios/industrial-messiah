@@ -1,7 +1,7 @@
 // The time of year, see World.season_look: a weight for spring, summer, autumn and winter. All zero is the garden as it always was,
 // so whoever uses this asks `year` first and leaves everything alone when there is none. In the caverns there is none.
 global uniform vec4 season;
-vec4 year_at(float x) { return x < 2048.0 ? season : vec4(0.0); }
+vec4 year_at(float x) { return x < 2304.0 ? season : vec4(0.0); }
 bool seasonal(vec4 s) { return dot(s, vec4(1.0)) > 0.0; }
 const vec3 SNOW = vec3(0.60, 0.66, 0.79), SNOW_SHADE = vec3(0.22, 0.34, 0.68);
 // Green things through the year. `tip`: how near the top of a blade, `n`: broad patches.

@@ -6,12 +6,13 @@ uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable; uniform sampler
 uniform vec3 zenith; uniform vec3 horizon; uniform vec3 sun; uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0); uniform vec3 dusk;   // light as the picture has it, not as a colour is written. dusk: of the haze down here
 uniform float rain = 0.0;
 #include "res://shaders/pool.gdshaderinc"
+#include "res://shaders/land.gdshaderinc"
 #include "res://shaders/current.gdshaderinc"
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec2 p = wp.xz, hill = vec2(0.0); vec3 v = wp - CAMERA_POSITION_WORLD; float dist = length(v); v /= max(dist, 1e-3); vec4 w = vec4(0.0); if (dist < 24.0) { w = pool(p); hill = pool_slope(p); p -= w.zw; }
-	vec2 f = textureLod(flow_t, p / 2048.0 + 0.5, 0.0).rg * 2.0 - 1.0; float n = texture(noise_t, p * 0.006).r, run = length(f), speed = 0.5 + 1.6 * run; vec2 d = run > 0.02 ? f / run : vec2(0.83, 0.56); float w16 = atan(d.y, d.x) / 0.3926991, w0 = floor(w16), turn = smoothstep(0.25, 0.75, w16 - w0); float odd = mod(w0, 2.0); vec2 dir = vec2(w0 + odd, w0 + 1.0 - odd); turn = mix(turn, 1.0 - turn, odd);
+	vec2 f = textureLod(flow_t, on_land(p), 0.0).rg * 2.0 - 1.0; float n = texture(noise_t, p * 0.006).r, run = length(f), speed = 0.5 + 1.6 * run; vec2 d = run > 0.02 ? f / run : vec2(0.83, 0.56); float w16 = atan(d.y, d.x) / 0.3926991, w0 = floor(w16), turn = smoothstep(0.25, 0.75, w16 - w0); float odd = mod(w0, 2.0); vec2 dir = vec2(w0 + odd, w0 + 1.0 - odd); turn = mix(turn, 1.0 - turn, odd);
 	float t = TIME * 0.22 + n * 0.7, a = fract(t), b = fract(t + 0.5), k = abs(a * 2.0 - 1.0); vec4 s = mix(strokes(p, dir, turn, a / 0.22 * speed, floor(t) * 0.53, 3.1), strokes(p, dir, turn, b / 0.22 * speed, floor(t + 0.5) * 0.53 + 0.4, 3.1), k);
 	float drops = rain > 0.0 && dist < 20.0 ? (ring(p, 0.55, TIME * 1.7) + ring(p + 7.3, 0.83, TIME * 1.4 + 0.4)) * rain * smoothstep(20.0, 8.0, dist) : 0.0;
 	// it rises and falls in slow broad waves, and the strokes ruffle it: so the rim of the window is never a circle

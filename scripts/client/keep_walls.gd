@@ -62,6 +62,9 @@ static func of(ter: Terrain, keep: String) -> KeepWalls: return ter.walls.get(ke
 static func raise(ter: Terrain, keep: String) -> KeepWalls:
 	if not ter.walls.has(keep): ter.walls[keep] = make(ter, keep); _list(ter)
 	return ter.walls[keep]
+## The ground is level under every keep that stands or has been beaten in this world. told: what the part `keep` says to whoever joins.
+static func ground(ter: Terrain, told: Dictionary) -> void:
+	for r: Array in told.get("k", []): if r[1] & (1 | 32): ter.level_keep(Keeps.IDS[r[0]])
 ## The walls have fallen. The ground stays level.
 static func fall(ter: Terrain, keep: String) -> void: if ter.walls.erase(keep): _list(ter)
 ## The native ones in a list that is made only when it changes, for those who take all of them every tick.

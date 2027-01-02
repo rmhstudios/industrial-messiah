@@ -3,7 +3,7 @@ extends Feature
 ## NativeClayView in native/src/clay.rs plays it back. The rules are in scripts/sim/parts/servants.gd.
 
 const C := Data.CLAY
-const ALL_ := AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200))   ## unused places in a MultiMesh lie in the middle of the world
+const ALL_ := Mats.ALL   ## unused places in a MultiMesh lie in the middle of the world
 const JOBS := ["Carry goods between chests", "Lay what is planned", "Raise what lies broken", "Fill the defences"]   ## in the order of Servants.HAUL and those after it
 var view := NativeClayView.new(); var _body: MultiMeshInstance3D; var _loads: Array[MultiMeshInstance3D] = []; var _n := 0
 var houses := {}                   ## id of a potter's house -> [what they may do, how many, water in its jar]

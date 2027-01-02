@@ -107,6 +107,7 @@ func _on(m: String, d: Variant) -> void:
 	if args.has("shot") and not args.has("state"): Director.prepare(args)
 	var last: bool = args.has("flood") and Net.sim != null and Net.sim.planet == 1; if last: Stage.last_day(Net.sim)
 	if args.has("shot") or last: var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.welcome(you); d.you = you; d.pos = p
+	if args.has("ready"): World.bare = true; RenderingServer.render_loop_enabled = false   # so it takes a minute and not ten, see tools/ready.gd
 	world = World.new(); world.name = "World"; add_child(world); world.setup(d)
 	if args.has("ready"): add_child(load("res://tools/ready.gd").new()); return
 	_bot()

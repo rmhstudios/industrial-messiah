@@ -1126,12 +1126,34 @@ const WRATH := {works = 12.0, dig = 16.0, giant = 25.0, load = 0.5, loads = 60.0
 	raid = 130.0, more = 0.35, raid_rest = 1800.0, first = 240.0, warn = 60.0, wave = 40.0, wave_size = 0.35, home = 120.0, fair = 3600.0, awake = 40, never = 1e6,
 	say = {dig = "The %s saw your %s dig", load = "The %s has counted your loads", charter = "The %s has heard of your charter", wreck = "The %s lies in wait for what you tow", stronghold = "The %s comes to avenge its stronghold", works = "The %s comes for its manna works"}}
 ## What a house thinks of the crew, -100 to 100, `Sim.rep`. levels: from which number on each begins. gift: what one adds, dearer: how much more the next one to that house costs,
-## cool: seconds until that falls back by a step. rival: what is good for one takes this from its rival. calm: seconds without a deed against them that heal by `heal`, never above 0.
+## cool: seconds until that falls back by a step. rival: what is good for one takes this from its rival.
 ## pays: contracts of a friend and of an ally, of the usual. sworn: how full the measure has to be for a sworn enemy, rest: seconds between two of their raids, large: how much larger they are.
 ## truce: seconds of peace after a captain has fallen. held: how much smaller a raid is for each stronghold taken from them. A share of these is spent in `Wrath`.
 const BONDS := {levels = {sworn = -100.0, hostile = -60.0, neutral = -20.0, friend = 20.0, ally = 60.0}, names = {sworn = "Sworn enemy", hostile = "Hostile", neutral = "Neutral", friend = "Friend", ally = "Ally"},
-	works = -6.0, dig = -3.0, giant = -5.0, load = -1.0, loads = 300.0, charter = -8.0, wreck = -4.0, stronghold = -12.0, failed = -8.0, filled = 10.0, gift = 15.0, rival = -8.0, dearer = 2.0, cool = 3600.0, calm = 1200.0, heal = 2.0,
+	works = -6.0, dig = -3.0, giant = -5.0, load = -1.0, loads = 300.0, charter = -8.0, wreck = -4.0, stronghold = -12.0, failed = -8.0, filled = 10.0, gift = 15.0, rival = -8.0, dearer = 2.0, cool = 3600.0,
 	pays = {friend = 1.15, ally = 1.3}, sworn = 0.6, rest = 1200.0, large = 1.25, truce = 10800.0, held = 0.2}
+## Who leads each house, see the part `leaders`. Each has one of the `aims`, all four different in one garden, and two `traits`, never both of a pair (`against`), which nobody knows at first.
+## does: a key of BONDS -> how many times that counts with him, "lower" stands for every deed that lowers what he thinks of you. word: chance that he keeps his word, nerve: how willing he is to go to war,
+## each as given here unless a trait says another. In `does`, "heal" is how fast wrongs are forgotten, see OPINIONS. deals: a row of `Parley.weigh` -> how many times it is worth to him.
+## broke: when he breaks a pact, as a share of its time. proven: pacts that a faithful one keeps to the end until that is known. notice: deeds that touch a trait until it is known. learned: what the crew is told then.
+const LEADERS := {notice = 3, word = 0.8, nerve = 1.0, broke = Vector2(0.3, 0.8), proven = 2, learned = "Now you know the leader of the %s better: %s",
+	aims = {
+		hoard = {name = "Hoarder", text = "Filled contracts please him more, gifts less.", does = {gift = 0.5, filled = 1.5}, deals = {goods = 1.25, give = 0.85}},
+		land = {name = "Landholder", text = "He resents charters and digging on his land more.", does = {charter = 1.5, dig = 1.25, giant = 1.25, load = 1.25}, deals = {passage = 1.5}},
+		honour = {name = "Man of honour", text = "Broken works, broken strongholds and failed contracts anger him more.", does = {works = 1.5, stronghold = 1.5, failed = 1.5}, deals = {oath = 1.5}},
+		splendour = {name = "Lover of splendour", text = "Gifts please him more, filled contracts less.", does = {gift = 1.5, filled = 0.75}, deals = {give = 1.15}}},
+	traits = {
+		greedy = {name = "Greedy", text = "Gifts please him more.", against = "proud", does = {gift = 1.5}},
+		proud = {name = "Proud", text = "Gifts please him less.", against = "greedy", does = {gift = 0.5}},
+		faithful = {name = "Faithful", text = "He nearly always keeps his word.", against = "faithless", word = 0.98},
+		faithless = {name = "Faithless", text = "He breaks his word as often as he keeps it.", against = "faithful", word = 0.5},
+		vengeful = {name = "Vengeful", text = "Wrongs anger him more and are forgotten slowly.", against = "forgiving", does = {lower = 1.25, heal = 0.5}},
+		forgiving = {name = "Forgiving", text = "Wrongs anger him less and are soon forgotten.", against = "vengeful", does = {lower = 0.75, heal = 2.0}},
+		bold = {name = "Bold", text = "His house raids sooner.", against = "cautious", nerve = 1.3},
+		cautious = {name = "Cautious", text = "His house waits longer before it raids.", against = "bold", nerve = 0.7}}}
+## Why a house thinks what it does, see the part `opinions`. last: a reason, by its key in `Wrath.WHY` -> seconds until it has faded away, good and bad alike. default: for the rest.
+const OPINIONS := {last = {default = 7200.0, dig = 3600.0, load = 3600.0, giant = 3600.0, wreck = 3600.0, charter = 10800.0, gift = 10800.0, filled = 14400.0, bargain = 10800.0,
+	war = 14400.0, treachery = 21600.0, works = 14400.0, stronghold = 14400.0, captain = 21600.0, broken = 21600.0, told = 7200.0, before = 14400.0}}
 ## Bargains with the houses, see the part `parley`. level: rank from which on they listen. gift: points that one first gift is worth, and `take` the same for what they pay. wants: how much more goods they want are worth to them.
 ## pacts: cost: points it costs them, peace by how they stand. last: seconds. from: how they must stand at least. foe: what holding back another house does to its favour. again: share of its time from which on a pact can be renewed.
 ## mood: points for each point of favour. fear: for each fortress held, works broken, their captain down, and the most of it. rival: their rival is your friend. oath: you broke your word, `shame` seconds long, and `broken` is what the one it was given to takes ill.

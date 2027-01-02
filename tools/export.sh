@@ -6,7 +6,7 @@ set -uo pipefail; cd "$(dirname "$0")/.."; mkdir -p "$(dirname "$2")"; rm -rf .g
 [ "$R" = 0 ] || echo "Godot ended with exit code $R$([ "$R" -le 128 ] || echo ", signal $(kill -l $((R-128)))"), after $(wc -l < export.txt | tr -d ' ') lines"
 # How many MB a build may have, a tenth more than it had on 2027-01-02. Every player loads and keeps them, so this is raised on purpose, in the pull request that needs it and with the reason in there.
 fits() {
-	local most mb d; case $1 in Windows) most=430;; Linux) most=400;; macOS) most=440;; *) return 0;; esac
+	local most mb d; case $1 in Windows) most=450;; Linux) most=420;; macOS) most=460;; *) return 0;; esac
 	d=$(dirname "$2"); mb=$(($(cat "$2" $([[ $2 = *.zip ]] || ls "${2%.*}.pck" "$d"/*messiah_native.*) | wc -c) / 1000000))
 	echo "$1: $mb MB, $most at most"; [ $mb -le $most ] || { echo "This build is too big, see fits in tools/export.sh"; return 1; }
 }

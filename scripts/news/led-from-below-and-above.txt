@@ -1,2 +1,2 @@
-The way from the caverns and the clouds
-What you follow is no longer kilometres off while you are down there or up there: the mark leads you to where it lies above or below you.
+Fixed map marks in the caverns and the clouds
+Marks now lead to the right place when you are below or above the garden.

@@ -56,8 +56,15 @@ The [console](console.md#keys) can put commands on keys as well. Your keys are k
 | H | plant a ram's horn in front of you |
 | L | call the cherub to a giant harvester |
 | V | first or third person. Remembered apart for walking and for vehicles |
-| Mouse wheel | camera distance |
+| Mouse wheel | camera distance in third person. The camera [stays that far back](#the-camera-behind-you) |
 | Tab | [look from above](#from-above), and back |
+
+### The camera behind you
+
+In third person the camera stands at the farthest place, up to the distance you set, where nothing is in its way. A building or a hill between you and it does not pull it closer, so you can be hidden for a moment. What you point at is still what lies ahead of you, not what hides you.
+
+- *Settings*, *Game*, *Always see yourself in third person* brings the camera in front of whatever would hide you.
+- In rooms, in the [temple](temple.md), in the caverns, on the back of the Behemoth and close to or inside a [keep](keeps.md) it always does that.
 
 ### From above
 

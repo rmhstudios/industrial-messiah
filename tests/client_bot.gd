@@ -10,6 +10,7 @@ func _ready() -> void: process_mode = Node.PROCESS_MODE_ALWAYS; call_deferred("r
 func _process(dt: float) -> void: t += minf(dt, 1.0 / 30.0) if mode == "flood" else dt   # there it waits for others whose machine is as slow, so it counts its pictures
 func run() -> void:
 	var ok := false
+	if Net.sim and mode in ["crawl", "wing"]: print("BOT begins")   # tests/leviathan.sh: the world stands, so a guest can come
 	if mode == "opening": ok = await opening()
 	elif mode == "play": ok = await play()
 	elif mode == "tow": ok = await tow()

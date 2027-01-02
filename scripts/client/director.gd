@@ -2505,12 +2505,14 @@ func _parley() -> void:
 		var house := int(h); var mood := String(a.get("mood", "neutral")); _parley_state(s, house, mood, a.has("offer"), a.has("full"), a.has("war")); s.parts.caravan.camps = maxi(1, s.parts.caravan.camps); _demand(s, house, String(a.get("matter", "")), 120)
 		if a.has("debt") or a.has("envoys"): _envoys(s, house, int(a.get("debt", 0)), String(a.get("job", "")))
 		if a.has("oath"): _oath(s, house, float(a.oath))
+		if a.has("council"): _council(s, true); w.feature("envoys").debts = [1, 1, 1, 1]
 		if a.has("down"): f.told.down = [house]; if s.parts.keep.list.size() > house: s.parts.keep.list[house].fallen = true
 		for act in String(a.get("act", "hear")).split(","):
 			f.said = ""; w.hud.close(); f._turn_to(house); w.hud.open("parley")
 			for x in w.hud.toasts.get_children(): x.queue_free()
 			if a.has("ask"): f.ask_war(true)
 			if a.has("envoys"): w.feature("envoys").foe = (house + 2) % 4; f.envoys(true)
+			if a.has("council"): f.sit(true)
 			if act != "hear": f.answer({yes = "yes", no = "no", threat = "broken", speak = "offer"}[act])
 			elif not a.has("war"): f.stage.gesture("hear")
 			for i in int(float(a.get("at", "0.9" if act != "hear" else "1.6")) * 30.0): RenderingServer.render_loop_enabled = false; f.step(1.0 / 30.0); await get_tree().process_frame

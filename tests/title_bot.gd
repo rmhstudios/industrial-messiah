@@ -164,7 +164,7 @@ class Way:
 	func stop() -> void: go = false; th.wait_to_finish(); near.stop()
 ## The line to a friend breaks, and the game comes back by itself to where you stood.
 func _again(m) -> void:
-	var said := []; var hear := func(t: String): said.append(t)
+	var told := []; var hear := func(t: String): told.append(t)
 	var port := int(m.args.crew); var way := Way.new(port + 1, port); Net.stop(); m._failed("bye"); await seconds(0.3); m.menu._join("127.0.0.1:%d" % (port + 1)); await until(func(): return m.world != null and Net.quiet >= 0.0)
 	Net.failed.connect(hear); var r: Returning = m.returning; var old: int = m.world.get_instance_id(); var anew := func() -> bool: return m.world != null and m.world.get_instance_id() != old and not r.on
 	m.world.player.pos = m.world.terrain.at(Vector2(33, 21)); m.world.player.yaw = 1.2; await seconds(1.0); way.cut = true
@@ -173,8 +173,8 @@ func _again(m) -> void:
 	check("where you stood", m.world.player.p2().distance_to(Vector2(33, 21)) < 1.0 and absf(m.world.player.yaw - 1.2) < 0.01); check("nobody is there twice", await until(func(): return m.world.ents.people.size() == 2 and m.world.st.players.size() == 2, 5.0))
 	check("the picture goes", await until(func(): return not Crossing.lies(), 20.0) and m.menu == null and m.world.can_process())
 	# given up by ENet, and the first calls are in vain
-	old = m.world.get_instance_id(); var to: Array = Net._to; Net._to = ["127.0.0.1", 9]; Net._fail(Net.LOST, true); check("covered, with a way out", r.on and Crossing.lies() and r.pad_root() != null and m.world.get_instance_id() == old); await seconds(3.0); check("it waits: %s" % [said], r.on and said.is_empty())
+	old = m.world.get_instance_id(); var to: Array = Net._to; Net._to = ["127.0.0.1", 9]; Net._fail(Net.LOST, true); check("covered, with a way out", r.on and Crossing.lies() and r.pad_root() != null and m.world.get_instance_id() == old); await seconds(3.0); check("it waits: %s" % [told], r.on and told.is_empty())
 	Net._to = to; check("and finds the way", await until(anew, 30.0)); await until(func(): return not Crossing.lies(), 20.0)
-	Net._to = ["127.0.0.1", 9]; Net._fail(Net.LOST, true); r.pad_back(); await seconds(0.3); check("whoever does not want to wait is in the menu: %s" % [said], said == [""] and not r.on and m.menu != null and m.world == null and not Net.online)
-	m.menu._join("127.0.0.1:%d" % port); await until(func(): return m.world != null); Net._fail("Wrong password"); await seconds(0.3); check("nobody comes back who was sent away: %s" % [said], said == ["", "Wrong password"] and not r.on and m.world == null)
+	Net._to = ["127.0.0.1", 9]; Net._fail(Net.LOST, true); r.pad_back(); await seconds(0.3); check("whoever does not want to wait is in the menu: %s" % [told], told == [""] and not r.on and m.menu != null and m.world == null and not Net.online)
+	m.menu._join("127.0.0.1:%d" % port); await until(func(): return m.world != null); Net._fail("Wrong password"); await seconds(0.3); check("nobody comes back who was sent away: %s" % [told], told == ["", "Wrong password"] and not r.on and m.world == null)
 	Net.failed.disconnect(hear); way.stop()

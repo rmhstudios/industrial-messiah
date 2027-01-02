@@ -5,7 +5,7 @@
 # What the player sees runs at 60 pictures of game time a second, as fast as the machine makes them: nobody waits for the wall, and a slow machine sees the same.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; N=${JOBS:-$(nproc)}; D=$(mktemp -d); mkdir "$D/taken" "$D/log"; T0=$SECONDS
 go() { local n=$1 step=; shift; [[ $* != *tests/client.gd* ]] || step="--fixed-fps 60"; timeout -k 5 "${LIMIT:-150}" "$G" --headless $step --path . "$@" > "$D/log/$n" 2>&1 || echo "NONZERO $n" >> "$D/log/$n"; }
-OWN="keep_test captains_test captain_agag_test captain_nimrod_test captain_tubal_test angels_test serpent_test brood_test trophies_test scrolls_test plans_test damage_test alerts_test callings_test old_worlds_test leaders_test parley_test opinions_test war_test demands_test feuds_test"   # files that run by themselves
+OWN="keep_test captains_test captain_agag_test captain_nimrod_test captain_tubal_test angels_test serpent_test brood_test trophies_test boons_test scrolls_test plans_test damage_test alerts_test callings_test old_worlds_test leaders_test parley_test opinions_test war_test demands_test feuds_test"   # files that run by themselves
 for p in $OWN; do declare "$p=tests/$p.gd"; done; unit="tests/unit.gd tests/fights.gd tests/raids.gd tests/diggings.gd tests/works_test.gd tests/forts_test.gd tests/duel_test.gd tests/servants_test.gd tests/visions_test.gd"; client="tests/cockpit_test.gd tests/captains_view_test.gd tests/captain_agag_view_test.gd tests/captain_nimrod_view_test.gd tests/captain_tubal_view_test.gd tests/angels_view_test.gd tests/keep_walls_test.gd tests/armoury_test.gd tests/imbue_test.gd tests/client_test.gd tests/gait_test.gd tests/depths_test.gd tests/fights_client.gd tests/raids_client.gd tests/servants_client.gd tests/diggings_client.gd tests/forts_client.gd tests/scene_test.gd tests/serpent_view_test.gd tests/plans_client.gd tests/alerts_client.gd tests/damage_client.gd tests/scrolls_view_test.gd tests/callings_client.gd tests/visions_client.gd"   # works_test.gd extends raids.gd, which extends fights.gd, which extends unit.gd: it runs all four
 PART=${PART:-unit client}; HALF=${HALF:-}; [[ " $PART " != *" unit "* ]] || PART+=" $OWN"
 [[ $HALF == "" || $HALF == [12] ]] || { echo "HALF is 1 or 2"; echo "TESTS FAILED"; exit 1; }
@@ -13,6 +13,7 @@ every() { local f=; for p in $PART; do f+=" ${!p}"; done; grep -hoE '^func test_
 half() { every | uniq | awk -v h="$1" 'NR % 2 == h % 2'; }
 want() { if [ "$HALF" ]; then half "$HALF"; else every; fi; }
 client+=" tests/demands_client.gd"
+client+=" tests/goods_test.gd"
 client+=" tests/hues_test.gd"
 client+=" tests/lens_test.gd"
 client+=" tests/settings_test.gd"

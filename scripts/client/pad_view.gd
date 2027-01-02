@@ -1,7 +1,7 @@
 class_name PadView
 extends CanvasLayer
-## What a controller adds on screen: the ring around the highlighted control, what the buttons do in this window, the
-## note a mouse would get by pointing, and letters to type with. Nothing of it shows while keyboard and mouse are in use.
+## What a highlight adds on screen: the ring around the control, what the buttons or keys do in this window, the note a
+## mouse would get by pointing, and for a controller letters to type with. None of it shows while the mouse is in use.
 
 const LOW := ["1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm.:-"]; const HIGH := ["!?,;()/+&@", "QWERTYUIOP", "ASDFGHJKL\"", "ZXCVBNM.:_"]
 var block := Control.new(); var pen := Control.new(); var bar := UI.tag(); var keys := UI.Keys.make("", 14); var tip := UI.tag(); var tip_l := UI.label("", 14)
@@ -28,7 +28,7 @@ func told() -> void:
 	var t := Pad.at.tooltip_text if is_instance_valid(Pad.at) else ""; tip_l.text = t; tip_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if t.length() > 50 else TextServer.AUTOWRAP_OFF; tip_l.custom_minimum_size.x = 340 if t.length() > 50 else 0; tip.reset_size()
 
 func _process(dt: float) -> void:
-	var r := Pad.root() if Pad.on else null; bar.visible = r != null; pen.visible = r != null and is_instance_valid(Pad.at); tip.visible = pen.visible and tip_l.text != ""; if r == null: return
+	var r := Pad.root() if Pad.lit() else null; bar.visible = r != null; pen.visible = r != null and is_instance_valid(Pad.at); tip.visible = pen.visible and tip_l.text != ""; if r == null: return
 	if board.visible and not is_instance_valid(edit): board.visible = false; return
 	var S := pen.size; var w := r.get_global_rect()
 	if _new or Engine.get_process_frames() % 12 == 0: _new = false; keys.text = _says(r); bar.reset_size()
@@ -42,6 +42,7 @@ func _ring() -> void:
 	var c := 9.0; var p := r.position; var e := r.end   # corner irons in lamp light, with a dark edge for bright cards
 	for q in [[4.6, UI.INK], [2.2, UI.AMBER]]: pen.draw_polyline(PackedVector2Array([p + Vector2(c, 0), Vector2(e.x - c, p.y), Vector2(e.x, p.y + c), Vector2(e.x, e.y - c), e - Vector2(c, 0), Vector2(p.x + c, e.y), Vector2(p.x, e.y - c), p + Vector2(0, c), p + Vector2(c, 0)]), q[1], q[0], true)
 func _says(r: Control) -> String:
+	if Pad.keys: return _says_keys()
 	if board.visible: return "{a} type     {x} delete     {y} space     {lb} shift     {start} done     {b} cancel"
 	var t := "{ls} move     {rs} zoom     " if r.has_meta("pan") else ""; if Pad.at is Slider or Pad.at is OptionButton: t += "{sides} change     "
 	else: t += "{a} switch     " if Pad.at is UI.Switch else "{a} choose     "
@@ -52,6 +53,18 @@ func _says(r: Control) -> String:
 	if Pad.rolls(): t += "{rs} scroll     "
 	if r.get_meta("turns", false): t += "{lt}{rt} windows     "
 	var out: String = r.get_meta("back", "close"); return (t + ("{b} " + out if out != "" else "")).strip_edges()
+
+## The same for the keys. Names in capitals are no actions, so they are written as they stand.
+func _says_keys() -> String:
+	var at := Pad.at if is_instance_valid(Pad.at) else null; var f := get_viewport().gui_get_focus_owner()
+	if f is LineEdit and f.is_editing(): return "{TAB} next     {ESC} leave the field"
+	var t := "{ENTER} %s     {TAB} next     " % ("type" if at is LineEdit else "switch" if at is UI.Switch else "choose")
+	if at is Slider or at is OptionButton: t = "{LEFT} {RIGHT} change     {TAB} next     "
+	if at and at.has_meta("also"): t += "{SHIFT} {ENTER} %s     " % at.get_meta("also").tooltip_text.to_lower()
+	if at and at.has_meta("mark"): t += "{favourite} favourite     "
+	if Pad.tabs(): t += "{CTRL} {TAB} tabs     "
+	if Pad.rolls(): t += "{PGUP} {PGDN} scroll     "
+	return t.strip_edges()
 
 # ---------------------------------------------------------------- letters
 func open(e: LineEdit, done: Callable, no: Callable) -> void:

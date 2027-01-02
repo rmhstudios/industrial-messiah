@@ -1,7 +1,7 @@
-<!-- from: scripts/sim/parts/serpent.gd Data.SERPENT -->
+<!-- from: scripts/sim/parts/serpent.gd scripts/sim/parts/boons.gd Data.SERPENT Data.BOONS -->
 # The crooked serpent
 
-One serpent, far larger than the others, sleeps under the most open of the deeps. It never leaves that place. It is not killed: overcome it and it bows. It is the hardest fight of the garden, and early on you cannot win it.
+One serpent, far larger than the others, sleeps under the most open of the deeps. It never leaves that place. It is not killed: overcome it and it bows. It is the hardest fight of the garden, and early on you cannot win it. The [last rank](manna-and-ranks.md#fights-that-ranks-ask-for) asks for it to be tamed.
 
 ## Waking it
 
@@ -50,5 +50,7 @@ A guard or a parry does not help against it. A dash does.
 ## When it bows
 
 At the end of its health it lays down its head, and serpent scales and gall go into your stores. With a shepherd's crook, hold E by its head for 3 seconds. Everybody who fought and is still there has then tamed it, and its brood will carry them. It is not fought a second time in the same garden.
+
+Taming it also makes fields grow back 25% faster for good, see [what beating them gives](keeps.md#what-beating-them-gives-for-good). The list beside the large map says so while it is not tamed.
 
 [All pages](README.md) · [Keeps](keeps.md) · [Combat](combat.md) · [Weapons](weapons.md) · [Serpents](serpents.md)

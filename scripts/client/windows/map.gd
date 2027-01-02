@@ -54,7 +54,10 @@ func draw(c: Control) -> void:
 	var left := UI.v(8)
 	if not deep:
 		two.add_child(left)
-	two.add_child(w.feature("layers").column())
+	var layers: VBoxContainer = w.feature("layers").column()
+	two.add_child(layers)
+	if not deep:
+		w.feature("boons").list(layers, _legend)
 	if not deep:
 		for erg in range(Data.ERGS.size()).filter(w.spice.bears):
 			var entry := UI.h(12)

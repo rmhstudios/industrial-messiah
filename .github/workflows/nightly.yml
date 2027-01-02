@@ -3,7 +3,7 @@ name: Nightly
 # misses is found here. Blocks nothing. What fails is written into one issue, see tools/ci/nightly.py.
 on:
   schedule:
-    - cron: '0 10 * * *'
+    - cron: '37 9 * * *'   # not on the hour: GitHub starts those late or never. On the first day it was never
   workflow_dispatch:
 concurrency:
   group: nightly-${{ github.ref }}
@@ -54,14 +54,14 @@ jobs:
       - run: tools/ci/apt.sh xvfb mesa-vulkan-drivers libvulkan1
       - run: tools/ci/import.sh
       - name: Run it
-        env: { HALF: '${{ matrix.half }}', CORE: built, FORCE: '1', TIMES: '${{ matrix.times }}', COMMAND: '${{ matrix.command }}' }
+        env: { HALF: '${{ matrix.half }}', CORE: built, FORCE: '1', TIMES: '${{ matrix.times }}', COMMAND: '${{ matrix.command }}', REPORT_ONLY: '${{ matrix.report_only }}' }
         run: |
           OK=0; S=(); export TMPDIR=$RUNNER_TEMP/games; mkdir -p "$TMPDIR" logs
           for i in $(seq "$TIMES"); do
             T=$SECONDS; if LOGS=$PWD/logs/$i bash -c "$COMMAND" 2>&1 | tee "logs/$i.txt"; then OK=$((OK + 1)); else (cd "$TMPDIR" && find . -type f -size -4096k -print0 | tar czf - --null -T -) > "logs/$i.tgz"; fi; rm -rf "${TMPDIR:?}"/*; S+=($((SECONDS - T)))
           done
           jq -nc --argjson id ${{ matrix.id }} --argjson passed $OK '{id: $id, passed: $passed, seconds: $ARGS.positional}' --jsonargs "${S[@]}" > result.json; cat result.json
-          [ $OK = "$TIMES" ]
+          [ $OK = "$TIMES" ] || [ "$REPORT_ONLY" = true ]
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: 'night-${{ matrix.id }}', path: result.json, if-no-files-found: ignore, retention-days: 7 }

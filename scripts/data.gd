@@ -1132,6 +1132,24 @@ const BONDS := {levels = {sworn = -100.0, hostile = -60.0, neutral = -20.0, frie
 	works = -6.0, dig = -3.0, giant = -5.0, load = -1.0, loads = 300.0, charter = -8.0, wreck = -4.0, stronghold = -12.0, failed = -8.0, filled = 10.0, gift = 15.0, rival = -8.0, dearer = 2.0, cool = 3600.0, calm = 1200.0, heal = 2.0,
 	pays = {friend = 1.15, ally = 1.3}, sworn = 0.6, rest = 1200.0, large = 1.25, truce = 10800.0, held = 0.2,
 	betray = {friend = 2.0, ally = 3.0}, fallen = {friend = -30.0, ally = -70.0}}
+## Who leads each house, see the part `leaders`. Each has one of the `aims`, all four different in one garden, and two `traits`, never both of a pair (`against`), which nobody knows at first.
+## does: a key of BONDS -> how many times that counts with him, "lower" stands for every deed that lowers what he thinks of you. word: chance that he keeps his word, nerve: how willing he is to go to war,
+## each as given here unless a trait says another. notice: deeds that touch a trait until it is known. learned: what the crew is told then.
+const LEADERS := {notice = 3, word = 0.8, nerve = 1.0, learned = "Now you know the leader of the %s better: %s",
+	aims = {
+		hoard = {name = "Hoarder", text = "Filled contracts please him more, gifts less.", does = {gift = 0.5, filled = 1.5}},
+		land = {name = "Landholder", text = "He resents charters and digging on his land more.", does = {charter = 1.5, dig = 1.25, giant = 1.25, load = 1.25}},
+		honour = {name = "Man of honour", text = "Broken works, broken strongholds and failed contracts anger him more.", does = {works = 1.5, stronghold = 1.5, failed = 1.5}},
+		splendour = {name = "Lover of splendour", text = "Gifts please him more, filled contracts less.", does = {gift = 1.5, filled = 0.75}}},
+	traits = {
+		greedy = {name = "Greedy", text = "Gifts please him more.", against = "proud", does = {gift = 1.5}},
+		proud = {name = "Proud", text = "Gifts please him less.", against = "greedy", does = {gift = 0.5}},
+		faithful = {name = "Faithful", text = "He nearly always keeps his word.", against = "faithless", word = 0.98},
+		faithless = {name = "Faithless", text = "He breaks his word as often as he keeps it.", against = "faithful", word = 0.5},
+		vengeful = {name = "Vengeful", text = "Wrongs anger him more and are forgotten slowly.", against = "forgiving", does = {lower = 1.25, heal = 0.5}},
+		forgiving = {name = "Forgiving", text = "Wrongs anger him less and are soon forgotten.", against = "vengeful", does = {lower = 0.75, heal = 2.0}},
+		bold = {name = "Bold", text = "He is quick to go to war.", against = "cautious", nerve = 1.3},
+		cautious = {name = "Cautious", text = "He is slow to go to war.", against = "bold", nerve = 0.7}}}
 ## How raiders fight, see native/src/foes.rs. firm: seconds in which a slow blow does not stagger again whom one has staggered.
 ## guard: quick blows in a row that make a raider raise theirs, up: seconds it stays up, open: seconds they are open after it. aside: metres they step from a slow blow they see coming,
 ## again: seconds until they can once more. ring: how many strike at one person at once, the others go round to the back at `round` metres.

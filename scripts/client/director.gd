@@ -2489,6 +2489,11 @@ func _parley_state(s: Sim, house: int, mood: String, offer: bool, full: bool, wa
 	if war:   # the most a war can come to: at war with this one and two others, and war declared on the last
 		var l := range(4).filter(func(h): return h != house); part.pacts = []; part.offers = {}; f.drafts.clear()
 		s.parts.war.take({at = [house, l[0], l[1]], soon = {l[2]: 95.0}, league = [house, 6900.0, [l[0], l[1]]]}); w.feature("war").state(s.parts.war.state())
+	var man: Leaders = s.parts.leaders; man.learned = [[], [], [], []]; man.learned[house] = man.traits(house).slice(0, 2 if full else 1); w.feature("leaders").state(man.state())
+	var x_ := int(x); var why: Dictionary = {works = -24, charter = -16, dig = -15} if mood == "hostile" else {gift = 22, filled = 30, bargain = 6} if mood == "friend" else {gift = 14, filled = 10, charter = -7, dig = -9}
+	if full: why = {before = 99, load = -99, filled = 98, rival = -98, gift = 97, wreck = -97, bargain = maxi(x_, 0) + 10, stronghold = x_ - maxi(x_, 0) - 10}
+	s.parts.opinions.why = [{}, {}, {}, {}]; for k: String in why: s.parts.opinions.why[house][k] = [float(why[k]), Data.OPINIONS.last.get(k, Data.OPINIONS.last.default) * 0.8]
+	w.feature("opinions").state(s.parts.opinions.state())
 	f.state(part.state()); if full: f.told.fear = [15.0, 15.0, 15.0, 15.0]
 	if war: f.drafts[house] = {give = 48000.0, item = "", n = 0, take = 0.0, pacts = ["peace"], foe = -1}
 	if not offer and not full and not war: f.drafts[house] = {give = 0.0, item = "", n = 0, take = 0.0, pacts = [{hostile = "peace", neutral = "trade", friend = "aid"}[mood]], foe = -1}; f.balance()

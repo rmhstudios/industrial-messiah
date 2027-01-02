@@ -8,6 +8,7 @@ func sim() -> Sim:
 	for t in Data.TECHS: s.techs[t] = true
 	s.gear["*"] = Data.GEAR.keys() + ["blade2", "blade3"]   # the blades of before: a sword of tier 5
 	s.parts.land.fix(0.45)   # land that gives nothing and takes nothing. fix(-1.0) lets it live
+	plain_(s)
 	return s
 func run(s: Sim, sec: float) -> void: for i in int(sec / Data.TICK): s.tick()
 func _init() -> void:
@@ -1691,7 +1692,9 @@ func morning(n: int, day := 7, said := []) -> Sim:
 	s.days = day - 1; s.clock = 0.2699; return s
 func say_(s: Sim, key: String, words: Array) -> void: for i in words.size(): if words[i] >= 0: s.request(i + 1, "vote", [key, words[i]])
 func open_(s: Sim, key: String) -> bool: return s.parts.votes.of(key) != null
-func again_(s: Sim) -> Sim: return Sim.from_save(bytes_to_var(var_to_bytes(s.to_save())))
+func again_(s: Sim) -> Sim: return plain_(Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))))
+## The houses count in plain numbers, see the parts `leaders` and `opinions`.
+func plain_(s: Sim) -> Sim: s.parts.leaders.plain = true; s.parts.opinions.still = true; return s
 ## Every seventh day one question, to whoever is there, and only if the time is quiet.
 func test_sabbath_question() -> void:
 	for d in [6, 7, 8, 14]:
@@ -4449,20 +4452,19 @@ func test_wrath_treachery() -> void:
 	fresh.call(100.0); w.stronghold(0, Vector2.ZERO); ok(s.rep[0] == D.worst.ally and w.held[0] > 0, "by the way of the keeps: %s" % [s.rep])
 	# an ally no more, and stirred up: they send a party
 	digger_(s); w.party_t = 0.0; s.raid_t = 60.0; w.grown[0] = W.step; w.anger(0, W.step, {what = "works", at = Data.erg_center(0)}); run(s, 5.0); ok(not w.bands.is_empty(), "they come: %s %s" % [s.rep, w.grown])
-## Land that is left alone heals, up to neutral and no further.
+## What was done is forgotten as its reason fades, the good like the ill.
 func test_wrath_heals() -> void:
-	var s: Sim = calm_()[0]; var w: Wrath = s.parts.wrath; s.rep = [-3.0, -50.0, 0.0, 10.0]; var a := s.spawn("harvester", Vector2(0, 40)); a.auto = true; a.dug = Data.erg_center(1)
-	for i in 1199: w.second(); if i == 600: w.brought(a)
-	ok(s.rep == [-3.0, -51.0, 0.0, 10.0], "not yet: %s" % [s.rep]); w.second(); ok(s.rep == [-1.0, -51.0, 0.0, 10.0], "twenty minutes, but for whoever was dug from: %s" % [s.rep]); for i in 1200: w.second()
-	ok(s.rep == [0.0, -49.0, 0.0, 10.0], "up to 0: %s" % [s.rep]); for i in 4000: w.second()
-	ok(s.rep[0] == 0.0 and s.rep[2] == 0.0 and s.rep[3] == 10.0, "and no friend is won that way")
+	var s: Sim = calm_()[0]; var w: Wrath = s.parts.wrath; var o: Opinions = s.parts.opinions; o.still = false; w.filled(0); w.failed(1); var was := s.rep.duplicate()
+	for i in 3600: w.second(); o.second()
+	ok(is_equal_approx(s.rep[0], was[0] * 0.75) and is_equal_approx(s.rep[1], was[1] * 0.5) and is_equal_approx(s.rep[2], was[2] * 0.5), "an hour: %s of %s" % [s.rep, was]); for i in 14400: o.second()
+	ok(s.rep == [0.0, 0.0, 0.0, 0.0] and o.keep().is_empty(), "all forgotten: %s %s" % [s.rep, o.why])
 ## Nobody comes to whoever decides nothing, whatever was done before.
 func test_wrath_idle() -> void:
 	var q := calm_(2); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; for i in 4: w.anger(i, 60.0)
-	s.rep = [-30.0, -100.0, -30.0, 0.0]
+	s.parts.opinions.still = false; s.rep = [-30.0, -100.0, -30.0, 0.0]
 	s.players[2].pos = s.terrain.at(Data.erg_center(0)); var none := true
 	for i in 3600: run(s, 1.0); s.players[2].hp = 100.0; none = none and s.raid.is_empty() and w.bands.is_empty() and s.count_ents("enemy") == 0
-	ok(none, "an hour of peace"); ok(s.rep[0] in [-26.0, -24.0] and s.rep[1] - s.rep[0] == -70.0 and s.rep[3] == 0.0, "which heals: %s" % [s.rep]); ok(w.full_of == [60.0, 60.0, 60.0, 60.0], "and nothing is forgotten: %s" % [w.full_of])
+	ok(none, "an hour of peace"); ok(s.rep[0] > -30.0 and s.rep[0] < 0.0 and s.rep[1] > -100.0 and s.rep[3] == 0.0, "and much is forgotten: %s" % [s.rep]); ok(w.full_of == [60.0, 60.0, 60.0, 60.0], "and nothing is forgotten: %s" % [w.full_of])
 ## Whoever digs without a rest, by hand and with a full wrath, still has their breaks.
 func test_wrath_pace() -> void:
 	var q := calm_(2); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var h := digger_(s, 1); var came := []; var raids := []; var most := 0; var names := {}
@@ -4566,9 +4568,9 @@ func test_wrath_calm() -> void:
 		for i in 30: w.second(); w.anger(0, 50.0); s._raid_second()
 		ok(w.full_of == was and w.party_t == 50.0 and s.raid.is_empty(), "%s: all stands still, %s %.0f" % [what, w.full_of, w.party_t])
 func test_wrath_save() -> void:
-	var q := calm_(1, 5); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var h := digger_(s); ok(ambush_(s, h) != {}, "chained"); w.full_of = [12.5, 0.0, 99.0, 3.0]; w.grown = [-5.0, 0.0, 7.0, 3.0]; w.party_t = 200.0; w.coming = 2; w.towed = [0, 3]; s.raid_t = 44.0; s.rep = [30.0, -42.0, 7.0, 0.0]; w.last[0] = ["gift", 15]; w.dear[0] = 5000.0; w.truce[3] = 77.0; w.held[1] = 2; w.eased = 99.0; w.quiet = [1.0, 2.0, 3.0, 4.0]; w.lesson = true
+	var q := calm_(1, 5); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var h := digger_(s); ok(ambush_(s, h) != {}, "chained"); w.full_of = [12.5, 0.0, 99.0, 3.0]; w.grown = [-5.0, 0.0, 7.0, 3.0]; w.party_t = 200.0; w.coming = 2; w.towed = [0, 3]; s.raid_t = 44.0; s.rep = [30.0, -42.0, 7.0, 0.0]; w.last[0] = ["gift", 15]; w.dear[0] = 5000.0; w.truce[3] = 77.0; w.held[1] = 2; w.eased = 99.0; w.lesson = true
 	var t := again_(s); var u: Wrath = t.parts.wrath; ok(u.full_of == w.full_of and u.grown == w.grown and u.party_t == 200.0 and u.coming == 2 and u.towed == [0, 3] and u.parties == w.parties and t.raid_t == 44.0, "kept: %s" % [u.keep()])
-	ok(t.rep == s.rep and u.last == w.last and u.dear == w.dear and u.truce == w.truce and u.held == w.held and u.eased == 99.0 and u.quiet == w.quiet and u.lesson, "and how it stands: %s %s" % [t.rep, u.keep()]);
+	ok(t.rep == s.rep and u.last == w.last and u.dear == w.dear and u.truce == w.truce and u.held == w.held and u.eased == 99.0 and u.lesson, "and how it stands: %s %s" % [t.rep, u.keep()]);
 	ok(u.bands == w.bands and t.count_ents("enemy") == s.count_ents("enemy"), "they are still there: %s" % u.bands); var held: Sim.Ent = t.ents[h.id]; held.driver = 1; held.dig = true; run(t, 1.0); ok(held.chain == h.chain and held.hopper == h.hopper, "and so are the chains")
 	for e in u.of_band(held.chain): t.ents.erase(e.id)
 	run(t, 1.0); ok(held.chain == 0, "which fall with them")
@@ -4583,7 +4585,7 @@ func test_wrath_old() -> void:
 	var s: Sim = calm_(1, 6)[0]; var open_ := func(rep: Array, wrath: Variant, won := 3, extra := {}) -> Sim:
 		s.rep = rep; s.raids_won = won; var d := s.to_save(); d.parts.erase("wrath")
 		if wrath != null: d.parts.wrath = {w = wrath, grown = [9.0, -5.0, 0.0, 99.0], rest = 100.0}.merged(extra)
-		return Sim.from_save(bytes_to_var(var_to_bytes(d)))
+		return plain_(Sim.from_save(bytes_to_var(var_to_bytes(d))))
 	var t: Sim = open_.call([40.0, 100.0, 0.0, -40.0], [0.0, 100.0, 50.0, 129.0], 3, {coming = 3}); var w: Wrath = t.parts.wrath; ok(t.rep == [40.0, 70.0, -15.0, -21.0], "%s" % [t.rep]); ok(w.full_of.max() == 0.0 and w.grown == [0.0, 0.0, 0.0, 0.0] and w.coming < 0 and w.party_t == 100.0, "nothing is due: %s" % [w.keep()])
 	t = open_.call([80.0, 30.0, 60.0, 100.0], [0.0, 0.0, 0.0, 10.0]); ok(t.rep == [80.0, 19.0, 19.0, 97.0], "rivals: %s" % [t.rep]); t = open_.call([80.0, 100.0, 60.0, 100.0], null); run(t, 1.1); ok(t.rep[0] == 80.0 and t.rep[2] == 19.0 and t.rep.filter(func(x): return x >= 60.0).size() == 2, "without a word of wrath in it: %s" % [t.rep])
 	t = open_.call([0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 90.0, 0.0], 0, {coming = 2}); ok(t.parts.wrath.coming == 2 and t.parts.wrath.lesson, "the first raid still comes"); t.rep = [-90.0, 0.0, 0.0, 0.0]; var again := Sim.from_save(bytes_to_var(var_to_bytes(t.to_save()))); ok(again.rep == t.rep, "once is enough: %s" % [again.rep])
@@ -4755,6 +4757,13 @@ func test_tally() -> void:
 	var w := Saves.new(); var n := w.fresh("Eden"); w.view = v; w.start(s, n); ok(w.finish() == "", "saved"); w.release(); var r: Dictionary = Saves.list()[0]; ok(r.view == v and r.sum.who[0][3].built == 41.0 and r.sum.days == s.day(), "both stand outside: %s" % r.sum); var o: Sim = Saves.open(n).sim; ok(o.parts.tally.by == t.by, "and the counts are in it: %s" % [o.parts.tally.by])
 	w = Saves.new(); w.claim(n); w.start(o, n); w.finish(); w.release(); ok(Saves.list()[0].view == v, "the picture stays until there is a newer one"); ok(Saves.rename(n, "Nod") == "" and Saves.list()[0].view == v and Saves.list()[0].sum == r.sum, "also under another name"); ok(Saves.aside(o, "Before", v) == "" and Saves.list().all(func(q): return q.view == v), "and in the garden that is kept")
 	OS.execute("rm", ["-r", ProjectSettings.globalize_path(Saves.dir)]); s.forget(); o.forget()
+## The save keeps when each step of the guide was finished, the first time only. Worlds from before that lack them.
+func test_tally_steps() -> void:
+	var s := Sim.new(5); s.join(1, "Ada", "00000000000000aa"); var t: Tally = s.parts.tally; var first: String = Data.OBJECTIVES[0].id; ok(not t.keep().has("steps"), "nothing yet")
+	s.time = 90.0; s._obj_at(Data.OBJECTIVES[0].goal); ok(t.steps.get(first) == 90.0 and s.objective >= 1, "noted: %s" % t.steps); s.time = 700.0; s._step_to(0); s._obj_at(Data.OBJECTIVES[0].goal); ok(t.steps[first] == 90.0, "the first time counts")
+	var d := s.to_save(); var o := Sim.from_save(d.duplicate(true)); ok(o.parts.tally.steps == t.steps and Tally.read(t.sum()).guide == s.objective, "kept")
+	d.parts.tally.steps = {first: 80, "nonsense": 4.0, 7: 1.0, "reach": INF, "sift": 701.0, "sell": -1.0, "ore": "x"}; var q := Sim.from_save(d.duplicate(true)); ok(q.parts.tally.steps == {first: 80.0}, "a strange save: %s" % q.parts.tally.steps)
+	d.parts.erase("tally"); ok(Sim.from_save(d).parts.tally.steps.is_empty(), "an older save"); ok(Tally.read({who = []}).guide == 0, "and its row in the list")
 ## Raiders cannot break a station, so they must not stand in front of one for ever.
 func test_raid_station() -> void:
 	for spot in [Vector2i(20, -1), Vector2i(20, -3), Vector2i(20, 1)]:
@@ -7277,10 +7286,11 @@ func laden() -> Sim:
 	for i in 2: s.fac.add("crate", Vector2i(60 + i * 4, 60), 0); s.fac.add("turbine", Vector2i(60, 64 + i * 4), 0)
 	for i in 3: s.parts.tablets._add(Pattern.sound({name = "Plan %d" % i, size = Vector2i(1 + i, 1), rows = range(i + 1).map(func(x): return ["belt1", x, 0, 0, "", ""])})[0], "A")
 	beside(s, 1); beside(s, 2); return s
-func reopened(s: Sim) -> Sim: var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(Sim.sound(d), "sound"); return Sim.from_save(d)
+func reopened(s: Sim) -> Sim: var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(Sim.sound(d), "sound"); return plain_(Sim.from_save(d))
 ## A world with this covenant in which everything can be built. Without one it is the same world.
 func under(covenant: String, seed := 5) -> Sim:
 	var s := Sim.new(seed, 0, 2, covenant); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 100000
+	s.parts.leaders.plain = true; s.parts.opinions.still = true
 	for t in Data.TECHS: s.techs[t] = true
 	s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.contract_t = 1e9; s.rules.plagues = false; s.join(1, "A"); return s
 

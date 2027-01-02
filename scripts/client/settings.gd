@@ -75,6 +75,8 @@ const DEFS := {
 	blades = ["Blades", "Game", "bool", false, [], [], "Friends may fight you, and you them."],
 	discord = ["Discord status", "Game", "bool", true, [], [], ""],
 	update = ["Automatic updates", "Game", "bool", true, [], [], "50 to 450 MB each. A new version takes over with the next start."],
+	crashes = ["Send crash reports", "Game", "bool", false, [], [], "The error, your system and graphics card go to RMH Studios. No names, no account."],
+	statistics = ["Send play statistics", "Game", "bool", false, [], [], "How long you played, how smoothly, and the steps of the guide go to RMH Studios. No names, no account."],
 	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	tempo = ["Slow blows", "Game", "bool", true, [], [], "Time slows for a moment when a sword lands."],
 	drawn = ["Drawn movement", "Game", "bool", false, [], [], "Poses change 12 times a second, like in a painted film. Off: as often as the picture."],   # called `twos` and on up to 0.6.1: people took it for a low frame rate. Under a new name it is off for everybody once
@@ -98,7 +100,7 @@ var preset := 3
 var auto := true       ## the preset follows what this graphics card can do, see Climb below
 var card := {name = "", best = -1, top = 99, starts = 0}   ## what is known about it: the last preset that held, the lowest that did not
 var achievements := {}
-var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], used = {}, look = "", seen = "", scenes = [], worlds = {}, met = [], favourites = [], pins = [], hidden = ["idle"]}   ## hidden: what the large map leaves out
+var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], used = {}, look = "", seen = "", scenes = [], worlds = {}, met = [], favourites = [], pins = [], hidden = ["idle"], asked = false}   ## hidden: what the large map leaves out
 var _t := 0.0; var _avg := 16.0
 var _known := false   ## there were settings already: somebody has played here before
 var lost := ""        ## what to tell the player once, when the menu is there

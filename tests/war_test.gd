@@ -18,7 +18,7 @@ var said: Array = []
 func run(s: Sim, sec: float) -> void: for i in int(round(sec / Data.TICK)): s.tick()
 func again_(s: Sim) -> Sim: return Sim.from_save(bytes_to_var(var_to_bytes(s.to_save())))
 func world_(crew := 1) -> Sim:
-	var s := Sim.new(5); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 100000
+	var s := Sim.new(5); s.parts.leaders.plain = true; s.parts.opinions.still = true; s.old_hub(); for k in Data.ITEMS: s.storage[k] = 100000
 	s.credits = 1e9; s.level = 8; s.raids_won = 1; s.parts.wrath.parties = 1; s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.contract_t = 1e9; s.worm_cd = 1e9; s.rules.plagues = false
 	said = []; var heard := said; s.emit = func(m, d, to = 0): heard.append([m, d, to])
 	for i in crew: s.join(i + 1, char(65 + i)).pos = s.terrain.at(Vector2(i * 2, 24))
@@ -57,7 +57,7 @@ func test_war_ends() -> void:
 		while war_(s).at_war(1) and gifts < 20: w.filled(1); gifts += 1
 		ok(not war_(s).at_war(1) and s.rep[1] >= B.levels.neutral, "favour from %d: %d contracts, %s" % [rep, gifts, s.rep])
 	var s := world_(); var w: Wrath = s.parts.wrath; s.request(1, "war", [1]); s.parts.wrath.filled(1); s.parts.wrath.filled(1); ok(not war_(s).at_war(1), "before it began, too: %s" % [s.rep])
-	s.request(1, "war", [1]); pass_(s, D.arm); for i in 40000: w.second()
+	s.request(1, "war", [1]); pass_(s, D.arm); s.parts.opinions.still = false; for i in 15000: s.parts.opinions.second()
 	ok(not war_(s).at_war(1), "left alone they forget: %s" % [s.rep])
 
 # ---------------------------------------------------------------- treachery and the league

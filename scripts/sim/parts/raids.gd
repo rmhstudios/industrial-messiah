@@ -44,6 +44,7 @@ func _begin(house: int, scale: float, great := false, share := -1.0) -> void:
 	if house < 0: house = s.parts.wrath.angriest()
 	var w: Wrath = s.parts.wrath; var ang := s.rng.randf() * TAU; var how := style(house); _wait = {}; _at.clear()
 	s.raid = {house = house, state = "warn", t = R.warn, ang = ang, budget = size() * scale * w.might(house), lost = 0, n = 0, band = 0, share = w.sent(house, scale > 1.0) if share < 0.0 else share, style = how}
+	if s.parts.has("visions"): s.raid.ang = s.parts.visions.side(house, ang)
 	if how == "hunt" and not great: s.raid.hush = true; s.raid.t = R.near; s.raid.dark = _dark(); s.happen("raid", "", [house]); return
 	if how == "shoot" and not great and _ask(): return
 	_announce()
@@ -205,7 +206,7 @@ func ally(e: Sim.Ent, dt: float) -> void:
 	elif foe.pos.distance_to(e.pos) >= 2.6: _step(e, foe.pos, dt); e.state = "walk"
 	else:
 		var d := foe.pos - e.pos; e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0); e.state = "fight"
-		if e.cd <= 0.0: e.cd = 1.2; e.state = "wind"; s.hurt_enemy(foe, 18.0 + s.level * 2.5)
+		if e.cd <= 0.0: e.cd = 1.2; e.state = "wind"; s.hurt_enemy(foe, (18.0 + s.level * 2.5) * (Data.VISIONS.bones.harm if e.sub == "light" else 1.0))
 func _step(e: Sim.Ent, to: Vector2, dt: float) -> void: var d := to - e.pos; if d.length() > 0.5: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0); e.pos += d.normalized() * 5.2 * dt
 
 # ---------------------------------------------------------------- told and kept

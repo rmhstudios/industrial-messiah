@@ -91,6 +91,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	switches = "res://scripts/client/features/switches.gd",
 	clear = "res://scripts/client/features/clear.gd",
 	alerts = "res://scripts/client/features/alerts.gd",
+	visions = "res://scripts/client/features/visions.gd",
 	wiki = "res://scripts/client/features/wiki.gd",
 	lens = "res://scripts/client/features/lens.gd",   # last: while it is on, it hears every key before the others
 }
@@ -551,6 +552,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"objective": Sfx.play("objective")
 		"charter": Sfx.play("objective")
 		"launch": builds.throw(Vector2(p.x, p.z)); fx.burst("land", p); Sfx.play("catapult", p)
+		"light_up", "light_dust", "jars", "ladder": feature("visions").fx(n, p, x)
 
 ## All drumstakes strike together: the collar lands, sand jumps off the ground in a ring, and you feel it in your feet.
 var beat := 0.0

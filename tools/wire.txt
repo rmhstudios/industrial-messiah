@@ -28,6 +28,7 @@ message bearer: *
 message beckon: 4
 message bells: 1
 message blay: 2
+message blessed: 2
 message bolt: 1
 message borne: 2
 message bring: 3
@@ -130,6 +131,8 @@ message state: *
 message strike: 6
 message stuck: *
 message swallowed: 2
+message sword: 4
+message sword_no: *
 message tablet: 3
 message tablet_anew: 1
 message tablet_broke: 2
@@ -293,6 +296,7 @@ request shut: 2
 request sink: 1
 request smite: 3
 request smitten_as: 2
+request sword: 1
 request tablet_back: 0
 request tablet_erase: 1
 request tablet_kneel: 1

@@ -14,15 +14,19 @@ env:
 defaults: { run: { shell: bash } }   # said, because only then a failure before a | counts
 
 jobs:
-  # What raises Data.VERSION goes out under that number once it is in main, everything else only as the pre-release from main. See tools/ci/version.sh.
+  # What raises VERSION goes out under that number once it is in main, everything else only as the pre-release from main. See tools/ci/version.sh.
   number:
     name: Version
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions: { contents: read, pull-requests: read }
     outputs: { version: '${{ steps.v.outputs.version }}', last: '${{ steps.v.outputs.last }}', news: '${{ steps.v.outputs.news }}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { filter: 'blob:none', sparse-checkout: "tools/ci\nscripts" }
+        with: { filter: 'blob:none', sparse-checkout: "tools/ci\nscripts", fetch-depth: 2 }   # 2: the change by itself, for bump.sh
+      - if: github.event_name != 'workflow_dispatch'   # a release is one line and has somebody's approval
+        env: { GH_TOKEN: '${{ github.token }}', QUEUED: '${{ github.event.merge_group.head_ref }}' }
+        run: P=; if [ "$QUEUED" ]; then P=$(grep -oP '/pr-\K[0-9]+(?=-[0-9a-f]+$)' <<< "$QUEUED"); fi; tools/ci/bump.sh $P
       - id: v
         env: { GH_TOKEN: '${{ github.token }}' }
         run: tools/ci/version.sh | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"

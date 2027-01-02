@@ -28,7 +28,7 @@ var shown := {}                    ## model -> instances drawn this frame
 var bar: VBoxContainer
 var _many := {}                    ## model -> [near, far], each [[MultiMesh, place within the model, name of the part], ...]
 var _fresh := true; var _before := 0.0; var _time := 0.0; var _dash := -1e9; var _hold := -1.0; var _what := ""; var _struck := -1e9
-var _ring: UI.Ring; var _gauge: UI.Gauge; var _furrow: Array = []; var _bones: Array = []; var _trail: Array = []; var _lamps: Array = []; var _spoor := Vector2.INF
+var _ring: UI.Ring; var _gauge: UI.Gauge; var _furrow: Array = []; var _bones: Array = []; var _trail: Array = []; var _lamps: Array = []; var _spoor := Vector2.INF; var _still := -1   ## _still: what was drawn last, 0 the furrow near by, 1 from far off, -1 something that moves
 
 func _ready() -> void:
 	nat.setup(w.terrain.nat); nat.rules(D); nat.sized(D.big); mid = Serpent.bed(w.terrain)
@@ -101,25 +101,28 @@ func fighting() -> bool: return act != "" and act != "lay"
 func head_at() -> Vector2: return Serpent.head(mid, act, gone, to, ring, since)
 
 func step(dt: float) -> void:
-	_time += dt; shown = {}
+	_time += dt
 	if w.player.dodge_t > 0.0: _dash = _time
 	_holding(dt)
 	if act != "":
-		since += dt
+		since += dt; shown = {}
 		var head := nat.fight(act, since, along(), mid, ring, to, 0.0 if _fresh else dt)
 		if not _fresh: _sounds(_before, since)
 		_fresh = false
 		_hurt(_before, since); _before = since
 		_body(head)
-	_ground(dt); _fire(); _bar()
-	for n: String in _many: _commit(n)
+	_bar(); var far := w.cam_pos().distance_to(nat.brow() if act != "" else w.terrain.at(mid)) > Levels.plain(FAR)
+	var still := (1 if far else 0) if act == "" and coals.is_empty() else -1
+	if still >= 0 and still == _still: return   # asleep: only the furrow is there, and it lies as it did
+	_still = still; if act == "": shown = {}
+	_ground(dt); _fire()
+	for n: String in _many: _commit(n, far)
 
 ## Put so many of a model where they belong. What is not put in a frame is not drawn.
 func _put(n: String, x: Transform3D, part := {}) -> void:
 	if not shown.has(n): shown[n] = []
 	shown[n].append([x, part])
-func _commit(n: String) -> void:
-	var far := w.cam_pos().distance_to(nat.brow() if act != "" else w.terrain.at(mid)) > Levels.plain(FAR)
+func _commit(n: String, far: bool) -> void:
 	var l: Array = shown.get(n, []); var count := mini(l.size(), MODELS[n])
 	for lod in 2:
 		for q: Array in _many[n][lod]:
@@ -224,10 +227,10 @@ func aim(_o: Vector3, dir: Vector3) -> Dictionary:
 	var p := w.player; if p.on or p.vehicle or p.worm or p.dead or w.playing(): return {}
 	if act == "":
 		var b := _sounding() if not tamed else null; if b == null or not _facing(dir, b.center()): return {}
-		if w.have("seal") < 1: return {use = "", text = "It wants a seal of wrath"}
+		if w.have("seal") < 1: return {use = "", text = "You need a seal of wrath"}
 		return {use = "serpent_wake", horn = b.id, text = "Hold to wake it"}
 	if act == "lay" and p.p2().distance_to(to) <= D.reach and _facing(dir, to):
-		if not w.has_gear("hooks"): return {use = "", text = "It wants a shepherd's crook"}
+		if not w.has_gear("hooks"): return {use = "", text = "You need a shepherd's crook"}
 		return {use = "serpent_tame", text = "Hold to lay your hand on it"}
 	return {}
 func use(t: Dictionary) -> bool:

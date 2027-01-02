@@ -61,6 +61,8 @@ A bind works while you walk about and no window is open, F keys always. `alias N
 
 `cl_showfps`, `cl_showpos`, `net_graph 3`, `host_speeds`, `cl_drawhud 0`, `firstperson`, `thirdperson`, `cam_idealdist`, `stats`, `screenshot`. Every option of the settings page is a variable too, `fov` or `fps_max` for example. `soundlist` names every sound, `play NAME` plays one, `stopsound` ends them.
 
+`benchmark`, from the menu, measures how fast the game runs on your computer. A second window flies two rounds over a base, with your settings. The result comes into the console and the clipboard, ready to paste to somebody. Nothing is sent by itself. `1% low` is the slowest picture in a hundred: a steady game has it close to the average.
+
 `developer 1` also shows what the engine and the scripts print. `con_filter_enable 1` with `con_filter_text` keeps only rows with a text, with `con_filter_text_out` it leaves them out. `con_logfile NAME` and `condump` write the log to a file.
 
 ## Files

@@ -60,6 +60,10 @@ func _fell() -> void:
 		else: untold[name] = _at
 	sleepers.clear()
 	while untold.size() > HELD: untold.erase(untold.keys()[0])
+func renamed(from: String, to: String, shared: bool) -> void:
+	if shared: return
+	if from in sleepers: sleepers.erase(from); if not to in sleepers: sleepers.append(to)
+	Part.pass_on(untold, from, to)
 ## Once they can be told anything, see `Sim.greeted`.
 func greeted(p: Sim.P) -> void:
 	if untold.has(p.name): s.toast("The tent is torn down", "bad", p.peer, untold[p.name]); untold.erase(p.name)

@@ -46,7 +46,7 @@ func test_serpent_wake() -> void:
 	var far := horn_(s, sp.middle() + Vector2(Data.DEEP_R + 20.0, 0)); to_(s, far.center() + Vector2(2, 0)); s.request(1, "serpent_wake", [far.id]); ok(not sp.awake(), "only in its deep")
 	to_(s, b.center() + Vector2(2, 0)); s.parts.flood.phase = 1; s.request(1, "serpent_wake", [id]); ok(not sp.awake() and s.storage.seal == 1000, "not in the flood"); s.parts.flood.phase = 0
 	s.parts.sabbath.phase = "rest"; s.request(1, "serpent_wake", [id]); ok(not sp.awake(), "not on the seventh day"); s.parts.sabbath.phase = ""
-	s.storage.seal = 0; q[1].clear(); s.request(1, "serpent_wake", [id]); ok(not sp.awake() and q[1].any(func(m): return m[0] == "toast" and m[1][0] == "It wants a seal of wrath"), "without a seal")
+	s.storage.seal = 0; q[1].clear(); s.request(1, "serpent_wake", [id]); ok(not sp.awake() and q[1].any(func(m): return m[0] == "toast" and m[1][0] == "Missing: 1 seal of wrath"), "without a seal")
 	s.storage.seal = 3; s.request(1, "serpent_wake", [id]); ok(sp.act == "wake" and s.storage.seal == 2 and not s.fac.all.has(id), "one seal, and the horn goes: %s" % sp.act)
 	var st := sp.state(); ok(st.a.size() == 7 and st.a[0] == "wake" and st.hp == 1.0 and st.missing == D.gifts and st == sp.hello(s.players[1]), "%s" % [st])
 	ok(msgs_(q[1]).size() == 1 and msgs_(q[1])[0][0] == "wake", "told")

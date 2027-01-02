@@ -1,0 +1,2 @@
+Measure how fast the game runs
+Type benchmark into the console in the menu. The result is ready to paste.

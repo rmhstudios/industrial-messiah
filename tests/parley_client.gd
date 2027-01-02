@@ -69,6 +69,27 @@ func test_parley_view_gestures() -> void:
 		for act: String in ["speak", "yes", "no", "threat"]: ok(not (heads[act] as Transform3D).is_equal_approx(heads.hear), "%s %s moves his head" % [who, act])
 		v.free()
 
+func test_parley_view_leader() -> void:
+	var h: Array = await table_(); var w: World = h[0]; var s: Sim = h[1]; var p: Parley = h[2]; var f = h[3]; var man: Leaders = s.parts.leaders; var told = w.feature("leaders")
+	man.plain = false; told.state(man.state()); ok(told.after(1) == man.aim(1) and told.found(1).is_empty(), "in: %s %s" % [told.aims, told.known])
+	var t := Parley.nothing(); t.pacts = ["passage"]; t.give = 500.0; p.oath = 100.0; f.state(p.state())
+	ok(f.see(1).aim == p.sight(1).aim and str(Parley.weigh(f.see(1), t)) == str(Parley.weigh(p.sight(1), t)), "the host weighs the same: %s %s" % [Parley.weigh(f.see(1), t), Parley.weigh(p.sight(1), t)])
+	man.learned[1] = [man.traits(1)[0]]; told.state(man.state()); f.open_on(1); await frames(3)
+	var says := func(): return f._ui.traits.find_children("*", "Label", true, false).map(func(l): return l.text)
+	ok(says.call() == [Data.LEADERS.aims[man.aim(1)].name, Data.LEADERS.traits[man.traits(1)[0]].name, "?"], "the chips: %s" % [says.call()])
+	ok(f._ui.traits.get_child(1).tooltip_text == Data.LEADERS.traits[man.traits(1)[0]].text, "what the trait does")
+	man.plain = true; ok(man.state().aims == ["", "", "", ""], "plain: no aim is said"); told.state({}); f._refresh(); ok(told.after(1) == "" and says.call() == [], "gone: %s" % [says.call()])
+	w.hud.close(); leave_(w)
+
+func test_parley_view_reasons() -> void:
+	var h: Array = await table_(); var w: World = h[0]; var s: Sim = h[1]; var f = h[3]; var told = w.feature("opinions")
+	s.rep = [0.0, 3.0, 0.0, 0.0]; s.parts.opinions.why[1] = {gift = [12.0, 3600.0], dig = [-9.0, 600.0]}; told.state(s.parts.opinions.state()); f.open_on(1); await frames(3)
+	var says := func(): return f._ui.reasons.find_children("*", "Label", true, false).map(func(l): return l.text)
+	ok(says.call() == ["A gift", "+12", "1 h 00", "A load dug by hand", "−9", "10 min"], "why: %s" % [says.call()])
+	f.choose(2); await frames(3); ok(f._ui.reasons.get_child_count() == 0, "none of that house")
+	f.choose(1); await frames(3); s.parts.opinions.why[1] = {}; s.rep[1] = 0.0; told.state(s.parts.opinions.state()); f._refresh(); ok(told.why.is_empty() and f._ui.reasons.get_child_count() == 0, "gone")
+	w.hud.close(); leave_(w)
+
 func test_parley_view_war_state() -> void:
 	var h: Array = await table_(); var w: World = h[0]; var s: Sim = h[1]; var f = h[3]; var wars = w.feature("war")
 	s.parts.war.take({at = [1], soon = {2: 90.0}, league = [1, 600.0, [0]]}); s.rep[0] = -50.0; s.parts.war.begun = [0, 1]; s.parts.war.league = {victim = 1, left = 600.0, others = [0]}; wars.state(s.parts.war.state())

@@ -61,6 +61,13 @@ func test_leaders_notice() -> void:
 		A.notice(h, what); ok(A.known(h) == [t] and said.size() == 1 and said[0][0] == "toast" and L.traits[t].name in said[0][1][0] and said[0][2] == 0, "after three, and all are told: %s %s" % [A.known(h), said])
 		for i in 5: A.notice(h, what)
 		ok(said.size() == 1 and A.known(h) == [t], "once"); ok(not A.learn(h, t) and not A.learn(h, L.traits[t].against) and not A.learn(h, "none"), "nothing new to learn")
+func test_leaders_nerve() -> void:
+	var q := one_with(["bold", "cautious"]); var s: Sim = q[0]; var A: Leaders = s.parts.leaders; var W: Wrath = s.parts.wrath; var h: int = q[1]; var t: String = q[2]; var said: Array = q[3]
+	s.level = 5; s.rep[h] = -30.0; var n := W.need(h); A.plain = true; var even := W.need(h); A.plain = false
+	ok(is_equal_approx(n, even / L.traits[t].nerve) and (n < even) == (t == "bold"), "how much it takes until they raid: %s %s, usually %s" % [t, n, even])
+	W.lesson = true; W.sent(h); ok(A.known(h).is_empty(), "the first raid of all comes whatever he is like")
+	W.sent(h, true); ok(A.known(h).is_empty(), "and so does the great one"); W.sent(h); ok(A.known(h) == [t] and said.size() == 1 and L.traits[t].name in said[0][1][0], "a raid of his own shows it: %s" % [said])
+	W.sent(h); ok(said.size() == 1, "once")
 func test_leaders_hidden() -> void:
 	var s := Sim.new(0); var A: Leaders = s.parts.leaders
 	for seed_ in 20:

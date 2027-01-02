@@ -4,7 +4,7 @@ import re, sys, os, glob
 os.chdir(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 W = 'docs/wiki'
 # Parts and numbers of data.gd that no player needs to read about. Everything new belongs on a page instead.
-SKIP = set('''VERSION CELL TICK TOP RULE_HELP RULE_SAID MODS NOT_ALONE STOP_NAMES CHARIOT_NAMES LENT CATS FLIES BIG SOLD_AT OLD_STEPS HUB_DOES leaders LEADERS opinions OPINIONS'''.split())
+SKIP = set('''VERSION CELL TICK TOP RULE_HELP RULE_SAID MODS NOT_ALONE STOP_NAMES CHARIOT_NAMES LENT CATS FLIES BIG SOLD_AT OLD_STEPS HUB_DOES'''.split())
 bad = []
 def slug(h):
     h = re.sub(r'<[^>]+>|[`*]', '', h); h = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', h).strip().lower()

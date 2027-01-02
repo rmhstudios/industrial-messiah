@@ -37,7 +37,7 @@ func weigh(house: int, what: String) -> float:
 ## Chance that he keeps his word.
 func word(house: int) -> float: return _temper(house, "word")
 ## How willing he is to go to war, 1.0 for as most are.
-func nerve(house: int) -> float: return _temper(house, "nerve")
+func nerve(house: int) -> float: return 1.0 if plain else _temper(house, "nerve")
 func _temper(house: int, key: String) -> float:
 	for t: String in _leader(house)[1]: if L.traits[t].has(key): return L.traits[t][key]
 	return L[key]
@@ -48,6 +48,10 @@ func notice(house: int, what: String) -> void:
 		if t in learned[house] or _times(L.traits[t].get("does", {}), what) == 1.0: continue
 		seen[house][t] = seen[house].get(t, 0) + 1
 		if seen[house][t] >= L.notice: learn(house, t); _found(house, t)
+## His house raids, for what the crew has done to it: how soon he does that shows what nerve he has.
+func raided(house: int) -> void:
+	if plain: return
+	for t: String in _leader(house)[1]: if L.traits[t].has("nerve") and learn(house, t): _found(house, t)
 func _found(house: int, t: String) -> void: s.toast(L.learned % [Data.HOUSES[house].name, L.traits[t].name])
 ## Found out at once. False if he has no such trait or it is known already.
 func learn(house: int, trait_id: String) -> bool:
@@ -74,7 +78,7 @@ func ran(q: Array) -> bool:
 	return false
 
 # ---------------------------------------------------------------- told and kept
-func state() -> Dictionary: return {aims = range(4).map(aim), known = learned.duplicate(true)}
+func state() -> Dictionary: return {aims = range(4).map(bargains), known = learned.duplicate(true)}
 func keep() -> Dictionary:
 	var d := {}
 	if not learned.all(func(l): return l.is_empty()) or not seen.all(func(x): return x.is_empty()): d = {known = learned.duplicate(true), seen = seen.duplicate(true)}

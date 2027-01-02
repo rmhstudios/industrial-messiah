@@ -131,7 +131,7 @@ func _draw_imbues() -> void:
 		var pic := UI.icon("imbue_" + id, 26); h.add_child(_quiet(pic)); if d.get("won", false) and not got: pic.modulate = SHADE
 		h.add_child(_quiet(UI.label("?" if d.get("won", false) and not got else d.name, 13, UI.BONE if got else UI.DIM, "body", 600)))
 		h.add_child(UI.gap()); var at := _sits(id); if at: h.add_child(_quiet(UI.icon("arm_" + at, 32)))
-		elif got: h.add_child(_quiet(UI.label("Yours", 12, UI.GOOD)))
+		elif got: h.add_child(_quiet(UI.label("Owned", 12, UI.GOOD)))
 	_clear(_foot); var d: Dictionary = Data.IMBUE[mark]; var got: bool = mark in r.have; var here: bool = w.hud.off("workshop") == 0.0
 	if d.get("won", false) and not got: _foot.add_child(_quiet(UI.label("A captain has it", 14, UI.DIM))); return
 	_foot.add_child(_quiet(UI.label(d.say, 14)))

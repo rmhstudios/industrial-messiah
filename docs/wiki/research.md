@@ -10,7 +10,7 @@ Research opens buildings, recipes, vehicles, gear and higher [tiers](tiers.md) f
 1. Press T to read all of it, anywhere.
 2. Reach the [rank](manna-and-ranks.md#ranks) of the card. Nothing else is needed first: no research depends on another.
 3. Have the goods in your stores and the talents in your purse. If a price is above what your stores can hold, build shelves or [granaries](factory.md#stores).
-4. Stand at the **scriptorium**, within 6 m, and press *Learn*.
+4. Stand at the **scriptorium**, within 6 m, and press *Research*.
 
 ![The scriptorium: jars full of scrolls, an open book and rings of gold round a basin](img/scriptorium.jpg)
 

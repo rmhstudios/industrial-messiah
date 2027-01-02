@@ -15,7 +15,7 @@ fi
 [ $# -ge 3 ] || { sed -n 2,6p "$0"; exit 1; }
 V=$1; N=$2; shift 2; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; git rev-parse -q --verify "$V^{commit}" > /dev/null || git fetch -q origin tag "$V"
 # the same key as in .github/workflows/build.yml: a version whose core is as before has that one's table
-K=$(git ls-tree -r "$V" native tools/ci | awk -F'\t' '$2 ~ /^native\// || $2 ~ /^tools\/ci\/mac_/' | sed -E 's/^([0-9]+) blob ([0-9a-f]+)\t/\1 \2 0\t/' | git hash-object --stdin)
+K=$(git ls-tree -r "$V" native tools/ci | awk -F'\t' '$2 ~ /^native\// || $2 ~ /^tools\/ci\/mac_/ || $2 == "tools/ci/linux_core.sh"' | sed -E 's/^([0-9]+) blob ([0-9a-f]+)\t/\1 \2 0\t/' | git hash-object --stdin)
 A=$(gh api "repos/rmhstudios/industrial-messiah/actions/artifacts?name=symbols-$N-$K" --jq '[.artifacts[]|select(.expired|not)][0].id // empty'); [ -n "$A" ] || { echo "No table is kept for the core of $V on $N (symbols-$N-$K)"; exit 1; }
 gh api "repos/rmhstudios/industrial-messiah/actions/artifacts/$A/zip" > "$D/z.zip"; unzip -q "$D/z.zip" -d "$D/s"
 llvm-symbolizer --relative-address --demangle --obj="$D/s/core" "$@"

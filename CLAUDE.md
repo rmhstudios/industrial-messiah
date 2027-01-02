@@ -140,6 +140,20 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 
 15. **Lists that many add to have one entry on each line**, by the alphabet: `TOP`, `NOT_ALONE` and `TABLET_NOT` in `data.gd`, `PLAYED` and `UI_OF` in `director.gd`. Put yours in its place, never at the end: two features that both add there would conflict. The same goes for any list you see growing with every feature, and where the order matters, as in `UI_WINDOWS`, put yours beside what it belongs to.
 
+## Security
+
+People play with strangers, so whatever comes off the line, out of a file or from the site may have been made to do harm.
+
+- **Check it where it comes in, once.** Every number finite and in range, every size against a largest one that stands in the code, every key and index looked up before it is used. What is wrong is left out without a word. `Wire.sane` has done the numbers and places of a request before `Sim.request` hands it on: a new kind of value is named there.
+- **Trusted is where a player is and what they hit, and nothing more.** What it costs and whether it may be is for the host to say.
+- **Rust never indexes with a number from outside.** `get`, `chunks_exact`, `rem_euclid`. Sizes are checked before room is made.
+- **Nothing that runs is ever unpacked.** `bytes_to_var`, never `bytes_to_var_with_objects`. No `load()` of a path and no `Expression` from a message, a save or the site.
+- **No secret in the repository, in a log or in the arguments of a command.** Passes lie in files only their owner can read.
+- **A host is a stranger too.** `Settings.me` goes to nobody. Tell a host nothing that it could use with another host or the site, see "Who is who" in `docs/NETWORKING.md`.
+- **A fault in the Rust core ends one call, not the game.** That is the last net, not a check: see `native/src/faults.rs`.
+- **A new request** is tried by `tests/hostile.sh` by itself. **New bytes that are read** get a row in its `host`.
+- A hole is told in private, see `SECURITY.md`, and its mend brings the test that finds it.
+
 ## The wiki
 
 `docs/wiki/README.md` lists all pages. It must always be **up to date**, **complete** (every mechanic, item, key, window and option) and **concise**. For every change to the game:
@@ -173,6 +187,23 @@ How it is written: what to do or know comes first. Second person, short sentence
 - **Warnings and errors say what to do.** Too little of a good says of which, and how much.
 - **Whole sentences with gaps, never glued together,** and nothing is decided by what a text says: both make translation impossible.
 - `tools/lint_text.py` checks what can be checked, in every window and message.
+
+## Fast and small
+
+The aim is 60 pictures a second at 1080p on a middling PC that is five years old. Measured numbers and how to get them: `docs/PERFORMANCE.md`.
+
+| What | At most | Who checks |
+|---|---|---|
+| A frame of the scripts over the big base, on a cloud machine | 12 ms on average, 30 ms for one in a thousand | `tests/frames.sh` in CI |
+| A build | 400 MB for Linux, 430 for Windows, 440 for the Mac | `fits` in `tools/export.sh` in CI |
+| Draw calls in the picture `hub` | 4,000 | You: `tools/shot.sh OUT 960x540 hub` prints them, before and after anything that is drawn in a new way |
+
+- **A limit is raised on purpose**, in the pull request that needs it, with the reason in its description. First look whether it can be had for less.
+- **A new model:** its `.import` is a copy of one of the same kind. No shadow twins (`create_shadow_meshes=false`, `tools/check.sh`), and for a building, trim or track `tools/shade_import.gd` (`test_one_shadow`). It keeps that when it moves to another folder.
+- **A new texture:** no bigger than it is ever seen, and 1024 unless most of a picture shows it.
+- **A batch without anything in it is hidden**, not drawn with zero pieces. Its bounds are those of what is in it, never the whole map, or the engine can leave nothing out.
+- **Nobody walks through all machines or buildings every frame or tick.** `Factory.of` has them by kind. What stands still is not worked out again.
+- **What is made by hand is freed by hand:** a node that never gets a parent stays for ever. `test_menu_leaves_nothing` shows how to find one.
 
 ## Branches
 

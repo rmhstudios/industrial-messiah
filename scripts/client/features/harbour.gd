@@ -207,7 +207,7 @@ func _loading(v: Control, f: Dictionary) -> void:
 	var mine := Harbour.useful(w.st.techs)
 	_baskets(v, "Load", _ours(f.about.knows), "Ask for", _full(f.about.knows.filter(func(k): return k in mine)), f, "Cast off", func(): return _have(left), func(): _ask("ship_send", [f.id, left, right], {do = "send", id = "", name = f.name, cargo = left, pay = right}); _go(""))
 func _leave(f: Dictionary, b: Button) -> void:
-	if b.text == "Part ways": b.text = "Part ways?"; return
+	if not UI.sure(b, "Part ways?"): return
 	_ask("ship_part", [f.id]); _go("")
 static func _ago(s: int) -> String: return "%d min" % (s / 60) if s < 3600 else "%d h" % (s / 3600) if s < 86400 else "1 day" if s < 172800 else "%d days" % (s / 86400)
 func _bargain(v: Control, q: Dictionary) -> void:

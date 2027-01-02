@@ -1576,6 +1576,11 @@ func test_chariot_tablets() -> void:
 	ok(s.fac.count.track == n and s.fac.count.beacon == 1 and s.fac.count.crate == 1 and s.fac.at(Vector2i(25, 40)).type == "track", "laid over the track it leaves the track alone"); s.request(1, "chariot_orders", [id, [[q[5].id, 2, 5]]]); run(s, 25); ok(s.ents[id].pos.x > 80.0, "and the chariot runs")
 
 ## The quick copy for saves holds the same as asking every building.
+## A fault in the Rust core is an error and not the end of the game.
+func test_core_fault() -> void:
+	var was := NativeFaults.count(); var f := sim().fac; var n_ := f.all.size(); f.add("crate", Vector2i(3, 3), 0); Engine.print_error_messages = false; var back: Array = []; for i in 3: _at_fault(back)
+	Engine.print_error_messages = true; ok(NativeFaults.count() == was + 3, "three were counted: %d" % (NativeFaults.count() - was)); ok(f.add("crate", Vector2i(9, 9), 0) != null and f.all.size() == n_ + 2, "and what was there goes on")
+func _at_fault(back: Array) -> void: back.append(NativeFaults.cause())
 func test_save_copy() -> void:
 	var s := Sim.new(3, 1); Stage.rich(s); Stage.base(s); for i in 200: s.tick(0.1)
 	s.fac.capture(); var hurt: Factory.B = s.fac.all.values()[7]; hurt.hp *= 0.5; s.fac.remove(s.fac.all.values()[9]); for b: Factory.B in s.fac.machines: b.timer += 0.37; if b.kind == "sorter": b.filter = "gear"

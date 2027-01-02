@@ -3266,6 +3266,14 @@ func test_reach() -> void:
 func spot_(w: World, b: Factory.B) -> Vector3:
 	if b.kind != "shell": return w.terrain.at(b.center()) + Vector3.UP * (0.15 if Factory.beltlike(b) or b.type == "track" else 0.8)
 	var at := w.terrain.at(b.center()); at.y = b.level + [0.02, Data.ROOM_H, 2.0][b.def.layer]; return at
+## After a fault in the Rust core the player is told once, and the save from before it stays for good.
+func test_fault_told() -> void:
+	var w := world(true); await frames(2); var dir := Saves.dir; var temp: bool = Settings.temp; var name_: String = Net.save_name; Settings.temp = false; Saves.dir = "user://test_fault_%d/" % OS.get_process_id(); Net.save_name = "Fault"; Net._faults = 0
+	var held := func() -> int: return Saves.copies("Fault").filter(func(c): return "-first" in c.file).size()
+	ok(Net.save_now() == "" and held.call() == 0, "saved, and nothing is held"); Engine.print_error_messages = false; _at_fault([]); Engine.print_error_messages = true; w.hud._faulty = false; for x in w.hud.toasts.get_children(): x.free()
+	await frames(3); ok(w.hud.toasts.get_child_count() == 1, "told once: %d" % w.hud.toasts.get_child_count()); Net.sim.credits += 5.0; ok(Net.save_now() == "" and held.call() == 1, "the one from before is"); Net.sim.credits += 5.0; ok(Net.save_now() == "" and held.call() == 1, "and no other")
+	OS.execute("rm", ["-rf", ProjectSettings.globalize_path(Saves.dir)]); Saves.dir = dir; Settings.temp = temp; Net.save_name = name_; leave(w)
+func _at_fault(back: Array) -> void: back.append(NativeFaults.cause())
 func test_copy_every() -> void:
 	var h: Array = await copiers_(); var w: World = h[0]; var p: Player = h[2]; var f = h[3]; var aim: Callable = h[4]; var t = w.feature("trowel"); var id := 5000; var seen := 0
 	for type: String in Data.BUILDINGS:

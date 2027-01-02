@@ -221,6 +221,7 @@ request egg: 1
 request envoy: 3
 request envoy_home: 1
 request fair: 1
+request fealty: 1
 request feast: 1
 request feed: 1
 request filter: 2
@@ -273,6 +274,7 @@ request rcon: 2
 request rcon_ask: 0
 request recall: 1
 request recipe: 2
+request release: 1
 request remove: 1
 request research: 1
 request rest: 2

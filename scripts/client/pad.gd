@@ -179,7 +179,7 @@ func _key(e: InputEventKey) -> bool:
 	var k := e.physical_keycode; var f := get_viewport().gui_get_focus_owner()
 	if f is LineEdit and f.is_editing() or f is TextEdit:   # it belongs to the field, but for the two that leave it
 		if not r.is_ancestor_of(f): return false
-		if k == KEY_ESCAPE: f.release_focus.call_deferred()   # the field has its own say first
+		if k == KEY_ESCAPE and keys: f.release_focus.call_deferred()   # the field has its own say first
 		if k != KEY_TAB: return false
 		f.release_focus(); if not keys: _keys(true); _focus(f)
 	if e.alt_pressed or e.meta_pressed or _theirs(r, e): return false

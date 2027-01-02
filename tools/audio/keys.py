@@ -3,7 +3,7 @@ Used by tools/audio/music.py for the game and tools/trailer/verse_score.py for t
 Grand Piano recordings (Alexander Holm, CC BY 3.0, github.com/sfzinstruments/SalamanderGrandPiano), layers v2, v5 and v8 are enough."""
 import os
 import numpy as np, soundfile as sf
-from scipy.signal import butter, sosfilt, fftconvolve, resample_poly
+from scipy.signal import butter, sosfilt, fftconvolve
 SR = 48000; pi2 = 2*np.pi; PIANO = os.environ.get('PIANO', ''); NOTES = {'C':0,'D':2,'E':4,'F':5,'G':7,'A':9,'B':11}
 def midi(n): return n if isinstance(n, (int, float)) else NOTES[n[0]]+n.count('#')-n[1:].count('b')+12*(int(n[-1])+1)
 def hz(n): return 440*2**((midi(n)-69)/12)

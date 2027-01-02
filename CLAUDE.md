@@ -11,6 +11,9 @@ godot --headless --path . --import   # run twice on a fresh clone: first registe
 tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 1 minute
 tools/check.sh                 # parse every script, plus lints for the dangling else trap, lines that go past the log and redundant on-screen text. ~2 s. Run after every edit. A GDScript warning is an error, set in `project.godot`, see "Traps"
 tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side, or some by name. With --mine those that CI will run for your branch: before every pull request, see "Pull requests"
+cargo clippy --manifest-path native/Cargo.toml --release --locked --all-targets -- -D warnings  # after a change in native/src. What is allowed everywhere: native/Cargo.toml
+ruff check                     # after a change to a Python script. Only mistakes, not style: ruff.toml
+shellcheck -S warning $(git ls-files '*.sh')   # after a change to a shell script
 tools/wiki.sh                 # after a change to a number, name or rule: writes the tables in docs/wiki, finds dead links and rules that no page tells of. 2 s. tools/check.sh only checks
 tests/run.sh [test_name ...]   # all unit tests on all cores, about a minute. The game's rules: tests/unit.gd, tests/fights.gd, tests/raids.gd. What needs a world, windows, settings or the network: tests/client_test.gd
 tests/balance.sh               # by hand only, never needed for a merge: a bot plays the campaign for one person and groups of 2, 4 and 8 and says how long it takes. No length is wrong

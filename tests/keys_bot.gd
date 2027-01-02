@@ -9,7 +9,7 @@ func run() -> void:
 	print("BOT keys %s" % ("OK" if good else "FAILED"))
 	await wait(0.2); get_tree().quit(0 if good else 1)
 func stroke(k: int, down: bool, shown := 0) -> void:
-	var e := InputEventKey.new(); e.pressed = down; e.physical_keycode = k & KEY_CODE_MASK; e.keycode = e.physical_keycode; e.unicode = shown; e.shift_pressed = k & KEY_MASK_SHIFT != 0; e.ctrl_pressed = k & KEY_MASK_CTRL != 0; Input.parse_input_event(e); Input.flush_buffered_events()
+	var e := InputEventKey.new(); e.pressed = down; e.physical_keycode = (k & KEY_CODE_MASK) as Key; e.keycode = e.physical_keycode; e.unicode = shown; e.shift_pressed = k & KEY_MASK_SHIFT != 0; e.ctrl_pressed = k & KEY_MASK_CTRL != 0; Input.parse_input_event(e); Input.flush_buffered_events()
 func tap(k: int, shown := 0) -> void: stroke(k, true, shown); await frames(3); stroke(k, false); await frames(4)
 func press(b: String, _n := 3) -> void: await tap(NAMED[b])
 ## Tab round the window to the first control that fits.
@@ -18,7 +18,7 @@ func tab_to(fits: Callable) -> bool:
 		if is_instance_valid(Pad.at) and fits.call(Pad.at): return true
 		await tap(KEY_TAB)
 	return false
-func named(says: String) -> bool: return await tab_to(func(c): return words(c) == says)
+func named(label: String) -> bool: return await tab_to(func(c): return words(c) == label)
 func mouse_moves() -> void:
 	await wait(0.4); var e := InputEventMouseMotion.new(); e.relative = Vector2(40, 0); Input.parse_input_event(e); Input.flush_buffered_events(); await frames(3)
 

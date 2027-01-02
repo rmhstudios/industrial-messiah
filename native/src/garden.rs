@@ -1,5 +1,6 @@
 //! What grows in Eden. One number per 8 m cell says how much life is left there, everything else follows from it: plants
 //! stand in small fields around the camera, each at the same spot on every machine, and shrink one by one as life leaves.
+use crate::dice::Dice;
 use crate::land::NativeLand;
 use crate::noise::smooth;
 use crate::sand::NativeTraffic;
@@ -25,11 +26,6 @@ pub struct NativeGarden {
     pub road: Option<(Vector2, Vector2, f32)>, // a dry one through the water, from bank to bank, and metres to either side of its middle. See features/wonders.gd
     pub shore: f32,        // where the river's own bank is: what grew above it still stands in the flood
     base: Base<RefCounted>,
-}
-struct Dice(u32);
-impl Dice {
-    fn at(seed: i64, x: i64, z: i64) -> Self { let mut h = (seed as u32).wrapping_mul(0x9e37_79b9) ^ (x as u32).wrapping_mul(0x27d4_eb2d) ^ (z as u32).wrapping_mul(0x1656_67b1); h = (h ^ (h >> 15)).wrapping_mul(0x85eb_ca77); Dice((h ^ (h >> 13)) | 1) }
-    fn roll(&mut self) -> f32 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 17; self.0 ^= self.0 << 5; (self.0 >> 8) as f32 / 16_777_216.0 }
 }
 /// Waves that never line up: where one kind of flower ends and the next begins.
 fn drift(x: f32, z: f32) -> f32 { (x * 0.11).sin() * (z * 0.13 + 1.0).sin() + (x * 0.031 + z * 0.027).sin() }
@@ -193,6 +189,7 @@ impl NativeGarden {
     #[func] pub fn life_at(&self, p: Vector2) -> f32 { sample(&self.life, p.x, p.y) }
     /// Everything that stands in one field. layer 3: flowers. 4: trees with every leaf. 5: the same trees from far away, in larger fields. Grass is planted by shaders/grass.gdshader. Returns [kind, 3x4 matrices for a MultiMesh, ...], measured from the middle of the field.
     #[func]
+    #[allow(clippy::approx_constant)] // 6.2832, not TAU: worlds are made from these bits on every machine
     fn field(&self, layer: i64, i: i64, j: i64, side: f32, thin: f32, paths: Option<Gd<NativeTraffic>>) -> VarArray {
         let mut out: [Vec<f32>; KINDS] = Default::default(); let mut r = VarArray::new(); let Some(l) = &self.land else { return r }; let t = l.bind(); let t = &*t; let p = paths.as_ref().map(|p| p.bind());
         let mid = ((i as f32 + 0.5) * side, (j as f32 + 0.5) * side); if mid.0.abs() > 1000.0 || mid.1.abs() > 1000.0 { return r; }

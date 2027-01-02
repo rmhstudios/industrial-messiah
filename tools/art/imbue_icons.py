@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The twelve pictures of the imbuements, assets/icons/imbue_*.png: the same shapes as their motes, shaders/imbue.gdshader, painted larger."""
-import math, os, random
+import math, os
 from PIL import Image, ImageDraw, ImageFilter
 S, OUT = 768, os.path.dirname(os.path.abspath(__file__)) + '/../../assets/icons/'
 PLUM, WHITE, GOLD = (58, 20, 66), (255, 250, 236), (255, 204, 40)

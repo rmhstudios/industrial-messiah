@@ -4,7 +4,7 @@
 # late: one is killed in the dark and comes back, one comes for the first time in the new light, and one stands still for 7 s and until the host has gone over, 15 s at most.
 # server: a dedicated server on which nobody is for a moment in the middle of it, started again afterwards. alone: a host nobody can join.
 # killed: a host dies between the landing and its own new world, at once or a moment later. What was done up to the shutting of the door is kept. RUNS="crew late+server" picks some, and those with a + run side by side.
-cd "$(dirname "$0")/.."; G=${GODOT:-godot}; P=${PORT:-24830}; D=$(mktemp -d); F=0
+cd "$(dirname "$0")/.." || exit 1; G=${GODOT:-godot}; P=${PORT:-24830}; D=$(mktemp -d); F=0
 up() { local n=$1 fps=$2; shift 2; XDG_DATA_HOME="$R/$n" exec timeout -s KILL "${LIMIT:-300}" $G --headless --path . --max-fps "$fps" -- "$@" > "$R/$n.log" 2>&1; }
 host() { up "$1" 60 --host x --name Eden --bot flood --flood x --out "$R/$1.json" --port "$PO" "${@:2}" & PIDS+=($!); till "$1" "BOT stands"; }
 guest() { up "$1" 30 --nosave --name "$2" --id "$3" --bot flood --join "127.0.0.1:$((PO + VIA))" --out "$R/$1.json" "${@:4}" & PIDS+=($!); }
@@ -21,7 +21,7 @@ crew() {
 late() {
 	begin late $((P + 10)); host Eden --flood-pace 5 --crew 3 --full 4; line; guest Abel Abel 00000000000000ab --crew 3 --full 4; guest Enoch Enoch 00000000000000ec --crew 3 --full 4; local gone=$! slow=${PIDS[1]}
 	till Eden "PHASE 2" "${PIDS[0]}"; kill -9 "$(game $gone)"; sleep 2.5; guest Enoch2 Enoch 00000000000000ec --full 4; till Eden "PHASE 3" "${PIDS[0]}"; guest Seth Seth 00000000000000ce --full 4
-	till Abel "PHASE 4" "$slow"; local s; s=$(game "$slow"); kill -STOP "$s"; sleep 7; for i in $(seq 80); do grep -q "PHASE 0" "$R/Eden.log" && break; sleep 0.1; done; kill -CONT "$s"; wait "${PIDS[@]}"; kill $PRX; saves Eden
+	till Abel "PHASE 4" "$slow"; local s; s=$(game "$slow"); kill -STOP "$s"; sleep 7; for _ in $(seq 80); do grep -q "PHASE 0" "$R/Eden.log" && break; sleep 0.1; done; kill -CONT "$s"; wait "${PIDS[@]}"; kill $PRX; saves Eden
 }
 server() {
 	begin server $((P + 20)) 0; serve() { XDG_DATA_HOME="$R/Eden" $G --headless --path . --max-fps 60 -- --server x --name Eden --port "$PO" --flood x --flood-pace 5 > "$R/$1.log" 2>&1 & SRV=$!; till "$1" "SERVER listening"; }

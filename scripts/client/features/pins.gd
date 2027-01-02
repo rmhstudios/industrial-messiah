@@ -73,9 +73,8 @@ func ask(at: Vector2, i := 0) -> void:
 	if (Net.online or d.own) and (q.is_empty() or q[6]): var whose := UI.h(0); v.add_child(whose); _whose(whose, d)
 	var r := UI.h(8); v.add_child(r); var done := func(): put(i, at, e.text, d.sign, d.own); w.hud.lift()
 	if q: r.add_child(UI.button("Stop following" if follow == i else "Follow", func(): chase(i); w.hud.lift())); r.add_child(UI.button("Remove", func(): drop(i); w.hud.lift()))
-	r.add_child(UI.gap()); r.add_child(UI.button("Save" if q else "Set", done, true)); e.text_submitted.connect(func(_t): done.call())
-	e.gui_input.connect(func(x: InputEvent): if x is InputEventKey and x.pressed and x.physical_keycode == KEY_ESCAPE: e.accept_event(); w.hud.lift())
-	o.set_meta("slot", "pin"); if not Pad.on: e.grab_focus(); e.caret_column = e.text.length()
+	r.add_child(UI.gap()); r.add_child(UI.button("Save" if q else "Set", done, true))
+	o.set_meta("slot", "pin"); UI.answers(e, done, w.hud.lift)
 static func _mark(of: Dictionary, k: String) -> void: for i in of: UI.faces(of[i], i == k, 6.0)
 func _whose(h: Control, d: Dictionary) -> void:
 	for z in h.get_children(): z.queue_free()

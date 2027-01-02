@@ -29,9 +29,16 @@ func _ready() -> void:
 	for i in 10: var n := Mats.node("fish"); n.visible = false; add_child(n); _spare_fish.append(n)
 ## A round throwing net, spread out, its middle a little higher than its hem.
 static func _netting() -> ArrayMesh:
-	var a := []; a.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var ix := PackedInt32Array(); var R := 6; var S := 32
-	for r in R + 1: for s in S + 1: var k := float(r) / R; var d := Vector2.from_angle(s * TAU / S) * k * F.wide; v.append(Vector3(d.x, 0.45 * (1.0 - k * k), d.y)); n.append(Vector3.UP); uv.append(d); uv2.append(Vector2(k, 0))
-	for r in R: for s in S: var o := r * (S + 1) + s; ix.append_array([o, o + 1, o + S + 1, o + 1, o + S + 2, o + S + 1])
+	var R := 6; var S := 32
+	var at := func(s: int, r: int) -> Array:
+		var k := float(r) / R; var d := Vector2.from_angle(s * TAU / S) * k * F.wide
+		return [Vector3(d.x, 0.45 * (1.0 - k * k), d.y), Vector3.UP, d, Vector2(k, 0)]
+	return _mesh(S, R, at)
+## Netting of `across` by `down` cells. at(x, y): the vertex, its normal, UV and UV2 where column x meets row y.
+static func _mesh(across: int, down: int, at: Callable) -> ArrayMesh:
+	var a := []; a.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var ix := PackedInt32Array()
+	for y in down + 1: for x in across + 1: var q: Array = at.call(x, y); v.append(q[0]); n.append(q[1]); uv.append(q[2]); uv2.append(q[3])
+	for y in down: for x in across: var o := y * (across + 1) + x; ix.append_array([o, o + 1, o + across + 1, o + 1, o + across + 2, o + across + 1])
 	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_TEX_UV2] = uv2; a[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/net.gdshader"); m.surface_set_material(0, mat); return m
 func warm(stand: Node3D) -> void:
@@ -197,11 +204,11 @@ func _stake_out() -> void:
 	for i in webs.size(): var d: Vector3 = webs[i][1] - webs[i][0]; _webs.multimesh.set_instance_transform(i, Transform3D(Basis(d, Vector3.UP * 1.3, d.cross(Vector3.UP).normalized()), webs[i][0])); _webs.multimesh.set_instance_custom_data(i, Color(d.length(), 1.3, 0.0, 1.0))
 ## One stretch of it, 1 by 1, hung up at two corners.
 static func _web() -> ArrayMesh:
-	var a := []; a.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var ix := PackedInt32Array(); var X := 10; var Y := 4
-	for y in Y + 1: for x in X + 1: var u := Vector2(float(x) / X, float(y) / Y); v.append(Vector3(u.x, -u.y - 0.16 * 4.0 * u.x * (1.0 - u.x) * (1.0 - u.y), 0.10 * sin(u.x * 9.0) * u.y)); n.append(Vector3.BACK); uv.append(u); uv2.append(Vector2(1.0 if y == 0 else 0.0, 0))
-	for y in Y: for x in X: var o := y * (X + 1) + x; ix.append_array([o, o + 1, o + X + 1, o + 1, o + X + 2, o + X + 1])
-	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_TEX_UV2] = uv2; a[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/net.gdshader"); m.surface_set_material(0, mat); return m
+	var X := 10; var Y := 4
+	var at := func(x: int, y: int) -> Array:
+		var u := Vector2(float(x) / X, float(y) / Y)
+		return [Vector3(u.x, -u.y - 0.16 * 4.0 * u.x * (1.0 - u.x) * (1.0 - u.y), 0.10 * sin(u.x * 9.0) * u.y), Vector3.BACK, u, Vector2(1.0 if y == 0 else 0.0, 0)]
+	return _mesh(X, Y, at)
 
 # ---------------------------------------------------------------- each frame
 func _fly(q: Array) -> void:

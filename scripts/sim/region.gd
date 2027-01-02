@@ -1,8 +1,8 @@
 class_name Region extends RefCounted
 ## What stands inside a frame of tiles, and what of it can go together. Only pure questions, for both sides.
 
-## Everything wholly inside, walls on the border too, as for a tablet. `below`: ids from there on are left out, the host does not know them yet.
-static func inside(fac: Factory, rect: Rect2i, below := 1 << 62) -> Array:
+## What stands at each tile of the frame and on its edges, walls on the border too: [what, x, y], counted from the corner. A building that reaches out over the far side does not count.
+static func walk(fac: Factory, rect: Rect2i) -> Array:
 	var l := []
 	for y in rect.size.y + 1: for x in rect.size.x + 1:
 		var t := rect.position + Vector2i(x, y); var here := []; var on := x < rect.size.x and y < rect.size.y
@@ -10,8 +10,11 @@ static func inside(fac: Factory, rect: Rect2i, below := 1 << 62) -> Array:
 		if on: here.append_array([fac.piece(t, 0), fac.piece(t, 1)])
 		if y < rect.size.y: here.append(fac.piece(t, 2))
 		if x < rect.size.x: here.append(fac.piece(t, 3))
-		for b: Factory.B in here: if b and b.id < below: l.append(b)
+		for b: Factory.B in here: if b: l.append([b, x, y])
 	return l
+## Everything wholly inside, walls on the border too, as for a tablet. `below`: ids from there on are left out, the host does not know them yet.
+static func inside(fac: Factory, rect: Rect2i, below := 1 << 62) -> Array:
+	return walk(fac, rect).map(func(q: Array): return q[0]).filter(func(b: Factory.B): return b.id < below)
 ## In the order in which they come down: what stands on floors, roofs, walls, floors.
 static func order(l: Array) -> Array:
 	var by := [[], [], [], []]; for b: Factory.B in l: by[{-1: 0, 1: 1, 2: 2, 0: 3}[Pattern.layer(b.type)]].append(b)

@@ -53,8 +53,8 @@ func _again() -> void:
 			"ready": willing.erase(w.my_id); if q[2]: willing.append(w.my_id)
 func _row(part: String, what: String) -> int: return rows.find_custom(func(r): return r[4] == part and r[5] == what)
 func wanted(item: String) -> int: return maxi(0, Flood.need(item) - int(have.get(item, 0)))
-func storeys() -> Array: return A.storeys.map(func(q): return q.keys().all(func(k): return have.get(k, 0) >= q[k]))
-func room() -> int: var l := storeys(); return A.most - l.count(false) if l[0] else int(A.raft)
+func storeys() -> Array: return Flood.built(have)
+func room() -> int: return Flood.holds(storeys())
 func give(item: String) -> void:
 	var n := mini(wanted(item), int(w.st.storage.get(item, 0))); if n <= 0: return
 	w.guess.act("ark_give", [item, n]); Sfx.play("drop"); _do(["give", item, int(have.get(item, 0)) + n])

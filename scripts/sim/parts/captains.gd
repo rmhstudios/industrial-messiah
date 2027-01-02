@@ -48,7 +48,7 @@ static func answer(captain: String, act: String, how: String) -> String:
 func wake(captain: String) -> void:
 	if not C.has(captain) or fights.has(captain): return
 	var f := Fight.new(); f.id = captain; fallen.erase(captain)
-	var e := s.spawn("enemy", _seat(captain), captain); e.house = Keeps.IDS.find(captain); f.tough = s.parts.boons.tough(id) if s.parts.has("boons") else 1.0
+	var e := s.spawn("enemy", _seat(captain), captain); e.house = Keeps.IDS.find(captain); f.tough = s.parts.boons.tough(captain) if s.parts.has("boons") else 1.0
 	e.maxhp = C[captain].hp * s.difficulty * f.tough; e.hp = e.maxhp; e.heart = 0.0
 	var gate: Vector2 = Keeps.frame(s.terrain, captain) * (Keeps.pairs(captain, "I")[0][0] as Vector2); e.yaw = _yaw(gate - e.pos)
 	f.e = e; f.way = load(WAYS[captain]).new(self, f); fights[captain] = f; _begin(f, "sit")

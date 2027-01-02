@@ -68,8 +68,8 @@ func test_demands_view_favour() -> void:
 	leave_(w)
 
 func test_demands_view_keys() -> void:
-	var h: Array = await house_(); var w: World = h[0]; var f = h[3]; var table = h[4]; var was := Pad.on
-	open_(h, "talents", 2, "", 500); await frames(2); var e := InputEventKey.new(); e.physical_keycode = Binds.code("audience"); e.pressed = true; w.hud._unhandled_input(e); await frames(3)
+	var h: Array = await house_(); var w: World = h[0]; var table = h[4]; var was := Pad.on
+	open_(h, "talents", 2, "", 500); await frames(2); var e := InputEventKey.new(); e.physical_keycode = Binds.code("audience") as Key; e.pressed = true; w.hud._unhandled_input(e); await frames(3)
 	ok(w.hud.tab == "parley" and table.house == 2, "F5 receives the house that asks: %s %d" % [w.hud.tab, table.house]); w.hud.close()
 	Pad.on = true; ok(Pad.say("{audience}") == Pad.say("{tongue}"), "the controller's button: " + Pad.say("{audience}")); w.hud.pad_do("tongue", true); await frames(3)
 	ok(w.hud.win != null and w.hud.tab == "parley" and table.house == 2, "it opens the window"); w.hud.close(); Pad.on = was; leave_(w)

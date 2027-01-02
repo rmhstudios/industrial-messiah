@@ -88,7 +88,7 @@ func _lay() -> void:
 	_chip.visible = goods; _have.visible = not greets
 	if goods: _chip.item = matter.item
 	if not greets:
-		var have: float = w.have(matter.item) if goods else floorf(w.st.credits); var enough: bool = have >= matter.n
+		var have: float = float(w.have(matter.item)) if goods else floorf(w.st.credits); var enough: bool = have >= matter.n
 		_have.text = Hues.lack("%s%s / %s" % ["" if goods else "◎ ", UI.short(have), UI.short(matter.n)], not enough); _have.add_theme_color_override("font_color", UI.GOOD if enough else UI.BAD)
 	_time.text = UI.clock(matter.left); _time.add_theme_color_override("font_color", UI.BAD if matter.left <= D.warn else UI.BONE)
 	_hint.visible = not (Pad.on and w.feature("votes").asks())   # the button answers the vote first
@@ -131,6 +131,6 @@ func _tick() -> void:
 	if not waiting() or _ui.get("id", 0) != matter.id or not is_instance_valid(_ui.left): return
 	_ui.left.text = "Time left %s" % UI.clock(matter.left); _ui.left.add_theme_color_override("font_color", UI.BAD if matter.left <= D.warn else UI.BONE)
 	if not _ui.has("have"): return
-	var goods: bool = matter.kind == "goods"; var have: float = w.have(matter.item) if goods else floorf(w.st.credits); var why := short_()
+	var goods: bool = matter.kind == "goods"; var have: float = float(w.have(matter.item)) if goods else floorf(w.st.credits); var why := short_()
 	_ui.have.text = "You have %s%s" % ["" if goods else "◎ ", Data.fmt(have)]; _ui.have.add_theme_color_override("font_color", UI.GOOD if why == "" else UI.BAD)
 	_ui.why.text = why; _ui.why.visible = why != ""; _ui.give.disabled = why != ""

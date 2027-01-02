@@ -207,7 +207,7 @@ impl NativeFactory {
             match k {
                 Kind::Belt if self.yields(i, s, from) => return false,
                 Kind::Belt => if from != NONE && b.next == from && self.b[from as usize].kind.belt() && self.b[from as usize].next == s { return false; },
-                Kind::Tunnel | Kind::Hoist => if b.link != NONE && !self.entry[i] && from != b.link { return false; },
+                Kind::Tunnel | Kind::Hoist if b.link != NONE && !self.entry[i] && from != b.link => return false,
                 _ => {}
             }
             // What falls in counts as come from behind: else a splitter would know of no side that it came from.
@@ -438,7 +438,7 @@ impl NativeFactory {
     /// Those of these thorns that go: no stream is left under them, a grove stands within `reach` or one of `by`, flat [x, z, reach]. Of all of them, or only one part, always the same for the same thorn.
     #[func]
     fn cleared(&mut self, thorns: PackedInt32Array, reach: f32, by: PackedFloat32Array, part: i64, of: i64) -> PackedInt32Array {
-        if self.topo { self.rebuild(); } let near = |x: f32, z: f32| self.groves.iter().any(|g| (g.0 - x).powi(2) + (g.1 - z).powi(2) <= reach * reach) || by.as_slice().chunks_exact(3).any(|q| (q[0] - x).powi(2) + (q[1] - z).powi(2) < q[2] * q[2]);
+        if self.topo { self.rebuild(); } let near = |x: f32, z: f32| self.groves.iter().any(|g| (g.0 - x).powi(2) + (g.1 - z).powi(2) <= reach * reach) || by.as_slice().as_chunks::<3>().0.iter().any(|q| (q[0] - x).powi(2) + (q[1] - z).powi(2) < q[2] * q[2]);
         PackedInt32Array::from(thorns.as_slice().iter().copied().filter(|&id| id as i64 % of.max(1) == part && self.slot_of.get(&(id as i64)).map(|&s| &self.b[s as usize]).is_none_or(|b| b.kind != Kind::Belt || near((b.x * 2 + 1) as f32, (b.y * 2 + 1) as f32))).collect::<Vec<_>>())
     }
     /// What a raider there would burn, 0: nothing.
@@ -478,7 +478,8 @@ impl NativeFactory {
         let all = self.stretch(s); let (mut rate, mut full) = (0.0, 0.0); let mut n = vec![0; self.items];
         for &c in &all {
             let (b, m) = (&self.b[c as usize], &self.meter[c as usize]); let q = m.read(self.now, b.item != 0); rate += q.0; full += q.1;
-            if b.item != 0 { n[b.item as usize] += 1; } if m.item != 0 && self.now - m.at < WHILE as u32 { n[m.item as usize] += 1; }
+            if b.item != 0 { n[b.item as usize] += 1; }
+            if m.item != 0 && self.now - m.at < WHILE as u32 { n[m.item as usize] += 1; }
         }
         let k = 1.0 / all.len() as f32; let mut goods: Vec<usize> = (1..self.items).filter(|&i| n[i] > 0).collect(); goods.sort_by_key(|&i| std::cmp::Reverse(n[i]));
         let mut v = vec![rate * k * 600.0, full * k]; v.extend(goods.iter().map(|&i| i as f32)); PackedFloat32Array::from(v)
@@ -540,7 +541,8 @@ impl NativeFactory {
     }
     /// Save data: [busy, progress, burn timer, idle, round robin].
     #[func] fn mstate(&self, id: i64) -> PackedFloat32Array { self.mach(id).map_or(PackedFloat32Array::new(), |m| { let m = &self.m[m]; PackedFloat32Array::from(vec![m.busy as i32 as f32, m.acc, m.timer, m.idle, m.rr as f32]) }) }
-    #[func] fn set_mstate(&mut self, id: i64, v: PackedFloat32Array) { if v.len() < 5 { return; } if let Some(m) = self.mach(id) { let (v, m) = (v.as_slice(), &mut self.m[m]); m.busy = v[0] > 0.5; m.acc = v[1]; m.timer = v[2]; m.idle = v[3]; m.rr = v[4] as u32; } }
+    #[func] fn set_mstate(&mut self, id: i64, v: PackedFloat32Array) { if v.len() < 5 { return; }
+    if let Some(m) = self.mach(id) { let (v, m) = (v.as_slice(), &mut self.m[m]); m.busy = v[0] > 0.5; m.acc = v[1]; m.timer = v[2]; m.idle = v[3]; m.rr = v[4] as u32; } }
     /// [active, progress, idle seconds, burn timer]
     #[func] fn status(&self, id: i64) -> Vector4 { self.mach(id).map_or(Vector4::ZERO, |m| { let m = &self.m[m]; Vector4::new(m.active as i32 as f32, m.acc, m.idle, m.timer) }) }
     #[func] fn belt_count(&mut self) -> i64 { if self.topo { self.rebuild(); } self.order.len() as i64 }

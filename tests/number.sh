@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The number a build gets (tools/ci/version.sh), where it goes (stamp.sh), who may raise it (bump.sh), and what release.sh does with it, with a stand-in for `gh`. Needs neither GitHub nor Godot.
-set -uo pipefail; cd "$(dirname "$0")/.."; T=$(mktemp -d); R=0; trap 'rm -rf "$T"' EXIT; mkdir -p "$T/bin" "$T/up" "$T/game/tools" "$T/game/scripts"
-cp -r tools/ci "$T/game/tools/"; cp scripts/news.gd "$T/game/scripts/"; cp project.godot VERSION "$T/game/"
+set -uo pipefail; cd "$(dirname "$0")/.." || exit 1; T=$(mktemp -d); R=0; trap 'rm -rf "$T"' EXIT; mkdir -p "$T/bin" "$T/up" "$T/game/tools" "$T/game/scripts"
+cp -R tools/ci "$T/game/tools/"; cp scripts/news.gd "$T/game/scripts/"; cp project.godot VERSION "$T/game/"
 cat > "$T/bin/gh" <<'G'
 #!/usr/bin/env bash
 echo "gh $*" >> "$T/said"
@@ -16,7 +16,7 @@ case "$*" in
 	"release create"*) for f in "$@"; do f=${f%%#*}; [[ $f != out/* ]] || [ -s "$f" ] || { echo "$f is not there" >> "$T/said"; exit 1; }; done; cp notes.md "$T/notes-${3%%-*}" ;;
 esac
 G
-chmod +x "$T/bin/gh"; export T PATH=$T/bin:$PATH GITHUB_REPOSITORY=o/r GITHUB_REF=refs/heads/main GITHUB_STEP_SUMMARY=/dev/null; cd "$T/game"
+chmod +x "$T/bin/gh"; export T PATH=$T/bin:$PATH GITHUB_REPOSITORY=o/r GITHUB_REF=refs/heads/main GITHUB_STEP_SUMMARY=/dev/null; cd "$T/game" || exit 1
 is() { if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1: $2, not $3"; R=1; fi; }
 source_() { echo "$1" > VERSION; }
 number() { tools/ci/version.sh | tr '\n' ' '; }
@@ -27,13 +27,13 @@ source_ 0.5.11; is "one that somebody raised" "$(number)" "version=0.5.11 last=0
 : > "$T/published"; is "the very first" "$(number)" "version=0.5.11 last= news=0.5.11 "
 source_ x; tools/ci/version.sh > /dev/null 2>&1; is "no number at all" $? 1; source_ 0.5.5
 # The news: a repository whose tags hold more and more files in scripts/news/, and a shallow copy of it as in CI
-G=(git -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c tag.gpgsign=false -C "$T/repo"); git init -q "$T/repo"; "${G[@]}" config uploadpack.allowFilter true; mkdir -p "$T/repo/scripts" "$T/repo/scripts/news"; cp -r tools "$T/repo/"; cp project.godot VERSION "$T/repo/"; cp scripts/news.gd "$T/repo/scripts/"
+G=(git -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c tag.gpgsign=false -C "$T/repo"); git init -q "$T/repo"; "${G[@]}" config uploadpack.allowFilter true; mkdir -p "$T/repo/scripts" "$T/repo/scripts/news"; cp -R tools "$T/repo/"; cp project.godot VERSION "$T/repo/"; cp scripts/news.gd "$T/repo/scripts/"
 save() { local i; rm -f "$T"/repo/scripts/news/*; touch "$T/repo/scripts/news/.gdignore"; for i in "${@:2}"; do printf '%s\nIt says "%s" \\ and\nmore.\n' "$i" "$i" > "$T/repo/scripts/news/$(tr A-Z a-z <<< "$i").txt"; done; "${G[@]}" add -A; "${G[@]}" commit -q --allow-empty -m "$1"; [ "$1" = main ] || "${G[@]}" tag "$1"; }
 save v0.5.4 Never; save v0.5.6 Bread; save v0.5.7 Bread; save v0.5.10 Bread Wine Gone; save main Late Bread Wine Honey
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=protocol.file.allow GIT_CONFIG_VALUE_0=always   # git asks a folder for single files only if told to
 sorted() { rm -rf "$T/copy"; git clone -q --depth 1 "file://$T/repo" "$T/copy"; "$T/copy/tools/ci/stamp.sh" "$@" > /dev/null && grep -oE '^	+\["[^"]+"' "$T/copy/scripts/news.gd" | tr -d '\t["' | tr '\n' ' '; }
 is "news under the version they came with, late ones under the next" "$(sorted 0.5.11 0.5.11)" "0.5.11 Honey Late 0.5.10 Wine 0.5.6 Bread 0.5.5 Old "
-is "stamped" "$(cd "$T/copy"; cat VERSION; grep -oE '^config/(version|commit).*' project.godot)" "0.5.11
+is "stamped" "$(cd "$T/copy" || exit 1; cat VERSION; grep -oE '^config/(version|commit).*' project.godot)" "0.5.11
 config/version=\"0.5.11\"
 config/commit=\"$(c=${GITHUB_SHA:-$(git -C "$T/copy" rev-parse HEAD)}; echo "${c::9}")\""
 is "or the latest" "$(sorted 0.5.10 latest)" "latest Honey Late 0.5.10 Wine 0.5.6 Bread 0.5.5 Old "
@@ -48,15 +48,15 @@ sed -i.b 's/"0.5.5", \[$/"--help", [/' "$T/repo/scripts/news.gd"; is "nor a row 
 tools/ci/stamp.sh 0.5.11 "" > /dev/null 2>&1; is "not without both" $? 1
 
 # A release is one line and somebody else's approval
-B=(git -c user.name=t -c user.email=t@t -c commit.gpgsign=false -C "$T/bump"); git init -q "$T/bump"; mkdir -p "$T/bump/tools"; cp -r tools/ci "$T/bump/tools/"; echo x > "$T/bump/rule"; "${B[@]}" add -A; "${B[@]}" commit -qm a
-bump() { "${B[@]}" add -A; "${B[@]}" commit -q --allow-empty -m b; SAID=$("$T/bump/tools/ci/bump.sh" ${PULL:-} 2>&1); echo $?; "${B[@]}" reset -q --hard "${1:-HEAD^}"; }
+B=(git -c user.name=t -c user.email=t@t -c commit.gpgsign=false -C "$T/bump"); git init -q "$T/bump"; mkdir -p "$T/bump/tools"; cp -R tools/ci "$T/bump/tools/"; echo x > "$T/bump/rule"; "${B[@]}" add -A; "${B[@]}" commit -qm a
+bump() { "${B[@]}" add -A; "${B[@]}" commit -q --allow-empty -m b; "$T/bump/tools/ci/bump.sh" ${PULL:-} > /dev/null 2>&1; echo $?; "${B[@]}" reset -q --hard "${1:-HEAD^}"; }
 echo 0.6.3 > "$T/bump/VERSION"; echo y > "$T/bump/rule"; is "the file itself may come with others" "$(bump HEAD)" 0
 echo z > "$T/bump/rule"; is "what leaves it alone is no release" "$(PULL=7 bump)" 0
 for v in 0.6.4 0.7.0 1.0.0; do echo $v > "$T/bump/VERSION"; is "$v comes after 0.6.3" "$(bump)" 0; done
 for v in 0.6.5 0.6.2 0.7.1 2.0.0 99.0.0 0.6 v0.6.4 "" $'0.6.4\nmore' " 0.6.4"; do echo "$v" > "$T/bump/VERSION"; is "'$v' does not" "$(bump)" 1; done
 printf 0.6.4 > "$T/bump/VERSION"; is "a line has an end" "$(bump)" 1; rm "$T/bump/VERSION"; is "nobody takes it away" "$(bump)" 1; echo 0.6.4 > "$T/bump/VERSION"; chmod +x "$T/bump/VERSION"; is "nor makes a program of it" "$(bump)" 1
 echo 0.6.4 > "$T/bump/VERSION"; echo z > "$T/bump/rule"; is "not together with a change" "$(bump)" 1; echo 0.6.4 > "$T/bump/VERSION"; echo z > "$T/bump/new"; is "nor with a new file" "$(bump)" 1
-says() { local r= i; for i in "$@"; do IFS=/ read -r who state sha role type <<< "$i"; r+=",{\"user\":{\"login\":\"$who\",\"type\":\"${type:-User}\"},\"state\":\"$state\",\"commit_id\":\"$sha\",\"author_association\":\"${role:-MEMBER}\"}"; done; echo "[${r#,}]" > "$T/reviews"; echo 0.6.4 > "$T/bump/VERSION"; PULL=7 bump; }
+says() { local r="" i; for i in "$@"; do IFS=/ read -r who state sha role type <<< "$i"; r+=",{\"user\":{\"login\":\"$who\",\"type\":\"${type:-User}\"},\"state\":\"$state\",\"commit_id\":\"$sha\",\"author_association\":\"${role:-MEMBER}\"}"; done; echo "[${r#,}]" > "$T/reviews"; echo 0.6.4 > "$T/bump/VERSION"; PULL=7 bump; }
 is "nobody has approved it" "$(says)" 1; is "the author has" "$(says ann/APPROVED/abc)" 1; is "somebody else has" "$(says ann/APPROVED/abc bob/APPROVED/abc)" 0
 is "before the last commit" "$(says bob/APPROVED/old)" 1; is "and then wants changes" "$(says bob/APPROVED/abc bob/CHANGES_REQUESTED/abc)" 1; is "and then only says something" "$(says bob/APPROVED/abc bob/COMMENTED/abc)" 0
 is "and takes it back" "$(says bob/DISMISSED/abc)" 1; is "a stranger has" "$(says eve/APPROVED/abc/NONE)" 1; is "a bot has" "$(says bot/APPROVED/abc/MEMBER/Bot)" 1

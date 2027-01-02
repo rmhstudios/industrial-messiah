@@ -146,7 +146,7 @@ func _strike(p: Sim.P, h: int, t: Dictionary) -> void:
 	if t.take > 0.0: s.credits += t.take; purse[h] = maxf(0.0, purse[h] - t.take / (D.purse * unit(s.level, s.cost_mul())))
 	offers.erase(h)
 	for which: String in t.pacts:
-		pacts = pacts.filter(func(q): return q[0] != h or q[1] != which); pacts.append([h, which, float(D.pacts[which].last), t.foe if which == "hold" else -1]); s.parts.leaders.struck(h, id)
+		pacts = pacts.filter(func(q): return q[0] != h or q[1] != which); pacts.append([h, which, float(D.pacts[which].last), t.foe if which == "hold" else -1]); s.parts.leaders.struck(h, which)
 	if "passage" in t.pacts and w._ask[h].get("what", "") in ["dig", "load"]: w._ask[h] = {}
 	if "peace" in t.pacts and s.parts.has("war"): s.parts.war.over(h)
 	if "peace" in t.pacts: _call_off(h); w.full_of[h] = 0.0; w.grown[h] = 0.0; w._ask[h] = {}

@@ -189,9 +189,12 @@ func _give_back(b: Factory.B) -> void:
 # ---------------------------------------------------------------- handing over
 static func need(item: String) -> int: return A.storeys.reduce(func(n, q): return n + q.get(item, 0), 0)
 func wanted(item: String) -> int: return need(item) - int(have.get(item, 0))
-func storeys() -> Array: return A.storeys.map(func(q): return q.keys().all(func(k): return have.get(k, 0) >= q[k]))
+## Which storeys of it stand with that much handed over.
+static func built(have_: Dictionary) -> Array: return A.storeys.map(func(q): return q.keys().all(func(k): return have_.get(k, 0) >= q[k]))
+func storeys() -> Array: return built(have)
 ## How much may come along. Without the first storey it is a raft.
-func room() -> int: var l := storeys(); return A.most - l.count(false) if l[0] else int(A.raft)
+static func holds(l: Array) -> int: return A.most - l.count(false) if l[0] else int(A.raft)
+func room() -> int: return holds(storeys())
 func _take_in(item: String, n: int) -> void: have[item] = have.get(item, 0) + n
 func _by(p: Sim.P) -> bool: return p.dead <= 0.0 and (_aboard(p) or gap(p.p2()) <= HAND + (SLACK if s.trust else 0.0))
 func _give(p: Sim.P, item: String, n: int) -> void:

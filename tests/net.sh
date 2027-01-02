@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # FULL=1: into a world late in the game, KBIT=256: everybody on a line that narrow.
 # Dedicated server plus N headless clients (default 8) behind lag_proxy.py (150 ms ping, uneven, 2 % lost. LAG=0 JITTER=0 LOSS=0 for none). Everyone builds, walks, fights and chats, then all worlds must match. Two fall on the way: one is borne by a friend and lies until the worlds were compared, the other wakes. At the end they carry each other, and one leaves with a friend on the shoulder. The 320 s are only for one that hangs: a machine with other work lets the last step end after 170 s and more.
-cd "$(dirname "$0")/.."; N=${1:-8}; P=${PORT:-24590}; G=${GODOT:-godot}; D=$(mktemp -d); PIDS=()
+cd "$(dirname "$0")/.." || exit 1; N=${1:-8}; P=${PORT:-24590}; G=${GODOT:-godot}; D=$(mktemp -d); PIDS=()
+# shellcheck disable=SC2046  # the words are meant to be split
 $G --headless --path . --max-fps 60 -- --nosave --server x --port $P --crew 1 $([ -n "${FULL:-}" ] && echo "--full x" || echo "--rich x --giants x") > "$D/server.log" 2>&1 & SRV=$!
 for i in $(seq 60); do grep -q "SERVER listening" "$D/server.log" && break; sleep 0.25; done
 python3 tools/lag_proxy.py $((P + 1)) $P "${LAG:-75}" "${JITTER:-30}" "${LOSS:-2}" > "$D/proxy.txt" & PRX=$!; sleep 0.5

@@ -47,7 +47,7 @@ func _ready() -> void:
 	Net.eye = _last
 	if _shelf[0] != w.terrain.seed: _shelf = [w.terrain.seed, []]
 	pages = _shelf[1]
-	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _label.grow_vertical = Control.GROW_DIRECTION_BEGIN; _label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _label.add_theme_constant_override("line_spacing", 0); _label.visible = false; w.hud._shadow(_label); w.hud._pin(_label, 0.5, 1.0, Vector2(-450, -170), Vector2(900, 0), w.hud.root)
+	_label.grow_vertical = Control.GROW_DIRECTION_BEGIN; UI.subtitle(w.hud, _label, 1.0, -170.0, 900.0)
 	_flash.color = Color(UI.INK, 0.0); _flash.mouse_filter = Control.MOUSE_FILTER_IGNORE; _flash.set_anchors_preset(Control.PRESET_FULL_RECT); _flash.visible = false; w.hud.root.add_child(_flash)
 	add_child(_eye); add_child(_wide); _press.add_child(_leaf); add_child(_press)
 func _exit_tree() -> void:

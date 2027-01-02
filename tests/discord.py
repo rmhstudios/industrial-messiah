@@ -35,7 +35,7 @@ def step(name, test, wait=25):
     if not good: bad.append(name)
     return good
 host, friend, idle = (App(d) for d in sys.argv[1:4]); print('READY', flush=True); size = lambda a: a.last().get('party', {}).get('size')
-step('all three games find Discord', lambda: host.hello and friend.hello and idle.hello, 40)
+step('all three games find Discord', lambda: host.hello and friend.hello and idle.hello, 150)   # the friend only starts once the host listens, and on a busy machine each start takes a while
 step('they say who they are', lambda: host.hello == {'v': 1, 'client_id': '123456789012345678'})
 step('they answer a ping', lambda: any(op == 4 for op, _, _ in host.said))
 step('title screen status', lambda: idle.last().get('details') == 'At the title screen' and idle.last().get('buttons') and 'party' not in idle.last())

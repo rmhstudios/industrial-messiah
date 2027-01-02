@@ -26,9 +26,13 @@ fn hash(k: u32) -> f32 { let mut h = k.wrapping_mul(0x9e37_79b9); h = (h ^ (h >>
 fn shores(h: &[f32], sea: f32) -> Vec<f32> {
     let mut d: Vec<f32> = h[..N * N].iter().map(|&y| if y < sea - 0.05 { 1e6 } else { 0.0 }).collect(); let far = STEP * std::f32::consts::SQRT_2;
     for j in 0..N { for i in 0..N { let k = j * N + i; if d[k] == 0.0 { continue; } let mut m = d[k];
-        if i > 0 { m = m.min(d[k - 1] + STEP); } if j > 0 { m = m.min(d[k - N] + STEP); if i > 0 { m = m.min(d[k - N - 1] + far); } if i + 1 < N { m = m.min(d[k - N + 1] + far); } } d[k] = m; } }
+        if i > 0 { m = m.min(d[k - 1] + STEP); }
+        if j > 0 { m = m.min(d[k - N] + STEP); if i > 0 { m = m.min(d[k - N - 1] + far); }
+        if i + 1 < N { m = m.min(d[k - N + 1] + far); } } d[k] = m; } }
     for j in (0..N).rev() { for i in (0..N).rev() { let k = j * N + i; if d[k] == 0.0 { continue; } let mut m = d[k];
-        if i + 1 < N { m = m.min(d[k + 1] + STEP); } if j + 1 < N { m = m.min(d[k + N] + STEP); if i + 1 < N { m = m.min(d[k + N + 1] + far); } if i > 0 { m = m.min(d[k + N - 1] + far); } } d[k] = m; } }
+        if i + 1 < N { m = m.min(d[k + 1] + STEP); }
+        if j + 1 < N { m = m.min(d[k + N] + STEP); if i + 1 < N { m = m.min(d[k + N + 1] + far); }
+        if i > 0 { m = m.min(d[k + N - 1] + far); } } d[k] = m; } }
     d
 }
 /// In every square with enough water one shoal: where it is about two metres deep, some of them close to the bank and some further out. After them those of the deep.

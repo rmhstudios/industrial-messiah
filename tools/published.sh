@@ -12,6 +12,6 @@ else gh release download "v$V" -p "IndustrialMessiah-v$V-linux.tar.gz" -D "$T" &
 X=$(find "$T/build" -name IndustrialMessiah.x86_64 | head -1); [ -n "$X" ] || { echo "No IndustrialMessiah.x86_64 in the build"; exit 1; }; chmod +x "$X"
 echo "Running $V for a moment, to make its world"
 (cd "$(dirname "$X")" && XDG_DATA_HOME="$T/data" HOME="$T/home" exec "$X" --headless --max-fps 60 -- --server x --port $((20000 + RANDOM % 20000)) --name Old --update off --full x --rich x) > "$T/log" 2>&1 & P=$!
-sleep 14; kill -TERM $P 2>/dev/null || true; for i in $(seq 100); do kill -0 $P 2>/dev/null || break; sleep 0.2; done; kill -KILL $P 2>/dev/null || true; wait $P 2>/dev/null || true; P=
+sleep 14; kill -TERM $P 2>/dev/null || true; for _ in $(seq 100); do kill -0 $P 2>/dev/null || break; sleep 0.2; done; kill -KILL $P 2>/dev/null || true; wait $P 2>/dev/null || true; P=
 S=$(find "$T/data" "$T/home" -path '*/saves/Old.sav' | head -1); [ -n "$S" ] || { echo "It saved no world:"; tail -20 "$T/log"; exit 1; }
 "$G" --headless --path . -s tools/published.gd -- "$V" "$T/data.gd" "$T/sim.gd" "$S"

@@ -92,6 +92,7 @@ impl Cape {
         }
         if n > 0 { self.pins = pins; self.limb = limb; } else { for (c, v) in pins.iter().enumerate() { self.p.set(c, *v); } }
     }
+    #[allow(clippy::manual_clamp)] // clamp keeps a NaN, max and min turn it into a bound
     fn sub(&mut self, pins: &[Vector3; COLS], limb: &[(Vector3, Vector3)], scale: f32, wind: Vector3, floor: Floor, h: f32) {
         self.t += h; let t = self.t; let keep = (-1.1 * h).exp() * h; let ih = 1.0 / h; let hh = h * h; let heavy = 9.81 * hh * (1.0 - 0.94 * self.wet); let wind = wind * (1.0 - self.wet); let o = self.p.clone();
         for r in 1..ROWS {
@@ -138,6 +139,7 @@ impl Cape {
     pub fn stretch(&self, scale: f32) -> (f32, usize) { let mut w = (1f32, 0); for i in 0..N - COLS { let l = (self.p.at(i) - self.p.at(i + COLS)).length() / (LENGTH / (ROWS - 1) as f32 * scale); if l > w.0 { w = (l, i); } } w }
 }
 /// Out of the limbs, which hold the cloth a little, and off the ground.
+#[allow(clippy::manual_clamp)] // clamp keeps a NaN, max and min turn it into a bound
 fn push(p: &mut Pts, q: &mut Pts, limb: &[(Vector3, Vector3)], near: &[u32], scale: f32, g: Floor) {
     for r in 1..ROWS {
         let s = r * COLS; let (x, y, z) = (&mut p.x[s..s + COLS], &mut p.y[s..s + COLS], &mut p.z[s..s + COLS]); let (qx, qy, qz) = (&mut q.x[s..s + COLS], &mut q.y[s..s + COLS], &mut q.z[s..s + COLS]);

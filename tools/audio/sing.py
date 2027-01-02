@@ -4,7 +4,7 @@ every voice of the choir is a mixture of several of the model's own. KOKORO name
 github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models. Needs onnx, onnxruntime, pyworld. Used by songs.py."""
 import os, re, hashlib
 import numpy as np, pyworld as pw
-from keys import midi, hz
+from keys import midi
 FS = 24000; FIRM = 8.8; K = os.environ.get('KOKORO', ''); KEEP = os.environ.get('SING_CACHE', '')   # one frame of the model is 25 ms
 _net = []
 def net():
@@ -34,12 +34,12 @@ def parse(line):
     return out
 def phrase(line, step=.5, breath=.32, rng=None, late=0.0, deep=32, move=0):
     """The sounds, their frames and the pitch of a line whose first beat is PRE seconds in."""
-    S = parse(line); ph, du, f0, marks = [' '], [24], [], []; t = PRE = .6; plan = []; at = PRE
+    S = parse(line); ph, du, marks = [' '], [24], []; PRE = .6; plan = []; at = PRE
     for s, notes, st, end in S:
         L = sum(b for _, b in notes)*step
         if s: plan.append([s, notes, st, end, at, at+L])
         at += L
-    F = lambda x: int(round(x/.025)); now = 24; tr = []   # frames so far, and what they say
+    F = lambda x: int(round(x/.025)); now = 24   # frames so far
     split = lambda s: (lambda q, i: (q[:i], q[i], q[i+1:]))(sounds(s), next(i for i, c in enumerate(sounds(s)) if c in 'aeiou'))
     parts = [split(p[0]) for p in plan]; ln = lambda q: sum(LONG[c] for c in q)
     ph, du = [], []
@@ -53,7 +53,7 @@ def phrase(line, step=.5, breath=.32, rng=None, late=0.0, deep=32, move=0):
         for c in z: ph.append(c); du.append(LONG[c]); now += LONG[c]
         if last and i+1 < len(plan): g = F(plan[i+1][4])-ln(nxt)-now; ph.append(' '); du.append(max(1, g)); now += max(1, g)
         elif p[3] and not last: ph.append(' '); du.append(1); now += 1
-    N = lead+sum(du)+12; f = np.zeros(N*2); x = np.arange(N*2)*.0125; R = rng or np.random.default_rng(1); first = None; tgt = np.full(N*2, np.nan)
+    N = lead+sum(du)+12; f = np.zeros(N*2); x = np.arange(N*2)*.0125; R = rng or np.random.default_rng(1); tgt = np.full(N*2, np.nan)
     for p in plan:
         b = p[4]
         for n, l in p[1]: m = midi(n)+move; k = (x >= b-.03) & (x < b+l*step); tgt[k] = m; b += l*step

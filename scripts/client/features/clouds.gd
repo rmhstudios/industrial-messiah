@@ -32,7 +32,7 @@ func _ready() -> void:
 	_crown = Mats.multi(_ball, PUFFS * 8); _crown.material_override = _mats[1].duplicate(); _crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _crown.multimesh.visible_instance_count = 0; add_child(_crown)
 	for i in 3: var m := MeshInstance3D.new(); m.mesh = _streak(i); m.material_override = _lit(Color(0.72, 0.84, 1.0, 1.0)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visible = false; add_child(m); _bolts.append(m)
 	w.builds.changed.connect(_built)
-static func _lit(c: Color) -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.disable_fog = true; m.albedo_color = c; return m
+static func _lit(c: Color) -> StandardMaterial3D: var m := Mats.additive(c); m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.disable_fog = true; return m
 ## A bolt, 90 m from the sky to the tip of a rod: two bands across each other, bent alike.
 static func _streak(k: int) -> ArrayMesh:
 	var r := RandomNumberGenerator.new(); r.seed = 11 + k; var v := PackedVector3Array(); var ix := PackedInt32Array(); var at := Vector3.ZERO
@@ -124,9 +124,7 @@ func _drifts() -> void:
 func warm(stand: Node3D) -> void:
 	for n: Node in _loft.get_children():
 		if n is MultiMeshInstance3D: var q := Mats.multi(n.multimesh.mesh, 1); q.material_override = n.material_override; q.multimesh.set_instance_transform(0, Transform3D()); q.multimesh.visible_instance_count = 1; q.cast_shadow = n.cast_shadow; stand.add_child(q)
-	for i in 4:
-		var l := []; l.resize(Mesh.ARRAY_MAX); l[0] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP]); l[1] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK]); if i == 0 or i == 2: l[3] = PackedColorArray([Color.RED, Color.RED, Color.RED])
-		l[12] = PackedInt32Array([0, 2, 1]); _shown(_mesh(l), _mats[i], stand)
+	for i in 4: _shown(Mats.triangle(i == 0 or i == 2), _mats[i], stand)
 	_shown(_bolts[0].mesh, _bolts[0].material_override, stand); var a := Mats.multi(_ball, 1); a.material_override = _angels.material_override; a.multimesh.set_instance_transform(0, Transform3D()); a.multimesh.visible_instance_count = 1; a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stand.add_child(a); stand.add_child(Mats.node("ladder_head"))
 
 func step(dt: float) -> void:

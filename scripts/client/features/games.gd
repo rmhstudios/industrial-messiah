@@ -21,7 +21,7 @@ var _want := ""; var _until := 0.0; var _left := 0.0                            
 var _gates := []; var _lamp := []; var _reeds := []; var _at := PackedVector2Array(); var _grown := 0.0; var _next := -1; var _r := 0.0; var _from := 0.0; var _walk := 9.0
 var _plate := UI.tag(Vector4(24, 8, 24, 9)); var _score_ := UI.h(8); var _us := UI.label("", 28, UI.BONE, "num", 600); var _them := UI.label("", 28, UI.BONE, "num", 600); var _a := UI.label("", 28, UI.BONE, "num", 600); var _b := UI.label("", 28, UI.AMBER, "num", 600); var _count := UI.glow(UI.label("", 100, UI.AMBER, "num", 600)); var _said := 0
 var _dark := ColorRect.new(); var _dark_n := UI.label("", 90, UI.AMBER, "num", 500); var _eye := Control.new()
-var _leave := UI.tag(Vector4(10, 6, 18, 7)); var _ring := UI.Ring.new(50.0); var _held := false; var _hold := 0.0; var _linger := 0.0
+var _leave := UI.tag(Vector4(10, 6, 18, 7)); var _ring := UI.use_ring(50.0); var _held := false; var _hold := 0.0; var _linger := 0.0
 
 # ---------------------------------------------------------------- who asks from outside
 func _mine() -> Array:
@@ -71,7 +71,7 @@ func _ready() -> void:
 	_dark.color = UI.INK; _dark.set_anchors_preset(Control.PRESET_FULL_RECT); var v := UI.v(10); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.alignment = BoxContainer.ALIGNMENT_CENTER; _dark.add_child(v); w.hud.root.add_child(_dark)
 	var t := UI.title(G.hide.name, 46); for l: Label in [t, _dark_n]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 	_eye.set_anchors_preset(Control.PRESET_FULL_RECT); _eye.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud.main.add_child(_eye); _eye.draw.connect(func(): _eye.draw_arc(_eye.size * 0.5, lerpf(34.0, 13.0, _look / G.hide.look), 0, TAU, 48, UI.SPICE, 2.0, true))
-	var k := UI.Keys.make("{use}", 16, 0.5); k.set_anchors_preset(Control.PRESET_FULL_RECT); k.size_flags_vertical = Control.SIZE_FILL; _ring.add_child(k); _ring.color = UI.SPICE; var r := UI.h(10); _leave.add_child(r); r.add_child(_ring); r.add_child(UI.label("Hold to leave", 16, UI.BONE, "body", 500))
+	var r := UI.h(10); _leave.add_child(r); r.add_child(_ring); r.add_child(UI.label("Hold to leave", 16, UI.BONE, "body", 500))
 	w.hud._pin(_leave, 0.5, 0.5, Vector2(0, 84), Vector2.ZERO); _leave.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	for c: Control in [_plate, _count, _dark, _eye, _leave]: c.visible = false; c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 ## One MultiMesh per surface of a model: [[MultiMesh, where the part sits in the model]].

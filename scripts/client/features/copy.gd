@@ -99,9 +99,7 @@ func _light() -> void:
 	if key == _glow_key: return
 	_glow_key = key; for n in _glow: n.queue_free()
 	_glow.clear(); if b == null: return
-	for part in Mats.model(key[1]):
-		var n := Mats.multi(part.mesh, 1, false); n.material_override = _mat; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n); _glow.append(n)
-		n.multimesh.set_instance_transform(0, (b.data.xf as Transform3D).scaled_local(Vector3.ONE * 1.02) * part.xf); n.multimesh.visible_instance_count = 1
+	_glow.append_array(Mats.glow_copy(self, key[1], b.data.xf, _mat))
 ## What the request to build carries after the rest: the tier, then what comes along.
 func more(type: String) -> Array:
 	var t = w.feature("trowel"); return [t.build_tier(type)] + along if type == last and along else t.more(type)

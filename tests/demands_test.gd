@@ -36,7 +36,7 @@ func test_demands_greeting() -> void:
 	s.level = 1; pass_(s, 1000); ok(d.matter.is_empty() and d.wait == 0.0, "once, and no demand before rank 2")
 func test_demands_greeting_answers() -> void:
 	for q in [["honour", D.honour, D.rival.honour], ["plain", D.plain, 0.0], ["defy", D.defy, D.rival.defy]]:
-		var s := world_(1, false); pass_(s, D.greet); ask_(s, q[0]); ok(s.rep[0] == q[1] and s.rep[Wrath.rival(0)] == q[2] and s.rep[1] == 0.0 and s.rep[3] == 0.0, "%s: %s" % [q[0], s.rep])
+		var sim_ := world_(1, false); pass_(sim_, D.greet); ask_(sim_, q[0]); ok(sim_.rep[0] == q[1] and sim_.rep[Wrath.rival(0)] == q[2] and sim_.rep[1] == 0.0 and sim_.rep[3] == 0.0, "%s: %s" % [q[0], sim_.rep])
 	var s := world_(1, false); pass_(s, D.greet + D.answer - 1); ok(not dem_(s).matter.is_empty(), "still open"); said.clear(); pass_(s, 1)
 	ok(dem_(s).matter.is_empty() and s.rep[0] == D.silence and sent[-1] == [0, "silence", ""], "silence: %s %s" % [s.rep, sent])
 	ok(said == ["The %s takes your silence as an insult" % Data.HOUSES[0].name], "one plain toast: %s" % [said])
@@ -94,7 +94,7 @@ func test_demands_time_stands() -> void:
 	s.parts.flood.phase = 0; s.mods_changed(); var peace: String = Data.COVENANTS.keys().filter(func(c): return Data.COVENANTS[c].get("mods", {}).get("raids", 1.0) <= 0.0)[0]
 	s.covenant = peace; s.mods_changed(); d.matter = {}; d.wait = 0.0; pass_(s, 5000); ok(d.matter.is_empty() and d.wait == 0.0 and d.state().is_empty(), "nothing under %s" % peace)
 func test_demands_warning() -> void:
-	var s := world_(); var d := dem_(s); open_(s, 2); var word := "2 minutes left to answer the %s" % Data.HOUSES[2].name
+	var s := world_(); open_(s, 2); var word := "2 minutes left to answer the %s" % Data.HOUSES[2].name
 	pass_(s, D.time - D.warn - 1); ok(count_(word) == 0, "not yet"); pass_(s, 1); ok(count_(word) == 1, "warned: %s" % [said]); pass_(s, 60); ok(count_(word) == 1, "once")
 func test_demands_leaders() -> void:
 	var s := Sim.new(0); var A: Leaders = s.parts.leaders

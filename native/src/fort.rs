@@ -152,7 +152,8 @@ fn cut(t: &[Vector3], low: f32, high: f32) -> Vec<Vector3> {
         let mut out = vec![];
         for i in 0..p.len() {
             let (a, b) = (p[i], p[(i + 1) % p.len()]); let (ia, ib) = ((a.y - y) * up >= 0.0, (b.y - y) * up >= 0.0);
-            if ia { out.push(a); } if ia != ib { out.push(a + (b - a) * ((y - a.y) / (b.y - a.y))); }
+            if ia { out.push(a); }
+            if ia != ib { out.push(a + (b - a) * ((y - a.y) / (b.y - a.y))); }
         }
         p = out;
     }
@@ -204,7 +205,7 @@ impl NativeFort {
     #[func]
     fn bake(tris: PackedVector3Array, grid: PackedByteArray) -> PackedByteArray {
         let mut out = grid.to_vec(); out.resize(N * N, 0);
-        for t in tris.as_slice().chunks_exact(3) { cover(&mut out, &cut(t, BAND[0], BAND[2]), 1); cover(&mut out, &cut(t, BAND[1], BAND[2]), 2); }
+        for t in tris.as_slice().as_chunks::<3>().0 { cover(&mut out, &cut(t, BAND[0], BAND[2]), 1); cover(&mut out, &cut(t, BAND[1], BAND[2]), 2); }
         PackedByteArray::from(out)
     }
 }

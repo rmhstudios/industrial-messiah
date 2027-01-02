@@ -21,7 +21,7 @@ impl Ring {
             for i in 0..SLOTS / 2 { for c in 0..n { self.v[i * n + c] = self.v[2 * i * n + c] + self.v[(2 * i + 1) * n + c]; } }
             self.v[SLOTS / 2 * n..].fill(0.0); self.len *= 2;
         }
-        let slot = &mut self.v[(self.t / self.len) as usize % SLOTS * n..][..n]; if self.t % self.len == 0 { slot.fill(0.0); }
+        let slot = &mut self.v[(self.t / self.len) as usize % SLOTS * n..][..n]; if self.t.is_multiple_of(self.len) { slot.fill(0.0); }
         for (a, b) in slot.iter_mut().zip(v) { *a += *b as f64; }
         self.t += 1;
     }

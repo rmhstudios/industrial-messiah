@@ -290,7 +290,7 @@ func _create() -> void:
 func _open(w: Dictionary) -> void: pick = w; made = {name = w.name, password = ""}; go("own")
 ## One world: what everybody can do who has been in it, and what only its owner can.
 func _own(c: Control) -> void:
-	_top(c, _cut(pick.name), "worlds"); var name_: Label = UI.band(c).get_child(1).get_child(0); name_.custom_minimum_size.x = minf(430.0, name_.get_theme_font("font").get_string_size(name_.text, 0, -1, name_.get_theme_font_size("font_size")).x + 3.0); name_.clip_text = true; name_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # others have chosen it, and it may be all W. Not yet in the tree, the label cannot tell its own size
+	_top(c, _cut(pick.name), "worlds"); var name_: Label = UI.band(c).get_child(1).get_child(0); name_.custom_minimum_size.x = minf(430.0, name_.get_theme_font("font").get_string_size(name_.text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_.get_theme_font_size("font_size")).x + 3.0); name_.clip_text = true; name_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # others have chosen it, and it may be all W. Not yet in the tree, the label cannot tell its own size
 	var k := UI.h(10); k.add_child(UI.label(pick.get("code", ""), 20, UI.BONE, "body", 600)); k.add_child(UI.button("Copy link", func(): DisplayServer.clipboard_set(there.link(pick.code)); notice("Link copied", "good"), true)); c.add_child(_row("Code", k)); var l := UI.h(10); var take := [UI.signed("download", "Download", _download), UI.signed("import", "Save a copy", _copy)]
 	if not pick.get("mine"):
 		c.add_child(UI.gap()); _room(c); c.add_child(l); for b in take + [UI.gap(), UI.signed("leave", "Remove", go.bind("leave"))]: l.add_child(b)

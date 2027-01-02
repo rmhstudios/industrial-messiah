@@ -22,12 +22,8 @@ static func price(type: String, t := 1, covenant := "", dearer := 1.0) -> Dictio
 ## Everything wholly inside the rectangle, walls on its border too.
 static func take(fac: Factory, rect: Rect2i) -> Dictionary:
 	var rows := []
-	for y in rect.size.y + 1: for x in rect.size.x + 1:
-		var t := rect.position + Vector2i(x, y); var here := []; var on := x < rect.size.x and y < rect.size.y
-		if on: var b := fac.at(t); here = [b if b and b.pos == t and x + b.size <= rect.size.x and y + b.size <= rect.size.y else null, fac.piece(t, 0), fac.piece(t, 1)]
-		if y < rect.size.y: here.append(fac.piece(t, 2))
-		if x < rect.size.x: here.append(fac.piece(t, 3))
-		for b: Factory.B in here: if b and b.type not in Data.TABLET_NOT: rows.append(_row([b.type, x, y, b.rot, b.recipe.trim_prefix(Factory.GIFT), b.filter.trim_prefix(Factory.GIFT)], b.tier))
+	for q: Array in Region.walk(fac, rect):
+		var b: Factory.B = q[0]; if b.type not in Data.TABLET_NOT: rows.append(_row([b.type, q[1], q[2], b.rot, b.recipe.trim_prefix(Factory.GIFT), b.filter.trim_prefix(Factory.GIFT)], b.tier))
 	return {name = "", size = rect.size, rows = rows}
 static func _row(r: Array, t: int) -> Array:
 	if t > 1: r.append(t)

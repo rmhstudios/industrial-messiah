@@ -156,3 +156,9 @@ func test_parley_saved() -> void:
 	b.parts.erase("parley"); b.parts.wrath.broke(1, "works", Vector2.ZERO); ok(b.parts.wrath.at_peace(1) == false, "and without the part the houses go on")
 func test_parley_at_once() -> void:
 	var s := world_(2); var t := fair_(s, 1, ["passage"]); var had := s.credits; s.request(1, "parley", [1, t]); s.request(2, "parley", [1, t]); ok(s.credits == had - t.give and pl_(s).pacts.size() == 1, "paid once: %s" % [toasts_()])
+
+## The leader is told which pact it is: some of them mean to break it, which only `Leaders` knows.
+func test_parley_told_to_the_leader() -> void:
+	var s := world_(); var l: Leaders = s.parts.leaders; l.plain = false; var tries := 0
+	while l.doomed[1].is_empty() and tries < 200: tries += 1; pl_(s).pacts = []; strike_(s, 1, ["peace"])
+	ok(pl_(s).holds(1, "peace") and l.doomed[1].keys() == ["peace"], "%d tries: %s" % [tries, l.doomed[1]])

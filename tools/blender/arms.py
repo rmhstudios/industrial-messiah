@@ -6,7 +6,7 @@ across, -1 to 1). Colour as in kit.py: sky seen, rubbed edge, hollow. Alpha is 1
 import sys, os, math, json, struct, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, bmesh, kit
-from mathutils import Vector, Matrix, Quaternion, noise
+from mathutils import Vector, Matrix, noise
 from mathutils.bvhtree import BVHTree
 sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/models/arms'); REG = {}
 X, Y, Z = Vector((1,0,0)), Vector((0,1,0)), Vector((0,0,1)); ALL = (1, 5)

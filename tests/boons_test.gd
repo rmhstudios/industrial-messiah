@@ -108,7 +108,7 @@ func ready_(s: Sim, rank: int) -> void:
 	s.level = rank - 1; s.spice.nat.extracted = s.spice.reserve * (Data.PROPHECIES[rank].pct + 0.000001)
 	var o: Offering = s.parts.offering; o.given(); o._given = s.offer(rank).duplicate()
 ## Keeps that this world never gets.
-func never_(s: Sim, n: int) -> void: s.parts.keep._fill(); for i in n: var k: KeepRules.Held = s.parts.keep.list[i]; k.never = true; k.stood = false; k.stands = false
+func never_(s: Sim, count: int) -> void: s.parts.keep._fill(); for i in count: var k: KeepRules.Held = s.parts.keep.list[i]; k.never = true; k.stood = false; k.stands = false
 func up_(s: Sim) -> bool: var was := s.level; s._progress(); return s.level == was + 1
 ## Any of them, in the order of `ids`.
 func beaten_(s: Sim, ids: Array) -> void: for id: String in ids: fell(s, id)
@@ -136,7 +136,7 @@ func test_boons_gate_keeps_that_never_rise() -> void:
 	for gone in 5:
 		var s: Sim = world()[0]; never_(s, gone); var can: int = 4 - gone; ok(s.parts.keep.foes() == can, "%d to fight" % can)
 		for rank: int in ASKS:
-			var n: int = mini(ASKS[rank], can); ok(s.parts.offering.wanted(rank) == ({captains = n} if n else {}), "%d never, rank %d: %s" % [gone, rank, s.parts.offering.wanted(rank)])
+			var count: int = mini(ASKS[rank], can); ok(s.parts.offering.wanted(rank) == ({captains = count} if count else {}), "%d never, rank %d: %s" % [gone, rank, s.parts.offering.wanted(rank)])
 		ok(s.parts.offering.wanted(16) == ({serpent = true} if can >= 3 else {}), "%d never, the serpent: %s" % [gone, s.parts.offering.wanted(16)])
 		s.objective = Data.step("captain"); s.obj_n = 0.0; s._obj_look(); ok((s.objective > Data.step("captain")) == (can == 0), "%d never: the captain step" % gone)
 		s.objective = Data.step("serpent"); s.obj_n = 0.0; s._obj_look(); ok((s.objective > Data.step("serpent")) == (can < 3), "%d never: the serpent step" % gone)

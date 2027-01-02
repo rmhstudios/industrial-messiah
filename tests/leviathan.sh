@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The giants through the real client. First one person: buy, enter, fly out, dig until it is full, unload, escape a worm.
 # Then a host and one client, who must see it in the same place while it drives, flies and stands.
-cd "$(dirname "$0")/.."; G=${GODOT:-godot}; P=${PORT:-24790}; D=$(mktemp -d); R=0
-begun() { for i in $(seq 900); do grep -q "^BOT" "$1" && return; sleep 0.1; done; }   # a host hears nobody while it builds its world, and a guest calls for 15 s only
+cd "$(dirname "$0")/.." || exit 1; G=${GODOT:-godot}; P=${PORT:-24790}; D=$(mktemp -d); R=0
+begun() { for _ in $(seq 900); do grep -q "^BOT" "$1" && return; sleep 0.1; done; }   # a host hears nobody while it builds its world, and a guest calls for 15 s only
 for B in ${GIANTS:-leviathan behemoth pilot smooth rays}; do echo "$B"; O=$(timeout -k 5 ${LIMIT:-500} $G --headless --fixed-fps 30 --path . -- --nosave --host x --port $P --bot $B 2>&1) || R=1
 echo "$O" | grep -E '^BOT|^  +[0-9]|SCRIPT ERROR|^ERROR|at: .*res://|handle_crash' | grep -vE 'leaked at exit|still in use'; echo "$O" | grep -qE 'SCRIPT ERROR|handle_crash' && R=1; done
 timeout -k 5 170 $G --headless --path . --max-fps 60 -- --nosave --host x --port $((P + 1)) --bot crawl --out "$D/host.json" > "$D/host.log" 2>&1 & A=$!

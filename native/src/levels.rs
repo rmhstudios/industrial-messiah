@@ -2,6 +2,7 @@
 //! are drawn, those of high rank first, and those that stay are larger for it, so that a crown stays as full as it was. The vertex shader says
 //! how many that are, smoothly and for every plant by itself (`thinned` in shaders/levels.gdshaderinc). The meshes made here only leave out what
 //! the shader has shrunk to nothing by then. So going from one to the next changes no pixel.
+use crate::dice::Dice;
 use crate::terrain::half;
 use godot::classes::mesh::ArrayType;
 use godot::prelude::*;
@@ -9,22 +10,19 @@ use godot::prelude::*;
 const TRY: usize = 10; // places asked for each piece of low rank, the one furthest from all others wins
 const EVEN: usize = 700; // so many are laid out evenly, the rest as it comes
 
-struct Dice(u32);
-impl Dice { fn roll(&mut self) -> f32 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 17; self.0 ^= self.0 << 5; (self.0 >> 8) as f32 / 16_777_216.0 } }
-
 /// Which piece every vertex belongs to, and how many there are. Corners in the same place hang together.
 pub fn pieces(v: &[Vector3], ix: &[i32]) -> (Vec<u32>, usize) {
     let mut up: Vec<u32> = (0..v.len() as u32).collect();
     fn top(up: &mut [u32], mut i: u32) -> u32 { while up[i as usize] != i { up[i as usize] = up[up[i as usize] as usize]; i = up[i as usize]; } i }
     let mut at = rustc_hash::FxHashMap::default();
     for (i, p) in v.iter().enumerate() { let first = *at.entry([p.x.to_bits(), p.y.to_bits(), p.z.to_bits()]).or_insert(i as u32); if first != i as u32 { let (a, b) = (top(&mut up, i as u32), top(&mut up, first)); up[a as usize] = b; } }
-    for t in ix.chunks_exact(3) { for k in 1..3 { let (a, b) = (top(&mut up, t[0] as u32), top(&mut up, t[k] as u32)); up[a as usize] = b; } }
+    for t in ix.as_chunks::<3>().0 { for k in 1..3 { let (a, b) = (top(&mut up, t[0] as u32), top(&mut up, t[k] as u32)); up[a as usize] = b; } }
     let mut names = rustc_hash::FxHashMap::default(); let of: Vec<u32> = (0..v.len() as u32).map(|i| { let t = top(&mut up, i); let n = names.len() as u32; *names.entry(t).or_insert(n) }).collect(); (of, names.len())
 }
 /// The order in which pieces stay, the last to go first: spread evenly over the whole, and rather from its outside, which hides the inside.
 pub fn order(at: &[Vector3]) -> Vec<u32> {
     let n = at.len(); if n == 0 { return vec![]; } let mid = at.iter().fold(Vector3::ZERO, |a, &b| a + b) / n as f32; let wide = at.iter().fold(Vector3::splat(1e-3), |a, &b| { let d = (b - mid).abs(); Vector3::new(a.x.max(d.x), a.y.max(d.y), a.z.max(d.z)) });
-    let mut d = Dice(0x2545_f491); let out: Vec<f32> = at.iter().map(|&p| { let q = (p - mid) / wide; q.length().min(1.0) }).collect();
+    let mut d = Dice::new(0x2545_f491); let out: Vec<f32> = at.iter().map(|&p| { let q = (p - mid) / wide; q.length().min(1.0) }).collect();
     let mut left: Vec<(f32, u32)> = (0..n).map(|i| (d.roll().max(1e-6).powf(1.0 / (0.5 + 1.2 * out[i] * out[i])), i as u32)).collect(); left.sort_by(|a, b| b.0.total_cmp(&a.0)); let mut left: Vec<u32> = left.into_iter().map(|q| q.1).collect();
     let even = EVEN.min(n); let mut r: Vec<u32> = Vec::with_capacity(n);
     for k in 0..even {   // among the next few
@@ -54,7 +52,7 @@ fn coarse(v: &[Vector3], ix: &[[u32; 3]], grain: f32) -> Vec<[u32; 3]> {
 fn corners(a: &VarArray) -> Option<(PackedVector3Array, PackedInt32Array)> { Some((a.get(ArrayType::VERTEX.ord() as usize)?.try_to().ok()?, a.get(ArrayType::INDEX.ord() as usize)?.try_to().ok()?)) }
 /// The triangles of every piece.
 fn split(v: &[Vector3], ix: &[i32]) -> (usize, Vec<Vec<[u32; 3]>>) {
-    let (of, many) = pieces(v, ix); let mut tris = vec![vec![]; many]; for t in ix.chunks_exact(3) { tris[of[t[0] as usize] as usize].push([t[0] as u32, t[1] as u32, t[2] as u32]); } tris.retain(|t| !t.is_empty()); (tris.len(), tris)
+    let (of, many) = pieces(v, ix); let mut tris = vec![vec![]; many]; for t in ix.as_chunks::<3>().0 { tris[of[t[0] as usize] as usize].push([t[0] as u32, t[1] as u32, t[2] as u32]); } tris.retain(|t| !t.is_empty()); (tris.len(), tris)
 }
 /// The middle of the box round a piece.
 fn middle(v: &[Vector3], t: &[[u32; 3]]) -> Vector3 { let (mut lo, mut hi) = (Vector3::splat(f32::MAX), Vector3::splat(f32::MIN)); for &i in t.iter().flatten() { let p = v[i as usize]; lo = Vector3::new(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z)); hi = Vector3::new(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z)); } (lo + hi) * 0.5 }
@@ -103,7 +101,7 @@ mod tests {
     use super::*;
     #[test]
     fn order_takes_everything_once_and_spreads() {
-        let mut d = Dice(7); let at: Vec<Vector3> = (0..3000).map(|_| Vector3::new(d.roll(), d.roll(), d.roll())).collect(); let r = order(&at); let mut s = r.clone(); s.sort(); assert!(s.iter().enumerate().all(|(i, &k)| i == k as usize));
+        let mut d = Dice::new(7); let at: Vec<Vector3> = (0..3000).map(|_| Vector3::new(d.roll(), d.roll(), d.roll())).collect(); let r = order(&at); let mut s = r.clone(); s.sort(); assert!(s.iter().enumerate().all(|(i, &k)| i == k as usize));
         // the first forty reach into every eighth of the cube
         let mut hit = [0; 8]; for &k in &r[..40] { let p = at[k as usize]; hit[(p.x > 0.5) as usize + 2 * (p.y > 0.5) as usize + 4 * (p.z > 0.5) as usize] += 1; } assert!(hit.iter().all(|&h| h > 1), "{hit:?}"); assert!(order(&[]).is_empty());
     }

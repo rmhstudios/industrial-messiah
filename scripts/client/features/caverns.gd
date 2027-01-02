@@ -31,8 +31,7 @@ func _built(b: Factory.B, there: bool) -> void:
 
 ## The rock has no texture coordinates, which is a pipeline of its own.
 func warm(stand: Node3D) -> void:
-	var l := []; l.resize(Mesh.ARRAY_MAX); l[0] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP]); l[1] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK]); l[3] = PackedColorArray([Color.RED, Color.RED, Color.RED]); l[12] = PackedInt32Array([0, 2, 1])
-	var a := ArrayMesh.new(); a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, l); var m := MeshInstance3D.new(); m.mesh = a; m.material_override = Mats.slot("cave"); stand.add_child(m); stand.add_child(Mats.node("shaft_ladder"))
+	var m := MeshInstance3D.new(); m.mesh = Mats.triangle(); m.material_override = Mats.slot("cave"); stand.add_child(m); stand.add_child(Mats.node("shaft_ladder"))
 func hello(d: Dictionary) -> void:
 	if not Net.sim: _nat().dig_all(d.get("dug", PackedInt32Array()))
 	_stale = true; for k: Vector2i in _pieces: _due[k] = true

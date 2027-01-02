@@ -59,7 +59,7 @@ impl NativeLand {
         for (x, z, reach, v) in fac.air() {
             if v > 0.0 { if smokes { choke(&mut self.left, &rows, &[x, z, reach, v], 0.02); } } else { let (g, gift) = (self.grove, &mut self.gift); around(&rows, x, z, g.x, |k, dx, dz| gift[k] -= v * smooth(g.x, g.y, (dx * dx + dz * dz).sqrt())); }
         }
-        for h in dig.chunks_exact(4) { choke(&mut self.left, &rows, h, 0.02); }
+        for h in dig.as_chunks::<4>().0 { choke(&mut self.left, &rows, h, 0.02); }
         let w = worn(spent); for k in 0..n { let to = (rest(self.order[from + k], w, spice.ratio(from + k)) * self.left[k] + self.gift[k]).min(1.0); let v = &mut self.life[from + k]; *v += (to - *v).clamp(-down, up); }
     }
 }
@@ -70,7 +70,6 @@ impl NativeLand {
     fn setup(&mut self, land: Gd<NativeTerrain>, seed: i64) { self.level = water_level(&land.bind(), WATER); self.order = order(seed); self.life = vec![1.0; W * W]; self.sent = vec![255; W * W]; self.turn = 0; }
     /// One slice of twenty. spent: share of the garden's manna that was ever taken. dig: flat [x, z, reach, strength] of all that dig. heal, wither: seconds from one end to the other.
     #[func]
-    #[allow(clippy::too_many_arguments)]
     fn tend(&mut self, slice: i64, spice: Gd<NativeSpice>, fac: Gd<NativeFactory>, spent: f32, dig: PackedFloat32Array, heal: f32, wither: f32, smokes: bool) {
         let i = slice.rem_euclid(SLICES as i64) as usize; self.step(i * W / SLICES..(i + 1) * W / SLICES, &spice.bind(), &fac.bind(), spent, dig.as_slice(), PASS / heal.max(PASS), PASS / wither.max(PASS), smokes);
     }
@@ -91,10 +90,11 @@ impl NativeLand {
     #[func]
     fn drain(&mut self, most: i64) -> PackedByteArray {
         let mut v = vec![]; if !self.known() || self.sent.len() != W * W { return PackedByteArray::new(); } let from = self.turn;
-        for i in 0..W * W { let k = (from + i) % (W * W); if (self.life[k] - self.sent[k] as f32 / 255.0).abs() <= TOLD { continue; } if v.len() >= most.max(0) as usize * 3 { self.turn = k; break; } self.sent[k] = byte(self.life[k]); v.extend((k as u16).to_le_bytes()); v.push(self.sent[k]); }
+        for i in 0..W * W { let k = (from + i) % (W * W); if (self.life[k] - self.sent[k] as f32 / 255.0).abs() <= TOLD { continue; }
+        if v.len() >= most.max(0) as usize * 3 { self.turn = k; break; } self.sent[k] = byte(self.life[k]); v.extend((k as u16).to_le_bytes()); v.push(self.sent[k]); }
         PackedByteArray::from(v)
     }
-    #[func] fn apply(&mut self, b: PackedByteArray) { if self.known() { for c in b.as_slice().chunks_exact(3) { self.life[u16::from_le_bytes([c[0], c[1]]) as usize] = c[2] as f32 / 255.0; } } }
+    #[func] fn apply(&mut self, b: PackedByteArray) { if self.known() { for c in b.as_slice().as_chunks::<3>().0 { self.life[u16::from_le_bytes([c[0], c[1]]) as usize] = c[2] as f32 / 255.0; } } }
     /// 256 x 256 RGBA8 for the map: only what gives or takes something shows. Withered land is hatched.
     #[func]
     fn map_rgba(&self, alive: Color, dry_: Color) -> PackedByteArray {

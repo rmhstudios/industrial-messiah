@@ -11,7 +11,7 @@ var _veil := ColorRect.new(); var _label := UI.title("", 25); var _tight := fals
 
 func _ready() -> void:
 	_veil.color = UI.INK; _veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; _veil.set_anchors_preset(Control.PRESET_FULL_RECT); _veil.visible = false; w.hud.root.add_child(_veil); w.hud.root.move_child(_veil, 0)
-	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _label.add_theme_constant_override("line_spacing", 0); _label.visible = false; w.hud._shadow(_label); w.hud._pin(_label, 0.5, TOP, Vector2(-WIDE * 0.5, 0), Vector2(WIDE, 0), w.hud.root)
+	UI.subtitle(w.hud, _label, TOP, 0.0, WIDE)
 
 func hello(d: Dictionary) -> void: state(d)
 func state(d: Dictionary) -> void: sleep = d.get("sleep", false); phase = d.get("phase", ""); left = d.get("left", 0.0); who = d.get("who", ""); goods = d.get("goods", []); signs = d.get("signs", []); thin = d.get("thin", 1.0)

@@ -365,7 +365,7 @@ func fallen(keep_id: String, folk: Array) -> void:
 	for p: Sim.P in _court(k): if not p in who: who.append(p)
 	k.cap = DOWN; k.shut = false
 	if s.parts.has("arms") and s.parts.arms.has_method("grant"): for p: Sim.P in who: s.parts.arms.grant(p, K.gifts[k.h])
-	if s.parts.has("boons"): s.parts.boons.win(id)   # every time, called for or not
+	if s.parts.has("boons"): s.parts.boons.win(keep_id)   # every time, called for or not
 	if k.called: k.called = false; _show(k); return   # a fight that was called for changes nothing else of the keep
 	k.fallen = true; k.striker = who[0].name if who else ""
 	if not k.given:

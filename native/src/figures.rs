@@ -4,6 +4,7 @@
 //!  * the upper body has its own pose (`upper`), so people cut, guard, dig and aim while they walk
 //!  * torso and head follow the eyes
 //!  * a change of action keeps the motion of the old one and lets it fade (`Blend`), so nothing jumps
+//!
 //! docs/ART_GUIDE.md, "Movement", explains how to add an action.
 use crate::arms::{self, Arm, Hold, Stroke, Trail, ARMS};
 use crate::cloth::{Cape, N as POINTS};
@@ -17,8 +18,8 @@ use godot::prelude::*;
 use std::f32::consts::{PI, TAU};
 
 pub const J: usize = 16;
-const PARENT: [usize; J] = [0, 0, 1, 1, 1, 4, 0, 6, 1, 8, 0, 10, 9, 9, 7, 11];
-const PIVOT: [[f32; 3]; J] = [[0.0, 0.95, 0.0], [0.0, 1.05, 0.0], [0.0, 1.58, 0.0], [0.0, 1.5, 0.02], [-0.208, 1.44, 0.0], [-0.238, 1.16, 0.0], [-0.095, 0.95, 0.0], [-0.10, 0.52, -0.01],
+pub const PARENT: [usize; J] = [0, 0, 1, 1, 1, 4, 0, 6, 1, 8, 0, 10, 9, 9, 7, 11];
+pub const PIVOT: [[f32; 3]; J] = [[0.0, 0.95, 0.0], [0.0, 1.05, 0.0], [0.0, 1.58, 0.0], [0.0, 1.5, 0.02], [-0.208, 1.44, 0.0], [-0.238, 1.16, 0.0], [-0.095, 0.95, 0.0], [-0.10, 0.52, -0.01],
     [0.208, 1.44, 0.0], [0.238, 1.16, 0.0], [0.095, 0.95, 0.0], [0.10, 0.52, -0.01], [0.240, 0.815, -0.045], [0.240, 0.815, -0.045], [-0.10, 0.10, 0.01], [0.10, 0.10, 0.01]];
 const BODY: usize = 0;
 const TORSO: usize = 1;
@@ -211,7 +212,7 @@ fn calm(f: &Fig, r: &mut [[f32; 3]; J]) {
 /// Pose of the action. Angles are [bend, turn, tilt] in the joint's own space. Forward is a negative bend for the torso and a
 /// positive one for limbs. Returns how far the hips move with it.
 fn upper(f: &Fig, act: i32, r: &mut [[f32; 3]; J]) -> Vector3 {
-    let t = f.t; let mut off = Vector3::ZERO; let b = (f.life * 1.6).sin(); let dir = if f.combo % 2 == 0 { 1.0 } else { -1.0 };
+    let t = f.t; let mut off = Vector3::ZERO; let b = (f.life * 1.6).sin(); let dir = if f.combo.is_multiple_of(2) { 1.0 } else { -1.0 };
     match act {
         SNEAK => { let (l, q) = (f.arm[0].x, f.arm[1].x); let w = (f.life * 1.9).sin(); r[ARML] = [0.15 - l * 0.5, -0.1, -0.55 - 0.15 * w]; r[ARMR] = [0.15 - q * 0.5, 0.1, 0.50 - 0.15 * w]; r[FOREL][0] = 0.65; r[FORER][0] = 0.55; r[TORSO][1] = (l - q) * 0.45; r[TORSO][0] = -0.16; r[TORSO][2] = w * 0.05; r[HEAD][1] = -(l - q) * 0.35; r[HEAD][0] = 0.10; }
         LIGHT => { let k = s(0.0, 0.050, t); let w = s(0.050, 0.135, t); let o = s(0.20, 0.40, t); r[TORSO] = [0.06 * k - 0.30 * w + 0.10 * o, (0.62 * k - 1.30 * w + 0.45 * o) * dir, 0.12 * dir * (k - 1.6 * w + o)]; r[BODY] = [-0.05 * w, (0.30 * k - 0.72 * w + 0.30 * o) * dir, 0.0]; r[ARML] = [0.35 * k - 0.95 * w + 0.4 * o, -0.2, -0.30 - 0.55 * w + 0.4 * o]; r[FOREL][0] = 1.10 - 0.55 * w; r[HEAD] = [0.10 * w, -(r[TORSO][1] + r[BODY][1]) * 0.85, 0.0]; off = fwd(0.0) * (0.20 * w - 0.05 * k) + Vector3::DOWN * (0.05 * w * (1.0 - o)); }
@@ -462,7 +463,8 @@ impl Fig {
             } else if !moving && plan.is_none() { let e = flat(f.at - rest).length() / c + wrap(f.yaw - yaw).abs() * 0.22; if e > worst.1 { worst = (i, e); } }
             // Bend at the ball of the foot when it trails, land on the heel when it leads.
             let trail = dir_len(hips - f.at, f.yaw) / c; let swing = f.t < 1.0; let want = if swing { mix(mix(0.55, 1.15, self.run.x) * (1.0 - s(0.15, 0.75, f.t)), -0.24 * go, s(0.4, 0.95, f.t)) } else if trail > 0.0 { s(0.10, 0.58, trail) * 0.85 } else { -s(0.12, 0.5, -trail) * 0.30 };
-            f.pitch.to(want, 0.022, dt); if swing || self.ik < 1.0 || (f.floor - hips.y).abs() > 0.62 * c { f.floor = floor(f.at.x, f.at.z); } if (f.y.x - f.floor).abs() > 1.2 { f.y = Spring { x: f.floor, v: 0.0 }; } f.y.to(f.floor, if above { 0.030 } else { 0.014 }, dt); f.at.y = f.y.x; self.foot[i] = f;
+            f.pitch.to(want, 0.022, dt); if swing || self.ik < 1.0 || (f.floor - hips.y).abs() > 0.62 * c { f.floor = floor(f.at.x, f.at.z); }
+            if (f.y.x - f.floor).abs() > 1.2 { f.y = Spring { x: f.floor, v: 0.0 }; } f.y.to(f.floor, if above { 0.030 } else { 0.014 }, dt); f.at.y = f.y.x; self.foot[i] = f;
         }
         if !moving && self.foot[0].t >= 1.0 && self.foot[1].t >= 1.0 && worst.1 > 0.085 { let f = &mut self.foot[worst.0]; f.from = f.at; f.yaw0 = f.yaw; f.t = 0.0; f.time = mix(0.34, 0.20, s(0.1, 0.5, worst.1)); }
     }
@@ -472,7 +474,8 @@ impl Fig {
         self.last = self.pos; self.rung = (self.rung + (moved.y + if self.anim == CLIMB { moved.dot(right(self.yaw)) } else { 0.0 }) / c).rem_euclid(0.8); let low = if arms(self.anim) && free(self.low) && self.goes_on() { self.low } else { self.anim }; let hill = if low == SLIDE { self.hill(ground) } else { 0.0 }; let over = low == SLIDE && if self.low == SLIDE { hill * self.lying < -0.45 && self.since > 0.3 } else { (hill > 0.25) != (self.lying > 0.0) }; if over { self.lying = -self.lying; }
         let other = low != self.low || over; let from = self.low; let slid = other && self.low == SLIDE && low != SLIDE; self.low = low; self.since = if other { 0.0 } else { self.since + dt }; let full = whole(low);
         // Another tool: the hands go down with the old one and come up with the new one, faster if it is needed at once.
-        let hurry = if matches!(self.anim, LIGHT | HEAVY | BLOCK | MINE | SMITE | ONLY) { 2.2 } else { 1.0 }; if self.tool != 1 || self.now[0] == self.has[0] { self.now = self.has; } if self.tool != self.weapon || self.now[0] != self.has[0] { self.stow = if self.tool == 0 && self.stow < 0.01 { 1.0 } else { (self.stow + dt * hurry / 0.13).min(1.0) }; if self.stow >= 1.0 { self.tool = self.weapon; self.now = self.has; self.was = -1; } } else { self.stow = (self.stow - dt * hurry / 0.24).max(0.0); }
+        let hurry = if matches!(self.anim, LIGHT | HEAVY | BLOCK | MINE | SMITE | ONLY) { 2.2 } else { 1.0 }; if self.tool != 1 || self.now[0] == self.has[0] { self.now = self.has; }
+        if self.tool != self.weapon || self.now[0] != self.has[0] { self.stow = if self.tool == 0 && self.stow < 0.01 { 1.0 } else { (self.stow + dt * hurry / 0.13).min(1.0) }; if self.stow >= 1.0 { self.tool = self.weapon; self.now = self.has; self.was = -1; } } else { self.stow = (self.stow - dt * hurry / 0.24).max(0.0); }
         let changed = self.anim != self.was || other;
         // Motion of the body, as smooth values.
         let raw = moved / dt.max(1e-4); let hop = changed && (borne(self.anim) || borne(self.was)) && moved.length() > 0.3; let raw = if hop || raw.length() > 120.0 { Vector3::ZERO } else { raw }; let carried = self.speed < 0.15 && !full && flat(raw).length() > 0.3 && flat(raw).length() < 14.0;
@@ -489,7 +492,11 @@ impl Fig {
             if !full || hung(low) || low == SLIDE { self.off[1].x += self.lift.x; self.lift = Spring::default(); }
             self.fade = if self.was == DEAD { 0.10 } else { quick(self.anim) }; let ahead = |i: usize| dir_len(self.foot[i].at - self.pos, self.face.x);
             if self.anim == DEAD { let v = dir_len(self.vel, self.face.x); self.way = if v > 2.5 { -1.0 } else if v < -1.0 || hash(self.seed.wrapping_add(self.steps)) > 0.45 { 1.0 } else { -1.0 }; }   // running they fall on their face
-            if self.anim == FALL { self.way = if ahead(0) > ahead(1) { 1.0 } else { -1.0 }; } if other && self.anim == FALL { self.leapt = self.was == SWIM; } if slid && !full { self.squat = Spring { x: 0.46, v: 0.0 }; self.fade = self.fade.min(0.06); } if self.was == DEAD && !full { self.squat = Spring { x: 0.60, v: 0.0 }; } if self.was == REST && !full { self.squat = Spring { x: 0.34, v: 0.0 }; self.fade = 0.16; }
+            if self.anim == FALL { self.way = if ahead(0) > ahead(1) { 1.0 } else { -1.0 }; }
+            if other && self.anim == FALL { self.leapt = self.was == SWIM; }
+            if slid && !full { self.squat = Spring { x: 0.46, v: 0.0 }; self.fade = self.fade.min(0.06); }
+            if self.was == DEAD && !full { self.squat = Spring { x: 0.60, v: 0.0 }; }
+            if self.was == REST && !full { self.squat = Spring { x: 0.34, v: 0.0 }; self.fade = 0.16; }
             if full { self.off[1].x -= self.drop.x * self.ik; self.drop = Spring::default(); }
             if matches!(self.was, FALL | TUMBLE) && !full { let f = -self.fell; self.squat.v += (0.30 * f + 0.016 * f * f).clamp(0.0, 7.0); self.lean[0].v += if self.eyes.is_some() { 0.0 } else { (self.fell * 0.10).max(-1.4) }; }   // the knees take the landing
         }
@@ -509,7 +516,8 @@ impl Fig {
         self.lie(low, self.pos.y - moved.y, dt, ground);
 
         // Pose of the upper body, then what the legs and eyes add to it.
-        let mut r = [[0f32; 3]; J]; calm(self, &mut r); if self.eyes.is_some() { self.ready(&mut r); } if self.anim > 2 && !mimes(self.anim) { let keep = [r[TORSO], r[HEAD]]; if !matches!(self.anim, SNEAK | PLACE | USE | CARRY) { r = [[0f32; 3]; J]; r[TORSO][0] = keep[0][0] * 0.5; } } let mut off = upper(self, low, &mut r);
+        let mut r = [[0f32; 3]; J]; calm(self, &mut r); if self.eyes.is_some() { self.ready(&mut r); }
+        if self.anim > 2 && !mimes(self.anim) { let keep = [r[TORSO], r[HEAD]]; if !matches!(self.anim, SNEAK | PLACE | USE | CARRY) { r = [[0f32; 3]; J]; r[TORSO][0] = keep[0][0] * 0.5; } } let mut off = upper(self, low, &mut r);
         if low != self.anim { let mut a = [[0f32; 3]; J]; if matches!(self.anim, PLACE | USE) { calm(self, &mut a); if self.eyes.is_some() { self.ready(&mut a); } } upper(self, self.anim, &mut a); for j in [ARML, FOREL, ARMR, FORER, W1, W2] { r[j] = a[j]; } for i in 0..3 { r[TORSO][i] += a[TORSO][i] * 0.8; r[HEAD][i] += a[HEAD][i] * 0.8; } }
         let armed = self.armed(); let two = armed.is_some_and(|a| a.two); let stroke = self.stroke();
         if let Some(st) = stroke { let (h, b, o) = st.pose(self.t); r[BODY] = h; r[TORSO] = b; r[HEAD] = [-(h[0] + b[0]) * 0.62, -(h[1] + b[1]) * 0.85, -(h[2] + b[2]) * 0.6]; off = o; if self.anim == ONLY && !two { let k = s(0.04, 0.12, self.t) * (1.0 - s(0.26, 0.46, self.t)); r[ARML] = [mix(0.35, -0.55, k), 0.0, mix(-0.12, -0.75, k)]; r[FOREL][0] = 0.6; } }
@@ -532,11 +540,12 @@ impl Fig {
         }
         if !matches!(self.anim, DEAD | TUMBLE) { let body = if matches!(self.anim, BLOCK | AIM | WIND) { 0.5 } else if matches!(self.anim, CARRIED | FLOAT) { 0.0 } else { 0.30 }; r[TORSO][1] += look * body * mix(1.0, 0.6, self.run.x); r[HEAD][1] += look * (1.0 - body * mix(1.0, 0.6, self.run.x)); r[TORSO][0] += nod * 0.22; r[HEAD][0] += nod * 0.50; }
         r[HEAD][1] = r[HEAD][1].clamp(-1.2, 1.2);
-        let (aim, half) = (off, self.fade); if changed { self.was = self.anim; } if self.cols[1] > 0.85 && self.flash < 0.5 { let k = hash(self.combo.wrapping_add(self.steps)); self.blend[TORSO].vel += Vector3::new(3.2, (k - 0.5) * 7.0, (k - 0.5) * 3.0); self.blend[HEAD].vel += Vector3::new(-4.0, 0.0, (0.5 - k) * 5.0); } self.flash = self.cols[1];
+        let (aim, half) = (off, self.fade); if changed { self.was = self.anim; }
+        if self.cols[1] > 0.85 && self.flash < 0.5 { let k = hash(self.combo.wrapping_add(self.steps)); self.blend[TORSO].vel += Vector3::new(3.2, (k - 0.5) * 7.0, (k - 0.5) * 3.0); self.blend[HEAD].vel += Vector3::new(-4.0, 0.0, (0.5 - k) * 5.0); } self.flash = self.cols[1];
         for (i, w) in [off.x, off.y, off.z].into_iter().enumerate() { self.off[i].to(w, if self.anim == DODGE { 0.022 } else if self.anim == REST { 0.008 } else if borne(self.anim) { half } else if full { half.min(0.05) } else { mix(0.055, 0.035, self.run.x) }, dt); } let off = Vector3::new(self.off[0].x, self.off[1].x, self.off[2].x);
         let legs = LEG.map(|l| l.map(|j| self.blend[j].out)); let had = [ARML, FOREL, ARMR, FORER].map(|j| self.blend[j].out); let mut q = [Basis::IDENTITY; J]; let mut goal = r.map(turn);
         if let Some(h) = &hold { let [a, b, w] = h.arm(self.eyes.is_some(), two); goal[ARMR] = a; goal[FORER] = b; goal[W1] = w; }
-        else if self.tool == 1 && armed.is_none() { let cut = match self.anim { LIGHT => Some(Cut::Light(self.combo % 2 == 0)), HEAVY => Some(Cut::Heavy), WIND => Some(Cut::Wind), BLOCK => Some(Cut::Block), _ => None }; if let Some(c) = cut { let [a, b, w] = strokes::arm(c, self.t, self.eyes.is_some()); goal[ARMR] = a; goal[FORER] = b; goal[W1] = w; } }
+        else if self.tool == 1 && armed.is_none() { let cut = match self.anim { LIGHT => Some(Cut::Light(self.combo.is_multiple_of(2))), HEAVY => Some(Cut::Heavy), WIND => Some(Cut::Wind), BLOCK => Some(Cut::Block), _ => None }; if let Some(c) = cut { let [a, b, w] = strokes::arm(c, self.t, self.eyes.is_some()); goal[ARMR] = a; goal[FORER] = b; goal[W1] = w; } }
         for j in 0..J { if j != CAPE { q[j] = self.blend[j].run(goal[j], changed, half, dt); } }
         // Drawn on twos: a pose stands for a twelfth of a second. The way through the world, the feet on it and the view never
         // wait, and a blow is drawn on ones, or it would have no weight.
@@ -574,7 +583,8 @@ impl Fig {
             let w = (self.life * 7.1).sin() * 0.008; let sd = self.lying; let (bent, long) = if sd < 0.0 { (0, 1) } else { (1, 0) };
             ankle[bent] = steep * Vector3::new(-0.08 * sd, 0.155, -0.24); ankle[long] = steep * Vector3::new(-0.13 * sd, 0.13 + w.max(0.0), -0.70); sole[long] = steep * turn([0.85, 0.12 * sd, 0.0]); poles[bent] = Some(steep * Vector3::new(0.90 * sd, -0.10, -0.42)); poles[long] = Some(steep * Vector3::new(-0.12 * sd, 1.0, 0.0)); let k = s(0.0, 0.14, self.since); ankle[bent].y += 0.12 * k * (1.0 - k); k   // over the ground on the way there
         } else { ik };
-        if let Some((yaw, pitch)) = self.eyes { self.arms_in_view(&mut m, &r, &q, yaw, pitch, dt); if self.tool == TABLETS { self.second_hand(&mut m, dt); } if two { self.wield(&mut m, stroke, hold.is_some() && !matches!(self.anim, USE), None, dt); } }
+        if let Some((yaw, pitch)) = self.eyes { self.arms_in_view(&mut m, &r, &q, yaw, pitch, dt); if self.tool == TABLETS { self.second_hand(&mut m, dt); }
+        if two { self.wield(&mut m, stroke, hold.is_some() && !matches!(self.anim, USE), None, dt); } }
         for i in 0..2 {
             let [a, b, e] = LEG[i]; let (h, kn, an) = (m[a] * v3(PIVOT[a]), m[b] * v3(PIVOT[b]), m[e] * v3(PIVOT[e])); self.foot[i].fk = rot * (an * c) + root;
             if step < 0.001 { continue; }
@@ -617,7 +627,8 @@ impl Fig {
 impl Fig {
     /// A blow begins: which of the quick ones it is.
     fn blow(&mut self) {
-        if self.anim != LIGHT { if matches!(self.anim, HEAVY | STAGGER | DEAD | ONLY) { self.struck = -9.0; } return; } if self.has[0] == 0 { return; } let k = self.has[0] as usize - 1; let n = ARMS[k].quick;
+        if self.anim != LIGHT { if matches!(self.anim, HEAVY | STAGGER | DEAD | ONLY) { self.struck = -9.0; } return; }
+        if self.has[0] == 0 { return; } let k = self.has[0] as usize - 1; let n = ARMS[k].quick;
         self.stage = if self.next >= 0 { self.next as usize % n } else if self.life - self.struck < tempo::BLOWS[k][of_stage(self.stage)].next + 0.5 { (self.stage + 1) % n } else { 0 }; self.next = -1; self.struck = self.life;
     }
     /// How wide and how high the model is drawn. Pilgrims are slimmer and taller than modelled, but not through their own eyes.
@@ -636,7 +647,8 @@ impl Fig {
             let tip = b * Vector3::FORWARD; let palm = wrist + strokes::grasp(tip, elbow - wrist) * PALM; let far = a.edge[1] + slip; let back = a.butt - slip; let face = if st.is_some_and(|s| s.trail == Trail::Face) { a.wide } else { 0.0 }; let flat_ = Vector3::new(tip.x, 0.0, tip.z).length().max(0.2);
             let (reach, low) = if face > 0.0 { (far, above(palm + tip * far + b * Vector3::DOWN * face) - 0.04) } else { (far, above(palm + tip * far)) }; let butt = above(palm - tip * back);
             let hold = st.map_or(0.0, |s| crate::noise::smooth(s.down[0] - 0.03, s.down[0], self.t) * (1.0 - crate::noise::smooth(s.down[1] - 0.05, s.down[1], self.t))); let brace = hold > 0.0 && a.edge[1] > 1.5;
-            let most = if self.low == SLIDE { 1.2 } else { 0.45 }; let lift = |h: f32, r: f32, k: f32| ((-h) / (r * flat_)).clamp(-most, most) * k; let mut by = 0.0; if brace { by = -lift(butt, back, hold); } else { if hold > 0.0 { by = lift(low, reach, if low < 0.0 { 1.0 } else { hold }); } else if low < 0.03 && self.anim != DEAD { by = lift(low - 0.03, reach, 1.0); } if butt < 0.0 && by == 0.0 { by = -lift(butt, back, 1.0); } }
+            let most = if self.low == SLIDE { 1.2 } else { 0.45 }; let lift = |h: f32, r: f32, k: f32| ((-h) / (r * flat_)).clamp(-most, most) * k; let mut by = 0.0; if brace { by = -lift(butt, back, hold); } else { if hold > 0.0 { by = lift(low, reach, if low < 0.0 { 1.0 } else { hold }); } else if low < 0.03 && self.anim != DEAD { by = lift(low - 0.03, reach, 1.0); }
+            if butt < 0.0 && by == 0.0 { by = -lift(butt, back, 1.0); } }
             if by != 0.0 { let ax = tip.cross(Vector3::UP); if ax.length() > 1e-3 { let q = Basis::from_axis_angle(ax.normalized(), by); b = q * b; m[W1].basis = q * m[W1].basis; m[W1].origin = wrist - m[W1].basis * v3(PIVOT[W1]); } }
         }
         let tip = b * Vector3::FORWARD; let hand = strokes::grasp(tip, elbow - wrist); let at = wrist + hand * PALM + tip * slip;
@@ -668,7 +680,7 @@ impl Fig {
         let want = if on { [((g(f * 0.4) - g(f * -0.4)) / 0.8).atan().clamp(-1.0, 1.0), self.hill(ground).clamp(-0.9, 0.9)] } else { [0.0; 2] }; for (z, w) in self.slant.iter_mut().zip(want) { z.to(w, 0.045, dt); }
         if low == SWIM {   // Nobody says how deep: as far down as they have come since the highest place, which is taken for the surface
             let v = self.vel; let far = flat(v).length(); if self.since == 0.0 { self.pace = 0.0; self.deep = 0.0; self.under = 0.0; self.dive = Spring { x: 1.2, v: 0.0 }; } else { self.deep = if self.gap > 0.0 { self.gap / c - AFLOAT } else { (self.deep - (p.y - was) / c).max(0.0) }; }
-            let steep = v.y.atan2(far.max(0.35)) * s(0.3, 1.2, v.length()); let steep = if self.since < 0.4 { steep.max(-1.0 * s(1.5, 6.0, far)) } else { steep }; self.dive.to(steep.clamp(-1.45, 1.45), 0.10, dt);   // who jumps in goes in with the feet
+            let steep = v.y.atan2(far.max(0.35)) * s(0.3, 1.2, v.length()); let steep = if self.since < 0.4 { steep.max(-s(1.5, 6.0, far)) } else { steep }; self.dive.to(steep.clamp(-1.45, 1.45), 0.10, dt);   // who jumps in goes in with the feet
             let want = s(0.25, 0.85, self.deep).max(s(0.45, 0.95, self.dive.x.abs()) * s(0.8, 2.0, v.length()) * (self.since > 0.25) as i32 as f32); self.under += (want - self.under) * (1.0 - (-dt * 7.0).exp());
             let sp = v.length(); self.pace = (self.pace + dt / if sp < 1.8 { mix(2.3, 1.45, s(0.3, 1.8, sp)) } else { mix(1.45, 1.0, s(2.6, 5.0, sp)) }).fract();
         }
@@ -900,7 +912,6 @@ impl NativeFigures {
     /// yaw: where the body faces. look: where the eyes go. speed 0 while the ground moves means being carried.
     /// weapon: 0 none, 1 blade, 2 tool or gun. house and flash go to the shader, a quarter more on the house sets the blade on fire.
     #[func]
-    #[allow(clippy::too_many_arguments)]
     fn put(&mut self, i: i64, pos: Vector3, yaw: f32, look: f32, anim: i64, speed: f32, pitch: f32, weapon: i64, house: f32, flash: f32) {
         let Some(f) = self.f.get_mut(i as usize) else { return }; let anim = anim as i32; let ok = |v: f32, old: f32| if v.is_finite() { v } else { old }; let pos = if pos.is_finite() { pos } else { f.pos }; let (yaw, look, speed, pitch, flash) = (ok(yaw, f.yaw), ok(look, f.look), ok(speed, 0.0), ok(pitch, 0.0), ok(flash, 0.0));   // one bad number, and somebody would vanish
         // What only the weapon can is no action of its own: it lies over whatever they do, as long as the second byte says so.
@@ -980,7 +991,8 @@ impl NativeFigures {
             }
             for m in std::iter::once(f.model).chain(f.wears.iter().copied().filter(|&w| w > 0)) {
                 let flags = parts[m as usize]; let mut put = |k: usize| { let b = &mut self.bufs[m as usize * LEVELS + k]; if b.len() < cap * 16 { b.extend_from_slice(&me); } };
-                if seen && !(f.eyes.is_some() && flags & ON_HEAD != 0) { put(level); } if flags & SHADELESS == 0 { put(LEVELS - 1); }
+                if seen && !(f.eyes.is_some() && flags & ON_HEAD != 0) { put(level); }
+                if flags & SHADELESS == 0 { put(LEVELS - 1); }
             }
             row += 1; if row >= self.rows { break; }
         }
@@ -995,11 +1007,13 @@ impl NativeFigures {
         for w in work { self.capes[w.0] = Some(w.4); }
         let mut rs = RenderingServer::singleton();
         for (k, b) in self.bufs.iter_mut().enumerate() {
-            let c = (b.len() / 16) as i32; if k >= meshes.len() || (c == 0 && !self.live[k]) { continue; } if self.live[k] != (c > 0) { self.turned.push(k as i32); } self.live[k] = c > 0; let id = meshes.at(k); rs.multimesh_set_visible_instances(id, c);
+            let c = (b.len() / 16) as i32; if k >= meshes.len() || (c == 0 && !self.live[k]) { continue; }
+            if self.live[k] != (c > 0) { self.turned.push(k as i32); } self.live[k] = c > 0; let id = meshes.at(k); rs.multimesh_set_visible_instances(id, c);
             if c > 0 { b.resize(cap * 16, 0.0); rs.multimesh_set_buffer(id, &PackedFloat32Array::from(b.as_slice())); }
         }
         for (k, b) in self.racks.iter_mut().enumerate() {
-            let c = (b.len() / 16) as i32; if c == 0 && !self.hung[k] { continue; } if self.hung[k] != (c > 0) { self.turned.push(-1 - k as i32); } self.hung[k] = c > 0; let id = self.arms[k]; rs.multimesh_set_visible_instances(id, c);
+            let c = (b.len() / 16) as i32; if c == 0 && !self.hung[k] { continue; }
+            if self.hung[k] != (c > 0) { self.turned.push(-1 - k as i32); } self.hung[k] = c > 0; let id = self.arms[k]; rs.multimesh_set_visible_instances(id, c);
             if c > 0 { b.resize(cap * 16, 0.0); rs.multimesh_set_buffer(id, &PackedFloat32Array::from(b.as_slice())); }
         }
         let bytes: Vec<u8> = self.tex.iter().flat_map(|v| v.to_le_bytes()).collect(); PackedByteArray::from(bytes)

@@ -1,7 +1,7 @@
 """Construction detail on top of kit.Model: curved shells, overlapping plates, seams, hatches, vents, ladders, rails.
 A surface here is a function P(u, v) -> point. Plates are cut from it, so they follow any curve."""
 import bmesh, math, random
-from mathutils import Vector, Matrix, Euler, noise
+from mathutils import Vector, Euler
 from kit import Model
 tau = math.tau
 
@@ -24,7 +24,7 @@ class Quad:
 def _put(M, bm, m, smooth=True): M._add(bm, m, (0,0,0), (0,0,0), 0, smooth=smooth)
 def plate(M, m, P, r, off=.0, thick=.05, cham=.015, nu=1, nv=1, out=None, warp=None, bm=None):
     """One plate over P(u0..u1, v0..v1), standing `thick` proud of the surface, with a chamfered rim."""
-    own = bm is None; bm = bm or bmesh.new(); u0, u1, v0, v1 = r; um, vm = (u0+u1)/2, (v0+v1)/2; e = 1e-3
+    own = bm is None; bm = bm or bmesh.new(); u0, u1, v0, v1 = r; um, vm = (u0+u1)/2, (v0+v1)/2
     lu = max((P(u1, vm)-P(u0, vm)).length, 1e-4); lv = max((P(um, v1)-P(um, v0)).length, 1e-4); cu, cv = min(cham/lu, .3)*(u1-u0), min(cham/lv, .3)*(v1-v0)
     sg = 1 if out is None else (1 if _n(P, um, vm).dot(out) > 0 else -1)
     def pt(u, v, h): n = _n(P, u, v)*sg; q = P(u, v) + n*h; return q + warp(q, n) if warp else q
@@ -182,7 +182,7 @@ CLAD = dict(concrete=dict(big=2.3, thick=.035, gap=.028, busy=.05, m2='concrete2
 def box(s, m, at, size, taper=(1,1), rot=(0,0,0), bevel=.04, shift=(0,0), plain=False):
     _box(s, m, at, size, taper, rot, bevel, shift)
     if plain or m not in CLAD or sorted(size)[1] < 1.0: return s
-    rng = random.Random(hash((round(at[0]*7), round(at[1]*7), round(at[2]*7), round(size[0]*9))) & 0xffff); lift = max(0., .02-at[2])
+    rng = random.Random(hash((round(at[0]*7), round(at[1]*7), round(at[2]*7), round(size[0]*9))) & 0xffff)
     for n, q in faces(at, size, taper, rot, shift).items():
         if at[2] < -.3 and n != 'top': a, b, c, d = q.c; t = min(-at[2]/size[2], .9); q = Quad(a.lerp(d, t), b.lerp(c, t), c, d)
         w, h = q.size()

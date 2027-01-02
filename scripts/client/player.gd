@@ -1117,11 +1117,11 @@ func _farthest(from: Vector3, back: Vector3, d: float) -> float:
 	var step := maxf(d / 48.0, 0.3); var t := d
 	while t > 0.0 and not _open(from + back * t): t -= step
 	if t == d: return d
-	t = maxf(t, 0.0); var shut := minf(t + step, d)
+	t = maxf(t, 0.0); var blocked := minf(t + step, d)
 	for i in 5:
-		var m := (t + shut) * 0.5
+		var m := (t + blocked) * 0.5
 		if _open(from + back * m): t = m
-		else: shut = m
+		else: blocked = m
 	return t
 ## Room for a camera: not in the ground, in a building, in or against the wall of a room, under its roof, in the halls of the temple or in a keep.
 func _open(p: Vector3) -> bool:

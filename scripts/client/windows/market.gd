@@ -143,7 +143,7 @@ func _contracts(list: Control) -> void:
 	if state.contracts.is_empty():
 		var none: String = (
 				"No offers. A house sends one every few minutes." if state.level >= 2
-				else "Houses send contracts once you are a %s." % Data.PROPHECIES[2].title
+				else "No offers yet. Houses send contracts from the rank %s on." % Data.PROPHECIES[2].title
 		)
 		list.add_child(UI.label(none, 15, UI.DIM))
 	for i in state.contracts.size():
@@ -217,7 +217,7 @@ func _charter(list: Control, i: int) -> void:
 			else "Needs " + Data.PROPHECIES[info.level].title
 	)
 	var buy := func(): Net.send("charter", [i])
-	var button := UI.button("Yours" if have else offer, buy, not have)
+	var button := UI.button("Claimed" if have else offer, buy, not have)
 	button.disabled = have or state.level < info.level or state.credits < cost
 	row.add_child(button)
 	list.add_child(card)
@@ -305,6 +305,12 @@ func _house(i: int) -> Control:
 	row.add_child(truce)
 	var gift := UI.button("", func(): Net.send("gift", [i]), false, 13)
 	row.add_child(gift)
+	var parley: Feature = w.feature("parley")
+	var negotiate := UI.button("Negotiate", func(): parley.open_on(i), false, 13)
+	row.add_child(negotiate)
+	var seal: Control = parley.Mark.new()
+	seal.position = Vector2(-5, -5)
+	negotiate.add_child(seal)
 	hud.live.append(
 			func():
 				var rep: float = w.st.rep[i]
@@ -317,7 +323,9 @@ func _house(i: int) -> Control:
 				reason.text = "%s  %+d" % [Wrath.WHY[why[0]], why[1]] if why else ""
 				truce.text = "Truce " + UI.clock(wrath.truce[i]) if wrath.truce and wrath.truce[i] > 0 else ""
 				gift.text = "Send gift  ◎ " + UI.short(price)
-				gift.disabled = w.st.credits < price or rep >= 100.0,
+				gift.disabled = w.st.credits < price or rep >= 100.0 or w.feature("war").with(i)
+				negotiate.visible = w.st.level >= Data.PARLEY.level
+				seal.on = parley.told.offers.has(i),
 	)
 	hud.live.back().call()
 	return card

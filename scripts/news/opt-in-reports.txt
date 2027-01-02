@@ -1,0 +1,2 @@
+Crash reports and play statistics
+Both are off until you turn them on in Settings, Game. They never hold your name, your account or a world.

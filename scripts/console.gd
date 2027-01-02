@@ -82,7 +82,7 @@ func _secret(which: int) -> RegEx:
 	return _re[which]
 func _store(to := FILE) -> void:
 	if to == FILE and (Settings.temp or not _dirty): return
-	var f := ConfigFile.new(); f.set_value("console", "place", place); f.set_value("console", "past", past.filter(func(l): return not _veiled.has(l)).slice(-PAST)); f.save(to); _dirty = false
+	var f := ConfigFile.new(); f.set_value("console", "place", place); f.set_value("console", "past", past.filter(func(l): return not _veiled.has(l)).slice(-PAST)); Saves.put(to, f.encode_to_text()); _dirty = false
 func _recall(from: String) -> void:
 	var f := ConfigFile.new(); if not FileAccess.file_exists(from) or f.load(from) != OK: return
 	var r = f.get_value("console", "place", place); if r is Rect2 and r.is_finite(): place = r

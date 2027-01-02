@@ -11,14 +11,14 @@ Beasts live where the land is alive. Nobody has given them names yet, so the gam
 
 |  | Group | Runs, m/s | Once tame |
 |---|--:|--:|---|
-| <img src="../../assets/icons/beast_lamb.png" width="72" alt=""> | 3 to 5 | 7 | Rest beside it to mend |
-| <img src="../../assets/icons/beast_hart.png" width="72" alt=""> | 2 to 4 | 11 | You run faster beside it |
-| <img src="../../assets/icons/beast_fox.png" width="72" alt=""> | 1 to 2 | 9 | On open land it finds things |
-| <img src="../../assets/icons/beast_hare.png" width="72" alt=""> | 2 to 4 | 10 | It hears raids 60 s early |
-| <img src="../../assets/icons/beast_dove.png" width="72" alt=""> | 3 to 5 | 11 | Kneel, and it shows you manna |
-| <img src="../../assets/icons/beast_raven.png" width="72" alt=""> | 1 to 3 | 11 | It cries before a serpent rises |
-| <img src="../../assets/icons/beast_ass.png" width="72" alt=""> | 1 to 3 | 7 | It carries 60 for you |
-| <img src="../../assets/icons/beast_lion.png" width="72" alt=""> | 1 to 2 | 9 | Raiders flinch at it |
+| <img src="../../assets/icons/beast_lamb.png" width="72" alt=""> | 3 to 5 | 7 | Rest beside it to mend. |
+| <img src="../../assets/icons/beast_hart.png" width="72" alt=""> | 2 to 4 | 11 | You run faster beside it. |
+| <img src="../../assets/icons/beast_fox.png" width="72" alt=""> | 1 to 2 | 9 | On open land it finds things. |
+| <img src="../../assets/icons/beast_hare.png" width="72" alt=""> | 2 to 4 | 10 | It hears raids 60 s early. |
+| <img src="../../assets/icons/beast_dove.png" width="72" alt=""> | 3 to 5 | 11 | Kneel, and it shows you manna. |
+| <img src="../../assets/icons/beast_raven.png" width="72" alt=""> | 1 to 3 | 11 | It cries before a serpent rises. |
+| <img src="../../assets/icons/beast_ass.png" width="72" alt=""> | 1 to 3 | 7 | It carries 60 for you. |
+| <img src="../../assets/icons/beast_lion.png" width="72" alt=""> | 1 to 2 | 9 | Raiders flinch at it. |
 
 <!-- /data -->
 
@@ -26,8 +26,8 @@ You need none of them to get on. Nobody can hurt them.
 
 ## Finding them
 
-- They live on [land](land.md) with at least 60 % life, 12 m or more from machines and rooms, not in water, on rock or on steep ground.
-- New groups come 90 to 190 m from you and out of your sight, first of the kinds there are fewest of, until about 28 live round the players.
+- They live on [land](land.md) with at least 60% life, 12 m or more from machines and rooms, not in water, on rock or on steep ground.
+- New groups appear out of sight, 90 to 190 m from you, until about 28 beasts live around the players. The rarest kinds come first.
 - They leave land that withers. An olive grove brings the land back, and then the beasts.
 - At night they lie down.
 - The map shows those within 250 m as green dots, with the name once there is one.
@@ -73,7 +73,7 @@ The table above says how each kind helps. The numbers behind it:
 | Help | How it works |
 |---|---|
 | Mends you | 3 health a second while you stand still within 4 m of it |
-| Makes you faster | You run 12 % faster within 12 m of it |
+| Makes you faster | You run 12% faster within 12 m of it |
 | Finds things | On foot and beyond the plateau, about every 5 minutes: 3 iron or copper ore. From rank 2 on sometimes 19 gearsets. Not in a room, with a full pack or on the day of rest |
 | Shows you manna | Kneel for 1 second. It looks 150 m far, once in 10 seconds, and the mark stays for 60 seconds |
 | Cries before a serpent | 8 seconds before one rises within 120 m of you |

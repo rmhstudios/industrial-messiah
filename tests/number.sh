@@ -31,7 +31,7 @@ save v0.5.4 Never; save v0.5.6 Bread; save v0.5.7 Bread; save v0.5.10 Bread Wine
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=protocol.file.allow GIT_CONFIG_VALUE_0=always   # git asks a folder for single files only if told to
 sorted() { rm -rf "$T/copy"; git clone -q --depth 1 "file://$T/repo" "$T/copy"; "$T/copy/tools/ci/stamp.sh" "$@" > /dev/null && grep -oE '^	+\["[^"]+"' "$T/copy/scripts/news.gd" | tr -d '\t["' | tr '\n' ' '; }
 is "news under the version they came with, late ones under the next" "$(sorted 0.5.11 0.5.11)" "0.5.11 Honey Late 0.5.10 Wine 0.5.6 Bread 0.5.5 Old "
-is "stamped" "$(cd "$T/copy"; grep -hoE '^const VERSION := "[^"]*"|^config/version.*' scripts/data.gd project.godot | tr '\n' ' ')" 'const VERSION := "0.5.11" config/version="0.5.11" '
+is "stamped" "$(cd "$T/copy"; grep -hoE '^const VERSION := "[^"]*"|^config/(version|commit).*' scripts/data.gd project.godot | tr '\n' ' ')" "const VERSION := \"0.5.11\" config/version=\"0.5.11\" config/commit=\"$(c=${GITHUB_SHA:-$(git -C "$T/copy" rev-parse HEAD)}; echo "${c::9}")\" "
 is "or the latest" "$(sorted 0.5.10 latest)" "latest Honey Late 0.5.10 Wine 0.5.6 Bread 0.5.5 Old "
 is "word for word" "$(grep 'Honey' "$T/copy/scripts/news.gd")" '		["Honey", "It says \"Honey\" \\ and more."],'
 save main Bread Wine; is "a version without news has no row" "$(sorted 0.5.11 0.5.11)" "0.5.10 Wine 0.5.6 Bread 0.5.5 Old "
@@ -90,4 +90,21 @@ rm "$T/there"; is "even before they are up" "$(go)" "create main-abcdef0 delete 
 rm "$T/tag"
 echo "main-abcdef0 false" > "$T/there"; is "a second run leaves the pre-release, too" "$(go)" "create v0.5.11 delete main-1234567 "; rm "$T/there"
 LAST=""; is "the very first one, too" "$(go)" "create v0.5.11 create main-abcdef0 delete main-1234567 "
+# built.sh: which earlier run has done the work. Run 1 has the builds, 2 only the tests, 3 failed, 4 is somebody else's workflow
+cat > "$T/bin/gh" <<'G'
+#!/usr/bin/env bash
+case "$*" in
+	*artifacts\?name=*) cat "$T/runs" ;;
+	*runs/3/jobs*ci-passed*) echo 0 ;;
+	*jobs*ci-passed*) echo 1 ;;
+	*runs/1/artifacts*) echo 2 ;;
+	*artifacts*) echo 1 ;;
+	*runs/3\ *) echo failure ;;
+	*runs/4\ *) echo foreign ;;
+	*runs/*) echo success ;;
+esac
+G
+built() { printf '%s\n' $1 > "$T/runs"; tools/ci/built.sh tree 0.5.11-latest ${2:-}; }
+is "a run that has built and tested it" "$(built "2 1")" 1; is "one that has only tested it has no builds" "$(built 2)" ""; is "but its tests count" "$(built "3 2" tested)" 2
+is "not those of one that failed" "$(built 3 tested)" ""; is "or of another workflow" "$(built 4 tested)" ""
 [ $R = 0 ] && echo "NUMBER OK"; exit $R

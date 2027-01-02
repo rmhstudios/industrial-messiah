@@ -112,9 +112,7 @@ func _owe(id: String, epoch: int) -> void:
 	var d := _debts(); if int(d.get(id, {}).get("epoch", 0)) == epoch: return
 	if epoch > 0: d[id] = {epoch = epoch, site = Account.site, user = _me.get("id", "")}
 	elif not d.erase(id): return
-	DirAccess.make_dir_recursive_absolute(DIR); var new := DEBTS + ".tmp"; var f := FileAccess.open(new, FileAccess.WRITE); if f == null: return
-	var ok := f.store_string(JSON.stringify(d)); f.close()   # beside it, then in its place: whoever is killed here still has the old one whole
-	if ok: DirAccess.rename_absolute(new, DEBTS)
+	Saves.put(DEBTS, JSON.stringify(d))   # whoever is killed or loses power here still has the old one whole
 ## Has the site not got all of the world we run yet?
 func owes() -> bool: return _sending or _debts().has(world.get("id", ""))
 var _paying := false

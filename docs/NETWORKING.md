@@ -203,7 +203,7 @@ Movement never shares a channel with reliable messages: a lost request would hol
 
 At 256 kbit/s all 8 are in a full world as soon as on a wide line, nobody stands still for 250 ms, and 95 of 100 reliable messages arrive within 0.4 s. At 128 they all get in and see each other move evenly, but half of all orders take more than 4 s: such a line is for a smaller crew or a younger world. A host needs that much upload for every guest. Before anything was packed closely a full world took 465 packed, on the line 240 and in the busiest 5 s 350, and at 256 orders took up to 25 s. When you add to a message that is sent many times a second, measure it with `FULL=1`: each byte in the row of a person is 2 kbit/s.
 
-**Leaving.** A guest says goodbye and waits until the host has heard it, at most half a second (`Net._goodbye`), so a lost packet does not leave them standing there. That goes for *Leave planet*, *Quit*, a closed window and a game that is told to end (`NativeEnd`: Ctrl+C, a closed terminal, SIGTERM on Linux and Mac, Ctrl+C and a closed console on Windows, which gives us 4 s). While the world is built it waits for that. The same signal again within a second counts as one, because `timeout` and a closing terminal send it twice. A later one ends the game at once, without a goodbye or a save. A game started with `nohup` goes on when its terminal closes. Only a crash, a killed game or a dead line are left to be found out by silence.
+**Leaving.** A guest says goodbye and waits until the host has heard it, at most half a second (`Net._goodbye`), so a lost packet does not leave them standing there. That goes for *Leave world*, *Quit*, a closed window and a game that is told to end (`NativeEnd`: Ctrl+C, a closed terminal, SIGTERM on Linux and Mac, Ctrl+C and a closed console on Windows, which gives us 4 s). While the world is built it waits for that. The same signal again within a second counts as one, because `timeout` and a closing terminal send it twice. A later one ends the game at once, without a goodbye or a save. A game started with `nohup` goes on when its terminal closes. Only a crash, a killed game or a dead line are left to be found out by silence.
 
 **The host is silent.** Something comes from it many times a second. After 3 s without a word the guest reads that the host does not answer (`Net.unanswered`), until the next word. It counts from the first `state` on, so not while the world is built. A host cannot pause while others are there: `Net.halt` is for who plays alone (`hud.alone`), while the menu is open.
 
@@ -285,7 +285,7 @@ A world can live on RMH Studios instead of on somebody's computer. It runs only 
 
 | File | What |
 |---|---|
-| `scripts/account.gd` | The autoload `Account`: signing in through the browser, the key, and every question to the site (`api`) |
+| `scripts/account.gd` | The autoload `Account`: signing in through the browser, the key, and every question to the site (`api`), which says `User-Agent: IndustrialMessiah/0.6.3` with its own version: the site counts by it whom it turns away |
 | `scripts/online.gd` | The autoload `Online`: the worlds, the way in, hosting, changing hosts |
 | `scripts/cloud.gd` | The autoload `Cloud`: the player's own worlds on their account, see "Worlds on the account" |
 | `scripts/crossing_line.gd` | The way through the crossing: `Host` for the one, `Way` for the others |

@@ -140,11 +140,12 @@ static func dyed(n: String, part: int, hang := 0.0) -> ShaderMaterial:
 	var key := "%s/0/true/%d/%.3f" % [n, part, hang]; if _mat.has(key): return _mat[key]
 	var m: ShaderMaterial = slot(n, 0, true).duplicate(); _mat[key] = m; if n == "flame": return m
 	m.set_shader_parameter("part", part); m.set_shader_parameter("hang", hang); m.set_shader_parameter("guise", guise); m.set_shader_parameter("dye", -1 if part == 1 and n == "leather" else DYE.get(n, -1)); return m
-## -> [{name, mesh, xf}] with materials assigned.
+## -> [{name, mesh, xf}] with materials assigned. What people build has `shade` too: all that casts its shadow, see tools/shade_import.gd
 static func model(n: String, figure := false, part := 0, hang := 0.0) -> Array:
 	if _model.has(n): return _model[n]
 	var r := []; var root: Node = (load("res://assets/models/%s.glb" % n) as PackedScene).instantiate()
 	var of := n.substr(5, n.rfind("_") - 5) if n.begins_with("trim_") else n   # what the trim of a tier is laid over moves like the building, part for part
+	var shades: Dictionary = {} if figure else root.get_meta("shades", {})
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		var x := mi.transform; var q := mi.get_parent()
 		while q is Node3D and q != root: x = q.transform * x; q = q.get_parent()
@@ -152,7 +153,8 @@ static func model(n: String, figure := false, part := 0, hang := 0.0) -> Array:
 		for i in mi.mesh.get_surface_count():
 			var om := mi.mesh.surface_get_material(i); if n == "lily" and om and om.resource_name == "gild": mi.mesh.surface_set_material(i, slot("pistil")); continue   # of gold leaf it would hang in the air when somebody treads the flower down
 			mi.mesh.surface_set_material(i, _wraith(om != null and om.resource_name == "steel") if n in ["trooper", "champion"] and figure else dyed(om.resource_name, part, hang) if part else slot(om.resource_name if om else "hull", a, figure, n in Lifter.KIT))
-		r.append({name = String(mi.name), mesh = mi.mesh, xf = x})
+		r.append({name = String(mi.name), mesh = mi.mesh, xf = x}); var shade: ArrayMesh = shades.get(String(mi.name)); if shade == null: continue
+		r[-1].shade = shade; for i in shade.get_surface_count(): shade.surface_set_material(i, slot(shade.surface_get_material(i).resource_name, a))
 	root.free(); _model[n] = r; return r
 
 ## A Node3D with one MeshInstance3D per part.

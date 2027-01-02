@@ -26,7 +26,7 @@ func row(e: Dictionary) -> Array: return of.get(e.id, ANY)
 ## Why this one stands still, if an order is the reason.
 func halts(e: Dictionary) -> String:
 	if not e.auto: return ""
-	if e.state == "wait": return "No room on its pad" if row(e)[1] else ""
+	if e.state == "wait": return "No room on its pad" if row(e)[1] and not w.fac.rested.has(row(e)[1]) else ""   # switched off it does not bind, see Orders.pad
 	return Orders.halt(row(e)[0], shut, fields()) if e.state == "idle" and e.x <= 0.0 else ""
 ## In the order in which they were built, and where to look for it from the cottage.
 func pad_name(b: Factory.B) -> String:

@@ -167,10 +167,10 @@ impl NativeSpice {
     /// 256 x 256 R8 richness map: 0 none, 255 richest untouched sand.
     #[func]
     fn map_bytes(&self) -> PackedByteArray { PackedByteArray::from((0..self.amt.len()).map(|k| self.tint(k)).collect::<Vec<_>>()) }
-    /// Client side: apply the triples made by drain_dirty().
+    /// Client side: apply the triples made by drain_dirty(). They come from another machine: what is no cell or not whole is left out.
     #[func]
     fn apply_tints(&mut self, b: PackedByteArray) {
-        for c in b.as_slice().chunks(3) { let k = u16::from_le_bytes([c[0], c[1]]) as usize; if self.erg[k] == 0 { continue; }
+        for c in b.as_slice().chunks_exact(3) { let k = u16::from_le_bytes([c[0], c[1]]) as usize; if !self.erg.get(k).is_some_and(|&e| e > 0) { continue; }
             let e = self.erg[k] as usize - 1; let full = self.total[e] as f32 / 400.0; let v = c[2] as f32 / 255.0 / (0.45 + 0.55 * (self.first[k] / full.max(0.01)).min(1.0)) * self.first[k]; self.left[e] += (v - self.amt[k]) as f64; self.amt[k] = v; }
     }
     /// Changed cells since the last call as [index u16, tint u8] triples, ready for the network.

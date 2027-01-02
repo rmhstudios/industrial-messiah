@@ -108,6 +108,8 @@ fn gap(m: &[f32; 3], x: f32, z: f32) -> f32 { ((x - m[0]).abs() - m[2]).max(0.0)
 /// Where a wall stands, for whoever wants to get past it. level: the floor it stands on.
 struct Wall { id: i64, level: f32, x: f32, z: f32 }
 
+/// Which way something faces. It comes out of saves and from other machines, and there are only four.
+fn quarter(rot: i64) -> u8 { rot.rem_euclid(4) as u8 }
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeFactory {
@@ -354,7 +356,7 @@ impl NativeFactory {
     #[func]
     fn add(&mut self, id: i64, kind: GString, x: i64, y: i64, rot: i64, nums: PackedFloat32Array) {
         let n = nums.as_slice(); let k = Kind::parse(&kind.to_string()); let (x, y) = (x as i32, y as i32);
-        let nb = Bld { prog: 0.0, speed: n[1], next: NONE, link: NONE, from: NONE, x, y, kind: k, item: 0, rot: rot as u8, filter: 0 };
+        let nb = Bld { prog: 0.0, speed: n[1], next: NONE, link: NONE, from: NONE, x, y, kind: k, item: 0, rot: quarter(rot), filter: 0 };
         let s = if let Some(s) = self.free.pop() { self.b[s as usize] = nb; s } else { self.b.push(nb); self.id_of.push(0); self.entry.push(false); self.rrs.push(0); self.mach_of.push(NONE); self.live.push(false); self.slow.push(1.0); self.first.push(EVEN); self.pick.push(Pick::default()); self.meter.push(Meter::default()); self.b.len() as u32 - 1 };
         let i = s as usize; self.slow[i] = 1.0; self.first[i] = EVEN; self.pick[i] = Pick::default(); self.meter[i] = Meter::default(); self.id_of[i] = id; self.live[i] = true; self.rrs[i] = 0; self.mach_of[i] = NONE; self.slot_of.insert(id, s); let sz = n[0] as i32;
         if !k.bare() {
@@ -456,7 +458,7 @@ impl NativeFactory {
         for dy in -r..=r { for dx in -r..=r { if dx * dx + dy * dy <= r * r { let id = self.id_at(x + dx, y + dy); if id != 0 { return id; } } } }
         0
     }
-    #[func] fn set_rot(&mut self, id: i64, rot: i64) { if let Some(&s) = self.slot_of.get(&id) { self.b[s as usize].rot = rot as u8; self.topo = true; } }
+    #[func] fn set_rot(&mut self, id: i64, rot: i64) { if let Some(&s) = self.slot_of.get(&id) { self.b[s as usize].rot = quarter(rot); self.topo = true; } }
     #[func] fn set_filter(&mut self, id: i64, item: i64) { if let Some(&s) = self.slot_of.get(&id) { self.b[s as usize].filter = item as u8; } }
     /// What a sorter sends straight on, or what it does not.
     #[func] fn set_pick(&mut self, id: i64, items: PackedInt32Array, but: bool) { if let Some(&s) = self.slot_of.get(&id) { self.pick[s as usize] = Pick { these: items.as_slice().iter().filter(|&&i| i > 0 && i < 128).fold(0, |a, &i| a | 1u128 << i), but }; } }

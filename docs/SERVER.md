@@ -5,6 +5,7 @@ You do not need one to play together, nor to come and go at any hour: an [online
 - The Linux or Windows build is the server. It needs no graphics card. On Windows take the zip, the file *for updates: windows.zip* on the Releases page: the single exe starts itself again the first time, and whatever watches over it would believe it has ended. Everyone must have the same version of the game.
 - While nobody is on it the world stands still: no raids, no manna either. `--awake x` keeps it going.
 - It saves every three minutes, when the last one leaves and when it is stopped.
+- Its log says when it started, who joined and left, when it has saved, rests and goes on, and whom it turned away and why. The times are UTC. No addresses are in it.
 
 ## Start
 

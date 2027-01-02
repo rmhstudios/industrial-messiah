@@ -7,6 +7,8 @@ var limits := {}                  ## item -> [low, high], -1 for none, as the ho
 var card: UI.Plate               ## the pinned goods, under the compass
 var _slots: Array = []           ## [row, picture, amount] for every pin there may be
 var _shown := []; var _wait := 0.0
+var more_open := false            ## the goods that do not matter here now are unfolded
+var _upper := {}; var _stale := true   ## what stands above that fold, decided when the page opens, and whether it was closed since
 
 func _ready() -> void:
 	card = UI.tag(Vector4(12, 7, 14, 8)); card.size_flags_horizontal = Control.SIZE_SHRINK_END; card.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.visible = false; w.hud.right.add_child(card)
@@ -19,6 +21,7 @@ func on(m: String, d: Variant) -> bool:
 	if m != "alerts": return false
 	limits = (d as Dictionary).duplicate(true); _wait = 0.0; return true
 func step(dt: float) -> void:
+	if not (w.hud.win != null and w.hud.tab == "stores" and w.hud.pages.stores.tab == 2): _stale = true
 	_wait -= dt; if _wait > 0.0: return
 	_wait = 0.5; var l := pins().map(func(k): var n: float = w.st.storage.get(k, 0); return [k, UI.short(n), stands(k, n)]); if l == _shown: return
 	_shown = l; card.visible = not l.is_empty()
@@ -44,11 +47,19 @@ func pin(k: String, on_: bool) -> bool:
 ## What the crew owns, has made, has marked or you have pinned, as goods are listed everywhere.
 func listed() -> Array:
 	var p := pins(); return Data.ITEMS.keys().filter(func(k): return w.st.storage.get(k, 0) > 0 or w.st.made.get(k, 0) > 0 or limits.has(k) or k in p)
+## [the goods above the fold, those below it], each as in `listed`. Above it: what is in stores, marked or pinned.
+func parts() -> Array:
+	var all := listed()
+	if _stale:
+		_stale = false; more_open = false; _upper = {}; var p := pins()
+		for k: String in all: if w.st.storage.get(k, 0) > 0 or limits.has(k) or k in p: _upper[k] = true
+	return [all.filter(func(k): return _upper.has(k)), all.filter(func(k): return not _upper.has(k))]
+func flip_more() -> void: more_open = not more_open; get_viewport().gui_release_focus(); w.hud._rebuild()
 ## Changes when the window has to be made anew. Not while somebody writes in it.
 func key() -> String:
 	var f := get_viewport().gui_get_focus_owner()
 	if (f is LineEdit and f.is_visible_in_tree() or Pad.view.board.visible) and w.hud.cur.get("slot") == "stores2": return w.hud.cur.key
-	return str(listed())
+	return "%s%s" % [parts(), more_open]
 ## Sends what the two fields say, if it can be. A low mark that is not below the high one stays in its field, and says so.
 func put(k: String, low: LineEdit, high: LineEdit, note: Label) -> void:
 	var was: Array = limits.get(k, [-1, -1]); var v := [_read(low.text, was[0]), _read(high.text, was[1])]
@@ -72,9 +83,12 @@ static func _head(t: String, wide: float) -> Label: var l := UI.label(t, 13, UI.
 func sheet(c: Control, se: Search) -> void:
 	var top := UI.h(12); var room := Control.new(); room.custom_minimum_size.x = 10 + 24 + 12 + NAME; top.add_child(room)
 	for q in [["Stored", STORED], ["Low", FIELD], ["High", FIELD], ["On screen", 76.0]]: top.add_child(_head(q[0], q[1]))
-	c.add_child(top); var list := UI.v(4); w.hud._scroll(c, list, WIDE - Vector2(0, 50)); se.scroll = w.hud.scroller; list.add_child(se.none); se.group(list, null, false); var l := listed()
-	if l.is_empty(): list.add_child(UI.label("Nothing in the stores yet", 15, UI.DIM))
-	w.hud._rows(l, func(k: String): var p := _row(k); Search.mark(p, [Data.ITEMS[k].name]); list.add_child(p); se.sift())
+	c.add_child(top); var list := UI.v(4); w.hud._scroll(c, list, WIDE - Vector2(0, 50)); se.scroll = w.hud.scroller; list.add_child(se.none); se.group(list, null, false); var q := parts(); var rest: Array = q[1]
+	if q[0].is_empty() and rest.is_empty(): list.add_child(UI.label("Nothing in the stores yet", 15, UI.DIM))
+	w.hud._rows(q[0] + ([""] if rest else []) + rest, func(k: String):
+		if k == "": se.more = UI.fold(UI.label("%d more" % rest.size(), 15), more_open, flip_more, "marks more"); list.add_child(se.more)
+		else: var p := _row(k); Search.mark(p, [Data.ITEMS[k].name]); p.set_meta("fold", not more_open and k in rest); list.add_child(p)
+		se.sift())
 func _row(k: String) -> PanelContainer:
 	var p := UI.card(8); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 24))
 	var name_ := UI.label(Data.ITEMS[k].name, 15); name_.custom_minimum_size.x = NAME; name_.clip_text = true; name_.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(name_)

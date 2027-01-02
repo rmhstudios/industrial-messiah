@@ -1,4 +1,4 @@
-<!-- from: Data.HOUSES Data.WRATH Data.BONDS scripts/sim/parts/wrath.gd scripts/client/features/wrath.gd -->
+<!-- from: Data.HOUSES Data.WRATH Data.BONDS Data.OPINIONS scripts/sim/parts/wrath.gd scripts/sim/parts/opinions.gd scripts/client/features/opinions.gd scripts/client/features/wrath.gd -->
 # Houses and raids
 
 Four houses buy your goods, and the fields are theirs. What you do there changes how they think of you. They send a party after your harvester, and when one of them has had enough, a raid on your base.
@@ -21,6 +21,8 @@ Four houses buy your goods, and the fields are theirs. What you do there changes
 ## How they think of you
 
 Each house has one opinion of your crew, from -100 to 100. It begins at 0. The market (P) shows it under *Contracts*, with the last thing that changed it.
+
+The opinion is the sum of reasons, good and bad. Each fades away in 1 to 6 hours. [Greetings and demands](negotiations.md#when-a-house-asks-something-of-you) of theirs are reasons too. The [audience window](negotiations.md) shows them, each with its points and the time it has left. The same reason again adds to the first, and its time starts anew. A vengeful leader forgets wrongs half as fast, a forgiving one twice as fast.
 
 <!-- data:bonds -->
 
@@ -76,7 +78,7 @@ The map (M) rings each field in the colour of its house, and with [patterns](set
 
 <!-- /data -->
 
-- Leave a house alone for 20 minutes and it thinks 2 better of you, until it is back at 0. The autopilots on its fields must rest as well.
+- The table is for an even-tempered leader. His [aim and traits](negotiations.md#the-leader) change what a deed counts.
 - Attacking works, a fortress or a captain without [declaring war](negotiations.md#declaring-war) is [treachery](negotiations.md#treachery). It costs far more than this table says, and other houses may turn on you too.
 - Whatever costs you its favour also stirs a house up. That sends its parties, and its raids once it is hostile. A friend is not stirred up, and neither is a house under a pact of peace.
 - Sifting by hand, building, buying and selling anger nobody.
@@ -98,7 +100,7 @@ A party comes out to where you angered a house, at any rank, unless that house i
 ## When raids come
 
 - The first horn sounds 4 minutes after you reach rank 3, whatever you have done. It is the house that likes you least. Below rank 3 there is no raid.
-- After that only a hostile house or a sworn enemy raids, once you have done enough on its land: some nine loads dug at the wheel, six giants set down or five charters. For a sworn enemy six in ten of that are enough. For every further player it takes 35% more. A raid begins the count anew. The horn sounds about a minute later, but not while a party is still out in the fields.
+- After that only a hostile house or a sworn enemy raids, once you have done enough on its land: some nine loads dug at the wheel, six giants set down or five charters. For a sworn enemy six in ten of that are enough. A [bold or cautious leader](negotiations.md#his-traits) needs less or more. For every further player it takes 35% more. A raid begins the count anew. The horn sounds about a minute later, but not while a party is still out in the fields.
 - At least 30 minutes lie between two raids, 20 before one of a sworn enemy.
 - Raise a house to neutral before the horn sounds, and its raid stays away.
 - A raid more than twice as large comes when you reach rank 15, from any of the houses.

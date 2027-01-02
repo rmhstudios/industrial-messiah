@@ -1,9 +1,9 @@
-<!-- from: scripts/sim/parts/parley.gd scripts/sim/parts/war.gd scripts/client/features/parley.gd scripts/client/features/war.gd Data.PARLEY Data.WAR -->
+<!-- from: scripts/sim/parts/parley.gd scripts/sim/parts/war.gd scripts/client/features/parley.gd scripts/client/features/war.gd scripts/sim/parts/demands.gd scripts/client/features/demands.gd scripts/sim/parts/leaders.gd scripts/client/features/leaders.gd Data.PARLEY Data.DEMANDS Data.WAR Data.LEADERS -->
 # Negotiations and war
 
 From rank 2 you can sit down with each of the [four houses](houses-and-raids.md). Whoever speaks for it stands before you, and you agree on pacts, goods and talents. Here you also declare war, which you have to do before you attack a house.
 
-![Agag in his hall beside the terms: what you give, the five pacts, what they give, and below what they think of it](img/negotiations.jpg)
+![Agag in his hall, with what he is like below and why his house likes you at the top left. Beside him the terms: what you give, the five pacts, what they give, and what they think of it](img/negotiations.jpg)
 
 Open the market (P), choose *Contracts* and press *Negotiate* beside a house, or *The great houses* in the journal. You need a [trade mast](trade.md#the-mast). Nobody negotiates while a raid of that house is on.
 
@@ -13,6 +13,53 @@ Open the market (P), choose *Contracts* and press *Negotiate* beside a house, or
 2. Put talents or goods under *You give*. They only take goods from [their own list](houses-and-raids.md#the-four-houses), and value them 30% above the base price.
 3. Look at the line below. It says at once whether they agree, and what speaks for and against it. *Balance it* fills in the talents that are just enough.
 4. Press *Propose*.
+
+## The leader
+
+At the top left of the picture stands [why his house thinks what it does](houses-and-raids.md#how-they-think-of-you): each reason with its points and the time until it has faded.
+
+Each house has a leader. Below his name stands what you know of him: what he is after, his two traits, and a **?** for each trait you have not found out. Point at one to read what it does. He and what he is like are new in every garden, and what you found out there stays behind.
+
+### What he is after
+
+You know this from the start.
+
+<!-- data:aims -->
+
+| He is | What you notice | Deeds count | In a bargain |
+|---|---|---|---|
+| **Hoarder** | Filled contracts please him more, gifts less. | gifts ×0.5, contracts you deliver ×1.5 | goods you give ×1.25, talents you give ×0.85 |
+| **Landholder** | He resents charters and digging on his land more. | charters ×1.5, loads you dig by hand ×1.25, giants on his land ×1.25, autopilot loads ×1.25 | what Right to dig costs ×1.5 |
+| **Man of honour** | Broken works, broken strongholds and failed contracts anger him more. | broken works ×1.5, broken fortresses ×1.5, contracts you miss ×1.5 | your broken word ×1.5 |
+| **Lover of splendour** | Gifts please him more, filled contracts less. | gifts ×1.5, contracts you deliver ×0.75 | talents you give ×1.15 |
+
+<!-- /data -->
+
+"Deeds count" multiplies the favour a deed gains or costs you. "In a bargain" multiplies what that part of an offer is worth to him.
+
+### His traits
+
+<!-- data:traits -->
+
+| Trait | What you notice | In numbers |
+|---|---|---|
+| **Greedy** | Gifts please him more. | gifts ×1.5 |
+| **Proud** | Gifts please him less. | gifts ×0.5 |
+| **Faithful** | He nearly always keeps his word. | keeps his word 98 times in 100 |
+| **Faithless** | He breaks his word as often as he keeps it. | keeps his word 50 times in 100 |
+| **Vengeful** | Wrongs anger him more and are forgotten slowly. | everything that costs you favour ×1.25, how fast wrongs fade ×0.5 |
+| **Forgiving** | Wrongs anger him less and are soon forgotten. | everything that costs you favour ×0.75, how fast wrongs fade ×2 |
+| **Bold** | His house raids sooner. | what it takes until his house raids ×0.77 |
+| **Cautious** | His house waits longer before it raids. | what it takes until his house raids ×1.43 |
+
+<!-- /data -->
+
+- You find out a trait after three deeds that touch it: gifts for **Greedy** and **Proud**, wrongs against his house for **Vengeful** and **Forgiving**.
+- **Faithless** shows when he breaks a pact with you.
+- **Faithful** shows after 2 pacts with him have run their full time, trade pacts not counted.
+- **Bold** and **Cautious** show when his house raids you because of what you did to it. The first raid at rank 3 tells you nothing.
+
+A leader may break a pact in the middle of its time, but never a trade pact. A message tells you and the pact is over. You lose no favour, but you get back nothing you gave for it. A leader who is neither faithful nor faithless keeps his word 80 times in 100.
 
 ## Pacts
 
@@ -47,9 +94,41 @@ They agree when all of it together comes to 0 or more. What the first [gift](tra
 - A house gives out talents worth one and a half gifts at most, and has as much again after 2 hours.
 - A bargain with a pact in it raises their favour by 3, at most once in 30 minutes. If you only take talents, it costs you 5.
 
-## When they come to you
+## Their offers
 
 Every 15 to 25 minutes a house makes an offer of its own, a tenth cheaper than what it would agree to otherwise. An enemy sells peace, a neutral house a trade pact or the right to dig, a friend its help. The offer stands for 10 minutes. *Accept* it, *Refuse* it, or change the terms and propose that instead.
+
+## When a house asks something of you
+
+A house also sends word unasked: first a greeting, later demands. A card at the left shows which house it is, what you have of what it asks, and the time left. Press **F5** to receive its leader (controller: View + B), and answer in the window of the great houses. You need no trade mast. The first answer of anybody in the crew counts, and one matter is open at a time.
+
+![Agag asks for 120 glass: what you have, the time left, Give and Refuse with the favour each brings, and what silence costs](img/demand.jpg)
+
+- **The greeting:** once in a garden, 20 seconds after you become a Gleaner, the leader of the House of Hiddekel greets you.
+- **Demands:** from rank 2 (Husbandman). The first comes 5 to 10 minutes after you reach it, each further one 25 to 35 minutes after the last was settled.
+- A demand is worth half of what a first [gift](trade.md#gifts) costs at your rank. It asks for talents, or, every second time, for one of the [goods the house wants](houses-and-raids.md#the-four-houses), if you have made more than 30 of it.
+- A neutral house is twice as likely to ask as any other. A house makes no demand while you are at war with it or war is declared, during the truce for its captain, while its raid is on the field or on the way, or under a pact of peace.
+- *Give* takes all of it at once from your stores or talents. With too little you cannot give, and the demand stays open.
+- A warning comes 2 minutes before the time is up. No answer counts as an insult.
+
+<!-- data:demands -->
+
+| The house | Your answer | Favour | Time to answer |
+|---|---|--:|--:|
+| Greets you | *Honour* | +10, and -5 with its rival | 10 min |
+|  | *Greet* | +3 |  |
+|  | *Defy* | -10, and +5 with its rival |  |
+| Demands goods or talents | *Give* | +8 | 15 min |
+|  | *Refuse* | -6 |  |
+| Either | none | -12 |  |
+
+<!-- /data -->
+
+The table is for an even-tempered leader. His [aim and traits](#the-leader) change the numbers. The window counts in those you know.
+
+The time stands still during a raid, during the rest of the [seventh day](seventh-day.md) and while nobody is in the world. Under the covenant *Swords into plowshares* and during the [flood](flood.md) no house asks anything.
+
+On a controller, View + B opens the house while a matter is open, in place of the tongue of angels. A question to the crew comes first.
 
 ## Breaking your word
 

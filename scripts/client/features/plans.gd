@@ -96,7 +96,7 @@ func section(into: VBoxContainer) -> void:
 func _card(q: Dictionary, top: bool) -> Control:
 	var id: int = q.id; var p := UI.card(12); var v := UI.v(8); p.add_child(v); var r := UI.h(12); v.add_child(r)
 	var name_ := UI.label(q.name, 17, UI.BONE, "body", 600); name_.custom_minimum_size.x = 150; name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL; name_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; name_.clip_text = true; r.add_child(name_)
-	var by := UI.label(q.by, 14, UI.EYES); by.custom_minimum_size.x = 80; by.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; by.clip_text = true; r.add_child(by)
+	var by := UI.label(q.by, 14, UI.EYES_PEN); by.custom_minimum_size.x = 80; by.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; by.clip_text = true; r.add_child(by)
 	var count := UI.label("", 14, UI.DIM, "num"); count.custom_minimum_size.x = 92; count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; r.add_child(count)
 	var bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(140, 10), UI.SPICE); r.add_child(bar)
 	bar.value = float(q.had - q.open.size()) / maxi(q.had, 1); bar.shown = bar.value; bar.m.set_shader_parameter("value", bar.value)   # not from full each time the page is built anew

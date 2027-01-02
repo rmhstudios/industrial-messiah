@@ -1,5 +1,5 @@
 @tool
-extends EditorScenePostImport
+extends "res://scripts/plain_import.gd"
 ## Keeps of a model what `Solid.tris` would take from it: root meta `firm`, {material: three corners for each triangle}. For models that are first loaded while
 ## people play: reading a mesh back from the graphics card makes every frame wait. Set as `import_script/path` in the .import file of the model.
 func _post_import(root: Node) -> Object:
@@ -15,4 +15,4 @@ func _post_import(root: Node) -> Object:
 			if ix == null or ix.is_empty(): r.append_array(at)
 			else: var from := r.size(); r.resize(from + ix.size()); for j in ix.size(): r[from + j] = at[ix[j]]
 			all[k] = r
-	root.set_meta("firm", all); return root
+	root.set_meta("firm", all); return super(root)

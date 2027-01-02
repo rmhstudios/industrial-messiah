@@ -74,7 +74,7 @@ func poll(wait := false) -> int:
 		if not wait and not WorkerThreadPool.is_task_completed(_task): return BUSY
 		WorkerThreadPool.wait_for_task_completion(_task); _task = -1; var s: Sim = _sim.get_ref()
 		if _fault != "":
-			printerr("SAVE CHECK ", _fault)
+			Note.error("SAVE", "check failed: %s" % _fault)
 			if not _retried and s and not s.parts.is_empty():   # a world that was let go of has no parts to save any more
 				_retried = true; if s.mend(): s.toast(MENDED, "bad")
 				_copy(); return poll(wait)
@@ -142,13 +142,13 @@ static func open(n: String, copy := "") -> Dictionary:
 			elif r.format < Sim.FORMAT: NativeSaves.pin(_os(f), _os(shelf(n)))   # also when that is a copy, because the main file is damaged or gone
 			if f != main and copy == "": r.note = ("This version could not open the last save. This one is from %s." if refused else "The last save was damaged. This one is from %s." if FileAccess.file_exists(main) else "The last save was missing. This one is from %s.") % when(int(f.get_file()))
 			if r.lost:   # the world is there, but not all of it: the file stays as it was
-				Sim.tell_lost(r.lost); if not f.contains("-first") and not NativeSaves.seal(_os(f), _os(shelf(n))): printerr("SAVE ", f, " could not be kept for good")
+				Sim.tell_lost(r.lost); if not f.contains("-first") and not NativeSaves.seal(_os(f), _os(shelf(n))): Note.error("SAVE", f + " could not be kept for good")
 				if r.note == "": r.note = DAMAGED
 			return r
 		if r.newer: return {error = "This world was saved by a newer version of the game. Update the game to open it"}   # an older copy would quietly throw progress away
 		if r.has("refused"):
-			refused = true; printerr("SAVE ", f, " could not be opened: ", r.refused)
-			if not f.contains("-first") and not NativeSaves.seal(_os(f), _os(shelf(n))): printerr("SAVE ", f, " could not be kept for good")
+			refused = true; Note.error("SAVE", "%s could not be opened: %s" % [f, r.refused])
+			if not f.contains("-first") and not NativeSaves.seal(_os(f), _os(shelf(n))): Note.error("SAVE", f + " could not be kept for good")
 		if why == "": var there := FileAccess.file_exists(f); why = ("This save is damaged. Choose another one under Earlier saves" if there else "This save is missing. Choose another one under Earlier saves") if copy != "" else "This save is damaged, and no earlier one could be opened" if there else "This save is missing, and no earlier one could be opened"
 	return {error = REFUSED if refused else why}
 ## The file as it is, or that of the newest copy if it cannot be read: for the site, see Online.

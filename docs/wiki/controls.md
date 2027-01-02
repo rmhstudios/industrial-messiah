@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/lens.gd scripts/client/features/wiki.gd scripts/client/wiki_view.gd scripts/wiki.gd Data.DIG_LEAVE -->
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/demands.gd scripts/client/features/lens.gd scripts/client/features/wiki.gd scripts/client/wiki_view.gd scripts/wiki.gd Data.DIG_LEAVE -->
 # Controls
 
 Every key and every controller button, by situation, as the game comes. Hints on screen follow the device you used last, and your own keys.
@@ -18,6 +18,9 @@ Keys go by their place on an English keyboard. Where the game can tell, it shows
 
 *Settings*, *Keys*, in the title menu or the pause menu. It lists every action with two places: its first key, and a second one if you want it. Both do the same. Hints show the first.
 
+- *Search*, or /, finds a row by the name of the action or by its key or button. Escape empties it first.
+- Click a heading to shut its part, and again to open it. What you shut stays shut until you quit. A search looks through all of them.
+
 - Click a place, then press the new key or mouse button, or turn the wheel. Escape gives up.
 - The left mouse button counts only when you click the waiting button itself. Anywhere else it gives up. The other buttons and the wheel count wherever the pointer is.
 - *Leave empty* takes the second key away. The first is never empty.
@@ -34,6 +37,24 @@ With a controller in use the same page shows the buttons, in three lists: on foo
 The [console](console.md#keys) can put commands on keys as well. Your keys are kept with your settings on this computer and hold in every world.
 
 ## Keyboard and mouse
+
+### Menus and windows by keys
+
+In the title menu, and while a window or a question of the game is open, an arrow key or Tab lights one control, as a controller does. Move the mouse or click, and it is gone. With no window open the keys do what they always do.
+
+| Key | |
+|---|---|
+| Arrows | to the control beside, above or below. Left and right change a slider or a choice |
+| Tab, Shift + Tab | next, previous |
+| Enter, Space | press it. On a text field: start typing |
+| Shift + Enter | on a card of the build menu: set it as a [goal](research.md#goals), or drop it |
+| 1 to 9 | on a card of the build menu: make it a [favourite](buildings.md#search-and-favourites), or take it out |
+| Ctrl + Tab, Ctrl + Shift + Tab | next tab, previous tab |
+| Page Up, Page Down, Home, End | scroll the list |
+
+- In a text field the keys type. Tab or Esc leaves it.
+- A key that already does something in the open window keeps doing it, such as the key that closes the window. Enter writes to the crew only while nothing is lit.
+- On the [map](#on-the-map) the keys that move it go on moving it. Tab gets to its buttons.
 
 ### On foot
 
@@ -56,8 +77,15 @@ The [console](console.md#keys) can put commands on keys as well. Your keys are k
 | H | plant a ram's horn in front of you |
 | L | call the cherub to a giant harvester |
 | V | first or third person. Remembered apart for walking and for vehicles |
-| Mouse wheel | camera distance |
+| Mouse wheel | camera distance in third person. The camera [stays that far back](#the-camera-behind-you) |
 | Tab | [look from above](#from-above), and back |
+
+### The camera behind you
+
+In third person the camera stands at the farthest place, up to the distance you set, where nothing is in its way. A building or a hill between you and it does not pull it closer, so you can be hidden for a moment. What you point at is still what lies ahead of you, not what hides you.
+
+- *Settings*, *Game*, *Always see yourself in third person* brings the camera in front of whatever would hide you.
+- In rooms, in the [temple](temple.md), in the caverns, on the back of the Behemoth and close to or inside a [keep](keeps.md) it always does that.
 
 ### From above
 
@@ -91,6 +119,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | F2 | [recipes](items-and-recipes.md#the-book-of-recipes). Over the picture of a good: that good | / | [search](buildings.md#search-and-favourites) the window that is open. Else the build menu |
 | Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
 | F3 | news | F4 | [this wiki](#the-wiki-in-the-game), on what you look at |
+| F5 | receive a house that [asks something of you](negotiations.md#when-a-house-asks-something-of-you). Else the great houses | | |
 
 *News* keeps the last 300 lines of news and chat until you quit the game or enter another garden. Pick *News*, *Dangers* or *Chat* to see only those. *Show* on a line about a place puts the mark there, until you arrive or press *Stop*. With a controller it is in the *Journal*.
 
@@ -136,7 +165,7 @@ Look at nothing in particular, and it opens where you last read. F4 again closes
 | F12 | save a picture, in the folder `shots` of the [game's user folder](console.md#files) |
 | the key left of 1 | [developer console](console.md) |
 
-The world goes on while a window or the menu is open, also when you play alone.
+In a world that is not open to others, everything waits while the menu is open, and in *Settings*, *Crew*, *Invite friends*, *World rules* and the *Journal*. *Deeds*, *Chronicles*, *Recipes*, *News* and the *Wiki* wait too when you open them from there. Every other window lets the world go on, and with others it never waits.
 
 ### Building
 
@@ -211,7 +240,7 @@ Tapped alone, View opens the map. Held, it also shows everything on the [screen]
 | D-pad down | stores | LT | cherub |
 | D-pad left (hold) | [gestures](multiplayer.md#gestures) | RT (hold) | talk |
 | A | write to the crew | Left stick press | tablets |
-| B | tongue of angels, or answer a question | Right stick press | games |
+| B | tongue of angels, answer a question, or [receive a house](negotiations.md#when-a-house-asks-something-of-you) | Right stick press | games |
 | X (hold) | dye your robe | Y | as F1: everything on screen, then nothing |
 | Menu | the [trowel](tiers.md) | | |
 

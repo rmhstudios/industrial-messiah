@@ -30,7 +30,7 @@ The banner stands in the middle, and the main gate faces the field.
 
 ![The fortress of Gihon from the ground before its gate: walls and towers with blue cloth, guards in the way](img/fortress.jpg)
 
-- Walls stop you, your harvester and your camera. Neither a run, a hop nor a dash takes you over: go in by a gate.
+- Walls stop you and your harvester. Neither a run, a hop nor a dash takes you over: go in by a gate.
 - They stop raiders, too. Those walk round them and through the gates to reach you, see nobody behind a wall, and no blow or dart of theirs goes through one.
 - Once you cut the banner, the whole fortress comes down in a few seconds. It stands again when the house takes the rock back.
 

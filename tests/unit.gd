@@ -8,6 +8,7 @@ func sim() -> Sim:
 	for t in Data.TECHS: s.techs[t] = true
 	s.gear["*"] = Data.GEAR.keys() + ["blade2", "blade3"]   # the blades of before: a sword of tier 5
 	s.parts.land.fix(0.45)   # land that gives nothing and takes nothing. fix(-1.0) lets it live
+	plain_(s)
 	return s
 func run(s: Sim, sec: float) -> void: for i in int(sec / Data.TICK): s.tick()
 func _init() -> void:
@@ -1691,7 +1692,9 @@ func morning(n: int, day := 7, said := []) -> Sim:
 	s.days = day - 1; s.clock = 0.2699; return s
 func say_(s: Sim, key: String, words: Array) -> void: for i in words.size(): if words[i] >= 0: s.request(i + 1, "vote", [key, words[i]])
 func open_(s: Sim, key: String) -> bool: return s.parts.votes.of(key) != null
-func again_(s: Sim) -> Sim: return Sim.from_save(bytes_to_var(var_to_bytes(s.to_save())))
+func again_(s: Sim) -> Sim: return plain_(Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))))
+## The houses count in plain numbers, see the parts `leaders` and `opinions`.
+func plain_(s: Sim) -> Sim: s.parts.leaders.plain = true; s.parts.opinions.still = true; s.parts.demands.still = true; return s
 ## Every seventh day one question, to whoever is there, and only if the time is quiet.
 func test_sabbath_question() -> void:
 	for d in [6, 7, 8, 14]:
@@ -2508,7 +2511,7 @@ func test_bells_serpent() -> void:
 	s.parts.jonah.bites = 1; pin.call(); b.moving = true; b.pack = {plate = 5}; var worms := func() -> Array: return s.ents.values().filter(func(e): return e.kind == "worm")
 	var from := s.time; var most := 0.0; while worms.call().is_empty() and s.time < from + 200.0: s.tick(); most = maxf(most, s.threat)
 	ok(worms.call().size() == 1 and absf(s.time - from - 90.0) < 1.6, "a serpent comes after %.0f s" % (s.time - from)); if worms.call().is_empty(): return
-	var w: Sim.Ent = worms.call()[0]; ok(w.home == 2 and most < 10.0, "called by the bells, and what the works read is their own noise: %.1f" % most); var news := got.filter(func(g): return g[0] == "toast" and g[1][1] == "worm"); ok(news.size() == 1 and news[0][1].slice(0, 2) == ["SERPENT", "worm"] and news[0][2] == 2, "the wearer is warned as ever, and nobody else has to stop work: %s" % [news])
+	var w: Sim.Ent = worms.call()[0]; ok(w.home == 2 and most < 10.0, "called by the bells, and what the works read is their own noise: %.1f" % most); var news := got.filter(func(g): return g[0] == "warn"); ok(news.size() == 1 and news[0][1].slice(0, 2) == ["serpent", []] and news[0][2] == 2, "the wearer is warned as ever, and nobody else has to stop work: %s" % [news])
 	pin.call(); var states := []; got.clear(); from = s.time
 	while w.state != "circle" and s.time < from + 70.0: s.tick(); if not w.state in states: states.append(w.state)
 	ok(states == ["approach", "circle"] and w.pos.distance_to(b.p2()) < 6.0, "it rushes past: %s, %.1f m away" % [states, w.pos.distance_to(b.p2())]); ok(got.filter(func(g): return g[0] == "fx" and g[1][0] == "roar").size() == 1 and w.home == 2, "and roars once")
@@ -3421,10 +3424,10 @@ func test_rules() -> void:
 	ok(s.slow_state().rules == s.rules, "everybody knows them")
 ## What happens somewhere says where, so that the news can lead there.
 func test_toast_places() -> void:
-	var said := []; var s := quiet_sim(["A"]); s.emit = func(m, d, _to = 0): if m == "toast": said.append(d)
+	var said := []; var s := quiet_sim(["A"]); s.emit = func(m, d, _to = 0): if m in ["toast", "warn"]: said.append(d)
 	s.toast("x"); s.toast("y", "bad", 1, Vector2(3, 4)); ok(said == [["x", "info"], ["y", "bad", Vector2(3, 4)]], "only what has a place: %s" % [said]); said.clear(); var at := Data.erg_center(0)
 	s.spawn_worm(at); ok(said[-1].size() == 3 and said[-1][2] == at, "a serpent"); var h := s.spawn("harvester", at); h.maxhp = 1.0; h.hp = 1.0; s._bite(serpent(s, at)); ok(said[-1][0].contains("harvester") and said[-1][2] == h.pos, "what it cast down: %s" % [said[-1]])
-	s.level = 5; s.start_raid(1); ok(said[-1][1] == "raid" and is_equal_approx(said[-1][2].length(), 215.0) and absf(angle_difference(said[-1][2].angle(), s.raid.ang)) < 0.01, "where raiders come from: %s" % [said[-1]]); s.raid = {}; s.kill_player(s.players[1]); ok(said.any(func(d): return d[0] == "A fell" and d.size() == 3), "who fell")
+	s.level = 5; s.start_raid(1); ok(said[-1].slice(0, 2) == ["raid", [1]] and is_equal_approx(said[-1][2].length(), 215.0) and absf(angle_difference(said[-1][2].angle(), s.raid.ang)) < 0.01, "where raiders come from: %s" % [said[-1]]); s.raid = {}; s.kill_player(s.players[1]); ok(said.any(func(d): return d[0] == "A fell" and d.size() == 3), "who fell")
 ## A whirlwind is seen coming for a minute, by everybody and only when there is one.
 func test_storm_sign() -> void:
 	var said := []; var s := quiet_sim(["A"]); s.emit = func(m, d, to = 0): if m == "toast": said.append([d[0], to])
@@ -4449,20 +4452,19 @@ func test_wrath_treachery() -> void:
 	fresh.call(100.0); w.stronghold(0, Vector2.ZERO); ok(s.rep[0] == D.worst.ally and w.held[0] > 0, "by the way of the keeps: %s" % [s.rep])
 	# an ally no more, and stirred up: they send a party
 	digger_(s); w.party_t = 0.0; s.raid_t = 60.0; w.grown[0] = W.step; w.anger(0, W.step, {what = "works", at = Data.erg_center(0)}); run(s, 5.0); ok(not w.bands.is_empty(), "they come: %s %s" % [s.rep, w.grown])
-## Land that is left alone heals, up to neutral and no further.
+## What was done is forgotten as its reason fades, the good like the ill.
 func test_wrath_heals() -> void:
-	var s: Sim = calm_()[0]; var w: Wrath = s.parts.wrath; s.rep = [-3.0, -50.0, 0.0, 10.0]; var a := s.spawn("harvester", Vector2(0, 40)); a.auto = true; a.dug = Data.erg_center(1)
-	for i in 1199: w.second(); if i == 600: w.brought(a)
-	ok(s.rep == [-3.0, -51.0, 0.0, 10.0], "not yet: %s" % [s.rep]); w.second(); ok(s.rep == [-1.0, -51.0, 0.0, 10.0], "twenty minutes, but for whoever was dug from: %s" % [s.rep]); for i in 1200: w.second()
-	ok(s.rep == [0.0, -49.0, 0.0, 10.0], "up to 0: %s" % [s.rep]); for i in 4000: w.second()
-	ok(s.rep[0] == 0.0 and s.rep[2] == 0.0 and s.rep[3] == 10.0, "and no friend is won that way")
+	var s: Sim = calm_()[0]; var w: Wrath = s.parts.wrath; var o: Opinions = s.parts.opinions; o.still = false; w.filled(0); w.failed(1); var was := s.rep.duplicate()
+	for i in 3600: w.second(); o.second()
+	ok(is_equal_approx(s.rep[0], was[0] * 0.75) and is_equal_approx(s.rep[1], was[1] * 0.5) and is_equal_approx(s.rep[2], was[2] * 0.5), "an hour: %s of %s" % [s.rep, was]); for i in 14400: o.second()
+	ok(s.rep == [0.0, 0.0, 0.0, 0.0] and o.keep().is_empty(), "all forgotten: %s %s" % [s.rep, o.why])
 ## Nobody comes to whoever decides nothing, whatever was done before.
 func test_wrath_idle() -> void:
 	var q := calm_(2); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; for i in 4: w.anger(i, 60.0)
-	s.rep = [-30.0, -100.0, -30.0, 0.0]
+	s.parts.opinions.still = false; s.rep = [-30.0, -100.0, -30.0, 0.0]
 	s.players[2].pos = s.terrain.at(Data.erg_center(0)); var none := true
 	for i in 3600: run(s, 1.0); s.players[2].hp = 100.0; none = none and s.raid.is_empty() and w.bands.is_empty() and s.count_ents("enemy") == 0
-	ok(none, "an hour of peace"); ok(s.rep[0] in [-26.0, -24.0] and s.rep[1] - s.rep[0] == -70.0 and s.rep[3] == 0.0, "which heals: %s" % [s.rep]); ok(w.full_of == [60.0, 60.0, 60.0, 60.0], "and nothing is forgotten: %s" % [w.full_of])
+	ok(none, "an hour of peace"); ok(s.rep[0] > -30.0 and s.rep[0] < 0.0 and s.rep[1] > -100.0 and s.rep[3] == 0.0, "and much is forgotten: %s" % [s.rep]); ok(w.full_of == [60.0, 60.0, 60.0, 60.0], "and nothing is forgotten: %s" % [w.full_of])
 ## Whoever digs without a rest, by hand and with a full wrath, still has their breaks.
 func test_wrath_pace() -> void:
 	var q := calm_(2); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var h := digger_(s, 1); var came := []; var raids := []; var most := 0; var names := {}
@@ -4491,7 +4493,7 @@ func test_wrath_chains() -> void:
 	for level in [1, 5, 12]:
 		var q := calm_(1, level); var s: Sim = q[0]; var said: Array = q[1]; var w: Wrath = s.parts.wrath; var h := digger_(s); var t0 := s.time; var b := ambush_(s, h); var id := h.chain
 		ok(id != 0 and b.kind == "party" and b.house == 0, "rank %d: chained after %.0f s" % [level, s.time - t0]); if id == 0: continue
-		ok(cross_(said).filter(func(x): return "saw your harvester dig" in x) == ["The House of Hiddekel saw your harvester dig"], "said once, and why: %s" % [cross_(said)]); ok(told_(said, "toast").all(func(x): return x[1][1] != "raid"), "no headline")
+		ok(cross_(said).filter(func(x): return "saw your harvester dig" in x) == ["The House of Hiddekel saw your harvester dig"], "said once, and why: %s" % [cross_(said)]); ok(told_(said, "warn").is_empty(), "no headline")
 		var had := h.hopper; var at := h.pos; for i in 200: h.pos += Vector2(0.5, 0); h.dig = true; s.players[1].hp = 100.0; s.tick()
 		ok(h.pos.distance_to(at) < 0.01 and h.hopper == had and h.hp == 600.0, "held: %s, %.1f, %.0f" % [h.pos - at, h.hopper - had, h.hp]); ok(w.state().chains[0][0] == h.id and w.state().chains[0][1] in range(140, 175), "told: %s" % [w.state()])
 		h.pos = Vector2(0, 20); s.tick(); ok(h.chain == id and h.pos == at, "though its driver believes to be at home")
@@ -4566,9 +4568,9 @@ func test_wrath_calm() -> void:
 		for i in 30: w.second(); w.anger(0, 50.0); s._raid_second()
 		ok(w.full_of == was and w.party_t == 50.0 and s.raid.is_empty(), "%s: all stands still, %s %.0f" % [what, w.full_of, w.party_t])
 func test_wrath_save() -> void:
-	var q := calm_(1, 5); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var h := digger_(s); ok(ambush_(s, h) != {}, "chained"); w.full_of = [12.5, 0.0, 99.0, 3.0]; w.grown = [-5.0, 0.0, 7.0, 3.0]; w.party_t = 200.0; w.coming = 2; w.towed = [0, 3]; s.raid_t = 44.0; s.rep = [30.0, -42.0, 7.0, 0.0]; w.last[0] = ["gift", 15]; w.dear[0] = 5000.0; w.truce[3] = 77.0; w.held[1] = 2; w.eased = 99.0; w.quiet = [1.0, 2.0, 3.0, 4.0]; w.lesson = true
+	var q := calm_(1, 5); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var h := digger_(s); ok(ambush_(s, h) != {}, "chained"); w.full_of = [12.5, 0.0, 99.0, 3.0]; w.grown = [-5.0, 0.0, 7.0, 3.0]; w.party_t = 200.0; w.coming = 2; w.towed = [0, 3]; s.raid_t = 44.0; s.rep = [30.0, -42.0, 7.0, 0.0]; w.last[0] = ["gift", 15]; w.dear[0] = 5000.0; w.truce[3] = 77.0; w.held[1] = 2; w.eased = 99.0; w.lesson = true
 	var t := again_(s); var u: Wrath = t.parts.wrath; ok(u.full_of == w.full_of and u.grown == w.grown and u.party_t == 200.0 and u.coming == 2 and u.towed == [0, 3] and u.parties == w.parties and t.raid_t == 44.0, "kept: %s" % [u.keep()])
-	ok(t.rep == s.rep and u.last == w.last and u.dear == w.dear and u.truce == w.truce and u.held == w.held and u.eased == 99.0 and u.quiet == w.quiet and u.lesson, "and how it stands: %s %s" % [t.rep, u.keep()]);
+	ok(t.rep == s.rep and u.last == w.last and u.dear == w.dear and u.truce == w.truce and u.held == w.held and u.eased == 99.0 and u.lesson, "and how it stands: %s %s" % [t.rep, u.keep()]);
 	ok(u.bands == w.bands and t.count_ents("enemy") == s.count_ents("enemy"), "they are still there: %s" % u.bands); var held: Sim.Ent = t.ents[h.id]; held.driver = 1; held.dig = true; run(t, 1.0); ok(held.chain == h.chain and held.hopper == h.hopper, "and so are the chains")
 	for e in u.of_band(held.chain): t.ents.erase(e.id)
 	run(t, 1.0); ok(held.chain == 0, "which fall with them")
@@ -4583,7 +4585,7 @@ func test_wrath_old() -> void:
 	var s: Sim = calm_(1, 6)[0]; var open_ := func(rep: Array, wrath: Variant, won := 3, extra := {}) -> Sim:
 		s.rep = rep; s.raids_won = won; var d := s.to_save(); d.parts.erase("wrath")
 		if wrath != null: d.parts.wrath = {w = wrath, grown = [9.0, -5.0, 0.0, 99.0], rest = 100.0}.merged(extra)
-		return Sim.from_save(bytes_to_var(var_to_bytes(d)))
+		return plain_(Sim.from_save(bytes_to_var(var_to_bytes(d))))
 	var t: Sim = open_.call([40.0, 100.0, 0.0, -40.0], [0.0, 100.0, 50.0, 129.0], 3, {coming = 3}); var w: Wrath = t.parts.wrath; ok(t.rep == [40.0, 70.0, -15.0, -21.0], "%s" % [t.rep]); ok(w.full_of.max() == 0.0 and w.grown == [0.0, 0.0, 0.0, 0.0] and w.coming < 0 and w.party_t == 100.0, "nothing is due: %s" % [w.keep()])
 	t = open_.call([80.0, 30.0, 60.0, 100.0], [0.0, 0.0, 0.0, 10.0]); ok(t.rep == [80.0, 19.0, 19.0, 97.0], "rivals: %s" % [t.rep]); t = open_.call([80.0, 100.0, 60.0, 100.0], null); run(t, 1.1); ok(t.rep[0] == 80.0 and t.rep[2] == 19.0 and t.rep.filter(func(x): return x >= 60.0).size() == 2, "without a word of wrath in it: %s" % [t.rep])
 	t = open_.call([0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 90.0, 0.0], 0, {coming = 2}); ok(t.parts.wrath.coming == 2 and t.parts.wrath.lesson, "the first raid still comes"); t.rep = [-90.0, 0.0, 0.0, 0.0]; var again := Sim.from_save(bytes_to_var(var_to_bytes(t.to_save()))); ok(again.rep == t.rep, "once is enough: %s" % [again.rep])
@@ -7284,10 +7286,11 @@ func laden() -> Sim:
 	for i in 2: s.fac.add("crate", Vector2i(60 + i * 4, 60), 0); s.fac.add("turbine", Vector2i(60, 64 + i * 4), 0)
 	for i in 3: s.parts.tablets._add(Pattern.sound({name = "Plan %d" % i, size = Vector2i(1 + i, 1), rows = range(i + 1).map(func(x): return ["belt1", x, 0, 0, "", ""])})[0], "A")
 	beside(s, 1); beside(s, 2); return s
-func reopened(s: Sim) -> Sim: var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(Sim.sound(d), "sound"); return Sim.from_save(d)
+func reopened(s: Sim) -> Sim: var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(Sim.sound(d), "sound"); return plain_(Sim.from_save(d))
 ## A world with this covenant in which everything can be built. Without one it is the same world.
 func under(covenant: String, seed := 5) -> Sim:
 	var s := Sim.new(seed, 0, 2, covenant); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 100000
+	s.parts.leaders.plain = true; s.parts.opinions.still = true; s.parts.demands.still = true
 	for t in Data.TECHS: s.techs[t] = true
 	s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.contract_t = 1e9; s.rules.plagues = false; s.join(1, "A"); return s
 

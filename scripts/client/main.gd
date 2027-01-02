@@ -4,6 +4,7 @@ extends Node
 
 var world: World; var menu; var args := {}
 var ahead: Ahead   ## reads files while the menu is up
+var returning: Returning   ## null on a server
 var update: Update   ## null where the game does not keep itself up to date
 var scene: World   ## only for `--at`
 
@@ -12,14 +13,17 @@ func _ready() -> void:
 	while i < u.size():
 		if u[i].begins_with("--"): var v := u[i + 1] if i + 1 < u.size() and not u[i + 1].begins_with("--") else ""; args[u[i].trim_prefix("--")] = v
 		i += 1
-	_introduce()
+	_introduce(); if DisplayServer.get_name() != "headless": DisplayServer.window_set_title(ProjectSettings.get_setting("application/config/name"))   # a build that reports errors puts "(DEBUG)" behind it
+	if args.has("fault"): _fault()
 	Net.message.connect(_on); Net.failed.connect(_failed); Online.main = self
 	if Discord.app_id() != "" and not args.has("server") and not args.has("shot") and not args.has("trailer"): var dc := Discord.new(); dc.main = self; add_child(dc)
 	if args.has("watch"): var wa = load("res://scripts/client/watch.gd").new(); wa.every = float(args.watch); wa.blind = args.has("blind"); add_child(wa)
 	if args.has("nosave"): Settings.temp = true
 	ConCommands.first = args.get("exec", "")
 	if args.has("server"):
-		Net.dedicated = true; Net.awake = args.has("awake"); var o := {crew = clampi(int(args.get("crew", "1")), 0, 1), name = args.get("name", "Dedicated"), lock = args.get("password", OS.get_environment("MESSIAH_PASSWORD"))}; if args.has("load"): o.save = Saves.named(args.load) if Saves.named(args.load) != "" else args.load
+		Net.dedicated = true; Net.awake = args.has("awake"); var o := {crew = clampi(int(args.get("crew", "1")), 0, 1), name = args.get("name", "Dedicated"), lock = args.get("password", OS.get_environment("MESSIAH_PASSWORD"))}
+		if args.has("seed"): o.seed = int(args.seed)
+		if args.has("load"): o.save = Saves.named(args.load) if Saves.named(args.load) != "" else args.load
 		if not args.has("load") and not args.has("fresh") and not Settings.temp and Saves.named(o.name) != "": o.save = Saves.named(o.name)   # started again: go on
 		var e := Net.host(o, true, int(args.get("port", str(Net.PORT)))); Note.info("SERVER", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed]) if e == "" else Note.error("SERVER", e); if e != "": get_tree().quit(1)
 		if e == "" and args.has("rich"): Stage.rich(Net.sim)
@@ -30,6 +34,7 @@ func _ready() -> void:
 		if e == "": update = Update.make(args); if update: add_child(update)
 		if e == "" and args.has("savestorm"): Saves.gap = 0; get_tree().process_frame.connect(func(): if not Net.saver.writing(): Net.save())   # tests/saves.sh
 		return
+	returning = Returning.new(); returning.main = self; add_child(returning)
 	if args.has("preset"): Settings.temp = true; Settings.use_preset(int(args.preset))
 	for k in Settings.DEFS: if args.has("set-" + k): Settings.temp = true; Settings.v[k] = str_to_var(args["set-" + k]); Settings.apply()
 	if args.has("pad"): Pad.relabel(); Pad._switch(true)   # pictures as with a controller. --pad letters also opens the letters
@@ -46,7 +51,7 @@ func _ready() -> void:
 		return
 	if args.has("join"): Net.my_name = args.get("name", "Worker"); Net.key = args.get("password", ""); Net.join(args.join); return
 	_menu()
-	if args.get("bot", "") == "pad": add_child(load("res://tests/pad_bot.gd").new()); return   # starts in the menu and lands by itself
+	if args.get("bot", "") in ["pad", "keys"]: add_child(load("res://tests/%s_bot.gd" % args.bot).new()); return   # they start in the menu and land by themselves
 	if args.get("bot", "") == "online": add_child(load("res://tests/online_bot.gd").new()); return   # tests/online.sh tells it what to do
 	if args.get("bot", "") == "title": add_child(load("res://tests/title_bot.gd").new()); return
 	if args.has("past"): menu.own = Cloud.rows().filter(func(q): return q.title == args.past)[0]
@@ -74,6 +79,8 @@ func _introduce() -> void:
 func _exit_tree() -> void:
 	if Report.runs(): Tell.errors()
 	Report.end()
+## `--fault`: a mistake in a script, made on purpose. tests/one.sh looks whether an early build writes it down.
+func _fault() -> void: var none: Object = null; none.call("x")
 var _was := ""
 func _preset() -> void:
 	var t: String = (Settings.PRESETS[Settings.preset] if Settings.preset >= 0 else "Custom") + (", automatic" if Settings.auto else ""); if t != _was: _was = t; Note.info("GAME", "preset " + t)
@@ -97,7 +104,7 @@ func _on(m: String, d: Variant) -> void:
 	if scene: scene.free(); scene = null
 	if Net.title: _title(d); return
 	if menu: _begin(d); return
-	if d.get("over", false) or Net.keeper and world: _cross(d, clock); return   # into the next garden, or another machine runs this one now
+	if d.get("over", false) or world and (Net.keeper or returning and returning.on): _cross(d, clock); return   # into the next garden, or another machine runs this one now
 	Settings.calm = false
 	if world: world.queue_free()
 	var film = load("res://tools/trailer/shots.gd").new() if args.has("trailer") else null; if film: film.a = args; film.prepare(Net.sim)
@@ -105,13 +112,14 @@ func _on(m: String, d: Variant) -> void:
 	if args.has("shot") and not args.has("state"): Director.prepare(args)
 	var last: bool = args.has("flood") and Net.sim != null and Net.sim.planet == 1; if last: Stage.last_day(Net.sim)
 	if args.has("shot") or last: var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.welcome(you); d.you = you; d.pos = p
+	if args.has("ready"): World.bare = true; RenderingServer.render_loop_enabled = false   # so it takes a minute and not ten, see tools/ready.gd
 	world = World.new(); world.name = "World"; add_child(world); world.setup(d)
 	if args.has("ready"): add_child(load("res://tools/ready.gd").new()); return
 	_bot()
 	if film: film.w = world; world.director = film; world.add_child(film); film.start()
 	if args.has("shot"): var dr := Director.new(); dr.w = world; dr.a = args; world.director = dr; world.add_child(dr); dr.start()
 func _bot() -> void:
-	if not args.has("bot") or args.bot in ["pad", "title", "crew", "online"]: return
+	if not args.has("bot") or args.bot in ["pad", "keys", "title", "crew", "online"]: return
 	var code = load("res://tests/client_bot.gd"); if not code.can_instantiate(): get_tree().quit(1); return
 	var bot = code.new(); bot.w = world; bot.mode = args.bot; bot.out = args.get("out", ""); world.add_child(bot)
 ## From the menu into a game: the loading picture comes first, then whatever is still on the disk, then the world, piece by piece.
@@ -126,6 +134,7 @@ func _raise(d: Dictionary, clock: float) -> void:
 	if next: next.free()   # whoever waits for that one is never woken
 	next = World.new(); next.name = "World"; next.player.clock = clock; add_child(next); await next.up(d); world = next; next = null; if DisplayServer.get_name() != "headless": world.add_child(Smooth.new())
 	if Net.keeper: Net.keeper.back(world)
+	if returning: returning.done(world)
 	get_viewport().disable_3d = false; Net.hold = false
 ## From one garden into the next, see Net.pass_on. The old one goes at once: it would still draw, sound and send. Whoever came so late that they
 ## have not even seen that one keeps their loading picture.
@@ -136,6 +145,7 @@ func _cross(d: Dictionary, clock: float) -> void:
 	_bot()
 var next: World   ## not up yet
 func _failed(t: String) -> void:
+	if returning: returning.done()
 	if t != "": Note.info("GAME", "over: " + t)
 	_coming += 1; if next: next.queue_free(); next = null
 	Loading.done(); Crossing.done(); Voice.over = false   # the world they waited for may be gone before it was all shown

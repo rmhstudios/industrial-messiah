@@ -33,7 +33,7 @@ static func named(t: String) -> String:
 	return ""
 ## Such a name, or with a number if another world has it.
 static func apart(t: String) -> String:
-	t = called(t); if t == "": t = "World"
+	t = called(t); if t == "": t = "My world"
 	var l := list().map(func(s): return s.title); var r := t; var i := 2
 	while r in l: r = "%s %d" % [t, i]; i += 1
 	return r
@@ -93,7 +93,7 @@ func title(n: String) -> String:
 func release() -> void: finish(); _disk.unlock()
 ## A name nothing is saved under yet, so that a new expedition never replaces an old one. It is ours afterwards.
 func fresh(n: String) -> String:
-	var l := list().map(func(s): return s.title); n = called(n); if n == "": n = "World"
+	var l := list().map(func(s): return s.title); n = called(n); if n == "": n = "My world"
 	for i in range(1, 100000):
 		var t := n if i == 1 else "%s %d" % [n, i]; if t in l: continue
 		var r := key(t); var j := 2; while exists(r): r = "%s %d" % [key(t), j]; j += 1

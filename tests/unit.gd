@@ -3720,7 +3720,7 @@ func test_saves() -> void:
 	ok(Saves.copies("F").size() == 1 and Saves.open("F").get("error", "").contains("newer"), "one with a building from the future too: %s" % [Saves.open("F").get("note", "refused")])
 	d.format = 2; d.erase("claims"); ok(not Sim.sound(d) and not Sim.sound(null) and not Sim.sound([]), "half a world is refused")
 	ok(Saves.open("nothing").get("error", "").contains("missing"), "none at all"); var v := Saves.new(); ok(w.fresh("B") == "B 2" and v.fresh("B") == "B 3" and not v.claim("B 2"), "new names never meet an old save or another game")
-	w.release(); ok(v.claim("B 2"), "free again"); ok(w.fresh("a/b:c?. ") != "" and w.fresh("") == "World", "odd names")
+	w.release(); ok(v.claim("B 2"), "free again"); ok(w.fresh("a/b:c?. ") != "" and w.fresh("") == "My world", "odd names")
 	f = FileAccess.open(Saves.dir + "backups/D", FileAccess.WRITE); f.close(); f = FileAccess.open(Saves.dir + "wall", FileAccess.WRITE); f.close(); var old := Saves.dir; Saves.dir += "wall/"; ok(put.call(5.0) != "", "a place that cannot be written says so"); Saves.dir = old
 	s.join(2, "Ada").pack = {gear = 7}; ok(s.to_save().storage.gear == s.storage.gear + 7, "what people carry is not lost")
 	w.release(); v.release(); OS.execute("rm", ["-r", ProjectSettings.globalize_path(Saves.dir)])
@@ -4734,7 +4734,7 @@ func test_saves_elsewhere() -> void:
 ## What a world is called stands in its save. The file has a name every disk takes, and that one stays.
 func test_world_names() -> void:
 	Saves.dir = "user://test_names_%d/" % OS.get_process_id(); var s := sim(); var made := func(t: String) -> String: var w := Saves.new(); var n := w.fresh(t); w.start(s, n); w.finish(); w.release(); return n
-	for q in [["Eden", "Eden", "Eden"], ["a/b: \"c\" <d>?*|\\", "a/b: \"c\" <d>?*|\\", "ab c d"], ["  two\n lines\t ", "two lines", "two lines"], ["冒険の庭", "冒険の庭", "World"], ["عدن", "عدن", "World 2"], ["CON", "CON", "World 3"], ["../../etc/passwd", "../../etc/passwd", "etcpasswd"], ["🌳 Grove", "🌳 Grove", "Grove"], ["", "World", "World"], ["Eden", "Eden 2", "Eden 2"], ["Eden.", "Eden.", "Eden 3"]]:
+	for q in [["Eden", "Eden", "Eden"], ["a/b: \"c\" <d>?*|\\", "a/b: \"c\" <d>?*|\\", "ab c d"], ["  two\n lines\t ", "two lines", "two lines"], ["冒険の庭", "冒険の庭", "World"], ["عدن", "عدن", "World 2"], ["CON", "CON", "World 3"], ["../../etc/passwd", "../../etc/passwd", "etcpasswd"], ["🌳 Grove", "🌳 Grove", "Grove"], ["", "My world", "My world"], ["Eden", "Eden 2", "Eden 2"], ["Eden.", "Eden.", "Eden 3"]]:
 		var n: String = made.call(q[0]); var l := Saves.list().filter(func(e): return e.name == n); ok(n == q[2] and l.size() == 1 and l[0].title == q[1], "%s: file %s, called %s" % [q[0], n, l]); ok(Saves.named(q[1]) == n and Saves.open(n).has("sim"), "found again by its name, and opened")
 	var long := Saves.called("🌳".repeat(80)); ok(long.to_utf16_buffer().size() == 120 and Saves.called("x".repeat(500)).length() == 60 and Saves.called("a\u202eb\u200bc") == "abc" and Saves.called(7) == "" and Saves.called("\n\u200b ") == "", "as the site counts and cleans them")
 	var f := ProjectSettings.globalize_path(Saves.file("Eden")); OS.execute("python3", ["-c", "import os,sys;os.utime(sys.argv[1],(1700000000,)*2)", f]); var was := FileAccess.get_file_as_bytes(Saves.file("Eden")); var e: Dictionary = Saves.list().filter(func(q): return q.name == "Eden")[0]; ok(e.at == 1700000000, "played long ago")

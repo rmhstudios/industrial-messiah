@@ -95,7 +95,7 @@ func go(p: String, anim := true) -> void:
 				_top(c, "New world"); var called := UI.edit(o.name, "", func(t): o.name = t, 300); called.max_length = 60; c.add_child(_row("Name", called)); c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300)))
 				for k in Data.RULES: var r := UI.h(16); r.custom_minimum_size.y = 43; r.add_child(UI.rule(k, 15)); r.add_child(UI.gap()); r.add_child(UI.toggle(o.rules.get(k, true), func(x): o.rules[k] = x)); c.add_child(r); sz.y += 53.0
 				for k in Data.MEASURES: c.add_child(UI.measure(k, o.rules.get(k, "usual"), func(v): o.rules[k] = v; go("new", false))); sz.y += 53.0 - 40.0   # they take up what was left free
-				c.add_child(UI.gap()); _room(c); var land := UI.button("Go", func(): _host({name = o.name if o.name != "" else "World", rules = o.rules}), true, 17); c.add_child(land); panel.set_meta("first", land)
+				c.add_child(UI.gap()); _room(c); var land := UI.button("Go", func(): _host({name = o.name if o.name != "" else "My world", rules = o.rules}), true, 17); c.add_child(land); panel.set_meta("first", land)
 			"continue": sz = Vector2(940, 664); _own_worlds(c)
 			"past": sz = Vector2(870, 664); _past(c)
 			"clash": sz = Vector2(700, 300); _clash(c)
@@ -286,7 +286,7 @@ func _found(c: Control) -> void:
 	c.add_child(UI.gap()); _room(c); var b := UI.button("Go", _create, true, 17); c.add_child(b); panel.set_meta("first", b)
 func _create() -> void:
 	if there.busy != "": return
-	var a: Dictionary = await there.create(made.name.strip_edges() if made.name.strip_edges() != "" else "World", made.visibility, made.password, made.save); if _did(a): tab = 0; _enter({id = a.world.id, name = a.world.name})
+	var a: Dictionary = await there.create(made.name.strip_edges() if made.name.strip_edges() != "" else "My world", made.visibility, made.password, made.save); if _did(a): tab = 0; _enter({id = a.world.id, name = a.world.name})
 func _open(w: Dictionary) -> void: pick = w; made = {name = w.name, password = ""}; go("own")
 ## One world: what everybody can do who has been in it, and what only its owner can.
 func _own(c: Control) -> void:

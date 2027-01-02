@@ -145,7 +145,7 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 		var r := Saves.open(o.save, o.get("copy", "")); if r.has("error"): saver.release(); return r.error
 		sim = r.sim; save_name = o.save; note = r.note
 	elif o.has("state"): sim = Sim.from_save(o.state)
-	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); sim.take_rules(o.get("rules", {})); save_name = o.get("name", "World") if Settings.temp or title else saver.fresh(o.get("name", "World"))
+	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); sim.take_rules(o.get("rules", {})); save_name = o.get("name", "My world") if Settings.temp or title else saver.fresh(o.get("name", "My world"))
 	sim.emit = _emit; sim.archive = _archive; sim.desk = _desk; sim.parts.dev.rcon = rcon_word(); sim.save_name = o.name if keeper else saver.title(save_name) if save_name != "" and _saves() else save_name; sim.trust = true; sim.dedicated = dedicated; lock = String(o.get("lock", ""))
 	if open:
 		var e := open_up(port, upnp, o.get("peer"))

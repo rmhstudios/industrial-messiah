@@ -82,7 +82,12 @@ jobs:
       - name: Build
         if: steps.core.outputs.cache-hit != 'true'
         shell: bash
-        run: if [ ${{ matrix.name }} = mac ]; then tools/ci/mac_core.sh; else cd native && cargo build --release --locked && mkdir -p bin && cp target/release/${{ matrix.lib }} bin/; fi
+        run: |
+          if [ ${{ matrix.name }} = mac ]; then command -v dsymutil || tools/ci/apt.sh llvm; tools/ci/mac_core.sh; T=aarch64-apple-darwin/; else (cd native && cargo build --release --locked); T=; fi
+          tools/symbols.sh keep native/target/${T}release/${{ matrix.lib }}
+      - if: steps.core.outputs.cache-hit != 'true'   # to read a crash by, see tools/symbols.sh. By the name of the core: a version that leaves it as it was has no build of its own
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'symbols-${{ matrix.name }}-${{ steps.key.outputs.core }}', path: native/symbols, if-no-files-found: error, overwrite: true, retention-days: 90 }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: 'native-${{ matrix.name }}', path: 'native/bin/${{ matrix.lib }}', if-no-files-found: error, retention-days: 14 }
       - id: tree   # tells the merge queue and main later which files this run was about, and which number they have, see tools/ci/built.sh

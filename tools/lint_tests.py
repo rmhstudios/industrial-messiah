@@ -1,4 +1,4 @@
-"""No test may be forgotten: every file with tests is run by a script, every suite and path in tests/all.sh exists, and everything a player can ask Sim for is asked for in a test."""
+"""No test may be forgotten: every file with tests is run by a script, every suite and path in tests/all.sh exists, everything a player can ask Sim for is asked for in a test, and every script has its .uid file."""
 import fnmatch, glob, os, re, subprocess, sys
 
 BY_HAND = ["balance.sh", "blink.sh"]  # run when somebody wants to know, see CLAUDE.md
@@ -53,14 +53,22 @@ def untested_requests(tests):
             yield f'Sim.request "{name}" is asked for in no test'
 
 
+def without_uid(kept):
+    """Godot makes a .uid file for every script. Left out of git, it turns up anew on every other machine."""
+    for path in kept:
+        if path.endswith(".gd") and path + ".uid" not in kept:
+            yield f"{path} has no .uid file in git. Import the project and commit {path}.uid"
+
+
 def main():
+    kept = set(subprocess.check_output(["git", "ls-files"], text=True).split("\n"))
     files = subprocess.check_output(["git", "ls-files", "-co", "--exclude-standard"], text=True).split("\n")
     suites = list(rows(read("tests/all.sh")))
     scripts = "".join(read(p) for p in glob.glob("tests/*.sh"))
     # a test file may be run by another: dye.gd runs dye_test.gd
     runners = scripts + "".join(read(p) for p in ("tests/dye.gd", "tests/client.gd"))
     tests = "".join(read(p) for p in glob.glob("tests/**/*.gd", recursive=True))
-    bad = [*unlisted_files(runners), *unlisted_suites(suites), *dead_paths(suites, files), *untested_requests(tests)]
+    bad = [*unlisted_files(runners), *unlisted_suites(suites), *dead_paths(suites, files), *untested_requests(tests), *without_uid(kept)]
     print("\n".join(bad) or "test lint ok")
     return bool(bad)
 

@@ -136,7 +136,8 @@ jobs:
       - if: matrix.preset == 'macOS'
         uses: actions/cache/restore@v4
         with: { path: mac_shaders, key: 'mac-shaders-${{ github.run_id }}-0', restore-keys: mac-shaders- }
-      - env: { GH_TOKEN: "${{ github.token }}" }   # for mac_shaders.sh
+      - name: Export   # or GitHub shows the first line, and that is only for the Mac
+        env: { GH_TOKEN: "${{ github.token }}" }   # for mac_shaders.sh
         run: |
           [ ${{ matrix.preset }} != macOS ] || tools/ci/mac_shaders.sh
           tools/ci/import.sh

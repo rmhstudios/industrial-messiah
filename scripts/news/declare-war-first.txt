@@ -1,2 +1,2 @@
 Declare war before you attack a house
-Attacking works, a fortress or a captain without a war is treachery: every house thinks less of you, and some may stand together against you.
+If you attack a house's works, fortress or captain without declaring war, your standing with every house drops, and some may unite against you.

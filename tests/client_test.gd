@@ -14,7 +14,7 @@ func seconds(x: float) -> void: var e := now() + int(x * 1000.0); while now() < 
 func frames(k: int) -> void: for i in k: await get_tree().process_frame
 ## A world as a host has it. `late`: with everything learnt, and stores full.
 func world(late := false) -> World:
-	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; s.parts.strongholds._look()   # nobody comes, so nobody holds any ground
+	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.parts.leaders.plain = true; s.parts.opinions.still = true; s.raid_t = 1e9; s.parts.strongholds._look()   # nobody comes, so nobody holds any ground
 	if late:
 		s.old_hub(); s.level = Data.PROPHECIES.size() - 1; s.credits = 1e8; for t in Data.TECHS.keys() + Data.TROPHIES.keys(): s.techs[t] = true
 		for k in Data.ITEMS: s.storage[k] = 200
@@ -2582,6 +2582,21 @@ func test_solid_true() -> void:
 	ok(p.pos.x > mid.x + 0.3, "not through its pole: %.2f" % (p.pos.x - mid.x)); w.gone(b.id, false)
 	# the camera
 	b = stand_(w, "silo", site); mid = w.terrain.at(b.center()); var eye := mid + Vector3(6, 1.6, 0); ok(p._room(eye, Vector3.LEFT, 0.4) < 9 and p._room(eye, Vector3.LEFT, 0.4) > 3, "the camera stops at a granary: %d" % p._room(eye, Vector3.LEFT, 0.4)); ok(p._room(eye + Vector3.UP * 9.0, Vector3.LEFT, 0.4) == 12, "and goes over it"); leave(w)
+## From behind the camera stays as far off as it was set, whatever stands between, unless one always wants to see oneself. It never stands in anything.
+func test_camera_past_things() -> void:
+	var w := await shapes_(); var site := site_(w, 6); var p := w.player; var was: bool = Settings.v.seen; var b := stand_(w, "silo", site + Vector2i(2, 2)); var mid := w.terrain.at(b.center())
+	var eye := mid + Vector3(-5, 1.6, 0); var back := Vector3.RIGHT; var wide := 0.0; var near := INF
+	for d: float in [3.0, 4.4, 5.5, 7.0, 9.0, 12.0]:
+		var at := p._farthest(eye, back, d); var q := eye + back * at; near = minf(near, at); wide = maxf(wide, at)
+		ok(at <= d and at > 2.0 and not p.solid.fills(q, 0.25) and p.surface(q, 0.0)[0] + 0.3 < q.y, "%.1f m asked, %.2f m, not in anything" % [d, at])
+	ok(p._farthest(eye, back, 12.0) == 12.0 and p._stand_off(eye, back, 12.0, false) == 12.0, "past the granary"); ok(p._stand_off(eye, back, 12.0, true) < 5.0, "and before it for who always wants to see themselves")
+	ok(p._farthest(eye, Vector3.DOWN, 12.0) < 1.6, "not in the ground")
+	p.puppet = false; p.control = false; p.camera_owned = true; p.first_person = false; p._in = 0.0; Settings.v.cab = false; p.pos = mid + Vector3(-5, 0, 0); p.vel = Vector3.ZERO; p.yaw = PI * 0.5; p.body_yaw = p.yaw; p.pitch = 0.0; p.dist = 12.0
+	var off := func() -> float:
+		for i in 40: p._camera(0.05)
+		return p.cam.global_position.distance_to(p._pivot)
+	Settings.v.seen = false; var far: float = off.call(); ok(far > 11.5, "the picture is taken from behind it: %.2f m" % far); var g := p.gaze(); ok(g[0].distance_to(p._pivot) < 0.1, "and one points from beside the head"); ok((g[0] - mid).dot(-back) > 3.0, "so never at the granary behind")
+	Settings.v.seen = true; far = off.call(); ok(far < 5.0, "before it: %.2f m" % far); ok(p.gaze()[0] == p.cam.global_position, "and one points from the camera"); Settings.v.seen = was; leave(w)
 ## Whatever puts somebody down beside or in a building lets them go on: the palm catapult, a seat, a friend's place in bed.
 func test_solid_out() -> void:
 	var w := await shapes_(); var site := site_(w, 6); var p := w.player; var rng := RandomNumberGenerator.new(); rng.seed = 2
@@ -2999,7 +3014,7 @@ func test_temple_rises() -> void:
 		var e := now() + int(limit * 1000.0); while now() < e and not q.call(): await frames(1)
 		return q.call()
 	ok(b != null and b.data.get("firm", false) and f.visible and f._up.is_empty() and not f._works.visible and not f._rise.visible, "a bare site, firm at once"); ok(not b.data.stays and not b.data.begun and w.fac.held(b) == "" and Factory.turns(b), "that can go and turn"); ok(f.bodies().is_empty(), "nothing for the rays")
-	for n in f._tri: ok(not f._tri[n].is_empty() and load("res://assets/models/%s.glb" % n).instantiate().has_meta("firm"), "%s brings what is firm of it, see tools/firm_import.gd" % n)
+	for n in f._tri: ok(not f._tri[n].is_empty() and load("res://assets/models/%s.glb" % n).instantiate().has_meta("firm"), "%s brings what is firm of it, see tools/solid_import.gd" % n)
 	for i in range(1, 8): for n in ["temple%d", "temple_works%d"]: var q: Node = load("res://assets/models/%s.glb" % (n % i)).instantiate(); ok(q.has_meta("firm"), n % i); q.free()
 	# half of the goods: walls as high as that, firm in steps, and not a floor of the finished thing
 	var c := Data.temple_cost(0, s.crew); for k in c: t.have[k] = int(c[k] * 0.6)

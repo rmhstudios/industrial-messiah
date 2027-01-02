@@ -1,2 +1,2 @@
-Measure how fast the game runs
-Type benchmark into the console in the menu. The result is ready to paste.
+Benchmark command
+Type benchmark into the console in the menu to measure how fast the game runs. You can copy the result.

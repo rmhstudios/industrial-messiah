@@ -26,7 +26,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 ## Whatever they thought of you and whatever was agreed: it is all over now, and nobody calls that breaking your word.
 func declare(house: int, who: String) -> void:
 	var w: Wrath = s.parts.wrath; var rival := Wrath.rival(house)
-	w.truce[house] = 0.0; w.quiet[house] = 0.0; _drop(house)
+	w.truce[house] = 0.0; _drop(house)
 	w.move(house, minf(s.rep[house], D.declared), "war", false); w.move(rival, s.rep[rival] + D.glad, "glad")
 	soon[house] = float(D.arm); _tell(house, "declared")
 	s.toast("%s declared war on the %s. It begins in %s" % [who, Data.HOUSES[house].name, _span(D.arm)], "bad"); s.happen("war", who, [house])
@@ -38,7 +38,7 @@ func raided(house: int) -> void:
 ## Without one it is treachery: the price is paid here, and true.
 func struck(house: int) -> bool:
 	if fair(house): return false
-	var w: Wrath = s.parts.wrath; var parley: Part = s.parts.get("parley"); var was: float = s.rep[house]; w.truce[house] = 0.0; w.quiet[house] = 0.0
+	var w: Wrath = s.parts.wrath; var parley: Part = s.parts.get("parley"); var was: float = s.rep[house]; w.truce[house] = 0.0
 	var word: bool = parley != null and parley.broke_word(house)
 	_enter(house); w.move(house, minf(was + D.treachery, D.worst[Wrath.bond(was)]) + (Data.PARLEY.broken if word else 0.0), "treachery", false)
 	for h in 4: if h != house: w.move(h, s.rep[h] + D.others, "treachery", false)

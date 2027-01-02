@@ -9,12 +9,11 @@ case "$*" in
 	*releases\?per_page*"select(.prerelease)"*) printf 'main-abcdef0\nmain-1234567\nbeta\n' ;;
 	*releases\?per_page*) cat "$T/published" ;;
 	*matching-refs*) cat "$T/tag" 2> /dev/null; exit 0 ;;
-	*generate-notes*) cat "$T/merged" ;;
 	*/pulls/7/reviews*page=1*) jq -r "${@: -1}" "$T/reviews" ;;
 	*/pulls/7/reviews*) ;;
 	*/pulls/7*) echo "ann abc" ;;
 	"release view"*isDraft*) grep -q "^$3 " "$T/there" 2> /dev/null || exit 1; sed -n "s/^$3 //p" "$T/there" ;;
-	"release create"*) for f in "$@"; do f=${f%%#*}; [[ $f != out/* ]] || [ -s "$f" ] || { echo "$f is not there" >> "$T/said"; exit 1; }; done; [[ $3 = main-* ]] || cp notes.md "$T/notes" ;;
+	"release create"*) for f in "$@"; do f=${f%%#*}; [[ $f != out/* ]] || [ -s "$f" ] || { echo "$f is not there" >> "$T/said"; exit 1; }; done; cp notes.md "$T/notes-${3%%-*}" ;;
 esac
 G
 chmod +x "$T/bin/gh"; export T PATH=$T/bin:$PATH GITHUB_REPOSITORY=o/r GITHUB_REF=refs/heads/main GITHUB_STEP_SUMMARY=/dev/null; cd "$T/game"
@@ -44,7 +43,7 @@ save main; is "nor has an empty one" "$(sorted 0.5.11 0.5.11)" "0.5.5 Old "
 sed -i.b 's/^const ALL := \[$/&~	["next", [~		["Map", "Of \\"old\\"."],~	]],/' "$T/repo/scripts/news.gd"; tr '~' '\n' < "$T/repo/scripts/news.gd" > "$T/n"; cp "$T/n" "$T/repo/scripts/news.gd"; rm "$T/repo/scripts/news.gd.b"; save v0.5.12 Bread; save main Bread Honey
 is "the row next is sorted as well" "$(sorted 0.5.13 0.5.13)" "0.5.13 Honey 0.5.12 Map 0.5.6 Bread 0.5.5 Old "
 check() { (cd "$T/repo" && python3 -I tools/ci/news.py check > /dev/null 2>&1); echo $?; }; save main Bread; is "a good file" "$(check)" 0; echo > "$T/repo/scripts/news/wine.txt"; is "one without a name" "$(check)" 1; rm "$T/repo/scripts/news/wine.txt"; echo Wine > "$T/repo/scripts/news/Red wine.txt"; is "one that is called oddly" "$(check)" 1
-save main Bread; cp "$T/repo/scripts/news.gd" "$T/n"; for i in --help "" 0.5; do (cd "$T/repo" && python3 -I tools/ci/news.py "$i" > /dev/null 2>&1); is "it takes no '$i' for a version" "$? $(cmp "$T/n" "$T/repo/scripts/news.gd" && echo as it was)" "1 as it was"; done
+save main Bread; cp "$T/repo/scripts/news.gd" "$T/n"; for i in --help "" 0.5 list; do (cd "$T/repo" && python3 -I tools/ci/news.py "$i" > /dev/null 2>&1); is "it takes no '$i' for a version" "$? $(cmp "$T/n" "$T/repo/scripts/news.gd" && echo as it was)" "1 as it was"; done
 sed -i.b 's/"0.5.5", \[$/"--help", [/' "$T/repo/scripts/news.gd"; is "nor a row that is called so" "$(check)" 1; cp "$T/n" "$T/repo/scripts/news.gd"; rm "$T/repo/scripts/news.gd.b"
 tools/ci/stamp.sh 0.5.11 "" > /dev/null 2>&1; is "not without both" $? 1
 
@@ -87,20 +86,14 @@ open(d+'windows/IndustrialMessiah.exe', 'wb').write(b'program'+pck+struct.pack('
 with zipfile.ZipFile(d+'macos/IndustrialMessiah.zip', 'w', zipfile.ZIP_DEFLATED) as z: z.writestr('a.app/Contents/Resources/a.pck', pck+bytes(9 << 20)); z.writestr('a.app/Contents/MacOS/a', 'program')
 E2
 export GITHUB_SHA=abcdef012345 VERSION=0.5.10 LAST=0.5.10
-cat > "$T/merged" <<'M'
-## What's Changed
-* Links are https://r.com/join/<code> by @a in https://github.com/o/r/pull/1
-* 1. `x` *b* _i_ [l](u) \ &amp; @export by @me in it by @b in https://github.com/o/r/pull/2
-* # Bread, 5-fold by @c[bot] in https://github.com/o/r/pull/3
-
-## New Contributors
-* @a_b_ made their first contribution in https://github.com/o/r/pull/1
-
-**Full Changelog**: https://github.com/o/r/compare/v0.5.10...v0.5.11
-M
-go() { : > "$T/said"; { tools/ci/pack.sh && tools/ci/release.sh; } > "$T/log" 2>&1 || { cat "$T/log"; echo "release.sh failed"; }; grep -oE 'gh release (create|delete|upload) [^ ]+' "$T/said" | cut -d' ' -f3- | tr '\n' ' '; }
-ln -s "$T/dist" dist; is "without a new number there is only the pre-release" "$(go)" "create main-abcdef0 delete main-1234567 "; is "which says so" "$(grep -c 'create main-abcdef0.*--prerelease' "$T/said")" 1
-VERSION=0.5.11; is "a new number is published" "$(go)" "create v0.5.11 create main-abcdef0 delete main-1234567 "
+# The game's folder is a repository now, whose tags hold the news of earlier versions: Bread came with 0.5.10, the others are new
+G=(git -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c tag.gpgsign=false -C "$T/game"); git init -q "$T/game"; git -C "$T/game" remote add origin "file://$T/game"; "${G[@]}" config uploadpack.allowFilter true
+mkdir scripts/news; printf 'Bread\nIt is out.\n' > scripts/news/bread.txt; "${G[@]}" add scripts; "${G[@]}" commit -qm a; "${G[@]}" tag v0.5.10
+printf 'Links are https://r.com/<code>\n*b* _i_ [l](u) &amp; @export\n' > scripts/news/links.txt; echo Wine > scripts/news/wine.txt; "${G[@]}" add scripts; "${G[@]}" commit -qm b
+export GITHUB_OUTPUT=$T/output
+go() { : > "$T/said"; : > "$T/output"; { tools/ci/pack.sh && tools/ci/release.sh; } > "$T/log" 2>&1 || { cat "$T/log"; echo "release.sh failed"; }; grep -oE 'gh release (create|delete|upload) [^ ]+' "$T/said" | cut -d' ' -f3- | tr '\n' ' '; }
+ln -s "$T/dist" dist; is "without a new number there is only the pre-release" "$(go)" "create main-abcdef0 delete main-1234567 "; is "without a trailer" "$(cat "$T/output")" ""; is "which says so" "$(grep -c 'create main-abcdef0.*--prerelease' "$T/said")" 1
+VERSION=0.5.11; is "a new number is published" "$(go)" "create v0.5.11 create main-abcdef0 delete main-1234567 "; is "and its trailer is asked for" "$(cat "$T/output")" released=0.5.11
 is "with one file for each system" "$(grep -oE 'IndustrialMessiah-0.5.11[a-z.]+' <<< "$(grep 'create v' "$T/said")" | sort | tr '\n' ' ')" "IndustrialMessiah-0.5.11.dmg IndustrialMessiah-0.5.11.exe IndustrialMessiah-0.5.11.tar.gz "
 is "and those that games look for" "$(grep -oE 'IndustrialMessiah-v0.5.11-[a-z.]+#' <<< "$(grep 'create v' "$T/said")" | grep -vE '(parts|tar)#' | sort | tr '\n' ' ')" "IndustrialMessiah-v0.5.11-linux.tar.gz# IndustrialMessiah-v0.5.11-macos.zip# IndustrialMessiah-v0.5.11-windows.exe# IndustrialMessiah-v0.5.11-windows.zip# "
 is "and, for games that lack only a part of it, what each is made of" "$(grep -oE 'IndustrialMessiah-v0.5.11-[a-z.]+(parts|tar)#' <<< "$(grep 'create v' "$T/said")" | sort | tr '\n' ' ')" "IndustrialMessiah-v0.5.11-linux.tar# IndustrialMessiah-v0.5.11-linux.tar.parts# IndustrialMessiah-v0.5.11-macos.zip.parts# IndustrialMessiah-v0.5.11-windows.exe.parts# "
@@ -113,16 +106,19 @@ for l in open(sys.argv[1]+'.parts'):
 print(at == len(b) and b'bread' in seen and b'wine' in seen)
 E2
 )" True; done
-is "the page links to them" "$(grep -c '](https://github.com/o/r/releases/download/v0.5.11/IndustrialMessiah-0.5.11\.' "$T/notes")" 3
-is "titles are plain text there" "$(grep '^\* .*/pull/[123]$' "$T/notes" | head -3)" '* Links are https\://r.com/join/\<code\> by @a in https://github.com/o/r/pull/1
-* 1\. \`x\` \*b\* \_i\_ \[l\]\(u\) \\ \&amp; @&#8203;export by @&#8203;me in it by @b in https://github.com/o/r/pull/2
-* \# Bread, 5-fold by @c[bot] in https://github.com/o/r/pull/3'
-is "the rest of the list is as GitHub made it" "$(sed -n '/^## New/,$p' "$T/notes")" "$(sed -n '/^## New/,$p' "$T/merged")"
-is "counted from the last number, and for the pre-release from this one" "$(grep -oE 'tag_name=[^ ]+ -f target_commitish=abcdef012345 -f previous_tag_name=[^ ]+' "$T/said" | tr '\n' ' ')" "tag_name=v0.5.11 -f target_commitish=abcdef012345 -f previous_tag_name=v0.5.10 tag_name=main-abcdef0 -f target_commitish=abcdef012345 -f previous_tag_name=v0.5.11 "
-echo "v0.5.11 false" > "$T/there"; is "a second run leaves alone what is out" "$(go)" "create main-abcdef0 delete main-1234567 "
+is "the page links to them" "$(grep -c '](https://github.com/o/r/releases/download/v0.5.11/IndustrialMessiah-0.5.11\.' "$T/notes-v0.5.11")" 3
+is "and lists the news since the last number, as plain text" "$(sed -n '/^## Changes/,$p' "$T/notes-v0.5.11")" '## Changes
+
+- **Links are https\://r.com/\<code\>**: \*b\* \_i\_ \[l\]\(u\) \&amp; @&#8203;export
+- **Wine**
+
+[All commits since 0.5.10](https://github.com/o/r/compare/v0.5.10...v0.5.11)'
+"${G[@]}" tag v0.5.11; is "its own tag changes nothing" "$(go > /dev/null; grep -c '^- \*\*\(Links\|Wine\)' "$T/notes-v0.5.11")" 2
+is "the pre-release has nothing new then, and says what it is" "$(grep -cE '^## Changes|^\*\*Test build' "$T/notes-main")" 1; "${G[@]}" tag -d v0.5.11 > /dev/null
+echo "v0.5.11 false" > "$T/there"; is "a second run leaves alone what is out" "$(go)" "create main-abcdef0 delete main-1234567 "; is "and still asks for the trailer" "$(cat "$T/output")" released=0.5.11
 echo "v0.5.11 true" > "$T/there"; is "what was stopped halfway is made anew" "$(go)" "delete v0.5.11 create v0.5.11 create main-abcdef0 delete main-1234567 "
 echo "v0.5.11 false" > "$T/there"; echo abcdef012345 > "$T/tag"; is "also once its tag is there" "$(go)" "create main-abcdef0 delete main-1234567 "
-echo def > "$T/tag"; is "a tag on another commit is that number, and main leaves its files alone" "$(go)" "create main-abcdef0 delete main-1234567 "
+echo def > "$T/tag"; is "a tag on another commit is that number, and main leaves its files alone" "$(go)" "create main-abcdef0 delete main-1234567 "; is "and its trailer" "$(cat "$T/output")" ""
 rm "$T/there"; is "even before they are up" "$(go)" "create main-abcdef0 delete main-1234567 "
 rm "$T/tag"
 echo "main-abcdef0 false" > "$T/there"; is "a second run leaves the pre-release, too" "$(go)" "create v0.5.11 delete main-1234567 "; rm "$T/there"

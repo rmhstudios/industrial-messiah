@@ -89,7 +89,7 @@ func _there(n: String, now: bool) -> bool:
 	elif not _asked.has(n): _asked[n] = true; ResourceLoader.load_threaded_request(path); return false
 	elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return false
 	else: scene = ResourceLoader.load_threaded_get(path)
-	var root := scene.instantiate(); var all: Dictionary = root.get_meta("firm", {}); root.free(); var l := PackedVector3Array()   # see tools/firm_import.gd
+	var root := scene.instantiate(); var all: Dictionary = root.get_meta("firm", {}); root.free(); var l := PackedVector3Array()   # see tools/solid_import.gd
 	for k: String in all: if not (k in Data.SOFT.all or k in Data.SOFT.thin or "%s/%s" % [n, k] in Data.SOFT.some): l.append_array(all[k])
 	_tri[n] = l; Mats.model(n); if not now: _once(n)
 	return now   # what comes after it waits for the next frame

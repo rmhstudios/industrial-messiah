@@ -17,7 +17,7 @@ env:
 jobs:
   native:
     name: Core and plan
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     outputs: { shots: '${{ steps.plan.outputs.shots }}' }
     steps:

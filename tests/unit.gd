@@ -5301,7 +5301,9 @@ func test_land_speed() -> void:
 		for id in all.slice(0, floori(streams * float(Data.LAND.thorn.most))): l._thorn(id)
 		var row := []; row.resize(20); row.fill(1 << 40); bases.append([s, l, l.thorns.size()]); parts.append(row)
 	var big: Land = bases[1][1]; var s: Sim = bases[1][0]; var whole := NativeLand.new(); whole.grove = big.nat.grove; whole.setup(s.terrain.nat, s.seed); var look := 1 << 40; var land := 1 << 40
-	for turn in 12:   # of each part of a round the quickest, or the neighbours on this machine decide
+	var fit := func(whole_land: int, whole_look: int) -> bool: return parts[0].max() < whole_land * 0.5 and range(20).map(func(i): return parts[1][i] - parts[0][i]).max() < whole_look * 0.3 and parts[1].max() < 1500
+	for turn in 60:   # of each part of a round the quickest, or the neighbours on this machine decide. On a busy one twelve turns are too few for all twenty parts to be left alone once. Work that is really too dear stays so in every turn
+		if turn >= 12 and fit.call(land, look): break
 		var t := Time.get_ticks_usec(); big._streams(); look = mini(look, Time.get_ticks_usec() - t)
 		t = Time.get_ticks_usec(); whole.settle(s.spice.nat, s.fac.nat, s.spice.fraction(), big._digs); land = mini(land, Time.get_ticks_usec() - t)
 		for i in 20: for k in 2:

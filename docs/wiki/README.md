@@ -29,6 +29,7 @@ flowchart LR
 | [Looks and dye](looks-and-dye.md) | Choosing your likeness, dyeing your robe |
 | [Camera for pictures](camera.md) | A free view with your choice of hour, lens and focus |
 | [Settings](settings.md) | Options, saves, updates, what your machine needs |
+| [Songs](songs.md) | The two songs with words: when they are sung, what they say |
 | [Console](console.md) | Commands, cheats, keys of your own |
 
 ## The factory
@@ -67,6 +68,7 @@ flowchart LR
 |---|---|
 | [Serpents](serpents.md) | What calls them, escaping, putting them to flight, riding, keeping them |
 | [Houses and raids](houses-and-raids.md) | The four houses, friends and enemies, what angers them, parties, when raids come |
+| [Negotiations and war](negotiations.md) | Pacts with the houses, what they want for them, declaring war, treachery |
 | [Raids](raids.md) | How a raid goes, its size, its raiders, winning and losing |
 | [Held ground](held-ground.md) | Camps on veins and rocks, how to take them, what the fallen leave |
 | [Keeps](keeps.md) | The four walled keeps, their keepers, caskets and angels, and what becomes of them |

@@ -68,3 +68,73 @@ func test_parley_view_gestures() -> void:
 			ok(fine, "%s %s: every joint is somewhere" % [who, act])
 		for act: String in ["speak", "yes", "no", "threat"]: ok(not (heads[act] as Transform3D).is_equal_approx(heads.hear), "%s %s moves his head" % [who, act])
 		v.free()
+
+func test_parley_view_war_state() -> void:
+	var h: Array = await table_(); var w: World = h[0]; var s: Sim = h[1]; var f = h[3]; var wars = w.feature("war")
+	s.parts.war.take({at = [1], soon = {2: 90.0}, league = [1, 600.0, [0]]}); s.rep[0] = -50.0; s.parts.war.begun = [0, 1]; s.parts.war.league = {victim = 1, left = 600.0, others = [0]}; wars.state(s.parts.war.state())
+	ok(wars.fighting(1) and wars.fighting(0) and wars.declared(2) and wars.with(1) and wars.with(2) and not wars.with(3) and wars.members() == [1, 0], "in: %s %s %s" % [wars.at, wars.soon, wars.league])
+	wars.step(0.5); ok(absf(wars.soon[2] - 89.5) < 0.6 and wars.league[1] < 600.0, "counted down: %s %s" % [wars.soon, wars.league])
+	var had: float = wars.soon[2]; wars.state({at = [0, 1], soon = {2: ceili(had)}, league = [1, 600, [0]]}); ok(wars.soon[2] == had, "whole seconds do not set it back")
+	f.open_on(1); ok(f.stage.act == "threat", "he threatens: %s" % f.stage.act); await frames(3); ok(f.said == f.WAR_VERSE and f._ui.at_war.text == "At war" and not f._ui.war.visible and f._ui.swords[1].on and f._ui.swords[2].on and not f._ui.swords[3].on, "at war with him: %s" % f._ui.at_war.text); ok(f.stage.act == "threat", "he threatens: %s" % f.stage.act)
+	ok(f._ui.league.visible and f._ui.league.text.contains("Gihon, Hiddekel") and (f._ui.league.text.contains("10:00") or f._ui.league.text.contains(" 9:5")), "the league: %s" % f._ui.league.text)
+	f.choose(2); await frames(2); ok(f._ui.at_war.text.begins_with("War begins in 1:"), "declared: %s" % f._ui.at_war.text)
+	s.parts.war.take({}); wars.state({}); f._refresh(); ok(not wars.with(1) and wars.league.is_empty() and f._ui.war.visible and not f._ui.league.visible and not f._ui.swords[1].on, "all gone")
+	w.hud.close(); leave_(w)
+
+func test_parley_view_war_declared() -> void:
+	var h: Array = await table_(); var w: World = h[0]; var s: Sim = h[1]; var p: Parley = h[2]; var f = h[3]; var wars = w.feature("war"); var war: War = s.parts.war
+	p.pacts = [[1, "trade", 3000.0, -1]]; f.state(p.state()); f.open_on(1); await frames(3)
+	f._ui.war.pressed.emit(); await frames(3); ok(f.asking and war.soon.is_empty(), "it asks first")
+	var said := " ".join(w.hud.win.find_children("*", "Label", true, false).map(func(l): return l.text))
+	ok(said.contains("Every pact with them ends: Trade pact") and said.contains("Their favour falls to −30") and said.contains("The war begins in 2 minutes"), "what it does: %s" % said)
+	f.ask_war(false); await frames(3); ok(not f.asking and war.soon.is_empty() and is_instance_valid(f._ui.war), "Cancel: nothing happens")
+	f.ask_war(true); await frames(2); f.declare_war(); ok(f.stage.act == "threat", "he threatens: %s" % f.stage.act); await frames(3)
+	ok(war.soon.has(1) and p.pacts.is_empty() and wars.declared(1) and not f.asking and f.said == f.WAR_VERSE and is_instance_valid(f._ui.give), "declared: %s %s" % [war.soon, f.said])
+	f.state(p.state()); wars.state(war.state()); ok(wars.declared(1), "and the host says so: %s" % [wars.soon])
+	for i in 121: war.second()
+	wars.state(war.state()); f.state(p.state()); f._refresh()
+	ok(wars.fighting(1) and f._ui.at_war.text == "At war", "begun: %s" % [wars.at])
+	ok(Parley.why_not(f.see(1), "trade") == "You are at war with them" and Parley.why_not(f.see(1), "peace") == "", "peace is all there is: %s" % Parley.why_not(f.see(1), "trade"))
+	f.set_pact("peace", true); f.balance(); ok(f.verdict(1)[0] == "They agree", "peace at a price: %s %s" % [f.terms(1), f.verdict(1)])
+	f.propose(); await frames(3); wars.state(war.state()); ok(not war.at_war(1) and not wars.with(1) and p.holds(1, "peace") and f.said == f.AGREES, "peace made: %s %s" % [war.begun, f.said])
+	w.hud.close(); leave_(w)
+
+func test_parley_view_treachery() -> void:
+	var h: Array = await table_(); var w: World = h[0]; var s: Sim = h[1]; var f = h[3]; var wars = w.feature("war"); var war: War = s.parts.war
+	s.rep = [-10.0, 0.0, -10.0, 10.0]; f.open_on(1); await frames(3); war.struck(1); await frames(3); wars.state(war.state()); f._refresh()
+	ok(f.said == f.BROKEN and f.stage.act == "threat" and wars.fighting(1) and wars.members().size() == war.members().size() and war.members().size() > 1, "treachery: %s %s" % [f.said, wars.members()])
+	w.hud.close(); leave_(w)
+
+func test_parley_view_commas() -> void:
+	var h: Array = await table_(); var w: World = h[0]; var f = h[3]
+	f.open_on(2); await frames(3); var e: LineEdit = f._ui.give; e.grab_focus()
+	e.text = "12345"; e.caret_column = 5; e.text_changed.emit(e.text); ok(e.text == "12,345" and e.caret_column == 6 and f.terms(2).give == 12345.0, "%s %d" % [e.text, e.caret_column])
+	e.text = "129,345"; e.caret_column = 3; e.text_changed.emit(e.text); ok(e.text == "129,345" and e.caret_column == 3, "typed in the middle: %s %d" % [e.text, e.caret_column])
+	e.text = ""; e.text_changed.emit(""); ok(e.text == "" and f.terms(2).give == 0.0, "emptied")
+	e.release_focus(); f.drafts[2].give = 1200000.0; f._refresh(); ok(e.text == "1,200,000", "set from outside: %s" % e.text)
+	w.hud.close(); leave_(w)
+
+## What the d-pad can get to from where a controller starts. Left and right on a switch turn it, so from there only up and down lead on.
+func reached_() -> Array:
+	var r: Control = Pad.root(); var seen := [Pad._first(r)]; var i := 0
+	while i < seen.size():
+		for d: String in ["up", "down"] if seen[i] is UI.Switch else ["up", "down", "left", "right"]:
+			Pad._focus(seen[i]); Pad._go(d)
+			if not Pad.at in seen: seen.append(Pad.at)
+		i += 1
+	return seen
+func lost_() -> Array:
+	var got := reached_()
+	return Pad._targets(Pad.root()).filter(func(c): return c.is_visible_in_tree() and not c in got).map(func(c): return c.get_meta("what", c.get_class()))
+
+func test_parley_view_pad() -> void:
+	var h: Array = await table_(); var w: World = h[0]; var s: Sim = h[1]; var p: Parley = h[2]; var f = h[3]; var was := Pad.on
+	Pad.on = true; p.pacts = [[1, "trade", 3000.0, -1], [1, "passage", 3000.0, -1]]; f.state(p.state()); f.open_on(1); await frames(4)
+	f.set_pact("hold", true); f.set_item(Data.HOUSES[1].wants[0]); await frames(3)
+	ok(lost_() == [], "every control of the table: %s" % [lost_()])
+	Pad._tab(1); await frames(4); ok(f.house == 2, "the right shoulder button goes to the next house: %d" % f.house); Pad._tab(-1); await frames(4); ok(f.house == 1, "the left one back")
+	p.offers[1] = {terms = {give = 500.0, item = "", n = 0, take = 0.0, pacts = ["peace"], foe = -1}, left = 300.0}; f.drafts.clear(); f.state(p.state()); f._refresh(); await frames(3)
+	ok(lost_() == [], "with an offer: %s" % [lost_()])
+	f.ask_war(true); await frames(4); ok(Pad._first(Pad.root()).get_meta("what", "") == "war_no" and lost_() == [], "the question starts at Cancel: %s" % [lost_()])
+	Pad._focus(Pad._first(Pad.root())); Pad._press(); await frames(4); ok(not f.asking and s.parts.war.soon.is_empty(), "pressed: cancelled")
+	w.hud.close(); Pad.on = was; leave_(w)

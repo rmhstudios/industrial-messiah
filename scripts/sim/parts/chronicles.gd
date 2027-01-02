@@ -83,14 +83,14 @@ func _read(day: int, new: Array) -> void:
 
 # ---------------------------------------------------------------- names of beasts that are none any more
 var _old := false                  ## a save that may still say them
-func _check() -> void: if _old: _old = false; renamed("", "")
+func _check() -> void: if _old: _old = false; beast_renamed("", "")
 ## What a line of that day becomes, "" if it goes.
 func _anew(t: String, day: int, was: String, name: String) -> String:
 	if was != "" and Verses.speaks("named", t, was): return Verses.say("named", "", ["", name], 1, day, _dice(day, "named")) if name != "" else ""
 	return t if not Verses.speaks("named", t, "") or s.parts.beasts.given.values().any(func(g): return Verses.speaks("named", t, g[0])) else ""
 ## The host has put the name of a beast right or taken it away: "". Then neither what waits for dusk nor the book says the old one, and the new
 ## one without whoever gave the first. A line about a name that no beast bears goes as well.
-func renamed(was: String, name: String) -> void:
+func beast_renamed(was: String, name: String) -> void:
 	var given: Dictionary = s.parts.beasts.given
 	for k in _log.keys():
 		var e: Dictionary = _log[k]; if k[0] != "named" or e.data.size() != 2: continue

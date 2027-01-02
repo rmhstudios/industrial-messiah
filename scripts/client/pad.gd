@@ -105,7 +105,7 @@ func trigger(b: String) -> float: return 0.0 if under(b) != "" and _down.get(b, 
 ## How far to turn in this frame, in radians. Fine near the centre, and a stick held at the rim speeds up.
 func look(dt: float) -> Vector2:
 	if not on: return Vector2.ZERO
-	var v := zone(Vector2(_ax[2], _ax[3]), Settings.v.pad_zone); _boost = move_toward(_boost, float(absf(v.x) > 0.9), dt * 2.5); v *= pow(v.length(), 0.8) * float(Settings.v.pad_sens) * dt; return Vector2(v.x * 2.9 * (1.0 + _boost * 0.6), v.y * (-2.0 if Settings.v.pad_invert else 2.0))
+	var v := zone(Vector2(_ax[2], _ax[3]), Settings.v.pad_zone); _boost = move_toward(_boost, float(absf(v.x) > 0.9), dt * 2.5); v *= pow(v.length(), 0.8) * float(Settings.v.pad_sens) * dt; return Vector2(v.x * 2.9 * (1.0 + _boost * 0.6), v.y * (-2.0 if Settings.v.pad_invert else 2.0) * float(Settings.v.pad_sens_y))
 func held(a: String) -> bool: return on and _down.values().has(a)
 func let_go() -> void: _down.clear(); _more = false; _hum = 0.0; if is_instance_valid(host) and host.has_method("pad_let_go"): host.pad_let_go()
 func _button(b: String, press: bool) -> void:

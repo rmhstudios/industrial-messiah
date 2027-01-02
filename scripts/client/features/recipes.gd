@@ -44,9 +44,9 @@ func _fill() -> void:
 	if Reckon.DIGS.has(item): _page.add_child(_dug(Reckon.DIGS[item]))
 	elif item == "raw_spice": _page.add_child(UI.wrap(UI.label("Lies in the fields. Take it by hand, with a harvester or with a %s." % Data.BUILDINGS.derrick.name.to_lower(), 15), WIDE - 30.0))
 	elif item == "fish": _page.add_child(UI.wrap(UI.label("Swims in rivers and lakes. Take it by hand, with a net or a line.", 15), WIDE - 30.0))
-	if item in LEFT_BY: _page.add_child(UI.label("Felled serpents leave it, too.", 14, UI.DIM))
+	if item in LEFT_BY: _page.add_child(UI.label("Defeated serpents leave it, too.", 14, UI.DIM))
 	if item in Data.SPOILS:   # no machine makes them or takes them
-		_page.add_child(UI.label("Every grown serpent put to flight leaves one." if item == "fang" else "A fallen %s leaves it." % Data.ENEMIES[Data.HELD.leaves.find_key(item)].name.to_lower(), 15)); _part("Goes into"); _page.add_child(UI.label("Weapons, at the %s" % Data.BUILDINGS.workshop.name.to_lower(), 15)); return
+		_page.add_child(UI.label("Every grown serpent you drive away leaves one." if item == "fang" else "A fallen %s leaves it." % Data.ENEMIES[Data.HELD.leaves.find_key(item)].name.to_lower(), 15)); _part("Goes into"); _page.add_child(UI.label("Weapons, at the %s" % Data.BUILDINGS.workshop.name.to_lower(), 15)); return
 	_part("Reckoner"); var r := UI.h(10)
 	if amount == "": amount = num(Reckon.each(item))
 	var e := UI.edit(amount, "", func(x): amount = x; _reckon(), 96); e.max_length = 7; e.alignment = HORIZONTAL_ALIGNMENT_RIGHT; r.add_child(e); r.add_child(UI.label("a minute take", 15)); _page.add_child(r)

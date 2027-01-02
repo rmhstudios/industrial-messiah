@@ -23,7 +23,7 @@ flood|Over into the next garden|1|1|tests/flood.sh|$BOT tests/flood.gd scripts/n
 rust|Rust core works|2|1|(cd native && cargo test --locked)|native
 net|Eight people in one world|1|1|tests/net.sh|scripts native project.godot $BOT tools/lag_proxy.py
 online|Online worlds|2|2|JOBS=2 tests/online.sh|tests/online.py tests/online_bot.gd tests/site_double.gd tests/cloud_double.gd scripts/online.gd scripts/account.gd scripts/crossing_line.gd scripts/errand.gd scripts/cloud.gd scripts/ships.gd scripts/invite.gd scripts/net.gd scripts/saves.gd scripts/sim/passing.gd scripts/sim/parts/harbour.gd scripts/client/menu.gd scripts/client/main.gd scripts/client/world.gd
-saves|No world is lost|1|1|tests/saves.sh|scripts/saves.gd scripts/net.gd scripts/sim/sim.gd scripts/sim/part.gd scripts/sim/parts/flood.gd scripts/client/main.gd scripts/client/settings.gd native/src/saves.rs project.godot tests/saves_flood.gd tests/saves_look.gd
+saves|No world is lost|1|1|tests/saves.sh|scripts/saves.gd scripts/net.gd scripts/sim/sim.gd scripts/sim/part.gd scripts/sim/parts/flood.gd scripts/client/main.gd scripts/client/settings.gd native/src/saves.rs project.godot tests/saves_close.gd tests/saves_flood.gd tests/saves_look.gd
 ui|Every window fits|1|1|tests/ui.sh|scripts/data.gd scripts/look.gd scripts/news.gd scripts/wiki.gd scripts/client assets/fonts :!scripts/client/voice.gd :!scripts/client/discord.gd
 pad|Playing with a controller|1|1|tests/pad.sh|tests/pad_bot.gd scripts/client/pad.gd scripts/client/pad_view.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/ui.gd scripts/client/hud.gd scripts/client/menu.gd scripts/client/player.gd scripts/client/builds.gd scripts/client/hold.gd scripts/client/settings.gd scripts/client/features
 voice|Voices|1|1|tests/voice.sh|$BOT scripts/talk.gd scripts/net.gd scripts/client/voice.gd native/src/voice.rs native/src/tongue.rs native/src/mic.rs tools/lag_proxy.py
@@ -34,11 +34,11 @@ raid|One alone against raids|2|1|tests/raid.sh|$FIGHT $BOT scripts/client/player
 tow|Towing the lost harvester|1|1|tests/tow.sh|$BOT scripts/sim/sim.gd scripts/sim/terrain.gd scripts/client/player.gd native/src/ride.rs native/src/terrain.rs
 password|A password keeps strangers out|1|1|tests/password.sh|scripts/net.gd scripts/client/main.gd scripts/client/menu.gd
 defence|A base defends itself|1|1|tests/defence.sh|$FIGHT tests/defence.gd
-title|From the menu into a game|1|1|tests/title.sh|scripts native project.godot tests/title_bot.gd
+title|From the menu into a game|1|1|tests/title.sh|VERSION scripts native project.godot tests/title_bot.gd
 load|Scripts load|1|1|tools/check.sh game|scripts shaders tools/*.gd tests/*.gd tests/*.sh project.godot tools/check.sh tools/lint_else.py tools/lint_tests.py
 words|Words and wiki|1|1|tools/check.sh words|scripts docs/wiki tools/wiki.sh tools/wiki.gd tools/lint_text.py tools/lint_wiki.py tools/check.sh
 workflows|Workflows are sound|1|1|tools/ci/lint.sh|.github/workflows tools/ci/lint.sh
-releases|Packing and publishing|1|1|tests/metal.sh && tests/number.sh|tools/ci
+releases|Packing and publishing|1|1|tests/metal.sh && tests/number.sh|tools/ci VERSION
 dye|The dye reads the right spot|1|1|tests/dye.sh|tests/dye.gd scripts/client/features/dye.gd scripts/client/features/dye_eye.gd scripts/client/ui.gd scripts/client/settings.gd"
 # Whether a suite is about something that differs from BASE. All of them are without one, or after a change to how suites are run.
 touched() { # BASE COMMAND PATHS

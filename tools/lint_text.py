@@ -5,7 +5,7 @@ os.chdir(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.p
 HEADINGS = {'"Manna taken"', 'heading', '"Standing"', '"On your network"', 'Data.PROPHECIES[lv].title', '"Open fields"', '"Plans"', '"Writings"'}
 # Where King James wording belongs, see docs/TEXT.md: whole files, and single lines by what stands in them.
 OLD_FILES = {'scripts/verses.gd', 'scripts/sim/riddles.gd', 'scripts/client/loading.gd', 'scripts/sim/parts/law.gd', 'scripts/client/features/law.gd', 'scripts/news.gd'}
-OLD_LINES = ['motto = "', '"DUST THOU ART ', 'name = "Bruise Thy Head"', 'sweat = {name = "Sweat of thy face"', 'feast = {name = "My Cup Runneth Over"', 'const VERSE := {waters', '{hostile = "', '\tneutral = "', '\tfriend = "', 'const AGREES :=', 'const NO_PEACE :=']
+OLD_LINES = ['motto = "', '"DUST THOU ART ', 'name = "Bruise Thy Head"', 'sweat = {name = "Sweat of thy face"', 'feast = {name = "My Cup Runneth Over"', 'const VERSE := {waters', '{hostile = "', '\tneutral = "', '\tfriend = "', 'const AGREES :=', 'const NO_PEACE :=', 'const WAR_VERSE :=']
 OLD = re.compile(r"\b(thou|thee|thy|thine|ye|hath|doth|shalt|unto|[a-z]{2,}(?<!be)(?<!te)eth(?<!teeth)(?<!beneath)(?<!something))\b", re.I)
 # Made for us, not for players: staged pictures and measurements.
 STAGED = {'scripts/client/director.gd', 'scripts/client/stage.gd', 'scripts/client/bench.gd'}

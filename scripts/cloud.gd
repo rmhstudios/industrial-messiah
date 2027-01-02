@@ -6,6 +6,7 @@ extends Node
 
 signal changed
 const AT := "/api/cloud-saves"; const LEDGER := "user://cloud.json"
+const NO_ROOM := "The world could not be saved on this computer. Free some space on its disk and try again"
 const LOOK := 4000          ## ms that somebody who wants to play waits for what the site has. Then the save here is opened, and the site sorts it out later
 const LAST := 4000          ## ms the end of the game waits for the last save to go up
 const AGAIN := [15000, 30000, 60000, 120000, 300000]   ## ms between two tries while the site does not answer
@@ -136,9 +137,11 @@ static func _linked(s: Dictionary, own: String) -> Dictionary: return {id = s.id
 
 # ---------------------------------------------------------------- up
 ## A save is on the disk. Worlds of the site see to themselves, see Online.
+const REST := 180000; var _rest := 0   ## ms. The save of every minute goes up every third time, any other at once
 func _on_saved(e: String) -> void:
 	if e != "" or not on() or Net.keeper or Net.title or Net.dedicated or Net.save_name == "": return
-	if _may(Net.save_name): _due[Net.save_name] = true
+	var now := Time.get_ticks_msec(); if Net.routine and now < _rest: return
+	if _may(Net.save_name): _due[Net.save_name] = true; _rest = now + REST
 func _pump() -> void:
 	var n: String = _due.keys()[0]; _due.erase(n); _sending = n; var me := _who; changed.emit(); var r := await _send(n); _sending = ""; if me != _who: return
 	if r.get("code") in ["away", "too_many", "sign_in"]: _due[n] = true; _next = Time.get_ticks_msec() + AGAIN[mini(_tries, AGAIN.size() - 1)]; _tries += 1
@@ -148,7 +151,7 @@ func _pump() -> void:
 func _send(n: String) -> Dictionary:
 	var b := _here(n); var own := sha(b); var e := _link(n); if e.is_empty(): e = {id = _new(), rev = 0, sha = ""}
 	if own == e.get("sha") or e.get("off", false) or e.get("clash") is Dictionary: return {}
-	var m := Saves.about(b); if m.is_empty() or b.size() > Online.MOST: return {error = "That save cannot be opened", code = "damaged"}   # what is damaged here never replaces what is good there
+	var m := Saves.about(b); if m.is_empty() or b.size() > Online.MOST: return {error = "This save is damaged and was not uploaded. Open an earlier one under Earlier saves", code = "damaged"}   # what is damaged here never replaces what is good there
 	var sent: Array = e.sent if e.get("sent") is Array else []; if own not in sent: sent.append(own); e.sent = sent.slice(-8); _note(n, e); await Account.until(_written, 5000)   # before it goes: if the answer is lost, we still know our own work
 	for i in 2:
 		var r: Dictionary = await Account.api(HTTPClient.METHOD_PUT, "%s/%s/data?%s" % [AT, e.id, _asked({game = Online.GAME, name = m.name if m.name != "" else Saves.called(n), base = int(e.rev), sha256 = own, version = m.v if m.v != "" else "0", format = m.format, seconds = int(maxf(m.time, 0.0)), device = OS.get_name()})], b, 60000)
@@ -162,9 +165,9 @@ func _send(n: String) -> Dictionary:
 				_there[e.id] = there
 				if there.sha256 == own: _note(n, _linked(there, own)); return {}
 				if there.sha256 in e.sent: e.rev = int(there.rev); _note(n, e); continue   # an answer was lost, and that is our own save from before
-				e.clash = there; _note(n, e); _tell(n, "%s was also played on another computer. Both are kept. Choose under Continue" % m.name); return r
-			"full": _tell(n, "Your account has no room left. %s is saved on this computer" % m.name); return r
-			"not_found": _note(n, {id = _new(), rev = 0, off = true}); _there.erase(e.id); _tell(n, "%s was taken off your account. It stays on this computer" % m.name); return r
+				e.clash = there; _note(n, e); _tell(n, "%s was also played on another computer. Both are kept. Choose one under Continue in the main menu" % m.name); return r
+			"full": _tell(n, "Your account has no room left, so %s is saved only on this computer. Delete a world you no longer need" % m.name); return r
+			"not_found": _note(n, {id = _new(), rev = 0, off = true}); _there.erase(e.id); _tell(n, "%s was removed from your account. It is still saved on this computer" % m.name); return r
 		return r
 	return {}
 static func _asked(q: Dictionary) -> String: return "&".join(q.keys().map(func(k): return "%s=%s" % [k, str(q[k]).uri_encode()]))
@@ -174,8 +177,8 @@ func _tell(n: String, t: String) -> void: if not _told.has(n): _told[n] = true; 
 ## The bytes of one version, whole and good, with the world in them opened once to see that this game can. {bytes} or {error, code}.
 func _load(s: Dictionary) -> Dictionary:
 	var r: Dictionary = await Account.api(HTTPClient.METHOD_GET, "%s/%s/data?rev=%d" % [AT, s.id, int(s.rev)], null, 60000, Online.MOST); if r.has("error"): return r
-	if not r.get("bytes") is PackedByteArray or sha(r.bytes) != s.sha256: return {error = "The save was damaged on its way. Try again", code = "damaged"}
-	var u: Dictionary = Online._unpack("account", r.bytes); if u.has("error"): return {error = "That save needs a newer version of the game", code = "newer_save"} if u.code == "newer_save" else u
+	if not r.get("bytes") is PackedByteArray or sha(r.bytes) != s.sha256: return {error = "The download was damaged. Try again", code = "damaged"}
+	var u: Dictionary = Online._unpack("account", r.bytes); if u.has("error"): return {error = "This world was saved by a newer version of the game. Update the game to open it", code = "newer_save"} if u.code == "newer_save" else u
 	u.sim.forget(); return r
 ## Before a world is played: the newest there is, here. s: a row of `rows`. {name}, what it is called here, or {error, code}. "both": the player has to choose first.
 func fetch(s: Dictionary) -> Dictionary:
@@ -183,14 +186,14 @@ func fetch(s: Dictionary) -> Dictionary:
 	busy = "Looking for the newest save"; var done := [false]; var ask := func() -> void: await look(); done[0] = true
 	ask.call(); await Account.until(func(): return done[0], LOOK); busy = ""
 	var st: String = s.state if s.state == "there" else state(s.name)
-	if st == "both": return {error = "This world was played on two computers", code = "both"}
+	if st == "both": return {error = "This world was played on two computers. Choose which one to keep", code = "both"}
 	if st not in ["there", "down"]: return {name = s.name}
-	if not _there.has(s.id): return {error = "That world is no longer on your account", code = "not_found"}
+	if not _there.has(s.id): return {error = "This world is no longer on your account. It may have been deleted on another computer", code = "not_found"}
 	return await _bring(s.name if st == "down" else "", _there[s.id])
 ## n: the save here that it replaces, "" for one that is not here yet. hold: nobody else has that one, so it stays among the copies for good.
 func _bring(n: String, there: Dictionary, hold := false) -> Dictionary:
-	busy = "Fetching the garden"; var r := await _load(there); busy = ""; if r.has("error"): return r
-	var why := ""; if n == "": n = Saves.keep(there.name, r.bytes); why = "Could not write to this disk" if n == "" else ""
+	busy = "Downloading the world"; var r := await _load(there); busy = ""; if r.has("error"): return r
+	var why := ""; if n == "": n = Saves.keep(there.name, r.bytes); why = NO_ROOM if n == "" else ""
 	else: why = Saves.replace(n, r.bytes, hold)
 	if why != "": return {error = why, code = "disk"}
 	_note(n, _linked(there, sha(_here(n)))); changed.emit(); return {name = n}
@@ -202,20 +205,20 @@ func choose(n: String, ours: bool) -> Dictionary:
 	if state(n) != "both": return {name = n}
 	var e := _link(n); if not e.get("clash") is Dictionary: e.clash = _there[e.id]; _note(n, e)   # known from a look alone. From here on ours is not sent
 	var there: Dictionary = _there.get(e.id, e.clash); if not ours: return await _bring(n, there, true)
-	busy = "Fetching the garden"; var r := await _load(there); busy = ""
+	busy = "Downloading the world"; var r := await _load(there); busy = ""
 	if r.has("error") and r.code != "newer_save": return r   # one that only a newer game can read stays on the account, under its earlier saves
-	if r.has("bytes") and not Saves.shelve(n, r.bytes, _unix(there.get("savedAt"))): return {error = "Could not write to this disk", code = "disk"}
+	if r.has("bytes") and not Saves.shelve(n, r.bytes, _unix(there.get("savedAt"))): return {error = NO_ROOM, code = "disk"}
 	e.rev = int(there.rev); e.sha = ""; e.erase("clash"); e.erase("sent"); _note(n, e); _due[n] = true; _next = 0; changed.emit(); return {name = n}
 ## Puts a world on the account that is only here. {} or {error, code}.
 func put(n: String) -> Dictionary:
-	busy = "Putting it on your account"; _note(n, {}); var b := await _send(n); busy = ""; if not b.has("error"): await look()
+	busy = "Uploading the world to your account"; _note(n, {}); var b := await _send(n); busy = ""; if not b.has("error"): await look()
 	changed.emit(); return b
 ## Takes it off, with all its versions there. The newest is on this computer before anything goes.
 func take_off(s: Dictionary) -> Dictionary:
 	var r := await fetch(s); if r.has("error"): return r
 	await Account.until(func(): return _sending != r.name, 60000); _due.erase(r.name); var e := _link(r.name)
 	if e.is_empty(): _note(r.name, {id = _new(), rev = 0, off = true}); changed.emit(); return r
-	busy = "Taking it off your account"; var a: Dictionary = await Account.api(HTTPClient.METHOD_DELETE, "%s/%s" % [AT, e.id]); busy = ""
+	busy = "Removing the world from your account"; var a: Dictionary = await Account.api(HTTPClient.METHOD_DELETE, "%s/%s" % [AT, e.id]); busy = ""
 	if a.has("error") and a.code != "not_found": return a
 	_due.erase(r.name); _there.erase(e.id); _turn += 1; _note(r.name, {id = _new(), rev = 0, off = true}); changed.emit(); return r
 ## The versions the account still has of a world, the newest first.
@@ -226,8 +229,8 @@ func versions(s: Dictionary) -> Array:
 ## One of those, to land in: {name, copy} for `Net.host`, or {error, code}. What it replaces stays, as with any earlier save.
 func earlier(s: Dictionary, v: Dictionary) -> Dictionary:
 	var r := await fetch(s); if r.has("error"): return r
-	busy = "Fetching the garden"; var b := await _load(v); busy = ""; if b.has("error"): return b
-	const F := Online.DIR + "earlier.sav"; DirAccess.make_dir_recursive_absolute(Online.DIR); var f := FileAccess.open(F, FileAccess.WRITE); if f == null or not f.store_buffer(b.bytes): return {error = "Could not write to this disk", code = "disk"}
+	busy = "Downloading the world"; var b := await _load(v); busy = ""; if b.has("error"): return b
+	const F := Online.DIR + "earlier.sav"; DirAccess.make_dir_recursive_absolute(Online.DIR); var f := FileAccess.open(F, FileAccess.WRITE); if f == null or not f.store_buffer(b.bytes): return {error = NO_ROOM, code = "disk"}
 	f.close(); return {name = r.name, copy = F}
 
 # ---------------------------------------------------------------- what a player does with them
@@ -245,23 +248,23 @@ func twice(s: Dictionary) -> Dictionary:
 	var r := await fetch(s); if r.has("error"): return r
 	var t := Saves.apart(s.title); return _kept(Saves.keep(t, Saves.bytes(r.name), {name = t, born = int(Time.get_unix_time_from_system())}))
 func _kept(n: String) -> Dictionary:
-	if n == "": return {error = "Could not write to this disk", code = "disk"}
+	if n == "": return {error = NO_ROOM, code = "disk"}
 	_touched(n); return {name = n, title = Saves._entry(n, Saves.file(n), 1).title}
 ## The save as a file anywhere, to give away or to put aside.
 func export(s: Dictionary, path: String) -> Dictionary:
 	var r := await fetch(s); if r.has("error"): return r
-	return r if Saves.put_out(Saves.bytes(r.name), path) else {error = "Could not write there", code = "disk"}
+	return r if Saves.put_out(Saves.bytes(r.name), path) else {error = "The file could not be written there. Choose another folder", code = "disk"}
 ## A file from anywhere as a world of our own. It is opened once first, since somebody else may have made it.
 func bring_in(path: String) -> Dictionary:
-	var f := FileAccess.open(path, FileAccess.READ); if f == null: return {error = "That file cannot be read", code = "disk"}
-	if f.get_length() > Online.MOST: return {error = "That is no save", code = "damaged"}
-	var b := f.get_buffer(f.get_length()); f.close(); var m := Saves.about(b); if m.is_empty(): return {error = "That is no save, or it is damaged", code = "damaged"}
+	var f := FileAccess.open(path, FileAccess.READ); if f == null: return {error = "This file could not be read. Check that it still exists and that you may open it", code = "disk"}
+	if f.get_length() > Online.MOST: return {error = "This file is too large for a saved world. Choose another file", code = "damaged"}
+	var b := f.get_buffer(f.get_length()); f.close(); var m := Saves.about(b); if m.is_empty(): return {error = "This file is not a saved world, or it is damaged. Choose another file", code = "damaged"}
 	var u: Dictionary = Online._unpack("import", b); if u.has("error"): return u
 	u.sim.forget(); return _kept(Saves.keep(path.get_file(), b, {name = Saves.apart(m.name if m.name != "" else path.get_file().get_basename())}))
 ## Away for good, here and on the account. The account comes first: without a line nothing goes, or it would come back.
 func remove(s: Dictionary) -> Dictionary:
 	await Account.until(func(): return _sending != s.name, 60000); _due.erase(s.name); var w := Saves.new()
-	if s.state != "there": if not w.claim(s.name): return {error = "That expedition is already running in another window", code = "disk"}
+	if s.state != "there": if not w.claim(s.name): return {error = "This world is open in another window. Close it there first", code = "disk"}
 	w.release(); if on() and s.has("id") and s.state != "here":
 		busy = "Deleting"; var a: Dictionary = await Account.api(HTTPClient.METHOD_DELETE, "%s/%s" % [AT, s.id]); busy = ""; if a.has("error") and a.code != "not_found": return a
 		_there.erase(s.id); _turn += 1

@@ -4,7 +4,7 @@ pck.py keep SHADERS DIR [KEPT]: takes them apart, every compiled piece into a fi
 than metal/xcrun has in KEPT for that source: the source goes into DIR/bad/, for metal/xcrun why.
 pck.py one GAME.exe OUT.exe: the Windows build as one file, with GAME.pck and messiah_native.dll from beside it inside. See scripts/core.gd.
 pck.py icon GAME.exe: fails unless Windows shows our icon for it, and not the one of Godot.
-pck.py has BUILD: fails unless there are at least as many compiled as shaders/ready/ has materials (Windows and Linux). And unless the wiki of docs/wiki is in there."""
+pck.py has BUILD: fails unless there are at least as many compiled as shaders/ready/ has materials (Windows and Linux). And unless the wiki of docs/wiki and the number in VERSION are in there."""
 import glob, hashlib, os, struct, subprocess, sys, zipfile
 def index(b, under='.godot/shader_cache/'):
     base = struct.unpack_from('<Q', b, 24)[0]; at = struct.unpack_from('<Q', b, 32)[0]; n = struct.unpack_from('<I', b, at)[0]; at += 4; r = {}
@@ -53,6 +53,10 @@ def wiki(p):
     pages = mac(p, 'docs/wiki/') if p.endswith('.zip') else index(open(os.path.splitext(p)[0]+'.pck', 'rb').read(), 'docs/wiki/')
     have = sum(n.endswith('.md') for n in pages); want = len(glob.glob(os.path.join(glob.escape(os.path.dirname(os.path.abspath(__file__))), '../../docs/wiki/*.md')))
     if 'README.md' not in pages or have < want: sys.exit('The wiki is missing in %s: %d of %d pages, see addons/wiki' % (p, have, want))
+def number(p):
+    """The version the game goes by. Without the file it would be none, and the game would take every release for a newer one."""
+    at = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../VERSION'); want = open(at, 'rb').read().split(); have = (mac(p, 'VERSION') if p.endswith('.zip') else index(open(os.path.splitext(p)[0]+'.pck', 'rb').read(), 'VERSION')).get('', b'').split()
+    if len(want) != 1 or have != want: sys.exit('%s says it is version %s, not %s: is VERSION in include_filter of export_presets.cfg?' % (p, have, want))
 def pieces(d, bad=None, kept=None):
     """Godot's files for Metal, see rendering_shader_container_metal.cpp: before each packed piece lies [stage, packed size, 1, size], after it [vertex mask, keeps its place, fast, hash of the source, size of source, size of library]."""
     packed = []; heads = []; names = []
@@ -84,7 +88,7 @@ if __name__ == '__main__':
     if sys.argv[1] == 'lacks':
         have = {x.split('.')[0] for x in index(open(sys.argv[2], 'rb').read())}; [print(x) for x in sys.stdin.read().split() if x.split('.')[0] not in have]; sys.exit()
     if sys.argv[1] == 'has':
-        p = sys.argv[2]; wiki(p); n = 0 if p.endswith('.zip') else len({x.split('.')[0] for x in index(open(os.path.splitext(p)[0]+'.pck', 'rb').read())}); want = 78 + len(os.listdir(os.path.join(os.path.dirname(__file__), '../../shaders/ready')))
+        p = sys.argv[2]; wiki(p); number(p); n = 0 if p.endswith('.zip') else len({x.split('.')[0] for x in index(open(os.path.splitext(p)[0]+'.pck', 'rb').read())}); want = 78 + len(os.listdir(os.path.join(os.path.dirname(__file__), '../../shaders/ready')))
         print('shaders in this build:', n or 'see pck.py same'); sys.exit(0 if n >= want or p.endswith('.zip') else 'Too few: the engine alone brings 78, and shaders/ready is missing')
     m = mac(sys.argv[2])
     if sys.argv[1] == 'take':

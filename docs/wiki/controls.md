@@ -1,9 +1,16 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/lens.gd scripts/client/features/wiki.gd scripts/client/wiki_view.gd scripts/wiki.gd -->
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/lens.gd scripts/client/features/wiki.gd scripts/client/wiki_view.gd scripts/wiki.gd Data.DIG_LEAVE -->
 # Controls
 
 Every key and every controller button, by situation, as the game comes. Hints on screen follow the device you used last, and your own keys.
 
 Run and kneel are held down. If you would rather press once, choose *Press* in *Settings, Controls*. Then you run until you stop or press again, and kneel until you walk, jump or press again.
+
+Digging and sifting by hand and guarding are held down too, with choices of their own there: *Dig* and *Guard*. With *Press*, one press starts and the next one ends. The buttons and the hints stay the same. Slow blows and parries work as before.
+
+- Digging also ends when you get 1.5 m from where you began, open a window, take another thing in hand, are hit or fall.
+- The guard also ends when you strike or dash, put the sword away or open a window.
+
+*Mouse, up and down* and *Stick, up and down* in the same place make looking up and down faster or slower than left and right.
 
 Keys go by their place on an English keyboard. Where the game can tell, it shows the letter printed on yours.
 

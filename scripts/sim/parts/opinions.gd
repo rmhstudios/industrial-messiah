@@ -37,6 +37,7 @@ func second() -> void:
 		if why[h].is_empty() and absf(s.rep[h]) < SMALL: s.rep[h] = 0.0
 		var k := Wrath.bond(s.rep[h]); var up: bool = s.rep[h] > was
 		if k != Wrath.bond(was): s.toast("%s is now %s: %s" % [Data.HOUSES[h].name, Wrath.CALLED.get(k, k), Wrath.WHY["heal" if up else "fade"]], "good" if up else "bad")
+		if up and s.rep[h] >= Data.BONDS.levels.neutral and s.parts.has("war"): s.parts.war.ease(h)   # a war that is forgotten is over
 
 ## why: of each house [[key of Wrath.WHY, points, minutes until it is gone], ...], the weightiest first, eight at most.
 func state() -> Dictionary:

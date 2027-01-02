@@ -200,6 +200,7 @@ request clear: 1
 request cord_tie: *
 request cord_untie: *
 request cough: 1
+request council: 2
 request craft: 1
 request deck_bed: 1
 request deck_build: *
@@ -294,6 +295,7 @@ request shut: 2
 request sink: 1
 request smite: 3
 request smitten_as: 2
+request sway: 2
 request tablet_back: 0
 request tablet_erase: 1
 request tablet_kneel: 1

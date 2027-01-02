@@ -7,7 +7,7 @@ signal step        ## once a frame, and while the game stands still for a last w
 signal _settled    ## the key has been renewed, or not
 const SITE := "https://rmhstudios.com"; const CLIENT := "industrial-messiah"; const SCOPE := "openid profile offline_access worlds"
 const PATIENCE := 300000   ## ms the browser may take
-const AWAY := "RMH Studios does not answer"
+const AWAY := "RMH Studios does not answer. Check your internet connection and try again"
 var state := "out"         ## "out", "asking" while the browser is open, "in"
 var user := {}             ## {id, name, handle, who}. who: 16 hex letters, the same person in every world
 var error := ""            ## why it did not work, for the player
@@ -101,14 +101,14 @@ func _answer(a: Errand) -> Dictionary:
 	if a.code >= 200 and a.code < 300: return d if d is Dictionary else {bytes = a.body} if not json else {error = AWAY, code = "away"}
 	var c: String = d.code if d is Dictionary and d.get("code") is String else "sign_in" if a.code == 401 else "not_found" if a.code == 404 else "too_many" if a.code == 429 else "away" if a.code >= 500 else "bad_input"
 	if a.code == 401: _forget("You were signed out. Sign in again")
-	var r := {error = d.error.left(300) if d is Dictionary and d.get("error") is String and d.error != "" else AWAY if c == "away" else "RMH Studios said no (%d)" % a.code, code = c}; if d is Dictionary and d.get("save") is Dictionary: r.save = d.save   # what is there instead, see Cloud
+	var r := {error = d.error.left(300) if d is Dictionary and d.get("error") is String and d.error != "" else AWAY if c == "away" else "RMH Studios refused the request (%d). Try again, or sign out and sign in again" % a.code, code = c}; if d is Dictionary and d.get("save") is Dictionary: r.save = d.save   # what is there instead, see Cloud
 	return r
 
 # ---------------------------------------------------------------- signing in
 ## Opens the browser and waits for it on a port that only this machine can reach.
 func sign_in() -> void:
 	if state != "out": return
-	error = ""; _round += 1; _door = TCPServer.new(); if _door.listen(0, "127.0.0.1") != OK: _door = null; error = "This computer lets no game wait for the browser"; changed.emit(); return
+	error = ""; _round += 1; _door = TCPServer.new(); if _door.listen(0, "127.0.0.1") != OK: _door = null; error = "The game could not open a port for the browser's answer. Restart the game, and allow it in your firewall"; changed.emit(); return
 	_word = _random(24); _proof = _random(32); _back = "http://127.0.0.1:%d/callback" % _door.get_local_port(); _until = Time.get_ticks_msec() + PATIENCE; state = "asking"; changed.emit()
 	_browse(site + "/api/auth/oauth2/authorize?" + _form({response_type = "code", client_id = CLIENT, redirect_uri = _back, scope = SCOPE, state = _word, code_challenge = b64(_proof.sha256_buffer()), code_challenge_method = "S256"}).get_string_from_ascii())
 func cancel() -> void: if state == "asking": _shut(); _round += 1; state = "out"; error = ""; changed.emit()
@@ -126,7 +126,7 @@ static func _random(n: int) -> String: return b64(Crypto.new().generate_random_b
 ## MESSIAH_BROWSER: a program that gets the address in place of the browser, for tests/online.sh.
 func _browse(url: String) -> void:
 	var other := OS.get_environment("MESSIAH_BROWSER"); if other != "": OS.create_process(other, [url]); return
-	if OS.shell_open(url) != OK: cancel(); error = "Your browser did not open"; changed.emit()
+	if OS.shell_open(url) != OK: cancel(); error = "Your browser could not be opened. Set a default browser on this computer and try again"; changed.emit()
 func _shut() -> void: for g in _guests: g[0].disconnect_from_host()
 func _hear() -> void:
 	for g: Array in _guests.duplicate():
@@ -137,19 +137,19 @@ func _hear() -> void:
 	if state != "asking" and _door: _door.stop(); _door = null
 	if _door == null: return
 	while _door.is_connection_available(): var s := _door.take_connection(); if _guests.size() < 16: _guests.append([s, "", Time.get_ticks_msec() + 10000, false])   # browsers open some they never use
-	if Time.get_ticks_msec() > _until: cancel(); error = "The browser took too long"; changed.emit()
+	if Time.get_ticks_msec() > _until: cancel(); error = "There was no answer from your browser in time. Try again"; changed.emit()
 ## Anybody on this machine, and any page in the browser, can knock here. Only who knows the word that went out with the question is listened to, and nobody else ends it.
 func _reply(s: StreamPeerTCP, said: String) -> void:
 	var line := said.get_slice("\r\n", 0).split(" "); var q := {}; if line.size() == 3 and line[0] == "GET" and line[1].begins_with("/callback?"): for p in line[1].get_slice("?", 1).split("&"): q[p.get_slice("=", 0)] = p.substr(p.find("=") + 1).replace("+", " ").uri_decode()
 	var ours: bool = state == "asking" and _word != "" and Crypto.new().constant_time_compare(_word.sha256_buffer(), str(q.get("state", "")).sha256_buffer()); var code := str(q.get("code", ""))
-	var text := "You can go back to the game." if ours and code != "" else "You are not signed in. You can close this page." if ours else "Nobody waits for this page."
+	var text := "You can go back to the game." if ours and code != "" else "You are not signed in. Close this page and try again in the game." if ours else "This sign-in has ended. Close this page and try again in the game."
 	var page := "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Industrial Messiah</title><body style=\"font:20px/1.5 Georgia,serif;margin:20vh auto;max-width:30em;padding:0 1em;text-align:center;color:#2b2520;background:#f6f0e4\"><p>%s</p></body></html>" % text
 	s.put_data(("HTTP/1.1 %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n%s" % ["200 OK" if ours else "400 Bad Request", page.length(), page]).to_utf8_buffer())
 	if not ours: return
-	_word = ""; if code == "": cancel(); error = "You were not signed in"; changed.emit(); return
+	_word = ""; if code == "": cancel(); error = "Signing in was cancelled in the browser. Try again"; changed.emit(); return
 	DisplayServer.window_request_attention(); _come_in(code)
 func _come_in(code: String) -> void:
 	var me := _round; var bad := await _trade({grant_type = "authorization_code", code = code, redirect_uri = _back, code_verifier = _proof}); _proof = ""; if me != _round: return
 	var u := {}; if not bad and _key.access != "": u = (await api(HTTPClient.METHOD_GET, "/api/worlds/me")).get("user", {}); if me != _round: return
-	if not u.has_all(["id", "name", "who"]) or Sim.hex_id(u.who) == "": _forget("RMH Studios did not let you in. Try again"); return
+	if not u.has_all(["id", "name", "who"]) or Sim.hex_id(u.who) == "": _forget("RMH Studios did not accept the sign-in. Try again"); return
 	user = {id = str(u.id), name = str(u.name), handle = u.get("handle"), who = Sim.hex_id(u.who)}; state = "in"; error = ""; _store(); changed.emit()

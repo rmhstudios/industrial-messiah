@@ -1,2 +1,2 @@
-Updates load only what is new
-From this version on, and not for the unpacked Windows version.
+Smaller updates
+From this version on, updates download only what changed. The unpacked Windows version still downloads everything.

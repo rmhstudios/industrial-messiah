@@ -7,7 +7,7 @@ func ok(c: bool, what: String) -> void:
 func frames(k: int) -> void: for i in k: await get_tree().process_frame
 ## [world, its rules, the part, the feature]. A crew that may bargain, with talents and a trade mast, and no raid before it.
 func table_() -> Array:
-	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.level = 9; s.credits = 1e9
+	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.parts.leaders.plain = true; s.parts.opinions.still = true; s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.level = 9; s.credits = 1e9
 	s.fac.add("mast", Vector2i(30, 30), 0)
 	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d)
 	await frames(3); var p: Parley = s.parts.parley; var f = w.feature("parley"); ok(w.fac.trading() and f.shut_(1) == "", "they listen: %s" % f.shut_(1)); f.state(p.state())
@@ -68,6 +68,27 @@ func test_parley_view_gestures() -> void:
 			ok(fine, "%s %s: every joint is somewhere" % [who, act])
 		for act: String in ["speak", "yes", "no", "threat"]: ok(not (heads[act] as Transform3D).is_equal_approx(heads.hear), "%s %s moves his head" % [who, act])
 		v.free()
+
+func test_parley_view_leader() -> void:
+	var h: Array = await table_(); var w: World = h[0]; var s: Sim = h[1]; var p: Parley = h[2]; var f = h[3]; var man: Leaders = s.parts.leaders; var told = w.feature("leaders")
+	man.plain = false; told.state(man.state()); ok(told.after(1) == man.aim(1) and told.found(1).is_empty(), "in: %s %s" % [told.aims, told.known])
+	var t := Parley.nothing(); t.pacts = ["passage"]; t.give = 500.0; p.oath = 100.0; f.state(p.state())
+	ok(f.see(1).aim == p.sight(1).aim and str(Parley.weigh(f.see(1), t)) == str(Parley.weigh(p.sight(1), t)), "the host weighs the same: %s %s" % [Parley.weigh(f.see(1), t), Parley.weigh(p.sight(1), t)])
+	man.learned[1] = [man.traits(1)[0]]; told.state(man.state()); f.open_on(1); await frames(3)
+	var says := func(): return f._ui.traits.find_children("*", "Label", true, false).map(func(l): return l.text)
+	ok(says.call() == [Data.LEADERS.aims[man.aim(1)].name, Data.LEADERS.traits[man.traits(1)[0]].name, "?"], "the chips: %s" % [says.call()])
+	ok(f._ui.traits.get_child(1).tooltip_text == Data.LEADERS.traits[man.traits(1)[0]].text, "what the trait does")
+	man.plain = true; ok(man.state().aims == ["", "", "", ""], "plain: no aim is said"); told.state({}); f._refresh(); ok(told.after(1) == "" and says.call() == [], "gone: %s" % [says.call()])
+	w.hud.close(); leave_(w)
+
+func test_parley_view_reasons() -> void:
+	var h: Array = await table_(); var w: World = h[0]; var s: Sim = h[1]; var f = h[3]; var told = w.feature("opinions")
+	s.rep = [0.0, 3.0, 0.0, 0.0]; s.parts.opinions.why[1] = {gift = [12.0, 3600.0], dig = [-9.0, 600.0]}; told.state(s.parts.opinions.state()); f.open_on(1); await frames(3)
+	var says := func(): return f._ui.reasons.find_children("*", "Label", true, false).map(func(l): return l.text)
+	ok(says.call() == ["A gift", "+12", "1 h 00", "A load dug by hand", "−9", "10 min"], "why: %s" % [says.call()])
+	f.choose(2); await frames(3); ok(f._ui.reasons.get_child_count() == 0, "none of that house")
+	f.choose(1); await frames(3); s.parts.opinions.why[1] = {}; s.rep[1] = 0.0; told.state(s.parts.opinions.state()); f._refresh(); ok(told.why.is_empty() and f._ui.reasons.get_child_count() == 0, "gone")
+	w.hud.close(); leave_(w)
 
 func test_parley_view_war_state() -> void:
 	var h: Array = await table_(); var w: World = h[0]; var s: Sim = h[1]; var f = h[3]; var wars = w.feature("war")

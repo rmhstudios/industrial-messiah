@@ -1,2 +1,1 @@
-Trees look the same near and far
-They no longer turn into plain shapes a few steps away and back again when you come closer.
+Trees no longer change shape as you come closer

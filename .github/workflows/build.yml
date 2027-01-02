@@ -136,7 +136,8 @@ jobs:
       - if: matrix.preset == 'macOS'
         uses: actions/cache/restore@v4
         with: { path: mac_shaders, key: 'mac-shaders-${{ github.run_id }}-0', restore-keys: mac-shaders- }
-      - env: { GH_TOKEN: "${{ github.token }}" }   # for mac_shaders.sh
+      - name: Export   # or GitHub shows the first line, and that is only for the Mac
+        env: { GH_TOKEN: "${{ github.token }}" }   # for mac_shaders.sh
         run: |
           [ ${{ matrix.preset }} != macOS ] || tools/ci/mac_shaders.sh
           tools/ci/import.sh
@@ -264,7 +265,7 @@ jobs:
       - id: list   # a pull request is checked out merged into main: what is before that merge is main. In the queue it is what stands ahead. Everywhere else all of them run
         env:
           BASE: "${{ github.event.merge_group.base_sha || (github.event_name == 'pull_request' && 'HEAD^1') || '' }}"
-          WHOLE: .github/workflows/build.yml tools/ci tools/export.sh tests/one.sh tests/update.sh tests/update.py export_presets.cfg project.godot addons native/messiah.gdextension native/Cargo.toml native/Cargo.lock native/src/install.rs native/src/swift.rs scripts/core.gd scripts/update.gd VERSION   # what the builds and the updater hang on
+          WHOLE: .github/workflows/build.yml tools/ci tools/export.sh tests/one.sh tests/update.sh tests/update.py export_presets.cfg project.godot addons native/messiah.gdextension native/Cargo.toml native/Cargo.lock native/src/install.rs native/src/swift.rs scripts/core.gd scripts/pieces.gd scripts/update.gd VERSION   # what the builds and the updater hang on
         run: |
           case $BASE in ''|HEAD*) ;; *) git fetch -q --depth 1 origin "$BASE" ;; esac
           L=$(tests/all.sh --changed "$BASE"); echo "list=$L" >> "$GITHUB_OUTPUT"; jq -r '.[].name' <<< "$L" | tee -a "$GITHUB_STEP_SUMMARY"

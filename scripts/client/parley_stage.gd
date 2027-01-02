@@ -28,7 +28,7 @@ const HALL := [
 		set = [["keeps/nimrod_wall_a", -4.0, 0.0, -4.8, 2, 1.0], ["keeps/nimrod_wall_b", -2.0, 0.0, -4.8, 2, 1.0], ["keeps/nimrod_wall_a", 0.0, 0.0, -4.8, 2, 1.0], ["keeps/nimrod_wall_c", 2.0, 0.0, -4.8, 2, 1.0], ["keeps/nimrod_wall_a", 4.0, 0.0, -4.8, 2, 1.0],
 			["keeps/nimrod_hides", -1.4, 0.2, -2.4, 0, 0.85], ["keeps/nimrod_pillar", 2.8, 0.0, -2.0, 0, 0.9], ["forts/pison_banner", 1.3, -0.6, -2.3, 0, 0.85], ["keeps/nimrod_torch", -2.5, -0.2, -2.2, 0, 1.2], ["forts/pison_chests", -3.2, 0.0, -1.4, 0, 0.75],
 			["forts/pison_lamp", 2.0, 0.0, -0.9, 0, 0.9]], flames = [Vector3(-2.5, 3.1, -1.4), Vector3(2.0, 2.25, -0.9)]},
-	{turn = -0.55, shift = 0.05, low = 0.16, high = 2.14, eye = 0.3, face = 0.6, light = Color("ff7a2e"), dark = Color("0a130d"), wall = Color("5f8a66"), floor = "keeps/tubal_floor_a", lit = 0.5,
+	{turn = -0.42, shift = 0.05, low = 0.66, high = 2.06, eye = 0.25, face = 0.8, light = Color("ff7a2e"), dark = Color("0a130d"), wall = Color("5f8a66"), floor = "keeps/tubal_floor_a", lit = 0.5,
 		set = [["keeps/tubal_wall_a", -4.0, 0.0, -5.2, 2, 1.0], ["keeps/tubal_wall_b", -2.0, 0.0, -5.2, 2, 1.0], ["keeps/tubal_wall_a", 2.0, 0.0, -5.2, 2, 1.0], ["keeps/tubal_wall_a", 4.0, 0.0, -5.2, 2, 1.0], ["keeps/tubal_furnace", 1.7, 0.0, -3.9, 0, 0.7],
 			["keeps/tubal_pillar", -2.7, 0.0, -2.0, 0, 1.0], ["forts/euphrates_standard", 2.3, 0.0, -1.9, 0, 0.75], ["keeps/tubal_anvil", -1.9, 0.0, -1.0, 0, 0.8], ["keeps/tubal_crucible", 2.2, 0.0, -0.9, 0, 0.7]], flames = [Vector3(2.2, 1.2, -0.9), Vector3(-1.9, 1.4, -1.0)]},
 ]

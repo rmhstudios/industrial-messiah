@@ -30,9 +30,9 @@ func declare(house: int, who: String) -> void:
 	w.move(house, minf(s.rep[house], D.declared), "war", false); w.move(rival, s.rep[rival] + D.glad, "glad")
 	soon[house] = float(D.arm); _tell(house, "declared")
 	s.toast("%s declared war on the %s. It begins in %s" % [who, Data.HOUSES[house].name, _span(D.arm)], "bad"); s.happen("war", who, [house])
-## A raid of theirs has come upon the base: they struck first. A friend or a house that keeps the peace means nothing by it.
+## A raid of a hostile house has come upon the base: they struck first. The first raid of all and the great one may be of a house that is not, and mean no war.
 func raided(house: int) -> void:
-	var w: Wrath = s.parts.wrath; if fair(house) or w.friendly(house) or w.truce[house] > 0.0: return
+	var w: Wrath = s.parts.wrath; if fair(house) or not w.hostile(house): return
 	_enter(house); _tell(house, "begun"); s.toast("You are at war with the %s: they struck first" % Data.HOUSES[house].name, "bad")
 ## Works or a stronghold of theirs are broken, or their captain is defeated, asked before it has its price. In a war false, and the price is the plain one.
 ## Without one it is treachery: the price is paid here, and true.
@@ -43,7 +43,7 @@ func struck(house: int) -> bool:
 	_enter(house); w.move(house, minf(was + D.treachery, D.worst[Wrath.bond(was)]) + (Data.PARLEY.broken if word else 0.0), "treachery", false)
 	for h in 4: if h != house: w.move(h, s.rep[h] + D.others, "treachery", false)
 	var others := range(4).filter(func(h): return h != house and w.truce[h] <= 0.0 and s.rep[h] < D.joins and (h != Wrath.rival(house) or s.rep[h] < Data.BONDS.levels.neutral))
-	for h: int in others: _enter(h)
+	for h: int in others: _enter(h); w.move(h, minf(s.rep[h], D.declared), "treachery", false)
 	if others: league = {victim = house, left = float(D.league), others = others}
 	s.emit.call("war", [house, "treachery", others.duplicate()], 0)
 	var name: String = Data.HOUSES[house].name; var with: String = Part.names(others.map(func(h): return "the " + Data.HOUSES[h].name)) if others else ""

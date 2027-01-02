@@ -66,6 +66,7 @@ func step_of(house: int) -> int: return ceili(dear[house] / B.cool)
 func price(house: int) -> float: return price_at(s.level, s.cost_mul(), step_of(house))
 func gift(p: Sim.P, house: int) -> void:
 	var c := price(house); if s.rep[house] >= 100.0: return
+	if _war(house): s.toast("They take no gifts in a war. Offer them peace", "bad", p.peer); return
 	if s.credits < c: s.toast("A gift to them costs %s talents" % Data.fmt(c), "bad", p.peer); return
 	s.credits -= c; dear[house] = minf(dear[house] + B.cool, B.cool * 20.0); deed(house, "gift"); soothe(house)
 func filled(house: int) -> void: deed(house, "filled")

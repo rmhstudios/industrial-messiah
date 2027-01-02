@@ -46,7 +46,7 @@ The banner stands in the middle, and the main gate faces the field.
 2. **Fell them all.** They follow no further than 45 m from the banner. As in a raid, no more than two strike at one person at a time, and two shoot. Back at their posts for 10 seconds, the living are whole again. The fallen stay away until nobody of you has been within 90 m for 10 minutes.
 3. **Cut the banner.** Look at it from within 3 m and hold E for 3 seconds, on foot. While anyone of the camp lives it says how many still hold it. Whoever falls or steps away begins anew. The banner falls, and a camp of squatters or a fortress comes down with it. A house's banner can then be [taken up](combat.md#the-banner).
 
-Breaking a stronghold angers its house, and a friend or an ally calls it betrayal, see [what angers them](houses-and-raids.md#what-angers-them). As long as you hold it, the raids of that house are a fifth smaller, and the [field beside it](manna-and-ranks.md#fertile-ground) gives its full yield. Squatters have nobody to avenge them. Each raider there is worth a fifth of what one in a raid pays.
+Before you attack a fortress, [declare war](negotiations.md#declaring-war) on its house, or it is [treachery](negotiations.md#treachery). Breaking it [angers the house](houses-and-raids.md#what-angers-them) in any case. As long as you hold it, the raids of that house are a fifth smaller, and the [field beside it](manna-and-ranks.md#fertile-ground) gives its full yield. Squatters have nobody to avenge them. Each raider there is worth a fifth of what one in a raid pays.
 
 | The first time you find | |
 |---|---|
@@ -96,7 +96,7 @@ While works lie broken:
 - the house takes no share of what you dig on [that field](manna-and-ranks.md#fertile-ground), though its camp still stands;
 - its raids are 15 % smaller for each of its works that is broken. With the fifth for each camp you hold, a raid never drops below a fifth of its size.
 
-The house thinks 6 worse of you, 12 if it was your friend and 18 if it was your ally, and is stirred up enough to send a [party](houses-and-raids.md#parties) for its works. Its rival is not pleased by it.
+Declare war on the house first, or it is [treachery](negotiations.md#treachery). Then it thinks 6 worse of you, and is stirred up enough to send a [party](houses-and-raids.md#parties) for its works. Its rival is not pleased by it.
 
 The works are mended after 30 minutes, once nobody is within 90 m. Fell the camp and the works go with it, unpaid. They stand again when the house takes the rock back.
 

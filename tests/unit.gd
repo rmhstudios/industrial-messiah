@@ -4174,12 +4174,13 @@ func test_wrath_treachery() -> void:
 	for what: String in blows:
 		var stirred: float = W.stronghold if what == "captain" else W[what]
 		for rep: float in [100.0, B.levels.friend, 0.0, -30.0, -90.0]:
+			# two of the others stand with them and are at war with you too, their rival is not
 			var to := maxf(-100.0, minf(rep + D.treachery, D.worst[Wrath.bond(rep)]))
-			fresh.call(rep); blows[what].call(); ok(s.rep == [to, D.others, D.others, D.others] and w.last[0] == ["treachery", roundi(to - rep)], "%s at %d: %s %s" % [what, rep, s.rep, w.last[0]])
+			fresh.call(rep); blows[what].call(); ok(s.rep == [to, D.declared, D.others, D.declared] and w.last[0] == ["treachery", roundi(to - rep)], "%s at %d: %s %s" % [what, rep, s.rep, w.last[0]])
 			ok(war.fair(0) and w.truce[0] == 0.0 and w.full_of == [stirred, 0.0, 0.0, 0.0], "%s at %d, war and no peace: %s" % [what, rep, w.full_of])
 			ok(told_(said, "toast").filter(func(x): return x[1][0].begins_with("Treachery")).size() == 1, "%s at %d, said once: %s" % [what, rep, told_(said, "toast")])
 			# the war is on with it: the next blow has its own price, and there is no second treachery
-			if what != "captain": var had: float = s.rep[0]; said.clear(); blows[what].call(); ok(s.rep == [maxf(-100.0, had + B[what]), D.others, D.others, D.others] and not told_(said, "toast").any(func(x): return x[1][0].begins_with("Treachery")), "%s again: %s" % [what, s.rep])
+			if what != "captain": var had: float = s.rep[0]; said.clear(); blows[what].call(); ok(s.rep == [maxf(-100.0, had + B[what]), D.declared, D.others, D.declared] and not told_(said, "toast").any(func(x): return x[1][0].begins_with("Treachery")), "%s again: %s" % [what, s.rep])
 		# in a declared war a friend's blow costs what anybody's does
 		for rep: float in [100.0, B.levels.friend, -90.0]:
 			fresh.call(rep); war.declare(0, "A"); war.second(); for i in D.arm: war.second()

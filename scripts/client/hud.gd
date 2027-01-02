@@ -901,7 +901,7 @@ func _house(i: int) -> Control:
 	var parley: Feature = w.feature("parley"); var z := UI.button("Negotiate", func(): parley.open_on(i), false, 13); r.add_child(z); var seal: Control = parley.Mark.new(); seal.position = Vector2(-5, -5); z.add_child(seal)
 	live.append(func():
 		var x: float = w.st.rep[i]; var n := Wrath.bond(x); var q: Array = f.why[i] if f.why else []; var c: float = f.gift_price(i); g.value = (x + 100.0) / 200.0; g.color = bond_tone(n); k.text = Data.BONDS.names[n]
-		y.text = "%s  %+d" % [Wrath.WHY[q[0]], q[1]] if q else ""; u.text = "Truce " + UI.clock(f.truce[i]) if f.truce and f.truce[i] > 0 else ""; o.text = "Send gift  ◎ " + UI.short(c); o.disabled = w.st.credits < c or x >= 100.0; z.visible = w.st.level >= Data.PARLEY.level; seal.on = parley.told.offers.has(i))
+		y.text = "%s  %+d" % [Wrath.WHY[q[0]], q[1]] if q else ""; u.text = "Truce " + UI.clock(f.truce[i]) if f.truce and f.truce[i] > 0 else ""; o.text = "Send gift  ◎ " + UI.short(c); o.disabled = w.st.credits < c or x >= 100.0 or w.feature("war").at_war(i); z.visible = w.st.level >= Data.PARLEY.level; seal.on = parley.told.offers.has(i))
 	live.back().call(); return p
 const STORES := ["", "ledger", "alerts", "idle"]   ## whose page each tab is, the first is made here
 func _stores(c: Control) -> void:

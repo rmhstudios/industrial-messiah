@@ -79,16 +79,16 @@ Whoever breaks works or a fortress or defeats a captain does it in a war, or it 
 
 **At war with a house** is on or off. It begins
 - when you declare it, 2 minutes later: they have time to arm. Every pact with them ends at once, and nobody calls that breaking your word. Their favour falls to -30 at least, their rival likes you 5 better. It can be declared on any house at any time, in a captain's truce too, which it ends.
-- when that house raids your base. They struck first.
+- when that house raids your base and is hostile. They struck first. The very first raid may be of a neutral house and means no war.
 - at once with treachery, see below.
 
-It ends when you make peace (the pact), when their captain is defeated (the truce), or when their favour is back at neutral. In a war, works, fortress and captain cost what they always cost, without the extra for a friend: the declaration has made an enemy of him already. Peace is the only pact to be had, and costs them 10 points more.
+It ends when you make peace (the pact), when their captain is defeated (the truce), or when their favour is back at neutral. In a war, works, fortress and captain cost what they always cost, without the extra for a friend: the declaration has made an enemy of him already. Peace is the only pact to be had, and costs them 10 points more. They take no gifts: one would undo a declaration for little money.
 
 **Treachery** is the same without a war, once: the war is on with it.
 - Their favour falls by 50, and to -40 at least, -55 for a friend, -70 for an ally. There is no truce for a captain defeated that way.
 - Every other house thinks 15 less of you.
 - With pacts running it is broken word as well, see section 3.
-- **The league.** Each other house that now thinks less than 0 of you joins the victim, its rival only if it is hostile. All of them are at war with you, and for 2 hours a raid of one brings a band of another along. Whoever makes peace with you leaves it, and if that is the victim it is over.
+- **The league.** Each other house that now thinks less than 0 of you joins the victim, its rival only if it is hostile. All of them are at war with you, their favour falls to -30 at least, and for 2 hours a raid of one brings a band of another along. Whoever makes peace with you leaves it, and if that is the victim it is over.
 
 This takes the place of the multiplied costs for friends and allies of pull request 244.
 

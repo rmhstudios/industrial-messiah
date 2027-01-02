@@ -54,8 +54,8 @@ func test_war_ends() -> void:
 		var s := world_(); var w: Wrath = s.parts.wrath; s.rep[1] = rep; s.request(1, "war", [1]); pass_(s, D.arm); peace_(s, 1); ok(not war_(s).at_war(1) and s.parts.parley.holds(1, "peace"), "peace from %d: %s" % [rep, toasts_()])
 		s = world_(); w = s.parts.wrath; s.rep[1] = rep; s.request(1, "war", [1]); pass_(s, D.arm); w.captain(1); ok(not war_(s).at_war(1) and w.truce[1] == B.truce, "their captain from %d" % rep)
 		s = world_(); w = s.parts.wrath; s.rep[1] = rep; s.request(1, "war", [1]); pass_(s, D.arm); var gifts := 0; s.credits = 1e30
-		while war_(s).at_war(1) and gifts < 20: w.dear.fill(0.0); s.request(1, "gift", [1]); gifts += 1
-		ok(not war_(s).at_war(1) and s.rep[1] >= B.levels.neutral, "favour from %d: %d gifts, %s" % [rep, gifts, s.rep])
+		while war_(s).at_war(1) and gifts < 20: w.filled(1); gifts += 1
+		ok(not war_(s).at_war(1) and s.rep[1] >= B.levels.neutral, "favour from %d: %d contracts, %s" % [rep, gifts, s.rep])
 	var s := world_(); var w: Wrath = s.parts.wrath; s.request(1, "war", [1]); s.parts.wrath.filled(1); s.parts.wrath.filled(1); ok(not war_(s).at_war(1), "before it began, too: %s" % [s.rep])
 	s.request(1, "war", [1]); pass_(s, D.arm); for i in 40000: w.second()
 	ok(not war_(s).at_war(1), "left alone they forget: %s" % [s.rep])
@@ -63,14 +63,14 @@ func test_war_ends() -> void:
 # ---------------------------------------------------------------- treachery and the league
 func test_war_treachery() -> void:
 	var s := world_(); var w: Wrath = s.parts.wrath; var W := war_(s); w.broke(1, "works", Vector2.ZERO)
-	ok(told_() == [[1, "treachery", [0, 2]]] and s.rep == [D.others, D.treachery, D.others, D.others], "who joins: %s %s" % [told_(), s.rep])
+	ok(told_() == [[1, "treachery", [0, 2]]] and s.rep == [D.declared, D.treachery, D.declared, D.others], "who joins: %s %s" % [told_(), s.rep])
 	ok(W.fair(1) and W.fair(0) and W.fair(2) and not W.fair(3) and W.league == {victim = 1, left = D.league, others = [0, 2]}, "the rival does not, unless it hates you: %s" % [W.league])
 	said.clear(); var had: float = s.rep[0]; w.broke(0, "works", Vector2.ZERO); w.broke(1, "works", Vector2.ZERO); ok(s.rep[0] == had + B.works and told_().is_empty() and s.rep[3] == D.others, "once a war: %s" % [s.rep])
 	s = world_(); w = s.parts.wrath; s.rep = [50.0, 0.0, 10.0, 5.0]; w.truce[2] = 500.0; w.broke(1, "works", Vector2.ZERO); ok(war_(s).league.is_empty() and war_(s).begun == [1], "who likes you, and who keeps the peace, stays out: %s %s" % [war_(s).begun, s.rep])
 	s = world_(); w = s.parts.wrath; s.rep[3] = -10.0; w.broke(1, "works", Vector2.ZERO); ok(war_(s).league.others == [0, 2, 3], "a hostile rival joins: %s %s" % [war_(s).league, s.rep])
 	# whoever makes peace leaves it
 	W = war_(s); peace_(s, 2); ok(W.league.others == [0, 3] and not W.at_war(2), "left: %s %s" % [W.league, toasts_()]); w.captain(3); ok(W.league.others == [0], "by their captain, too")
-	s.credits = 1e30; while W.at_war(0): w.dear.fill(0.0); s.request(1, "gift", [0])
+	s.credits = 1e30; s.request(1, "gift", [0]); ok(s.credits == 1e30, "no gifts in a war"); while W.at_war(0): w.filled(0)
 	ok(W.league.is_empty() and W.fair(1), "nobody is left")
 	s = world_(); W = war_(s); s.parts.wrath.broke(1, "works", Vector2.ZERO); peace_(s, 1); ok(W.league.is_empty() and W.begun == [0, 2], "with the victim it is over, their own wars are not: %s %s" % [W.league, W.begun])
 	s = world_(); W = war_(s); s.parts.wrath.broke(1, "works", Vector2.ZERO); pass_(s, D.league); ok(W.league.is_empty() and W.begun == [0, 1, 2] and toasts_().any(func(x): return "no longer stand together" in x), "two hours")
@@ -78,7 +78,8 @@ func test_war_treachery() -> void:
 # ---------------------------------------------------------------- raids
 func fight_(s: Sim, sec: float) -> void: for i in int(sec / Data.TICK): (func(): for p: Sim.P in s.players.values(): p.hp = 100.0).call(); s.tick()
 func test_war_by_raid() -> void:
-	var s := world_(); s.start_raid(0); ok(war_(s).fair(0) and told_() == [[0, "begun", []]] and toasts_().any(func(x): return "struck first" in x), "they struck first: %s" % [toasts_()])
+	var s := world_(); s.start_raid(0); ok(not war_(s).at_war(0), "a neutral house means no war by it: the first raid of all")
+	s = world_(); s.rep[0] = -40.0; said.clear(); s.start_raid(0); ok(war_(s).fair(0) and told_() == [[0, "begun", []]] and toasts_().any(func(x): return "struck first" in x), "they struck first: %s" % [toasts_()])
 	s = world_(); s.request(1, "war", [0]); s.start_raid(0); ok(war_(s).fair(0) and war_(s).soon.is_empty(), "sooner than declared")
 	s = world_(); s.rep[0] = 30.0; s.start_raid(0); ok(not war_(s).at_war(0), "a friend means nothing by it")
 	s = world_(); s.rep[1] = -40.0; s.clock = 0.85; s.start_raid(1); ok(s.raid.get("hush", false) and not war_(s).at_war(1), "nobody has heard of it"); fight_(s, Data.RAIDS.near + 2.0); ok(war_(s).fair(1), "until it is seen: %s" % s.raid)

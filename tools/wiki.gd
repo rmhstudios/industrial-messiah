@@ -5,7 +5,7 @@ extends SceneTree
 const DIR := "res://docs/wiki/"
 const PLAYED := [0, 1]   ## rows of Data.CREWS there are, see `Sim.grow`. The others are only in old saves
 var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, offering = _offering, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
-	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, gifts = _gifts, curses = _curses, covenants = _covenants, seasons = _seasons, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, temple = _temple, blessings = _blessings, ashore = _ashore, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works, wonders = _wonders, callings = _callings}
+	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, pacts = _pacts, gifts = _gifts, curses = _curses, covenants = _covenants, seasons = _seasons, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, temple = _temple, blessings = _blessings, ashore = _ashore, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works, wonders = _wonders, callings = _callings}
 
 func _init() -> void: call_deferred("go")
 func go() -> void:
@@ -133,6 +133,12 @@ func _houses() -> Array:
 func _bonds() -> Array:
 	var B := Data.BONDS; var l: Array = B.levels.keys(); l.reverse(); var does := {ally = "Sends fighters when another house raids you. No parties, no raids", friend = "No parties, no raids", neutral = "Parties, but no raids", hostile = "Parties and raids", sworn = "Parties and raids, sooner and %d %% larger" % roundi((B.large - 1.0) * 100.0)}
 	return _table(["Level", ">From", "What the house does", ">Its contracts pay"], l.map(func(k): return ["**%s**" % B.names[k], _num(B.levels[k]), does[k], "×" + _num(B.pays.get(k, 1.0))]))
+func _pacts() -> Array:
+	var P := Data.PARLEY; var l := []
+	for id: String in P.pacts:
+		var p: Dictionary = P.pacts[id]; var x: Variant = p.cost; var c := ", ".join(["neutral", "hostile", "sworn"].map(func(k): return "%d for a %s" % [-x[k], {neutral = "neutral house", hostile = "hostile one", sworn = "sworn enemy"}[k]])) if x is Dictionary else "%+d" % -x
+		l.append(["**%s**" % p.name, p.desc, "%s h" % _num(p.last / 3600.0), {sworn = "", neutral = "Neutral", friend = "Friend"}[p.from], c])
+	return _table(["Pact", "What it does", ">Lasts", "They must be at least", "Points"], l)
 func _favour() -> Array:
 	var B := Data.BONDS; var what := {gift = "Send a gift", filled = "Deliver a contract", load = "Loads that autopilots bring home, all together", dig = "Dig a load with a [harvester](harvesters.md) you drive", wreck = "Tie a lost harvester to yours", giant = "Set a [giant](giants-and-flight.md) digging", charter = "Buy a [charter](manna-and-ranks.md#fields)", works = "Break [manna works](held-ground.md#manna-works)", stronghold = "Break a [fortress](held-ground.md#the-fortresses)", failed = "Miss the time of a contract you accepted"}
 	var whose := {gift = "the house you send it to, and its rival %s" % _num(B.rival), filled = "the house that made the offer, and its rival %s" % _num(B.rival), failed = "the house that made the offer", wreck = "the house of the nearest field", works = "the house whose works they are", stronghold = "the house that holds it"}

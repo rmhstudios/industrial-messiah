@@ -107,9 +107,9 @@ The smith of the first forge. He takes 8 seconds to rise, and nothing harms him 
 
 ## When the captain has fallen
 
-His house thinks 0 of you and keeps a truce for 3 hours: it sends nobody and thinks no worse than neutral.
+His house thinks 0 of you and keeps a truce for 3 hours: it sends nobody and thinks no worse than neutral. The war with it is over.
 
-If it was your friend, it is betrayal instead: the house turns hostile, at -30. If it was your ally, it becomes your sworn enemy, at -70. There is no truce.
+[Declare war](negotiations.md#declaring-war) on the house before you go to him. Without a war it is [treachery](negotiations.md#treachery), and there is no truce. Calling him back at the altar needs no war.
 
 The altar in the court asks whether the keep shall fall or stand. Everybody has 60 seconds to answer. The most voices win, a tie goes to whoever struck him last, and if nobody answers it falls.
 

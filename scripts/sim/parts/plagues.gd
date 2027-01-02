@@ -262,7 +262,7 @@ func _cut(p: Sim.P, a: Array) -> void:
 	now.cut[t] = true; now.wood[p.name] = _wood(p) + D.blood.wood
 func _buy(p: Sim.P) -> void:
 	if not _room(p) or not s.fac.of("mast").any(func(b): return _reach(p, b.center(), D.blood.mast)): return
-	var c: float = D.blood.price * s.cost_mul(); if s.credits < c: s.toast("Not enough talents", "bad", p.peer); return
+	var c: float = D.blood.price * s.cost_mul(); if s.lacks(p, {}, c): return
 	s.credits -= c; now.wood[p.name] = _wood(p) + D.blood.wood
 func _cast(p: Sim.P, i: Variant) -> void:
 	if not _is("blood") or not _feet(p) or _wood(p) < D.blood.wood or not i is int or i < 0 or i >= now.springs.size(): return

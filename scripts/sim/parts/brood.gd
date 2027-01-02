@@ -38,7 +38,7 @@ func theirs(name: String) -> Sim.Ent:
 ## A ram's horn sounded at `at`, by them.
 func horn(p: Sim.P, at: Vector2) -> void:
 	if not may(p) or not s.has_gear(p, "hooks") or p.worm or coming.has(p.name) or p.p2().distance_to(at) > D.near or s.terrain.is_rock(at.x, at.y): return
-	if again.has(p.name): s.toast("Your serpent is hurt. It comes again in %d min" % ceili(again[p.name] / 60.0), "info", p.peer); return
+	if again.has(p.name): s.toast("Your serpent is hurt. It returns in %d min" % ceili(again[p.name] / 60.0), "info", p.peer); return
 	var e := theirs(p.name)
 	if e:
 		if e.driver: return
@@ -56,7 +56,7 @@ func _rise(p: Sim.P, at: Vector2) -> void:
 			var n := range(16).filter(func(k): return _clear(c + Vector2.from_angle(k * TAU / 16.0) * r)).size() * 16 + (i * 7) % 16
 			if n > most: most = n; best = q
 		if most >= 0: break
-	if most < 0: s.toast("No room here for it to come up", "bad", p.peer); return
+	if most < 0: s.toast("There is not enough room for it here", "bad", p.peer); return
 	var dir := (best - p.p2()).normalized(); var e := s.spawn("worm", best, sub)
 	e.state = "emerge"; e.dist = -1.0; e.yaw = atan2(-dir.y, dir.x); e.maxhp = s.worm_hp() * D.hp; e.hp = e.maxhp; e.target = best; owner[e.id] = p.name; s.fx("emerge", s.terrain.at(best), e.id)
 ## One of ours that nobody rides: it comes up, circles for its rider and goes again.
@@ -72,7 +72,7 @@ func moves(e: Sim.Ent, dt: float) -> void:
 func dived(e: Sim.Ent) -> void:
 	if not owner.has(e.id): return
 	var name: String = owner[e.id]; again[name] = D.again
-	for p: Sim.P in s.players.values(): if p.name == name: s.toast("Your serpent dives, hurt. It comes again in %d min" % ceili(D.again / 60.0), "bad", p.peer)
+	for p: Sim.P in s.players.values(): if p.name == name: s.toast("Your serpent dives, hurt. It returns in %d min" % ceili(D.again / 60.0), "bad", p.peer)
 ## A serpent of the grass goes and leaves its skin behind it.
 func shed(e: Sim.Ent) -> void:
 	var g := girth(e.sub); var at := e.pos + Vector2(sin(e.yaw), cos(e.yaw)) * 20.0 * g

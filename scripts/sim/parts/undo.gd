@@ -166,7 +166,7 @@ func _unbuilt(p: Sim.P, d: Dictionary, gone: Array) -> Array:
 	return [done, no]
 ## Why the belt that was replaced cannot come back, or "". `w`: what taking down the new one gives, if it is not the one that was paid for.
 func _owed(r: Dictionary, unchanged: bool, w: Dictionary) -> String:
-	if r.was.gift and s.gifts.get(r.was.type, 0) < 1: return "The gift of it is in use"
+	if r.was.gift and s.gifts.get(r.was.type, 0) < 1: return "The free one is already used"
 	var owed: Dictionary = r.left if unchanged else r.was.gave
 	return "" if s.parts.dev.gratis() or owed.keys().all(func(k): return s.storage.get(k, 0) + (0 if unchanged else w.get(k, 0)) >= owed[k]) else POOR
 ## `Sim.take_down`, and a floor that only meets walls which stood before it and rest on the floor beyond: a room beside another one goes again.
@@ -185,7 +185,7 @@ func _unraised(p: Sim.P, d: Dictionary, _gone: Array) -> Array:
 	var done := []; var no := []
 	for i in range(d.recs.size() - 1, -1, -1):
 		var r: Array = d.recs[i]; var b: Factory.B = s.fac.all.get(r[0]); if b == null or Tiers.at(b.type, b.tier) != r[2]: continue
-		var why := Trowel.why(b, r[1], s.techs); if why == "" and not s.can_afford(r[4]): why = POOR
+		var why := Trowel.why(b, r[1], s.techs); if why == "" and not s.can_afford(r[4]): why = s.missing(r[4])
 		if why != "": no.append(_no(b.type, why)); continue
 		var share := b.hp / b.maxhp; s.pay(r[4]); s.refund(Factory.part_down(r[3], 1.0 - Data.MEND * maxf(0.0, r[5] - share))); s.fac.refit(b, r[1]); done.append([b.id, r[1]])
 		if share > r[5] + 0.001: b.hp = b.maxhp * r[5]; s._upd(b)   # mended since, at the price of the other tier: that is not carried over
@@ -205,15 +205,15 @@ func _unremoved(p: Sim.P, d: Dictionary, _gone: Array) -> Array:
 				for k in r[side]: var n: int = clampi(s.storage.get(k, 0), 0, r[side][k]); short = short or n < r[side][k]; if n > 0: s.storage[k] -= n; got[k] = n
 				if got: b.set(side, got)
 	if many: s.tell_many(many.rows, many.higher); for b in many.hurt: s._upd(b, p)
-	if short: s.toast("Not all that was in it is in the stores", "info", p.peer)
+	if short: s.toast("Some of what was in it is no longer in the stores", "info", p.peer)
 	return [done, no]
 func _cannot(r: Dictionary) -> String:
 	var o := s.fac.at(r.pos) if Data.BUILDINGS[r.type].kind != "shell" else null
 	if o and not (r.type == "beacon" and o.type == "track"): return "Something is already here"
 	var why := s.fac.can_place(r.type, r.pos, r.rot); if why != "": return why
-	if Data.BUILDINGS[r.type].get("one", false) and s.fac.of(Data.BUILDINGS[r.type].kind): return "Pitched anew since"
-	if r.gift and s.gifts.get(r.type, 0) < 1: return "The gift of it is in use"
-	return "" if s.can_afford(r.gave) else POOR
+	if Data.BUILDINGS[r.type].get("one", false) and s.fac.of(Data.BUILDINGS[r.type].kind): return "It already stands somewhere else"
+	if r.gift and s.gifts.get(r.type, 0) < 1: return "The free one is already used"
+	return "" if s.can_afford(r.gave) else s.missing(r.gave)
 ## Puts it up again as it was, under its old number: what was told of it before holds of it again.
 func _stand(p: Sim.P, r: Dictionary, many: Variant = null) -> Factory.B:
 	var b := s.fac.add(r.type, r.pos, r.rot, r.id); s.parts.land.clear([r.id])   # the thorn on it went with it

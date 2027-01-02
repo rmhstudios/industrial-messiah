@@ -181,7 +181,7 @@ func says(b: Factory.B) -> String:
 	if w.feature("plagues").here("blood"): return "the fish have died"
 	if Fish.iced(w.terrain, b): return "under ice"
 	if not _shares.has(b.id): _shares[b.id] = Fish.share(w.terrain, b, w.fac.of("seine"))
-	return "" if _shares[b.id] > 0.99 else "%d %% of a full catch: narrow water or other nets near" % roundi(_shares[b.id] * 100.0)
+	return "" if _shares[b.id] > 0.99 else "%d%% of a full catch: narrow water or other nets near" % roundi(_shares[b.id] * 100.0)
 func _built(b: Factory.B, _there: bool) -> void: if b.type == "seine": _shares.clear(); _due = true
 ## Stakes across the water, and netting from one to the next.
 func _stake_out() -> void:

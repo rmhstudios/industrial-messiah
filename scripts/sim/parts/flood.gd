@@ -39,11 +39,11 @@ func table() -> Vector2:
 ## What has to be over first, or "".
 func _under_way() -> String:
 	if s.resting(): return "Not on the day of rest"
-	return "First end what is begun" if not s.raid.is_empty() or not s.parts.plagues.now.is_empty() else ""
+	return "Not during a raid or a plague" if not s.raid.is_empty() or not s.parts.plagues.now.is_empty() else ""
 func _ask(p: Sim.P) -> void:
 	if phase != NONE or not s.finished or p.dead > 0.0 or p.vehicle or p.worm or p.on or p.p2().distance_to(table()) > NEAR + (SLACK if s.trust else 0.0): return
 	var no := _under_way(); if no != "": s.toast(no, "info", p.peer); return
-	if _rest > 0.0: var m := ceili(_rest / 60.0); s.toast("Too soon: ask again in " + ("a minute" if m == 1 else "%d minutes" % m), "info", p.peer); return
+	if _rest > 0.0: var m := ceili(_rest / 60.0); s.toast("You can ask again in a minute" if m == 1 else "You can ask again in %d minutes" % m, "info", p.peer); return
 	no = _without(s.players.keys()); if no != "": s.toast(no, "info", p.peer); return
 	s.parts.votes.ask(KEY, "%s asks: shall the rain come?" % p.name, ["Let it rain", "Not yet"], s.players.keys(), F.ask, _answered.bind(p.name), -1, 1)
 ## On a server nobody drowns behind their back what others have built: all who count have to be among these peers. "" when they are, or somebody plays on the
@@ -52,17 +52,17 @@ func _ask(p: Sim.P) -> void:
 func _without(there: Array) -> String:
 	if not s.dedicated: return ""
 	var ids := there.filter(func(q): return s.players.has(q)).map(func(q): return s.players[q].id); var l := s.folk.keys().filter(func(k): return not k in ids and s.counts(k)).map(func(k): return s.folk[k][1])
-	if l.is_empty(): return "Somebody who has played here for an hour has to agree" if s.stays.keys().any(s.settled) and not ids.any(s.settled) else ""
+	if l.is_empty(): return "Somebody who has played here for an hour must agree" if s.stays.keys().any(s.settled) and not ids.any(s.settled) else ""
 	var says := l if l.size() <= 3 else l.slice(0, 2); var here := s.players.values().map(func(p): return p.name.to_lower()); var twin := says.filter(func(n): return n.to_lower() in here)
 	return "Not without %s: all must agree" % Part.names(says + (["%d more" % (l.size() - 2)] if l.size() > 3 else [])) + (". %s played here on another PC" % twin[0] if twin else "")
 ## It rains only when everybody who was asked and is still there has said so. Silence is no yes, and a no stays when whoever said it goes.
 func _answered(_i: int, v: Vote, who: String) -> void:
 	if phase != NONE or not s.finished: return
 	if v.voters.any(func(q): return v.said.get(q, -1) != 0): _rest = F.pause
-	if v.voters.is_empty() or _rest > 0.0: s.toast("The table keeps its peace", "faith"); return
+	if v.voters.is_empty() or _rest > 0.0: s.toast("No rain: not everybody agreed", "faith"); return
 	var no := _under_way(); if no == "": no = _without(v.voters)
 	if no != "": s.toast(no); return   # something began while they were asked, or somebody went
-	var keel := _keel(); if keel.is_empty(): s.toast("There is no ground for an ark", "bad"); return
+	var keel := _keel(); if keel.is_empty(): s.toast("There is no room for an ark", "bad"); return
 	s.kept_as = ""; var why: Variant = s.archive.call(s.save_name.left(43) + " before the flood") if s.archive.is_valid() else ""
 	if not why is String or why != "": s.toast("The old garden could not be kept: %s. No rain falls" % (why if why is String else "no answer"), "bad"); return
 	_begin(keel, who); if s.kept_as != "": _tell_kept()

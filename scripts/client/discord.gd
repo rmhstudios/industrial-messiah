@@ -57,7 +57,7 @@ func activity() -> Dictionary:
 static func rank(s: Dictionary, goods := false) -> String:   ## goods: the next one asks for some that are not all given
 	var c := Data.climb(s.level, s.ext, s.reserve); var last: bool = s.level + 1 >= Data.PROPHECIES.size()
 	if goods and s.ext >= c[1]: return "%s, gathering the offering for %s" % [Data.title(s.level, s.ext, s.reserve), Data.PROPHECIES[s.level + 1].title]
-	return "%s, %d %% to %s" % [Data.title(s.level, s.ext, s.reserve), clampi(floori((s.ext - c[0]) / (c[1] - c[0]) * 100.0), 0, 99), "the next step" if last else Data.PROPHECIES[s.level + 1].title]
+	return "%s, %d%% to %s" % [Data.title(s.level, s.ext, s.reserve), clampi(floori((s.ext - c[0]) / (c[1] - c[0]) * 100.0), 0, 99), "the next step" if last else Data.PROPHECIES[s.level + 1].title]
 ## What the crew owns.
 static func works(w: World) -> String:
 	var t := ["Garden %d" % w.planet] if w.planet > 1 else []; t.append("%s manna taken" % UI.short(w.st.ext)); t.append(_many(w.fac.machines.size(), "building"))   # walls and floors do not count

@@ -63,9 +63,9 @@ func _tend(p: Sim.P, b: Factory.B) -> void:
 ## What a guest eats out of these stores: fish as well, if there is enough of it.
 static func meal(stores: Dictionary) -> Dictionary: return T.cost.merged({fish = T.fish}) if stores.get("fish", 0) >= T.fish else T.cost
 func _eat(p: Sim.P, b: Factory.B) -> void:
-	if s.ending(): s.toast("Nobody eats while the waters rise", "bad", p.peer); return
-	var f: Dictionary = tables.get(b.id, {t = 0.0, who = [], fish = false}); if p.name in f.who: s.toast("You have eaten", "bad", p.peer); return
-	for k: String in T.cost: if s.storage.get(k, 0) < T.cost[k] and not s.parts.dev.gratis(): s.toast("Your stores lack %s" % Data.ITEMS[k].name.to_lower(), "bad", p.peer); return
+	if s.ending(): s.toast("You cannot eat during the flood", "bad", p.peer); return
+	var f: Dictionary = tables.get(b.id, {t = 0.0, who = [], fish = false}); if p.name in f.who: s.toast("You have already eaten here", "bad", p.peer); return
+	for k: String in T.cost: if s.storage.get(k, 0) < T.cost[k] and not s.parts.dev.gratis(): s.toast("Missing: %s" % ", ".join(T.cost.keys().filter(func(i): return s.storage.get(i, 0) < T.cost[i]).map(func(i): return "%d %s" % [T.cost[i] - s.storage.get(i, 0), Data.ITEMS[i].name.to_lower()])), "bad", p.peer); return
 	var eats := meal(s.storage); s.pay(eats); f.fish = f.fish or eats.has("fish"); f.who.append(p.name); f.t = T.together; tables[b.id] = f; var n: int = f.who.size(); var long: float = f.who.reduce(func(x, who): return maxf(x, s.parts.callings.gift(s.parts.callings.named(who), "feast")), 1.0)
 	for who: String in f.who: fed[who] = maxf(fed.get(who, 0.0), (T.time + T.more * (n - 1) + (T.longer if f.fish else 0.0)) * long)
 	s.emit.call("feast", [p.name, b.id, n], 0); s.happen("feast", p.name, [n])

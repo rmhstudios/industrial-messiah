@@ -57,19 +57,19 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	return true
 func _offer(p: Sim.P, k: String) -> void:
 	if s._at(p, "altar") == null: return
-	var no := _no(k); if ready.has(k): no = "It waits already for somebody to call it"
+	var no := _no(k); if ready.has(k): no = "It is already paid for. Call it"
 	if no != "": s.toast(no, "bad", p.peer); return
-	var c := price(k, s.cost_mul()); if not s.can_afford(c): s.toast("Not enough materials in company storage", "bad", p.peer); return
+	var c := price(k, s.cost_mul()); if s.lacks(p, c): return
 	s.pay(c); ready[k] = true; s.toast("%s made an offering. %s: call it where you need it" % [p.name, D[k].name], "faith"); s.fx("wonder", p.pos, k)
 func _no(k: String) -> String:
-	if s.ending(): return "This garden is at its end"
-	return "It has been called today" if spent(k) else ""
+	if s.ending(): return "Not during the flood"
+	return "It was already called today" if spent(k) else ""
 func _call(p: Sim.P, k: String, a: Array) -> void:
 	if not ready.has(k): return
 	var no := _no(k); var r := {t = float(D[k].last), who = p.name}; if no == "" and not s.stands(p.on, p.seat) and p.on or p.vehicle or p.worm: no = "Stand on your feet to call it"
 	if no == "" and k in ["waters", "rock"]:
 		var at := Vector2(a[0], a[1]) if a.size() == 3 and a.all(func(x): return x is float and is_finite(x)) else Vector2.INF
-		if not at.is_finite() or p.on or at.distance_to(p.p2()) > D[k].slack: no = "You are too far away from there"
+		if not at.is_finite() or p.on or at.distance_to(p.p2()) > D[k].slack: no = "Too far away"
 		else: no = _lay(k, r, at, a[2])
 	if no == "" and k == "sun" and (s.sunlight() <= 0.0 or s.clock >= 0.75): no = NO_SUN
 	if no != "": s.toast(no, "bad", p.peer); s.emit.call("wonder_no", k, p.peer); return

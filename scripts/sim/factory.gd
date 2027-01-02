@@ -75,6 +75,14 @@ const DROWN := 0.4
 var _rooms := {}                       ## tile -> is it indoors. Emptied when a piece changes
 var walked := 0                      ## tiles gone through to find that out, ever. Tests count these: a time in milliseconds is as long as the machine is busy
 var next_id := 1
+var _roads := NativeRoads.new(); var _laid := false   ## the ground plan for vehicles, laid anew when something they cannot roll over was built or taken down
+## Where vehicles on tracks can go, see `Tracks`.
+func roads() -> NativeRoads:
+	if _laid: return _roads
+	_laid = true; var l := PackedFloat32Array(); var t := Data.TILE
+	for b: B in machines: if not low(b) and b.kind != "cord": l.append_array([b.pos.x * t, b.pos.y * t, (b.pos.x + b.size) * t, (b.pos.y + b.size) * t, 1.0 if b.kind == "pad" else 0.0])
+	for k: Vector3i in shell: if not k in _dreamt: l.append_array([k.x * t, k.y * t, k.x * t + (0.3 if k.z == 2 else t), k.y * t + (0.3 if k.z == 3 else t), 0.0])
+	_roads.lay(l); return _roads
 var gen: float: get = _gen
 var draw: float: get = _draw
 var sat: float: get = _sat
@@ -513,7 +521,7 @@ func refit(b: B, to: int, hp := true) -> void:
 
 func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	var b := B.new(); b.nat = nat; b.def = Data.BUILDINGS[type]; b.type = type; b.kind = b.def.kind; b.pos = pos; b.rot = rot; b.size = b.def.size
-	b.maxhp = b.def.hp; b.hp = b.maxhp
+	b.maxhp = b.def.hp; b.hp = b.maxhp; _laid = _laid and low(b)
 	if id == 0: id = next_id
 	elif id < next_id: again += 1
 	b.id = id; next_id = maxi(next_id, id + 1); var keep := Vector2.ZERO; var side := ""
@@ -597,7 +605,7 @@ func pace(id: int) -> float: return hindered[id].values().min() if hindered.has(
 
 func remove(b: B) -> void:
 	if not all.has(b.id): return
-	hindered.erase(b.id); raised.erase(b.id)
+	hindered.erase(b.id); raised.erase(b.id); _laid = _laid and low(b)
 	_rows.erase(b.id); worn.erase(b.id); b.worn = null
 	if b.kind == "shell": nat.drop_wall(b.id); var k := key(b.type, b.pos, b.rot); nat.piece(k.x, k.y, k.z, false, false); shell.erase(k); all.erase(b.id); count[b.type] -= 1; _rooms.clear(); return
 	stores.erase(b)

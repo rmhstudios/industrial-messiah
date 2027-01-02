@@ -3,7 +3,7 @@ extends Feature
 ## the numbers are `Data.FERTILE`. Which fields a house holds is the only thing the host has to tell, the rest is made from the seed.
 
 const D := Data.FERTILE
-const TINT := 0.3   ## how much of the circle of a full field lies over its grades, see `HUD._draw_map`: the legend shows them so
+const TINT := 0.3   ## how much of the circle of a full field lies over its grades, see windows/map.gd: the legend shows them so
 var _held: Array = []   ## fields held, as the host said last
 static var _lit := false  ## the map shows how fertile the fields are
 var _map: ImageTexture; var _old := true; var _switch: UI.Switch; var _names: HBoxContainer

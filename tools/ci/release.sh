@@ -6,7 +6,7 @@
 # and notes.py makes plain text of the titles.
 # For people there is one file for each system: IndustrialMessiah-1.2.3.exe, .dmg and .tar.gz. Beside them lie those the game fetches by itself, called by what they
 # are for: IndustrialMessiah-v1.2.3-windows.exe. Games out there update themselves: scripts/update.gd looks for exactly these four names, and for what is inside them
-# now. Another name, or one that is missing, and nobody gets the next version. mac_shaders.sh asks for the Mac build by that name, too.
+# now. Another name, or one that is missing, and nobody gets the next version. Since 0.7 a game loads only what it lacks, by the lists called .parts, and on Linux from linux.tar. mac_shaders.sh asks for the Mac build by that name, too.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 cat > notes.txt <<'N'
@@ -24,6 +24,7 @@ called() { # NAME: out/ and notes.md for the release of that name, and in UP wha
 	rm -rf out; mkdir out; UP=(); local f n=IndustrialMessiah-${1#v}
 	ln pack/windows.exe "out/$n.exe"; ln pack/mac.dmg "out/$n.dmg"; ln pack/linux.tar.gz "out/$n.tar.gz"; UP=(out/*)
 	for f in windows.exe windows.zip macos.zip linux.tar.gz; do ln "pack/$f" "out/IndustrialMessiah-$1-$f"; UP+=("out/IndustrialMessiah-$1-$f#for updates: $f"); done
+	if [[ $1 = v* ]]; then for f in linux.tar windows.exe.parts macos.zip.parts linux.tar.parts; do ln "pack/$f" "out/IndustrialMessiah-$1-$f"; UP+=("out/IndustrialMessiah-$1-$f#for updates: $f"); done; fi   # nobody updates to a build from main
 	sed -E "s#FILE(\.[a-z.]+)#[$n\1](https://github.com/$GITHUB_REPOSITORY/releases/download/$1/$n\1)#" notes.txt > notes.md
 }
 merged() { # NAME [SINCE]: adds what was merged to notes.md. GitHub counts up to the tag if there is one, else up to this commit

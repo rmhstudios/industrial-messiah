@@ -33,7 +33,7 @@ class Ent:
 	var id := 0; var kind := ""; var sub := ""; var pos := Vector2.ZERO; var y := 0.0; var yaw := 0.0; var hp := 1.0; var maxhp := 1.0
 	var state := ""; var t := 0.0; var cd := 0.0; var driver := 0; var auto := false; var hopper := 0.0; var dig := false
 	var target := Vector2.ZERO; var tid := 0; var lift := 0.0; var pad := 0; var house := -1; var home := 0; var rogue := false; var kills := 0; var hit := false; var dist := 0.0
-	var call := 0.0; var span := 1.0; var veer := 0.0; var from := Vector2.ZERO; var to := Vector2.ZERO; var quiet := 0.0; var said := 0.0; var queue := 0.0; var bulk := 0.0; var by := ""; var band := 0; var pay := 1.0; var post := Vector2.ZERO; var leash := 0.0; var goal := Vector2.ZERO; var reach := 0.0; var shorn := -1e9; var chain := 0; var wroth := false; var way := 0; var heart := 1.0; var again := 0.0; var owes := false; var turn := 0.0; var firm := -1e9; var row := 0; var row_t := -1e9; var dug := Vector2.INF   ## by: name of the last player who struck a worm. Giants: seconds until the airlifter is here, its flight, seconds of digging until an old worm hears it. Raiders: band: which they came with, see Wrath, pay: what one is worth of the usual, way: how they fight, one of Raids.WAYS, heart: 0 once their leader has fallen, then they guard no more, firm: until when no blow staggers them, row, row_t: quick blows since they last guarded, and when the last was, auto: would step aside from a slow blow now, the rest as in a row of native/src/foes.rs. Harvesters: the band whose chains hold it, whether a house has seen this load, where it dug last
+	var call := 0.0; var span := 1.0; var veer := 0.0; var from := Vector2.ZERO; var to := Vector2.ZERO; var quiet := 0.0; var said := 0.0; var queue := 0.0; var bulk := 0.0; var by := ""; var band := 0; var pay := 1.0; var post := Vector2.ZERO; var leash := 0.0; var goal := Vector2.ZERO; var reach := 0.0; var shorn := -1e9; var chain := 0; var wroth := false; var way := 0; var heart := 1.0; var again := 0.0; var owes := false; var turn := 0.0; var firm := -1e9; var row := 0; var row_t := -1e9; var dug := Vector2.INF; var trip: Tracks.Trip   ## by: name of the last player who struck a worm. Giants: seconds until the airlifter is here, its flight, seconds of digging until an old worm hears it. Raiders: band: which they came with, see Wrath, pay: what one is worth of the usual, way: how they fight, one of Raids.WAYS, heart: 0 once their leader has fallen, then they guard no more, firm: until when no blow staggers them, row, row_t: quick blows since they last guarded, and when the last was, auto: would step aside from a slow blow now, the rest as in a row of native/src/foes.rs. Harvesters: the band whose chains hold it, whether a house has seen this load, where it dug last
 
 ## A co-op game: each player's machine decides what they hit, what hits them and where their vehicle or worm goes, so
 ## nothing they do waits for the line. Off in tests and for scripted scenes, where the sim judges by itself.
@@ -297,10 +297,11 @@ func _at(p: P, type: String) -> Factory.B:
 	b.timer = 5.0; return b
 ## Open ground for a delivery, as close to the wanted spot as it gets.
 func _apron(want: Vector2) -> Vector2:
-	for i in 90:
+	var turns := Tracks.half("harvester", "").length() + 0.5
+	for i in 160:
 		var q := want + Vector2.from_angle(i * 2.4) * sqrt(i) * 4.0; var free := terrain.is_rock(q.x, q.y); var t := Vector2i(floori(q.x * 0.5), floori(q.y * 0.5))
 		for y in range(-3, 4): for x in range(-3, 4): var u := t + Vector2i(x, y); if fac.at(u) or fac.piece(u, 0) or fac.kept((Vector2(u) + Vector2(0.5, 0.5)) * Data.TILE): free = false
-		for e: Ent in ents.values(): if e.pos.distance_to(q) < 9.0: free = false
+		for e: Ent in ents.values(): if e.pos.distance_to(q) < maxf(9.0, Tracks.half(e.kind, e.sub).length() + turns if e.kind != "airlifter" else 0.0): free = false   # each can turn on the spot, or whoever boards the one behind is stuck
 		if free: return q
 	return want
 
@@ -1181,20 +1182,31 @@ func _takes(b: Factory.B, load: float) -> bool:
 	var most: float = _cap if b.kind == "hub" else float(b.def.cap); return most - (storage.get("raw_spice", 0) if b.kind == "hub" else fac.nat.out_of(b.id, 1)) >= minf(load, most * 0.5)
 ## Where it unloads: a pad, or the cottage while no pad has room or none stands. sure: only what takes the load. Null if there is nothing.
 func _haven(e: Ent, sure: bool) -> Factory.B:
-	var own: Factory.B = parts.orders.pad(e); if own: return own if not sure or _takes(own, e.hopper) else null
-	var best: Factory.B = null; var bd := 1e18; var busy := {}; var room := false; var h := fac.home()
+	var shut: Dictionary = e.trip.shut if e.trip else {}
+	var own: Factory.B = parts.orders.pad(e); if own: return own if shut.get(own.id, 0.0) <= time and (not sure or _takes(own, e.hopper)) else null
+	var best: Factory.B = null; var bd := 1e18; var busy := {}; var room := false; var h := fac.home(); if h and shut.get(h.id, 0.0) > time: h = null
 	for o: Ent in ents.values(): if o.kind == "harvester" and o != e and o.state in ["home", "unload", "wait"]: busy[o.pad] = busy.get(o.pad, 0) + 1
 	for b: Factory.B in fac.of("pad"):
-		if fac.rested.has(b.id) or sure and not _takes(b, e.hopper): continue
+		if shut.get(b.id, 0.0) > time or fac.rested.has(b.id) or sure and not _takes(b, e.hopper): continue
 		room = room or fac.nat.out_of(b.id, 1) < b.def.cap
 		var d: float = b.center().distance_to(e.pos) + busy.get(b.id, 0) * 160.0 + (400.0 if fac.nat.out_of(b.id, 1) > b.def.cap * 0.8 else 0.0)
 		if d < bd: bd = d; best = b
 	return h if h and not room and (_takes(h, e.hopper) or best == null and not sure) else best
 
 func _drive(e: Ent, to: Vector2, speed: float, dt: float) -> bool:
-	var d := to - e.pos; if d.length() < 2.5: return true
-	var want := atan2(-d.x, -d.y); e.yaw = rotate_toward(e.yaw, want, dt * 0.9)
-	var f := Vector2(-sin(e.yaw), -cos(e.yaw)); e.pos += f * speed * dt * clampf(cos(angle_difference(e.yaw, want)), 0.15, 1.0); return false
+	return Tracks.drive(self, e, to, speed, dt)
+var _parked: Array = []; var _parked_t := -1.0
+## Every vehicle that stands or rolls on the ground, looked up once a tick. Those of a game bump into each other by rules of their own, see the part `games`.
+func parked() -> Array:
+	if _parked_t != time:
+		_parked_t = time; _parked = ents.values().filter(func(e: Ent) -> bool: return (e.kind == "harvester" and e.lift <= 0.0 or e.kind == "wreck" or lands(e) and not aloft(e)) and e.sub not in Data.LENT and e.state != "stage")
+	return _parked
+## It got as near to where it unloads as it could, and that is not near enough: another place, or it waits and says why.
+func _shut_out(e: Ent, b: Factory.B) -> void:
+	e.trip.shut[b.id] = time + Tracks.SHUT; e.pad = 0; e.cd = 0.0
+	if _haven(e, false) == null:
+		e.state = "wait"; e.cd = 10.0
+		if time - e.trip.said > Tracks.SHUT * 2.0: e.trip.said = time; toast("No way to the %s: leave a gap of 12 m for the harvester" % b.def.name.to_lower(), "bad", 0, b.center())
 
 ## Whatever drives stands still in deep water.
 func stalled(e: Ent) -> bool: return fac.water - terrain.height(e.pos.x, e.pos.y) > Data.FLOOD.stall
@@ -1223,16 +1235,25 @@ func _harvester(e: Ent, dt: float) -> void:
 				elif e.cd <= 0.0:
 					var avoid := []
 					for o: Ent in ents.values(): if o.kind == "harvester" and o != e and o.auto: avoid.append(o.target)
+					if e.trip: avoid.append_array(e.trip.bad)
 					var k: int = parts.orders.seek(e, avoid)
 					if k < 0: e.state = "home" if e.hopper > 1.0 else "idle"; e.cd = 5.0   # the hud says why it is idle or waits
 					else: e.target = SpiceField.center(k); e.state = "go"
-			"go": e.dig = spice.amount_at(e.pos) > 0.0 and parts.orders.may(e, e.pos); if _drive(e, e.target, 7.0, dt): e.state = "dig"
+			"go": e.dig = spice.amount_at(e.pos) > 0.0 and parts.orders.may(e, e.pos); if _drive(e, e.target, 7.0, dt):
+				e.state = "dig"
+				if e.trip and e.trip.part and e.pos.distance_to(e.target) > 6.0:   # something is built round it: it digs right here, or looks elsewhere
+					if e.trip.bad.size() > 7: e.trip.bad.pop_front()
+					e.trip.bad.append(e.target); if spice.nat.rich_at(e.pos) >= 0.03 and parts.orders.may(e, e.pos): e.target = e.pos
+					else: e.state = "seek"; e.dig = false; e.cd = 1.0
 			"dig": e.dig = true; _drive(e, e.target + Vector2(3, 0).rotated(time * 0.4), 1.2, dt); if spice.nat.rich_at(e.target) < 0.03: e.state = "seek"; e.dig = false
 			"home":
 				e.dig = false
 				if e.cd <= 0.0 and not (pad and _takes(pad, e.hopper)):   # what has room stays the goal, so that it never turns back and forth
 					pad = _haven(e, false); e.pad = pad.id if pad else 0; e.cd = 4.0; if pad == null: e.state = "wait"
-				if pad and (pad.kind == "hub" and pad.center().distance_to(e.pos) < 14.0 or _drive(e, pad.center(), 8.0, dt)): e.state = "unload"; e.cd = 8.0
+				if pad and pad.kind == "hub" and pad.center().distance_to(e.pos) < 14.0: e.state = "unload"; e.cd = 8.0
+				elif pad and (pad.kind == "hub" or not Tracks.queues(self, e, pad)) and _drive(e, pad.center(), 8.0, dt):
+					if Tracks.by_home(e, pad.center()) if pad.kind == "hub" else Tracks.docks(e, pad): e.state = "unload"; e.cd = 8.0
+					else: _shut_out(e, pad)
 			"unload", "wait":
 				if e.hopper <= 1.0:
 					e.state = "seek"; e.pad = 0; e.cd = 0.0; if e.hopper > 0.0: parts.wrath.brought(e)   # a crumb found no room
@@ -1246,10 +1267,10 @@ func _harvester(e: Ent, dt: float) -> void:
 	e.t = maxf(0.0, e.t - dt)
 	if e.hopper > 0.0:
 		for b: Factory.B in fac.of("pad"):
-			if (own == null or b == own) and not fac.rested.has(b.id) and b.center().distance_to(e.pos) < 7.0:
+			if (own == null or b == own) and not fac.rested.has(b.id) and Tracks.docks(e, b):
 				var room: float = b.def.cap - fac.nat.out_of(b.id, 1); var n := minf(minf(e.hopper, dt * maxf(60.0, h.cap / 6.0)), room); b.acc += n; e.hopper -= n; if n > 0.0 and e.state == "unload": e.cd = 8.0
 				var w := int(b.acc); b.acc -= w; fac.nat.put_out(b.id, 1, w); parts.ledger.got("raw_spice", w); stats.unloaded = stats.get("unloaded", 0.0) + n
-		if own == null and fac.home() and e.pos.distance_to(home()) < 16.0:
+		if own == null and fac.home() and Tracks.by_home(e, home()):
 			var n := clampf(minf(e.hopper, dt * 60.0), 0.0, maxf(0.0, floorf(_cap) - storage.get("raw_spice", 0) - e.dist)); e.hopper -= n; if n > 0.0 and e.state == "unload": e.cd = 8.0
 			e.dist += n; var w := int(e.dist); e.dist -= w; parts.ledger.got("raw_spice", deposit("raw_spice", w))
 		if e.hopper < 0.01:

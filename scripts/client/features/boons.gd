@@ -15,9 +15,9 @@ func left() -> Array:
 		if keeps.stands(k) and not keeps.own(k): var h := Keeps.IDS.find(k); out.append([k, Data.KEEPS.captains[h], h])
 	if not w.feature("serpent").tamed: out.append(["crooked", "Crooked serpent", -1])
 	return out
-## Beside the large map, under its layers, each with the mark that it has there.
-func list(at: VBoxContainer) -> void:
+## Beside the large map, under its layers, each with the mark that it has there. `mark`: how the map makes one, from words and a colour.
+func list(at: VBoxContainer, mark: Callable) -> void:
 	var v := UI.v(1); at.add_child(v)
 	for q: Array in left():
-		var r := UI.h(9); r.add_child(Hues.legend(q[2]) if q[2] >= 0 else w.hud._legend("Deep grass", UI.WATER)); r.add_child(UI.label(q[1], 13)); r.add_child(UI.gap())
+		var r := UI.h(9); r.add_child(Hues.legend(q[2]) if q[2] >= 0 else mark.call("Deep grass", UI.WATER)); r.add_child(UI.label(q[1], 13)); r.add_child(UI.gap())
 		r.add_child(UI.label(Boons.says(q[0], wins(q[0]) + 1, "short"), 13, UI.GOOD)); v.add_child(r)

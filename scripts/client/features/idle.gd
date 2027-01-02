@@ -8,7 +8,7 @@ var causes := {}                   ## words -> {bad, good: what is lacking or ""
 var follow := 0                    ## the harvester that "Show" leads to, or 0
 var _order := []; var _left := 0.0; var _look := 0.0; var _was := false
 
-func shown() -> bool: return w.hud != null and w.hud.win != null and w.hud.tab == "stores" and w.hud.stores_tab == 3
+func shown() -> bool: return w.hud != null and w.hud.win != null and w.hud.tab == "stores" and w.hud.pages.stores.tab == 3
 func _process(dt: float) -> void:
 	if follow: _left -= dt; var e: Dictionary = w.ents.view.get(follow, {}); if e.is_empty() or _left <= 0.0 or e.pos.distance_to(w.player.p2()) < NEAR: follow = 0
 	var now := shown(); _look -= dt; if now and not _was: _look = 1.0
@@ -53,7 +53,7 @@ func lead(why: String, type: String) -> void:
 	var p := w.player.p2(); ids.sort_custom(func(a, b): return w.ents.view[a].pos.distance_to(p) < w.ents.view[b].pos.distance_to(p)); follow = ids[0]; _left = LEAD; w.hud.close()
 
 # ---------------------------------------------------------------- the page
-## Fills the window under its title, see `HUD._stores`.
+## Fills the window under its title, see windows/stores.gd.
 func sheet(c: Control) -> void:
 	var list := UI.v(8); w.hud._scroll(c, list, WIDE); var l := _order
 	if l.is_empty(): list.add_child(UI.label("Everything is at work.", 15, UI.DIM))

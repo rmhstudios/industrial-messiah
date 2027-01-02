@@ -15,7 +15,6 @@ func _ready() -> void:
 	_of = w.terrain.seed
 ## kind: as for `HUD.toast`, and "rank" and "deed".
 func put(text: String, kind: String, at := Vector2.INF) -> void:
-	if kind != "chat": var head := text.get_slice(":", 0); if head.length() > 3 and head == head.to_upper(): text = head[0] + head.substr(1).to_lower() + text.substr(head.length())   # what stands large in the picture needs no capitals here
 	var last: Dictionary = lines[-1] if lines else {}
 	if last and last.text == text and last.kind == kind and kind != "chat": last.n += 1; last.t = Time.get_ticks_msec(); last.at = at
 	else: lines.append({text = text, kind = kind, at = at, t = Time.get_ticks_msec(), n = 1}); if lines.size() > MOST: lines.pop_front()

@@ -69,6 +69,8 @@ If only your own line broke, you are back with the same host after some ten seco
 - **Same network:** in a world on your computer open the pause menu, *Crew, Invite friends*, *Only your network*, *Open*. You can set a password. The others find it under *Worlds*. It ends when you leave.
 - **A [dedicated server](#dedicated-server):** *Worlds*, then type its address, such as `203.0.113.9:24545`. If you are signed in, the field is behind *By address*.
 
+If your line breaks, the game calls again by itself for a minute and a half and puts you back where you stood. *Leave* ends the wait. What you carried is then in the stores.
+
 ## A world grows with its crew
 
 Every world begins with the numbers for one person. When a second person has played in it for an hour, it grows for good:

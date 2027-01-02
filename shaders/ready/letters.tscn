@@ -1,3 +1,16 @@
 [gd_scene format=3]
 
-[node name="Letters" type="Label3D" unique_id=82005732]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito.ttf" id="1_kyhdj"]
+
+[node name="Letters" type="Node3D"]
+
+[node name="43c21f8f" type="Label3D" parent="."]
+
+[node name="22b49d8c" type="Label3D" parent="."]
+shaded = true
+double_sided = false
+font = ExtResource("1_kyhdj")
+
+[node name="aeb0a9e5" type="Label3D" parent="."]
+double_sided = false
+font = ExtResource("1_kyhdj")

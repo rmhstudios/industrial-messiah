@@ -2511,7 +2511,7 @@ func test_bells_serpent() -> void:
 	s.parts.jonah.bites = 1; pin.call(); b.moving = true; b.pack = {plate = 5}; var worms := func() -> Array: return s.ents.values().filter(func(e): return e.kind == "worm")
 	var from := s.time; var most := 0.0; while worms.call().is_empty() and s.time < from + 200.0: s.tick(); most = maxf(most, s.threat)
 	ok(worms.call().size() == 1 and absf(s.time - from - 90.0) < 1.6, "a serpent comes after %.0f s" % (s.time - from)); if worms.call().is_empty(): return
-	var w: Sim.Ent = worms.call()[0]; ok(w.home == 2 and most < 10.0, "called by the bells, and what the works read is their own noise: %.1f" % most); var news := got.filter(func(g): return g[0] == "toast" and g[1][1] == "worm"); ok(news.size() == 1 and news[0][1].slice(0, 2) == ["SERPENT", "worm"] and news[0][2] == 2, "the wearer is warned as ever, and nobody else has to stop work: %s" % [news])
+	var w: Sim.Ent = worms.call()[0]; ok(w.home == 2 and most < 10.0, "called by the bells, and what the works read is their own noise: %.1f" % most); var news := got.filter(func(g): return g[0] == "warn"); ok(news.size() == 1 and news[0][1].slice(0, 2) == ["serpent", []] and news[0][2] == 2, "the wearer is warned as ever, and nobody else has to stop work: %s" % [news])
 	pin.call(); var states := []; got.clear(); from = s.time
 	while w.state != "circle" and s.time < from + 70.0: s.tick(); if not w.state in states: states.append(w.state)
 	ok(states == ["approach", "circle"] and w.pos.distance_to(b.p2()) < 6.0, "it rushes past: %s, %.1f m away" % [states, w.pos.distance_to(b.p2())]); ok(got.filter(func(g): return g[0] == "fx" and g[1][0] == "roar").size() == 1 and w.home == 2, "and roars once")
@@ -3424,10 +3424,10 @@ func test_rules() -> void:
 	ok(s.slow_state().rules == s.rules, "everybody knows them")
 ## What happens somewhere says where, so that the news can lead there.
 func test_toast_places() -> void:
-	var said := []; var s := quiet_sim(["A"]); s.emit = func(m, d, _to = 0): if m == "toast": said.append(d)
+	var said := []; var s := quiet_sim(["A"]); s.emit = func(m, d, _to = 0): if m in ["toast", "warn"]: said.append(d)
 	s.toast("x"); s.toast("y", "bad", 1, Vector2(3, 4)); ok(said == [["x", "info"], ["y", "bad", Vector2(3, 4)]], "only what has a place: %s" % [said]); said.clear(); var at := Data.erg_center(0)
 	s.spawn_worm(at); ok(said[-1].size() == 3 and said[-1][2] == at, "a serpent"); var h := s.spawn("harvester", at); h.maxhp = 1.0; h.hp = 1.0; s._bite(serpent(s, at)); ok(said[-1][0].contains("harvester") and said[-1][2] == h.pos, "what it cast down: %s" % [said[-1]])
-	s.level = 5; s.start_raid(1); ok(said[-1][1] == "raid" and is_equal_approx(said[-1][2].length(), 215.0) and absf(angle_difference(said[-1][2].angle(), s.raid.ang)) < 0.01, "where raiders come from: %s" % [said[-1]]); s.raid = {}; s.kill_player(s.players[1]); ok(said.any(func(d): return d[0] == "A fell" and d.size() == 3), "who fell")
+	s.level = 5; s.start_raid(1); ok(said[-1].slice(0, 2) == ["raid", [1]] and is_equal_approx(said[-1][2].length(), 215.0) and absf(angle_difference(said[-1][2].angle(), s.raid.ang)) < 0.01, "where raiders come from: %s" % [said[-1]]); s.raid = {}; s.kill_player(s.players[1]); ok(said.any(func(d): return d[0] == "A fell" and d.size() == 3), "who fell")
 ## A whirlwind is seen coming for a minute, by everybody and only when there is one.
 func test_storm_sign() -> void:
 	var said := []; var s := quiet_sim(["A"]); s.emit = func(m, d, to = 0): if m == "toast": said.append([d[0], to])
@@ -4493,7 +4493,7 @@ func test_wrath_chains() -> void:
 	for level in [1, 5, 12]:
 		var q := calm_(1, level); var s: Sim = q[0]; var said: Array = q[1]; var w: Wrath = s.parts.wrath; var h := digger_(s); var t0 := s.time; var b := ambush_(s, h); var id := h.chain
 		ok(id != 0 and b.kind == "party" and b.house == 0, "rank %d: chained after %.0f s" % [level, s.time - t0]); if id == 0: continue
-		ok(cross_(said).filter(func(x): return "saw your harvester dig" in x) == ["The House of Hiddekel saw your harvester dig"], "said once, and why: %s" % [cross_(said)]); ok(told_(said, "toast").all(func(x): return x[1][1] != "raid"), "no headline")
+		ok(cross_(said).filter(func(x): return "saw your harvester dig" in x) == ["The House of Hiddekel saw your harvester dig"], "said once, and why: %s" % [cross_(said)]); ok(told_(said, "warn").is_empty(), "no headline")
 		var had := h.hopper; var at := h.pos; for i in 200: h.pos += Vector2(0.5, 0); h.dig = true; s.players[1].hp = 100.0; s.tick()
 		ok(h.pos.distance_to(at) < 0.01 and h.hopper == had and h.hp == 600.0, "held: %s, %.1f, %.0f" % [h.pos - at, h.hopper - had, h.hp]); ok(w.state().chains[0][0] == h.id and w.state().chains[0][1] in range(140, 175), "told: %s" % [w.state()])
 		h.pos = Vector2(0, 20); s.tick(); ok(h.chain == id and h.pos == at, "though its driver believes to be at home")

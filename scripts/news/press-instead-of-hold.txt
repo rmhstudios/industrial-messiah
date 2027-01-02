@@ -1,2 +1,2 @@
-Dig and guard by pressing once
-Both are in Settings, Controls, if holding a button is not for you. Looking up and down has a speed of its own there too, for mouse and stick.
+Dig and guard with one press
+Turn this on in Settings, Controls, if you do not want to hold a button. Vertical look speed has its own setting there, for mouse and stick.

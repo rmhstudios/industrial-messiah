@@ -5,7 +5,7 @@
 [resource]
 shader = ExtResource("1_dyquc")
 shader_parameter/strength = 1.0
-shader_parameter/grain = 0.01
+shader_parameter/grain = 0.004
 shader_parameter/hurt = 0.0
 shader_parameter/veil = 0.0
 shader_parameter/letterbox = 0.0

@@ -36,7 +36,7 @@ func _go(quit: bool) -> void:
 		Net.failed.emit("")
 
 
-## Returns how tall it is. Four ways on and one row for the way out, whatever there is in the world: more of its windows
+## Returns how tall it is. Four ways on, a row for the way out and one to tell of a problem, whatever there is in the world: more of its windows
 ## go into the journal, and what is about people into the crew.
 func _pause(c: Control) -> float:
 	hud._head(c, "Paused" if hud.frozen else "Menu")
@@ -58,7 +58,8 @@ func _pause(c: Control) -> float:
 					40
 			)
 	)
-	return 392.0
+	c.add_child(_buttons([["Report a problem", hud.open.bind("problem")]], 14, 40))
+	return 444.0
 
 
 ## What has been done here and what there is to look after: a button for each window of a feature, see `Feature.page`.

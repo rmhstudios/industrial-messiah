@@ -150,8 +150,9 @@ The card at the top left names the next step, with a marker and a dotted way to 
 | 31 | Smelt 50 steel | It uses up residue, which blocks refineries |
 | 32 | Break the hold of a house | Nobody can build there while its banner stands |
 | 33 | Make 40 circuits | Make glass from white sand |
-| 34 | Wake the crooked serpent and overcome it |  |
-| 35 | Take all the manna this garden first held |  |
+| 34 | Defeat a captain in his keep | It makes your works stronger for good. Declare war on his house first |
+| 35 | Wake the crooked serpent and overcome it | What the captains leave breaks its guards |
+| 36 | Take all the manna this garden first held |  |
 
 <!-- /data -->
 

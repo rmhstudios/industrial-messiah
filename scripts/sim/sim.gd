@@ -113,6 +113,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	keep = "res://scripts/sim/parts/keep.gd",
 	serpent = "res://scripts/sim/parts/serpent.gd",
 	brood = "res://scripts/sim/parts/brood.gd",
+	boons = "res://scripts/sim/parts/boons.gd",
 	trophies = "res://scripts/sim/parts/trophies.gd",
 	scrolls = "res://scripts/sim/parts/scrolls.gd",
 	captains = "res://scripts/sim/parts/captains.gd",
@@ -420,7 +421,8 @@ func _done(id: String) -> float:
 		"stake": return float(stats.get("called", 0) > 0)
 		"auto": return float(stats.get("autos", 0))
 		"charter": return float(claims.count(true) > 1)
-		"serpent": return float(parts.serpent.tamed)
+		"serpent": return float(parts.serpent.tamed or parts.keep.foes() < Data.PROPHECIES[-1].serpent)   # where no rank asks for it
+		"captain": return float(not parts.keep.felled().is_empty() or parts.keep.foes() == 0)
 		"squat", "house": return float(parts.strongholds.list.any(func(h): return (h.q.kind == Strongholds.SQUATTERS) == (id == "squat") and h.broken) or promise().get("mods", {}).get("raids", 1.0) <= 0.0)
 	return 0.0
 
@@ -1930,7 +1932,7 @@ func _progress() -> void:
 			if _legend >= 0: toast("%s is nearly empty. Dew and storms refill it" % Data.ERGS[e].name, "faith", 0, Data.erg_center(e))
 	var f := spice.fraction() if spice.extracted < spice.reserve - 1.0 else 1.0
 	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct and not (level == 14 and resting()):   # the last rank brings what may not come now
-		if parts.offering.lacks(): parts.offering.want(); break   # the goods are wanting, see the part `offering`
+		if parts.offering.lacks() or parts.offering.wanted(level + 1): parts.offering.want(); break   # goods or a fight are wanting, see the part `offering`
 		rank_up()
 	if f >= 0.5: ach("half")
 	var l := Data.legend(spice.extracted, spice.reserve)

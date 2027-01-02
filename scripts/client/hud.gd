@@ -123,8 +123,10 @@ func _breathe(dt: float) -> void:
 ## A dash or a jump in the air was asked for and did not come. Is breath all that is missing?
 func gasps() -> void: var p := w.player; if (p.able() or p.dives()) and p.stands() and not p.idle() and not p.guide.is_valid() and not p.launched and not p._over and p.dodge_t <= 0.0 and p.gait.breaths() < 1.0 and not p.heavy(): _gasp = 1.0
 func _state(first := false) -> void:
-	var s := w.st; var offering: Feature = w.features.get("offering"); var dug: bool = offering != null and s.ext >= Data.climb(s.level, s.ext, s.reserve)[1] and offering.waits()   # the manna is there, goods are not
-	_dug = dug; rank.text = "%s   ·   next when the offering is given" % Data.title(s.level, s.ext, s.reserve) if dug else "%s   ·   next in %s" % [Data.title(s.level, s.ext, s.reserve), Data.fmt(maxf(1.0, ceilf(Data.climb(s.level, s.ext, s.reserve)[1] - s.ext)))]
+	var s := w.st; var offering: Feature = w.features.get("offering"); var there: bool = offering != null and s.ext >= Data.climb(s.level, s.ext, s.reserve)[1]
+	var goods: bool = there and offering.waits()   # the manna is there, goods are not
+	var fight: Dictionary = offering.foe(s.level + 1) if there and not goods else {}; var dug := goods or not fight.is_empty()
+	_dug = goods; rank.text = "%s   ·   next when the offering is given" % Data.title(s.level, s.ext, s.reserve) if goods else Offering.until(fight, Data.title(s.level, s.ext, s.reserve)) if fight else "%s   ·   next in %s" % [Data.title(s.level, s.ext, s.reserve), Data.fmt(maxf(1.0, ceilf(Data.climb(s.level, s.ext, s.reserve)[1] - s.ext)))]
 	if first: shown_credits = s.credits; shown_ext = s.ext
 	_pin_now(); _deal_now()
 	var cl := Data.climb(s.level, s.ext, s.reserve); bar.value = offering.share() if dug else clampf((s.ext - cl[0]) / (cl[1] - cl[0]), 0, 1); bar.color = UI.COPPER if dug else UI.SPICE; var me := w.my_stat(); r_hp.value = me[2] / 100.0; hp_l.text = str(int(ceil(me[2]))); r_sh.value = me[5] / 60.0; r_pack.value = w.pack_load() / float(w.pack_max()); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[2] / 60.0, 0, 1))
@@ -137,7 +139,7 @@ func _state(first := false) -> void:
 	else:
 		var l := ""; for f: Feature in w.features.values(): if l == "": l = f.line()
 		if l: rank.text = l
-		elif dug and not whole(): rank.text = "Give the offering"
+		elif dug and not whole(): rank.text = "Give the offering" if goods else Offering.short(fight)
 		_lasts = l != "" or dug
 		rank.add_theme_color_override("font_color", UI.RUST if l else UI.STAMP)
 	var size_ := 14; while size_ > 11 and rank.get_theme_font("font").get_string_size(rank.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > root.size.x - 640.0: size_ -= 1
@@ -204,11 +206,12 @@ func _card_now() -> void:
 		_step = o; _done_t = 0.0; _why_t = WHY
 	if _done_t > 0.0: return
 	obj_text.add_theme_color_override("font_color", UI.BONE); obj_bar.color = UI.SPICE; obj_text.text = _tight(Pad.say(d.text)) + ("  %d\u00a0/\u00a0%d" % [w.obj[1], d.goal] if d.goal > 1 else ""); obj_why.text = _tight(Pad.say(d.why))
-	var lack := _lack(o); var owes := _owes(o); var makes: String = "%%s: %s. It opens the next research." % Data.PROPHECIES[Data.step_rank(o)].title if lack > 0.0 or owes else ""
-	if lack > 0.0: obj_text.text = "Take %s more manna from the garden" % Data.fmt(ceilf(lack)); obj_why.text = makes % ("Next rank, with an offering" if owes else "Next rank")
+	var lack := _lack(o); var owes := _owes(o); var fight := _fight(o); var fights: bool = not fight.is_empty() and not w.feature("offering").waits(); var makes: String = "%%s: %s. It opens the next research." % Data.PROPHECIES[Data.step_rank(o)].title if lack > 0.0 or owes or fights else ""
+	if lack > 0.0: obj_text.text = "Take %s more manna from the garden" % Data.fmt(ceilf(lack)); obj_why.text = makes % (("Next rank, with an offering and a fight" if owes else "Next rank, with a fight") if fight else "Next rank, with an offering" if owes else "Next rank")
+	elif fights: obj_text.text = Offering.task(fight); obj_why.text = Offering.first(fight) if Offering.first(fight) else makes % "Next rank"
 	elif owes: obj_text.text = "Make what the offering asks for" if w.feature("offering").can().is_empty() else "Give the offering at the scriptorium"; obj_why.text = makes % "Next rank"
 	_unfold()
-	obj_bar.value = w.feature("offering").share() if owes and lack <= 0.0 else clampf(w.obj[1] / float(d.goal) if d.id != "messiah" and lack <= 0.0 else w.st.ext / maxf(w.st.ext + lack, w.st.reserve if d.id == "messiah" else 1.0), 0, 1); obj_bar.visible = d.goal > 1 or lack > 0.0 or owes or d.id == "messiah"; obj_card.reset_size.call_deferred()
+	obj_bar.value = w.feature("offering").share() if owes and lack <= 0.0 else clampf(w.obj[1] / float(d.goal) if d.id != "messiah" and lack <= 0.0 else w.st.ext / maxf(w.st.ext + lack, w.st.reserve if d.id == "messiah" else 1.0), 0, 1); obj_bar.visible = d.goal > 1 or lack > 0.0 or owes or fights or d.id == "messiah"; obj_card.reset_size.call_deferred()
 var _done_t := 0.0; const WHY := 12.0
 ## The reason of a step, for a while after it begins and whenever all is asked for.
 func _unfold() -> void:
@@ -227,13 +230,19 @@ func _goal() -> Array:
 	if way != "": if off(way) > 0.0: return _where(way)
 	way = ""; var o: int = w.obj[0]; if not Settings.v.guide or o >= Data.OBJECTIVES.size() or _done_t > 0.0: return []
 	if _lack(o) > 0.0: return _where("harvester" if w.st.techs.has("harvester") and not w.player.vehicle else "spice")
+	var fight := _fight(o); if fight and not w.feature("offering").waits(): return _where("serpent" if fight.has("serpent") else "keep")
 	return _where("study" if _owes(o) and not w.feature("offering").can().is_empty() else Data.OBJECTIVES[o].mark)
+## The first fight that stands between here and the rank this step needs, {} for none.
+func _fight(o: int) -> Dictionary:
+	var f: Feature = w.features.get("offering"); if f == null: return {}
+	for q: int in range(w.st.level + 1, Data.step_rank(o) + 1): var x: Dictionary = f.foe(q); if x: return x
+	return {}
 ## The rank this step needs asks for goods you have not given.
 func _owes(o: int) -> bool:
 	var r := Data.step_rank(o); if w.st.level >= r: return false
 	var f: Feature = w.features.get("offering"); return f != null and f.waits() or range(w.st.level + 2, r + 1).any(func(q): return not Data.offer(q, w.crew).is_empty())
 ## Spice still missing for the rank this step needs. 0 as well where only goods are lacking.
-func _lack(o: int) -> float: var r := Data.step_rank(o); return 0.0 if w.st.level >= r else maxf(0.0 if _owes(o) else 1.0, Data.PROPHECIES[r].pct * w.st.reserve - w.st.ext)
+func _lack(o: int) -> float: var r := Data.step_rank(o); return 0.0 if w.st.level >= r else maxf(0.0 if _owes(o) or _fight(o) else 1.0, Data.PROPHECIES[r].pct * w.st.reserve - w.st.ext)
 func _where(m: String) -> Array:
 	var p := w.player.p2(); var at := Vector2.INF; var n := ""
 	match m:
@@ -251,6 +260,8 @@ func _where(m: String) -> Array:
 			for e in w.ents.view.values(): if e.kind == "wreck" and e.pos.distance_to(p) < at.distance_to(p): at = e.pos; n = "Lost harvester"
 			if w.ents.view.values().any(func(e): return e.kind == "wreck" and e.hopper) and w.fac.home(): return _where("hub")
 		"squat", "hold": return w.feature("strongholds").nearest(Strongholds.SQUATTERS if m == "squat" else Strongholds.HOLD)
+		"keep": return w.feature("keep").nearest(w.feature("offering").felled)
+		"serpent": at = w.feature("serpent").mid; n = "The crooked serpent"
 		"deep": for i in w.terrain.deeps.size(): if w.terrain.deeps[i].distance_to(p) < at.distance_to(p): at = w.terrain.deeps[i]; n = Data.DEEPS[i]
 	return [at, n] if at.is_finite() else []
 func pick() -> String: var o: int = w.obj[0]; return Data.OBJECTIVES[o].get("pick", "") if Settings.v.guide and o < Data.OBJECTIVES.size() else ""

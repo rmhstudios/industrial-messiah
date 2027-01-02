@@ -17,7 +17,7 @@ static func _waiting(kind: String, box: String) -> Array: var l: Array = Array(D
 ## Everything that waits, one after the other. What the site took or never will take is gone, the rest waits for the next time.
 ## Each file is taken away before it is sent: two games on one computer must not both send it.
 static func flush(at: Dictionary, box := BOX) -> void:
-	if _busy: return
+	if _busy or Settings.temp and box == BOX: return
 	_busy = true
 	for kind: String in PATHS:
 		for n: String in _waiting(kind, box):

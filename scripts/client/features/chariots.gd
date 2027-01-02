@@ -419,7 +419,7 @@ func _wrong(id: int) -> String:
 	return "No stop unloads" if c.orders and c.orders.all(func(o): return stops.has(o[0]) and stops[o[0]][1] == LOAD) and _sum(c.load) >= int(w.ents.view.get(id, {}).get("house", 1)) * D.cart else ""
 ## Asks once when somebody rides on it or it has somewhere to go.
 func _away(id: int, b: Button) -> void:
-	if b.text != "Send away?" and list.has(id) and (list[id].orders or w.ents.people.values().any(func(a): return a.get("on", 0) == id)): b.text = "Send away?"; return
+	if list.has(id) and (list[id].orders or w.ents.people.values().any(func(a): return a.get("on", 0) == id)) and not UI.sure(b, "Send away?"): return
 	Net.send("chariot_away", [id]); at = 0
 ## New orders for a chariot and all that share with it, seen at once.
 func _order(id: int, rows: Array) -> void:

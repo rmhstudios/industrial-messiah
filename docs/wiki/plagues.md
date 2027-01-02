@@ -6,7 +6,7 @@ Four plagues trouble the garden, one at a time. They break nothing and take noth
 ## When they come
 
 - From rank 4 on, 80 to 110 minutes after the last one, and only while somebody has been in the game for 10 minutes.
-- Never the same one twice in a row, and none starts during a [raid](houses-and-raids.md), the [flood](flood.md), or while you are asked about the [seventh day](seventh-day.md) or keep it.
+- The same one never comes twice in a row. None starts during a [raid](houses-and-raids.md), the [flood](flood.md) or the [seventh day](seventh-day.md), nor while you are asked about it.
 - An omen shows its name and a verse 60 seconds before.
 - A line at the top of the screen shows how far you are and how long it still lasts. The map shows where to go.
 

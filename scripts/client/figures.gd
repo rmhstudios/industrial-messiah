@@ -11,7 +11,8 @@ const KIND := {worker = 0, raider = 1, duelist = 1, gunner = 1, saboteur = 1, gu
 ## Metres a body may differ from its full shape, from close by to far away, and last the one that only casts shadows. See NativeFigures.watch.
 const PLAIN := [0.0, 0.006, 0.016, 0.03, 0.06, 0.09]
 const UNTIL := [3.0, 8.0, 16.0, 32.0]   ## metres up to which each is drawn, at model detail 1 and a normal lens: where it is a pixel and a half off at 1080p
-var nat := NativeFigures.new(); var rids: Array[RID] = []; var img: Image; var arc := MeshInstance3D.new()
+var nat := NativeFigures.new(); var rids: Array[RID] = []; var _worn: Array[Node3D] = []; var _racks: Array[Node3D] = []   ## the nodes of `rids` and of the weapons. Hidden while nobody has them
+var img: Image; var arc := MeshInstance3D.new()
 
 func _ready() -> void:
 	nat.setup(ROWS); img = Image.create_empty(WIDTH, ROWS, false, Image.FORMAT_RGBAF)
@@ -26,7 +27,7 @@ func _ready() -> void:
 func _model(n: String, part := 0, hang := 0.0) -> void:
 	var full: ArrayMesh = Mats.model(n, true, part, hang)[0].mesh
 	for off: float in PLAIN:
-		var m := Mats.multi(Mats.plainer(full, off) if off > 0.0 else full, ROWS); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if off == PLAIN[-1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(m); rids.append(m.multimesh.get_rid())
+		var m := Mats.multi(Mats.plainer(full, off) if off > 0.0 else full, ROWS); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if off == PLAIN[-1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); m.visible = false; add_child(m); _worn.append(m); rids.append(m.multimesh.get_rid())
 
 # ---- what they strike with. One MultiMesh for each kind of weapon, set into the hand or onto the back by NativeFigures, the tier hidden or shown per corner
 const ARMS := ["sword", "gideon", "abishai", "breaker", "fang"]   ## in the order of their numbers, see Data.WEAPONS
@@ -35,7 +36,7 @@ func _armoury() -> void:
 	for n: String in ARMS:
 		var near := Figures.arm_mesh(n); var far := Figures.arm_mesh(n + "_far")
 		for q: Array in [[near, false], [far, false], [far, true]]:
-			var m := Mats.multi(q[0], ROWS); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if q[1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(m); list.append(m.multimesh.get_rid())
+			var m := Mats.multi(q[0], ROWS); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if q[1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); m.visible = false; add_child(m); _racks.append(m); list.append(m.multimesh.get_rid())
 	nat.armoury(list)
 ## The model of a weapon with surfaces that know about tiers.
 static func arm_mesh(n: String) -> Mesh:
@@ -158,7 +159,9 @@ func update(dt: float, cam: Vector3, storm := 0.0, real := -1.0) -> void:
 	nat.blow(Vector3(0.86, 0.0, 0.51).rotated(Vector3.UP, turned) * lerpf(2.2, 15.0, maxf(storm, gust)))   # the way the sand streams, see sand.gdshader
 	var c := get_viewport().get_camera_3d()
 	if c: var l := lens(c); var full := minf(close, 14.0); nat.watch(-c.global_basis.z, l.x, PackedFloat32Array(UNTIL.map(func(m: float) -> float: return maxf(m * l.y, full))))
-	Probe.lap("f draw"); var jb: PackedByteArray = nat.update(dt, cam, Settings.v.crowd, rids, ROWS); Probe.lap("f update"); Mats.joints.update(Image.create_from_data(WIDTH, ROWS, false, Image.FORMAT_RGBAF, jb)); Probe.lap("f joints")
+	Probe.lap("f draw"); var jb: PackedByteArray = nat.update(dt, cam, Settings.v.crowd, rids, ROWS)
+	for k in nat.turned(): var m: Node3D = _worn[k] if k >= 0 else _racks[-1 - k]; m.visible = not m.visible
+	Probe.lap("f update"); Mats.joints.update(Image.create_from_data(WIDTH, ROWS, false, Image.FORMAT_RGBAF, jb)); Probe.lap("f joints")
 	Mats.capes.update(Image.create_from_data(357, 25, false, Image.FORMAT_RGBAF, nat.capes()))
 	Probe.lap("f capes"); var a: Array = nat.arcs(); var am: ArrayMesh = arc.mesh; if am.get_surface_count(): am.clear_surfaces()
 	if a: var q := []; q.resize(Mesh.ARRAY_MAX); q[Mesh.ARRAY_VERTEX] = a[0]; q[Mesh.ARRAY_TEX_UV] = a[1]; q[Mesh.ARRAY_COLOR] = a[2]; q[Mesh.ARRAY_INDEX] = a[3]; am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q)

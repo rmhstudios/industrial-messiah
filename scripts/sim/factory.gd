@@ -378,7 +378,8 @@ const RISE := 0.7                      ## metres a track may climb from one tile
 func station(type: String, p: Vector2) -> B:
 	if count.get(type, 0) + count.get("hub", 0) == 0: return null
 	var best: B = null; var bd := INF
-	for b: B in machines: if b.type == type or b.type == "hub" and type in Data.HUB_DOES: var d := gap(b, p) - use(b); if d < bd: bd = d; best = b
+	for t: String in [type, "hub"] if type in Data.HUB_DOES else [type]:
+		for b: B in of(t): if b.type == t: var d := gap(b, p) - use(b); if d < bd: bd = d; best = b   # a list may be that of a kind: the cottage is a hub, too
 	return best
 ## Metres from the edge of a building.
 static func gap(b: B, p: Vector2) -> float: var h := b.size * Data.TILE * 0.5; return ((p - b.center()).abs() - Vector2(h, h)).max(Vector2.ZERO).length()

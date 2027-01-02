@@ -64,7 +64,7 @@ The two [giants](giants-and-flight.md) dig as well.
 
 ## Stronger harvesters
 
-Stronger harvesters (rank 6) and mighty harvesters (rank 10) are the higher [tiers](tiers.md#the-whole-fleet). They improve every one you own at once. Each verse of the Psalm of Harvest adds 5 % to the digging rate. See [Research](research.md).
+Stronger harvesters (rank 6) and mighty harvesters (rank 10) are the higher [tiers](tiers.md#the-whole-fleet). They improve every one you own at once. Each verse of the Psalm of Harvest adds 5% to the digging rate. See [Research](research.md).
 
 ## Autopilot
 
@@ -73,14 +73,14 @@ Research it at rank 3. At the wheel, F hands the harvester over and you get out.
 - It unloads at a pad that is near, not busy and not full. If there is no pad, or all are full, it goes to the cottage.
 - If it stands still, a marker over it says why: *No room to unload*, *Needs a harvester pad*, *No manna left on your fields*, or that its [orders](#orders) leave it nothing to do. It goes on by itself once there is room.
 - When a serpent is after it, it runs for the nearest rock and waits there. It does not run from a [rogue serpent](serpents.md#rogue-serpents), which goes for buildings.
-- Whoever gets in at the wheel or ties a cable to it switches the autopilot off. Press F at the wheel, or switch it on under [Orders](#orders), to send it off again.
+- Taking the wheel or tying a cable to it switches the autopilot off. Press F at the wheel, or switch it on under [Orders](#orders), to send it off again.
 - If you drive, you have to watch for serpents yourself.
 
 ## Orders
 
 ![The page Harvesters: a switch for each field, and a harvester with its autopilot on, its own field and its own pad](img/orders.jpg)
 
-*Harvesters* on the map, or *Orders* at the Ark, lists every harvester and giant you own. Orders are for autopilots. Whoever drives does as they like.
+*Harvesters* on the map, or *Orders* at the Ark, lists every harvester and giant you own. Orders are for autopilots, not for a driver.
 
 - **Open fields:** switch a field off, and no autopilot digs there or crosses it digging, not even one that has it as its own. A giant's cherub turns away from it too.
 - **Field:** the harvester digs only there. *Any field* lets it choose by itself.
@@ -112,7 +112,7 @@ A harvester on open ground is loud. One that digs calls a [serpent](serpents.md)
 
 Every load you dig at the wheel angers the house whose field it is, and unless that house is a friend it may send a [party](houses-and-raids.md#parties). If they reach the harvester, they lay it in chains:
 
-- It stands still and does not dig, whoever drives. It takes no damage from them.
+- It stands still and does not dig, even with a driver. It takes no damage from them.
 - *Chains 2:58* at the wheel, or over a harvester that you do not drive, says how long you have. Then its load is gone.
 - Get out (E) and fell all of them, and it drives on with its load. Friends can do that for you.
 - The chains also fall off when a serpent comes for the harvester.
@@ -120,9 +120,9 @@ Every load you dig at the wheel angers the house whose field it is, and unless t
 
 ## Seraph perch
 
-From rank 8 you can build a perch for seraphs. When a serpent is within 130 m of the harvester it hunts, a seraph lifts the harvester into the air for 22 seconds and sets it down where it was. Each perch can hold up three at a time.
+From rank 8 you can build a perch for seraphs. When a serpent comes within 130 m of a harvester it hunts, a seraph lifts the harvester into the air. After 22 seconds it sets it down in the same place. Each perch can hold up three at a time.
 
-Its second [tier](tiers.md) holds up five and draws more. It draws 20 kW and does nothing below 30 % power. It does not lift giants, but the [cherub](giants-and-flight.md#the-cherub) comes sooner when you have one.
+Its second [tier](tiers.md) holds up five and draws more. It draws 20 kW and does nothing below 30% power. It does not lift giants, but the [cherub](giants-and-flight.md#the-cherub) comes sooner when you have one.
 
 ## Lost harvesters
 

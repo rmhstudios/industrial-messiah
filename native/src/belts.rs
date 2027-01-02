@@ -43,6 +43,47 @@ impl It {
     fn hop(&mut self, to: u32) { self.trail.copy_within(0..HOPS - 1, 1); self.trail[0] = to; self.n = (self.n + 1).min(HOPS as u8); self.s -= 1.0; }
 }
 
+/// Finds neighbours by where they stand: the server's order alone does not tell who may hand over to whom. -> who follows whom, and how many lines there are.
+fn link(v_all: &[V]) -> (Vec<Link>, usize) {
+    let n = v_all.len(); let key = |x: f32, z: f32| ((x * 0.5).floor() as i32, (z * 0.5).floor() as i32);
+    let at: FxHashMap<(i32, i32), u32> = v_all.iter().enumerate().filter(|(_, v)| v.speed > 0.0).map(|(i, v)| (key(v.c[0], v.c[2]), i as u32)).collect();
+    let to = |v: &V, x: f32, z: f32| at.get(&key(v.c[0] + x * 2.0, v.c[2] + z * 2.0)).copied().unwrap_or(NONE);
+    let mut l = vec![Link { next: NONE, ..Default::default() }; n];
+    for i in 0..n {
+        let v = v_all[i]; if v.speed <= 0.0 { l[i].end = true; continue; }
+        if v.kind == TUNNEL && i > 0 { let o = v_all[i - 1]; if o.kind == TUNNEL && !l[i - 1].entry && o.b[0] == v.b[0] && o.b[2] == v.b[2] && l[i - 1].feed.is_empty() { l[i].entry = true; l[i].next = i as u32 - 1; l[i - 1].feed.push(i as u32); continue; } }
+        let next = to(&v, v.b[0], v.b[2]); l[i].next = next;
+        let outs: &[(f32, f32)] = match v.kind { 2 => &[(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)], 3 => &[(v.b[0], v.b[2]), (-v.b[2], v.b[0]), (v.b[2], -v.b[0])], _ => &[(v.b[0], v.b[2])] };
+        for &(x, z) in outs { let o = to(&v, x, z); if o == NONE { continue; } let q = &v_all[o as usize]; if q.b[0] * x + q.b[2] * z < -0.5 && q.kind != 2 { if v.kind < FORKS { l[i].next = NONE; } continue; } l[o as usize].feed.push(i as u32); }
+        l[i].end = v.kind >= FORKS || l[i].next == NONE;
+    }
+    // What moves or waits as one: everything that ends at the same place.
+    let mut lines = 0; for i in 0..n { let q = &l[i]; l[i].line = if q.end || q.next as usize >= i { lines += 1; lines - 1 } else { l[q.next as usize].line }; }
+    (l, lines as usize)
+}
+/// The server's own rule for `n` ticks. k: what slows each conveyor. open: whether what waits at the end of each line gets through. hop: told whenever a thing goes from one conveyor to the next, NONE when it leaves.
+fn advance(v: &[V], links: &[Link], st: &mut [(u8, f32)], k: &[f32], n: i32, open: impl Fn(u32) -> bool, mut hop: impl FnMut(u32, u32)) {
+    for _ in 0..n { for i in 0..st.len() {
+        if st[i].0 == 0 || k[i] <= 0.0 { continue; } let l = &links[i];
+        if st[i].1 < 1.0 { st[i].1 += v[i].speed * k[i] * TICK; if st[i].1 < 0.985 { continue; } st[i].1 = 1.0; }
+        if l.end { if open(l.line) { st[i].0 = 0; hop(i as u32, NONE); } }
+        else if st[l.next as usize].0 == 0 { st[l.next as usize] = (st[i].0, 0.0); st[i].0 = 0; hop(i as u32, l.next); }
+    } }
+}
+/// Place, heading and size of a thing. None where a tunnel hides it.
+fn place(vs: &[V], links: &[Link], t: &It) -> Option<([f32; 3], [f32; 3], f32)> {
+    let (mut s, mut k) = (t.s, 0usize); while s < 0.0 && k + 1 < t.n as usize && t.trail[k + 1] != NONE { s += 1.0; k += 1; }
+    let i = t.trail[k] as usize; let v = &vs[i]; if v.speed <= 0.0 { return None; } if v.kind == TUNNEL && s > 0.0 && s < 1.0 && if links[i].entry { s > 0.4 } else { s < 0.45 } { return None; }
+    let beside = |o: u32| { let q = &vs[o as usize]; let d = [(q.c[0] - v.c[0]) * 0.5, 0.0, (q.c[2] - v.c[2]) * 0.5]; if (d[0].abs() + d[2].abs() - 1.0).abs() < 0.1 { Some(d) } else { None } };
+    let (mut a, mut b) = (v.a, v.b); if k + 1 < t.n as usize && t.trail[k + 1] != NONE { if let Some(d) = beside(t.trail[k + 1]) { if d[0] * a[0] + d[2] * a[2] < 0.9 { a = d; } } } if k > 0 { if let Some(d) = beside(t.trail[k - 1]) { if d[0] * b[0] + d[2] * b[2] < 0.9 { b = d; } } }
+    let size = if s < 0.0 { let q = (1.0 + s / 0.6).clamp(0.0, 1.0); q * q * (3.0 - 2.0 * q) } else if s > 1.0 { let q = (1.6 - s).clamp(0.0, 0.5) * 2.0; q * q * (3.0 - 2.0 * q) } else { 1.0 };
+    let y = if s < 0.5 { a[1] * (1.0 - 2.0 * s.max(0.0)) } else { b[1] * (2.0 * s.min(1.0) - 1.0) }; let along = a[0] * b[0] + a[2] * b[2];
+    let (p, d) = if s < 0.0 { ([a[0] * (1.0 - 2.0 * s), a[2] * (1.0 - 2.0 * s)], [-a[0], -a[2]]) } else if s > 1.0 { ([b[0] * (2.0 * s - 1.0), b[2] * (2.0 * s - 1.0)], [b[0], b[2]]) }
+        else if along.abs() < 0.3 { let (q, c) = (s * std::f32::consts::FRAC_PI_2).sin_cos(); ([a[0] * (1.0 - q) + b[0] * (1.0 - c), a[2] * (1.0 - q) + b[2] * (1.0 - c)], [b[0] * q - a[0] * c, b[2] * q - a[2] * c]) }   // round the corner
+        else if s < 0.5 { ([a[0] * (1.0 - 2.0 * s), a[2] * (1.0 - 2.0 * s)], [-a[0], -a[2]]) } else { ([b[0] * (2.0 * s - 1.0), b[2] * (2.0 * s - 1.0)], [b[0], b[2]]) };
+    let rise = if s < 0.5 { -a[1] } else { b[1] }; Some(([v.c[0] + p[0], v.c[1] + y, v.c[2] + p[1]], [d[0], rise, d[1]], size * (t.age * 8.0 + if t.s < 0.0 { 1.0 } else { 0.0 }).min(1.0)))
+}
+
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeBeltView {
@@ -61,32 +102,10 @@ impl NativeBeltView {
     pub fn channels(&self, x: f32, z: f32, wide: f32) -> FxHashMap<(i32, i32), V> { self.shape_of.values().filter(|v| v.speed > 0.0 && v.kind <= TUNNEL && v.c[0] > x && v.c[2] > z && v.c[0] < x + wide && v.c[2] < z + wide).map(|v| (((v.c[0] * 0.5).floor() as i32, (v.c[2] * 0.5).floor() as i32), *v)).collect() }
     /// Goods near a place: where each one is and how fast it goes.
     pub fn afloat(&self, p: Vector3, reach: f32) -> Vec<[f32; 4]> { self.it.iter().filter(|t| t.boat.live && (t.boat.at[0] - p.x).hypot(t.boat.at[1] - p.z) < reach).map(|t| [t.boat.at[0], t.boat.at[1], t.boat.way[0], t.boat.way[1]]).collect() }
-    /// Finds neighbours by where they stand: the server's order alone does not tell who may hand over to whom.
-    fn relink(&mut self) {
-        let n = self.v.len(); let key = |x: f32, z: f32| ((x * 0.5).floor() as i32, (z * 0.5).floor() as i32);
-        let at: FxHashMap<(i32, i32), u32> = self.v.iter().enumerate().filter(|(_, v)| v.speed > 0.0).map(|(i, v)| (key(v.c[0], v.c[2]), i as u32)).collect();
-        let to = |v: &V, x: f32, z: f32| at.get(&key(v.c[0] + x * 2.0, v.c[2] + z * 2.0)).copied().unwrap_or(NONE);
-        self.l = vec![Link { next: NONE, ..Default::default() }; n];
-        for i in 0..n {
-            let v = self.v[i]; if v.speed <= 0.0 { self.l[i].end = true; continue; }
-            if v.kind == TUNNEL && i > 0 { let o = self.v[i - 1]; if o.kind == TUNNEL && !self.l[i - 1].entry && o.b[0] == v.b[0] && o.b[2] == v.b[2] && self.l[i - 1].feed.is_empty() { self.l[i].entry = true; self.l[i].next = i as u32 - 1; self.l[i - 1].feed.push(i as u32); continue; } }
-            let next = to(&v, v.b[0], v.b[2]); self.l[i].next = next;
-            let outs: &[(f32, f32)] = match v.kind { 2 => &[(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)], 3 => &[(v.b[0], v.b[2]), (-v.b[2], v.b[0]), (v.b[2], -v.b[0])], _ => &[(v.b[0], v.b[2])] };
-            for &(x, z) in outs { let o = to(&v, x, z); if o == NONE { continue; } let q = &self.v[o as usize]; if q.b[0] * x + q.b[2] * z < -0.5 && q.kind != 2 { if v.kind < FORKS { self.l[i].next = NONE; } continue; } self.l[o as usize].feed.push(i as u32); }
-            self.l[i].end = v.kind >= FORKS || self.l[i].next == NONE;
-        }
-        // What moves or waits as one: everything that ends at the same place.
-        let mut lines = 0; for i in 0..n { let l = &self.l[i]; self.l[i].line = if l.end || l.next as usize >= i { lines += 1; lines - 1 } else { self.l[l.next as usize].line }; } self.lines = lines as usize;
-    }
-    /// The server's own rule for `n` ticks. k: what slows each conveyor. open: whether what waits at the end of each line gets through. hop: told whenever a thing goes from one conveyor to the next, NONE when it leaves.
-    fn run(&self, st: &mut [(u8, f32)], k: &[f32], n: i32, open: impl Fn(u32) -> bool, mut hop: impl FnMut(u32, u32)) {
-        for _ in 0..n { for i in 0..st.len() {
-            if st[i].0 == 0 || k[i] <= 0.0 { continue; } let l = &self.l[i];
-            if st[i].1 < 1.0 { st[i].1 += self.v[i].speed * k[i] * TICK; if st[i].1 < 0.985 { continue; } st[i].1 = 1.0; }
-            if l.end { if open(l.line) { st[i].0 = 0; hop(i as u32, NONE); } }
-            else if st[l.next as usize].0 == 0 { st[l.next as usize] = (st[i].0, 0.0); st[i].0 = 0; hop(i as u32, l.next); }
-        } }
-    }
+    /// Finds neighbours by where they stand. See `link`.
+    fn relink(&mut self) { (self.l, self.lines) = link(&self.v); }
+    /// See `advance`.
+    fn run(&self, st: &mut [(u8, f32)], k: &[f32], n: i32, open: impl Fn(u32) -> bool, hop: impl FnMut(u32, u32)) { advance(&self.v, &self.l, st, k, n, open, hop) }
     /// How fast goods get on there, tiles a second.
     fn goes(&self, i: usize) -> f32 { self.v[i].speed * self.k[i] }
     /// Slowed or let go, as told between the report before and this one.
@@ -142,19 +161,8 @@ impl NativeBeltView {
         for (k, t) in self.it.iter_mut().enumerate().take(sure.len()) { if sure[k] || t.gone { continue; } *t = before[k]; t.gone = true; t.goal = 9.0; t.v = (self.v[t.trail[0] as usize].speed * self.k[t.trail[0] as usize]).max(1.0); }   // a machine took it
         for w in &was { self.k[w.0] = w.1; } self.who = who; self.now = b; long
     }
-    /// Place, heading and size of a thing. None where a tunnel hides it.
-    fn place_of(&self, t: &It) -> Option<([f32; 3], [f32; 3], f32)> {
-        let (mut s, mut k) = (t.s, 0usize); while s < 0.0 && k + 1 < t.n as usize && t.trail[k + 1] != NONE { s += 1.0; k += 1; }
-        let i = t.trail[k] as usize; let v = &self.v[i]; if v.speed <= 0.0 { return None; } if v.kind == TUNNEL && s > 0.0 && s < 1.0 && if self.l[i].entry { s > 0.4 } else { s < 0.45 } { return None; }
-        let beside = |o: u32| { let q = &self.v[o as usize]; let d = [(q.c[0] - v.c[0]) * 0.5, 0.0, (q.c[2] - v.c[2]) * 0.5]; if (d[0].abs() + d[2].abs() - 1.0).abs() < 0.1 { Some(d) } else { None } };
-        let (mut a, mut b) = (v.a, v.b); if k + 1 < t.n as usize && t.trail[k + 1] != NONE { if let Some(d) = beside(t.trail[k + 1]) { if d[0] * a[0] + d[2] * a[2] < 0.9 { a = d; } } } if k > 0 { if let Some(d) = beside(t.trail[k - 1]) { if d[0] * b[0] + d[2] * b[2] < 0.9 { b = d; } } }
-        let size = if s < 0.0 { let q = (1.0 + s / 0.6).clamp(0.0, 1.0); q * q * (3.0 - 2.0 * q) } else if s > 1.0 { let q = (1.6 - s).clamp(0.0, 0.5) * 2.0; q * q * (3.0 - 2.0 * q) } else { 1.0 };
-        let y = if s < 0.5 { a[1] * (1.0 - 2.0 * s.max(0.0)) } else { b[1] * (2.0 * s.min(1.0) - 1.0) }; let along = a[0] * b[0] + a[2] * b[2];
-        let (p, d) = if s < 0.0 { ([a[0] * (1.0 - 2.0 * s), a[2] * (1.0 - 2.0 * s)], [-a[0], -a[2]]) } else if s > 1.0 { ([b[0] * (2.0 * s - 1.0), b[2] * (2.0 * s - 1.0)], [b[0], b[2]]) }
-            else if along.abs() < 0.3 { let (q, c) = (s * std::f32::consts::FRAC_PI_2).sin_cos(); ([a[0] * (1.0 - q) + b[0] * (1.0 - c), a[2] * (1.0 - q) + b[2] * (1.0 - c)], [b[0] * q - a[0] * c, b[2] * q - a[2] * c]) }   // round the corner
-            else if s < 0.5 { ([a[0] * (1.0 - 2.0 * s), a[2] * (1.0 - 2.0 * s)], [-a[0], -a[2]]) } else { ([b[0] * (2.0 * s - 1.0), b[2] * (2.0 * s - 1.0)], [b[0], b[2]]) };
-        let rise = if s < 0.5 { -a[1] } else { b[1] }; Some(([v.c[0] + p[0], v.c[1] + y, v.c[2] + p[1]], [d[0], rise, d[1]], size * (t.age * 8.0 + if t.s < 0.0 { 1.0 } else { 0.0 }).min(1.0)))
-    }
+    /// See `place`.
+    fn place_of(&self, t: &It) -> Option<([f32; 3], [f32; 3], f32)> { place(&self.v, &self.l, t) }
 }
 
 #[godot_api]
@@ -231,4 +239,80 @@ impl NativeBeltView {
     #[func] fn buffer(&self, k: i64) -> PackedFloat32Array { let n = self.counts[k as usize] as usize * 16; PackedFloat32Array::from(&self.bufs[k as usize][..n]) }
     /// Every thing on its way, for tests: [seed, x, y, z] each.
     #[func] fn things(&self) -> PackedFloat32Array { let mut r = vec![]; for t in &self.it { if let Some((p, _, _)) = self.place_of(t) { r.extend_from_slice(&[t.seed as f32, p[0], p[1], p[2]]); } } PackedFloat32Array::from(r) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// A conveyor on tile (x, y) that hands on towards `to`, as the client places it: a tile is 2 m.
+    fn belt(x: i32, y: i32, to: (f32, f32), kind: u8) -> V { V { id: 0, c: [x as f32 * 2.0 + 1.0, 0.0, y as f32 * 2.0 + 1.0], a: [-to.0, 0.0, -to.1], b: [to.0, 0.0, to.1], speed: 1.0, kind } }
+    const EAST: (f32, f32) = (1.0, 0.0); const WEST: (f32, f32) = (-1.0, 0.0); const SOUTH: (f32, f32) = (0.0, 1.0);
+    /// `n` conveyors eastward, listed as the server does: the far end first.
+    fn row(n: i32) -> Vec<V> { (0..n).rev().map(|x| belt(x, 0, EAST, 0)).collect() }
+    fn items(st: &[(u8, f32)]) -> Vec<u8> { st.iter().map(|q| q.0).collect() }
+
+    #[test]
+    fn neighbours_hand_over_and_make_one_line() {
+        let (l, lines) = link(&row(4)); assert_eq!(l.iter().map(|q| q.next).collect::<Vec<_>>(), [NONE, 0, 1, 2]); assert_eq!(lines, 1); assert!(l[0].end && !l[1].end);
+        // two that face each other: nothing crosses
+        let (l, lines) = link(&[belt(0, 0, EAST, 0), belt(1, 0, WEST, 0)]); assert!(l[0].end && l[1].end && l[0].feed.is_empty() && l[1].feed.is_empty()); assert_eq!(lines, 2);
+        // round a corner
+        let (l, _) = link(&[belt(1, 1, SOUTH, 0), belt(1, 0, SOUTH, 0), belt(0, 0, EAST, 0)]); assert_eq!([l[1].next, l[2].next], [0, 1]);
+        // a tunnel: in at one mouth, out at the other, however far
+        let (l, _) = link(&[belt(6, 0, EAST, 0), belt(5, 0, EAST, TUNNEL), belt(1, 0, EAST, TUNNEL), belt(0, 0, EAST, 0)]); assert_eq!(l.iter().map(|q| q.next).collect::<Vec<_>>(), [NONE, 0, 1, 2]); assert!(l[2].entry && !l[1].entry);
+        // a splitter takes from its side and feeds every way on, and what lies in it leaves only as the server says
+        let (l, lines) = link(&[belt(1, -1, (0.0, -1.0), 0), belt(2, 0, EAST, 0), belt(1, 0, EAST, 2), belt(0, 0, EAST, 0)]); assert_eq!(l[3].next, 2); assert!(l[2].end); assert_eq!(l[0].feed, [2]); assert_eq!(l[1].feed, [2]); assert_eq!(lines, 3);
+    }
+    /// What stands at a shut end queues up behind it. Nothing passes, overlaps or is lost, however long one waits.
+    #[test]
+    fn a_full_belt_stops() {
+        let v = row(4); let (l, _) = link(&v); let mut st = vec![(0, 0.0), (0, 0.0), (0, 0.0), (7, 0.0)]; let k = [1.0; 4];
+        let mut put = [8u8, 9, 5].into_iter();
+        for _ in 0..200 { advance(&v, &l, &mut st, &k, 1, |_| false, |_, to| assert_ne!(to, NONE)); if st[3].0 == 0 { if let Some(i) = put.next() { st[3] = (i, 0.0); } } }
+        assert_eq!(items(&st), [7, 8, 9, 5]); assert!(st.iter().all(|q| q.1 == 1.0));
+    }
+    /// A tile takes a second at one tile a second, and goods leave in the order they came, every one once.
+    #[test]
+    fn goods_leave_in_order_none_lost_or_doubled() {
+        let v = row(5); let (l, _) = link(&v); let mut st = vec![(0, 0.0); 5]; let (mut sent, mut got, mut front) = (0u8, vec![], 0u8); let mut hops = 0;
+        for _ in 0..600 {
+            if st[4].0 == 0 && sent < 20 { sent += 1; st[4] = (sent, 0.0); }
+            let was = st.clone(); advance(&v, &l, &mut st, &[1.0; 5], 1, |_| true, |from, to| { hops += 1; if to == NONE { front = was[from as usize].0; } });
+            if front != 0 { got.push(front); front = 0; }
+        }
+        assert_eq!(got, (1..=20).collect::<Vec<_>>()); assert_eq!(hops, 20 * 5); assert!(st.iter().all(|q| q.0 == 0));
+        let mut one = vec![(3, 0.0), (0, 0.0)]; let (v, mut out) = (row(2), 0); let (l, _) = link(&v); one.swap(0, 1);
+        for t in 1..=30 { advance(&v, &l, &mut one, &[1.0; 2], 1, |_| true, |_, to| if to == NONE { out = t; }); }
+        assert_eq!(out, 20, "two tiles take two seconds");
+    }
+    #[test]
+    fn a_slowed_belt_takes_longer_and_a_stopped_one_holds() {
+        let v = row(1); let (l, _) = link(&v);
+        for (k, ticks) in [(1.0, Some(10)), (0.5, Some(20)), (0.0, None)] {
+            let mut st = vec![(1, 0.0)]; let mut out = None; for t in 1..=60 { advance(&v, &l, &mut st, &[k], 1, |_| true, |_, _| out = Some(t)); } assert_eq!(out, ticks, "at {k}");
+            if ticks.is_none() { assert_eq!(st[0], (1, 0.0)); }
+        }
+        let mut st = vec![(1, 1.0)]; advance(&v, &l, &mut st, &[0.0], 10, |_| true, |_, _| {}); assert_eq!(st[0], (1, 1.0), "not even off its end");
+    }
+    /// On screen a thing runs on without a jump: along the belt, over onto the next and round a corner.
+    #[test]
+    fn nothing_jumps_on_its_way() {
+        let v = vec![belt(2, 1, SOUTH, 0), V { a: [-1.0, 0.0, 0.0], ..belt(2, 0, SOUTH, 0) }, belt(1, 0, EAST, 0), belt(0, 0, EAST, 0)]; let (l, _) = link(&v);
+        let mut t = It { item: 1, seed: 1, trail: [NONE; HOPS], n: 1, s: 0.0, goal: 0.0, v: 0.0, gone: false, age: 9.0, boat: Boat::default() }; t.trail[0] = 3;
+        let mut old = place(&v, &l, &t).unwrap().0; assert_eq!(old, [0.0, 0.0, 1.0], "in at the west side of the first");
+        for next in [2, 1, 0, NONE] {
+            for i in 0..20 { t.s = (i + 1) as f32 * 0.05; let (p, _, size) = place(&v, &l, &t).unwrap(); let far = (p[0] - old[0]).hypot(p[2] - old[2]); assert!((0.01..0.12).contains(&far) && size == 1.0, "{next} {i}: {far} m"); old = p; }
+            if next != NONE { t.hop(next); let p = place(&v, &l, &t).unwrap().0; assert!((p[0] - old[0]).hypot(p[2] - old[2]) < 1e-3, "jumps at the hop onto {next}: {old:?} {p:?}"); }
+        }
+        assert_eq!([old[0], old[2]], [5.0, 4.0], "out at the south side of the last");
+        // still behind its belt: it is drawn on the one it came from
+        t.s = -0.75; let behind = place(&v, &l, &t).unwrap().0;
+        let mut there = It { s: 0.25, n: 1, ..t }; there.trail = [NONE; HOPS]; there.trail[0] = 1; there.trail[1] = 2; there.n = 2; assert_eq!(behind, place(&v, &l, &there).unwrap().0);
+    }
+    #[test]
+    fn a_tunnel_hides_what_is_under_ground() {
+        let v = vec![belt(5, 0, EAST, TUNNEL), belt(1, 0, EAST, TUNNEL)]; let (l, _) = link(&v); assert!(l[1].entry);
+        let see = |on: u32, s: f32| { let mut trail = [NONE; HOPS]; trail[0] = on; place(&v, &l, &It { item: 1, seed: 1, trail, n: 1, s, goal: 0.0, v: 0.0, gone: false, age: 9.0, boat: Boat::default() }).is_some() };
+        assert!(see(1, 0.2) && !see(1, 0.7), "goes in"); assert!(!see(0, 0.2) && see(0, 0.7), "comes out");
+    }
 }

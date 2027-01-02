@@ -12,6 +12,7 @@ func _ready() -> void:
 	while i < u.size():
 		if u[i].begins_with("--"): var v := u[i + 1] if i + 1 < u.size() and not u[i + 1].begins_with("--") else ""; args[u[i].trim_prefix("--")] = v
 		i += 1
+	_introduce()
 	Net.message.connect(_on); Net.failed.connect(_failed); Online.main = self
 	if Discord.app_id() != "" and not args.has("server") and not args.has("shot") and not args.has("trailer"): var dc := Discord.new(); dc.main = self; add_child(dc)
 	if args.has("watch"): var wa = load("res://scripts/client/watch.gd").new(); wa.every = float(args.watch); wa.blind = args.has("blind"); add_child(wa)
@@ -20,7 +21,7 @@ func _ready() -> void:
 	if args.has("server"):
 		Net.dedicated = true; Net.awake = args.has("awake"); var o := {crew = clampi(int(args.get("crew", "1")), 0, 1), name = args.get("name", "Dedicated"), lock = args.get("password", OS.get_environment("MESSIAH_PASSWORD"))}; if args.has("load"): o.save = Saves.named(args.load) if Saves.named(args.load) != "" else args.load
 		if not args.has("load") and not args.has("fresh") and not Settings.temp and Saves.named(o.name) != "": o.save = Saves.named(o.name)   # started again: go on
-		var e := Net.host(o, true, int(args.get("port", str(Net.PORT)))); print("SERVER ", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed] if e == "" else e); if e != "": get_tree().quit(1)
+		var e := Net.host(o, true, int(args.get("port", str(Net.PORT)))); Note.info("SERVER", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed]) if e == "" else Note.error("SERVER", e); if e != "": get_tree().quit(1)
 		if e == "" and args.has("rich"): Stage.rich(Net.sim)
 		if e == "" and args.has("flood") and Net.sim.planet == 1: Stage.last_day(Net.sim)
 		if e == "" and args.has("giants"): Stage.parade(self, Net.sim)
@@ -62,7 +63,18 @@ func _ready() -> void:
 	elif args.has("menushot"): await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(args.out); print("SHOT menu")
 	if args.has("menushot"): get_tree().quit()
 
+## The first lines of every log: which build this is and what it runs on. The graphics card itself stands in the engine's own line above. The driver takes Windows a moment to tell, so nobody waits for it.
+func _introduce() -> void:
+	var c: String = ProjectSettings.get_setting("application/config/commit", "")
+	Note.info("GAME", "%s%s, %s, %s %s, %s, %d cores, %d GB" % [Data.VERSION, " of " + c if c != "" else ", not a released build", Time.get_datetime_string_from_system(true) + " UTC", OS.get_distribution_name(), OS.get_version(), OS.get_processor_name(), OS.get_processor_count(), roundi(OS.get_memory_info().physical / 1073741824.0)])
+	if DisplayServer.get_name() == "headless": return
+	_preset(); Settings.changed.connect(_preset); WorkerThreadPool.add_task(func(): var d := OS.get_video_adapter_driver_info(); if d.size() > 1: Note.info("GAME", "driver %s %s" % [d[0], d[1]]))
+var _was := ""
+func _preset() -> void:
+	var t: String = (Settings.PRESETS[Settings.preset] if Settings.preset >= 0 else "Custom") + (", automatic" if Settings.auto else ""); if t != _was: _was = t; Note.info("GAME", "preset " + t)
+
 func _menu() -> void:
+	Note.info("GAME", "menu")
 	if update == null: update = Update.make(args); if update: add_child(update)
 	Settings.calm = true; ahead = Ahead.new(); add_child(ahead)
 	if ResourceLoader.exists("res://scripts/client/menu.gd"): menu = load("res://scripts/client/menu.gd").new(); add_child(menu)
@@ -75,6 +87,7 @@ func _title(d: Dictionary) -> void:
 	still.prepare(Net.sim); d.stats = Net.sim.slow_state(); scene = World.new(); add_child(scene); scene.setup(d); var ti = still.new(); ti.w = scene; scene.director = ti; scene.add_child(ti); ti.start()
 func _on(m: String, d: Variant) -> void:
 	if m != "welcome": return
+	Note.info("GAME", "garden %d, seed %d, %s" % [d.planet, d.seed, "ours" if Net.sim else "as a guest"])
 	var clock: float = world.player.clock if world else 0.0; Net.send("here", [d.seed, clock]); if d.get("over", false): World.onward(d.stats)
 	if scene: scene.free(); scene = null
 	if Net.title: _title(d); return
@@ -122,5 +135,5 @@ func _failed(t: String) -> void:
 	if world: world.queue_free(); world = null
 	Pad.mouse(true)
 	if menu == null: _menu()
+	if t != "": Note.info("GAME", "over: " + t)
 	if menu: menu.notice(t)
-	else: print(t)

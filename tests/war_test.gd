@@ -34,8 +34,8 @@ func peace_(s: Sim, house: int) -> void:
 func test_war_declared() -> void:
 	for rep: float in [-100.0, -60.0, -30.0, -20.0, 0.0, 19.0, 20.0, 59.0, 60.0, 100.0]:
 		for truce: float in [0.0, 5000.0]:
-			var s := world_(); var w: Wrath = s.parts.wrath; s.rep = [0.0, rep, 0.0, 0.0]; w.truce[1] = truce; said.clear(); s.request(1, "war", [1])
-			ok(war_(s).at_war(1) and not war_(s).fair(1) and w.truce[1] == 0.0 and s.rep[1] == minf(rep, D.declared) and s.rep[3] == D.glad, "declared at %d, truce %d: %s" % [rep, truce, s.rep])
+			var sim_ := world_(); var w: Wrath = sim_.parts.wrath; sim_.rep = [0.0, rep, 0.0, 0.0]; w.truce[1] = truce; said.clear(); sim_.request(1, "war", [1])
+			ok(war_(sim_).at_war(1) and not war_(sim_).fair(1) and w.truce[1] == 0.0 and sim_.rep[1] == minf(rep, D.declared) and sim_.rep[3] == D.glad, "declared at %d, truce %d: %s" % [rep, truce, sim_.rep])
 			ok(told_() == [[1, "declared", []]] and toasts_().any(func(x): return "declared war" in x and "2 minutes" in x), "%s" % [toasts_()])
 	var s := world_(); s.level = 0; for b: Factory.B in s.fac.of("hub").duplicate(): s.fac.remove(b)
 	s.request(1, "war", [2]); ok(war_(s).at_war(2), "no rank and no mast needed"); said.clear(); s.request(1, "war", [2]); ok(told_().is_empty() and toasts_() == ["War with them is declared already"], "%s" % [toasts_()])
@@ -51,12 +51,12 @@ func test_war_pacts() -> void:
 # ---------------------------------------------------------------- nobody gets stuck
 func test_war_ends() -> void:
 	for rep: float in [-100.0, -30.0, 0.0, 100.0]:
-		var s := world_(); var w: Wrath = s.parts.wrath; s.rep[1] = rep; s.request(1, "war", [1]); pass_(s, D.arm); peace_(s, 1); ok(not war_(s).at_war(1) and s.parts.parley.holds(1, "peace"), "peace from %d: %s" % [rep, toasts_()])
-		s = world_(); w = s.parts.wrath; s.rep[1] = rep; s.request(1, "war", [1]); pass_(s, D.arm); w.captain(1); ok(not war_(s).at_war(1) and w.truce[1] == B.truce, "their captain from %d" % rep)
-		s = world_(); w = s.parts.wrath; s.rep[1] = rep; s.request(1, "war", [1]); pass_(s, D.arm); var gifts := 0; s.credits = 1e30
-		while war_(s).at_war(1) and gifts < 20: w.filled(1); gifts += 1
-		ok(not war_(s).at_war(1) and s.rep[1] >= B.levels.neutral, "favour from %d: %d contracts, %s" % [rep, gifts, s.rep])
-	var s := world_(); var w: Wrath = s.parts.wrath; s.request(1, "war", [1]); s.parts.wrath.filled(1); s.parts.wrath.filled(1); ok(not war_(s).at_war(1), "before it began, too: %s" % [s.rep])
+		var sim_ := world_(); var world__: Wrath = sim_.parts.wrath; sim_.rep[1] = rep; sim_.request(1, "war", [1]); pass_(sim_, D.arm); peace_(sim_, 1); ok(not war_(sim_).at_war(1) and sim_.parts.parley.holds(1, "peace"), "peace from %d: %s" % [rep, toasts_()])
+		sim_ = world_(); world__ = sim_.parts.wrath; sim_.rep[1] = rep; sim_.request(1, "war", [1]); pass_(sim_, D.arm); world__.captain(1); ok(not war_(sim_).at_war(1) and world__.truce[1] == B.truce, "their captain from %d" % rep)
+		sim_ = world_(); world__ = sim_.parts.wrath; sim_.rep[1] = rep; sim_.request(1, "war", [1]); pass_(sim_, D.arm); var gifts := 0; sim_.credits = 1e30
+		while war_(sim_).at_war(1) and gifts < 20: world__.filled(1); gifts += 1
+		ok(not war_(sim_).at_war(1) and sim_.rep[1] >= B.levels.neutral, "favour from %d: %d contracts, %s" % [rep, gifts, sim_.rep])
+	var s := world_(); s.request(1, "war", [1]); s.parts.wrath.filled(1); s.parts.wrath.filled(1); ok(not war_(s).at_war(1), "before it began, too: %s" % [s.rep])
 	s.request(1, "war", [1]); pass_(s, D.arm); s.parts.opinions.still = false; for i in 15000: s.parts.opinions.second()
 	ok(not war_(s).at_war(1), "left alone they forget: %s" % [s.rep])
 
@@ -96,7 +96,7 @@ func test_war_league_raid() -> void:
 
 # ---------------------------------------------------------------- who comes near
 func test_war_warned() -> void:
-	var s := world_(2); var W: War = war_(s); s.raid_t = 500.0; run(s, 2.0); var l: Array = W.sites(); ok(["fortress", "keep", "manna works"].all(func(k): return l.any(func(q): return q[2] == k)), "what stands: %s" % [l])
+	var s := world_(2); var W: War = war_(s); s.raid_t = 500.0; run(s, 2.0); var l: Array = W.sites(); ok(["fortress", "keep", "manna works"].all(func(k): return l.any(func(site): return site[2] == k)), "what stands: %s" % [l])
 	var q: Array = l.filter(func(x): return x[2] == "fortress")[0]; var h: int = q[0]; var far := func(x: Array) -> bool: return l.all(func(o): return o == x or o[1].distance_to(x[1]) > D.warn * 2.0)
 	var alone := l.filter(func(x): return far.call(x)); if alone: q = alone[0]; h = q[0]
 	var heard := func(peer: int) -> Array: return said.filter(func(m): return m[0] == "toast" and m[2] == peer and ("treachery" in m[1][0])).map(func(m): return m[1][0])

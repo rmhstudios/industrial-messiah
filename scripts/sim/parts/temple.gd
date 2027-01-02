@@ -62,9 +62,9 @@ func _collect(b: Factory.B) -> void:
 ## Out of every chariot stop that touches it and unloads.
 func _unload(b: Factory.B) -> void:
 	if s.mod("streams") <= 0.0: return
-	var c: Part = s.parts.chariots; for id: int in c.stops:
-		var o: Factory.B = s.fac.all.get(id); if o == null or c.stops[id].mode != c.UNLOAD or not touches(b, o) or not _dry(o): continue
-		var w := wants(); for k in w: var n := s.fac.nat.fetch(id, Data.IDX[k], mini(w[k], T.stop)); if n > 0: _put(k, n)
+	var c: Part = s.parts.chariots; for stop: int in c.stops:
+		var o: Factory.B = s.fac.all.get(stop); if o == null or c.stops[stop].mode != c.UNLOAD or not touches(b, o) or not _dry(o): continue
+		var w := wants(); for k in w: var n := s.fac.nat.fetch(stop, Data.IDX[k], mini(w[k], T.stop)); if n > 0: _put(k, n)
 ## Side by side. A corner is not enough.
 static func touches(b: Factory.B, o: Factory.B) -> bool:
 	var over := (b.pos + Vector2i.ONE * b.size).min(o.pos + Vector2i.ONE * o.size) - b.pos.max(o.pos); return over.x == 0 and over.y > 0 or over.y == 0 and over.x > 0

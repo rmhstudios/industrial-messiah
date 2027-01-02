@@ -91,7 +91,7 @@ func key() -> String: return "%s%d,%d%s" % [order(), span, open_id, machines(ope
 func toggle(row: int) -> void: open_id = -1 if open_id == row else row; w.hud._rebuild()
 func lead(ids: Array) -> void:
 	var p := w.player.p2(); var best: Factory.B = null
-	for id in ids: var b: Factory.B = w.fac.all.get(id); if b and (best == null or Factory.gap(b, p) < Factory.gap(best, p)): best = b
+	for bid in ids: var b: Factory.B = w.fac.all.get(bid); if b and (best == null or Factory.gap(b, p) < Factory.gap(best, p)): best = b
 	if best == null: return
 	mark = best.id; _mark_left = SHOW; w.hud.close()
 
@@ -121,7 +121,7 @@ func _row(row: int) -> Button:
 	var b := Button.new(); b.custom_minimum_size = Vector2(924, 40); b.focus_mode = Control.FOCUS_NONE; UI.faces(b, row == open_id, 7.0); b.set_meta("what", "ledger%d" % row); b.set_meta("row", row)
 	b.pressed.connect(func(): Sfx.play("click"); toggle(row))
 	var r := UI.h(8); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 10; r.offset_right = -10; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(r)
-	var sign := Down.new(); r.add_child(sign)
+	var arrow := Down.new(); r.add_child(arrow)
 	if good: r.add_child(UI.Chip.make(k, 24))
 	elif row == power(): r.add_child(UI.icon("turbine", 24))
 	else: var coin := UI.label("◎", 20); coin.custom_minimum_size.x = 24; coin.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(coin)
@@ -130,7 +130,7 @@ func _row(row: int) -> Button:
 	var stored := _right(UI.label("", 14, UI.DIM, "num", 600), STORED); stored.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(stored)
 	var trace := Trace.new(); trace.custom_minimum_size = Vector2(LINE, 30); trace.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(trace)
 	var f := func():
-		var v := values(row); var bad := losing(row); var unit := " kW" if row == power() else " / min"; sign.visible_now(bad)
+		var v := values(row); var bad := losing(row); var unit := " kW" if row == power() else " / min"; arrow.visible_now(bad)
 		for i in 4:
 			nums[i].text = amount(v[i]) + unit if i < v.size() else ""
 			if i < v.size(): nums[i].add_theme_color_override("font_color", UI.DIM if v[i] < 0.05 else UI.BAD if bad and i % 2 == 1 else UI.BONE)

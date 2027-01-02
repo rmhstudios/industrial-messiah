@@ -58,4 +58,4 @@ func _early(b, f, from: Vector2i, y: int) -> void:
 	b.ok(false, "room for a stop near %s" % from)
 ## In the middle of the track, on the longer side of the chariot.
 func _stand(b, e: Dictionary, name := "") -> void:
-	var p: Player = b.w.player; var y: float = e.pos.y; var x: float = -(X - 9) * 2.0 if e.pos.x > 0.0 else (X - 9) * 2.0; await b.walk_to(Vector2(x, y + 4.0), 1.0, 30); await b.walk_to(Vector2(x, y), 0.35, 10); b.mark("standing"); if name: b.mark(name)
+	var y: float = e.pos.y; var x: float = -(X - 9) * 2.0 if e.pos.x > 0.0 else (X - 9) * 2.0; await b.walk_to(Vector2(x, y + 4.0), 1.0, 30); await b.walk_to(Vector2(x, y), 0.35, 10); b.mark("standing"); if name: b.mark(name)

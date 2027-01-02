@@ -5,53 +5,54 @@ extends "res://tests/works_test.gd"
 const Bake := preload("res://tools/forts_plan.gd")
 
 ## Somebody who nothing hurts at the fortress of that house (stronghold 3 + house), and its garrison awake. Nothing strikes and nobody is hit.
-func fort_(house: int, n := 1) -> Array:
-	var q := held_(n); var s: Sim = q[0]; var h: Strongholds = q[2]; var c: Strongholds.Camp = h.list[3 + house]; return [s, q[1], h, c]
+func fort_(clan: int, count := 1) -> Array:
+	var q := held_(count); var s: Sim = q[0]; var h: Strongholds = q[2]; var c: Strongholds.Camp = h.list[3 + clan]; return [s, q[1], h, c]
 ## From the fortress's own frame into the world.
-func in_(s: Sim, house: int, x: float, z: float) -> Vector2: return Forts.out(s.terrain, house, Vector2(x, z))
+func in_(s: Sim, clan: int, x: float, z: float) -> Vector2: return Forts.out(s.terrain, clan, Vector2(x, z))
 ## Outside each way in of a house's fortress.
-func ways_(house: int) -> Array:
-	match house:
+func ways_(clan: int) -> Array:
+	match clan:
 		1: return [Vector2(0, -34), Forts.at(136, 33)]
 		2: return [Vector2(-3, -32), Vector2(3, -32), Vector2(-7.2, 32)]
 	return [Vector2(0, -34), Forts.at(114, 33), Forts.at(241, 33)]
 
 func test_fort_plans() -> void:
 	var l := Forts.plans(); ok(l.keys() == [1, 2, 3], "one for each house")
-	for house in [1, 2, 3]:
-		ok(l[house].strip_edges() == Bake.bake(house).strip_edges(), "%d: the plan is what the models are. After a change: godot --headless --path . -s tools/forts_plan.gd" % house)
+	for clan in [1, 2, 3]:
+		ok(l[clan].strip_edges() == Bake.bake(clan).strip_edges(), "%d: the plan is what the models are. After a change: godot --headless --path . -s tools/forts_plan.gd" % clan)
 
 ## In through every way, and from every post to the middle.
 func test_fort_ways() -> void:
 	var q := fort_(1); var s: Sim = q[0]; var h: Strongholds = q[2]; ok(h.fort.standing() == PackedInt64Array([4, 5, 6]), "all three stand: %s" % [h.fort.standing()])
-	for house in [1, 2, 3]:
-		var mid := in_(s, house, 0, 2.5); ok(not h.fort.shut(mid), "%d: free before the banner" % house)
-		for w: Vector2 in ways_(house): var from := in_(s, house, w.x, w.y); ok(not h.fort.shut(from) and h.fort.connected(from, mid), "%d: a way in from %s" % [house, w])
-		var posts := Strongholds.posts(s.terrain, 3 + house); ok(posts.size() == Data.HELD.fort.most, "%d: %d posts" % [house, posts.size()])
-		for p: Vector2 in posts: ok(not h.fort.shut(p) and h.fort.connected(p, mid) and h.fort.connected(p, in_(s, house, 0, -34)), "%d: post %s is free and leads out" % [house, p])
+	for clan in [1, 2, 3]:
+		var mid := in_(s, clan, 0, 2.5); ok(not h.fort.shut(mid), "%d: free before the banner" % clan)
+		for w: Vector2 in ways_(clan): var from := in_(s, clan, w.x, w.y); ok(not h.fort.shut(from) and h.fort.connected(from, mid), "%d: a way in from %s" % [clan, w])
+		var posts := Strongholds.posts(s.terrain, 3 + clan); ok(posts.size() == Data.HELD.fort.most, "%d: %d posts" % [clan, posts.size()])
+		for p: Vector2 in posts: ok(not h.fort.shut(p) and h.fort.connected(p, mid) and h.fort.connected(p, in_(s, clan, 0, -34)), "%d: post %s is free and leads out" % [clan, p])
 		# and walking it: from the gate to the banner, step by step
-		var at := in_(s, house, 0 if house != 2 else 3, -34); var i := 0
-		while at.distance_to(mid) > 1.0 and i < 900: var to := h.way(at, mid); at = at.move_toward(to, 0.2); ok(not h.fort.shut(at), "%d: walked into a wall at %s" % [house, at]); i += 1
-		ok(at.distance_to(mid) <= 1.0, "%d: arrived after %d steps, %.1f m off" % [house, i, at.distance_to(mid)])
+		var at := in_(s, clan, 0 if clan != 2 else 3, -34); var i := 0
+		while at.distance_to(mid) > 1.0 and i < 900: var to := h.way(at, mid); at = at.move_toward(to, 0.2); ok(not h.fort.shut(at), "%d: walked into a wall at %s" % [clan, at]); i += 1
+		ok(at.distance_to(mid) <= 1.0, "%d: arrived after %d steps, %.1f m off" % [clan, i, at.distance_to(mid)])
 	ok(h.way(Vector2(3, 4), Vector2(80, 9)) == Vector2(80, 9) and h.sees(Vector2(3, 4), Vector2(80, 9)), "away from them nothing is in the way")
 
 ## A minute after somebody who goes all through the place: nobody ever stands in a wall, and they reach them.
-func chase_(house: int) -> void:
-	var q := fort_(house); var s: Sim = q[0]; var h: Strongholds = q[2]; var c: Strongholds.Camp = q[3]
-	var round := [Vector2(0, -20), Vector2(-20, -5), Vector2(0, 20), Vector2(20, -5), Vector2(0, 5), Vector2(14, 14)]
-	to_(s, in_(s, house, 0, -26)); h._wake(c); var L: Array = s.parts.wrath.of_band(c.band); ok(L.size() == 10 and L.all(func(e): return e.pos == e.post), "%d: ten at their posts: %d" % [house, L.size()])
-	var was := L.map(func(e): return e.pos); var bad := 0; var met := {}; var t0 := Time.get_ticks_usec()
+func chase_(clan: int) -> void:
+	var q := fort_(clan); var s: Sim = q[0]; var h: Strongholds = q[2]; var c: Strongholds.Camp = q[3]
+	var turns := [Vector2(0, -20), Vector2(-20, -5), Vector2(0, 20), Vector2(20, -5), Vector2(0, 5), Vector2(14, 14)]
+	to_(s, in_(s, clan, 0, -26)); h._wake(c); var L: Array = s.parts.wrath.of_band(c.band); ok(L.size() == 10 and L.all(func(e): return e.pos == e.post), "%d: ten at their posts: %d" % [clan, L.size()])
+	var bad := 0; var met := {}; var t0 := Time.get_ticks_usec()
 	for i in int(60.0 / Data.TICK):
 		if i % int(10.0 / Data.TICK) == 0:
-			var p: Vector2 = round[i / int(10.0 / Data.TICK) % round.size()]; var at := in_(s, house, p.x, p.y)
+			@warning_ignore("integer_division")
+			var p: Vector2 = turns[i / int(10.0 / Data.TICK) % turns.size()]; var at := in_(s, clan, p.x, p.y)
 			while h.fort.shut(at): at += Vector2(0.5, 0.3)
 			to_(s, at)
 		s.players[1].hp = 1e6; s.tick(); c.alert = true
 		for e: Sim.Ent in L:
 			if h.fort.shut(e.pos): bad += 1
 			if e.pos.distance_to(s.players[1].p2()) < (8.0 if e.sub == "gunner" else 4.0): met[e.id] = true
-	print("  house %d: %d of 10 came to them, %d ticks in a wall, %.1f ms a tick" % [house, met.size(), bad, (Time.get_ticks_usec() - t0) / 1000.0 / int(60.0 / Data.TICK)])
-	ok(bad == 0, "%d: %d ticks in a wall" % [house, bad]); ok(met.size() >= (4 if house == 2 else 7), "%d: only %d reached them" % [house, met.size()])
+	print("  house %d: %d of 10 came to them, %d ticks in a wall, %.1f ms a tick" % [clan, met.size(), bad, (Time.get_ticks_usec() - t0) / 1000.0 / int(60.0 / Data.TICK)])
+	ok(bad == 0, "%d: %d ticks in a wall" % [clan, bad]); ok(met.size() >= (4 if clan == 2 else 7), "%d: only %d reached them" % [clan, met.size()])
 func test_fort_chase_gihon() -> void: chase_(1)
 func test_fort_chase_pison() -> void: chase_(2)
 func test_fort_chase_euphrates() -> void: chase_(3)
@@ -76,9 +77,9 @@ func test_fort_walls() -> void:
 func test_fort_garrison() -> void:
 	var F := Data.HELD.fort; var q := fort_(1, 2); var s: Sim = q[0]; var h: Strongholds = q[2]
 	for k in [4, 5, 6]:
-		var c: Strongholds.Camp = h.list[k]; var one := h._crowd(c, 1); var two := h._crowd(c, 2)
-		ok(one.size() == F.garrison and two.size() == F.most and h._crowd(c, 8).size() == F.most and two.slice(0, 10) == one, "%d: %s %s" % [k, one, two])
-		ok(one.all(func(x): return Data.HOUSES[c.q.house].comp.has(x)), "%d: of their house" % k)
+		var piece: Strongholds.Camp = h.list[k]; var one := h._crowd(piece, 1); var two := h._crowd(piece, 2)
+		ok(one.size() == F.garrison and two.size() == F.most and h._crowd(piece, 8).size() == F.most and two.slice(0, 10) == one, "%d: %s %s" % [k, one, two])
+		ok(one.all(func(x): return Data.HOUSES[piece.q.house].comp.has(x)), "%d: of their house" % k)
 	var c: Strongholds.Camp = h.list[5]; to_(s, c.q.at + Vector2(F.wake - 5.0, 0)); to_(s, c.q.at + Vector2(400, 0), 2); s.parts.dev.unseen[1] = true; run(s, 1.2)
 	var L: Array = s.parts.wrath.of_band(c.band); ok(L.size() == F.garrison and L.all(func(e): return Strongholds.idle(e)), "they stand there from afar: %d" % L.size())
 	var all := Strongholds.posts(s.terrain, 5); var bows := L.filter(func(e): return e.sub == "gunner"); ok(bows.filter(func(e): return all.find(e.post) >= 10).size() == mini(4, bows.size()), "archers at the towers first: %s" % [bows.map(func(e): return all.find(e.post))])
@@ -91,7 +92,7 @@ func test_fort_garrison() -> void:
 func test_fort_ground() -> void:
 	var F := Data.HELD.fort; var q := fort_(1); var s: Sim = q[0]; var h: Strongholds = q[2]; var at: Vector2 = h.list[4].q.at
 	var out := Vector2.RIGHT   # a side of it on which nobody else holds ground
-	for i in 32: out = Vector2.from_angle(i * TAU / 32.0); var far := at + out * 42.5; if h.list.all(func(o): return o.q.id == 4 or o.q.at.distance_to(far) > 60.0) and s.terrain.is_rock(far.x, far.y): break
+	for i in 32: out = Vector2.from_angle(i * TAU / 32.0); var far := at + out * 42.5; if h.list.all(func(thing): return thing.q.id == 4 or thing.q.at.distance_to(far) > 60.0) and s.terrain.is_rock(far.x, far.y): break
 	ok(Strongholds.camp(s.terrain, 1).map(func(m): return m[0]).has("tent_small") and Strongholds.camp(s.terrain, 4).map(func(m): return m[0]) == ["banner"], "squatters keep their tents")
 	ok(s.fac.kept(at + out * (F.build - 0.5)) and not s.fac.kept(at + out * (F.build + 0.5)) and s.fac.kept(h.list[1].q.at + Vector2(Data.HELD.build - 0.5, 0)), "40 m for a fortress, 45 for squatters")
 	var spot := Vector2i(((at + out * 42.5) / Data.TILE).floor()); ok(s.fac.can_place("crate", spot) == "", "free: " + s.fac.can_place("crate", spot))

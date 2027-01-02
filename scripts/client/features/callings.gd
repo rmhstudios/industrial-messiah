@@ -75,9 +75,9 @@ func _card(k: String) -> Control:
 		var gauge := UI.Gauge.new(UI.Gauge.BAR, Vector2(272, 14), UI.GOOD); gauge.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bar.add_child(gauge); bar.add_child(UI.label(STEPS[next], 14, UI.DIM, "title", 600))
 		var at := func() -> float: return clampf((float(mine[1].get(k, 0.0)) - from) / (to - from), 0.0, 1.0)
 		gauge.value = at.call(); gauge.shown = gauge.value; gauge.m.set_shader_parameter("value", gauge.value); w.hud.live.append(func(): gauge.value = at.call())
-	var foot := UI.h(0); foot.custom_minimum_size.y = 34; v.add_child(foot)
+	var footer := UI.h(0); footer.custom_minimum_size.y = 34; v.add_child(footer)
 	if not now:
-		var b := UI.button("Take up", _take.bind(k), true); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.set_meta("what", "take_" + k); foot.add_child(b)
+		var b := UI.button("Take up", _take.bind(k), true); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.set_meta("what", "take_" + k); footer.add_child(b)
 		w.hud.live.append(func(): b.disabled = mine[0] != "" and not by_bed()); w.hud.live.back().call()
 	return p
 ## Lines of a wrapped label closer together: six cards have to stand on one screen.

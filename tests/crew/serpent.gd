@@ -35,7 +35,7 @@ func host(b) -> void:
 	b.mark("rides"); var from := e.pos; await b.wait(5.0); b.ok(e.pos.distance_to(from) > 50.0, "%.0f m in 5 s" % e.pos.distance_to(from)); b.keep("at", e.pos); b.mark("rode"); await b.wait_mark("saw")
 
 func guest(b) -> void:
-	var p: Player = b.w.player; var f = b.w.feature("serpent"); await b.wait_mark("come"); var mid: Vector2 = Serpent.bed(b.w.terrain); _put(b, mid + Vector2(5, 2)); await b.wait(0.3); b.mark("here")
+	var f = b.w.feature("serpent"); await b.wait_mark("come"); var mid: Vector2 = Serpent.bed(b.w.terrain); _put(b, mid + Vector2(5, 2)); await b.wait(0.3); b.mark("here")
 	await b.wait_mark("woken", 25); await b.until(func(): return f.act == "wake" and f.bar.visible, 2, "to see it wake"); _put(b, mid + Vector2(5, 2)); var hp: float = b.w.my_stat()[2]
 	await b.wait_mark("strike", 15); await b.until(func(): return f.act == "strike", 1, "to see it strike"); await b.until(func(): return b.w.my_stat()[2] < hp - 10.0, 4, "the blow"); b.ok(b.w.my_stat()[2] > 0.0, "it hurts, and does not fell: %.0f left" % b.w.my_stat()[2]); b.mark("struck")
 	_put(b, mid + Vector2(-5, 30)); await b.wait_mark("bowed", 25); await b.until(func(): return f.act == "lay", 2, "to see it bow"); await b.until(func(): return f.act == "" and f.tamed, 15, "it to be tamed")

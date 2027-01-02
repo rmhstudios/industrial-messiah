@@ -224,8 +224,8 @@ func _ask() -> void:
 	_g.send(); if _i == rows.size(): _add_up()
 func _show(r: Array, s: int, floors: Dictionary) -> void:
 	if s == Pattern.SAME: _g.hide_piece(r[6]); return
-	var t := at + Vector2i(r[1], r[2]); var room := Pattern.layer(r[0]) >= 0; var on: bool = not floors.is_empty() if room else floors.has(Vector2i(r[1], r[2]))
-	_g.put(r[6], (_level if on else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, can() if s == Pattern.FREE else taken())
+	var t := at + Vector2i(r[1], r[2]); var room := Pattern.layer(r[0]) >= 0; var there: bool = not floors.is_empty() if room else floors.has(Vector2i(r[1], r[2]))
+	_g.put(r[6], (_level if there else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, can() if s == Pattern.FREE else taken())
 func _add_up() -> void:
 	var rows: Array = _way(turns).carved; _red = _states.count(Pattern.TAKEN) + _states.count(Pattern.UNKNOWN); _lowered = 0
 	if planned:   # a plan raises each piece as far as is learnt when its turn comes, whatever the stores hold now
@@ -248,11 +248,11 @@ func _lay() -> void:
 	if _asked_all(): _add_up()
 	var p := w.player; _wants = false; for a in _asked: if a.id == _what and a.where == [at, turns]: return   # pressed twice: it is on its way
 	if _asked.size() >= Data.TABLET.wait or _states.count(Pattern.FREE) == 0 or not planned and w.cant_afford(_cost) != "": Sfx.play("click"); _shake = 0.3; return
-	Sfx.play("tablet_lay", p.pos); var g := _g.twin(); g.transform = _stand(at, turns); var spots := {}; var rows: Array = _way(turns).rows
-	for i in rows.size(): var r: Array = rows[i]; if _states[i] == Pattern.FREE: spots[_spot(r[0], at + Vector2i(r[1], r[2]), r[3])] = r[6]
+	Sfx.play("tablet_lay", p.pos); var g := _g.twin(); g.transform = _stand(at, turns); var cells := {}; var rows: Array = _way(turns).rows
+	for i in rows.size(): var r: Array = rows[i]; if _states[i] == Pattern.FREE: cells[_spot(r[0], at + Vector2i(r[1], r[2]), r[3])] = r[6]
 	for i in rows.size(): if _states[i] != Pattern.FREE: g.hide_piece(rows[i][6])
 	g.send(); add_child(g)
-	_asked.append({id = _what, g = g, where = [at, turns], at = spots, t = 15.0, owed = null if planned else w.guess.owe(_cost)}); Net.send("tablet_lay", [_what, at, turns, true] if planned else [_what, at, turns]); w.hud.refresh()
+	_asked.append({id = _what, g = g, where = [at, turns], at = cells, t = 15.0, owed = null if planned else w.guess.owe(_cost)}); Net.send("tablet_lay", [_what, at, turns, true] if planned else [_what, at, turns]); w.hud.refresh()
 func _let_go(a: Dictionary) -> void: _asked.erase(a); a.g.queue_free(); w.guess.spare(a.owed)
 ## The host is through with this one, or will not lay it after all: too dear, too far, nothing free, the tablet gone.
 func _drop_asked(tablet: int, where: Array) -> void: for a in _asked: if a.id == tablet and a.where == where: _let_go(a); return
@@ -384,8 +384,8 @@ func _turn_to(i: int) -> void:
 	w.hud._rebuild()
 # ---------------------------------------------------------------- searching and typing
 ## A field of this page: it keeps what is typed in it when the page is made anew.
-func _field(text: String, hint: String, which: String, wide: float) -> LineEdit:
-	var e := UI.edit(text, hint, func(_t): pass, wide); e.set_meta("key", which)
+func _field(text: String, ghost: String, which: String, wide: float) -> LineEdit:
+	var e := UI.edit(text, ghost, func(_t): pass, wide); e.set_meta("key", which)
 	if _held and _held[0] == which: e.text = _held[1]; _again = e
 	return e
 func _hold_typing() -> void:
@@ -401,14 +401,14 @@ func _escape(ev: InputEvent, e: LineEdit) -> void:
 	e.accept_event()
 	if e.text != "": e.text = ""; _search("")
 	else: w.hud.close()
-func _fits(name: String, folder: String) -> bool:
-	var q := _query.strip_edges().to_lower(); return q == "" or name.to_lower().contains(q) or folder.to_lower().contains(q)
+func _fits(title_text: String, folder: String) -> bool:
+	var q := _query.strip_edges().to_lower(); return q == "" or title_text.to_lower().contains(q) or folder.to_lower().contains(q)
 ## What is shown is only hidden or shown again, so that the field keeps the focus.
 func _filter() -> void:
 	for q in _slabs: if is_instance_valid(q[0]): q[0].visible = _fits(q[1], q[2])
 	var names: Array = heads.map(func(h): return [h[1], ""]) + _soon.map(func(s): return [s.tablet.name, ""]) if _tab == 0 else _shown().map(func(e): return [e.name, e.folder])
 	if is_instance_valid(_nothing): _nothing.visible = not names.is_empty() and not names.any(func(q): return _fits(q[0], q[1]))
-func _slabbed(g: Control, slab: Control, name: String, folder: String) -> void: g.add_child(slab); slab.visible = _fits(name, folder); _slabs.append([slab, name, folder])
+func _slabbed(g: Control, slab: Control, title_text: String, folder: String) -> void: g.add_child(slab); slab.visible = _fits(title_text, folder); _slabs.append([slab, title_text, folder])
 
 # ---------------------------------------------------------------- the garden's list
 ## A name for what the frame lay around.
@@ -422,12 +422,13 @@ func _expect(t: Dictionary) -> void: if heads.size() < Data.TABLET.list: _soon.a
 func _pieces_of(n: int) -> Label: return UI.label("1 piece" if n == 1 else "%d pieces" % n, 14, UI.DIM)
 func _name_of(t: String) -> Label: var l := UI.label(t, 17, UI.BONE, "body", 600); l.custom_minimum_size.x = 268; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; return l
 ## The name as a field that renames. It is done when you press Enter or go elsewhere, and an empty one stays as it was.
-func _title(name: String, which: String, set_: Callable) -> LineEdit:
-	var e := _field(name, "", which, 268); e.max_length = Data.TABLET.letters
+func _title(title_text: String, which: String, set_: Callable) -> LineEdit:
+	var e := _field(title_text, "", which, 268); e.max_length = Data.TABLET.letters
+	var now := [title_text]   # in a box: a lambda cannot keep what it writes into a name from outside
 	var done := func() -> void:
-		var t := Pattern.clean(e.text) if e.text.strip_edges() else name
-		if t == name: e.text = name
-		else: name = t; e.text = t; set_.call(t)
+		var t: String = Pattern.clean(e.text) if e.text.strip_edges() else now[0]
+		if t == now[0]: e.text = t
+		else: now[0] = t; e.text = t; set_.call(t)
 	e.text_submitted.connect(func(_t): e.release_focus()); e.focus_exited.connect(done); e.set_meta("done", func(_t): done.call()); return e
 func _slab(n: Control, pieces: int, by: String, plan: Plan) -> Array:
 	var p := UI.card(12); p.custom_minimum_size = Vector2(476, 0); var r := UI.h(14); p.add_child(r); r.add_child(plan); var v := UI.v(6); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v)
@@ -435,6 +436,7 @@ func _slab(n: Control, pieces: int, by: String, plan: Plan) -> Array:
 	v.add_child(UI.gap()); var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 8); f.add_theme_constant_override("v_separation", 8); v.add_child(f); return [p, v, f]
 func _grey(t: Dictionary) -> Control: var q := _slab(_name_of(t.name), t.rows.size(), w.my_stat()[1], Plan.of(t)); q[0].modulate.a = 0.5; return q[0]
 func _tablet(h: Array) -> Control:
+	@warning_ignore("incompatible_ternary")
 	var k: int = h[0]; _plans[k] = Plan.of(bodies.get(k, {})); var q := _slab(_title(h[1], "name%d" % k, _call.bind(k)) if h[8] else _name_of(h[1]), h[5], h[2], _plans[k]); var a: Control = q[2]
 	var lay := _do("Lay", hang.bind(k), true); lay.disabled = not _aground(); a.add_child(lay); if h == heads[-1] and not _win.has_meta("first"): _win.set_meta("first", lay)
 	if h[7] and h[7] != w.my_id: a.add_child(UI.label("In %s's hands" % w.stat(h[7])[1], 14, UI.DIM))
@@ -445,15 +447,15 @@ func _tablet(h: Array) -> Control:
 	var again := UI.button("Redraw", _carve_anew.bind(k), false, 13); again.disabled = not h[8] or not _aground(); a.add_child(again)
 	var gone := UI.button("Erase", func(): pass, false, 13); gone.disabled = not h[8]; gone.pressed.connect(_erase.bind(k, gone)); a.add_child(gone); return q[0]
 func _do(t: String, f: Callable, first := false) -> Button: var b := UI.button(t, f, first, 13); b.disabled = not _afoot(); return b
-func _call(name: String, tablet: int) -> void:
+func _call(title_text: String, tablet: int) -> void:
 	var h := _head_of(tablet); if h.is_empty(): return
-	h[1] = name; if bodies.has(tablet): bodies[tablet].name = name
-	Net.send("tablet_name", [tablet, name]); _redraw.call_deferred()
+	h[1] = title_text; if bodies.has(tablet): bodies[tablet].name = title_text
+	Net.send("tablet_name", [tablet, title_text]); _redraw.call_deferred()
 func _keep(tablet: int, b: Button) -> void:
 	if not shelf.put(bodies[tablet], _folder): _not_kept()
 	if is_instance_valid(b): _kept(tablet, b)
 func _kept(tablet: int, b: Button) -> void:
-	var on := bodies.has(tablet) and shelf.has(bodies[tablet]); b.text = "Kept" if on else "Keep"; b.disabled = on
+	var has := bodies.has(tablet) and shelf.has(bodies[tablet]); b.text = "Kept" if has else "Keep"; b.disabled = has
 func _not_kept() -> void: w.hud.toast("Could not keep it: %s" % shelf.trouble, "bad")
 func _copy(tablet: int, b: Button) -> void: _copied(bodies[tablet], b)
 func _copied(t: Dictionary, b: Button) -> void:
@@ -499,8 +501,8 @@ func _open_move(file: String) -> void: _moving = "" if _moving == file else file
 func _move(file: String, folder: String) -> void:
 	if not shelf.move(file, folder): _not_kept()
 	_moving = ""; _redraw.call_deferred()
-func _call_mine(name: String, file: String) -> void:
-	if not shelf.rename(file, name): _not_kept()
+func _call_mine(title_text: String, file: String) -> void:
+	if not shelf.rename(file, title_text): _not_kept()
 	_redraw.call_deferred()
 func _erase_mine(file: String, b: Button) -> void:
 	if not UI.sure(b, "Erase?"): return
@@ -523,7 +525,7 @@ func _coming(t: Dictionary) -> Dictionary:
 	return {}
 ## Whether the garden has it: then the button says so and does nothing.
 func _there(t: Dictionary, b: Button) -> void:
-	var on := _in_garden(t) != 0 or not _coming(t).is_empty(); b.text = "In this garden" if on else "Carve here"; b.disabled = on or w.player.dead
+	var has := _in_garden(t) != 0 or not _coming(t).is_empty(); b.text = "In this garden" if has else "Carve here"; b.disabled = has or w.player.dead
 ## Into the garden's list. lay: hang it as soon as the host has told of it, which on the host's own machine is at once.
 func _carve_here(file: String, lay := false) -> void:
 	var e := shelf.find(file); if e.is_empty() or _pasted > 0.0 or w.player.dead: return
@@ -534,8 +536,8 @@ func _carve_here(file: String, lay := false) -> void:
 func _lay_mine(file: String) -> void:
 	var e := shelf.find(file); if e.is_empty(): return
 	var t: Dictionary = e.tablet; var k := _in_garden(t); if k: hang(k); return
-	var on := _coming(t)
-	if on: on.lay = true
+	var has := _coming(t)
+	if has: has.lay = true
 	else: _carve_here(file, true)
 
 ## A pattern drawn from above.

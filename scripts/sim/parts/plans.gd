@@ -10,10 +10,10 @@ var next_id := 1
 # ---------------------------------------------------------------- what the crew asks
 ## A tablet was laid as a plan, and all of it has been asked. j: the job of the part `tablets`.
 func begin(j: Dictionary) -> void:
-	var left := PackedInt32Array(); for i in j.plan.size(): if j.states[i] == Pattern.FREE: left.append(i)
+	var missing := PackedInt32Array(); for i in j.plan.size(): if j.states[i] == Pattern.FREE: missing.append(i)
 	if list.size() >= Data.PLAN.list: s.toast("%d plans are being built. Give one up first" % list.size(), "bad", j.peer); s.parts.tablets._refuse(s.players.get(j.peer), j.what); return
-	var q := _add({name = j.title, by = j.name, at = j.what[1], size = j.size, rows = j.plan, left = left, had = left.size()})
-	s.emit.call("plan", _full(q), 0); s.emit.call("tablet_planned", [j.what[0], j.what.slice(1), q.id, j.plan.size() - left.size() - j.states.count(Pattern.SAME)], j.peer)
+	var q := _add({name = j.title, by = j.name, at = j.what[1], size = j.size, rows = j.plan, left = missing, had = missing.size()})
+	s.emit.call("plan", _full(q), 0); s.emit.call("tablet_planned", [j.what[0], j.what.slice(1), q.id, j.plan.size() - missing.size() - j.states.count(Pattern.SAME)], j.peer)
 func _add(q: Dictionary) -> Dictionary:
 	q.merge({id = next_id, first = "", hold = false, wait = {}, floors = {}}); next_id += 1; list.append(q); _sort(q)
 	for i in q.left: if Pattern.layer(q.rows[i][0]) == 0: q.floors[Vector2i(q.rows[i][1], q.rows[i][2])] = true
@@ -27,8 +27,8 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"plan_first": if a.size() > 1 and a[1] is String and (a[1] == "" or a[1] in kinds(q)): q.first = a[1]; _sort(q)
 		"plan_drop": list.erase(q); s.toast("%s gave up the plan %s" % [p.name, _said(q)], "info")
 	_tell(); return true
-func find(id: int) -> Dictionary:
-	for q in list: if q.id == id: return q
+func find(job: int) -> Dictionary:
+	for q in list: if q.id == job: return q
 	return {}
 static func _said(q: Dictionary) -> String: return q.name.replace("{", "(").replace("}", ")")
 ## What can be chosen to go first: the groups of the build menu that still have a piece to come. Rooms are not among them, for they always do.
@@ -37,8 +37,8 @@ static func kinds(q: Dictionary) -> Array:
 	return r
 ## Floors, walls and roofs, then what was chosen, then the rest, each as it lies in the rows.
 static func _sort(q: Dictionary) -> void: q.left = sorted(q.rows, q.left, q.first)
-static func sorted(rows: Array, left: PackedInt32Array, first: String) -> PackedInt32Array:
-	var parts := [[], [], []]; var l := Array(left); l.sort()
+static func sorted(rows: Array, open: PackedInt32Array, first: String) -> PackedInt32Array:
+	var parts := [[], [], []]; var l := Array(open); l.sort()
 	for i in l: var t: String = rows[i][0]; parts[0 if Pattern.layer(t) >= 0 else 1 if Data.BUILDINGS[t].cat == first else 2].append(i)
 	return PackedInt32Array(parts[0] + parts[1] + parts[2])
 
@@ -76,12 +76,12 @@ func _state(q: Dictionary, r: Array) -> int:
 	if o and o.type in Tiers.ROADS and o.rot == r[3]: return Pattern.SAME   # a stream that was raised since
 	return Pattern._state(s.fac, s.techs, r[0], at, r[3])
 ## The middle of a piece, INF once it is no longer to be built.
-func where(id: int, i: int) -> Vector2:
-	var q := find(id); if q.is_empty() or i < 0 or not q.left.has(i): return Vector2.INF
+func where(job: int, i: int) -> Vector2:
+	var q := find(job); if q.is_empty() or i < 0 or not q.left.has(i): return Vector2.INF
 	var r: Array = q.rows[i]; return (Vector2(q.at + Vector2i(r[1], r[2])) + Vector2.ONE * (int(Data.BUILDINGS[r[0]].size) * 0.5)) * Data.TILE
 ## Pays for this piece and puts it up. null: not now, or not any more.
-func put(id: int, i: int) -> Factory.B:
-	var q := find(id); if q.is_empty() or q.hold or not q.left.has(i): return null
+func put(job: int, i: int) -> Factory.B:
+	var q := find(job); if q.is_empty() or q.hold or not q.left.has(i): return null
 	var r: Array = q.rows[i]; var tier := Pattern.learnt(r[0], Pattern.tier(r), s.techs); var c: Dictionary = s.parts.tablets._price(r[0], tier)
 	if not s.can_afford(c) or _waits_for_floor(q, r) or _state(q, r) != Pattern.FREE: return null
 	s.pay(c); var b: Factory.B = s.parts.tablets.stand([r[0], q.at + Vector2i(r[1], r[2]), r[3], r[4], r[5], tier]); s._clear_ruin(b.type, b.pos, b.rot)

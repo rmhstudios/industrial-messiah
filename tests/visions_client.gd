@@ -18,9 +18,9 @@ func _seen(kind: String) -> void:
 	_to(r, r.v.light.at + Vector2(1, 0)); r.go.call(0.3); ok("kneel" in f.tip() and f.marks().is_empty(), "%s: it says how" % kind); _kneel(r, true); r.go.call(1.4); ok(f.kind == kind and f._set.visible and f._veil.visible and not f._light.visible and f._all[kind].visible, "%s: it is seen" % kind); var bare: int = f._bare.size(); ok(bare > 0, "%s: no plants before it: %d" % [kind, bare])
 	var us := Time.get_ticks_usec(); var way: Vector2 = f._choose(kind, Vector2(f.where.x, f.where.z), {}); print("    a way of looking found in %d us: %s" % [Time.get_ticks_usec() - us, way])
 	r.go.call(2.4); ok(absf(angle_difference(p.yaw, atan2(-f._way.x, -f._way.y))) < 0.3, "%s: one looks that way" % kind); p.yaw += 1.0; var was := p.yaw; r.go.call(0.5); ok(absf(angle_difference(p.yaw, was)) < 0.05, "%s: and may look elsewhere" % kind); ok(p.control, "one may move")
-	for n: Node3D in f._all[kind].find_children("*", "Node3D", true, false): if not n.transform.is_finite(): ok(false, "%s: %s is nowhere" % [kind, n.name])
+	for piece: Node3D in f._all[kind].find_children("*", "Node3D", true, false): if not piece.transform.is_finite(): ok(false, "%s: %s is nowhere" % [kind, piece.name])
 	r.go.call(11.0); ok(f.kind == "" and not f._set.visible and not f._veil.visible and f._bare.is_empty() and not f._sound.playing, "%s: and over" % kind); ok(r.v.signs.has(kind) and f.now.has(kind), "%s: it holds" % kind)
-	_kneel(r, false); await _after(r, kind); _leave(r); w.free()
+	_kneel(r, false); _after(r, kind); _leave(r); w.free()
 func _after(r: Dictionary, kind: String) -> void:
 	var f = r.f; var w: World = r.w; var s: Sim = r.s; var p: Player = r.p
 	match kind:
@@ -35,7 +35,7 @@ func _after(r: Dictionary, kind: String) -> void:
 				for i in 34: q = w.solid.slide(q, Vector3(on.x, 0, on.y), 0.4)
 				return Vector2(q.x, q.z).distance_to(out) < 3.0
 			var mid: bool = shut.call(); _to(r, out); r.go.call(0.4); ok("clay" in f.tip() and f._shines[1].visible, "it says so"); for i in 5: f.blow(p.pos, Vector3.FORWARD, 1); r.go.call(0.4)
-			ok(r.v.signs.statue.open and fort.open, "it is down"); r.go.call(2.5); ok(fort.soft.all(func(n): return not n.visible) and fort.near[0].visible, "that part alone"); ok(mid and not shut.call(), "nothing is solid there any more")
+			ok(r.v.signs.statue.open and fort.open, "it is down"); r.go.call(2.5); ok(fort.soft.all(func(piece): return not piece.visible) and fort.near[0].visible, "that part alone"); ok(mid and not shut.call(), "nothing is solid there any more")
 			_to(r, Vector2(0, 20)); s.days += 2; s.clock = 0.4; r.go.call(1.4); ok(not fort.open and fort.soft[0].visible and shut.call(), "and stands again: %s" % [[fort.open, fort.soft[0].visible, shut.call(), r.v.signs]])
 func test_vision_seen_bones() -> void: await _seen("bones")
 func test_vision_seen_wheels() -> void: await _seen("wheels")

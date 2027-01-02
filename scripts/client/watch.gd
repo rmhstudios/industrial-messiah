@@ -16,6 +16,7 @@ func _process(dt: float) -> void:
 var _was := {}
 ## How many there are of each kind of node under each kind of parent.
 func _count(n: Node, d: Dictionary) -> void:
+	@warning_ignore("incompatible_ternary")
 	var sc = n.get_script(); var k := "%s %s in %s" % [n.get_class(), sc.resource_path.get_file() if sc else "", n.get_parent().get_path() if n.get_parent() and n.get_parent().get_child_count() > 0 else ""]
 	k = _digits.sub(k, "#", true); d[k] = d.get(k, 0) + 1
 	for c in n.get_children(true): _count(c, d)

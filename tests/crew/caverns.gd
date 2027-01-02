@@ -15,6 +15,7 @@ func host(b) -> void:
 	var s: Sim = b.sim; var p: Player = b.w.player; var nat: NativeTerrain = s.terrain.nat; var f: Feature = b.w.feature("caverns"); Stage.rich(s, 9, false); s.gear = {}; s.mods_changed()
 	s.request(1, "build", ["shaft", AT, 0]); await b.wait_mark("sees", 10); var x := s.fac.at(AT); if not b.ok(x and x.kind == "shaft", "a shaft is marked out"): return
 	x.recipe = str(Data.CAVERN.shaft - 16); s._upd(x); b.put_at(x.center() + Vector2(0, 3.0)); await b.wait(0.3); _face(b, x.center()); b.mark("dig"); await _strike(b, func(): return Caverns.open(x), 20, "the shaft to be through")
+	@warning_ignore("integer_division")
 	b.ok(nat.hollow(Data.other_end(AT)), "%d tiles dug below it" % (nat.dug().size() / 2)); await b.until(func(): return p.target.get("use", "") == "climb", 3, "the ladder"); await b.press(KEY_E); await b.until(func(): return Data.below(p.pos.x), 3, "to be below"); b.mark("below")
 	await b.until(func(): return Data.below(b.w.ents.people[b.friend()].at.x), 10, "to see the guest below"); b.ok(f.below and not b.w.tv.visible and p.inside(), "the garden is out of sight"); await b.until(func(): return s.players[1].inside, 1.5, "the sun to be out of reach")   # Sim looks once a second
 	var there: Vector3 = b.w.ents.people[b.friend()].at; b.ok(absf(there.y - s.terrain.height(there.x, there.z)) < 0.3, "the guest stands on the floor"); await b.wait_mark("cut", 30); var t: Vector2i = b.kept("tile"); b.ok(nat.hollow(t) and s.parts.caverns.dug.has(t), "what the guest cut is gone here: %s" % t)

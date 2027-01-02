@@ -12,11 +12,11 @@ var rows: Dictionary = Data.CAPTAINS
 const SHOWS := {og = "res://scripts/client/captain_show.gd", agag = "res://scripts/client/captains/agag.gd", nimrod = "res://scripts/client/captains/nimrod.gd", tubal = "res://scripts/client/captains/tubal.gd"}
 var shows := {}        ## id of the captain -> CaptainShow
 var list := {}         ## id of his Ent -> what is known of him, see `_new`
-var _bar: Control; var _name: Label; var _life: Control; var _shows := false; var _stand: Node3D
+var _bar: Control; var _name: Label; var _life: Control; var _shows := false
 var _ring: MeshInstance3D; var _mark: StandardMaterial3D
 
 func _ready() -> void:
-	for id: String in SHOWS: var x: CaptainShow = load(SHOWS[id]).new(); x.name = id; x.w = w; x.f = self; add_child(x); shows[id] = x
+	for eid: String in SHOWS: var x: CaptainShow = load(SHOWS[eid]).new(); x.name = eid; x.w = w; x.f = self; add_child(x); shows[eid] = x
 	var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, 0.70, 0.80, 0.93, 1.0]); g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 0.9), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
 	var t := GradientTexture2D.new(); t.gradient = g; t.width = 256; t.height = 256; t.fill = GradientTexture2D.FILL_RADIAL; t.fill_from = Vector2(0.5, 0.5); t.fill_to = Vector2(1.0, 0.5)
 	_mark = StandardMaterial3D.new(); _mark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _mark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _mark.albedo_texture = t
@@ -26,7 +26,7 @@ func hello(d: Dictionary) -> void: state(d)
 ## Who joins gets what each of them is doing, see `Captains.state`.
 func state(d: Dictionary) -> void:
 	for q: Array in d.get("c", []): if not list.has(q[1]): _new(q[1], q[0], Vector3(q[3], _floor(q[3], q[4]), q[4]), q[5]); _begin(q.slice(1))
-	for id: String in d.get("x", {}): shows[id].state(d.x[id])
+	for eid: String in d.get("x", {}): shows[eid].state(d.x[eid])
 func on(m: String, d: Variant) -> bool:
 	if m == "captain_x": shows[d[0]].on(d.slice(1)); return true
 	if m != "captain": return false
@@ -41,21 +41,21 @@ func use(t: Dictionary) -> bool:
 	shows[t.captain].use(t); return true
 func blow(at_: Vector3, way: Vector3, _most: int) -> void: for x: CaptainShow in shows.values(): x.blow(at_, way)
 
-func _new(id: int, who: String, at: Vector3, yaw: float) -> Dictionary:
+func _new(eid: int, who: String, spot: Vector3, yaw: float) -> Dictionary:
 	var v: Node3D = View.new(who); add_child(v)
-	var c := {id = id, who = who, view = v, act = "walk", len = 1.0, hits = PackedFloat32Array(), t = 0.0, at = at, yaw = yaw, aim = yaw, whom = 0, hold = false, far = 0.0, going = 0.0, again = false, met = {}, gone = 0.0, seen = false, next = [], wait = 0.0}
-	list[id] = c; return c
+	var c := {id = eid, who = who, view = v, act = "walk", len = 1.0, hits = PackedFloat32Array(), t = 0.0, at = spot, yaw = yaw, aim = yaw, whom = 0, hold = false, far = 0.0, going = 0.0, again = false, met = {}, gone = 0.0, seen = false, next = [], wait = 0.0}
+	list[eid] = c; return c
 ## Who that is. What he does is often heard before a snapshot has brought him, and then the keep he does it in names him.
-func _who(id: int, at_ := Vector3.INF) -> String:
-	var e: Dictionary = w.ents.view.get(id, {}) if w else {}; if View.WHO.has(e.get("sub", "")): return e.sub
+func _who(eid: int, at_ := Vector3.INF) -> String:
+	var e: Dictionary = w.ents.view.get(eid, {}) if w else {}; if View.WHO.has(e.get("sub", "")): return e.sub
 	var k := Keeps.here(w.terrain, Vector2(at_.x, at_.z), 2.0) if w and at_.is_finite() else ""
 	return k if View.WHO.has(k) else "og"
 func _floor(x: float, z: float) -> float: return w.terrain.height(x, z) if w else 0.0
 func _begin(d: Array) -> void:
-	var id: int = d[0]; var p := Vector3(d[2], _floor(d[2], d[3]), d[3])
-	var c: Dictionary = list.get(id, {}); if c.is_empty(): c = _new(id, _who(id, p), p, d[4])
+	var eid: int = d[0]; var p := Vector3(d[2], _floor(d[2], d[3]), d[3])
+	var c: Dictionary = list.get(eid, {}); if c.is_empty(): c = _new(eid, _who(eid, p), p, d[4])
 	if c.hold: return
-	if not w or not w.ents.view.has(id): c.at = p
+	if not w or not w.ents.view.has(eid): c.at = p
 	# He is seen as late as every enemy is. Until then what he was doing goes on, or a blow near its end would be cut off.
 	var since: float = float(d[5]) - (w.ents.beat.lag if w else 0.0); c.next = [d[1], d[4], d[6]]; c.wait = -since
 	if since >= 0.0: _next(c, since)
@@ -66,22 +66,22 @@ func _set_act(c: Dictionary, name_: String, since: float) -> void:
 	if since < 0.3 and name_ in ["sweep1", "sweep2", "great", "great3", "hand", "stamp"]:
 		if name_ == "stamp" and w: for i in 5: w.fx.burst("land", c.at + Vector3(cos(i * 2.4) * 3.0, 4.0, sin(i * 2.4) * 3.0))   # dust comes down from overhead
 		_sound("cloth" if name_ == "stamp" else "swing", c.at + Vector3.UP * 3.0, 0.45)
-func _sound(n: String, at: Vector3, pitch := 1.0) -> void: Sfx.play(n, at, pitch)
+func _sound(n: String, spot: Vector3, pitch := 1.0) -> void: Sfx.play(n, spot, pitch)
 
 # ---------------------------------------------------------------- for scenes
-func act(id: int, name_: String, at_: Vector3, yaw: float, since: float) -> void:
-	var c: Dictionary = list.get(id, {}); if c.is_empty(): c = _new(id, _who(id, at_), at_, yaw)
+func act(eid: int, name_: String, at_: Vector3, yaw: float, since: float) -> void:
+	var c: Dictionary = list.get(eid, {}); if c.is_empty(): c = _new(eid, _who(eid, at_), at_, yaw)
 	c.at = at_; c.yaw = yaw; c.aim = yaw; c.next = []; _set_act(c, name_, since)
 ## A scene moves him: the act alone, where he already is.
-func pose(id: int, name_: String, since: float) -> void:
-	var c: Dictionary = list.get(id, {}); if c.is_empty(): c = _new(id, _who(id), Vector3.ZERO, 0.0)
+func pose(eid: int, name_: String, since: float) -> void:
+	var c: Dictionary = list.get(eid, {}); if c.is_empty(): c = _new(eid, _who(eid), Vector3.ZERO, 0.0)
 	c.next = []; _set_act(c, name_, since)
-func hold(id: int, on_: bool) -> void:
-	var c: Dictionary = list.get(id, {}); if c.is_empty(): if not on_: return
-	if c.is_empty(): c = _new(id, _who(id), Vector3.ZERO, 0.0)
+func hold(eid: int, on_: bool) -> void:
+	var c: Dictionary = list.get(eid, {}); if c.is_empty(): if not on_: return
+	if c.is_empty(): c = _new(eid, _who(eid), Vector3.ZERO, 0.0)
 	c.hold = on_
-func at(id: int) -> Transform3D: var c: Dictionary = list.get(id, {}); return Transform3D(Basis(Vector3.UP, c.yaw), c.at) if c else Transform3D.IDENTITY
-func joint(id: int, n: int) -> Transform3D: var c: Dictionary = list.get(id, {}); return c.view.joint(n) if c else Transform3D.IDENTITY
+func at(eid: int) -> Transform3D: var c: Dictionary = list.get(eid, {}); return Transform3D(Basis(Vector3.UP, c.yaw), c.at) if c else Transform3D.IDENTITY
+func joint(eid: int, n: int) -> Transform3D: var c: Dictionary = list.get(eid, {}); return c.view.joint(n) if c else Transform3D.IDENTITY
 
 # ---------------------------------------------------------------- every frame
 func step(dt: float) -> void:
@@ -89,12 +89,12 @@ func step(dt: float) -> void:
 		if e.kind == "enemy" and View.WHO.has(e.sub) and not list.has(e.id):   # nobody has said what he does: unhurt he still sits
 			var q := _new(e.id, e.sub, Vector3(e.pos.x, _floor(e.pos.x, e.pos.y), e.pos.y), e.yaw); if e.get("hp", 1.0) >= 1.0: q.act = "sit"
 	_shows = false; _ring.visible = false; var near := {}
-	for id: int in list.keys():
-		var c: Dictionary = list[id]; var e: Dictionary = w.ents.view.get(id, {}); var was_t: float = c.t; c.t += dt * shows[c.who].pace(c)
+	for eid: int in list.keys():
+		var c: Dictionary = list[eid]; var e: Dictionary = w.ents.view.get(eid, {}); var was_t: float = c.t; c.t += dt * shows[c.who].pace(c)
 		if c.next and not c.hold: c.wait -= dt; if c.wait <= 0.0: _next(c, -c.wait)
 		if not e.is_empty(): c.seen = true; c.gone = 0.0
 		elif c.seen and not c.hold: c.gone += dt
-		if c.gone > (LIES if c.act == "fall" else 1.0): shows[c.who].gone(c); c.view.queue_free(); list.erase(id); continue
+		if c.gone > (LIES if c.act == "fall" else 1.0): shows[c.who].gone(c); c.view.queue_free(); list.erase(eid); continue
 		var was: Vector3 = c.at
 		if not c.hold and not e.is_empty() and c.act != "fall": c.at = Vector3(e.pos.x, _floor(e.pos.x, e.pos.y), e.pos.y)
 		var moved := Vector2(c.at.x - was.x, c.at.z - was.z).length(); if moved > 3.0: moved = 0.0

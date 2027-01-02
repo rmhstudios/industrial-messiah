@@ -125,9 +125,9 @@ func _call(dt: float) -> void:
 	var p := waits(); var close := 0.0; var q := Vector3.ZERO
 	if p.is_finite() and there.has(p) and there[p].node.visible:
 		q = there[p].node.position; close = clampf(1.0 - w.player.pos.distance_to(q) / C.near, 0.0, 1.0)
-	var on := close > 0.0; _light.visible = on
-	if _glint.emitting != on: _glint.emitting = on
-	if not on: _hum = 1.0; return
+	var lit := close > 0.0; _light.visible = lit
+	if _glint.emitting != lit: _glint.emitting = lit
+	if not lit: _hum = 1.0; return
 	var up: float = 2.2 if at[0] == TREASURY else 0.7
 	_glint.position = q + Vector3.UP * up; _light.position = q + Vector3.UP * (up + 0.4); _light.light_energy = (0.5 + 0.9 * close) * (0.85 + 0.15 * sin(_clock * 2.3))
 	_hum -= dt
@@ -154,9 +154,9 @@ func _words(i: int) -> String: return Riddles.steps(rows[i][2], rows[i][3], i ==
 func map(c: Control, to: Callable) -> void:
 	var large: bool = c != w.hud.radar; var z := 1.4 if large else 1.0
 	for q: Array in _found():
-		var o: Vector2 = to.call(q[0]); if not o.is_finite(): continue
+		var spot: Vector2 = to.call(q[0]); if not spot.is_finite(): continue
 		var r: float = (6.5 if q[1] == TREASURY else 4.5) * z
-		for k in [[1.6, UI.INK], [0.0, UI.AMBER]]: var s: float = r + k[0]; c.draw_colored_polygon(PackedVector2Array([o + Vector2(0, -s), o + Vector2(s, 0), o + Vector2(0, s), o + Vector2(-s, 0)]), k[1])
+		for k in [[1.6, UI.INK], [0.0, UI.AMBER]]: var s: float = r + k[0]; c.draw_colored_polygon(PackedVector2Array([spot + Vector2(0, -s), spot + Vector2(s, 0), spot + Vector2(0, s), spot + Vector2(-s, 0)]), k[1])
 	if not from().is_finite(): return
 	var start := _here(from()); var o: Vector2 = to.call(start)
 	if o.is_finite():
@@ -177,9 +177,9 @@ func _measure(c: Control, o: Vector2, start: Vector2) -> void:
 	var p: Vector2 = w.hud.chart.place(px); if p.distance_to(start) < Riddles.STEP * 0.5: return
 	c.draw_dashed_line(o, px, UI.INK, 3.0, 9.0, true); c.draw_dashed_line(o, px, UI.BONE, 1.4, 9.0, true); c.draw_circle(px, 3.0, UI.INK, true, -1, true)
 	var say := [Riddles.WAYS[Riddles.way(start, p)], Riddles.cubits(Riddles.far(start, p))]; var f := UI.font("body", 600, 1); var y := px.y + (22.0 if px.y < 60.0 else -36.0)
-	var wide := maxf(f.get_string_size(say[0], 0, -1, 13).x, f.get_string_size(say[1], 0, -1, 13).x) * 0.5 + 6.0; c.draw_rect(Rect2(clampf(px.x, wide, maxf(wide, c.size.x - wide)) - wide, y - 15.0, wide * 2.0, 37.0), UI.STONE)   # over the names of fields
+	var wide := maxf(f.get_string_size(say[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, f.get_string_size(say[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x) * 0.5 + 6.0; c.draw_rect(Rect2(clampf(px.x, wide, maxf(wide, c.size.x - wide)) - wide, y - 15.0, wide * 2.0, 37.0), UI.STONE)   # over the names of fields
 	for i in 2:
-		var half := f.get_string_size(say[i], 0, -1, 13).x * 0.5 + 6.0; w.hud._name(c, Vector2(clampf(px.x, half, maxf(half, c.size.x - half)), y + i * 16.0), say[i], 13, UI.BONE)
+		var half := f.get_string_size(say[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x * 0.5 + 6.0; w.hud._name(c, Vector2(clampf(px.x, half, maxf(half, c.size.x - half)), y + i * 16.0), say[i], 13, UI.BONE)
 func on_map(m: Control, _to_map: Callable, _k: float) -> void: _map = m
 ## The map is drawn anew while the pointer moves over it, or the line would stay behind.
 func _follow() -> void:

@@ -44,7 +44,7 @@ func on(m: String, d: Variant) -> bool:
 func _take(d: Array) -> void:
 	var clock: float = d[5] - d[8]; _now = clock if d[9] and not _dark else maxf(_now, clock); _behind = d[8]; _dark = d[9]; crowd.dark(_dark)
 	if d[0] != _count or d[1] != shrines: _count = d[0]; shrines = d[1].duplicate(); _seen = -1; _gather(); _look_at(d[1])
-	lead = d[2]; crowd.follow(lead, d[3]); alarm = d[6]; crowd.alarm(alarm); _ate = {}; for id in d[7]: _ate[id] = INF
+	lead = d[2]; crowd.follow(lead, d[3]); alarm = d[6]; crowd.alarm(alarm); _ate = {}; for bid in d[7]: _ate[bid] = INF
 func _gather() -> void: var n := int(Settings.DEFS.pilgrims[4][clampi(Settings.v.pilgrims, 0, 3)]); if n != _seen: _seen = n; crowd.gather(_count, n, shrines)
 
 # ---------------------------------------------------------------- what stands in their way
@@ -69,13 +69,13 @@ func _look() -> bool:
 	if _todo.is_empty() and _new: _new = false; _tell()
 	return true
 func _round(mid: Vector2i) -> void:
-	var on := PackedInt32Array(); var by := PackedInt32Array(); var had := {}
+	var standing := PackedInt32Array(); var by := PackedInt32Array(); var had := {}
 	for y in range(mid.y - ROUND, mid.y + ROUND + 1): for x in range(mid.x - ROUND, mid.x + ROUND + 1):
 		var t := Vector2i(x, y); var b: Factory.B = w.fac.at(t)
 		if b:
-			if not had.has(b.id): had[b.id] = true; (by if Factory.low(b) else on).append_array([b.pos.x, b.pos.y, b.def.size])
-		elif not is_nan(w.fac.level_at(t)): on.append_array([x, y, 1])   # the floor of a room
-	if on != _solid.get(mid) or by != _paths.get(mid): _solid[mid] = on; _paths[mid] = by; _new = true
+			if not had.has(b.id): had[b.id] = true; (by if Factory.low(b) else standing).append_array([b.pos.x, b.pos.y, b.def.size])
+		elif not is_nan(w.fac.level_at(t)): standing.append_array([x, y, 1])   # the floor of a room
+	if standing != _solid.get(mid) or by != _paths.get(mid): _solid[mid] = standing; _paths[mid] = by; _new = true
 func _tell() -> void: crowd.solid(_flat(_solid) + _hull()); crowd.paths(_flat(_paths) + _race)
 static func _flat(d: Dictionary) -> PackedInt32Array:
 	var l := PackedInt32Array(); for q: PackedInt32Array in d.values(): l.append_array(q)
@@ -118,9 +118,10 @@ func step(dt: float) -> void:
 		_glow(dt, []); return
 	var c: float = w.sky.clock; crowd.sing(c >= M.sing.x and c < M.sing.y and w.sky.storm < 0.15 and w.omen < 0.5 and not alarm and not _dark and _wet == -INF)
 	var all := PackedVector3Array(); var me: Dictionary = w.me(); if me and _afoot(me): all.append(me.at)
-	for id: int in w.ents.people: if id != w.my_id and _afoot(w.ents.people[id]): all.append(w.ents.people[id].at)
+	for who: int in w.ents.people: if who != w.my_id and _afoot(w.ents.people[who]): all.append(w.ents.people[who].at)
 	var at := Vector3.INF; var yaw := 0.0; var act := 0; var p: Dictionary = w.ents.people.get(lead, {})
 	if p and _afoot(p): at = p.at; yaw = p.yaw; act = act_of(p.anim, p.spd, at.y - float(w.player.surface(at)[0]), p.get("only", 0))
+	@warning_ignore("incompatible_ternary")
 	crowd.step(dt, _now, at, yaw, act, all); _show(); _glow(dt, crowd.choirs() if w.sky.dark > 0.02 else [])
 ## The water rises to them. When they leave hangs on when the rain began, by their clock, and so whoever joins sees them on their way as everybody does.
 func _rains() -> void:
@@ -173,5 +174,6 @@ func use(t: Dictionary) -> bool:
 func warm(stand: Node3D) -> void:
 	for j in MODELS.size():
 		var m := _body(j, 48); m.custom_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40)); m.multimesh.visible_instance_count = 48; stand.add_child(m)
+		@warning_ignore("integer_division")
 		for i in 48: m.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.2), Vector3(i % 24 * 0.3 - 3.4, i / 24 * 0.4 - 2.0 + j, 0))); m.multimesh.set_instance_color(i, Color(i % 12 / 12.0, 1.0, 0.75, 1.0)); m.multimesh.set_instance_custom_data(i, Color(i % 12 * 24, i % 12 * 24 + 1, 0.5, 0.0))
 	var l: OmniLight3D = _lamps[0].duplicate(); l.light_energy = 0.02; l.visible = true; stand.add_child(l)

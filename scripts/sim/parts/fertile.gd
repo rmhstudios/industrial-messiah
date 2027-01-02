@@ -10,9 +10,9 @@ static func grade(yield_: float) -> int:
 	for i in Data.FERTILE.grades.size(): if yield_ >= float(Data.FERTILE.grades[i].from) - 0.0001: g = i
 	return g
 ## By how much these noises, [place, loudness, ..], fill the serpent gauge faster: what the ground of each adds, weighted by loudness.
-func stir(noises: Array) -> float:
+func stir(sounds: Array) -> float:
 	var sum := 0.0; var loud := 0.0
-	for n in noises: sum += n[1] * maxf(1.0, 1.0 + Data.FERTILE.ear * (s.spice.rich_soil(n[0]) - 1.0)); loud += n[1]
+	for n in sounds: sum += n[1] * maxf(1.0, 1.0 + Data.FERTILE.ear * (s.spice.rich_soil(n[0]) - 1.0)); loud += n[1]
 	return sum / loud if loud > 0.0 else 1.0
 func second() -> void:
 	var who: Part = s.parts.get("strongholds")

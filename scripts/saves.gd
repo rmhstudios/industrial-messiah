@@ -101,8 +101,8 @@ func fresh(n: String) -> String:
 	return ""
 
 ## This world a second time, as a save of its own under a name nothing is saved under yet, and opened once to see that it is good. That first one stays, however long somebody plays on in it. The world itself goes on under its own name. "" or what went wrong. `kept_as` then says which name it was.
-static func aside(s: Sim, n: String, seen := PackedByteArray()) -> String:
-	var w := Saves.new(); var to := w.fresh(n); w.view = seen; w.start(s, to); var why := w.finish()
+static func aside(s: Sim, n: String, picture := PackedByteArray()) -> String:
+	var w := Saves.new(); var to := w.fresh(n); w.view = picture; w.start(s, to); var why := w.finish()
 	if why == "":
 		var r := Saves.open(to); why = r.get("error", r.get("note", "")); var o: Sim = r.get("sim")
 		if why == "" and (o.seed != s.seed or o.planet != s.planet or o.time != s.time or o.fac.all.size() != s.fac.all.size()): why = "The copy was damaged while it was written. Try again"
@@ -119,10 +119,10 @@ static func _entry(n: String, f: String, at: int) -> Dictionary:
 	return {name = n, sum = Tally.read(m.get("sum")), view = m.view if m.get("view") is PackedByteArray else PackedByteArray(), title = called(m.get("name")) if called(m.get("name")) != "" else n, file = f, at = at, born = born, time = float(m.time) if m.get("time") is float or m.get("time") is int else -1.0, v = str(m.get("v", ""))}
 ## Every expedition, last played first. One whose file is gone is listed as long as it has a copy.
 static func list() -> Array:
-	var r := []; var seen := {}
-	for f in DirAccess.get_files_at(dir) if DirAccess.dir_exists_absolute(dir) else PackedStringArray(): if f.ends_with(".sav"): var n := f.trim_suffix(".sav"); seen[n] = true; r.append(_entry(n, dir + f, FileAccess.get_modified_time(dir + f)))
+	var r := []; var found := {}
+	for f in DirAccess.get_files_at(dir) if DirAccess.dir_exists_absolute(dir) else PackedStringArray(): if f.ends_with(".sav"): var n := f.trim_suffix(".sav"); found[n] = true; r.append(_entry(n, dir + f, FileAccess.get_modified_time(dir + f)))
 	for n in DirAccess.get_directories_at(dir + "backups") if DirAccess.dir_exists_absolute(dir + "backups") else PackedStringArray():
-		if not seen.has(n): var c := copies(n); if c.size() > 0: r.append(c[0])
+		if not found.has(n): var c := copies(n); if c.size() > 0: r.append(c[0])
 	r.sort_custom(func(a, b): return a.at > b.at); return r
 ## Copies of one expedition, newest first.
 static func copies(n: String) -> Array:
@@ -176,6 +176,7 @@ func _again(n: String, b: PackedByteArray, r: Array, say: Dictionary) -> String:
 const VIEW := Vector2i(320, 180); const VIEW_MOST := 24576
 ## A small picture for the save, out of one of any size. Slow, so on a worker.
 static func small(from: Image) -> PackedByteArray:
+	@warning_ignore("integer_division")
 	var i: Image = from.duplicate(); i.clear_mipmaps(); i.convert(Image.FORMAT_RGB8); var high := mini(i.get_height(), i.get_width() * VIEW.y / VIEW.x); i = i.get_region(Rect2i(0, (i.get_height() - high) / 2, i.get_width(), high)); i.resize(VIEW.x, VIEW.y, Image.INTERPOLATE_LANCZOS)
 	for q in [0.7, 0.45, 0.2]: var b := i.save_webp_to_buffer(true, q); if b.size() <= VIEW_MOST: return b
 	return PackedByteArray()
@@ -210,10 +211,10 @@ static func about(b: PackedByteArray) -> Dictionary:
 		m.format = d.format; m.time = d.get("time", 0.0)
 	return {v = str(m.get("v", "")), format = m.format, time = float(m.get("time", 0.0)), name = called(m.get("name")), sum = Tally.read(m.get("sum")), view = m.view if m.get("view") is PackedByteArray else PackedByteArray()}
 ## Such bytes in the place of the save of this name. hold: that one stays for good among the copies, for nobody else has it. "" or what went wrong.
-static func replace(n: String, b: PackedByteArray, hold := false) -> String:
+static func replace(n: String, b: PackedByteArray, gripped := false) -> String:
 	var r := NativeSaves.parts(b); if r.size() < 3: return "The new save is damaged, so the old one was kept. Try again"
 	var w := Saves.new(); if not w.claim(n): return "This world is open in another window. Close it there first"
-	var why := "" if not hold or not FileAccess.file_exists(file(n)) or NativeSaves.seal(_os(file(n)), _os(shelf(n))) else "No second copy could be written. Free some space on this disk and try again"
+	var why := "" if not gripped or not FileAccess.file_exists(file(n)) or NativeSaves.seal(_os(file(n)), _os(shelf(n))) else "No second copy could be written. Free some space on this disk and try again"
 	if why == "": w._disk.start(_os(file(n)), _os(shelf(n)), r[0], r[1], r[2], gap); why = w._disk.finish()
 	w.release(); return why
 ## The save as it lies there stays for good among the copies. False if there is none or the disk does not take it.
@@ -230,6 +231,7 @@ static func _open(f: String) -> Dictionary:
 
 ## A time of day for today, with the date for older ones.
 static func when(at: int) -> String:
+	@warning_ignore("integer_division")
 	var off := int(Time.get_time_zone_from_system().bias) * 60; var t := Time.get_datetime_dict_from_unix_time(at + off); var now := int(Time.get_unix_time_from_system()) + off; var days := now / 86400 - (at + off) / 86400
 	var hm := "%d:%02d" % [t.hour, t.minute]; if days == 0: return hm
 	return "yesterday %s" % hm if days == 1 else "%d %s %s" % [t.day, ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][t.month - 1], hm if days < 300 else str(t.year)]

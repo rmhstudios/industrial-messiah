@@ -22,9 +22,9 @@ func test_writings_make() -> void:
 ## No writing is better in everything: something it takes is not in the usual way, or it takes more of it, or longer in the machine for each piece.
 func test_writings_price() -> void:
 	for k in Writings.ids():
-		var d: Dictionary = Data.RECIPES[k]; var u: Dictionary = Data.RECIPES[d.of]; var n: float = d.output.values()[0]; var m: float = u.output.values()[0]
-		var dearer: bool = d.time / n > u.time / m or d.input.keys().any(func(i): return d.input[i] / n > u.input.get(i, 0) / m)
-		var cheaper: bool = d.time / n < u.time / m or u.input.keys().any(func(i): return u.input[i] / m > d.input.get(i, 0) / n)
+		var d: Dictionary = Data.RECIPES[k]; var u: Dictionary = Data.RECIPES[d.of]; var rate: float = d.output.values()[0]; var m: float = u.output.values()[0]
+		var dearer: bool = d.time / rate > u.time / m or d.input.keys().any(func(i): return d.input[i] / rate > u.input.get(i, 0) / m)
+		var cheaper: bool = d.time / rate < u.time / m or u.input.keys().any(func(i): return u.input[i] / m > d.input.get(i, 0) / rate)
 		ok(dearer and cheaper, "%s wins somewhere and loses somewhere" % k)
 
 ## The stronghold of a field holds its three, the keeps the rest, and a peaceful garden learns all of them at the scriptorium.
@@ -67,12 +67,13 @@ func test_camps_walked_round() -> void:
 	var s := works_(); s.raid_t = 0.0; var part: Strongholds = s.parts.strongholds; part._look(); var e := Sim.Ent.new(); var walks := 0; var round_ := 0; var bad := []; var inside := 0.0
 	for h in part.list:
 		var l := Strongholds.caps(s.terrain, h.q.id); var c: Vector2 = h.q.at; var at := []
-		for r: float in [3.0, 8.0, 17.0]: for i in 10: var p := c + Vector2.from_angle(i * TAU / 10.0 + r) * r; if Strongholds.deep(l, p)[0] < -0.1: at.append(p)
+		for r: float in [3.0, 8.0, 17.0]: for i in 10: var spot := c + Vector2.from_angle(i * TAU / 10.0 + r) * r; if Strongholds.deep(l, spot)[0] < -0.1: at.append(spot)
+		@warning_ignore("integer_division")
 		for i in at.size(): for k in [at.size() / 2, at.size() / 3, 1]:
-			var p: Vector2 = at[i]; var goal: Vector2 = at[(i + k) % at.size()]; e.id += 1; var n := 0; var turned := false
-			while p.distance_to(goal) > 0.3 and n < 600:
-				var d := (goal - p).limit_length(0.25); var q := part.past(e, p, p + d); s.time += 0.05; n += 1; turned = turned or not q.is_equal_approx(p + d); inside = maxf(inside, Strongholds.deep(l, q)[0]); p = q
-			walks += 1; round_ += int(turned); if p.distance_to(goal) > 0.3: bad.append([h.q.id, at[i] - c, goal - c, p - c])
+			var spot: Vector2 = at[i]; var goal: Vector2 = at[(i + k) % at.size()]; e.id += 1; var steps := 0; var turned := false
+			while spot.distance_to(goal) > 0.3 and steps < 600:
+				var d := (goal - spot).limit_length(0.25); var q := part.past(e, spot, spot + d); s.time += 0.05; steps += 1; turned = turned or not q.is_equal_approx(spot + d); inside = maxf(inside, Strongholds.deep(l, q)[0]); spot = q
+			walks += 1; round_ += int(turned); if spot.distance_to(goal) > 0.3: bad.append([h.q.id, at[i] - c, goal - c, spot - c])
 	ok(walks > 300 and round_ > 30, "walks that met something: %d of %d" % [round_, walks]); ok(bad.is_empty(), "%d stuck: %s" % [bad.size(), bad.slice(0, 4)]); ok(inside < 0.03, "none goes through: %.2f" % inside)
 	var tent: Array = Strongholds.camp(s.terrain, 0).filter(func(m): return m[0] == "tent_small")[0]; var p: Vector2 = tent[1] + Vector2(3, 0)
 	for i in 80: p = part.past(e, p, p + (tent[1] + Vector2(-3, 0) - p).limit_length(0.25)); s.time += 0.05

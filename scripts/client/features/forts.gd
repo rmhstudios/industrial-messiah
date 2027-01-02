@@ -96,13 +96,13 @@ func _solid(f: Dictionary, kinds: Dictionary) -> void:
 	for n: String in kinds:
 		if n.get_slice("_", 1) in LOOSE: continue
 		if not seen.has(n): seen[n] = PackedVector3Array() if n in Forts.THROUGH else Solid.tris(n, [] if n in Forts.HANGING else Forts.CLOTH)   # as the walls of the raiders, see Forts.soft
-		var tris: PackedVector3Array = seen[n]; if tris.is_empty(): continue
+		var points: PackedVector3Array = seen[n]; if points.is_empty(): continue
 		var lo := Vector2.INF; var hi := -Vector2.INF
-		for v in tris: lo = lo.min(Vector2(v.x, v.z)); hi = hi.max(Vector2(v.x, v.z))
+		for v in points: lo = lo.min(Vector2(v.x, v.z)); hi = hi.max(Vector2(v.x, v.z))
 		for i in kinds[n].size():
 			var x: Transform3D = kinds[n][i]; var box := Rect2(Vector2(x.origin.x, x.origin.z), Vector2.ZERO)
 			for q: Vector2 in [lo, hi, Vector2(lo.x, hi.y), Vector2(hi.x, lo.y)]: var v := x * Vector3(q.x, 0, q.y); box = box.expand(Vector2(v.x, v.z))
-			parts.append([x * tris, box.grow(1.0), f.loose.get(n, {}).has(i)])
+			parts.append([x * points, box.grow(1.0), f.loose.get(n, {}).has(i)])
 	var at: Vector3 = f.at; var side := BLOCK * Data.TILE; var from := Vector2i(floori((at.x - Forts.R) / side), floori((at.z - Forts.R) / side)); var to := Vector2i(floori((at.x + Forts.R) / side), floori((at.z + Forts.R) / side))
 	var names := PackedStringArray(); var tris: Array[PackedVector3Array] = []; var where := []
 	for bz in range(from.y, to.y + 1):

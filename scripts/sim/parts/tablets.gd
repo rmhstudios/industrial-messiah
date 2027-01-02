@@ -41,7 +41,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"tablet_down": if up.has(p.peer): _hand(p.peer, 0); _tell()
 		"tablet_give":
 			var to: Sim.P = s.players.get(a[0]) if _is(a, [TYPE_INT]) else null
-			if up.has(p.peer) and to and to != p and _afoot(to) and not up.has(to.peer) and p.apart(to) < (20.0 if s.trust else 6.0): var id: int = up[p.peer]; _hand(p.peer, 0); _hand(to.peer, id); _tell()
+			if up.has(p.peer) and to and to != p and _afoot(to) and not up.has(to.peer) and p.apart(to) < (20.0 if s.trust else 6.0): var slab: int = up[p.peer]; _hand(p.peer, 0); _hand(to.peer, slab); _tell()
 			else: _hand(p.peer, up.get(p.peer, 0))   # their machine has let go of it already
 		"tablet_slip": brake(p, p.name)
 		_: return false
@@ -114,7 +114,7 @@ func _refuse(p: Sim.P, a: Array, short := {}) -> void:
 	if p and _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]): s.emit.call("tablet_short", [a[0], short, [a[1], a[2]]], p.peer)
 ## later: as a plan, see the part `plans`. That one costs nothing yet.
 func _order(p: Sim.P, head: Dictionary, corner: Vector2i, way: int, later := false) -> void:
-	if p.seat == Sim.WALKS or (Vector2(corner) * Data.TILE).distance_to(p.p2()) > s.parts.callings.gift(p, "lay") or jobs.reduce(func(n, j): return n + int(j.peer == p.peer and not j.has("back")), 0) >= Data.TABLET.wait: _refuse(p, [head.id, corner, way]); return
+	if p.seat == Sim.WALKS or (Vector2(corner) * Data.TILE).distance_to(p.p2()) > s.parts.callings.gift(p, "lay") or jobs.reduce(func(n, job): return n + int(job.peer == p.peer and not job.has("back")), 0) >= Data.TABLET.wait: _refuse(p, [head.id, corner, way]); return
 	var t: Dictionary = Pattern.way(Pattern.unpack(_raw(head), true)[0], way)
 	var j := {peer = p.peer, name = p.name, what = [head.id, corner, way], plan = Pattern.order(t.rows), states = PackedByteArray(), asked = 0, dream = {}, seen = [], rows = [], at = 0, left = 0, ids = [], price = {}, paid = {}}; jobs.append(j)
 	if later: j.later = true; j.size = t.size; j.title = head.name
@@ -168,15 +168,15 @@ func stand(r: Array) -> Factory.B:
 	elif Data.RECIPES.get(r[3], {}).has("of"): s.fac.set_recipe(b, Data.RECIPES[r[3]].of)   # a writing that is not known here: the usual way
 	if r[4] != "": s.fac.set_filter(b, r[4])
 	return b
-func _laid(j: Dictionary, n: int, left: int) -> void:
-	if s.players.has(j.peer): s.emit.call("tablet_laid", [n, left, maxf(0.0, last[j.name].until - s.time) if last.has(j.name) else 0.0, j.what[0], j.what.slice(1)], j.peer)
+func _laid(j: Dictionary, n: int, remaining: int) -> void:
+	if s.players.has(j.peer): s.emit.call("tablet_laid", [n, remaining, maxf(0.0, last[j.name].until - s.time) if last.has(j.name) else 0.0, j.what[0], j.what.slice(1)], j.peer)
 func _kinds(ids: Array) -> Dictionary:
-	var r := {}; for id in ids: var b: Factory.B = s.fac.all.get(id); if b: r[b.type] = r.get(b.type, 0) + 1
+	var r := {}; for bid in ids: var b: Factory.B = s.fac.all.get(bid); if b: r[b.type] = r.get(b.type, 0) + 1
 	return r
 func _dearest(ids: Array) -> String:
 	var best := ""; var most := -1.0
-	for id in ids:
-		var b: Factory.B = s.fac.all.get(id); if b == null: continue
+	for bid in ids:
+		var b: Factory.B = s.fac.all.get(bid); if b == null: continue
 		var v := 0.0; for k in b.def.cost: v += b.def.cost[k] * Data.ITEMS[k].value
 		if v > most: most = v; best = b.type
 	return best
@@ -215,12 +215,12 @@ func _owed(j: Dictionary) -> Dictionary:
 func _afoot(p: Sim.P) -> bool: return p != null and p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and Sim.stands(p.on, p.seat)
 ## Who is lifted holds on to it. It breaks if they are thrown, see `heard`.
 func _holds(p: Sim.P) -> bool: return _afoot(p) or p != null and p.dead <= 0.0 and p.on < 0
-func _holder(id: int) -> int: var peer: Variant = up.find_key(id); return peer if peer != null else 0
+func _holder(slab: int) -> int: var peer: Variant = up.find_key(slab); return peer if peer != null else 0
 ## Puts it into somebody's hands, or with 0 nothing.
-func _hand(peer: int, id: int) -> void:
-	if id: up[peer] = id
+func _hand(peer: int, slab: int) -> void:
+	if slab: up[peer] = slab
 	else: up.erase(peer)
-	s.emit.call("tablet_held", [id], peer)
+	s.emit.call("tablet_held", [slab], peer)
 func _take_up(p: Sim.P, t: Dictionary) -> void:
 	if t and _afoot(p) and _holder(t.id) in [0, p.peer]:
 		var k: Array = _knelt.get(p.peer, [0, 0.0]); if k[0] == t.id and s.time - k[1] >= Data.TABLET.kneel - 0.5: t.whole = true   # half a second for the line
@@ -263,8 +263,8 @@ func take(d: Dictionary) -> void:
 	for q in d.list if d.get("list") is Array else []:
 		if list.size() >= Data.TABLET.list or not q is Dictionary or not q.get("body") is PackedByteArray: continue
 		var t: Dictionary = Pattern.unpack(_raw(q))[0]; if not t: continue
-		var id: int = q.id if q.get("id") is int and q.id > 0 and q.id < FAR and not used.has(q.id) else 0; used[id] = true
-		list.append({id = id, name = t.name, by = Pattern.clean(q.by) if q.get("by") is String and q.by != "" else "", own = Sim.hex_id(q.get("own")), size = t.size, n = t.rows.size(), body = Pattern.pack(t).compress(FileAccess.COMPRESSION_DEFLATE), whole = q.whole if q.get("whole") is bool else true})
-		next = maxi(next, id + 1)
+		var slab: int = q.id if q.get("id") is int and q.id > 0 and q.id < FAR and not used.has(q.id) else 0; used[slab] = true
+		list.append({id = slab, name = t.name, by = Pattern.clean(q.by) if q.get("by") is String and q.by != "" else "", own = Sim.hex_id(q.get("own")), size = t.size, n = t.rows.size(), body = Pattern.pack(t).compress(FileAccess.COMPRESSION_DEFLATE), whole = q.whole if q.get("whole") is bool else true})
+		next = maxi(next, slab + 1)
 	for t in list: if t.id == 0: t.id = next; next += 1
 	if d.get("debt") is Dictionary: for k in d.debt: if Data.ITEMS.has(k) and d.debt[k] is int: s.refund({k: d.debt[k]})

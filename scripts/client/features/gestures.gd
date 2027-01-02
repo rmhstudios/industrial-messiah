@@ -46,10 +46,10 @@ func step(_dt: float) -> void:
 func _draw_ring() -> void:
 	var mid := Vector2.ONE * (WIDE + OUT); var font := UI.font("body", 700); var size := 19
 	for i in 6:
-		var a := -PI * 0.5 + i * TAU / 6.0; var on := i == chosen; var off := Vector2.from_angle(a) * (OUT if on else 0.0); var p := PackedVector2Array()
+		var a := -PI * 0.5 + i * TAU / 6.0; var lit := i == chosen; var off := Vector2.from_angle(a) * (OUT if lit else 0.0); var p := PackedVector2Array()
 		var half := TAU / 12.0 - 0.025
 		for k in 9: p.append(mid + off + Vector2.from_angle(a - half + k * half * 0.25) * WIDE)
 		for k in 9: p.append(mid + off + Vector2.from_angle(a + half - k * half * 0.25) * HOLE)
-		ring.draw_colored_polygon(p, Color(UI.WARM if on else UI.IRON, 1.0 if on else 0.9)); p.append(p[0]); ring.draw_polyline(p, UI.BONE if on else Color(UI.BONE, 0.35), 3.0 if on else 1.5, true)
+		ring.draw_colored_polygon(p, Color(UI.WARM if lit else UI.IRON, 1.0 if lit else 0.9)); p.append(p[0]); ring.draw_polyline(p, UI.BONE if lit else Color(UI.BONE, 0.35), 3.0 if lit else 1.5, true)
 		var t: String = G.names[i]; var wide := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		ring.draw_string(font, mid + off + Vector2.from_angle(a) * (WIDE + HOLE) * 0.5 + Vector2(-wide * 0.5, size * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, UI.BONE)

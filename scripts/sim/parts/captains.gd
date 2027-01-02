@@ -18,52 +18,52 @@ var _carried := {}       ## id -> [share of his health, has raged, until when]: 
 # ---------------------------------------------------------------- the blows, the same on host and client
 static func _off(from: Variant) -> Vector2: return Vector2(from.x, from.z) if from is Vector3 else from
 ## Seconds after its beginning at which an act asks whether it meets somebody so many metres away. A ring takes its time to get there.
-static func when(id: String, act: String, far: float) -> Array:
-	var a: Dictionary = C[id].acts.get(act, {}); if not a.has("shape"): return []
+static func when(captain: String, act: String, far: float) -> Array:
+	var a: Dictionary = C[captain].acts.get(act, {}); if not a.has("shape"): return []
 	var speed: float = a.shape[2] if a.shape[0] == "ring" else a.shape[3] if a.shape[0] == "line" and a.shape.size() > 3 else 0.0   # a ring runs, an arrow flies
 	if speed <= 0.0: return a.hit
 	return [a.hit[0] + far / speed] if far <= a.shape[1] else []
 ## Does the blow meet somebody at `at` at that moment? since: seconds since the act began. from, yaw: as the message said them. how: {air: metres over the floor,
 ## sneak: they crouch, guard, dash}. A guard does not make it miss: what a guard or a parry is worth against it, `answer` says.
-static func meets(id: String, act: String, since: float, from: Variant, yaw: float, at: Vector3, how: Dictionary) -> bool:
+static func meets(captain: String, act: String, since: float, from: Variant, yaw: float, at: Vector3, how: Dictionary) -> bool:
 	var d := Vector2(at.x, at.z) - _off(from); var far := d.length()
-	if how.get("dash", false) or not when(id, act, far).any(func(t): return absf(since - t) <= WINDOW): return false
-	var a: Dictionary = C[id].acts[act]; var sh: Array = a.shape; var f := Vector2(-sin(yaw), -cos(yaw)); var air: float = how.get("air", 0.0)
+	if how.get("dash", false) or not when(captain, act, far).any(func(t): return absf(since - t) <= WINDOW): return false
+	var a: Dictionary = C[captain].acts[act]; var sh: Array = a.shape; var f := Vector2(-sin(yaw), -cos(yaw)); var air: float = how.get("air", 0.0)
 	match a.high:
 		"low": if air > 0.5: return false
 		"ground": if air > 0.25: return false
 		"breast": if air > 2.4 or how.get("sneak", false): return false   # under his arm
 	match sh[0]:
-		"arc": return far <= sh[1] and (far < C[id].size or absf(f.angle_to(d)) <= sh[2])
+		"arc": return far <= sh[1] and (far < C[captain].size or absf(f.angle_to(d)) <= sh[2])
 		"line": var on := f.dot(d); return on >= 0.0 and on <= sh[1] and absf(f.cross(d)) <= sh[2]
 		_: return far <= sh[1]   # ring, spot
 ## What "block" or "parry" is worth against that act: "" where it does not help.
-static func answer(id: String, act: String, how: String) -> String:
-	var a: Dictionary = C[id].acts[act]
+static func answer(captain: String, act: String, how: String) -> String:
+	var a: Dictionary = C[captain].acts[act]
 	if how == "parry" and a.get("parry", false): return "parry"
 	return "block" if how != "" and a.get("guard", false) else ""
 
 # ---------------------------------------------------------------- asked by the keep
 ## He sits, rises and fights: `Data.KEEPS.waking` seconds from now. A captain who has no row in Data.CAPTAINS yet does not wake.
-func wake(id: String) -> void:
-	if not C.has(id) or fights.has(id): return
-	var f := Fight.new(); f.id = id; fallen.erase(id)
-	var e := s.spawn("enemy", _seat(id), id); e.house = Keeps.IDS.find(id); e.maxhp = C[id].hp * s.difficulty; e.hp = e.maxhp; e.heart = 0.0
-	var gate: Vector2 = Keeps.frame(s.terrain, id) * (Keeps.pairs(id, "I")[0][0] as Vector2); e.yaw = _yaw(gate - e.pos)
-	f.e = e; f.way = load(WAYS[id]).new(self, f); fights[id] = f; _begin(f, "sit")
+func wake(captain: String) -> void:
+	if not C.has(captain) or fights.has(captain): return
+	var f := Fight.new(); f.id = captain; fallen.erase(captain)
+	var e := s.spawn("enemy", _seat(captain), captain); e.house = Keeps.IDS.find(captain); e.maxhp = C[captain].hp * s.difficulty; e.hp = e.maxhp; e.heart = 0.0
+	var gate: Vector2 = Keeps.frame(s.terrain, captain) * (Keeps.pairs(captain, "I")[0][0] as Vector2); e.yaw = _yaw(gate - e.pos)
+	f.e = e; f.way = load(WAYS[captain]).new(self, f); fights[captain] = f; _begin(f, "sit")
 ## All are dead or gone: he sits again, whole.
-func sleep(id: String) -> void:
-	var f: Fight = fights.get(id); if f == null: return
-	f.way.over(); _begin(f, "sit"); s.ents.erase(f.e.id); fights.erase(id)
-func done(id: String) -> bool: return fallen.has(id)
+func sleep(captain: String) -> void:
+	var f: Fight = fights.get(captain); if f == null: return
+	f.way.over(); _begin(f, "sit"); s.ents.erase(f.e.id); fights.erase(captain)
+func done(captain: String) -> bool: return fallen.has(captain)
 
 # ---------------------------------------------------------------- where
-func _seat(id: String) -> Vector2:
-	var l := Keeps.all(id, "B"); var sum := Vector2.ZERO; for t: Vector2i in l: sum += KeepRules.spot(s.terrain, id, t)
+func _seat(captain: String) -> Vector2:
+	var l := Keeps.all(captain, "B"); var sum := Vector2.ZERO; for t: Vector2i in l: sum += KeepRules.spot(s.terrain, captain, t)
 	return sum / l.size()
 static func _yaw(d: Vector2) -> float: return atan2(-d.x, -d.y)
-func _in_court(id: String, q: Vector2) -> bool:
-	var t := Keeps.tile(Keeps.to_map(s.terrain, id, q)); return KeepRules.plan(id).of.get(t, KeepRules.OUT) == KeepRules.COURT and Keeps.at(id, t.x, t.y) != "I"
+func _in_court(captain: String, q: Vector2) -> bool:
+	var t := Keeps.tile(Keeps.to_map(s.terrain, captain, q)); return KeepRules.plan(captain).of.get(t, KeepRules.OUT) == KeepRules.COURT and Keeps.at(captain, t.x, t.y) != "I"
 func _folk(f: Fight) -> Array:
 	return s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and s.exposed(p) and not s.parts.dev.unseen.has(p.peer) and _in_court(f.id, p.p2()))
 func _up(q: Vector2) -> Vector3: return s.terrain.at(q) + Vector3.UP * 1.2
@@ -134,8 +134,8 @@ func hurt(e: Sim.Ent, n: float, peer: int) -> float:
 	if peer: f.striker = peer
 	return f.way.hurt(n * C[f.id].weak if f.act == "stuck" else n, peer)
 func tick(dt: float) -> void:
-	for id: String in fights.keys():
-		var f: Fight = fights[id]; var c: Dictionary = C[id]; var e := f.e
+	for captain: String in fights.keys():
+		var f: Fight = fights[captain]; var c: Dictionary = C[captain]; var e := f.e
 		if not s.ents.has(e.id):
 			if e.hp <= 0.0: _fall(f); continue
 			s.ents[e.id] = e   # whatever sweeps the enemies away, he stays until the keep puts him to sleep
@@ -145,7 +145,7 @@ func tick(dt: float) -> void:
 			if f.act == "sit" and f.t >= Data.KEEPS.waking - c.acts.rise.len: _begin(f, "rise")
 			elif f.act == "rise" and f.t >= a.len: _risen(f, folk)
 			continue
-		_scale(f, folk.size()); _watch(f, folk, dt); f.way.tick(folk, dt); if fights.get(id) != f: continue
+		_scale(f, folk.size()); _watch(f, folk, dt); f.way.tick(folk, dt); if fights.get(captain) != f: continue
 		a = c.acts[f.act]   # his way may have begun another
 		if e.state == "stagger" and f.act != "stagger":   # a parry has reached him, see `Sim.reel`
 			if s.time >= f.resist: f.resist = s.time + c.acts.stagger.len + c.resist; f.queue = []; f.way.staggered(); _begin(f, "stagger"); continue
@@ -195,9 +195,9 @@ func take(_d: Dictionary) -> void:
 ## x: what each of them tells of his own, see `CaptainWay.state`. c: [id, id of the Ent, act, x, z, yaw, seconds it has been going on, whom, has raged] for each who is awake.
 func state() -> Dictionary:
 	var l := []
-	for id: String in fights:
-		var f: Fight = fights[id]; l.append([id, f.e.id, f.act, snappedf(f.e.pos.x, 0.01), snappedf(f.e.pos.y, 0.01), snappedf(f.e.yaw, 0.001), snappedf(f.t, 0.1), f.whom, f.raged])
-	var x := {}; for id: String in fights: var own: Dictionary = fights[id].way.state(); if own: x[id] = own
+	for captain: String in fights:
+		var f: Fight = fights[captain]; l.append([captain, f.e.id, f.act, snappedf(f.e.pos.x, 0.01), snappedf(f.e.pos.y, 0.01), snappedf(f.e.yaw, 0.001), snappedf(f.t, 0.1), f.whom, f.raged])
+	var x := {}; for captain: String in fights: var own: Dictionary = fights[captain].way.state(); if own: x[captain] = own
 	return {c = l, x = x} if l else {}
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act == "captain" and a and a[0] is String and fights.has(a[0]) and p.dead <= 0.0 and p in _folk(fights[a[0]]): fights[a[0]].way.request(p, a.slice(1))
@@ -205,11 +205,11 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 func hello(_p: Sim.P) -> Dictionary: return state()
 func luggage(p: Sim.P) -> Dictionary:
 	var d := {}
-	for id: String in fights: var f: Fight = fights[id]; if _in_court(id, p.p2()) and not f.act in ["sit", "rise"]: d[id] = [f.e.hp / f.e.maxhp, f.raged]
+	for captain: String in fights: var f: Fight = fights[captain]; if _in_court(captain, p.p2()) and not f.act in ["sit", "rise"]: d[captain] = [f.e.hp / f.e.maxhp, f.raged]
 	return d
 ## The new host shuts the gate on them again, and he rises as hurt as they left him, if that is soon.
 func unpack(_p: Sim.P, d: Dictionary) -> void:
-	for id in d:
-		var v: Variant = d[id]
-		if not id is String or not C.has(id) or not v is Array or v.size() != 2 or not v[0] is float or not is_finite(v[0]) or not v[1] is bool: continue
-		var had: Array = _carried.get(id, []); _carried[id] = [minf(clampf(v[0], 0.05, 1.0), had[0] if had else 1.0), v[1], s.time + 120.0]
+	for captain in d:
+		var v: Variant = d[captain]
+		if not captain is String or not C.has(captain) or not v is Array or v.size() != 2 or not v[0] is float or not is_finite(v[0]) or not v[1] is bool: continue
+		var had: Array = _carried.get(captain, []); _carried[captain] = [minf(clampf(v[0], 0.05, 1.0), had[0] if had else 1.0), v[1], s.time + 120.0]

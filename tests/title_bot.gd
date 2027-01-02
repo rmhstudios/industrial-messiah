@@ -81,9 +81,10 @@ func own_worlds(m) -> void:
 	m._mine.drop(); await seconds(0.1); check("put down, it is one's own order: %s" % [order.call()], order.call() == ["The Long River", "Kidron", "First Expedition", "W".repeat(60), "Bethel", "Shiloh"] and opt.text == "My order" and Settings.profile.worlds.order.size() == 6)
 	drag.call(0, 9); m._mine.drop(); await seconds(0.1); check("not beyond the last", order.call()[5] == "The Long River"); drag.call(2, 0); m.pad_back(); await seconds(0.1); check("taken back: it lies where it lay", order.call()[2] == "W".repeat(60) and m.page == "continue"); hold(m._mine, 1, 3.0); check("a hand that trembles takes nothing", m._mine.held == null)
 	var mouse := func(at: Vector2, down: int) -> void:
-		var e: InputEventMouse = InputEventMouseMotion.new() if down < 0 else InputEventMouseButton.new(); e.position = get_viewport().get_screen_transform() * at; e.global_position = e.position; e.button_mask = MOUSE_BUTTON_MASK_LEFT if down != 0 else 0
-		if down >= 0: e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down == 1
-		Input.parse_input_event(e); await seconds(0.1)
+		@warning_ignore("incompatible_ternary")
+		var event: InputEventMouse = InputEventMouseMotion.new() if down < 0 else InputEventMouseButton.new(); event.position = get_viewport().get_screen_transform() * at; event.global_position = event.position; event.button_mask = MOUSE_BUTTON_MASK_LEFT if down != 0 else 0
+		if down >= 0: event.button_index = MOUSE_BUTTON_LEFT; event.pressed = down == 1
+		Input.parse_input_event(event); await seconds(0.1)
 	var spot := func(i: int) -> Vector2: return m._mine.get_child(i).get_global_rect().get_center() * Vector2(0.0, 1.0) + Vector2(m._mine.get_child(i).get_child(2).get_global_rect().get_center().x, 0.0)
 	m._mine.get_parent().scroll_vertical = 0; await seconds(1.0); var top: Vector2 = spot.call(0); var low: Vector2 = spot.call(2); await mouse.call(top, 1); for i in 5: await mouse.call(top.lerp(low + Vector2(0, 8), (i + 1) / 5.0), -1)
 	check("with a real mouse: it hangs from the hand", m._mine.held != null and m._mine.held.get_index() == 2); await mouse.call(low, 0); check("let go: %s" % [order.call()], order.call()[2] == "Kidron" and m._mine.held == null); drag.call(2, 0); m._mine.drop(); await seconds(0.3)

@@ -83,12 +83,13 @@ func test_plan_page() -> void:
 ## Somebody who comes later is told all of it, and eight of the largest are hung a slice at a time.
 func test_plans_eight() -> void:
 	var h: Array = await world_(); var w: World = h[0]; var s: Sim = h[1]; var part = h[2]; var plans = h[4]
+	@warning_ignore("integer_division")
 	var rows := []; for i in Data.TABLET.pieces: rows.append(["belt1", i % 32, i / 32, 0, "", ""])
 	for i in Data.PLAN.list: var q: Dictionary = part._add({name = "Field %d" % i, by = "Ada", at = Vector2i(40 + i * 33, 40), size = Vector2i(32, 32), rows = rows.duplicate(), left = PackedInt32Array(range(rows.size())), had = rows.size()}); q.hold = true; s.emit.call("plan", part._full(q), 0)
 	await frames(3); ok(plans.list.size() == 8, "eight: %d" % plans.list.size())
 	var t := Time.get_ticks_usec(); var most := 0; var steps := 0
 	while plans.list.any(func(q): return q.seen < q.rows.size() or q.stale) and steps < 2000:
-		var a := Time.get_ticks_usec(); plans.step(0.016); most = maxi(most, Time.get_ticks_usec() - a); steps += 1
+		var first := Time.get_ticks_usec(); plans.step(0.016); most = maxi(most, Time.get_ticks_usec() - first); steps += 1
 	print("  plans: 8 of %d pieces hung in %d frames, %.1f ms at most in one, %.0f ms in all" % [rows.size(), steps, most * 0.001, (Time.get_ticks_usec() - t) * 0.001])
 	ok(most < 30000, "no hitch: %d us" % most)
 	var a := Time.get_ticks_usec(); for i in 1000: plans.step(0.016)

@@ -38,7 +38,7 @@ func on(m: String, d: Variant) -> bool:
 
 # ---------------------------------------------------------------- what is there
 func own() -> String: return mine[1] if mine else ""
-func called(kind: String) -> String: return given[kind][0] if given.has(kind) else ""
+func called(sort: String) -> String: return given[sort][0] if given.has(sort) else ""
 ## Somebody's name, for a line in which braces stand for keys.
 static func _plain(t: String) -> String: return t.replace("{", "").replace("}", "")
 func _kind(i: int) -> String: return KINDS[int(near[i + 1])]
@@ -79,10 +79,10 @@ func _hidden(o: Vector3, dir: Vector3, far: float) -> bool:
 	for i in int(far / 0.5): var b: Factory.B = w.fac.at(Factory.tile(o + dir * i * 0.5)); if b and not Factory.low(b): return true
 	return false
 func _offer(i: int) -> Dictionary:
-	var kind := _kind(i); var name_ := called(kind)
+	var sort := _kind(i); var name_ := called(sort)
 	if name_ == "":
-		if _taken.has(kind) and _taken[kind][1] > _now: return {use = "", text = "%s is finding a name for it" % _plain(_taken[kind][0])}
-		return {} if view.runs(int(near[i])) else {use = "name", id = int(near[i]), kind = kind, text = "Name this beast"}
+		if _taken.has(sort) and _taken[sort][1] > _now: return {use = "", text = "%s is finding a name for it" % _plain(_taken[sort][0])}
+		return {} if view.runs(int(near[i])) else {use = "name", id = int(near[i]), kind = sort, text = "Name this beast"}
 	if mine and int(near[i]) == mine[0]: return {use = "send", text = "Send %s away" % name_}
 	if near[i + 5] == 0.0 and mine.is_empty(): return {use = "", text = "%s   {kneel} beside it with %d %s" % [name_, H.price, Data.ITEMS.raw_spice.name.to_lower()]}
 	return {use = "", text = name_}
@@ -117,7 +117,7 @@ var _ring := UI.Ring.new(48); var _pic: TextureRect; var _left := 0.0; var _from
 func _plate() -> void:
 	var r := UI.h(14); plate.add_child(r); _pic = UI.icon("", 84.0); r.add_child(_pic); edit = UI.edit("", "Its name", func(t): _typed[kind] = t, 260.0); edit.max_length = Beasts.LETTERS; edit.keep_editing_on_text_submit = true; edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(edit); _ring.color = UI.SPICE; r.add_child(_ring)
 	for q in [["Name it", _give, true], ["✕", drop, false]]: var b := UI.button(q[0], q[1], q[2]); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b)
-	edit.text_submitted.connect(func(_t): _give()); edit.set_meta("done", func(_t): _give()); plate.visible = false; plate.grow_horizontal = Control.GROW_DIRECTION_BOTH; plate.grow_vertical = Control.GROW_DIRECTION_BOTH; w.hud._pin(plate, 0.5, 0.70, Vector2.ZERO, Vector2.ZERO, w.hud.root)
+	edit.text_submitted.connect(func(_text): _give()); edit.set_meta("done", func(_text): _give()); plate.visible = false; plate.grow_horizontal = Control.GROW_DIRECTION_BOTH; plate.grow_vertical = Control.GROW_DIRECTION_BOTH; w.hud._pin(plate, 0.5, 0.70, Vector2.ZERO, Vector2.ZERO, w.hud.root)
 	_tamer.value = 0.0; _tamer.color = UI.SPICE; _tamer.visible = false; w.hud._pin(_tamer, 0.5, 0.5, Vector2(-22, 26), Vector2(44, 44))
 func busy() -> bool: return open_
 func _open(k: String) -> void:
@@ -125,7 +125,7 @@ func _open(k: String) -> void:
 func _device() -> void:
 	if not open_: return
 	Pad.mouse(true)
-	if Pad.on: w.hud.lead(plate); Pad.type(edit, func(_t): _give(), drop)
+	if Pad.on: w.hud.lead(plate); Pad.type(edit, func(_text): _give(), drop)
 	else: edit.grab_focus.call_deferred()
 func _give() -> void: if open_: _held = false; Net.send("name_give", [kind, edit.text])
 ## You let go of it, and somebody else may find one.
@@ -145,9 +145,9 @@ func _look_after(dt: float) -> void:
 func _input(e: InputEvent) -> void:
 	if not open_ or not e is InputEventKey: return
 	var keys := func(a: String) -> bool: return Binds.codes(a).any(func(c): return c & KEY_CODE_MASK == e.physical_keycode)
-	var use: bool = keys.call("use"); if use and _held: if not e.pressed: _held = false
+	var pressed: bool = keys.call("use"); if pressed and _held: if not e.pressed: _held = false
 	if e.physical_keycode == KEY_ESCAPE and e.pressed and not w.hud.chat.visible: get_viewport().set_input_as_handled(); drop()
-	elif keys.call("bare") or _held and use and e.echo: get_viewport().set_input_as_handled()
+	elif keys.call("bare") or _held and pressed and e.echo: get_viewport().set_input_as_handled()
 func _answer(k: String, ok: bool, who: String, left: float) -> void:
 	if ok: if open_ and k == kind: _left = left
 	if ok: return
@@ -207,7 +207,7 @@ func _card(k: String) -> Control:
 	if not given.has(k): v.add_child(UI.label("a beast without a name", 15, UI.DIM)); return p
 	var q: Array = given[k]
 	if w.chief():
-		var e := UI.edit(q[0], "Its name", func(_t): pass, 220.0); e.max_length = Beasts.LETTERS; e.keep_editing_on_text_submit = true; var put := func(t: String): if t != given.get(k, [""])[0]: Net.send("name_set", [k, t if t.strip_edges() else " "])
+		var e := UI.edit(q[0], "Its name", func(_text): pass, 220.0); e.max_length = Beasts.LETTERS; e.keep_editing_on_text_submit = true; var put := func(t: String): if t != given.get(k, [""])[0]: Net.send("name_set", [k, t if t.strip_edges() else " "])
 		e.text_submitted.connect(put); e.set_meta("done", put); e.focus_exited.connect(func(): e.text = called(k)); v.add_child(e)
 	else: v.add_child(UI.wrap(UI.title(q[0], 20), 290.0))
 	v.add_child(UI.wrap(UI.label(("by %s, day %d" % [q[1], q[2]]) if q[1] else "Day %d" % q[2], 13, UI.DIM), 290.0)); v.add_child(UI.wrap(UI.label(Data.BEASTS[k].say.get_slice(". ", 1), 15), 290.0)); var b := UI.h(8); v.add_child(b)

@@ -12,8 +12,8 @@ func shoals() -> NativeFish:
 	if not _open: _open = true; nat.setup(s.terrain.nat, s.terrain.level)
 	return nat
 ## How many fish have room where the land lives so much.
-static func room(life: float, of: Dictionary = F) -> int: var k: float = of.get("least", F.least); return roundi(of.full * (k + (1.0 - k) * NativeLand.green(life) - k * NativeLand.dry(life)))
-static func stay(life: float, missing: float, of: Dictionary = F) -> int: return maxi(0, floori(room(life, of) - missing + 0.001))
+static func room(vigor: float, of: Dictionary = F) -> int: var k: float = of.get("least", F.least); return roundi(of.full * (k + (1.0 - k) * NativeLand.green(vigor) - k * NativeLand.dry(vigor)))
+static func stay(vigor: float, missing: float, of: Dictionary = F) -> int: return maxi(0, floori(room(vigor, of) - missing + 0.001))
 ## The numbers of those in that shoal, and what they are as goods.
 static func sort(cell: int) -> Dictionary: return F.great if NativeFish.great(cell) else F.deep if NativeFish.deep(cell) else F
 static func kind(cell: int) -> String: return "greatfish" if NativeFish.great(cell) else "deepfish" if NativeFish.deep(cell) else "fish"
@@ -23,10 +23,10 @@ static func tug(f: Dictionary, pulls: bool, friends: int, dt: float) -> int:
 	f.force = clampf(f.force + (G.calm if not pulls else -G.tire * (1.0 + G.help * friends)) * dt, 0.0, 1.0); f.strain = maxf(0.0, f.strain + ((G.tear if f.runs else G.pull) if pulls else -G.slack) * dt)
 	return 1 if f.force <= 0.0 else -1 if f.strain >= 1.0 else 0
 ## How many come back in a second.
-static func back(life: float, of: Dictionary = F) -> float: return (0.5 + 0.5 * NativeLand.green(life)) / of.back
+static func back(vigor: float, of: Dictionary = F) -> float: return (0.5 + 0.5 * NativeLand.green(vigor)) / of.back
 ## One second for all of them. The client reckons the same, so nobody has to be told.
-static func heal(low_: Dictionary, life: Callable, dt: float) -> void:
-	for c: int in low_.keys(): low_[c] -= back(life.call(c), sort(c)) * dt; if low_[c] <= 0.0: low_.erase(c)
+static func heal(low_: Dictionary, vigor: Callable, dt: float) -> void:
+	for c: int in low_.keys(): low_[c] -= back(vigor.call(c), sort(c)) * dt; if low_[c] <= 0.0: low_.erase(c)
 func life(cell: int) -> float: var i := shoals().find(cell); return s.parts.land.at(nat.at(i)) if i >= 0 else 0.0
 func many(cell: int) -> int: return stay(life(cell), low.get(cell, 0.0), sort(cell)) if shoals().find(cell) >= 0 else 0
 

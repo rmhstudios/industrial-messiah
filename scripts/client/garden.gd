@@ -88,7 +88,8 @@ func _built() -> void:
 	nat.build(a); nat.room(w.tv.traffic, 0, 1); _rooms(); w.builds.moved.clear(); for k in _f: if not GRASS.has(k.x): _old[k] = true
 var _own: Array = []     ## trees of a feature: [where, how thick, their square in tiles as (x, z, side)]
 ## A tree somebody else draws: you walk around its trunk, and nothing grows on a square of `side` tiles around it.
-func root(at: Vector2, bole: float, side: int) -> void: var t := Vector2i((at / Data.TILE).floor()) - Vector2i.ONE * (side / 2); _own.append([at, bole, Vector3i(t.x, t.y, side)]); _turf(_own[-1][2], 1)
+@warning_ignore("integer_division")
+func root(at: Vector2, bole: float, width: int) -> void: var t := Vector2i((at / Data.TILE).floor()) - Vector2i.ONE * (width / 2); _own.append([at, bole, Vector3i(t.x, t.y, width)]); _turf(_own[-1][2], 1)
 func unroot(at: Vector2) -> void: for q in _own: if q[0] == at: _own.erase(q); _turf(q[2], 0); return
 func _turf(t: Vector3i, on: int) -> void: w.builds.moved.append_array([t.x, t.y, t.z, on]); _rebuilt(); changes += 1; _at = Vector3.INF
 ## Only what came or went since the last look, and only the fields it stands in.
@@ -131,6 +132,7 @@ static func side(l: int) -> float: return LAYERS[l][0] * (1.0 if l == 0 or not G
 func _sow(k: Vector3i) -> void:
 	var g: Array = GRASS[k.x]; var s := side(k.x); var far: float = Settings.v.meadow; var m: MultiMeshInstance3D = _spare.pop_back() if _spare else MultiMeshInstance3D.new()
 	if not _beds.has(k.x):
+		@warning_ignore("integer_division")
 		var n := roundi(s / g[0]); var b := PackedFloat32Array(); b.resize(n * n * 12); for i in n * n: var o := i * 12; b[o] = 1.0; b[o + 5] = 1.0; b[o + 10] = 1.0; b[o + 3] = (i % n + 0.5) * g[0] - s * 0.5; b[o + 11] = (i / n + 0.5) * g[0] - s * 0.5
 		_beds[k.x] = []; for mesh: Mesh in (Levels.of(g[2]) if k.x == 0 else [Mats.model(g[2])[0].mesh]): var mm := Mats.multi(mesh, n * n, false); mm.multimesh.buffer = b; mm.multimesh.visible_instance_count = -1; _beds[k.x].append(mm.multimesh); mm.free()
 	m.set_instance_shader_parameter("whole", Levels.whole(g[2]) if k.x == 0 else Vector2.ZERO)
@@ -140,6 +142,7 @@ func _sow(k: Vector3i) -> void:
 	_f[k] = {nodes = [m]}; nat.planted(k)
 ## Where a square of grass lies and how high it reaches.
 func _box(m: MultiMeshInstance3D, k: Vector3i) -> void:
+	@warning_ignore("integer_division")
 	var s := side(k.x); var mid := Vector3((k.y + 0.5) * s, 0.0, (k.z + 0.5) * s); var lo := 1e9; var hi := -1e9; for i in 25: var y: float = w.terrain.height(mid.x + (i % 5 - 2) * s * 0.25, mid.z + (i / 5 - 2) * s * 0.25); lo = minf(lo, y); hi = maxf(hi, y)
 	var e := 1.0 + s * 0.06; m.position = mid; m.custom_aabb = AABB(Vector3(-s * 0.5 - 1.0, lo - e, -s * 0.5 - 1.0), Vector3(s + 2.0, hi - lo + e * 2.0 + 1.5, s + 2.0))
 ## Where grass may grow, for the graphics card.
@@ -155,16 +158,17 @@ func _grass() -> void:
 	_green.set_shader_parameter("level", level)
 func _grow(k: Vector3i) -> void:
 	if GRASS.has(k.x): _sow(k); return
-	var s: float = LAYERS[k.x][0]; var L := nat.field(4 if TREES.has(k.x) else mini(k.x, 5), k.y, k.z, s, clampf(Settings.v.scatter, 0.0, 1.0), w.tv.traffic); var old: Array = _f[k].nodes if _f.has(k) else []; var nodes := []; var mid := Vector3((k.y + 0.5) * s, 0.0, (k.z + 0.5) * s); var show: Array = []; var names := []
+	var s: float = LAYERS[k.x][0]; var L := nat.field(4 if TREES.has(k.x) else mini(k.x, 5), k.y, k.z, s, clampf(Settings.v.scatter, 0.0, 1.0), w.tv.traffic); var old: Array = _f[k].nodes if _f.has(k) else []; var nodes := []; var mid := Vector3((k.y + 0.5) * s, 0.0, (k.z + 0.5) * s); var shows: Array = []; var names := []
 	for i in range(0, L.size(), 2):
 		var n: String = KIND[L[i]]; var v: PackedFloat32Array = L[i + 1]; if k.x == 6: for a in range(0, v.size(), 12): for b in [0, 1, 2, 4, 5, 6, 8, 9, 10]: v[a + b] *= SHADE
+		@warning_ignore("integer_division")
 		var mesh: Mesh = Levels.of(n)[-1] if k.x != 6 else Mats.model(n)[0].mesh; var m := Mats.multi(mesh, v.size() / 12, false); m.multimesh.buffer = v; m.multimesh.visible_instance_count = -1; m.position = mid; var span := _span(k.x); m.set_instance_shader_parameter("span", span); m.visibility_range_end = span.w + s + BACK; if span.x > s + BACK: m.visibility_range_begin = span.x - s - BACK
 		if k.x != 6: m.set_instance_shader_parameter("whole", Levels.whole(n)); _tall_box(m, v, s); m.set_meta("v", v)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if k.x == 6 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.layers = 1; add_child(m); nodes.append(m); names.append(n)
-		if k.x == 4: for a in range(0, v.size(), 12): show.append([n, Transform3D(Basis(Vector3(v[a], v[a + 4], v[a + 8]), Vector3(v[a + 1], v[a + 5], v[a + 9]), Vector3(v[a + 2], v[a + 6], v[a + 10])), Vector3(v[a + 3], v[a + 7], v[a + 11]) + mid)])
+		if k.x == 4: for a in range(0, v.size(), 12): shows.append([n, Transform3D(Basis(Vector3(v[a], v[a + 4], v[a + 8]), Vector3(v[a + 1], v[a + 5], v[a + 9]), Vector3(v[a + 2], v[a + 6], v[a + 10])), Vector3(v[a + 3], v[a + 7], v[a + 11]) + mid)])
 	for m in old: m.queue_free()
-	_f[k] = {nodes = nodes, names = names}; _old.erase(k); nat.planted(k); if k.x == 4: changes += 1; _seen = false; _at = Vector3.INF; trees["t%d,%d" % [k.y, k.z]] = {ver = changes, xf = show}
+	_f[k] = {nodes = nodes, names = names}; _old.erase(k); nat.planted(k); if k.x == 4: changes += 1; _seen = false; _at = Vector3.INF; trees["t%d,%d" % [k.y, k.z]] = {ver = changes, xf = shows}
 func _span(l: int) -> Vector4:
 	if l == 6: return Vector4(0, 0, 9000, 9001)
 	if l == 3: return Vector4(0, 0, 110, 175)
@@ -184,6 +188,7 @@ func _put(a: PackedInt32Array) -> void:
 var _reach := -1.0; var _mid := Vector3.ZERO
 ## A MultiMesh of its own for each mesh it has ever been drawn with: to give one another mesh would read its places back from the graphics card.
 func _dress(m: MultiMeshInstance3D, n: String, step: int) -> void:
+	@warning_ignore("integer_division")
 	var made: Dictionary = m.get_meta("made", {}); if not made.has(step): var v: PackedFloat32Array = m.get_meta("v"); var d := Mats.multi(Levels.of(n)[step], v.size() / 12, false); d.multimesh.buffer = v; d.multimesh.visible_instance_count = -1; made[step] = d.multimesh; d.free(); m.set_meta("made", made)
 	m.multimesh = made[step]
 ## Room for crowns in the wind and for larger leaves.

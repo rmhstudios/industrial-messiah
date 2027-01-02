@@ -52,9 +52,9 @@ func _parried(p: Sim.P, q: Sim.P, dir: Vector2, w: Dictionary) -> void:
 func _send(who: Sim.P, by: Sim.P, dir: Vector2, back: bool) -> void: s.emit.call("smitten", [by.peer, by.p2(), Vector3(dir.x * J.out, J.up, dir.y * J.out), back], who.peer)
 ## Everybody else sees the blow, and the Tower of Babel remembers whose it was, should they land in a stream. Whoever has climbed on
 ## something before their answer was here did not fly, and nothing is said. `names`: where to note theirs for the line.
-func _flew(who: Sim.P, by: Sim.P, names: Array) -> void:
+func _flew(who: Sim.P, by: Sim.P, struck: Array) -> void:
 	if not _afoot(who): return
-	s.holder_gone(-who.peer); s.parts.carry.blame[who.peer] = [by.name, s.time]; names.append(who.name); s.fx_others("smite", who.pos, who.peer, by.peer); s.happen("smote", by.name, [who.name])
+	s.holder_gone(-who.peer); s.parts.carry.blame[who.peer] = [by.name, s.time]; struck.append(who.name); s.fx_others("smite", who.pos, who.peer, by.peer); s.happen("smote", by.name, [who.name])
 ## One swing is one line, whoever it met. Online their machines answer one after the other, so it waits for them, but not for long.
 func _said(w: Dictionary) -> void:
 	if w.hold or w.t < GATHER - 0.001 and _open.values().any(func(o): return is_same(o.swing, w)): return
@@ -83,10 +83,10 @@ func tick(dt: float) -> void:
 	for k: int in _open.keys():
 		var o: Dictionary = _open[k]; o.t -= dt; var p: Sim.P = s.players.get(o.by); if o.t <= 0.0 or p == null or not s.may_prank(p, s.players[k]): _open.erase(k)
 	for w: Dictionary in _swings.duplicate(): w.t += dt if w.smote or w.turned else 0.0; _said(w)
-	for id: int in _flying.keys():
-		var e: Sim.Ent = s.ents.get(id); if e == null or e.state != "thrown": _flying.erase(id); continue
+	for eid: int in _flying.keys():
+		var e: Sim.Ent = s.ents.get(eid); if e == null or e.state != "thrown": _flying.erase(eid); continue
 		e.t += dt; e.pos = e.from.lerp(e.to, minf(e.t / J.air, 1.0)); if e.t < J.air - 0.001: continue
-		var hit: Array = _flying[id]; _flying.erase(id); e.pos = e.to; e.state = "walk"; e.cd = maxf(e.cd, 0.8)
+		var hit: Array = _flying[eid]; _flying.erase(eid); e.pos = e.to; e.state = "walk"; e.cd = maxf(e.cd, 0.8)
 		if hit[0]: Sim.reel(e, false, s.time); s.fx("bash", s.terrain.at(e.pos) + Vector3.UP, e.id); s.hurt_enemy(e, J.wall, hit[1] if s.players.has(hit[1]) else 0)
 func left(p: Sim.P) -> void:
 	for d: Dictionary in [_swung, _rest, _open]: d.erase(p.peer)

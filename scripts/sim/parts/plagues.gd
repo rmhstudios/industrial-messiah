@@ -95,8 +95,8 @@ func _apply() -> void:
 		"frogs": for f in frogs: if f.at: on[f.at] = why
 		"locusts": if _settled(): for b: Factory.B in _food(): if b.center().distance_to(now.cloud.at) <= D.locusts.wide: on[b.id] = why
 		"blood": for b: Factory.B in s.fac.of("windtrap"): if not Data.apart(b.center().x): on[b.id] = why
-	for id: int in _held: if on.get(id) != _held[id]: s.fac.hinder(id, _held[id], 1.0)
-	for id: int in on: if not s.fac.slowed(id, why): s.fac.hinder(id, why, D.locusts.gives if why == "locusts" else 0.0)
+	for bid: int in _held: if on.get(bid) != _held[bid]: s.fac.hinder(bid, _held[bid], 1.0)
+	for bid: int in on: if not s.fac.slowed(bid, why): s.fac.hinder(bid, why, D.locusts.gives if why == "locusts" else 0.0)
 	_held = on; s.fac.nat.forbid(Data.IDX.water, _is("blood")); s.fac.horn_anywhere = _is("locusts")
 	if _dark != _is("darkness"): _dark = not _dark; s.mods_changed()
 func mod(key: String) -> float:
@@ -130,8 +130,8 @@ func _sit_down(n: int) -> void:
 func _frog(at: int, c: Vector2) -> Dictionary: var f := {i = frogs.size() + 1, at = at, by = 0, x = c.x, z = c.y}; frogs.append(f); return f
 ## Onto the nearest stream that has none yet. Without any it is no trouble to anybody any more.
 func _hop(f: Dictionary) -> bool:
-	f.by = 0; f.at = 0; var id: int = s.fac.nat.stream_by(f.x, f.z, _streams()); if id == 0: frogs.erase(f); return false
-	f.at = id; var c: Vector2 = s.fac.all[id].center(); f.x = c.x; f.z = c.y; return true
+	f.by = 0; f.at = 0; var stream: int = s.fac.nat.stream_by(f.x, f.z, _streams()); if stream == 0: frogs.erase(f); return false
+	f.at = stream; var c: Vector2 = s.fac.all[stream].center(); f.x = c.x; f.z = c.y; return true
 ## With frogs in hand one may walk up onto the Behemoth. Streams are taken away, and people fall, drive off, are swallowed or called to a game. Asked all the time, because all of that happens in many places.
 func _look_after() -> void:
 	var moved := false; var hands := {}
@@ -233,13 +233,13 @@ func blow(p: Sim.P) -> void:
 static func counts(b: Factory.B, home: Vector2) -> bool: return b != null and b.center().distance_to(home) <= D.darkness.near
 ## Those of them that burn. Without power none does.
 func _lamps() -> int: var h := s.home(); return s.fac.of("lampstand").filter(func(b): return not _out(b.id) and counts(b, h) and s.fac.fed(b) > 0.3).size()
-func _out(id: int) -> bool: return now and now.out.has(id)
+func _out(bid: int) -> bool: return now and now.out.has(bid)
 ## By hand. With no power it burns as soon as there is some.
-func _light(p: Sim.P, id: Variant) -> void:
-	if not _is("darkness") or not id is int or not _out(id): return
-	if id < 0 and p.dead <= 0.0 and Village.up(p) and s.parts.village.lamp(-id) and s.parts.village._piece(p, [-id], D.darkness.reach + (4.0 if s.trust else 0.0)): now.out.erase(id)
-	if id < 0 or not _feet(p): return
-	var b: Factory.B = s.fac.all.get(id); if b and _reach(p, b.center(), D.darkness.reach): now.out.erase(id); if counts(b, s.home()): _deed(p.name)
+func _light(p: Sim.P, bid: Variant) -> void:
+	if not _is("darkness") or not bid is int or not _out(bid): return
+	if bid < 0 and p.dead <= 0.0 and Village.up(p) and s.parts.village.lamp(-bid) and s.parts.village._piece(p, [-bid], D.darkness.reach + (4.0 if s.trust else 0.0)): now.out.erase(bid)
+	if bid < 0 or not _feet(p): return
+	var b: Factory.B = s.fac.all.get(bid); if b and _reach(p, b.center(), D.darkness.reach): now.out.erase(bid); if counts(b, s.home()): _deed(p.name)
 
 # ---------------------------------------------------------------- blood
 ## The springs: the open water nearest home, a little apart. The same ones every time, as long as home is where it is.

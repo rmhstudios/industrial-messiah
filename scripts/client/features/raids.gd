@@ -49,7 +49,7 @@ static func _shield() -> Array:
 		if a[Mesh.ARRAY_COLOR] != null and a[Mesh.ARRAY_COLOR].size() == v.size(): o[2].append_array(a[Mesh.ARRAY_COLOR])
 		else: for q in v.size(): o[2].append(Color.WHITE)
 		for q: int in a[Mesh.ARRAY_INDEX]: o[3].append(from + q)
-	var beam := func(a: Vector3, b: Vector3, r: float) -> void: var c := CylinderMesh.new(); c.top_radius = r * 0.8; c.bottom_radius = r; c.height = a.distance_to(b); c.radial_segments = 7; c.rings = 1; var y := a.direction_to(b); var x := y.cross(Vector3(0.3, 0.1, 1.0)).normalized(); put.call("twig", c, 0, Transform3D(Basis(x, y, x.cross(y)), (a + b) * 0.5))
+	var beam := func(a: Vector3, b: Vector3, radius: float) -> void: var c := CylinderMesh.new(); c.top_radius = radius * 0.8; c.bottom_radius = radius; c.height = a.distance_to(b); c.radial_segments = 7; c.rings = 1; var y := a.direction_to(b); var x := y.cross(Vector3(0.3, 0.1, 1.0)).normalized(); put.call("twig", c, 0, Transform3D(Basis(x, y, x.cross(y)), (a + b) * 0.5))
 	var lean := func(x: float, y: float) -> Vector3: return Vector3(x, y, -0.30 + 0.16 * (y - 0.3) + 0.26 * pow(absf(x) / 1.15, 2.0))   # it bellies out to the front, and leans back
 	for q in [["leather", 0.0, 1.0], ["pit", 0.045, -1.0]]:   # outside and inside
 		const N := 10; const M := 7; var a := []; a.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var n := PackedVector3Array(); var t := PackedInt32Array()

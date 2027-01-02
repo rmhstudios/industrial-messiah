@@ -25,6 +25,7 @@ func _render_callback(_ty: int, data: RenderData) -> void:
 		var head := cam + _was + PackedFloat32Array([g.x, g.y, s, asp, off.x - floorf(off.x), off.y - floorf(off.y), 1.0 if cut or new else dt, _n]); rd.buffer_update(l.p, 0, head.size() * 4, head.to_byte_array()); var u := UniformSetCacheRD.get_cache(_sh, 0, [_u(0, [_near, dep]), _u(1, [_near, mot]), _u(2, [l.a], RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER), _u(3, [l.b], RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER), _u(4, [l.c], RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER), _u(5, [l.t], RenderingDevice.UNIFORM_TYPE_IMAGE), _u(6, [l.p], RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER)])
 		var q := rd.compute_list_begin(); rd.compute_list_bind_compute_pipeline(q, _pipe); rd.compute_list_bind_uniform_set(q, u, 0)
 		for i in 3:
+			@warning_ignore("integer_division")
 			var push := PackedInt32Array([i, 0, 0, 0]).to_byte_array(); rd.compute_list_set_push_constant(q, push, push.size()); rd.compute_list_dispatch(q, (n * (1 if i == 2 else 2) + 63) / 64, 1, 1); rd.compute_list_add_barrier(q)
 		rd.compute_list_end()
 	_was = cam

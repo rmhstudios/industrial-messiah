@@ -8,7 +8,7 @@ var _full := {}                        ## id of a rod -> seconds it is still cha
 
 func tick(dt: float) -> void:
 	var rods := s.fac.of("rod"); if rods.is_empty(): _full = {}; return
-	for id: int in _full.keys(): _full[id] -= dt; if _full[id] <= 0.0 or not s.fac.all.has(id): _full.erase(id)
+	for eid: int in _full.keys(): _full[eid] -= dt; if _full[eid] <= 0.0 or not s.fac.all.has(eid): _full.erase(eid)
 	_next = minf(_next, _wait()) - dt; if _next > 0.0: return
 	_next = _wait(); var to: Factory.B = rods[0]; for b: Factory.B in rods: if _full.get(b.id, 0.0) < _full.get(to.id, 0.0): to = b   # the emptiest
 	_full[to.id] = D.charge; s.fac.nat.strike(to.id, D.charge); s.emit.call("bolt", [to.id], 0)

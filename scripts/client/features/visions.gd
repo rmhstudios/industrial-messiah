@@ -19,7 +19,7 @@ var now := {}                      ## what the part says
 var kind := ""; var t := 0.0; var where := Vector3.ZERO; var _fade := 0.0; var _gone := false   ## which is seen, for how long, and whether it breaks off
 var _set: Node3D; var _all := {}; var _mats := {}; var _veil: MeshInstance3D; var _vm: ShaderMaterial; var _lamp: OmniLight3D; var _bits := {}; var _sound: AudioStreamPlayer
 var _glows: Array[ShaderMaterial] = []; var _way := Vector2.UP; var _bare: Array[Vector3i] = []; var _turned := [0.0, 0.0, 0.0]; var _time := 0.0
-var _light: Node3D; var _shines: Array[Node3D] = []; var _jars: Node3D; var _stone: Node3D; var _dug := -1.0; var _found := 0.0; var _known := Vector3.ZERO; var _glow_: OmniLight3D
+var _light: Node3D; var _shines: Array[Node3D] = []; var _jars: Node3D; var _stone: Node3D; var _found := 0.0; var _known := Vector3.ZERO; var _glow_: OmniLight3D
 
 # ---------------------------------------------------------------- made while loading
 func _ready() -> void:
@@ -45,7 +45,7 @@ func _mat(sh: String, first: int, over := {}) -> ShaderMaterial:
 	return m
 func _omni(n: Node3D, far: float) -> OmniLight3D: var l := OmniLight3D.new(); l.light_color = Color("ffc060"); l.omni_range = far; l.light_specular = 0.2; l.visible = false; n.add_child(l); return l
 func _glow(n: Node3D, p: Vector3, size: float, power: float, tone := "ffd07a", first := 60) -> MeshInstance3D: var q := QuadMesh.new(); q.size = Vector2(2, 2); var m := _put(n, q, p); m.material_override = _mat("vision_light", first, {disc = true, power = power, tone = tone}); m.scale = Vector3(size, size, 1.0); return m
-func _shaft(n: Node3D, y: float, high: float, r0: float, r1: float, power: float, foot := 0.0) -> MeshInstance3D: var c := CylinderMesh.new(); c.height = high; c.bottom_radius = r0; c.top_radius = r1; c.radial_segments = 40; c.rings = 1; c.cap_top = false; c.cap_bottom = false; var m := _put(n, c, Vector3(0, y + high * 0.5, 0)); m.material_override = _mat("vision_light", 58, {power = power, foot = foot, tone = "ffd07a"}); return m
+func _shaft(n: Node3D, y: float, high: float, r0: float, r1: float, power: float, low := 0.0) -> MeshInstance3D: var c := CylinderMesh.new(); c.height = high; c.bottom_radius = r0; c.top_radius = r1; c.radial_segments = 40; c.rings = 1; c.cap_top = false; c.cap_bottom = false; var m := _put(n, c, Vector3(0, y + high * 0.5, 0)); m.material_override = _mat("vision_light", 58, {power = power, low = low, tone = "ffd07a"}); return m
 func _put(n: Node3D, mesh: Mesh, p := Vector3.ZERO) -> MeshInstance3D: var m := MeshInstance3D.new(); m.mesh = mesh; m.position = p; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.extra_cull_margin = 8.0; n.add_child(m); return m
 func _many(n: Node3D, mesh: Mesh, count: int) -> MultiMesh: var m := Mats.multi(mesh, count); m.multimesh.visible_instance_count = count; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3(-90, -30, -200), Vector3(180, 200, 260)); n.add_child(m); return m.multimesh
 func _motes(n: Node3D, p: Vector3, box: Vector3, count: int, over := {}) -> ShaderMaterial:
@@ -152,6 +152,7 @@ func _clear() -> void:
 func _lay_bones() -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 4; _vm.set_shader_parameter("bare", Vector4(where.x + _way.x * 18.0, where.z + _way.y * 18.0, 27.0, 0))
 	for i in RANKS.x * RANKS.y:
+		@warning_ignore("integer_division")
 		var x := (i % RANKS.x - RANKS.x / 2) * 2.6 + r.randf_range(-0.3, 0.3); var z := -4.6 - (i / RANKS.x) * 3.3 + r.randf_range(-0.3, 0.3); var row := i / RANKS.x
 		var c := Color(row * 0.20 + r.randf_range(0.0, 0.7), r.randf(), (_y(x + 0.5, z) - _y(x - 0.5, z)), (_y(x, z + 0.5) - _y(x, z - 0.5))); var o := Transform3D(Basis.from_scale(Vector3.ONE * r.randf_range(0.95, 1.08)), Vector3(x, _y(x, z), z))
 		for m: MultiMesh in _bits.host: m.set_instance_transform(i, o); m.set_instance_custom_data(i, c)
@@ -160,7 +161,7 @@ func _lay_wheels() -> void:
 	var y := _y(0, -24); _bits.hang.position = Vector3(0, y + HIGH, -24); _bits.beam.position = Vector3(0, y - 0.3 + HIGH * 0.5, -24); _bits.pool.position = Vector3(0, y + 0.6, -24); _bits.jars.position = Vector3(0, y, -24); _lamp.position = _set.transform * Vector3(0, y + 9.0, -24); _lamp.omni_range = 34.0
 func _lay_statue() -> void:
 	var y := maxf(_y(-6, FAR), -1.0); for i in range(1, 9): y = maxf(y, 1.6 + (_y(-5.0 * i / 8.0, FAR * i / 8.0) - 1.6) * 8.0 / i - 1.0)   # no rise of the ground hides the feet
-	_bits.king.position = Vector3(-6, minf(y, 9.0), FAR); var foot := where.y + minf(y, 9.0); _tell(_mats.statue, "haze_up", Vector2(foot, foot + 50.0)); _bits.town.position = _bits.king.position + Vector3.DOWN * 0.3; for q: Array in _bits.wisps: q[0].position = _bits.king.position + q[1]
+	_bits.king.position = Vector3(-6, minf(y, 9.0), FAR); var base_y := where.y + minf(y, 9.0); _tell(_mats.statue, "haze_up", Vector2(base_y, base_y + 50.0)); _bits.town.position = _bits.king.position + Vector3.DOWN * 0.3; for q: Array in _bits.wisps: q[0].position = _bits.king.position + q[1]
 	_bits.crown.position = _bits.king.position + Vector3(0, 47, -4); _bits.blow.position = _bits.king.position + Vector3(0, 3.0, 9); _bits.chaff_at.position = _bits.king.position + Vector3(0, 22, 2); _lamp.position = _set.transform * Vector3(0, 6, -8); _lamp.omni_range = 26.0; _lamp.light_color = Color("ff9a6a")
 func _lay_writing() -> void: _all.writing.position.y = clampf(_y(0, -7), -1.0, 1.5) + 0.25; _lamp.omni_range = 11.0
 func _lay_ladder() -> void: _all.ladder.position.y = clampf(_y(0, -7), -1.5, 2.0); _lamp.position = _set.transform * Vector3(0, 4, -6); _lamp.omni_range = 24.0
@@ -194,15 +195,15 @@ func _statue(f: float) -> void:
 	_tell(l, "along", Vector4(0, 1, 0, 26) if t < 3.0 else Vector4.ZERO); _tell(l, "from", -1.0); _tell(l, "show", up); K.rotation = Vector3(0, PI, sin(t * 40.0) * 0.004 * float(hit > 0.0 and whole))
 	for b: Dictionary in _bits.bits:   # the feet break first and all of it comes after them, from below
 		var n: MeshInstance3D = b.n; n.visible = not whole; if whole: continue
-		var a := maxf(0.0, hit - 0.75 - b.wait); var from: Vector3 = b.at; var push: Vector3 = b.push; var q := from + push * a + Vector3.DOWN * 5.2 * a * a; var low := 0.35 + 0.05 * absf(push.x); if q.y < low: q.y = low
-		n.position = q; n.rotation = b.turn * a * 0.5; var small := 1.0 - ease_((a - 1.2) / 2.2); n.scale = Vector3.ONE * maxf(small, 0.001); n.visible = small > 0.01
-	var q := clampf((t - 3.9) / 1.1, 0.0, 1.0); var foot: Vector3 = K.position + Vector3(-2.8, 2.0, 7.5); var rock: Node3D = _bits.rock; rock.visible = q > 0.0; var grow := ease_((hit - 1.6) / 3.4)   # Daniel 2:35: and it filled the whole earth
-	rock.position = (foot + Vector3(-46, 26, 24)).lerp(foot, q) + Vector3.UP * (sin(q * PI) * 9.0 - 1.0 * grow); rock.rotation = Vector3(t * 3.0, t * 2.0, 0) if q < 1.0 else Vector3(15.0, 10.0, 0); rock.scale = Vector3.ONE * (2.2 + 6.5 * grow)
+		var a := maxf(0.0, hit - 0.75 - b.wait); var from: Vector3 = b.at; var push: Vector3 = b.push; var spot := from + push * a + Vector3.DOWN * 5.2 * a * a; var low := 0.35 + 0.05 * absf(push.x); if spot.y < low: spot.y = low
+		n.position = spot; n.rotation = b.turn * a * 0.5; var small := 1.0 - ease_((a - 1.2) / 2.2); n.scale = Vector3.ONE * maxf(small, 0.001); n.visible = small > 0.01
+	var q := clampf((t - 3.9) / 1.1, 0.0, 1.0); var foot_at: Vector3 = K.position + Vector3(-2.8, 2.0, 7.5); var rock: Node3D = _bits.rock; rock.visible = q > 0.0; var grow := ease_((hit - 1.6) / 3.4)   # Daniel 2:35: and it filled the whole earth
+	rock.position = (foot_at + Vector3(-46, 26, 24)).lerp(foot_at, q) + Vector3.UP * (sin(q * PI) * 9.0 - 1.0 * grow); rock.rotation = Vector3(t * 3.0, t * 2.0, 0) if q < 1.0 else Vector3(15.0, 10.0, 0); rock.scale = Vector3.ONE * (2.2 + 6.5 * grow)
 	_p(_bits.blow, 0.9 * exp(-maxf(hit, 0.0) * 1.6) * float(hit > 0.0) * f); _p(_bits.crown, 0.13 * up * f * (1.0 - ease_((hit - 0.8) / 2.0))); (_bits.chaff as ShaderMaterial).set_shader_parameter("t", maxf(0.0, hit - 1.2)); _bits.chaff_at.visible = hit > 1.2; _tell(_bits.town_mats, "show", up * (1.0 - ease_((hit - 1.0) / 1.6))); _tell(_bits.town_mats, "along", Vector4.ZERO); for g: Array in _bits.wisps: _p(g[0], g[2] * up * f); (_bits.chaff as ShaderMaterial).set_shader_parameter("power", f); _lamp.light_energy = 0.8 * f
 func _writing(f: float) -> void:
-	var u := [clampf((t - 1.8) / 2.2, 0.0, 1.0), clampf((t - 4.5) / 2.8, 0.0, 1.0)]; var k := 0.9; var line := 0 if t < 4.25 else 1; var half := [3.14, 4.27]
+	var u := [clampf((t - 1.8) / 2.2, 0.0, 1.0), clampf((t - 4.5) / 2.8, 0.0, 1.0)]; var k := 0.9; var row := 0 if t < 4.25 else 1; var half := [3.14, 4.27]
 	for i in 2: _bits.lines[i].set_shader_parameter("from", -half[i] - 0.2); _bits.lines[i].set_shader_parameter("along", Vector4(-1, 0, 0, half[i] * 2.0 + 0.4)); _bits.lines[i].set_shader_parameter("show", u[i])
-	var top := 1.05 + (1.1 + 0.42) * k; var x: float = lerpf(-half[line], half[line], u[line]) * k; var busy_: bool = u[line] > 0.0 and u[line] < 1.0; var y: float = top - line * 1.05 * k + sin(t * 9.0) * 0.30 * float(busy_); var lift := 0.0
+	var top := 1.05 + (1.1 + 0.42) * k; var x: float = lerpf(-half[row], half[row], u[row]) * k; var busy_: bool = u[row] > 0.0 and u[row] < 1.0; var y: float = top - row * 1.05 * k + sin(t * 9.0) * 0.30 * float(busy_); var lift := 0.0
 	if t > 4.0 and t < 4.5: var e := ease_((t - 4.0) / 0.5); x = lerpf(half[0], -half[1], e) * k; y = top - e * 1.05 * k; lift = sin(e * PI) * 0.5
 	if t < 1.8: lift = 1.0 - ease_((t - 0.7) / 1.1)
 	if t > 7.4: lift = ease_((t - 7.4) / 1.0) * 0.9
@@ -233,7 +234,7 @@ func _signs(dt: float) -> void:
 	var i := 0; for q: Vector2 in [_at("wheels"), _wall(), _at("ladder")]: var s := _shines[i]; i += 1; s.visible = q.is_finite() and kind == ""; if s.visible: s.position = w.terrain.at(q)
 	var o := _at("ladder"); _stone.visible = o.is_finite(); if _stone.visible: _stone.position = w.terrain.at(o)
 	_jars.visible = _found > 0.0; if _jars.visible: _jars.position = _known + Vector3.DOWN * 1.5 * (1.0 - ease_((FOUND - _found) / 1.2) * ease_(_found / 2.0))
-func fx(n: String, p: Vector3, x: Variant) -> bool:
+func fx(n: String, p: Vector3, _x: Variant) -> bool:
 	match n:
 		"light_up": w.fx.burst("soul", p + Vector3.UP * 0.9); w.fx.flash(p + Vector3.UP, Color("ffe2a0"), 2.0, 7.0, 0.6); Sfx.play("vision_gift", p, 0.5)
 		"light_dust": w.fx.burst("soul", p + Vector3.UP); w.fx.burst("land", p)

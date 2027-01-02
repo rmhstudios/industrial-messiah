@@ -57,7 +57,7 @@ func _told_to_end() -> void:
 
 ## The same signal again long before the next frame, as `timeout` and a closing terminal send it, is one wish to end. Again after more than a second it is a player who has had enough.
 func _twice() -> void:
-	var far := Far.new(); var port := Door.open(far.start, ok); var g := _game(port); var hole := PacketPeerUDP.new(); var door := Door.open(func(p): return hole.bind(p, "127.0.0.1"), ok); var h := _start(["-s", "tests/goodbye.gd", "--", "hang", str(door)])
+	var far := Far.new(); var port := Door.open(far.start, ok); var g := _game(port); var hole := PacketPeerUDP.new(); var door := Door.open(func(port_no): return hole.bind(port_no, "127.0.0.1"), ok); var h := _start(["-s", "tests/goodbye.gd", "--", "hang", str(door)])
 	var home := OS.get_user_data_dir().path_join("bye_%d" % door); var there := Door.free_one(ok); var s := _start(["--", "--server", "x", "--port", str(there), "--name", "Bye", "--awake", "x"], NOHUP + ["env", "XDG_DATA_HOME=" + home])
 	ok(await _wait(func(): return far.here, 30.0), "a guest"); _tell(g, "TERM", 3); ok(await _wait(func(): return not far.here, SOON), "told twice: gone at once"); await _ended(g, "a guest told twice"); far.stop()
 	var p := ENetMultiplayerPeer.new(); p.create_client("127.0.0.1", there); p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); ok(await _wait(func(): p.poll(); return p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED, 30.0), "a server"); p.close()

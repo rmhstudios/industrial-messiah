@@ -46,7 +46,7 @@ func step(_dt: float) -> void:
 	if _above: for n: Node3D in _lit: n.transform = w.feature("village").view.transform
 	if not _frame.drawn: _point(); return
 	if not busy(): _end(); return
-	var new := _frame.follow(); var one := _one(); _frame.visible = not one; _frame.plate.visible = not one
+	_frame.follow(); var one := _one(); _frame.visible = not one; _frame.plate.visible = not one
 	var key := hash([_frame.rect, one, w.fac.all.size(), w.fac.shell.size()]); if key == _key: return
 	_key = key; _above = false; picks = ([] if _first == 0 or not w.fac.all.has(_first) else _single(w.fac.all[_first])) if one else _area(); _light(); _say()
 ## Not drawn, or not yet: what one press would take.

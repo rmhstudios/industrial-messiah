@@ -46,12 +46,12 @@ func _host_flight(b) -> void:
 	var s: Sim = b.sim; var g: int = b.friend(); var q: Sim.P = s.players[g]; var x: Dictionary = b.w.ents.people[g]; var t: Vector2i = b.nearest("silo", Vector2i(8, 8)); var mid := (Vector2(t) + Vector2(1.5, 1.5)) * 2.0
 	await b.put_at(mid + Vector2(0, 9)); await b.look_at(b.w.terrain.at(mid)); Con.run("build granary"); var o := _granary(b); if not b.ok(o != null and o.center().distance_to(mid) < 3.0, "a granary where the host looks"): return
 	# in the picture of the host, at one moment of the guest's clock
-	var said := []; var silent := silences(g); var steps := []; var last := Vector3.INF; b.mark("fly"); await b.wait_mark("off", 10); var was: float = b.t
+	var steps_said := []; var silent := silences(g); var steps := []; var last := Vector3.INF; b.mark("fly"); await b.wait_mark("off", 10); var was: float = b.t
 	while not b.heard("up") and not b.over:
 		await b.get_tree().process_frame; var dt: float = b.t - was; was = b.t; if last.is_finite(): steps.append([now(), x.at.distance_to(last) - PACE * maxf(dt, 1.0 / 60.0)])
-		last = x.at; said.append([x.beat.t, x.track.pos, now()])
+		last = x.at; steps_said.append([x.beat.t, x.track.pos, now()])
 	await b.wait_mark("up"); await b.until(func(): return x.at.distance_to(b.kept("top")) < 0.3 and q.pos.distance_to(b.kept("top")) < 0.3, 3, "them to be up there for the host as well"); var own: Array = b.kept("flight"); var off := 0.0; var gap := 0.0; var n := 0; var i := 0
-	for r: Array in said:
+	for r: Array in steps_said:
 		while i < own.size() - 2 and own[i + 1][0] < r[0]: i += 1
 		var u: Array = own[i]; var v: Array = own[i + 1]; if r[0] < u[0] or r[0] > v[0]: continue
 		n += 1; var far: float = (u[1] as Vector3).lerp(v[1], inverse_lerp(u[0], v[0], r[0])).distance_to(r[1]); if silent.call(r[2]): gap = maxf(gap, far)
@@ -66,11 +66,11 @@ func _host_sees(b, where: String, what: String) -> void:
 	var x: Dictionary = b.w.ents.people[b.friend()]; var q: Sim.P = b.sim.players[b.friend()]; var at: Vector3 = b.kept(where); await b.until(func(): return x.at.distance_to(at) < 0.2 and q.pos.distance_to(at) < 0.2 and q.on == 0 and x.on == 0, 4, "the guest to be seen " + what)
 func _guest_flight(b) -> void:
 	var p: Player = b.w.player; await b.wait_mark("fly"); await b.until(func(): return _granary(b) != null and _granary(b).data.has("xf"), 3, "the granary"); var mid := _granary(b).center(); await b.put_at(mid + Vector2(12, 0)); var floor_ := p.pos.y; await b.wait(0.5)
-	Con.run("noclip"); b.ok(p.guide.is_valid() and _dev(b)._flies(), "in the air at once"); var log := []; var note := func() -> void: log.append([p.clock, p.pos])
+	Con.run("noclip"); b.ok(p.guide.is_valid() and _dev(b)._flies(), "in the air at once"); var trail := []; var note := func() -> void: trail.append([p.clock, p.pos])
 	b.get_tree().process_frame.connect(note); b.mark("off"); p.yaw = PI * 0.5; p.pitch = 0.0; var within := [0]; b.key(KEY_W, true); await b.until(func(): within[0] += int(_inside(b)); return p.pos.x < mid.x - 10.0, 6, "to come out on the other side"); b.key(KEY_W, false); b.ok(within[0] >= 3 and absf(p.pos.z - mid.y) < 0.5, "through the granary, %d pictures inside of it" % within[0])
 	b.key(KEY_SPACE, true); await b.until(func(): return p.pos.y > floor_ + HIGH, 6, "%.0f m up" % HIGH); b.key(KEY_SPACE, false); await b.until(func(): return p.vel.length() < 0.01, 3, "to hang there"); await b.wait(0.3); b.get_tree().process_frame.disconnect(note)
-	var back := 0.0; for i in range(1, log.size()): back = maxf(back, log[i][1].distance_to(log[i - 1][1]) - PACE * (log[i][0] - log[i - 1][0]))
-	b.ok(back < 0.05, "nobody puts them anywhere: %.3f m" % back); b.keep("flight", log); b.keep("top", p.pos); var had := _hp(b); b.mark("up"); await _cheats(b, false); await _feet(b); b.ok(absf(p.pos.y - b.w.terrain.height(p.pos.x, p.pos.z)) < 0.1 and _hp(b) == had, "on the ground, unharmed: %.0f" % _hp(b)); await _steps(b, 0.0, 3.0); b.keep("stand", p.pos); b.mark("landed")
+	var back := 0.0; for i in range(1, trail.size()): back = maxf(back, trail[i][1].distance_to(trail[i - 1][1]) - PACE * (trail[i][0] - trail[i - 1][0]))
+	b.ok(back < 0.05, "nobody puts them anywhere: %.3f m" % back); b.keep("flight", trail); b.keep("top", p.pos); var had := _hp(b); b.mark("up"); await _cheats(b, false); await _feet(b); b.ok(absf(p.pos.y - b.w.terrain.height(p.pos.x, p.pos.z)) < 0.1 and _hp(b) == had, "on the ground, unharmed: %.0f" % _hp(b)); await _steps(b, 0.0, 3.0); b.keep("stand", p.pos); b.mark("landed")
 	await _cheats(b, true); Con.run("noclip"); Con.run("setpos %f %f %f" % [mid.x, mid.y, floor_ + 1.5]); b.ok(_dev(b)._flies() and _inside(b), "inside of the granary"); await b.wait(0.3); b.keep("mid", p.pos); b.mark("inside"); await _cheats(b, false); await _feet(b); var s := p.surface(p.pos)
 	b.ok(s.size() == 2 and s[1] == _granary(b) and p.pos.y > floor_ + 4.0, "on its roof, %.1f m up" % (p.pos.y - floor_)); b.keep("roof", p.pos); b.mark("roof"); await b.wait_mark("down"); await _steps(b, 0.0, 7.0); b.ok(p.surface(p.pos)[1] == null and absf(p.pos.y - b.w.terrain.height(p.pos.x, p.pos.z)) < 0.1, "and down from it"); b.keep("stand", p.pos); b.mark("grass"); await _cheats(b, true)
 func _feet(b) -> void:
@@ -79,7 +79,7 @@ func _feet(b) -> void:
 # ---------------------------------------------------------------- 3. a blow
 func _host_god(b) -> void:
 	var s: Sim = b.sim; var d: Dev = s.parts.dev; var g: int = b.friend(); var q: Sim.P = s.players[g]; await b.wait_mark("holy"); var at := q.p2(); await b.put_at(at + Vector2(0, 7)); Con.run("notarget"); await b.look_at(b.w.terrain.at(at + Vector2(0, 3))); Con.run("npc_create raider")
-	var l: Array = s.ents.values().filter(func(e): return e.kind == "enemy"); if not b.ok(l.size() == 1, "a raider"): return
+	var l: Array = s.ents.values().filter(func(ent): return ent.kind == "enemy"); if not b.ok(l.size() == 1, "a raider"): return
 	var e: Sim.Ent = l[0]; var blows := [0, e.cd]; var count := func() -> bool: blows[0] += int(e.cd > blows[1] + 0.5); blows[1] = e.cd; return blows[0] >= 2
 	await b.until(count, 15, "two of its blows"); s.emit.call("strike", [20.0, e.pos, true, 0, 0.0, s.time], g); await b.wait(0.5); b.ok(q.hp == Data.PLAYER_HP and d.god.has(g), "unharmed after %d blows" % blows[0]); b.mark("blows"); await b.wait_mark("whole")
 	await b.put_at(at + Vector2(0, 45)); Con.run("sv_cheats 0"); b.ok(d.god.is_empty() and d.unseen.is_empty(), "nobody is a god"); await b.until(func(): return q.hp < Data.PLAYER_HP, 12, "a blow that tells"); await b.wait_mark("hurt"); Con.run("sv_cheats 1"); await _cmd(b, "ent_remove_all raider", "1 removed"); b.mark("alone"); await b.wait_mark("mended"); b.ok(q.hp == Data.PLAYER_HP and q.dead == 0.0, "whole again")

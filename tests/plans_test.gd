@@ -23,7 +23,7 @@ func crew_(names: Array) -> Array:   # [a sim, what it said: [message, data, to 
 func told_(said: Array, what: String) -> Array: return said.filter(func(q): return q[0] == what)
 func toasts_(said: Array) -> Array: return told_(said, "toast").map(func(m): return m[1][0])
 func again_(s: Sim) -> Sim: return Sim.from_save(bytes_to_var(var_to_bytes(s.to_save())))
-func give_(s: Sim, cost: Dictionary, n := 1) -> void: for k in cost: s.storage[k] = s.storage.get(k, 0) + cost[k] * n
+func give_(s: Sim, cost: Dictionary, count := 1) -> void: for k in cost: s.storage[k] = s.storage.get(k, 0) + cost[k] * count
 func price_(s: Sim, type: String, tier := 1) -> Dictionary: return s.parts.tablets._price(type, tier)
 ## A row of streams, two forges behind it and a floor with a chest on it.
 func rows_() -> Array:
@@ -51,7 +51,7 @@ func test_plan_order() -> void:
 	s.request(1, "tablet_lay", [1, Vector2i(10, 20), 0, true]); s.request(1, "tablet_lay", [1, Vector2i(10, 30), 0, true]); run(s, 0.3); ok(P.list.map(func(x): return x.id) == [1, 2, 3], "in the order they were laid")
 	s.request(2, "plan_up", [3]); s.request(2, "plan_up", [3]); s.request(2, "plan_up", [3]); ok(P.list.map(func(x): return x.id) == [3, 1, 2], "to the top"); give_(s, price_(s, "floor"), 4); run(s, 3.0); ok(P.list[0].left.size() == 9 and P.list[1].left.size() == 13, "the top one gets the goods")
 	s.request(1, "plan_hold", [3, true]); give_(s, price_(s, "floor"), 4); run(s, 3.0); ok(P.list[0].left.size() == 9 and P.list[1].left.size() == 9, "one on hold keeps nothing back")
-	var n := s.fac.all.size(); s.request(1, "plan_drop", [3]); ok(P.list.size() == 2 and s.fac.all.size() == n, "what stands stays when it is given up"); for a in [[], [99], ["x"], [1, 5], [1.5]]: for w in ["plan_up", "plan_hold", "plan_first", "plan_drop", "plan_x"]: if not (w in ["plan_drop", "plan_up"] and a == [1, 5]): s.request(2, w, a)
+	var count := s.fac.all.size(); s.request(1, "plan_drop", [3]); ok(P.list.size() == 2 and s.fac.all.size() == count, "what stands stays when it is given up"); for a in [[], [99], ["x"], [1, 5], [1.5]]: for w in ["plan_up", "plan_hold", "plan_first", "plan_drop", "plan_x"]: if not (w in ["plan_drop", "plan_up"] and a == [1, 5]): s.request(2, w, a)
 	ok(P.list.size() == 2 and not P.list[0].hold, "nonsense changes nothing")
 func test_plan_many() -> void:
 	var c := crew_(["A"]); var s: Sim = c[0]; s.parts.tablets._add({name = "One", size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]}, "A")

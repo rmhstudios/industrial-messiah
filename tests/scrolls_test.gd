@@ -14,8 +14,8 @@ func _init() -> void:
 
 # ---------------------------------------------------------------- helpers
 func run(s: Sim, sec: float) -> void: for i in int(sec / Data.TICK): s.tick()
-func world(seed := 5, vow := "", rank := C.rank) -> Array:
-	var s := Sim.new(seed, 0, 1, vow); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 1000
+func world(from_seed := 5, vow := "", rank := C.rank) -> Array:
+	var s := Sim.new(from_seed, 0, 1, vow); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 1000
 	s.raid_t = 1e5; s.storm_t = 1e9; s.rogue_t = 1e9; s.contract_t = 1e9; s.worm_cd = 1e9; s.rules.plagues = false; var said := []
 	for i in 2: s.join(i + 1, char(65 + i))
 	s.emit = func(m, d, to = 0): said.append([m, d, to])
@@ -67,19 +67,19 @@ func test_scrolls_begin() -> void:
 	run(s, 3.0); ok(toasts(q[1], Scrolls.FIRST).size() == 1, "not twice")
 func test_scrolls_places() -> void:
 	var worst := {}
-	for seed in range(1, 9):
-		var s: Sim = world(seed)[0]; var p := part(s); var order := p.order.duplicate(); var used := []
+	for from_seed in range(1, 9):
+		var s: Sim = world(from_seed)[0]; var p := part(s); var order := p.order.duplicate(); var used := []
 		ok(order.size() == 6 and order[0] == Riddles.CLIFF and order[4] == Riddles.CAVERN and order[5] == Riddles.TREASURY and Riddles.LAKE in order.slice(1, 4) and Riddles.GRASS in order.slice(1, 4) and Riddles.KEEP in order.slice(1, 4), "order %s" % [order])
 		for i in 6:
-			ok(p.rows.size() == i + 1 and p.at.size() == 3, "%d: riddle %d" % [seed, i]); var a := p.at; var row: Array = p.rows[-1]; var from: Vector2 = row[4]
-			var why := fits(s, a, from); ok(why == "", "seed %d, %d: kind %d: %s" % [seed, i, a[0], why])
+			ok(p.rows.size() == i + 1 and p.at.size() == 3, "%d: riddle %d" % [from_seed, i]); var a := p.at; var row: Array = p.rows[-1]; var from: Vector2 = row[4]
+			var why := fits(s, a, from); ok(why == "", "seed %d, %d: kind %d: %s" % [from_seed, i, a[0], why])
 			used.append(a[0]); ok(row[0] == a[0], "the row tells the kind")
 			ok(from == (Vector2.ZERO if i == 0 else Scrolls.above(p.opened[-1][1])), "measured from the last")
 			var to := Scrolls.above(a[1]); ok(row[2] == Riddles.way(from, to) and row[3] == Riddles.far(from, to), "way and far: %s" % [row])
 			if i == 5: var far := to.distance_to(from); ok(a[0] == Riddles.TREASURY and far >= 99.0 and far <= 501.0, "treasury %.0f m on" % far)
 			var t := Time.get_ticks_usec(); p.place(order[i], from, p._dice("again")); var took := (Time.get_ticks_usec() - t) / 1000.0; worst[order[i]] = maxf(worst.get(order[i], 0.0), took)
 			open_next(s)
-		if used != order: print("  seed %d meant %s, got %s" % [seed, order, used])
+		if used != order: print("  seed %d meant %s, got %s" % [from_seed, order, used])
 		ok(p.open and p.at.is_empty() and p.opened.size() == 6 and p.rows.size() == 6, "all found")
 	print("  worst ms to place, by kind: ", worst)
 func test_scrolls_reach() -> void:

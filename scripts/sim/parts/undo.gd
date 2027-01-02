@@ -24,8 +24,9 @@ func _deed(p: Sim.P, kind: String, far := REACH) -> Dictionary:
 	l.append({kind = kind, seq = p.seq, far = far, recs = [], tried = false}); if l.size() > MOST: l.pop_front()
 	return l[-1]
 ## `was`: what stood on that tile before, a belt that was replaced or the track under a lamp. `left`: what such a belt gave beyond the price, see Factory.bill.
-func built(p: Sim.P, b: Factory.B, cost: Dictionary, line: bool, was: Factory.B, left := {}) -> void:
-	_deed(p, "built", LINE if line else REACH).recs.append({id = b.id, type = b.type, pos = b.pos, rot = b.rot, tier = b.tier, paid = {} if s.parts.dev.gratis() else cost.duplicate(), was = _snap(was) if was else null, left = left})
+func built(p: Sim.P, b: Factory.B, cost: Dictionary, line: bool, was: Factory.B, rest := {}) -> void:
+	@warning_ignore("incompatible_ternary")
+	_deed(p, "built", LINE if line else REACH).recs.append({id = b.id, type = b.type, pos = b.pos, rot = b.rot, tier = b.tier, paid = {} if s.parts.dev.gratis() else cost.duplicate(), was = _snap(was) if was else null, left = rest})
 ## A belt that was drawn over another way.
 func turned(p: Sim.P, b: Factory.B, was: int, line: bool) -> void: _deed(p, "built", LINE if line else REACH).recs.append({id = b.id, type = b.type, pos = b.pos, turn = [was, b.rot]})
 ## A room was paid as one: what was paid is shared among its pieces by their prices, to the last grain.
@@ -52,7 +53,7 @@ func dismantle(p: Sim.P, b: Factory.B) -> String:
 ## A whole area, as one deed. Whoever asked hears `cleared`: [their request number, ids that are gone].
 func clear(p: Sim.P, ids: Array) -> void:
 	var l := []; var seen := {}; var recs := []; var no := []
-	for id in ids.slice(0, Data.CLEAR.pieces): if id is int and not seen.has(id): seen[id] = true; var b: Factory.B = s.fac.all.get(id); if b and b.type not in ["hub", "hatch"] and b.center().distance_to(p.p2()) <= REACH + SLACK + (20.0 if s.trust else 0.0): l.append(b)
+	for bid in ids.slice(0, Data.CLEAR.pieces): if bid is int and not seen.has(bid): seen[bid] = true; var b: Factory.B = s.fac.all.get(bid); if b and b.type not in ["hub", "hatch"] and b.center().distance_to(p.p2()) <= REACH + SLACK + (20.0 if s.trust else 0.0): l.append(b)
 	s.as_one = []; var types := {}
 	var down := func(b: Factory.B) -> void:
 		var snap := _snap(b); var why := s.take_down(b); if why != "": no.append(_no(b.type, why)); return
@@ -192,14 +193,15 @@ func _unraised(p: Sim.P, d: Dictionary, _gone: Array) -> Array:
 	if done: s.parts.trowel._said(done, p.peer, p.seq)
 	return [done.size(), no]
 func _unremoved(p: Sim.P, d: Dictionary, _gone: Array) -> Array:
-	var done := 0; var no := []; var left: Array = d.recs.filter(func(r): return not s.fac.all.has(r.id)); var more := true; var short := false
-	var many: Variant = {rows = [], higher = [], hurt = []} if left.size() > 1 else null   # told of together
+	var done := 0; var no := []; var gone: Array = d.recs.filter(func(r): return not s.fac.all.has(r.id)); var more := true; var short := false
+	@warning_ignore("incompatible_ternary")
+	var many: Variant = {rows = [], higher = [], hurt = []} if gone.size() > 1 else null   # told of together
 	while more:   # roofs hang from one another, so go on while any of them finds its hold
 		more = false; no.clear()
-		for r: Dictionary in left.duplicate():
+		for r: Dictionary in gone.duplicate():
 			var why := _cannot(r); if why != "": no.append(_no(r.type, why)); continue
 			s.pay(r.gave); if r.gift: s.gifts[r.type] -= 1; if s.gifts[r.type] < 1: s.gifts.erase(r.type)
-			var b := _stand(p, r, many); left.erase(r); done += 1; more = true
+			var b := _stand(p, r, many); gone.erase(r); done += 1; more = true
 			for side in ["inv", "out"]:
 				var got := {}
 				for k in r[side]: var n: int = clampi(s.storage.get(k, 0), 0, r[side][k]); short = short or n < r[side][k]; if n > 0: s.storage[k] -= n; got[k] = n
@@ -232,7 +234,7 @@ func _stand(p: Sim.P, r: Dictionary, many: Variant = null) -> Factory.B:
 func _tablet(p: Sim.P, j: Dictionary) -> bool:
 	var t = s.parts.tablets; var coming: Array = t.jobs.filter(func(q): return not q.has("back") and q.name == p.name)
 	if coming and is_same(coming[-1], j): t._back(p); return true
-	var ids: Array = j.get("ids", []); if not ids.any(func(id): return s.fac.all.has(id)) or t.jobs.any(func(q): return q.has("back") and ids and q.ids.has(ids[0])): return false
+	var ids: Array = j.get("ids", []); if not ids.any(func(bid): return s.fac.all.has(bid)) or t.jobs.any(func(q): return q.has("back") and ids and q.ids.has(ids[0])): return false
 	var l: Dictionary = t.last.get(p.name, {})
 	if l and is_same(l.ids, ids) and s.time < l.until + 1.0: t._back(p)
 	else: s.toast("Too late to take the tablet back", "bad", p.peer)
@@ -244,7 +246,7 @@ func summary(peer: int) -> Array:
 	var r := []
 	for d: Dictionary in deeds.get(peer, []):
 		if d.kind == "tablet":
-			var j: Dictionary = d.job; if s.parts.has("tablets") and s.parts.tablets.jobs.any(func(q): return is_same(q, j)) or j.ids.any(func(id): return s.fac.all.has(id)): r.append([d.kind, [], d.far])
+			var j: Dictionary = d.job; if s.parts.has("tablets") and s.parts.tablets.jobs.any(func(q): return is_same(q, j)) or j.ids.any(func(bid): return s.fac.all.has(bid)): r.append([d.kind, [], d.far])
 		elif d.kind == "moved" and _any(d): var back: Array = d.recs.filter(func(q): return _same(q) != null).map(func(q): return [q.id] + q.from); r.append([d.kind, back if back.size() <= SHOWN else [], d.far])
 		elif _any(d): r.append([d.kind, d.recs.filter(func(q): return d.kind == "built" and not q.has("turn") and _same(q) != null and (q.was == null or q.was.type == "track")).map(func(q): return q.id), d.far])
 	return r

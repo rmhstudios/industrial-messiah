@@ -57,7 +57,7 @@ func _gap(b, who: int) -> float:
 # ---------------------------------------------------------------- both
 ## Both press in the same moment. -> whether the name is theirs to find.
 func _ask(b) -> bool:
-	var p: Player = b.w.player; var f := _f(b); await _stroll(b, func(): return _spot(b, "hart"), 5.0); var ready := func() -> bool: return _see(b, _spot(b, "hart")) == "Name this beast"
+	var f := _f(b); await _stroll(b, func(): return _spot(b, "hart"), 5.0); var ready := func() -> bool: return _see(b, _spot(b, "hart")) == "Name this beast"
 	await b.until(ready, 5, "to be asked for a name"); b.mark("set"); await b.until(func(): ready.call(); return b.heard("set"), 15, "the other to look at it, too"); await b.wait_mark("set")
 	b.key(KEY_E, true); await b.get_tree().process_frame; var open: bool = f.open_; b.key(KEY_E, false); b.ok(open and f.plate.is_visible_in_tree() and f.edit.text == "" or f._taken.has("hart"), "the field is there at once, and empty, unless somebody else was heard of before")
 	await b.wait(1.0); var mine: bool = f.open_; b.mark("field" if mine else "none"); await b.wait_mark("none" if mine else "field", 5); return mine
@@ -81,7 +81,7 @@ func _watch(b, who: int) -> void:
 
 # ---------------------------------------------------------------- each
 func host(b) -> void:
-	var s: Sim = b.sim; var g: int = b.friend(); var q: Sim.P = s.players[g]; var me: int = b.w.my_id; var part: Beasts = s.parts.beasts; var at := _lawn(b); _listen(b); Net.message.connect(_hear); s.clock = 0.4; s.rules.pranks = true
+	var s: Sim = b.sim; var g: int = b.friend(); var q: Sim.P = s.players[g]; var part: Beasts = s.parts.beasts; var at := _lawn(b); _listen(b); Net.message.connect(_hear); s.clock = 0.4; s.rules.pranks = true
 	if not b.ok(at.is_finite() and s.parts.land.at(at) > Data.HERD.alive, "a lawn at %s" % at): return
 	for i in 2: part.bring("hart", at + Vector2(0, 3 - i * 6), 1)
 	for o: Sim.P in s.players.values(): o.pack = {raw_spice = 5}
@@ -99,7 +99,7 @@ func host(b) -> void:
 	await b.until(func(): return b.friend() != 0 and b.friend() != g and part.mine.has(b.friend()), 25, "them to come back"); g = b.friend(); await b.wait_mark("back", 25); b.ok(tame.call() == all, "one, not two: %d" % tame.call()); await b.until(func(): return _gap(b, g) < 5.0, 3, "it to be seen beside them")
 
 func guest(b) -> void:
-	var p: Player = b.w.player; var f := _f(b); _listen(b); Net.message.connect(_hear); await b.wait_mark("harts"); _put(b, _lawn(b) + Vector2(11, 0)); await b.until(func(): return _wild(b, "hart") != [], 3, "the harts")
+	var f := _f(b); _listen(b); Net.message.connect(_hear); await b.wait_mark("harts"); _put(b, _lawn(b) + Vector2(11, 0)); await b.until(func(): return _wild(b, "hart") != [], 3, "the harts")
 	await _both(b, "Host"); if f.mine.is_empty(): await _win(b, "hart")
 	b.mark("have"); b.mark("eyes"); var own := func() -> String: return _see(b, f._place_of(f.mine[0]))
 	await b.until(func(): return own.call() == "Send Kevin away", 4, "your own under your eyes")

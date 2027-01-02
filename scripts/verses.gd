@@ -119,7 +119,9 @@ static func fill(line: String, d: Dictionary) -> String:
 	return out.left(1).to_upper() + out.substr(1)
 static func ordinal(n: int) -> String:
 	if n > 0 and n < 20: return _FIRST[n]
+	@warning_ignore("integer_division")
 	if n > 0 and n < 100: return _TENS[n / 10] + ("ieth" if n % 10 == 0 else "y-" + _FIRST[n % 10])
+	@warning_ignore("integer_division")
 	return "%d%s" % [n, "th" if n % 100 / 10 == 1 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")]
 static func count(n: int) -> String: return _COUNT[n] if n >= 0 and n < _COUNT.size() else str(n)
 static func clean(name: String) -> String: var t := _tidy(name); return "a certain labourer" if t == "" else t

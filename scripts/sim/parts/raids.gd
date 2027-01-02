@@ -121,15 +121,15 @@ func _haggle() -> bool:
 func _prey() -> Array: return s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and s.exposed(p) and p.p2().distance_to(s.home()) <= Data.WRATH.home and not s.parts.dev.unseen.has(p.peer) and not s.parts.games.plays(p))
 func _come() -> void:
 	var r := s.raid; var w: Wrath = s.parts.wrath; var room: int = Data.WRATH.awake - awake(); if room < 1: r.t = 1.0; return   # as many as can be are awake already
-	var far := Vector2.from_angle(r.ang) * 215.0; var left: float = r.budget; var spots := [[far, 22.0]]; var hunted := _prey() if r.style == "hunt" else []
-	if r.style == "hunt" and hunted.is_empty(): r.style = "plain"; left *= R.few   # they came for somebody who is not there
-	elif r.get("hush", false): spots = _around(hunted); left *= R.ambush   # they are upon somebody who has no time to make ready
-	elif r.style == "sap": var k := 3 if left < 12.0 else 4; spots = range(k).map(func(i): return [Vector2.from_angle(r.ang + i * TAU / k + s.rng.randf_range(-0.3, 0.3)) * 215.0, 6.0])
+	var far := Vector2.from_angle(r.ang) * 215.0; var unspent: float = r.budget; var spots := [[far, 22.0]]; var hunted := _prey() if r.style == "hunt" else []
+	if r.style == "hunt" and hunted.is_empty(): r.style = "plain"; unspent *= R.few   # they came for somebody who is not there
+	elif r.get("hush", false): spots = _around(hunted); unspent *= R.ambush   # they are upon somebody who has no time to make ready
+	elif r.style == "sap": var k := 3 if unspent < 12.0 else 4; spots = range(k).map(func(i): return [Vector2.from_angle(r.ang + i * TAU / k + s.rng.randf_range(-0.3, 0.3)) * 215.0, 6.0])
 	if s.level >= R.lead and s.raids_won > 0 and room > 4:
-		r.band = w.muster("raid", r.house, spots[0][0], 0.5, {band = r.band, only = "chief%d" % r.house, spread = 3.0}); r.chief = w.of_band(r.band)[0].id; left -= minf(Data.ENEMIES["chief%d" % r.house].cost, left * 0.5)   # he is worth some of them
-	var covers := mini(R.covers, ceili(left * 0.4 / R.behind)) if r.style == "shoot" else 0; left -= covers * Data.ENEMIES.cover.cost
-	if r.style == "wall": var ahead: float = left * R.front; r.band = w.muster("raid", r.house, far, ahead, {band = r.band, only = "duelist"}); left -= ahead
-	for q in spots: var id := w.muster("raid", r.house, q[0], left / spots.size(), {band = r.band, spread = q[1]}); if id: r.band = id
+		r.band = w.muster("raid", r.house, spots[0][0], 0.5, {band = r.band, only = "chief%d" % r.house, spread = 3.0}); r.chief = w.of_band(r.band)[0].id; unspent -= minf(Data.ENEMIES["chief%d" % r.house].cost, unspent * 0.5)   # he is worth some of them
+	var covers := mini(R.covers, ceili(unspent * 0.4 / R.behind)) if r.style == "shoot" else 0; unspent -= covers * Data.ENEMIES.cover.cost
+	if r.style == "wall": var ahead: float = unspent * R.front; r.band = w.muster("raid", r.house, far, ahead, {band = r.band, only = "duelist"}); unspent -= ahead
+	for q in spots: var eid := w.muster("raid", r.house, q[0], unspent / spots.size(), {band = r.band, spread = q[1]}); if eid: r.band = eid
 	r.state = "fight"; r.t = LAST; r.more = true
 	if r.style == "wall": _rows(far)
 	elif r.style == "shoot": _covers(far, covers)
@@ -144,6 +144,7 @@ func _around(hunted: Array) -> Array:
 	return out
 func _ground(c: Vector2, a: float) -> Vector2:
 	for i in 24:
+		@warning_ignore("integer_division")
 		var q := c + Vector2.from_angle(a + (i + 1) / 2 * (1 if i % 2 else -1) * TAU / 24.0) * R.off
 		if not s.terrain.wet(q.x, q.y) and [Vector2.ZERO, Vector2(4, 0), Vector2(-4, 0), Vector2(0, 4), Vector2(0, -4)].all(func(d): return s._tile(q + d) == null): return q
 	return c + Vector2.from_angle(a) * R.off
@@ -192,6 +193,7 @@ func _mark(c: Vector2) -> Vector2:
 # ---------------------------------------------------------------- friends
 ## Fighters of the house that is with you come from the other side.
 func _call() -> void:
+	@warning_ignore("integer_division")
 	var r := s.raid; var h: int = s.parts.wrath.ally_for(r.house); r.helped = h; var n: int = mini(clampi(R.allies.x + (s.level - 3) / 5, R.allies.x, R.allies.y), Data.WRATH.awake - awake()); if h < 0 or n < 1: return
 	var from := _ground(s.home() + Vector2.from_angle(r.ang + PI) * 30.0, r.ang + PI)
 	for i in n: var e := s.spawn("guard", from + Vector2(i * 2.0 - n, 0)); e.house = h; e.band = r.band; e.maxhp = 160.0 + s.level * 16.0; e.hp = e.maxhp; e.state = "walk"; e.post = from + from.direction_to(s.home()) * -90.0

@@ -50,6 +50,7 @@ func _mark(id_: int, m: Array) -> void:
 	s.emit.call("clay_mark", [id_, m], 0)
 func _wake(b: Factory.B) -> One:
 	var v := One.new(); v.id = _next; _next = _next % 65000 + 1; v.at = _door(b); v.wait = 1.0; house(b).all.append(v); return v
+@warning_ignore("integer_division")
 static func _sill(b: Factory.B) -> Vector2i: return b.pos + Vector2i.ONE * (b.size / 2) + Factory.DIRS[b.rot] * (b.size / 2 + 1)   ## the tile before its door
 static func _door(b: Factory.B) -> Vector2: return (Vector2(_sill(b)) + Vector2.ONE * 0.5) * Data.TILE
 
@@ -151,6 +152,7 @@ func _seek(v: One, b: Factory.B, h: Dictionary) -> bool:
 	if v.n > 0:   # they were called away with it
 		var to := _nearest(_stores(b), v.at); if to and _begin(v, to.id, [_leg("give", to)]): return true
 		_drop(v)
+	@warning_ignore("integer_division")
 	if jar + _coming(b.id, "water") < C.jar / 2 and _fetch(v, b, "water", C.jar - jar, b): return true
 	if h.bits & SUPPLY and _supply(v, b): return true
 	if h.bits & RUBBLE and _rubble(v, b): return true
@@ -208,6 +210,7 @@ func _haul(v: One, home: Factory.B) -> bool:
 		var m: Array = marks[b.id]; var f: float = float(b.inv.get(m[0], 0) + _coming(b.id, m[0])) / m[1]; if f < least and _may([b.id, m[0]]): least = f; best = b
 	if best:
 		var m: Array = marks[best.id]; var lack: int = m[1] - best.inv.get(m[0], 0) - _coming(best.id, m[0])
+		@warning_ignore("integer_division")
 		if lack >= mini(C.carry, m[1]) / 2 or least < 0.5: if _fetch(v, home, m[0], lack, best): return true
 	var to := _nearest(_stores(home), v.at); if to == null: return false
 	for b: Factory.B in _chests(home, true):
@@ -219,7 +222,7 @@ func _haul(v: One, home: Factory.B) -> bool:
 
 # ---------------------------------------------------------------- deeds
 ## The first leg is done. False: nothing came of it, and what would follow is off.
-func _deed(v: One, home: Factory.B) -> bool:
+func _deed(v: One, _home: Factory.B) -> bool:
 	var l: Dictionary = v.legs[0]; var b: Factory.B = s.fac.all.get(l.b); if l.b and b == null: return false
 	match l.do:
 		"drink": var n: int = s.fac.nat.fetch(b.id, Data.IDX.water, ceili(C.sip * (1.0 - v.wet))); v.wet = minf(1.0, v.wet + float(n) / C.sip); v.crack = 0.0 if n else v.crack

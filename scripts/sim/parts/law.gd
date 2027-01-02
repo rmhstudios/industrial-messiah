@@ -51,21 +51,21 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"law_break": if a.size() == 1 and a[0] is int and s._at(p, "law"): _break(p, a[0])
 		_: return false
 	return true
-func place(id: int) -> int:
-	for i in laws.size(): if laws[i][0] == id: return i
+func place(law: int) -> int:
+	for i in laws.size(): if laws[i][0] == law: return i
 	return -1
-func _carve(p: Sim.P, id: int, r: Array) -> void:
-	var i := place(id); if id != 0 and i < 0: s.toast("That commandment is gone", "bad", p.peer); return
+func _carve(p: Sim.P, law: int, r: Array) -> void:
+	var i := place(law); if law != 0 and i < 0: s.toast("That commandment is gone", "bad", p.peer); return
 	if i >= 0 and laws[i][1] == r: return
 	if laws.any(func(l): return l[1] == r): s.toast("That is written already", "bad", p.peer)
 	elif i < 0 and laws.size() >= D.most: s.toast("There is no room for another", "bad", p.peer)
 	else:
 		if i < 0: i = laws.size(); laws.append([_next, r, p.name]); _next += 1
-		else: _lift(id); laws[i] = [id, r, p.name]   # other words: it has yet to be seen whether they apply
+		else: _lift(law); laws[i] = [law, r, p.name]   # other words: it has yet to be seen whether they apply
 		_told(p, "carved", i); s.happen("commanded", p.name, [act_says(r)])
-func _break(p: Sim.P, id: int) -> void:
-	var i := place(id); if i < 0: return
-	_lift(id); laws.remove_at(i); _told(p, "broke", i)
+func _break(p: Sim.P, law: int) -> void:
+	var i := place(law); if i < 0: return
+	_lift(law); laws.remove_at(i); _told(p, "broke", i)
 func _told(p: Sim.P, did: String, i: int) -> void:
 	_stop(); _tell(); if s.players.size() > 1: s.toast("%s %s commandment %s" % [p.name, did, numeral(i)])
 func _tell() -> void: s.emit.call("law", [laws.duplicate(true), on.duplicate()], 0)
@@ -74,7 +74,7 @@ func _tell() -> void: s.emit.call("law", [laws.duplicate(true), on.duplicate()],
 ## On the seventh day all stands and nobody counts power, so it stays as it was.
 func second() -> void:
 	if laws.is_empty() or s.mod("streams") <= 0.0: return
-	var was := on.duplicate(); for id in _held: _held[id][0] += 1.0
+	var was := on.duplicate(); for law in _held: _held[law][0] += 1.0
 	if s.fac.count.get("law", 0) == 0: on = []; _held = {}
 	else:
 		for l in laws:
@@ -90,9 +90,9 @@ func _applies(r: Array) -> bool:
 		"night": return s.clock < 0.25 or s.clock >= 0.75
 		"raid": return not s.raid.is_empty()
 	return false
-func _begin(id: int, share: float) -> void: if id not in on: on.append(id); _held[id] = [0.0, share]
-func _lift(id: int) -> void: on.erase(id); _held.erase(id)
-func _free(id: int) -> bool: return _held.has(id) and _held[id][0] >= D.hold
+func _begin(law: int, share: float) -> void: if law not in on: on.append(law); _held[law] = [0.0, share]
+func _lift(law: int) -> void: on.erase(law); _held.erase(law)
+func _free(law: int) -> bool: return _held.has(law) and _held[law][0] >= D.hold
 ## One a second comes while power is short, the first carved first. The last to come goes first, and only when there is power for all that it lets go.
 func _power() -> void:
 	if s.fac.gen < s.fac.draw - 0.01:
@@ -102,17 +102,17 @@ func _power() -> void:
 			_begin(l[0], float(new.filter(func(b: Factory.B): return b.active).size()) / new.size()); return
 		return
 	for i in range(on.size() - 1, -1, -1):
-		var id: int = on[i]; if laws[place(id)][1][0] != "power": continue
-		if _free(id) and s.fac.gen >= s.fac.draw + _need(id): _lift(id)
+		var law: int = on[i]; if laws[place(law)][1][0] != "power": continue
+		if _free(law) and s.fac.gen >= s.fac.draw + _need(law): _lift(law)
 		return
 ## The power that its machines will ask for again. One that waits for goods asks for a fifth.
-func _need(id: int) -> float:
-	var n := 0.0; for k in _still: if _still[k] == id and s.fac.all.has(k) and not s.fac.rested.has(k): n -= minf(0.0, s.fac.all[k].def.power)
-	return n * (0.2 + 0.8 * _held[id][1]) * s.mod("draw")
+func _need(law: int) -> float:
+	var n := 0.0; for k in _still: if _still[k] == law and s.fac.all.has(k) and not s.fac.rested.has(k): n -= minf(0.0, s.fac.all[k].def.power)
+	return n * (0.2 + 0.8 * _held[law][1]) * s.mod("draw")
 func _meant(r: Array) -> Array: return s.fac.of({make = "crafter", give = "port"}.get(r[3], r[4])).filter(func(b): return aims(r, b))
 ## Stops what has to stand, and lets the rest go. The first one in `on` that is about a machine has it.
 func _stop() -> void:
-	var now := {}; for id in on: for b: Factory.B in _meant(laws[place(id)][1]): if not now.has(b.id): now[b.id] = id
+	var now := {}; for law in on: for b: Factory.B in _meant(laws[place(law)][1]): if not now.has(b.id): now[b.id] = law
 	for k in _still: if not now.has(k): s.fac.hinder(k, "law", 1.0)
 	for k in now: if not s.fac.slowed(k, "law"): s.fac.hinder(k, "law", 0.0)
 	_still = now

@@ -11,7 +11,7 @@ const HIGH := 13.0; const PUFFS := 64; const CANOPY := 44  ## metres over the gr
 const ROSE := 1.4                                       ## seconds until the rock stands
 var w: World; var open := 0.0; var _heap := MeshInstance3D.new(); var _mat := ShaderMaterial.new(); var _ends: Array = []; var _hole := ArrayMesh.new(); var _calm: Mesh; var _calm_roof: Mesh
 var cloud := MultiMeshInstance3D.new(); var _puff := ShaderMaterial.new(); var _lamp := OmniLight3D.new(); var _grown := 0.0; var _over := Vector3.INF
-var rock: Node3D; var _rose := 0.0; var _stands := Vector2.INF; var _row := []; var _bare := []; var _spill := 0.0; var _way := 0.0
+var rock: Node3D; var _rose := 0.0; var _stands := Vector2.INF; var _row := []; var _bare := []; var _spill := 0.0
 
 func _init(world: World) -> void:
 	w = world; _mat.shader = load("res://shaders/heap.gdshader"); _mat.set_shader_parameter("noise_t", Mats.tex("noise")); _mat.set_shader_parameter("wide", D.waters.wide); _heap.material_override = _mat; _heap.visible = false; add_child(_heap)

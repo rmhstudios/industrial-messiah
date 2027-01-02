@@ -436,9 +436,9 @@ func _do_ent_remove_all(q: Ask) -> void:
 	var n := 0; var all := 0
 	if of[k].kind == "beast":
 		var h := _herd()
-		for id in h.near(Vector2.ZERO, 4000.0):
-			var r := h.row(id); if Beasts.KINDS[int(r[0])] != k: continue
-			all += 1; if r[5] == 0.0: h.remove(id); n += 1   # nobody loses their own
+		for beast in h.near(Vector2.ZERO, 4000.0):
+			var r := h.row(beast); if Beasts.KINDS[int(r[0])] != k: continue
+			all += 1; if r[5] == 0.0: h.remove(beast); n += 1   # nobody loses their own
 	else: for e: Sim.Ent in _all(of[k]): all += 1; n += int(_remove(e) == "")
 	if n: cheated = true
 	_tell(q, "%d removed%s" % [n, ", %d in use" % (all - n) if all > n else ""])

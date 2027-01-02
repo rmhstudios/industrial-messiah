@@ -9,8 +9,8 @@ const LOGS := "user://logs/"; const TO := "user://reports/"
 static var _lock: NativeInstall; static var _mine := ""
 static var broke := {}   ## {line}: the first line in the log of a game that broke off, until the player has answered
 
-static func begin(line: String, runs := RUNS) -> void:
-	broke = left(runs); _mine = runs + "%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]; var f := FileAccess.open(_mine, FileAccess.WRITE); if f == null: _mine = ""; return
+static func begin(line: String, sessions := RUNS) -> void:
+	broke = left(sessions); _mine = sessions + "%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]; var f := FileAccess.open(_mine, FileAccess.WRITE); if f == null: _mine = ""; return
 	f.store_string(line); f.close(); _lock = NativeInstall.new(); _lock.take(PackedStringArray([ProjectSettings.globalize_path(_mine)]), true)
 	if broke: Note.warn("GAME", "an earlier game broke off: " + broke.line)
 static func runs() -> bool: return _mine != ""
@@ -18,11 +18,11 @@ static func end() -> void:
 	if _lock: _lock.leave(); _lock = null
 	if _mine != "": DirAccess.remove_absolute(_mine); _mine = ""
 ## The newest game that is gone without having said so, {} if there is none. Each is told of once.
-static func left(runs := RUNS) -> Dictionary:
-	DirAccess.make_dir_recursive_absolute(runs); var r := {}; var newest := 0
-	for n in DirAccess.get_files_at(runs):
-		var l := NativeInstall.new(); var at := FileAccess.get_modified_time(runs + n); if not l.take(PackedStringArray([ProjectSettings.globalize_path(runs + n)]), true): continue
-		l.leave(); var t := FileAccess.get_file_as_string(runs + n); DirAccess.remove_absolute(runs + n); if t != "" and at >= newest: newest = at; r = {line = t}
+static func left(sessions := RUNS) -> Dictionary:
+	DirAccess.make_dir_recursive_absolute(sessions); var r := {}; var newest := 0
+	for n in DirAccess.get_files_at(sessions):
+		var l := NativeInstall.new(); var at := FileAccess.get_modified_time(sessions + n); if not l.take(PackedStringArray([ProjectSettings.globalize_path(sessions + n)]), true): continue
+		l.leave(); var t := FileAccess.get_file_as_string(sessions + n); DirAccess.remove_absolute(sessions + n); if t != "" and at >= newest: newest = at; r = {line = t}
 	return r
 
 ## The log of that game, or of this one. Godot gives the older ones another name at each start, so it is known by its first line.
@@ -46,7 +46,7 @@ static func _as_it_is(t: String) -> String: return RegEx.create_from_string("([^
 static func pack(t: String, save := "", to := TO) -> Dictionary:
 	DirAccess.make_dir_recursive_absolute(to); var at := to + "IndustrialMessiah-%s.zip" % Time.get_datetime_string_from_system().replace(":", "-"); var z := ZIPPacker.new(); var e := z.open(at); if e != OK: return {error = error_string(e)}
 	var parts := [["report.txt", t.to_utf8_buffer()]]; if save != "": parts.append([save.get_file(), FileAccess.get_file_as_bytes(save)])
-	for p: Array in parts: for q: int in [z.start_file(p[0]), z.write_file(p[1]), z.close_file()]: if q != OK: e = q
+	for p: Array in parts: for q: int in [z.start_file(p[0]), z.write_file(p[1]), z.close_file()]: if q != OK: e = q as Error
 	var q := z.close(); if e == OK: e = q
 	if e != OK: DirAccess.remove_absolute(at); return {error = error_string(e)}
 	return {at = ProjectSettings.globalize_path(at)}

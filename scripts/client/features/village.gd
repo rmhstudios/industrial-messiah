@@ -99,7 +99,7 @@ func _leap(p: Player, dt: float) -> void:
 func _steer(p: Player, dt: float) -> void:
 	_rest = maxf(0.0, _rest - dt); var e: Dictionary = w.ents.view.get(p.worm, {}) if p.worm else {}; if e.is_empty(): _whip = 0.0; return
 	var by := angle_difference(_yaw, e.yaw) / maxf(dt, 0.001); _yaw = e.yaw; if absf(by) < V.whip or signf(by) != _side: _whip = 0.0; _side = signf(by); return
-	_whip += dt; if _whip < V.whip_t or _rest > 0.0 or not w.ents.people.values().any(func(q): return q.on == e.id and q.seat < Sim.BELLY): return
+	_whip += dt; if _whip < V.whip_t or _rest > 0.0 or not w.ents.people.values().any(func(other): return other.on == e.id and other.seat < Sim.BELLY): return
 	_whip = 0.0; _rest = V.rest; Net.send("along_shake")
 
 # ---------------------------------------------------------------- walking on the deck
@@ -121,9 +121,9 @@ func off_deck(at: Vector3) -> Vector3: return _is * at
 ## [place, yaw of the hull, its id], for whoever is told where you are.
 func place_() -> Array: return [q, _turned(), w.player.on]
 ## Up there from now on, says the host: you woke in your bed, were set down or lie there.
-func put(id: int, at: Vector3) -> void:
-	var p := w.player; if p.on != id or p.seat != Sim.WALKS: p.be_held(id, Sim.WALKS, p.pos)
-	q = at; _up = id; _low = 0.0; _down = -1.0; p.vel = Vector3.ZERO; p.grounded = true; var e: Dictionary = w.ents.view.get(id, {}); if e and e.node: _follow(e); _grasp(); p.hop(_is * q)
+func put(eid: int, at: Vector3) -> void:
+	var p := w.player; if p.on != eid or p.seat != Sim.WALKS: p.be_held(eid, Sim.WALKS, p.pos)
+	q = at; _up = eid; _low = 0.0; _down = -1.0; p.vel = Vector3.ZERO; p.grounded = true; var e: Dictionary = w.ents.view.get(eid, {}); if e and e.node: _follow(e); _grasp(); p.hop(_is * q)
 ## You hung on the ladder there: you do again, as far down as it reaches now. Where it is not let down you stand on the lowest step.
 func _grasp() -> void:
 	if not Deck.hangs(q): return
@@ -132,10 +132,10 @@ func _grasp() -> void:
 func refused() -> void: _up = 0; _down = -1.0; _shy = HALT
 
 ## What is under the feet there, built or grown. -INF: nothing.
-func _under(at: Vector3, step := Deck.STEP) -> float: return maxf(Deck.floor_y(at), deck.surface(at, step)[0] if Deck.on_top(at) else -INF)
+func _under(at: Vector3, most := Deck.STEP) -> float: return maxf(Deck.floor_y(at), deck.surface(at, most)[0] if Deck.on_top(at) else -INF)
 ## Where the tail stands in a slope, the slope is higher than its steps.
-func _floor(at: Vector3, step := Deck.STEP) -> float:
-	var f := _under(at, step); if at.z > RIM and f > -INF: var o := _is * Vector3(at.x, f, at.z); f += maxf(0.0, w.terrain.height(o.x, o.z) - o.y)
+func _floor(at: Vector3, most := Deck.STEP) -> float:
+	var f := _under(at, most); if at.z > RIM and f > -INF: var o := _is * Vector3(at.x, f, at.z); f += maxf(0.0, w.terrain.height(o.x, o.z) - o.y)
 	return f
 ## Height of the deck, the stair or a roof just below a place in the world, or -INF.
 func floor_at(at: Vector3) -> float:
@@ -192,7 +192,7 @@ func walk(dt: float) -> void:
 	if flown: p.ground_speed = Vector2(v.x, v.z).length()
 	if not flown and p.grounded and p.vel.y <= 0.0 and way.z > 0.1 and q.z > Deck.STAIR[0].x and Deck._strip(q) and _lies() and _gap() > SHORT:   # over the last step: only what is left of this picture's time counts on the ladder
 		var left := clampf((q.z - Deck.STAIR[0].x) / maxf(v.z, 0.1), 0.0, dt); q.z = Deck.STAIR[0].x; q.y = Deck.STAIR[0].y; _low = 0.0; _hold_on(0.0); _climb(left); return
-	var step := _rise(p.vel.y * dt); var f := _floor(q, step); var there := _is * Vector3(q.x, maxf(f, -50.0), q.z); p._low_ = there.y   # a press in the air asks how near the floor is
+	var reach_up := _rise(p.vel.y * dt); var f := _floor(q, reach_up); var there := _is * Vector3(q.x, maxf(f, -50.0), q.z); p._low_ = there.y   # a press in the air asks how near the floor is
 	if flown:
 		p._roll_on(dt); if q.y <= f: q.y = f; p.pos = there; p._alight()
 	else:
@@ -212,13 +212,13 @@ func _rise(by: float) -> float:
 ## Along the deck in short steps, sliding along whatever is in the way as Player._slide does it, so that no step of the stair is missed. In the
 ## frame of the hull. Says which ways were free, as 1 or 0.
 func _go(mv: Vector3) -> Vector3:
-	var on := deck   # made by now, and the legs with it
+	var back := deck   # made by now, and the legs with it
 	var free := Vector3.ONE; var n := ceili(Vector2(mv.x, mv.z).length() / HOP)
 	for i in n:
 		var from := q; var went := _legs.go(q - Deck.AT, mv / n, Deck.Y, w.ents.now); q = went[0] + Deck.AT; free *= went[1]
 		for c in Deck.POSTS:
 			var d := Vector2(q.x - c.x, q.z - c.y); var r := c.z + 0.3; if d.length_squared() >= r * r: continue
-			d = d.normalized() * r if d.length() > 0.01 else Vector2(0, r); var to := Vector3(c.x + d.x, q.y, c.y + d.y); q = from if Deck.rail(from, to) or on.surface(to).size() > 2 else to
+			d = d.normalized() * r if d.length() > 0.01 else Vector2(0, r); var to := Vector3(c.x + d.x, q.y, c.y + d.y); q = from if Deck.rail(from, to) or back.surface(to).size() > 2 else to
 		if w.player.grounded: var f := _floor(q); if absf(f - q.y) < Deck.STEP: q.y = f
 	return free
 
@@ -259,7 +259,7 @@ func _let_down(e: Dictionary, dt: float) -> void:
 
 ## For the ray tracer: [model/part, where] of the pieces and of every rung, not further than so many metres from the eye `c`.
 func traced(c: Vector3, far: float, near: float) -> Array:
-	var r := view.traced().filter(func(q): return q[1].origin.distance_to(c) < far); if not rungs.visible: return r
+	var r := view.traced().filter(func(rung): return rung[1].origin.distance_to(c) < far); if not rungs.visible: return r
 	var p: Dictionary = Mats.model("ladder")[0]; for i in rungs.multimesh.visible_instance_count: var x := rungs.global_transform * _piece(i); if x.origin.distance_to(c) < near: r.append(["ladder/" + p.name, x])
 	return r
 
@@ -290,9 +290,9 @@ func _added(d: Array) -> void:
 	if deck.piece(d[0]): return
 	var same := false; var age := 1.0; var n: int = Data.BUILDINGS[d[1]].size; var shell: bool = Data.BUILDINGS[d[1]].kind == "shell"
 	for i: int in _mine.keys():
-		var b := deck.piece(i); if b == null: _mine.erase(i); continue
-		var hit := b.kind == "shell" and shell and Factory.key(b.type, b.pos, b.rot) == Factory.key(d[1], d[2], d[3]) or b.kind != "shell" and not shell and Rect2i(b.pos, Vector2i.ONE * b.size).intersects(Rect2i(d[2], Vector2i.ONE * n)); if not hit: continue
-		same = same or b.type == d[1] and b.pos == d[2]; age = view.young.get(i, 1.0); deck.fac.remove(b); deck.solid.drop_it(i); view.forget(i); _mine.erase(i)
+		var piece := deck.piece(i); if piece == null: _mine.erase(i); continue
+		var hit := piece.kind == "shell" and shell and Factory.key(piece.type, piece.pos, piece.rot) == Factory.key(d[1], d[2], d[3]) or piece.kind != "shell" and not shell and Rect2i(piece.pos, Vector2i.ONE * piece.size).intersects(Rect2i(d[2], Vector2i.ONE * n)); if not hit: continue
+		same = same or piece.type == d[1] and piece.pos == d[2]; age = view.young.get(i, 1.0); deck.fac.remove(piece); deck.solid.drop_it(i); view.forget(i); _mine.erase(i)
 	var b := deck.put(d[1], d[2], d[3], d[0], d[6] if d.size() > 6 else 1); _came(b, not same); if same and age < 1.0: view.young[b.id] = age
 	if _gone_before(d): w.guess.act("deck_remove", [d[0]])
 ## Taken down again before the host had answered: it goes as soon as it has a number.
@@ -300,14 +300,14 @@ static func _name(d: Array) -> String: return "%s%s%d" % [d[1], d[2], d[3]]
 func _gone_before(d: Array) -> bool: return d[4] == w.my_id and _undo.erase(_name(d))
 
 # Your own hand, at once. Guess asks for these with the number of the request.
-func raise(ask: int, type: String, at: Vector2i, rot: int, id: int, tier := 1) -> bool:
+func raise(ask: int, type: String, at: Vector2i, rot: int, piece_id: int, tier := 1) -> bool:
 	if not Data.knows(Data.BUILDINGS[type], w.st.techs) or deck.why(type, at, rot) != "": return false
-	_mine[id] = ask; _came(deck.put(type, at, rot, id, tier), true); return true
+	_mine[piece_id] = ask; _came(deck.put(type, at, rot, piece_id, tier), true); return true
 ## -> what falls with it, [] when there is nothing or it has no number yet.
-func fell(ask: int, id: int) -> Array:
-	var b := deck.piece(id); if b == null: return []
-	if _mine.has(id): _undo[_name([0, b.type, b.pos, b.rot])] = _mine[id]
-	var l := deck.take(id); for x: Factory.B in l:
+func fell(ask: int, piece_id: int) -> Array:
+	var b := deck.piece(piece_id); if b == null: return []
+	if _mine.has(piece_id): _undo[_name([0, b.type, b.pos, b.rot])] = _mine[piece_id]
+	var l := deck.take(piece_id); for x: Factory.B in l:
 		if not _mine.erase(x.id): _felled[x.id] = [ask, [x.id, x.type, x.pos, x.rot, x.data.get("chest", {}), x.tier]]
 	_went(l); return l
 ## The host has answered everything up to `ask`. What it did not confirm it refused.

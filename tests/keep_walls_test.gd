@@ -53,14 +53,14 @@ func test_keep_walls() -> void:
 func test_keep_ground() -> void:
 	var a := Terrain.clean(5); var b := Terrain.new(5); var was := Terrain.new(5); var half := Keeps.N * Keeps.TILE * 0.5
 	for id: String in Keeps.IDS:
-		var m := Keeps.middle(a, id); var y := Keeps.floor_y(a, id); var told := []; a.relevelled.connect(func(r): told.append(r), CONNECT_ONE_SHOT); a.level_keep(id); b.level_keep(id); a.level_keep(id)
+		var msg := Keeps.middle(a, id); var height_ := Keeps.floor_y(a, id); var told := []; a.relevelled.connect(func(r): told.append(r), CONNECT_ONE_SHOT); a.level_keep(id); b.level_keep(id); a.level_keep(id)
 		var worst := 0.0; var rock := 0; var same := true
-		for i in range(-36, 37, 3): for j in range(-36, 37, 3): var q := m + Vector2(i, j) * half / 36.0; worst = maxf(worst, absf(a.height(q.x, q.y) - y)); rock += int(a.is_rock(q.x, q.y) != was.is_rock(q.x, q.y))
-		for i in range(-60, 61, 5): for j in range(-60, 61, 5): var q := m + Vector2(i, j); same = same and a.height(q.x, q.y) == b.height(q.x, q.y)
-		ok(worst < 0.001 and rock == 0, "%s: flat to %.4f m, %d spots changed what they are of" % [id, worst, rock]); ok(same, "%s: the same on both" % id); ok(told.size() == 1 and told[0].has_point(m) and KeepWalls.at(a, m).id == id and KeepWalls.at(a, m + Vector2(half + 20.0, 0)) == null, "%s: told once, and its walls stand" % id)
-		for r in [half + Terrain.BLEND + 3.0, half + 80.0]: var q: Vector2 = m + Vector2(r, 0); ok(a.height(q.x, q.y) == was.height(q.x, q.y), "%s: further off nothing has changed" % id)
-		var step := 0.0; for i in 200: var p := m + Vector2(half - 2.0 + i * 0.09, 3.0); step = maxf(step, absf(a.height(p.x + 0.09, p.y) - a.height(p.x, p.y))); ok(step < 0.5, "%s: blended out, the steepest step is %.2f m" % [id, step])
-		var hit: Vector3 = a.nat.raycast(Vector3(m.x + 3, y + 20, m.y + 5), Vector3.DOWN, 60.0); ok(absf(hit.y - y) < 0.05, "%s: a ray meets the floor" % id)
+		for i in range(-36, 37, 3): for j in range(-36, 37, 3): var q := msg + Vector2(i, j) * half / 36.0; worst = maxf(worst, absf(a.height(q.x, q.y) - height_)); rock += int(a.is_rock(q.x, q.y) != was.is_rock(q.x, q.y))
+		for i in range(-60, 61, 5): for j in range(-60, 61, 5): var q := msg + Vector2(i, j); same = same and a.height(q.x, q.y) == b.height(q.x, q.y)
+		ok(worst < 0.001 and rock == 0, "%s: flat to %.4f m, %d spots changed what they are of" % [id, worst, rock]); ok(same, "%s: the same on both" % id); ok(told.size() == 1 and told[0].has_point(msg) and KeepWalls.at(a, msg).id == id and KeepWalls.at(a, msg + Vector2(half + 20.0, 0)) == null, "%s: told once, and its walls stand" % id)
+		for r in [half + Terrain.BLEND + 3.0, half + 80.0]: var q: Vector2 = msg + Vector2(r, 0); ok(a.height(q.x, q.y) == was.height(q.x, q.y), "%s: further off nothing has changed" % id)
+		var step := 0.0; for i in 200: var p := msg + Vector2(half - 2.0 + i * 0.09, 3.0); step = maxf(step, absf(a.height(p.x + 0.09, p.y) - a.height(p.x, p.y))); ok(step < 0.5, "%s: blended out, the steepest step is %.2f m" % [id, step])
+		var hit: Vector3 = a.nat.raycast(Vector3(msg.x + 3, height_ + 20, msg.y + 5), Vector3.DOWN, 60.0); ok(absf(hit.y - height_) < 0.05, "%s: a ray meets the floor" % id)
 		KeepWalls.fall(a, id); a.level_keep(id); ok(KeepWalls.of(a, id) == null and a.standing.is_empty(), "%s: fallen stays fallen" % id); KeepWalls.raise(a, id); ok(KeepWalls.of(a, id) != null and a.standing.size() == 1, "and rises again"); KeepWalls.fall(a, id)
 	var t := Terrain.clean(5); var tv := TerrainView.new(); add_child(tv); tv.setup(t, SpiceField.new(t, Data.RESERVE, [])); var m := Keeps.middle(t, "agag"); t.level_keep("agag")
 	var y := Keeps.floor_y(t, "agag"); var i := int((m.x + 8.0 + 1024.0) / 128.0); var j := int((m.y + 8.0 + 1024.0) / 128.0); var off := 0.0; var seen := 0
@@ -88,7 +88,7 @@ func test_keep_hooks() -> void:
 ## Raiders in a keep: they walk round walls and through doors to whom they saw, strike through no wall, and whoever is outside is left alone.
 func test_keep_raiders() -> void:
 	var s := Sim.new(5); s.raid_t = 1e9; s.join(1, "A"); var t := s.terrain; t.level_keep("og"); var k := KeepWalls.of(t, "og"); var p: Sim.P = s.players[1]; p.hp = 100.0; p.shield = false
-	var put := func(q: Vector2) -> Vector3: var w := k.world(Vector3(q.x, 0.0, q.y)); return w
+	var put := func(q: Vector2) -> Vector3: var at_world := k.world(Vector3(q.x, 0.0, q.y)); return at_world
 	var room := Keeps.all("og", "2")[0]; var e := s.spawn("enemy", Vector2.ZERO, "raider"); var from: Vector3 = put.call(Keeps.spot(room.x, room.y)); e.pos = Vector2(from.x, from.z); e.hp = 100.0; e.maxhp = 100.0; e.post = e.pos; e.leash = 100.0   # a band that keeps its chamber
 	# somebody outside the outer wall, a few metres from them: unseen
 	p.pos = put.call(Vector2(-39.0, Keeps.spot(room.x, room.y).y)); var at_ := e.pos

@@ -72,7 +72,7 @@ func over(house: int) -> void:
 func join_raid(r: Dictionary) -> void:
 	if not r.house in members() or r.get("band", 0) == 0: return
 	var raids: Raids = s.parts.raids; if raids.awake() >= Data.WRATH.awake: return   # as soon as there is room
-	var l := members().filter(func(h): return h != r.house); var h: int = l[s.rng.randi() % l.size()]; var far := Vector2.from_angle(r.ang) * 215.0
+	var l := members().filter(func(other): return other != r.house); var h: int = l[s.rng.randi() % l.size()]; var far := Vector2.from_angle(r.ang) * 215.0
 	if s.parts.wrath.muster("raid", h, far, r.budget * D.share, {band = r.band, pay = Data.WRATH.pay}) == 0: return
 	raids._fit(0); raids._ways(); r.n = raids.men().size(); r.joined = h; s.toast("The %s marches with them" % Data.HOUSES[h].name, "bad", 0, far)
 

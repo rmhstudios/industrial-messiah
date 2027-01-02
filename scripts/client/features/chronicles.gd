@@ -96,9 +96,9 @@ func _begin() -> void:
 	_tight = [hud.obj_card, hud.pin_card, hud.deal_card].any(func(c): return c.visible and Rect2(c.position, c.size).intersects(r))   # on a small picture the goal makes way
 
 # ---------------------------------------------------------------- the picture
-func moment(key: String, line: String, day: int) -> void:
+func moment(key: String, text: String, day: int) -> void:
 	var now := Time.get_ticks_msec(); var k := [key, day]; if w.title or RenderingServer.get_rendering_device() == null or now - _seen.get(k, -SAME) < SAME or _due.size() >= WAIT + int(_stage == ""): return
-	_seen[k] = now; _due.append({key = key, line = line, day = day, t = SETTLE, kept = 0})
+	_seen[k] = now; _due.append({key = key, line = text, day = day, t = SETTLE, kept = 0})
 ## A picture for the save, see `Saves.small`. Asked for when the pause menu opens, where nobody sees the one frame without gauges, and once in a new world.
 ## Every great moment gives one too.
 func glimpse() -> void:
@@ -111,8 +111,8 @@ func _last() -> void:
 static func _ours() -> bool: return Net.sim != null and Net._saves() and not Net.keeper
 var _first := 4.0
 ## Only the drawing of the gauges stops: hidden, whoever types would lose the field they type in.
-func _bare(on: bool) -> void:
-	RenderingServer.canvas_item_set_visible(w.hud.root.get_canvas_item(), not on and w.hud.root.visible); if not Pad.view.board.visible: Pad.view.visible = not on
+func _bare(active: bool) -> void:
+	RenderingServer.canvas_item_set_visible(w.hud.root.get_canvas_item(), not active and w.hud.root.visible); if not Pad.view.board.visible: Pad.view.visible = not active
 ## One step a frame. What the small viewport sees of the great one is always the frame before.
 func _shoot(dt: float) -> void:
 	for q in _due: q.t -= dt

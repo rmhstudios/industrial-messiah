@@ -31,6 +31,7 @@ func told(said: Array) -> Dictionary:   # what a client knows after all these wo
 const Part_ := preload("res://scripts/sim/parts/damage.gd")
 
 func test_damage_forgets_nothing() -> void:
+	@warning_ignore("integer_division")
 	var c := crew_(["A"]); var s: Sim = c[0]; var said: Array = c[1]; for i in 300: s.fac.add("wall", Vector2i(20 + i % 30, 20 + i / 30), 0)
 	var l := s.fac.all.values().filter(func(b): return b.type == "wall"); var t := Time.get_ticks_usec(); for b in l: s._kill_building(b, true)
 	note_("300 broken in %d us" % (Time.get_ticks_usec() - t)); ok(s.ruins.size() == 300, "%d" % s.ruins.size()); run(s, 1.1); ok(told(said).size() == 300 and told_(said, "ruins").size() <= 2, "told in one word: %d" % told_(said, "ruins").size()); ok(not s.slow_state().has("ruins"), "and not every second")
@@ -39,6 +40,7 @@ func test_damage_forgets_nothing() -> void:
 	run(s, 1.1); var x: Array = Part_.opened(told_(said, "ruins")[0][1]); ok(x[0].is_empty() and x[1].size() == 100 and s.ruins.size() == 200, "a hundred less"); var a := again_(s); ok(a.ruins.size() == 200, "saved"); a.join(2, "B"); a.tick(); ok(Part_.opened(a.welcome(2).parts.damage.ruins)[0].size() == 200, "and told to who comes in")
 func note_(t: String) -> void: print("  ", t)
 func test_damage_most() -> void:
+	@warning_ignore("integer_division")
 	var c := crew_(["A"]); var s: Sim = c[0]; for i in Data.RUINS.most + 5: s._to_rubble(["wall", Vector2i(i % 100, 100 + i / 100), 0, "", "", Vector2(i % 100, 100 + i / 100) * 2.0])
 	ok(s.ruins.size() == Data.RUINS.most and s.ruins[0][1] == Vector2i(5, 100), "the oldest go"); s._to_rubble(s.ruins[7].duplicate()); ok(s.ruins.size() == Data.RUINS.most, "the same place counts once"); s._clear_ruin("wall", Vector2i(5, 100), 0); ok(s.ruins.size() == Data.RUINS.most - 1, "found")
 func test_damage_built_over() -> void:

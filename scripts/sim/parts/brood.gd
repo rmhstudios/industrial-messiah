@@ -18,8 +18,8 @@ static func ours(sub: String) -> bool: return sub in OURS
 static func girth(sub: String) -> float: return Data.SERPENT.big if sub == "crooked" else (Data.OLD_WORM.size if sub == "old" else (Data.GAMES.race.size if sub == "young" else 1.0))
 
 ## The crooked serpent has bowed to these.
-func tamed(names: Array) -> void:
-	for n: String in names: folk[n] = D.names[absi(hash(n)) % D.names.size()]
+func tamed(tamed_ones: Array) -> void:
+	for n: String in tamed_ones: folk[n] = D.names[absi(hash(n)) % D.names.size()]
 	_crook()
 ## May a serpent carry them at all?
 func may(p: Sim.P) -> bool: return open or folk.has(p.name)
@@ -32,8 +32,8 @@ func _crook() -> void:
 
 ## The serpent that came for them and has not left.
 func theirs(name: String) -> Sim.Ent:
-	for id: int in owner:
-		var e: Sim.Ent = s.ents.get(id); if owner[id] == name and e and e.state != "leave": return e
+	for eid: int in owner:
+		var e: Sim.Ent = s.ents.get(eid); if owner[eid] == name and e and e.state != "leave": return e
 	return null
 ## A ram's horn sounded at `at`, by them.
 func horn(p: Sim.P, at: Vector2) -> void:
@@ -100,7 +100,7 @@ func tick(dt: float) -> void:
 	for q: Array in skins: q[4] -= dt
 	if skins and skins[0][4] <= 0.0: skins.pop_front()
 	for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.sub == "crooked" and e.state == "ride": _swim_round(e)
-	for id: int in owner.keys(): if not s.ents.has(id): owner.erase(id)
+	for eid: int in owner.keys(): if not s.ents.has(eid): owner.erase(eid)
 	for k: Array in _round.keys(): if not s.ents.has(k[0]): _round.erase(k)
 
 func second() -> void:
@@ -109,15 +109,15 @@ func second() -> void:
 func renamed(from: String, to: String, shared: bool) -> void:
 	if shared: return
 	Part.pass_on(folk, from, to); Part.pass_on(coming, from, to); Part.pass_on(again, from, to, func(a, b): return maxf(a, b))
-	for id: int in owner: if owner[id] == from: owner[id] = to
+	for beast: int in owner: if owner[beast] == from: owner[beast] = to
 func left(p: Sim.P) -> void:
 	coming.erase(p.name); var e := theirs(p.name); if e and e.driver in [0, p.peer]: e.driver = 0; e.state = "leave"; e.t = 0.0
 
 func state() -> Dictionary:
 	var d := {}; var o := {}
-	for id: int in owner:
-		var who := 0; for p: Sim.P in s.players.values(): if p.name == owner[id]: who = p.peer
-		o[id] = who
+	for eid: int in owner:
+		var who := 0; for p: Sim.P in s.players.values(): if p.name == owner[eid]: who = p.peer
+		o[eid] = who
 	if o: d.o = o
 	if skins: d.skins = skins
 	return d

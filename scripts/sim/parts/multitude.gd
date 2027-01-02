@@ -70,11 +70,11 @@ func _fade() -> void:
 	for n: String in love.keys(): love[n] *= pow(0.5, 1.0 / M.half); if absf(love[n]) < FAINT: love.erase(n)
 ## Whoever is ten ahead of everybody else. They keep to them until another is.
 func _choose() -> void:
-	var first := ""; var most := -INF; var second := -INF
+	var first := ""; var most := -INF; var runner_up := -INF
 	for p: Sim.P in s.players.values():
-		var n: float = love.get(p.name, 0.0); if n > most: second = most; most = n; first = p.name
-		else: second = maxf(second, n)
-	if most >= M.lead and most >= second + M.lead: best = first
+		var n: float = love.get(p.name, 0.0); if n > most: runner_up = most; most = n; first = p.name
+		else: runner_up = maxf(runner_up, n)
+	if most >= M.lead and most >= runner_up + M.lead: best = first
 	elif _named(best) == null or love.get(best, 0.0) < M.lead: best = ""
 
 func second() -> void:
@@ -86,14 +86,15 @@ func second() -> void:
 func _gather() -> void:
 	var all: Array = s.fac.of("shrine").duplicate(); all.sort_custom(func(a, b): return a.id < b.id); var ids := []; var at := PackedVector2Array()
 	for b: Factory.B in all: var v: float = s.parts.land.at(b.center()); if Land.house(v) >= M.each or b.id in _ids and v >= M.gone: ids.append(b.id); at.append(b.center())
+	@warning_ignore("integer_division")
 	for i in mini(home, SHOWN) / int(M.each): ids.append(-1 - i); at.append(s.home())
-	_ids = ids; shrines = at; _with = _with.filter(func(id): return id in ids); _join(null)
-	for id in _fed.keys(): if not s.fac.all.has(id): _fed.erase(id)
+	_ids = ids; shrines = at; _with = _with.filter(func(bid): return bid in ids); _join(null)
+	for bid in _fed.keys(): if not s.fac.all.has(bid): _fed.erase(bid)
 	if lead and _with.is_empty(): _end(0.0)
 ## The tens whose shrine they pass come along. Places in `shrines` change when one is built or withers, so they are found anew.
 func _join(p: Sim.P) -> void:
 	if p: for i in shrines.size(): if _with.size() * M.each < M.most and shrines[i].distance_to(p.p2()) <= M.call and not _ids[i] in _with: _with.append(_ids[i])
-	from = PackedInt32Array(_with.map(func(id): return _ids.find(id)))
+	from = PackedInt32Array(_with.map(func(bid): return _ids.find(bid)))
 ## Raiders, and serpents that are up. Neither whom somebody rides, nor those of a game.
 func _foes() -> PackedVector2Array:
 	var l := PackedVector2Array(); for e: Sim.Ent in s.ents.values(): if (e.kind == "enemy" or e.kind == "worm" and not Brood.ours(e.sub) and e.state in ["emerge", "circle", "leave"]) and e.sub not in Data.LENT and not Strongholds.idle(e): l.append(e.pos)
@@ -181,16 +182,16 @@ func unload(_r: Dictionary) -> void: home = mini(home + int(M.each), SHOWN)
 
 # ---------------------------------------------------------------- told and kept
 ## [how many are seen, `shrines`, `lead`, `from`, `since`, what time it is, `alarm`, ids of the shrines that have eaten, `behind`, `dark`]
-func _multi() -> Array: return [shrines.size() * int(M.each), shrines, lead, from, since, s.time, alarm, PackedInt32Array(_fed.keys().filter(func(id): return s.time - _fed[id] < M.fed)), behind, dark]
+func _multi() -> Array: return [shrines.size() * int(M.each), shrines, lead, from, since, s.time, alarm, PackedInt32Array(_fed.keys().filter(func(bid): return s.time - _fed[bid] < M.fed)), behind, dark]
 func _tell() -> void:
 	var m := _multi(); var now := m.duplicate(); now.remove_at(8); now.remove_at(5); if now == _told: return
 	_told = now; s.emit.call("multi", m, 0)
 ## way: only while they follow somebody, or their rows would stand elsewhere than on the other machines
 func hello(_p: Sim.P) -> Dictionary: _gather(); return {m = _multi(), way = _way} if lead else {m = _multi()}
-func renamed(from: String, to: String, shared: bool) -> void:
+func renamed(old: String, now: String, shared: bool) -> void:
 	if shared: return
-	for d: Dictionary in [love, _tally]: Part.pass_on(d, from, to, func(a, b): return maxf(a, b))
-	if _goat == from: _goat = to
+	for d: Dictionary in [love, _tally]: Part.pass_on(d, old, now, func(a, b): return maxf(a, b))
+	if _goat == old: _goat = now
 func keep() -> Dictionary: return {love = love.duplicate(), home = home} if love or home else {}
 func take(d: Dictionary) -> void:
 	love = {}; if d.get("love") is Dictionary: for n in d.love: var v: Variant = d.love[n]; if (n is String or n is StringName) and n != "" and (v is float or v is int) and is_finite(v): love[str(n)] = clampf(float(v), -M.top, M.top)

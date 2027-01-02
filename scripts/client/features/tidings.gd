@@ -21,6 +21,7 @@ func put(text: String, kind: String, at := Vector2.INF) -> void:
 	else: lines.append({text = text, kind = kind, at = at, t = Time.get_ticks_msec(), n = 1}); if lines.size() > MOST: lines.pop_front()
 	if w.hud.tab == id and w.hud.win: w.hud._rebuild.call_deferred()
 static func page_of(l: Dictionary) -> int: return 3 if l.kind == "chat" else 2 if l.kind in ["worm", "raid"] or l.kind == "bad" and l.at != Vector2.INF else 1
+@warning_ignore("integer_division")
 static func since(ms: int) -> String: var m := ms / 60000; return "now" if m < 1 else "%d min" % m if m < 60 else "%d h %02d" % [m / 60, m % 60]
 
 var _pin := 0   ## the pin that was followed then. Whoever follows another one now wants to go there
@@ -47,10 +48,10 @@ func _line(l: Dictionary) -> Control:
 	var r := UI.h(14); r.custom_minimum_size.y = 32; var t := UI.label(since(Time.get_ticks_msec() - int(l.t)), 14, UI.DIM); t.custom_minimum_size.x = 64; r.add_child(t)
 	var tone: Color = {good = UI.GOOD, bad = UI.BAD, worm = UI.AMBER, raid = UI.BAD, faith = UI.EYES, rank = UI.AMBER, deed = UI.AMBER}.get(l.kind, UI.BONE)
 	var s := UI.wrap(UI.label(l.text + ("   ×%d" % l.n if l.n > 1 else ""), 15, UI.BONE.lerp(tone, 0.45), "body", 500), 540); s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(s)
-	var page: String = l.get("page", ""); if page != "" and w.feature(page).page(): var go := UI.button("Show", w.hud.open.bind(page), false, 13); go.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(go)
+	var feature_id: String = l.get("page", ""); if feature_id != "" and w.feature(feature_id).page(): var go := UI.button("Show", w.hud.open.bind(feature_id), false, 13); go.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(go)
 	if l.at != Vector2.INF: var b := UI.button("Stop" if _to and _to[0] == l.at else "Show", _show.bind(l), false, 13); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b)
 	return r
 var _kept: Array[Dictionary] = []
-func rehearse(on: bool) -> void:
-	if on: _kept = lines; lines = []; put("A serpent", "worm", Vector2.ONE); put("Peace", "good")
+func rehearse(start: bool) -> void:
+	if start: _kept = lines; lines = []; put("A serpent", "worm", Vector2.ONE); put("Peace", "good")
 	else: lines = _kept

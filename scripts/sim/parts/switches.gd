@@ -10,8 +10,8 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "rest": return false
 	if a.size() != 2 or not (a[0] is Array or a[0] is PackedInt32Array) or not a[1] is bool or p.dead > 0.0: return true
 	var now := {}   # who -> ids, as it is afterwards: whoever asked and was refused hears that, too
-	for id in Array(a[0]).slice(0, Data.CLEAR.pieces):
-		var b: Factory.B = s.fac.all.get(id) if id is int else null; if b == null or not may(b): continue
+	for bid in Array(a[0]).slice(0, Data.CLEAR.pieces):
+		var b: Factory.B = s.fac.all.get(bid) if bid is int else null; if b == null or not may(b): continue
 		if Factory.gap(b, p.p2()) <= REACH and s.fac.rested.has(b.id) != a[1]: _turn(b.id, p.name if a[1] else "")
 		var who: String = s.fac.rested.get(b.id, ""); if not now.has(who): now[who] = PackedInt32Array()
 		now[who].append(b.id)

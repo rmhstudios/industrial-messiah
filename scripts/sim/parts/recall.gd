@@ -7,7 +7,7 @@ var _was := {}                     ## id of one in the air -> where it was in th
 
 ## What it is called, for both sides.
 static func title(kind: String) -> String: return Data.TECHS[kind].name
-static func gone(state: String) -> bool: return state in ["land", "out", "away", "home"]   # any other says nothing about it: one out of a save has "seek"
+static func gone(phase: String) -> bool: return phase in ["land", "out", "away", "home"]   # any other says nothing about it: one out of a save has "seek"
 ## Whether one stands at home there already: on its station or right beside it, or by the cottage while there is no station.
 static func there(fac: Factory, kind: String, at: Vector2) -> bool:
 	var l := bases(fac, kind); if l: return l.any(func(b): return Factory.gap(b, at) < 12.0)

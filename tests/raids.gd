@@ -3,11 +3,11 @@ extends "res://tests/fights.gd"
 
 const AWAY := Vector2(700, 700)
 ## A crew at home by night, or one of whom nobody is there, and the raid of that house at the end of its warning. Pison is refused.
-func siege_(house: int, crew := 1, level := 8, home := true) -> Array:
+func siege_(clan: int, crew := 1, level := 8, home := true) -> Array:
 	var q := calm_(crew, level); var s: Sim = q[0]; s.old_hub(); s.clock = 0.85; s.raid_t = 1e9; s.contract_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.fac.add("smelter", Vector2i(12, 14), 0); s.fac.add("turret", Vector2i(-16, 10), 0)
 	for b: Factory.B in s.fac.all.values(): if b.kind == "hub": b.maxhp = 1e9; b.hp = 1e9   # so that no raid ends by it
 	if not home: for p: Sim.P in s.players.values(): p.pos = s.terrain.at(AWAY)
-	s.start_raid(house); return q
+	s.start_raid(clan); return q
 func fight_(s: Sim) -> void: s.raid.t = 0.5; run(s, 1.1)
 func hold_(s: Sim) -> void: for p: Sim.P in s.players.values(): p.hp = 100.0
 func band_(s: Sim) -> Array: return s.parts.wrath.of_band(s.raid.get("band", 0))
@@ -17,16 +17,16 @@ class Kind_ extends Wrath:   ## the Pison are with you, whoever comes
 
 ## Each house once with a full crew, alone, and with nobody at home.
 func test_raid_styles() -> void:
-	for house in 4: for who in [[4, true], [1, true], [1, false]]:
-		var what := "%s, %d%s" % [Raids.R.way[house], who[0], "" if who[1] else ", nobody at home"]; var q := siege_(house, who[0], 8, who[1]); var s: Sim = q[0]; var said: Array = q[1]; var r: Raids = s.parts.raids
-		var horn := told_(said, "fx").any(func(x): return x[1][0] == "horn"); ok(horn == (house == 0 or house == 3), "%s: the horn at once: %s" % [what, horn]); ok(s.slow_state().raid.is_empty() == (house == 1), "%s: known beforehand" % what); ok(told_(said, "vote").size() == (who[0] if house == 2 else 0), "%s: asked" % what)
-		s.raid.t = 42.0; run(s, 1.1); if house == 2: ok(told_(said, "fx").any(func(x): return x[1][0] == "horn") and s.parts.votes.now() == null, "%s: refused, then the horn" % what)
-		fight_(s); ok(s.raid.state == "fight" and s.slow_state().raid.state == "fight", "%s: they are here" % what); var l := band_(s); var men: Array = l.filter(func(e): return not Raids.thing(e)); var chief: Array = men.filter(func(e): return e.sub == "chief%d" % house)
+	for clan in 4: for who in [[4, true], [1, true], [1, false]]:
+		var what := "%s, %d%s" % [Raids.R.way[clan], who[0], "" if who[1] else ", nobody at home"]; var q := siege_(clan, who[0], 8, who[1]); var s: Sim = q[0]; var heard: Array = q[1]; var r: Raids = s.parts.raids
+		var horn := told_(heard, "fx").any(func(x): return x[1][0] == "horn"); ok(horn == (clan == 0 or clan == 3), "%s: the horn at once: %s" % [what, horn]); ok(s.slow_state().raid.is_empty() == (clan == 1), "%s: known beforehand" % what); ok(told_(heard, "vote").size() == (who[0] if clan == 2 else 0), "%s: asked" % what)
+		s.raid.t = 42.0; run(s, 1.1); if clan == 2: ok(told_(heard, "fx").any(func(x): return x[1][0] == "horn") and s.parts.votes.now() == null, "%s: refused, then the horn" % what)
+		fight_(s); ok(s.raid.state == "fight" and s.slow_state().raid.state == "fight", "%s: they are here" % what); var l := band_(s); var men: Array = l.filter(func(e): return not Raids.thing(e)); var chief: Array = men.filter(func(e): return e.sub == "chief%d" % clan)
 		ok(chief.size() == 1 and chief[0].id == s.raid.chief and men.size() > 3 and s.raid.n == men.size(), "%s: %d with one leader" % [what, men.size()]); var ways := {}; for e in men: ways[e.way] = ways.get(e.way, 0) + 1
 		var far: Array = men.map(func(e): return e.pos.length()); print("  %s: %d raiders, ways %s, %.0f to %.0f m out" % [what, men.size(), ways, far.min(), far.max()])
-		match house:
+		match clan:
 			0:
-				ok(ways.keys() == [1], what + ": all of them a wall"); var on: Vector2 = -Vector2.from_angle(s.raid.ang); var ahead: Array = men.filter(func(e): return e.sub == "duelist"); var rest: Array = men.filter(func(e): return e.sub != "duelist"); ok(ahead.size() > 0 and rest.size() > 0, what + ": some ahead")
+				ok(ways.keys() == [1], what + ": all of them a wall"); var ahead: Array = men.filter(func(e): return e.sub == "duelist"); var others: Array = men.filter(func(e): return e.sub != "duelist"); ok(ahead.size() > 0 and others.size() > 0, what + ": some ahead")
 			1:
 				if not who[1]: ok(ways.keys() == [0] and far.min() > 150.0, what + ": they go for the base")
 				else: ok(ways.has(2) and s.players.values().any(func(p): return men.all(func(e): return e.pos.distance_to(p.p2()) < 75.0)), what + ": around them"); ok(men.all(func(e): return s._tile(e.pos) == null), what + ": in the open")
@@ -43,8 +43,8 @@ func test_raid_styles() -> void:
 
 ## The first is a plain lesson, whoever sends it: no toll, no night, no halo, no leader, no shield.
 func test_raid_first() -> void:
-	for house in 4:
-		var q := calm_(1, 6); var s: Sim = q[0]; s.raids_won = 0; s.clock = 0.4; s.start_raid(house); ok(s.raid.t == 45.0 and s.slow_state().raid.house == house and s.parts.votes.now() == null and told_(q[1], "fx").any(func(x): return x[1][0] == "horn"), "announced"); fight_(s)
+	for clan in 4:
+		var q := calm_(1, 6); var s: Sim = q[0]; s.raids_won = 0; s.clock = 0.4; s.start_raid(clan); ok(s.raid.t == 45.0 and s.slow_state().raid.house == clan and s.parts.votes.now() == null and told_(q[1], "fx").any(func(x): return x[1][0] == "horn"), "announced"); fight_(s)
 		ok(s.raid.state == "fight" and band_(s).all(func(e): return e.way == 0 and not Data.ENEMIES[e.sub].shield and not Data.ENEMIES[e.sub].has("lead") and not Raids.thing(e)), "plain")
 ## The great raid of the last rank is announced and comes at once, and nobody buys it off.
 func test_raid_great() -> void:
@@ -56,7 +56,7 @@ func test_raid_great() -> void:
 
 # ---------------------------------------------------------------- the toll
 func test_raid_toll() -> void:
-	var fresh := func(crew: int, money: float) -> Array: var q := calm_(crew, 8); q[0].raid_t = 1e9; run(q[0], 1.2); q[0].credits = money; q[1].clear(); q[0].start_raid(2); return q
+	var fresh := func(crew: int, money: float) -> Array: var setup := calm_(crew, 8); setup[0].raid_t = 1e9; run(setup[0], 1.2); setup[0].credits = money; setup[1].clear(); setup[0].start_raid(2); return setup
 	var probe := calm_(1, 8)[0] as Sim; var cost: float = probe.parts.raids.price(); ok(cost >= probe.gift_cost(), "never less than a gift: %.0f" % cost); probe.level = 12; ok(probe.parts.raids.price() > cost, "it grows with the rank")
 	# paid
 	var q: Array = fresh.call(3, cost * 3.0); var s: Sim = q[0]; var rep := s.rep.duplicate(); var vote: Array = told_(q[1], "vote"); ok(vote.size() == 3 and Data.fmt(cost) in vote[0][1][1] and vote[0][1][4], "everybody is asked: %s" % [vote[0][1]]); ok(s.raid.t == 105.0, "and sees how long it is")
@@ -79,17 +79,17 @@ func test_raid_toll() -> void:
 # ---------------------------------------------------------------- the ambush
 ## Nobody but the hare hears of it. By day they wait for the night, but not for ever, and nobody else sets out meanwhile.
 func test_raid_ambush() -> void:
-	var q := calm_(1, 6); var s: Sim = q[0]; var said: Array = q[1]; var w: Wrath = s.parts.wrath; var r: Raids = s.parts.raids; s.clock = 0.40; s.rep[1] = -40.0; w.full_of[1] = 1000.0; s.raid_t = 0.0; said.clear(); var came := -1.0; var others := 0; var low := 0; var first := -1.0; var t0 := s.time; var bad := fails
+	var q := calm_(1, 6); var s: Sim = q[0]; var heard: Array = q[1]; var w: Wrath = s.parts.wrath; var r: Raids = s.parts.raids; s.clock = 0.40; s.rep[1] = -40.0; w.full_of[1] = 1000.0; s.raid_t = 0.0; heard.clear(); var came := -1.0; var others := 0; var low := 0; var first := -1.0; var t0 := s.time; var bad := fails
 	while s.time - t0 < 900.0:
 		s.tick(); hold_(s); w.full_of[0] = 1000.0 if r._wait else 0.0; w.party_t = 1e9; if s.raid and first < 0.0: first = s.time - t0
 		if s.raid: others += int(s.raid.house != 1); low += int(s.slow_state().parts.get("raids", {}).has("low")); if s.raid.state == "fight": came = s.time - t0; break
 		ok(s.slow_state().raid.is_empty(), "nothing is told"); if fails > bad: break
 	ok(came > 0.0 and s.clock > Raids.R.night.x and s.clock < 0.90, "they come after dark: %.2f" % s.clock); ok(others == 0, "and nobody before them"); ok(low > 100 and low < 125, "lamps burn low for %d ticks" % low); ok(came - first > 55.0 and s.raid_t > 1700.0, "half an hour until the next: %.0f" % s.raid_t)
-	ok(told_(said, "toast").filter(func(x): return "struck first" in x[1][0]).size() == 1, "and with that it is war"); var loud := told_(said, "toast").filter(func(x): return "Gihon" in x[1][0] and not "struck first" in x[1][0]); ok(loud.size() == 1 and loud[0][1][1] == "raid" and loud[0][0] == "toast", "one word, when they are there: %s" % [loud]); ok(not told_(said, "fx").any(func(x): return x[1][0] == "horn"), "no horn")
+	ok(told_(heard, "toast").filter(func(x): return "struck first" in x[1][0]).size() == 1, "and with that it is war"); var loud := told_(heard, "toast").filter(func(x): return "Gihon" in x[1][0] and not "struck first" in x[1][0]); ok(loud.size() == 1 and loud[0][1][1] == "raid" and loud[0][0] == "toast", "one word, when they are there: %s" % [loud]); ok(not told_(heard, "fx").any(func(x): return x[1][0] == "horn"), "no horn")
 	ok(band_(s).all(func(e): return e.pos.distance_to(s.players[1].p2()) < 50.0 and e.pos.distance_to(s.players[1].p2()) > 20.0), "around the one they hunt")
 	# they flee at dawn
 	for e in band_(s): e.maxhp = 1e9; e.hp = 1e9
-	s.clock = 0.2495; s.players[1].dead = 1e9; run(s, 3.0); ok(s.raid.state == "leave" and told_(said, "toast").any(func(x): return "Day breaks" in x[1][0]), "the day breaks"); var at: Array = band_(s).map(func(e): return e.pos.length()); run(s, 10.0); var now_: Array = band_(s).map(func(e): return e.pos.length()); ok(now_.min() > at.min() + 30.0, "they run: %.0f, then %.0f m" % [at.min(), now_.min()]); run(s, 11.0); ok(s.raid.is_empty() and s.count_ents("enemy") == 0 and s.raids_won == 1, "and are gone")
+	s.clock = 0.2495; s.players[1].dead = 1e9; run(s, 3.0); ok(s.raid.state == "leave" and told_(heard, "toast").any(func(x): return "Day breaks" in x[1][0]), "the day breaks"); var at: Array = band_(s).map(func(e): return e.pos.length()); run(s, 10.0); var now_: Array = band_(s).map(func(e): return e.pos.length()); ok(now_.min() > at.min() + 30.0, "they run: %.0f, then %.0f m" % [at.min(), now_.min()]); run(s, 11.0); ok(s.raid.is_empty() and s.count_ents("enemy") == 0 and s.raids_won == 1, "and are gone")
 	# days that do not end
 	s = calm_(1, 6)[0]; s.clock = 0.4; s.rep[1] = -40.0; s.parts.wrath.full_of[1] = 1000.0; s.raid_t = 0.0; s.parts.wrath.party_t = 1e9; var late := 0.0; while s.raid.is_empty() and late < 2000.0: s.clock = 0.4; run(s, 1.0); hold_(s); late += 1.0
 	ok(late > 1250.0 and late < 1270.0, "after %.0f s they come by day" % late); fight_(s); s.clock = 0.4; run(s, 30.0); hold_(s); ok(s.raid.state == "fight", "and then no dawn sends them away")
@@ -98,7 +98,7 @@ func test_raid_ambush() -> void:
 	# rest and the flood
 	s = calm_(1, 6)[0]; s.clock = 0.4; s.rep[1] = -40.0; s.parts.wrath.full_of[1] = 1000.0; s.raid_t = 0.0; run(s, 65.0); r = s.parts.raids; ok(r._wait.has("t"), "they wait"); var t: float = r._wait.t; s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 60.0; run(s, 5.0); ok(r._wait.t == t, "nobody waits on the day of rest"); s.parts.sabbath.phase = ""; s.start_raid(0); ok(r._wait.is_empty() and s.raid.house == 0, "whoever is sent now comes instead")
 func test_raid_hare() -> void:
-	var q := eden_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; own_(s, 1, "hare", "Hop"); s.level = 6; s.raids_won = 3; s.clock = 0.4; s.rep[1] = -40.0; s.parts.wrath.full_of[1] = 1000.0; s.raid_t = 60.0; said.clear(); run(s, 70.0); var heard := func() -> Array: return told_(said, "toast").filter(func(x): return "pricks up" in x[1][0]).map(func(x): return x[1][0].get_slice("Raid in ", 1))
+	var q := eden_(["A"]); var s: Sim = q[0]; var told: Array = q[1]; own_(s, 1, "hare", "Hop"); s.level = 6; s.raids_won = 3; s.clock = 0.4; s.rep[1] = -40.0; s.parts.wrath.full_of[1] = 1000.0; s.raid_t = 60.0; told.clear(); run(s, 70.0); var heard := func() -> Array: return told_(told, "toast").filter(func(x): return "pricks up" in x[1][0]).map(func(x): return x[1][0].get_slice("Raid in ", 1))
 	ok(heard.call().is_empty() and s.parts.raids._wait.has("t"), "not while they wait: %s" % [heard.call()]); s.clock = 0.85; run(s, 3.0); ok(heard.call().size() == 1 and int(heard.call()[0]) in [59, 60], "a minute before: %s" % [heard.call()])
 ## Three who stand apart are hunted apart, and nobody rises out of a wall.
 func test_raid_hunted() -> void:
@@ -109,9 +109,9 @@ func test_raid_hunted() -> void:
 
 # ---------------------------------------------------------------- the leader, friends, and how many
 func test_raid_leader() -> void:
-	for house in 4:
-		var q := siege_(house, 1, 9); var s: Sim = q[0]; if house == 2: s.raid.t = 42.0; run(s, 1.1)
-		fight_(s); ok(band_(s).all(func(e): return e.heart == 1.0), "whole"); s.hurt_enemy(s.ents[s.raid.chief], 1e9); run(s, 0.2); ok(band_(s).size() > 0 and band_(s).filter(func(e): return not Raids.thing(e)).all(func(e): return e.heart == 0.0), "house %d: they lose heart" % house); ok(told_(q[1], "toast").filter(func(x): return "lose heart" in x[1][0]).size() == 1, "said once"); run(s, 1.0); ok(s.raid.state == "fight", "and fight on")
+	for clan in 4:
+		var q := siege_(clan, 1, 9); var s: Sim = q[0]; if clan == 2: s.raid.t = 42.0; run(s, 1.1)
+		fight_(s); ok(band_(s).all(func(e): return e.heart == 1.0), "whole"); s.hurt_enemy(s.ents[s.raid.chief], 1e9); run(s, 0.2); ok(band_(s).size() > 0 and band_(s).filter(func(e): return not Raids.thing(e)).all(func(e): return e.heart == 0.0), "house %d: they lose heart" % clan); ok(told_(q[1], "toast").filter(func(x): return "lose heart" in x[1][0]).size() == 1, "said once"); run(s, 1.0); ok(s.raid.state == "fight", "and fight on")
 	var low := siege_(0, 1, 4)[0] as Sim; fight_(low); ok(not low.raid.has("chief") and band_(low).size() > 0, "none before rank 5")
 	for h in 4: var d: Dictionary = Data.ENEMIES["chief%d" % h]; ok(d.lead and d.hp >= Data.ENEMIES.champion.hp, "%s is no weakling" % d.name)
 func test_raid_allies() -> void:
@@ -129,24 +129,24 @@ func test_raid_allies() -> void:
 	var t := again_(s); ok(s.count_ents("guard") > 0 and t.count_ents("guard") == 0, "friends are not saved"); ok(t.raid.state == "fight" and not t.raid.has("helped"), "but the raid is, and asks them once more"); t.join(1, "A"); run(t, 1.1); ok(t.raid.has("helped"), "asked")
 ## Raiders, shields and friends together: never more than the messages hold. A raid finds room or waits.
 func test_raid_most() -> void:
-	for house in 4:
-		var q := siege_(house, 8, 15); var s: Sim = q[0]; s.crew = 2; s.add_part("wrath", Kind_.new()); if house == 2: s.raid.t = 42.0; run(s, 1.1)
-		s.raid.budget = 140.0; fight_(s); var most := most_(s); var help := false; ok(most == Data.WRATH.awake, "%s: %d at first" % [Raids.R.way[house], most]); if house == 2: ok(band_(s).filter(Raids.thing).size() > 2, "with their shields")
+	for clan in 4:
+		var q := siege_(clan, 8, 15); var s: Sim = q[0]; s.crew = 2; s.add_part("wrath", Kind_.new()); if clan == 2: s.raid.t = 42.0; run(s, 1.1)
+		s.raid.budget = 140.0; fight_(s); var most := most_(s); var help := false; ok(most == Data.WRATH.awake, "%s: %d at first" % [Raids.R.way[clan], most]); if clan == 2: ok(band_(s).filter(Raids.thing).size() > 2, "with their shields")
 		for i in 600: s.tick(); hold_(s); most = maxi(most, most_(s)); help = help or s.ents.values().any(func(e): return e.kind == "guard" and e.band); if i == 150: for e in band_(s).slice(0, 12): s.hurt_enemy(e, 1e9)
-		ok(most <= Data.WRATH.awake, "%s: %d at most" % [Raids.R.way[house], most]); ok(help, "with friends among them: %s" % s.raid); ok(band_(s).all(func(e): return Raids.thing(e) or e.way == Raids.way(s.raid.style, e.sub)), "the second band fights like the first")
+		ok(most <= Data.WRATH.awake, "%s: %d at most" % [Raids.R.way[clan], most]); ok(help, "with friends among them: %s" % s.raid); ok(band_(s).all(func(e): return Raids.thing(e) or e.way == Raids.way(s.raid.style, e.sub)), "the second band fights like the first")
 	var c := siege_(0, 1, 8); var t: Sim = c[0]; var id: int = t.parts.wrath.muster("hold", 3, Vector2(0, 700), 500.0, {only = "raider"}); fight_(t); run(t, 2.0); ok(t.raid.state == "warn", "it waits for room"); fell_(t, id); run(t, 1.1); ok(t.raid.state == "fight", "and comes")
 ## Blows and eyes break a shield. It is nobody: nothing is won by it, and nothing hangs on it.
 func test_raid_covers() -> void:
-	var q := siege_(2, 1, 8); var s: Sim = q[0]; s.raid.t = 42.0; run(s, 1.1); fight_(s); var l := band_(s).filter(Raids.thing); var n: int = s.raid.n; var money := s.credits; var kills: int = s.stats.get("kills", 0); s.hurt_enemy(l[0], 1e9, 1); run(s, 1.0); ok(s.raid.n == n and s.credits == money and s.stats.get("kills", 0) == kills, "a broken shield is no raider")
+	var q := siege_(2, 1, 8); var s: Sim = q[0]; s.raid.t = 42.0; run(s, 1.1); fight_(s); var l := band_(s).filter(Raids.thing); var count: int = s.raid.n; var money := s.credits; var kills: int = s.stats.get("kills", 0); s.hurt_enemy(l[0], 1e9, 1); run(s, 1.0); ok(s.raid.n == count and s.credits == money and s.stats.get("kills", 0) == kills, "a broken shield is no raider")
 	for e in band_(s): if not Raids.thing(e) and Data.ENEMIES[e.sub].range > 6.0: s.hurt_enemy(e, 1e9)
 	var at: Array = band_(s).filter(Raids.thing).map(func(e): return e.pos); run(s, 3.0); ok(band_(s).filter(Raids.thing).map(func(e): return e.pos) == at, "nobody pushes them"); for e in band_(s): if not Raids.thing(e): s.hurt_enemy(e, 1e9)
 	run(s, 1.1); if s.raid: for e in band_(s): if not Raids.thing(e): s.hurt_enemy(e, 1e9)
 	run(s, 1.1); ok(s.raid.is_empty() and s.raids_won == 2 and s.count_ents("enemy") == 0, "won with shields still standing: %s" % s.raid)
 ## Saved and opened again in every state: it goes on, and who waits for the night still does.
 func test_raid_save() -> void:
-	for house in 4: for when in ["warn", "fight"]:
-		var s: Sim = siege_(house)[0]; if when == "fight": s.raid.t = 42.0; run(s, 1.1); fight_(s); run(s, 5.0)
-		ok(s.raid.state == when, when); var t := again_(s); t.raid_t = 1e9; ok(t.raid == s.raid.merged({more = false}) and t.count_ents("enemy") == s.count_ents("enemy"), "%s in %s: as it was" % [Raids.R.way[house], when]); t.join(1, "A"); run(t, 3.0); ok(t.raid.get("state") == when and t.raid.style == s.raid.style and t.raids_won == 1, "and goes on"); ok((t.parts.votes.now() != null) == (s.parts.votes.now() != null), "a toll is asked for again"); t.parts.raids.end(false); ok(t.raid.is_empty() and t.count_ents("enemy") == 0, "and ends"); t.start_raid(house); ok(not t.raid.is_empty(), "and the next can come")
+	for clan in 4: for when in ["warn", "fight"]:
+		var world: Sim = siege_(clan)[0]; if when == "fight": world.raid.t = 42.0; run(world, 1.1); fight_(world); run(world, 5.0)
+		ok(world.raid.state == when, when); var setup := again_(world); setup.raid_t = 1e9; ok(setup.raid == world.raid.merged({more = false}) and setup.count_ents("enemy") == world.count_ents("enemy"), "%s in %s: as it was" % [Raids.R.way[clan], when]); setup.join(1, "A"); run(setup, 3.0); ok(setup.raid.get("state") == when and setup.raid.style == world.raid.style and setup.raids_won == 1, "and goes on"); ok((setup.parts.votes.now() != null) == (world.parts.votes.now() != null), "a toll is asked for again"); setup.parts.raids.end(false); ok(setup.raid.is_empty() and setup.count_ents("enemy") == 0, "and ends"); setup.start_raid(clan); ok(not setup.raid.is_empty(), "and the next can come")
 	var s: Sim = calm_(1, 6)[0]; s.clock = 0.4; s.rep[1] = -40.0; s.parts.wrath.full_of[1] = 1000.0; s.raid_t = 0.0; run(s, 65.0); var w: Dictionary = s.parts.raids._wait; var t := again_(s); ok(w.has("t") and t.parts.raids._wait == w, "the wait is kept: %s" % w); t.join(1, "A"); t.clock = 0.85; run(t, 1.1); ok(t.raid.get("house", -1) == 1, "and ends")
 	t = again_(s); t.join(1, "A"); ok(t.parts.raids._wait.has("t"), "waits"); t.rep[1] = 0.0; run(t, 1.1); t.clock = 0.85; run(t, 3.0); ok(t.parts.raids._wait.is_empty() and t.raid.is_empty(), "whoever wins them over by nightfall is left alone")
 	for bad in [{wait = 3}, {wait = {}}, {wait = {house = 9}}, {wait = {house = "x", t = 1.0}}, {wait = {house = 1, t = NAN, scale = -3, share = "y"}}]: t.parts.raids.take(bad); var x: Dictionary = t.parts.raids._wait; ok(x.is_empty() or x.house == 1 and x.t == Raids.R.wait and x.scale == 0.1 and x.share == 1.0, "%s: %s" % [bad, x])

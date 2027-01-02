@@ -150,7 +150,7 @@ func _measure(n: int, real: float, now: bool) -> void:
 	_net.text = t
 ## To the host, or for the host to whoever is farthest.
 func _trip() -> int:
-	var r := 0; for id in w.multiplayer.get_peers() if w.multiplayer.multiplayer_peer else PackedInt32Array(): r = maxi(r, ConCommands.trip(id))
+	var r := 0; for peer in w.multiplayer.get_peers() if w.multiplayer.multiplayer_peer else PackedInt32Array(): r = maxi(r, ConCommands.trip(peer))
 	return r
 ## The probe belongs to whoever switched it on first.
 func _probe(x: bool) -> void:

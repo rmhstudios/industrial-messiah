@@ -21,6 +21,7 @@ static func swatch(n: String) -> Node3D:
 	return r
 func _ready() -> void:
 	var root := get_window()
+	@warning_ignore("integer_division")
 	var a := OS.get_cmdline_user_args(); var out: String = a[0]; var names := a.slice(1); var n := names.size(); var cols := ceili(sqrt(n)); var rows := ceili(float(n) / cols); var cell := Vector2i(root.size.x / cols, root.size.y / rows)
 	for k in ["storm"]: RenderingServer.global_shader_parameter_set(k, 0.0)
 	for i in n:
@@ -34,6 +35,7 @@ func _ready() -> void:
 		if box.position.y < -1.5: g.visible = false
 		var mid := box.get_center(); if q.size() > 5: mid.y = box.position.y + box.size.y * float(q[5])
 		var r := box.size.length() * 1.15 / z; c.position = mid + Vector3(sin(yaw) * cos(pit), sin(pit), -cos(yaw) * cos(pit)) * r; c.look_at(mid); c.current = true
+		@warning_ignore("integer_division")
 		var t := TextureRect.new(); t.texture = vp.get_texture(); t.position = Vector2(cell.x * (i % cols), cell.y * (i / cols)); t.size = cell; add_child(t)
 	for i in 8: await get_tree().process_frame
 	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png(out); print("LOOK ", out); get_tree().quit()

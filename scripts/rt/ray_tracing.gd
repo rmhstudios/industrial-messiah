@@ -41,10 +41,10 @@ func _build() -> void:
 				var one := [a[Mesh.ARRAY_VERTEX].to_byte_array(), a[Mesh.ARRAY_NORMAL].to_byte_array(), ix.to_byte_array(), (m.get_shader_parameter("tint") as Color).srgb_to_linear() * 1.25, m.get_shader_parameter("rough"), e, m.get_shader_parameter("metallic"), 0]
 				if not ix.is_empty(): geo.append(one)
 				if not turns.is_empty(): var two := one.duplicate(); two[2] = turns.to_byte_array(); loose.append(two)
-			var name: String = n + "/" + p.name; var by := []
-			if not geo.is_empty(): fx.add_mesh(name, geo); by.append(name); if all: fx.layer[name] = 16 if kind == 32 else 8
-			if not loose.is_empty(): fx.add_mesh(name + "~", loose); fx.layer[name + "~"] = 8; by.append(name + "~")
-			_split[name] = by
+			var key: String = n + "/" + p.name; var by := []
+			if not geo.is_empty(): fx.add_mesh(key, geo); by.append(key); if all: fx.layer[key] = 16 if kind == 32 else 8
+			if not loose.is_empty(): fx.add_mesh(key + "~", loose); fx.layer[key + "~"] = 8; by.append(key + "~")
+			_split[key] = by
 func _person() -> Array:
 	var st := SurfaceTool.new(); for b in [[Vector3(0, 1.62, 0), Vector3(0.24, 0.30, 0.26)], [Vector3(0, 1.18, 0), Vector3(0.44, 0.62, 0.28)], [Vector3(-0.12, 0.44, 0), Vector3(0.18, 0.88, 0.2)], [Vector3(0.12, 0.44, 0), Vector3(0.18, 0.88, 0.2)], [Vector3(-0.31, 1.1, 0), Vector3(0.12, 0.66, 0.14)], [Vector3(0.31, 1.1, 0), Vector3(0.12, 0.66, 0.14)], [Vector3(0, 0.95, 0.16), Vector3(0.52, 1.1, 0.05)]]: var q := BoxMesh.new(); q.size = b[1]; st.append_from(q, 0, Transform3D(Basis(), b[0]))
 	var a := st.commit_to_arrays(); return [a[0].to_byte_array(), a[1].to_byte_array(), a[Mesh.ARRAY_INDEX].to_byte_array(), Color("e9dccb").srgb_to_linear(), 0.9, Color.BLACK, 0.0, 0]

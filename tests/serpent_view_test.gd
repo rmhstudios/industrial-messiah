@@ -14,7 +14,7 @@ func test_serpent_seen() -> void:
 	w.set_process(false); p.control = true; p.dead = false; p.vehicle = 0; p.worm = 0; p.on = 0; p.dodge_t = 0.0; w.ward = 0
 	var stand := func(at: Vector2) -> void: p.pos = w.terrain.at(at)
 	var run := func(sec: float) -> void: for i in int(sec * 30.0): f.step(1.0 / 30.0)
-	var say := func(act: String, to: Vector2, ring: float = D.ring) -> void: f.on("serpent", [act, 40.0, to.x, to.y, ring, 0.0, 1])
+	var say := func(act: String, goal: Vector2, ring: float = D.ring) -> void: f.on("serpent", [act, 40.0, goal.x, goal.y, ring, 0.0, 1])
 
 	stand.call(mid + Vector2(200, 0)); run.call(0.2)
 	ok(f.shown.get("mound", []).size() > 30 and not f.shown.has("head") and not f.bar.visible, "asleep: a furrow and nothing else")

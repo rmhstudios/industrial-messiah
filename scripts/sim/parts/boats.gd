@@ -39,7 +39,7 @@ func _berth(b: Factory.B, but: Sim.Ent) -> Vector2:
 func _deep(at: Vector2, side: Vector2) -> bool: return [-1.0, 0.0, 1.0].all(func(u): var q: Vector2 = at + side * u * B.half.y; return s.terrain.height(q.x, q.y) < s.terrain.level - B.draft)
 
 func second() -> void:
-	for id: int in _alone.keys(): if not s.ents.has(id): _alone.erase(id)
+	for eid: int in _alone.keys(): if not s.ents.has(eid): _alone.erase(eid)
 	for e: Sim.Ent in boats():
 		if e.driver: _alone.erase(e.id); _crew(e); continue
 		e.y = high()

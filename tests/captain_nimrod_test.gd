@@ -85,7 +85,7 @@ func test_nimrod_shields_hunters_and_walls() -> void:
 	said.clear(); part_(s)._begin(f, "walk"); f.rest = 99.0; way.since_hunt = 99.0; f.prey = 1; part_(s)._begin(f, "mark", 1); run(s, 0.1)
 	ok(said.any(func(q): return q[0] == "captain_x" and q[1][1] == "hunt") and way.hunts.size() == 1, "a hunter shoots at the marked one")
 	var w := KeepWalls.of(s.terrain, N); var open := 0
-	for n: int in W.HATCHES: open += int(w.sees(W.hatch(s.terrain, n), part_(s)._up(seat_(s))))
+	for hatch: int in W.HATCHES: open += int(w.sees(W.hatch(s.terrain, hatch), part_(s)._up(seat_(s))))
 	ok(open >= 1, "from a hatch he sees into the court: %d" % open)
 	part_(s)._begin(f, "push"); f.e.pos = seat_(s); put_(s, p, seat_(s) + Vector2(2.5, 0)); ok(way.harm(p) == 1.0, "in the open")
 	var wall := w.reach(part_(s)._up(seat_(s)), Vector3(1, 0, 0), 40.0); f.e.pos = seat_(s) + Vector2(wall - 3.0, 0); put_(s, p, seat_(s) + Vector2(wall - 0.6, 0)); ok(way.harm(p) > 1.5, "against a wall it hurts more: %.1f m" % wall)

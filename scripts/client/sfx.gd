@@ -51,7 +51,7 @@ func play(n: String, at = null, vol := 1.0, pitch := 1.0) -> void:
 	p.play(); list.erase(p); list.append(p)
 
 func _loop(n: String, pos: Vector3, vol: float, pitch := 1.0) -> void:
-	if not loops.has(n): var p := AudioStreamPlayer3D.new(); p.bus = "Effects"; var s: AudioStreamOggVorbis = bank[n][0]; s.loop = true; p.stream = s; p.unit_size = 14.0; p.max_distance = LOOPS[n] * 3.0; p.volume_db = -60.0; add_child(p); loops[n] = p
+	if not loops.has(n): var emitter := AudioStreamPlayer3D.new(); emitter.bus = "Effects"; var s: AudioStreamOggVorbis = bank[n][0]; s.loop = true; emitter.stream = s; emitter.unit_size = 14.0; emitter.max_distance = LOOPS[n] * 3.0; emitter.volume_db = -60.0; add_child(emitter); loops[n] = emitter
 	var p: AudioStreamPlayer3D = loops[n]; p.position = p.position.lerp(pos, 0.5) if p.playing and p.position.distance_to(pos) < 40.0 else pos; p.volume_db = lerpf(p.volume_db, linear_to_db(maxf(vol, 0.001)), 0.3); p.pitch_scale = pitch; if vol > 0.01 and not p.playing: p.play()
 	elif vol <= 0.01 and p.volume_db < -50.0: p.stop()
 func _amb(n: String, vol: float) -> void:
@@ -84,8 +84,8 @@ func scene(w: World, dt: float) -> void:
 	var cloud: Vector2 = w.feature("plagues").swarm(); if cloud.is_finite(): var p := w.terrain.at(cloud) + Vector3.UP * 4.0; var d := maxf(p.distance_to(c) - 14.0, 0.0); if d < LOOPS.locusts: near.locusts = [d, p, null]
 	var line: Array = w.feature("cords").heard_at(c); if line and line[0] < LOOPS.cord: near.cord = line
 	var hive: Array = w.feature("farm").hum(c); if hive: near.bees = hive
-	var many = w.feature("multitude"); var heard: Array = many.heard_at() if many else []
-	for i in heard.size(): if heard[i][0].is_finite(): near[["choir", "murmur"][i]] = [0.0, heard[i][0], null, 1.0, heard[i][1]]
+	var many = w.feature("multitude"); var sounds: Array = many.heard_at() if many else []
+	for i in sounds.size(): if sounds[i][0].is_finite(): near[["choir", "murmur"][i]] = [0.0, sounds[i][0], null, 1.0, sounds[i][1]]
 	for k in LOOPS: var n: Array = near.get(k, []); if n: _loop(k, n[1], {harvester = 0.8, thopter = 0.9, factory = 0.35, rumble = 1.3, stream = 0.5, chariot = 0.7, choir = 0.55, murmur = 0.4, locusts = 0.7, glide = 1.0, cord = 0.6, bees = 0.5}[k] * (n[4] if n.size() > 4 else 1.0), (n[3] if n.size() > 3 else 1.0) + (absf(w.player.vspd) * 0.006 if n[2] and n[2].id == w.player.vehicle else 0.0))
 	for k in ["rumble", "locusts"]: if near.has(k): caption(k, near[k][1])
 	for k in LOOPS: if not near.has(k) and loops.has(k): _loop(k, loops[k].position, 0.0)

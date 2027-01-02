@@ -66,7 +66,7 @@ func test_marks_pins() -> void:
 func row_() -> Array:
 	var w := world(); await frames(3); var s: Sim = Net.sim; var p := w.player
 	p.pos = w.terrain.at(Vector2(81, 81)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos; p.first_person = true; await seconds(0.7)
-	var put := func(type: String, at: Vector2i) -> Factory.B: s.request(1, "build", [type, at, 0]); await frames(2); return w.fac.at(at)
+	var put := func(kind: String, at: Vector2i) -> Factory.B: s.request(1, "build", [kind, at, 0]); await frames(2); return w.fac.at(at)
 	var aim := func(at: Vector3) -> void:
 		for i in 12: var d := at - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = asin(clampf(d.normalized().y, -1.0, 1.0)); await frames(1)
 	return [w, s, p, w.feature("copy"), put, aim]
@@ -108,7 +108,7 @@ func test_paint_ports() -> void:
 # ---------------------------------------------------------------- what stands still
 func test_idle_page() -> void:
 	var w := world(); await frames(3); var s: Sim = Net.sim; var f = w.feature("idle"); var p := w.player; w.stuck = {}
-	var ids := [9000]; var put := func(type: String, at: Vector2i) -> int: ids[0] += 1; w.placed([ids[0], type, at, 0, 100.0, "", ""], false); return ids[0]
+	var ids := [9000]; var put := func(kind: String, at: Vector2i) -> int: ids[0] += 1; w.placed([ids[0], kind, at, 0, 100.0, "", ""], false); return ids[0]
 	var says := func() -> Array: return w.hud.win.find_children("*", "Label", true, false).filter(func(q): return q.is_visible_in_tree()).map(func(q): return q.text)
 	p.unbind(); p.pos = w.terrain.at(Vector2(140, 140)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos
 	w.hud.open("stores"); w.hud.pages.stores.tab = 3; w.hud._rebuild(); await seconds(0.5); ok("Everything is at work." in says.call(), "nothing stands still: %s" % [says.call()])

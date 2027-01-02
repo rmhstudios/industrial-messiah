@@ -93,6 +93,7 @@ func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
 	var there := Data.below(p.pos.x); var q := Data.across(p.p2()) if there else p.p2()
 	for b: Factory.B in w.fac.of("shaft"):
 		if Factory.gap(b, q) > (0.8 if there else 1.6): continue
+		@warning_ignore("integer_division")
 		if not Caverns.open(b): return {use = "", text = "Dig it with the pick   %d%%" % (int(b.recipe) * 100 / D.shaft), late = true, aside = true}
 		if not there and _drowned(b): return {use = "", text = "The shaft is full of water"}
 		return {use = "climb", id = b.id, text = "Climb up" if there else "Climb down", late = true, aside = true}
@@ -128,6 +129,7 @@ func _go(down: bool) -> void:
 func _chart() -> void:
 	var from := PackedInt32Array(); for b: Factory.B in w.fac.of("shaft"): if Caverns.open(b): var t := Data.other_end(b.pos); from.append_array([t.x, t.y])
 	var im := Image.create_from_data(257, 257, false, Image.FORMAT_RF, _nat().chart(from).to_byte_array()); im.generate_mipmaps(); relief.set_image(im)
+	@warning_ignore("integer_division")
 	for i in _nat().fresh(): _due[Vector2i(i % PARTS, i / PARTS)] = true
 	for k: Vector2i in _due: _draw_piece(k)
 	_due.clear(); for n in w.seams: n.visible = not unseen(Vector2(n.position.x, n.position.z))

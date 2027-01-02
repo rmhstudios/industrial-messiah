@@ -22,9 +22,9 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	return true
 
 # ---------------------------------------------------------------- in
-func full(id: int) -> bool: return _full.has(id)
+func full(eid: int) -> bool: return _full.has(eid)
 ## Whom it swallowed. Those who ride on its back are held by it too.
-func _inside(id: int) -> Array: return s.held_by(id).filter(func(p): return Sim.inner(p.seat))
+func _inside(eid: int) -> Array: return s.held_by(eid).filter(func(p): return Sim.inner(p.seat))
 func spare(p: Sim.P, n: float, e: Sim.Ent) -> float:
 	if s.time < _grace.get(p.peer, 0.0) - 0.001: return 0.0
 	return 0.0 if n >= BITE and _takes(p, e, s.jaws(e)) else n
@@ -42,8 +42,8 @@ func _takes(p: Sim.P, e: Sim.Ent, reach: float) -> bool:
 	elif reach == 0.0 or p.dodge <= 0.0: _swallow(p, e, _turn)
 	return true
 func _waits(k: Array) -> bool: return _asked.has(k) and s.time - _asked[k][0] < ANSWER + 0.001
-func _gulped(p: Sim.P, id: int) -> void:
-	var k := [p.peer, id]; var e: Sim.Ent = s.ents.get(id); if not _waits(k): return
+func _gulped(p: Sim.P, eid: int) -> void:
+	var k := [p.peer, eid]; var e: Sim.Ent = s.ents.get(eid); if not _waits(k): return
 	var bite: Dictionary = _asked[k][1]; _asked.erase(k); if e and _may(p, e): _swallow(p, e, bite)
 func _swallow(p: Sim.P, e: Sim.Ent, bite: Dictionary) -> void:
 	var taken := _inside(e.id).map(func(o): return o.seat); var seat: int = J.seat; while seat in taken: seat += 1
@@ -68,11 +68,11 @@ func left(p: Sim.P) -> void:
 func tick(dt: float) -> void:
 	for k: Array in _asked.keys(): if not _waits(k): _asked.erase(k)
 	_none = 0.0 if s.players.values().any(func(p): return p.dead <= 0.0 and not s.in_belly(p)) else _none + dt; var nobody := _none > Data.LAZARUS.soon - 0.001
-	for id: int in _full.keys():
-		var b: Dictionary = _full[id]; var e: Sim.Ent = s.ents.get(id); var l := _inside(id)
-		if e == null or l.is_empty(): _full.erase(id); _leave(e); continue
-		b.left -= dt; if b.left < 0.001 or nobody or l.any(func(p): return not s.has_friend(p)): out(id, "land"); continue
-		var was: Dictionary = b.horns; b.horns = _horns(); if b.horns.keys().any(func(k): return b.horns[k] > was.get(k, 0.0) and s.fac.all[k].center().distance_to(e.pos) <= J.horn): out(id, "horn"); continue
+	for eid: int in _full.keys():
+		var b: Dictionary = _full[eid]; var e: Sim.Ent = s.ents.get(eid); var l := _inside(eid)
+		if e == null or l.is_empty(): _full.erase(eid); _leave(e); continue
+		b.left -= dt; if b.left < 0.001 or nobody or l.any(func(p): return not s.has_friend(p)): out(eid, "land"); continue
+		var was: Dictionary = b.horns; b.horns = _horns(); if b.horns.keys().any(func(k): return b.horns[k] > was.get(k, 0.0) and s.fac.all[k].center().distance_to(e.pos) <= J.horn): out(eid, "horn"); continue
 		if e.state not in ["approach", "leave", "circle"]: continue
 		var d: Vector2 = b.at - e.pos; var next := e.pos + Vector2(-sin(e.yaw), -cos(e.yaw)); var away := d.length() > J.near
 		var rock := s.terrain.is_rock(e.pos.x, e.pos.y); if not rock: b.moved = false
@@ -98,8 +98,8 @@ func hurt(e: Sim.Ent, n: float) -> void:
 
 # ---------------------------------------------------------------- and out
 ## All whom it swallowed, and it goes. how: wound, horn, rider, slain or land.
-func out(id: int, how: String) -> void:
-	var l := _inside(id); var e: Sim.Ent = s.ents.get(id); _full.erase(id); if e == null or l.is_empty(): return
+func out(eid: int, how: String) -> void:
+	var l := _inside(eid); var e: Sim.Ent = s.ents.get(eid); _full.erase(eid); if e == null or l.is_empty(): return
 	var f := Vector2(-sin(e.yaw), -cos(e.yaw)); var at := e.pos; var up := 6.9; var flat := sqrt(J.cough * J.cough - up * up)
 	if how == "land": at = _dry(s._shore(e)); f = e.pos.direction_to(at); up = 4.0; flat = 3.0
 	else: for k in [6.0, 4.5, 3.0, 1.5]: if _bars(e.pos, e.pos + f * k) < (2 if s.terrain.is_rock(e.pos.x, e.pos.y) else 1): at = e.pos + f * k; break

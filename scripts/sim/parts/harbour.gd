@@ -71,17 +71,17 @@ func _word(w: Dictionary, goods: bool) -> void:
 	else: tell()
 func out() -> int: return known.get("voyages", []).filter(func(v): return v.side == "from").size() + say.filter(func(w): return w.do == "send").size()
 func _no(p: Sim.P, t: String) -> void: s.toast(t, "bad", p.peer)
-func _send(p: Sim.P, to: String, cargo: Dictionary, pay: Dictionary) -> void:
-	var f := friend(to); if f.is_empty() or cargo.is_empty(): return
+func _send(p: Sim.P, to: String, goods: Dictionary, pay: Dictionary) -> void:
+	var f := friend(to); if f.is_empty() or goods.is_empty(): return
 	if out() >= D.out: _no(p, "All your ships are out"); return
-	if stacks(cargo) > D.hold or stacks(pay) > D.hold: _no(p, "That is too much for one ship"); return
-	for k in cargo.keys() + pay.keys(): if not k in f.about.knows: _no(p, "%s has no use for %s yet" % [f.name, Data.ITEMS[k].name.to_lower()]); return
-	if not _have(cargo): _no(p, _short(cargo)); return
-	_load(cargo); _word({do = "send", id = _draw(), to = to, name = f.name, cargo = cargo, pay = pay}, true)
+	if stacks(goods) > D.hold or stacks(pay) > D.hold: _no(p, "That is too much for one ship"); return
+	for k in goods.keys() + pay.keys(): if not k in f.about.knows: _no(p, "%s has no use for %s yet" % [f.name, Data.ITEMS[k].name.to_lower()]); return
+	if not _have(goods): _no(p, _short(goods)); return
+	_load(goods); _word({do = "send", id = _draw(), to = to, name = f.name, cargo = goods, pay = pay}, true)
 	s.toast("%s sent a ship to %s" % [p.name, f.name], "good"); s.happen("ship_sent", p.name, [f.name])
 ## `rev`: the offer that was read. Another one may have come meanwhile.
 func _answer(p: Sim.P, which: String, rev: int, what: String, take_: Dictionary, pay: Dictionary) -> void:
-	var v := voyage(which); if v.is_empty() or v.state != "open" or say.any(func(w): return w.get("id", "") == which): return
+	var v := voyage(which); if v.is_empty() or v.state != "open" or say.any(func(entry): return entry.get("id", "") == which): return
 	if v.rev != rev: _no(p, "They have changed their offer"); return
 	if what != "end" and (v.turn != v.side or v.side == "to" and v.wait > 0) or what == "end" and v.side == "to" and v.wait > 0: return
 	match what:

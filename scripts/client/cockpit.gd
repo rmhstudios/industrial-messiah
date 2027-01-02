@@ -52,7 +52,7 @@ func look(dt: float) -> bool:
 	var turn := Basis.from_euler(Vector3(p.pitch, angle_difference(hy, p.yaw), 0)); var neck := Vector3(0, 0.09, -0.10); var at: Vector3 = c.eye + _lean + turn * neck - neck + Vector3(0, -0.4, -1.0) * c.peer * smoothstep(0.55, 1.35, -p.pitch)
 	var sh: float = p.trauma * p.trauma * calm * 0.45; var shake := Vector3(sin(_t * 23.0) * 0.022, sin(_t * 19.0 + 2.0) * 0.022, sin(_t * 15.0) * 0.03) * sh
 	eye = Transform3D(level * Basis.from_euler(Vector3(_tip.x, 0, _tip.y)) * turn * Basis.from_euler(shake + Vector3(0, 0, _lean.x * -0.35)), hull * (c.at + at))
-	_values(e, dt, push); var load: float = _x.power.x; global_transform = Transform3D(hull.basis, hull * (c.at + Vector3(sin(_t * 13.7), sin(_t * 17.3 + 1.0), sin(_t * 11.1)) * 0.0011 * calm * (0.25 + load)))
+	_values(e, dt, push); var strain: float = _x.power.x; global_transform = Transform3D(hull.basis, hull * (c.at + Vector3(sin(_t * 13.7), sin(_t * 17.3 + 1.0), sin(_t * 11.1)) * 0.0011 * calm * (0.25 + strain)))
 	_move(tilt, hy, dt, push); _new = false; var cam: Camera3D = p.cam; cam.near = 0.035; cam.global_transform = eye; var fov: float = p._fov + minf(absf(p.vspd), 75.0) * 0.10; cam.fov = fov if _shut > 0.9 else lerpf(cam.fov, fov, 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
 	var night: float = 1.0 - smoothstep(0.05, 0.45, w.sky.sun_dir().y); _lamp.light_energy = c.lamp[2] * lerpf(0.4, 0.8, night)   # by day it stands for the light that comes back from the sand
 	return true

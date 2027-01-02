@@ -77,13 +77,13 @@ func test_settings_wrong_kind() -> void:
 	var good := file({options = {fov = 100, preset = 2, auto = false, sens = 2.0}, me = {achievements = {one = "t"}, planets = 4, pins = ["gear"], used = {map = 3}}, card = {best = 2, name = "x"}})
 	for bad: Variant in ["x", 5, NAN, INF, [], {}, true]:
 		for at: Array in [["options", "fov"], ["options", "preset"], ["options", "auto"], ["options", "sens"], ["me", "achievements"], ["me", "name"], ["me", "planets"], ["me", "pins"], ["me", "used"], ["card", "best"], ["card", "name"]]:
-			var c := S._copy(good); c.set_value(at[0], at[1], bad); var was: Variant = good.get_value(at[0], at[1])
+			var bent := S._copy(good); bent.set_value(at[0], at[1], bad); var was: Variant = good.get_value(at[0], at[1])
 			if S._right(bad, was): continue
-			var g := game(c, good); var now: Variant = g._now().get_value(at[0], at[1])
+			var had := game(bent, good); var now: Variant = had._now().get_value(at[0], at[1])
 			ok(S._same(now, was), "%s = %s comes from the copy: %s" % [at, bad, now])
-			ok(g.profile.planets == 4 and g.achievements == {one = "t"} and g.v.fov == 100 and g.card.best == 2, "and nothing else is lost with %s = %s" % [at, bad])
-			g = game(c); now = g._now().get_value(at[0], at[1])
-			ok(S._right(now, was) and (at[0] != "me" or g.v.fov == 100), "without a copy %s = %s is as the game comes: %s" % [at, bad, now])
+			ok(had.profile.planets == 4 and had.achievements == {one = "t"} and had.v.fov == 100 and had.card.best == 2, "and nothing else is lost with %s = %s" % [at, bad])
+			had = game(bent); now = had._now().get_value(at[0], at[1])
+			ok(S._right(now, was) and (at[0] != "me" or had.v.fov == 100), "without a copy %s = %s is as the game comes: %s" % [at, bad, now])
 	var c := S._copy(good); c.set_value("me", "achievements", {"one": "t", "two": 2, 3: "t"}); ok(game(c).achievements == {one = "t"}, "only words for words among the deeds")
 	c = S._copy(good); c.set_value("options", "fov", 80.0); c.set_value("options", "sens", 3); var g := game(c); ok(g.v.fov == 80 and g.v.sens == 3, "with a point or without")
 	c = S._copy(good); c.set_value("options", "preset", 99); ok(game(c).preset == S.PRESETS.size() - 1, "no preset beyond the last")

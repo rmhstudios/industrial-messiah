@@ -15,6 +15,7 @@ func _play(a: PackedStringArray) -> void:
 	var t0: float = num.call(3, 0.0); var step: float = num.call(4, 0.08); var gap := 1.25 if a.size() > 5 and a[5] == "near" else 1.9; var fast: float = num.call(6, 0.0); var off: float = deg_to_rad(num.call(7, 0.0))
 	var who := a[2].get_slice(":", 0); var tool := int(a[2].get_slice(":", 1)) if ":" in a[2] else 0; var n := 6; var F = load("res://scripts/client/figures.gd"); var figs = F.new(); root.add_child(figs); var ids := []; var m: int = F.KIND.get(who, 0); root.scaling_3d_scale = 1.0; root.msaa_3d = Viewport.MSAA_4X
 	if a.size() > 9: F.cloaks = 1
+	@warning_ignore("standalone_ternary")
 	for i in n * 2: ids.append(figs.nat.spawn(m, 1.0)); figs.wear(ids[i], load("res://scripts/look.gd").plain(), i) if a.size() > 9 else null
 	var env := WorldEnvironment.new(); env.environment = Environment.new(); env.environment.background_mode = Environment.BG_COLOR; env.environment.background_color = Color("efe6dc"); env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.environment.ambient_light_color = Color("cfd4ff"); env.environment.ambient_light_energy = 0.7; root.add_child(env)
 	var sun := DirectionalLight3D.new(); sun.rotation = Vector3(-0.9, 0.7, 0); sun.light_energy = 1.4; root.add_child(sun)
@@ -30,6 +31,7 @@ func _play(a: PackedStringArray) -> void:
 			s += L[i][2]
 		return Vector2(x, y)
 	for i in n * 2:
+		@warning_ignore("integer_division")
 		var row := i / n; var at := Vector3((i % n) * gap, cam.size * 0.5 * (1 - row), 0); var yaw := (-PI * 0.5 if kind != "wall_r" else PI * 0.5) if row == 0 else (PI if wall else PI - 0.6); var b := MeshInstance3D.new(); b.mesh = BoxMesh.new(); var mt := StandardMaterial3D.new(); mt.albedo_color = Color("d9b98c"); b.material_override = mt; root.add_child(b); b.rotation.y = yaw + off; b.position = at
 		if L.any(func(q): return q[0] == 26): b.mesh.size = Vector3(0.9, 0.02, gap * 0.94); mt.albedo_color = Color("7fb6d9"); b.position += Vector3.UP * (1.15 - (place.call(t0 + step * (i % n)) as Vector2).y)
 		elif wall: b.mesh.size = Vector3(0.05, 2.0, gap * 0.94 if row == 0 else 0.5); b.position += b.basis * Vector3((-1.0 if kind == "wall_l" else 1.0) * 0.445, 0.9, 0)
@@ -39,6 +41,7 @@ func _play(a: PackedStringArray) -> void:
 	var last := 1.0 + t0 + step * n
 	for k in int(last / dt):
 		for i in n * 2:
+			@warning_ignore("integer_division")
 			var row := i / n; var c := i % n; var t := (k + 1) * dt - last + t0 + step * c; var yaw := (-PI * 0.5 if kind != "wall_r" else PI * 0.5) if row == 0 else (PI if wall else PI - 0.6); var h: Vector2 = place.call(t) - place.call(t0 + step * c); var act: Array = L[0]; var s := 0.0
 			for j in range(1, L.size()): if t >= s: act = L[j]; s += L[j][2]
 			var p := Vector3(c * gap, cam.size * 0.5 * (1 - row) + h.y, 0) + Vector3(-sin(yaw + off), 0, -cos(yaw + off)) * h.x; figs.nat.put(ids[i], p, yaw, yaw, act[0], fast if fast else act[1], 0.0, 0 if act[0] == 31 else tool, 0.0 if m == 0 else 1.0, 0.0)
@@ -64,6 +67,7 @@ func _go() -> void:
 	for k in steps:
 		var now := (k + 1) * dt
 		for i in n * 2:
+			@warning_ignore("integer_division")
 			var row := i / n; var c := i % n; var begin := last - (t0 + step * c); var on := now >= begin; var p := Vector3(c * gap, cam.size * 0.5 * (1 - row), 0); var yaw := -PI * 0.5 if row == 0 else 0.0 if act == 3 else PI - 0.6; var sp := 0.0
 			if act == 19: sp = 1.6
 			if act == 26 and a.size() < 7: p += Vector3(-sin(yaw), 0, -cos(yaw)) * 2.6 * (now - last)   # with a seventh word it treads water
@@ -106,15 +110,19 @@ func _signs(a: PackedStringArray) -> void:
 			RenderingServer.render_loop_enabled = false; figs.nat.eyes(me, true, 0.0, look); figs.nat.only(me, 16 + k if t >= 0.0 else 0); figs.nat.put(me, Vector3.ZERO, 0.0, 0.0, 0, 0.0, look, 0, 0.0, 0.0); figs.nat.put(other, Vector3(0.6, 0, -3.0), PI, PI, 0, 0.0, 0.0, 0, 0.0, 0.0); figs.update(dt, Vector3(0, 1.6, 0)); t += dt
 			if t >= t0 + (long - t0) / 8.0 * i:
 				cam.position = figs.nat.neck(me) + Vector3(0, 0.125, -0.13); cam.rotation = Vector3(look, 0, 0); RenderingServer.render_loop_enabled = true; await process_frame; await RenderingServer.frame_post_draw
+				@warning_ignore("integer_division")
 				var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); im.resize(533, 300, Image.INTERPOLATE_BILINEAR); out.blit_rect(im, Rect2i(0, 0, 533, 300), Vector2i(i % 3 * 533, i / 3 * 300)); i += 1
 		out.save_png(a[0]); print("STRIP ok"); quit(); return
 	var rows := 3; var ids := []; for i in n * rows: ids.append(figs.nat.spawn(0, 1.0))
 	var wide := gap * n; var tall := wide * 9.0 / 16.0; var high := tall / rows; cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = tall; var mid := Vector3(gap * (n - 1) * 0.5, tall * 0.5 - 0.12, 0); cam.look_at_from_position(mid + Vector3.BACK * 20, mid)
+	@warning_ignore("integer_division")
 	for i in n * rows: var fl := MeshInstance3D.new(); fl.mesh = BoxMesh.new(); fl.mesh.size = Vector3(gap * 0.85, 0.02, 0.8); var mt := StandardMaterial3D.new(); mt.albedo_color = Color("d9b98c"); fl.material_override = mt; root.add_child(fl); fl.position = Vector3((i % n) * gap, high * (rows - 1 - i / n) - 0.01, 0)
 	var last := 1.0 + t0 + step * n
 	for f in int(last / dt):
 		for i in n * rows:
+			@warning_ignore("integer_division")
 			var t := (f + 1) * dt - last + t0 + step * (i % n); var yaw: float = [PI, PI - 0.7, -PI * 0.5][i / n]
+			@warning_ignore("integer_division")
 			figs.nat.only(ids[i], 16 + k if t >= 0.0 else 0); figs.nat.put(ids[i], Vector3((i % n) * gap, high * (rows - 1 - i / n), 0), yaw, yaw, 0, 0.0, 0.0, 0, 0.0, 0.0)
 		figs.update(dt, Vector3(gap * 4, 3, 5))
 	for i in 4: await process_frame
@@ -131,6 +139,7 @@ func _eyes() -> void:
 		var at := go * maxf(t, -0.5); figs.nat.eyes(me, true, 0.0, look); figs.nat.put(me, at, 0.0, 0.0, act if t >= 0.0 else 0, -go.z, look, tool, 0.0, 0.0); figs.nat.put(foe, Vector3(0.1, 0, -2.1 if act != 26 else -3.5) + at, PI, PI, 0, 0.0, 0.0, 1, 1.0, 0.0); figs.update(dt, at + Vector3(0, 1.6, 0)); fl.position = at; t += dt
 		if t >= t0 + step * i:
 			cam.position = at + figs.nat.neck(me) + Vector3(0, 0.125, -0.13 - 0.15 * smoothstep(0.35, 1.2, -look)); cam.rotation = Vector3(look, 0, 0); await process_frame; await RenderingServer.frame_post_draw
+			@warning_ignore("integer_division")
 			var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); im.resize(533, 300, Image.INTERPOLATE_BILINEAR); out.blit_rect(im, Rect2i(0, 0, 533, 300), Vector2i(i % 3 * 533, i / 3 * 300)); i += 1
 	out.save_png(a[0]); print("STRIP ok"); quit()
 ## The fist and what it holds, from six sides: tools/strip.sh OUT.png guard|raised|heavy hand [worker|raider]
@@ -142,15 +151,18 @@ func _hand() -> void:
 	var h: Transform3D = figs.nat.hand(me); var b := h.basis.orthonormalized(); var i := 0
 	for d: Vector3 in [b.x, -b.x, b.y, -b.y, -b.z, b.z]:
 		cam.look_at_from_position(h.origin + d * 0.5, h.origin, b.y if absf(d.dot(b.y)) < 0.5 else b.z); await process_frame; await RenderingServer.frame_post_draw
+		@warning_ignore("integer_division")
 		var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); im.resize(533, 300, Image.INTERPOLATE_BILINEAR); out.blit_rect(im, Rect2i(0, 0, 533, 300), Vector2i(i % 3 * 533, i / 3 * 300)); i += 1
 	out.save_png(a[0]); print("STRIP ok"); quit()
 ## The armoury, one strip for one movement of one weapon: tools/strip.sh OUT.png ACT arm:N[:tier] from the side and the front quarter, own:N[:tier] through your own
 ## eyes. N as in Data.WEAPONS. ACT: stand run sneak guard wind dash slide swim wall stagger back draw light light2 light3 light4 light5 heavy only. [first moment] [step]
 const MOVES := {stand = 0, run = 0, sneak = 3, guard = 6, wind = 10, dash = 7, slide = 27, swim = 26, wall = 28, stagger = 9, back = 0, draw = 0, light = 4, light2 = 4, light3 = 4, light4 = 4, light5 = 4, heavy = 5, only = 4}
 func _arms(a: PackedStringArray) -> void:
+	@warning_ignore("integer_division")
 	var moves := a[1].split(","); var own := a[2].begins_with("own"); var cell := Vector2i(800, 600 if own else 450); var page := Image.create_empty(cell.x * mini(2, moves.size()), cell.y * ((moves.size() + 1) / 2), false, Image.FORMAT_RGB8)
 	for k in moves.size():
 		var im: Image = await _arm(a, moves[k]); if moves.size() == 1: page = im; break
+		@warning_ignore("integer_division")
 		im.resize(cell.x, cell.y, Image.INTERPOLATE_LANCZOS); page.blit_rect(im, Rect2i(Vector2i.ZERO, cell), Vector2i(k % 2 * cell.x, k / 2 * cell.y))
 		for q in root.get_children(): if q is Node3D or q is Label or q is WorldEnvironment: q.free()
 	page.save_png(a[0]); print("STRIP ok"); quit()
@@ -180,14 +192,17 @@ func _arm(a: PackedStringArray, move: String) -> Image:
 			RenderingServer.render_loop_enabled = false; figs.nat.eyes(me, true, 0.0, -0.06); put.call(me, t, Vector3.ZERO, 0.0, -0.06, t0 + step * i); var go := -7.5 * (t - t0 - step * i) if move == "run" else 0.0; figs.nat.put(foe, Vector3(0.1, 0, -2.4 - go), PI, PI, 0, 0.0, 0.0, 1, 1.0, 0.0); figs.update(dt, Vector3(0, 1.6, 0)); t += dt
 			if t >= t0 + step * i:
 				var me_at := Vector3(0, 0, -go); cam.position = me_at + figs.nat.neck(me) + Vector3(0, 0.125, -0.13); cam.rotation = Vector3(-0.06, 0, 0); RenderingServer.render_loop_enabled = true; await process_frame; await RenderingServer.frame_post_draw
+				@warning_ignore("integer_division")
 				var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); im.resize(533, 300, Image.INTERPOLATE_BILINEAR); out.blit_rect(im, Rect2i(0, 0, 533, 300), Vector2i(i % 3 * 533, i / 3 * 300)); i += 1
 		return out
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = gap * n * 9.0 / 16.0; var mid := Vector3(gap * (n - 1) * 0.5, cam.size * 0.5 - 0.5, 0); cam.look_at_from_position(mid + Vector3.BACK * 30, mid)
 	for i in count:
+		@warning_ignore("integer_division")
 		var fl := MeshInstance3D.new(); fl.mesh = BoxMesh.new(); fl.mesh.size = Vector3(gap * 0.8, 0.02, 0.9); var mt := StandardMaterial3D.new(); mt.albedo_color = Color("d9b98c"); fl.material_override = mt; root.add_child(fl); fl.position = Vector3((i % n) * gap, cam.size * 0.5 * (1 - i / n) - 0.01, 0)
 	var last := lead + t0 + step * n; RenderingServer.render_loop_enabled = false
 	for k in int(last / dt):
 		for i in count:
+			@warning_ignore("integer_division")
 			var row := i / n; var c := i % n; var t := (k + 1) * dt - last + t0 + step * c; var yaw := -PI * 0.5 if row == 0 else PI - 0.6
 			put.call(ids[i], t, Vector3(c * gap, cam.size * 0.5 * (1 - row), 0), yaw, 0.0, t0 + step * c)
 		figs.update(dt, Vector3(gap * 4, 3, 5))

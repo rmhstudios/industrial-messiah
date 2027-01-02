@@ -42,6 +42,7 @@ func _meet() -> bool:
 ## At the beginning of every picture: the turn goes to the other game, and this one waits until it comes back. The host has the first one.
 func _pass() -> void:
 	if real:
+		@warning_ignore("integer_division")
 		var left := 1000000 / 60 - (Time.get_ticks_usec() - _at); if left > 0: OS.delay_usec(left)
 		var now := Time.get_ticks_usec(); _ms += (now - _at) / 1000.0; _at = now; Net.clock = int(_ms); return
 	if part == "host" or not _first: _ms += 1000.0 / 60.0; _give()

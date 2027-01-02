@@ -55,15 +55,15 @@ func _on_deck(type: String, t: Vector2i, rot: int) -> Vector2:
 	var v = w.feature("village"); var c: Vector3 = v.view.transform * v.DeckView.place(type, t, rot).origin; return Vector2(c.x, c.z)
 
 func step(dt: float) -> void:
-	var q := _whose(); var on := not q.is_empty()
-	if on and q[0] != _key and q[4]: _seen = _seen + dt if q[0] == _next else 0.0; _next = q[0]; on = _seen >= LINGER
-	if on:
+	var q := _whose(); var shows := not q.is_empty()
+	if shows and q[0] != _key and q[4]: _seen = _seen + dt if q[0] == _next else 0.0; _next = q[0]; shows = _seen >= LINGER
+	if shows:
 		if q[0] != _key: _begin(q)
 		var was := _at; _at = q[3] if was == Vector2.INF or was.distance_to(q[3]) > 6.0 else was.lerp(q[3], 1.0 - exp(-dt * 22.0)); if _at.distance_to(q[3]) < 0.01: _at = q[3]
 		_far = far(q[1], q[2]) + (float(Data.SUPPLY.more) * w.mod("sight") if q[1] == "turret" and w.feature("writings").sup.get(q[4], 0) > 0 else 0.0)
 	elif q.is_empty(): _next = ""
-	_shown = move_toward(_shown, float(on), dt / 0.2); _open = minf(1.0, _open + dt / OPEN)
-	if not on and _shown <= 0.0: _end(); return
+	_shown = move_toward(_shown, float(shows), dt / 0.2); _open = minf(1.0, _open + dt / OPEN)
+	if not shows and _shown <= 0.0: _end(); return
 	_look(); _lay()
 var _next := ""
 func _begin(q: Array) -> void:

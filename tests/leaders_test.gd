@@ -63,8 +63,8 @@ func test_leaders_notice() -> void:
 		ok(said.size() == 1 and A.known(h) == [t], "once"); ok(not A.learn(h, t) and not A.learn(h, L.traits[t].against) and not A.learn(h, "none"), "nothing new to learn")
 func test_leaders_nerve() -> void:
 	var q := one_with(["bold", "cautious"]); var s: Sim = q[0]; var A: Leaders = s.parts.leaders; var W: Wrath = s.parts.wrath; var h: int = q[1]; var t: String = q[2]; var said: Array = q[3]
-	s.level = 5; s.rep[h] = -30.0; var n := W.need(h); A.plain = true; var even := W.need(h); A.plain = false
-	ok(is_equal_approx(n, even / L.traits[t].nerve) and (n < even) == (t == "bold"), "how much it takes until they raid: %s %s, usually %s" % [t, n, even])
+	s.level = 5; s.rep[h] = -30.0; var count := W.need(h); A.plain = true; var even := W.need(h); A.plain = false
+	ok(is_equal_approx(count, even / L.traits[t].nerve) and (count < even) == (t == "bold"), "how much it takes until they raid: %s %s, usually %s" % [t, count, even])
 	W.lesson = true; W.sent(h); ok(A.known(h).is_empty(), "the first raid of all comes whatever he is like")
 	W.sent(h, true); ok(A.known(h).is_empty(), "and so does the great one"); W.sent(h); ok(A.known(h) == [t] and said.size() == 1 and L.traits[t].name in said[0][1][0], "a raid of his own shows it: %s" % [said])
 	W.sent(h); ok(said.size() == 1, "once")
@@ -76,7 +76,7 @@ func test_leaders_hidden() -> void:
 		for other in L.traits: if other != t: ok(not ('"%s"' % other) in str(A.state()), "hidden: " + other)
 func test_leaders_saved() -> void:
 	var q := one_with(["greedy", "proud"]); var s: Sim = q[0]; var A: Leaders = s.parts.leaders; var h: int = q[1]; var t: String = q[2]
-	ok(A.keep().is_empty(), "nothing to save"); A.notice(h, "gift"); A.notice(h, "gift"); var a := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var said := []; a.emit = func(m, d, to = 0): said.append(m)
+	ok(A.keep().is_empty(), "nothing to save"); A.notice(h, "gift"); A.notice(h, "gift"); var a := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var said := []; a.emit = func(m, _d, _to = 0): said.append(m)
 	var B: Leaders = a.parts.leaders; ok(cast(a) == cast(s), "the same leaders after loading"); ok(B.known(h).is_empty(), "not known yet"); B.notice(h, "gift"); ok(B.known(h) == [t] and said == ["toast"], "the count went on: %s" % [said])
 	a = Sim.from_save(bytes_to_var(var_to_bytes(a.to_save()))); ok(a.parts.leaders.known(h) == [t] and a.parts.leaders.keep() == B.keep(), "known after loading")
 	var foreign: Array = L.traits.keys().filter(func(x): return not x in B.traits(0))

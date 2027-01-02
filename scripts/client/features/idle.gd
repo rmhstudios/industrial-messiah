@@ -18,9 +18,9 @@ func goal() -> Array: return [w.ents.view[follow].pos, _called(w.ents.view[follo
 
 # ---------------------------------------------------------------- what stands still
 static func _called(e: Dictionary) -> String: return "Harvester" if e.sub == "" else String(e.sub).capitalize()
-func _put(why: String, bad: int, type: String, name_: String, id: int, good := "") -> void:
+func _put(why: String, bad: int, type: String, name_: String, bid: int, good := "") -> void:
 	why = why.left(1).to_upper() + why.substr(1); var c: Dictionary = causes.get_or_add(why, {bad = bad, good = good, kinds = {}, n = 0})
-	c.bad = mini(c.bad, bad); c.n += 1; c.kinds.get_or_add(type, [name_, []])[1].append(id)
+	c.bad = mini(c.bad, bad); c.n += 1; c.kinds.get_or_add(type, [name_, []])[1].append(bid)
 func look() -> void:
 	causes = {}; var law := w.feature("law"); var off := w.feature("switches")
 	for b: Factory.B in w.fac.machines:
@@ -59,9 +59,10 @@ func sheet(c: Control) -> void:
 	if l.is_empty(): list.add_child(UI.label("Everything is at work.", 15, UI.DIM))
 	w.hud._rows(l, func(q: Array): list.add_child(_card(q[0], q[1])))
 func _card(why: String, types: Array) -> PanelContainer:
-	var d: Dictionary = causes[why]; var p := UI.card(9); var h := UI.h(12); p.add_child(h); var sign: Control = UI.Chip.make(d.good, 24) if d.good else UI.mark("warn", 24.0, UI.BAD if d.bad == DANGER else UI.DIM if d.bad >= FULL else UI.AMBER)
+	@warning_ignore("incompatible_ternary")
+	var d: Dictionary = causes[why]; var p := UI.card(9); var h := UI.h(12); p.add_child(h); var badge: Control = UI.Chip.make(d.good, 24) if d.good else UI.mark("warn", 24.0, UI.BAD if d.bad == DANGER else UI.DIM if d.bad >= FULL else UI.AMBER)
 	var name_ := UI.label(why, 15, UI.BONE, "body", 600); name_.custom_minimum_size.x = NAME; name_.clip_text = true; name_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	for q in [sign, name_]: q.custom_minimum_size.y = TALL; q.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; h.add_child(q)
+	for q in [badge, name_]: q.custom_minimum_size.y = TALL; q.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; h.add_child(q)
 	name_.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; var v := UI.v(4); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(v)
 	for t: String in types:
 		var r := UI.h(12); r.custom_minimum_size.y = TALL; var n := UI.label("", 14); n.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(n); r.add_child(UI.gap()); v.add_child(r)

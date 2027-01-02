@@ -11,15 +11,15 @@ const COURT := 11; const OUT := 0   ## chambers that are none: the court of the 
 static var _plans := {}
 ## {of: tile -> chamber, near: chamber -> {chamber: true} through one door, doors: [[middle in map metres, chamber, chamber]], posts: chamber -> tiles, shots: chamber -> tiles,
 ## keepers: [[chamber, tile]], caskets: [[chamber, tile]], angel: which keeper holds the angel's chamber, chambers: numbers in use}
-static func plan(id: String) -> Dictionary:
-	if _plans.has(id): return _plans[id]
+static func plan(keep_id: String) -> Dictionary:
+	if _plans.has(keep_id): return _plans[keep_id]
 	var region := {}; var lands := []   # flood fill between doors and walls
 	for r in Keeps.N:
 		for c in Keeps.N:
-			var first := Vector2i(c, r); if region.has(first) or " #UDGI".contains(Keeps.at(id, c, r)): continue
+			var first := Vector2i(c, r); if region.has(first) or " #UDGI".contains(Keeps.at(keep_id, c, r)): continue
 			var todo: Array[Vector2i] = [first]; var tiles: Array[Vector2i] = []
 			while not todo.is_empty():
-				var q: Vector2i = todo.pop_back(); if region.has(q) or " #UDGI".contains(Keeps.at(id, q.x, q.y)): continue
+				var q: Vector2i = todo.pop_back(); if region.has(q) or " #UDGI".contains(Keeps.at(keep_id, q.x, q.y)): continue
 				region[q] = lands.size(); tiles.append(q)
 				for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]: todo.append(q + d)
 			lands.append(tiles)
@@ -28,7 +28,7 @@ static func plan(id: String) -> Dictionary:
 	for i in lands.size():
 		var n := -1; var hall := false
 		for q: Vector2i in lands[i]:
-			var k := Keeps.at(id, q.x, q.y); hall = hall or k == "K"
+			var k := Keeps.at(keep_id, q.x, q.y); hall = hall or k == "K"
 			if k == "B": n = COURT; break
 			if k >= "1" and k <= "9": n = int(k) if n < 0 else mini(n, int(k))
 		num.append(n); if n < 0 and hall: halls.append(i)
@@ -39,27 +39,27 @@ static func plan(id: String) -> Dictionary:
 	# doors: which lands they join. A leaf of two tiles that lie west to east is gone through from north to south
 	var doors := []
 	for letter in ["D", "G", "I"]:
-		for d: Array in Keeps.pairs(id, letter):
+		for d: Array in Keeps.pairs(keep_id, letter):
 			var side := Vector2(0.5, 2.0) if d[1] else Vector2(2.0, 0.5); var other := Vector2(side.x, -side.y) if d[1] else Vector2(-side.x, side.y)
-			var a: Vector2i = Keeps.tile(d[0] + side); var b: Vector2i = Keeps.tile(d[0] + other)
-			doors.append([d[0], region.get(a, -1), region.get(b, -1)])
+			var tile_a: Vector2i = Keeps.tile(d[0] + side); var b: Vector2i = Keeps.tile(d[0] + other)
+			doors.append([d[0], region.get(tile_a, -1), region.get(b, -1)])
 	# what has no number of its own, casket rooms and the angel's cell, belongs to the chamber beyond its door
 	for pass_ in 3:
 		for d: Array in doors:
-			for s in [[d[1], d[2]], [d[2], d[1]]]:
-				if s[0] >= 0 and s[1] >= 0 and num[s[0]] < 0 and num[s[1]] >= 0 and num[s[1]] != COURT: num[s[0]] = num[s[1]]
+			for pairing in [[d[1], d[2]], [d[2], d[1]]]:
+				if pairing[0] >= 0 and pairing[1] >= 0 and num[pairing[0]] < 0 and num[pairing[1]] >= 0 and num[pairing[1]] != COURT: num[pairing[0]] = num[pairing[1]]
 	var p := {of = {}, near = {}, doors = [], posts = {}, shots = {}, keepers = [], caskets = [], angel = 0, chambers = []}
 	for q: Vector2i in region: p.of[q] = maxi(OUT, num[region[q]])
 	for d: Array in doors:
-		var a: int = OUT if d[1] < 0 else maxi(OUT, num[d[1]]); var b: int = OUT if d[2] < 0 else maxi(OUT, num[d[2]]); p.doors.append([d[0], a, b])
-		p.near.get_or_add(a, {})[b] = true; p.near.get_or_add(b, {})[a] = true
+		var room_a: int = OUT if d[1] < 0 else maxi(OUT, num[d[1]]); var b: int = OUT if d[2] < 0 else maxi(OUT, num[d[2]]); p.doors.append([d[0], room_a, b])
+		p.near.get_or_add(room_a, {})[b] = true; p.near.get_or_add(b, {})[room_a] = true
 	for letter in ["D", "G", "I"]:   # who stands in a doorway counts to one of its two sides
-		for t in Keeps.all(id, letter):
+		for t in Keeps.all(keep_id, letter):
 			for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 				if region.has(t + d) and not p.of.has(t): p.of[t] = p.of[t + d]
 	for r in Keeps.N:
 		for c in Keeps.N:
-			var t := Vector2i(c, r); var k := Keeps.at(id, c, r); var n: int = p.of.get(t, OUT)
+			var t := Vector2i(c, r); var k := Keeps.at(keep_id, c, r); var n: int = p.of.get(t, OUT)
 			if n == OUT or n == COURT: continue
 			if not n in p.chambers: p.chambers.append(n); p.posts[n] = []; p.shots[n] = []
 			if k >= "1" and k <= "9": p.posts[n].append(t)
@@ -72,27 +72,27 @@ static func plan(id: String) -> Dictionary:
 			for q: Array in p.keepers:
 				if q[0] != n: continue
 				for d: Vector2i in [Vector2i(-2, 2), Vector2i(2, -2), Vector2i(-2, -2), Vector2i(2, 2), Vector2i(-3, 0), Vector2i(3, 0)]:
-					if p.of.get(q[1] + d, OUT) == n and Keeps.walked(Keeps.at(id, q[1].x + d.x, q[1].y + d.y)): p.posts[n].append(q[1] + d)
-	var a: Vector2i = Keeps.all(id, "a")[0]; var best := INF
+					if p.of.get(q[1] + d, OUT) == n and Keeps.walked(Keeps.at(keep_id, q[1].x + d.x, q[1].y + d.y)): p.posts[n].append(q[1] + d)
+	var a: Vector2i = Keeps.all(keep_id, "a")[0]; var best := INF
 	for i in p.keepers.size(): var d := Vector2(p.keepers[i][1] - a).length(); if d < best: best = d; p.angel = i
-	_plans[id] = p; return p
+	_plans[keep_id] = p; return p
 ## Which chamber that place of the world lies in.
-static func room(ter: Terrain, id: String, at: Vector2) -> int: return plan(id).of.get(Keeps.tile(Keeps.to_map(ter, id, at)), OUT)
+static func room(ter: Terrain, keep_id: String, at: Vector2) -> int: return plan(keep_id).of.get(Keeps.tile(Keeps.to_map(ter, keep_id, at)), OUT)
 ## The middle of a tile in the world.
-static func spot(ter: Terrain, id: String, t: Vector2i) -> Vector2: return Keeps.frame(ter, id) * Keeps.spot(t.x, t.y)
+static func spot(ter: Terrain, keep_id: String, t: Vector2i) -> Vector2: return Keeps.frame(ter, keep_id) * Keeps.spot(t.x, t.y)
 ## Where the angel and the altar are, in the world.
-static func angel_at(ter: Terrain, id: String) -> Vector2: return Keeps.frame(ter, id) * (Keeps.pairs(id, "a")[0][0] as Vector2)
-static func altar_at(ter: Terrain, id: String) -> Vector2: return Keeps.frame(ter, id) * (Keeps.pairs(id, "A")[0][0] as Vector2)
+static func angel_at(ter: Terrain, keep_id: String) -> Vector2: return Keeps.frame(ter, keep_id) * (Keeps.pairs(keep_id, "a")[0][0] as Vector2)
+static func altar_at(ter: Terrain, keep_id: String) -> Vector2: return Keeps.frame(ter, keep_id) * (Keeps.pairs(keep_id, "A")[0][0] as Vector2)
 ## Rows for `Factory.keep_out`, on both sides: the whole of a keep that stands, the walls of one that is the crew's own, and the court of one that fell.
-static func rows(ter: Terrain, id: String, flags: int) -> Array:
-	var name: String = K.names[Keeps.IDS.find(id)]; var f := Keeps.frame(ter, id)
+static func rows(ter: Terrain, keep_id: String, flags: int) -> Array:
+	var name: String = K.names[Keeps.IDS.find(keep_id)]; var f := Keeps.frame(ter, keep_id)
 	if flags & STANDS and not flags & OWN: return [[f.origin, Keeps.N * Keeps.TILE * 0.5 + K.margin, name + " stands here"]]
 	if not flags & STANDS:
 		var lo := Vector2(INF, INF); var hi := -lo
-		for t: Vector2i in plan(id).of: if plan(id).of[t] == COURT: var q := Keeps.spot(t.x, t.y); lo = lo.min(q); hi = hi.max(q)
-		return [[f * ((lo + hi) * 0.5), maxf(hi.x - lo.x, hi.y - lo.y) * 0.5 + 1.0, "The court of %s still stands" % K.captains[Keeps.IDS.find(id)]]]
+		for t: Vector2i in plan(keep_id).of: if plan(keep_id).of[t] == COURT: var q := Keeps.spot(t.x, t.y); lo = lo.min(q); hi = hi.max(q)
+		return [[f * ((lo + hi) * 0.5), maxf(hi.x - lo.x, hi.y - lo.y) * 0.5 + 1.0, "The court of %s still stands" % K.captains[Keeps.IDS.find(keep_id)]]]
 	var out := []; var wall := {}   # walls and pillars, as few squares as cover them
-	for t in Keeps.all(id, "#UP"): wall[t] = true
+	for t in Keeps.all(keep_id, "#UP"): wall[t] = true
 	for size in [3, 2, 1]:
 		for r in Keeps.N:
 			for c in Keeps.N:
@@ -100,8 +100,8 @@ static func rows(ter: Terrain, id: String, flags: int) -> Array:
 				if block.all(func(t): return wall.get(t, false)):
 					for t in block: wall[t] = false
 					out.append([f * Keeps.spot(c + (size - 1) * 0.5, r + (size - 1) * 0.5), size * Keeps.TILE * 0.5, "That is a wall of the keep"])
-	for o: Dictionary in ter.ores: if Keeps.here(ter, o.pos) == id: out.append([o.pos, o.r, "The ore under the keep stays shut", true])
-	out.append([altar_at(ter, id), 2.0, "The altar stands here"])
+	for o: Dictionary in ter.ores: if Keeps.here(ter, o.pos) == keep_id: out.append([o.pos, o.r, "The ore under the keep stays shut", true])
+	out.append([altar_at(ter, keep_id), 2.0, "The altar stands here"])
 	return out
 
 # ---------------------------------------------------------------- what is only known here
@@ -119,8 +119,8 @@ var _on := false; var _near := {}; var _prev := {}   ## _near: peer -> [keep, se
 
 ## Not under *Swords into plowshares*, not in the flood, nor in a world to which nobody comes at all, see `never` in Data.WRATH.
 func _may() -> bool: return s.promise().get("mods", {}).get("raids", 1.0) > 0.0 and not s.ending() and s.raid_t <= Data.WRATH.never
-func _find(id: Variant) -> Held:
-	if id is String: for k in list: if k.id == id and _on and not k.never: return k
+func _find(keep_id: Variant) -> Held:
+	if keep_id is String: for k in list: if k.id == keep_id and _on and not k.never: return k
 	return null
 func _fill() -> void:
 	if list.is_empty(): for i in Keeps.IDS.size(): var k := Held.new(); k.id = Keeps.IDS[i]; k.h = i; list.append(k)
@@ -164,6 +164,7 @@ func _turn_out(k: Held) -> void:
 	var f := Keeps.frame(s.terrain, k.id); var gate: Vector2 = Keeps.pairs(k.id, "G")[0][0]; var n := 0
 	for e: Sim.Ent in s.ents.values():
 		if not e.kind in Data.DRIVEN or e.driver != 0 or e.state not in ["idle", "wait"] or Keeps.here(s.terrain, e.pos, 1.0) != k.id: continue
+		@warning_ignore("integer_division")
 		n += 1; e.pos = f * (gate + Vector2(-8.0 - 6.0 * ((n - 1) / 5), ((n - 1) % 5 - 2) * 7.0)); e.to = e.pos
 		if e.kind in Data.FLIES: e.y = s.terrain.height(e.pos.x, e.pos.y)
 ## Merchants do not camp within walls that stand: they move on.
@@ -182,8 +183,8 @@ func _shut(k: Held) -> void:
 func _walls(k: Held) -> KeepWalls: var w := KeepWalls.of(s.terrain, k.id); return w if w else KeepWalls.raise(s.terrain, k.id)
 ## The next corner on the way there, for whoever walks in a keep or near it, in the world. Elsewhere straight on.
 func way(from: Vector2, to: Vector2) -> Vector2:
-	var id := Keeps.here(s.terrain, from, 12.0); if id == "": id = Keeps.here(s.terrain, to, 12.0)
-	var k := _find(id); return to if k == null or not k.stands else _walls(k).way(from, to)
+	var keep_id := Keeps.here(s.terrain, from, 12.0); if keep_id == "": keep_id = Keeps.here(s.terrain, to, 12.0)
+	var k := _find(keep_id); return to if k == null or not k.stands else _walls(k).way(from, to)
 
 # ---------------------------------------------------------------- asked by others
 func renamed(from: String, to: String, shared: bool) -> void:
@@ -206,8 +207,9 @@ func _folk(k: Held) -> Array:
 	var l := []; for p: Sim.P in s.players.values(): if _alive(p) and maxf(absf(p.pos.x - k.mid.x), absf(p.pos.z - k.mid.y)) < Keeps.N * Keeps.TILE * 0.5: l.append(p)
 	return l
 ## How many live in a chamber when so many people are inside.
-static func share(h: int, id: String, c: int, n: int) -> int:
-	var rooms: Array = plan(id).chambers; var i := rooms.find(c); var t := roundi(K.garrison[h] * (1.0 + K.crew * maxi(0, n - 1))); return t / rooms.size() + int(i < t % rooms.size())
+static func share(h: int, keep_id: String, c: int, n: int) -> int:
+	@warning_ignore("integer_division")
+	var rooms: Array = plan(keep_id).chambers; var i := rooms.find(c); var t := roundi(K.garrison[h] * (1.0 + K.crew * maxi(0, n - 1))); return t / rooms.size() + int(i < t % rooms.size())
 ## Who is there. The same for the same place, and with more people the same and some more. The keeper first, then the shooters on their ledges.
 func _crowd(k: Held, c: int, n: int) -> Array:
 	var p := plan(k.id); var l := []; var comp: Dictionary = Data.HOUSES[k.h].comp
@@ -236,8 +238,8 @@ func _rise(k: Held, c: int) -> void:
 			for q: Array in p.keepers: if q[0] == c: post = spot(s.terrain, k.id, q[1])
 		elif sort == "gunner" and not p.shots[c].is_empty() and _shots(k, c) < p.shots[c].size(): post = spot(s.terrain, k.id, p.shots[c][_shots(k, c)]); shot = true
 		else: post = spot(s.terrain, k.id, at[n % at.size()] if not at.is_empty() else p.keepers[0][1])
-		var id := w.muster("hold", k.h, post, Data.ENEMIES[real].cost, {only = real, sure = true, band = k.band[c], spread = 0.0, pay = K.pay, leash = Strongholds.STILL}); if id == 0: return
-		k.inside[c].pop_front(); k.band[c] = id; n += 1; var e: Sim.Ent = s.ents[s.next_ent - 1]; e.post = post; e.pos = post; e.yaw = atan2(-(Keeps.middle(s.terrain, k.id).x - post.x), -(Keeps.middle(s.terrain, k.id).y - post.y)); _prev[e.id] = post
+		var eid := w.muster("hold", k.h, post, Data.ENEMIES[real].cost, {only = real, sure = true, band = k.band[c], spread = 0.0, pay = K.pay, leash = Strongholds.STILL}); if eid == 0: return
+		k.inside[c].pop_front(); k.band[c] = eid; n += 1; var e: Sim.Ent = s.ents[s.next_ent - 1]; e.post = post; e.pos = post; e.yaw = atan2(-(Keeps.middle(s.terrain, k.id).x - post.x), -(Keeps.middle(s.terrain, k.id).y - post.y)); _prev[e.id] = post
 		if sort == "keeper": k.keeper[c] = e.id; e.maxhp *= K.keeper; e.hp = e.maxhp
 		if shot: e.dug = post   # whoever stands on a ledge stays there
 func _shots(k: Held, c: int) -> int: return s.parts.wrath.of_band(k.band[c]).filter(func(e): return e.dug.is_finite()).size() if k.band.get(c, 0) else 0
@@ -350,8 +352,8 @@ func _call(k: Held) -> void: k.cap = WAKING; k.waking = K.waking; s.parts.captai
 func _still(k: Held) -> void:
 	k.shut = false; k.called = false; k.cap = DOWN if k.fallen else SLEEPS; _show(k); if s.parts.has("captains") and s.parts.captains.has_method("sleep"): s.parts.captains.sleep(k.id)
 ## From the part `captains`. folk: peers or players who were in the court, the one who struck last first.
-func fallen(id: String, folk: Array) -> void:
-	var k := _find(id); if k == null or not k.cap in [WAKING, FIGHTS]: return
+func fallen(keep_id: String, folk: Array) -> void:
+	var k := _find(keep_id); if k == null or not k.cap in [WAKING, FIGHTS]: return
 	var who: Array = folk.map(func(x): return x if x is Sim.P else s.players.get(x)).filter(func(p): return p != null)
 	if who.is_empty(): who = _court(k)
 	for p: Sim.P in _court(k): if not p in who: who.append(p)
@@ -371,8 +373,8 @@ func _key(k: Held) -> String: return "keep_" + k.id
 func _ask(k: Held) -> void:
 	var v: Votes = s.parts.votes; if s.players.is_empty() or v.of(_key(k)): return
 	v.ask(_key(k), "%s: shall it fall, or stand?" % K.names[k.h], ["Let it fall", "Let it stand"], s.players.keys(), K.ask, _decided.bind(k.id))
-func _decided(result: int, vote: Vote, id: String) -> void:
-	var k := _find(id); if k == null or not k.asking: return
+func _decided(result: int, vote: Vote, keep_id: String) -> void:
+	var k := _find(keep_id); if k == null or not k.asking: return
 	if result < 0: for p: Sim.P in s.players.values(): if p.name == k.striker: result = vote.said.get(p.peer, -1)
 	k.asking = false; if result == 1: _stand(k)
 	else: _fall(k)

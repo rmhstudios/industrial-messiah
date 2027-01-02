@@ -98,6 +98,7 @@ func sheet(cam: Camera3D, who: String) -> void:
 			if a.has("hit"): seen.append([n, a.hit[0] - 0.25]); seen.append([n, a.hit[0]])
 			else: seen.append([n, maxf(a.len, 0.8) * 0.5])
 	for i in seen.size():
+		@warning_ignore("integer_division")
 		var q: Array = seen[i]; var a: Dictionary = acts[q[0]]; var v: Node3D = view.new(who); add_child(v); nodes.append(v); var at := Vector3((2.5 - i % 6) * 8.6, (1.5 - i / 6) * 7.0, 0) * fit
 		var far: float = q[1] if q[0] == "walk" else 0.0; var t: float = q[1]
 		for k in int(t * 30.0) + 1: v.put(at, deg_to_rad(-55.0), q[0], minf(k / 30.0, t), a.len, PackedFloat32Array(a.get("hit", [])), far * 2.3, 1.0 if q[0] == "walk" else 0.0, 1.0 / 30.0, k == 0)
@@ -249,6 +250,7 @@ func _ready() -> void:
 			for n in nodes: for mi in ([n] if n is GeometryInstance3D else n.find_children("*", "GeometryInstance3D", true, false)): if bg == "mask": blacken(mi)
 			for b in figs.get_children(): if bg == "mask" and b is GeometryInstance3D: b.visible = true
 		else: cam.environment = null
+		@warning_ignore("standalone_ternary")
 		RenderingServer.global_shader_parameter_set("dark", 0.0) if bg in ["mask", "paper"] else null
 		cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 		if s.has("sheet"): sheet(cam, s.sheet)

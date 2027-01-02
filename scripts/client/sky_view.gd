@@ -66,12 +66,12 @@ func _thick() -> float: return exp(lerpf(log(_clear), log(3.0 / sight), gloom)) 
 ## The eye is under water, 0 to 1 of the way: then the haze is the water itself, in that colour, and closes after so many metres. `top`: how high it stands, `lit`: how much
 ## of the sun comes down there, `tint`: what colour it has by then, `calm`: the light from all sides. Said with every picture once `update` has done its part; with 0 all is again as that left it.
 var sunk := 0.0
-func sink(x: float, hue := Color.BLACK, metres := 20.0, top := 0.0, lit := 1.0, tint := Color.WHITE, calm := Color.WHITE) -> void:
+func sink(x: float, hue := Color.BLACK, metres := 20.0, top := 0.0, lit := 1.0, colour_to := Color.WHITE, calm := Color.WHITE) -> void:
 	if x <= 0.0:
 		if sunk > 0.0: sunk = 0.0; env.fog_height = 8.0; env.fog_sun_scatter = SCATTER; env.ambient_light_sky_contribution = 1.0; env.ambient_light_color = ROOM; _last = -1.0; update()
 		return
 	sunk = x; env.fog_light_color = _air[0].lerp(hue, x); env.fog_light_energy = lerpf(_air[1], 1.0, x); env.fog_density = exp(lerpf(log(_thick()), log(3.0 / metres), x)); env.fog_sky_affect = lerpf(gloom, 1.0, x); env.fog_sun_scatter = lerpf(SCATTER, 0.0, x)
-	env.fog_height = top; env.fog_height_density = 0.045 * x; env.volumetric_fog_density = _air[2] * (1.0 - x); sun.light_color = sun.light_color.lerp(tint, 0.6 * x); sun.light_energy *= lerpf(1.0, lit, x); env.ambient_light_color = calm; env.ambient_light_sky_contribution = 1.0 - 0.65 * x
+	env.fog_height = top; env.fog_height_density = 0.045 * x; env.volumetric_fog_density = _air[2] * (1.0 - x); sun.light_color = sun.light_color.lerp(colour_to, 0.6 * x); sun.light_energy *= lerpf(1.0, lit, x); env.ambient_light_color = calm; env.ambient_light_sky_contribution = 1.0 - 0.65 * x
 const ROOM := Color(0.80, 0.70, 1.0); const SCATTER := 0.12; var _air := [Color.WHITE, 1.0, 0.0]   ## the haze above: colour, strength, and the thick one that holds light
 ## `gold`: how much of the day of rest is in the light, 0 to 1. The night keeps its own colours.
 func update() -> void:

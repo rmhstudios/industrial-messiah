@@ -3,6 +3,7 @@ class_name Farm extends Part
 ## native/src/factory.rs (`Grower`), what a hand does to it and what bees do is here. The numbers are `Data.FARM` and `Data.FEAST`.
 
 const F := Data.FARM; const T := Data.FEAST
+@warning_ignore("integer_division")
 const ROW := 6; const MOST := 1200 / ROW   ## bytes for one of them on the wire: id, how high it stands, how much is ripe
 var fed := {}                      ## player's name -> seconds a feast still does them good
 var tables := {}                   ## table id -> {t: seconds until its feast is over and nobody can join it, who: names}
@@ -71,7 +72,7 @@ func _eat(p: Sim.P, b: Factory.B) -> void:
 	s.emit.call("feast", [p.name, b.id, n], 0); s.happen("feast", p.name, [n])
 	if n > 1: for q: Sim.P in s.players.values(): if q.name in f.who: s.ach("feast", q.peer)
 func second() -> void:
-	_count(); for id in tables.keys(): tables[id].t -= 1.0; if tables[id].t <= 0.0 or not s.fac.all.has(id): tables.erase(id)
+	_count(); for table in tables.keys(): tables[table].t -= 1.0; if tables[table].t <= 0.0 or not s.fac.all.has(table): tables.erase(table)
 	if not s.resting(): for k: String in fed.keys(): fed[k] -= 1.0; if fed[k] <= 0.0: fed.erase(k)
 func renamed(from: String, to: String, shared: bool) -> void:
 	if shared: return
@@ -89,6 +90,7 @@ func tick(_dt: float) -> void: _n += 1
 ## How high it stands: bare soil never, for whoever built it has sown it. What is ripe and not taken stands full.
 static func high(ripe: int, prog: float) -> float: return 1.0 if ripe > 0 else lerpf(0.3, 1.0, clampf(prog, 0.0, 1.0))
 func swift(p: Sim.P) -> PackedByteArray:
+	@warning_ignore("integer_division")
 	if _n / 2 % F.every != 0: return PackedByteArray()
 	var l := []; var at := p.p2(); for b: Factory.B in s.fac.of("grower"): var d := b.center().distance_squared_to(at); if d < F.near * F.near: l.append([d, b])
 	if l.size() > MOST: l.sort_custom(func(x, y): return x[0] < y[0]); l.resize(MOST)

@@ -66,8 +66,8 @@ func act(a: String, d := []) -> void:
 
 ## The mirror of Sim.pay: with `sv_freebuild` the host takes nothing, so nothing is taken here for the meantime.
 func _pay(q: int, items: Dictionary) -> void: _spend(q, {} if w.gratis else items)
-func _spend(q: int, items: Dictionary, solars := 0.0, sign := 1) -> void:
-	var d := {}; for k in items: d[k] = items[k] * sign
+func _spend(q: int, items: Dictionary, solars := 0.0, times := 1) -> void:
+	var d := {}; for k in items: d[k] = items[k] * times
 	_spent.append([q, d, solars]); _take(d, solars)
 ## A price that the host pays only a while after it has handled the request. It stays off your stores until the host says that it is paid, `paid`,
 ## or that it never will be, `spare`. Both take what this gives back, null for whoever hosts.
@@ -87,7 +87,7 @@ func _drop(o: Array) -> bool:
 func _take(d: Dictionary, solars: float) -> void: w.st.credits -= solars; for k in d: w.st.storage[k] = w.st.storage.get(k, 0) - d[k]
 func _changed(b: Factory.B, q: int) -> void: b.data.asked = q; w.builds.touch(b); w.builds.around(b.pos)
 
-func _put(q: int, type: String, pos: Vector2i, rot: int, paid := false, tier := 1, set_up := []) -> void:
+func _put(q: int, type: String, pos: Vector2i, rot: int, prepaid := false, tier := 1, set_up := []) -> void:
 	if type == "room":
 		var all: Dictionary = w.fac.kit_cost(pos, rot, w.mod("build_cost")); if w.fac.can_place(type, pos, rot) != "" or w.cant_afford(all) != "": return
 		_pay(q, all); for k in Factory.kit(pos, rot): if not w.fac.shell.has(Factory.key(k[0], k[1], k[2])): _put(q, k[0], k[1], k[2], true)
@@ -95,7 +95,7 @@ func _put(q: int, type: String, pos: Vector2i, rot: int, paid := false, tier := 
 	var d: Dictionary = Data.BUILDINGS[type]; var there: Factory.B = w.fac.at(pos)
 	if there and there.type == type and there.kind == "belt" and there.id < TEMP and there.rot != posmod(rot, 4): w.fac.set_rot(there, posmod(rot, 4)); _changed(there, q); return
 	var lamp: bool = type == "beacon" and there != null and there.type == "track" and there.id < TEMP   # it takes the place of a tile that the host knows
-	var free := _free(type); var cost: Dictionary = (w.feature("trowel").build_cost(type, tier) if tier > 1 else Data.tile_cost(type, pos, Data.scaled(Data.cost_in(type, w.covenant), w.mod("build_cost")), w.covenant)) if not paid and not free else {}; if not Data.knows(d, w.st.techs) and not free or d.kind != "shell" and there != null and not lamp or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(w.outlay(type, cost)) != "": return   # replacing a belt is left to the host
+	var free := _free(type); var cost: Dictionary = (w.feature("trowel").build_cost(type, tier) if tier > 1 else Data.tile_cost(type, pos, Data.scaled(Data.cost_in(type, w.covenant), w.mod("build_cost")), w.covenant)) if not prepaid and not free else {}; if not Data.knows(d, w.st.techs) and not free or d.kind != "shell" and there != null and not lamp or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(w.outlay(type, cost)) != "": return   # replacing a belt is left to the host
 	var moved: Factory.B = null
 	if d.get("one", false): for o: Factory.B in w.fac.of(d.kind).duplicate(): moved = _moved(q, o)
 	if cost: _pay(q, cost)

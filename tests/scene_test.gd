@@ -9,7 +9,7 @@ func frames(k: int) -> void: for i in k: await get_tree().process_frame
 class Stand extends Feature:
 	var said := []; var held := false
 	func pose(who: int, name_: String, since: float) -> void: said.append([who, name_, since])
-	func hold(_who: int, on: bool) -> void: held = on
+	func hold(_who: int, lit: bool) -> void: held = lit
 var w: World; var s: Sim; var stand: Stand
 func _world() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); s = Net.sim; s.raid_t = 1e9
@@ -27,7 +27,7 @@ func _given_back(what: String) -> void:
 func test_scene_eye() -> void:
 	await _world()
 	for name_: String in SCENES:
-		var d := Scene.read(name_); var ter := w.terrain; var walls := KeepWalls.make(ter, d.keep); var frame := walls._to
+		var d := Scene.read(name_); var ter := w.terrain; var walls := KeepWalls.make(ter, d.keep)
 		var g := Transform3D(Basis(Vector3.UP, -Keeps.turn(d.keep) * PI * 0.5), Vector3(walls.mid.x, walls.y, walls.mid.y)) * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(Keeps.pairs(d.keep, "G")[0][0].x, 0, 0))
 		var was := Vector3.INF; var bad := []
 		for i in int(float(d.len) * 30) + 1:
@@ -99,15 +99,16 @@ func test_scene_garrison() -> void:
 	await frames(90)
 	# the field has holds and works of its own about: they are not the keep's, and go
 	var mine: Array = []; for c: int in k.band: if k.band[c]: mine.append_array(s.parts.wrath.of_band(k.band[c]).map(func(x): return x.id))
-	for n: int in w.ents.view.keys(): if w.ents.view[n].kind == "enemy" and not n in mine: ok(not w.cine._asleep(w.ents.view[n]), "a stranger is no sleeper of the keep"); s.ents.erase(n)
+	for count: int in w.ents.view.keys(): if w.ents.view[count].kind == "enemy" and not count in mine: ok(not w.cine._asleep(w.ents.view[count]), "a stranger is no sleeper of the keep"); s.ents.erase(count)
 	await frames(10)
-	var near := w.ents.view.values().filter(func(e): return e.kind == "enemy" and e.pos.distance_to(w.player.p2()) < Scene.CLEAR and KeepWalls.clear(w.terrain, w.player.pos, e.pos))
-	var all := w.ents.view.values().filter(func(e): return e.kind == "enemy")
+	var near := w.ents.view.values().filter(func(one): return one.kind == "enemy" and one.pos.distance_to(w.player.p2()) < Scene.CLEAR and KeepWalls.clear(w.terrain, w.player.pos, one.pos))
+	var all := w.ents.view.values().filter(func(one): return one.kind == "enemy")
 	ok(all.size() > 5 and not near.is_empty(), "the garrison is there, and some of it within reach of sight: %d of %d" % [near.size(), all.size()])
 	# a shooter whose chamber goes for whoever stands here has you: he is no sleeper, and hinders as long as he is there
-	var up := all.filter(func(e): return not w.cine._asleep(e))
-	ok(up.size() < all.size() / 3 and up.all(func(e): return Data.ENEMIES[e.sub].range > 6.0 and e.pos.distance_to(w.player.p2()) < Data.ENEMIES[e.sub].range), "all others stand at their posts and are after nobody: %s" % [up.map(func(e): return [e.sub, e.state])])
-	if near.any(func(e): return e in up): ok(not _play("og_gate"), "he would shoot: not now")
+	var up := all.filter(func(one): return not w.cine._asleep(one))
+	@warning_ignore("integer_division")
+	ok(up.size() < all.size() / 3 and up.all(func(ent): return Data.ENEMIES[ent.sub].range > 6.0 and ent.pos.distance_to(w.player.p2()) < Data.ENEMIES[ent.sub].range), "all others stand at their posts and are after nobody: %s" % [up.map(func(ent): return [ent.sub, ent.state])])
+	if near.any(func(one): return one in up): ok(not _play("og_gate"), "he would shoot: not now")
 	for e: Dictionary in up: s.ents.erase(e.id); near.erase(e)
 	await frames(10); ok(not near.is_empty(), "some are still about")
 	ok(_play("og_gate"), "they do not hinder"); w.cine._process(0.016); ok(Scene.running(), "and do not end it"); w.cine.stop()

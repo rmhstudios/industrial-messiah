@@ -26,11 +26,11 @@ func test_damage_told() -> void:
 	# the page: what it costs adds up
 	var want := {}; for q: Array in s.ruins: for k: String in Sim.mend_cost(q, s.covenant): want[k] = want.get(k, 0) + Sim.mend_cost(q, s.covenant)[k]
 	for k: String in Sim.hurt_cost(h, s.covenant): want[k] = want.get(k, 0) + Sim.hurt_cost(h, s.covenant)[k]
-	var l: Array = f.groups(); ok(l.map(func(g): return [g.type, g.rubble, g.n]) == [["smelter", true, 1], ["wall", true, 2], ["assembler", false, 1]] or l.size() == 3 and l[2].type == "assembler" and not l[2].rubble, "grouped: %s" % [l.map(func(g): return [g.type, g.rubble, g.n])])
-	ok(l.slice(0, 2).all(func(g): return g.rubble) and f.worth(l[0].cost) >= f.worth(l[1].cost), "the dearest first"); ok(f.total(l) == want, "costs add up: %s, %s" % [f.total(l), want])
+	var l: Array = f.groups(); ok(l.map(func(built): return [built.type, built.rubble, built.n]) == [["smelter", true, 1], ["wall", true, 2], ["assembler", false, 1]] or l.size() == 3 and l[2].type == "assembler" and not l[2].rubble, "grouped: %s" % [l.map(func(built): return [built.type, built.rubble, built.n])])
+	ok(l.slice(0, 2).all(func(got_): return got_.rubble) and f.worth(l[0].cost) >= f.worth(l[1].cost), "the dearest first"); ok(f.total(l) == want, "costs add up: %s, %s" % [f.total(l), want])
 	var named := func(type: String, k: int) -> String: return "%d × %s" % [k, Data.BUILDINGS[type].name]
 	w.hud.open("damage"); await frames(20)
-	ok(w.hud.win != null and w.hud.tab == "damage", "a page"); var texts: Array = w.hud.win.find_children("*", "Label", true, false).map(func(q): return q.text); ok(named.call("wall", 2) in texts and named.call("smelter", 1) in texts and "Rubble" in texts and "Damaged" in texts, "rows: %s" % [texts])
+	ok(w.hud.win != null and w.hud.tab == "damage", "a page"); var texts: Array = w.hud.win.find_children("*", "Label", true, false).map(func(label_): return label_.text); ok(named.call("wall", 2) in texts and named.call("smelter", 1) in texts and "Rubble" in texts and "Damaged" in texts, "rows: %s" % [texts])
 	ok(f.page() == [], "no button in the menu")
 	w.hud.open("map"); await frames(20); var mb: Array = w.hud.win.find_children("*", "Button", true, false).filter(func(x): return x.get_meta("what", "") == "damage"); ok(mb.size() == 1 and mb[0].text == "Damage 4" and mb[0].is_visible_in_tree(), "the map says so: %s" % [mb.map(func(x): return x.text)]); mb[0].pressed.emit(); await frames(20); ok(w.hud.tab == "damage", "and leads to the page")
 	var at := func(what: String) -> Button:
@@ -53,7 +53,7 @@ func test_damage_told() -> void:
 	w.hud.close(); Net.stop(false); w.free()
 
 func test_damage_card() -> void:
-	var r: Array = await _game(); var s: Sim = r[0]; var w: World = r[1]; var f = w.feature("damage")
+	var r: Array = await _game(); var w: World = r[1]; var f = w.feature("damage")
 	ok(not f.card.visible, "no card yet")
 	var lost := {"wall": 9, "smelter": 2, "belt1": 6, "turret": 3, "assembler": 1, "bed": 1}; var bill := {"plate": 40, "gear": 7}
 	w._on("damage", [lost, bill]); await get_tree().create_timer(0.6).timeout; var texts: Array = f.card.find_children("*", "Label", true, false).map(func(q): return q.text)
@@ -70,10 +70,12 @@ func test_damage_card() -> void:
 
 func test_damage_many() -> void:
 	var r: Array = await _game(); var s: Sim = r[0]; var w: World = r[1]; var f = w.feature("damage")
+	@warning_ignore("integer_division")
 	for i in Data.RUINS.most: s._to_rubble([["wall", "smelter", "turret", "belt1"][i % 4], Vector2i(-100 + i % 80 * 2, 40 + i / 80 * 2), 0, "", "", Vector2(-100 + i % 80 * 2, 40 + i / 80 * 2) * 2.0])
 	var t0 := Time.get_ticks_usec(); await until(func(): return f.rows.size() == Data.RUINS.most); ok(f.rows.size() == Data.RUINS.most, "all told: %d" % f.rows.size())
 	var x := [f.rows.values(), []]; t0 = Time.get_ticks_usec(); f.take(x); var t_take := Time.get_ticks_usec() - t0
 	t0 = Time.get_ticks_usec(); f._show(); var t_show := Time.get_ticks_usec() - t0; ok(f._rubble.multimesh.visible_instance_count == Data.RUINS.most, "all of them lie there")
+	@warning_ignore("integer_division")
 	var hits := 0; t0 = Time.get_ticks_usec(); for i in 10000: hits += int(f.near(Vector2(-200 + i % 400, 80 + i / 100)))
 	var each := (Time.get_ticks_usec() - t0) / 10000.0; ok(each < 30.0 and hits > 0, "near: %.1f us, %d" % [each, hits])
 	var slow := 0; for i in 500: var at := Vector2(-300 + i, 90 + i % 70); slow += int(f.near(at) != f.rows.values().any(func(q): return (q[5] as Vector2).distance_to(at) < f.NEAR)); if i % 100 == 99: await get_tree().process_frame

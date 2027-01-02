@@ -112,8 +112,8 @@ func _button(b: String, press: bool) -> void:
 	if not is_instance_valid(host): return
 	if not press:
 		if not _down.has(b): return
-		var a: String = _down[b]; _down.erase(b); if b == "back" and _more: _more = false; if a == "more": host.pad_do("map", true)
-		if root() == null and a != "" and b != "back": host.pad_do(a, false)
+		var action: String = _down[b]; _down.erase(b); if b == "back" and _more: _more = false; if action == "more": host.pad_do("map", true)
+		if root() == null and action != "" and b != "back": host.pad_do(action, false)
 		return
 	if grab.is_valid(): var f := grab; grab = Callable(); _down[b] = ""; f.call(b); return   # the page of the keys asks for a button
 	if root(): _down[b] = ""; _menu(b); return

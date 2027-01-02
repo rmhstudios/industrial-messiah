@@ -12,8 +12,8 @@ func to(v: Node3D, act: String, t: float) -> void: for i in int(t * 60.0) + 1: p
 func test_nimrod_poses() -> void:
 	var v: Node3D = View.new("nimrod"); add_child(v)
 	for a: String in Data.CAPTAINS.nimrod.acts:
-		var len: float = Data.CAPTAINS.nimrod.acts[a].len; var good := true; var jump := 0.0; var was := []
-		for i in int(len * 60.0) + 2:
+		var span: float = Data.CAPTAINS.nimrod.acts[a].len; var good := true; var jump := 0.0; var was := []
+		for i in int(span * 60.0) + 2:
 			pose(v, a, i / 60.0, i == 0); good = good and range(16).all(func(j): return v.joint(j).is_finite()) and v.reach(1.0).is_finite() and v.fist(true).is_finite()
 			var now := []; for j in 16: now.append(v.joint(j).origin)
 			if was: for j in 16: jump = maxf(jump, (now[j] as Vector3).distance_to(was[j]))
@@ -52,8 +52,8 @@ func test_nimrod_shields_from_the_client() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9
 	var h := s.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
 	var f: Feature = w.feature("captains"); var x: CaptainShow = f.shows.nimrod; x.set_process(false); s.parts.captains.wake("nimrod"); var fight: Captains.Fight = s.parts.captains.fights.nimrod
-	var m: Vector2 = x.Way.shield({}, 6)[0]; var to := Keeps.frame(w.terrain, "nimrod"); var at: Vector2 = to * (m + Vector2(0, -1.0)); var p: Sim.P = s.players[1]; p.pos = s.terrain.at(at); w.player.pos = p.pos
-	var way_: Vector2 = to.basis_xform(Vector2(0, 1)); var want := Vector3(way_.x, 0.0, way_.y)
+	var m: Vector2 = x.Way.shield({}, 6)[0]; var shield_from := Keeps.frame(w.terrain, "nimrod"); var at: Vector2 = shield_from * (m + Vector2(0, -1.0)); var p: Sim.P = s.players[1]; p.pos = s.terrain.at(at); w.player.pos = p.pos
+	var way_: Vector2 = shield_from.basis_xform(Vector2(0, 1)); var want := Vector3(way_.x, 0.0, way_.y)
 	ok(x.shoving(w.player.pos, want) == [6, 0, 1] and x.shoving(w.player.pos, -want).is_empty(), "walking against it, not from it: %s" % [x.shoving(w.player.pos, want)])
 	x.ask(["push", 6, 0, 1]); ok(fight.way.shields.has(6), "the push reaches the host")
 	w._on("captain_x", ["nimrod", "shield", 6, m.x, m.y + 2.0, 0, true]); var k: KeepView = w.feature("keep").props("nimrod")

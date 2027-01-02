@@ -23,7 +23,7 @@ func _exit_tree() -> void: Sfx.inner = 0.0; Sfx.still("belly")
 func warm(stand: Node3D) -> void: var r := _room.duplicate(); r.visible = true; r.scale = Vector3.ONE * 0.05; stand.add_child(r)
 func _me() -> bool: var p := w.player; return p.on > 0 and Sim.inner(p.seat)
 ## Somebody is in that one.
-func full(id: int) -> bool: return _full.has(id) and _full[id].n > 0
+func full(worm: int) -> bool: return _full.has(worm) and _full[worm].n > 0
 
 func on(m: String, d: Variant) -> bool:
 	match m:
@@ -54,16 +54,16 @@ func _enter(of: int) -> void:
 	var p := w.player; var h := _open(of); _in = of; _wait = 0.0; _pound = 0.0; p.within = true; p._in = 1.0; p._eye = Vector3.UP * 1.1; p.overview = false; p.manner = Figures.SIT; h.k = maxf(h.k, 0.01)
 	var s := seat(of, p.seat); p.pos = s.origin; p.yaw = s.basis.get_euler().y; p.body_yaw = p.yaw; p.pitch = -0.05; _room.visible = true; w.sky.dim = 0.10; Sfx.inner = 1.0; w.hud.big("SWALLOWED", "The waters compassed me about, even to the soul.", UI.STAMP)
 func _leave() -> void: _in = 0; w.player.within = false; _room.visible = false; w.sky.dim = 1.0; Sfx.inner = 0.0
-func _open(id: int) -> Dictionary:
-	if not _full.has(id): _full[id] = {yaw = w.ents.worms.belly(id).basis.get_euler().y, tip = 0.0, roll = 0.0, lag = Vector2.ZERO, hit = 9.0, way = 1.0, k = 0.0, run = -1.0, n = 0}
-	return _full[id]
+func _open(worm: int) -> Dictionary:
+	if not _full.has(worm): _full[worm] = {yaw = w.ents.worms.belly(worm).basis.get_euler().y, tip = 0.0, roll = 0.0, lag = Vector2.ZERO, hit = 9.0, way = 1.0, k = 0.0, run = -1.0, n = 0}
+	return _full[worm]
 ## Where the room is: the middle of its floor.
-func room(id: int) -> Transform3D:
-	var b: Transform3D = w.ents.worms.belly(id); var h: Dictionary = _full.get(id, {}); var turn := Basis(Vector3.UP, h.yaw) * Basis.from_euler(Vector3(h.tip, 0, h.roll)) if h else b.basis
+func room(worm: int) -> Transform3D:
+	var b: Transform3D = w.ents.worms.belly(worm); var h: Dictionary = _full.get(worm, {}); var turn := Basis(Vector3.UP, h.yaw) * Basis.from_euler(Vector3(h.tip, 0, h.roll)) if h else b.basis
 	return Transform3D(turn, Vector3(b.origin.x, w.terrain.height(b.origin.x, b.origin.z) - J.deep, b.origin.z))
 ## The place of a seat from J.seat on: round the pool, looking inwards.
-func seat(id: int, n: int) -> Transform3D:
-	var a: float = (PLACES[clampi(n - J.seat, 0, PLACES.size() - 1)] + 0.5) * TAU / PLACES.size(); return room(id) * Transform3D(Basis(Vector3.UP, a), Vector3(sin(a), 0, cos(a)) * 1.35)
+func seat(worm: int, n: int) -> Transform3D:
+	var a: float = (PLACES[clampi(n - J.seat, 0, PLACES.size() - 1)] + 0.5) * TAU / PLACES.size(); return room(worm) * Transform3D(Basis(Vector3.UP, a), Vector3(sin(a), 0, cos(a)) * 1.35)
 
 # ---------------------------------------------------------------- meanwhile
 func busy() -> bool: return _me() or _then.is_valid() or full(w.player.worm)
@@ -77,17 +77,17 @@ func hint() -> String:
 	if _me(): return "{hit} strike"
 	return w.hud.RIDING + "     {kneel} make it cough" if full(w.player.worm) else ""
 ## It was struck from inside: whoever is in there is thrown about, whoever stands beside it sees and feels it.
-func _throw(id: int) -> void:
-	w.ents.worms.writhe(id); if _full.has(id): _full[id].hit = 0.0; _full[id].way = -_full[id].way
-	if id == _in and _in: w.shake(0.22); Pad.buzz(0.6, 0.3, 0.16); return
-	var at: Vector3 = w.ents.worms.belly(id).origin; if not w.ents.worms.known(id): return
-	at.y = w.terrain.height(at.x, at.z); var side: Vector3 = w.ents.worms.belly(id).basis.x * EntView.WR; for s: float in [-1.0, 1.0]: w.fx.burst("land", at + side * s)
+func _throw(worm: int) -> void:
+	w.ents.worms.writhe(worm); if _full.has(worm): _full[worm].hit = 0.0; _full[worm].way = -_full[worm].way
+	if worm == _in and _in: w.shake(0.22); Pad.buzz(0.6, 0.3, 0.16); return
+	var at: Vector3 = w.ents.worms.belly(worm).origin; if not w.ents.worms.known(worm): return
+	at.y = w.terrain.height(at.x, at.z); var side: Vector3 = w.ents.worms.belly(worm).basis.x * EntView.WR; for s: float in [-1.0, 1.0]: w.fx.burst("land", at + side * s)
 	Sfx.play("land", at, 0.7); var far := w.cam_pos().distance_to(at); if far < 30.0: w.shake(0.15)
 	w.rumble(0.3 * (1.0 - clampf(far / 60.0, 0.0, 1.0)))
 
 # ---------------------------------------------------------------- and out
 func _coughed(who: int, from: Vector3, v: Vector3) -> void:
-	var id: int = _where.get(who, 0); if _full.has(id) and _full[id].run < 0.0: _full[id].run = 0.0; Sfx.play("cough", from)
+	var worm: int = _where.get(who, 0); if _full.has(worm) and _full[worm].run < 0.0: _full[worm].run = 0.0; Sfx.play("cough", from)
 	w.fx.burst("splash", from); w.fx.burst("splash", from + v * 0.05); _slime[who] = [J.slime, 0.0]; w.figs.soil(who, true); if who != w.my_id: return
 	_then = Callable(); if _in: _leave(); _shut = 1.0
 	w.player.fling(v, from); w.player.yaw = atan2(-v.x, -v.z); w.player.pitch = -0.1; w.shake(0.4); Pad.buzz(1.0, 0.8, 0.3)
@@ -96,11 +96,11 @@ func step(dt: float) -> void:
 	_t += dt; for j: Array in _jaws.duplicate(): var then: Variant = w.stood(j[2]); if then != null: _jaws.erase(j); if then: _close(j[0], j[1], j[3], then)
 	if _in: _place()   # as everybody in it was drawn just now
 	var p := w.player; var l := {}
-	for id: int in w.ents.people:
-		var a: Dictionary = w.ents.people[id]; if a.on > 0 and Sim.inner(a.seat): l.get_or_add(a.on, []).append(id); _where[id] = a.on
-	for id: int in l: _open(id).n = l[id].size()
-	for id: int in _full.keys(): if not l.has(id): _full[id].n = 0
-	for id: int in _full.keys(): _live(id, dt)
+	for who: int in w.ents.people:
+		var a: Dictionary = w.ents.people[who]; if a.on > 0 and Sim.inner(a.seat): l.get_or_add(a.on, []).append(who); _where[who] = a.on
+	for worm: int in l: _open(worm).n = l[worm].size()
+	for worm: int in _full.keys(): if not l.has(worm): _full[worm].n = 0
+	for worm: int in _full.keys(): _live(worm, dt)
 	_name(l); _stick(dt); _rider(dt)
 	# you
 	if _me() and _in == 0 and not _then.is_valid(): _sure = true; _then = _enter.bind(p.on); Sfx.play("gulp")   # the host's doing
@@ -114,28 +114,28 @@ func step(dt: float) -> void:
 	else: _shut = maxf(0.0, _shut - dt / OPEN)
 	_lid.visible = _shut > 0.0; _lid.color.a = smoothstep(0.0, 1.0, _shut)
 ## One serpent with somebody in it, or lately.
-func _live(id: int, dt: float) -> void:
-	var h: Dictionary = _full[id]; if not w.ents.worms.known(id): if h.n == 0: _full.erase(id)
-	if not _full.has(id): return
-	var was: float = h.yaw; h.yaw = lerp_angle(h.yaw, w.ents.worms.belly(id).basis.get_euler().y, 1.0 - exp(-dt * 3.0)); if id == _in: w.player.yaw = wrapf(w.player.yaw + angle_difference(was, h.yaw), -PI, PI)   # you turn with it
+func _live(worm: int, dt: float) -> void:
+	var h: Dictionary = _full[worm]; if not w.ents.worms.known(worm): if h.n == 0: _full.erase(worm)
+	if not _full.has(worm): return
+	var was: float = h.yaw; h.yaw = lerp_angle(h.yaw, w.ents.worms.belly(worm).basis.get_euler().y, 1.0 - exp(-dt * 3.0)); if worm == _in: w.player.yaw = wrapf(w.player.yaw + angle_difference(was, h.yaw), -PI, PI)   # you turn with it
 	h.hit += dt; var hit: float = sin(PI * minf(h.hit / 0.5, 1.0)) * deg_to_rad(9.0) * h.way; h.roll = deg_to_rad(4.0) * sin(_t * 1.1) + hit; h.tip = deg_to_rad(2.0) * sin(_t * 0.7 + 1.0) + hit * 0.4
 	h.lag = h.lag.lerp(Vector2(h.tip, h.roll) * 1.6, 1.0 - exp(-dt * 2.5))
 	if h.run >= 0.0:   # what it swallowed runs up to its throat and is gone
-		h.run += dt; w.ents.worms.bulge(id, h.k * (1.0 - smoothstep(0.4, 0.5, h.run)), 11.0 * (1.0 - minf(h.run / 0.5, 1.0))); if h.run >= 0.5: _full.erase(id)
+		h.run += dt; w.ents.worms.bulge(worm, h.k * (1.0 - smoothstep(0.4, 0.5, h.run)), 11.0 * (1.0 - minf(h.run / 0.5, 1.0))); if h.run >= 0.5: _full.erase(worm)
 		return
-	h.k = move_toward(h.k, float(h.n > 0), dt / 1.2); w.ents.worms.bulge(id, smoothstep(0.0, 1.0, h.k), 11.0); if h.n == 0 and h.k <= 0.0: _full.erase(id)
+	h.k = move_toward(h.k, float(h.n > 0), dt / 1.2); w.ents.worms.bulge(worm, smoothstep(0.0, 1.0, h.k), 11.0); if h.n == 0 and h.k <= 0.0: _full.erase(worm)
 func _place() -> void:
 	_room.global_transform = room(_in); var h: Dictionary = _open(_in); _bulb.transform = Transform3D(Basis.from_euler(Vector3(h.lag.x - h.tip * 0.6, 0, h.lag.y - h.roll * 0.6)) * _rest.basis, _rest.origin)
 	_lamp.position = _bulb.transform * Vector3(0, 2.02 - _rest.origin.y, 0); _lamp.light_energy = 1.3 * (1.0 + 0.1 * sin(_t * 1.7) + 0.03 * sin(_t * 11.0) * sin(_t * 3.1))
 ## What stands over whoever is in there, instead of a name under the ground.
 func _name(l: Dictionary) -> void:
-	for id: int in _where.keys():
-		if l.get(_where[id], []).has(id): w.titles[id] = ["%s, swallowed" % w.stat(id)[1], J.deep + 6.0, UI.SPICE] if _where[id] != _in else [w.stat(id)[1], 1.6, UI.EYES]
-		elif not _full.has(_where[id]) or _full[_where[id]].run < 0.0: _where.erase(id); w.titles.erase(id)
-		else: w.titles.erase(id)
+	for who: int in _where.keys():
+		if l.get(_where[who], []).has(who): w.titles[who] = ["%s, swallowed" % w.stat(who)[1], J.deep + 6.0, UI.SPICE] if _where[who] != _in else [w.stat(who)[1], 1.6, UI.EYES]
+		elif not _full.has(_where[who]) or _full[_where[who]].run < 0.0: _where.erase(who); w.titles.erase(who)
+		else: w.titles.erase(who)
 func _stick(dt: float) -> void:
-	for id: int in _slime.keys():
-		var q: Array = _slime[id]; q[0] -= dt; q[1] -= dt; var a: Dictionary = w.ents.people.get(id, {}); if q[0] <= 0.0 or a.is_empty(): _slime.erase(id); w.figs.soil(id, false); continue
+	for who: int in _slime.keys():
+		var q: Array = _slime[who]; q[0] -= dt; q[1] -= dt; var a: Dictionary = w.ents.people.get(who, {}); if q[0] <= 0.0 or a.is_empty(): _slime.erase(who); w.figs.soil(who, false); continue
 		if q[1] <= 0.0 and q[0] > J.slime - J.drip and a.has("at"): q[1] = 0.25; w.fx.burst("drip", a.at + Vector3(randf_range(-0.25, 0.25), randf_range(0.5, 1.5) if not EntView.lies(a) else 0.2, randf_range(-0.2, 0.2)))
 ## Whoever rides one with somebody in it kneels on its neck until it coughs. Here, because Player._aim offers riders nothing.
 func _rider(dt: float) -> void:

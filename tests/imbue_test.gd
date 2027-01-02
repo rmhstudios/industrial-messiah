@@ -13,6 +13,7 @@ func test_imbuements_seen() -> void:
 	fx.set_process(false); var figs: Array = []; var names := Data.IMBUE.keys()
 	for i in 8: figs.append(w.figs.nat.spawn(0, 1.0))
 	var foes: Array = []
+	@warning_ignore("integer_division")
 	for i in 40: var e := s.spawn("enemy", w.player.p2() + Vector2(4 + i % 8, i / 8), "raider"); e.hp = 9999.0; e.maxhp = 9999.0; foes.append(e.id)
 	await frames(20)
 	var bear := func() -> void:
@@ -25,6 +26,7 @@ func test_imbuements_seen() -> void:
 		bear.call(); var t0 := Time.get_ticks_usec(); fx.step(1.0 / 60.0); var t := Time.get_ticks_usec() - t0; all += t; worst = maxi(worst, t)
 	var seen: Dictionary = fx.nat.told(); ok(fx.nat.ways()[2] == 8 * 60, "a glow round each of eight blades: %s" % [fx.nat.ways()]); ok(fx.nat.ways()[4] > 60, "wisps leave them: %s" % [fx.nat.ways()]); ok(seen.has(1) and seen.has(12) and seen.has(11) and seen.has(13) and seen.has(14), "on whom it meets: %s" % [seen])
 	ok(fx.nat.riding() == 8 + 8 + 40 and fx.nat.riding() <= ImbueFx.HELD, "room for all: %d" % fx.nat.riding())
+	@warning_ignore("integer_division")
 	print("  imbue_fx: 8 armed, 40 ill enemies, %d us a frame on average, %d at worst" % [all / 60, worst]); ok(all / 60 < 500, "costs little: %d us" % [all / 60])   # about 55 on an idle machine; wide, for a busy one
 	fx.lit = {}; fx.eyes = []; fx.nat.forget(); for i in 30: bear.call(); fx.lit = {}; fx.eyes = []; fx.step(1.0 / 60.0)
 	var still: int = fx.nat.ways()[4]; for f: int in figs: w.figs.nat.restart(f)

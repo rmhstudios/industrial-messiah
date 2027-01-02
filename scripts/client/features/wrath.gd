@@ -21,35 +21,35 @@ static func _link() -> TorusMesh: var m := TorusMesh.new(); m.inner_radius = 0.1
 func state(d: Dictionary) -> void:
 	why = d.get("why", []); gifts = d.get("gift", []); truce = d.get("truce", []); bands = d.get("bands", []); var told := {}
 	for q: Array in d.get("chains", []): told[q[0]] = true; _told(q[0], float(q[1]))
-	for id: int in chained.keys(): if not told.has(id) and chained[id].sure <= 0.0: _off(id)
+	for eid: int in chained.keys(): if not told.has(eid) and chained[eid].sure <= 0.0: _off(eid)
 	_watch()
 ## What the next gift to that house costs, by the same sum as the host's.
 func gift_price(house: int) -> float: return Wrath.price_at(w.st.level, Data.CREWS[w.crew].cost, gifts[house] if gifts else 0)
-func _told(id: int, left_: float) -> void:
-	var c: Dictionary = chained.get_or_add(id, {at = Vector2.INF, left = left_, sure = 0.0}); c.sure = 0.0
+func _told(eid: int, left_: float) -> void:
+	var c: Dictionary = chained.get_or_add(eid, {at = Vector2.INF, left = left_, sure = 0.0}); c.sure = 0.0
 	if absf(c.left - left_) > 1.2: c.left = left_   # else it goes on evenly
-func _off(id: int) -> void:
-	chained.erase(id); var e: Dictionary = w.ents.view.get(id, {}); if e: var at := w.terrain.at(e.pos); w.fx.sparks(at + Vector3.UP, 16); Sfx.play("clang", at)
+func _off(eid: int) -> void:
+	chained.erase(eid); var e: Dictionary = w.ents.view.get(eid, {}); if e: var at := w.terrain.at(e.pos); w.fx.sparks(at + Vector3.UP, 16); Sfx.play("clang", at)
 ## The chain has just gone round it, there. The next `state` may be half a second away, and until then its driver would drive on.
 ## A cable sounds the same, be it a wreck or a giant that it takes, but nobody is after those then.
-func caught(id: int, at: Vector3) -> void:
-	if w.ents.view.get(id, {}).get("kind", "") == "harvester" and _band(id): chained[id] = {at = Vector2(at.x, at.z), left = INF, sure = FAITH}
+func caught(eid: int, at: Vector3) -> void:
+	if w.ents.view.get(eid, {}).get("kind", "") == "harvester" and _band(eid): chained[eid] = {at = Vector2(at.x, at.z), left = INF, sure = FAITH}
 ## The band that is after it, or after what it draws. []: none that anybody knows of.
-func _band(id: int) -> Array:
-	for b: Array in bands: if b[1] == "party" and b[5] > 0 and (b[6] == id or int(w.ents.view.get(b[6], {}).get("hopper", 0)) == id and w.ents.view[b[6]].kind == "wreck"): return b
+func _band(eid: int) -> Array:
+	for b: Array in bands: if b[1] == "party" and b[5] > 0 and (b[6] == eid or int(w.ents.view.get(b[6], {}).get("hopper", 0)) == eid and w.ents.view[b[6]].kind == "wreck"): return b
 	return []
 
 ## Does it stand in chains? Not once you have cut down the last who held them, though the host has yet to hear.
-func holds(id: int) -> bool:
-	if not chained.has(id): return false
-	var e: Dictionary = w.ents.view.get(id, {}); if e.is_empty() or w.ents.aloft(e): return false
-	var b := _band(id); var far: float = NEAR + (Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else 0.0)
+func holds(eid: int) -> bool:
+	if not chained.has(eid): return false
+	var e: Dictionary = w.ents.view.get(eid, {}); if e.is_empty() or w.ents.aloft(e): return false
+	var b := _band(eid); var far: float = NEAR + (Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else 0.0)
 	for o: Dictionary in w.ents.view.values(): if o.kind == "enemy" and o.sub != "works" and (b.is_empty() or o.house == b[2]) and (o.pos.distance_to(e.pos) < far or b and o.pos.distance_to(Vector2(b[3], b[4])) < NEAR): return true
 	return false
 ## Where the host holds it: the driver's machine is always a little ahead, so it is drawn back that far.
 func place(e: Dictionary) -> Array: var at: Vector2 = chained[e.id].at; return [at if at.is_finite() else e.srv, e.srv_yaw]
 ## Seconds until its load is gone. INF: nobody has said yet.
-func left(id: int) -> float: return ceilf(chained[id].left) if chained.has(id) else INF
+func left(eid: int) -> float: return ceilf(chained[eid].left) if chained.has(eid) else INF
 
 # ---------------------------------------------------------------- who lies in wait
 ## A party that comes for a wreck lies beside the way home, and it is for you to see them. They are on the maps once they get up or lose somebody.
@@ -68,8 +68,8 @@ func hides(e: Dictionary) -> bool:
 
 # ---------------------------------------------------------------- the maps
 func map(c: Control, at: Callable) -> void:
-	for id: int in chained:
-		var e: Dictionary = w.ents.view.get(id, {}); var q: Vector2 = at.call(e.pos) if e else Vector2.INF; if q.is_finite(): c.draw_arc(q, 6.5, 0, TAU, 24, Color(UI.INK, 0.85), 4.4, true); c.draw_arc(q, 6.5, 0, TAU, 24, UI.BAD, 2.0, true)
+	for eid: int in chained:
+		var e: Dictionary = w.ents.view.get(eid, {}); var q: Vector2 = at.call(e.pos) if e else Vector2.INF; if q.is_finite(): c.draw_arc(q, 6.5, 0, TAU, 24, Color(UI.INK, 0.85), 4.4, true); c.draw_arc(q, 6.5, 0, TAU, 24, UI.BAD, 2.0, true)
 	for b: Array in bands:
 		if b[1] != "party" or b[5] == 0 or lies(b): continue
 		var q: Vector2 = at.call(Vector2(b[3], b[4])); if q.is_finite(): _banner(c, q, b[2])
@@ -87,27 +87,28 @@ func map_side(v: VBoxContainer) -> void:
 ## How long until its load is gone, over every harvester but your own: that one says so at the foot of the picture.
 func marks() -> Array:
 	var r := []
-	for id: int in chained:
-		var e: Dictionary = w.ents.view.get(id, {}); var t := left(id); if e and t < INF and id != w.player.vehicle: r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + (34.0 if Data.GIANTS.has(e.sub) else 9.0), e.pos.y), "Chains " + UI.clock(t), UI.BAD])
+	for eid: int in chained:
+		var e: Dictionary = w.ents.view.get(eid, {}); var t := left(eid); if e and t < INF and eid != w.player.vehicle: r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + (34.0 if Data.GIANTS.has(e.sub) else 9.0), e.pos.y), "Chains " + UI.clock(t), UI.BAD])
 	return r
 
 # ---------------------------------------------------------------- the chains
 func step(dt: float) -> void:
 	_t += dt; tug = move_toward(tug, 0.0, dt * 2.0)
 	for c: Dictionary in chained.values(): c.left = maxf(0.0, c.left - dt); c.sure = maxf(0.0, c.sure - dt)
-	for id: int in _on.keys(): if not holds(id): _on.erase(id)
+	for eid: int in _on.keys(): if not holds(eid): _on.erase(eid)
 	var cam := w.cam_pos(); var l := []; var now := []
-	for id: int in chained:
-		if not holds(id): continue
-		_on[id] = minf(1.0, _on.get(id, 0.0) + dt * 2.6); var e: Dictionary = w.ents.view[id]; var node: Node3D = e.get("node"); var hull := node.global_transform.orthonormalized() if node else Transform3D(Basis(Vector3.UP, e.yaw), w.terrain.at(e.pos))
-		if hull.origin.distance_to(cam) < FAR: var pull := tug if id == w.player.vehicle else 0.0; l.append([e, hull, _on[id], pull]); now.append([id, hull, _on[id], _t if pull else 0.0])
+	for eid: int in chained:
+		if not holds(eid): continue
+		_on[eid] = minf(1.0, _on.get(eid, 0.0) + dt * 2.6); var e: Dictionary = w.ents.view[eid]; var node: Node3D = e.get("node"); var hull := node.global_transform.orthonormalized() if node else Transform3D(Basis(Vector3.UP, e.yaw), w.terrain.at(e.pos))
+		if hull.origin.distance_to(cam) < FAR: var pull := tug if eid == w.player.vehicle else 0.0; l.append([e, hull, _on[eid], pull]); now.append([eid, hull, _on[eid], _t if pull else 0.0])
 	if now == _hung: return   # they hang still
 	_hung = now; var k := 0; for q in l: k = _wind(q[0], q[1], q[2], q[3], k)
 	_mm.multimesh.visible_instance_count = k
 ## Over the shell of a harvester, or from the flank of a giant, down to a peg in the ground on either side. They are flung over it once, then they hang, and stand taut while somebody pulls.
-func _wind(e: Dictionary, hull: Transform3D, on: float, pull: float, k: int) -> int:
+func _wind(e: Dictionary, hull: Transform3D, frac: float, pull: float, k: int) -> int:
 	var big: bool = Data.GIANTS.has(e.sub); var h: Vector2 = Data.GIANTS[e.sub].half if big else Vector2(2.4, 3.6); var most := _mm.multimesh.instance_count
 	for i in RUNS if big else 4:
+		@warning_ignore("integer_division")
 		var side := 1.0 if i % 2 else -1.0; var z: float = h.y * (float(i / 2) - 1.0) * 0.75 if big else i / 2 * 2.0; var way := PackedVector3Array()   # down the flank of a giant its garden is in the way
 		if big: way.append(hull * Vector3(h.x * 0.8 * side, 5.5, z))
 		else: for x in [0.0, 1.0, 2.0, 2.95]: way.append(hull * Vector3(x * side, 5.55 * sqrt(1.0 - pow(x / 4.2, 2.0)), z))
@@ -116,7 +117,7 @@ func _wind(e: Dictionary, hull: Transform3D, on: float, pull: float, k: int) -> 
 		var n := mini(LINKS, ceili(long / LINK)); var q := 0; var gone := 0.0; var out := way[-1].direction_to(way[0]).cross(Vector3.UP).normalized()
 		for j in n:
 			if k >= most: return k
-			var s := (j + 0.5) * long / n; if s > on * long: break
+			var s := (j + 0.5) * long / n; if s > frac * long: break
 			while q < way.size() - 2 and s > gone + way[q].distance_to(way[q + 1]): gone += way[q].distance_to(way[q + 1]); q += 1
 			var u := (s - gone) / way[q].distance_to(way[q + 1]); var y := way[q].direction_to(way[q + 1]); var at := way[q].lerp(way[q + 1], u)
 			if q == way.size() - 2: at += Vector3.DOWN * sag * 4.0 * u * (1.0 - u) * hangs * 0.2 + out * sin(_t * 31.0 + j * 1.7 + i) * 0.05 * pull; at.y = maxf(at.y, w.terrain.height(at.x, at.z) + 0.06)

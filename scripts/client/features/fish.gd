@@ -103,9 +103,9 @@ func _net(i: int, at: Vector2) -> void:
 	_out = FLY + SINK; w.player.gesture(Figures.USE); Sfx.play("cloth", w.player.pos); _throw(w.my_id, at, _fell.bind(i, at))
 func _fell(i: int, at: Vector2) -> void:
 	var n := mini(mini(nat.under(i, at, F.wide), F.haul), mini(many(i), _room())); nat.scare(i); _catch(i, n, at, false)
-func _catch(i: int, n: int, at: Vector2, line: bool) -> void:
+func _catch(i: int, n: int, at: Vector2, by_line: bool) -> void:
 	var c := nat.cell(i); if n > 0: low[c] = low.get(c, 0.0) + n; _count(i); _haul(i, n, _on(at), w.my_id)
-	w.guess.act("fish", [c, n, at, line])
+	w.guess.act("fish", [c, n, at, by_line])
 func _throw(peer: int, at: Vector2, then: Callable) -> void:
 	if _spare_nets.is_empty(): then.call(); return
 	var n: MeshInstance3D = _spare_nets.pop_back(); n.visible = true; _nets.append([n, _hand(peer), _on(at), 0.0, then])
@@ -226,7 +226,7 @@ func step(dt: float) -> void:
 	_angle(dt); _strings(); _show_bars(); _rise(dt); if _due: _stake_out()
 ## One leaps out of the water somewhere near, so that whoever goes by sees where they are.
 func _play(eye: Vector2) -> void:
-	var l := Array(nat.near(eye, SEEN)).filter(func(i): return nat.count(i) > 1 and not nat.away(i)); if l.is_empty(): return
+	var l := Array(nat.near(eye, SEEN)).filter(func(school): return nat.count(school) > 1 and not nat.away(school)); if l.is_empty(): return
 	var i: int = l.pick_random(); var a := _on(nat.fish(i, randi() % nat.count(i))); var b := a + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 0.9; if not w.terrain.open(b.x, b.z): return
 	w.fx.burst("drip", a); _jump(a, b, 0.7, 0.75, true)
 ## The great fish leaps now and then, so that one finds the water it lives in.

@@ -86,6 +86,8 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	harbour = "res://scripts/sim/parts/harbour.gd",
 	boats = "res://scripts/sim/parts/boats.gd",
 	wrath = "res://scripts/sim/parts/wrath.gd",
+	parley = "res://scripts/sim/parts/parley.gd",
+	war = "res://scripts/sim/parts/war.gd",
 	farm = "res://scripts/sim/parts/farm.gd",
 	fish = "res://scripts/sim/parts/fish.gd",
 	seasons = "res://scripts/sim/parts/seasons.gd",
@@ -369,6 +371,7 @@ func _obj(id: String, n: float) -> void:
 func _obj_at(n: float) -> void:
 	var was := obj_n; obj_n = n
 	if obj_n >= Data.OBJECTIVES[objective].goal:
+		parts.tally.step(Data.OBJECTIVES[objective].id)
 		credits += 15.0 * (objective + 1); fx("objective", Vector3.ZERO); _step_to(Data.step(put_off) if put_off != "" else objective + 1); put_off = ""; _obj_look()
 	elif int(obj_n) != int(was): emit.call("obj", [objective, obj_n], 0)
 ## `put_off`: where the guide goes on after a step it came back to, or "".
@@ -1874,7 +1877,8 @@ func _contracts_second() -> void:
 	contract_t -= mod("contracts")
 	if contract_t <= 0.0 and level >= 2:
 		contract_t = rng.randf_range(300.0, 540.0); if contracts.size() >= 3: return
-		var h := rng.randi_range(0, 3); var opts := []
+		var l := range(4); if parts.has("parley"): l += parts.parley.traders()   # a trade pact: drawn twice as often
+		var h: int = l[rng.randi_range(0, l.size() - 1)]; var opts := []
 		for w in Data.HOUSES[h].wants: if fac.made.get(w, 0) > 30: opts.append(w)
 		if fac.made.get("plate", 0) > 100 and opts.is_empty(): opts = ["plate", "gear"] if fac.made.get("gear", 0) > 30 else ["plate"]
 		if opts.is_empty(): return

@@ -9,7 +9,7 @@ const FOES := {enemy = ["walk", "wind", "stagger"], worm = ["approach", "emerge"
 const LOT := 200        ## of those
 const NOT := ["id", "driver", "kind", "home"]   ## of an entity: told on its own, or never
 const RAID := {house = 0, state = "warn", t = 0.0, ang = 0.0, budget = 0.0, lost = 0, n = 0, band = 0, share = 1.0, more = false}
-const MORE := {style = "", hush = false, dark = false, price = 0.0, chief = 0, fallen = false, helped = 0}   ## what only some raids have, see Raids: told if it is there
+const MORE := {style = "", hush = false, dark = false, price = 0.0, chief = 0, fallen = false, helped = 0, joined = 0}   ## what only some raids have, see Raids: told if it is there
 const BAND := {kind = "", house = 0, at = Vector2.ZERO, from = Vector2.ZERO, state = "", t = 0.0, after = 0, lie = false, idle = 0.0}
 const HOLD := {id = 0, at = Vector2.ZERO, yaw = 0.0, left = 0.0}
 
@@ -100,5 +100,5 @@ static func resume(s: Sim, x: Variant) -> void:
 	for id: int in found: if found[id].hold: s.ents[found[id].hold.id].chain = id
 	w.bands = found; w._ids = maxi(w._ids, top); var raid := _shape(x.get("raid"), RAID)
 	if raid.size() >= RAID.size() - 2 and raid.has("house") and raid.house >= 0 and raid.house < Data.HOUSES.size() and raid.get("state") in ["warn", "fight", "leave"] and (raid.state == "warn" or found.has(raid.get("band", 0))):
-		var more := _shape(x.raid, MORE); if not more.get("style", "plain") in Raids.WAYS or not more.get("helped", -1) in range(-1, Data.HOUSES.size()): return
+		var more := _shape(x.raid, MORE); if not more.get("style", "plain") in Raids.WAYS or not more.get("helped", -1) in range(-1, Data.HOUSES.size()) or not more.get("joined", -1) in range(-1, Data.HOUSES.size()): return
 		s.raid = RAID.merged(raid, true).merged(more)

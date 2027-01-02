@@ -10,6 +10,7 @@ func _ready() -> void: process_mode = Node.PROCESS_MODE_ALWAYS; call_deferred("r
 func _process(dt: float) -> void: t += minf(dt, 1.0 / 30.0) if mode == "flood" else dt   # there it waits for others whose machine is as slow, so it counts its pictures
 func run() -> void:
 	var ok := false
+	if Net.sim and mode in ["crawl", "wing"]: print("BOT begins")   # tests/leviathan.sh: the world stands, so a guest can come
 	if mode == "opening": ok = await opening()
 	elif mode == "play": ok = await play()
 	elif mode == "tow": ok = await tow()
@@ -598,7 +599,9 @@ func feel() -> bool:
 		await until(func(): return car.call().size() > 0, 25.0); await wait(3.0)
 		if car.call().size() > 0: var c: Dictionary = car.call()[0]; r.drive = await _even(func(): return c.pos, 7.0)
 		# a refused building must vanish again and give its price back
-		var plates: int = w.st.storage.plate; w.guess.act("build", ["silo", Vector2i(floori(p.pos.x * 0.5) + 60, floori(p.pos.z * 0.5)), 0]); r.guessed = w.fac.all.keys().any(func(k): return k >= Guess.TEMP); await wait(1.2); r.refused = not w.fac.all.keys().any(func(k): return k >= Guess.TEMP) and w.st.storage.plate >= plates
+		# so far off that the host will not have it, and on ground where it could stand: every garden has water and slopes elsewhere
+		var far := Vector2i((p.p2() * 0.5).floor()); var spots := range(240).map(func(i): return far + Vector2i((Vector2.from_angle(i * TAU / 24.0) * (60.0 + i / 24 * 3.0)).round())).filter(func(q): return w.fac.can_place("silo", q) == "")
+		r.spots = spots.size(); var plates: int = w.st.storage.plate; w.guess.act("build", ["silo", spots[0] if spots else far, 0]); r.guessed = w.fac.all.keys().any(func(k): return k >= Guess.TEMP); await wait(1.2); r.refused = not w.fac.all.keys().any(func(k): return k >= Guess.TEMP) and w.st.storage.plate >= plates
 		await walk(_nearest().pos, 7.0, 20.0); await wait(0.3); r.enter = await _time(func(): p._use(), func(): return p.vehicle != 0); await wait(0.6); r.leave = await _time(func(): p._use(), func(): return p.vehicle == 0); await wait(1.0); r.stayed = p.vehicle == 0 and not p.dead
 	if out != "" and not lead: var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify(r)); f.close()
 	return true

@@ -42,7 +42,7 @@ func _ready() -> void:
 	if args.get("bot", "") == "crew": var cp = load("res://tests/crew_pair.gd").new(); cp.a = args; add_child(cp); return   # opens and joins its worlds by itself
 	Net.who = args.id if args.has("id") else "" if args.has("name") or Settings.temp else Settings.me()   # several games on one machine for a test are several people
 	if args.has("host"):
-		Net.my_name = args.get("name", "Host"); var e := Net.host({seed = 5, crew = 1, name = Net.my_name if args.has("flood") else "test"}, not args.has("alone"), int(args.get("port", str(Net.PORT)))); if e != "": printerr("ERROR: ", e); get_tree().quit(1)
+		Net.my_name = args.get("name", "Host"); var e := Net.host({seed = 5, crew = 1, name = Net.my_name if args.has("flood") else "test"}, not args.has("alone"), int(args.get("port", str(Net.PORT)))); if e != "": Note.error("GAME", e); get_tree().quit(1)
 		return
 	if args.has("join"): Net.my_name = args.get("name", "Worker"); Net.key = args.get("password", ""); Net.join(args.join); return
 	_menu()
@@ -66,9 +66,14 @@ func _ready() -> void:
 ## The first lines of every log: which build this is and what it runs on. The graphics card itself stands in the engine's own line above. The driver takes Windows a moment to tell, so nobody waits for it.
 func _introduce() -> void:
 	var c: String = ProjectSettings.get_setting("application/config/commit", "")
-	Note.info("GAME", "%s%s, %s, %s %s, %s, %d cores, %d GB" % [Data.VERSION, " of " + c if c != "" else ", not a released build", Time.get_datetime_string_from_system(true) + " UTC", OS.get_distribution_name(), OS.get_version(), OS.get_processor_name(), OS.get_processor_count(), roundi(OS.get_memory_info().physical / 1073741824.0)])
+	var line := "%s%s, %s, %s %s, %s, %d cores, %d GB" % [Data.VERSION, " of " + c if c != "" else ", not a released build", Time.get_datetime_string_from_system(true) + " UTC", OS.get_distribution_name(), OS.get_version(), OS.get_processor_name(), OS.get_processor_count(), roundi(OS.get_memory_info().physical / 1073741824.0)]; Note.info("GAME", line)
+	if OS.has_feature("template") and DisplayServer.get_name() != "headless" and not Settings.temp and not args.has("server"): Report.begin(line)
+	if args.has("broke"): Report.broke = {line = line}   # for pictures
 	if DisplayServer.get_name() == "headless": return
 	_preset(); Settings.changed.connect(_preset); WorkerThreadPool.add_task(func(): var d := OS.get_video_adapter_driver_info(); if d.size() > 1: Note.info("GAME", "driver %s %s" % [d[0], d[1]]))
+func _exit_tree() -> void:
+	if Report.runs(): Tell.errors()
+	Report.end()
 var _was := ""
 func _preset() -> void:
 	var t: String = (Settings.PRESETS[Settings.preset] if Settings.preset >= 0 else "Custom") + (", automatic" if Settings.auto else ""); if t != _was: _was = t; Note.info("GAME", "preset " + t)
@@ -77,7 +82,7 @@ func _menu() -> void:
 	Note.info("GAME", "menu")
 	if update == null: update = Update.make(args); if update: add_child(update)
 	Settings.calm = true; ahead = Ahead.new(); add_child(ahead)
-	if ResourceLoader.exists("res://scripts/client/menu.gd"): menu = load("res://scripts/client/menu.gd").new(); add_child(menu)
+	if ResourceLoader.exists("res://scripts/client/menu.gd"): menu = load("res://scripts/client/menu.gd").new(); add_child(menu); menu.tell()
 ## The world of tools/trailer/still.gd. Players never get here: the menu is a painting, so that it is there at once.
 func _still() -> void:
 	still = load("res://tools/trailer/still.gd"); if args.has("view"): still.view = String(args.view).split_floats(",")
@@ -119,7 +124,8 @@ func _begin(d: Dictionary) -> void:
 ## clock: of the player, which goes on from world to world, see Net._since.
 func _raise(d: Dictionary, clock: float) -> void:
 	if next: next.free()   # whoever waits for that one is never woken
-	next = World.new(); next.name = "World"; next.player.clock = clock; add_child(next); await next.up(d); world = next; next = null; if Net.keeper: Net.keeper.back(world)
+	next = World.new(); next.name = "World"; next.player.clock = clock; add_child(next); await next.up(d); world = next; next = null; if DisplayServer.get_name() != "headless": world.add_child(Smooth.new())
+	if Net.keeper: Net.keeper.back(world)
 	get_viewport().disable_3d = false; Net.hold = false
 ## From one garden into the next, see Net.pass_on. The old one goes at once: it would still draw, sound and send. Whoever came so late that they
 ## have not even seen that one keeps their loading picture.
@@ -130,10 +136,10 @@ func _cross(d: Dictionary, clock: float) -> void:
 	_bot()
 var next: World   ## not up yet
 func _failed(t: String) -> void:
+	if t != "": Note.info("GAME", "over: " + t)
 	_coming += 1; if next: next.queue_free(); next = null
 	Loading.done(); Crossing.done(); Voice.over = false   # the world they waited for may be gone before it was all shown
 	if world: world.queue_free(); world = null
 	Pad.mouse(true)
 	if menu == null: _menu()
-	if t != "": Note.info("GAME", "over: " + t)
 	if menu: menu.notice(t)

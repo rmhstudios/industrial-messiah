@@ -1,0 +1,128 @@
+class_name War extends Part
+## War with a house: whoever breaks their works or their fortress or defeats their captain does it in a war, or it is treachery. War begins some time after
+## it was declared, at once when their raid comes upon the base or by treachery, and ends with peace, with their captain's truce, or when their favour is
+## back at neutral. After treachery other houses stand together against the crew for a while. `Wrath` asks here before a blow has its price, and tells when
+## favour rises. The numbers are in Data.WAR.
+
+const D := Data.WAR
+
+var begun: Array = []    ## houses at war with the crew
+var soon := {}           ## house -> seconds until the war that was declared on it begins
+var league := {}         ## {victim, left: seconds, others: [house, ...]}, empty: none
+var _warned := {}        ## peer -> {house, or house + 4 once war is declared: seconds until they are told again}
+
+func at_war(house: int) -> bool: return house in begun or soon.has(house)
+## May that house be struck? The one place that says so.
+func fair(house: int) -> bool: return house in begun
+func members() -> Array: return [league.victim] + league.others if league else []
+
+# ---------------------------------------------------------------- how it begins
+func request(p: Sim.P, act: String, a: Array) -> bool:
+	if act != "war": return false
+	if a.size() != 1 or not a[0] is int or a[0] < 0 or a[0] > 3: return true
+	if at_war(a[0]): s.toast("You are at war with them already" if fair(a[0]) else "War with them is declared already", "bad", p.peer)
+	else: declare(a[0], p.name)
+	return true
+## Whatever they thought of you and whatever was agreed: it is all over now, and nobody calls that breaking your word.
+func declare(house: int, who: String) -> void:
+	var w: Wrath = s.parts.wrath; var rival := Wrath.rival(house)
+	w.truce[house] = 0.0; w.quiet[house] = 0.0; _drop(house)
+	w.move(house, minf(s.rep[house], D.declared), "war", false); w.move(rival, s.rep[rival] + D.glad, "glad")
+	soon[house] = float(D.arm); _tell(house, "declared")
+	s.toast("%s declared war on the %s. It begins in %s" % [who, Data.HOUSES[house].name, _span(D.arm)], "bad"); s.happen("war", who, [house])
+## A raid of a hostile house has come upon the base: they struck first. The first raid of all and the great one may be of a house that is not, and mean no war.
+func raided(house: int) -> void:
+	var w: Wrath = s.parts.wrath; if fair(house) or not w.hostile(house): return
+	_enter(house); _tell(house, "begun"); s.toast("You are at war with the %s: they struck first" % Data.HOUSES[house].name, "bad")
+## Works or a stronghold of theirs are broken, or their captain is defeated, asked before it has its price. In a war false, and the price is the plain one.
+## Without one it is treachery: the price is paid here, and true.
+func struck(house: int) -> bool:
+	if fair(house): return false
+	var w: Wrath = s.parts.wrath; var parley: Part = s.parts.get("parley"); var was: float = s.rep[house]; w.truce[house] = 0.0; w.quiet[house] = 0.0
+	var word: bool = parley != null and parley.broke_word(house)
+	_enter(house); w.move(house, minf(was + D.treachery, D.worst[Wrath.bond(was)]) + (Data.PARLEY.broken if word else 0.0), "treachery", false)
+	for h in 4: if h != house: w.move(h, s.rep[h] + D.others, "treachery", false)
+	var others := range(4).filter(func(h): return h != house and w.truce[h] <= 0.0 and s.rep[h] < D.joins and (h != Wrath.rival(house) or s.rep[h] < Data.BONDS.levels.neutral))
+	for h: int in others: _enter(h); w.move(h, minf(s.rep[h], D.declared), "treachery", false)
+	if others: league = {victim = house, left = float(D.league), others = others}
+	s.emit.call("war", [house, "treachery", others.duplicate()], 0)
+	var name: String = Data.HOUSES[house].name; var with: String = Part.names(others.map(func(h): return "the " + Data.HOUSES[h].name)) if others else ""
+	s.toast("Treachery against the %s. Every house thinks less of you" % name + (", and you are at war with %s too" % with if others else ""), "bad")
+	s.happen("treachery", "", [house]); return true
+func _enter(house: int) -> void:
+	soon.erase(house); if not house in begun: begun.append(house); begun.sort()
+	_drop(house)
+func _drop(house: int) -> void: var p: Part = s.parts.get("parley"); if p: p.drop(house)
+func _tell(house: int, what: String, others := []) -> void: s.emit.call("war", [house, what, others], 0)
+static func _span(sec: float) -> String: var m := ceili(sec / 60.0); return "%d seconds" % ceili(sec) if sec < 60.0 else "1 minute" if m == 1 else "%d minutes" % m
+
+# ---------------------------------------------------------------- how it ends
+## Their favour has risen to neutral or better, see `Wrath.move`.
+func ease(house: int) -> void: over(house)
+func over(house: int) -> void:
+	if not at_war(house): return
+	var declared := soon.has(house); soon.erase(house); begun.erase(house)
+	if league:
+		if league.victim == house: league = {}
+		else: league.others.erase(house); if league.others.is_empty(): league = {}
+	_tell(house, "over"); s.toast("War is no longer declared on the %s" % Data.HOUSES[house].name if declared else "The war with the %s is over" % Data.HOUSES[house].name, "good")
+
+# ---------------------------------------------------------------- those who stand together
+## Some way into a raid of one of the league, another of them sends a band along. `Raids.pace` asks until it has come.
+func join_raid(r: Dictionary) -> void:
+	if not r.house in members() or r.get("band", 0) == 0: return
+	var raids: Raids = s.parts.raids; if raids.awake() >= Data.WRATH.awake: return   # as soon as there is room
+	var l := members().filter(func(h): return h != r.house); var h: int = l[s.rng.randi() % l.size()]; var far := Vector2.from_angle(r.ang) * 215.0
+	if s.parts.wrath.muster("raid", h, far, r.budget * D.share, {band = r.band, pay = Data.WRATH.pay}) == 0: return
+	raids._fit(0); raids._ways(); r.n = raids.men().size(); r.joined = h; s.toast("The %s marches with them" % Data.HOUSES[h].name, "bad", 0, far)
+
+# ---------------------------------------------------------------- time, and who comes too near
+func second() -> void:
+	for h: int in soon.keys():
+		soon[h] -= 1.0
+		if soon[h] <= 0.0: _enter(h); _tell(h, "begun"); s.toast("War with the %s has begun" % Data.HOUSES[h].name, "bad")
+	if league: league.left -= 1.0; if league.left <= 0.0: league = {}; s.toast("The houses no longer stand together against you", "good")
+	for seen: Dictionary in _warned.values(): for k: int in seen.keys(): seen[k] -= 1.0; if seen[k] <= 0.0: seen.erase(k)
+	var l := sites(); if l.is_empty(): return
+	for p: Sim.P in s.players.values():
+		if p.dead > 0.0: continue
+		for q: Array in l:
+			var h: int = q[0]; var key := h + (4 if soon.has(h) else 0)
+			if fair(h) or p.p2().distance_to(q[1]) > D.warn or _warned.get(p.peer, {}).has(key): continue
+			_warned.get_or_add(p.peer, {})[key] = float(D.again); var name: String = Data.HOUSES[h].name
+			s.toast("War with the %s begins in %s. An attack on them before that is treachery" % [name, _span(soon[h])] if soon.has(h) else "This %s is held by the %s. To attack it without declaring war is treachery. Declare war in the market, under Contracts" % [q[2], name], "bad", p.peer)
+## What of theirs stands and may be attacked: [[house, place, what it is], ...].
+func sites() -> Array:
+	var l := []; var works: Part = s.parts.get("diggings"); var forts: Part = s.parts.get("strongholds"); var keeps: Part = s.parts.get("keep")
+	if works is Diggings and works._on: for w in works.list: if w.present and not w.broken: l.append([w.q.house, w.q.at, "manna works"])
+	if forts is Strongholds and forts._on: for h in forts.list: if h.q.kind != Strongholds.SQUATTERS and not h.broken: l.append([h.q.house, h.q.at, "fortress"])
+	if keeps is KeepRules and keeps._on: for k in keeps.list: if k.stands and not k.own and not k.fallen and not k.never: l.append([k.h, Keeps.frame(s.terrain, k.id) * (Keeps.pairs(k.id, "G")[0][0] as Vector2), "keep"])
+	return l
+
+# ---------------------------------------------------------------- told and kept
+func state() -> Dictionary:
+	var d := {}
+	if begun: d.at = begun.duplicate()
+	if soon:
+		d.soon = {}; for h: int in soon: d.soon[h] = ceili(soon[h])
+	if league: d.league = [league.victim, ceili(league.left), league.others.duplicate()]
+	return d
+func keep() -> Dictionary:
+	var d := {}
+	if begun: d.at = begun.duplicate()
+	if soon: d.soon = soon.duplicate()
+	if league: d.league = [league.victim, league.left, league.others.duplicate()]
+	return d
+static func _house(x: Variant) -> bool: return x is int and x >= 0 and x < 4
+func take(d: Dictionary) -> void:
+	begun = []; soon = {}; league = {}; _warned = {}
+	var x: Variant = d.get("at")
+	if x is Array:
+		for h: Variant in x: if _house(h) and not h in begun: begun.append(h)
+	x = d.get("soon")
+	if x is Dictionary:
+		for h: Variant in x: if _house(h) and not h in begun: var t: float = Wrath._num(x[h], 0.0, D.arm, 0.0); if t > 0.0: soon[h] = t
+	x = d.get("league")
+	if x is Array and x.size() == 3 and _house(x[0]) and x[0] in begun and x[2] is Array:
+		var others := []; for h: Variant in x[2]: if _house(h) and h != x[0] and h in begun and not h in others: others.append(h)
+		var t: float = Wrath._num(x[1], 0.0, D.league, 0.0); if t > 0.0 and others: league = {victim = x[0], left = t, others = others}

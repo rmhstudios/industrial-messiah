@@ -39,7 +39,7 @@ func on(m: String, d: Variant) -> bool:
 		"down": w.fx.burst("land", d[1] + Vector3.UP); Sfx.play("clang", d[1], 0.5)
 	return true
 
-func _name() -> String: var p: Array = w.stat(w.my_id); return p[1] if p.size() > 1 else ""
+func _name() -> String: var p: Array = w.stat(w.my_id); return p[Rows.Crew.NAME] if p.size() > Rows.Crew.NAME else ""
 func _mine(one: String) -> bool: return chosen == one and down <= 0.0 and who == _name()
 ## Fire does you no harm.
 func fireproof() -> bool: return _mine("tubal")
@@ -65,7 +65,7 @@ func _goal() -> Array:
 	if who != "":
 		if who == _name(): var p := w.player; return [p.pos, p.yaw, false]
 		for q: Array in w.st.get("players", []):
-			if q[1] == who and w.ents.people.has(q[0]): var o: Dictionary = w.ents.people[q[0]]; return [o.get("at", o.pos), o.yaw, false]
+			if q[Rows.Crew.NAME] == who and w.ents.people.has(q[Rows.Crew.PEER]): var o: Dictionary = w.ents.people[q[Rows.Crew.PEER]]; return [o.get("at", o.pos), o.yaw, false]
 	var b: Factory.B = w.fac.all.get(tower)
 	if b == null: return []
 	var c := b.center(); return [Vector3(c.x, w.terrain.height(c.x, c.y) + TOWER, c.y), 0.0, true]

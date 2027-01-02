@@ -162,7 +162,7 @@ func setup(d: Dictionary) -> void:
 var _wheel := []
 func _back_in() -> void:
 	if not ents.view.has(_wheel[0]): return
-	var q := _wheel; _wheel = []; if player.vehicle or my_stat()[4] > 0.0: return
+	var q := _wheel; _wheel = []; if player.vehicle or my_stat()[Rows.Crew.DEAD] > 0.0: return
 	player.riding.enter(q[0], q[1], q[2]); if ents.view[q[0]].kind in Data.FLIES: player.vy = q[3]; ents.ride.take(q[1], q[2], q[3])
 ## Bodies meet a building where it is drawn. What stands on streams, rails and rooms has no shape.
 func _firm(b: Factory.B, there: bool) -> void:
@@ -246,14 +246,14 @@ func _fair() -> void: Net.send("fair", [Settings.v.pranked])
 ## The mirror of Sim.may_prank for you and somebody else. Your own option counts from the moment you change it.
 func may_prank(on: int) -> bool:
 	var a := my_stat(); var b := stat(on); var f = feature("games"); if f and f.seeks() and hidden(on): return false   # an offer would give them away
-	return st.rules.pranks and on != my_id and a.size() > 10 and b.size() > 10 and (Settings.v.pranked and a[10] and b[10] or f and f.both(on)) and a[4] <= 0.0 and b[4] <= 0.0
+	return st.rules.pranks and on != my_id and a.size() > Rows.Crew.FAIR and b.size() > Rows.Crew.FAIR and (Settings.v.pranked and a[Rows.Crew.FAIR] and b[Rows.Crew.FAIR] or f and f.both(on)) and a[Rows.Crew.DEAD] <= 0.0 and b[Rows.Crew.DEAD] <= 0.0
 ## The seventh day, and what is played on it, see features/sabbath.gd and games.gd.
 func resting() -> bool: var f = feature("sabbath"); return f != null and f.rest > 0.0
 func playing() -> bool: var f = feature("games"); return f != null and f.playing()
 ## Somebody hides, and it is not you: no name, light or mark may show where.
 func hidden(id: int) -> bool: var f = feature("games"); return f != null and f.hidden(id)
 ## Do you decide about the rules of this world? See Sim.chief.
-func chief() -> bool: var l: Array = st.get("players", []); return not l.is_empty() and l[0][0] == my_id
+func chief() -> bool: var l: Array = st.get("players", []); return not l.is_empty() and l[0][Rows.Crew.PEER] == my_id
 
 ## The middle of all that is drawn finer or thicker close by. From behind that is you and not the camera: else the thick grass would end at your feet,
 ## the trees around you would be plain ones, and every change between your own eyes and the view from behind would plant everything anew.
@@ -265,7 +265,7 @@ func middle() -> Vector3:
 func metres(at: Vector2) -> float: return Data.under_sun(player.p2()).distance_to(Data.under_sun(at))
 func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else player.pos
 ## What I made at a workshop. See Data.GEAR.
-func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
+func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > Rows.Crew.NAME and id in st.get("gear", {}).get(p[Rows.Crew.NAME], []) or id in st.get("gear", {}).get("*", [])
 ## The mirrors of Sim.mod, Sim.economy.cost_of, Sim.economy.tech_cost, Sim.market.value and Sim.economy.can_make, and whether you can have one built.
 func mod(key: String) -> float: return st.get("mods", {}).get(key, 1.0)
 ## What a gift of your calling is worth to you, see `Callings.worth`. What everybody has where there are no callings.
@@ -338,17 +338,18 @@ func _tell_look() -> void: var now := Net.ms(); if _untold and now - _told >= 50
 func me() -> Dictionary: return ents.people.get(my_id, {})
 func my_stat() -> Array: return stat(my_id)
 func stat(id: int) -> Array:
-	for p in st.get("players", []): if p[0] == id: return p
+	for p in st.get("players", []): if p[Rows.Crew.PEER] == id: return p
+	# in the order of `Rows.Crew`
 	return [my_id, "", 100.0, {}, 0.0, 0.0, 100.0, 0]
 func _swift(id: String, b: PackedByteArray) -> void: if features.has(id): features[id].swift(b)
 ## The mirror of Sim.pack_max.
 func pack_max() -> int: return Data.PACK + (Data.HELPS.ass if features.has("beasts") and features.beasts.own() == "ass" else 0)
 func pack_load() -> int:
-	var n := 0; var k: Dictionary = my_stat()[3]
+	var n := 0; var k: Dictionary = my_stat()[Rows.Crew.PACK]
 	for i in k: n += k[i]
 	return n
 ## Whether the stores have room for any of it.
-func can_unload() -> bool: var k: Dictionary = my_stat()[3]; return k.keys().any(func(i): return k[i] > 0 and st.storage.get(i, 0) < st.cap)
+func can_unload() -> bool: var k: Dictionary = my_stat()[Rows.Crew.PACK]; return k.keys().any(func(i): return k[i] > 0 and st.storage.get(i, 0) < st.cap)
 ## The mirror of Sim.economy.stock, and all of it.
 func have(item: String) -> int: return maxi(0, st.storage.get(item, 0) + yard().get(item, 0))
 func stock() -> Dictionary:
@@ -442,13 +443,13 @@ func foot(p: Vector3, yaw: float, spd: float, is_soft := false) -> void:
 func on_message(m: String, d: Variant) -> void:
 	match m:
 		"state":
-			var i := my_stat(); st = d; claims = d.claims; for k in st.players.size(): if st.players[k][0] == my_id: guess.caught_up(st.players[k][7]); if i[1] != "": for c in range(2, 7): st.players[k][c] = i[c]   # "me" is newer
+			var i := my_stat(); st = d; claims = d.claims; for k in st.players.size(): if st.players[k][Rows.Crew.PEER] == my_id: guess.caught_up(st.players[k][Rows.Crew.SEQ]); if i[Rows.Crew.NAME] != "": for c in range(Rows.Crew.HP, Rows.Crew.SEQ): st.players[k][c] = i[c]   # "me" is newer
 			if mod("halo") <= 0.0: me()["shield_on"] = false
 			_tell_features()
 		"me":
-			if d.is_empty() or d[5] < guess.mine: return   # older than what you did since
-			var i := my_stat(); for k in 5: i[2 + k] = d[k]
-			if d[2] <= 0.0: player.dead = false
+			if d.is_empty() or d[Rows.Me.SEQ] < guess.mine: return   # older than what you did since
+			var i := my_stat(); for k in 5: i[Rows.Crew.HP + k] = d[k]
+			if d[Rows.Me.DEAD] <= 0.0: player.dead = false
 		"active": builds.set_active(d)
 		"stuck": stuck = {}; for i in range(0, d.size(), 2): stuck[d[i]] = d[i + 1]
 		"look": looks[d[0]] = d[1]; ents.dress(d[0])
@@ -457,11 +458,11 @@ func on_message(m: String, d: Variant) -> void:
 		"badd":
 			var seen := guess.confirm(d); placed(d, not seen); guess.confirmed(d)
 		"bupd":
-			var b: Factory.B = fac.all.get(d[0]); if b: b.hp = d[2]
-			if b and b.data.has("asked"): if d[5] == my_id and d[6] >= b.data.asked: b.data.erase("asked")
+			var b: Factory.B = fac.all.get(d[Rows.Changed.ID]); if b: b.hp = d[Rows.Changed.HP]
+			if b and b.data.has("asked"): if d[Rows.Changed.PEER] == my_id and d[Rows.Changed.SEQ] >= b.data.asked: b.data.erase("asked")
 			if b and not b.data.has("asked"):   # else: you have changed it again since
-				if b.rot != d[1]: fac.set_rot(b, d[1])
-				b.recipe = d[3]; b.filter = d[4]; builds.touch(b); builds.around(b.pos)
+				if b.rot != d[Rows.Changed.ROT]: fac.set_rot(b, d[Rows.Changed.ROT])
+				b.recipe = d[Rows.Changed.RECIPE]; b.filter = d[Rows.Changed.FILTER]; builds.touch(b); builds.around(b.pos)
 		"bdel":
 			guess.lost(d[0]); gone(d[0], d[1])
 		"drive": player.riding.driven(d)
@@ -479,9 +480,9 @@ func on_message(m: String, d: Variant) -> void:
 
 ## Puts a building into the client's world, with noise and dust unless you have seen that already.
 func placed(d: Array, loud: bool) -> void:
-	var piece: bool = Data.BUILDINGS[d[1]].kind == "shell"; var o := fac.at(d[2]) if not piece else null; if o and (o.kind == "belt" or d[1] == "beacon"): builds.removed(o, true)   # a belt laid over another one replaces it, a lamp its tile of track
-	var b := fac.add(d[1], d[2], d[3], d[0]); b.hp = d[4]; if d[5] != "": fac.set_recipe(b, d[5])
-	if d[6] != "": b.filter = d[6]
+	var piece: bool = Data.BUILDINGS[d[Rows.Built.TYPE]].kind == "shell"; var o := fac.at(d[Rows.Built.POS]) if not piece else null; if o and (o.kind == "belt" or d[Rows.Built.TYPE] == "beacon"): builds.removed(o, true)   # a belt laid over another one replaces it, a lamp its tile of track
+	var b := fac.add(d[Rows.Built.TYPE], d[Rows.Built.POS], d[Rows.Built.ROT], d[Rows.Built.ID]); b.hp = d[Rows.Built.HP]; if d[Rows.Built.RECIPE] != "": fac.set_recipe(b, d[Rows.Built.RECIPE])
+	if d[Rows.Built.FILTER] != "": b.filter = d[Rows.Built.FILTER]
 	builds.added(b, not loud); var c := terrain.at(b.center()); if loud and c.distance_to(player.pos) < 150.0 and (not piece or randf() < 0.3): fx.burst("land" if b.size < 3 else "blast", c); Sfx.play("build", c, 0.6 + b.size * 0.1); tv.scuff(c, b.size * 2.2, 0.9)
 ## What was wrecked and can be raised again lies about as rubble, see the feature `damage`.
 func near_ruin(p: Vector2) -> bool: var f = feature("damage"); var far := gift("mend"); return f != null and f.near(p, far if far > Data.MEND_REACH else f.NEAR)
@@ -505,23 +506,24 @@ func stood(when: float) -> Variant:
 	var i := _stood.size() - 1; while i > 0 and _stood[i - 1][0] >= when: i -= 1
 	return _stood[i]
 func _land() -> void:
-	for d: Array in blows.duplicate(): var then: Variant = stood(d[5]); if then != null: blows.erase(d); if then and not Scene.running(): struck(d, then)   # who watches a scene is not hurt
+	for d: Array in blows.duplicate(): var then: Variant = stood(d[Rows.Strike.TIME]); if then != null: blows.erase(d); if then and not Scene.running(): struck(d, then)   # who watches a scene is not hurt
 
 ## An enemy's blow reaches you. d: [damage, from, melee, who, reach, when], and from a captain his name and what he does. You decide what became of it, then tell the host. then: how you stood, if not as now.
 func struck(d: Array, then := []) -> void:
 	if then.is_empty(): _stand(); then = _stood[-1]
-	if ward == 2 or player.idle() or player.below() or d[3] and not ents.view.has(d[3]) and d[4] > 0.0: return   # it fell before its swing landed
-	if then[2] or d[4] > 0.0 and d[3] and (ents.view[d[3]].pos as Vector2 if is_same(then, _stood[-1]) else d[1] as Vector2).distance_to(then[1]) > d[4] + 1.0: return
-	var how := PlayerBlade.met(d[1], then[1], then[3], then[4]); if d.size() > 7: how = Captains.answer(d[6], d[7], how)   # not every blow of a captain can be held
+	if ward == 2 or player.idle() or player.below() or d[Rows.Strike.BY] and not ents.view.has(d[Rows.Strike.BY]) and d[Rows.Strike.REACH] > 0.0: return   # it fell before its swing landed
+	if then[2] or d[Rows.Strike.REACH] > 0.0 and d[Rows.Strike.BY] and (ents.view[d[Rows.Strike.BY]].pos as Vector2 if is_same(then, _stood[-1]) else d[Rows.Strike.FROM] as Vector2).distance_to(then[1]) > d[Rows.Strike.REACH] + 1.0: return
+	var how := PlayerBlade.met(d[Rows.Strike.FROM], then[1], then[3], then[4]); if d.size() > Rows.Strike.ACT: how = Captains.answer(d[Rows.Strike.NAME], d[Rows.Strike.ACT], how)   # not every blow of a captain can be held
 	if how == "parry": player.blade.parried_at = ents.now   # the thrust of the sword answers it
-	var n: float = d[0]; var me_ := my_stat()
-	var angel = feature("angels"); if d.size() > 7 and d[7] == "fire" and angel.fireproof(): return
-	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); tempo.strike(3); effect("parry", player.pos, 0); ents.parried(d[1]); n = 0.0
+	var n: float = d[Rows.Strike.AMOUNT]; var me_ := my_stat()
+	var angel = feature("angels"); if d.size() > Rows.Strike.ACT and d[Rows.Strike.ACT] == "fire" and angel.fireproof(): return
+	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); tempo.strike(3); effect("parry", player.pos, 0); ents.parried(d[Rows.Strike.FROM]); n = 0.0
 	elif how == "block": Pad.buzz(0.4, 0.5, 0.12); effect("block", player.pos, 0); n *= 0.25
-	if n > 0.0 and me_[5] > 0.0 and (not d[2] or n < 25.0): var s := minf(me_[5], n); me_[5] -= s; n -= s; effect("shield", player.pos, 0)
-	if ward == 0 and how != "parry" and n >= me_[2] and angel.spares(): return   # the blow that would fell you does not
-	if n > 0.0: me_[2] = maxf(float(ward), me_[2] - n); on_message("hurt", [n, d[1]])
-	guess.mine = Net.send("took", [d[0], d[1], d[2], how]); if me_[2] <= 0.0: player.fall()
+	if n > 0.0 and me_[Rows.Crew.SHIELD] > 0.0 and (not d[Rows.Strike.MELEE] or n < 25.0): var s := minf(me_[Rows.Crew.SHIELD], n); me_[Rows.Crew.SHIELD] -= s; n -= s; effect("shield", player.pos, 0)
+	if ward == 0 and how != "parry" and n >= me_[Rows.Crew.HP] and angel.spares(): return   # the blow that would fell you does not
+	if n > 0.0: me_[Rows.Crew.HP] = maxf(float(ward), me_[Rows.Crew.HP] - n); on_message("hurt", [n, d[Rows.Strike.FROM]])
+	# The request has `AMOUNT`, `FROM` and `MELEE` of the blow, then what became of it.
+	guess.mine = Net.send("took", [d[Rows.Strike.AMOUNT], d[Rows.Strike.FROM], d[Rows.Strike.MELEE], how]); if me_[Rows.Crew.HP] <= 0.0: player.fall()
 
 func effect(n: String, p: Vector3, x: Variant) -> void:
 	match n:
@@ -615,6 +617,6 @@ func _process(dt: float) -> void:
 	_stand()
 	Probe.lap("player"); var c := cam_pos(); depths.update(dt, c); Probe.lap("depths"); builds.dark = 1.0 if Data.below(c.x) else sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.close = 0.0 if title or player.view.inside() or player.puppet else c.distance_to(player.pos) + 1.0; figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); Probe.lap("figures"); pool.update(dt * slow, middle()); Probe.lap("water"); for f: Feature in features.values(): f.step(dt)
 	Probe.lap("features"); tv.update(c, dt); Probe.lap("terrain"); garden.update(middle(), dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
-	ambient.emitting = sky.storm > 0.02 and not player.within and not Data.apart(c.x) and depths.under == 0.0; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); post_material.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); post_material.set_shader_parameter("veil", sky.storm * 0.35); drift(); lens()
+	ambient.emitting = sky.storm > 0.02 and not player.within and not Data.apart(c.x) and depths.under == 0.0; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); post_material.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[Rows.Crew.HP] / 100.0) - 0.25)); post_material.set_shader_parameter("veil", sky.storm * 0.35); drift(); lens()
 	if not title: Sfx.scene(self, dt)
 	Probe.lap("sound"); frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)

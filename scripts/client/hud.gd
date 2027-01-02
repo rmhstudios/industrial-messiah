@@ -111,7 +111,7 @@ func _talkers(l: Array) -> void:
 	for i in 4:
 		var q: Control = talk_rows[i]; q.visible = i < l.size(); if q.visible: (q.get_child(0) as UI.Gauge).value = clampf(l[i][1] * 5.0, 0.0, 1.0); (q.get_child(1) as Label).text = _who(l[i][0]); q.get_child(2).visible = l[i][2]
 func _who(id: int) -> String:
-	for p in w.st.get("players", []): if p[0] == id: return p[1]
+	for p in w.st.get("players", []): if p[Rows.Crew.PEER] == id: return p[Rows.Crew.NAME]
 	return ""
 ## The plate with health and spice stands in the middle, and in a cab at the left, clear of the dials.
 func _sill(cab: bool) -> void:
@@ -132,7 +132,7 @@ func _state(first := false) -> void:
 	_dug = goods; rank.text = "%s   ·   next when the offering is given" % Data.title(s.level, s.ext, s.reserve) if goods else Offering.until(fight, Data.title(s.level, s.ext, s.reserve)) if fight else "%s   ·   next in %s" % [Data.title(s.level, s.ext, s.reserve), Data.fmt(maxf(1.0, ceilf(Data.climb(s.level, s.ext, s.reserve)[1] - s.ext)))]
 	if first: shown_credits = s.credits; shown_ext = s.ext
 	show_pinned(); _deal_now()
-	var cl := Data.climb(s.level, s.ext, s.reserve); bar.value = offering.share() if dug else clampf((s.ext - cl[0]) / (cl[1] - cl[0]), 0, 1); bar.color = UI.COPPER if dug else UI.SPICE; var me := w.my_stat(); r_hp.value = me[2] / 100.0; hp_l.text = str(int(ceil(me[2]))); r_sh.value = me[5] / 60.0; r_pack.value = w.pack_load() / float(w.pack_max()); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[2] / 60.0, 0, 1))
+	var cl := Data.climb(s.level, s.ext, s.reserve); bar.value = offering.share() if dug else clampf((s.ext - cl[0]) / (cl[1] - cl[0]), 0, 1); bar.color = UI.COPPER if dug else UI.SPICE; var me := w.my_stat(); r_hp.value = me[Rows.Crew.HP] / 100.0; hp_l.text = str(int(ceil(me[Rows.Crew.HP]))); r_sh.value = me[Rows.Crew.SHIELD] / 60.0; r_pack.value = w.pack_load() / float(w.pack_max()); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[Rows.Crew.HP] / 60.0, 0, 1))
 	@warning_ignore("integer_division")
 	pw_l.text = Hues.lack("%d / %d kW" % [s.draw, s.gen], s.sat < 1.0); pw_l.add_theme_color_override("font_color", UI.BONE if s.sat >= 1.0 else UI.BAD); sign_l.text = "Serpent %d %%" % maxf(s.threat, 0.0); sign_l.add_theme_color_override("font_color", UI.BAD if s.threat >= 75.0 else UI.BONE); var ck := int(s.clock * 24.0 * 60.0); var year: Feature = w.features.get("seasons"); clock.text = "Storm %s" % UI.clock(s.omen) if s.get("omen", 0) > 0 and s.storm <= 0.3 else ("Storm   " if s.storm > 0.3 else year.title() + "  " if year else "") + "%02d:%02d" % [ck / 60, ck % 60]
 	_card_now()
@@ -180,7 +180,7 @@ func _show_known(first: bool) -> void:
 		else: _reveal(c, on, first)
 	var arc: bool = known("threat") and w.st.threat >= 15.0; if arc and not _arc and not first: _tell("threat", radar)
 	_arc = arc; _reveal(sign_l, arc and (all or w.st.threat >= 75.0), first)
-	_reveal(hp_box, all or me[2] < 100.0 or armed, first); _reveal(r_sh, w.has_gear("shield") and (all or armed or me[5] > 0.0), first); _reveal(rank, all or _lasts, first); _reveal(vit, keep_vitals or Data.BIRDS.has(w.ents.view.get(w.player.vehicle, {}).get("kind", "")) or hp_box.visible or r_pack.visible, first)
+	_reveal(hp_box, all or me[Rows.Crew.HP] < 100.0 or armed, first); _reveal(r_sh, w.has_gear("shield") and (all or armed or me[Rows.Crew.SHIELD] > 0.0), first); _reveal(rank, all or _lasts, first); _reveal(vit, keep_vitals or Data.BIRDS.has(w.ents.view.get(w.player.vehicle, {}).get("kind", "")) or hp_box.visible or r_pack.visible, first)
 	if _tips and tip_card == null: _say()
 ## The word about a gauge, once.
 func _tell(g: String, c: Control) -> void: if GAUGES[g][1] != "" and not Settings.profile.get("tips", []).has(g) and not _tips.any(func(q): return q[0] == g): _tips.append([g, GAUGES[g][1] % w.pack_max() if g == "pack" else GAUGES[g][1], c])
@@ -393,7 +393,7 @@ func _frame(dt: float) -> void:
 	bare.text = Pad.held_row("{bare} hide all" if Settings.v.hud == 1 else "{bare} show all")
 	if whole() != _whole: _whole = whole(); _state()
 	if _why_t > 0.0: _why_t -= dt; if _why_t <= 0.0: _unfold()
-	_fade_keys(dt); silent.visible = Net.unanswered(); _talkers(Voice.speaking()); overlay.queue_redraw(); main.visible = win == null and not covered and not still; radar.visible = main.visible; right.visible = main.visible or not still and win and tab != "likeness" and win.size.x * win.scale.x <= root.size.x - 2.0 * (W_ + 12.0); dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[4])
+	_fade_keys(dt); silent.visible = Net.unanswered(); _talkers(Voice.speaking()); overlay.queue_redraw(); main.visible = win == null and not covered and not still; radar.visible = main.visible; right.visible = main.visible or not still and win and tab != "likeness" and win.size.x * win.scale.x <= root.size.x - 2.0 * (W_ + 12.0); dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[Rows.Crew.DEAD])
 	_follow_map(dt); _breathe(dt); if Engine.get_process_frames() % 10 == 0: _hint()
 	perf.visible = Settings.v.stats; if perf.visible: perf.text = "%d fps   frame %.1f ms   script %.2f ms   sim %.2f ms\n%d draws   %.2f M tris   %d streams   scale %d %%" % [Engine.get_frames_per_second(), 1000.0 / maxf(1, Engine.get_frames_per_second()), w.frame_ms, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, w.fac.belts, (Settings.scene if Settings.scene else get_viewport()).scaling_3d_scale * 100]
 
@@ -522,7 +522,7 @@ func _marks() -> Array:
 	for f: Feature in w.features.values(): r.append_array(f.marks())
 	_people(r); return r
 func _people(r: Array) -> void:
-	for s in w.st.players: if s[0] != w.my_id and w.ents.people.has(s[0]) and w.ents.over.get(s[0], [0]) and not w.hidden(s[0]): var o: Array = w.titles.get(s[0], [s[1], 1.4 if EntView.lies(w.ents.people[s[0]]) else 2.3, UI.EYES]); r.append([w.ents.people[s[0]].get("at", Vector3.ZERO) + Vector3.UP * o[1], o[0], o[2], w.ents.people[s[0]].on])
+	for s in w.st.players: if s[Rows.Crew.PEER] != w.my_id and w.ents.people.has(s[Rows.Crew.PEER]) and w.ents.over.get(s[Rows.Crew.PEER], [0]) and not w.hidden(s[Rows.Crew.PEER]): var o: Array = w.titles.get(s[Rows.Crew.PEER], [s[Rows.Crew.NAME], 1.4 if EntView.lies(w.ents.people[s[Rows.Crew.PEER]]) else 2.3, UI.EYES]); r.append([w.ents.people[s[Rows.Crew.PEER]].get("at", Vector3.ZERO) + Vector3.UP * o[1], o[0], o[2], w.ents.people[s[Rows.Crew.PEER]].on])
 
 # ---------------------------------------------------------------- messages
 func on_message(m: String, d: Variant) -> void:
@@ -892,7 +892,7 @@ func build_button(type: String) -> Button:
 func has_goal(kind: String, k: String) -> bool: return w.st.get("goals", []).any(func(g): return g[0] == kind and g[1] == k)
 ## Sets a goal or drops it, or moves it to the front.
 func toggle_goal(kind: String, k: String, first := false) -> void:
-	var on := first or not has_goal(kind, k); var l := SimMarket.aimed(w.st.get("goals", []), [kind, k, w.my_stat()[1]], on, first)
+	var on := first or not has_goal(kind, k); var l := SimMarket.aimed(w.st.get("goals", []), [kind, k, w.my_stat()[Rows.Crew.NAME]], on, first)
 	Net.send("goal_first" if first else "goal", [kind, k, on]); w.st.goals = l; show_pinned(); run_live()
 ## What stands before a goal besides its price, or "".
 func _goal_waits(kind: String, k: String) -> String:

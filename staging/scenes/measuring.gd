@@ -78,7 +78,7 @@ func _hanging() -> void:
 	var e := w.terrain.at(_room + Vector2(int(minf(since, 5.0) * 12.0) * 2 - 120, 20)); p.pos = e; p.vel = Vector3.ZERO; p.cam.look_at_from_position(e + Vector3(0, 20, 0), w.terrain.at(_room + Vector2(e.x - _room.x, 0)))
 	if a.has("mirror") and _full == 2 and f.turns & 4 != (4 if since > 2.0 and since < 4.0 else 0): Probe.go(); f.command("mirror"); Probe.lap("mirror")   # there and back
 	if since > 5.5 and _full == 2: _full = 3; Probe.go(); f.press(); Probe.lap("lay")
-	if since > 8.5 and _full == 3: _full = 4; var n: int = part.last.get(w.my_stat()[1], {ids = []}).ids.size(); var all: int = part.list[-1].n - (291 if a.has("hole") else 0); print("LAID %s: %d of %d" % ["all" if n == all else "NOT all", n, all]); f.unhang(); f._take_back()
+	if since > 8.5 and _full == 3: _full = 4; var n: int = part.last.get(w.my_stat()[Rows.Crew.NAME], {ids = []}).ids.size(); var all: int = part.list[-1].n - (291 if a.has("hole") else 0); print("LAID %s: %d of %d" % ["all" if n == all else "NOT all", n, all]); f.unhang(); f._take_back()
 	if since > 10.8 and _full == 4: _full = 5; var n: int = Net.sim.fac.shell.values().filter(func(q): return q.type == "roof").size(); print("LAID and all taken back" if n == 0 else "LAID NOT taken back: %d" % n)
 ## Looks for what must not happen: `--what` a scene, one picture a frame with a slow sideways step, see tests/blink.sh.
 ## clock, camera, look at, field of view, metres a second. Counts broken pixels, tests/blink.py finds spots that go dark and come back.

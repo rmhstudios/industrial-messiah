@@ -16,22 +16,22 @@ func snapshot(stamp: float, es: Array, _part: int, parts: int) -> void:
 	beat.heard(stamp); var steered_id: int = steered(); if stamp != last_stamp: last_stamp = stamp; _parts = 0; _seen = {}
 	_parts += 1
 	for a in es:
-		var id: int = a[0]; _seen[id] = true; if fallen.has(id): continue
-		var e: Dictionary = view.get(id, {}); if e.is_empty(): e = make(a); view[id] = e; e.track = NativeTrack.new(); e.track.seat(beat, _p3(a), a[5])
-		e.srv = Vector2(a[3], a[4]); e.srv_yaw = a[5]; e.hp = a[8]; e.driver = a[9]; e.hopper = a[10]; e.flag = a[12]; e.auto = a[14]; e.house = a[13]; e.route = a[7]; e.fresh = true; if id != steered_id or e.kind == "harvester":
-			if id == steered_id and not aloft(e) and a[11] > 0.0 and a[11] <= 1.0: e.track.seat(beat, place_of(e), e.yaw)
-			e.x = a[11]
-		if a[6] == "thrown": _flown(e, a[7], stamp)
+		var id: int = a[Rows.Ent.ID]; _seen[id] = true; if fallen.has(id): continue
+		var e: Dictionary = view.get(id, {}); if e.is_empty(): e = make(a); view[id] = e; e.track = NativeTrack.new(); e.track.seat(beat, _p3(a), a[Rows.Ent.YAW])
+		e.srv = Vector2(a[Rows.Ent.X], a[Rows.Ent.Z]); e.srv_yaw = a[Rows.Ent.YAW]; e.hp = a[Rows.Ent.HEALTH]; e.driver = a[Rows.Ent.DRIVER]; e.hopper = a[Rows.Ent.HOPPER]; e.flag = a[Rows.Ent.FLAG]; e.auto = a[Rows.Ent.AUTO]; e.house = a[Rows.Ent.HOUSE]; e.route = a[Rows.Ent.T]; e.fresh = true; if id != steered_id or e.kind == "harvester":
+			if id == steered_id and not aloft(e) and a[Rows.Ent.HIGH] > 0.0 and a[Rows.Ent.HIGH] <= 1.0: e.track.seat(beat, place_of(e), e.yaw)
+			e.x = a[Rows.Ent.HIGH]
+		if a[Rows.Ent.STATE] == "thrown": _flown(e, a[Rows.Ent.T], stamp)
 		elif e.has("flew") and not e.has("down"): e.down = stamp
-		if e.state != a[6] and now > e.get("sure", 0.0): e.state = a[6]; e.t = a[7]
+		if e.state != a[Rows.Ent.STATE] and now > e.get("sure", 0.0): e.state = a[Rows.Ent.STATE]; e.t = a[Rows.Ent.T]
 		if id == steered_id and not aloft(e):
 			e.driver = w.my_id; if e.kind == "worm": e.state = "ride"
-		elif e.get("hold", 0.0) > 0.0 and a[9] == w.my_id: e.driver = 0   # you let go, the server does not know yet
+		elif e.get("hold", 0.0) > 0.0 and a[Rows.Ent.DRIVER] == w.my_id: e.driver = 0   # you let go, the server does not know yet
 		elif _by_player(e): pass
-		else: e.hold = 0.0; e.track.follow(beat, place_of(e), e.yaw); e.track.push(stamp, _p3(a), a[5])
+		else: e.hold = 0.0; e.track.follow(beat, place_of(e), e.yaw); e.track.push(stamp, _p3(a), a[Rows.Ent.YAW])
 	if _parts == parts: for id in view.keys(): if not _seen.has(id): drop_view(view[id]); view.erase(id)
 	for id in fallen.keys(): if now > fallen[id]: fallen.erase(id)
-func _p3(a: Array) -> Vector3: return Vector3(a[3], a[11] if a[1] in Data.FLIES or a[6] == "seized" else (SimAirlift.rise(a[2], a[11]) if a[1] == "harvester" else (w.terrain.height(a[3], a[4]) if a[1] == "enemy" else 0.0)), a[4])   # a raider can be lifted off the ground
+func _p3(a: Array) -> Vector3: return Vector3(a[Rows.Ent.X], a[Rows.Ent.HIGH] if a[Rows.Ent.KIND] in Data.FLIES or a[Rows.Ent.STATE] == "seized" else (SimAirlift.rise(a[Rows.Ent.SUB], a[Rows.Ent.HIGH]) if a[Rows.Ent.KIND] == "harvester" else (w.terrain.height(a[Rows.Ent.X], a[Rows.Ent.Z]) if a[Rows.Ent.KIND] == "enemy" else 0.0)), a[Rows.Ent.Z])   # a raider can be lifted off the ground
 func place_of(e: Dictionary) -> Vector3: return Vector3(e.pos.x, e.x if e.kind in Data.FLIES else (e.get("up", ground(e.pos)) if e.kind == "enemy" else e.get("air", 0.0)), e.pos.y)
 ## How far somebody on foot is from the side of a vehicle.
 func gap(e: Dictionary, p: Vector2) -> float: return SimCrawlers.gap(e.kind, e.sub, e.pos, e.get("yaw", 0.0), p)
@@ -74,22 +74,22 @@ func _into(k: int, at: Vector3, yaw: float) -> Array: var n: Node3D = view.get(k
 func crowd(ps: Array) -> void:
 	var seen := {}; var steered_id := steered()
 	for a in ps:
-		var id: int = a[0]; seen[id] = true; var p: Dictionary = people.get(id, {})
-		if p.is_empty(): p = {fig = w.figs.nat.spawn(0, 1.0), pos = a[1], yaw = a[2], look = a[12], shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null, beat = NativeBeat.new(), track = NativeTrack.new(), on = 0, seat = 0, frame = frame(a[13], a[14])}; people[id] = p; dress(id); p.track.seat(p.beat, a[1], a[2])
-		var late: bool = a[13] == -w.my_id and w.player.vehicle != 0 and not w.player.puppet   # you got in, the host has yet to hear
+		var id: int = a[Rows.Person.PEER]; seen[id] = true; var p: Dictionary = people.get(id, {})
+		if p.is_empty(): p = {fig = w.figs.nat.spawn(0, 1.0), pos = a[Rows.Person.POS], yaw = a[Rows.Person.YAW], look = a[Rows.Person.LOOK], shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null, beat = NativeBeat.new(), track = NativeTrack.new(), on = 0, seat = 0, frame = frame(a[Rows.Person.ON], a[Rows.Person.SEAT])}; people[id] = p; dress(id); p.track.seat(p.beat, a[Rows.Person.POS], a[Rows.Person.YAW])
+		var late: bool = a[Rows.Person.ON] == -w.my_id and w.player.vehicle != 0 and not w.player.puppet   # you got in, the host has yet to hear
 		if (id != w.my_id or w.player.puppet) and not late:
-			var on: int = a[13]; var place: int = a[14]; var c: Array = claims.get(id, [])
+			var on: int = a[Rows.Person.ON]; var place: int = a[Rows.Person.SEAT]; var c: Array = claims.get(id, [])
 			if c and (now > c[2] or on == c[0] and c[3]): claims.erase(id)
 			elif c: on = c[0]; place = c[1]   # you did it, the host has yet to hear
 			var k := frame(on, place)
-			if k != p.frame: var q := _into(k, p.get("at", p.pos), p.yaw); p.track.enter(p.beat, q[0], a[1] if frame(a[13], a[14]) == k else q[0], q[1]); p.frame = k   # onto the deck and off it, from where you saw them last
+			if k != p.frame: var q := _into(k, p.get("at", p.pos), p.yaw); p.track.enter(p.beat, q[0], a[Rows.Person.POS] if frame(a[Rows.Person.ON], a[Rows.Person.SEAT]) == k else q[0], q[1]); p.frame = k   # onto the deck and off it, from where you saw them last
 			elif p.on and on == 0: p.track.seat(p.beat, p.get("at", p.pos), p.yaw)   # they walk on from where you saw them sit
 			p.on = on; p.seat = place
-		p.pitch = a[3]; p.anim = a[4]; p.vehicle = a[5]; p.worm = a[6]; p.dead = a[7]; p.sh = a[8]; p.stamp = a[9]; p.look = a[12]; p.eyes = a[12]; if id != w.my_id: p.arm = a[15]; p.only = a[16]
-		if id == w.my_id or a[9] <= 0.0 or late: continue
-		p.beat.heard(a[9]); if frame(a[13], a[14]) == p.frame: p.track.push(a[9], a[1], a[2])   # else it is from before they changed over
+		p.pitch = a[Rows.Person.PITCH]; p.anim = a[Rows.Person.ANIM]; p.vehicle = a[Rows.Person.VEHICLE]; p.worm = a[Rows.Person.WORM]; p.dead = a[Rows.Person.DEAD]; p.sh = a[Rows.Person.SHIELD]; p.stamp = a[Rows.Person.STAMP]; p.look = a[Rows.Person.LOOK]; p.eyes = a[Rows.Person.LOOK]; if id != w.my_id: p.arm = a[Rows.Person.ARM]; p.only = a[Rows.Person.ONLY]
+		if id == w.my_id or a[Rows.Person.STAMP] <= 0.0 or late: continue
+		p.beat.heard(a[Rows.Person.STAMP]); if frame(a[Rows.Person.ON], a[Rows.Person.SEAT]) == p.frame: p.track.push(a[Rows.Person.STAMP], a[Rows.Person.POS], a[Rows.Person.YAW])   # else it is from before they changed over
 		var e: Dictionary = view.get(p.vehicle if p.vehicle else p.worm, {})
-		if e and e.id != steered_id and e.driver == id and _by_player(e): e.track.follow(p.beat, place_of(e), e.yaw); e.track.push(a[9], Vector3(a[10].x, a[10].y if e.kind in Data.FLIES else 0.0, a[10].z), a[11])
+		if e and e.id != steered_id and e.driver == id and _by_player(e): e.track.follow(p.beat, place_of(e), e.yaw); e.track.push(a[Rows.Person.STAMP], Vector3(a[Rows.Person.STEER].x, a[Rows.Person.STEER].y if e.kind in Data.FLIES else 0.0, a[Rows.Person.STEER].z), a[Rows.Person.STEER_YAW])
 	for id in people.keys(): if not seen.has(id): _let(people[id].fig); if people[id].shield: people[id].shield.queue_free()
 	for id in people.keys(): if not seen.has(id): people.erase(id)
 
@@ -180,8 +180,9 @@ func _leaps(e: Dictionary, dt: float) -> void:
 	if l[2] >= LEAP and (there.distance_to(l[1]) < 0.6 or l[2] > LEAP + 0.5) or e.state in ["thrown", "stagger"]: e.erase("leap"); e.slip = e.pos - there; e.pos = there   # `slip` puts them back and lets go
 
 const CAPTAINS := ["og", "agag", "agag_shade", "nimrod", "tubal"]   ## not figures of the crowd
+# `a`: a row of `Rows.Ent`.
 func make(a: Array) -> Dictionary:
-	var e := {id = a[0], kind = a[1], sub = a[2], state = "", t = 0.0, pos = Vector2(a[3], a[4]), yaw = a[5], house = a[13], fig = -1, firm = -1e9, row = 0, row_t = -1e9, heart = 1.0, cd = 0.0, owes = false, auto = false, flag = false, step = 0.0, flash = 0.0, spd = 0.0, node = null}
+	var e := {id = a[Rows.Ent.ID], kind = a[Rows.Ent.KIND], sub = a[Rows.Ent.SUB], state = "", t = 0.0, pos = Vector2(a[Rows.Ent.X], a[Rows.Ent.Z]), yaw = a[Rows.Ent.YAW], house = a[Rows.Ent.HOUSE], fig = -1, firm = -1e9, row = 0, row_t = -1e9, heart = 1.0, cd = 0.0, owes = false, auto = false, flag = false, step = 0.0, flash = 0.0, spd = 0.0, node = null}
 	match e.kind:
 		"harvester":
 			if Data.GIANTS.has(e.sub): _giant(e)

@@ -36,7 +36,7 @@ func caught(eid: int, at: Vector3) -> void:
 	if w.ents.view.get(eid, {}).get("kind", "") == "harvester" and _band(eid): chained[eid] = {at = Vector2(at.x, at.z), left = INF, sure = FAITH}
 ## The band that is after it, or after what it draws. []: none that anybody knows of.
 func _band(eid: int) -> Array:
-	for b: Array in bands: if b[1] == "party" and b[5] > 0 and (b[6] == eid or int(w.ents.view.get(b[6], {}).get("hopper", 0)) == eid and w.ents.view[b[6]].kind == "wreck"): return b
+	for b: Array in bands: if b[Rows.BandState.KIND] == "party" and b[Rows.BandState.LIVE] > 0 and (b[Rows.BandState.AFTER] == eid or int(w.ents.view.get(b[Rows.BandState.AFTER], {}).get("hopper", 0)) == eid and w.ents.view[b[Rows.BandState.AFTER]].kind == "wreck"): return b
 	return []
 
 ## Does it stand in chains? Not once you have cut down the last who held them, though the host has yet to hear.
@@ -44,7 +44,7 @@ func holds(eid: int) -> bool:
 	if not chained.has(eid): return false
 	var e: Dictionary = w.ents.view.get(eid, {}); if e.is_empty() or w.ents.aloft(e): return false
 	var b := _band(eid); var far: float = NEAR + (Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else 0.0)
-	for o: Dictionary in w.ents.view.values(): if o.kind == "enemy" and o.sub != "works" and (b.is_empty() or o.house == b[2]) and (o.pos.distance_to(e.pos) < far or b and o.pos.distance_to(Vector2(b[3], b[4])) < NEAR): return true
+	for o: Dictionary in w.ents.view.values(): if o.kind == "enemy" and o.sub != "works" and (b.is_empty() or o.house == b[Rows.BandState.HOUSE]) and (o.pos.distance_to(e.pos) < far or b and o.pos.distance_to(Vector2(b[Rows.BandState.X], b[Rows.BandState.Z])) < NEAR): return true
 	return false
 ## Where the host holds it: the driver's machine is always a little ahead, so it is drawn back that far.
 func place(e: Dictionary) -> Array: var at: Vector2 = chained[e.id].at; return [at if at.is_finite() else e.srv, e.srv_yaw]
@@ -56,14 +56,14 @@ func left(eid: int) -> float: return ceilf(chained[eid].left) if chained.has(eid
 func _watch() -> void:
 	var now := {}
 	for b: Array in bands:
-		if b[1] != "party" or b[5] == 0 or w.ents.view.get(b[6], {}).get("kind", "") != "wreck": continue
-		var was: Array = _lay.get(b[0], [Vector2(b[3], b[4]), b[5]]); now[b[0]] = was if was and was[0].distance_to(Vector2(b[3], b[4])) < 5.0 and was[1] <= b[5] else []
+		if b[Rows.BandState.KIND] != "party" or b[Rows.BandState.LIVE] == 0 or w.ents.view.get(b[Rows.BandState.AFTER], {}).get("kind", "") != "wreck": continue
+		var was: Array = _lay.get(b[Rows.BandState.ID], [Vector2(b[Rows.BandState.X], b[Rows.BandState.Z]), b[Rows.BandState.LIVE]]); now[b[Rows.BandState.ID]] = was if was and was[0].distance_to(Vector2(b[Rows.BandState.X], b[Rows.BandState.Z])) < 5.0 and was[1] <= b[Rows.BandState.LIVE] else []
 	_lay = now
-func lies(b: Array) -> bool: return not _lay.get(b[0], []).is_empty()
+func lies(b: Array) -> bool: return not _lay.get(b[Rows.BandState.ID], []).is_empty()
 ## A raider no map, arrow or music may give away.
 func hides(e: Dictionary) -> bool:
 	if _lay.is_empty() or e.kind != "enemy": return false
-	for b: Array in bands: if b[2] == e.house and lies(b) and Vector2(b[3], b[4]).distance_to(e.pos) < 16.0: return true
+	for b: Array in bands: if b[Rows.BandState.HOUSE] == e.house and lies(b) and Vector2(b[Rows.BandState.X], b[Rows.BandState.Z]).distance_to(e.pos) < 16.0: return true
 	return false
 
 # ---------------------------------------------------------------- the maps
@@ -71,8 +71,8 @@ func map(c: Control, at: Callable) -> void:
 	for eid: int in chained:
 		var e: Dictionary = w.ents.view.get(eid, {}); var q: Vector2 = at.call(e.pos) if e else Vector2.INF; if q.is_finite(): c.draw_arc(q, 6.5, 0, TAU, 24, Color(UI.INK, 0.85), 4.4, true); c.draw_arc(q, 6.5, 0, TAU, 24, UI.BAD, 2.0, true)
 	for b: Array in bands:
-		if b[1] != "party" or b[5] == 0 or lies(b): continue
-		var q: Vector2 = at.call(Vector2(b[3], b[4])); if q.is_finite(): draw_banner(c, q, b[2])
+		if b[Rows.BandState.KIND] != "party" or b[Rows.BandState.LIVE] == 0 or lies(b): continue
+		var q: Vector2 = at.call(Vector2(b[Rows.BandState.X], b[Rows.BandState.Z])); if q.is_finite(): draw_banner(c, q, b[Rows.BandState.HOUSE])
 ## A pennon on its staff in the colour of the house, its foot where they are.
 func draw_banner(c: Control, q: Vector2, house: int, col := Hues.house(house)) -> void:
 	var s := 1.45 if Hues.signs else 1.0; var top := q + Vector2(0, -17) * s; var l := PackedVector2Array([top, top + Vector2(13, 4.5) * s, top + Vector2(0, 9) * s])

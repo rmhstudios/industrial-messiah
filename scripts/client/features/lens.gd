@@ -49,7 +49,7 @@ func start() -> void:
 	if not may(): return
 	var p := w.player; var hud = w.hud; var cam := p.cam; if hud.win: hud.close()
 	if Pad.host != hud: return
-	_was = {into = p.view.own_blend, near = cam.near, root = hud.root.visible, hp = float(w.my_stat()[2]), on = p.on, vehicle = p.vehicle, worm = p.worm, hidden = []}
+	_was = {into = p.view.own_blend, near = cam.near, root = hud.root.visible, hp = float(w.my_stat()[Rows.Crew.HP]), on = p.on, vehicle = p.vehicle, worm = p.worm, hidden = []}
 	eye = cam.global_position; var e := cam.global_basis.get_euler(); yaw = e.y; pitch = e.x; vel = Vector3.ZERO; _under = eye.y < w.terrain.height(eye.x, eye.z)
 	p.builder.set_build(""); p.gamepad.pad_let_go(); p.sky.let_go(); p.cab.leave(); p.camera_owned = false; p.filmed = true; p.view.own_blend = 0.0; p.target = {}
 	for c in cam.get_children(): if c != w.ink_quad and c is Node3D and c.visible: _was.hidden.append(c); c.visible = false   # what hangs before your eyes
@@ -71,7 +71,7 @@ func stop() -> void:
 ## Something has happened to you, or wants the picture.
 func _over() -> bool:
 	var p := w.player; var hud = w.hud
-	return p.dead or float(w.my_stat()[2]) < _was.hp - 0.01 or p.on != _was.on or p.vehicle != _was.vehicle or p.worm != _was.worm or p.tumbling or p.guide.is_valid() or p.shut or Scene.running() or hud.covered or hud.still or is_instance_valid(hud.last) or w.feature("votes").open_
+	return p.dead or float(w.my_stat()[Rows.Crew.HP]) < _was.hp - 0.01 or p.on != _was.on or p.vehicle != _was.vehicle or p.worm != _was.worm or p.tumbling or p.guide.is_valid() or p.shut or Scene.running() or hud.covered or hud.still or is_instance_valid(hud.last) or w.feature("votes").open_
 
 # ---------------------------------------------------------------- keys and buttons
 func command(a: String) -> bool:

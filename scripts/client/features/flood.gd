@@ -60,7 +60,7 @@ func give(item: String) -> void:
 	w.guess.act("ark_give", [item, n]); Sfx.play("drop"); _do(["give", item, int(have.get(item, 0)) + n])
 func stow(q: Array) -> void:
 	if rows.size() >= room() or row_of(q[0], q[2]) >= 0: return
-	Net.send("ark_load", [q[0], q[2]]); Sfx.play("build"); _mine = _mine.filter(func(o): return o[1] != "unload" or o[2] != q[0] or o[3] != q[2]); _do(["load", [q[1], q[3], q[4], w.my_stat()[1], q[0], q[2]]])
+	Net.send("ark_load", [q[0], q[2]]); Sfx.play("build"); _mine = _mine.filter(func(o): return o[1] != "unload" or o[2] != q[0] or o[3] != q[2]); _do(["load", [q[1], q[3], q[4], w.my_stat()[Rows.Crew.NAME], q[0], q[2]]])
 func take_out(r: Array) -> void:
 	Net.send("ark_unload", [r[4], r[5]]); Sfx.play("unbuild"); _mine = _mine.filter(func(o): return o[1] != "load" or o[2][4] != r[4] or o[2][5] != r[5]); _do(["unload", r[4], r[5]])
 func shut(yes: bool) -> void: Net.send("ark_ready", [yes]); _mine = _mine.filter(func(o): return o[1] != "ready"); _do(["ready", yes])

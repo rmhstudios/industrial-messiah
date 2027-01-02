@@ -17,7 +17,7 @@ func command(a: String) -> bool:
 static func _covered() -> bool: return Warm.up or is_instance_valid(Loading.now) and Loading.now.visible
 ## Nothing else wants you just now.
 func _free_() -> bool:
-	var h = w.hud; return h.win == null and not h.chat.visible and not Con.shown() and not is_instance_valid(h.over) and not is_instance_valid(h.last) and not Scene.running() and w.st.raid.is_empty() and w.st.players.all(func(p): return p[4] <= 0.0)
+	var h = w.hud; return h.win == null and not h.chat.visible and not Con.shown() and not is_instance_valid(h.over) and not is_instance_valid(h.last) and not Scene.running() and w.st.raid.is_empty() and w.st.players.all(func(p): return p[Rows.Crew.DEAD] <= 0.0)
 func step(_dt: float) -> void:
 	if not _due or _covered(): return
 	_due = false

@@ -36,11 +36,11 @@ func test_calling_scribe_pays_less() -> void:
 	leave(w)
 func test_calling_harvest() -> void:
 	var h: Array = await world_(); var w: World = h[0]; var s: Sim = h[1]; var me: Sim.P = h[2]; var farm = w.feature("farm")
-	var b := put(h, "field", Vector2(6, 0)); var k: String = farm.item(b); var mine_: Factory.B = w.fac.all[b.id]; mine_.data.ripe = 8; s.fac.nat.put_out(b.id, Data.IDX[k], 8); me.pack.clear(); w.my_stat()[3] = {}
+	var b := put(h, "field", Vector2(6, 0)); var k: String = farm.item(b); var mine_: Factory.B = w.fac.all[b.id]; mine_.data.ripe = 8; s.fac.nat.put_out(b.id, Data.IDX[k], 8); me.pack.clear(); w.my_stat()[Rows.Crew.PACK] = {}
 	var gap := Factory.gap(mine_, w.player.p2()); ok(gap > Data.FARM.reach and gap < Data.GIFTS.tend[0], "out of the usual reach: %.1f" % gap); ok(farm.offer(mine_).is_empty(), "nothing to reach for")
-	be(h, "husbandman", 100.0); await frames(5); mine_.data.ripe = 8; w.my_stat()[3] = {}; var t: Dictionary = farm.offer(mine_)
+	be(h, "husbandman", 100.0); await frames(5); mine_.data.ripe = 8; w.my_stat()[Rows.Crew.PACK] = {}; var t: Dictionary = farm.offer(mine_)
 	ok(t.get("use", "") == "tend" and String(t.text).begins_with("Harvest 10 "), "a husbandman at II: %s" % [t])
-	var line = Net.multiplayer.multiplayer_peer; Net.multiplayer.multiplayer_peer = null; Net.sim = null; w.guess.act("tend", [b.id]); var guessed: int = w.my_stat()[3].get(k, 0); Net.sim = s; Net.multiplayer.multiplayer_peer = line
+	var line = Net.multiplayer.multiplayer_peer; Net.multiplayer.multiplayer_peer = null; Net.sim = null; w.guess.act("tend", [b.id]); var guessed: int = w.my_stat()[Rows.Crew.PACK].get(k, 0); Net.sim = s; Net.multiplayer.multiplayer_peer = line
 	s.request(1, "tend", [b.id]); ok(guessed == 10 and me.pack.get(k, 0) == 10, "guessed %d, given %d" % [guessed, me.pack.get(k, 0)])
 	leave(w)
 func test_calling_calms() -> void:

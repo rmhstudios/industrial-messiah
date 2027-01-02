@@ -59,7 +59,7 @@ func step(dt: float) -> void:
 	var sash: Dictionary = b.get("sash", {}); var sashes := [[], [], [], []]
 	if sash:
 		for wearer: int in w.ents.people:
-			var a: Dictionary = w.ents.people[wearer]; var n: Array = w.stat(wearer); if not a.has("at") or a.fig < 0 or a.vehicle or n[0] != wearer or not sash.has(n[1]) or wearer == w.my_id and p.view.inside() or w.hidden(wearer): continue
+			var a: Dictionary = w.ents.people[wearer]; var n: Array = w.stat(wearer); if not a.has("at") or a.fig < 0 or a.vehicle or n[Rows.Crew.PEER] != wearer or not sash.has(n[Rows.Crew.NAME]) or wearer == w.my_id and p.view.inside() or w.hidden(wearer): continue
 			if (a.at as Vector3).distance_to(w.cam_pos()) < Settings.v.crowd: sashes[sash[n[1]]].append(w.figs.nat.shown(a.fig, 1))
 	for h in sashes.size(): _sashes[h].show_(sashes[h], h)
 ## On their back as the leader of a raid has it, upright, and it leans a little with every step.

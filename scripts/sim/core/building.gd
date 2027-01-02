@@ -13,6 +13,7 @@ func _init(world: Sim) -> void:
 
 
 func update(building: Factory.B, by: Sim.P = null) -> void:
+	# the list is a row of `Rows.Changed`
 	sim.emit.call(
 			"bupd",
 			[
@@ -91,6 +92,7 @@ func build(
 		if sim.gifts[type] < 1:
 			sim.gifts.erase(type)
 	sim.fac.set_up(building, set_up, sim.economy.can_make)
+	# the list is a row of `Rows.Built`
 	sim.emit.call("badd", [building.id, type, pos, building.rot, building.hp, building.recipe, building.filter], 0)
 	if building.kind == "bed":
 		sleeps(p.name, building.id)
@@ -238,6 +240,7 @@ func destroy(building: Factory.B, violent := true) -> void:
 		sim.parts.caverns.gone(building)
 	if building.type == "beacon":
 		var track := sim.fac.add("track", building.pos, 0)
+		# the list is a row of `Rows.Built`
 		sim.emit.call("badd", [track.id, track.type, track.pos, track.rot, track.hp, "", ""], 0) # it stood on one
 	if violent:
 		sim.stats.lost = sim.stats.get("lost", 0) + 1

@@ -21,13 +21,13 @@ func hello(d: Dictionary) -> void: heads = d.get("heads", [])
 func state(_d: Dictionary) -> void:
 	if mode == HANG and _asked_all(): _add_up()   # what the stores hold says how high it is laid
 	elif mode == HANG: _show_card()
-	if w.my_stat()[7] >= _said and _told >= 0: _have(_told)
+	if w.my_stat()[Rows.Crew.SEQ] >= _said and _told >= 0: _have(_told)
 func on(m: String, d: Variant) -> bool:
 	match m:
 		"tablets": _hear(d)
 		"tablet": _body(d)
 		"tablet_anew": _anew(d[0])
-		"tablet_held": _told = d[0]; if Net.sim or w.my_stat()[7] >= _said: _have(d[0])   # else it answers something older than what you did since
+		"tablet_held": _told = d[0]; if Net.sim or w.my_stat()[Rows.Crew.SEQ] >= _said: _have(d[0])   # else it answers something older than what you did since
 		"tablet_broke": if d[0] != w.my_id or _slipped <= 0.0: _break(d[1], w.ents.people.get(d[0], {}).get("yaw", 0.0))
 		"tablet_laid": _laid(d)
 		"tablet_planned": _drop_asked(d[0], d[1]); redraw(); if d[3] > 0: w.hud.toast("%d have no room" % d[3])
@@ -263,6 +263,7 @@ func _laid(d: Array) -> void:
 func _pieces(d: Array) -> void:
 	var rows: Variant = bytes_to_var((d[0] as PackedByteArray).decompress(mini(d[1], 1 << 20), FileAccess.COMPRESSION_DEFLATE)); if not rows is Array or rows.is_empty(): return
 	for r in rows:
+		# `b`: a row of `Rows.Built`.
 		var b := [r[0], r[1], r[2], r[3], float(Data.BUILDINGS[r[1]].hp), r[4], r[5]]; w.guess.confirm(b); w.placed(b, false); var s := _spot(r[1], r[2], r[3])
 		for a in asked: if a.at.has(s): a.g.hide_piece(a.at[s])
 	for a in asked: a.g.send()
@@ -308,11 +309,11 @@ var _came := false   ## one was unpacked just now, up to 5 ms. Its picture takes
 var _then := []; var _reading := 0; var _read_t := 0.0; var _loose := {}   ## _then: [id, what waits for this one]. _loose: known from your own copy only
 func _hear(now: Array) -> void:
 	if now == heads and _soon.is_empty(): return   # what you did yourself is on the page already
-	var had := {}; for h in heads: had[h[0]] = true
+	var had := {}; for h in heads: had[h[Rows.Tablet.ID]] = true
 	var lay := 0
-	for h in now: if not had.has(h[0]) and _soon and h[2] == w.my_stat()[1]: var s: Dictionary = _soon.pop_front(); bodies[h[0]] = s.tablet; _loose[h[0]] = true; if s.get("lay", false): lay = h[0]   # its plan stays in sight until the real one is here
+	for h in now: if not had.has(h[Rows.Tablet.ID]) and _soon and h[Rows.Tablet.BY] == w.my_stat()[Rows.Crew.NAME]: var s: Dictionary = _soon.pop_front(); bodies[h[Rows.Tablet.ID]] = s.tablet; _loose[h[Rows.Tablet.ID]] = true; if s.get("lay", false): lay = h[Rows.Tablet.ID]   # its plan stays in sight until the real one is here
 	heads = now; for k in bodies.keys(): if _head_of(k).is_empty(): bodies.erase(k); _loose.erase(k); if _hangs(k): unhang()
-	for h in heads: if bodies.has(h[0]) and bodies[h[0]].name != h[1]: bodies[h[0]].name = h[1]
+	for h in heads: if bodies.has(h[Rows.Tablet.ID]) and bodies[h[Rows.Tablet.ID]].name != h[Rows.Tablet.NAME]: bodies[h[Rows.Tablet.ID]].name = h[Rows.Tablet.NAME]
 	if lay and mode == NONE and w.player.builder.build == "" and (w.hud.win == null or w.hud.tab == "tablets"): hang.call_deferred(lay)
 	redraw()
 ## Somebody carved it anew: what you knew of it is no more. What you carved yourself is in sight already, and is read once more.
@@ -325,14 +326,14 @@ func _anew(tablet: int) -> void:
 	if _reading == 0 and (not bodies.has(tablet) or _loose.has(tablet)) and not _head_of(tablet).is_empty(): _read(tablet)
 func _drawn_anew(tablet: int, rect: Rect2i) -> void:
 	var h := _head_of(tablet); if h.is_empty(): return
-	var t := Pattern.take(w.fac, rect); t.name = h[1]; h[3] = t.size.x; h[4] = t.size.y; h[5] = t.rows.size(); bodies[tablet] = t; _loose[tablet] = true; _redrawn = tablet; Net.send("tablet_redraw", [tablet, rect])
+	var t := Pattern.take(w.fac, rect); t.name = h[Rows.Tablet.NAME]; h[Rows.Tablet.WIDE] = t.size.x; h[Rows.Tablet.DEEP] = t.size.y; h[Rows.Tablet.PIECES] = t.rows.size(); bodies[tablet] = t; _loose[tablet] = true; _redrawn = tablet; Net.send("tablet_redraw", [tablet, rect])
 func _head_of(tablet: int) -> Array:
-	for h in heads: if h[0] == tablet: return h
+	for h in heads: if h[Rows.Tablet.ID] == tablet: return h
 	return []
 ## Bodies come one a second, the newest first, so that nobody waits for one when they want it. What you press on comes at once.
 func _read_on(dt: float) -> void:
 	_read_t -= dt; if _read_t > (-4.0 if _reading else 0.0): return
-	_reading = 0; for i in range(heads.size() - 1, -1, -1): var k: int = heads[i][0]; if (not bodies.has(k) or _loose.has(k)) and not _hangs(k): _read(k); return
+	_reading = 0; for i in range(heads.size() - 1, -1, -1): var k: int = heads[i][Rows.Tablet.ID]; if (not bodies.has(k) or _loose.has(k)) and not _hangs(k): _read(k); return
 func _hangs(tablet: int) -> bool: return mode == HANG and _what == tablet
 func _read(tablet: int) -> void: _reading = tablet; _read_t = 1.0; Net.send("tablet_read", [tablet])
 func _need(tablet: int, f: Callable) -> void:
@@ -377,7 +378,7 @@ func draw_page(c: Control) -> void:
 	if _tab == 1: _draw_shelf(c, none)
 	elif none and _new.size.x == 0: c.add_child(UI.label("Carve what you have built, and build it again.", UI.TEXT, UI.DIM))
 	if _tab == 1 or none and plans.shown().is_empty(): return
-	_plans.clear(); var body := UI.v(12); hud.add_scroll(c, body, Vector2(976, 340)); plans.section(body); _nothing = UI.label("Nothing found", UI.NOTE, UI.DIM); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); var all := heads.duplicate(); all.reverse(); _filter(); hud.fill_rows(_soon.map(func(s): return s.tablet) + all, func(h): _slabbed(g, _grey(h) if h is Dictionary else _tablet(h), h.name if h is Dictionary else h[1], ""))
+	_plans.clear(); var body := UI.v(12); hud.add_scroll(c, body, Vector2(976, 340)); plans.section(body); _nothing = UI.label("Nothing found", UI.NOTE, UI.DIM); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); var all := heads.duplicate(); all.reverse(); _filter(); hud.fill_rows(_soon.map(func(s): return s.tablet) + all, func(h): _slabbed(g, _grey(h) if h is Dictionary else _tablet(h), h.name if h is Dictionary else h[Rows.Tablet.NAME], ""))
 func _turn_to(i: int) -> void:
 	_tab = i; _query = ""; _moving = ""; _new = Rect2i()
 	if i == 1: shelf.look()
@@ -406,7 +407,7 @@ func _fits(title_text: String, folder: String) -> bool:
 ## What is shown is only hidden or shown again, so that the field keeps the focus.
 func _filter() -> void:
 	for q in _slabs: if is_instance_valid(q[0]): q[0].visible = _fits(q[1], q[2])
-	var names: Array = heads.map(func(h): return [h[1], ""]) + _soon.map(func(s): return [s.tablet.name, ""]) if _tab == 0 else _shown().map(func(e): return [e.name, e.folder])
+	var names: Array = heads.map(func(h): return [h[Rows.Tablet.NAME], ""]) + _soon.map(func(s): return [s.tablet.name, ""]) if _tab == 0 else _shown().map(func(e): return [e.name, e.folder])
 	if is_instance_valid(_nothing): _nothing.visible = not names.is_empty() and not names.any(func(q): return _fits(q[0], q[1]))
 func _slabbed(g: Control, slab: Control, title_text: String, folder: String) -> void: g.add_child(slab); slab.visible = _fits(title_text, folder); _slabs.append([slab, title_text, folder])
 
@@ -434,22 +435,22 @@ func _slab(n: Control, pieces: int, by: String, plan: Plan) -> Array:
 	var p := UI.card(12); p.custom_minimum_size = Vector2(476, 0); var r := UI.h(14); p.add_child(r); r.add_child(plan); var v := UI.v(6); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v)
 	v.add_child(n); var h := UI.h(12); v.add_child(h); h.add_child(_pieces_of(pieces)); if by: h.add_child(UI.label(by, UI.NOTE, UI.EYES_PEN))
 	v.add_child(UI.gap()); var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 8); f.add_theme_constant_override("v_separation", 8); v.add_child(f); return [p, v, f]
-func _grey(t: Dictionary) -> Control: var q := _slab(_name_of(t.name), t.rows.size(), w.my_stat()[1], Plan.of(t)); q[0].modulate.a = 0.5; return q[0]
+func _grey(t: Dictionary) -> Control: var q := _slab(_name_of(t.name), t.rows.size(), w.my_stat()[Rows.Crew.NAME], Plan.of(t)); q[0].modulate.a = 0.5; return q[0]
 func _tablet(h: Array) -> Control:
 	@warning_ignore("incompatible_ternary")
-	var k: int = h[0]; _plans[k] = Plan.of(bodies.get(k, {})); var q := _slab(_title(h[1], "name%d" % k, _call.bind(k)) if h[8] else _name_of(h[1]), h[5], h[2], _plans[k]); var a: Control = q[2]
+	var k: int = h[Rows.Tablet.ID]; _plans[k] = Plan.of(bodies.get(k, {})); var q := _slab(_title(h[Rows.Tablet.NAME], "name%d" % k, _call.bind(k)) if h[Rows.Tablet.MAY_ERASE] else _name_of(h[Rows.Tablet.NAME]), h[Rows.Tablet.PIECES], h[Rows.Tablet.BY], _plans[k]); var a: Control = q[2]
 	var lay := _do("Lay", hang.bind(k), true); lay.disabled = not _aground(); a.add_child(lay); if h == heads[-1] and not _win.has_meta("first"): _win.set_meta("first", lay)
-	if h[7] and h[7] != w.my_id: a.add_child(UI.label("In %s's hands" % w.stat(h[7])[1], UI.NOTE, UI.DIM))
+	if h[Rows.Tablet.HOLDER] and h[Rows.Tablet.HOLDER] != w.my_id: a.add_child(UI.label("In %s's hands" % w.stat(h[Rows.Tablet.HOLDER])[Rows.Crew.NAME], UI.NOTE, UI.DIM))
 	elif up == k: a.add_child(_do("Put it down", _put_down))
-	else: a.add_child(_do("Take it up", _take_up.bind(k)) if h[6] else _do("Carve the stone again", _kneel.bind(k)))
+	else: a.add_child(_do("Take it up", _take_up.bind(k)) if h[Rows.Tablet.WHOLE] else _do("Carve the stone again", _kneel.bind(k)))
 	var keep := UI.button("Keep", func(): pass, false, UI.NOTE); keep.pressed.connect(func(): _need(k, _keep.bind(k, keep))); a.add_child(keep); w.hud.live.append(_kept.bind(k, keep)); _kept(k, keep)
 	var copy := UI.button("Copy text", func(): pass, false, UI.NOTE); copy.pressed.connect(func(): _need(k, _copy.bind(k, copy))); a.add_child(copy)
-	var again := UI.button("Redraw", _carve_anew.bind(k), false, UI.NOTE); again.disabled = not h[8] or not _aground(); a.add_child(again)
-	var gone := UI.button("Erase", func(): pass, false, UI.NOTE); gone.disabled = not h[8]; gone.pressed.connect(_erase.bind(k, gone)); a.add_child(gone); return q[0]
+	var again := UI.button("Redraw", _carve_anew.bind(k), false, UI.NOTE); again.disabled = not h[Rows.Tablet.MAY_ERASE] or not _aground(); a.add_child(again)
+	var gone := UI.button("Erase", func(): pass, false, UI.NOTE); gone.disabled = not h[Rows.Tablet.MAY_ERASE]; gone.pressed.connect(_erase.bind(k, gone)); a.add_child(gone); return q[0]
 func _do(t: String, f: Callable, first := false) -> Button: var b := UI.button(t, f, first, UI.NOTE); b.disabled = not _afoot(); return b
 func _call(title_text: String, tablet: int) -> void:
 	var h := _head_of(tablet); if h.is_empty(): return
-	h[1] = title_text; if bodies.has(tablet): bodies[tablet].name = title_text
+	h[Rows.Tablet.NAME] = title_text; if bodies.has(tablet): bodies[tablet].name = title_text
 	Net.send("tablet_name", [tablet, title_text]); redraw.call_deferred()
 func _keep(tablet: int, b: Button) -> void:
 	if not shelf.put(bodies[tablet], _folder): _not_kept()
@@ -464,7 +465,7 @@ func _copied(t: Dictionary, b: Button) -> void:
 func _erase(tablet: int, b: Button) -> void:
 	if not UI.sure(b, "Erase?"): return
 	if up == tablet: _have(0)
-	Net.send("tablet_erase", [tablet]); _hear(heads.filter(func(h): return h[0] != tablet))
+	Net.send("tablet_erase", [tablet]); _hear(heads.filter(func(h): return h[Rows.Tablet.ID] != tablet))
 func _paste() -> void:
 	if _pasted > 0.0: return
 	var x := DisplayServer.clipboard_get(); var t: Dictionary = Pattern.from_text(x)[0]; if t.is_empty(): w.hud.toast("This text is not a tablet", "bad"); return
@@ -516,9 +517,9 @@ func _paste_shelf() -> void:
 ## The one of the garden's that is the very same as this one, or 0. A head that fits is read, if it has not been.
 func _in_garden(t: Dictionary) -> int:
 	for h in heads:
-		if h[1] != t.name or h[3] != t.size.x or h[4] != t.size.y or h[5] != t.rows.size(): continue
-		if bodies.has(h[0]) and Shelf.same(bodies[h[0]], t): return h[0]
-		if not bodies.has(h[0]) and _reading == 0: _read(h[0])
+		if h[Rows.Tablet.NAME] != t.name or h[Rows.Tablet.WIDE] != t.size.x or h[Rows.Tablet.DEEP] != t.size.y or h[Rows.Tablet.PIECES] != t.rows.size(): continue
+		if bodies.has(h[Rows.Tablet.ID]) and Shelf.same(bodies[h[Rows.Tablet.ID]], t): return h[Rows.Tablet.ID]
+		if not bodies.has(h[Rows.Tablet.ID]) and _reading == 0: _read(h[Rows.Tablet.ID])
 	return 0
 func _coming(t: Dictionary) -> Dictionary:
 	for s in _soon: if Shelf.same(s.tablet, t): return s
@@ -580,8 +581,8 @@ func _have(tablet: int) -> void:
 	if up != tablet: up = tablet; redraw()
 ## Your hands change now, whatever the line does.
 func _hands(tablet: int, act: String, a := []) -> void:
-	for h in heads: if h[7] == w.my_id: h[7] = 0
-	var h := _head_of(tablet); if h: h[7] = w.my_id
+	for h in heads: if h[Rows.Tablet.HOLDER] == w.my_id: h[Rows.Tablet.HOLDER] = 0
+	var h := _head_of(tablet); if h: h[Rows.Tablet.HOLDER] = w.my_id
 	_have(tablet); _said = Net.sent + 1; Net.send(act, a)
 func _take_up(tablet: int) -> void: w.hud.close(); _hands(tablet, "tablet_up", [tablet]); Sfx.play("cloth", w.player.pos)
 func _put_down() -> void: _hands(0, "tablet_down"); Sfx.play("drop", w.player.pos)
@@ -591,7 +592,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if up == 0: return {}
 	for k: int in w.ents.people:
 		var q: Dictionary = w.ents.people[k]; if k == w.my_id or q.vehicle or q.worm or q.dead or not SimSeats.stands(q.on, q.seat) or q.anim >> 5 == STONE or w.player.pos.distance_to(q.pos) > REACH: continue
-		var a: Vector3 = q.pos + Vector3.UP * 0.2; var g := Geometry3D.get_closest_points_between_segments(o, o + dir * 30.0, a, a + Vector3.UP * 1.7); if g[0].distance_to(g[1]) < WIDE: return {use = "give", id = k, text = "Give %s the tablets" % w.stat(k)[1]}
+		var a: Vector3 = q.pos + Vector3.UP * 0.2; var g := Geometry3D.get_closest_points_between_segments(o, o + dir * 30.0, a, a + Vector3.UP * 1.7); if g[0].distance_to(g[1]) < WIDE: return {use = "give", id = k, text = "Give %s the tablets" % w.stat(k)[Rows.Crew.NAME]}
 	return {}
 func use(t: Dictionary) -> bool:
 	if t.use == "give": w.player.tools.gesture(Figures.USE); _hands(0, "tablet_give", [t.id]); Sfx.play("cloth", w.player.pos)
@@ -599,7 +600,7 @@ func use(t: Dictionary) -> bool:
 ## Whoever comes down hard with the stone breaks it. The host is told, and tells everybody.
 func _slip() -> void:
 	var p := w.player; var hard := p.grounded and not _stood and _fell < -float(Data.TABLET.hard); _stood = p.grounded; _fell = p.vel.y; if not hard or up == 0: return
-	_slipped = 3.0; var h := _head_of(up); if h: h[6] = false
+	_slipped = 3.0; var h := _head_of(up); if h: h[Rows.Tablet.WHOLE] = false
 	_break(p.pos, p.body_yaw); _hands(0, "tablet_slip")
 ## A broken one is carved anew on your knees. Whoever moves or jumps has to begin again, and it ends when a friend was quicker.
 func _kneel(tablet: int) -> void:
@@ -607,9 +608,9 @@ func _kneel(tablet: int) -> void:
 	w.player.builder.set_build(""); _knees = {id = tablet, at = w.player.pos, t = 0.0, tick = 0.0}; Net.send("tablet_kneel", [tablet])
 func _kneel_on(dt: float) -> void:
 	if _knees.is_empty(): return
-	var p := w.player; _knees.t += dt; _knees.tick -= dt; var h := _head_of(_knees.id); if h.is_empty() or h[6] or not _afoot() or not p.grounded or p.act or p.pos.distance_to(_knees.at) > 1.0: p.tools.kneel_t = 0.0; _knees = {}; return
+	var p := w.player; _knees.t += dt; _knees.tick -= dt; var h := _head_of(_knees.id); if h.is_empty() or h[Rows.Tablet.WHOLE] or not _afoot() or not p.grounded or p.act or p.pos.distance_to(_knees.at) > 1.0: p.tools.kneel_t = 0.0; _knees = {}; return
 	p.tools.kneel_t = 0.2; if _knees.tick <= 0.0: _knees.tick = 1.1; Sfx.play("tablet_carve", p.pos); w.fx.burst("puff", p.pos + p.fwd() * 0.5 + Vector3.UP * 0.4)
-	if _knees.t >= Data.TABLET.kneel: var k: int = _knees.id; _knees = {}; p.tools.kneel_t = 0.0; h[6] = true; _take_up(k)
+	if _knees.t >= Data.TABLET.kneel: var k: int = _knees.id; _knees = {}; p.tools.kneel_t = 0.0; h[Rows.Tablet.WHOLE] = true; _take_up(k)
 func _break(at_: Vector3, yaw: float) -> void:
 	var from := at_ + Vector3(-sin(yaw) * 0.35, 1.15, -cos(yaw) * 0.35); Sfx.play("tablet_break", from); w.fx.burst("land", from); _shards[_next].fall(from, yaw); _next = (_next + 1) % POOL
 const POOL := 3; var _shards: Array[Shards] = []; var _next := 0

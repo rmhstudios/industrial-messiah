@@ -49,6 +49,7 @@ func _cut(l: Array, by := 0) -> void:
 func built(b: Factory.B) -> void:
 	_due = true; if b.kind != "hoist": return
 	var o := Data.other_end(b.pos); if s.fac.at(o): return
+	# the list is a row of `Rows.Built`
 	var n := s.fac.add("hoist", o, b.rot); s.emit.call("badd", [n.id, n.type, n.pos, n.rot, n.hp, "", ""], 0)
 func gone(b: Factory.B) -> void:
 	_due = true; if b.kind != "hoist": return

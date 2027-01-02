@@ -20,6 +20,7 @@ func hurt_player(player: Sim.P, amount: float, from: Vector2, melee := true, by 
 		if amount <= 0.0:
 			return # or their own machine would see them fall
 	if sim.trust:
+		# The list is a row of `Rows.Strike`.
 		sim.emit.call("strike", [amount, from, melee, by, reach, sim.time], player.peer)
 		return
 	if player.dodge > 0.0:

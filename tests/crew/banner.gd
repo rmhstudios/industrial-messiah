@@ -10,7 +10,7 @@ func host(b) -> void:
 	await _draw(b); await b.wait_mark("drawn", 30); var s: Sim = b.sim; await b.until(func(): return s.parts.duel.wants(b.friend()), 10, "their blades to be known")
 	s.parts.bearer.lay(1, b.w.player.p2()); await b.until(func(): return b.w.player.target.get("use", "") == "bearer", 10, "the banner to be had")
 	b.key(KEY_E, true); await b.wait(Data.BEARER.hold + 0.4); b.key(KEY_E, false); await b.until(func(): return _f(b).who() == b.w.my_id, 8, "to bear it"); b.ok(_f(b).line().contains("bears the banner"), "the line: " + _f(b).line()); b.mark("borne")
-	await b.until(func(): return _f(b).who() == b.friend(), 40, "to be struck down"); b.ok(s.parts.bearer.who == b.friend(), "the guest has it on the sim"); b.ok(b.w.stat(b.w.my_id)[2] >= Data.PLAYER_HP - 0.5, "it cost the host nothing"); await b.wait_mark("done", 20)
+	await b.until(func(): return _f(b).who() == b.friend(), 40, "to be struck down"); b.ok(s.parts.bearer.who == b.friend(), "the guest has it on the sim"); b.ok(b.w.stat(b.w.my_id)[Rows.Crew.HP] >= Data.PLAYER_HP - 0.5, "it cost the host nothing"); await b.wait_mark("done", 20)
 
 func guest(b) -> void:
 	await _draw(b); b.mark("drawn"); await b.wait_mark("borne", 40); await b.until(func(): return _f(b).who() == b.friend(), 8, "to see who bears it")

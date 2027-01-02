@@ -114,6 +114,7 @@ func _put(p: Sim.P, type: String, at: Vector2i, rot: int, quiet := false, tier: 
 		if not quiet: s.toast(why, "bad", p.peer)
 		return quiet
 	var cost := Data.scaled(Tiers.price(type, tier, s.covenant), s.mod("build_cost")); if s.economy.lacks(p, cost): return false
+	# The list is a row of `Rows.DeckAdded`.
 	s.economy.pay(cost); var b := deck.put(type, at, rot, 0, tier); s.emit.call("dadd", [b.id, type, at, b.rot, p.peer, p.seq, b.tier], 0); if b.kind == "bed": s.construction.sleeps(p.name, -b.id)
 	_count(); s.happen("built", p.name, [type]); return true
 ## The trowel up there, as "raise" on the ground, see Trowel: the nearest first, as far as their arm reaches.

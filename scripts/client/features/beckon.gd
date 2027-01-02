@@ -157,7 +157,7 @@ func words(what: int, id_: int) -> String:
 			if Data.BIRDS.has(e.kind): return Data.BIRDS[e.kind].name
 			if e.kind == "boat": return Data.BOAT.name
 			return {harvester = "Harvester", thopter = "Wheel of eyes", airlifter = "Cherub", guard = "Watchman", wreck = "Lost harvester", chariot = "Chariot", ark = "Gopher ark"}.get(e.kind, "Here")
-		PART.FRIEND: return String(w.stat(id_)[1])
+		PART.FRIEND: return String(w.stat(id_)[Rows.Crew.NAME])
 		PART.BEAST:
 			var k: String = Beasts.KINDS[id_]; var given: String = w.feature("beasts").called(k); return given if given else k.capitalize()
 	return "Here"
@@ -166,8 +166,8 @@ func colour(peer: int) -> Color:
 	var robe := func(q: int) -> Color: return Look.robe_of(World.mine() if q == w.my_id else Look.clean(w.looks.get(q)))
 	var c: Color = robe.call(peer); var l: Array = w.st.get("players", []); var at := 0; var alone := true
 	for i in l.size():
-		if l[i][0] == peer: at = i
-		elif robe.call(l[i][0]) == c: alone = false
+		if l[i][Rows.Crew.PEER] == peer: at = i
+		elif robe.call(l[i][Rows.Crew.PEER]) == c: alone = false
 	return Color.from_hsv(c.h, clampf(c.s, 0.55, 0.9), clampf(c.v, 0.7, 0.92)) if c.s >= 0.3 and alone else Color(HUES[at % HUES.size()] as String)
 
 func step(dt: float) -> void:
@@ -187,7 +187,7 @@ func _show(dt: float) -> void:
 ## Over each light: who sent it and what it is. While you hold the key: what it would be, quietly.
 func marks() -> Array:
 	var r := []
-	for q: int in stood: var m: Dictionary = stood[q]; var at := stands(m); if at: r.append([_over(at), "%s: %s" % [w.stat(q)[1], words(m.what, m.id)], colour(q)])
+	for q: int in stood: var m: Dictionary = stood[q]; var at := stands(m); if at: r.append([_over(at), "%s: %s" % [w.stat(q)[Rows.Crew.NAME], words(m.what, m.id)], colour(q)])
 	if holding and aimed: var at := stands(aimed); if at: r.append([_over(at), words(aimed.what, aimed.id), Color(UI.DIM, 0.8) if _free() else UI.FAINT])
 	return r
 func _over(at: Array) -> Vector3: var far: float = w.player.cam.global_position.distance_to(at[0]); return (at[0] as Vector3) + Vector3.UP * (float(at[1]) + maxf(0.55, far * 0.11))

@@ -38,7 +38,7 @@ func tap_left() -> void:
 func test_lens_with_others_and_ends() -> void:
 	var w := world(); await seconds(0.5); var f: Feature = w.feature("lens"); var h = w.hud; var p := w.player
 	Net.online = true; var t: float = Net.sim.time; f.start(); await seconds(0.5); ok(f.active and not h.frozen and not Net.halt and Net.sim.time > t, "with others the world goes on"); ok(not p.control, "and your body stands")
-	w.my_stat()[2] -= 5.0; await frames(3); ok(not f.active and p.control, "hurt: it ends"); Net.online = false
+	w.my_stat()[Rows.Crew.HP] -= 5.0; await frames(3); ok(not f.active and p.control, "hurt: it ends"); Net.online = false
 	f.start(); await frames(2); ok(h.frozen, "alone again"); Net.online = true; await frames(3); ok(f.active and not Net.halt and not get_tree().paused, "opened to others meanwhile: the world goes on"); f.stop(); Net.online = false
 	p.dead = true; f.start(); ok(not f.active, "not for the dead"); p.dead = false
 	Net.online = true; f.start(); await frames(2); p.dead = true; await frames(3); ok(not f.active, "death ends it"); p.dead = false; Net.online = false

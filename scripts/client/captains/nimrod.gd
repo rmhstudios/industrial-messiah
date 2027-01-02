@@ -109,6 +109,7 @@ func _process(dt: float) -> void:
 		var p: Vector3 = w.player.pos
 		if w.player.dead or w.player.dodge_t > 0.0 or Scene.running() or Vector2(p.x - h[2].x, p.z - h[2].z).length() > 0.9: continue
 		var k := KeepWalls.of(w.terrain, "nimrod"); if k and not k.sees(h[1], p + Vector3.UP * 1.2): continue
+		# The list is a row of `Rows.Strike`.
 		w.struck([float(f.rows.nimrod.acts.hunt.dmg), Vector2(h[1].x, h[1].z), true, him, 0.0, 0.0, "nimrod", "hunt"])
 func harm(c: Dictionary) -> float:
 	if c.act != "push" or not w: return 1.0
@@ -122,6 +123,7 @@ func _rain(dt: float) -> void:
 		if q.left > 0.0: continue
 		var p: Vector3 = w.player.pos
 		if q.left > -0.3 and not w.player.dead and not Scene.running() and Vector2(p.x - q.at.x, p.z - q.at.z).length() <= r:
+			# The list is a row of `Rows.Strike`.
 			w.struck([float(f.rows.nimrod.acts.rain.dmg), Vector2(q.at.x, q.at.z), false, him, 0.0, 0.0, "nimrod", "rain"])
 		w.fx.burst("land", q.at); f.sound("hit", q.at, 0.7); _drop(q)
 func _drop(q: Dictionary) -> void:

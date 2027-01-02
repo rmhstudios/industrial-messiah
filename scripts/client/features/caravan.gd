@@ -43,12 +43,12 @@ func price(k: String) -> float: return w.st.price.get(k, w.value(k) * w.season(k
 ## In fat years they lift a price above what is paid then, not above what it is worth, see `Caravan`.
 func worth(k: String) -> float: return w.value(k) * minf(1.0, w.season(k))
 func _cost() -> float: return float(Data.CREWS[w.crew].cost)
-func pick() -> String: return Caravan.pick(w.my_stat()[3], last, worth, price, _cost(), w.st.players.size())
+func pick() -> String: return Caravan.pick(w.my_stat()[Rows.Crew.PACK], last, worth, price, _cost(), w.st.players.size())
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if w.player.on or not w.player.hands() or not here(): return {}
 	var to := _camp.transform * Vector3(0, 1.1, 0.2) - o; if dir.dot(to) < 0.0 or dir.cross(to).length() > 2.6: return {}
 	var k := pick(); if k: return {use = "sample", item = k, text = "Give %d %s  ◎ %.2f → %.2f" % [C.sample, Data.ITEMS[k].name.to_lower(), price(k), Caravan.lifted(price(k), worth(k), _cost(), w.st.players.size())]}
-	var pack: Dictionary = w.my_stat()[3]; var enough := pack.keys().filter(func(i): return pack[i] >= C.sample and Data.ITEMS.has(i))
+	var pack: Dictionary = w.my_stat()[Rows.Crew.PACK]; var enough := pack.keys().filter(func(i): return pack[i] >= C.sample and Data.ITEMS.has(i))
 	if enough.is_empty(): return {use = "", text = "Bring %d of one thing" % C.sample}
 	return {use = "", text = "They have %s. Bring another thing" % Data.ITEMS[last].name.to_lower() if enough.size() == 1 and enough[0] == last else "Nothing you carry can rise in price"}
 func use(target: Dictionary) -> bool:

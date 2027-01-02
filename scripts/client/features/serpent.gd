@@ -79,7 +79,7 @@ func on(m: String, d: Variant) -> bool:
 	_begin(d); return true
 func _begin(a: Array) -> void:
 	var was := act
-	act = a[0]; gone = a[1]; to = Vector2(a[2], a[3]); ring = a[4]; since = a[5]; whom = a[6]; _before = since
+	act = a[Rows.SerpentWord.ACT]; gone = a[Rows.SerpentWord.GONE]; to = Vector2(a[Rows.SerpentWord.X], a[Rows.SerpentWord.Z]); ring = a[Rows.SerpentWord.RING]; since = a[Rows.SerpentWord.SINCE]; whom = a[Rows.SerpentWord.WHOM]; _before = since
 	if act == "": _sleep()
 	elif was == "": _fresh = true; share = 1.0; open = false; pinned = false; coals = []
 func state(d: Dictionary) -> void:
@@ -88,7 +88,7 @@ func state(d: Dictionary) -> void:
 		if act != "": act = ""; _sleep()
 		return
 	var a: Array = d.a
-	if a[0] != act or absf(a[5] - since) > 1.5 or a[1] != gone: _begin(a)
+	if a[Rows.SerpentWord.ACT] != act or absf(a[Rows.SerpentWord.SINCE] - since) > 1.5 or a[Rows.SerpentWord.GONE] != gone: _begin(a)
 	share = d.hp; open = d.open; pinned = d.pinned; coals = d.coals
 func _sleep() -> void:
 	nat.forget(); coals = []; _trail = []; _hold = -1.0; _ring.visible = false; bar.visible = false; for l: OmniLight3D in _lamps: l.visible = false
@@ -192,9 +192,9 @@ func _hurt(a: float, b: float) -> void:
 	var me := p.p2(); var air := p.pos.y - w.terrain.height(p.pos.x, p.pos.z)
 	if not Serpent.meets(mid, act, gone, to, ring, a, b, me, air): return
 	var n: float = D.acts[act].dmg; var row := w.my_stat()
-	if row[5] > 0.0 and n < 25.0: var s := minf(row[5], n); row[5] -= s; n -= s; w.effect("shield", p.pos, 0)
-	if n > 0.0: row[2] = maxf(float(w.ward), row[2] - n); w.on_message("hurt", [n, head_at()])
-	w.guess.mine = Net.send("took", [D.acts[act].dmg, head_at(), true, ""]); if row[2] <= 0.0: p.fall()
+	if row[Rows.Crew.SHIELD] > 0.0 and n < 25.0: var s := minf(row[Rows.Crew.SHIELD], n); row[Rows.Crew.SHIELD] -= s; n -= s; w.effect("shield", p.pos, 0)
+	if n > 0.0: row[Rows.Crew.HP] = maxf(float(w.ward), row[Rows.Crew.HP] - n); w.on_message("hurt", [n, head_at()])
+	w.guess.mine = Net.send("took", [D.acts[act].dmg, head_at(), true, ""]); if row[Rows.Crew.HP] <= 0.0: p.fall()
 
 # ---------------------------------------------------------------- your blows on it
 ## A blow of yours came down, see EntView.cut. -> the part of it that was met, "" for none.

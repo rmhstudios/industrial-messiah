@@ -138,7 +138,7 @@ func opening() -> bool:
 	mouse(true); var done := await until(func(): return w.pack_load() >= 40, 75.0); mouse(false); ok = step("sift manna: pack %d" % w.pack_load(), done) and ok
 	ok = step("walk home", await walk(Vector2(0, 9), 3.0)) and ok; await wait(0.3); await tap(KEY_E); await wait(0.6); ok = step("unload: stores hold %d" % s.storage.get("raw_spice", 0), s.storage.get("raw_spice", 0) >= 40) and ok
 	var o = null; for q in w.terrain.ores: if q.item == "ore_fe" and (o == null or q.pos.length() < o.pos.length()): o = q
-	ok = step("walk to ferrite", await walk(o.pos, 2.0)) and ok; mouse(true); done = await until(func(): return w.my_stat()[3].get("ore_fe", 0) >= 60, 90.0); mouse(false); ok = step("dig ore", done) and ok
+	ok = step("walk to ferrite", await walk(o.pos, 2.0)) and ok; mouse(true); done = await until(func(): return w.my_stat()[Rows.Crew.PACK].get("ore_fe", 0) >= 60, 90.0); mouse(false); ok = step("dig ore", done) and ok
 	await tap(KEY_P); await wait(0.3); ok = step("no market without a mast", w.hud.win == null) and ok; ok = step("raise the mast", await place("mast", nearest("mast", Vector2i(-6, 2)))) and ok
 	await tap(KEY_P); await wait(0.3); ok = step("P opens the market", w.hud.win != null and w.hud.tab == "market") and ok; Net.send("sell", ["raw_spice", 40]); await wait(0.6); ok = step("sell: %.0f talents" % s.credits, s.credits > 0) and ok; await tap(KEY_ESCAPE)
 	var sp := Vector2i(floori(o.pos.x / 2), floori(o.pos.y / 2)); ok = step("place miner", await place("miner", sp - Vector2i(1, 1), 0)) and ok
@@ -164,7 +164,7 @@ func opening() -> bool:
 	var th := s.spawn("thopter", p.p2() + Vector2(8, 0)); await wait(0.5); await walk(th.pos, 4.0); await tap(KEY_E); await wait(0.5); key(KEY_SPACE, true); await wait(3.0); key(KEY_W, true); await wait(4.0); ok = step("thopter at %.0f m, %.0f m/s" % [p.vy, p.vspd], p.vehicle == th.id and p.vy - w.terrain.height(p.vpos.x, p.vpos.y) > 15.0) and ok; key(KEY_SPACE, false); key(KEY_W, false)
 	await tap(KEY_E); ok = step("step out mid-air and survive the fall", await until(func(): return p.grounded and not p.vehicle, 12.0)) and ok
 	# fight
-	p.weapon = 1; var e := s.spawn("enemy", p.p2() + Vector2(2, 0), "raider"); e.house = 0; done = await until(duel.bind(e), 25.0); ok = step("sword fight: raider hp %.0f, mine %.0f" % [e.hp, w.my_stat()[2]], e.hp <= 0) and ok
+	p.weapon = 1; var e := s.spawn("enemy", p.p2() + Vector2(2, 0), "raider"); e.house = 0; done = await until(duel.bind(e), 25.0); ok = step("sword fight: raider hp %.0f, mine %.0f" % [e.hp, w.my_stat()[Rows.Crew.HP]], e.hp <= 0) and ok
 	# save and load round trip
 	var d := s.to_save(); var s2 := Sim.from_save(bytes_to_var(var_to_bytes(d))); ok = step("save round trip", s2.fac.save() == s.fac.save() and s2.storage == d.storage and absf(s2.spice.extracted - s.spice.extracted) < 1.0) and ok; return ok
 
@@ -213,7 +213,7 @@ func _do_mast(_g: Array) -> void: await put("mast", nearest("mast", Vector2i(-6,
 func _do_room(_g: Array) -> void:
 	var o := Vector2i(-12, -12); var c := (Vector2(o) + Vector2(1.5, 1.5)) * 2.0; await have(w.fac.kit_cost(o, 1)); await walk(c + Vector2(0, 9), 2.0); w.player.builder.set_build("room"); w.player.builder.rot = 1; await look(w.terrain.at(c)); mouse(true); await wait(0.1); mouse(false); await wait(0.5); w.player.builder.set_build("")
 func _do_sell(_g: Array) -> void: await tap(KEY_P); await wait(1.0); w.guess.act("sell", ["raw_spice", 999999]); await wait(0.6); await tap(KEY_ESCAPE)
-func _do_ore(g: Array) -> void: await walk(g[0], 2.0); mouse(true); await until(func(): return w.my_stat()[3].get("ore_fe", 0) >= 20, 60.0); mouse(false)
+func _do_ore(g: Array) -> void: await walk(g[0], 2.0); mouse(true); await until(func(): return w.my_stat()[Rows.Crew.PACK].get("ore_fe", 0) >= 20, 60.0); mouse(false)
 var fe := Vector2i.ZERO; var cu := Vector2i.ZERO
 func _do_miner(g: Array) -> void: fe = tile(g[0]) - Vector2i(1, 1); await put("miner", fe)
 func _do_smelter(_g: Array) -> void: await put("smelter", fe + Vector2i(-6, 0))
@@ -348,7 +348,7 @@ func raid() -> bool:
 		me.hp = 100.0; me.parries = 0; me.shield = rank >= 12; me.shield_hp = 60.0; s.clock = 0.4; p.pos = w.terrain.at(Vector2(0, 14)); p.weapon = 1; for b: Factory.B in s.fac.all.values(): b.hp = b.maxhp
 		s.raids_won = 1 if rank else 0; var won := s.raids_won; s.start_raid(house); s.raid.t = 0.5; await wait(1.8); var n := s.count_ents("enemy"); var low := 100.0; var from := t; var had := 0; _coming = {}; _from = -1.0; _stuck = 0.0; _side = 0.0; var stood := s.fac.all.size()
 		while not s.raid.is_empty() and not p.dead and t - from < 160.0:
-			low = minf(low, w.my_stat()[2]); if a.who == "guard": _fence()
+			low = minf(low, w.my_stat()[Rows.Crew.HP]); if a.who == "guard": _fence()
 			else:
 				var near: Sim.Ent = null; for e: Sim.Ent in s.ents.values(): if e.kind == "enemy" and e.hp > 0.0 and (near == null or e.pos.distance_to(p.p2()) < near.pos.distance_to(p.p2())): near = e
 				if near: duel(near); _go(near.pos.distance_to(p.p2()) > 1.9 and near.pos.length() < 70.0, false)   # round the cottage, not against its wall for as long as they burn it
@@ -750,7 +750,7 @@ func _over(full: int) -> bool:
 	_said(step("everybody's chest", await until(func(): return chests.call().size() >= full and w.guess._temps.is_empty(), 40.0)), [crate_at, chests.call().map(func(b): return b.pos)]); await wait(maxf(0.0, 10.0 - t)); await until(func(): return _f.seq == Net.sent, 5.0)
 	var worn := func(i: int) -> PackedByteArray: return World.mine() if i == w.my_id else w.looks.get(i, PackedByteArray())
 	var all: Array = w.fac.all.values().map(func(b): return [b.id, b.type, b.pos, b.rot]); all.sort()
-	var r := {name = Net.my_name, mine = w.my_stat()[1], id = w.my_id, seed = w.terrain.seed, planet = w.planet, covenant = w.covenant, buildings = all.size(), hash = hash(all), chests = chests.call().size(), gifts = w.st.gifts, plates = w.st.storage.get("plate", 0), psalms = w.st.psalms, names = w.st.players.map(func(q): return q[1]), naked = w.ents.people.keys().filter(func(i): return worn.call(i) != Look.any(i)).size(),
+	var r := {name = Net.my_name, mine = w.my_stat()[Rows.Crew.NAME], id = w.my_id, seed = w.terrain.seed, planet = w.planet, covenant = w.covenant, buildings = all.size(), hash = hash(all), chests = chests.call().size(), gifts = w.st.gifts, plates = w.st.storage.get("plate", 0), psalms = w.st.psalms, names = w.st.players.map(func(q): return q[1]), naked = w.ents.people.keys().filter(func(i): return worn.call(i) != Look.any(i)).size(),
 		looks = _f.looks, sent = Net.sent, seq = _f.seq, jump = _f.jump, moved = moved, menu = _f.menu, mute = _f.mute, failed = _f.failed, covers = _f.covers.keys(), took = took, work = work, welcomes = _f.welcomes, had = _f.had, planets = Settings.profile.planets, ng = Settings.achievements.has("ng_plus"), temps = w.guess._temps.size(), phase = _f.phase}
 	var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify(r)); f.close(); print("REPORT")
 	await until(func(): return Array(DirAccess.get_files_at(out.get_base_dir())).filter(func(q): return q.ends_with(".json")).size() >= full, 60.0); if Net.sim: await until(func(): return w.st.players.size() < 2 and not Net.saver.writing(), 8.0)

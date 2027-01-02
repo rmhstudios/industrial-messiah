@@ -1,5 +1,7 @@
 # Messages
 
+The fields of rows have names in `scripts/rows.gd` (`row[Rows.Crew.NAME]`), and a new field goes to the end.
+
 | Direction | What | Rate | Channel |
 |---|---|---|---|
 | client to host | `send_state`: position, view, pose, flags, what is steered, time, and last (index 12, 0 for none) the id of the Behemoth on whose deck they walk: then position and view count from its hull | 30 Hz | 3, unreliable ordered |

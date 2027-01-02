@@ -85,6 +85,7 @@ func put(job: int, i: int) -> Factory.B:
 	var r: Array = q.rows[i]; var tier := Pattern.learnt(r[0], Pattern.tier(r), s.techs); var c: Dictionary = s.parts.tablets.price(r[0], tier)
 	if not s.economy.can_afford(c) or _waits_for_floor(q, r) or _state(q, r) != Pattern.FREE: return null
 	s.economy.pay(c); var b: Factory.B = s.parts.tablets.stand([r[0], q.at + Vector2i(r[1], r[2]), r[3], r[4], r[5], tier]); s.repair.clear_ruin(b.type, b.pos, b.rot)
+	# the list is a row of `Rows.Built`
 	s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter], 0); if tier > 1: s.parts.trowel.tell_raised([[b.id, tier]])
 	s.construction.built(b); _gone(q, i); s.emit.call("plan_did", [q.id, i], 0); _finish(); return b
 func _gone(q: Dictionary, i: int) -> void:

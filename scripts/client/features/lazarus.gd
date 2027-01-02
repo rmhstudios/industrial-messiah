@@ -61,15 +61,15 @@ func beside() -> int:
 	return best
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	var p := w.player; if _whom:
-		var n: String = w.stat(_whom)[1]; if _near: return {text = "An enemy is too close", bar = 0.0}
+		var n: String = w.stat(_whom)[Rows.Crew.NAME]; if _near: return {text = "An enemy is too close", bar = 0.0}
 		return {text = ("Call %s forth" if _long() < L.here else "Raise %s up") % n, bar = minf(_knelt / _long(), 1.0)}
 	var q := beside(); if q == 0: return {}
 	var at: Vector3 = w.ents.people[q].at; var way := at - p.pos; if Vector2(way.x, way.z).length() > 0.6 and way.normalized().dot(p.fwd()) < 0.3: return {}
 	o += dir * maxf(0.0, (p.pos - o).dot(dir)); var l := Geometry3D.get_closest_points_between_segments(o, o + dir * 4.0, at, at + Vector3.UP * 0.5)
-	return {use = "bear", id = q, text = "Carry %s" % w.stat(q)[1], late = true, aside = l[0].distance_to(l[1]) > 0.8}   # a vehicle or a bed you look at comes first
+	return {use = "bear", id = q, text = "Carry %s" % w.stat(q)[Rows.Crew.NAME], late = true, aside = l[0].distance_to(l[1]) > 0.8}   # a vehicle or a bed you look at comes first
 func use(t: Dictionary) -> bool:
 	match t.get("use", ""):
-		"wake": _woke = maxf(0.05, L.soon - (L.wait - w.my_stat()[4])); Net.send("wake")
+		"wake": _woke = maxf(0.05, L.soon - (L.wait - w.my_stat()[Rows.Crew.DEAD])); Net.send("wake")
 		"bear": w.feature("carry").take_up(t.id, "bear", Data.CARRY.help, Sim.HELPED)
 	return true
 func _long() -> float: return L.kneel if place(w.player.pos if w.ents.load_() == _whom else w.ents.people[_whom].at) else L.here
@@ -93,8 +93,8 @@ func _kneel(dt: float) -> void:
 func step(dt: float) -> void:
 	var p := w.player; _kneel(dt); _lain += dt
 	if mine():
-		if _woke < INF: _woke = maxf(0.0, _woke - dt); w.my_stat()[4] = minf(w.my_stat()[4], _woke)   # at once, and until the host's count has come down as well
+		if _woke < INF: _woke = maxf(0.0, _woke - dt); w.my_stat()[Rows.Crew.DEAD] = minf(w.my_stat()[Rows.Crew.DEAD], _woke)   # at once, and until the host's count has come down as well
 	else: _woke = INF
 	if _up > 0.0: _up -= dt; if (_up <= 0.0 or p.dead or not SimSeats.stands(p.on, p.seat)) and p.manner == Figures.KNEEL: p.unbind()
 	for q: int in _named: if not bodies.has(q): w.titles.erase(q)
-	_named = bodies.keys(); for q: int in _named: w.titles[q] = ["%s, fallen" % w.stat(q)[1], 1.2, UI.BAD]
+	_named = bodies.keys(); for q: int in _named: w.titles[q] = ["%s, fallen" % w.stat(q)[Rows.Crew.NAME], 1.2, UI.BAD]

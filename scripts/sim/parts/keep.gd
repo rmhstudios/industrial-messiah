@@ -453,6 +453,7 @@ func state() -> Dictionary:
 	for k in list:
 		if k.never: continue
 		var rooms: Array = plan(k.id).chambers
+		# In the order of `Rows.KeepState`.
 		l.append([k.h, _flags(k), _mask(k, func(c): return k.band.has(c)), _mask(k, func(c): return cleared(k, c)), k.caskets, rooms.reduce(func(n, c): return n + _living(k, c), 0) if k.stands and not k.own else 0, k.cap])
 	return {k = l} if l else {}
 func hello(_p: Sim.P) -> Dictionary: return state()

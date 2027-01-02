@@ -76,6 +76,7 @@ func _process(dt: float) -> void:
 	if bite > 0.0 or w.player.dead or Scene.running() or p.y - w.terrain.height(p.x, p.z) > 0.25: return
 	for q: Array in fires:
 		if q[4] <= 0.0 and Vector2(p.x - q[0], p.z - q[1]).length() <= q[2]:
+			# The list is a row of `Rows.Strike`.
 			bite = 0.5; w.struck([float(Data.CAPTAINS.tubal.acts.fire.dmg), Vector2(q[0], q[1]), true, who, 0.0, 0.0, "tubal", "fire"]); return
 func _draw() -> void:
 	if not _mm: return

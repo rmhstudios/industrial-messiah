@@ -31,7 +31,7 @@ func _init() -> void:
 	_foot = UI.h(12); _foot.custom_minimum_size.y = 36; add_child(_foot)
 
 # ---------------------------------------------------------------- what is known
-func _me() -> String: return w.my_stat()[1]
+func _me() -> String: return w.my_stat()[Rows.Crew.NAME]
 ## All that is mine, as the part has it. Before the host has said anything: the sword, as everybody has it.
 func row() -> Dictionary: return w.feature("arms").rows.get(_me(), {own = {sword = [1, ["", ""]]}, hold = ["sword", ""], have = []})
 func tier(n: String) -> int: return row().own.get(n, [0])[0]

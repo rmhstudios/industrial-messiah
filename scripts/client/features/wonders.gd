@@ -45,7 +45,7 @@ func offer(k: String) -> void:
 func summon(k: String) -> void:
 	var p := w.player; if not k in ready_ or k in spent: return
 	if not p.able() or p.on: w.hud.toast("Stand on your feet to call it", "bad"); return
-	var r := {t = float(D[k].last), who = w.my_stat()[1]}; var a := [k]
+	var r := {t = float(D[k].last), who = w.my_stat()[Rows.Crew.NAME]}; var a := [k]
 	match k:
 		"waters":
 			var l := Wonders.crossing(w.terrain, p.p2(), p.yaw); if l.is_empty(): w.hud.toast(Wonders.NO_ROAD, "bad"); return

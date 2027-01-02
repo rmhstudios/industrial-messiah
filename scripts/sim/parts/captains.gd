@@ -79,6 +79,7 @@ func turn(f: Fight, at: Vector2, by: float) -> void: f.e.yaw = rotate_toward(f.e
 func begin(f: Fight, act: String, whom := 0) -> void:
 	f.act = act; f.t = 0.0; f.whom = whom; f.done.clear(); var e := f.e
 	e.state = "walk" if act == "walk" else "stagger" if act == "stagger" else "open" if act == "stuck" else "wind" if C[f.id].acts[act].has("shape") else "idle"; e.t = 0.0
+	# The list is a row of `Rows.Captain`.
 	s.emit.call("captain", [e.id, act, e.pos.x, e.pos.y, e.yaw, 0.0, whom], 0); f.way.begun(act)
 ## The next blow of a row. He turns to its target only so far, and before some he takes a step.
 func strike_at(f: Fight, act: String, p: Sim.P) -> void:
@@ -197,6 +198,7 @@ func take(_d: Dictionary) -> void:
 func state() -> Dictionary:
 	var l := []
 	for captain: String in fights:
+		# In the order of `Rows.CaptainState`.
 		var f: Fight = fights[captain]; l.append([captain, f.e.id, f.act, snappedf(f.e.pos.x, 0.01), snappedf(f.e.pos.y, 0.01), snappedf(f.e.yaw, 0.001), snappedf(f.t, 0.1), f.whom, f.raged])
 	var x := {}; for captain: String in fights: var own: Dictionary = fights[captain].way.state(); if own: x[captain] = own
 	return {c = l, x = x} if l else {}

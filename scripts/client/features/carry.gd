@@ -23,7 +23,7 @@ func _asleep() -> bool: return w.title or w.player.puppet
 # ---------------------------------------------------------------- what you see and press
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	var p := _me(); var q := w.ents.load_()
-	if p.on < 0: return {text = "{jump} break free from " + String(w.stat(-p.on)[1]).replace("{", "").replace("}", ""), bar = _spent()} if p.seat == 0 else {}
+	if p.on < 0: return {text = "{jump} break free from " + String(w.stat(-p.on)[Rows.Crew.NAME]).replace("{", "").replace("}", ""), bar = _spent()} if p.seat == 0 else {}
 	if _shop: return {}
 	if drift: return {text = "{walk} stand up"} if _t < 4.0 and not drift.under else {}
 	if p.tumbling or p.guide.is_valid(): return {}
@@ -38,7 +38,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 		var a: Dictionary = w.ents.people[who]; if who == w.my_id or not SimSeats.stands(a.on, a.seat) or a.dead or a.vehicle or a.worm or not a.has("at") or w.ents.over.has(who): continue
 		var d: float = p.pos.distance_to(a.at); if d > near or weary(who) or not w.may_prank(who) or (a.at - p.pos).dot(p.fwd()) <= d * 0.3: continue
 		var there := _off(o, dir * far, a.at) < 0.45; if not there and (p.view.inside() or _off(eyes, dir * far, a.at) > 0.45): continue
-		near = d; best = {use = "lift", id = who, text = "Carry %s" % w.stat(who)[1], late = true, aside = not there}   # who wants to drive off does not lift whoever stands in the way
+		near = d; best = {use = "lift", id = who, text = "Carry %s" % w.stat(who)[Rows.Crew.NAME], late = true, aside = not there}   # who wants to drive off does not lift whoever stands in the way
 	return best
 ## The host would refuse: free from the last prank, or this one has lasted long enough.
 func weary(q: int) -> bool: var c: Array = chain.get(q, [clock, 0, 0.0]); return rest.get(q, 0.0) > clock or clock < c[2] and clock - c[0] >= C.most

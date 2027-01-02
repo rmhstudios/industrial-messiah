@@ -44,7 +44,7 @@ static func _limit(x: Variant) -> float: return float(x) if x is int or x is flo
 static func _plain(x: Variant) -> String: return str(int(x)) if x is bool else str(x)
 static func _offer(args: PackedStringArray, lists: Array) -> Array:
 	var i := args.size() - 1; if i < 0 or i >= lists.size() or lists[i] == "": return []
-	var w := world(); return Dev.choices(lists[i]) if lists[i] != "player" else w.st.players.map(func(p): return p[1]) if w else []
+	var w := world(); return Dev.choices(lists[i]) if lists[i] != "player" else w.st.players.map(func(p): return p[Rows.Crew.NAME]) if w else []
 static func _remote(name: String, args: PackedStringArray) -> void:
 	if Net.dedicated and Net.sim: Net.sim.parts.dev.say = say; Net.sim.parts.dev.act(null, true, name, Array(args)); _hear(); return
 	var f := _dev(); if f == null or Net.hold: say(LOST % name, "warn"); return

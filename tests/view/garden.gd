@@ -308,7 +308,7 @@ func test_temple_plans() -> void:
 	for q in Data.TEMPLE.stages: ok(says.call(q.name).size() == 1, q.name)
 	for k in c: ok(says.call("0 of %s" % Data.fmt(c[k])).size() >= 1, "wants %s" % k)
 	for k: String in Data.TEMPLE.gifts: ok(card.call(k).disabled == (k in t.given), "%s can be chosen once" % k)
-	ok(give.disabled, "nothing to give"); s.players[1].pack = {wire = 30, plate = 5}; w.my_stat()[3] = {wire = 30, plate = 5}; f.page_.fresh(); ok(not give.disabled, "now there is"); give.pressed.emit(); ok(t.have.get("wire") == 30 and f.have.get("wire") == 30 and s.players[1].pack == {plate = 5}, "handed over: %s %s" % [t.have, s.players[1].pack]); ok(says.call("30 of %s" % Data.fmt(c.wire)).size() == 1, "and shown")
+	ok(give.disabled, "nothing to give"); s.players[1].pack = {wire = 30, plate = 5}; w.my_stat()[Rows.Crew.PACK] = {wire = 30, plate = 5}; f.page_.fresh(); ok(not give.disabled, "now there is"); give.pressed.emit(); ok(t.have.get("wire") == 30 and f.have.get("wire") == 30 and s.players[1].pack == {plate = 5}, "handed over: %s %s" % [t.have, s.players[1].pack]); ok(says.call("30 of %s" % Data.fmt(c.wire)).size() == 1, "and shown")
 	card.call("quiet").pressed.emit(); ok(t.next == "quiet" and f.next == "quiet", "chosen"); await frames(3); f.carry(true); ok(t.haul and f.haul, "they carry")
 	t.next = ""; for k in c: t.have[k] = c[k]
 	f._mine.clear(); f.state(t.state()); await frames(4); ok(says.call("Everything is there. Choose the gift, and it stands").size() == 1 and says.call("Hand over your pack").is_empty(), "only the gift is missing"); card.call("lamps").pressed.emit(); await frames(4); ok(t.stage == 3 and f.stage == 3 and h.win != null, "it stands")

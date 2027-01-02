@@ -521,6 +521,7 @@ func _do_build(q: Ask) -> void:
 	else: for w: Array in Factory.kit(pos, r): if not s.fac.shell.has(Factory.key(w[0], w[1], w[2])) and s.fac.can_place(w[0], w[1], w[2]) == "": _put(q, w[0], w[1], w[2])
 	_did(q, of[k].name)
 func _put(q: Ask, type: String, pos: Vector2i, rot: int) -> void:
+	# the list is a row of `Rows.Built`
 	var b := s.fac.add(type, pos, rot); s.emit.call("badd", [b.id, type, pos, b.rot, b.hp, b.recipe, b.filter], 0); s.repair.clear_ruin(type, pos, b.rot); s.construction.built(b)
 	if b.kind == "bed" and q.p: s.construction.sleeps(q.p.name, b.id)
 func _do_build_remove(q: Ask) -> void:

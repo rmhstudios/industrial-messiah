@@ -14,7 +14,7 @@ func _sum(b) -> String: var d: Array = _book(b).days; return str(d[-1]).md5_text
 func host(b) -> void:
 	await b.wait_mark("here", 5); var s: Sim = b.sim; s.start_raid(0); s.raid.t = 1e9; for i in 9: s.happen("lost", "", ["wall"])
 	b.mark("raid"); await b.wait_mark("armed", 5); b.ok(not _asked(b) and s.parts.votes.now() == null, "nobody is asked while the raid is on"); s.end_raid(false)
-	await b.until(func(): return b.w.feature("votes").hears(), 3, "the question"); await b.press(KEY_1); b.ok(b.w.player.weapon == 0, "a voice, and no sword"); var me: String = b.w.my_stat()[1]
+	await b.until(func(): return b.w.feature("votes").hears(), 3, "the question"); await b.press(KEY_1); b.ok(b.w.player.weapon == 0, "a voice, and no sword"); var me: String = b.w.my_stat()[Rows.Crew.NAME]
 	await b.until(func(): return _goat(b).who == me, 5, "the horns"); await b.wait(0.2); b.ok(_goat(b).might() == Data.GOAT.might, "my blows count for more"); b.ok(_goat(b).own.visible == b.w.player.view.inside(), "I see their tips when I look through my own eyes")
 	await b.wait_mark("seen", 8); s.start_raid(0); s.end_raid(true); await b.until(func(): return _goat(b).who == "", 3, "the horns to fall"); await b.wait(0.2); b.ok(_goat(b).shed.visible and not _goat(b).own.visible and _goat(b).might() == 1.0, "they fall, and that is that"); b.ok(s.parts.votes.now() == null, "no blame for a raid that was borne"); b.ok(_last(b) != "", "it is told: " + _last(b))
 	var had: int = _book(b).days[-1][1].size(); s.clock = 0.7499; await b.until(func(): return _book(b).days[-1][1].size() > had, 5, "dusk"); b.ok(_book(b).days.size() == 1, "all of it one day: %s" % [_book(b).days[-1][1]]); b.mark(_sum(b)); b.ok(_book(b).days == s.parts.chronicles.days, "the client has what the host wrote")

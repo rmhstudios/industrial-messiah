@@ -40,7 +40,7 @@ func hello(d: Dictionary) -> void: ties = Cords.read(d.get("ties")); _due = true
 func on(m: String, d: Variant) -> bool:
 	if m != "cords": return false
 	ties = Cords.read(d); _due = true; return true
-func state(_d: Dictionary) -> void: for q: Array in _wish.values(): if q[2] == INF and w.my_stat()[7] >= q[1]: q[2] = now + LATE
+func state(_d: Dictionary) -> void: for q: Array in _wish.values(): if q[2] == INF and w.my_stat()[Rows.Crew.SEQ] >= q[1]: q[2] = now + LATE
 ## Yours, before the host has said so. Whoever hosts has heard of it already.
 func _want(k: Vector4i, want: bool) -> void:
 	if not Net.sim: _wish[k] = [want, Net.sent, INF]

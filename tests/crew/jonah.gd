@@ -46,7 +46,7 @@ func host(b) -> void:
 ## Back on your feet on open ground, in one piece.
 func _out(b, f: Feature) -> void:
 	var p: Player = b.w.player; await b.until(func(): _jump(b, f); return p.tumbling, 3, "to fly"); b.ok(not p.within and p.on == 0, "out"); await b.until(func(): _jump(b, f); return p.grounded and not p.tumbling and p.hands(), 7, "the ground")
-	b.ok(absf(p.pos.y - b.w.terrain.height(p.pos.x, p.pos.z)) < 0.5 and b.w.fac.at(Factory.tile(p.pos)) == null, "on open ground, on your own feet"); b.ok(b.w.my_stat()[2] == Data.PLAYER_HP and b.w.my_stat()[3] == LOAD, "unhurt, with all you had: %.0f, %s" % [b.w.my_stat()[2], b.w.my_stat()[3]]); b.ok(most <= 1.0, "and nowhere at once: %.2f of what is allowed" % most); b.mark("down")
+	b.ok(absf(p.pos.y - b.w.terrain.height(p.pos.x, p.pos.z)) < 0.5 and b.w.fac.at(Factory.tile(p.pos)) == null, "on open ground, on your own feet"); b.ok(b.w.my_stat()[Rows.Crew.HP] == Data.PLAYER_HP and b.w.my_stat()[Rows.Crew.PACK] == LOAD, "unhurt, with all you had: %.0f, %s" % [b.w.my_stat()[Rows.Crew.HP], b.w.my_stat()[Rows.Crew.PACK]]); b.ok(most <= 1.0, "and nowhere at once: %.2f of what is allowed" % most); b.mark("down")
 func guest(b) -> void:
 	var p: Player = b.w.player; var f: Feature = b.w.feature("jonah"); var c := Data.erg_center(0); _listen(b); p.weapon = 0; _put(b, c); await b.wait(0.5); b.mark("here")
 	await b.wait_mark("rise"); await b.until(func(): _jump(b, f); return f._then.is_valid(), 5, "the strike"); var t0: float = b.t; await b.until(func(): _jump(b, f); return p.within, 1, "the belly"); b.ok(b.t - t0 <= 0.3 and p.on > 0 and p.seat == 100, "in it %.2f s after the strike" % (b.t - t0)); var id := p.on
@@ -55,5 +55,5 @@ func guest(b) -> void:
 	await b.until(func(): _jump(b, f); return b.heard("cutting"), 5, "the host's sword"); await b.wait_mark("cutting"); await b.until(func(): _jump(b, f); return got.has("coughed"), 20, "the cough"); await _out(b, f)
 	# rolling away as it strikes, as a player does who sees it come
 	_put(b, c + Vector2(6, 0)); await b.wait(0.6); got.erase("gulp"); b.mark("here"); await b.wait_mark("rise"); await b.until(func(): return got.has("gulp"), 5, "its jaws"); await b.press(KEY_CTRL); b.ok(p.dodge_t > 0.0, "a roll"); t0 = b.t
-	var held := [false]; await b.until(func(): held[0] = held[0] or p.within or p.on != 0 or f._then.is_valid(); return b.heard("over"), 6, "the rest of it"); await b.wait_mark("over"); b.ok(not held[0] and b.w.my_stat()[2] == Data.PLAYER_HP and p.hands(), "nothing")
+	var held := [false]; await b.until(func(): held[0] = held[0] or p.within or p.on != 0 or f._then.is_valid(); return b.heard("over"), 6, "the rest of it"); await b.wait_mark("over"); b.ok(not held[0] and b.w.my_stat()[Rows.Crew.HP] == Data.PLAYER_HP and p.hands(), "nothing")
 	_put(b, c); await b.wait(0.6); got.erase("coughed"); most = 0.0; _last = Vector3.INF; b.mark("here"); await b.until(func(): _jump(b, f); return p.within, 6, "the belly again"); await b.until(func(): _jump(b, f); return got.has("coughed"), 25, "the rider to free you"); await _out(b, f)

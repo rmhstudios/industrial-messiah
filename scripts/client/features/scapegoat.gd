@@ -11,10 +11,10 @@ func _ready() -> void:
 	worn = Crowns.new(w, "horns"); add_child(worn); add_child(shed); shed.visible = false; w.player.cam.add_child(own); own.visible = false; own.basis = Basis(Vector3.RIGHT, PI).scaled(TIPS)   # over the head and down into the picture
 	for m: MeshInstance3D in own.get_children(): m.visible = m.name == "tips"; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func _peer(who_name: String) -> int:
-	for r in w.st.players: if r[1] == who_name: return r[0]
+	for r in w.st.players: if r[Rows.Crew.NAME] == who_name: return r[Rows.Crew.PEER]
 	return 0
 ## Your blows count for more while you wear them. The same number the host uses, so what you see fall has fallen.
-func might() -> float: return Data.GOAT.might if who != "" and who == w.my_stat()[1] else 1.0
+func might() -> float: return Data.GOAT.might if who != "" and who == w.my_stat()[Rows.Crew.NAME] else 1.0
 
 func state(d: Dictionary) -> void:
 	var g: String = d.get("goat", ""); if g != who:
@@ -36,7 +36,7 @@ func _lie(t: float) -> void:
 	for m: MeshInstance3D in shed.get_children(): m.transparency = gone
 
 func step(dt: float) -> void:
-	worn.step(); own.visible = who != "" and w.player.view.inside() and w.player.view.own_blend > 0.5 and who == w.my_stat()[1]
+	worn.step(); own.visible = who != "" and w.player.view.inside() and w.player.view.own_blend > 0.5 and who == w.my_stat()[Rows.Crew.NAME]
 	if own.visible: own.position = Vector3(0, NEAR * tan(deg_to_rad(w.player.cam.fov) * 0.5) + PEEP, -NEAR)
 	if _fell < 90.0: _fell += dt; _lie(_fell); if not shed.visible: _fell = 99.0
 ## A pair that fades is drawn another way than one that does not.

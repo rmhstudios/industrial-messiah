@@ -153,16 +153,16 @@ func _answer(k: String, ok: bool, who: String, left: float) -> void:
 	if ok: return
 	_taken[k] = [who, _now + left]; w.hud.toast("%s is finding a name for it" % _plain(who)); if open_ and k == kind: _shut()
 func _named(d: Array) -> void:
-	_taken.erase(d[0]); if d[1] == "": given.erase(d[0]); _page_again(); return
-	given[d[0]] = [d[1], d[3], d[4]]; if d[0] == "dove" and mark: mark[1] = d[1]
-	_typed.erase(d[0]); w.hud.toast("And %s called it %s; and that was the name thereof." % [_plain(d[2]), d[1]], "faith"); Sfx.play("named"); if open_ and d[0] == kind: _shut()
+	_taken.erase(d[Rows.Named.KIND]); if d[Rows.Named.NAME] == "": given.erase(d[Rows.Named.KIND]); _page_again(); return
+	given[d[Rows.Named.KIND]] = [d[Rows.Named.NAME], d[Rows.Named.NAMER], d[Rows.Named.DAY]]; if d[Rows.Named.KIND] == "dove" and mark: mark[1] = d[Rows.Named.NAME]
+	_typed.erase(d[Rows.Named.KIND]); w.hud.toast("And %s called it %s; and that was the name thereof." % [_plain(d[Rows.Named.BY]), d[Rows.Named.NAME]], "faith"); Sfx.play("named"); if open_ and d[Rows.Named.KIND] == kind: _shut()
 	_page_again()
 
 # ---------------------------------------------------------------- on your knees
 var _tamer := UI.Ring.new(44); var _t := 0.0; var _done := false; var _with := 0; var _asked := -99.0; var mark := []; var _marked := 0.0   ## _t: for how long. _done: until you get up. mark: as in `marks`
 ## The number of the one that would be yours, or 0. The host lets it wait, but it hears of you a moment later: the one you have begun with may be a step further.
 func beside() -> int:
-	if mine or w.my_stat()[3].get("raw_spice", 0) < H.price: return 0
+	if mine or w.my_stat()[Rows.Crew.PACK].get("raw_spice", 0) < H.price: return 0
 	var best := 0; var far: float = H.tame; if _with and not _free(_with): _t = 0.0; _with = 0   # somebody else was quicker
 	if _t > 0.0 and _with: var a := _place_of(_with); if a.is_finite() and a.distance_to(w.player.pos) < H.tame + 1.0 and _free(_with): return _with
 	for i in range(0, near.size(), 6): var d := _at(i).distance_to(w.player.pos); if near[i + 5] == 0.0 and d <= far and given.has(_kind(i)): far = d; best = int(near[i])

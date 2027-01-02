@@ -134,7 +134,7 @@ func step(dt: float) -> void:
 	if mine and _now > _sure and not _has(e.id): mine = 0   # it is as the host says
 	elif mine > 0 and not w.ents.view.has(mine): mine = 0
 	var q := near(); if _holds and q: _try(e); q = 0
-	_reach = move_toward(_reach, float(mine != 0 or q != 0 or _holds), dt * 4.0); if q and not p.dead: p.target = {text = "{hit} seize" + (" " + String(w.stat(-q)[1]).replace("{", "").replace("}", "") if q < 0 else "")}
+	_reach = move_toward(_reach, float(mine != 0 or q != 0 or _holds), dt * 4.0); if q and not p.dead: p.target = {text = "{hit} seize" + (" " + String(w.stat(-q)[Rows.Crew.NAME]).replace("{", "").replace("}", "") if q < 0 else "")}
 func _has(eagle: int) -> bool:
 	if mine < 0: var a: Dictionary = w.ents.people.get(-mine, {}); return a and a.on == eagle and a.seat == C.seat
 	return held.get(eagle, 0) == mine or w.ents.view.has(mine) and w.ents.view[mine].state == "seized"

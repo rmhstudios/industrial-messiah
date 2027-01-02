@@ -60,7 +60,7 @@ func hello(d: Dictionary) -> void: days = d.get("days", []).duplicate(true)
 func on(m: String, d: Variant) -> bool:
 	if m == "chronicle": _tell(d[0], d[1], d[2]); return true
 	if m == "page": moment(d[0], d[1], d[2]); return true
-	if m == "named": _unsay(w.feature("beasts").called(d[0]), d[1])   # and on to the beasts
+	if m == "named": _unsay(w.feature("beasts").called(d[Rows.Named.KIND]), d[Rows.Named.NAME])   # and on to the beasts
 	return false
 ## The host has changed a name or taken it away. Its page goes, unless it is being written just now.
 func _unsay(was: String, name_: String) -> void:

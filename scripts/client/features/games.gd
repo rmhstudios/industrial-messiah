@@ -89,7 +89,7 @@ static func _show(l: Array, n: int) -> void: for q in l: q[0].visible_instance_c
 # ---------------------------------------------------------------- what the host says
 func hello(d: Dictionary) -> void: best = d.get("best", {}); _take(d.get("game", {}), true)
 func state(d: Dictionary) -> void:
-	wreaths = d.get("wreaths", []); worn.wear(w.st.get("players", []).filter(func(p): return p[1] in wreaths).map(func(p): return p[0]))
+	wreaths = d.get("wreaths", []); worn.wear(w.st.get("players", []).filter(func(p): return p[Rows.Crew.NAME] in wreaths).map(func(p): return p[Rows.Crew.PEER]))
 	if w.hud.win and w.hud.tab == "games" and (not w.resting() or playing()): w.hud.close()
 func on(m: String, d: Variant) -> bool:
 	match m:
@@ -98,7 +98,7 @@ func on(m: String, d: Variant) -> bool:
 		"gate_no": if _mine() and d[0] == _mine()[1] and _clock >= _no: _no = _clock + SOON * 0.6; _asked += 1   # what piled up on the line counts once
 		_: return false
 	return true
-func _name(who: int) -> String: return w.stat(who)[1]
+func _name(who: int) -> String: return w.stat(who)[Rows.Crew.NAME]
 func _take(d: Dictionary, first := false) -> void:
 	var was := now; now = d.duplicate(true); var phase: String = now.get("phase", ""); var new: bool = phase != was.get("phase", "") or now.get("id", "") != was.get("id", "")   # on the host its lists go on changing
 	if new and phase in ["", "set"]: _took = -1.0; _brought = -1.0; _barred = 0.0; _times.clear(); _cut.clear(); _sure.clear(); _no = 0.0; _t = 0.0; _was = Vector2.INF; _near = false; _over = 0.0; _seen.clear(); _hit.clear(); _got.clear(); _look = 0.0; _far = false; _asked = 0; _score = 0; _seated = 0; _said = 0; _held = false; _linger = 0.0
@@ -131,7 +131,7 @@ func _told_found(who: int) -> void:
 	w.hud.toast("You are found" if who == w.my_id else "%s is found" % _name(who), "bad" if who == w.my_id else "note")
 func _end(g: String, names: Array, t: float) -> void:
 	if g == "race" and names and t > 0.0: best[names[0]] = minf(t, best.get(names[0], INF))
-	if g == "race" and _home > 0.0: var me: String = w.my_stat()[1]; best[me] = minf(_home, best.get(me, INF))   # yours counts whoever won
+	if g == "race" and _home > 0.0: var me: String = w.my_stat()[Rows.Crew.NAME]; best[me] = minf(_home, best.get(me, INF))   # yours counts whoever won
 	var who: String = ", ".join(names) if names.size() < 4 else "%s, %s and %d more" % [names[0], names[1], names.size() - 2]
 	if names: w.hud.big(who, G[g].name + ("   " + tenths(t) if t > 0.0 else ""), UI.SPICE_PEN, 5.0, false, "crown")
 	elif g == "race" and _home > 0.0: w.hud.big(tenths(_home), G[g].name, UI.BONE, 4.0)   # alone, and slower than before
@@ -151,7 +151,7 @@ func draw_page(c: Control) -> void:
 	var hud = w.hud; var left := UI.label("", UI.LEAD, UI.STAMP, "num", 600); hud.header(c, "Games", left); hud.live.append(func(): left.text = UI.clock(w.feature("sabbath").rest)); c.add_theme_constant_override("separation", 4)   # four of them, also on a small picture
 	for g: String in ORDER:
 		var p := UI.card(6); var r := UI.h(16); p.add_child(r); var v := UI.v(0); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v); var n := UI.h(14); v.add_child(n); n.add_child(UI.label(G[g].name, UI.LEAD, UI.BONE, "body", 600))
-		var mine: float = best.get(w.my_stat()[1], 0.0) if g == "race" else 0.0; if mine > 0.0: var b := UI.label("Your best " + tenths(mine), UI.NOTE, UI.AMBER, "body", 600); b.size_flags_vertical = Control.SIZE_SHRINK_END; n.add_child(b)
+		var mine: float = best.get(w.my_stat()[Rows.Crew.NAME], 0.0) if g == "race" else 0.0; if mine > 0.0: var b := UI.label("Your best " + tenths(mine), UI.NOTE, UI.AMBER, "body", 600); b.size_flags_vertical = Control.SIZE_SHRINK_END; n.add_child(b)
 		v.add_child(UI.wrap(UI.label(HOW[g], UI.NOTE, UI.DIM), 560)); var q := UI.button("Call", _ask.bind(g)); q.custom_minimum_size = Vector2(130, 38); q.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(q); c.add_child(p); hud.live.append(_label.bind(q, g)); _label(q, g)
 	var f := UI.h(16); c.add_child(f); if w.st.rules.pranks: f.add_child(UI.wrap(UI.label("Pranks are always allowed in games.", UI.NOTE, UI.DIM), 480))
 	f.add_child(UI.gap()); var on_ := UI.button("Work on", func(): Net.send("work_on"); hud.close()); f.add_child(on_); var late := func(): on_.disabled = w.feature("sabbath").rest <= Data.SABBATH.late
@@ -364,6 +364,7 @@ func warm(stand: Node3D) -> void:
 	var at := Transform3D(Basis.from_scale(Vector3.ONE * 0.02), stand.position); for l in [_gates, _lamp, _reeds, worn.all_of]: _put(l, 0, at); _show(l, 1)
 	_a.text = "0123456789 / : . m left hidden"; _b.text = _a.text; _count.text = "0123456789"; _dark_n.text = _count.text; for c: Control in [_plate, _count, _leave, _eye]: c.visible = true
 	_dark.visible = true; _dark.modulate.a = 0.01
+	# The list is a row of `Rows.Ent`.
 	var eid := -9; var e := w.ents.make([eid, "worm", "young", w.player.pos.x, w.player.pos.z - 40.0, 0.0, "ride", 0.0, 1.0, 0, 0, 0, false, 0, false]); e.merge({track = NativeTrack.new(), driver = 0, hopper = 0, hp = 1.0, x = 0.0, flag = false, auto = false, gone = 1.0}); e.state = "ride"; e.track.seat(w.ents.beat, w.ents.place_of(e), 0.0); w.ents.view[eid] = e
 	for m in _flags + _friends: m.show_([at], 0)
 	_score_.visible = true; _us.text = _count.text; _them.text = _count.text

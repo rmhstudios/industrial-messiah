@@ -55,6 +55,7 @@ func slow_state() -> Dictionary:
 	var people := []
 	for player: Sim.P in sim.players.values():
 		# the 100.0: a free place, others read the ones behind it
+		# in the order of `Rows.Crew`
 		people.append(
 				[
 					player.peer,
@@ -141,6 +142,7 @@ func ent_snapshot() -> Array:
 			flag = entity.heart <= 0.0
 		else:
 			flag = entity.rogue
+		# in the order of `Rows.Ent`
 		rows.append(
 				[
 					entity.id,
@@ -169,6 +171,7 @@ func player_snapshot() -> Array:
 		var holder: Sim.Ent = sim.ents.get(player.on) if player.on > 0 and player.seat == Sim.WALKS else null
 		# on the deck all of it counts from the hull, so nobody hears of its turning twice
 		var turn := player.turn if holder else 0.0
+		# in the order of `Rows.Person`
 		rows.append(
 				[
 					player.peer,
@@ -197,6 +200,7 @@ func player_snapshot() -> Array:
 func me(peer: int) -> Array:
 	var player: Sim.P = sim.players.get(peer)
 	return (
+			# in the order of `Rows.Me`
 			[ceilf(player.hp), player.pack, ceilf(player.dead), ceilf(player.shield_hp), 100.0, player.seq] if player
 			else []
 	)

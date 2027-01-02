@@ -25,7 +25,7 @@ func _ready() -> void:
 func hello(d: Dictionary) -> void: state(d)
 ## Who joins gets what each of them is doing, see `Captains.state`.
 func state(d: Dictionary) -> void:
-	for q: Array in d.get("c", []): if not list.has(q[1]): _new(q[1], q[0], Vector3(q[3], _floor(q[3], q[4]), q[4]), q[5]); _begin(q.slice(1))
+	for q: Array in d.get("c", []): if not list.has(q[Rows.CaptainState.ID]): _new(q[Rows.CaptainState.ID], q[Rows.CaptainState.WHO], Vector3(q[Rows.CaptainState.X], _floor(q[Rows.CaptainState.X], q[Rows.CaptainState.Z]), q[Rows.CaptainState.Z]), q[Rows.CaptainState.YAW]); _begin(q.slice(1))
 	for eid: String in d.get("x", {}): shows[eid].state(d.x[eid])
 func on(m: String, d: Variant) -> bool:
 	if m == "captain_x": shows[d[0]].on(d.slice(1)); return true
@@ -52,12 +52,12 @@ func _who(eid: int, at_ := Vector3.INF) -> String:
 	return k if View.WHO.has(k) else "og"
 func _floor(x: float, z: float) -> float: return w.terrain.height(x, z) if w else 0.0
 func _begin(d: Array) -> void:
-	var eid: int = d[0]; var p := Vector3(d[2], _floor(d[2], d[3]), d[3])
-	var c: Dictionary = list.get(eid, {}); if c.is_empty(): c = _new(eid, _who(eid, p), p, d[4])
+	var eid: int = d[Rows.Captain.ID]; var p := Vector3(d[Rows.Captain.X], _floor(d[Rows.Captain.X], d[Rows.Captain.Z]), d[Rows.Captain.Z])
+	var c: Dictionary = list.get(eid, {}); if c.is_empty(): c = _new(eid, _who(eid, p), p, d[Rows.Captain.YAW])
 	if c.hold: return
 	if not w or not w.ents.view.has(eid): c.at = p
 	# He is seen as late as every enemy is. Until then what he was doing goes on, or a blow near its end would be cut off.
-	var since: float = float(d[5]) - (w.ents.beat.lag if w else 0.0); c.next = [d[1], d[4], d[6]]; c.wait = -since
+	var since: float = float(d[Rows.Captain.SECONDS]) - (w.ents.beat.lag if w else 0.0); c.next = [d[Rows.Captain.ACT], d[Rows.Captain.YAW], d[Rows.Captain.WHOM]]; c.wait = -since
 	if since >= 0.0: _next(c, since)
 func _next(c: Dictionary, since: float) -> void: var q: Array = c.next; c.next = []; _set_act(c, q[0], since); c.aim = q[1]; c.whom = q[2]
 func _set_act(c: Dictionary, name_: String, since: float) -> void:
@@ -147,6 +147,7 @@ func _judge(c: Dictionary) -> void:
 		c.met[i] = true; if c.t > times[i] + 0.4 or Scene.running(): continue   # long over for who has only just come
 		var how := {air = maxf(0.0, p.y - _floor(p.x, p.z)), sneak = w.player.held("sneak"), dash = w.player.dodge_t > 0.0}
 		if not Captains.meets(c.who, c.act, times[i], c.at, c.aim, p, how) or not KeepWalls.between(w.terrain, c.at, p): continue
+		# The list is a row of `Rows.Strike`.
 		w.struck([float(rows[c.who].acts[c.act].dmg) * shows[c.who].harm(c), Vector2(c.at.x, c.at.z), true, c.id, 0.0, 0.0, c.who, c.act])
 
 # ---------------------------------------------------------------- the bar

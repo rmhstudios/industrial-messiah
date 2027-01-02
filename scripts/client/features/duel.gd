@@ -25,7 +25,7 @@ func mine() -> Dictionary:
 func kneels(q: int) -> bool: return fray.has(q) and fray[q][2] > 0.0
 ## May you strike them, though you have no duel with them? The mirror of Duel._fray.
 func foes(q: int) -> bool: return w.st.rules.get("blades", false) and mine().is_empty() and not kneels(q) and not kneels(w.my_id) and Duel.FRAYS.any(func(k): return w.feature(k).foes(q))
-func name_of(peer: int) -> String: var p: Array = w.stat(peer); return String(p[1]).replace("{", "").replace("}", "") if p.size() > 1 else ""
+func name_of(peer: int) -> String: var p: Array = w.stat(peer); return String(p[Rows.Crew.NAME]).replace("{", "").replace("}", "") if p.size() > Rows.Crew.NAME else ""
 func _other(d: Dictionary) -> int: return d.b if d.a == w.my_id else d.a
 ## A weapon of the five in hand.
 func _drawn() -> bool: return w.player.blade.arm() != 0

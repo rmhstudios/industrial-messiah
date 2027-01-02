@@ -14,7 +14,7 @@ func struck(who: int) -> void: fx.struck(who)
 ## A blow was turned aside at `at`: whoever stands there with almond blossom is seen to heal.
 func parry(at: Vector3) -> void:
 	for who: int in fx.held: if Data.IMBUE.blossom.num in fx.held[who][1] and fx.edge(who) and fx.edge(who)[0].distance_to(at) < 2.6: fx.blossom(at); return
-func row(who: int) -> Dictionary: var p: Array = w.stat(who); return rows.get(p[1], {}) if p.size() > 1 else {}
+func row(who: int) -> Dictionary: var p: Array = w.stat(who); return rows.get(p[Rows.Crew.NAME], {}) if p.size() > Rows.Crew.NAME else {}
 ## -> the weapon in their first (0) or second (1) place, "" for none. Everybody has the sword.
 func held(who: int, place: int) -> String:
 	var r := row(who); var n: String = r.hold[place] if r else "sword" if place == 0 else ""; return n

@@ -166,6 +166,7 @@ func _lay(c: Vector2, turn: float) -> void:
 	for i in [WIDE - LONG, 0.0, LONG - WIDE]: _bare.append([at + (Vector2(i, 0) if yaw != 0.0 else Vector2(0, i)), WIDE, "The ark stands here"])
 	s.fac.keep_out.append_array(_bare); var there := _hatches()
 	for b: Factory.B in s.fac.of("hatch").duplicate(): if not b.pos in there: s.economy.refund(b.inv); s.construction.destroy(b, false)
+	# the list is a row of `Rows.Built`
 	for q: Vector2i in there: if s.fac.at(q) == null: var b := s.fac.add("hatch", q, 0); s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter], 0)
 	s.construction.recount(false)
 ## One in the middle of each long side, flush with it, so that streams from outside run into it.

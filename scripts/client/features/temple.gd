@@ -66,7 +66,7 @@ func choose(gift: String) -> void: var at := stage; Net.send("temple_gift", [gif
 func carry(yes: bool) -> void: var at := stage; Net.send("temple_haul", [yes]); _do(at, "haul", yes)
 ## What of your pack is wanted here.
 func wanted() -> Dictionary:
-	var r := {}; var p: Dictionary = w.my_stat()[3]; var c := cost(); for k in c: var n := mini(int(p.get(k, 0)), c[k] - int(have.get(k, 0))); if n > 0: r[k] = n
+	var r := {}; var p: Dictionary = w.my_stat()[Rows.Crew.PACK]; var c := cost(); for k in c: var n := mini(int(p.get(k, 0)), c[k] - int(have.get(k, 0))); if n > 0: r[k] = n
 	return r
 func give() -> void:
 	var g := wanted(); if g.is_empty(): return
@@ -74,7 +74,7 @@ func give() -> void:
 	Sfx.play("drop"); w.player.tools.gesture(Figures.USE); w.guess.act("temple_give"); _do(at, "give", g)
 ## Your pack once that is out of it.
 func rest() -> Dictionary:
-	var p: Dictionary = w.my_stat()[3].duplicate(); var g := wanted(); for k in g: p[k] -= g[k]; if p[k] <= 0: p.erase(k)
+	var p: Dictionary = w.my_stat()[Rows.Crew.PACK].duplicate(); var g := wanted(); for k in g: p[k] -= g[k]; if p[k] <= 0: p.erase(k)
 	return p
 
 # ---------------------------------------------------------------- the models

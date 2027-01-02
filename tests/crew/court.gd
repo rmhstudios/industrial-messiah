@@ -9,7 +9,7 @@ static func before(b, id: String, far: float, aside := 0.0) -> Vector3:
 	var l := Keeps.all(id, "B"); var sum := Vector2.ZERO; for t: Vector2i in l: sum += KeepRules.spot(b.w.terrain, id, t)
 	var seat := sum / l.size(); var to: Vector2 = (Keeps.frame(b.w.terrain, id) * (Keeps.pairs(id, "I")[0][0] as Vector2) - seat).normalized()
 	return world(b, id, seat + to * far + to.orthogonal() * aside)
-static func hp(b) -> float: return b.w.stat(b.w.my_id)[2]
+static func hp(b) -> float: return b.w.stat(b.w.my_id)[Rows.Crew.HP]
 static func seen(b, id: String) -> Dictionary:
 	for c: Dictionary in b.w.feature("captains").list.values(): if c.who == id: return c
 	return {}

@@ -162,7 +162,7 @@ func _horns() -> void:
 	for q in [["front", 1.0, 2.0], ["back", -1.0, 0.5], ["fall", -1.0, 0.0], ["down", -1.0, 1.5], ["sight", 1.0, 1.5]]:
 		if a.has("only") and not q[0] in String(a.only).split(","): continue
 		if q[0] == "fall": goat.goat = ""; while w.feature("scapegoat").who != "": await get_tree().process_frame
-		if q[0] == "sight": goat.goat = w.my_stat()[1]; goat.time_left = 3600.0; p.camera_owned = true; p.view.first_person = true; p.view.own_blend = 1.0; p.yaw = 0.0; p.body_yaw = 0.0
+		if q[0] == "sight": goat.goat = w.my_stat()[Rows.Crew.NAME]; goat.time_left = 3600.0; p.camera_owned = true; p.view.first_person = true; p.view.own_blend = 1.0; p.yaw = 0.0; p.body_yaw = 0.0
 		else: var eye := w.terrain.at(at + Vector2(0.35, 3.4 * q[1])); eye.y = mid.y + 1.75; cam.look_at_from_position(eye, mid + Vector3(0, 1.25 if q[0] != "down" else 0.75, 0))
 		begun = t; while t - begun < q[2] + 0.4: await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0]); print("SHOT horns ", q[0])

@@ -227,6 +227,7 @@ func _stand(p: Sim.P, r: Dictionary, many: Variant = null) -> Factory.B:
 		many.rows.append([b.id, b.type, b.pos, b.rot, b.recipe, b.filter]); s.construction.built(b, false); if r.tier > 1 and Tiers.has(b.type): s.fac.refit(b, r.tier); many.higher.append([b.id, r.tier])
 		if r.hp < b.maxhp: b.hp = r.hp; many.hurt.append(b)
 		return b
+	# the list is a row of `Rows.Built`
 	s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter], 0); s.construction.built(b); s.parts.trowel.set_tier(b, r.tier)
 	if r.hp < b.maxhp: b.hp = r.hp; s.construction.update(b, p)
 	return b

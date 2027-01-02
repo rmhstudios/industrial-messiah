@@ -191,6 +191,7 @@ func send(dt: float) -> void:
 		var turned: float = player.body_yaw
 		if action in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE]:
 			turned = player.yaw
+		# in the order of `Rows.Stands`
 		Net.send_state(
 				[
 					hull[0],

@@ -28,14 +28,14 @@ func _stand(b: Factory.B, high: float) -> void: w.builds.fill(b, 1.0 if b.type =
 # ---------------------------------------------------------------- what the host tells
 func hello(d: Dictionary) -> void: fed = 0.0; tables = []; _ate.clear(); state(d)
 func state(d: Dictionary) -> void:
-	var left := float((d.get("fed", {}) as Dictionary).get(w.my_stat()[1], 0.0)); if absf(left - fed) > 1.5 or left == 0.0: _all = maxf(T.time, left) if left > fed + 1.5 else _all; fed = left   # else it would jump to and fro
+	var left := float((d.get("fed", {}) as Dictionary).get(w.my_stat()[Rows.Crew.NAME], 0.0)); if absf(left - fed) > 1.5 or left == 0.0: _all = maxf(T.time, left) if left > fed + 1.5 else _all; fed = left   # else it would jump to and fro
 	_lay(d.get("tables", [])); for table in _ate.keys(): if not table in tables and _t - _ate[table] > WAIT: _ate.erase(table)
 func _lay(now: Array) -> void:
 	if now == tables: return
 	tables = now.duplicate(); for b: Factory.B in w.fac.of("table"): w.builds.fill(b, float(b.id in tables))
 func on(m: String, d: Variant) -> bool:
 	if m != "feast": return false
-	var mine: bool = d[0] == w.my_stat()[1]; var b: Factory.B = w.fac.all.get(d[1]); if not d[1] in tables: _lay(tables + [d[1]])
+	var mine: bool = d[0] == w.my_stat()[Rows.Crew.NAME]; var b: Factory.B = w.fac.all.get(d[1]); if not d[1] in tables: _lay(tables + [d[1]])
 	if mine: _ate[d[1]] = _t
 	if b == null: return true
 	var at := _top(b, 1.0); if not mine: Sfx.play("feast", at)
@@ -86,7 +86,7 @@ func offer(b: Factory.B) -> Dictionary:
 	var ripe: int = b.data.get("ripe", 0); var n := mini(ripe, w.pack_max() - w.pack_load()); var s := _says(b); if s: s = "   " + s
 	if n > 0: return {use = "tend", by = id, text = "%s %d %s%s" % [TAKE[b.type], n + Farm.more(n, w.pack_max() - w.pack_load() - n, w.gift("glean")), Data.ITEMS[item(b)].name.to_lower(), s]}
 	var k := _lacks(b); if k == "water" and not w.feature("plagues").here("blood"): return {use = "tend", by = id, text = "Water" + s}
-	if k == "wheat" and (w.st.storage.get(k, 0) > 0 or w.my_stat()[3].get(k, 0) > 0): return {use = "tend", by = id, text = "Feed" + s}
+	if k == "wheat" and (w.st.storage.get(k, 0) > 0 or w.my_stat()[Rows.Crew.PACK].get(k, 0) > 0): return {use = "tend", by = id, text = "Feed" + s}
 	return {text = "%s   %d ripe, your pack is full" % [b.def.name, ripe]} if ripe else {}
 func _seat(b: Factory.B) -> Dictionary:
 	if _ate.has(b.id): return {text = "You have already eaten here"}

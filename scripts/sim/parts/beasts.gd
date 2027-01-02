@@ -88,6 +88,7 @@ func _rename(p: Sim.P, kind: String, text: String) -> void:
 	if was[0] == name: return
 	asks.erase(kind); given[kind] = [name, "", was[2]]; _told(kind, p); s.parts.chronicles.beast_renamed(was[0], name)
 ## Names go out here and in `hello`, not in every `state`. p: whose doing it was.
+## The list is a row of `Rows.Named`.
 func _told(kind: String, p: Sim.P) -> void: var g: Array = given.get(kind, ["", "", 0]); s.emit.call("named", [kind, g[0], p.name, g[1], g[2]], 0)
 
 # ---------------------------------------------------------------- into another garden

@@ -318,6 +318,7 @@ func state() -> Dictionary:
 	var l := []; var fast := []
 	for band: int in bands:
 		var b: Dictionary = bands[band]; if b.kind == "hold": continue
+		# The list in `l` is a row of `Rows.BandState`.
 		var L := of_band(band); var at: Vector2 = b.at if L.is_empty() else L.reduce(func(sum, e): return sum + e.pos, Vector2.ZERO) / L.size(); l.append([band, b.kind, b.house, roundi(at.x), roundi(at.y), L.size(), b.after]); if b.hold: fast.append([b.hold.id, ceili(b.hold.left)])
 	var d := {}; if l: d.bands = l
 	if fast: d.chains = fast

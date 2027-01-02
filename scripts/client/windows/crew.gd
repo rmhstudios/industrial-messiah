@@ -22,13 +22,13 @@ func draw(c: Control) -> void:
 		more.append(["Download this world", _download])
 	for i in range(0, more.size(), 2 if Online.world else 3):
 		c.add_child(_buttons(more.slice(i, i + (2 if Online.world else 3)), UI.NOTE))
-	var others: Array = w.st.players.filter(func(p): return p[0] != w.my_id)
-	var ids := others.map(func(p): return p[0])
+	var others: Array = w.st.players.filter(func(p): return p[Rows.Crew.PEER] != w.my_id)
+	var ids := others.map(func(p): return p[Rows.Crew.PEER])
 	for player in others:
-		var peer: int = player[0]
+		var peer: int = player[Rows.Crew.PEER]
 		var row := UI.h(14)
 		row.custom_minimum_size.y = 40
-		row.add_child(UI.label(player[1], UI.TEXT))
+		row.add_child(UI.label(player[Rows.Crew.NAME], UI.TEXT))
 		var silent := UI.label("Voice off", UI.NOTE, UI.DIM)
 		row.add_child(silent)
 		var ping := UI.label("", UI.NOTE, UI.DIM)
@@ -63,7 +63,7 @@ func draw(c: Control) -> void:
 	var known := ids.map(Online.who) # whose account it is may come a moment later
 	hud.live.append(
 			func():
-				var now: Array = w.st.players.filter(func(p): return p[0] != w.my_id).map(func(p): return p[0])
+				var now: Array = w.st.players.filter(func(p): return p[Rows.Crew.PEER] != w.my_id).map(func(p): return p[Rows.Crew.PEER])
 				if now != ids or now.map(Online.who) != known:
 					hud.rebuild.call_deferred(),
 	)

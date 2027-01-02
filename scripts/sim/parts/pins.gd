@@ -11,6 +11,7 @@ var next := 1
 static func key(p: Sim.P) -> String: return p.id if p.id != "" else "=" + p.name
 static func seen(q: Dictionary, p: Sim.P) -> bool: return not q.own or q.by == key(p)
 ## What somebody may see: [id, where, name, sign, own, name of who set it, is it theirs].
+## In the order of `Rows.Pin`.
 func rows(p: Sim.P) -> Array: return all.keys().filter(func(i): return seen(all[i], p)).map(func(i): var q: Dictionary = all[i]; return [i, q.at, q.name, q.sign, q.own, q.who, q.by == key(p)])
 func hello(p: Sim.P) -> Dictionary: return {rows = rows(p)} if all else {}
 func _tell(p: Sim.P) -> void: s.emit.call("pins", [rows(p), p.seq], p.peer)

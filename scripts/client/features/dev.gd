@@ -167,7 +167,7 @@ func _hands(x: bool) -> void:
 	elif not hide_ and _hid: _hid = false; if w.ents.over.get(w.my_id) == []: w.ents.over.erase(w.my_id)
 func _show_crew(x: bool) -> void:
 	_crew.visible = x; if not x: return
-	for i in _rows.size(): var l := _rows[i]; l.visible = i < w.st.players.size(); if l.visible: var p: Array = w.st.players[i]; l.text = "%s   fallen" % p[1] if p[4] else p[1]
+	for i in _rows.size(): var l := _rows[i]; l.visible = i < w.st.players.size(); if l.visible: var p: Array = w.st.players[i]; l.text = "%s   fallen" % p[Rows.Crew.NAME] if p[Rows.Crew.DEAD] else p[Rows.Crew.NAME]
 
 func _label_things(n: int, now: bool) -> void:
 	if n == 0 and not _tags[0].visible: return
@@ -177,7 +177,7 @@ func _label_things(n: int, now: bool) -> void:
 		elif w.fac.all.has(_what.building): var b: Factory.B = w.fac.all[_what.building]; l.append([_what.at, "%s\n#%d   %d / %d" % [b.def.name, b.id, b.hp, b.maxhp]])
 	elif n > 1:
 		var near := w.ents.view.values().filter(func(e): return _middle(e).distance_to(w.player.pos) < FAR + _wide(e)); near.sort_custom(func(a, b): return _middle(a).distance_squared_to(w.player.pos) < _middle(b).distance_squared_to(w.player.pos))
-		for q in w.st.players: if q[0] != w.my_id and w.ents.people.has(q[0]): var at: Vector3 = w.ents.people[q[0]].get("at", Vector3.INF); if at.is_finite() and at.distance_to(w.player.pos) < FAR: l.append([at + Vector3.UP * 2.0, "%s\n#%d   %d" % [q[1], q[0], q[2]]])
+		for q in w.st.players: if q[Rows.Crew.PEER] != w.my_id and w.ents.people.has(q[Rows.Crew.PEER]): var at: Vector3 = w.ents.people[q[Rows.Crew.PEER]].get("at", Vector3.INF); if at.is_finite() and at.distance_to(w.player.pos) < FAR: l.append([at + Vector3.UP * 2.0, "%s\n#%d   %d" % [q[Rows.Crew.NAME], q[Rows.Crew.PEER], q[Rows.Crew.HP]]])
 		for e in near.slice(0, TAGS): l.append(_of_ent(e))
 	var c := get_viewport().get_camera_3d()
 	for i in TAGS:

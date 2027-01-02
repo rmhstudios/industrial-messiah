@@ -30,7 +30,7 @@ func shown() -> Array:
 		else: r[i] = [q[0], q[1], q[3]]
 	return r
 func _ask(id_: int, r: Array) -> void:
-	_soon.append([id_, r, Net.ms() + 4000, w.my_stat()[1]]); _write(); Sfx.play("tablet_carve", w.player.pos)
+	_soon.append([id_, r, Net.ms() + 4000, w.my_stat()[Rows.Crew.NAME]]); _write(); Sfx.play("tablet_carve", w.player.pos)
 	if r: Net.send("law_carve", [id_, r])
 	else: Net.send("law_break", [id_])
 

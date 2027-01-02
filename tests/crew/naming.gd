@@ -47,7 +47,7 @@ func _win(b, kind: String, meanwhile := Callable()) -> void:
 	var id: int = had[0]; await _stroll(b, func(): return f._place_of(id), 3.0); b.key(KEY_ALT, true); var t0: float = b.t
 	if meanwhile.is_valid(): await b.wait(1.5); b.ok(f._t > 1.0, "kneeling for %.1f s" % f._t); meanwhile.call()
 	await b.until(func(): return f.mine != [], 6, "it to be yours"); b.key(KEY_ALT, false); b.ok(b.t - t0 >= Data.HERD.tame_time - 0.1, "after %.1f s on your knees" % (b.t - t0)); b.ok(f.mine == [id, kind], "the one you knelt beside: %s, %d" % [f.mine, id])
-	await b.until(func(): return b.w.my_stat()[3].get("raw_spice", 0) == 0, 2, "the manna to be gone"); b.mark("tame")
+	await b.until(func(): return b.w.my_stat()[Rows.Crew.PACK].get("raw_spice", 0) == 0, 2, "the manna to be gone"); b.mark("tame")
 ## Of whom which beast is, by what this game was told: its number, or 0.
 func _of(b, who: int) -> int: return b.w.st.get("parts", {}).get("beasts", {}).get("tame", {}).get(who, [0])[0]
 ## How far the beast of somebody is from them as both are drawn here. INF: it is not seen.
@@ -62,7 +62,7 @@ func _ask(b) -> bool:
 	b.key(KEY_E, true); await b.get_tree().process_frame; var open: bool = f.open_; b.key(KEY_E, false); b.ok(open and f.plate.is_visible_in_tree() and f.edit.text == "" or f._taken.has("hart"), "the field is there at once, and empty, unless somebody else was heard of before")
 	await b.wait(1.0); var mine: bool = f.open_; b.mark("field" if mine else "none"); await b.wait_mark("none" if mine else "field", 5); return mine
 func _both(b, other: String) -> void:
-	var p: Player = b.w.player; var f := _f(b); var me: String = b.w.my_stat()[1]; var friend: int = b.friend(); p.weapon = 0; var mine: bool = await _ask(b); var who := me if mine else other; b.ok(true, "%s was first" % who)
+	var p: Player = b.w.player; var f := _f(b); var me: String = b.w.my_stat()[Rows.Crew.NAME]; var friend: int = b.friend(); p.weapon = 0; var mine: bool = await _ask(b); var who := me if mine else other; b.ok(true, "%s was first" % who)
 	if mine: await b.wait_mark("busy", 5); await _type(b, "Kevin"); b.ok(f.edit.text == "Kevin" and b.w.hud.win == null, "every key is a letter: \"%s\"" % f.edit.text); await b.press(KEY_ENTER)
 	else: b.ok(_count("%s is finding a name for it" % other) == 1, "told who is at it: %s" % [said]); await b.until(func(): return _see(b, _spot(b, "hart")) == "%s is finding a name for it" % other, 2, "to read it over the hart as well"); b.mark("busy")
 	await b.until(func(): return _count("And %s called it Kevin; and that was the name thereof." % who) == 1, 5, "everybody to read it"); await b.until(func(): return pages.size() == 1, 2, "a page about it")

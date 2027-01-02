@@ -32,9 +32,9 @@ func test_agag_seen() -> void:
 	var f: Feature = w.feature("captains"); var show: CaptainShow = f.shows.agag; var p := w.player.pos
 	w.on_message("captain", [99, "walk", p.x, p.z - 9.0, PI, 0.0, 1]); f.list[99].who = "agag"
 	w.on_message("captain_x", ["agag", "others", false, [201, 202]]); ok(show.others.size() == 2, "two shrouded ones")
-	f.step(0.02); var hp: float = w.my_stat()[2]; w.on_message("captain_x", ["agag", "strike", 201, p.x, p.z - 2.0, PI])
+	f.step(0.02); var hp: float = w.my_stat()[Rows.Crew.HP]; w.on_message("captain_x", ["agag", "strike", 201, p.x, p.z - 2.0, PI])
 	for i in 80: f.step(1.0 / 60.0)
-	ok(w.my_stat()[2] < hp, "a shade's blow hurts: %s from %s" % [w.my_stat()[2], hp])
+	ok(w.my_stat()[Rows.Crew.HP] < hp, "a shade's blow hurts: %s from %s" % [w.my_stat()[Rows.Crew.HP], hp])
 	w.on_message("captain_x", ["agag", "others", true, [203, 204]]); ok(show.three and show.others.size() == 2, "three of him")
 	show.state({three = true, others = [203]}); ok(show.others.size() == 1, "one has fallen")
 	w.on_message("captain_x", ["agag", "over"]); ok(show.others.is_empty() and not show.three, "nothing stands about")

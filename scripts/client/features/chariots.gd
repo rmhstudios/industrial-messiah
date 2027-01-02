@@ -70,7 +70,7 @@ func on(m: String, d: Variant) -> bool:
 func hello(d: Dictionary) -> void: for q in d.get("ways", []): _follow(q)
 func _follow(q: Array) -> void: _ways[q[0]] = true; _rails().follow(q[0], q[1], q[2], q[3], q[4], q[5])
 func state(d: Dictionary) -> void:
-	_named(); stock = d.get("n", {}); if (list or stops) and w.my_stat()[7] < _asked: return
+	_named(); stock = d.get("n", {}); if (list or stops) and w.my_stat()[Rows.Crew.SEQ] < _asked: return
 	list.clear(); for c: Array in d.get("c", []): list[c[0]] = {name = c[1], load = c[2], orders = c[3].duplicate(true), at = c[4], say = c[5], with = c[6]}
 	stops.clear(); for stop: int in d.get("s", {}): stops[stop] = d.s[stop].duplicate()
 	_rise = stops.keys()
@@ -179,10 +179,10 @@ func _meet(dt: float) -> void:
 	var car := int(t[0]); var yaw := _rails().car(car, int(t[1])).z; var out := Vector3(cos(yaw), 0, -sin(yaw)) * (1.0 if t[2] > -0.02 else -1.0); var by := driver(car)
 	if t[1] < 0.5 and t[4] > FAST and not w.playing() and _now > _free and _now - _thrown >= D.again and not w.feature("carry").weary(w.my_id) and _may(by): _throw(car, by, out)
 	else: p.pos = p.walls.slid(p.pos, out * ASIDE * dt)[0]
-func _may(by: int) -> bool: return w.may_prank(by) if by else w.st.rules.pranks and Settings.v.pranked and w.my_stat().size() > 10 and w.my_stat()[10]
+func _may(by: int) -> bool: return w.may_prank(by) if by else w.st.rules.pranks and Settings.v.pranked and w.my_stat().size() > 10 and w.my_stat()[Rows.Crew.FAIR]
 func _throw(car: int, by: int, out: Vector3) -> void:
 	var p := w.player; var c := w.feature("carry"); _thrown = _now; c.chain.get_or_add(w.my_id, [c.clock, 0, 0.0])[2] = c.clock + Data.CARRY.rest
-	var whose := String(w.stat(by)[1]) if by else ""; _said = "%s's chariot took you" % whose.replace("{", "").replace("}", "") if by else "The chariot did not stop for you"
+	var whose := String(w.stat(by)[Rows.Crew.NAME]) if by else ""; _said = "%s's chariot took you" % whose.replace("{", "").replace("}", "") if by else "The chariot did not stop for you"
 	p.flight.fling(out * D.out + Vector3.UP * D.up); Net.send("chariot_hit", [car, true]); Sfx.play("chariot_hit", p.pos); w.fx.burst("land", p.pos); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.5)
 
 # ---------------------------------------------------------------- every frame

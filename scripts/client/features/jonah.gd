@@ -130,7 +130,7 @@ func _place() -> void:
 ## What stands over whoever is in there, instead of a name under the ground.
 func _name(l: Dictionary) -> void:
 	for who: int in _where.keys():
-		if l.get(_where[who], []).has(who): w.titles[who] = ["%s, swallowed" % w.stat(who)[1], J.deep + 6.0, UI.SPICE] if _where[who] != _in else [w.stat(who)[1], 1.6, UI.EYES]
+		if l.get(_where[who], []).has(who): w.titles[who] = ["%s, swallowed" % w.stat(who)[Rows.Crew.NAME], J.deep + 6.0, UI.SPICE] if _where[who] != _in else [w.stat(who)[Rows.Crew.NAME], 1.6, UI.EYES]
 		elif not _full.has(_where[who]) or _full[_where[who]].run < 0.0: _where.erase(who); w.titles.erase(who)
 		else: w.titles.erase(who)
 func _stick(dt: float) -> void:

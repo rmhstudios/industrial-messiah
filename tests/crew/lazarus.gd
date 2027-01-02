@@ -31,7 +31,7 @@ func host(b) -> void:
 func _down(b) -> float:
 	var p: Player = b.w.player; var f: Feature = b.w.feature("lazarus"); _put(b, _far()); await b.wait(0.5); b.mark("here"); await b.until(func(): return p.dead and f.mine(), 5, "to fall"); return b.t
 ## What the host tells you of yourself comes twice a second.
-func _has(b, hp: float, pack: Dictionary) -> void: await b.until(func(): return b.w.my_stat()[2] >= hp and b.w.my_stat()[2] < hp + 5.0 and b.w.my_stat()[3] == pack, 1.5, "%.0f health and %s" % [hp, pack])
+func _has(b, hp: float, pack: Dictionary) -> void: await b.until(func(): return b.w.my_stat()[Rows.Crew.HP] >= hp and b.w.my_stat()[Rows.Crew.HP] < hp + 5.0 and b.w.my_stat()[Rows.Crew.PACK] == pack, 1.5, "%.0f health and %s" % [hp, pack])
 func guest(b) -> void:
 	var p: Player = b.w.player; var me: int = b.w.my_id; var h: int = b.friend(); var L := Data.LAZARUS; p.weapon = 0; await b.wait_mark("come"); await b.until(func(): return b.w.fac.at(BED) != null, 3, "the bed")
 	await _down(b); await b.until(func(): return p.target.get("use", "") == "wake", 2, "the prompt to wake"); await b.wait(1.5); var up: float = p.cam.global_position.y - p.pos.y; b.ok(up > 3.5 and up < 9.0, "you see yourself from %.1f m above" % up); b.mark("lies")

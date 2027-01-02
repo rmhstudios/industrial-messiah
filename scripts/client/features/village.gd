@@ -70,7 +70,7 @@ func on(m: String, d: Variant) -> bool:
 	return true
 func _flung(d: Array) -> void:
 	var p := w.player; var claws: bool = p.on > 0 and p.seat == Data.CLAWS.seat and w.ents.view.get(p.on, {}).get("kind", "") == "eagle"; p.seating.be_held(0, 0, p.pos); p.flight.fling(d[0]); _on = 0; if not p.tumbling: return
-	_said = ("%s let go of you" if claws else "%s shook you off") % String(w.stat(d[1])[1]).replace("{", "").replace("}", ""); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.4)
+	_said = ("%s let go of you" if claws else "%s shook you off") % String(w.stat(d[1])[Rows.Crew.NAME]).replace("{", "").replace("}", ""); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.4)
 
 func step(dt: float) -> void:
 	var p := w.player; if not p.tumbling: _said = ""
@@ -287,17 +287,17 @@ func _went(l: Array) -> void:
 	show_mast(); noise("unbuild", l[0])
 ## The host says it stands. Whatever you put there yourself meanwhile gives way to it.
 func _added(d: Array) -> void:
-	if deck.piece(d[0]): return
-	var same := false; var age := 1.0; var n: int = Data.BUILDINGS[d[1]].size; var shell: bool = Data.BUILDINGS[d[1]].kind == "shell"
+	if deck.piece(d[Rows.DeckAdded.ID]): return
+	var same := false; var age := 1.0; var n: int = Data.BUILDINGS[d[Rows.DeckAdded.TYPE]].size; var shell: bool = Data.BUILDINGS[d[Rows.DeckAdded.TYPE]].kind == "shell"
 	for i: int in _mine.keys():
 		var piece := deck.piece(i); if piece == null: _mine.erase(i); continue
-		var hit := piece.kind == "shell" and shell and Factory.key(piece.type, piece.pos, piece.rot) == Factory.key(d[1], d[2], d[3]) or piece.kind != "shell" and not shell and Rect2i(piece.pos, Vector2i.ONE * piece.size).intersects(Rect2i(d[2], Vector2i.ONE * n)); if not hit: continue
-		same = same or piece.type == d[1] and piece.pos == d[2]; age = view.young.get(i, 1.0); deck.fac.remove(piece); deck.solid.drop_it(i); view.forget(i); _mine.erase(i)
-	var b := deck.put(d[1], d[2], d[3], d[0], d[6] if d.size() > 6 else 1); _came(b, not same); if same and age < 1.0: view.young[b.id] = age
-	if _gone_before(d): w.guess.act("deck_remove", [d[0]])
+		var hit := piece.kind == "shell" and shell and Factory.key(piece.type, piece.pos, piece.rot) == Factory.key(d[Rows.DeckAdded.TYPE], d[Rows.DeckAdded.POS], d[Rows.DeckAdded.ROT]) or piece.kind != "shell" and not shell and Rect2i(piece.pos, Vector2i.ONE * piece.size).intersects(Rect2i(d[Rows.DeckAdded.POS], Vector2i.ONE * n)); if not hit: continue
+		same = same or piece.type == d[Rows.DeckAdded.TYPE] and piece.pos == d[Rows.DeckAdded.POS]; age = view.young.get(i, 1.0); deck.fac.remove(piece); deck.solid.drop_it(i); view.forget(i); _mine.erase(i)
+	var b := deck.put(d[Rows.DeckAdded.TYPE], d[Rows.DeckAdded.POS], d[Rows.DeckAdded.ROT], d[Rows.DeckAdded.ID], d[Rows.DeckAdded.TIER] if d.size() > Rows.DeckAdded.TIER else 1); _came(b, not same); if same and age < 1.0: view.young[b.id] = age
+	if _gone_before(d): w.guess.act("deck_remove", [d[Rows.DeckAdded.ID]])
 ## Taken down again before the host had answered: it goes as soon as it has a number.
-static func _name(d: Array) -> String: return "%s%s%d" % [d[1], d[2], d[3]]
-func _gone_before(d: Array) -> bool: return d[4] == w.my_id and _undo.erase(_name(d))
+static func _name(d: Array) -> String: return "%s%s%d" % [d[Rows.DeckAdded.TYPE], d[Rows.DeckAdded.POS], d[Rows.DeckAdded.ROT]]
+func _gone_before(d: Array) -> bool: return d[Rows.DeckAdded.PEER] == w.my_id and _undo.erase(_name(d))
 
 # Your own hand, at once. Guess asks for these with the number of the request.
 func raise(ask: int, type: String, at: Vector2i, rot: int, piece_id: int, tier := 1) -> bool:
@@ -306,8 +306,10 @@ func raise(ask: int, type: String, at: Vector2i, rot: int, piece_id: int, tier :
 ## -> what falls with it, [] when there is nothing or it has no number yet.
 func fell(ask: int, piece_id: int) -> Array:
 	var b := deck.piece(piece_id); if b == null: return []
+	# The list is a row of `Rows.DeckAdded`.
 	if _mine.has(piece_id): _undo[_name([0, b.type, b.pos, b.rot])] = _mine[piece_id]
 	var l := deck.take(piece_id); for x: Factory.B in l:
+		# The inner list is a row of `Rows.DeckPiece`.
 		if not _mine.erase(x.id): _felled[x.id] = [ask, [x.id, x.type, x.pos, x.rot, x.data.get("chest", {}), x.tier]]
 	_went(l); return l
 ## The host has answered everything up to `ask`. What it did not confirm it refused.
@@ -315,7 +317,7 @@ func caught_up(ask: int) -> void:
 	for i: int in _mine.keys(): if _mine[i] <= ask: _mine.erase(i); _went(deck.take(i))
 	for k: String in _undo.keys(): if _undo[k] <= ask: _undo.erase(k)
 	var back := []; for i: int in _felled.keys(): if _felled[i][0] <= ask: back.append(_felled[i][1]); _felled.erase(i)
-	if back: deck.load(deck.rows() + back.filter(func(r): return deck.piece(r[0]) == null)); _firm_all(); show_mast()
+	if back: deck.load(deck.rows() + back.filter(func(r): return deck.piece(r[Rows.DeckPiece.ID]) == null)); _firm_all(); show_mast()
 ## Bodies meet a piece where it stands, as `World._firm` has it on the ground.
 func _firm(b: Factory.B) -> void: if not b.kind in Solid.NONE: b.data.firm = deck.solid.put(b.id, b.type, b.pos, b.size, DeckView.place(b.type, b.pos, b.rot).translated(-Deck.AT))
 func _firm_all() -> void: deck.solid.wipe(); for b: Factory.B in deck.fac.all.values(): _firm(b)

@@ -454,28 +454,29 @@ func _asks(id: int, act: String, args: Array) -> void:
 ## s: [pos, yaw, pitch, anim, flags, vehicle pos, vehicle y, vehicle yaw, dig, time, id of the vehicle or worm being steered, where the eyes go,
 ## the Behemoth on whose deck they walk or 0, and if they like the weapon in hand (`Arms.byte`) and what only it is doing]. Up there place, yaw and eyes count from its hull: two machines never have it in quite the same place.
 ## Own channel: on a shared one, a lost request would hold back all movement behind it.
+## `s`: in the order of `Rows.Stands`.
 func send_state(s: Array) -> void:
 	if sim: _apply_state(1, s)
 	elif linked(): _state.rpc_id(1, s)
 @rpc("any_peer", "unreliable_ordered", "call_remote", 3) func _state(s: Array) -> void: if sim: _apply_state(multiplayer.get_remote_sender_id(), s)
 func _apply_state(id: int, s: Array) -> void:
-	var p: Sim.P = sim.players.get(id); if p == null or not Wire.stands(s) or _deaf.has(id) or s[9] <= _since.get(id, -1.0): return
+	var p: Sim.P = sim.players.get(id); if p == null or not Wire.stands(s) or _deaf.has(id) or s[Rows.Stands.TIME] <= _since.get(id, -1.0): return
 	p.heard = ms(); stands[id] = true
-	var f: int = s[4]; p.stamp = s[9]; if s[10] == (p.vehicle if p.vehicle else p.worm): p.steer = Vector3(s[5].x, s[6], s[5].y); p.steer_yaw = s[7]   # sent before they climbed in, it is about something else
-	var deck: int = maxi(0, s[12]) if s.size() > 12 and s[12] is int else 0; var hull: Sim.Ent = sim.ents.get(deck); if hull and hull.sub != "behemoth": deck = 0
+	var f: int = s[Rows.Stands.FLAGS]; p.stamp = s[Rows.Stands.TIME]; if s[Rows.Stands.STEERED] == (p.vehicle if p.vehicle else p.worm): p.steer = Vector3(s[Rows.Stands.VEHICLE_POS].x, s[Rows.Stands.VEHICLE_Y], s[Rows.Stands.VEHICLE_POS].y); p.steer_yaw = s[Rows.Stands.VEHICLE_YAW]   # sent before they climbed in, it is about something else
+	var deck: int = maxi(0, s[Rows.Stands.DECK]) if s.size() > Rows.Stands.DECK and s[Rows.Stands.DECK] is int else 0; var hull: Sim.Ent = sim.ents.get(deck); if hull and hull.sub != "behemoth": deck = 0
 	var turn := hull.yaw if hull and deck else 0.0; var new := deck != p.from and (deck == 0 or sim.time - p.left > Data.VILLAGE.late * Engine.time_scale); if new: p.from = deck   # up and off again before the first such word was here: it comes late and puts nobody up. A line is late by the clock on the wall, whatever `host_timescale` says
-	p.yaw = s[1] + turn; p.pitch = s[2]; p.anim = s[3]; p.look = s[11] + turn
+	p.yaw = s[Rows.Stands.YAW] + turn; p.pitch = s[Rows.Stands.PITCH]; p.anim = s[Rows.Stands.ANIM]; p.look = s[Rows.Stands.LOOK] + turn
 	p.run = f & 1; p.sneak = f & 2; p.block = f & 4; p.moving = f & 16; p.mine = f & 32
-	p.arm = sim.parts.arms.sane(p, s[13] if s.size() > 13 else 0); var o: int = s[14] if s.size() > 14 and s[14] is int else 0; p.only = o if o >= Data.SIGN.WAVE and o <= Data.SIGN.REST or p.arm and o > 0 and o < Data.SIGN.WAVE else 0   # the weapon in hand, and what only it does or a sign, which needs none
+	p.arm = sim.parts.arms.sane(p, s[Rows.Stands.ARM] if s.size() > Rows.Stands.ARM else 0); var o: int = s[Rows.Stands.ONLY] if s.size() > Rows.Stands.ONLY and s[Rows.Stands.ONLY] is int else 0; p.only = o if o >= Data.SIGN.WAVE and o <= Data.SIGN.REST or p.arm and o > 0 and o < Data.SIGN.WAVE else 0   # the weapon in hand, and what only it does or a sign, which needs none
 	if f & 64 and p.dodge <= 0.0 and p.cd <= 0.0: p.dodge = 0.35
-	if new and deck and p.on == 0: sim.parts.village.board(p, hull, s[0])   # `deck_on` got lost and comes again, but here they are up there. Only the first such word: later ones may be from before they left
-	if deck and deck == p.on and p.seat == Sim.WALKS and p.dead <= 0.0: p.turn = turn; p.deck = s[0].limit_length(60.0); p.pos = sim.seats.seat_pos(p); return   # an old one from before they climbed up, or after, is about something else
+	if new and deck and p.on == 0: sim.parts.village.board(p, hull, s[Rows.Stands.POS])   # `deck_on` got lost and comes again, but here they are up there. Only the first such word: later ones may be from before they left
+	if deck and deck == p.on and p.seat == Sim.WALKS and p.dead <= 0.0: p.turn = turn; p.deck = s[Rows.Stands.POS].limit_length(60.0); p.pos = sim.seats.seat_pos(p); return   # an old one from before they climbed up, or after, is about something else
 	if p.dead > 0.0 or p.on or deck: return   # what holds them says where they are
 	if p.worm:   # the rider steers on their own machine
-		var m: Sim.Ent = sim.ents.get(p.worm); if sim.trust and m and m.driver == id and s[10] == m.id: var to := (s[5] as Vector2).limit_length(1300.0); m.dist += m.pos.distance_to(to); m.pos = to; m.yaw = s[7]
+		var m: Sim.Ent = sim.ents.get(p.worm); if sim.trust and m and m.driver == id and s[Rows.Stands.STEERED] == m.id: var to := (s[Rows.Stands.VEHICLE_POS] as Vector2).limit_length(1300.0); m.dist += m.pos.distance_to(to); m.pos = to; m.yaw = s[Rows.Stands.VEHICLE_YAW]
 		return
-	p.pos = s[0]; var e: Sim.Ent = sim.ents.get(p.vehicle)
-	if e and e.driver == id and e.lift <= 0.0 and s[10] == e.id: e.pos = (s[5] as Vector2).limit_length(1300.0); e.y = s[6]; e.yaw = s[7]; e.dig = s[8] and e.kind == "harvester"; p.pos = Vector3(e.pos.x, e.y if e.kind in Data.FLIES or e.kind == "boat" else sim.terrain.height(e.pos.x, e.pos.y), e.pos.y)
+	p.pos = s[Rows.Stands.POS]; var e: Sim.Ent = sim.ents.get(p.vehicle)
+	if e and e.driver == id and e.lift <= 0.0 and s[Rows.Stands.STEERED] == e.id: e.pos = (s[Rows.Stands.VEHICLE_POS] as Vector2).limit_length(1300.0); e.y = s[Rows.Stands.VEHICLE_Y]; e.yaw = s[Rows.Stands.VEHICLE_YAW]; e.dig = s[Rows.Stands.DIG] and e.kind == "harvester"; p.pos = Vector3(e.pos.x, e.y if e.kind in Data.FLIES or e.kind == "boat" else sim.terrain.height(e.pos.x, e.pos.y), e.pos.y)
 
 # ---------------------------------------------------------------- voices
 ## The host passes packets on, see "Voices" in docs/networking/voices.md. It never opens one and trusts none: size and kind are
@@ -553,7 +554,7 @@ func _tell_state() -> void:
 	else: emit_message("since", Wire.diff(_told, now), here)
 	_told = now.duplicate(true)
 static func _by_peer(rows: Array) -> Dictionary:
-	var r := {}; for a: Array in rows: r[a[0]] = a
+	var r := {}; for a: Array in rows: r[a[Rows.Crew.PEER]] = a
 	return r
 ## Which machines begin to work and which stop. All of them, once somebody is new.
 func _tell_busy() -> void:

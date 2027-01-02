@@ -417,7 +417,7 @@ func fell(why: String, dead: bool) -> bool:
 func cover(words: String) -> void:
 	var w: World = main.world if main else null; if w == null: return
 	if Crossing.lies() and words == "": return
-	if not Crossing.lies(): seen = {seed = w.terrain.seed, pos = w.player.pos, yaw = w.player.yaw, pitch = w.player.pitch, walks = w.player.vehicle == 0 and w.player.worm == 0 and w.player.on == 0 and not w.player.dead, muted = w.st.players.filter(func(p): return Voice.muted.has(p[0])).map(func(p): return p[1])}; w.process_mode = PROCESS_MODE_DISABLED; get_viewport().gui_release_focus()
+	if not Crossing.lies(): seen = {seed = w.terrain.seed, pos = w.player.pos, yaw = w.player.yaw, pitch = w.player.pitch, walks = w.player.vehicle == 0 and w.player.worm == 0 and w.player.on == 0 and not w.player.dead, muted = w.st.players.filter(func(p): return Voice.muted.has(p[Rows.Crew.PEER])).map(func(p): return p[Rows.Crew.NAME])}; w.process_mode = PROCESS_MODE_DISABLED; get_viewport().gui_release_focus()
 	Crossing.open(get_tree()).fade = 0.5; Crossing.say(words)
 func _uncover() -> void: seen = {}; Crossing.done(); if main and main.world: main.world.process_mode = PROCESS_MODE_INHERIT
 ## The next one stands: we are where we were and look where we looked.
@@ -425,5 +425,5 @@ func back(w: World) -> void:
 	if TerrainView.kept: for k in TerrainView.kept.keys(): if not k.begins_with("%d " % w.terrain.seed): TerrainView.kept.erase(k)   # after a flood it is another land
 	if seen.is_empty() or seen.seed != w.terrain.seed: seen = {}; return
 	var p := w.player; if seen.walks and p.vehicle == 0 and p.worm == 0 and p.on == 0 and not p.dead: p.pos = seen.pos
-	p.yaw = seen.yaw; p.pitch = seen.pitch; p.body_yaw = p.yaw; for q in w.st.players: if q[1] in seen.muted: Voice.mute(q[0], true)
+	p.yaw = seen.yaw; p.pitch = seen.pitch; p.body_yaw = p.yaw; for q in w.st.players: if q[Rows.Crew.NAME] in seen.muted: Voice.mute(q[Rows.Crew.PEER], true)
 	seen = {}

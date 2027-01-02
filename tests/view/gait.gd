@@ -94,8 +94,8 @@ func test_gait_air_jump() -> void:
 
 func test_gait_dash() -> void:
 	open(); var far := func() -> float: var from := p.p2(); go(1.0, 120.0, func(_t): return not p.gait.dashing()); return p.p2().distance_to(from)
-	put(dry()); keys([KEY_W]); go(0.5); p.deeds.command("roll"); ok(absf(p.dodge_t - 0.42) < 0.01 and absf(p.gait.breaths() - 2.0) < 0.01 and hv() > 14.6, "a dash: %.2f breaths, %.1f m/s" % [p.gait.breaths(), hv()]); var hp: float = w.my_stat()[2]
-	w.struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[2] == hp, "unhurt"); go(0.1); ok(p.anim & 31 == Figures.DODGE, "a lunge"); go(0.3); w.struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[2] == hp, "for as long as that"); go(0.05); ok(p.dodge_t <= 0.0 and p.gait.dashing() and p.anim & 31 == Figures.DODGE, "the dash goes on"); w.struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[2] < hp, "and no longer unhurt")
+	put(dry()); keys([KEY_W]); go(0.5); p.deeds.command("roll"); ok(absf(p.dodge_t - 0.42) < 0.01 and absf(p.gait.breaths() - 2.0) < 0.01 and hv() > 14.6, "a dash: %.2f breaths, %.1f m/s" % [p.gait.breaths(), hv()]); var hp: float = w.my_stat()[Rows.Crew.HP]
+	w.struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[Rows.Crew.HP] == hp, "unhurt"); go(0.1); ok(p.anim & 31 == Figures.DODGE, "a lunge"); go(0.3); w.struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[Rows.Crew.HP] == hp, "for as long as that"); go(0.05); ok(p.dodge_t <= 0.0 and p.gait.dashing() and p.anim & 31 == Figures.DODGE, "the dash goes on"); w.struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[Rows.Crew.HP] < hp, "and no longer unhurt")
 	for fps: float in [30.0, 60.0, 240.0]:
 		put(dry()); keys([KEY_W]); go(0.5, fps); p.deeds.command("roll"); var ground: float = far.call(); put(dry() + Vector3.UP * 30.0, 0.0, Vector3(0, 0, -8.2), false); p.deeds.command("roll"); var air: float = far.call()
 		print("  dash at %d: %.2f m on the ground, %.2f m in the air" % [fps, ground, air]); ok(absf(ground - 8.0) < 0.4 and absf(air - 8.0) < 0.4, "8 m at %d: %.2f and %.2f" % [fps, ground, air])
@@ -112,9 +112,9 @@ func test_gait_dash() -> void:
 
 ## The word of a blow comes late when its packet was lost. It is judged by how you stood when you saw it.
 func test_gait_late() -> void:
-	open(); put(dry()); keys([]); var b: NativeBeat = w.ents.beat; var from := p.p2() + Vector2(0, 1); var hp := func() -> float: return w.my_stat()[2]
+	open(); put(dry()); keys([]); var b: NativeBeat = w.ents.beat; var from := p.p2() + Vector2(0, 1); var hp := func() -> float: return w.my_stat()[Rows.Crew.HP]
 	var run_ := func(sec: float) -> void: for i in roundi(sec * 60.0): b.t += 1.0 / 60.0; w._land(); p.tick(1.0 / 60.0); w._stand()
-	var blow := func(when: float) -> float: var before: float = hp.call(); w.my_stat()[5] = 0.0; w.blows.append([10.0, from, true, 0, 0.0, when]); run_.call(0.02); return before - hp.call()
+	var blow := func(when: float) -> float: var before: float = hp.call(); w.my_stat()[Rows.Crew.SHIELD] = 0.0; w.blows.append([10.0, from, true, 0, 0.0, when]); run_.call(0.02); return before - hp.call()
 	b.t = 100.0; run_.call(0.3); p.deeds.command("roll"); run_.call(0.7); ok(p.dodge_t <= 0.0, "the dodge is over")
 	ok(blow.call(100.45) == 0.0, "dodged when it fell, though its word comes 0.55 s later"); ok(blow.call(100.2) == 10.0, "before the dodge it met you"); ok(blow.call(100.9) == 10.0, "and after it")
 	ok(blow.call(98.0) == 0.0 and w.blows.is_empty(), "nobody is hurt by what was seconds ago"); ok(blow.call(b.t + 0.2) == 0.0 and w.blows.size() == 1, "what is not yet to be seen waits")

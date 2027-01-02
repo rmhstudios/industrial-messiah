@@ -12,7 +12,7 @@ var _flips := {}               ## id -> [what we switched its autopilot to, seco
 var _key := []; var _lists: Array[OptionButton] = []
 
 func state(d: Dictionary) -> void:
-	if Net.sim or w.my_stat()[7] >= _asked: shut = d.get("shut", []).duplicate(); of = d.get("of", {}).duplicate(true)
+	if Net.sim or w.my_stat()[Rows.Crew.SEQ] >= _asked: shut = d.get("shut", []).duplicate(); of = d.get("of", {}).duplicate(true)
 	if w.hud.win and w.hud.tab == "orders" and _now() != _key and not _open(): w.hud.renew()
 func step(dt: float) -> void: for k: int in _flips.keys(): _flips[k][1] -= dt; if _flips[k][1] <= 0.0 or not w.ents.view.has(k) or w.ents.view[k].auto == _flips[k][0]: _flips.erase(k)
 func _open() -> bool: return _lists.any(func(o): return is_instance_valid(o) and o.get_popup().visible)
@@ -79,6 +79,6 @@ func _list(r: Control, what: String, names: Array, ids: Array, now: Callable, pu
 	w.hud.live.append(func(): var i := maxi(0, ids.find(now.call())); if o.selected != i and not o.get_popup().visible: o.select(i))
 func _does(e: Dictionary) -> String:
 	if w.feature("wrath").chained.has(e.id): return "In chains"
-	for q in w.st.players: if q[0] == e.driver: return q[1]
+	for q in w.st.players: if q[Rows.Crew.PEER] == e.driver: return q[Rows.Crew.NAME]
 	if auto(e): var why: String = w.hud.halt_reason(e); return why if why else DOES.get(e.state, "On its way")
 	return "On its way" if e.state in ["away", "out"] else "Stands still"

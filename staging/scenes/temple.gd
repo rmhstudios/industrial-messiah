@@ -30,7 +30,7 @@ func _temple() -> void:
 	eye = x * eye; eye.y = maxf(eye.y, w.terrain.height(eye.x, eye.z) + 1.7); var i := 0; for q: Sim.P in s.players.values():
 		if q.peer != w.my_id: q.pos = on.call(row[6][i]) if i < row[6].size() else w.terrain.at(Vector2(x.origin.x, x.origin.z) + Vector2(300, i * 3)); q.yaw = i * 1.7; i += 1
 	p.pos = w.terrain.at(Vector2(eye.x, eye.z)) if a.shot == "temple_far" else on.call(Vector3(17.5, 0, 0)); p.vel = Vector3.ZERO; p.grounded = true; s.players[1].pos = p.pos
-	await _friends(12.0 if a.shot == "temple_rising" else 3.0); cam.fov = row[5]; cam.look_at_from_position(eye, x * to); if a.shot == "temple_plans": w.my_stat()[3] = {gear = 20, plate = 12}; w.hud.visible = true; w.hud.open("temple")
+	await _friends(12.0 if a.shot == "temple_rising" else 3.0); cam.fov = row[5]; cam.look_at_from_position(eye, x * to); if a.shot == "temple_plans": w.my_stat()[Rows.Crew.PACK] = {gear = 20, plate = 12}; w.hud.visible = true; w.hud.open("temple")
 	await _friends(0.4, true); for k in int(a.get("frames", 1)): await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out if k == 0 else String(a.out).trim_suffix(".png") + "_%d.png" % k); await _friends(0.0, true)
 	print("SHOT ", a.shot, " stage ", f.stage, " shown ", snappedf(f._shown, 0.01), " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); get_tree().quit()
 ## Scrolls in jars: `scrolls_jar` a sealed one beside an opened one, `scrolls_lake` one on the bed of a lake, `scrolls_treasury` the lost treasury, shut and then

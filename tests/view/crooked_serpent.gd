@@ -33,9 +33,9 @@ func test_serpent_seen() -> void:
 	# its blows: the head comes down on whoever stands there, a dash takes them through it
 	var base := Serpent.base(mid, 40.0); var end: Vector2 = to + base.direction_to(to) * float(D.acts.strike.over)
 	for dash in [false, true]:
-		say.call("strike", to); stand.call(end); me_up(w); p.dodge_t = 9.0 if dash else 0.0; var had: float = w.my_stat()[2]; var shield: float = w.my_stat()[5]
+		say.call("strike", to); stand.call(end); me_up(w); p.dodge_t = 9.0 if dash else 0.0; var had: float = w.my_stat()[Rows.Crew.HP]; var shield: float = w.my_stat()[Rows.Crew.SHIELD]
 		run.call(2.0)
-		var took: float = had - w.my_stat()[2] + shield - w.my_stat()[5]
+		var took: float = had - w.my_stat()[Rows.Crew.HP] + shield - w.my_stat()[Rows.Crew.SHIELD]
 		ok(absf(took - (0.0 if dash else D.acts.strike.dmg)) < 0.5, "a strike takes %s from one who %s" % [took, "dashes" if dash else "stands"])
 	p.dodge_t = 0.0; me_up(w)
 

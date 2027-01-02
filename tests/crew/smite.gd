@@ -29,7 +29,7 @@ func host(b) -> void:
 	# 3. turned upon the host
 	await b.wait_mark("still"); await b.until(func(): return not f._rests(g) and s.time > s.parts.jawbone._rest.get(g, 0.0) and not s.parts.carry.weary(q), 20, "the rest to be over"); p.weapon = Figures.JAWBONE; await _near(b, g); b.mark("look"); await b.wait_mark("guard"); var from := p.p2(); await _swing(b)
 	await b.until(func(): return p.tumbling, 3, "the blow to come back"); await _told(b, "Guest turned it upon you"); await b.until(func(): return not p.tumbling and p.grounded, 5, "the ground"); var far := p.p2().distance_to(from)
-	b.ok(far > 8.0 and far < 26.0 and p.p2().x < from.x and b.w.my_stat()[2] == Data.PLAYER_HP, "%.1f m back, unharmed" % far); await b.until(func(): return _said(BACK) > 0, 3, "the line"); b.mark("landed")
+	b.ok(far > 8.0 and far < 26.0 and p.p2().x < from.x and b.w.my_stat()[Rows.Crew.HP] == Data.PLAYER_HP, "%.1f m back, unharmed" % far); await b.until(func(): return _said(BACK) > 0, 3, "the line"); b.mark("landed")
 	# 4. whoever wants no pranks
 	await b.wait_mark("out"); await b.until(func(): return not b.w.may_prank(g) and not f._rests(g) and not s.parts.carry.weary(q) and not s.parts.carry.weary(s.players[b.w.my_id]), 20, "all rests to be over"); await _near(b, g); await _swing(b); await b.wait(0.6); b.mark("nothing"); await b.wait_mark("end")
 	b.ok(_said(LINE) == 1 and _said(BACK) == 1, "each line once: %s" % [toasts])
@@ -40,7 +40,7 @@ func _watch(b, f: Callable, limit: float, what: String) -> void:
 func guest(b) -> void:
 	var p: Player = b.w.player; var h: int = b.friend(); Net.message.connect(_hear); p.weapon = 0; await b.wait_mark("come"); _put(b, FROM); await b.wait(0.3); b.mark("here")
 	await b.until(func(): return p.tumbling, 15, "a blow"); await _told(b, "Host smote you"); await _watch(b, func(): return not p.tumbling and p.grounded, 5, "the ground"); var far := p.p2().distance_to(FROM)
-	b.ok(up > 1.0 and far > 8.0 and far < 26.0 and p.p2().x > FROM.x and b.w.my_stat()[2] == Data.PLAYER_HP, "%.1f m up, %.1f m away, unharmed" % [up, far]); await b.wait_mark("struck"); await b.until(func(): return _said(LINE) > 0, 3, "the line"); await b.until(func(): return p.hands() and p.vel.length() < 0.1, 2, "to stand")
+	b.ok(up > 1.0 and far > 8.0 and far < 26.0 and p.p2().x > FROM.x and b.w.my_stat()[Rows.Crew.HP] == Data.PLAYER_HP, "%.1f m up, %.1f m away, unharmed" % [up, far]); await b.wait_mark("struck"); await b.until(func(): return _said(LINE) > 0, 3, "the line"); await b.until(func(): return p.hands() and p.vel.length() < 0.1, 2, "to stand")
 	b.mark("down"); await _watch(b, func(): return b.heard("swung"), 10, "a second blow"); await b.wait_mark("swung"); b.ok(most < 0.1 and up < 0.5, "it does nothing: %.2f m" % most); b.mark("still")
 	# The blade goes up a tenth of a second after the host is seen to swing, as a player does it. The blow follows 0.2 to 0.35 s after that sight, and a guard
 	# parries for 0.28 s. Only if a lost packet makes it later still, the blade goes up anew. In the frame between nothing is parried, so never sooner

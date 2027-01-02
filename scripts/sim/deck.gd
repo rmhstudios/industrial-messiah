@@ -82,22 +82,23 @@ func take(id: int) -> Array:
 	return r
 func clear() -> void: for id: int in fac.all.keys(): if id > FLOORS: fac.remove(fac.all[id])
 ## [id, type, tile, rot, what a chest holds, tier], in the order they were built.
+## In the order of `Rows.DeckPiece`.
 func rows() -> Array:
 	var ids := fac.all.keys().filter(func(i): return i > FLOORS); ids.sort(); return ids.map(func(i): var b: Factory.B = fac.all[i]; return [i, b.type, b.pos, b.rot, b.data.get("chest", {}).duplicate(), b.tier])
 ## In place of all that stands there. What cannot stand is left out: rows come from saves and over the line. A room may have lost a wall
 ## since the bed was put into it, the bed stays as it does on the ground.
 func load(l: Array) -> void:
-	clear(); var left := l.filter(_row); left.sort_custom(func(x, y): return [_order(x[1]), x[0]] < [_order(y[1]), y[0]]); var more := true
+	clear(); var left := l.filter(_row); left.sort_custom(func(x, y): return [_order(x[Rows.DeckPiece.TYPE]), x[Rows.DeckPiece.ID]] < [_order(y[Rows.DeckPiece.TYPE]), y[Rows.DeckPiece.ID]]); var more := true
 	while more:   # a roof may rest on one that comes later
 		more = false; var wait := []
 		for r in left:
-			if fac.all.has(r[0]) or not why(r[1], r[2], r[3]) in ["", "Needs a finished room"]: wait.append(r); continue
-			var b := put(r[1], r[2], r[3], r[0], _tier(r)); more = true; if b.data.has("chest"): b.data.chest = _goods(r[4], b.def.cap)
+			if fac.all.has(r[Rows.DeckPiece.ID]) or not why(r[Rows.DeckPiece.TYPE], r[Rows.DeckPiece.POS], r[Rows.DeckPiece.ROT]) in ["", "Needs a finished room"]: wait.append(r); continue
+			var b := put(r[Rows.DeckPiece.TYPE], r[Rows.DeckPiece.POS], r[Rows.DeckPiece.ROT], r[Rows.DeckPiece.ID], _tier(r)); more = true; if b.data.has("chest"): b.data.chest = _goods(r[Rows.DeckPiece.CHEST], b.def.cap)
 		left = wait
 static func _order(type: String) -> int: return {0: 0, 2: 1, 1: 2}.get(Data.BUILDINGS[type].get("layer", -1), 3)
-static func _row(r: Variant) -> bool: return r is Array and r.size() > 4 and r[0] is int and r[0] > FLOORS and r[1] is String and r[1] in Data.DECK_MAY and Data.BUILDINGS.has(r[1]) and r[2] is Vector2i and r[3] is int
+static func _row(r: Variant) -> bool: return r is Array and r.size() > Rows.DeckPiece.CHEST and r[Rows.DeckPiece.ID] is int and r[Rows.DeckPiece.ID] > FLOORS and r[Rows.DeckPiece.TYPE] is String and r[Rows.DeckPiece.TYPE] in Data.DECK_MAY and Data.BUILDINGS.has(r[Rows.DeckPiece.TYPE]) and r[Rows.DeckPiece.POS] is Vector2i and r[Rows.DeckPiece.ROT] is int
 ## Rows of an older game have none, and nonsense is the first.
-static func _tier(r: Array) -> int: return r[5] if r.size() > 5 and r[5] is int and Tiers.has(r[1]) and r[5] > 1 and r[5] <= Tiers.count(r[1]) else 1
+static func _tier(r: Array) -> int: return r[Rows.DeckPiece.TIER] if r.size() > Rows.DeckPiece.TIER and r[Rows.DeckPiece.TIER] is int and Tiers.has(r[Rows.DeckPiece.TYPE]) and r[Rows.DeckPiece.TIER] > 1 and r[Rows.DeckPiece.TIER] <= Tiers.count(r[Rows.DeckPiece.TYPE]) else 1
 static func _goods(d: Variant, n: int) -> Dictionary:
 	var r := {}; if d is Dictionary: for k in d: if Data.ITEMS.has(k) and d[k] is int and d[k] > 0 and n > 0: r[k] = mini(d[k], n); n -= r[k]
 	return r

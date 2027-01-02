@@ -10,7 +10,7 @@ func warm(_stand: Node3D) -> void:
 	var figs: Figures = w.figs
 	for i in 12: figs.parts_of(Look.any(100 + i), PackedInt32Array(), true)
 	for k: String in figs.coming.keys(): if figs.made.has(k): figs.coming.erase(k); for f: int in figs.worn_by: figs.redo(f)
-func _name() -> String: var p: Array = w.stat(w.my_id); return p[1] if p.size() > 1 else ""
+func _name() -> String: var p: Array = w.stat(w.my_id); return p[Rows.Crew.NAME] if p.size() > Rows.Crew.NAME else ""
 ## The tower one looks at from close by.
 func _tower(dir: Vector3) -> Factory.B:
 	var p := w.player
@@ -22,7 +22,7 @@ func aim(_o: Vector3, dir: Vector3) -> Dictionary:
 	var b := _tower(dir); if b == null: return {}
 	var bad: String = w.trouble(b); if bad: return {}
 	var head: String = b.def.name + w.feature("trowel").numeral(b) + "   "
-	var other: Variant = with.find_key(b.id); if other != null and other != _name() and w.st.get("players", []).any(func(q): return q[1] == other): return {text = head + "With " + String(other).replace("{", "").replace("}", "")}
+	var other: Variant = with.find_key(b.id); if other != null and other != _name() and w.st.get("players", []).any(func(q): return q[Rows.Crew.NAME] == other): return {text = head + "With " + String(other).replace("{", "").replace("}", "")}
 	return {use = "watch", id = b.id, text = head + ("Send them home" if with.get(_name(), 0) == b.id else "Take them along")}
 ## The word stands here at once, the host confirms.
 func use(t: Dictionary) -> bool:

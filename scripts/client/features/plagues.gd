@@ -55,7 +55,7 @@ func state(d: Dictionary) -> void:
 	seen = d; _left = d.get("left", 0.0); w.fac.horn_anywhere = here("locusts"); if not here("locusts"): cloud = {}
 	if not here("blood"): _cut.clear(); _woods.clear()
 	_unlit.clear(); for i: int in d.get("out", []): _unlit[i] = true
-	var done: int = w.my_stat()[7]; for i: int in _lit.keys(): if _lit[i] <= done or not here("darkness"): _lit.erase(i)
+	var done: int = w.my_stat()[Rows.Crew.SEQ]; for i: int in _lit.keys(): if _lit[i] <= done or not here("darkness"): _lit.erase(i)
 	for t: Vector2i in _cut.keys(): if _cut[t] <= done: _cut.erase(t)   # one that was refused has its wood still
 	for t: Vector2i in d.get("cut", []): _cut[t] = 0
 	_wood = _wood.filter(func(q): return q[0] > done and here("blood"))
@@ -106,7 +106,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if here("frogs"):
 		var i := _looked_at(o, dir); if i: return {use = "frog", id = i, text = "Take the frog"}
 	if mine:
-		var q := _friend(o, dir); if q: return {use = "head", id = q, text = "Set a frog on %s's head" % String(w.stat(q)[1]).replace("{", "").replace("}", "")}
+		var q := _friend(o, dir); if q: return {use = "head", id = q, text = "Set a frog on %s's head" % String(w.stat(q)[Rows.Crew.NAME]).replace("{", "").replace("}", "")}
 		if _away(p.p2()): return {use = "free", text = "Let them go", late = true, aside = true}   # these two hang on where you stand, not on where you look
 	if not here("blood"): return {}
 	var room: bool = wood() + D.blood.wood <= D.blood.carry

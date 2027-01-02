@@ -100,7 +100,7 @@ func _mine(list: Control, which: Callable) -> void:
 				var name_ := _named(ent)
 				hud.live.append(
 						func():
-							var who: Array = w.st.players.filter(func(q): return q[0] == ent.driver)
+							var who: Array = w.st.players.filter(func(q): return q[Rows.Crew.PEER] == ent.driver)
 							doing_l.text = name_ + _doing(ent, who)
 							away.text = "%d m away" % ent.pos.distance_to(w.player.p2()),
 				)
@@ -124,7 +124,7 @@ func _named(ent) -> String:
 ## What it is at. `who` is the row of the player who drives it, if anybody does.
 func _doing(ent, who: Array) -> String:
 	if who:
-		return who[0][1]
+		return who[0][Rows.Crew.NAME]
 	var chained: bool = w.feature("wrath").chained.has(ent.id)
 	if ent.auto and not chained:
 		var halt = hud.halt_reason(ent)

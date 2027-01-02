@@ -18,7 +18,7 @@ func _cmd(b, line: String, answer: String, limit := 4.0) -> void:
 	await b.until(func(): return _answers(n, answer), 0.1, "\"%s\" to be answered with \"%s\", it was %s" % [line, answer, _rows(n)])
 func _cheats(b, on: bool) -> void: await b.until(func(): return Con.c.on("sv_cheats") == on, 4, "sv_cheats %d here" % int(on))
 func _dev(b) -> Feature: return b.w.feature("dev")
-func _hp(b) -> float: return b.w.my_stat()[2]
+func _hp(b) -> float: return b.w.my_stat()[Rows.Crew.HP]
 ## By the clock on the wall: the bot's own goes with the world's.
 func _wall(b, sec: float, each := Callable()) -> void:
 	var end := Net.ms() + sec * 1000.0

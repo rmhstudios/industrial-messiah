@@ -9,6 +9,7 @@ var all := {}                      ## id -> {text, at (or null), by, on (rows [k
 var next := 1
 
 ## What somebody is told: [id, text, place or null, who wrote it, names of who is on it, are you on it, done at, done by].
+## In the order of `Rows.Task`.
 func rows(p: Sim.P) -> Array: var k := Pins.key(p); return all.keys().map(func(i): var q: Dictionary = all[i]; return [i, q.text, q.at, q.by, q.on.map(func(o): return o[1]), q.on.any(func(o): return o[0] == k), q.done, q.who])
 func hello(p: Sim.P) -> Dictionary: return {rows = rows(p)} if all else {}
 func _tell(p: Sim.P) -> void: s.emit.call("tasks", [rows(p), p.seq], p.peer)

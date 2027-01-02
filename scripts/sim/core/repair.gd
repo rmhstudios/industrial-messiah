@@ -113,6 +113,7 @@ func raise_ruin(ruin: Array, share := 1.0) -> String:
 		sim.fac.set_recipe(building, ruin[3])
 	if ruin[4] != "":
 		sim.fac.set_filter(building, ruin[4])
+	# the list is a row of `Rows.Built`
 	sim.emit.call(
 			"badd",
 			[building.id, building.type, building.pos, building.rot, building.hp, building.recipe, building.filter],

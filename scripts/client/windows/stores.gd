@@ -115,8 +115,8 @@ func _press(c: Control) -> void:
 		hud.live.append(
 				func():
 					var me := w.my_stat()
-					var busy: String = me[8] if me.size() > 9 else ""
+					var busy: String = me[Rows.Crew.PRESS] if me.size() > Rows.Crew.PRESS_T else ""
 					button.disabled = busy != "" or w.have(from) < Data.PRESS[item][from]
-					button.text = "%d s" % ceili(me[9]) if busy == item else "Press",
+					button.text = "%d s" % ceili(me[Rows.Crew.PRESS_T]) if busy == item else "Press",
 		)
 		hud.live.back().call()

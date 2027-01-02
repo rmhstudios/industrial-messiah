@@ -21,9 +21,9 @@ static func sane(v: Variant) -> bool:
 		TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_STRING, TYPE_STRING_NAME, TYPE_VECTOR2I, TYPE_VECTOR3I, TYPE_RECT2I, TYPE_PACKED_BYTE_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_STRING_ARRAY: return true
 	return false   # no game sends anything else. A request that brings a new kind of value does nothing until it is named above
 ## The same for the word of where somebody is, see `Net._apply_state`. By place in it: what has to be a number.
-const NUMBERS := [1, 2, 3, 4, 6, 7, 9, 10, 11]
+const NUMBERS := [Rows.Stands.YAW, Rows.Stands.PITCH, Rows.Stands.ANIM, Rows.Stands.FLAGS, Rows.Stands.VEHICLE_Y, Rows.Stands.VEHICLE_YAW, Rows.Stands.TIME, Rows.Stands.STEERED, Rows.Stands.LOOK]
 static func stands(s: Array) -> bool:
-	return s.size() > 11 and s[0] is Vector3 and s[5] is Vector2 and sane(s) and NUMBERS.all(func(i): return s[i] is float or s[i] is int) and absf(s[6]) <= FAR
+	return s.size() > Rows.Stands.LOOK and s[Rows.Stands.POS] is Vector3 and s[Rows.Stands.VEHICLE_POS] is Vector2 and sane(s) and NUMBERS.all(func(i): return s[i] is float or s[i] is int) and absf(s[Rows.Stands.VEHICLE_Y]) <= FAR
 static func _place(s: StreamPeerBuffer, x: float) -> void: var n := clampi(roundi((x + FAR) * 2048.0), 0, 0xffffff); s.put_u16(n & 0xffff); s.put_u8(n >> 16)
 static func _placed(s: StreamPeerBuffer) -> float: var n := s.get_u16(); return (n | s.get_u8() << 16) / 2048.0 - FAR
 static func _angle(s: StreamPeerBuffer, a: float) -> void: s.put_u16(posmod(roundi(a * 65536.0 / TAU), 65536))
@@ -33,12 +33,12 @@ static func _angled(s: StreamPeerBuffer) -> float: return wrapf(s.get_u16() * TA
 static func pack_ents(stamp: float, rows: Array) -> Array[PackedByteArray]:
 	var parts: Array = [[0, PackedByteArray()]]
 	for a in rows:
-		var s := StreamPeerBuffer.new(); s.put_u8(KINDS.find(a[1]) | int(a[12]) << 4 | int(a[14]) << 5 | int(a[9] != 0) << 6 | int(a[10] != 0.0) << 7); s.put_u8(SUBS.find(a[2])); s.put_u8(STATES.find(a[6]) | int(a[11] != 0.0) << 6 | int(a[13] != -1) << 7)
-		s.put_u16(a[0] & 0xffff); s.put_u8(a[0] >> 16); _place(s, a[3]); _place(s, a[4]); _angle(s, a[5]); s.put_half(a[7]); s.put_u8(int(clampf(ceilf(a[8] * 255.0), 0.0, 255.0)))
-		if a[9] != 0: s.put_32(a[9])
-		if a[10] != 0.0: s.put_float(a[10])
-		if a[11] != 0.0: s.put_float(a[11])
-		if a[13] != -1: s.put_8(a[13])
+		var s := StreamPeerBuffer.new(); s.put_u8(KINDS.find(a[Rows.Ent.KIND]) | int(a[Rows.Ent.FLAG]) << 4 | int(a[Rows.Ent.AUTO]) << 5 | int(a[Rows.Ent.DRIVER] != 0) << 6 | int(a[Rows.Ent.HOPPER] != 0.0) << 7); s.put_u8(SUBS.find(a[Rows.Ent.SUB])); s.put_u8(STATES.find(a[Rows.Ent.STATE]) | int(a[Rows.Ent.HIGH] != 0.0) << 6 | int(a[Rows.Ent.HOUSE] != -1) << 7)
+		s.put_u16(a[Rows.Ent.ID] & 0xffff); s.put_u8(a[Rows.Ent.ID] >> 16); _place(s, a[Rows.Ent.X]); _place(s, a[Rows.Ent.Z]); _angle(s, a[Rows.Ent.YAW]); s.put_half(a[Rows.Ent.T]); s.put_u8(int(clampf(ceilf(a[Rows.Ent.HEALTH] * 255.0), 0.0, 255.0)))
+		if a[Rows.Ent.DRIVER] != 0: s.put_32(a[Rows.Ent.DRIVER])
+		if a[Rows.Ent.HOPPER] != 0.0: s.put_float(a[Rows.Ent.HOPPER])
+		if a[Rows.Ent.HIGH] != 0.0: s.put_float(a[Rows.Ent.HIGH])
+		if a[Rows.Ent.HOUSE] != -1: s.put_8(a[Rows.Ent.HOUSE])
 		if parts[-1][1].size() + s.data_array.size() > MOST: parts.append([0, PackedByteArray()])
 		parts[-1][0] += 1; parts[-1][1].append_array(s.data_array)
 	var r: Array[PackedByteArray] = []
@@ -48,6 +48,7 @@ static func unpack_ents(b: PackedByteArray) -> Array:   ## [stamp, rows, part, p
 	var s := StreamPeerBuffer.new(); s.data_array = b; var stamp := s.get_double(); var k := s.get_u8(); var parts := s.get_u8(); var rows := []
 	for i in s.get_u8():
 		var f := s.get_u8(); var sub := s.get_u8(); var g := s.get_u8(); var id := s.get_u16(); id |= s.get_u8() << 16
+		# In the order of `Rows.Ent`.
 		var a := [id, KINDS[f & 15], SUBS[sub], _placed(s), _placed(s), _angled(s), STATES[g & 63], s.get_half(), s.get_u8() / 255.0]
 		a.append_array([s.get_32() if f & 64 else 0, s.get_float() if f & 128 else 0.0, s.get_float() if g & 64 else 0.0, f & 16 > 0, s.get_8() if g & 128 else -1, f & 32 > 0]); rows.append(a)
 	return [stamp, rows, k, parts]
@@ -55,20 +56,21 @@ static func unpack_ents(b: PackedByteArray) -> Array:   ## [stamp, rows, part, p
 static func pack_people(rows: Array) -> PackedByteArray:
 	var s := StreamPeerBuffer.new(); s.put_u8(rows.size())
 	for a in rows:
-		var steers: bool = a[5] != 0 or a[6] != 0; s.put_u8(int(a[7]) | int(a[8]) << 1 | int(a[5] != 0) << 2 | int(a[6] != 0) << 3 | int(a[13] != 0 or a[14] != 0) << 4 | int(a[16] != 0) << 5)
-		s.put_32(a[0]); for i in 3: _place(s, a[1][i])
-		_angle(s, a[2]); _angle(s, a[12]); s.put_8(clampi(roundi(a[3] * 80.0), -127, 127)); s.put_u8(a[4]); s.put_u32(clampi(roundi(a[9] * 8192.0), 0, 0xffffffff))
-		if a[5]: s.put_u32(a[5])
-		if a[6]: s.put_u32(a[6])
-		if steers: for i in 3: _place(s, a[10][i])
-		if steers: _angle(s, a[11])
-		if a[13] or a[14]: s.put_32(a[13]); s.put_u8(a[14])
-		s.put_u8(a[15]); if a[16]: s.put_u8(a[16])
+		var steers: bool = a[Rows.Person.VEHICLE] != 0 or a[Rows.Person.WORM] != 0; s.put_u8(int(a[Rows.Person.DEAD]) | int(a[Rows.Person.SHIELD]) << 1 | int(a[Rows.Person.VEHICLE] != 0) << 2 | int(a[Rows.Person.WORM] != 0) << 3 | int(a[Rows.Person.ON] != 0 or a[Rows.Person.SEAT] != 0) << 4 | int(a[Rows.Person.ONLY] != 0) << 5)
+		s.put_32(a[Rows.Person.PEER]); for i in 3: _place(s, a[Rows.Person.POS][i])
+		_angle(s, a[Rows.Person.YAW]); _angle(s, a[Rows.Person.LOOK]); s.put_8(clampi(roundi(a[Rows.Person.PITCH] * 80.0), -127, 127)); s.put_u8(a[Rows.Person.ANIM]); s.put_u32(clampi(roundi(a[Rows.Person.STAMP] * 8192.0), 0, 0xffffffff))
+		if a[Rows.Person.VEHICLE]: s.put_u32(a[Rows.Person.VEHICLE])
+		if a[Rows.Person.WORM]: s.put_u32(a[Rows.Person.WORM])
+		if steers: for i in 3: _place(s, a[Rows.Person.STEER][i])
+		if steers: _angle(s, a[Rows.Person.STEER_YAW])
+		if a[Rows.Person.ON] or a[Rows.Person.SEAT]: s.put_32(a[Rows.Person.ON]); s.put_u8(a[Rows.Person.SEAT])
+		s.put_u8(a[Rows.Person.ARM]); if a[Rows.Person.ONLY]: s.put_u8(a[Rows.Person.ONLY])
 	return s.data_array
 static func unpack_people(b: PackedByteArray) -> Array:
 	var s := StreamPeerBuffer.new(); s.data_array = b; var rows := []
 	for i in s.get_u8():
 		var f := s.get_u8(); var id := s.get_32(); var at := Vector3(_placed(s), _placed(s), _placed(s)); var yaw := _angled(s); var look := _angled(s); var pitch := s.get_8() / 80.0; var anim := s.get_u8(); var stamp := s.get_u32() / 8192.0
+		# In the order of `Rows.Person`.
 		var a := [id, at, yaw, pitch, anim, s.get_u32() if f & 4 else 0, s.get_u32() if f & 8 else 0, f & 1 > 0, f & 2 > 0, stamp]
 		a.append_array([Vector3(_placed(s), _placed(s), _placed(s)), _angled(s)] if f & 12 else [Vector3.ZERO, 0.0]); a.append(look); a.append_array([s.get_32(), s.get_u8()] if f & 16 else [0, 0]); a.append(s.get_u8()); a.append(s.get_u8() if f & 32 else 0); rows.append(a)
 	return rows

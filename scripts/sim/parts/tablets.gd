@@ -60,10 +60,11 @@ func may_erase(t: Dictionary, p: Sim.P) -> bool:
 	if t.own != "" and t.own == p.id: return true
 	return s.roster.settled(p.id) and not s.players.values().any(func(q): return t.own != "" and q.id == t.own) if s.dedicated else p.peer == 1
 ## [id, name, by, width, depth, pieces, whole, who holds it or 0, may they erase it]
+## In the order of `Rows.Tablet`.
 func heads(p: Sim.P = null) -> Array: return list.map(func(t): return [t.id, t.name, t.by, t.size.x, t.size.y, t.n, t.whole, _holder(t.id), p != null and may_erase(t, p)])
 var _may := {}             ## peer -> what they were last told that they may erase
 func _tell() -> void: for p: Sim.P in s.players.values(): _tell_one(p)
-func _tell_one(p: Sim.P) -> void: var h := heads(p); _may[p.peer] = h.map(func(q): return q[8]); s.emit.call("tablets", h, p.peer)
+func _tell_one(p: Sim.P) -> void: var h := heads(p); _may[p.peer] = h.map(func(q): return q[Rows.Tablet.MAY_ERASE]); s.emit.call("tablets", h, p.peer)
 func hello(p: Sim.P) -> Dictionary: return {heads = heads(p)}
 ## On a server that changes without anybody touching a tablet: a carver comes or goes, an hour is full.
 func second() -> void: if s.dedicated and list: for p: Sim.P in s.players.values(): if _may.get(p.peer) != list.map(may_erase.bind(p)): _tell_one(p)

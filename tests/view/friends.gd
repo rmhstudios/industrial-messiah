@@ -54,7 +54,7 @@ func test_carry_words() -> void:
 	var home: Factory.B = r.put.call("shack", Vector2i(60, 40)); p.view.dist = 4.4; p.yaw = 0.0; p.body_yaw = 0.0; p.pitch = -0.2
 	# where, from there in metres, what is there without a friend, and with one straight ahead of you but not under the crosshair. Under it, it is always the friend
 	for q in [["home with a full pack", home, 5.4, 5, false, "Unload pack", "Unload pack"], ["a broken machine", ruin, 3.2, 0, true, "Mend everything near", "Mend everything near"], ["home, away from it", home, 5.4, 0, false, "Open the", "Carry Benjamin"], ["on the grass", null, 0.0, 0, false, "", "Carry Benjamin"], ["a machine", tree, 4.2, 0, false, "Refiner", "Refiner"]]:
-		r.w.my_stat()[3] = {plate = q[3]} if q[3] else {}; ruin.hp = ruin.maxhp * (0.4 if q[4] else 1.0); r.w.fac.at(ruin.pos).hp = ruin.hp; var c: Vector2 = q[1].center() + Vector2(0, q[2]) if q[1] else Vector2(76, 77); if q[0] == "home, away from it": p.yaw = PI
+		r.w.my_stat()[Rows.Crew.PACK] = {plate = q[3]} if q[3] else {}; ruin.hp = ruin.maxhp * (0.4 if q[4] else 1.0); r.w.fac.at(ruin.pos).hp = ruin.hp; var c: Vector2 = q[1].center() + Vector2(0, q[2]) if q[1] else Vector2(76, 77); if q[0] == "home, away from it": p.yaw = PI
 		else: p.yaw = 0.0
 		p.body_yaw = p.yaw; p.pos = s.terrain.at(c); p.vel = Vector3.ZERO
 		for eyes in [true, false]:
@@ -222,12 +222,12 @@ func test_carry_ride() -> void:
 	b.pos = home + Vector3(30, 0, 0)
 	for how in ["jump", "blow", "enemy"]:
 		lone.call(); p.pos = s.terrain.at(stream) + Vector3.UP * 0.4; go.call(0.1); f._into(true); for i in 100: go.call(0.02); if f.drift == null or f.drift.under: break
-		go.call(0.2); ok(f.drift != null and f.drift.under, "below"); var life: float = w.my_stat()[2]
+		go.call(0.2); ok(f.drift != null and f.drift.under, "below"); var life: float = w.my_stat()[Rows.Crew.HP]
 		match how:
 			"jump": p.deeds.command("jump")
 			"blow": w.on_message("hurt", [5.0, Vector2.ZERO])
 			"enemy": w.struck([5.0, p.p2() + Vector2(1, 0), true, 0, 0.0])
-		go.call(0.04); ok(f.drift != null and f.drift.under and p.pos.y < s.terrain.height(p.pos.x, p.pos.z) - 2.0, "still below: " + how); ok(how != "enemy" or w.my_stat()[2] == life, "and unhurt"); for i in 100: go.call(0.02); if f.drift == null or not f.drift.under: break
+		go.call(0.04); ok(f.drift != null and f.drift.under and p.pos.y < s.terrain.height(p.pos.x, p.pos.z) - 2.0, "still below: " + how); ok(how != "enemy" or w.my_stat()[Rows.Crew.HP] == life, "and unhurt"); for i in 100: go.call(0.02); if f.drift == null or not f.drift.under: break
 		ok(p.p2().distance_to(w.fac.at(T + Vector2i(6, 0)).center()) < 1.2, "up at the far end: %s" % how); go.call(0.2); if f.drift: f._stand(Vector3.ZERO)
 	# thrown on a bad line. Their own machine flies `late` seconds behind yours: nobody goes backwards, nobody jumps
 	var hurl := func(late: float, walk: bool, how := "") -> Dictionary:
@@ -411,7 +411,7 @@ func test_smitten() -> void:
 	var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to]); if to in [0, 1] or to < -1: w.on_message(m, d)
 	var to_bo := func(m: String) -> Array: return said.filter(func(q): return q[0] == m and q[2] == 2)
 	bo.pos = w.terrain.at(p.p2() + Vector2(0, -2)); bo.yaw = PI; r.go.call(0.4); var from := p.pos; s.request(2, "smite", [PI, [1], []]); ok(p.tumbling and p.vel.y > 5.0, "off you go"); r.go.call(0.1); ok(p.target.get("text", "") == "Bo smote you", "and you know at once who it was: %s" % p.target); ok(p.anim & 31 == Figures.TUMBLE, "head over heels"); p.deeds.command("jump"); p.deeds.press(); ok(p.tumbling, "nothing to be done about it"); p.deeds.release()
-	r.go.call(1.6); ok(not p.tumbling and p.pos.distance_to(from) > 8.0 and not p.target.has("text"), "%.1f m, and it is over" % p.pos.distance_to(from)); ok(said.any(func(q): return q[0] == "toast" and q[1][0] == "Bo smote Asher with the jawbone of an ass."), "everybody reads it"); ok(w.my_stat()[2] == 100.0, "it did not hurt")
+	r.go.call(1.6); ok(not p.tumbling and p.pos.distance_to(from) > 8.0 and not p.target.has("text"), "%.1f m, and it is over" % p.pos.distance_to(from)); ok(said.any(func(q): return q[0] == "toast" and q[1][0] == "Bo smote Asher with the jawbone of an ass."), "everybody reads it"); ok(w.my_stat()[Rows.Crew.HP] == 100.0, "it did not hurt")
 	r.go.call(5.0); bo.pos = w.terrain.at(p.p2() + Vector2(0, -2)); p.yaw = 0.0; p.weapon = 1; r.go.call(0.4); said.clear(); p.rmb = true; r.go.call(0.1); s.request(2, "smite", [PI, [1], []]); ok(not p.tumbling, "the blade was up"); r.go.call(0.1); var back: Array = to_bo.call("smitten"); ok(back.size() == 1 and back[0][1][3] == true, "so Bo flies: %s" % [back]); p.rmb = false
 	# on something by the time it arrives: no flight, no word
 	s.parts.jawbone._rest.clear(); s.parts.jawbone._swung.clear(); s.parts.carry.chain.clear(); s.parts.carry.rest.clear(); s.parts.carry.row.clear(); r.go.call(1.5); said.clear(); p.vehicle = 99; f.on("smitten", [2, bo.p2(), Vector3(0, 8, 14), false]); p.vehicle = 0; ok(not p.tumbling and said.is_empty(), "at a wheel nothing happens and nothing is said")

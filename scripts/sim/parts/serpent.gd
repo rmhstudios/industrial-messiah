@@ -98,6 +98,7 @@ func _look(folk: Array) -> void:
 func _on_foot(p: Sim.P, at: Vector2, reach: float) -> bool: return p.dead <= 0.0 and p.on == 0 and s.afoot(p) and p.p2().distance_to(at) <= reach + (1.5 if s.trust else 0.0)
 
 # ---------------------------------------------------------------- what it does
+# In the order of `Rows.SerpentWord`.
 func _message() -> Array: return [act, gone, to.x, to.y, ring, since, whom]
 func _do(what: String, where := Vector2.ZERO, who := 0, round_ := D.ring) -> void:
 	act = what; to = where; whom = who; ring = round_; since = 0.0; s.emit.call("serpent", _message(), 0)

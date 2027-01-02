@@ -23,7 +23,7 @@ func command(a: String) -> bool:
 		p.tools.gesture(Figures.PLACE); if deeds[-1][0] != "built": Sfx.play("unbuild", p.pos)   # what goes makes its own noise
 	w.guess.act("undo"); w.hud.refresh(); return true
 ## Whether what was last told still is your newest: not while something you did since is on its way, and a tablet may be.
-func _fresh() -> bool: return asked <= maxi(_seen, w.my_stat()[7]) and w.feature("tablets").asked.is_empty()
+func _fresh() -> bool: return asked <= maxi(_seen, w.my_stat()[Rows.Crew.SEQ]) and w.feature("tablets").asked.is_empty()
 ## For Guess, on the machine of a guest: request `q` takes back the newest deed.
 func guess(q: int) -> void:
 	_out.append(q); if not _fresh() or deeds.is_empty(): return

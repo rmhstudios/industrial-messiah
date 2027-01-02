@@ -10,7 +10,7 @@ const DOOR := 0.4                            ## seconds in which the light chang
 
 var K: Dictionary = Data.KEEPS   ## how long to hold, how near to stand, seals. The host judges all of it
 var keeps := {}          ## id -> KeepView
-var rows := {}           ## id -> [house, flags, awake, cleared, caskets, living, captain]
+var rows := {}           ## id -> a row of `Rows.KeepState`
 var _seen := {}          ## id -> {chamber number: you have been in it}
 var _rooms := {}         ## id -> KeepView.chambers
 var _slots := []         ## [light, lamp it shows or [], how much of it]. The first `LAMPS[0]` cast shadows
@@ -33,7 +33,7 @@ func warm(stand: Node3D) -> void:
 
 ## The keep as it stands there, for captains and scenes.
 func props(k: String) -> KeepView: return keeps.get(k)
-func flags(k: String) -> int: return rows[k][1] if rows.has(k) else 0
+func flags(k: String) -> int: return rows[k][Rows.KeepState.FLAGS] if rows.has(k) else 0
 func stands(k: String) -> bool: return flags(k) & 1 != 0
 func own(k: String) -> bool: return flags(k) & 64 != 0
 ## [place, a word] of the nearest keep that stands and is not the crew's, for the guide, leaving out those of `but`. []: none, or you are in it.
@@ -51,7 +51,7 @@ func hello(d: Dictionary) -> void: state(d)
 func state(d: Dictionary) -> void:
 	var told := {}
 	for r: Array in d.get("k", []):
-		var k: String = Keeps.IDS[r[0]]; var first: bool = not rows.has(k) or not keeps[k].visible; rows[k] = r; told[k] = true; _show(k, first)
+		var k: String = Keeps.IDS[r[Rows.KeepState.INDEX]]; var first: bool = not rows.has(k) or not keeps[k].visible; rows[k] = r; told[k] = true; _show(k, first)
 	for k: String in rows.keys(): if not told.has(k): rows.erase(k); keeps[k].visible = false; _ore(k, false); KeepWalls.fall(w.terrain, k)   # no keep in this world, or not under its rules
 func _show(k: String, at_once: bool) -> void:
 	var v: KeepView = keeps[k]; var f := flags(k); var up := f & 1 != 0; var beaten := f & 32 != 0
@@ -60,7 +60,7 @@ func _show(k: String, at_once: bool) -> void:
 	v.fires(up); v.bars(3 if beaten else f >> 1 & 3, at_once)
 	var open: bool = f & 8 == 0 and (beaten or f & 6 == 6); if not at_once and v.leaf_open() != open: Sfx.play("clang", v.world_at(Keeps.pairs(k, "I")[0][0], 2.0), 1.0, 0.6)
 	v.gate(open, at_once); v.angel(f & 16 != 0, at_once)
-	var c := v.caskets; for i in c.size(): v.casket(i, rows[k][4] & 1 << _chamber(k, c[i]) != 0 or _sure.has("%s/%d" % [k, i]), at_once)
+	var c := v.caskets; for i in c.size(): v.casket(i, rows[k][Rows.KeepState.CASKETS] & 1 << _chamber(k, c[i]) != 0 or _sure.has("%s/%d" % [k, i]), at_once)
 ## A guest has no rules of its own: the ground under a keep and what stands in the way come to them from what the host says, as `KeepRules._shut` does it.
 func _walls(k: String, f: int, there: bool) -> void:
 	if there: w.terrain.level_keep(k)
@@ -89,7 +89,7 @@ func aim(_o: Vector3, dir: Vector3) -> Dictionary:
 	var c := v.caskets
 	for i in c.size():
 		var s := Keeps.spot(c[i].x, c[i].y); var n := _chamber(k, c[i])
-		if f & 1 and q[1].distance_to(s) < float(K.get("casket", 2.6)) and not rows[k][4] & 1 << n and not _sure.has("%s/%d" % [k, i]) and _facing(dir, v.world_at(s)): return {use = "casket", keep = k, n = n, i = i, text = "Open"}
+		if f & 1 and q[1].distance_to(s) < float(K.get("casket", 2.6)) and not rows[k][Rows.KeepState.CASKETS] & 1 << n and not _sure.has("%s/%d" % [k, i]) and _facing(dir, v.world_at(s)): return {use = "casket", keep = k, n = n, i = i, text = "Open"}
 	var al := v.altar_p
 	if f & 32 and q[1].distance_to(al) < float(K.get("altar", 3.5)) and _facing(dir, v.world_at(al)): return {use = "altar", keep = k, text = "Altar"}
 	return {}
@@ -98,7 +98,7 @@ func use(t: Dictionary) -> bool:
 		"bond": _hold = 0.0; _keep = t.keep; return true
 		"casket":
 			Net.send("casket", [t.keep, t.n]); var r: Array = rows[t.keep]   # it opens at once where the host will let it: a cleared chamber, or a keep that is beaten
-			if r[3] & 1 << t.n or r[1] & (32 | 64): _sure["%s/%d" % [t.keep, t.i]] = 2.0; keeps[t.keep].casket(t.i, true); Sfx.play("open", w.player.pos)
+			if r[Rows.KeepState.CLEARED] & 1 << t.n or r[Rows.KeepState.FLAGS] & (32 | 64): _sure["%s/%d" % [t.keep, t.i]] = 2.0; keeps[t.keep].casket(t.i, true); Sfx.play("open", w.player.pos)
 			return true
 		"altar": _altar = t.keep; w.hud.open(id); return true
 	return false
@@ -109,11 +109,11 @@ func draw_page(c: Control) -> void:
 	var k := _altar; var names: Array = K.get("names", []); w.hud.header(c, names[Keeps.IDS.find(k)] if k and names else "Altar"); var h := UI.h(12); c.add_child(h); if not rows.has(k): return
 	var f := flags(k); var boons: Feature = w.feature("boons"); var seals := Boons.price(boons.wins(k)); var add := func(t: String, what: String, enabled: bool) -> void:
 		var b := UI.button(t, func() -> void: Net.send("altar", [k, what]); w.hud.close()); b.disabled = not enabled; h.add_child(b)
-	if f & 32 and rows[k][6] == 3: add.call("Call him back · %d seals" % seals, "call", w.my_stat()[3].get("seal", 0) >= seals)
+	if f & 32 and rows[k][Rows.KeepState.CAPTAIN] == 3: add.call("Call him back · %d seals" % seals, "call", w.my_stat()[Rows.Crew.PACK].get("seal", 0) >= seals)
 	if f & 1:
 		if f & 32 and not f & 64: add.call("Let it stand", "stand", true); add.call("Let it fall", "fall", true)
 		elif f & 64: add.call("Let it fall", "fall", true)
-	if f & 32 and rows[k][6] == 3: c.add_child(UI.label("Beat him again: %s" % boons.next(k), UI.NOTE, UI.GOOD))
+	if f & 32 and rows[k][Rows.KeepState.CAPTAIN] == 3: c.add_child(UI.label("Beat him again: %s" % boons.next(k), UI.NOTE, UI.GOOD))
 
 # ---------------------------------------------------------------- every frame
 func step(dt: float) -> void:
@@ -184,7 +184,7 @@ func on_map(m: Control, to_map: Callable, k: float) -> void:
 	for n: String in keeps:
 		if not stands(n): continue
 		var f := Keeps.frame(w.terrain, n); var cell := Vector2.ONE * (Keeps.TILE + 0.6 / k); var walls := {}; var floors := []
-		var bits: int = rows[n][2] | rows[n][3]
+		var bits: int = rows[n][Rows.KeepState.BANDED] | rows[n][Rows.KeepState.CLEARED]
 		for i: int in _rooms[n]:
 			if not _seen[n].has(i) and not bits & 1 << i: continue
 			for t: Vector2i in _rooms[n][i]:

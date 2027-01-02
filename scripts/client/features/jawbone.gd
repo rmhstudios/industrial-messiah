@@ -59,7 +59,7 @@ func _smitten(by: int, from: Vector2, v: Vector3, back: bool) -> void:
 	var p := w.player; if p.dead or p.vehicle or p.worm or not SimSeats.stands(p.on, p.seat) or p.below() or w.ents.over.get(w.my_id, [0]).is_empty(): return   # you were on something before it arrived: you did not fly, and nobody hears that you did
 	if not back and p.blade.guard(from) == "parry": Pad.buzz(1.0, 0.7, 0.16); w.tempo.strike(3); w.effect("parry", p.pos, 0); Net.send("smitten_as", [by, "parry"]); return
 	p.flight.fling(v); Sfx.play("smite", p.pos + Vector3.UP); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.4); w.tempo.strike(2)
-	_said = ("%s turned it upon you" if back else "%s smote you") % String(w.stat(by)[1]).replace("{", "").replace("}", "")
+	_said = ("%s turned it upon you" if back else "%s smote you") % String(w.stat(by)[Rows.Crew.NAME]).replace("{", "").replace("}", "")
 	if not back: Net.send("smitten_as", [by, ""])
 func state(d: Dictionary) -> void:
 	rest = {}; for q: Array in d.get("rest", []): rest[q[0]] = _now + q[1]

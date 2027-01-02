@@ -64,7 +64,7 @@ func step(dt: float) -> void:
 ## emit("parley", [house, what, pact ids, who spoke]): yes, no, offer, broken, quit.
 func on(m: String, d: Variant) -> bool:
 	if m != "parley": return false
-	var h: int = d[0]; var what: String = d[1]; var mine: bool = w.my_id >= 0 and d[3] == w.my_stat()[1]
+	var h: int = d[0]; var what: String = d[1]; var mine: bool = w.my_id >= 0 and d[3] == w.my_stat()[Rows.Crew.NAME]
 	var seen: bool = mine and pending == [h, what]
 	if mine and what in ["yes", "no"]:
 		pending = []

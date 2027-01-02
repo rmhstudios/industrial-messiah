@@ -67,7 +67,7 @@ func test_measures_chosen() -> void:
 func test_full_stores() -> void:
 	var w := world(); await frames(3); w.st.cap = 100; w.st.storage = {plate = 100, gear = 140, wire = 95}; var me: Array = w.my_stat()
 	me[3] = {plate = 9, gear = 2}; ok(not w.can_unload(), "nothing of it fits"); me[3] = {plate = 9, wire = 9}; ok(w.can_unload(), "some of it does")
-	me[3] = {plate = 9, gear = 2, wire = 9}; var sim := Net.sim; Net.sim = null; w.guess.act("deposit"); Net.sim = sim; ok(w.my_stat()[3] == {plate = 9, gear = 2, wire = 4} and w.st.storage == {plate = 100, gear = 140, wire = 100}, "a guest sees at once what stays: %s %s" % [w.my_stat()[3], w.st.storage]); leave(w)
+	me[3] = {plate = 9, gear = 2, wire = 9}; var sim := Net.sim; Net.sim = null; w.guess.act("deposit"); Net.sim = sim; ok(w.my_stat()[Rows.Crew.PACK] == {plate = 9, gear = 2, wire = 4} and w.st.storage == {plate = 100, gear = 140, wire = 100}, "a guest sees at once what stays: %s %s" % [w.my_stat()[Rows.Crew.PACK], w.st.storage]); leave(w)
 ## The windows of what you built are called as it is.
 func test_station_titles() -> void:
 	var w := world(); await frames(3)

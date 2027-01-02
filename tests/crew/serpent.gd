@@ -36,8 +36,8 @@ func host(b) -> void:
 
 func guest(b) -> void:
 	var f = b.w.feature("serpent"); await b.wait_mark("come"); var mid: Vector2 = Serpent.bed(b.w.terrain); _put(b, mid + Vector2(5, 2)); await b.wait(0.3); b.mark("here")
-	await b.wait_mark("woken", 25); await b.until(func(): return f.act == "wake" and f.bar.visible, 2, "to see it wake"); _put(b, mid + Vector2(5, 2)); var hp: float = b.w.my_stat()[2]
-	await b.wait_mark("strike", 15); await b.until(func(): return f.act == "strike", 1, "to see it strike"); await b.until(func(): return b.w.my_stat()[2] < hp - 10.0, 4, "the blow"); b.ok(b.w.my_stat()[2] > 0.0, "it hurts, and does not fell: %.0f left" % b.w.my_stat()[2]); b.mark("struck")
+	await b.wait_mark("woken", 25); await b.until(func(): return f.act == "wake" and f.bar.visible, 2, "to see it wake"); _put(b, mid + Vector2(5, 2)); var hp: float = b.w.my_stat()[Rows.Crew.HP]
+	await b.wait_mark("strike", 15); await b.until(func(): return f.act == "strike", 1, "to see it strike"); await b.until(func(): return b.w.my_stat()[Rows.Crew.HP] < hp - 10.0, 4, "the blow"); b.ok(b.w.my_stat()[Rows.Crew.HP] > 0.0, "it hurts, and does not fell: %.0f left" % b.w.my_stat()[Rows.Crew.HP]); b.mark("struck")
 	_put(b, mid + Vector2(-5, 30)); await b.wait_mark("bowed", 25); await b.until(func(): return f.act == "lay", 2, "to see it bow"); await b.until(func(): return f.act == "" and f.tamed, 15, "it to be tamed")
 	await b.wait_mark("rides", 40); var seen: Dictionary = b.w.ents.view.values().filter(func(e): return e.kind == "worm" and e.sub == "crooked")[0]; await b.until(func(): return b.w.feature("brood")._mm["head"][0][0].visible_instance_count + b.w.feature("brood")._mm["head_far"][0][0].visible_instance_count == 1, 2, "it to be drawn under its rider")
 	await b.wait_mark("rode", 9); b.ok(seen.pos.distance_to(b.kept("at")) < 25.0, "seen where it is, %.1f m off" % seen.pos.distance_to(b.kept("at"))); b.mark("saw")

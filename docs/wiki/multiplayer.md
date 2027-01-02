@@ -193,7 +193,7 @@ A vote ends when everybody has answered or the time is up. Then you see for 6 se
 | Work on during the rest | 60 seconds | More yes than no, silence is a no |
 | Who shall bear the blame, see [Scapegoat](scapegoat-and-chronicle.md) | 30 seconds | Most votes, a tie means nobody |
 | Let the [flood](flood.md) come | 60 seconds | Everybody has to agree |
-| Declare war, ask a house for an oath or release it, see [Negotiations and war](negotiations.md#houses-sworn-to-you) | 30 seconds | More yes than no, silence does not count, a tie is a no |
+| Declare war, ask for a [trial of arms](negotiations.md#a-trial-of-arms), ask a house for an oath or release it, see [Negotiations and war](negotiations.md#houses-sworn-to-you) | 30 seconds | More yes than no, silence does not count, a tie is a no |
 | What the crew votes for in the [council of the houses](negotiations.md#the-council-of-the-houses) | 30 seconds | Most votes, a tie or silence leaves the vote as it was |
 | Covenant for the next garden | 30 seconds | Most votes, a tie or silence takes the first one |
 

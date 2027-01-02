@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/parley.gd scripts/sim/parts/war.gd scripts/client/features/parley.gd scripts/client/features/war.gd scripts/sim/parts/demands.gd scripts/client/features/demands.gd scripts/sim/parts/leaders.gd scripts/client/features/leaders.gd scripts/sim/parts/feuds.gd scripts/sim/parts/envoys.gd scripts/client/features/envoys.gd scripts/sim/parts/fealty.gd scripts/client/features/fealty.gd scripts/sim/parts/council.gd scripts/client/features/council.gd Data.COUNCIL Data.FEALTY Data.ENVOYS Data.PARLEY Data.DEMANDS Data.FEUDS Data.WAR Data.LEADERS -->
+<!-- from: scripts/sim/parts/parley.gd scripts/sim/parts/war.gd scripts/client/features/parley.gd scripts/client/features/war.gd scripts/sim/parts/crowns.gd scripts/client/features/crowns.gd scripts/sim/parts/demands.gd scripts/client/features/demands.gd scripts/sim/parts/leaders.gd scripts/client/features/leaders.gd scripts/sim/parts/feuds.gd scripts/sim/parts/envoys.gd scripts/client/features/envoys.gd scripts/sim/parts/fealty.gd scripts/client/features/fealty.gd scripts/sim/parts/council.gd scripts/client/features/council.gd Data.COUNCIL Data.FEALTY Data.ENVOYS Data.PARLEY Data.DEMANDS Data.FEUDS Data.WAR Data.LEADERS Data.TRIAL Data.CROWNS -->
 # Negotiations and war
 
 From rank 2 you can sit down with each of the [four houses](houses-and-raids.md). Whoever speaks for it stands before you, and you agree on pacts, goods and talents. Here you also declare war, which you have to do before you attack a house.
@@ -281,7 +281,7 @@ To attack a house you have a pact with, declare war first. That ends the pacts, 
 
 ## Declaring war
 
-You may attack manna works, a fortress or a captain only in a war. You are told so when you come near one. Fighting off parties and raids needs no war.
+You may attack manna works, a fortress or a captain only in a war, but for a [trial of arms](#a-trial-of-arms). You are told so when you come near one. Fighting off parties and raids needs no war.
 
 ![Agag at war: swords on the names of the houses, the league that stands against you, and only peace left to choose](img/war.jpg)
 
@@ -294,6 +294,43 @@ You may attack manna works, a fortress or a captain only in a war. You are told 
 - A hostile house that raids your base is at war with you as well, without a word from you.
 
 A war ends when you make peace, when you [defeat its captain](keeps.md#when-the-captain-has-fallen), or when its favour is back at -20.
+
+## A trial of arms
+
+An ally (60 favour or more) or a house that is [sworn to you](#houses-sworn-to-you) can agree to a trial of arms. You fight its [captain in his keep](keeps.md) without war and without treachery.
+
+Press *Victory* in the window of the great houses, then *Ask for a trial of arms*. With two or more players, the crew [votes](multiplayer.md#votes) first.
+
+No trial can be had:
+
+- while you are at war with the house, while its raid is on the field or in the [flood](flood.md),
+- when you have already defeated its captain in this garden, or his keep does not stand,
+- while a trial with another house is agreed.
+
+The trial holds for 30 minutes of play. It ends when you defeat him, when all of you who are in the keep have died, when the time is up, or when a war comes of something else. A fight with him that has begun is not cut off by the time.
+
+- Only his defeat is allowed by it. Works and fortresses of the house are still attacked only in a war.
+- The garrison of the keep fights as ever.
+- He counts as defeated: for [ranks](manna-and-ranks.md#fights-that-ranks-ask-for) and for [what beating him gives](keeps.md#what-beating-them-gives-for-good).
+- The house thinks 5 better of you: he lost with honour. No truce comes of it.
+
+## Three ways to win the game of houses
+
+Press *Victory* in the window of the great houses to see how far you are.
+
+<!-- data:crowns -->
+
+| Way | What it takes | First time | Second time | Third time |
+|---|---|---|---|---|
+| **Won by the sword** | Have 3 houses sworn to you at once | Machines work 8% faster | Machines work 10% faster | Machines work 12% faster |
+| **Won by gold** | Have all four houses owe you a debt at once | The market pays 10% more | The market pays 13% more | The market pays 15% more |
+| **Won by peace** | 7 days without war, treachery or a raid lost, with no house below 0 favour | Harvesters and spires dig 8% faster | Harvesters and spires dig 10% faster | Harvesters and spires dig 12% faster |
+
+<!-- /data -->
+
+- Each way is won once in a garden, in any order. The crew is told, and the chronicle notes it.
+- Its bonus lasts, and goes along into the [next garden](flood.md#the-next-garden). There each way can be won again, and each further time adds a quarter of the first bonus on top.
+- Peace is counted from rank 9 on. A war, treachery, a raid you lose or a house below 0 favour sets the count back to nothing. Days are not counted while nobody is in the world or in the [flood](flood.md).
 
 ## Treachery
 

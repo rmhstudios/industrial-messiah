@@ -2288,6 +2288,7 @@ const UI_WINDOWS := {
 	parley_envoy_busy = 0,
 	parley_greet = 0,
 	parley_offer = 0,
+	parley_win = 0,
 	parley_side = 0,
 	parley_tribute = 0,
 	parley_war = 0,
@@ -2427,6 +2428,7 @@ const UI_OF := {
 	parley_envoy_busy = "parley",
 	parley_greet = "parley",
 	parley_offer = "parley",
+	parley_win = "parley",
 	parley_side = "parley",
 	parley_tribute = "parley",
 	parley_war = "parley",
@@ -2492,6 +2494,11 @@ func _oath(s: Sim, house: int, loyalty: float) -> void:
 func _council(s: Sim, on_: bool) -> void:
 	var part = s.parts.council; part.open = {id = part.ids + 1, pair = ["watch", "wild"], left = 872.0, crew = 0, bought = [], warned = false} if on_ else {}
 	part.ids += 1; part.rule = "spades" if on_ else ""; s.mods_changed(); w.feature("council").state(part.state()); w.feature("council").step(1.0)
+## The ways to win at their longest: one won, one half way, peace not counted, and a trial agreed with that house. What the host's parts keep is set, so that its next word says the same.
+func _crowns(s: Sim, house: int, on_: bool) -> void:
+	s.parts.crowns.take({won = {sword = 3, gold = 1}, here = ["sword"], calm = 3.25} if on_ else {}); w.feature("crowns").state(s.parts.crowns.state())
+	s.parts.war.trial = {house = house, left = 1700.0} if on_ else {}; w.feature("war").state(s.parts.war.state())
+	if on_: w.feature("envoys").debts = [1, 1, 0, 0]
 ## A matter of that house, or none: kind "greeting", "goods", "talents", "tribute" or "side", of so much. A side is claimed from its rival. What the host's part keeps is set, so that its next word says the same.
 func _demand(s: Sim, house: int, kind: String, many := 0) -> void:
 	var part = s.parts.demands; part.matter = {} if kind == "" else {id = part.ids + 1, kind = kind, house = house, left = 512.0 if kind == "greeting" else 872.0, item = Data.HOUSES[house].wants[0] if kind == "goods" else "", n = many, warned = false}
@@ -2499,7 +2506,7 @@ func _demand(s: Sim, house: int, kind: String, many := 0) -> void:
 	part.ids += 1; w.feature("demands").state(part.state()); w.feature("demands").step(1.0)   # faded in
 ## `--shot parley`: the window of the houses. `--house 0,1,2,3` takes one picture each, `--mood hostile`, `neutral` or `friend`, `--offer` lays their offer on the table,
 ## `--down` has the captain defeated, `--matter greeting`, `goods`, `talents`, `tribute` or `side` has the house ask something, `--act speak,yes` catches him in those gestures, `--at` seconds into one.
-## `--envoys` shows your envoys, `--job court`, `learn` or `sow` with one away, `--debt N` has the house owe so many, `--oath N` has it sworn to you with that loyalty.
+## `--win` shows the ways to win, `--envoys` shows your envoys, `--job court`, `learn` or `sow` with one away, `--debt N` has the house owe so many, `--oath N` has it sworn to you with that loyalty.
 func _parley() -> void:
 	var s := Net.sim; var p := w.player; cam = p.cam; p.control = false; p.camera_owned = false; p.pos = w.terrain.at(Vector2(10, 262)); cam.fov = 60; cam.look_at_from_position(w.terrain.at(Vector2(60, 235)) + Vector3.UP * 2.0, w.terrain.at(Vector2(-40, 300)) + Vector3.UP * 2.0)
 	w.hud.visible = false; for i in 8: await get_tree().process_frame
@@ -2511,6 +2518,7 @@ func _parley() -> void:
 		if a.has("debt") or a.has("envoys"): _envoys(s, house, int(a.get("debt", 0)), String(a.get("job", "")))
 		if a.has("oath"): _oath(s, house, float(a.oath))
 		if a.has("council"): _council(s, true); w.feature("envoys").debts = [1, 1, 1, 1]
+		if a.has("win"): _crowns(s, house, true)
 		if a.has("down"): f.told.down = [house]; if s.parts.keep.list.size() > house: s.parts.keep.list[house].fallen = true
 		for act in String(a.get("act", "hear")).split(","):
 			f.said = ""; w.hud.close(); f._turn_to(house); w.hud.open("parley")
@@ -2518,6 +2526,7 @@ func _parley() -> void:
 			if a.has("ask"): f.ask_war(true)
 			if a.has("envoys"): w.feature("envoys").foe = (house + 2) % 4; f.envoys(true)
 			if a.has("council"): f.sit(true)
+			if a.has("win"): f.win(true)
 			if act != "hear": f.answer({yes = "yes", no = "no", threat = "broken", speak = "offer"}[act])
 			elif not a.has("war"): f.stage.gesture("hear")
 			for i in int(float(a.get("at", "0.9" if act != "hear" else "1.6")) * 30.0): RenderingServer.render_loop_enabled = false; f.step(1.0 / 30.0); await get_tree().process_frame
@@ -2675,6 +2684,7 @@ func _ui() -> void:
 		if q.begins_with("parley"): _parley_state(s, 1, "friend" if q == "parley_offer" else "neutral", q == "parley_offer", q != "parley_war" and q != "parley_ask", q == "parley_war"); s.parts.caravan.camps = maxi(1, s.parts.caravan.camps)
 		if q.begins_with("parley_envoy"): _envoys(s, 1, Data.ENVOYS.owed, "sow" if q == "parley_envoy_busy" else ""); s.credits = 0.0; w.st.credits = 0.0
 		if q == "parley_council": _council(s, true); w.feature("envoys").debts = [1, 1, 1, 1]
+		if q == "parley_win": _crowns(s, 1, true)
 		if q in ["parley_greet", "parley_demand"]: _demand(s, 1, "greeting" if q == "parley_greet" else "goods", 99999999)
 		if q in ["parley_side", "parley_tribute"]: _demand(s, 1, q.trim_prefix("parley_"), 99999999)
 		if a.has("reach"): Pad.on = true; Pad.changed.emit()
@@ -2752,6 +2762,7 @@ func _ui() -> void:
 					await get_tree().process_frame; for l: Label in h.win.find_children("*", "Label", true, false): if l.text == Data.TECHS[a.tip].desc: for sc in h.win.find_children("*", "ScrollContainer", true, false): if sc.is_ancestor_of(l): sc.ensure_control_visible(l.get_parent())
 		if q == "parley_ask": w.feature("parley").ask_war(true)
 		if q == "parley_council": w.feature("parley").sit(true)
+		if q == "parley_win": w.feature("parley").win(true)
 		if q.begins_with("parley_envoy"): w.feature("envoys").foe = 3; w.feature("parley").envoys(true)
 		await get_tree().create_timer(secs).timeout; if q == "early": await get_tree().create_timer(0.5).timeout   # the goal card is still sliding in
 		if q.begins_with("parley"): for x in h.toasts.get_children(): x.free()   # the window is wide: what others say meanwhile is not what is looked at here
@@ -2764,6 +2775,7 @@ func _ui() -> void:
 		if q in ["demand", "demand_side", "demand_tribute", "parley_greet", "parley_demand", "parley_side", "parley_tribute"]: _demand(s, 0, "")
 		if q == "map_feud": s.parts.feuds.take({}); w.feature("feuds").state({})
 		if q == "parley_council": _council(s, false)
+		if q == "parley_win": _crowns(s, 1, false)
 		if q.begins_with("parley"): s.parts.war.take({}); s.parts.parley.pacts = []; s.parts.parley.offers = {}; _envoys(s, 1, 0)   # else a war begins over the windows that follow
 		if q.begins_with("tablets_shelf"): var f := w.feature("tablets"); f._tab = 0; f.shelf = Shelf.new(); Shelf.dir = _shelf_was
 		if q in ["damage", "map_damage", "report"]: var f := w.feature("damage"); f.take([[], f.rows.keys()]); f.card.visible = false

@@ -61,6 +61,9 @@ Deeds mark what you have done for the first time. They give no reward and change
 | **Full Crew** | Play with 8 people at once |
 | **Shift Lead** | Work the same garden for 30 hours |
 | **Treasures of Darkness** | Open the lost treasury |
+| **They That Take the Sword** | Have three houses sworn to you at once |
+| **The Borrower Is Servant** | Have all four houses owe you a debt at once |
+| **Peace, Be Still** | Keep seven days of peace with the great houses |
 
 <!-- /data -->
 

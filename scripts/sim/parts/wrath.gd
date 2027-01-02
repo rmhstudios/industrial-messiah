@@ -11,7 +11,7 @@ const WHY := {works = "a works broken", dig = "a load dug by hand", giant = "a g
 	filled = "a contract filled", bargain = "a bargain struck", beg = "talents for nothing", broken = "a pact broken", quit = "a pact ended", held = "held back by a bargain", war = "war declared", released = "you let them go", glad = "war on its rival", treachery = "treachery", gift = "a gift", rival = "a favour to its rival", heal = "left in peace", fade = "old favours are forgotten", before = "how you stood before", captain = "its captain fell", told = "somebody said so",
 	greeted = "a greeting returned", slighted = "a greeting thrown back", defied = "you defied its rival", met = "a demand met", refused = "a demand refused", silence = "silence taken as an insult",
 	stood = "you stood with them", against = "you stood against them", aside = "you stood aside", won = "a fight won with your help",
-	courted = "your envoy at their court", caught = "your envoy caught spying"}
+	courted = "your envoy at their court", caught = "your envoy caught spying", trial = "he lost with honour"}
 var last := [[], [], [], []]          ## what moved each relationship last, and by how much: [key of WHY, change]
 var dear := [0.0, 0.0, 0.0, 0.0]      ## seconds until a gift to that house costs what the first did
 var truce := [0.0, 0.0, 0.0, 0.0]     ## seconds of peace that are left after its captain fell
@@ -81,6 +81,7 @@ func stronghold(house: int, at: Vector2) -> void: held[house] += 1; broke(house,
 func regained(house: int) -> void: held[house] = maxi(0, held[house] - 1)
 ## The captain in the keep of that house has fallen. In a war they keep the peace for a while and the war is over. Without one it is treachery, and there is no peace.
 func captain(house: int) -> void:
+	var war_: Part = s.parts.get("war"); if war_ and war_.tried(house): war_.lost_trial(house); return
 	if _struck(house): anger(house, W.stronghold); return
 	if truce[house] > 0.0: return
 	truce[house] = B.truce; full_of[house] = 0.0; grown[house] = 0.0; _ask[house] = {}; move(house, 0.0, "captain", false); s.parts.opinions.only(house, "captain")

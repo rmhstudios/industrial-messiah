@@ -141,6 +141,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 |---|---|---|
 | `joined` | | Somebody came |
 | `grown` | | The world became one for a group. `who`: the second person who has played here for an hour |
+| `crown` | which way of `Data.CROWNS` | The crew won a way of the game of houses |
 | `built`, `removed` | type, and for tablets how many | By a player. A whole room is one `built`, of type `room` |
 | `raised` | how many | Somebody raised or lowered buildings with the trowel |
 | `lost` | type | A building was destroyed, nobody is named |

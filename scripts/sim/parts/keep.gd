@@ -355,6 +355,13 @@ func felled() -> Array: return list.filter(func(k): return k.given).map(func(k):
 func foes() -> int:
 	if s.promise().get("mods", {}).get("raids", 1.0) <= 0.0 or s.raid_t > Data.WRATH.never: return 0
 	return Keeps.IDS.size() - list.filter(func(k): return k.never).size()
+## For a trial of arms, see the part `war`. Does the captain of that house sit in his keep?
+func awaits(house: int) -> bool: var k := _find(Keeps.IDS[house]); return k != null and k.stands and not k.own and not k.fallen
+## Is the inner gate shut behind somebody, so that he is being fought?
+func fighting(house: int) -> bool: var k := _find(Keeps.IDS[house]); return k != null and k.shut
+## Everybody within the walls of that house's keep, whether they stand or have fallen.
+func within(house: int) -> Array:
+	var id: String = Keeps.IDS[house]; return s.players.values().filter(func(p: Sim.P): return Keeps.here(s.terrain, p.p2()) == id)
 ## From the part `captains`. folk: peers or players who were in the court, the one who struck last first.
 func fallen(id: String, folk: Array) -> void:
 	var k := _find(id); if k == null or not k.cap in [WAKING, FIGHTS]: return

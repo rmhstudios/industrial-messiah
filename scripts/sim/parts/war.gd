@@ -2,26 +2,30 @@ class_name War extends Part
 ## War with a house: whoever breaks their works or their fortress or defeats their captain does it in a war, or it is treachery. War begins some time after
 ## it was declared, at once when their raid comes upon the base or by treachery, and ends with peace, with their captain's truce, or when their favour is
 ## back at neutral. After treachery other houses stand together against the crew for a while. `Wrath` asks here before a blow has its price, and tells when
-## favour rises. The numbers are in Data.WAR.
+## favour rises. An ally or a sworn house may agree to a trial of arms instead, in which their captain is fought without either. The numbers are in Data.WAR and
+## Data.TRIAL.
 
-const D := Data.WAR
+const D := Data.WAR; const T := Data.TRIAL
 
 var begun: Array = []    ## houses at war with the crew
 var soon := {}           ## house -> seconds until the war that was declared on it begins
 var league := {}         ## {victim, left: seconds, others: [house, ...]}, empty: none
+var trial := {}          ## the trial of arms that is agreed: {house, left: seconds of play}, empty: none
 var _warned := {}        ## peer -> {house, or house + 4 once war is declared: seconds until they are told again}
 
 func at_war(house: int) -> bool: return house in begun or soon.has(house)
 ## May that house be struck? The one place that says so.
 func fair(house: int) -> bool: return house in begun
 func members() -> Array: return [league.victim] + league.others if league else []
+func tried(house: int) -> bool: return trial.get("house", -1) == house
 
 # ---------------------------------------------------------------- how it begins
 func request(p: Sim.P, act: String, a: Array) -> bool:
-	if act != "war": return false
+	if not act in ["war", "trial"]: return false
 	if a.size() != 1 or not a[0] is int or a[0] < 0 or a[0] > 3: return true
 	var h: int = a[0]
-	if at_war(h): s.toast("You are at war with them already" if fair(h) else "War with them is declared already", "bad", p.peer)
+	if act == "trial": _ask_trial(p, h)
+	elif at_war(h): s.toast("You are at war with them already" if fair(h) else "War with them is declared already", "bad", p.peer)
 	else: s.parts.fealty.put_to_crew("war%d" % h, "%s asks: declare war on the %s?" % [p.name, Data.HOUSES[h].name], p, _voted.bind(h, p.name))
 	return true
 func _voted(h: int, who: String) -> void:
@@ -67,6 +71,48 @@ func _unswear(house: int) -> void: var p: Part = s.parts.get("fealty"); if p: p.
 func _tell(house: int, what: String, others := []) -> void: s.emit.call("war", [house, what, others], 0)
 static func _span(sec: float) -> String: var m := ceili(sec / 60.0); return "%d seconds" % ceili(sec) if sec < 60.0 else "1 minute" if m == 1 else "%d minutes" % m
 
+# ---------------------------------------------------------------- a trial of arms
+## Why that house agrees to no trial, in words for players, or "". c: {house, rep: of that house, sworn: houses that are, war, raid: theirs is on the field,
+## flood, stands: its captain sits in his keep, fallen: he was defeated in this garden, trial: the house whose trial is agreed, -1: none}.
+static func why_no_trial(c: Dictionary) -> String:
+	if c.trial == c.house: return "The trial is agreed"
+	if c.war: return "You are at war with them"
+	if not c.house in c.sworn and c.rep < T.favour: return "They agree as your ally, or sworn to you"
+	if c.fallen: return "You have defeated their captain in this garden"
+	if not c.stands: return "Their captain is not in his keep"
+	if c.raid: return "Not while their raid is on"
+	if c.flood: return "Not in the flood"
+	if c.trial >= 0: return "One trial at a time. The %s waits for you" % Data.HOUSES[c.trial].name
+	return ""
+## What this side knows, for `why_no_trial`.
+func sight(house: int) -> Dictionary:
+	var keeps: KeepRules = s.parts.keep
+	return {house = house, rep = s.rep[house], sworn = s.parts.fealty.oath.keys(), war = at_war(house), raid = s.raid.get("house", -1) == house and not s.parts.raids.told().is_empty(),
+		flood = s.ending(), stands = keeps.awaits(house), fallen = Keeps.IDS[house] in keeps.felled(), trial = trial.get("house", -1)}
+func _ask_trial(p: Sim.P, h: int) -> void:
+	var why := why_no_trial(sight(h)); if why != "": s.toast(why, "bad", p.peer); return
+	s.parts.fealty.put_to_crew("trial%d" % h, "%s asks: ask the %s for a trial of arms?" % [p.name, Data.HOUSES[h].name], p, _agree.bind(h))
+func _agree(h: int) -> void:
+	var why := why_no_trial(sight(h))
+	if why != "": s.toast("The %s agrees to no trial now: %s" % [Data.HOUSES[h].name, why], "bad"); return
+	trial = {house = h, left = T.time}; s.toast("The %s agrees to a trial of arms. Defeat %s in his keep within %d minutes" % [Data.HOUSES[h].name, Data.KEEPS.captains[h], int(T.time / 60.0)], "good")
+## Their captain was defeated in the trial, see `Wrath.captain`: nobody calls that war or treachery, and no truce comes of it.
+func lost_trial(h: int) -> void:
+	trial = {}; s.parts.wrath.move(h, s.rep[h] + T.honour, "trial")
+	s.toast("%s lost the trial with honour" % Data.KEEPS.captains[h], "good")
+func _end_trial(words: String) -> void:
+	var h: int = trial.house; trial = {}; s.toast(words % Data.HOUSES[h].name, "bad")
+## Once a second. It is over if war comes of something else, if the crew is beaten in the keep, or when the time is up. A fight that has begun is fought to its end.
+func _trial_second() -> void:
+	if trial.is_empty(): return
+	var h: int = trial.house; var keeps: KeepRules = s.parts.keep
+	if at_war(h) or s.ending() or not keeps.awaits(h): _end_trial("The trial of arms with the %s is off"); return
+	if s.players.is_empty(): return
+	var folk := keeps.within(h)
+	if not folk.is_empty() and folk.all(func(p: Sim.P): return p.dead > 0.0): _end_trial("You were beaten. The trial of arms with the %s is over"); return
+	trial.left = maxf(1.0 if keeps.fighting(h) else 0.0, trial.left - 1.0)
+	if trial.left <= 0.0 and not keeps.fighting(h): _end_trial("The time for the trial of arms with the %s is over")
+
 # ---------------------------------------------------------------- how it ends
 ## Their favour has risen to neutral or better, see `Wrath.move`.
 func ease(house: int) -> void: over(house)
@@ -89,6 +135,7 @@ func join_raid(r: Dictionary) -> void:
 
 # ---------------------------------------------------------------- time, and who comes too near
 func second() -> void:
+	_trial_second()
 	for h: int in soon.keys():
 		soon[h] -= 1.0
 		if soon[h] <= 0.0: _enter(h); _tell(h, "begun"); s.toast("War with the %s has begun" % Data.HOUSES[h].name, "bad")
@@ -107,7 +154,7 @@ func sites() -> Array:
 	var l := []; var works: Part = s.parts.get("diggings"); var forts: Part = s.parts.get("strongholds"); var keeps: Part = s.parts.get("keep")
 	if works is Diggings and works._on: for w in works.list: if w.present and not w.broken: l.append([w.q.house, w.q.at, "manna works"])
 	if forts is Strongholds and forts._on: for h in forts.list: if h.q.kind != Strongholds.SQUATTERS and not h.broken: l.append([h.q.house, h.q.at, "fortress"])
-	if keeps is KeepRules and keeps._on: for k in keeps.list: if k.stands and not k.own and not k.fallen and not k.never: l.append([k.h, Keeps.frame(s.terrain, k.id) * (Keeps.pairs(k.id, "G")[0][0] as Vector2), "keep"])
+	if keeps is KeepRules and keeps._on: for k in keeps.list: if k.stands and not k.own and not k.fallen and not k.never and not tried(k.h): l.append([k.h, Keeps.frame(s.terrain, k.id) * (Keeps.pairs(k.id, "G")[0][0] as Vector2), "keep"])
 	return l
 
 # ---------------------------------------------------------------- told and kept
@@ -117,16 +164,18 @@ func state() -> Dictionary:
 	if soon:
 		d.soon = {}; for h: int in soon: d.soon[h] = ceili(soon[h])
 	if league: d.league = [league.victim, ceili(league.left), league.others.duplicate()]
+	if trial: d.trial = [trial.house, ceili(trial.left / 60.0) * 60]
 	return d
 func keep() -> Dictionary:
 	var d := {}
 	if begun: d.at = begun.duplicate()
 	if soon: d.soon = soon.duplicate()
 	if league: d.league = [league.victim, league.left, league.others.duplicate()]
+	if trial: d.trial = trial.duplicate()
 	return d
 static func _house(x: Variant) -> bool: return x is int and x >= 0 and x < 4
 func take(d: Dictionary) -> void:
-	begun = []; soon = {}; league = {}; _warned = {}
+	begun = []; soon = {}; league = {}; trial = {}; _warned = {}
 	var x: Variant = d.get("at")
 	if x is Array:
 		for h: Variant in x: if _house(h) and not h in begun: begun.append(h)
@@ -137,3 +186,6 @@ func take(d: Dictionary) -> void:
 	if x is Array and x.size() == 3 and _house(x[0]) and x[0] in begun and x[2] is Array:
 		var others := []; for h: Variant in x[2]: if _house(h) and h != x[0] and h in begun and not h in others: others.append(h)
 		var t: float = Wrath._num(x[1], 0.0, D.league, 0.0); if t > 0.0 and others: league = {victim = x[0], left = t, others = others}
+	x = d.get("trial")
+	if x is Dictionary and _house(x.get("house")) and not at_war(x.house):
+		var left: float = Wrath._num(x.get("left"), 0.0, T.time, 0.0); if left > 0.0: trial = {house = x.house, left = left}

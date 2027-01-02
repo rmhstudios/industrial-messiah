@@ -16,7 +16,7 @@ For each further person inside, about a third more come.
 
 ## Before you go
 
-[Declare war](negotiations.md#declaring-war) on the captain's house first, or beating him is [treachery](negotiations.md#treachery).
+[Declare war](negotiations.md#declaring-war) on the captain's house first, or beating him is [treachery](negotiations.md#treachery). A friend of yours can agree to a [trial of arms](negotiations.md#a-trial-of-arms) instead.
 
 ## Entrances
 
@@ -113,7 +113,7 @@ The smith of the first forge. He takes 8 seconds to rise, and nothing harms him 
 
 His house thinks 0 of you and keeps a truce for 3 hours: it sends nobody and thinks no worse than neutral. The war with it is over.
 
-Without a declared war there is no truce. Calling him back at the altar needs no war.
+After a [trial of arms](negotiations.md#a-trial-of-arms) there is no truce and no treachery. Without a declared war there is no truce. Calling him back at the altar needs no war.
 
 The altar in the court asks whether the keep shall fall or stand. Everybody has 60 seconds to answer. The most voices win, in a tie the player who struck him last decides, and if nobody answers it falls.
 

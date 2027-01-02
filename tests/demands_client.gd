@@ -205,3 +205,14 @@ func test_council_view_guess() -> void:
 	council_(h); s.parts.flood.phase = 1; f.vote(1); ok(f.open.crew == 1 and part.open.crew == -1, "shown at once, though the host does not take it")
 	s.parts.flood.phase = 0; f.state(part.state()); ok(f.open.crew == 1, "believed for a moment"); f.step(f.SURE + 0.1); f.state(part.state()); ok(f.open.crew == -1, "then it is gone")
 	leave_(w)
+func test_crowns_view() -> void:
+	var h: Array = await house_(); var w: World = h[0]; var s: Sim = h[1]; var table = h[4]; var f = w.feature("crowns"); var war: War = s.parts.war
+	s.parts.crowns.take({}); f.state({}); s.rep[1] = 0.0; w.st.rep[1] = 0.0; table.open_on(1); await frames(3)
+	button_(table, "crowns").pressed.emit(); await frames(3)
+	ok(words_(w).contains("Won by the sword") and words_(w).contains("Won by gold") and words_(w).contains("Won by peace") and words_(w).contains("0 of 3 sworn") and words_(w).contains("0 of 4 owe you") and button_(table, "trial").disabled and words_(w).contains("They agree as your ally"), "the sheet: %s" % words_(w))
+	s.raid_t = 0.0; s.parts.keep.tick(0.1); w.feature("keep").state(s.parts.keep.state()); s.rep[1] = Data.TRIAL.favour; w.st.rep[1] = Data.TRIAL.favour; f.step(0.1); await frames(2)
+	var b := button_(table, "trial"); ok(not b.disabled, "an ally may be asked: %s" % words_(w))
+	b.pressed.emit(); await frames(3); w.feature("war").state(war.state()); f.step(0.1); await frames(2)
+	ok(war.tried(1) and b.disabled and words_(w).contains("Their captain waits in his keep for"), "agreed at once: %s %s" % [war.trial, words_(w)])
+	button_(table, "crowns_back").pressed.emit(); await frames(3); ok(button_(table, "trial") == null and button_(table, "fealty") != null, "back to the table")
+	war.trial = {}; w.feature("war").trial = []

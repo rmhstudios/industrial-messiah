@@ -46,6 +46,7 @@ const ROWS := {
 	council = [25, ["And the elders of the houses sat in the gate and spake long, and chose {what}.", "And a decree went out from the council, and it was called {what}.", "And they took counsel together from morning until evening, and brought forth {what}."]],
 	war = [45, ["For by wise counsel thou shalt make thy war: and in multitude of counsellors there is safety. And {who} asked no one.", "And {who} sent word unto {what}, that they might make ready.", "To every thing there is a season: and {who} said that this was the season for war.", "And war was proclaimed against {what}, and they sat down to supper early."]],   # Prov 24:6, Eccl 3:1
 	war_on = [45, ["And {what} sent word that there should be war, and asked for no reply.", "For the tribute came not; and {what} took down their swords from the wall.", "And they that had asked for silver said that iron would serve."]],
+	crown = [75, ["And by {what} they had the upper hand over all the great houses.", "And the houses saw that the crew had prevailed by {what}, and held their peace.", "Behold, they are exalted above the houses by {what}."]],
 	fealty = [50, ["We are thy servants, said {what}. And {who} believed them.", "And {what} made a covenant to serve, and they did eat bread together.", "And {what} brought a gift unto the door, and stayed to supper."]],   # Josh 9:8
 	rebels = [60, ["Twelve years they served, and in the thirteenth year they rebelled. So did {what}, and waited not so long.", "And {what} took back their word, and took down their swords from the wall.", "And they that had said, We are thine, said it no more; and {what} shut the gate."]],   # Gen 14:4
 	field_taken = [40, ["Cursed be he that removeth his neighbour's landmark. Yet {what} set the landmark further off.", "And {what} took the field, and gave the field their own name.", "And they that had the field went out of it; and {what} came in, and sat down."]],   # Deut 27:17
@@ -111,7 +112,7 @@ static func dream(goods: Array, signs: Array) -> String:
 	var l := []; for i in mini(goods.size(), signs.size()): if DREAMS.has(goods[i]): l.append(DREAMS[goods[i]][signs[i] % DREAMS[goods[i]].size()])
 	return "Behold, there stood by the river %s. And seven lean kine came up out of the river, and did eat them up." % "; and ".join(l)
 const QUIET := ["rose", "ripe", "swung", "felled", "fed", "raised", "undone"]   ## never told, not even counted
-const GREAT := ["rank", "raid_won", "worm_slain", "serpent_tamed", "worm_ridden", "ate", "friend_sold", "named", "flood", "temple", "captain", "treasury"]   ## each makes a page the moment it happens
+const GREAT := ["rank", "raid_won", "worm_slain", "serpent_tamed", "worm_ridden", "ate", "friend_sold", "named", "flood", "temple", "captain", "treasury", "crown"]   ## each makes a page the moment it happens
 const _FIRST := ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth"]
 const _TENS := ["", "", "twent", "thirt", "fort", "fift", "sixt", "sevent", "eight", "ninet"]
 const _COUNT := ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
@@ -149,6 +150,7 @@ static func what(key: String, data: Array) -> String:
 		"raid", "raid_won", "raid_lost", "party", "party_won", "robbed", "stronghold", "works", "retaken", "toll": return "the men of the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
 		"bearer", "pact", "demand", "war", "war_on", "fealty", "rebels", "field_taken", "field_held", "treachery": return "the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
 		"council": return _low(Data.COUNCIL.decrees[x].name) if Data.COUNCIL.decrees.has(x) else "a rule of their own"
+		"crown": return {sword = "the sword", gold = "gold", peace = "peace"}.get(str(x), "a better way")
 		"captain": return Data.KEEPS.captains[x] if x is int and x >= 0 and x < Data.KEEPS.captains.size() else "a mighty one"
 		"sold":
 			if not (x is float or x is int): return str(x)

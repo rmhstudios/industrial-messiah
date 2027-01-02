@@ -149,7 +149,8 @@ func test_tell_sends() -> void:
 	for i in 12: Tell.put("statistics", s, box)
 	Tell.put("crashes", {}, box); ok(DirAccess.get_files_at(box).size() == 11, "no more than ten wait")
 	var asked := []; var serve := func(code: String) -> void:
-		for i in 3000:
+		var end := Time.get_ticks_msec() + 30000   # by the clock: without a picture thousands of frames go by while the thread that asks waits for its turn
+		while Time.get_ticks_msec() < end:
 			if t.is_connection_available():
 				var c := t.take_connection(); var h := ""
 				while not h.ends_with("}"):

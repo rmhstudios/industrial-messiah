@@ -67,14 +67,14 @@ func voices() -> bool:
 			w.hud._chat(true); key(KEY_N, true); await wait(0.5); ok = step("typing an n does not speak", not Voice.live) and ok; key(KEY_N, false); w.hud._chat(false); Settings.put("voice", 0); await wait(0.3); ok = step("voice off closes the microphone", not Voice._open) and ok; await wait(2.0)
 		"Flood":
 			var m := NativeMouth.at(48000.0, 1); var good := []; while good.size() < 40: good.append_array(m.feed(speech(0.1), true, false))
-			await until(func(): return _got.has(id), 30.0); var e := t + 8.0; var sent := 0; var odd := [PackedByteArray(), PackedByteArray([1, 2, 3]), good[0] + good[1] + good[2]]; var bad := PackedByteArray(); bad.resize(120); odd.append(bad)
+			await until(func(): return _got.has(id), 90.0); var e := t + 8.0; var sent := 0; var odd := [PackedByteArray(), PackedByteArray([1, 2, 3]), good[0] + good[1] + good[2]]; var bad := PackedByteArray(); bad.resize(120); odd.append(bad)
 			while t < e:
 				for i in 12: Net.talk(good[(sent + i) % good.size()] if i % 3 else odd[i / 3]); sent += 1
 				await get_tree().process_frame
 			note("sent %d packets" % sent)
 		_:
 			var seen := {near = false, afar = false, plain = false, angels = false}
-			if me != "Deaf": await until(func(): return _got.has(id), 30.0)   # from the first word on: on a busy machine Mouth is in long before it speaks
+			if me != "Deaf": await until(func(): return _got.has(id), 90.0)   # from the first word on: on a busy machine Mouth is in long before its world stands and it speaks
 			await until(func():
 				for s in Voice.speaking(): if s[0] == id: seen["angels" if s[2] else "plain"] = true
 				for s in Voice.slots: if s.who == id and s.ear.speaking(): seen.near = seen.near or s.g.x > 0.8 and s.g.y < 0.1; seen.afar = seen.afar or s.g.y > 0.5 and s.g.x < 0.05

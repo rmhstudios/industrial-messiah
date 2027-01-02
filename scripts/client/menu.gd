@@ -47,7 +47,7 @@ var legal := 0   ## which half of the credits
 var told := 0   ## which version of News
 const THANKS := [["Creator", "RMH Studios"],
 	["Piano", "Salamander Grand Piano V3, recorded by Alexander Holm. Licensed under Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0). Pitched and softened for this game."],
-	["Clocks", "OwlStorm and cabled_mess on freesound.org"], ["Stone, metal and leather", "Poly Haven"], ["People", "Shaped from the base mesh of MakeHuman"],
+	["Voices of the songs", "Kokoro-82M by hexgrad, Apache License 2.0. Mixed and set to our own tunes. The words are from the Aramaic of Daniel."], ["Clocks", "OwlStorm and cabled_mess on freesound.org"], ["Stone, metal and leather", "Poly Haven"], ["People", "Shaped from the base mesh of MakeHuman"],
 	["Letters", "Nunito, Forum, Jost and DejaVu Sans"], ["Engine", "Godot Engine, with godot-rust"], ["Verses", "The King James Bible"]]
 ## One text a frame, so that the page opens at once.
 func _fill(l: Control) -> void:

@@ -85,7 +85,7 @@ func pad(a: String) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if not active: return
 	if e is InputEventMouseMotion:
-		if _turning: _turn(e.relative * 0.0024 * Settings.v.sens * Vector2(1.0, -1.0 if Settings.v.invert else 1.0))
+		if _turning: _turn(e.relative * 0.0024 * Settings.v.sens * Vector2(1.0, float(Settings.v.sens_y) * (-1.0 if Settings.v.invert else 1.0)))
 		get_viewport().set_input_as_handled(); return
 	if not (e is InputEventKey or e is InputEventMouseButton): return
 	if e is InputEventKey and e.physical_keycode in [KEY_QUOTELEFT, KEY_F11]: return   # the console and the window

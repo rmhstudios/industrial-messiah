@@ -585,7 +585,7 @@ func _carried(r: Dictionary) -> void:
 func feel() -> bool:
 	var p := w.player; var lead := Net.my_name == "Bot1"; await until(func(): return w.ents.people.size() >= 2, 20.0); var r := {}; var dt := func() -> float: return get_process_delta_time()
 	if lead:
-		for i in 2: Net.send("harvester")
+		Net.send("harvester")   # the other bot orders its own later, or this one might drive into it
 		await walk(Vector2(30, 20), 2.0, 8.0); key(KEY_W, true); key(KEY_SHIFT, true); var e := t + 12.0
 		while t < e: p.yaw += 0.35 * dt.call(); await get_tree().process_frame
 		key(KEY_W, false); key(KEY_SHIFT, false); var h := _nearest(); await walk(h.pos, 7.0, 15.0); await wait(0.2); p._use(); await until(func(): return p.vehicle != 0, 3.0); key(KEY_W, true); key(KEY_A, true); await wait(3.0); key(KEY_A, false); await wait(3.5); key(KEY_A, true); await wait(8.5); key(KEY_A, false); key(KEY_W, false)
@@ -597,7 +597,7 @@ func feel() -> bool:
 		if car.call().size() > 0: var c: Dictionary = car.call()[0]; r.drive = await _even(func(): return c.pos, 7.0)
 		# a refused building must vanish again and give its price back
 		var plates: int = w.st.storage.plate; w.guess.act("build", ["silo", Vector2i(floori(p.pos.x * 0.5) + 60, floori(p.pos.z * 0.5)), 0]); r.guessed = w.fac.all.keys().any(func(k): return k >= Guess.TEMP); await wait(1.2); r.refused = not w.fac.all.keys().any(func(k): return k >= Guess.TEMP) and w.st.storage.plate >= plates
-		await walk(_nearest().pos, 7.0, 20.0); await wait(0.3); r.enter = await _time(func(): p._use(), func(): return p.vehicle != 0); await wait(0.6); r.leave = await _time(func(): p._use(), func(): return p.vehicle == 0); await wait(1.0); r.stayed = p.vehicle == 0 and not p.dead
+		Net.send("harvester"); await until(func(): return not _nearest().is_empty(), 10.0); await walk(_nearest().pos, 7.0, 20.0); await wait(0.3); r.enter = await _time(func(): p._use(), func(): return p.vehicle != 0); await wait(0.6); r.leave = await _time(func(): p._use(), func(): return p.vehicle == 0); await wait(1.0); r.stayed = p.vehicle == 0 and not p.dead
 	if out != "" and not lead: var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify(r)); f.close()
 	return true
 func _nearest() -> Dictionary:

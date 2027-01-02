@@ -843,6 +843,24 @@ func test_tracks_parked() -> void:
 		for e in l:
 			var deep := 0.0; for i in 16: deep = maxf(deep, s.fac.roads().depth(e.pos, i * TAU / 16.0, Tracks.half("harvester", ""), false, Tracks.others(s, e)))
 			ok(deep <= 0.0, "world %d: number %d turns where it stands, %.2f m in the way" % [world + 1, e.id, deep])
+## Whoever sits at the wheel and runs into something head on can steer away from it without rolling back first.
+func test_tracks_steer() -> void:
+	var s: Sim = calm_()[0]; var c := _bare(s, 60); if not c.is_finite(): ok(false, "room for it"); return
+	var t := Vector2i((c / Data.TILE).round()); for x in range(-3, 3): s.fac.add("silo", t + Vector2i(x * 3, -1), 0)
+	var other := PackedFloat32Array(); Tracks.pack(other, c + Vector2(0, 40), 1.3, Vector2(3.5, 6.5))
+	for q: Array in [["a wall", c + Vector2(0, 14), 0.0, PackedFloat32Array()], ["a harvester", c + Vector2(0, 26), PI, other]]:
+		for side: float in [-1.0, 1.0]:
+			for way: float in [1.0, -1.0]:
+				var l := "%s, %s first, steering %s" % [q[0], "nose" if way > 0.0 else "tail", "left" if side > 0.0 else "right"]
+				var on := [q[1], q[2] + (0.0 if way > 0.0 else PI), 0.0, 0.0]; _steer(s, on, 0.0, way, 4.0, q[3]); var hit: Vector2 = on[0]; _steer(s, on, 0.0, way, 1.0, q[3])
+				ok(hit.distance_to(on[0]) < 1.0, "%s: it stops there" % l); _steer(s, on, side * 0.9, way, 4.0, q[3])
+				ok(hit.distance_to(on[0]) > 6.0, "%s: gets away, %.1f m" % [l, hit.distance_to(on[0])]); ok(on[2] < 0.01, "%s: through nothing, %.2f m" % [l, on[2]]); ok(on[3] <= 1.0, "%s: and is not thrown, %.2f" % [l, on[3]])
+## on: where it is, how it faces, the deepest it was in something and the most of its speed it was told to keep. way: 1 forwards, -1 backwards.
+func _steer(s: Sim, on: Array, turn: float, way: float, secs: float, hulls: PackedFloat32Array) -> void:
+	var h := Vector2(3.5, 6.5)
+	for i in int(secs * 60.0):
+		var yaw: float = on[1] + turn / 60.0; var r := Tracks.step(s.fac.roads(), on[0], on[1], on[0] + Vector2(-sin(yaw), -cos(yaw)) * way * 6.0 / 60.0, yaw, h, false, hulls, true)
+		on[0] = r[0]; on[1] = r[1]; on[2] = maxf(on[2], s.fac.roads().depth(r[0], r[1], h, false, hulls)); on[3] = maxf(on[3], r[2])
 func test_tracks_fleet() -> void:
 	var s: Sim = calm_()[0]; var c := _bare(s, 60); if not c.is_finite(): ok(false, "room for it"); return
 	s.fac.add("pad", Vector2i((c / Data.TILE).round()) - Vector2i(2, 2), 0); s.fac.add("silo", Vector2i((c / Data.TILE).round()) + Vector2i(4, -1), 0); var l := []; var brought := {}

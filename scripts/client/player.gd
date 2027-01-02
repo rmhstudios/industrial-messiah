@@ -920,7 +920,7 @@ func _drive(dt: float) -> void:
 		var h: Vector2 = Data.GIANTS[e.sub].half if big else Vector2.ZERO; var nose := h.y - 1.0 if big else 5.0
 		for x in ([h.x * -0.64, 0.0, h.x * 0.64] if big else [0.0]): free = free and not w.feature("forts").bars(vpos + way * nose + way.orthogonal() * x)   # what the crew built is met below
 		r = w.ents.ride.crawl(th, st, (Sim.pace(e.sub, e.hp) * (1.0 if not dig else 0.35)) if big else (4.2 if dig else (float(Data.TOW.speed) if w.ents.pulls(vehicle) else 9.5)) * (w.gift("drive") if e.sub == "" else 1.0), free, nose, dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
-		var met := Tracks.step(w.fac.roads(), vpos, vyaw, Vector2(r[0], r[1]), r[2], Tracks.half(e.kind, e.sub), big, w.ents.hulls(vehicle)) if e.sub not in Data.LENT else [Vector2.ZERO, 0.0, 1.0]
+		var met := Tracks.step(w.fac.roads(), vpos, vyaw, Vector2(r[0], r[1]), r[2], Tracks.half(e.kind, e.sub), big, w.ents.hulls(vehicle), true) if e.sub not in Data.LENT else [Vector2.ZERO, 0.0, 1.0]
 		if met[2] < 1.0 or e.sub not in Data.LENT and met[1] != r[2]:
 			if absf(r[3]) * (1.0 - float(met[2])) > 2.5: trauma = maxf(trauma, 0.3)
 			w.ents.ride.bump(met[0], met[1], met[2]); r = PackedFloat32Array([met[0].x, met[0].y, met[1], r[3] * met[2]])

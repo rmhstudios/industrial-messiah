@@ -1,0 +1,2 @@
+Harvesters steer free
+When you drive into a wall or another harvester, you can steer away from it. Before, only rolling back helped.

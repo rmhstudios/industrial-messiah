@@ -29,11 +29,17 @@ static func others(s: Sim, e: Sim.Ent) -> PackedFloat32Array:
 
 ## Where a hull that wants to go from one place to another comes to: [place, yaw, how much of the way it made, 0 to 1]. It slides along what it
 ## meets. One that is in something already, because it was built there, may go wherever it is less so.
-static func step(roads: NativeRoads, at: Vector2, yaw: float, to: Vector2, turned: float, h: Vector2, giant: bool, hulls: PackedFloat32Array) -> Array:
+## steered: somebody is at the wheel. With its nose or tail against something it still turns, and gives way by the little that its corner needs.
+static func step(roads: NativeRoads, at: Vector2, yaw: float, to: Vector2, turned: float, h: Vector2, giant: bool, hulls: PackedFloat32Array, steered := false) -> Array:
 	if roads.depth(to, turned, h, giant, hulls) <= 0.0: return [to, turned, 1.0]
 	var deep := roads.depth(at, yaw, h, giant, hulls) + 1e-4; var far := at.distance_to(to)
-	for q: Array in [[to, turned], [to, yaw], [Vector2(to.x, at.y), turned], [Vector2(at.x, to.y), turned], [Vector2(to.x, at.y), yaw], [Vector2(at.x, to.y), yaw], [at, turned]]:
-		if roads.depth(q[0], q[1], h, giant, hulls) <= (deep if deep > 1e-3 else 0.0): return [q[0], q[1], (q[0] as Vector2).distance_to(at) / far if far > 1e-5 else 1.0]
+	var ways := [[to, turned], [to, yaw], [Vector2(to.x, at.y), turned], [Vector2(at.x, to.y), turned], [Vector2(to.x, at.y), yaw], [Vector2(at.x, to.y), yaw], [at, turned]]
+	var arc := absf(angle_difference(yaw, turned)) * h.length()
+	if steered and arc > 1e-5:
+		var away := Vector2(sin(yaw), cos(yaw)) * arc * (1.0 if (to - at).dot(Vector2(-sin(yaw), -cos(yaw))) >= 0.0 else -1.0)
+		ways = ways.slice(0, 4) + [[at, turned], [at + away * 0.5, turned], [at + away * 1.1, turned]] + ways.slice(4, 6)
+	for q: Array in ways:
+		if roads.depth(q[0], q[1], h, giant, hulls) <= (deep if deep > 1e-3 else 0.0): return [q[0], q[1], clampf(((q[0] as Vector2) - at).dot(to - at) / (far * far), 0.0, 1.0) if steered and far > 1e-5 else (q[0] as Vector2).distance_to(at) / far if far > 1e-5 else 1.0]
 	return [at, yaw, 0.0]
 
 ## One tick of the autopilot towards `to`. True: it is there, or as near as it gets. Then `e.trip.part` says which.

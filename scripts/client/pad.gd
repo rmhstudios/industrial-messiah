@@ -133,7 +133,7 @@ func mode() -> String: return host.pad_mode() if is_instance_valid(host) and hos
 ## The buttons for an action right now: one, or two that are pressed together. Names of buttons stand for themselves.
 func find(a: String) -> Array:
 	if a == "map": return ["back"]
-	if a == "vote": a = "tongue"   # it has no button of its own, see HUD.pad_do
+	if a == "vote" or a == "audience": a = "tongue"   # they have no button of their own, see HUD.pad_do
 	if a == "kneel": return find("sneak") + find("run")   # both held, see Player.held
 	if EXTRA.has(a) and EXTRA[a][1] != "": var b: String = EXTRA[a][1]; return ["back", Binds.to("more", b)] if WORDS.xbox.has(b) else find(b)
 	var now := mode(); var m: Dictionary = MAP[now]; for b in m: if m[b] == a: return [Binds.to(Binds.pad_group(now), b)]

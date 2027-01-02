@@ -70,7 +70,7 @@ func _tab(name: String, page) -> bool:
 
 func land() -> void:
 	Net.stop(false); Net.host({seed = 5, crew = 0, name = "bot"}, false); await frames(3); var end := Time.get_ticks_msec() + 60000; while (get_parent().world == null or Net.hold) and Time.get_ticks_msec() < end: await frames(1)   # with --only nobody has read the files yet
-	w = get_parent().world; Net.sim.old_hub(); w.placed(Net.sim.fac.save()[0].slice(0, 7), false); Net.sim.raid_t = 1e9; await wait(0.8); check("in play, highlight gone", Pad.root() == null and w.player.control)
+	w = get_parent().world; Net.sim.old_hub(); w.placed(Net.sim.fac.save()[0].slice(0, 7), false); Net.sim.raid_t = 1e9; Net.sim.parts.demands.still = true; await wait(0.8); check("in play, highlight gone", Pad.root() == null and w.player.control)
 	check("goals name the button", Pad.say(Data.OBJECTIVES[Data.step("sift")].text).contains("RT") and Pad.say(Data.OBJECTIVES[Data.step("stake")].text).contains("View + LB"))
 	check("a quiet start: only how to walk", w.hud.at_step("sift") or w.hud.hint.text.contains("{walk}") and not w.hud.top.visible); w.player.weapon = 1; await wait(0.4); check("drawn sword explains itself", w.hud.hint_box.visible); w.player.weapon = 0
 func body() -> void:
@@ -494,6 +494,6 @@ func looks() -> void:
 	for n in ["hud", "menu", "pad_view"]: for m in re.search_all(FileAccess.get_file_as_string("res://scripts/client/%s.gd" % n)): if int(m.get_string(2)) > 5 and int(m.get_string(2)) < 13: check("%s: letters of %s are too small: %s" % [n, m.get_string(2), m.get_string().left(60)], false)
 	check("the same box is made once", UI.box(UI.IRON, 9) == UI.box(UI.IRON, 9))
 	for s in [Vector2(6, 6), Vector2(40, 20), Vector2(900, 60)]:
-		for k in ["up", "down", "flat"]:
+		for k in ["up", "down", "field", "flat"]:
 			var q: Array = (UI.box(UI.SPICE, 14, Vector2(4, 4), k, UI.SPICE) as UI.Cast)._make(s); var room := Rect2(Vector2.ZERO, s).grow(0.01); var fine: bool = q[1].size() == q[2].size() and Array(q[0]).max() < q[1].size(); for v: Vector2 in q[1]: fine = fine and room.has_point(v)
 			if not fine: check("a %s box of %s leaves its place" % [k, s], false)

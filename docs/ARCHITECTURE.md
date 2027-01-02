@@ -150,6 +150,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `raid`, `raid_won`, `raid_lost` | house, nothing, nothing | Raiders who flee at dawn have lost, though nobody is paid for it |
 | `toll` | house | `who` paid a raid to go away |
 | `pact` | house | `who` struck a bargain with that house, see the part `parley` |
+| `demand` | house | `who` answered a greeting or a demand of that house, see the part `demands` |
 | `war` | house | `who` declared war on that house, see the part `war` |
 | `treachery` | house | That house was struck without a war. Nobody is named |
 | `works` | house | `who` broke the manna works of a house, `""` if nobody can say |
@@ -215,6 +216,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 **How hard a world is.** `Data.MEASURES` are rules with a word instead of a switch: `usual` is 1, what every number is made for. `Sim.measure(key)` and `Data.measure(rules, key)` give the factor. `raids` scales the budget of a band, `serpents` the noise they heed and their bite, `manna` the reserve and with it every rank, `goods` the materials for buildings, technologies, psalms, chariots and the stages of the temple (`Sim.cost_of`, `tech_items`, `psalm_items`, on a client those of `World`). What is given back goes through `back(cost)`, never more than the usual price, or changing the rule would make goods out of nothing. `Sim.take_rules` takes rules from a save or the menu and leaves out what it does not know.
 
 **News that can be read again.** Whatever `HUD.toast`, `prophecy` or `achievement` shows goes into `Tidings.lines` too. A toast about a place names it: `toast(text, kind, peer, at)`, and the line then leads there.
+
+**Large warnings.** `Sim.warn(code, about, peer, at)` tells of a danger by a code and what it is about, never by a sentence. `scripts/client/warning.gd` has the words: with `big` they stand large under the lintel, without it at the side. A new one gets a row there.
 
 **Captions.** A sound that warns needs a row in `Sfx.CAPTIONS`. `Sfx.play` tells `heard` of it, also with the sound off, and the feature `captions` shows it.
 
@@ -487,7 +490,7 @@ The part `arms` owns who has which weapon at what tier and what is set into it (
 | A fault in the Rust core | The call that ran into it gives nothing back and the game goes on (`native/src/faults.rs`). The player is told once, and the last save from before is kept for good, as the world may no longer be whole |
 | Player regrets something | *Continue*, *…*, *Earlier saves*: any copy. The save it replaces is kept too |
 | A number in the world went bad (a fault in a calculation made it `nan` or `inf`) | Every save is checked with `Sim.fault` on the worker before it is written. One that could not be opened is never written. The numbers of `Sim.NUMBERS`, `Sim.MAYBE`, the standing with the houses and the stores go back to what they were at the last good save, or to what the world was begun or opened with (`Sim.good`, `Sim.mend`), the crew is told, and it is saved once more |
-| Something else that `Sim.fault` refuses | Nothing is written, the last save stays, and the player is told it could not save. The log names the key (`SAVE CHECK`) |
+| Something else that `Sim.fault` refuses | Nothing is written, the last save stays, and the player is told it could not save. The log names the key (`SAVE check failed`) |
 | A single entry inside a save is wrong (a building's direction is no number, an item nobody knows, a vehicle of a wrong kind) | `Sim.cleaned` drops that entry and keeps the world. The log names each one, the file is kept as it was (`-first`), and the player is told. What can be put right without losing anything, such as a direction of 7, is only logged |
 | File whole, but this version cannot open it | Not called damaged. It is kept for good (`-first`), the newest copy that opens is used, and the player and the log are told |
 | New version of the game | The last save of the old version is kept on purpose, see `-keep` below. Also when only `Sim.FORMAT` has gone up and both builds have the same number, and when it was a copy because the main file is damaged or gone |
@@ -562,6 +565,7 @@ A page needs nothing to appear, only its row in `docs/wiki/README.md`. **A new b
 ## The log
 Godot writes `user://logs/godot.log` and keeps the last five. Every line is on the disk at once (`flush_stdout_on_print` in `project.godot`), or a game that crashes would leave an empty file.
 
+- The early builds from `main` are made with the debug template of the engine (`ERRORS=1 tools/export.sh`), which writes down an error in a script with its place and has a crash handler. Numbered versions are made with the release one, which goes on with an empty value and says nothing: the debug one cost 14 % of the frames on a laptop with a Core i7-12700H and an RTX 3070 Ti (186 to 160 a second, January 2027). `tests/one.sh` makes a mistake on purpose (`--fault`) and looks for it in the log.
 - Write with `Note.info`, `Note.warn` and `Note.error` (`scripts/note.gd`), never with a bare `print`: they put the time, the area and how bad it is in front, and keep the same warning to once a minute. Older lines go over to it bit by bit.
 - The first line names the version, the commit (from `tools/ci/stamp.sh`, missing in a game that is run from the source), the time and the machine. Then one line for each thing that changes what the game is doing: the menu, a garden, the graphics preset, and why a game was over.
 - A question to the site that comes to nothing says at which step, or what the site answered with its trace number (`Errand.why`), as `WARN SITE`. Ids and codes in the address are written as `*`.

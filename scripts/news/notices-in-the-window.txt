@@ -1,0 +1,2 @@
+Title menu messages are shown in the open window
+They are above the buttons, errors in red and confirmations in green. Before, they were at the bottom of the screen.

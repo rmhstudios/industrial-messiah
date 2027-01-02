@@ -26,9 +26,13 @@ func _leader(house: int) -> Array:
 func aim(house: int) -> String: return _leader(house)[0]
 func traits(house: int) -> Array: return _leader(house)[1].duplicate()
 func known(house: int) -> Array: return learned[house].duplicate()
-static func _lowers(what: String) -> bool: var n = Data.BONDS.get(what); return n is float and n < 0.0
+static func _lowers(what: String) -> bool: var n = Data.BONDS.get(what); return n is float and n < 0.0 or what in ["slighted", "refused", "silence"]   # the last three: see the part `demands`
 ## How many times `does` counts a deed of that key.
-static func _times(does: Dictionary, what: String) -> float: return does.get(what, 1.0) * (does.get("lower", 1.0) if _lowers(what) else 1.0)
+static func _times(does: Dictionary, what: String) -> float: return does.get("gift" if what == "met" else what, 1.0) * (does.get("lower", 1.0) if _lowers(what) else 1.0)
+## The same for whoever knows only that aim ("": none) and those traits.
+static func known_weigh(aim_: String, traits_: Array, what: String) -> float:
+	var n := _times(L.aims.get(aim_, {}).get("does", {}), what); for t: String in traits_: n *= _times(L.traits[t].get("does", {}), what)
+	return n
 ## By how much what a deed does to what this house thinks of you is multiplied. `what` is a key of Data.BONDS.
 func weigh(house: int, what: String) -> float:
 	if plain: return 1.0

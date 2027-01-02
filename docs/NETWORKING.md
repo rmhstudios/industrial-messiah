@@ -328,6 +328,7 @@ A player's own worlds, not those above. They live on this computer, and `scripts
 
 | What happens | What `Cloud` does |
 |---|---|
+| The save of every minute | Goes up at most every 3 minutes (`Cloud.REST`), any other at once |
 | No internet, the site is away or does not know such saves yet | Nothing goes up before the site has said what it has (`known`). Tries again after 15 s, up to 5 minutes, and at the next start |
 | The answer to a save is lost | The hash was written down before it went (`sent`), so the save there is known as ours and the next one goes on from it |
 | Two computers went on without each other | The site refuses what was not made from its newest version (`conflict`). The player chooses, and the other one stays among the copies as `-first` |

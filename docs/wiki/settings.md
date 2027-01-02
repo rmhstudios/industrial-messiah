@@ -113,10 +113,14 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | Game | **Compass turns with you** |  |
 | Game | **Map turns with you** |  |
 | Controls | **Mouse sensitivity** |  |
+| Controls | **Mouse, up and down** |  |
 | Controls | **Invert look** |  |
 | Controls | **Run** | Press: until you stop or press it again. |
 | Controls | **Kneel** |  |
+| Controls | **Dig** | Press: until you press again, walk off or are hit. |
+| Controls | **Guard** | Press: until you press again, strike, dash or put the blade away. |
 | Controls | **Stick sensitivity** |  |
+| Controls | **Stick, up and down** |  |
 | Controls | **Invert stick look** |  |
 | Controls | **Stick dead zone** | Raise it if the view drifts by itself. |
 | Controls | **Vibration** |  |
@@ -152,7 +156,7 @@ How hard the world is, pranks, plagues and who may eat the forbidden fruit are r
 
 ## Saves
 
-- The host's computer keeps the world. It saves every 3 minutes and when you leave or quit. The host can also save from the pause menu.
+- The host's computer keeps the world. It saves every minute and when you leave or quit. If it cannot save when you close the window, it says so, and only closes when you close it again. The host can also save from the pause menu.
 - A [raid](houses-and-raids.md) goes on where it stood when you open the world again, and so do parties of raiders. You wake at your bed, and what you carried is in the stores.
 - An [online world](multiplayer.md#your-online-world) is saved on the website instead. The game keeps its last ten saves there.
 - *Continue* lists your worlds with a picture of what you saw last there. *Go* opens one.
@@ -168,7 +172,7 @@ How hard the world is, pranks, plagues and who may eat the forbidden fruit are r
 Sign in with RMH Studios, and your worlds are kept on your account too. You then find them under *Continue* on every computer where you sign in.
 
 - You can have as many worlds there as you like. When you sign in, the ones on your computer go there by themselves.
-- Every save goes to your computer first and to your account right after, while you play on. Without the internet it goes there later.
+- Every save goes to your computer first and to your account right after, while you play on. The save of every minute goes there every 3 minutes. Without the internet it goes there later.
 - To keep a world off your account, choose *…* and *Remove from account*. It stays on your computer. *Upload to account* brings it back there.
 - If somebody else signs in on your computer, your worlds do not go to their account by themselves.
 - If you played one world on two computers without the internet, *Continue* shows *Played on two computers*. *Choose* lets you go on with one of them. The other one is kept under *Earlier saves*.

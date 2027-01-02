@@ -465,9 +465,9 @@ The part `arms` owns who has which weapon at what tier and what is set into it (
 
 ## Saves
 
-`user://saves/NAME.sav`, every 3 minutes, on leaving, on quitting and when the system ends the game (Ctrl+C, service manager, logout). `Sim.to_save()` copies the world between two ticks, `scripts/saves.gd` packs it on another thread, `native/src/saves.rs` puts it on disk.
+`user://saves/NAME.sav`, every minute, on leaving, on quitting and when the system ends the game (Ctrl+C, service manager, logout). `Sim.to_save()` copies the world between two ticks, `scripts/saves.gd` packs it on another thread, `native/src/saves.rs` puts it on disk.
 
-**Rule: at every moment one complete save exists.** Written beside the old one, forced onto the disk, read back, then the names are swapped. A failed write leaves the old one alone, tells the player and is tried again a minute later. Leaving with a failed save needs a second click.
+**Rule: at every moment one complete save exists.** Written beside the old one, forced onto the disk, read back, then the names are swapped. A failed write leaves the old one alone, tells the player and is tried again a minute later. Leaving with a failed save needs a second click, and so does closing the window (`Net._may_close`). Two copies are at least 3 minutes apart (`Saves.gap`).
 
 | What goes wrong | What happens |
 |---|---|
@@ -503,6 +503,8 @@ Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each
 **Size.** A new world is about 1 KB, 2,247 buildings on a whole planet 14 KB, and 22 KB with 1,240 places dug. Until format 5 it was 27 and 40 KB: every save had the spice of all 65,536 places in it. Since 6 it has only those where some is gone (`dug`), as the ground follows from the seed. Think of that before you save an array of the whole map.
 
 **The shelf** (`scripts/client/shelf.gd`) is tablets of the player's own, outside every world: `user://tablets/`, one text file each as `Pattern.to_text` writes it, a folder being a directory one level deep. It is read once on a thread, from then on all of it is in memory, and writes are single ones on the main thread, under a name on the side first. A file that does not read as a tablet is never changed or deleted. The host knows nothing of it: "Carve here" is a `tablet_paste`.
+
+**What is checked.** `tools/lint_saves.gd` (run by `tools/check.sh`) fails on a new building without a higher `Sim.FORMAT`, and on an id of `data.gd` that saves hold and that is gone, against `tests/data/published.json`. `tests/old_worlds_test.gd` opens a world of every published version. Neither asks what the current number is: right after a release, `tools/published.sh VERSION` writes that file and the new world, in a pull request of its own.
 
 What a part saves needs no new format: `Sim.FORMAT` stays, `keep` returns a dictionary, and `take` bears a missing or strange key by leaving its default. What was saved by a part this version does not have is kept and saved again.
 

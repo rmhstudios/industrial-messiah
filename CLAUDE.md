@@ -39,6 +39,7 @@ tests/one.sh GAME.exe          # the Windows build as one single file starts wit
 tests/update.sh BUILD          # an exported build updates itself from a stand-in for GitHub: line cut, wrong file, second game, folder that cannot be written
 tests/saves.sh                 # kills a server while it writes, fills its disk, takes files away. No world may be lost
 tests/metal.sh                 # the stand-in for Apple's shader compiler that makes Mac builds quick
+tools/published.sh 1.2.3       # after a release, in a pull request of its own: writes tests/data/published.json and a world of that version
 tests/number.sh                # which number a build gets, and what goes to the Releases page under it
 tests/discord.sh               # the Discord status in every situation, with real games and a stand-in for the app
 tools/shot.sh OUT 960x540 hub sand worm2 fight   # staged screenshots, works on software Vulkan. EXTRA="--set-rt 3" adds flags
@@ -192,7 +193,7 @@ How it is written: what to do or know comes first. Second person, short sentence
 - **A failure leaves its logs.** CI keeps all that the games of a failed suite wrote for 7 days, as `logs-NAME` on the page of the run. `LOGS=FOLDER tests/all.sh NAME` does the same here. So a new suite puts its logs under `mktemp -d` and removes them only when it has passed.
 - **Red only if something is broken.** Nothing that hangs on luck or on the network. A check that fails without a fault in the game is mended at once. None is allowed to fail.
 - **Every night all of `main` is tested**, most suites three times, and the long ones that no merge waits for: `.github/workflows/nightly.yml`, at 10:00 UTC. It blocks nothing and writes what fails into one issue, *Nightly run: something fails on main*. Whoever sees it open mends that before anything else: a suite that fails once in three is broken, and one that only fails there has too few files in its row. Its page also says how long the builds of the day took.
-- **All of them are in `needs` of `ci-passed`** in `.github/workflows/build.yml`. What may be skipped, and the one reason for it, stands there. No other workflow holds up a merge.
+- **All of them are in `needs` of `ci-passed`** in `.github/workflows/build.yml`. What may be skipped, and the one reason for it, stands there. No other workflow holds up a merge. `queue.yml` only stops the runs of merge groups that the queue has thrown away.
 - **No test is forgotten.** `tools/lint_tests.py`, part of `tools/check.sh`, fails for a test file that nothing runs, a path in `tests/all.sh` that does not exist, and an action in `Sim.request` that no test asks for. Workflows are checked by `tools/ci/lint.sh`.
 - **Everything from outside has a fixed version.** Actions by the SHA of their commit with the version behind it, Godot and every other download by a checksum (`tools/ci/godot.sha512`), Rust in `native/rust-toolchain.toml`, crates in `Cargo.lock`. Dependabot proposes newer ones once a week. Its pull requests are merged like any other, a new Rust only after `tools/ci/mac_core.sh`.
 

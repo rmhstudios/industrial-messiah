@@ -146,11 +146,12 @@ func _deed(deed: String) -> void:
 
 func turn_by(v: Vector2) -> void:
 	if picking: picked = (picked + v).limit_length(Data.GESTURES.reach); return
-	var s: float = 0.0024 * Settings.v.sens; yaw = wrapf(yaw - v.x * s, -PI, PI); pitch = clampf(pitch - v.y * s * (-1.0 if Settings.v.invert else 1.0), -1.45, 1.3)
+	var s: float = 0.0024 * Settings.v.sens; yaw = wrapf(yaw - v.x * s, -PI, PI); pitch = clampf(pitch - v.y * s * Settings.v.sens_y * (-1.0 if Settings.v.invert else 1.0), -1.45, 1.3)
 ## What a key or a button does. Everything that is held rather than pressed is asked for with `held`.
 const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll", "trowel", "copy", "undo"]
 func _take(q: int) -> void:
 	if idle(): return
+	stop_dig()
 	if q == 1 and weapon == 1 and hands() and _other(): place = 1 - place
 	if q == 1 and (weapon != 1 or _other()): Sfx.play(wielded() + "_draw", pos)
 	weapon = q
@@ -167,7 +168,7 @@ func only_press() -> void:
 	if only == Arms.SPEAR_SET: only = 0; return
 	if not _may_strike(): return
 	var n := wielded()
-	if n == "abishai" and grounded and act == 0: only = Arms.SPEAR_SET; Sfx.play("abishai_draw", pos)
+	if n == "abishai" and grounded and act == 0: _unward(); only = Arms.SPEAR_SET; Sfx.play("abishai_draw", pos)
 	elif n != "abishai" and (n != "sword" or w.ents.now - parried_at <= Data.ARMS.after): attack(true, true)   # the thrust only answers a parry
 ## The weapon has you: neither the dash nor anything else cuts this part of a blow short, see NativeTempo.beats.
 func _bound() -> bool: return act in [Figures.LIGHT, Figures.HEAVY] and act_t >= _beat[BOUND] and act_t < _beat[FREE]
@@ -185,6 +186,7 @@ func command(a: String) -> void:
 		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
 		"trowel": w.command(a)
 		"swap" when w.command("swap") != null: pass   # the tier, with the trowel or a plan in hand
+		"swap" when _dug.is_finite(): stop_dig(); command(a)   # whatever comes into your hands, the digging ends
 		"swap" when hands() and weapon == 1 and place == 0 and _other(): place = 1; Sfx.play(wielded() + "_draw", pos)
 		"swap": if hands(): place = 0; var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play(wielded() + "_draw" if weapon == 1 else "cloth", pos)
 		"remove": var was := removing and build == ""; set_build(""); removing = not was and stands() and not bound and not swims and not clings() and not w.full()
@@ -224,7 +226,20 @@ func _drop() -> void:
 func _guard(down: bool) -> void:
 	if _rmb: var r := _rmb; _rmb = null; r.guard(false)
 	var f: Feature = w.busy() if down else null; if f and f.guard(true): _rmb = f; return
-	rmb = down
+	if Settings.v.guard_press and weapon == 1 and build == "" and not removing:
+		if down: _warded = not (_warded and rmb); rmb = _warded; return
+		if _warded: return
+	_warded = false; rmb = down
+
+# ---------------------------------------------------------------- what was only pressed, see Settings.v.dig_press and guard_press
+var _dug := Vector3.INF   ## where the digging began that goes on by itself
+var _warded := false      ## the guard stays up by itself
+func stop_dig() -> void: if _dug.is_finite(): _dug = Vector3.INF; lmb = false
+func _unward() -> void: if _warded: _warded = false; rmb = false
+func _latches() -> void:
+	var up := control and not dead and not vehicle and not worm and not idle()
+	if _dug.is_finite() and not (up and lmb and on == 0 and weapon != 1 and build == "" and not removing and Vector2(pos.x - _dug.x, pos.z - _dug.z).length() < Data.DIG_LEAVE): stop_dig()
+	if _warded and not (up and rmb and weapon == 1 and hands()): _unward()
 
 ## A short press of the right button while it turns the view: what is in your hands is done with.
 func enough() -> void:
@@ -259,7 +274,7 @@ func _lay_down() -> void: var t = w.feature("trowel"); if t: t.away()
 ## The controller was put down, taken away or a window opened: nothing stays pressed.
 func pad_let_go() -> void:
 	for a in _kept.keys(): if not held(a): var f: Feature = _kept[a]; _kept.erase(a); f.dropped(a)
-	_drop(); lmb = false; rmb = false; _run = false; _knelt = false; drag = Vector2i(9999, 0); path = []
+	_drop(); stop_dig(); lmb = false; rmb = false; _run = false; _knelt = false; drag = Vector2i(9999, 0); path = []
 var _turned := 0.0
 ## Frame generation: the stick turns the view in every frame, and the next `_pad` leaves out what was turned already.
 func turn(dt: float) -> void:
@@ -299,9 +314,12 @@ func _press() -> void:
 		if target.has("b"): w.guess.act("deck_remove" if decked() else "remove", [target.b.id]); gesture(Figures.PLACE)
 		return
 	if sky.on(): if target.get("use", "") == "panel": _use()
+	if _dug.is_finite(): stop_dig(); return
 	lmb = not idle() and not sky.on(); lmb_t = 0.0
+	if Settings.v.dig_press and lmb and weapon != 1 and on == 0: _dug = pos
 func _release() -> void:
 	if _lmb: var f := _lmb; _lmb = null; f.release(); return
+	if _dug.is_finite(): return
 	if build != "":
 		if drag.x != 9999 and cursor.is_finite():
 			var no := _blocked(false) if path.size() > 1 and build.begins_with("belt") else ""   # the host would turn and replace the streams it meets
@@ -318,7 +336,7 @@ var swung := Vector3.ZERO           ## where you stood when the blow began. A st
 ## Nothing in hand is at work, or the quick blow is far enough along for the next.
 func _may_strike() -> bool: return act == 0 or act == Figures.LIGHT and act_t >= _beat[NEXT]
 func attack(heavy: bool, special := false) -> void:
-	_special = special; only = STRIKE if special else 0
+	_unward(); _special = special; only = STRIKE if special else 0
 	var n := wielded(); var d: Dictionary = Data.WEAPONS[n]; var quick := 5 if n == "fang" else 3
 	stage = (stage + 1) % quick if not heavy and _clock - _struck < _blow else 0
 	_beat = NativeTempo.beats(d.num, 4 if special else 3 if heavy else stage if stage < 3 else stage + 2, w.feature("arms").tier(w.my_id, n));
@@ -498,7 +516,7 @@ func _left() -> void: grounded = false; Sfx.play("cloth", pos)
 func _dash() -> void:
 	var wd := wish(); if swims: _surge(wd)
 	else: vel = gait.dash(vel, wd if wd.length() > 0.1 else -fwd(), grounded)
-	dodge_t = Data.GAIT.unhurt; act = 0; Sfx.play("cloth", pos); Sfx.play("swing", pos, 0.35, 0.8); if grounded and not swims: w.fx.burst("land", pos)
+	_unward(); dodge_t = Data.GAIT.unhurt; act = 0; Sfx.play("cloth", pos); Sfx.play("swing", pos, 0.35, 0.8); if grounded and not swims: w.fx.burst("land", pos)
 ## A blow carries you forward, but nobody gets faster than a run by hitting the air.
 func _lunge(by: float) -> void: vel += fwd() * clampf(RUN + 1.4 - vel.dot(fwd()), 0.0, by)
 
@@ -945,7 +963,7 @@ func enter(id: int, at: Vector2, yw: float) -> void:
 const STEP := 0.05   ## seconds, see World.strides
 func tick(dt: float) -> void:
 	if mime and (vehicle or worm or not _may_stay()): mime = 0   # what never comes to `_pose`: a seat, the water, a fall
-	_features(); sky.tick(); clock += dt; dt = minf(dt, STEP); block_t = block_t + dt if anim & 31 == Figures.BLOCK else 0.0
+	_features(); _latches(); sky.tick(); clock += dt; dt = minf(dt, STEP); block_t = block_t + dt if anim & 31 == Figures.BLOCK else 0.0
 	if not puppet: _pad(dt)   # the fallen look round, too
 	if not dead and not puppet:
 		if vehicle: _drive(dt)

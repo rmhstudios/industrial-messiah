@@ -10,6 +10,8 @@ const ANSWERS := {
 	goods = {give = ["met", "You met the demand of the %s"], refuse = ["refused", "You refused the demand of the %s"]},
 	talents = {give = ["met", "You met the demand of the %s"], refuse = ["refused", "You refused the demand of the %s"]}}
 
+const ODD := {honour = "rival", defy = "defied"}   ## answer that the rival of a house hears of -> key of Wrath.WHY
+
 var matter := {}          ## {id, kind, house, left: seconds, item: good or "", n: how many of it or how many talents, warned}, or {}
 var ids := 0              ## the last id given out, so that a late answer never hits the next matter
 var greeted := false      ## the greeting of this garden has come, or never will
@@ -89,7 +91,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	var h: int = matter.house
 	if a[1] == "give" and not _hand_over(p): return true
 	_close(); _move(h, D[a[1]], say[0])
-	if a[1] == "defy": _move(Wrath.rival(h), D.rival, "defied")
+	if D.rival.has(a[1]): _move(Wrath.rival(h), D.rival[a[1]], ODD[a[1]])
 	s.toast(say[1] % Data.HOUSES[h].name, "good" if D[a[1]] > 0.0 else "bad"); emit_(h, "answer", p.name); s.happen("demand", p.name, [h])
 	return true
 ## All of it or nothing. False and a word about what is missing: the matter stays open.

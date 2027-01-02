@@ -142,7 +142,7 @@ func choose(h: int) -> void:
 func ask_war(on_: bool) -> void: asking = on_; w.hud._rebuild()
 func declare_war() -> void:
 	var h := house; asking = false; drafts.erase(h); war().declare(h); answer("war"); w.hud._rebuild()
-## He answers: a gesture, a sound, and a verse.
+## He answers: a gesture, a sound, and a verse, where there is one to say.
 func answer(what: String, ids: Array = []) -> void:
 	match what:
 		"yes": stage.gesture("yes"); said = AGREES; Sfx.play("bell3", null, 0.35)
@@ -151,6 +151,10 @@ func answer(what: String, ids: Array = []) -> void:
 		"war": stage.gesture("threat"); said = WAR_VERSE; Sfx.play("horn", null, 0.3)
 		"broken": stage.gesture("threat"); said = BROKEN; Sfx.play("horn", null, 0.3)
 		"quit": stage.gesture("no"); said = greeting(house)
+		"honour": stage.gesture("yes"); Sfx.play("bell3", null, 0.35)
+		"plain": stage.gesture("speak"); Sfx.play("bell4", null, 0.3)
+		"defy": stage.gesture("threat"); Sfx.play("horn", null, 0.3)
+		"silence": stage.gesture("no"); Sfx.play("bell1", null, 0.3)
 func propose() -> void:
 	var h := house; if why_not_send(h) != "": return
 	var t: Dictionary = terms(h).duplicate(true); var yes := Parley.agrees(see(h), t)
@@ -194,6 +198,7 @@ func draw_page(c: Control) -> void:
 	var row := UI.h(16); c.add_child(row); row.add_child(_left()); var right := UI.v(8); right.custom_minimum_size.x = RIGHT; row.add_child(right)
 	right.add_child(_tabs()); right.add_child(_standing()); right.add_child(_running())
 	if asking: right.add_child(_question(c))
+	elif w.feature("demands").about(house): right.add_child(w.feature("demands").sheet(c, RIGHT))
 	else:
 		var table := UI.h(12); right.add_child(table); var money := UI.v(4); table.add_child(money); money.add_child(_yours()); money.add_child(_theirs()); table.add_child(_treaty())
 		right.add_child(UI.gap()); right.add_child(_balance())
@@ -238,7 +243,7 @@ func _reason_chips(h: int) -> void:
 		var n := UI.label(points(q[1]), 12, UI.GOOD if q[1] > 0 else UI.BAD, "num", 700); n.custom_minimum_size.x = 30; n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; r.add_child(n)
 		var t := UI.label(Tidings.since(int(q[2]) * 60000), 12, UI.DIM, "num"); t.custom_minimum_size.x = 48; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; r.add_child(t)
 
-## The four houses in their colours, with a mark on one that has made an offer. A controller goes through them with its shoulder buttons.
+## The four houses in their colours, with a mark on one that has made an offer or asks something of you. A controller goes through them with its shoulder buttons.
 func _tabs() -> Control:
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(UI.SUNK, 8, Vector2(4, 4), "down")); var r := UI.h(2); p.add_child(r)
 	p.set_meta("i", house); p.set_meta("main", true); p.add_to_group("tabs"); _ui.marks = []; _ui.swords = []
@@ -350,9 +355,9 @@ func _refresh() -> void:
 	if _ui.is_empty() or not is_instance_valid(_ui.says): return
 	var h := house; var c := see(h); var t := terms(h); var x: float = w.st.rep[h]; var k := Wrath.bond(x); var closed := shut_(h); var theirs := offered(h)
 	_ui.says.text = said
-	var wars := war()
+	var wars := war(); var demands := w.feature("demands")
 	for i in 4:   # the swords at the end of its tab, and further in where a seal has that place
-		_ui.marks[i].on = told.offers.has(i); _ui.swords[i].on = wars.with(i); var in_ := 23.0 if told.offers.has(i) else 6.0; _ui.swords[i].offset_left = -in_ - 14.0; _ui.swords[i].offset_right = -in_
+		var seal: bool = told.offers.has(i) or demands.about(i); _ui.marks[i].on = seal; _ui.swords[i].on = wars.with(i); var in_ := 23.0 if seal else 6.0; _ui.swords[i].offset_left = -in_ - 14.0; _ui.swords[i].offset_right = -in_
 	_ui.gauge.put(x, true, w.hud.bond_tone(k)); _ui.bond.text = Data.BONDS.names[k]; _ui.bond.add_theme_color_override("font_color", w.hud.bond_tone(k))
 	var notes := []; if c.truce > 0.0: notes.append("Truce " + UI.clock(c.truce))
 	if told.oath > 0.0: notes.append("Your broken word is held against you " + UI.clock(told.oath))
@@ -420,7 +425,7 @@ class Swatch extends Control:
 	var house := 0
 	func _init() -> void: custom_minimum_size = Vector2(12, 12); size = custom_minimum_size; mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void: Hues.fill(self, Hues.square(size * 0.5, 6.0), house, Hues.house(house))
-## An offer waits: a seal with a mark of exclamation.
+## An offer or a matter waits: a seal with a mark of exclamation.
 class Mark extends Control:
 	var on := false: set = _set_on
 	func _init() -> void: custom_minimum_size = Vector2(14, 14); mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false

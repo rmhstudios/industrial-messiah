@@ -3331,7 +3331,7 @@ func test_keys_moved() -> void:
 	var was := Pad.on; Pad.on = false; var w := world(); await frames(3); var p := w.player; var h = w.hud
 	var free := [KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10]; for k in range(KEY_A, KEY_Z + 1): if not k in [KEY_W, KEY_B]: free.append(k)   # those two are to do nothing further down
 	for k in range(KEY_KP_0, KEY_KP_9 + 1): free.append(k)
-	free.append_array([KEY_COMMA, KEY_PERIOD, KEY_SLASH, KEY_SEMICOLON, KEY_APOSTROPHE, KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_BACKSLASH, KEY_MINUS, KEY_EQUAL, KEY_INSERT, KEY_DELETE, KEY_HOME, KEY_END, KEY_PAGEUP, KEY_PAGEDOWN, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT])
+	free.append_array([KEY_COMMA, KEY_PERIOD, KEY_SLASH, KEY_SEMICOLON, KEY_APOSTROPHE, KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_BACKSLASH, KEY_MINUS, KEY_EQUAL, KEY_INSERT, KEY_DELETE, KEY_HOME, KEY_END, KEY_PAGEUP, KEY_PAGEDOWN, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_KP_ADD, KEY_KP_SUBTRACT, KEY_KP_MULTIPLY, KEY_KP_DIVIDE])
 	var given := {}; var n_ := 0; for a: String in Binds.all(): while free[n_] == Binds.first(a): n_ += 1
 	for a: String in Binds.all():
 		var c: int = free.pop_at(-2 if free[-1] == Binds.first(a) else -1); ok(Binds.fits(a, c), "%s may have %s" % [a, Binds.text(c)]); Binds.put(a, c); given[a] = c

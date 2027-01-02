@@ -12,6 +12,7 @@ PART=${PART:-unit client}; HALF=${HALF:-}; [[ " $PART " != *" unit "* ]] || PART
 every() { local f=; for p in $PART; do f+=" ${!p}"; done; grep -hoE '^func test_[a-z_0-9]+' $f | cut -c6- | sort; }
 half() { every | uniq | awk -v h="$1" 'NR % 2 == h % 2'; }
 want() { if [ "$HALF" ]; then half "$HALF"; else every; fi; }
+client+=" tests/demands_client.gd"
 client+=" tests/hues_test.gd"
 client+=" tests/lens_test.gd"
 client+=" tests/settings_test.gd"

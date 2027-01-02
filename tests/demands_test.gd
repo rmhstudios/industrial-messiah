@@ -35,7 +35,7 @@ func test_demands_greeting() -> void:
 	ask_(s, "plain"); ok(d.matter.is_empty() and s.rep[0] == D.plain and d.state().is_empty() and sent[-1] == [0, "answer", "A"], "plain: %s %s" % [s.rep, sent])
 	s.level = 1; pass_(s, 1000); ok(d.matter.is_empty() and d.wait == 0.0, "once, and no demand before rank 2")
 func test_demands_greeting_answers() -> void:
-	for q in [["honour", D.honour, 0.0], ["defy", D.defy, D.rival]]:
+	for q in [["honour", D.honour, D.rival.honour], ["plain", D.plain, 0.0], ["defy", D.defy, D.rival.defy]]:
 		var s := world_(1, false); pass_(s, D.greet); ask_(s, q[0]); ok(s.rep[0] == q[1] and s.rep[Wrath.rival(0)] == q[2] and s.rep[1] == 0.0 and s.rep[3] == 0.0, "%s: %s" % [q[0], s.rep])
 	var s := world_(1, false); pass_(s, D.greet + D.answer - 1); ok(not dem_(s).matter.is_empty(), "still open"); said.clear(); pass_(s, 1)
 	ok(dem_(s).matter.is_empty() and s.rep[0] == D.silence and sent[-1] == [0, "silence", ""], "silence: %s %s" % [s.rep, sent])

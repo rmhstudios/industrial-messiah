@@ -2974,7 +2974,7 @@ func test_temple_rises() -> void:
 		var e := now() + int(limit * 1000.0); while now() < e and not q.call(): await frames(1)
 		return q.call()
 	ok(b != null and b.data.get("firm", false) and f.visible and f._up.is_empty() and not f._works.visible and not f._rise.visible, "a bare site, firm at once"); ok(not b.data.stays and not b.data.begun and w.fac.held(b) == "" and Factory.turns(b), "that can go and turn"); ok(f.bodies().is_empty(), "nothing for the rays")
-	for n in f._tri: ok(not f._tri[n].is_empty() and load("res://assets/models/%s.glb" % n).instantiate().has_meta("firm"), "%s brings what is firm of it, see tools/firm_import.gd" % n)
+	for n in f._tri: ok(not f._tri[n].is_empty() and load("res://assets/models/%s.glb" % n).instantiate().has_meta("firm"), "%s brings what is firm of it, see tools/solid_import.gd" % n)
 	for i in range(1, 8): for n in ["temple%d", "temple_works%d"]: var q: Node = load("res://assets/models/%s.glb" % (n % i)).instantiate(); ok(q.has_meta("firm"), n % i); q.free()
 	# half of the goods: walls as high as that, firm in steps, and not a floor of the finished thing
 	var c := Data.temple_cost(0, s.crew); for k in c: t.have[k] = int(c[k] * 0.6)

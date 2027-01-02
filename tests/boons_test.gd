@@ -50,7 +50,7 @@ func test_boons_every_fall_counts_and_the_price_rises() -> void:
 	fell(s, "og"); ok(b.wins("og") == 1 and near(s.mod("stores"), 1.2), "the first fall")
 	for i in range(1, 4):
 		var price := 5 * i; s.storage.seal = price - 1; call_(s, "og"); ok(not k_(s, "og").called and s.storage.seal == price - 1, "call %d wants %d seals" % [i, price])
-		ok(toasts(q[1])[-1] == "%d seals of wrath call him back" % price, "and says so: %s" % toasts(q[1])[-1])
+		ok(toasts(q[1])[-1] == "Missing: 1 seal of wrath", "and says so: %s" % toasts(q[1])[-1])
 		s.storage.seal = price + 2; call_(s, "og"); ok(k_(s, "og").called and s.storage.seal == 2, "paid: %s" % s.storage.seal)
 		var e: Sim.Ent = s.parts.captains.fights.og.e; var want: float = Data.CAPTAINS.og.hp * s.difficulty * (1.0 + 0.25 * i)
 		ok(near(e.maxhp, want) and e.hp == e.maxhp, "a quarter more health for each win: %s %s" % [e.maxhp, want])

@@ -186,6 +186,11 @@ func way(from: Vector2, to: Vector2) -> Vector2:
 	var k := _find(id); return to if k == null or not k.stands else _walls(k).way(from, to)
 
 # ---------------------------------------------------------------- asked by others
+func renamed(from: String, to: String, shared: bool) -> void:
+	if shared: return
+	for k in list:
+		if k.trophy == from: k.trophy = to
+		if k.striker == from: k.striker = to
 ## What each captain that fell left for the home, and who may place it: keep -> name.
 func trophies() -> Dictionary:
 	var d := {}; for k in list: if k.trophy != "": d[K.trophies[k.h]] = k.trophy
@@ -403,9 +408,9 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
 		"bond":
 			if _angel(p) != k:
-				if not k.angel and k.stands and _at(p, angel_at(s.terrain, k.id), K.bond): s.toast("Fell its keeper first", "bad", p.peer)
+				if not k.angel and k.stands and _at(p, angel_at(s.terrain, k.id), K.bond): s.toast("Defeat its keeper first", "bad", p.peer)
 			elif _near.get(p.peer, ["", 0.0])[0] == k.id and _near[p.peer][1] >= K.hold - 0.5:   # half a second for the line
-				k.angel = true; _near.erase(p.peer); _show(k); s.toast("%s loosed the bonds of the angel" % p.name, "good"); if s.parts.has("angels") and s.parts.angels.has_method("freed"): s.parts.angels.freed(k.id, p)
+				k.angel = true; _near.erase(p.peer); _show(k); s.toast("%s freed the angel" % p.name, "good"); if s.parts.has("angels") and s.parts.angels.has_method("freed"): s.parts.angels.freed(k.id, p)
 		"casket": if a.size() > 1 and a[1] is int and k.stands: _casket(p, k, a[1])
 		"altar": if a.size() > 1 and a[1] is String and _at(p, altar_at(s.terrain, k.id), K.altar): _altar(p, k, a[1])
 	return true
@@ -430,7 +435,7 @@ func _altar(p: Sim.P, k: Held, what: String) -> void:
 		"call":
 			if not s.parts.has("captains") or not Data.CAPTAINS.has(k.id): return
 			var seals := Boons.price(s.parts.boons.wins(k.id) if s.parts.has("boons") else 0)
-			var cost := {seal = seals}; if not s.can_afford(cost): s.toast("%d seals of wrath call him back" % seals, "bad", p.peer); return
+			var cost := {seal = seals}; if s.lacks(p, cost): return
 			s.pay(cost); k.paid = seals; k.called = true; _call(k); if k.stands: k.shut = true
 			_show(k)
 		"fall":

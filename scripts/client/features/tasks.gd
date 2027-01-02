@@ -127,7 +127,7 @@ func peek(i: int) -> void:
 func ask(i := 0) -> void:
 	var q := row(i); _write({id = i, text = q[1] if q else "", at = q[2] if q else null})
 func _write(d: Dictionary) -> void:
-	var v := _sheet("Task"); var e := UI.edit(d.text, "What is to be done", func(_t): pass, 420.0); e.max_length = C.letters; v.add_child(e)
+	var v := _sheet("Task"); var e := UI.edit(d.text, "What needs doing", func(_t): pass, 420.0); e.max_length = C.letters; v.add_child(e)
 	var where := UI.h(10); v.add_child(where); _where(where, d, e)
 	var r := UI.h(8); v.add_child(r); r.add_child(UI.gap())
 	var done := func():

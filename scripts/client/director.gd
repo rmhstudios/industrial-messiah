@@ -2347,6 +2347,7 @@ const UI_WINDOWS := {
 	task_pick = 0,
 	pause = 0,
 	journal = 0,
+	problem = 0,
 	rules = 0,
 	tidings = 0,
 	chronicles = 0,

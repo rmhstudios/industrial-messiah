@@ -305,6 +305,12 @@ func _house(i: int) -> Control:
 	row.add_child(truce)
 	var gift := UI.button("", func(): Net.send("gift", [i]), false, 13)
 	row.add_child(gift)
+	var parley: Feature = w.feature("parley")
+	var negotiate := UI.button("Negotiate", func(): parley.open_on(i), false, 13)
+	row.add_child(negotiate)
+	var seal: Control = parley.Mark.new()
+	seal.position = Vector2(-5, -5)
+	negotiate.add_child(seal)
 	hud.live.append(
 			func():
 				var rep: float = w.st.rep[i]
@@ -317,7 +323,9 @@ func _house(i: int) -> Control:
 				reason.text = "%s  %+d" % [Wrath.WHY[why[0]], why[1]] if why else ""
 				truce.text = "Truce " + UI.clock(wrath.truce[i]) if wrath.truce and wrath.truce[i] > 0 else ""
 				gift.text = "Send gift  ◎ " + UI.short(price)
-				gift.disabled = w.st.credits < price or rep >= 100.0,
+				gift.disabled = w.st.credits < price or rep >= 100.0 or w.feature("war").with(i)
+				negotiate.visible = w.st.level >= Data.PARLEY.level
+				seal.on = parley.told.offers.has(i),
 	)
 	hud.live.back().call()
 	return card

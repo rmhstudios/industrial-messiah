@@ -207,7 +207,7 @@ func _card_now() -> void:
 	obj_text.add_theme_color_override("font_color", UI.BONE); obj_bar.color = UI.SPICE; obj_text.text = _tight(Pad.say(d.text)) + ("  %d\u00a0/\u00a0%d" % [w.obj[1], d.goal] if d.goal > 1 else ""); obj_why.text = _tight(Pad.say(d.why))
 	var lack := _lack(o); var owes := _owes(o); var fight := _fight(o); var fights: bool = not fight.is_empty() and not w.feature("offering").waits(); var makes: String = "%%s: %s. It opens the next research." % Data.PROPHECIES[Data.step_rank(o)].title if lack > 0.0 or owes or fights else ""
 	if lack > 0.0: obj_text.text = "Take %s more manna from the garden" % Data.fmt(ceilf(lack)); obj_why.text = makes % (("Next rank, with an offering and a fight" if owes else "Next rank, with a fight") if fight else "Next rank, with an offering" if owes else "Next rank")
-	elif fights: obj_text.text = Offering.task(fight); obj_why.text = makes % "Next rank"
+	elif fights: obj_text.text = Offering.task(fight); obj_why.text = Offering.first(fight) if Offering.first(fight) else makes % "Next rank"
 	elif owes: obj_text.text = "Make what the offering asks for" if w.feature("offering").can().is_empty() else "Give the offering at the scriptorium"; obj_why.text = makes % "Next rank"
 	_unfold()
 	obj_bar.value = w.feature("offering").share() if owes and lack <= 0.0 else clampf(w.obj[1] / float(d.goal) if d.id != "messiah" and lack <= 0.0 else w.st.ext / maxf(w.st.ext + lack, w.st.reserve if d.id == "messiah" else 1.0), 0, 1); obj_bar.visible = d.goal > 1 or lack > 0.0 or owes or fights or d.id == "messiah"; obj_card.reset_size.call_deferred()

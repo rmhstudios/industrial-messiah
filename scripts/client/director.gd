@@ -47,7 +47,7 @@ static func prepare(o: Dictionary) -> void:
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
 	if n == "clear": Stage.base(s)
-	if n in ["seasons", "hub", "tower", "factory", "tablet", "plan", "carve", "aloft", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues", "wonders"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
+	if n in ["seasons", "hub", "tower", "factory", "tablet", "plan", "carve", "aloft", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues", "wonders", "parley"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
 	if n in ["dressed", "subdued"]: Stage.tended(s, n == "dressed")
 	if n == "damage": Stage.base(s); _wreck(s)
 	if n == "frames" and o.has("lay"): s.techs.merge(Data.TECHS); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 90000
@@ -119,6 +119,7 @@ static func prepare(o: Dictionary) -> void:
 
 func start() -> void:
 	if a.shot == "eyes": _eyes(); return
+	if a.shot == "parley": _parley(); return
 	if String(a.shot).begins_with("keep_"): _keep_shots(String(a.shot).trim_prefix("keep_")); return
 	if String(a.shot).begins_with("serpent"): _serpent_shot(String(a.shot).trim_prefix("serpent").trim_prefix("_")); return
 	if a.shot == "desert": _desert(); return
@@ -2041,6 +2042,7 @@ const PLAYED := [
 	"levels",
 	"linen",
 	"naming",
+	"parley",
 	"people",
 	"plagues",
 	"ride",
@@ -2276,6 +2278,10 @@ const UI_WINDOWS := {
 	charters = 3,
 	buy = 4,
 	map = 0,
+	parley = 0,
+	parley_ask = 0,
+	parley_offer = 0,
+	parley_war = 0,
 	stores = 0,
 	ledger = 0,
 	marks = 0,
@@ -2404,6 +2410,9 @@ const UI_OF := {
 	like3 = "likeness",
 	like4 = "likeness",
 	like5 = "likeness",
+	parley_ask = "parley",
+	parley_offer = "parley",
+	parley_war = "parley",
 	recipes_long = "recipes",
 	recipes_spoil = "recipes",
 	set0 = "settings",
@@ -2423,6 +2432,52 @@ const UI_OF := {
 	workshop_hidden = "workshop",
 }
 const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "place_no", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "omen", "captions", "gestures", "signs", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "dream", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "report", "console", "console_small", "fed", "tend"]
+## The table of the houses as it is at a given moment: how `house` stands (`mood`: hostile, neutral, friend), `offer`: it has made one. `full`: with all there can be on it at once,
+## for the room it takes. What the host's part keeps is set, so that its next word says the same.
+func _parley_state(s: Sim, house: int, mood: String, offer: bool, full: bool, war := false) -> void:
+	var f := w.feature("parley"); var part = s.parts.parley; s.level = 9; w.st.level = 9; s.credits = 250000.0; w.st.credits = s.credits
+	var x: float = {hostile = -55.0, neutral = 8.0, friend = 58.0}[mood]; var rep := [12.0, -20.0, 4.0, -8.0]; rep[house] = x; if full: rep[Wrath.rival(house)] = 64.0
+	s.rep = rep.duplicate(); w.st.rep = rep.duplicate(); for k: String in Data.ITEMS: s.storage[k] = 400; w.st.storage[k] = 400
+	f.house = house; part.pacts = []; part.offers = {}; part.oath = 0.0; s.parts.war.take({}); w.feature("war").state({}); part.purse = [1.0, 1.0, 1.0, 1.0]; f.drafts.clear()
+	var wants: Array = Data.HOUSES[house].wants
+	if full:
+		var other := (house + 1) % 4; for id: String in f.PACTS: part.pacts.append([house, id, Data.PARLEY.pacts[id].last * 0.2, other if id == "hold" else -1])
+		part.oath = 7100.0; w.st.storage[wants[0]] = 99999999
+		if not offer: f.drafts[house] = {give = 999999999.0, item = wants[0], n = 99999999, take = 999999999.0, pacts = f.PACTS.duplicate(), foe = other}
+	elif mood == "neutral": part.pacts = [[house, "passage", 2750.0, -1]]
+	elif mood == "friend" and not offer: part.pacts = [[house, "trade", 4100.0, -1]]
+	if offer:
+		part.offers[house] = {terms = {give = 12400.0, item = wants[1] if full else "", n = 180 if full else 0, take = 0.0, pacts = ["aid", "passage"] if full else ["aid"], foe = -1}, left = 571.0}
+		part.offers[(house + 2) % 4] = {terms = {give = 900.0, item = "", n = 0, take = 0.0, pacts = ["trade"], foe = -1}, left = 300.0}
+	if war:   # the most a war can come to: at war with this one and two others, and war declared on the last
+		var l := range(4).filter(func(h): return h != house); part.pacts = []; part.offers = {}; f.drafts.clear()
+		s.parts.war.take({at = [house, l[0], l[1]], soon = {l[2]: 95.0}, league = [house, 6900.0, [l[0], l[1]]]}); w.feature("war").state(s.parts.war.state())
+	f.state(part.state()); if full: f.told.fear = [15.0, 15.0, 15.0, 15.0]
+	if war: f.drafts[house] = {give = 48000.0, item = "", n = 0, take = 0.0, pacts = ["peace"], foe = -1}
+	if not offer and not full and not war: f.drafts[house] = {give = 0.0, item = "", n = 0, take = 0.0, pacts = [{hostile = "peace", neutral = "trade", friend = "aid"}[mood]], foe = -1}; f.balance()
+## `--shot parley`: the window of the houses. `--house 0,1,2,3` takes one picture each, `--mood hostile`, `neutral` or `friend`, `--offer` lays their offer on the table,
+## `--down` has the captain defeated, `--act speak,yes` catches him in those gestures, `--at` seconds into one.
+func _parley() -> void:
+	var s := Net.sim; var p := w.player; cam = p.cam; p.control = false; p.camera_owned = false; p.pos = w.terrain.at(Vector2(10, 262)); cam.fov = 60; cam.look_at_from_position(w.terrain.at(Vector2(60, 235)) + Vector3.UP * 2.0, w.terrain.at(Vector2(-40, 300)) + Vector3.UP * 2.0)
+	w.hud.visible = false; for i in 8: await get_tree().process_frame
+	var back := CanvasLayer.new(); back.layer = 1; add_child(back); var pic := TextureRect.new(); pic.set_anchors_preset(Control.PRESET_FULL_RECT); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_SCALE; back.add_child(pic)
+	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; pic.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	get_viewport().disable_3d = true; w.hud.visible = true; w.set_process(false); var f: Feature = w.feature("parley"); var out := String(a.out).trim_suffix(".png")
+	for h in String(a.get("house", "0")).split(","):
+		var house := int(h); var mood := String(a.get("mood", "neutral")); _parley_state(s, house, mood, a.has("offer"), a.has("full"), a.has("war")); s.parts.caravan.camps = maxi(1, s.parts.caravan.camps)
+		if a.has("down"): f.told.down = [house]; if s.parts.keep.list.size() > house: s.parts.keep.list[house].fallen = true
+		for act in String(a.get("act", "hear")).split(","):
+			f.said = ""; w.hud.close(); f._turn_to(house); w.hud.open("parley")
+			for x in w.hud.toasts.get_children(): x.queue_free()
+			if a.has("ask"): f.ask_war(true)
+			if act != "hear": f.answer({yes = "yes", no = "no", threat = "broken", speak = "offer"}[act])
+			elif not a.has("war"): f.stage.gesture("hear")
+			for i in int(float(a.get("at", "0.9" if act != "hear" else "1.6")) * 30.0): RenderingServer.render_loop_enabled = false; f.step(1.0 / 30.0); await get_tree().process_frame
+			RenderingServer.render_loop_enabled = true; for i in 3: await get_tree().process_frame
+			for x in w.hud.toasts.get_children(): x.free()
+			if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%d_%s.png" % [out, house, act])
+			print("SHOT parley %d %s" % [house, act])
+	get_tree().quit()
 ## Rubble of many kinds, the most a list of it takes up.
 func _rubble_for_ui() -> void:
 	var rows := []; var n := 0
@@ -2566,6 +2621,7 @@ func _ui() -> void:
 			"silent": Net.quiet = 99.0; h.toast("Tahn   Serpent at the second field", "chat"); p.target = {use = "stores", text = "Open the stores"}
 			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
 			"report": w._on("damage", [{wall = 118, smelter = 24, belt1 = 260, turret = 16, assembler = 3, turbine = 2}, {plate = 98000, steel = 12400, gear = 310, circuit = 96, wire = 4000, motor = 12}])
+		if q.begins_with("parley"): _parley_state(s, 1, "friend" if q == "parley_offer" else "neutral", q == "parley_offer", q != "parley_war" and q != "parley_ask", q == "parley_war"); s.parts.caravan.camps = maxi(1, s.parts.caravan.camps)
 		if a.has("reach"): Pad.on = true; Pad.changed.emit()
 		if UI_WINDOWS.has(q):
 			var i: int = UI_WINDOWS[q]; h.pages.build.cat = i; h.pages.market.tab = i; h.pages.settings.tab = i; h.pages.stores.tab = {ledger = 1, marks = 2, idle = 3, idle_none = 3}.get(q, 0)
@@ -2638,12 +2694,15 @@ func _ui() -> void:
 			elif q == "research" and a.has("tip"):   # down to one card of the list
 				for frame in 60:
 					await get_tree().process_frame; for l: Label in h.win.find_children("*", "Label", true, false): if l.text == Data.TECHS[a.tip].desc: for sc in h.win.find_children("*", "ScrollContainer", true, false): if sc.is_ancestor_of(l): sc.ensure_control_visible(l.get_parent())
+		if q == "parley_ask": w.feature("parley").ask_war(true)
 		await get_tree().create_timer(secs).timeout; if q == "early": await get_tree().create_timer(0.5).timeout   # the goal card is still sliding in
+		if q.begins_with("parley"): for x in h.toasts.get_children(): x.free()   # the window is wide: what others say meanwhile is not what is looked at here
 		w.feature("votes").step(0.0); w.feature("damage").step(0.0); for l in [] if a.has("reach") else _misfits(h, h.over if is_instance_valid(h.over) else h.root) if not q.begins_with("console") else _misfits(h, Con.view.root): print("UI %s: %s" % [q, l])
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		if a.has("reach") and h.win: await _dpad(q)
 		if q.begins_with("console"): Con.close(); Con.wipe(); Con.place = Rect2(); p.control = false
 		if h.win: h.close()
+		if q.begins_with("parley"): s.parts.war.take({}); s.parts.parley.pacts = []; s.parts.parley.offers = {}   # else a war begins over the windows that follow
 		if q.begins_with("tablets_shelf"): var f := w.feature("tablets"); f._tab = 0; f.shelf = Shelf.new(); Shelf.dir = _shelf_was
 		if q in ["damage", "map_damage", "report"]: var f := w.feature("damage"); f.take([[], f.rows.keys()]); f.card.visible = false
 		if q == "reins": p.on = 0; p.seat = 0

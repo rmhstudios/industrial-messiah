@@ -148,6 +148,7 @@ Four ranks also ask you to have won a fight:
 | 14 | **Shadow of the Messiah** | Defeat 3 captains |
 | 16 | **Keeper of Eden** | Tame the [crooked serpent](crooked-serpent.md) |
 
+- [Declare war](negotiations.md#declaring-war) on a captain's house before you go to him. Without a war his fall counts all the same, but it is [treachery](negotiations.md#treachery).
 - Any captains count, in any order, also a friend's or an ally's. Beating one again does not count twice, and no rank asks for the fourth.
 - Only what you have done in this garden counts. After a [flood](flood.md) you fight again.
 - A rank you already have stays. The rank comes as soon as the manna, the offering and the fight are all there.

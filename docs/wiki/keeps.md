@@ -14,6 +14,10 @@ While it stands, the house takes its share of what is dug on that field, as from
 
 For each further person inside, about a third more come.
 
+## Before you go
+
+[Declare war](negotiations.md#declaring-war) on the captain's house first, or beating him is [treachery](negotiations.md#treachery).
+
 ## Entrances
 
 Every keep shows you who lives there: a scene when you first come to its gate, and another when its captain wakes while you are in his court.
@@ -107,9 +111,9 @@ The smith of the first forge. He takes 8 seconds to rise, and nothing harms him 
 
 ## When the captain has fallen
 
-His house thinks 0 of you and keeps a truce for 3 hours: it sends nobody and thinks no worse than neutral.
+His house thinks 0 of you and keeps a truce for 3 hours: it sends nobody and thinks no worse than neutral. The war with it is over.
 
-If it was your friend, it is betrayal instead: the house turns hostile, at -30. If it was your ally, it becomes your sworn enemy, at -70. There is no truce.
+Without a declared war there is no truce. Calling him back at the altar needs no war.
 
 The altar in the court asks whether the keep shall fall or stand. Everybody has 60 seconds to answer. The most voices win, in a tie the player who struck him last decides, and if nobody answers it falls.
 

@@ -19,6 +19,10 @@ static func foe(rank: int, felled: int, can: int, tamed: bool) -> Dictionary:
 static func task(f: Dictionary) -> String:
 	if f.has("serpent"): return "Overcome the crooked serpent"
 	return "Defeat a captain in his keep" if f.captains == 1 else "Defeat %d captains in their keeps" % f.captains
+## And before that, "" for nothing: without a war it is treachery, see the part `war`.
+static func first(f: Dictionary) -> String:
+	if f.has("serpent"): return ""
+	return "Declare war on his house first" if f.captains == 1 else "Declare war on their houses first"
 static func short(f: Dictionary) -> String:
 	if f.has("serpent"): return "Overcome the crooked serpent"
 	return "Defeat a captain" if f.captains == 1 else "Defeat %d captains" % f.captains

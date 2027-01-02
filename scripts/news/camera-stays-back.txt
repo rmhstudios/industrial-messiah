@@ -1,0 +1,2 @@
+The camera stays where you put it
+In third person it no longer jumps closer when something comes between you and it. If you always want to see yourself, turn that on under Settings, Game.

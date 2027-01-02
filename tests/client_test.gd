@@ -548,9 +548,9 @@ func test_away_page() -> void:
 func test_tidings() -> void:
 	Tidings.lines.clear(); var w := world(); await frames(3); var h = w.hud; var f: Tidings = w.feature("tidings"); f.lines.clear(); var shown := func() -> Array: return h.win.find_children("*", "Label", true, false).map(func(l): return l.text)
 	h.open("tidings"); await frames(10); ok("Nothing yet" in shown.call(), "empty at first: %s" % [shown.call()]); h.close(); await frames(1)
-	var spot := Vector2(140, -60); h.on_message("toast", ["Research complete: Streams", "good"]); h.on_message("toast", ["SERPENT", "worm", spot]); h.on_message("toast", ["House Pison approaches. \"We dig\"", "raid"]); h.on_message("chat", ["Eve", "hi {x}"]); for i in 3: h.on_message("toast", ["Not enough plates", "bad"])
+	var spot := Vector2(140, -60); h.on_message("toast", ["Research complete: Streams", "good"]); h.on_message("warn", ["serpent", [], spot]); h.on_message("warn", ["raid", [2]]); h.on_message("chat", ["Eve", "hi {x}"]); for i in 3: h.on_message("toast", ["Not enough plates", "bad"])
 	h.on_message("prophecy", 2); h.achievement("raid_clean"); ok(f.lines.size() == 7, "each once, and the same thing again only counts: %s" % [f.lines])
-	h.open("tidings"); await frames(10); var all: Array = shown.call(); for t in ["Research complete: Streams", "Serpent", "House Pison approaches. \"We dig\"", "Eve   hi {x}", "Not enough plates   ×3", "%s. %s" % [Data.ACHIEVEMENTS.raid_clean.name, Data.ACHIEVEMENTS.raid_clean.desc]]: ok(t in all, "%s in %s" % [t, all])
+	h.open("tidings"); await frames(10); var all: Array = shown.call(); for t in ["Research complete: Streams", "Serpent", "House of Pison approaches. \"%s\"" % Data.HOUSES[2].motto, "Eve   hi {x}", "Not enough plates   ×3", "%s. %s" % [Data.ACHIEVEMENTS.raid_clean.name, Data.ACHIEVEMENTS.raid_clean.desc]]: ok(t in all, "%s in %s" % [t, all])
 	ok(all.any(func(t): return t.begins_with(Data.PROPHECIES[2].title)), "a rank, too"); ok(all.find("Eve   hi {x}") < all.find("Serpent"), "the newest on top")
 	f.pick(3); await frames(10); all = shown.call(); ok("Eve   hi {x}" in all and not "Serpent" in all, "only the chat"); f.pick(2); await frames(10); all = shown.call(); ok("Serpent" in all and all.any(func(t): return "Pison" in t) and not "Eve   hi {x}" in all and not "Research complete: Streams" in all, "only dangers"); f.pick(1); await frames(10); all = shown.call(); ok("Research complete: Streams" in all and not "Serpent" in all, "only news"); f.pick(0); await frames(10)
 	var go: Array = h.win.find_children("*", "Button", true, false).filter(func(b): return b.text == "Show"); ok(go.size() == 1, "one of them has a place: %d" % go.size()); go[0].pressed.emit(); await frames(2); ok(h.win == null and h.goal() == [spot, "Serpent"], "the mark leads there: %s" % [h.goal()])
@@ -2570,6 +2570,21 @@ func test_solid_true() -> void:
 	ok(p.pos.x > mid.x + 0.3, "not through its pole: %.2f" % (p.pos.x - mid.x)); w.gone(b.id, false)
 	# the camera
 	b = stand_(w, "silo", site); mid = w.terrain.at(b.center()); var eye := mid + Vector3(6, 1.6, 0); ok(p._room(eye, Vector3.LEFT, 0.4) < 9 and p._room(eye, Vector3.LEFT, 0.4) > 3, "the camera stops at a granary: %d" % p._room(eye, Vector3.LEFT, 0.4)); ok(p._room(eye + Vector3.UP * 9.0, Vector3.LEFT, 0.4) == 12, "and goes over it"); leave(w)
+## From behind the camera stays as far off as it was set, whatever stands between, unless one always wants to see oneself. It never stands in anything.
+func test_camera_past_things() -> void:
+	var w := await shapes_(); var site := site_(w, 6); var p := w.player; var was: bool = Settings.v.seen; var b := stand_(w, "silo", site + Vector2i(2, 2)); var mid := w.terrain.at(b.center())
+	var eye := mid + Vector3(-5, 1.6, 0); var back := Vector3.RIGHT; var wide := 0.0; var near := INF
+	for d: float in [3.0, 4.4, 5.5, 7.0, 9.0, 12.0]:
+		var at := p._farthest(eye, back, d); var q := eye + back * at; near = minf(near, at); wide = maxf(wide, at)
+		ok(at <= d and at > 2.0 and not p.solid.fills(q, 0.25) and p.surface(q, 0.0)[0] + 0.3 < q.y, "%.1f m asked, %.2f m, not in anything" % [d, at])
+	ok(p._farthest(eye, back, 12.0) == 12.0 and p._stand_off(eye, back, 12.0, false) == 12.0, "past the granary"); ok(p._stand_off(eye, back, 12.0, true) < 5.0, "and before it for who always wants to see themselves")
+	ok(p._farthest(eye, Vector3.DOWN, 12.0) < 1.6, "not in the ground")
+	p.puppet = false; p.control = false; p.camera_owned = true; p.first_person = false; p._in = 0.0; Settings.v.cab = false; p.pos = mid + Vector3(-5, 0, 0); p.vel = Vector3.ZERO; p.yaw = PI * 0.5; p.body_yaw = p.yaw; p.pitch = 0.0; p.dist = 12.0
+	var off := func() -> float:
+		for i in 40: p._camera(0.05)
+		return p.cam.global_position.distance_to(p._pivot)
+	Settings.v.seen = false; var far: float = off.call(); ok(far > 11.5, "the picture is taken from behind it: %.2f m" % far); var g := p.gaze(); ok(g[0].distance_to(p._pivot) < 0.1, "and one points from beside the head"); ok((g[0] - mid).dot(-back) > 3.0, "so never at the granary behind")
+	Settings.v.seen = true; far = off.call(); ok(far < 5.0, "before it: %.2f m" % far); ok(p.gaze()[0] == p.cam.global_position, "and one points from the camera"); Settings.v.seen = was; leave(w)
 ## Whatever puts somebody down beside or in a building lets them go on: the palm catapult, a seat, a friend's place in bed.
 func test_solid_out() -> void:
 	var w := await shapes_(); var site := site_(w, 6); var p := w.player; var rng := RandomNumberGenerator.new(); rng.seed = 2

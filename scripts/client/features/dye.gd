@@ -36,7 +36,7 @@ func step(dt: float) -> void:
 	_t += dt; _next -= dt; _frames += 1; if _next <= 0.0: _look()
 
 func _look() -> void:
-	var o := w.player.cam.global_position; var d := -w.player.cam.global_basis.z; var who := person(o, d)
+	var g := w.player.gaze(); var o := g[0]; var d := g[1]; var who := person(o, d)
 	if who: _next = EVERY; _since = _asked; _found(Look.robe_of(Look.clean(w.looks.get(who)))); return
 	if not DyeEye.sees(): _next = EVERY; _found(_guess(o, d)); return
 	if _frames > DyeEye.CLEAR: _next = EVERY; _asked += 1; eye.ask(_seen.bind(_asked))

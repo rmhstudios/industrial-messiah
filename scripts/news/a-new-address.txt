@@ -1,2 +1,2 @@
-From Wi-Fi to cable without leaving
-In a garden online your network may change while you play. After a few seconds the game goes on where it was.
+Online worlds survive a network change
+If you switch from Wi-Fi to cable while you play, the game reconnects after a few seconds.

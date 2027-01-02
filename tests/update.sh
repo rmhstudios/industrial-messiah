@@ -70,7 +70,9 @@ for KIND in ${KINDS:-$([ $WIN ] && echo zip one || echo tar)}; do echo "$KIND"
 		# that version has a library no system would load
 		mkdir "$T/broken$KIND"; cp "$OLD"/* "$T/broken$KIND/"; echo nonsense > "$T/broken$KIND/$LIB"; mkdir -p "$T/kept"; mv "$H"/IndustrialMessiah-* "$T/kept/"
 		if [ $KIND = one ]; then "$PY" -I tools/ci/pck.py one "$T/broken$KIND/IndustrialMessiah.exe" "$H/IndustrialMessiah-v99.0.0-windows.exe" || R=1; elif [ $WIN ]; then "$PY" -c "import sys, zipfile, os; z = zipfile.ZipFile(sys.argv[2], 'w'); [z.write(os.path.join(sys.argv[1], f), f) for f in os.listdir(sys.argv[1])]" "$T/broken$KIND" "$H/IndustrialMessiah-v99.0.0-windows.zip"; else tar czf "$H/IndustrialMessiah-v99.0.0-linux.tar.gz" -C "$T/broken$KIND" .; fi
-		fresh broken whole; game broken; check "one that does not run here is noted" until_ 90 grep -rqs failed "$U/installs"; check "and thrown away" until_ 75 clean; check "and the game is as it was" is old; over
+		fresh broken whole; game broken; check "one that does not run here is noted" until_ 90 grep -rqs failed "$U/installs"; check "and the game is as it was" is old
+		# Windows can hold a program for longer than the minute that the game tries for, see _rid in scripts/update.gd. Then the next start has to throw it away, and the check after this one says whether it did
+		if until_ 75 clean || [ -z $WIN ]; then check "and thrown away" clean; else echo "  --   Windows still holds it after 75 s, so it is left for the next start"; fi; over
 		mkdir -p "$N/new"; echo x > "$N/new/x"; game left; check "what could not be thrown away goes at the next start" until_ 60 clean; check "and it is not loaded again" test "$(asked file)" = 1; over; rm "$H"/IndustrialMessiah-*; mv "$T"/kept/* "$H/"
 		if [ -z $WIN ] && [ "$(id -u)" != 0 -o -n "$(command -v setpriv)" ]; then   # root may write everywhere
 			fresh closed; mkdir -p "$U"; chmod a-w "$G"; AS=; if [ "$(id -u)" = 0 ]; then chmod 755 "$T"; chown -R 65534 "$T/data"; AS="setpriv --reuid=65534 --clear-groups"; fi

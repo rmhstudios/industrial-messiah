@@ -481,6 +481,27 @@ func test_way_out() -> void:
 	ok(Net.told("203.0.113.9", "", "Refused. ", hand) == {ip = "203.0.113.9", text = "Refused. " + hand}, "a router that says no hides nothing"); ok(Net.told("", "203.0.113.9", "", "") == {ip = "203.0.113.9", text = ""}, "the router alone knows it")
 	ok(Net.told("203.0.113.9", "100.70.0.1", "", "").ip == "" and Net.told("203.0.113.9", "192.168.0.2", "", "").ip == "203.0.113.9", "shared by the provider, or a second router"); ok(Net.told("", "", "", "").ip == "" and Net.told("", "", "", "").text != "", "nobody knows it")
 	for p in [0, 80, 70000, Net.LAN_PORT]: var e: String = Net.open_up(p, false); ok(e != "" and not Net.online, "port %d: %s" % [p, e])
+## A router that is made up. says: lease -> its answer. slow: ms it takes to open a port.
+class Router extends RefCounted:
+	var asked := []; var says := {}; var slow := 0; var igd_our_addr := ""
+	func discover(_ms: int) -> int: asked.append(["discover"]); return 0
+	func get_gateway() -> Router: return self
+	func is_valid_gateway() -> bool: return true
+	func query_external_address() -> String: return "203.0.113.9"
+	func add_port_mapping(port: int, _own: int, _desc: String, _proto: String, lease: int) -> int: OS.delay_msec(slow); asked.append(["add", port, lease]); return says.get(lease, 0)
+	func delete_port_mapping(port: int, _proto: String) -> int: asked.append(["delete", port]); return 0
+## The router opens the port for an hour, or for good if it only does that, and only what it opened for us is renewed and closed again.
+func test_router_port() -> void:
+	var none := UPNP.UPNP_RESULT_ONLY_PERMANENT_LEASE_SUPPORTED; var no := UPNP.UPNP_RESULT_ACTION_FAILED; var seen := func(): return "203.0.113.9"
+	var settled := func() -> void: var end := Time.get_ticks_msec() + 5000; while Net._job and Time.get_ticks_msec() < end: await get_tree().process_frame
+	var net = Net.get_script(); var u := Router.new(); var r: Dictionary = net.look_out(25000, false, seen, u); ok(u.asked.is_empty() and not r.has("held"), "not asked: %s" % [u.asked])
+	for c in [[{}, Net.LEASE, [Net.LEASE]], [{Net.LEASE: none}, 0, [Net.LEASE, 0]], [{Net.LEASE: no}, 0, [Net.LEASE, 0]], [{Net.LEASE: no, 0: no}, -1, [Net.LEASE, 0]]]:
+		u = Router.new(); u.says = c[0]; Net._ask_router(func(_h): return net.look_out(25000, true, seen, u)); await settled.call()
+		ok(u.asked.slice(1) == c[2].map(func(l): return ["add", 25000, l]) and Net._ours.get("lease", -1) == c[1], "asked %s, holds %s" % [u.asked, Net._ours.get("lease")])
+		u.asked.clear(); Net._renew_t = Net.RENEW - 0.01; await frames(3); await settled.call(); ok(u.asked == ([["add", 25000, c[1]]] if c[1] > 0 else []), "half an hour later: %s" % [u.asked])
+		u.asked.clear(); Net.stop(); await settled.call(); Net.stop(); await settled.call(); ok(u.asked == ([["delete", 25000]] if c[1] >= 0 else []), "closed once, if it was opened: %s" % [u.asked])
+	u = Router.new(); u.slow = 500; Net._ask_router(func(_h): return net.look_out(25000, true, seen, u)); var t := Time.get_ticks_msec(); Net.stop(); ok(Time.get_ticks_msec() - t < 300, "leaving does not wait for the router: %d ms" % (Time.get_ticks_msec() - t))
+	await settled.call(); ok(u.asked.size() == 3 and u.asked[2] == ["delete", 25000] and Net._ours.is_empty(), "what it opened after we left is closed all the same: %s" % [u.asked])
 ## A guest is told how far they have come, and is never left waiting without end.
 func test_way_in() -> void:
 	var said := []; var hear := func(t): said.append(t)

@@ -91,7 +91,8 @@ func test_trial_ends() -> void:
 	for i in 10: w.second()
 	ok(w.trial.left == T.time - 10.0, "time runs"); var p: Dictionary = s.players.duplicate(); s.players.clear(); w.second(); s.players.merge(p); ok(w.trial.left == T.time - 10.0, "not with nobody there")
 	w.trial.left = 1.0; var k: KeepRules.Held = s.parts.keep._find(Keeps.IDS[1]); k.shut = true; w.second(); w.second(); ok(w.tried(1), "a fight that has begun is fought to its end")
-	k.shut = false; w.second(); ok(w.trial.is_empty() and said[-1].begins_with("The time for the trial"), said[-1])
+	ok(w.trial.left == 120.0, "and the time stands still"); k.shut = false; for i in 120: w.second()
+	ok(w.trial.is_empty() and said[-1].begins_with("The time for the trial"), said[-1])
 	ask_(s, 1); inside_(s, 1, 1); w.second(); ok(w.tried(1), "inside and well"); s.players[1].dead = 5.0; w.second(); ok(w.trial.is_empty() and said[-1].begins_with("You were beaten"), said[-1])
 func test_trial_save() -> void:
 	var s := keep_world_(); ask_(s, 1); var w := war_(s); w.trial.left = 100.0; var d := w.keep().duplicate(true); ok(w.state().trial == [1, 120], "told in minutes: %s" % [w.state()])

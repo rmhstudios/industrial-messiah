@@ -24,7 +24,7 @@ func _fill_tech(holder: Control, button: Button, it: Dictionary, co: float) -> v
 func draw(c: Control) -> void:
 	var hr := UI.h(16)
 	hr.add_child(hud._place("study"))
-	hr.add_child(Hud._count("%d of %d known" % [Data.TECHS.keys().filter(w.st.techs.has).size(), Data.TECHS.size()]))
+	hr.add_child(Hud._count("%d of %d researched" % [Data.TECHS.keys().filter(w.st.techs.has).size(), Data.TECHS.size()]))
 	hud._head(c, "Research", hr)
 	var se := hud._search(c, true)
 	var column := UI.v(20)
@@ -63,7 +63,7 @@ func draw(c: Control) -> void:
 						line.add_child(pp)
 					line.add_child(UI.gap())
 					if done:
-						line.add_child(UI.label("Known", 13, UI.GOOD))
+						line.add_child(UI.label("Researched", 13, UI.GOOD))
 					if info.desc != "":
 						body.add_child(UI.wrap(UI.label(info.desc, 13, UI.DIM), 276))
 					body.add_child(UI.gap())
@@ -75,7 +75,7 @@ func draw(c: Control) -> void:
 						var holder := UI.h(0)
 						row.add_child(holder)
 						row.add_child(UI.gap())
-						var button := UI.button("Learn", _learn.bind(tech, it, co), true, 13)
+						var button := UI.button("Research", _learn.bind(tech, it, co), true, 13)
 						if open_:
 							row.add_child(button)
 						for update in [_fill_tech.bind(holder, button, it, co), _learner.bind(button, it, co, tech)]:
@@ -172,7 +172,7 @@ func _can_learn(it: Dictionary, co: float) -> bool:
 
 func _learner(b: Button, it: Dictionary, co: float, k: String) -> void:
 	b.disabled = false
-	b.text = "Learn" if _can_learn(it, co) else ("Drop goal" if hud._goal_is("tech", k) else "Set goal")
+	b.text = "Research" if _can_learn(it, co) else ("Drop goal" if hud._goal_is("tech", k) else "Set goal")
 
 
 func _learn(k: String, it: Dictionary, co: float) -> void:

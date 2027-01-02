@@ -149,6 +149,9 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `sold` | talents | A player sold at the market. What the Tower of Babel sells by itself is not told |
 | `raid`, `raid_won`, `raid_lost` | house, nothing, nothing | Raiders who flee at dawn have lost, though nobody is paid for it |
 | `toll` | house | `who` paid a raid to go away |
+| `pact` | house | `who` struck a bargain with that house, see the part `parley` |
+| `war` | house | `who` declared war on that house, see the part `war` |
+| `treachery` | house | That house was struck without a war. Nobody is named |
 | `works` | house | `who` broke the manna works of a house, `""` if nobody can say |
 | `party`, `party_won` | house | A house sent a party to where the crew is, the crew felled it |
 | `ship_sent` | [name of the garden] | `who` loaded a ship for a friend |
@@ -495,7 +498,7 @@ The part `arms` owns who has which weapon at what tier and what is set into it (
 
 **What a world is called** stands in the save, in the small part before the packed world that lists can read without opening it: `{v, format, time, part, name, born, at, sum, view}`, at most 64 KB. A player may type anything there. The file has a name of its own, made from that one once (`Saves.key`): plain letters, digits and a few signs, nothing Windows keeps for itself. It never changes, so another name moves no file and no copy. In the code a world goes by its file (`Net.save_name`), and people read the title (`Saves.title`, `Sim.save_name`). A save from 0.5.7 or before has none and goes by its file. `Saves.called` cleans a name as the site does.
 
-**What stands beside a world** in the list comes from there too. `sum` is `Tally.sum`: the day, the rank, how much is built, and for the 16 who played longest their time and what `parts/tally.gd` has counted for them. Nothing hangs on these numbers. `view` is how the world looked last, 320 by 180 points as WebP, usually 5 to 15 KB (`Saves.small`). `chronicles.gd` takes it when the pause menu opens, with every great moment, once in a new world, and when the window is closed out of the game. Never at an autosave: the gauges are gone for one frame, and nobody should see them blink. Both may have been written by a stranger, so `Tally.read` and `Saves.seen` take nothing of another kind or size.
+**What stands beside a world** in the list comes from there too. `sum` is `Tally.sum`: the day, the rank, how much is built, how far the guide is, and for the 16 who played longest their time and what `parts/tally.gd` has counted for them. Nothing hangs on these numbers. Inside the save it also keeps `steps`: after how much playing time each step of the guide was first finished, which shows where people get stuck. `view` is how the world looked last, 320 by 180 points as WebP, usually 5 to 15 KB (`Saves.small`). `chronicles.gd` takes it when the pause menu opens, with every great moment, once in a new world, and when the window is closed out of the game. Never at an autosave: the gauges are gone for one frame, and nobody should see them blink. Both may have been written by a stranger, so `Tally.read` and `Saves.seen` take nothing of another kind or size.
 
 Small files besides the settings go through `Saves.put` (`NativeSaves.put_small`: the tablet shelf, the account's key, `owed.json`, the console's files): written as `NAME.PID.part`, forced onto the disk, read back and swapped in while the caller waits, so never every frame. The key can only be read by its owner from its first byte.
 
@@ -507,7 +510,7 @@ Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each
 
 **Your own worlds are on your account too**, see "Worlds on the account" in `docs/NETWORKING.md`. The file here comes first, and nothing about writing it waits for the site.
 
-**Settings.** Every value of `settings.cfg` is read by itself: one that is missing or of the wrong kind comes from the `.bak`, else it is as the game comes. Two games on one computer share the file, so it is read again before it is written (`Settings.merge`): what this game has not changed since stays as the disk says, achievements and what only grows (`GROWN`) are joined, and all key bindings count as one value.
+**Settings.** Every value of `settings.cfg` is read by itself: one that is missing or of the wrong kind comes from the `.bak`, else it is as the game comes. If the whole file cannot be read, `Settings.lost` says so, and the menu shows it once. Two games on one computer share the file, so it is read again before it is written (`Settings.merge`): what this game has not changed since stays as the disk says, achievements and what only grows (`GROWN`) are joined, and all key bindings count as one value.
 
 **Size.** A new world is about 1 KB, 2,247 buildings on a whole planet 14 KB, and 22 KB with 1,240 places dug. Until format 5 it was 27 and 40 KB: every save had the spice of all 65,536 places in it. Since 6 it has only those where some is gone (`dug`), as the ground follows from the seed. Think of that before you save an array of the whole map.
 
@@ -564,6 +567,10 @@ Godot writes `user://logs/godot.log` and keeps the last five. Every line is on t
 - A question to the site that comes to nothing says at which step, or what the site answered with its trace number (`Errand.why`), as `WARN SITE`. Ids and codes in the address are written as `*`.
 - A server also says who joined and left and when it has saved. Names, no addresses.
 - Players send logs to us and put them where everybody can read them. So never write a key, a token, a password, a code to join by or what somebody has said in the chat.
+
+What a player can send of it is `Report` (`scripts/report.gd`), the page *Report* in the menu. `Report.plain` takes out the name of the user and every address. A running game holds a locked file in `user://running/` and takes it away when it ends, so the next start knows of one that broke off, however that came. Only in an exported build with a window.
+
+What goes to RMH Studios by itself goes through `Tell` (`scripts/tell.gd`), and only with its switch in Settings on: crash reports (`crashes`) and statistics of a session (`statistics`, counted by `Smooth`). Everything waits as a file in `user://unsent/` and goes out when the menu comes up. A report is read out of the log of the game that broke off. It takes the errors of the engine, of scripts and of the Rust core, never lines of `Note`, and `Tell._cut` takes out names, worlds and whatever stands in quotes and is no word of the code. The site refuses any field it does not know: `docs/game-reports.md` in its repo.
 
 ## Updates
 

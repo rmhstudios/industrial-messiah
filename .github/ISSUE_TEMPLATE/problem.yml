@@ -1,0 +1,25 @@
+name: Something went wrong
+description: The game crashed, or does something it should not.
+labels: [bug]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: And what you did just before. If you can make it happen again, say how.
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: The report
+      description: >-
+        In the game, Report in the title menu writes a file with its log and your settings. Drag it in here.
+        Everybody can read what you attach.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: It stands in the first line of the report.
+    validations:
+      required: true

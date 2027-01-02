@@ -75,6 +75,8 @@ const DEFS := {
 	blades = ["Blades", "Game", "bool", false, [], [], "Friends may fight you, and you them."],
 	discord = ["Discord status", "Game", "bool", true, [], [], ""],
 	update = ["Automatic updates", "Game", "bool", true, [], [], "50 to 450 MB each. A new version takes over with the next start."],
+	crashes = ["Send crash reports", "Game", "bool", false, [], [], "The error, your system and graphics card go to RMH Studios. No names, no account."],
+	statistics = ["Send play statistics", "Game", "bool", false, [], [], "How long you played, how smoothly, and the steps of the guide go to RMH Studios. No names, no account."],
 	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	tempo = ["Slow blows", "Game", "bool", true, [], [], "Time slows for a moment when a sword lands."],
 	drawn = ["Drawn movement", "Game", "bool", false, [], [], "Poses change 12 times a second, like in a painted film. Off: as often as the picture."],   # called `twos` and on up to 0.6.1: people took it for a low frame rate. Under a new name it is off for everybody once
@@ -98,9 +100,10 @@ var preset := 3
 var auto := true       ## the preset follows what this graphics card can do, see Climb below
 var card := {name = "", best = -1, top = 99, starts = 0}   ## what is known about it: the last preset that held, the lowest that did not
 var achievements := {}
-var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], used = {}, look = "", seen = "", scenes = [], worlds = {}, met = [], favourites = [], pins = [], hidden = ["idle"]}   ## hidden: what the large map leaves out
+var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], used = {}, look = "", seen = "", scenes = [], worlds = {}, met = [], favourites = [], pins = [], hidden = ["idle"], asked = false}   ## hidden: what the large map leaves out
 var _t := 0.0; var _avg := 16.0
 var _known := false   ## there were settings already: somebody has played here before
+var lost := ""        ## what to tell the player once, when the menu is there
 var temp := false: set = _staged   ## when true nothing is written to disk (screenshots, trailer, tests) and quality stays as it was set
 func _staged(x: bool) -> void: temp = x; auto = auto and not x
 
@@ -108,7 +111,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for k in DEFS: v[k] = DEFS[k][3]
 	var c := ConfigFile.new(); var old := ConfigFile.new(); var good := _read(c, PATH); var copy := _read(old, PATH + ".bak")
-	_known = good or copy; if _known: take(c if good else old, old)
+	_known = good or copy; if not good and (copy or FileAccess.file_exists(PATH)): lost = "Your settings were damaged. " + ("An older copy is in use" if copy else "They start anew"); Note.error("DISK", lost)
+	if _known: take(c if good else old, old)
 	else: _remember()
 	if v.swift and DisplayServer.get_name() != "headless" and NativeSwift.maker() == "": v.swift = false; no_swift = true; save()   # it was asked for and did not come: the driver has none, or the last start failed with it
 	if auto: _choose()
@@ -154,7 +158,8 @@ func updated() -> bool:
 func save() -> void: _save_in = 0.5
 func _write() -> void:
 	_save_in = -1.0; if temp: return
-	if _disk.finish() == "": _was = _sent   # what did not get onto the disk still counts as changed here. And nothing is read while it is being written
+	var e := _disk.finish(); if e != "": Note.error("DISK", "the settings could not be written: " + e)
+	else: _was = _sent   # what did not get onto the disk still counts as changed here. And nothing is read while it is being written
 	var d := ConfigFile.new(); var good := _read(d, PATH)
 	_disk.put(ProjectSettings.globalize_path(PATH), sync(d).encode_to_text().to_utf8_buffer(), good)
 ## What to write, with the file as it is now. Of what another game has put there only what is gathered is taken into memory: a picture that

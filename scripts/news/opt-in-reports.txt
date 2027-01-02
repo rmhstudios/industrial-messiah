@@ -1,2 +1,2 @@
-Crash reports and play statistics
-Both are off until you turn them on in Settings, Game. They never hold your name, your account or a world.
+Optional crash reports and play statistics
+Both are off by default. Turn them on in Settings, Game. They never include your name, your account or a world.

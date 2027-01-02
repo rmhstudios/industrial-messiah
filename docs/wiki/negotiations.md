@@ -235,7 +235,7 @@ A card at the left shows that they sit. Press **F5** (controller: View + B) to s
 - The council is open for 15 minutes, with a warning 2 minutes before it ends. The time stands still during a raid, during the rest of the seventh day, in the [flood](flood.md) and while nobody is in the world.
 - Each of the four houses has one vote and the crew has one. The rule with more votes is in force until the next council. A tie goes to the burden.
 - Alone, press a rule to vote for it. With two or more players, the crew [votes](multiplayer.md#votes) on it. You can change the vote until the time is up.
-- If the crew does not vote, every house thinks 3 less of you.
+- If the crew does not vote, every house thinks about 3 less of you.
 - The top of *Contracts* in the market shows the rule in force.
 
 ### How a house votes
@@ -246,8 +246,8 @@ The window always shows which way each house votes, and why.
 |---|---|
 | Is at war with you, or war is declared | For the burden |
 | Is [sworn to you](#houses-sworn-to-you), or you called in a debt | As you do. With no vote from you it does not vote |
-| Thinks of you less than 20 | For the burden |
-| Thinks of you 60 or more | For the good rule |
+| Is [hostile](houses-and-raids.md) to you (favour below −20) | For the burden |
+| Is your friend (favour 20 or more) | For the good rule |
 | Otherwise | For the rule its [leader's aim](#what-he-is-after) likes more |
 
 ### Calling in a debt
@@ -271,7 +271,7 @@ The window always shows which way each house votes, and why.
 
 <!-- /data -->
 
-The numbers under a kind of leader show how much he likes a rule: 1 most. A house that thinks neither very well nor very badly of you votes for the rule of the two with the lower number.
+The numbers under a kind of leader show how much he likes a rule: 1 most. A neutral house votes for the rule of the two with the lower number.
 
 ## Breaking your word
 

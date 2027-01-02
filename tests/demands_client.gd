@@ -183,12 +183,12 @@ func council_(h: Array, a := "mills", b := "cheap") -> void: var c: Council = h[
 
 func test_council_view() -> void:
 	var h: Array = await house_(); var w: World = h[0]; var s: Sim = h[1]; var table = h[4]; var f = w.feature("council"); var part: Council = s.parts.council
-	part.still = true; ok(not f.waiting() and not f.card.visible, "no council")
+	part.still = true; s.rep = [-30.0, -30.0, -30.0, -30.0]; w.st.rep = s.rep.duplicate(); ok(not f.waiting() and not f.card.visible, "no council")
 	council_(h); await frames(3); ok(f.waiting() and f.card.visible and f._vote.text == "You have not voted" and (f._time.text == "15:00" or f._time.text.begins_with("14:5")), "the card: %s %s" % [f._vote.text, f._time.text])
 	open_(h, "talents", 2, "", 500); await frames(3); ok(not f.card.visible and h[3].card.visible, "a demand comes first")
 	f.command("audience"); ok(w.hud.win == null, "its key too"); h[2].matter = {}; h[3].state({}); await frames(3)
 	f.command("audience"); await frames(3)
-	ok(w.hud.tab == "parley" and table.meeting and not table._ui.has("give") and button_(table, "council_0") != null and words_(w).contains("The council of the houses") and words_(w).contains("Machines work 10% faster") and words_(w).contains("thinks little of you"), "the sheet: %s" % words_(w))
+	ok(w.hud.tab == "parley" and table.meeting and not table._ui.has("give") and button_(table, "council_0") != null and words_(w).contains("The council of the houses") and words_(w).contains("Machines work 10% faster") and words_(w).contains("thinks ill of you"), "the sheet: %s" % words_(w))
 	ok(f._ui.count.text == "0 to 4" and not button_(table, "sway0").visible, "all against, and nothing to call in: %s" % f._ui.count.text)
 	s.parts.envoys.owed[0] = 1; w.feature("envoys").state(s.parts.envoys.state()); f.step(0.1); await frames(2); ok(button_(table, "sway0").is_visible_in_tree(), "a debt")
 	button_(table, "council_0").pressed.emit(); await frames(3); ok(part.open.crew == 0 and f.open.crew == 0 and f._ui.count.text == "1 to 4" and words_(w).contains("Your vote: Busy mills"), "voted: %s %s" % [part.open, f._ui.count.text])

@@ -50,16 +50,16 @@ func test_council_rules() -> void:
 	ok(Verses.ROWS.has("council"), "a verse")
 
 func test_council_lean() -> void:
-	ok(Council.lean(0, sight_({rep = [19.0, 0.0, 0.0, 0.0]})) == [1, "cold"], "below 20")
-	ok(Council.lean(0, sight_({rep = [60.0, 0.0, 0.0, 0.0]})) == [0, "likes"], "60 and more")
-	var mid := [40.0, 40.0, 40.0, 40.0]
+	ok(Council.lean(0, sight_({rep = [-21.0, 0.0, 0.0, 0.0]})) == [1, "cold"], "below -20")
+	ok(Council.lean(0, sight_({rep = [20.0, 0.0, 0.0, 0.0]})) == [0, "likes"], "20 and more")
+	var mid := [0.0, 0.0, 0.0, 0.0]
 	ok(Council.lean(0, sight_({rep = mid, aims = ["hoard", "", "", ""]})) == [0, "leader"] and Council.lean(0, sight_({rep = mid, aims = ["hoard", "", "", ""], pair = ["watch", "cheap"]})) == [1, "leader"], "the aim")
-	ok(Council.lean(0, sight_({rep = [20.0, 0.0, 0.0, 0.0], aims = ["honour", "", "", ""], pair = ["watch", "yoke"]})) == [0, "leader"], "from 20 on")
+	ok(Council.lean(0, sight_({rep = [-20.0, 0.0, 0.0, 0.0], aims = ["honour", "", "", ""], pair = ["watch", "yoke"]})) == [0, "leader"], "from -20 on")
 	ok(Council.lean(1, sight_({rep = [90.0, 90.0, 90.0, 90.0], war = [false, true, false, false], sworn = [1], bought = [1], crew = 0})) == [1, "war"], "war before all")
 	ok(Council.lean(2, sight_({sworn = [2], crew = 0})) == [0, "sworn"] and Council.lean(2, sight_({sworn = [2]})) == [-1, "sworn"], "sworn")
 	ok(Council.lean(3, sight_({bought = [3], crew = 1})) == [1, "debt"] and Council.lean(3, sight_({bought = [3]}))[0] == -1, "bought")
-	ok(Council.count(sight_({rep = [90.0, 90.0, 0.0, 0.0], crew = 0})) == [3, 2] and Council.winner(sight_({rep = [90.0, 90.0, 0.0, 0.0], crew = 0})) == 0, "3 to 2")
-	ok(Council.winner(sight_({rep = [90.0, 90.0, 0.0, 0.0]})) == 1, "a tie goes to the burden")
+	ok(Council.count(sight_({rep = [90.0, 90.0, -30.0, -30.0], crew = 0})) == [3, 2] and Council.winner(sight_({rep = [90.0, 90.0, -30.0, -30.0], crew = 0})) == 0, "3 to 2")
+	ok(Council.winner(sight_({rep = [90.0, 90.0, -30.0, -30.0]})) == 1, "a tie goes to the burden")
 	ok(Council.winner(sight_({sworn = [0, 1, 2], bought = [3]})) == 1 and Council.count(sight_({sworn = [0, 1, 2], bought = [3]})) == [0, 0], "nobody votes")
 
 func test_council_meets() -> void:
@@ -83,20 +83,20 @@ func test_council_mods() -> void:
 	meet_(s, "mills", "cheap"); vote_(s, 0); ok(cou_(s).open.crew == 0 and s.mod("machines") == 1.0, "not before it passes"); end_(s)
 	ok(cou_(s).rule == "mills" and is_equal_approx(s.mod("machines"), 1.1) and s.mod("price") == 1.0, "in force: %s" % cou_(s).rule)
 	ok(said[-1] == "The council chose Busy mills, 5 votes to 0. Machines work 10% faster.", "said: %s" % said[-1])
-	rep_(s, 0.0); meet_(s, "spades", "yoke"); ok(is_equal_approx(s.mod("machines"), 1.1), "until the next"); end_(s)
+	rep_(s, -30.0); meet_(s, "spades", "yoke"); ok(is_equal_approx(s.mod("machines"), 1.1), "until the next"); end_(s)
 	ok(cou_(s).rule == "yoke" and s.mod("machines") == 1.0 and is_equal_approx(s.mod("draw"), 1.1), "gone again: %s" % cou_(s).rule)
 	for k in C.rules:
 		cou_(s).rule = String(k); s.mods_changed()
 		for m: String in C.rules[k].mods: ok(is_equal_approx(s.mod(m), C.rules[k].mods[m]), "%s: %s" % [k, m])
 
 func test_council_silence() -> void:
-	var s := world_(); rep_(s, 90.0, 90.0, 0.0, 0.0); meet_(s); end_(s)
-	ok(cou_(s).rule == "cheap" and s.rep == [87.0, 87.0, -3.0, -3.0] and s.parts.wrath.last[0][0] == "silence", "a tie goes to the burden, and silence costs: %s %s" % [s.rep, cou_(s).rule])
+	var s := world_(); rep_(s, 90.0, 90.0, -30.0, -30.0); meet_(s); end_(s)
+	ok(cou_(s).rule == "cheap" and s.rep == [87.0, 87.0, -33.0, -33.0] and s.parts.wrath.last[0][0] == "silence", "a tie goes to the burden, and silence costs: %s %s" % [s.rep, cou_(s).rule])
 	ok("You did not vote in the council, and every house thinks less of you" in said, "told: %s" % [said])
-	s = world_(); rep_(s, 90.0, 90.0, 0.0, 0.0); meet_(s); vote_(s, 0); end_(s); ok(cou_(s).rule == "mills" and s.rep == [90.0, 90.0, 0.0, 0.0], "a vote costs nothing: %s" % [s.rep])
+	s = world_(); rep_(s, 90.0, 90.0, -30.0, -30.0); meet_(s); vote_(s, 0); end_(s); ok(cou_(s).rule == "mills" and s.rep == [90.0, 90.0, -30.0, -30.0], "a vote costs nothing: %s" % [s.rep])
 
 func test_council_debt() -> void:
-	var s := world_(); var e: Envoys = s.parts.envoys; meet_(s); sway_(s, 0); ok(cou_(s).open.bought.is_empty() and said[-1] == "They owe you nothing", "no debt: %s" % said[-1])
+	var s := world_(); var e: Envoys = s.parts.envoys; s.rep[3] = -30.0; meet_(s); sway_(s, 0); ok(cou_(s).open.bought.is_empty() and said[-1] == "They owe you nothing", "no debt: %s" % said[-1])
 	e.owed = [2, 1, 1, 0]; sway_(s, 0); ok(cou_(s).open.bought == [0] and e.owed[0] == 1, "bought")
 	sway_(s, 0); ok(e.owed[0] == 1 and said[-1] == "You have their vote already", "once: %s" % said[-1])
 	s.parts.war.declare(1, "A"); sway_(s, 1); ok(e.owed[1] == 1 and said[-1].begins_with("You are at war"), "not in a war: %s" % said[-1])

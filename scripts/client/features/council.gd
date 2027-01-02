@@ -5,7 +5,7 @@ extends Feature
 const C := Data.COUNCIL
 const SURE := 3.0   ## seconds for which what you have just done is believed before the host says otherwise
 const Seal := preload("res://scripts/client/features/parley.gd")
-const WHY := {war = "at war with you", debt = "you called in a debt", sworn = "sworn to you", cold = "thinks little of you", likes = "likes you", leader = "its leader wants it"}
+const WHY := {war = "at war with you", debt = "you called in a debt", sworn = "sworn to you", cold = "thinks ill of you", likes = "likes you", leader = "its leader wants it"}
 
 var rule := ""          ## in force
 var open := {}          ## {id, rules, left, crew, bought}, {} : none

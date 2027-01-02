@@ -571,6 +571,7 @@ A page needs nothing to appear, only its row in `docs/wiki/README.md`. **A new b
 ## The log
 Godot writes `user://logs/godot.log` and keeps the last five. Every line is on the disk at once (`flush_stdout_on_print` in `project.godot`), or a game that crashes would leave an empty file.
 
+- The early builds from `main` are made with the debug template of the engine (`ERRORS=1 tools/export.sh`), which writes down an error in a script with its place and has a crash handler. Numbered versions are made with the release one, which goes on with an empty value and says nothing: the debug one cost 14 % of the frames on a laptop with a Core i7-12700H and an RTX 3070 Ti (186 to 160 a second, January 2027). `tests/one.sh` makes a mistake on purpose (`--fault`) and looks for it in the log.
 - Write with `Note.info`, `Note.warn` and `Note.error` (`scripts/note.gd`), never with a bare `print`: they put the time, the area and how bad it is in front, and keep the same warning to once a minute. Older lines go over to it bit by bit.
 - The first line names the version, the commit (from `tools/ci/stamp.sh`, missing in a game that is run from the source), the time and the machine. Then one line for each thing that changes what the game is doing: the menu, a garden, the graphics preset, and why a game was over.
 - A question to the site that comes to nothing says at which step, or what the site answered with its trace number (`Errand.why`), as `WARN SITE`. Ids and codes in the address are written as `*`.

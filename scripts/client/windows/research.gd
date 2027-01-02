@@ -99,6 +99,9 @@ func draw(c: Control) -> void:
 					hd.add_child(UI.label(opens % Data.fmt(ceilf(Data.PROPHECIES[lv].pct * w.st.reserve)), 14, UI.DIM))
 					if asks:
 						hd.add_child(UI.cost(asks, asks))
+					var fight: Dictionary = w.feature("offering").foe(lv)
+					if fight:
+						hd.add_child(UI.label(Offering.besides(fight), 14, UI.DIM))
 				column.add_child(hd)
 				column.add_child(grid)
 				se.group(grid, hd)

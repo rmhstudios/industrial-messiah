@@ -1,4 +1,4 @@
-<!-- from: scripts/client/settings.gd scripts/client/sfx.gd scripts/client/features/captions.gd scripts/client/hud.gd scripts/client/keys_page.gd scripts/saves.gd scripts/sim/parts/tally.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
+<!-- from: scripts/client/settings.gd scripts/client/sfx.gd scripts/client/features/captions.gd scripts/client/hud.gd scripts/client/windows/settings.gd scripts/client/keys_page.gd scripts/saves.gd scripts/sim/parts/tally.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
 # Settings and saves
 
 Settings are in the title menu and the pause menu and are kept at once. This page also tells how worlds are saved, how you get an earlier one back, and how the game updates itself.
@@ -192,6 +192,7 @@ The game keeps the last 4 copies, the last one of each of the 6 latest hours and
 - If a save is damaged only here and there, the world opens and the damaged things, such as a building or a vehicle, are gone. The game says so, and the save as it was stays for good among the earlier saves.
 - If a number in the world goes wrong, such as your talents or a stored amount, it goes back to what it was at the last save, and the game says so.
 - After an update the world as it was before is kept as a copy.
+- After a fault inside the game it goes on and says so. The last save from before the fault is kept as a copy, in case the world has suffered.
 - A world saved by a newer version does not open in an older one.
 
 ## Updates

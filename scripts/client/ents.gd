@@ -35,6 +35,13 @@ func _p3(a: Array) -> Vector3: return Vector3(a[3], a[11] if a[1] in Data.FLIES 
 func _at3(e: Dictionary) -> Vector3: return Vector3(e.pos.x, e.x if e.kind in Data.FLIES else (e.get("up", ground(e.pos)) if e.kind == "enemy" else e.get("air", 0.0)), e.pos.y)
 ## How far somebody on foot is from the side of a vehicle.
 func gap(e: Dictionary, p: Vector2) -> float: return Sim.gap(e.kind, e.sub, e.pos, e.get("yaw", 0.0), p)
+## Every other vehicle on the ground that the one of this id could run into, for `Tracks.step`.
+func hulls(id: int) -> PackedFloat32Array:
+	var r := PackedFloat32Array(); var me: Dictionary = view.get(id, {}); if me.is_empty(): return r
+	for e: Dictionary in view.values():
+		if e.id != id and grounded(e) and not (e.kind == "wreck" and int(e.hopper) == id) and e.pos.distance_to(me.pos) < 100.0: Tracks.pack(r, e.pos, e.yaw, Tracks.half(e.kind, e.sub))
+	return r
+func grounded(e: Dictionary) -> bool: return e.sub not in Data.LENT and (e.kind == "harvester" and not aloft(e) and e.state != "thrown" or e.kind == "wreck" or e.kind in ["thopter", "dove", "eagle"] and e.x < w.fac.floor_at(e.pos, w.terrain.height(e.pos.x, e.pos.y)) + 0.5)
 ## The giant a call for the airlifter means: the one you drive, else the one with a worm close by, else the nearest out on the sand.
 func pick() -> Dictionary:
 	var best := {}; var least := INF; var me: Vector2 = w.player.p2(); var worms_ := view.values().filter(func(o): return o.sub == "old" and o.state == "approach")
@@ -192,7 +199,8 @@ func _make(a: Array) -> Dictionary:
 		"enemy" when e.sub in CAPTAINS: pass   # the feature `captains` draws him
 		"enemy", "guard" when not e.sub in ["cover", "works"]:   # the features `raids` and `diggings` draw those
 			e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), (1.18 if Figures.KIND.get(e.sub, 0) == 2 else 1.0) * (0.96 + 0.08 * fposmod(e.id * 0.618, 1.0)))
-			if e.kind == "guard": _brother(e.fig, e.id)
+			if e.kind == "guard" and e.sub == "light": w.figs.wear(e.fig, Look.light(), "light")
+			elif e.kind == "guard": _brother(e.fig, e.id)
 			if e.kind == "enemy" and Data.ENEMIES[e.sub].shield: e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
 	return e
 ## How large a serpent of that kind is.

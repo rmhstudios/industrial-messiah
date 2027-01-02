@@ -70,7 +70,7 @@ static func table(list: String) -> Dictionary:
 		"imbue": return Data.IMBUE
 		"gift": return Data.FRUIT.gifts
 		"plague": return Data.PLAGUE.names
-		"rule": return Data.COUNCIL.rules
+		"rule": return Data.COUNCIL.decrees
 		"wonder": return Data.WONDERS
 		"vision": return VISION
 		"kind": return _kinds()

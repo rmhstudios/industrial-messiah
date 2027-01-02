@@ -8,7 +8,7 @@ const Seal := preload("res://scripts/client/features/parley.gd")
 const WHY := {war = "at war with you", debt = "you called in a debt", sworn = "sworn to you", cold = "thinks ill of you", likes = "likes you", leader = "its leader wants it"}
 
 var rule := ""          ## in force
-var open := {}          ## {id, rules, left, crew, bought}, {} : none
+var open := {}          ## {id, pair, left, crew, bought}, {} : none
 var card := UI.Plate.new(Vector4(24, 7, 14, 8), {cut = Vector4(0, 12, 12, 0), bar = UI.COPPER, bar_w = 9.0})
 var _new := 0           ## the last council that was announced
 var _crew := [0.0, -1]  ## seconds for which the host may still not know of your vote, and the vote
@@ -24,7 +24,7 @@ func _ready() -> void:
 
 func waiting() -> bool: return not open.is_empty()
 ## What stands in the contracts tab, or "".
-func ruling() -> String: return "From the council: %s" % C.rules[rule].say if rule else ""
+func ruling() -> String: return "From the council: %s" % C.decrees[rule].say if rule else ""
 
 # ---------------------------------------------------------------- what the host says
 ## The seconds of the host are whole minutes, rounded up: what is counted here stays as long as it fits with them.
@@ -64,7 +64,7 @@ func command(a: String) -> bool:
 	return true
 func see() -> Dictionary:
 	var war: Feature = w.feature("war")
-	return {pair = open.rules, rep = w.st.rep, war = range(4).map(war.with), sworn = w.feature("fealty").oath.keys(), bought = open.bought, aims = range(4).map(w.feature("leaders").after), crew = open.crew}
+	return {pair = open.pair, rep = w.st.rep, war = range(4).map(war.with), sworn = w.feature("fealty").oath.keys(), bought = open.bought, aims = range(4).map(w.feature("leaders").after), crew = open.crew}
 ## Alone it shows at once. Else the crew is asked first.
 func vote(i: int) -> void:
 	if not waiting(): return
@@ -104,7 +104,7 @@ func sheet(c: Control, wide: float) -> Control:
 	_ui.left = UI.label("", 14); top.add_child(_ui.left)
 	var pair := UI.h(12); v.add_child(pair); var wide_ := (inner - 120.0) * 0.5
 	for i in 2:
-		var q: Dictionary = C.rules[open.rules[i]]; var col := UI.v(4); col.custom_minimum_size.x = wide_
+		var q: Dictionary = C.decrees[open.pair[i]]; var col := UI.v(4); col.custom_minimum_size.x = wide_
 		var b := UI.button(q.name, vote.bind(i), false, 15, Vector2(10, 7)); b.set_meta("what", "council_%d" % i); col.add_child(b)
 		var t := UI.wrap(UI.label(q.say, 13, UI.GOOD if q.good else UI.BAD), wide_); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; col.add_child(t); _ui.rules.append(b)
 		pair.add_child(col)
@@ -129,8 +129,8 @@ func _tick() -> void:
 	_ui.left.text = "Time left %s" % UI.clock(open.left); _ui.left.add_theme_color_override("font_color", UI.BAD if open.left <= C.warn else UI.BONE)
 	var can := see(); var n := Council.count(can); _ui.count.text = "%d to %d" % n
 	for i in 2: UI.faces(_ui.rules[i], open.crew == i, 6.0)
-	_ui.mine.text = "Your vote: %s" % C.rules[open.rules[open.crew]].name if open.crew >= 0 else "You have not voted"; _ui.mine.add_theme_color_override("font_color", UI.BONE if open.crew >= 0 else UI.AMBER)
+	_ui.mine.text = "Your vote: %s" % C.decrees[open.pair[open.crew]].name if open.crew >= 0 else "You have not voted"; _ui.mine.add_theme_color_override("font_color", UI.BONE if open.crew >= 0 else UI.AMBER)
 	for h in 4:
 		var q := Council.lean(h, can); var l: Array = _ui.rows[h]
-		l[0].text = C.rules[open.rules[q[0]]].name if q[0] >= 0 else "Waits for you"
+		l[0].text = C.decrees[open.pair[q[0]]].name if q[0] >= 0 else "Waits for you"
 		l[1].text = WHY[q[1]]; l[2].visible = can_sway(h)

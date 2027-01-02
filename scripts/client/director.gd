@@ -2490,7 +2490,7 @@ func _oath(s: Sim, house: int, loyalty: float) -> void:
 	s.parts.fealty.take({oath = {house: {loyalty = loyalty}}}); w.feature("fealty").state(s.parts.fealty.state())
 ## The council of the houses with two of the longest rules, your vote in and a debt to call in, or none. What the host's part keeps is set, so that its next word says the same.
 func _council(s: Sim, on_: bool) -> void:
-	var part = s.parts.council; part.open = {id = part.ids + 1, rules = ["watch", "wild"], left = 872.0, crew = 0, bought = [], warned = false} if on_ else {}
+	var part = s.parts.council; part.open = {id = part.ids + 1, pair = ["watch", "wild"], left = 872.0, crew = 0, bought = [], warned = false} if on_ else {}
 	part.ids += 1; part.rule = "spades" if on_ else ""; s.mods_changed(); w.feature("council").state(part.state()); w.feature("council").step(1.0)
 ## A matter of that house, or none: kind "greeting", "goods", "talents", "tribute" or "side", of so much. A side is claimed from its rival. What the host's part keeps is set, so that its next word says the same.
 func _demand(s: Sim, house: int, kind: String, many := 0) -> void:

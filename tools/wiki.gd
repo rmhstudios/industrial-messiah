@@ -159,8 +159,8 @@ func _oaths() -> Array:
 ## The rules of the council, each with where every kind of leader ranks it.
 func _council() -> Array:
 	var C := Data.COUNCIL; var aims: Array = C.likes.keys()
-	return _table(["Rule", "What it does", "For you"] + aims.map(func(a): return ">" + String(Data.LEADERS.aims[a].name)), C.rules.keys().map(func(k):
-		var q: Dictionary = C.rules[k]
+	return _table(["Rule", "What it does", "For you"] + aims.map(func(a): return ">" + String(Data.LEADERS.aims[a].name)), C.decrees.keys().map(func(k):
+		var q: Dictionary = C.decrees[k]
 		return ["**%s**" % q.name, q.say, "Good" if q.good else "Burden"] + aims.map(func(a): return str(C.likes[a].find(String(k)) + 1))))
 ## What a leader counts for more or less, and how many times.
 const DEEDS := {gift = "gifts", filled = "contracts you deliver", failed = "contracts you miss", charter = "charters", dig = "loads you dig by hand", giant = "giants on his land", load = "autopilot loads", works = "broken works", stronghold = "broken fortresses", lower = "everything that costs you favour", heal = "how fast wrongs fade"}

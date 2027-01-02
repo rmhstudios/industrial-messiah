@@ -56,7 +56,7 @@ func _own(kind: String) -> String: return given[kind][0] if given.has(kind) else
 static func many(n: String) -> String: return n + "s" if n and n.unicode_at(n.length() - 1) < 0x250 else n
 ## Why this kind cannot be called that, or "".
 func _wrong(kind: String, name: String) -> String:
-	if not _enough(name): return "Two letters at least"
+	if not _enough(name): return "At least two letters"
 	var low := name.to_lower(); for k in given: if k != kind and given[k][0].to_lower() == low: return "That name is taken"
 	var here := []; for p: Sim.P in s.players.values(): here.append(p.name); if not p.fair and _means(name, p.name): return (NO if p.out else "%s is still loading") % p.name   # who loads has not been asked yet
 	for n: String in _shuns: if not n in here and _means(name, n): return NO % n
@@ -72,7 +72,7 @@ func _ask(p: Sim.P, id: int) -> void:
 func _drop(p: Sim.P) -> void: for k in asks.keys(): if asks[k][0] == p.peer: asks.erase(k)
 func _give(p: Sim.P, kind: String, text: String) -> void:
 	if not kind in KINDS: return
-	if given.has(kind): if given[kind][1] != p.name: s.toast("It is called %s by now" % called(kind), "bad", p.peer)
+	if given.has(kind): if given[kind][1] != p.name: s.toast("Somebody has already named it %s" % called(kind), "bad", p.peer)
 	if given.has(kind): return
 	if not asks.has(kind) or asks[kind][0] != p.peer: s.toast("You took too long to find a name", "bad", p.peer); return
 	var name := clean(text); var no := _wrong(kind, name); if no != "": s.toast(no, "bad", p.peer); return

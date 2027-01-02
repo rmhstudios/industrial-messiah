@@ -104,7 +104,7 @@ func draw_page(c: Control) -> void:
 func _why() -> String:
 	match trouble:
 		"": return ""
-		"server": return "No ship reaches a world on a dedicated server. Somebody has to host it."
+		"server": return "Ships cannot reach a world on a dedicated server. One of the players has to host it."
 		"sign_in": return "Sign in with RMH Studios in the main menu, and ships can sail." if Net.sim else "Ships sail once the host has signed in with RMH Studios."
 	return trouble
 func _names(v: Control) -> void:
@@ -148,7 +148,7 @@ func _quay() -> Control:
 		if q[1].is_empty(): continue
 		var h := UI.h(12); c.add_child(h); var t := UI.label(q[0], 14, UI.DIM); t.custom_minimum_size.x = 120; h.add_child(t); h.add_child(_row(q[1]))
 	var note := UI.label("", 13, UI.DIM); c.add_child(note); var made := [_heap()]
-	w.hud.live.append(func(): note.text = "The rest is ashore in %s" % UI.clock(Harbour.worth(lying) / Data.ashore(w.st.level, w.crew) * 60.0) if lying else "For building, crafting and learning only"; if made[0] != _heap(): made[0] = _heap(); _redraw.call_deferred()); w.hud.live.back().call(); return p
+	w.hud.live.append(func(): note.text = "The rest arrives in %s" % UI.clock(Harbour.worth(lying) / Data.ashore(w.st.level, w.crew) * 60.0) if lying else "For building, crafting and learning only"; if made[0] != _heap(): made[0] = _heap(); _redraw.call_deferred()); w.hud.live.back().call(); return p
 func _heap() -> Array: return [lying, yard].map(func(d): return d.keys().map(func(k): return [k, UI.short(d[k])]))
 ## The name of a garden, as much of it as there is room for.
 static func _title(t: String, size_ := 16) -> Label: var l := UI.label(t, size_, UI.BONE, "body", 600); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; return l
@@ -160,7 +160,7 @@ func _how(v: Dictionary) -> String:
 	var s := _wait(v); var t := UI.clock(s)
 	if v.side == "to": return "Arrives in " + t if s > 0.0 else "At the quay" if v.turn == "to" else "Waits for their answer"
 	if v.state != "open": return "%s, home in %s" % ["Agreed" if v.state == "agreed" else "No trade", t] if s > 0.0 else "Home"
-	return "Arrives there in " + t if s > 0.0 else "Waits for their answer" if v.turn == "to" else "They name another price"
+	return "Arrives there in " + t if s > 0.0 else "Waits for their answer" if v.turn == "to" else "They have made a new offer"
 func _card(v: Dictionary) -> Control:
 	var mine: bool = v.side == "from"; var open_: bool = v.state == "open"; var ours: bool = open_ and v.turn == v.side; var p := UI.card(12, ours and _wait(v) <= 0.0); var c := UI.v(6); p.add_child(c)
 	var head := _deal(("To %s" if mine else "From %s") % v.name, _how(v)); c.add_child(head); var how: Label = head.get_child(1); w.hud.live.append(func(): how.text = _how(v))
@@ -188,7 +188,7 @@ func _baskets(v: Control, a: String, most_a: Dictionary, b: String, most_b: Dict
 	var foot := UI.h(12); v.add_child(foot); var say := UI.label("", 14, UI.DIM); foot.add_child(say); foot.add_child(UI.gap()); foot.add_child(UI.button("Back", _go.bind(""))); var yes := UI.button(done, go, true); foot.add_child(yes)
 	w.hud.live.append(func():
 		for q in notes: var n := Harbour.stacks(q[1]); q[0].text = "%d / %d stacks" % [n, D.hold]; q[0].add_theme_color_override("font_color", UI.BAD if n > D.hold else UI.DIM)
-		say.text = "Ashore there within %s" % UI.clock(Harbour.worth(left) / maxf(1.0, f.about.ashore) * 60.0) if f and left else ""
+		say.text = "Arrives there within %s" % UI.clock(Harbour.worth(left) / maxf(1.0, f.about.ashore) * 60.0) if f and left else ""
 		yes.disabled = not _here() or trouble != "" or left.is_empty() or Harbour.stacks(left) > D.hold or Harbour.stacks(right) > D.hold or not can.call()); w.hud.live.back().call()
 func _put(to: Dictionary, k: String, most: int) -> void: to[k] = clampi(int(Data.ITEMS[k].stack), 1, maxi(1, most)); w.hud._rebuild()
 func _good(k: String, of: Dictionary, most: int) -> Control:

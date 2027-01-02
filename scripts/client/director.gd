@@ -295,7 +295,7 @@ var _shelf_was := ""
 ## no more of them, 5 a full one with nowhere to unload, 6 choosing whose orders to copy and 7 sharing them, both with as many of long names as there can be. Its id.
 func _staged(how: int) -> int:
 	var c: Part = Net.sim.parts.chariots; var f := w.feature("chariots"); var ids: Array = c.stops.keys(); var q: Dictionary = c.list[2]; c.stops[ids[0]].name = "Abel-beth-maachah II"
-	q.name = "Kibroth-hattaavah II"; q.orders = [] if how == 1 else range(6).map(func(i): return [ids[i % 2], i % 3, 45]); q.at = 1 if how != 1 else 0; q.say = "Burns low, 58 s"; f.state(c.state() if how != 3 else {}); f.at = ids[0] if how in [2, 4] else q.id; f._adding = how == 1
+	q.name = "Kibroth-hattaavah II"; q.orders = [] if how == 1 else range(6).map(func(i): return [ids[i % 2], i % 3, 45]); q.at = 1 if how != 1 else 0; q.say = "Bitten, 58 s left"; f.state(c.state() if how != 3 else {}); f.at = ids[0] if how in [2, 4] else q.id; f._adding = how == 1
 	if how >= 4: f._asked = 1 << 40   # what the host says of them would put it right again
 	if how == 4: for i in Data.CHARIOT.max - f.list.size(): f.list[-9 - i] = {name = Data.CHARIOT_NAMES[-1 - i], load = {}, orders = [], at = 0, with = 0, say = ""}
 	if how >= 6: for i in Data.CHARIOT.max - f.list.size(): f.list[-9 - i] = {name = "Kibroth-hattaavah %d" % (i + 3), load = {}, orders = q.orders.duplicate(true), at = 0, with = 0, say = ""}
@@ -2086,12 +2086,14 @@ func _hanging() -> void:
 	if since > 8.5 and _full == 3: _full = 4; var n: int = part.last.get(w.my_stat()[1], {ids = []}).ids.size(); var all: int = part.list[-1].n - (291 if a.has("hole") else 0); print("LAID %s: %d of %d" % ["all" if n == all else "NOT all", n, all]); f.unhang(); f._take_back()
 	if since > 10.8 and _full == 4: _full = 5; var n: int = Net.sim.fac.shell.values().filter(func(q): return q.type == "roof").size(); print("LAID and all taken back" if n == 0 else "LAID NOT taken back: %d" % n)
 
-## Benchmark: flies a fixed circle over a full base with harvesters and a battle, then prints frame statistics.
+## Benchmark: flies a fixed circle over a full base with harvesters and a battle, then prints frame statistics. `--report FILE`, for the console: a round before it that does
+## not count, so that all shaders are there, and the result with what it was measured on goes into that file.
 var _us: PackedInt64Array = []; var _cpu := 0.0; var _gpu := 0.0; var _last := 0
 func bench() -> void:
-	var warm := 60; var n := int(a.get("frames", 600)); var an := TAU * clampf(float(frames - warm) / n, 0.0, 1.0); var vp := get_viewport().get_viewport_rid(); var now := Time.get_ticks_usec()
+	var n := int(a.get("frames", 600)); var warm := n if a.has("report") else 60; var an := TAU * fposmod(float(maxi(frames - warm, 0) if warm == 60 else mini(frames, warm + n)) / n, 1.0); var vp := get_viewport().get_viewport_rid(); var now := Time.get_ticks_usec()
 	cam.fov = 60.0; var e := Vector3(sin(an) * 95.0, 0, cos(an) * 95.0); e.y = w.terrain.height(e.x, e.z) + 16.0; cam.look_at_from_position(e, Vector3(0, w.terrain.height(0, 0) + 5.0, 0))
 	var ask: bool = not a.has("plain")   # the answer makes the game wait for the render thread
+	if frames == 1 and a.has("report"): Settings.auto = false; Settings.v.dynres = false; Settings.v.gen = 0; Settings.apply()   # every picture drawn, and all of one size
 	if frames == 1: RenderingServer.viewport_set_measure_render_time(vp, ask); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0
 	if frames > warm: _us.append(now - _last)
 	if frames > warm and ask: _cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp); _gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
@@ -2099,7 +2101,10 @@ func bench() -> void:
 	if done or frames < warm + n: return
 	done = true; var sum := 0; for x in _us: sum += x
 	_us.sort(); var worst := _us[int(_us.size() * 0.99)]
-	print("BENCH %s | avg %.1f fps | 1%% low %.1f fps | render cpu %.2f ms | gpu %.2f ms | sim %.2f ms | %d draws | %d triangles" % [RenderingServer.get_video_adapter_name(), 1e6 * _us.size() / sum, 1e6 / worst, _cpu / n, _gpu / n, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)]); get_tree().quit()
+	var said: String = "%s | avg %.1f fps | 1%% low %.1f fps | render cpu %.2f ms | gpu %.2f ms | sim %.2f ms | %d draws | %d triangles" % [RenderingServer.get_video_adapter_name(), 1e6 * _us.size() / sum, 1e6 / worst, _cpu / n, _gpu / n, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)]; print("BENCH ", said)
+	if a.has("report"):
+		var size := get_window().size; var f := FileAccess.open(a.report, FileAccess.WRITE); if f: f.store_string("Industrial Messiah %s | %s | %s | %s, %dx%d at %d %%, rays %d | %s" % [Data.VERSION, OS.get_name(), OS.get_processor_name(), Settings.PRESETS[Settings.preset] if Settings.preset >= 0 else "Custom", size.x, size.y, roundi(Settings.v.scale * 100.0), int(Settings.v.rt), said]); f.close()
+	get_tree().quit()
 
 ## The flattest sand near a spice field, for things of fifty metres.
 static func _flat(s: Sim) -> Vector2:

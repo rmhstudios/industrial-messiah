@@ -8,7 +8,7 @@ Plain English that somebody who learned it as a second language understands at o
 
 | Instead of | Write |
 |---|---|
-| It has to stand for that | Stop and unload the chariot first |
+| It has to stand for that | Stop the chariot first |
 | Your serpent is hurt. It comes again in 3 min | Your serpent is hurt. It returns in 3 min |
 | Whoever you fell gives you 8 health | Each enemy you defeat restores 8 health |
 
@@ -44,7 +44,7 @@ Older texts are brought in line area by area. The words for what has an old name
 
 - **Warning:** what happens, then what to do. At most two short sentences. *Raiders have chained your harvester. Defeat them or lose its load*
 - **Error:** what did not work, then what helps. Never a dead end, never blame. *The save could not be written. Free some space on this disk*
-- **Too little of something:** say of what and how much. *Missing: 12 iron plates, 4 gearsets*
+- **Too little of something:** say of what and how much. *Missing: 12 iron plate, 4 gearset*, as `Sim.lacks` says it
 - **Button:** a verb, three words at most. A question before something final names what is lost.
 - **Description:** what one could not guess: a rate, a limit, a cost, a place. Research says what it gives. Jokes belong to ranks and deeds.
 - **Empty list:** why it is empty and how the first one gets there.

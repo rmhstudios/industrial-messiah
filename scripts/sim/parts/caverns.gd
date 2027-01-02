@@ -28,7 +28,7 @@ func _sink(p: Sim.P, b: Factory.B) -> void:
 	if b == null or b.kind != "shaft" or open(b) or not _can(p, 0.25) or Factory.gap(b, p.p2()) > D.reach + 2.0: return
 	_struck[p.peer] = s.time; b.recipe = str(int(b.recipe) + 1)
 	if int(b.recipe) >= D.shaft:
-		b.recipe = OPEN; _cut(room(b)); s.toast("The shaft is through", "good"); s.happen("shaft", p.name)
+		b.recipe = OPEN; _cut(room(b)); s.toast("The shaft is open", "good"); s.happen("shaft", p.name)
 	s._upd(b, p)
 ## The tiles one comes down into: those under the shaft, and one around them.
 static func room(b: Factory.B) -> Array:

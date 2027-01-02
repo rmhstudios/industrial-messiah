@@ -23,7 +23,7 @@ func request(p: Sim.P, act: String, _a: Array) -> bool:
 	if act != "boat": return false
 	if not s.techs.has("boat") or boats().size() >= B.most: return true
 	var b := s._at(p, "jetty"); if b == null: return true
-	var c: float = B.price * s.cost_mul(); if not s.can_afford(B.cost, c): s.toast("Not enough talents or materials", "bad", p.peer); return true
+	var c: float = B.price * s.cost_mul(); if s.lacks(p, B.cost, c): return true
 	var at := _berth(b, null); if not at.is_finite(): s.toast("The water is frozen" if s.terrain.frozen(slip(s.terrain, b.pos, b.rot)) else "No room at the jetty", "bad", p.peer); return true
 	s.pay(B.cost, c); s._reached("buy", "boat"); var e := s.spawn("boat", at); e.maxhp = B.hp; e.hp = B.hp; e.state = "idle"; e.yaw = _along(b); e.y = high(); s.toast("Your fishing boat is ready", "good"); return true
 static func _along(b: Factory.B) -> float: var d := Vector2(Factory.DIRS[b.rot]).orthogonal(); return atan2(-d.x, -d.y)

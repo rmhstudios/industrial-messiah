@@ -181,7 +181,7 @@ func _meet(dt: float) -> void:
 func _may(by: int) -> bool: return w.may_prank(by) if by else w.st.rules.pranks and Settings.v.pranked and w.my_stat().size() > 10 and w.my_stat()[10]
 func _throw(id: int, by: int, out: Vector3) -> void:
 	var p := w.player; var c := w.feature("carry"); _thrown = _now; c.chain.get_or_add(w.my_id, [c._now, 0, 0.0])[2] = c._now + Data.CARRY.rest
-	var whose := String(w.stat(by)[1]) if by else ""; _said = "%s's chariot took you" % whose.replace("{", "").replace("}", "") if by else "The chariot stayed not for you"
+	var whose := String(w.stat(by)[1]) if by else ""; _said = "%s's chariot took you" % whose.replace("{", "").replace("}", "") if by else "The chariot did not stop for you"
 	p.fling(out * D.out + Vector3.UP * D.up); Net.send("chariot_hit", [id, true]); Sfx.play("chariot_hit", p.pos); w.fx.burst("land", p.pos); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.5)
 
 # ---------------------------------------------------------------- every frame
@@ -380,7 +380,7 @@ func _stop(v: Control, id: int) -> void:
 	var q: Array = stops[id]; var b := _building(id); var top := UI.h(12); v.add_child(top); top.add_child(_title(_called(id), func(t): q[0] = t; _ask("stop_set", [id, t, q[1], q[2]])))
 	top.add_child(UI.gap()); top.add_child(UI.tabs(["Load", "Unload"], q[1], func(i: int): q[1] = i; _ask("stop_set", [id, q[0], i, q[2]]))); if b == null: v.add_child(UI.label("Broken. It waits to be mended.", 15, UI.BAD)); return
 	w.feature("trowel").window(v, b, w.hud, v.get_child(0), 1)
-	if w.fac.stop_tile(b) == Vector2i.MAX: v.add_child(UI.label("No track before it.", 15, UI.BAD))
+	if w.fac.stop_tile(b) == Vector2i.MAX: v.add_child(UI.label("There is no track in front of the stop.", 15, UI.BAD))
 	var pick := func(k: String) -> void: q[2] = k; _ask("stop_set", [id, q[0], q[1], k])
 	var g := HFlowContainer.new(); g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6); g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var any := UI.button("Anything", pick.bind(""), q[2] == ""); any.custom_minimum_size = Vector2(108, 50); g.add_child(any)
 	for k in Data.ITEMS: var bt := UI.button("", pick.bind(k), q[2] == k); bt.custom_minimum_size = Vector2(50, 50); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 28); ch.position = Vector2(11, 11); ch.size = Vector2(28, 28); bt.add_child(ch); g.add_child(bt)
@@ -401,7 +401,7 @@ func _chariot(v: Control, id: int) -> void:
 	var mates := Rules.group(list.values(), c).filter(func(q): return not is_same(q, c)).map(func(q): return q.name)
 	if mates:
 		var h := UI.h(12); v.add_child(h); var l := _clipped("Shared with %s" % ", ".join(mates), UI.EYES.darkened(0.35)); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.tooltip_text = ", ".join(mates); l.mouse_filter = Control.MOUSE_FILTER_PASS; h.add_child(l); h.add_child(UI.button("Own orders", _own.bind(id), false, 13))
-	if c.orders.is_empty() and not choosing: rows.add_child(UI.label("It stands until you give it a stop.", 15, UI.DIM))
+	if c.orders.is_empty() and not choosing: rows.add_child(UI.label("It waits until you give it a stop.", 15, UI.DIM))
 	for i: int in c.orders.size(): rows.add_child(_row(id, c, i))
 	if _adding: rows.add_child(_choose(id, c))
 	var copies: Control = _copies(id) if _copying else null; if copies: rows.add_child(copies)

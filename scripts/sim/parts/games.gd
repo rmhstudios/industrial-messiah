@@ -5,7 +5,7 @@ class_name Games extends Part
 ## hears, bites, counts or saves them. Afterwards everybody stands again where the game took them from.
 
 const G := Data.GAMES; const KEPT := 64   ## names in `best` and `wreaths`
-const ALONE := {hide = "Nobody came to seek", contest = "Nobody came to stand against you"}
+const ALONE := {hide = "This game needs two players", contest = "This game needs two players"}
 var game := ""                     ## which of them, "" for none
 var phase := ""                    ## "call": who wants to may join, "set": everybody is in place and waits, "run"
 var time_left := 0.0               ## of this phase
@@ -116,9 +116,9 @@ func _lead() -> Array:
 	var l := _hidden(); return l if l else seeker.slice(0, 1)
 func _over(winners: Array) -> void:
 	var g := game; var names := winners.map(func(q): return who[q].name); var t: float = who[winners[0]].t if g == "race" and winners and who[winners[0]].score == G.race.gates else 0.0
-	if g == "derby" and winners.is_empty() and who and phase == "run": s.toast("The harvesters kept the field.")
+	if g == "derby" and winners.is_empty() and who and phase == "run": s.toast("Nobody won the derby")
 	if g == "contest":
-		if winners.is_empty() and phase == "run": s.toast("Neither house prevailed.")
+		if winners.is_empty() and phase == "run": s.toast("Nobody won")
 		for peer: int in who: s.parts.duel.mend(peer)
 	var l := who; _clear(); for peer: int in l: _send_back(s.players[peer], l[peer])
 	for e: Sim.Ent in s.ents.values(): if e.sub in Data.LENT: s.ents.erase(e.id)
@@ -241,7 +241,7 @@ func _found(peer: int) -> void: if who.has(peer) and not peer in seeker: seeker.
 func _run_hide(dt: float) -> void:
 	for peer: int in _hidden():
 		var w: Dictionary = who[peer]; w.t = w.t + dt if s.players[peer].p2().distance_to(spot) > G.hide.area else 0.0   # here: seconds out of the garden
-		if w.t > G.hide.out - 0.001: _found(peer); s.toast(w.name + " went out from the garden")
+		if w.t > G.hide.out - 0.001: _found(peer); s.toast(w.name + " went too far away")
 	if _hidden().is_empty(): _over(_lead())
 
 # ---------------------------------------------------------------- the contest of houses

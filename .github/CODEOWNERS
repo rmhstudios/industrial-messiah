@@ -1,0 +1,4 @@
+# Whoever is named here has to approve a pull request that touches the file, and nobody can approve their own. GitHub asks for it by the rule "Require review from Code Owners".
+# A change to VERSION is a release, see "Releases" in CLAUDE.md. Every other pull request needs nobody.
+/VERSION @mhuang03 @arexwu @ka1kqi
+/.github/CODEOWNERS @mhuang03 @arexwu @ka1kqi

@@ -127,7 +127,7 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | Game | **Discord status** |  |
 | Game | **Automatic updates** | 300 to 450 MB each. A new version takes over with the next start. |
 | Game | **Camera shake** |  |
-| Game | **Slow blows** | Time catches its breath when a sword lands. |
+| Game | **Slow blows** | Time slows for a moment when a sword lands. |
 | Game | **Drawn movement** | Poses change 12 times a second, like in a painted film. Off: as often as the picture. |
 | Game | **Interface size** |  |
 | Game | **Colours** |  |

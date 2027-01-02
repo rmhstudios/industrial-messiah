@@ -42,7 +42,7 @@ V=v$VERSION; [ "$V" != v ]
 # A tag of this name on another commit: somebody else's. Two games must never go out under one number.
 TAG=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$V" --jq ".[] | select(.ref == \"refs/tags/$V\") | .object.sha")
 if [ "$VERSION" != "$LAST" ] && [ -n "$TAG" ] && [ "$TAG" != "$GITHUB_SHA" ]; then echo "$V is the tag on $TAG, so this is only the pre-release" | tee -a "$GITHUB_STEP_SUMMARY"
-elif [ "$VERSION" != "$LAST" ]; then version "$V"; else echo "Data.VERSION is not above $LAST, so this is only the pre-release" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+elif [ "$VERSION" != "$LAST" ]; then version "$V"; else echo "VERSION is not above $LAST, so this is only the pre-release" | tee -a "$GITHUB_STEP_SUMMARY"; fi
 M=main-${GITHUB_SHA::7}
 if ! out "$M"; then
 	called "$M"; printf '\nBuilt from `main` at %s.\n' "$GITHUB_SHA" >> notes.md; merged "$M" "$V"

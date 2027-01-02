@@ -92,9 +92,9 @@ func step(dt: float) -> void:
 func _says(b: Factory.B) -> Array:
 	var v := nat.at(b.center()); var g := NativeLand.green(v); var d := NativeLand.dry(v); var n := 0; var t := ""
 	if b.kind == "shrine": n = Land.house(v); return ["%d of 10 pilgrims" % n, n == 10]
-	if b.kind == "grower": n = roundi((1.0 - g) * 100.0) if g > 0.01 else 0; return ["grows %d %% slower" % n, false] if n else []
-	if b.kind == "crafter": n = roundi((D.more * g + D.fast * w.mod("dry_gift") * d) * 100.0); t = "%d %% more" if g > 0.0 else "%d %% faster"
-	elif b.type == "windtrap" or b.kind == "wind": n = roundi(D.lily * (g + d) * 100.0); t = "%d %% more" if g > 0.0 else "%d %% less"
+	if b.kind == "grower": n = roundi((1.0 - g) * 100.0) if g > 0.01 else 0; return ["grows %d%% slower" % n, false] if n else []
+	if b.kind == "crafter": n = roundi((D.more * g + D.fast * w.mod("dry_gift") * d) * 100.0); t = "%d%% more" if g > 0.0 else "%d%% faster"
+	elif b.type == "windtrap" or b.kind == "wind": n = roundi(D.lily * (g + d) * 100.0); t = "%d%% more" if g > 0.0 else "%d%% less"
 	return [t % n, g > 0.0] if n else []
 func of_machine(b: Factory.B) -> Control:
 	var s := _says(b); if s.is_empty(): return null

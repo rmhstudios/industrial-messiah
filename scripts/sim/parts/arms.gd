@@ -118,7 +118,7 @@ func known(weapon: String) -> bool:
 	if s.promise().get("mods", {}).get("raids", 1.0) <= 0.0: return s.level >= Data.ERGS[int(d.pattern) - 3].level
 	return s.parts.strongholds.won(d.pattern)
 func _paid(p: Sim.P, goods: Dictionary) -> bool:
-	if not s.can_afford(goods): s.toast("Not enough materials", "bad", p.peer); return false
+	if s.lacks(p, goods): return false
 	s.pay(goods); return true
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:

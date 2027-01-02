@@ -167,11 +167,11 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "feed": return false
 	var b: Factory.B = s.fac.all.get(a[0]) if a and a[0] is int else null
 	if b == null or b.type != "shrine" or p.dead > 0.0 or not s.afoot(p) or p.on or Factory.gap(b, p.p2()) > (12.0 if s.trust else 6.0): return true
-	if s.ending(): s.toast("Nobody eats while the waters rise", "bad", p.peer); return true
+	if s.ending(): s.toast("Pilgrims cannot eat during the flood", "bad", p.peer); return true
 	if b.id not in _ids: _gather()   # it may have been built just now
-	if b.id not in _ids: s.toast("Nobody eats here until the land lives", "bad", p.peer); return true
-	if s.time - _fed.get(b.id, -INF) < M.fed: s.toast("They have eaten", "bad", p.peer); return true
-	var cost := {canned = M.feed}; if not s.can_afford(cost): s.toast("Not enough pots of manna", "bad", p.peer); return true
+	if b.id not in _ids: s.toast("Pilgrims do not eat on withered land. Heal it first", "bad", p.peer); return true
+	if s.time - _fed.get(b.id, -INF) < M.fed: s.toast("They have already eaten", "bad", p.peer); return true
+	var cost := {canned = M.feed}; if s.lacks(p, cost): return true
 	s.pay(cost); _fed[b.id] = s.time; s.toast("%s fed the multitude" % p.name, "faith"); s.happen("fed", p.name); _tell(); return true
 
 # ---------------------------------------------------------------- into the next garden

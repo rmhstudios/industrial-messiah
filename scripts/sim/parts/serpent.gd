@@ -184,7 +184,7 @@ func wake(p: Sim.P, horn: int) -> bool:
 	var b: Factory.B = s.fac.all.get(horn)
 	if b == null or b.kind != "thumper" or b.timer <= 0.0 or b.center().distance_to(middle()) > Data.DEEP_R or not _on_foot(p, b.center(), 4.0): return false
 	if s.calm(): s.toast(Sim.HUSH, "info", p.peer); return false
-	if not s.can_afford({seal = 1}): s.toast("It wants a seal of wrath", "bad", p.peer); return false
+	if s.lacks(p, {seal = 1}): return false
 	s.pay({seal = 1}); gone = fposmod((b.center() - middle()).angle() * D.ring, TAU * D.ring); s._kill_building(b, false)
 	_fresh(); _look(_near()); _do("wake", middle()); s.happen("serpent_woken", p.name); return true
 func _fresh() -> void:

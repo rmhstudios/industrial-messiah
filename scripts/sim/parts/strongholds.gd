@@ -294,7 +294,7 @@ func _banner(p: Sim.P) -> Camp:
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "banner": return false
 	var h := _banner(p) if _on and a and a[0] is int else null; if h == null or h.q.id != a[0]: return true
-	if _living(h) > 0: s.toast("Fell them all first", "bad", p.peer); return true
+	if _living(h) > 0: s.toast("Defeat them all first", "bad", p.peer); return true
 	if _near.get(p.peer, [-1, 0.0])[0] == h.q.id and _near[p.peer][1] >= H.hold - 0.5: _break(h, p)   # half a second for the line
 	return true
 func _break(h: Camp, p: Sim.P) -> void:

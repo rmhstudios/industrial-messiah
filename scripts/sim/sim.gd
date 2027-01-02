@@ -329,6 +329,15 @@ func can_afford(items: Dictionary, solars := 0.0) -> bool:
 	if credits < solars: return false
 	for k in items: if stock(k) < items[k]: return false
 	return true
+## What is short of that price, for the player.
+func missing(items: Dictionary, solars := 0.0) -> String:
+	var l := []; var c := ceilf(solars - credits); if c > 0.0: l.append("1 talent" if c == 1.0 else "%s talents" % Data.fmt(c))
+	for k in items: if stock(k) < items[k]: l.append("%s %s" % [Data.fmt(items[k] - stock(k)), Data.ITEMS[k].name.to_lower()])
+	return "Missing: " + ", ".join(l)
+## Whether the stores are short of that price, and the player is told of what.
+func lacks(p: P, items: Dictionary, solars := 0.0) -> bool:
+	if can_afford(items, solars): return false
+	toast(missing(items, solars), "bad", p.peer); return true
 func pay(items: Dictionary, solars := 0.0) -> void:
 	if parts.dev.gratis(): return
 	credits -= solars
@@ -656,7 +665,7 @@ func request(peer: int, act: String, a: Array) -> void:
 		"gift":
 			if a.size() == 1 and a[0] is int and a[0] >= 0 and a[0] < 4: parts.wrath.gift(p, a[0])
 		"shield":
-			if a[0] and mod("halo") <= 0.0: toast("No halo works now", "bad", peer); return
+			if a[0] and mod("halo") <= 0.0: toast("Halos do not work now", "bad", peer); return
 			p.shield = a[0] and has_gear(p, "shield"); if a[0] and not p.shield and techs.has("shield"): toast("Make a halo at a carpenter's shop first", "bad", peer)
 		"craft": _craft(p, str(a[0]))
 		"press":
@@ -1930,6 +1939,9 @@ func to_pass(staying: Array, whole := true) -> Dictionary:
 	for p: P in players.values(): if p.peer in staying and p.id != "" and not kept.has(p.id): kept[p.id] = Passing.of(self, p); _take_out(d.storage, Passing.goods(kept[p.id]))
 	d.aboard = kept; d.now = Passing.now(self); return d
 static func _take_out(from: Dictionary, g: Dictionary) -> void: for k in g: from[k] -= g[k]
+## Ids that a published version wrote into saves and that data.gd no longer has, because from_save or a part translates or drops them: group as in
+## tools/lint_saves.gd -> ids. That check lets such an id go only if it is named here.
+const GONE := {}
 ## Can this be opened? Asked before anything is built from it, so a strange file ends in a message and not in half a world.
 static func sound(d: Variant) -> bool: return fault(d) == ""
 ## Why it cannot, in a few words for the log that name the key: "credits is nan". "" when it can. Also asked before a save is written, on a worker thread,

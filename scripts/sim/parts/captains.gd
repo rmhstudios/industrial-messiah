@@ -10,7 +10,7 @@ const BAND := 0.45       ## half the width of a ring that runs along the ground
 
 class Fight:
 	var id := ""; var e: Sim.Ent; var act := ""; var t := 0.0; var whom := 0; var queue: Array = []; var done := {}   ## done: which moment has met whom
-	var prey := 0; var striker := 0; var rest := 0.0; var raged := false; var folk := 1; var resist := 0.0; var behind := 0.0; var way: CaptainWay; var guarded := {}   ## way: what he alone can do. guarded: peer -> seconds behind their guard near him
+	var prey := 0; var striker := 0; var rest := 0.0; var raged := false; var folk := 1; var tough := 1.0; var resist := 0.0; var behind := 0.0; var way: CaptainWay; var guarded := {}   ## way: what he alone can do. guarded: peer -> seconds behind their guard near him
 var fights := {}         ## id of the captain -> Fight
 var fallen := {}         ## id -> he fell at the last waking
 var _carried := {}       ## id -> [share of his health, has raged, until when]: from a world that passed to another machine in mid fight
@@ -48,7 +48,8 @@ static func answer(id: String, act: String, how: String) -> String:
 func wake(id: String) -> void:
 	if not C.has(id) or fights.has(id): return
 	var f := Fight.new(); f.id = id; fallen.erase(id)
-	var e := s.spawn("enemy", _seat(id), id); e.house = Keeps.IDS.find(id); e.maxhp = C[id].hp * s.difficulty; e.hp = e.maxhp; e.heart = 0.0
+	var e := s.spawn("enemy", _seat(id), id); e.house = Keeps.IDS.find(id); f.tough = s.parts.boons.tough(id) if s.parts.has("boons") else 1.0
+	e.maxhp = C[id].hp * s.difficulty * f.tough; e.hp = e.maxhp; e.heart = 0.0
 	var gate: Vector2 = Keeps.frame(s.terrain, id) * (Keeps.pairs(id, "I")[0][0] as Vector2); e.yaw = _yaw(gate - e.pos)
 	f.e = e; f.way = load(WAYS[id]).new(self, f); fights[id] = f; _begin(f, "sit")
 ## All are dead or gone: he sits again, whole.
@@ -126,7 +127,7 @@ func _watch(f: Fight, folk: Array, dt: float) -> void:
 ## More who have come mean more of him, and what was struck away stays away.
 func _scale(f: Fight, n: int) -> void:
 	if n <= f.folk: return
-	var more: float = C[f.id].hp * s.difficulty * C[f.id].crew * (n - f.folk); f.folk = n; f.e.maxhp += more; f.e.hp += more
+	var more: float = C[f.id].hp * s.difficulty * C[f.id].crew * (n - f.folk) * f.tough; f.folk = n; f.e.maxhp += more; f.e.hp += more
 ## From `Sim.hurt_enemy`: what a blow of `n` takes from him. While he rises nothing does, while his post sticks half as much again.
 func hurt(e: Sim.Ent, n: float, peer: int) -> float:
 	var f: Fight = fights.get(e.sub); if f == null or f.e != e: return n

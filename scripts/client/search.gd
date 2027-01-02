@@ -28,6 +28,7 @@ static func fits(name_: String, t: String) -> int:
 
 # ---------------------------------------------------------------- the row and what it narrows
 var edit: LineEdit; var pay: UI.Switch; var none := UI.label("", 15, UI.DIM); var scroll: ScrollContainer; var jobs: Array = []   ## jobs: rows that are still to be made
+var more: Control   ## the row that unfolds the rest of a list, gone while searching
 var _groups := []
 
 ## filter: with the switch "Can pay now".
@@ -38,6 +39,7 @@ func _init(close: Callable, filter := false) -> void:
 func _typed(_t: String) -> void: sift(); if scroll: scroll.scroll_vertical = 0
 ## The cards of `box` are narrowed. vanish: with nothing left to show, the box and its heading go too.
 func group(box: Control, heading: Control = null, vanish := true) -> void: _groups.append([box, heading, vanish])
+## A card with "fold" lies in the part that is shut: only a search shows it.
 ## words: what it is found by. can: whether it can be paid for now, where that means something.
 static func mark(card: Control, words: Array, can := Callable()) -> void: card.set_meta("find", [words, can])
 ## A card that hides by itself says so in "shown", and asks here.
@@ -47,6 +49,7 @@ func _named(words: Array) -> bool:
 	var t := edit.text.strip_edges().to_lower(); return t == "" or words.any(func(w): return fits(w, t) >= 0)
 func sift() -> void:
 	var found := false; var named := false; var gone := false   ## gone: there is such a thing, and none of it
+	var typed := edit.text.strip_edges() != ""; if is_instance_valid(more): more.visible = not typed
 	for g: Array in _groups:
 		var any := false
 		for c in g[0].get_children():
@@ -55,7 +58,7 @@ func sift() -> void:
 			if _named(c.get_meta("find")[0]):
 				if on: named = true
 				else: gone = true
-			c.visible = on and shows(c); any = any or c.visible
+			c.visible = on and shows(c) and (typed or not c.get_meta("fold", false)); any = any or c.visible
 		found = found or any
 		if g[2]:
 			g[0].visible = any; if g[1]: g[1].visible = any

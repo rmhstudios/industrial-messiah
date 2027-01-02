@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/keep.gd scripts/sim/parts/captains.gd scripts/sim/keeps.gd scripts/client/scene.gd scripts/client/scenes/og.gd scripts/sim/parts/captains/tubal.gd scripts/client/scenes/tubal.gd scripts/sim/parts/captains/nimrod.gd scripts/client/scenes/nimrod.gd scripts/sim/parts/captains/agag.gd scripts/client/scenes/agag.gd Data.KEEPS Data.CAPTAINS -->
+<!-- from: scripts/sim/parts/keep.gd scripts/sim/parts/captains.gd scripts/sim/keeps.gd scripts/client/scene.gd scripts/client/scenes/og.gd scripts/sim/parts/captains/tubal.gd scripts/client/scenes/tubal.gd scripts/sim/parts/captains/nimrod.gd scripts/client/scenes/nimrod.gd scripts/sim/parts/captains/agag.gd scripts/client/scenes/agag.gd scripts/sim/parts/boons.gd scripts/client/features/boons.gd Data.KEEPS Data.CAPTAINS Data.BOONS -->
 # Keeps
 
 On each of the four farthest rocks stands a walled keep, full of enemies. No friend of yours may build within it while it stands.
@@ -13,6 +13,10 @@ While it stands, the house takes its share of what is dug on that field, as from
 | The first forge | Land of Nod | House of Euphrates | Tubal-cain | 26 |
 
 For each further person inside, about a third more come.
+
+## Before you go
+
+[Declare war](negotiations.md#declaring-war) on the captain's house first, or beating him is [treachery](negotiations.md#treachery).
 
 ## Entrances
 
@@ -109,7 +113,7 @@ The smith of the first forge. He takes 8 seconds to rise, and nothing harms him 
 
 His house thinks 0 of you and keeps a truce for 3 hours: it sends nobody and thinks no worse than neutral. The war with it is over.
 
-[Declare war](negotiations.md#declaring-war) on the house before you go to him. Without a war it is [treachery](negotiations.md#treachery), and there is no truce. Calling him back at the altar needs no war.
+Without a declared war there is no truce. Calling him back at the altar needs no war.
 
 The altar in the court asks whether the keep shall fall or stand. Everybody has 60 seconds to answer. The most voices win, in a tie the player who struck him last decides, and if nobody answers it falls.
 
@@ -118,9 +122,35 @@ The altar in the court asks whether the keep shall fall or stand. Everybody has 
 | The walls fall down flat. The ground and its ore are free to build on, the court and the altar stay | It is yours. No enemy is in it. Build on its floors and in its court, not on its walls or on its ore. It can still be made to fall at the altar, once nothing of yours is built there |
 | With nothing built there for 20 minutes of play, it rises again, whole | With no bed and no machine in it for 20 minutes of play, it rises again, whole |
 
-At the altar, 5 seals of wrath call the captain back, alone. Nothing else changes when he falls again.
+At the altar, seals of wrath call the captain back, alone. The keep stays as it is when he falls again.
+
+- The price is 5 seals for each time you have beaten him: 5, then 10, then 15.
 
 The first time, each captain leaves something for your home, see [Trophies](trophies.md), and one or two second recipes, see [Writings](writings.md).
+
+## Fighting him again
+
+The first fight with a captain in a garden is always the same. Once he has fallen there, every further fight with him is harder, whether you call him back or the keep has risen again: 25% more health for each time you have beaten him, in any garden.
+
+[Some ranks](manna-and-ranks.md#fights-that-ranks-ask-for) ask for captains to be beaten.
+
+## What beating them gives for good
+
+Every victory over a captain strengthens the whole crew's works, and so does [taming the crooked serpent](crooked-serpent.md#when-it-bows). The first victory gives all of it, each further one a quarter of it on top. Captains called back and those of a keep that rose again count too, also a friend's or an ally's. A captain of a keep that rose again costs no seals.
+
+<!-- data:boons -->
+
+| Beaten | Once | Twice | Three times |
+|---|---|---|---|
+| **Og of Bashan** | Stores hold 20% more | Stores hold 25% more | Stores hold 30% more |
+| **Agag** | Everything needs 15% less power | Everything needs 18% less power | Everything needs 22% less power |
+| **Nimrod** | Harvesters and spires dig 10% faster | Harvesters and spires dig 13% faster | Harvesters and spires dig 15% faster |
+| **Tubal-cain** | Machines work 10% faster | Machines work 13% faster | Machines work 15% faster |
+| **The crooked serpent** | Fields grow back 25% faster | Fields grow back 31% faster | Fields grow back 38% faster |
+
+<!-- /data -->
+
+The list beside the large map names who can still be beaten and what the next victory gives. The altar says it too. What you have won goes along into the [next garden](flood.md#the-next-garden), where each victory adds to it.
 
 ## Where there are none
 

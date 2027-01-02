@@ -12,6 +12,9 @@ var told := {}               ## row -> [made and used over a minute, over ten, o
 var told_span := -1          ## the span that `told` tells of
 var open_id := -1            ## the row whose machines are shown
 var mark := 0                ## id of the machine that "Show" leads to
+var more_open := false       ## the goods that do not matter here now are unfolded
+var _upper := {}             ## row -> true: what stands above that fold, decided when the page opens and when its span changes, not while numbers do
+var _stale := true; var _at := -1   ## _stale: closed since that was decided. _at: the span it was decided by, -1 until the host has told of it
 var _mark_left := 0.0; var _on := false; var _ask := 0.0; var _look := 0.0; var _losing := {}
 
 static func talents() -> int: return Data.KEYS.size()
@@ -21,13 +24,15 @@ func shown() -> bool: return w.hud != null and w.hud.win != null and w.hud.tab =
 func on(m: String, d: Variant) -> bool:
 	if m != "ledger": return false
 	if d.size() < 4 or d[2] != span: return true   # the answer to a question that is not asked any more
-	told = Part_.decode(d); told_span = span; _look = 0.0; if shown(): w.hud._live()
+	told = Part_.decode(d); told_span = span; if _at != span and not _stale: _decide(); _at = span
+	_look = 0.0; if shown(): w.hud._live()
 	return true
 func _process(dt: float) -> void:
 	if mark:
 		var b: Factory.B = w.fac.all.get(mark); _mark_left -= dt
 		if b == null or _mark_left <= 0.0 or Factory.gap(b, w.player.p2()) < NEAR: mark = 0
 	var now := shown(); _ask -= dt; _look -= dt
+	if not now: _stale = true
 	if now != _on or now and _ask <= 0.0: _on = now; ask(now)
 	# other rows, another order or another word about a machine: the window is made anew, as when anything else in it changes
 	# once a second is enough, and the machines of a large factory are many
@@ -36,7 +41,7 @@ func _process(dt: float) -> void:
 func ask(open: bool) -> void: _ask = ASK; Net.send("ledger", [open, span])
 func look(i: int) -> void:
 	if i == span: return
-	span = i; ask(true); w.hud._rebuild()
+	span = i; _at = -1; ask(true); w.hud._rebuild()
 
 func goal() -> Array:
 	var b: Factory.B = w.fac.all.get(mark) if mark else null
@@ -61,6 +66,19 @@ func order() -> Array:
 	var first := []; var rest := []
 	for i in all: (first if losing(i) else rest).append(i)
 	return first + rest
+## Does a row matter here: there is some in stores, it was made or used in a time shown, or the crew has marked it or you have pinned it.
+func matters(row: int) -> bool:
+	if row >= talents(): return true
+	var k: String = Data.KEYS[row]; var a: Feature = w.feature("alerts")
+	return w.st.storage.get(k, 0) > 0 or losing(row) or values(row).any(func(x): return x >= 0.05) or a.limits.has(k) or k in a.pins()
+func _decide() -> void:
+	_upper = {}; for row in order(): if matters(row): _upper[row] = true
+## [the rows above the fold, those below it], each as in `order`.
+func parts() -> Array:
+	if _stale: _stale = false; more_open = false; _at = -1; _decide()
+	var all := order(); return [all.filter(func(r): return _upper.has(r)), all.filter(func(r): return not _upper.has(r))]
+func flip_more() -> void: more_open = not more_open; get_viewport().gui_release_focus(); w.hud._rebuild()
+
 func _makes(b: Factory.B, row: int) -> bool:
 	if row == power(): return b.def.get("power", 0) > 0
 	if row == talents(): return b.kind == "seller"
@@ -86,7 +104,7 @@ func machines(row: int) -> Array:
 		for why: String in t[2]: var n: int = t[2][why].size(); out.append(["%d %s still: %s" % [n, "stands" if n == 1 else "stand", why], t[2][why]])
 	return out
 ## Changes when the window has to be made anew.
-func key() -> String: return "%s%d,%d%s" % [order(), span, open_id, machines(open_id).map(func(q): return q[0]) if open_id >= 0 else []]
+func key() -> String: return "%s%s%d,%d%s" % [parts(), more_open, span, open_id, machines(open_id).map(func(q): return q[0]) if open_id >= 0 else []]
 
 func toggle(row: int) -> void: open_id = -1 if open_id == row else row; w.hud._rebuild()
 func lead(ids: Array) -> void:
@@ -103,6 +121,7 @@ static func _line_up(r: HBoxContainer) -> MarginContainer: var m := MarginContai
 
 ## Fills the window under its title, see windows/stores.gd.
 func sheet(c: Control) -> void:
+	var se: Search = w.hud._search(c)
 	var top := UI.h(8); var sub := UI.h(8)
 	for r in [top, sub]: for wide in [14.0, 24.0, NAME]: r.add_child(_room(wide))
 	var last := UI.label("Last minute", 13, UI.DIM, "body", 600); last.custom_minimum_size.x = NUM * 2 + 8; last.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; last.size_flags_vertical = Control.SIZE_SHRINK_CENTER; top.add_child(last)
@@ -111,10 +130,14 @@ func sheet(c: Control) -> void:
 	sub.add_child(_right(UI.label("Stored", 13, UI.DIM), STORED))
 	var legend := UI.h(6); legend.custom_minimum_size.x = LINE; for used in [false, true]: var s := Sample.new(); s.used = used; legend.add_child(s); legend.add_child(UI.label("Used" if used else "Made", 13, UI.DIM))
 	sub.add_child(legend); c.add_child(_line_up(top)); c.add_child(_line_up(sub))
-	var list := UI.v(4); w.hud._scroll(c, list, WIDE)
-	w.hud._rows(order(), func(row: int):
-		list.add_child(_row(row))
-		if row == open_id: list.add_child(_detail(row)))
+	var list := UI.v(4); w.hud._scroll(c, list, WIDE - Vector2(0, 50)); se.scroll = w.hud.scroller; list.add_child(se.none); se.group(list, null, false); w.hud.live.append(se.sift)
+	var q := parts(); var rest: Array = q[1]
+	w.hud._rows(q[0] + ([-1] if rest else []) + rest, func(row: int):
+		if row < 0: se.more = UI.fold(UI.label("%d more" % rest.size(), 15), more_open, flip_more, "ledger more"); list.add_child(se.more)
+		else:
+			var l: Array = [_row(row)]; if row == open_id: l.append(_detail(row))
+			for x: Control in l: Search.mark(x, [Data.ITEMS[Data.KEYS[row]].name if row < talents() else "Power" if row == power() else "Talents"]); x.set_meta("fold", not more_open and row in rest); list.add_child(x)
+		se.sift())
 
 func _row(row: int) -> Button:
 	var good := row < talents(); var k: String = Data.KEYS[row] if good else ""

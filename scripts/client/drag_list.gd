@@ -1,5 +1,5 @@
 class_name DragList extends Container
-## Rows of one height, one below the other, that a hand puts into another order. A row is taken anywhere but on its buttons. With a controller its grip is
+## Rows of one height, one below the other, that a hand puts into another order. A row is taken anywhere but on its buttons. With a controller or the keys its grip is
 ## pressed, then up and down carry it, and another press puts it down.
 
 signal dropped(moved: bool)   ## nothing is in the hand any more, and the children stand in their order
@@ -16,7 +16,7 @@ func put(row: Control, grip: Button) -> void:
 	if grip: grip.pressed.connect(_grip.bind(row)); grip.set_meta("carry", _carry.bind(row))
 	if not fixed: row.mouse_default_cursor_shape = Control.CURSOR_DRAG
 func _grip(row: Control) -> void:
-	if not Pad.on: return
+	if not Pad.lit(): return
 	if held: drop(); return
 	_by_pad = true; _lift(row)
 func _high() -> float: return (get_child(0) as Control).get_combined_minimum_size().y if get_child_count() > 0 else 0.0

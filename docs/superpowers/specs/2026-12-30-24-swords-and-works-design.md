@@ -7,7 +7,7 @@
 ## Rules it stands on
 
 - **No levels, no points, no classes of people.** All strength comes from what the works make. Whoever has the better lines has the better sword.
-- **Nothing needed is behind a fight.** Every product can be made as today. What a fight brings is another way to make it.
+- ~~**Nothing needed is behind a fight.**~~ Revoked by the maintainer. Every product can still be made as today, and what a fight brings to the works is another way to make it. But ranks 10, 12 and 14 ask for one, two and three captains beaten, and rank 16 for the crooked serpent tamed, besides manna and the offering. Each captain and the serpent also strengthen the works for good. Where a garden cannot give a fight, no rank asks for it.
 - **Another way is not a better way.** It takes something else, so it is right for one garden and wrong for the next.
 - What enemies leave is never made by machines, and what machines make is never left by enemies.
 - Whoever stays at home is left alone (see `21`, wrath).

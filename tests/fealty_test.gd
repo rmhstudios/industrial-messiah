@@ -68,17 +68,17 @@ func test_fealty_pay() -> void:
 	s.parts.flood.phase = 1; s.mods_changed(); pass_(s, 100); s.parts.flood.phase = 0; s.mods_changed(); fea_(s).still = true; pass_(s, 100)
 	ok(fea_(s).oath[0].due == due and loyalty_(s, 0) == l, "time stands: nobody, a raid, the rest, the flood")
 func test_fealty_falls() -> void:
-	var s := world_(); sworn_(s, 0); pass_(s, 60); ok(absf(loyalty_(s, 0) - (D.start - D.fall)) < 0.001, "one a minute: %s" % loyalty_(s, 0))
+	var s := world_(); sworn_(s, 0); pass_(s, 60); ok(absf(loyalty_(s, 0) - (D.start - D.fall)) < 0.001, "what a minute takes: %s" % loyalty_(s, 0))
 	for t: String in ["bold", "cautious"]:
 		s = world_(); s.parts.leaders.plain = false; var h := -1
 		for i in 4: if t in s.parts.leaders.traits(i): h = i
 		if h < 0: continue
-		sworn_(s, h); pass_(s, 600); ok(absf(loyalty_(s, h) - (D.start - 10.0 * D.fall * s.parts.leaders.nerve(h))) < 0.001 and (loyalty_(s, h) < D.start - 10.0) == (t == "bold"), "%s: %s" % [t, loyalty_(s, h)])
+		sworn_(s, h); pass_(s, 600); ok(absf(loyalty_(s, h) - (D.start - 10.0 * D.fall * s.parts.leaders.nerve(h))) < 0.001 and (loyalty_(s, h) < D.start - 10.0 * D.fall) == (t == "bold"), "%s: %s" % [t, loyalty_(s, h)])
 func test_fealty_warns_and_rebels() -> void:
-	var s := world_(); sworn_(s, 0); var f := fea_(s); var name: String = Data.HOUSES[0].name; f.oath[0].loyalty = D.warn + 1.0
+	var s := world_(); sworn_(s, 0); var f := fea_(s); var name: String = Data.HOUSES[0].name; f.oath[0].loyalty = D.warn + D.fall
 	pass_(s, 120); ok(said.filter(func(x): return x.contains("tired of its oath")).size() == 1, "warned once: %s" % [said])
 	f.rise(0, "filled"); f.fall(0, -D.rise.filled); ok(said.filter(func(x): return x.contains("tired of its oath")).size() == 2, "and again after it was better")
-	var had: float = s.rep[3]; f.oath[0].loyalty = 0.5; pass_(s, 40); ok(not f.sworn(0) and s.parts.war.soon.has(0) and f.shun[0] > D.shun - 40.0 and "The %s broke its oath" % name in said, "rebels: %s" % [said])
+	var had: float = s.rep[3]; f.oath[0].loyalty = D.fall * 0.5; pass_(s, 40); ok(not f.sworn(0) and s.parts.war.soon.has(0) and f.shun[0] > D.shun - 40.0 and "The %s broke its oath" % name in said, "rebels: %s" % [said])
 	ok(s.rep[3] == had, "its rival is not glad of it"); s.rep[0] = D.favour; s.parts.war.over(0); ask_(s, 0); ok(said[-1].begins_with("They broke their oath"), "not for two hours: %s" % said[-1])
 	pass_(s, D.shun); ok(f.shun[0] == 0.0, "then the time is up")
 func test_fealty_rises() -> void:

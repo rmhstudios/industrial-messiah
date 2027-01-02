@@ -165,7 +165,7 @@ Each oath has a loyalty from 0 to 100, which starts at 60. The window shows it, 
 
 | What happens | Loyalty |
 |---|--:|
-| A minute goes by, for an even-tempered leader | −1 |
+| A minute goes by, for an even-tempered leader | −0.5 |
 | You send them a gift | +25 |
 | You deliver a contract of theirs | +10 |
 | You take their side in a fight of two houses | +15 |

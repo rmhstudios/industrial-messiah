@@ -1,0 +1,2 @@
+Pale letters on paper are easier to read
+Buttons you cannot use, the words in empty fields, the edges of fields, and blue and coral letters are darker.

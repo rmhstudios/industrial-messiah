@@ -85,7 +85,7 @@ func _draw_list() -> void:
 		var pic := UI.icon("arm_" + n, 50); h.add_child(_quiet(pic)); if t == 0 and not known(n): pic.modulate = SHADE
 		var v := UI.v(1); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(v)
 		v.add_child(_quiet(UI.label(title(n, t), 15, UI.BONE if t else UI.DIM, "body", 600))); if t: v.add_child(_quiet(UI.pips(t, 5)))
-		h.add_child(UI.gap()); var at := hold.find(n); if at >= 0: h.add_child(_quiet(UI.label("%d" % (at + 1), 17, UI.SPICE, "body", 800)))
+		h.add_child(UI.gap()); var at := hold.find(n); if at >= 0: h.add_child(_quiet(UI.label("%d" % (at + 1), 17, UI.SPICE_PEN, "body", 800)))
 
 ## Harm of a quick and of a slow blow at a tier.
 static func _harm(n: String, t: int) -> String: return "%d, slow %d" % [roundi(Arms.hit(n, t, 0)), roundi(Arms.hit(n, t, 3))]
@@ -99,7 +99,7 @@ func _draw_weapon() -> void:
 	_clear(_act)
 	if t == 0 and not known(n):
 		var where: String = "Rank %d" % Data.ERGS[int(d.pattern) - 3].level if w.mod("raids") <= 0.0 else "Its pattern lies in the stronghold of the %s field" % HOLDS[int(d.pattern) - 4]
-		_act.add_child(_quiet(UI.label(where, 15, UI.SPICE))); _places_row(n, t); return
+		_act.add_child(_quiet(UI.label(where, 15, UI.SPICE_PEN))); _places_row(n, t); return
 	if t < 5:
 		var cost := Arms.make_cost(n, next) if t == 0 else Arms.raise_cost(n, next); var rank: Dictionary = Data.ARM_TIERS[next - 1]
 		var why := ""

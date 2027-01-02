@@ -34,8 +34,24 @@ func test_hues_apart() -> void:
 		for ink: Color in [Hues.SETS[of].good, Hues.SETS[of].bad]: for paper: Color in [UI.INK, UI.WARM]: ok(contrast(ink, paper) >= 4.5, "set %d, %s on %s: %.2f to 1" % [of, ink.to_html(), paper.to_html(), contrast(ink, paper)])
 func test_hues_usual() -> void:   # nothing changes for whoever chose nothing
 	Hues.put(0, false); var s: Dictionary = Hues.SETS[0]; ok(s.free == Color(0.35, 0.75, 1.0) and s.stuck == Color(1.0, 0.25, 0.12) and s.trim == Color(1.0, 0.78, 0.25), "the ghosts")
-	ok(UI.GOOD == Color("1b7a50") and UI.BAD == Color("c92a50"), "the numbers"); for i in 4: ok(Hues.house(i) == Data.HOUSES[i].color, "house %d" % i)
+	ok(UI.GOOD == Color("176e47") and UI.BAD == Color("b82046"), "the numbers"); for i in 4: ok(Hues.house(i) == Data.HOUSES[i].color, "house %d" % i)
 	ok(Hues.lack("3", true) == "3" and Hues.stands("3", -1) == "3", "no signs without patterns")
+
+## Letters that can be read, on every paper and in every set: 4.5 to 1, and 3 for what cannot be used and the line round a field.
+func test_hues_paper() -> void:
+	var papers := {INK = UI.INK, IRON = UI.IRON, PIT = UI.PIT, STONE = UI.STONE, WARM = UI.WARM, SUNK = UI.SUNK, OFF = UI.OFF, MARK = UI.MARK, pointed = Color("ffdf9c"), pressed = Color("ffd98f")}
+	var pens := {BONE = UI.BONE, DIM = UI.DIM, SPICE_PEN = UI.SPICE_PEN, EYES_PEN = UI.EYES_PEN}
+	for i in Hues.SETS.size(): pens["good %d" % i] = Hues.SETS[i].good; pens["bad %d" % i] = Hues.SETS[i].bad
+	for a: String in pens: for b: String in papers: ok(contrast(pens[a], papers[b]) >= 4.5, "%s on %s: %.2f to 1" % [a, b, contrast(pens[a], papers[b])])
+	var e := UI.edit("", "Name", func(_t): pass); var hint := e.get_theme_color("font_placeholder_color"); ok(hint.a == 1.0 and contrast(hint, UI.SUNK) >= 4.5 and contrast(hint, e.get_theme_color("font_color")) >= 2.0, "what a field asks for: %.2f on it, %.2f to what is typed" % [contrast(hint, UI.SUNK), contrast(hint, e.get_theme_color("font_color"))])
+	for s: String in ["normal", "focus"]:
+		var q: UI.Cast = e.get_theme_stylebox(s); ok(q.edge.a == 1.0 and contrast(q.edge, q.low) >= 3.0, "the edge of a field, %s, to its fill: %.2f" % [s, contrast(q.edge, q.low)])
+		for b: String in ["INK", "IRON", "STONE", "WARM", "SUNK", "OFF"]: ok(contrast(q.edge, papers[b]) >= 3.0, "the edge of a field on %s: %.2f" % [b, contrast(q.edge, papers[b])])
+	var off := [UI.button("No", func(): pass), UI.signed("check", "No", func(): pass), UI.choice(["No"], 0, func(_i): pass)]
+	for c: Button in off:
+		var ink := c.get_theme_color("font_disabled_color"); ok(ink.a == 1.0 and contrast(ink, UI.OFF) >= 3.0 and contrast(ink, UI.OFF) < 4.5, "disabled letters: %.2f to 1, and pale still" % contrast(ink, UI.OFF))
+	ok(off[1].get_theme_color("icon_disabled_color") == UI.FADED and e.get_theme_color("font_uneditable_color") == UI.FADED, "signs and fields too")
+	for c: Control in off + [e]: c.free()
 
 func test_hues_follow() -> void:
 	ok(Data.HOUSES.map(func(h): return h.name.trim_prefix("House of ")) == ["Hiddekel", "Gihon", "Pison", "Euphrates"], "the patterns go by this order: level, upright, chequers, spots")
@@ -52,5 +68,5 @@ func test_hues_follow() -> void:
 	ok(says.get_theme_color("font_color") == Hues.SETS[2].bad and bar.color == Hues.SETS[2].good and note.m.get_shader_parameter("bar") == Hues.SETS[2].bad, "a number, a gauge and a plate that are there")
 	ok(UI.SAYS.bad == Hues.SETS[2].bad and Hues.lack("3", true) == "! 3" and Hues.lack("3", false) == "3" and Hues.stands("3", -1) == "▼ 3" and Hues.stands("3", 1) == "▲ 3" and Hues.stands("3", 0) == "3", "and the signs")
 	for c in ["▲", "▼"]: ok(UI.font("num", 600).has_char(c.unicode_at(0)), "the fonts have %s" % c)
-	Settings.put("hues", 0); Settings.put("signs", false); ok(says.get_theme_color("font_color") == Color("c92a50") and light.get_shader_parameter("col") == Hues.SETS[0].stuck, "and back")
+	Settings.put("hues", 0); Settings.put("signs", false); ok(says.get_theme_color("font_color") == Color("b82046") and light.get_shader_parameter("col") == Hues.SETS[0].stuck, "and back")
 	box.free()

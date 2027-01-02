@@ -12,5 +12,5 @@ if [ ! -e "$D/godot" ]; then
 	if [ $MAC ]; then ln -s "$D/Godot.app/Contents/MacOS/Godot" "$D/godot"; else mv "$D"/Godot_v* "$D/godot"; fi
 fi
 T=$HOME/.local/share/godot/export_templates/$V.stable; if [ $MAC ]; then T="$HOME/Library/Application Support/Godot/export_templates/$V.stable"; fi
-if [ "${2:-}" = templates ] && [ ! -f "$T/version.txt" ]; then load "Godot_v$V-stable_export_templates.tpz" "$D/t.tpz"; mkdir -p "$T"; unzip -q -j "$D/t.tpz" 'templates/version.txt' 'templates/linux_release.x86_64' 'templates/windows_release_x86_64.exe' 'templates/macos.zip' 'templates/icudt_godot.dat' -d "$T" || [ $? = 11 ]; rm "$D/t.tpz"; fi
+if [ "${2:-}" = templates ] && [ ! -f "$T/linux_debug.x86_64" ]; then load "Godot_v$V-stable_export_templates.tpz" "$D/t.tpz"; mkdir -p "$T"; unzip -q -j "$D/t.tpz" 'templates/version.txt' 'templates/linux_release.x86_64' 'templates/linux_debug.x86_64' 'templates/windows_release_x86_64.exe' 'templates/windows_debug_x86_64.exe' 'templates/macos.zip' 'templates/icudt_godot.dat' -d "$T" || [ $? = 11 ]; rm "$D/t.tpz"; fi
 echo "$D" >> "${GITHUB_PATH:-/dev/null}"

@@ -15,7 +15,7 @@
 EXTRA="--probe 40" NORT=1 tools/trailer/film.sh /tmp/film 960x540 va_float va_feet
 ```
 
-Then film. The *Trailer* workflow on GitHub gives every shot in the plan a machine of its own, cuts the film and puts it on the Releases page as `trailer-N`. It runs when the plan, a shot or the music changes on `main`, or by hand on any branch. Watch it, then put the link that the run names into the README. A version that is out takes no more files, so the trailer is not among those of the game. Here, shot by shot:
+Then film. The *Trailer* workflow on GitHub gives every shot in the plan a machine of its own, and cuts the film. It runs by itself for each new version and puts the film on the Releases page as *Trailer 1.2.3*, with the tag `trailer-v1.2.3`. Watch it, then put the link that the run names into the README. To see a change before a release, start it by hand on your branch without a version: nothing is published, the film is the artifact `trailer` of the run. If it failed for a version, start it by hand on `main` with that number. A version that is out takes no more files, so the trailer is not among those of the game. Here, shot by shot:
 
 ```bash
 FPS=24 NORT=1 JOBS=1 tools/trailer/film.sh /tmp/film 1920x1080 va_float

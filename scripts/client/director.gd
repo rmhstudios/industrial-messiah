@@ -2272,6 +2272,7 @@ const UI_WINDOWS := {
 	wiki_found = 0,
 	research = 0,
 	market = 0,
+	market_none = 0,
 	famine = 0,
 	fleet = 1,
 	contracts = 2,
@@ -2280,6 +2281,8 @@ const UI_WINDOWS := {
 	map = 0,
 	parley = 0,
 	parley_ask = 0,
+	parley_demand = 0,
+	parley_greet = 0,
 	parley_offer = 0,
 	parley_war = 0,
 	stores = 0,
@@ -2346,6 +2349,7 @@ const UI_WINDOWS := {
 	task_pick = 0,
 	pause = 0,
 	journal = 0,
+	problem = 0,
 	rules = 0,
 	tidings = 0,
 	chronicles = 0,
@@ -2411,10 +2415,15 @@ const UI_OF := {
 	like4 = "likeness",
 	like5 = "likeness",
 	parley_ask = "parley",
+	parley_demand = "parley",
+	parley_greet = "parley",
 	parley_offer = "parley",
 	parley_war = "parley",
+	map_scrolls = "map",
+	market_none = "market",
 	recipes_long = "recipes",
 	recipes_spoil = "recipes",
+	scrolls_open = "scrolls",
 	set0 = "settings",
 	set1 = "settings",
 	set2 = "settings",
@@ -2431,7 +2440,7 @@ const UI_OF := {
 	workshop_gear = "workshop",
 	workshop_hidden = "workshop",
 }
-const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "place_no", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "omen", "captions", "gestures", "signs", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "dream", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "report", "console", "console_small", "fed", "tend"]
+const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "place_no", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "omen", "captions", "gestures", "signs", "raid", "worm", "rank", "dead", "chat", "demand", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "dream", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "report", "console", "console_small", "fed", "tend"]
 ## The table of the houses as it is at a given moment: how `house` stands (`mood`: hostile, neutral, friend), `offer`: it has made one. `full`: with all there can be on it at once,
 ## for the room it takes. What the host's part keeps is set, so that its next word says the same.
 func _parley_state(s: Sim, house: int, mood: String, offer: bool, full: bool, war := false) -> void:
@@ -2460,8 +2469,12 @@ func _parley_state(s: Sim, house: int, mood: String, offer: bool, full: bool, wa
 	f.state(part.state()); if full: f.told.fear = [15.0, 15.0, 15.0, 15.0]
 	if war: f.drafts[house] = {give = 48000.0, item = "", n = 0, take = 0.0, pacts = ["peace"], foe = -1}
 	if not offer and not full and not war: f.drafts[house] = {give = 0.0, item = "", n = 0, take = 0.0, pacts = [{hostile = "peace", neutral = "trade", friend = "aid"}[mood]], foe = -1}; f.balance()
+## A matter of that house, or none: kind "greeting", "goods" or "talents", of so much. What the host's part keeps is set, so that its next word says the same.
+func _demand(s: Sim, house: int, kind: String, many := 0) -> void:
+	var part = s.parts.demands; part.matter = {} if kind == "" else {id = part.ids + 1, kind = kind, house = house, left = 512.0 if kind == "greeting" else 872.0, item = Data.HOUSES[house].wants[0] if kind == "goods" else "", n = many, warned = false}
+	part.ids += 1; w.feature("demands").state(part.state()); w.feature("demands").step(1.0)   # faded in
 ## `--shot parley`: the window of the houses. `--house 0,1,2,3` takes one picture each, `--mood hostile`, `neutral` or `friend`, `--offer` lays their offer on the table,
-## `--down` has the captain defeated, `--act speak,yes` catches him in those gestures, `--at` seconds into one.
+## `--down` has the captain defeated, `--matter greeting`, `goods` or `talents` has the house ask something, `--act speak,yes` catches him in those gestures, `--at` seconds into one.
 func _parley() -> void:
 	var s := Net.sim; var p := w.player; cam = p.cam; p.control = false; p.camera_owned = false; p.pos = w.terrain.at(Vector2(10, 262)); cam.fov = 60; cam.look_at_from_position(w.terrain.at(Vector2(60, 235)) + Vector3.UP * 2.0, w.terrain.at(Vector2(-40, 300)) + Vector3.UP * 2.0)
 	w.hud.visible = false; for i in 8: await get_tree().process_frame
@@ -2469,7 +2482,7 @@ func _parley() -> void:
 	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; pic.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
 	get_viewport().disable_3d = true; w.hud.visible = true; w.set_process(false); var f: Feature = w.feature("parley"); var out := String(a.out).trim_suffix(".png")
 	for h in String(a.get("house", "0")).split(","):
-		var house := int(h); var mood := String(a.get("mood", "neutral")); _parley_state(s, house, mood, a.has("offer"), a.has("full"), a.has("war")); s.parts.caravan.camps = maxi(1, s.parts.caravan.camps)
+		var house := int(h); var mood := String(a.get("mood", "neutral")); _parley_state(s, house, mood, a.has("offer"), a.has("full"), a.has("war")); s.parts.caravan.camps = maxi(1, s.parts.caravan.camps); _demand(s, house, String(a.get("matter", "")), 120)
 		if a.has("down"): f.told.down = [house]; if s.parts.keep.list.size() > house: s.parts.keep.list[house].fallen = true
 		for act in String(a.get("act", "hear")).split(","):
 			f.said = ""; w.hud.close(); f._turn_to(house); w.hud.open("parley")
@@ -2549,6 +2562,7 @@ func _ui() -> void:
 				if q == "harbour_none": t.known = {}; t.trouble = "sign_in"; t.lying = {}; t.yard = {}
 				t.tell(); w.feature("harbour").state(t.state())
 			"tablets_none": w.feature("tablets").heads = []
+			"market_none": s.storage.clear(); s.glut.clear(); w.st = s.slow_state()
 			"tablets_shelf", "tablets_shelf_none": _shelf_staged(q == "tablets_shelf_none")
 			"away": w.feature("away").rehearse(true); for x in h.toasts.get_children(): x.queue_free()
 			# `rest`: it began a while ago, so its great words are gone when a game is on
@@ -2591,13 +2605,14 @@ func _ui() -> void:
 				Con.deaf = false; Con.wipe(); Con.place = Rect2(40, 60, 1, 1) if q == "console_small" else Rect2(); Con.open(); Con.run("cvarlist"); var v = Con.view; v._line("c"); v._ask()
 				if q == "console_small": v._rows = [["voice_enable", "Open microphone"], ["engine_no_focus_sleep_and_longer_than_any", "Exclusive fullscreen"], ["cl_firstperson_vehicle", "1"], ["condump", ""]]; v._put_list()   # below the title, or it would rightly be over that
 			"tip": h.r_pack.visible = true; h.vit.visible = true; h._tips.append(["pack", h.GAUGES.pack[1] % w.pack_max(), h.r_pack]); h._say()
-			"warn": s.raid = {house = 0, state = "warn", t = 42.0, ang = 0.0, budget = 3, lost = 0, n = 0}; h.toast("RAID. House of Hiddekel \"Thou art weighed, and found wanting.\"", "raid"); secs = 1.4
+			"warn": s.raid = {house = 0, state = "warn", t = 42.0, ang = 0.0, budget = 3, lost = 0, n = 0}; h.warn("raid", [0]); secs = 1.4
 			"raid": s.raid = {house = 2, state = "on", t = 0.0, ang = 0.0, budget = 3, lost = 0, n = 7}
 			"frogs", "locusts", "darkness", "blood": s.parts.plagues.begin(q); s.parts.plagues.now.wood[s.players[1].name] = 20; secs = 1.2   # with wood it is the longest line there is
-			"worm": s.threat = 100.0; h.toast("SERPENT. It heads for your harvester", "worm"); secs = 1.4
+			"worm": s.threat = 100.0; h.warn("serpent"); secs = 1.4
 			"rank": h.prophecy(9); secs = 1.4
 			"dead", "dead_silent": p.dead = true; m[2] = 0.0; m[4] = 7.0; if q == "dead_silent": Net.quiet = 99.0
 			"chat": h.toast("Ilyra   The harvester is full, I bring it home", "chat"); h.toast("Tahn   Serpent at the second field", "chat"); h._chat(true); h.chat.text = "On my way"
+			"demand": _demand(s, 1, "goods", 99999)
 			"ask", "work_on": w._on("vote", ["ui", Sabbath.question() if q == "ask" else Sabbath.work_on(), ["Yes", "No"], 45.0, true]); w.feature("votes").step(9.0)
 			"rain_ask": w._on("vote", [Flood.KEY, "%s asks: shall the rain come?" % "W".repeat(20), ["Let it rain", "Not yet"], 60.0, true]); w.feature("votes").step(9.0)
 			"covenant": var l := Data.COVENANTS.keys(); l.sort_custom(func(x, y): return Data.COVENANTS[x].say.length() > Data.COVENANTS[y].say.length()); w.feature("flood")._vows = l.slice(0, 3); w._on("vote", [Flood.VOW, "What shall be the covenant?", l.slice(0, 3).map(func(k): return Data.COVENANTS[k].name), 30.0, true]); w.feature("votes").step(9.0)
@@ -2627,6 +2642,7 @@ func _ui() -> void:
 			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
 			"report": w._on("damage", [{wall = 118, smelter = 24, belt1 = 260, turret = 16, assembler = 3, turbine = 2}, {plate = 98000, steel = 12400, gear = 310, circuit = 96, wire = 4000, motor = 12}])
 		if q.begins_with("parley"): _parley_state(s, 1, "friend" if q == "parley_offer" else "neutral", q == "parley_offer", q != "parley_war" and q != "parley_ask", q == "parley_war"); s.parts.caravan.camps = maxi(1, s.parts.caravan.camps)
+		if q in ["parley_greet", "parley_demand"]: _demand(s, 1, "greeting" if q == "parley_greet" else "goods", 99999999)
 		if a.has("reach"): Pad.on = true; Pad.changed.emit()
 		if UI_WINDOWS.has(q):
 			var i: int = UI_WINDOWS[q]; h.pages.build.cat = i; h.pages.market.tab = i; h.pages.settings.tab = i; h.pages.stores.tab = {ledger = 1, marks = 2, idle = 3, idle_none = 3}.get(q, 0)
@@ -2671,7 +2687,7 @@ func _ui() -> void:
 				var f := w.feature("callings"); var were: Array = w.st.players; w.st.players = [m] + range(2, 9).map(func(k): return [k, "W".repeat(24), 100.0, {}, 0.0, 0.0, 100.0, 0]); f.mine = ["scribe", {scribe = 100.0, smith = 400.0, pilot = 90.0}, 0.0]; f.crew = {}; for k in range(2, 9): f.crew[k] = ["shepherd", 3]
 				h.open(q); w.st.players = were
 			elif q == "tidings":
-				Tidings.lines.clear(); for n in [["Contract delivered. House of Pison pays ◎ 3,900", "good"], ["SERPENT", "worm", Vector2(140, -60)], ["%s approaches. \"%s\"" % [Data.HOUSES[0].name, Data.HOUSES[0].motto], "raid", Vector2(0, 215)], ["The wind turns. A whirlwind comes in a minute", "worm"], ["Not enough water in your stores", "bad"], ["Research complete: %s" % Data.TECHS.values()[3].name, "good"], ["%s   %s" % ["W".repeat(24), "the serpent took the harvester by the river, bring plates and a cable " + "M".repeat(60)], "chat"], ["A raven cries out. A serpent is under you", "bad"]]: w.feature(q).callv("put", n)
+				Tidings.lines.clear(); for n in [["Contract delivered. House of Pison pays ◎ 3,900", "good"], ["Serpent", "worm", Vector2(140, -60)], ["%s approaches. \"%s\"" % [Data.HOUSES[0].name, Data.HOUSES[0].motto], "raid", Vector2(0, 215)], ["The wind turns. A whirlwind comes in a minute", "worm"], ["Not enough water in your stores", "bad"], ["Research complete: %s" % Data.TECHS.values()[3].name, "good"], ["%s   %s" % ["W".repeat(24), "the serpent took the harvester by the river, bring plates and a cable " + "M".repeat(60)], "chat"], ["A raven cries out. A serpent is under you", "bad"]]: w.feature(q).callv("put", n)
 				for n in 3: w.feature(q).put("Not enough iron plate", "bad")
 				h.open(q)
 			elif q in ["set_pad", "set_asks"]:   # the page of the keys for a controller, and with a key that is taken
@@ -2703,10 +2719,12 @@ func _ui() -> void:
 		await get_tree().create_timer(secs).timeout; if q == "early": await get_tree().create_timer(0.5).timeout   # the goal card is still sliding in
 		if q.begins_with("parley"): for x in h.toasts.get_children(): x.free()   # the window is wide: what others say meanwhile is not what is looked at here
 		w.feature("votes").step(0.0); w.feature("damage").step(0.0); for l in [] if a.has("reach") else _misfits(h, h.over if is_instance_valid(h.over) else h.root) if not q.begins_with("console") else _misfits(h, Con.view.root): print("UI %s: %s" % [q, l])
+		if UI_WINDOWS.has(q) and h.win and _blank(h.win): print("UI %s: a window without any letters" % q)
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		if a.has("reach") and h.win: await _dpad(q)
 		if q.begins_with("console"): Con.close(); Con.wipe(); Con.place = Rect2(); p.control = false
 		if h.win: h.close()
+		if q in ["demand", "parley_greet", "parley_demand"]: _demand(s, 0, "")
 		if q.begins_with("parley"): s.parts.war.take({}); s.parts.parley.pacts = []; s.parts.parley.offers = {}   # else a war begins over the windows that follow
 		if q.begins_with("tablets_shelf"): var f := w.feature("tablets"); f._tab = 0; f.shelf = Shelf.new(); Shelf.dir = _shelf_was
 		if q in ["damage", "map_damage", "report"]: var f := w.feature("damage"); f.take([[], f.rows.keys()]); f.card.visible = false
@@ -2800,6 +2818,12 @@ func _misfits(h, at: Control = h.root) -> Array:
 			elif (o[1] as Rect2).grow(-1.5).intersects(r.grow(-1.5)) and not (o[0] as Node).is_ancestor_of(l) and not l.is_ancestor_of(o[0]): out.append("over each other: %s and %s" % [_says(o[0]), _says(l)])
 		seen.append([l, r])
 	return out
+## Nothing to read below its band: a page that failed to fill, or an empty list without a word.
+func _blank(win: Control) -> bool:
+	return not (win.find_children("*", "Label", true, false) + win.find_children("*", "Button", true, false)).any(func(c): return c.text != "" and c.is_visible_in_tree() and not _banded(c, win))
+static func _banded(c: Node, win: Node) -> bool:
+	while c != win and not c.is_in_group("bands"): c = c.get_parent()
+	return c != win
 func _says(c: Node) -> String:
 	if c.get("text"): return "\"%s\"" % String(c.text).left(40)
 	for l in c.find_children("*", "Label", true, false): if l.text != "" and l.visible: return "\"%s\"" % String(l.text).left(40)

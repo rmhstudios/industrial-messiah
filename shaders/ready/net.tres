@@ -5,6 +5,6 @@
 [resource]
 render_priority = 0
 shader = ExtResource("1_jy0ig")
-shader_parameter/col = null
-shader_parameter/mesh = null
-shader_parameter/thick = null
+shader_parameter/col = Color(0.93, 0.86, 0.7, 1)
+shader_parameter/mesh = 0.16
+shader_parameter/thick = 0.1

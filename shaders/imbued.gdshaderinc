@@ -1,5 +1,5 @@
 // What an imbuement does to a blade: its pattern is cut into the flat as grooves, with its light at the bottom of them. The blade stays what it is made of.
-// Set into the surface of the weapons by Figures._armed. The first imbuement is the pattern, the second the groove along the edge. Numbers as in Data.IMBUE.
+// Set into the surface of the weapons, see arms.gdshader. The first imbuement is the pattern, the second the groove along the edge. Numbers as in Data.IMBUE.
 // Nothing that is cut moves. Only the light in it does.
 uniform float half_wide = 0.045;    // half the width of the blade in metres: what the patterns are measured in
 uniform bool block = false;    // a hammer's head: its pattern runs over the face as well

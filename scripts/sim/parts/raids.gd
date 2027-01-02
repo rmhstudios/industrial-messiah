@@ -82,6 +82,7 @@ func _linger() -> void:
 func end(won: bool) -> void:
 	var r := s.raid; if r.is_empty(): return
 	if won:
+		if r.get("helped", -1) >= 0: s.parts.fealty.rise(r.helped, "helped")
 		s.raids_won += 1; var g: float = r.budget * (27.0 + s.level * s.level * 21.0) * lerpf(1.0, s.cost_mul(), 0.5) * r.get("share", 1.0); s.credits += g; s.toast("Raid broken. Salvage: %s talents%s" % [Data.fmt(g), ". Watching eyes guard while you're away" if s.raids_won == 1 and s.fac.machines.all(func(b): return b.kind != "turret") else ""], "good"); s._obj("raid", 1)
 		if r.lost == 0: s.ach("raid_clean")
 		if s.raids_won >= 25: s.ach("raids_25")

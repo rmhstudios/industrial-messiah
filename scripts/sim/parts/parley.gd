@@ -201,7 +201,7 @@ func _draw_wait() -> void: _rng.seed = hash([s.seed, int(s.time * 10.0)]); wait 
 func offerable() -> Array:
 	var out := []
 	for h in 4:
-		if offers.has(h) or s.raid.get("house", -1) == h: continue
+		if offers.has(h) or s.raid.get("house", -1) == h or s.parts.fealty.sworn(h): continue
 		var c := sight(h); var k := Wrath.bond(s.rep[h])
 		for id: String in ["peace"] if c.war or k in ["sworn", "hostile"] else ["trade", "passage"] if k == "neutral" else ["aid", "hold"]:
 			if holds(h, id): continue

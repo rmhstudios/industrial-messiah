@@ -102,7 +102,8 @@ func test_war_warned() -> void:
 	var heard := func(peer: int) -> Array: return said.filter(func(m): return m[0] == "toast" and m[2] == peer and ("treachery" in m[1][0])).map(func(m): return m[1][0])
 	said.clear(); s.players[1].pos = s.terrain.at(q[1] + Vector2(D.warn - 5.0, 0)); W.second(); var first: Array = heard.call(1); ok(first.size() >= 1 and Data.HOUSES[h].name in first[0] and "Contracts" in first[0] and heard.call(2).is_empty(), "only whoever is near: %s" % [first])
 	said.clear(); W.second(); ok(heard.call(1).is_empty(), "not again at once"); pass_(s, D.again); ok(heard.call(1).size() >= 1, "after ten minutes: %s" % [heard.call(1)])
-	said.clear(); s.request(1, "war", [h]); W.second(); ok(heard.call(1).filter(func(x): return Data.HOUSES[h].name in x).all(func(x): return "begins in" in x) and not heard.call(1).filter(func(x): return Data.HOUSES[h].name in x).is_empty(), "declared: when it begins: %s" % [heard.call(1)])
+	said.clear(); s.request(1, "war", [h]); for p in [1, 2]: s.request(p, "vote", ["war%d" % h, 0])   # two are here, so they vote
+	s.parts.votes.tick(0.1); W.second(); ok(heard.call(1).filter(func(x): return Data.HOUSES[h].name in x).all(func(x): return "begins in" in x) and not heard.call(1).filter(func(x): return Data.HOUSES[h].name in x).is_empty(), "declared: when it begins: %s" % [heard.call(1)])
 	pass_(s, D.arm); said.clear(); pass_(s, D.again + 1); ok(heard.call(1).filter(func(x): return Data.HOUSES[h].name in x).is_empty(), "at war nobody needs telling")
 
 # ---------------------------------------------------------------- told and kept

@@ -5,7 +5,7 @@ extends SceneTree
 const DIR := "res://docs/wiki/"
 const PLAYED := [0, 1]   ## rows of Data.CREWS there are, see `Sim.grow`. The others are only in old saves
 var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, offering = _offering, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
-	jars = _jars, enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, pacts = _pacts, demands = _demands, envoys = _envoys, aims = _aims, traits = _traits, gifts = _gifts, curses = _curses, covenants = _covenants, seasons = _seasons, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, temple = _temple, blessings = _blessings, ashore = _ashore, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works, wonders = _wonders, callings = _callings}
+	jars = _jars, enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, pacts = _pacts, demands = _demands, envoys = _envoys, oaths = _oaths, aims = _aims, traits = _traits, gifts = _gifts, curses = _curses, covenants = _covenants, seasons = _seasons, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, temple = _temple, blessings = _blessings, ashore = _ashore, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works, wonders = _wonders, callings = _callings}
 
 func _init() -> void: call_deferred("go")
 func go() -> void:
@@ -152,6 +152,9 @@ func _envoys() -> Array:
 	var D := Data.ENVOYS; var caught := func(k: String) -> String: var c: float = D.jobs[k].catch; return "%d in 10" % roundi(c * 10.0) if c > 0.0 else "never"
 	var does := {court = "+%s favour" % _num(D.court), learn = "a trait of the leader, or with both known a debt", sow = "their claim on a field of the house you choose"}
 	return _table(["Job", "What you get", ">Caught"], D.jobs.keys().map(func(k): return ["**%s**" % D.jobs[k].name, does[k], caught.call(k)]))
+func _oaths() -> Array:
+	var D := Data.FEALTY; var p := func(x: float) -> String: return ("+" if x > 0.0 else "−") + _num(absf(x))
+	return _table(["What happens", ">Loyalty"], [["A minute goes by, for an even-tempered leader", p.call(-D.fall)], ["You send them a gift", p.call(D.rise.gift)], ["You deliver a contract of theirs", p.call(D.rise.filled)], ["You take their side in a fight of two houses", p.call(D.rise.side)], ["You use up a debt they owe you", p.call(D.rise.debt)], ["A raid is beaten that their fighters helped against", p.call(D.rise.helped)], ["You take the side of the other house", p.call(D.against)], ["Their rival swears to you", p.call(D.rival)]])
 ## What a leader counts for more or less, and how many times.
 const DEEDS := {gift = "gifts", filled = "contracts you deliver", failed = "contracts you miss", charter = "charters", dig = "loads you dig by hand", giant = "giants on his land", load = "autopilot loads", works = "broken works", stronghold = "broken fortresses", lower = "everything that costs you favour", heal = "how fast wrongs fade"}
 const DEALS := {goods = "goods you give", give = "talents you give", passage = "what Right to dig costs", oath = "your broken word"}

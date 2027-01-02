@@ -52,7 +52,7 @@ func _renew() -> void:
 # ---------------------------------------------------------------- what you do
 func see(h: int) -> Dictionary:
 	var truce: Array = w.feature("wrath").truce
-	return {house = h, level = w.st.level, rep = w.st.rep, busy = out.keys(), war = w.feature("war").with(h), truce = float(truce[h]) if truce else 0.0, raid = w.st.get("raid", {}).get("house", -1) == h,
+	return {house = h, level = w.st.level, rep = w.st.rep, busy = out.keys(), sworn = w.feature("fealty").oath.keys(), war = w.feature("war").with(h), truce = float(truce[h]) if truce else 0.0, raid = w.st.get("raid", {}).get("house", -1) == h,
 		known = w.feature("leaders").found(h).size(), owed = debts[h], owners = w.feature("feuds").owners, bears = range(Data.ERGS.size()).filter(w.spice.bears), off = w.mod("raids") <= 0.0 and not w.resting()}
 func cost() -> int: return Envoys.cost(w.st.level, Data.CREWS[w.crew].cost)
 ## Why that envoy cannot be sent, or "".

@@ -40,7 +40,7 @@ The rivals are Hiddekel and Pison, Gihon and Euphrates. While one of the two is 
 
 A gift costs 200 talents at rank 0 and about twice as much with every rank, see [Trade](trade.md#gifts). Each further gift to the same house costs twice the last. For every hour of play the price falls back by one step.
 
-With a [pact](negotiations.md#pacts) a house keeps the peace, lets you dig or helps you, whatever it thinks of you.
+With a [pact](negotiations.md#pacts) a house keeps the peace, lets you dig or helps you, whatever it thinks of you. A house that is [sworn to you](negotiations.md#houses-sworn-to-you) does all of that.
 
 ## Contracts
 
@@ -121,6 +121,8 @@ A party comes out to where you angered a house, at any rank, unless that house i
 - At least 30 minutes lie between two raids, 20 before one of a sworn enemy.
 - Raise a house to neutral before the horn sounds, and its raid stays away.
 - A raid more than twice as large comes when you reach rank 15, from any of the houses.
+
+A house that is [sworn to you](negotiations.md#houses-sworn-to-you) sends neither.
 
 Neither raids nor parties come on the [seventh day](seventh-day.md), in thick darkness ([plagues](plagues.md)), during the [flood](flood.md) or under the covenant Swords into plowshares.
 

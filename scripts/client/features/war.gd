@@ -17,7 +17,8 @@ func with(h: int) -> bool: return declared(h) or fighting(h)
 func members() -> Array: return [league[0]] + league[2] if league else []
 func declare(h: int) -> void:
 	if with(h): return
-	soon[h] = float(D.arm); _asked[h] = SURE; Net.send("war", [h])
+	if w.feature("fealty").alone(): soon[h] = float(D.arm); _asked[h] = SURE; w.feature("fealty").oath.erase(h)   # else the crew votes first
+	Net.send("war", [h])
 
 ## The host says whole seconds, rounded up: what is counted here stays as long as it fits with them.
 static func _run(was: float, now: float) -> float: return was if was > 0.0 and was <= now and now - was < 1.5 else now

@@ -163,3 +163,17 @@ func test_envoys_view_remind() -> void:
 	var had: float = s.rep[1]; button_(f, "demand_debt").pressed.emit(); await frames(3)
 	ok(h[2].matter.is_empty() and part.owed[1] == 0 and e.owed(1) == 0 and s.rep[1] == had and s.credits == 1e9 and not s.parts.war.at_war(1) and not f.waiting(), "settled: %s %s" % [part.owed, s.rep])
 	w.hud.close(); leave_(w)
+
+func test_fealty_view() -> void:
+	var h: Array = await house_(); var w: World = h[0]; var s: Sim = h[1]; var table = h[4]; var f = w.feature("fealty"); var part: Fealty = s.parts.fealty
+	s.credits = 1e9; w.st.credits = 1e9; table.open_on(1); await frames(3)
+	var b := button_(table, "fealty"); ok(b != null and b.is_visible_in_tree() and b.disabled and words_(w).contains("They swear as your ally") and button_(table, "release") != null and not button_(table, "release").is_visible_in_tree(), "not yet: %s" % words_(w))
+	s.rep[1] = Data.FEALTY.favour; w.st.rep[1] = Data.FEALTY.favour; f.step(0.1); await frames(2); ok(not b.disabled and words_(w).contains("◎ %s" % Data.fmt(f.cost(1))), "what it costs: %s" % words_(w))
+	b.pressed.emit(); await frames(3); ok(part.sworn(1) and f.oath.has(1), "sworn to you at once: %s" % [part.oath])
+	f.state(part.state()); f.step(0.1); await frames(2)
+	ok(words_(w).contains("Sworn to you") and words_(w).contains("Loyalty") and words_(w).contains("a day") and words_(w).contains("−10 favour") and f._ui.n.text == "60" and not b.is_visible_in_tree(), "how it keeps it: %s" % words_(w))
+	button_(table, "war").pressed.emit(); await frames(3); ok(words_(w).contains("Their oath to you ends"), "war says what it ends: %s" % words_(w))
+	button_(table, "war_no").pressed.emit(); await frames(3)
+	button_(table, "release").pressed.emit(); await frames(3); ok(not part.sworn(1) and not f.oath.has(1) and button_(table, "fealty").is_visible_in_tree(), "released: %s" % [part.oath])
+	w.st.level = 6; f.step(0.1); await frames(2); ok(not button_(table, "fealty").is_visible_in_tree(), "nothing of it before rank 7")
+	w.hud.close(); leave_(w)

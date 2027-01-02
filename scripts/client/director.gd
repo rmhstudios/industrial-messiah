@@ -2462,7 +2462,7 @@ func _parley_state(s: Sim, house: int, mood: String, offer: bool, full: bool, wa
 	if offer:
 		part.offers[house] = {terms = {give = 12400.0, item = wants[1] if full else "", n = 180 if full else 0, take = 0.0, pacts = ["aid", "passage"] if full else ["aid"], foe = -1}, left = 571.0}
 		part.offers[(house + 2) % 4] = {terms = {give = 900.0, item = "", n = 0, take = 0.0, pacts = ["trade"], foe = -1}, left = 300.0}
-	_envoys(s, house, Data.ENVOYS.owed if full else 0)
+	_envoys(s, house, Data.ENVOYS.owed if full else 0); _oath(s, house, 0.0)
 	if war:   # the most a war can come to: at war with this one and two others, and war declared on the last
 		var l := range(4).filter(func(h): return h != house); part.pacts = []; part.offers = {}; f.drafts.clear()
 		s.parts.war.take({at = [house, l[0], l[1]], soon = {l[2]: 95.0}, league = [house, 6900.0, [l[0], l[1]]]}); w.feature("war").state(s.parts.war.state())
@@ -2478,6 +2478,9 @@ func _parley_state(s: Sim, house: int, mood: String, offer: bool, full: bool, wa
 func _envoys(s: Sim, house: int, owed: int, job := "") -> void:
 	var part = s.parts.envoys; part.out = {} if job == "" else {house: {job = job, foe = (house + 1) % 4 if job == "sow" else -1, left = 1372.0, caught = 0.0}}; part.owed = [0, 0, 0, 0]; part.owed[house] = owed
 	w.feature("envoys").state(part.state())
+## That house sworn to the crew with so much loyalty, or nobody at 0. What the host's part keeps is set, so that its next word says the same.
+func _oath(s: Sim, house: int, loyalty: float) -> void:
+	s.parts.fealty.take({oath = {house: {loyalty = loyalty}}}); w.feature("fealty").state(s.parts.fealty.state())
 ## A matter of that house, or none: kind "greeting", "goods", "talents", "tribute" or "side", of so much. A side is claimed from its rival. What the host's part keeps is set, so that its next word says the same.
 func _demand(s: Sim, house: int, kind: String, many := 0) -> void:
 	var part = s.parts.demands; part.matter = {} if kind == "" else {id = part.ids + 1, kind = kind, house = house, left = 512.0 if kind == "greeting" else 872.0, item = Data.HOUSES[house].wants[0] if kind == "goods" else "", n = many, warned = false}
@@ -2485,7 +2488,7 @@ func _demand(s: Sim, house: int, kind: String, many := 0) -> void:
 	part.ids += 1; w.feature("demands").state(part.state()); w.feature("demands").step(1.0)   # faded in
 ## `--shot parley`: the window of the houses. `--house 0,1,2,3` takes one picture each, `--mood hostile`, `neutral` or `friend`, `--offer` lays their offer on the table,
 ## `--down` has the captain defeated, `--matter greeting`, `goods`, `talents`, `tribute` or `side` has the house ask something, `--act speak,yes` catches him in those gestures, `--at` seconds into one.
-## `--envoys` shows your envoys, `--job court`, `learn` or `sow` with one away, `--debt N` has the house owe so many.
+## `--envoys` shows your envoys, `--job court`, `learn` or `sow` with one away, `--debt N` has the house owe so many, `--oath N` has it sworn to you with that loyalty.
 func _parley() -> void:
 	var s := Net.sim; var p := w.player; cam = p.cam; p.control = false; p.camera_owned = false; p.pos = w.terrain.at(Vector2(10, 262)); cam.fov = 60; cam.look_at_from_position(w.terrain.at(Vector2(60, 235)) + Vector3.UP * 2.0, w.terrain.at(Vector2(-40, 300)) + Vector3.UP * 2.0)
 	w.hud.visible = false; for i in 8: await get_tree().process_frame
@@ -2495,6 +2498,7 @@ func _parley() -> void:
 	for h in String(a.get("house", "0")).split(","):
 		var house := int(h); var mood := String(a.get("mood", "neutral")); _parley_state(s, house, mood, a.has("offer"), a.has("full"), a.has("war")); s.parts.caravan.camps = maxi(1, s.parts.caravan.camps); _demand(s, house, String(a.get("matter", "")), 120)
 		if a.has("debt") or a.has("envoys"): _envoys(s, house, int(a.get("debt", 0)), String(a.get("job", "")))
+		if a.has("oath"): _oath(s, house, float(a.oath))
 		if a.has("down"): f.told.down = [house]; if s.parts.keep.list.size() > house: s.parts.keep.list[house].fallen = true
 		for act in String(a.get("act", "hear")).split(","):
 			f.said = ""; w.hud.close(); f._turn_to(house); w.hud.open("parley")

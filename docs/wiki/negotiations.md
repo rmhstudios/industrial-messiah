@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/parley.gd scripts/sim/parts/war.gd scripts/client/features/parley.gd scripts/client/features/war.gd scripts/sim/parts/demands.gd scripts/client/features/demands.gd scripts/sim/parts/leaders.gd scripts/client/features/leaders.gd scripts/sim/parts/feuds.gd scripts/sim/parts/envoys.gd scripts/client/features/envoys.gd Data.ENVOYS Data.PARLEY Data.DEMANDS Data.FEUDS Data.WAR Data.LEADERS -->
+<!-- from: scripts/sim/parts/parley.gd scripts/sim/parts/war.gd scripts/client/features/parley.gd scripts/client/features/war.gd scripts/sim/parts/demands.gd scripts/client/features/demands.gd scripts/sim/parts/leaders.gd scripts/client/features/leaders.gd scripts/sim/parts/feuds.gd scripts/sim/parts/envoys.gd scripts/client/features/envoys.gd scripts/sim/parts/fealty.gd scripts/client/features/fealty.gd Data.FEALTY Data.ENVOYS Data.PARLEY Data.DEMANDS Data.FEUDS Data.WAR Data.LEADERS -->
 # Negotiations and war
 
 From rank 2 you can sit down with each of the [four houses](houses-and-raids.md). Whoever speaks for it stands before you, and you agree on pacts, goods and talents. Here you also declare war, which you have to do before you attack a house.
@@ -120,6 +120,7 @@ An envoy costs half of what a first [gift](trade.md#gifts) costs at your rank, a
 - *Call him home* brings him back at any time. The talents do not come back.
 - A caught envoy comes home with nothing, and the house thinks 10 less of you. [The leader](#the-leader) can change this number, and the +10 of courting.
 - *Stir up a fight*: the house claims a field of the house you choose, and both [ask you to take a side](#when-a-house-asks-something-of-you). If another claim or a question is open, the envoy waits until it is settled. You can only choose a house whose field [can be claimed](houses-and-raids.md#houses-at-war-with-each-other). Under the covenant *Swords into plowshares* no house claims anything.
+- *Stir up a fight* cannot be chosen for a house that is sworn to you, and an envoy who is at it comes home when it swears.
 - You cannot send an envoy to a house you are at war with, during the truce for its captain or while its raid is on the field. An envoy at a house that you go to war with comes home with nothing, and you lose no favour.
 
 ## Debts
@@ -135,6 +136,54 @@ You use one:
 
 - **In a bargain:** turn on *Call in a debt*. It is worth up to 12 points, and only pays for pacts, not for talents they give. The debt is used when the bargain is made. Their own offers never ask for it.
 - **On a demand or a tribute:** press *Remind them*. The matter is settled. You pay nothing, lose no favour and there is no war.
+
+## Houses sworn to you
+
+From rank 7 a house can swear an oath to you, at most 3 of the 4. Press *Ask for an oath* in its window. You need no [trade mast](trade.md#the-mast).
+
+A house agrees in either case:
+
+- **In the truce for its captain:** it costs nothing, whatever the house thinks of you.
+- **As your ally** (60 favour or more): it costs three first [gifts](trade.md#gifts) at your rank, in talents.
+
+No house swears while you are at war with it, while its raid is on the field, or in the [flood](flood.md).
+
+A house that is sworn to you:
+
+- sends no parties and no raids, asks for nothing and claims no [field](houses-and-raids.md#houses-at-war-with-each-other),
+- lets you dig, take lost harvesters and buy charters on its land at no cost in favour,
+- sends its fighters when another house raids you, like an ally,
+- pays you talents every 24 minutes of play: a fiftieth of what a first gift costs at your rank.
+
+The map (M) puts a second ring in your colour round its fields.
+
+### Loyalty
+
+Each oath has a loyalty from 0 to 100, which starts at 60. The window shows it, with what the house pays a day.
+
+<!-- data:oaths -->
+
+| What happens | Loyalty |
+|---|--:|
+| A minute goes by, for an even-tempered leader | −1 |
+| You send them a gift | +25 |
+| You deliver a contract of theirs | +10 |
+| You take their side in a fight of two houses | +15 |
+| You use up a debt they owe you | +30 |
+| A raid is beaten that their fighters helped against | +5 |
+| You take the side of the other house | −25 |
+| Their rival swears to you | −15 |
+
+<!-- /data -->
+
+- A bold leader's house loses loyalty faster, a cautious one slower.
+- The time stands still during a raid, during the rest of the [seventh day](seventh-day.md), during the flood and while nobody is in the world.
+- At 25 a message warns you.
+- At 0 the house breaks its oath and [declares war on you](#declaring-war). It swears no new oath for 2 hours.
+- *Release them* ends the oath without a war. It costs 10 favour.
+- [Declaring war](#declaring-war) on a house ends its oath. An attack on it without that is [treachery](#treachery), and the oath is over as well.
+
+With two or more players in the world, the crew [votes](multiplayer.md#votes) before an oath is asked for or released. The same holds for a declaration of war.
 
 ## When a house asks something of you
 
@@ -189,7 +238,7 @@ You may attack manna works, a fortress or a captain only in a war. You are told 
 
 ![Agag at war: swords on the names of the houses, the league that stands against you, and only peace left to choose](img/war.jpg)
 
-*Declare war* stands beside what a house thinks of you. You can declare it on any house at any time. A house declares war on you if you refuse it [tribute](#when-a-house-asks-something-of-you): the war begins and ends as below, but its rival likes you no better for it.
+*Declare war* stands beside what a house thinks of you. You can declare it on any house at any time. With two or more players, the crew [votes](multiplayer.md#votes) first. A house declares war on you if you refuse it [tribute](#when-a-house-asks-something-of-you): the war begins and ends as below, but its rival likes you no better for it.
 
 - It begins 2 minutes later. An attack before that is treachery.
 - All pacts with that house end, and so does a captain's truce. Its favour falls to -30 if it was higher, and its rival likes you 5 better.

@@ -68,7 +68,7 @@ flowchart LR
 |---|---|
 | [Serpents](serpents.md) | What calls them, escaping, putting them to flight, riding, keeping them |
 | [Houses and raids](houses-and-raids.md) | The four houses, friends and enemies, what angers them, their fights over fields, parties, when raids come |
-| [Negotiations and war](negotiations.md) | Pacts with the houses, what they want for them, their greetings, demands and tribute, taking sides, declaring war, treachery |
+| [Negotiations and war](negotiations.md) | Pacts with the houses, what they want for them, their greetings, demands and tribute, taking sides, houses sworn to you, declaring war, treachery |
 | [Raids](raids.md) | How a raid goes, its size, its raiders, winning and losing |
 | [Held ground](held-ground.md) | Camps on veins and rocks, how to take them, what the fallen leave |
 | [Keeps](keeps.md) | The four walled keeps, their keepers, caskets and angels, and what becomes of them |

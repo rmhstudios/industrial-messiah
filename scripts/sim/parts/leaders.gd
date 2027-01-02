@@ -26,7 +26,7 @@ func _leader(house: int) -> Array:
 func aim(house: int) -> String: return _leader(house)[0]
 func traits(house: int) -> Array: return _leader(house)[1].duplicate()
 func known(house: int) -> Array: return learned[house].duplicate()
-static func _lowers(what: String) -> bool: var n = Data.BONDS.get(what); return n is float and n < 0.0 or what in ["slighted", "refused", "silence", "against", "aside", "caught"]   # the last six: see the parts `demands` and `envoys`
+static func _lowers(what: String) -> bool: var n = Data.BONDS.get(what); return n is float and n < 0.0 or what in ["slighted", "refused", "silence", "against", "aside", "caught", "released"]   # the last seven: see the parts `demands`, `envoys` and `fealty`
 ## How many times `does` counts a deed of that key.
 static func _times(does: Dictionary, what: String) -> float: return does.get("gift" if what == "met" else what, 1.0) * (does.get("lower", 1.0) if _lowers(what) else 1.0)
 ## The same for whoever knows only that aim ("": none) and those traits.

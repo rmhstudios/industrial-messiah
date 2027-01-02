@@ -1,4 +1,4 @@
-<!-- from: scripts/client/features/gestures.gd Data.GESTURES native/src/figures.rs scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.MEASURES Data.VOTE_SHOWN scripts/crossing_line.gd scripts/client/hud.gd scripts/client/windows/crew.gd scripts/client/windows/invite.gd scripts/client/windows/rules.gd -->
+<!-- from: scripts/client/features/gestures.gd Data.GESTURES native/src/figures.rs scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.FEALTY Data.MEASURES Data.VOTE_SHOWN scripts/crossing_line.gd scripts/client/hud.gd scripts/client/windows/crew.gd scripts/client/windows/invite.gd scripts/client/windows/rules.gd -->
 # Multiplayer
 
 Up to 8 players share one garden, one store and one purse. Anybody can come in at any time.
@@ -191,6 +191,7 @@ A vote ends when everybody has answered or the time is up. Then you see for 6 se
 | Work on during the rest | 60 seconds | More yes than no, silence is a no |
 | Who shall bear the blame, see [Scapegoat](scapegoat-and-chronicle.md) | 30 seconds | Most votes, a tie means nobody |
 | Let the [flood](flood.md) come | 60 seconds | Everybody has to agree |
+| Declare war, ask a house for an oath or release it, see [Negotiations and war](negotiations.md#houses-sworn-to-you) | 30 seconds | More yes than no, silence does not count, a tie is a no |
 | Covenant for the next garden | 30 seconds | Most votes, a tie or silence takes the first one |
 
 ## Coming and going

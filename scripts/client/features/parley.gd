@@ -144,7 +144,9 @@ func ask_war(on_: bool) -> void: asking = on_; sending = false; w.hud._rebuild()
 ## Your envoys in place of the table, and back.
 func envoys(on_: bool) -> void: sending = on_; asking = false; w.hud._rebuild()
 func declare_war() -> void:
-	var h := house; asking = false; drafts.erase(h); war().declare(h); answer("war"); w.hud._rebuild()
+	var h := house; asking = false; drafts.erase(h); war().declare(h)
+	if w.feature("fealty").alone(): answer("war")   # else the crew is asked first
+	w.hud._rebuild()
 ## He answers: a gesture, a sound, and a verse, where there is one to say.
 func answer(what: String, ids: Array = []) -> void:
 	match what:
@@ -201,12 +203,13 @@ func draw_page(c: Control) -> void:
 	w.hud._head(c, "The great houses"); _ui = {}
 	if said == "": said = greeting(house)
 	stage.look(house, house in told.down)
-	var row := UI.h(16); c.add_child(row); row.add_child(_left()); var right := UI.v(8); right.custom_minimum_size.x = RIGHT; row.add_child(right)
+	var row := UI.h(16); c.add_child(row); row.add_child(_left()); var right := UI.v(6); right.custom_minimum_size.x = RIGHT; row.add_child(right)
 	right.add_child(_tabs()); right.add_child(_standing()); right.add_child(_running())
 	if asking: right.add_child(_question(c))
 	elif sending: right.add_child(w.feature("envoys").sheet(c, RIGHT))
 	elif w.feature("demands").about(house): right.add_child(w.feature("demands").sheet(c, RIGHT))
 	else:
+		right.add_child(w.feature("fealty").row())
 		var table := UI.h(12); right.add_child(table); var money := UI.v(4); table.add_child(money); money.add_child(_yours()); money.add_child(_theirs()); table.add_child(_treaty())
 		right.add_child(UI.gap()); right.add_child(_balance())
 	w.hud.live.append(_refresh); _refresh()
@@ -285,6 +288,7 @@ func _question(c: Control) -> Control:
 	var l := ["Every pact with them ends: " + ", ".join(ends) if ends else "No pact can be had but peace"]
 	var truce: Array = w.feature("wrath").truce
 	if truce and truce[house] > 0.0: l.append("The truce for their captain ends")
+	if w.feature("fealty").oath.has(house): l.append("Their oath to you ends")
 	l.append("Their favour falls to %s" % points(minf(x, Data.WAR.declared)))
 	l.append("The war begins in %d minutes" % int(Data.WAR.arm / 60.0))
 	for q: String in l: v.add_child(UI.wrap(UI.label(q, 14), RIGHT - 40.0))

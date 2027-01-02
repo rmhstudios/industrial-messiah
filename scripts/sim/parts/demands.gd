@@ -51,10 +51,10 @@ func second() -> void:
 ## Who may ask something just now.
 func _askers() -> Array:
 	var w: Wrath = s.parts.wrath
-	return range(4).filter(func(h): return w.truce[h] <= 0.0 and s.raid.get("house", -1) != h and w.coming != h and not s.parts.war.at_war(h) and not s.parts.parley.holds(h, "peace"))
+	return range(4).filter(func(h): return w.truce[h] <= 0.0 and s.raid.get("house", -1) != h and w.coming != h and not s.parts.war.at_war(h) and not s.parts.parley.holds(h, "peace") and not s.parts.fealty.sworn(h))
 ## A demand now, of that house or of one drawn, a neutral one rather than another. False if a matter is open or nobody can ask.
 func call_now(house := -1) -> bool:
-	if not matter.is_empty(): return false
+	if not matter.is_empty() or house >= 0 and s.parts.fealty.sworn(house): return false
 	_roll()
 	if house < 0:
 		var l := []
@@ -130,6 +130,7 @@ func _side(p: Sim.P, answer: String) -> void:
 		if not _hand_over(p): return
 	_close()
 	var loses := d if with == a else a
+	if with >= 0: s.parts.fealty.rise(with, "side"); s.parts.fealty.fall(loses, Data.FEALTY.against)
 	for h: int in [a, d] if with < 0 else [loses, with]: _move(h, F.aside if with < 0 else F.against if h == loses else F.stood, "aside" if with < 0 else "against" if h == loses else "stood")   # the loss first: a friend would keep its rival from rising
 	s.toast(ANSWERS.side[answer][1] % Data.HOUSES[a if with < 0 else with].name, "" if with < 0 else "good"); emit_(a, "answer", p.name); s.happen("demand", p.name, [a if with < 0 else with])
 	s.parts.feuds.march(a, d, m.field, with)

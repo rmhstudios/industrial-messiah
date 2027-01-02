@@ -45,6 +45,8 @@ const ROWS := {
 	demand = [25, ["And a messenger came from {what}, and went home with an answer, and bread for the road.", "And {what} sent to {who} with a word, and {who} sent a word back.", "And {what} asked, and waited at the door until {who} had answered.", "There came one from {what}, and he went not away until {who} had spoken."]],
 	war = [45, ["For by wise counsel thou shalt make thy war: and in multitude of counsellors there is safety. And {who} asked no one.", "And {who} sent word unto {what}, that they might make ready.", "To every thing there is a season: and {who} said that this was the season for war.", "And war was proclaimed against {what}, and they sat down to supper early."]],   # Prov 24:6, Eccl 3:1
 	war_on = [45, ["And {what} sent word that there should be war, and asked for no reply.", "For the tribute came not; and {what} took down their swords from the wall.", "And they that had asked for silver said that iron would serve."]],
+	fealty = [50, ["We are thy servants, said {what}. And {who} believed them.", "And {what} made a covenant to serve, and they did eat bread together.", "And {what} brought a gift unto the door, and stayed to supper."]],   # Josh 9:8
+	rebels = [60, ["Twelve years they served, and in the thirteenth year they rebelled. So did {what}, and waited not so long.", "And {what} took back their word, and took down their swords from the wall.", "And they that had said, We are thine, said it no more; and {what} shut the gate."]],   # Gen 14:4
 	field_taken = [40, ["Cursed be he that removeth his neighbour's landmark. Yet {what} set the landmark further off.", "And {what} took the field, and gave the field their own name.", "And they that had the field went out of it; and {what} came in, and sat down."]],   # Deut 27:17
 	field_held = [30, ["Let there be no strife, I pray thee, between me and thee. So it was said, and {what} stood in the field till evening.", "And {what} kept their field, and counted every stone.", "And they came to take the field, and went home; and {what} slept in the field."]],   # Gen 13:8
 	treachery = [60, ["The words of his mouth were smoother than butter, but war was in his heart: his words were softer than oil, yet were they drawn swords.", "And they smote {what} without a word; and all the houses heard.", "And no herald went before; and {what} shall not forget.", "And that which should have been said first was not said at all."]],   # Ps 55:21
@@ -132,7 +134,7 @@ static func _tidy(name: String) -> String:
 static func _low(name: String) -> String: return name.left(1).to_lower() + name.substr(1)   # the names after it, Babel and Gilead, stay large
 ## The thing it was about, in words. Whatever it does not know stands for itself.
 static func what(key: String, data: Array) -> String:
-	if data.is_empty(): return "strangers" if key.begins_with("raid") or key.begins_with("party") or key in ["robbed", "stronghold", "works", "retaken", "toll", "pact", "demand", "war", "war_on", "field_taken", "field_held", "treachery", "bearer"] else "a thing without a name"
+	if data.is_empty(): return "strangers" if key.begins_with("raid") or key.begins_with("party") or key in ["robbed", "stronghold", "works", "retaken", "toll", "pact", "demand", "war", "war_on", "fealty", "rebels", "field_taken", "field_held", "treachery", "bearer"] else "a thing without a name"
 	var x: Variant = data[-1]
 	match key:
 		"built", "removed", "lost":
@@ -144,7 +146,7 @@ static func what(key: String, data: Array) -> String:
 		"rank": return Data.PROPHECIES[x].title if x is int and x >= 0 and x < Data.PROPHECIES.size() else str(x)
 		"research": return Data.TECHS[x].name if Data.TECHS.has(x) else str(x)
 		"raid", "raid_won", "raid_lost", "party", "party_won", "robbed", "stronghold", "works", "retaken", "toll": return "the men of the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
-		"bearer", "pact", "demand", "war", "war_on", "field_taken", "field_held", "treachery": return "the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
+		"bearer", "pact", "demand", "war", "war_on", "fealty", "rebels", "field_taken", "field_held", "treachery": return "the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
 		"captain": return Data.KEEPS.captains[x] if x is int and x >= 0 and x < Data.KEEPS.captains.size() else "a mighty one"
 		"sold":
 			if not (x is float or x is int): return str(x)

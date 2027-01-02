@@ -94,7 +94,7 @@ From rank 5 a leader comes with every raid after the first. You know him by the 
 
 ## Friends who help
 
-If another house is your ally, 2 to 4 of its fighters come 20 seconds after the raiders, from the other side. They wear a pennon in the colour of their house, fight without your help and go home when it is over. How to make a friend is in [Houses](houses-and-raids.md).
+If another house is your ally or [sworn to you](negotiations.md#houses-sworn-to-you), 2 to 4 of its fighters come 20 seconds after the raiders, from the other side. They wear a pennon in the colour of their house, fight without your help and go home when it is over. How to make a friend is in [Houses](houses-and-raids.md).
 
 ## How a raid runs
 

@@ -18,7 +18,7 @@ static func cost(level: int, mul: float) -> int: return int(maxf(10.0, snappedf(
 ## The fields of foe that house could claim. bears: the fields that the world has.
 static func fields(owners: Array, house: int, foe: int, bears: Array) -> Array: return bears.filter(func(i): return Feuds.may(owners, house, foe, i))
 ## Why no envoy can be sent to that house on that job, in words for players, or "". c: {house, level, rep: of all four, busy: houses where one is, war, truce: seconds, raid:
-## theirs is on the field, known: traits of its leader, owed: its debts, owners, bears, off: nobody claims anything}. foe counts for "sow" only, -1: nobody is chosen yet.
+## theirs is on the field, sworn: houses sworn to the crew, known: traits of its leader, owed: its debts, owners, bears, off: nobody claims anything}. foe counts for "sow" only, -1: nobody is chosen yet.
 static func why_not(c: Dictionary, job: String, foe := -1) -> String:
 	if c.level < D.ranks[0]: return "Envoys go out once you are a %s" % Data.PROPHECIES[D.ranks[0]].title
 	if c.house in c.busy: return "Your envoy is there already"
@@ -31,6 +31,7 @@ static func why_not(c: Dictionary, job: String, foe := -1) -> String:
 		"learn": if c.known >= 2 and c.owed >= D.owed: return "You know all about him, and they owe you %d debts" % D.owed
 		"sow":
 			if c.off: return "No house claims anything under this covenant"
+			if c.house in c.sworn: return "They are sworn to you. They claim nothing"
 			if not range(4).any(func(f): return not fields(c.owners, c.house, f, c.bears).is_empty()): return "They can claim no field now"
 			if foe < 0: return "Choose a house"
 			if fields(c.owners, c.house, foe, c.bears).is_empty(): return "They can claim no field of that house now"
@@ -38,7 +39,7 @@ static func why_not(c: Dictionary, job: String, foe := -1) -> String:
 ## What this side knows of a house, for `why_not`.
 func sight(house: int) -> Dictionary:
 	var war: War = s.parts.war
-	return {house = house, level = s.level, rep = s.rep, busy = out.keys(), war = war.at_war(house), truce = s.parts.wrath.truce[house], raid = s.raid.get("house", -1) == house and not s.parts.raids.told().is_empty(),
+	return {house = house, level = s.level, rep = s.rep, busy = out.keys(), sworn = s.parts.fealty.oath.keys(), war = war.at_war(house), truce = s.parts.wrath.truce[house], raid = s.raid.get("house", -1) == house and not s.parts.raids.told().is_empty(),
 		known = s.parts.leaders.known(house).size(), owed = owed[house], owners = s.parts.feuds.owner, bears = range(Data.ERGS.size()).filter(s.spice.bears), off = s.mod("raids") <= 0.0 and not s.resting()}
 
 # ---------------------------------------------------------------- debts
@@ -49,7 +50,7 @@ func owe(house: int) -> bool:
 ## One debt is used up. False if there is none.
 func spend(house: int) -> bool:
 	if owed[house] <= 0: return false
-	owed[house] -= 1; return true
+	owed[house] -= 1; s.parts.fealty.rise(house, "debt"); return true
 
 # ---------------------------------------------------------------- what is asked
 ## "envoy" [house, job, foe or -1], "envoy_home" [house].

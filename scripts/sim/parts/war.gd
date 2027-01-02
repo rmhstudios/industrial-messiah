@@ -20,19 +20,23 @@ func members() -> Array: return [league.victim] + league.others if league else [
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "war": return false
 	if a.size() != 1 or not a[0] is int or a[0] < 0 or a[0] > 3: return true
-	if at_war(a[0]): s.toast("You are at war with them already" if fair(a[0]) else "War with them is declared already", "bad", p.peer)
-	else: declare(a[0], p.name)
+	var h: int = a[0]
+	if at_war(h): s.toast("You are at war with them already" if fair(h) else "War with them is declared already", "bad", p.peer)
+	else: s.parts.fealty.put_to_crew("war%d" % h, "%s asks: declare war on the %s?" % [p.name, Data.HOUSES[h].name], p, _voted.bind(h, p.name))
 	return true
+func _voted(h: int, who: String) -> void:
+	if at_war(h): s.toast("War with the %s is declared already" % Data.HOUSES[h].name, "bad"); return
+	declare(h, who)
 ## Whatever they thought of you and whatever was agreed: it is all over now, and nobody calls that breaking your word.
 func declare(house: int, who: String) -> void:
 	var rival := Wrath.rival(house); _arm(house); s.parts.wrath.move(rival, s.rep[rival] + D.glad, "glad")
 	s.toast("%s declared war on the %s. It begins in %s" % [who, Data.HOUSES[house].name, _span(D.arm)], "bad"); s.happen("war", who, [house])
 ## The house declares it on the crew, for a tribute refused. No rival is glad of it: nobody of the crew chose this.
-func declared_by(house: int) -> void:
+func declared_by(house: int, what := "war_on") -> void:
 	if at_war(house): return
-	_arm(house); s.toast("The %s declares war on you. It begins in %s" % [Data.HOUSES[house].name, _span(D.arm)], "bad"); s.happen("war_on", "", [house])
+	_arm(house); s.toast("The %s declares war on you. It begins in %s" % [Data.HOUSES[house].name, _span(D.arm)], "bad"); s.happen(what, "", [house])
 func _arm(house: int) -> void:
-	var w: Wrath = s.parts.wrath; w.truce[house] = 0.0; _drop(house)
+	var w: Wrath = s.parts.wrath; w.truce[house] = 0.0; _drop(house); _unswear(house)
 	w.move(house, minf(s.rep[house], D.declared), "war", false)
 	soon[house] = float(D.arm); _tell(house, "declared")
 ## A raid of a hostile house has come upon the base: they struck first. The first raid of all and the great one may be of a house that is not, and mean no war.
@@ -47,7 +51,7 @@ func struck(house: int) -> bool:
 	var word: bool = parley != null and parley.broke_word(house)
 	_enter(house); w.move(house, minf(was + D.treachery, D.worst[Wrath.bond(was)]) + (Data.PARLEY.broken if word else 0.0), "treachery", false)
 	for h in 4: if h != house: w.move(h, s.rep[h] + D.others, "treachery", false)
-	var others := range(4).filter(func(h): return h != house and w.truce[h] <= 0.0 and s.rep[h] < D.joins and (h != Wrath.rival(house) or s.rep[h] < Data.BONDS.levels.neutral))
+	var others := range(4).filter(func(h): return h != house and w.truce[h] <= 0.0 and not s.parts.fealty.sworn(h) and s.rep[h] < D.joins and (h != Wrath.rival(house) or s.rep[h] < Data.BONDS.levels.neutral))
 	for h: int in others: _enter(h); w.move(h, minf(s.rep[h], D.declared), "treachery", false)
 	if others: league = {victim = house, left = float(D.league), others = others}
 	s.emit.call("war", [house, "treachery", others.duplicate()], 0)
@@ -56,8 +60,10 @@ func struck(house: int) -> bool:
 	s.happen("treachery", "", [house]); return true
 func _enter(house: int) -> void:
 	soon.erase(house); if not house in begun: begun.append(house); begun.sort()
-	_drop(house)
+	_drop(house); _unswear(house)
 func _drop(house: int) -> void: var p: Part = s.parts.get("parley"); if p: p.drop(house)
+## Whoever is at war with the crew is not sworn to it.
+func _unswear(house: int) -> void: var p: Part = s.parts.get("fealty"); if p: p.end(house)
 func _tell(house: int, what: String, others := []) -> void: s.emit.call("war", [house, what, others], 0)
 static func _span(sec: float) -> String: var m := ceili(sec / 60.0); return "%d seconds" % ceili(sec) if sec < 60.0 else "1 minute" if m == 1 else "%d minutes" % m
 

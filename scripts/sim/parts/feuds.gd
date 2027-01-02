@@ -26,6 +26,7 @@ static func chance(owners: Array, attacker: int, defender: int, side: int) -> fl
 func claims() -> Array:
 	var l := []
 	for a in 4: for d in 4:
+		if s.parts.fealty.sworn(a): continue
 		var f := range(owner.size()).filter(func(i): return may(owner, a, d, i) and s.spice.bears(i))
 		if f: l.append([a, d, f])
 	return l

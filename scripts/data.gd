@@ -1111,7 +1111,7 @@ static func offer(rank: int, crew: int, k := 1.0) -> Dictionary:
 	for i in PROPHECIES[rank].get("offer", {}): r[i] = maxi(5, int(snappedf(PROPHECIES[rank].offer[i] * float(CREWS[crew].cost) * k, 5.0)))
 	return r
 static func title(rank: int, taken: float, reserve: float) -> String: var n := legend(taken, reserve) if rank + 1 >= PROPHECIES.size() else 0; return PROPHECIES[rank].title + (" %d" % (n + 1) if n > 0 else "")
-## What a decision of the crew stirs up in the house whose land it touches, see the part `wrath`. Field i belongs to house i % 4.
+## What a decision of the crew stirs up in the house whose land it touches, see the part `wrath`. At first field i belongs to house i % 4, see the part `feuds`.
 ## Points: dig: the first manna of a load that somebody digs by hand. giant: of one a giant digs where it was set down. load: a load that an autopilot
 ## brings home, for all of them together never more than one point in `loads` seconds. charter. wreck: a lost harvester hooked on. stronghold: one broken. works: manna works broken.
 ## filled: a contract, with the rival of whoever is glad of it. failed: a contract. gift: what one takes away again. friend: what is left of all that for a friend.
@@ -1155,13 +1155,20 @@ const LEADERS := {notice = 3, word = 0.8, nerve = 1.0, broke = Vector2(0.3, 0.8)
 		cautious = {name = "Cautious", text = "His house waits longer before it raids.", against = "bold", nerve = 0.7}}}
 ## Why a house thinks what it does, see the part `opinions`. last: a reason, by its key in `Wrath.WHY` -> seconds until it has faded away, good and bad alike. default: for the rest.
 const OPINIONS := {last = {default = 7200.0, dig = 3600.0, load = 3600.0, giant = 3600.0, wreck = 3600.0, charter = 10800.0, gift = 10800.0, filled = 14400.0, bargain = 10800.0,
-	war = 14400.0, treachery = 21600.0, works = 14400.0, stronghold = 14400.0, greeted = 10800.0, slighted = 10800.0, defied = 10800.0, met = 7200.0, refused = 7200.0, silence = 10800.0, captain = 21600.0, broken = 21600.0, told = 7200.0, before = 14400.0}}
+	war = 14400.0, treachery = 21600.0, works = 14400.0, stronghold = 14400.0, greeted = 10800.0, slighted = 10800.0, defied = 10800.0, met = 7200.0, refused = 7200.0, silence = 10800.0, stood = 10800.0, against = 10800.0, aside = 7200.0, won = 10800.0, captain = 21600.0, broken = 21600.0, told = 7200.0, before = 14400.0}}
 ## What the houses ask of the crew unasked, see the part `demands`. The greeting: `greet` seconds after rank `from`, `answer` seconds to answer it, counted as done in a world that is above rank `done` without one.
 ## Demands from rank `level` on: `first` seconds until the first, `every` from the end of one to the next, `time` to answer, a warning `warn` seconds before the end, `retry` if no house can ask.
 ## share: what is asked is worth, of a first gift. goods: share of demands that ask for goods, of which more than `made` were ever made. neutral: how much likelier a neutral house is to ask.
 ## The rest: points that an answer, or silence, adds to its favour. rival: what the rival of a house makes of it when you honour or defy it.
 const DEMANDS := {from = 1, greet = 20.0, answer = 600.0, done = 3, level = 2, first = Vector2(300, 600), every = Vector2(1500, 2100), time = 900.0, warn = 120.0, retry = 60.0,
 	share = 0.5, goods = 0.5, made = 30, neutral = 2, honour = 10.0, plain = 3.0, defy = -10.0, rival = {honour = -5.0, defy = 5.0}, give = 8.0, refuse = -6.0, silence = -12.0}
+## The houses fight over fields, see the part `feuds`. From rank `level` on and after the first raid of all: `first` seconds until the first claim, `every` from the end of one to the next, `retry` if
+## nothing can be claimed or a matter is open. A house never holds more than `most` fields nor less than `least`. rival: how much likelier the rival of the attacker is to be the one it claims from.
+## march: seconds from the crew's answer to the end. help: what taking a side costs, of a first gift. stood, against, aside, silence: favour, the last two with both houses. won: favour more, and the
+## pact `pact` for free, once the side that the crew backed has won. chance: of the attacker: even, backed more or less by whom the crew helps, field more for each field it holds more, within least and most.
+## From rank `tribute_rank` on a house with `strong` fields asks for `tribute` in place of a demand, worth so much of a first gift, and is `likelier` times as likely to be the one that asks.
+const FEUDS := {level = 3, first = Vector2(600, 1200), every = Vector2(2400, 3600), retry = 60.0, most = 4, least = 1, rival = 2, march = 180.0, help = 1.0, stood = 12.0, against = -12.0,
+	aside = -3.0, silence = -8.0, won = 6.0, pact = "passage", chance = {even = 0.5, backed = 0.3, field = 0.05, least = 0.1, most = 0.9}, tribute_rank = 4, strong = 3, tribute = 1.0, likelier = 2}
 ## Bargains with the houses, see the part `parley`. level: rank from which on they listen. gift: points that one first gift is worth, and `take` the same for what they pay. wants: how much more goods they want are worth to them.
 ## pacts: cost: points it costs them, peace by how they stand. last: seconds. from: how they must stand at least. foe: what holding back another house does to its favour. again: share of its time from which on a pact can be renewed.
 ## mood: points for each point of favour. fear: for each fortress held, works broken, their captain down, and the most of it. rival: their rival is your friend. oath: you broke your word, `shame` seconds long, and `broken` is what the one it was given to takes ill.

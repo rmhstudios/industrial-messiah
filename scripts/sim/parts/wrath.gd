@@ -9,7 +9,8 @@ const CALLED := {sworn = "a sworn enemy", friend = "a friend", ally = "an ally"}
 ## What moved a relationship, in words for players.
 const WHY := {works = "a works broken", dig = "a load dug by hand", giant = "a giant on its land", load = "loads of the autopilot", charter = "a charter on its land", wreck = "a lost harvester taken", stronghold = "a stronghold broken", failed = "a contract failed",
 	filled = "a contract filled", bargain = "a bargain struck", beg = "talents for nothing", broken = "a pact broken", quit = "a pact ended", held = "held back by a bargain", war = "war declared", glad = "war on its rival", treachery = "treachery", gift = "a gift", rival = "a favour to its rival", heal = "left in peace", fade = "old favours are forgotten", before = "how you stood before", captain = "its captain fell", told = "somebody said so",
-	greeted = "a greeting returned", slighted = "a greeting thrown back", defied = "you defied its rival", met = "a demand met", refused = "a demand refused", silence = "silence taken as an insult"}
+	greeted = "a greeting returned", slighted = "a greeting thrown back", defied = "you defied its rival", met = "a demand met", refused = "a demand refused", silence = "silence taken as an insult",
+	stood = "you stood with them", against = "you stood against them", aside = "you stood aside", won = "a fight won with your help"}
 var last := [[], [], [], []]          ## what moved each relationship last, and by how much: [key of WHY, change]
 var dear := [0.0, 0.0, 0.0, 0.0]      ## seconds until a gift to that house costs what the first did
 var truce := [0.0, 0.0, 0.0, 0.0]     ## seconds of peace that are left after its captain fell
@@ -102,9 +103,9 @@ func _bonds_second() -> void:
 # ---------------------------------------------------------------- what stirs up whom
 ## The house of the field there, or of the nearest.
 func house_at(q: Vector2) -> int:
-	var i := s.spice.erg_at(q); var bd := INF; if i >= 0: return i % 4
+	var i := s.spice.erg_at(q); var bd := INF; if i >= 0: return s.parts.feuds.of(i)
 	for k in Data.ERGS.size(): var d := q.distance_to(Data.erg_center(k)) - float(Data.ERGS[k].r); if d < bd: bd = d; i = k
-	return i % 4
+	return s.parts.feuds.of(i)
 ## What a full measure is for as many as are here.
 func full() -> float: return W.raid * (1.0 + W.more * (maxi(1, s.players.size()) - 1))
 ## And for that house: a sworn enemy does not wait for all of it, and neither does a bold leader.
@@ -124,7 +125,7 @@ func brought(e: Sim.Ent) -> void:
 	var h := house_at(e.dug); if _pact(h, "passage"): return
 	var n := minf(W.load, _fleet); if n > 0.0: _fleet -= n; anger(h, n, {what = "load", id = e.id})
 	if eased <= 0.0: eased = B.loads; deed(h, "load")
-func chartered(field: int) -> void: deed(field % 4, "charter"); anger(field % 4, W.charter, {what = "charter", at = Data.erg_center(field)})
+func chartered(field: int) -> void: var h: int = s.parts.feuds.of(field); deed(h, "charter"); anger(h, W.charter, {what = "charter", at = Data.erg_center(field)})
 ## They lie in wait for it, whatever else was done to them.
 func hooked(e: Sim.Ent) -> void:
 	if e.home in towed: return
@@ -159,6 +160,8 @@ func sent(house: int, great := false) -> float:
 	if not lesson and not great: s.parts.leaders.raided(house)
 	var share := clampf((s.time - _came) / W.fair, 0.0, 1.0); full_of[house] = 0.0; grown[house] = 0.0; coming = -1; lesson = false; _came = s.time
 	s.raid_t = maxf(s.raid_t, W.raid_rest); party_t = maxf(party_t, W.rest); return 1.0 if great else share
+## Has the first raid of all been? `_came` for a world in which it was lost.
+func been_raided() -> bool: return s.raids_won > 0 or _came > 0.0
 func fighting() -> bool: return bands.values().any(func(b): return b.kind == "party")
 func second() -> void:
 	_bonds_second(); var k := s.mod("raids"); _fleet = minf(1.0, _fleet + 1.0 / W.loads); party_t = maxf(0.0, party_t - k)

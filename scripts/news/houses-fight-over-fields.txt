@@ -1,0 +1,2 @@
+Great houses fight each other over fields
+From rank 3 a house can claim another house's field, and both ask for your help. From rank 4 a house with 3 or more fields asks you for tribute. If you refuse, it declares war on you.

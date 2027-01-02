@@ -150,8 +150,10 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `raid`, `raid_won`, `raid_lost` | house, nothing, nothing | Raiders who flee at dawn have lost, though nobody is paid for it |
 | `toll` | house | `who` paid a raid to go away |
 | `pact` | house | `who` struck a bargain with that house, see the part `parley` |
-| `demand` | house | `who` answered a greeting or a demand of that house, see the part `demands` |
+| `demand` | house | `who` answered a greeting, a demand, a tribute or a call for help of that house, see the part `demands` |
 | `war` | house | `who` declared war on that house, see the part `war` |
+| `war_on` | house | That house declared war on the crew, for a tribute refused |
+| `field_taken`, `field_held` | house | The house that won a field from another, or kept it, see the part `feuds` |
 | `treachery` | house | That house was struck without a war. Nobody is named |
 | `works` | house | `who` broke the manna works of a house, `""` if nobody can say |
 | `party`, `party_won` | house | A house sent a party to where the crew is, the crew felled it |

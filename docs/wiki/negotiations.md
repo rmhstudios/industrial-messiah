@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/parley.gd scripts/sim/parts/war.gd scripts/client/features/parley.gd scripts/client/features/war.gd scripts/sim/parts/demands.gd scripts/client/features/demands.gd scripts/sim/parts/leaders.gd scripts/client/features/leaders.gd Data.PARLEY Data.DEMANDS Data.WAR Data.LEADERS -->
+<!-- from: scripts/sim/parts/parley.gd scripts/sim/parts/war.gd scripts/client/features/parley.gd scripts/client/features/war.gd scripts/sim/parts/demands.gd scripts/client/features/demands.gd scripts/sim/parts/leaders.gd scripts/client/features/leaders.gd scripts/sim/parts/feuds.gd Data.PARLEY Data.DEMANDS Data.FEUDS Data.WAR Data.LEADERS -->
 # Negotiations and war
 
 From rank 2 you can sit down with each of the [four houses](houses-and-raids.md). Whoever speaks for it stands before you, and you agree on pacts, goods and talents. Here you also declare war, which you have to do before you attack a house.
@@ -100,7 +100,7 @@ Every 15 to 25 minutes a house makes an offer of its own, a tenth cheaper than w
 
 ## When a house asks something of you
 
-A house also sends word unasked: first a greeting, later demands. A card at the left shows which house it is, what you have of what it asks, and the time left. Press **F5** to receive its leader (controller: View + B), and answer in the window of the great houses. You need no trade mast. The first answer of anybody in the crew counts, and one matter is open at a time.
+A house also sends word unasked: first a greeting, later demands, a tribute or the call to take its side. A card at the left shows which house it is, what you have of what it asks, and the time left. Press **F5** to receive its leader (controller: View + B), and answer in the window of the great houses. You need no trade mast. The first answer of anybody in the crew counts, and one matter is open at a time.
 
 ![Agag asks for 120 glass: what you have, the time left, Give and Refuse with the favour each brings, and what silence costs](img/demand.jpg)
 
@@ -108,8 +108,10 @@ A house also sends word unasked: first a greeting, later demands. A card at the 
 - **Demands:** from rank 2 (Husbandman). The first comes 5 to 10 minutes after you reach it, each further one 25 to 35 minutes after the last was settled.
 - A demand is worth half of what a first [gift](trade.md#gifts) costs at your rank. It asks for talents, or, every second time, for one of the [goods the house wants](houses-and-raids.md#the-four-houses), if you have made more than 30 of it.
 - A neutral house is twice as likely to ask as any other. A house makes no demand while you are at war with it or war is declared, during the truce for its captain, while its raid is on the field or on the way, or under a pact of peace.
+- **Tribute:** from rank 4, a house that holds 3 or more [fields](houses-and-raids.md#houses-at-war-with-each-other) asks for tribute where it would make a demand, and is twice as likely to ask as it would be. It is worth one first gift, in talents. If you refuse or do not answer, it [declares war on you](#declaring-war).
+- **A side:** when a house [claims a field of another](houses-and-raids.md#houses-at-war-with-each-other), both want your help. Help one of them, for talents worth one first gift, or stand aside for nothing. The window shows how likely the claim is to succeed in each case. You cannot help a house that you are at war with.
 - *Give* takes all of it at once from your stores or talents. With too little you cannot give, and the demand stays open.
-- A warning comes 2 minutes before the time is up. No answer counts as an insult.
+- A warning comes 2 minutes before the time is up. No answer counts as an insult, and for a tribute it means war.
 
 <!-- data:demands -->
 
@@ -120,7 +122,12 @@ A house also sends word unasked: first a greeting, later demands. A card at the 
 |  | *Defy* | -10, and +5 with its rival |  |
 | Demands goods or talents | *Give* | +8 | 15 min |
 |  | *Refuse* | -6 |  |
-| Either | none | -12 |  |
+| Greets you or demands | none | -12 |  |
+| Asks for tribute | *Give* | +8 | 15 min |
+|  | *Refuse*, or none | war |  |
+| Claims a field | *Help* one side | +12, and -12 with the other | 15 min |
+|  | *Stand aside* | -3 with both |  |
+|  | none | -8 with both |  |
 
 <!-- /data -->
 
@@ -142,7 +149,7 @@ You may attack manna works, a fortress or a captain only in a war. You are told 
 
 ![Agag at war: swords on the names of the houses, the league that stands against you, and only peace left to choose](img/war.jpg)
 
-*Declare war* stands beside what a house thinks of you. You can declare it on any house at any time.
+*Declare war* stands beside what a house thinks of you. You can declare it on any house at any time. A house declares war on you if you refuse it [tribute](#when-a-house-asks-something-of-you): the war begins and ends as below, but its rival likes you no better for it.
 
 - It begins 2 minutes later. An attack before that is treachery.
 - All pacts with that house end, and so does a captain's truce. Its favour falls to -30 if it was higher, and its rival likes you 5 better.

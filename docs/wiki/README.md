@@ -29,7 +29,7 @@ flowchart LR
 | [Looks and dye](looks-and-dye.md) | Choosing your likeness, dyeing your robe |
 | [Camera for pictures](camera.md) | A free view with your choice of hour, lens and focus |
 | [Settings](settings.md) | Options, saves, updates, what your machine needs |
-| [Songs](songs.md) | The two songs with words: when they are sung, what they say |
+| [Songs](songs.md) | The four songs with words: when they are sung, what they say |
 | [Console](console.md) | Commands, cheats, keys of your own |
 | [When something goes wrong](problems.md) | Reporting a problem, what is in a report, where the log is |
 
@@ -77,6 +77,7 @@ flowchart LR
 | [The crooked serpent](crooked-serpent.md) | Waking the great serpent, its four guards, its moves, taming it |
 | [Trophies](trophies.md) | What the captains and the crooked serpent leave for your home |
 | [Combat](combat.md) | Sword, guard, halo, jawbone |
+| [Prayer and the sword of light](prayer-and-sword.md) | Kneeling before a raid, and what it gives. Calling down a sword for refined manna |
 | [Weapons](weapons.md) | Five weapons, tiers, imbuements |
 | [Defence](defence.md) | Watching eyes, great bows, balms, watchmen |
 | [Plagues](plagues.md) | Frogs, locusts, darkness, blood, and their answers |

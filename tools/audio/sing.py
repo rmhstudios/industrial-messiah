@@ -23,8 +23,8 @@ def net():
     names = dict(reversed(p.split('->')) for p in next(p.value for p in m.metadata_props if p.key == 'id2speaker').split(','))
     raw = m.SerializeToString(); del m, n; _net.extend([ort.InferenceSession(raw, o), tok, np.fromfile(f'{K}/voices.bin', 'f4').reshape(-1, 510, 1, 256), {k: int(v) for k, v in names.items()}]); return _net
 # ---- how it is said. One reading throughout, the one of the schools: b, k and p soften after a vowel, w is v, q is k, h with a dot is the ch of loch, the ayin a catch
-SOUND = {'kh': 'x', 'sh': 'ʃ', 'y': 'j', 'r': 'ɾ', "'": 'ʔ', 'g': 'ɡ'}; LONG = {'x': 5, 'ʃ': 6, 's': 6, 'f': 5, 'h': 4, 'z': 5, 'v': 4, 'm': 4, 'n': 4, 'l': 4, 'j': 3, 'ɾ': 2, 'ʔ': 2, 't': 4, 'k': 4, 'p': 4, 'd': 3, 'ɡ': 3, 'b': 3}; DUMB = 'xʃsfhtkpʔ'
-def sounds(s): return [SOUND.get(q, q) for q in re.findall(r"kh|sh|[a-z']", s)]
+SOUND = {'ts': 'ʦ', 'kh': 'x', 'sh': 'ʃ', 'y': 'j', 'r': 'ɾ', "'": 'ʔ', 'g': 'ɡ'}; LONG = {'x': 5, 'ʃ': 6, 's': 6, 'f': 5, 'h': 4, 'z': 5, 'v': 4, 'm': 4, 'n': 4, 'l': 4, 'j': 3, 'ɾ': 2, 'ʔ': 2, 't': 4, 'k': 4, 'p': 4, 'd': 3, 'ɡ': 3, 'b': 3, 'ʦ': 6}; DUMB = 'ʦxʃsfhtkpʔ'
+def sounds(s): return [SOUND.get(q, q) for q in re.findall(r"ts|kh|sh|[a-z']", s)]
 def parse(line):
     """'le:B3.1 he:D4.1 -ve:F#4.3' : syllable, note, halves of a second. + joins notes to one syllable, ^ marks the stress, _ ends a word, r.2 is a rest."""
     out = []

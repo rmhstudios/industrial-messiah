@@ -166,7 +166,7 @@ func strike(p: Sim.P, heavy: bool, yaw: float, hits: Array, turned: Variant, wit
 		_debt[p.name] = [owe + float(d.slow if heavy else d.gap) * 0.6, s.time]
 	else: p.cd = float(d.slow) * 0.75 if heavy else float(d.gap) * 0.6
 	var imb := imbues(p.name, w); var o := p.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var any := false
-	var dmg := hit(w, tier(p.name, w), blow) * float(s.parts.scapegoat.might(p)) * float(s.parts.farm.might(p)) * float(s.parts.callings.gift(p, "might"))
+	var dmg := hit(w, tier(p.name, w), blow) * float(s.parts.scapegoat.might(p)) * float(s.parts.farm.might(p)) * float(s.parts.prayer.might(p)) * float(s.parts.callings.gift(p, "might"))
 	var step: bool = "step" in imb and s.time - _dashed.get(p.name, -1e9) <= A.stepped; if step: _dashed.erase(p.name)
 	var ctx := {from = o, run = p.run and p.moving, parried = s.time - _parried.get(p.name, -1e9) <= A.after + (0.2 if s.trust else 0.0), stepped = step, imbues = imb}
 	if ctx.parried: _parried.erase(p.name)

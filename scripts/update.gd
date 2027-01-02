@@ -58,10 +58,10 @@ func _process(_dt: float) -> void:
 	else: _free = now + 10000
 	if state != "ready" and _th == null and now >= _due: _due = now + AGAIN * 1000; _stop = false; _th = Thread.new(); _th.start(_look, Thread.PRIORITY_LOW)
 func _say(s: String, v: String, why := "") -> void:
-	if why != "": print("UPDATE ", why)
+	if why != "": Note.info("UPDATE", why)
 	if s == state and v == version: return
 	state = s; version = v; changed.emit()
-	if s != "": print("UPDATE %s %s" % [v, {coming = "is on its way", ready = "is ready and takes over with the next start", byhand = "is there. It has to be put here by hand: " + RELEASES + "latest"}[s]])
+	if s != "": Note.info("UPDATE", "%s %s" % [v, {coming = "is on its way", ready = "is ready and takes over with the next start", byhand = "is there. It has to be put here by hand: " + RELEASES + "latest"}[s]])
 func _tell(s: String, v := "", why := "") -> void: _say.call_deferred(s, v, why)   # from the thread
 
 func page() -> void: if not staged: OS.shell_open(RELEASES + "latest")
@@ -73,12 +73,12 @@ func restart() -> void:
 func _over(now: int) -> void:
 	if Net.sim == null or not Net.sim.players.is_empty() or not Net.multiplayer.get_peers().is_empty(): _free = now + 10000; return
 	if now < _free: return
-	_free = now + 60000; var e := Net.save_now(); if e != "": printerr("SAVE FAILED ", e); return
+	_free = now + 60000; var e := Net.save_now(); if e != "": Note.error("SAVE", "FAILED " + e); return
 	if not Core.alone():
-		if not _waits: _waits = true; print("UPDATE %s waits: another game runs from this folder" % version)
+		if not _waits: _waits = true; Note.info("UPDATE", "%s waits: another game runs from this folder" % version)
 		return
-	print("SERVER goes over to ", version); _halt(); Net.stop(false); if Settings._save_in >= 0.0: Settings._write()
-	Settings._disk.finish(); e = Core.again(onward(Core.nat.args(), "" if Settings.temp else Net.save_name)); printerr("ERROR: ", e); get_tree().quit(1)
+	Note.info("SERVER", "goes over to " + version); _halt(); Net.stop(false); if Settings._save_in >= 0.0: Settings._write()
+	Settings._disk.finish(); e = Core.again(onward(Core.nat.args(), "" if Settings.temp else Net.save_name)); Note.error("UPDATE", e); get_tree().quit(1)
 
 ## What a server goes over with: `--fresh` was meant for the first start, now it goes on with the world it has. "" is one that is not saved, and there is nothing to go on with.
 static func onward(a: PackedStringArray, world: String) -> PackedStringArray:
@@ -212,7 +212,7 @@ func _piece(rel: Dictionary, part: String) -> String:
 	var todo := Pieces.plan(list, Pieces.own(Core.exe, pck)); var all := Pieces.missing(todo); if all > rel.size * 0.8: return ""
 	if Core.weight(part) > rel.size: wipe(part)
 	var o := FileAccess.open(part, FileAccess.READ_WRITE if FileAccess.file_exists(part) else FileAccess.WRITE); if o == null: return "%s cannot be written" % part
-	print("UPDATE %s: %d of %d MB are here already" % [rel.version, (rel.size - all) >> 20, rel.size >> 20]); var at := o.get_length(); o.seek(at); var got := 0; var lost := 0; var file: FileAccess; var open := ""
+	Note.info("UPDATE", "%s: %d of %d MB are here already" % [rel.version, (rel.size - all) >> 20, rel.size >> 20]); var at := o.get_length(); o.seek(at); var got := 0; var lost := 0; var file: FileAccess; var open := ""
 	for q: Array in todo:
 		if at >= q[1]: got += q[1] - q[0] if q[2] == "" else 0; continue
 		if q[2] == "": got += at - q[0]
@@ -320,7 +320,7 @@ static func unzip(part: String, to: String, stop: Callable) -> String:
 	return ""
 ## Its exit code, -1 if it did not start, took longer than `limit` seconds or had to be stopped: then `_joined` ends it.
 func _run(program: String, args: PackedStringArray, limit := 600) -> int:
-	var why = _there(func() -> String: return _mine.start(program, args)); if why: print("UPDATE the system does not start %s: %s" % [program.get_file(), why])
+	var why = _there(func() -> String: return _mine.start(program, args)); if why: Note.warn("UPDATE", "the system does not start %s: %s" % [program.get_file(), why])
 	if why != "": return -1
 	var e := Time.get_ticks_msec() + limit * 1000; while _there(func() -> bool: return _mine.runs()) and Time.get_ticks_msec() < e: _nap(0.05)
 	var r = _there(func() -> int: return _mine.end()); return -1 if r == null else r

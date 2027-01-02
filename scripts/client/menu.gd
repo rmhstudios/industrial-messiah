@@ -54,7 +54,7 @@ static func _licences() -> PackedStringArray:
 	t.append(parts); var all := Engine.get_license_info(); for k in all: t.append("%s\n\n%s" % [k, all[k]])
 	return t
 ## Where Back leads, when that is not the first page.
-const UP := {past = "continue", clash = "continue", off = "past", gone = "past", leave = "own", back = "stored", address = "worlds", found = "worlds", own = "worlds", knock = "worlds", stored = "own", drop = "own"}
+const UP := {crash = "broke", past = "continue", clash = "continue", off = "past", gone = "past", leave = "own", back = "stored", address = "worlds", found = "worlds", own = "worlds", knock = "worlds", stored = "own", drop = "own"}
 func pad_back() -> void:
 	if page == "continue" and is_instance_valid(_mine) and _mine.cancel(): return
 	if page != "home": go(UP.get(page, "home"))
@@ -69,7 +69,7 @@ func go(p: String, anim := true) -> void:
 		row = UI.v(0); row.alignment = BoxContainer.ALIGNMENT_CENTER; panel.add_child(row); _some = not Saves.list().is_empty() or safe.used() > 0; var small := UI.h(6); small.alignment = BoxContainer.ALIGNMENT_CENTER
 		if _some: row.add_child(_word("Continue", func(): go("continue"); safe.look(), 42))
 		for q in [["New expedition", "new"], ["Worlds", "worlds"], ["Your likeness", "likeness"]]: row.add_child(_word(q[0], go.bind(q[1])))
-		for q in [["What's new", go.bind("news")], ["Wiki", go.bind("wiki")], ["Settings", go.bind("settings")], ["Credits", go.bind("credits")], ["Quit", func(): Net.stop(); get_tree().quit()]]: small.add_child(_word(q[0], q[1], 26))
+		for q in [["What's new", go.bind("news")], ["Wiki", go.bind("wiki")], ["Settings", go.bind("settings")], ["Credits", go.bind("credits")], ["Report", go.bind("report")], ["Quit", func(): Net.stop(); get_tree().quit()]]: small.add_child(_word(q[0], q[1], 26))
 		var air := Control.new(); air.custom_minimum_size.y = 14; row.add_child(air); row.add_child(small)
 		var line := UI.h(0); line.alignment = BoxContainer.ALIGNMENT_CENTER; line.custom_minimum_size.y = 26 * 1.52; row.add_child(line); later = _word("", _take, 26); later.visible = false; line.add_child(later); _newer()   # its line is always kept free: would the others move, somebody who is about to click on Settings would start the game anew
 	else:
@@ -117,6 +117,14 @@ func go(p: String, anim := true) -> void:
 				for q in all[told][1]:
 					var d := UI.card(12); var t := UI.v(3); d.add_child(t); t.add_child(UI.label(q[0], 17, UI.BONE, "body", 600)); l.add_child(d)
 					if q[1] != "": t.add_child(UI.wrap(UI.label(q[1], 15), 610))
+			"broke":   # the word for it is taken at once, so that it comes only once
+				sz.y = 216.0; _of = Report.broke.get("line", _of); Report.broke = {}
+				if Settings.profile.asked and not _asks: _ask(c, "The last game broke off", "home", "Nothing has been sent", [UI.signed("export", "Report it", go.bind("report"), true)])
+				else:   # once, after the first
+					sz.y = 246.0; _asks = true; Settings.profile.asked = true; Settings.save(); _ask(c, "The last game broke off", "home", "Send a report of this crash and of later ones to RMH Studios? It holds the error, your system and graphics card, and no names.", [UI.button("Show it", go.bind("crash")), UI.button("No", func(): _asks = false; go("home")), UI.button("Send", _agree, true)])
+			"crash":
+				sz = Vector2(760, 640); _top(c, "Crash report", "broke"); var l := UI.v(0); c.add_child(UI.scroll(l, Vector2(680, 440))); _lines(l, JSON.stringify(Tell.report(Report.log_of(_of), _of, "broke", Tell._names()), "  ")); c.add_child(UI.gap()); var on := UI.button("Send", _agree, true); c.add_child(on); panel.set_meta("first", on)
+			"report": sz = Vector2(760, 640); _top(c, "Report a problem"); _report(c)
 			"wiki": sz = Vector2(1156, 704); _top(c, "Wiki"); c.add_child(WikiView.new(576.0))
 			"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); glass = Likeness.new(); root.add_child(glass); glass.fill(c, g, go.bind("home"))
 			"settings": sz = Vector2(996, 684); settings_page.build(c, self, go.bind("home"))
@@ -149,6 +157,27 @@ class Word extends Button:
 		var r := big * 0.24 * ease(k, 0.4); for x: float in [big * 0.42, size.x - big * 0.42]:
 			var c := Vector2(x, size.y * 0.54); var p := PackedVector2Array(); for i in 8: p.append(c + Vector2.from_angle(i * PI / 4.0) * (r if i % 2 == 0 else r * 0.34))
 			draw_polyline(p + PackedVector2Array([p[0]]), Color("4a2a55"), big * 0.13, true); draw_colored_polygon(p, Color("ffd873"))
+# ---------------------------------------------------------------- a problem, see Report
+var _asks := false; var _of := ""; var _with := false   ## _asks: whether crash reports may be sent is still unanswered. The first line in the log of the game that broke off. Whether a save goes along
+## When the menu comes up: what the last game left behind.
+func tell() -> void:
+	if Report.broke:
+		if Tell.on("crashes"): Tell.crash(Report.broke.line); _of = Report.broke.line; Report.broke = {}; notice("The last game broke off. Its report goes to RMH Studios")
+		else: go("broke", false)
+	Tell.flush(Account.at)
+func _agree() -> void: _asks = false; Settings.put("crashes", true); Tell.crash(_of); Tell.flush(Account.at); go("home"); notice("The report goes to RMH Studios. Settings, Game turns this off")
+func _report(c: Control) -> void:
+	var t := Report.text(_of); var l := UI.v(0); c.add_child(UI.scroll(l, Vector2(680, 380))); _lines(l, t); var s := Saves.list(); _with = false
+	if not s.is_empty(): c.add_child(_row("Add the save of %s" % _cut(s[0].title), UI.toggle(false, func(x): _with = x)))
+	c.add_child(UI.label("GitHub is public. Everybody can read what you attach there.", 15, UI.AMBER)); c.add_child(UI.gap())
+	var on := UI.signed("export", "Save it and open GitHub", func(): _hand_in(t, s[0].file if _with else ""), true); c.add_child(on); panel.set_meta("first", on)
+func _lines(l: Control, t: String) -> void:   # a piece a frame, so that the page opens at once
+	var all := t.split("\n"); var i := 0
+	while i < all.size() and is_instance_valid(l): l.add_child(UI.wrap(UI.label("\n".join(all.slice(i, i + 40)), 13), 650)); i += 40; await get_tree().process_frame
+func _hand_in(t: String, save: String) -> void:
+	var r := Report.pack(t, save); if r.has("error"): notice("Could not write it: %s" % r.error); return
+	notice("Attach %s to the form" % r.at.get_file()); Report.hand_in(r.at)
+
 # ---------------------------------------------------------------- worlds that live on the site, and the way to one without it
 var me: Object = Account; var there: Object = Online; var safe: Object = Cloud   ## a test puts somebody else here
 var tab := 0; var ask := ""; var code := ""; var ip := ""; var secret := ""; var made := {}   ## which list, what is searched and typed. made: the world that is being founded
@@ -379,7 +408,7 @@ func _past(c: Control) -> void:
 	var r := UI.h(8); v.add_child(r); var e := UI.edit(own.title, "Name", func(t): _title = t, 120); e.max_length = 60; e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; e.text_submitted.connect(func(_t): _rename()); r.add_child(e); r.add_child(UI.signed("rename", "Rename", _rename))
 	var x := UI.h(8); v.add_child(x); x.add_child(UI.signed("duplicate", "Duplicate", func(): _work(safe.twice.bind(own), func(a): go("continue", false); notice("Duplicated as " + _cut(a.title))))); x.add_child(UI.signed("export", "Export", _export)); x.add_child(UI.signed("delete", "Delete", go.bind("gone")))
 	_where = UI.h(8); v.add_child(_where); _tell_where()
-	var d: Dictionary = own.get("sum", {}); var f := UI.h(8); c.add_child(f); for q in [["Played", UI.clock(own.time) if own.time >= 0.0 else ""], ["Created", _date(own.born)]] + ([["Day", d.days], ["Rank", d.rank], ["Buildings", Data.fmt(d.built)], ["Raids won", d.won], ["Players", d.folk]] if d else []): var k := UI.v(0); k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; k.add_child(UI.label(str(q[1]), 16)); k.add_child(UI.label(q[0], 13, UI.DIM)); f.add_child(k)
+	var d: Dictionary = own.get("sum", {}); var f := UI.h(8); c.add_child(f); for q in [["Played", UI.clock(own.time) if own.time >= 0.0 else ""], ["Created", _date(own.born)]] + ([["Day", d.days], ["Rank", d.rank], ["Buildings", Data.fmt(d.built)], ["Raids won", d.won], ["Players", d.folk]] if d else []) + ([["Guide", "%d of %d" % [mini(d.guide, Data.OBJECTIVES.size()), Data.OBJECTIVES.size()]]] if d.get("guide", 0) > 0 else []): var k := UI.v(0); k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; k.add_child(UI.label(str(q[1]), 16)); k.add_child(UI.label(q[0], 13, UI.DIM)); f.add_child(k)
 	var tabs := UI.tabs(["Players", "Earlier saves"], _part, func(i): _part = i; go("past", false)); tabs.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; c.add_child(tabs); var l := UI.v(4); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.add_child(UI.scroll(l, Vector2(780, 232)))
 	if _part == 0: _players(l, d); return
 	var here: Array = Saves.copies(own.name) if own.state != "there" else []

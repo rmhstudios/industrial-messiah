@@ -483,6 +483,7 @@ The part `arms` owns who has which weapon at what tier and what is set into it (
 |---|---|
 | Crash, kill, power cut while writing | The last save is still whole |
 | File damaged (CRC-32 over everything) or gone | The newest copy that can be read is opened, and the player is told. The damaged file is set aside, not deleted |
+| A fault in the Rust core | The call that ran into it gives nothing back and the game goes on (`native/src/faults.rs`). The player is told once, and the last save from before is kept for good, as the world may no longer be whole |
 | Player regrets something | *Continue*, *…*, *Earlier saves*: any copy. The save it replaces is kept too |
 | A number in the world went bad (a fault in a calculation made it `nan` or `inf`) | Every save is checked with `Sim.fault` on the worker before it is written. One that could not be opened is never written. The numbers of `Sim.NUMBERS`, `Sim.MAYBE`, the standing with the houses and the stores go back to what they were at the last good save, or to what the world was begun or opened with (`Sim.good`, `Sim.mend`), the crew is told, and it is saved once more |
 | Something else that `Sim.fault` refuses | Nothing is written, the last save stays, and the player is told it could not save. The log names the key (`SAVE CHECK`) |
@@ -508,7 +509,7 @@ Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each
 
 **Your own worlds are on your account too**, see "Worlds on the account" in `docs/NETWORKING.md`. The file here comes first, and nothing about writing it waits for the site.
 
-**Settings.** Every value of `settings.cfg` is read by itself: one that is missing or of the wrong kind comes from the `.bak`, else it is as the game comes. Two games on one computer share the file, so it is read again before it is written (`Settings.merge`): what this game has not changed since stays as the disk says, achievements and what only grows (`GROWN`) are joined, and all key bindings count as one value.
+**Settings.** Every value of `settings.cfg` is read by itself: one that is missing or of the wrong kind comes from the `.bak`, else it is as the game comes. If the whole file cannot be read, `Settings.lost` says so, and the menu shows it once. Two games on one computer share the file, so it is read again before it is written (`Settings.merge`): what this game has not changed since stays as the disk says, achievements and what only grows (`GROWN`) are joined, and all key bindings count as one value.
 
 **Size.** A new world is about 1 KB, 2,247 buildings on a whole planet 14 KB, and 22 KB with 1,240 places dug. Until format 5 it was 27 and 40 KB: every save had the spice of all 65,536 places in it. Since 6 it has only those where some is gone (`dug`), as the ground follows from the seed. Think of that before you save an array of the whole map.
 

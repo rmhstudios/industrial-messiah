@@ -63,7 +63,7 @@ func draw(c: Control) -> void:
 				row.add_child(UI.gap())
 				gear.add_child(card)
 				if have:
-					row.add_child(UI.label("Yours", 14, UI.GOOD))
+					row.add_child(UI.label("Owned", 14, UI.GOOD))
 					return
 				if known_:
 					words.add_child(UI.cost(info.cost, w.stock(), 0.0, w.st.credits))

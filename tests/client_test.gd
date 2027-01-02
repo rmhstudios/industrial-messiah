@@ -417,6 +417,8 @@ func test_way_in() -> void:
 		said.clear(); ok(Net.join(" 127.0.0.1:9 ") == "" and Net.reached == Net.CALLING and "127.0.0.1:9" in Net.way_in(), "calling: " + Net.way_in())
 		Net.reached = stage[0]; Net._heard = Time.get_ticks_msec() - stage[1] + 2000; Net._patience(); ok(said.is_empty() and Net.way_in() != "", "waits: " + Net.way_in())
 		Net._heard -= 2100; Net._patience(); ok(said.size() == 1 and "127.0.0.1:9" in said[0] and not Net.online and Net.way_in() == "", "gives up and says why: %s" % [said])
+		said.clear(); Net.join("127.0.0.1:9"); Net.reached = stage[0]; Net._heard -= 1000; Net._frame -= stage[1] + 1000; Net._heard -= stage[1]; Net._look_back(); Net._patience(); ok(said.is_empty(), "our own game stood still, and that does not count")
+		Net._heard -= stage[1]; Net._patience(); ok(said.size() == 1, "after that it does")
 	Net.reached = Net.IN; Net._heard = 0; Net._patience(); ok(said.size() == 1, "whoever is in stays in"); Net.reached = Net.AWAY; Net.failed.disconnect(hear)
 	var m = load("res://scripts/client/menu.gd").new(); add_child(m); var words := func() -> Array: return m.panel.find_children("*", "Label", true, false).map(func(l): return l.text)
 	for p in ["new", "continue"]: m.go(p, false); await frames(1); ok(not words.call().any(func(t): return t in ["Port (UDP)", "Crew", "Let others join"]), p + ": one kind of world, and nobody is asked who may come: %s" % [words.call()])
@@ -570,10 +572,10 @@ func test_invite_page() -> void:
 	var sim = Net.sim; Net.sim = null; Net._joined = "messiah.example"; h.open("invite"); await frames(2); ok("messiah.example" in says.call() and not addresses.call(), "where you went yourself: %s" % [says.call()]); h.close(); Net.sim = sim
 	# only the owner sends people away
 	Net.sim.join(2, "Ilyra"); for i in 60: if w.st.players.size() < 2: await get_tree().process_frame
-	h.open("crew"); await frames(2); ok(not "Never again" in says.call() and not "Download this world" in says.call(), "in a world of one's own computer: %s" % [says.call()]); h.close(); await frames(1); Online.world = {id = "w", mine = true}; h.open("crew"); await frames(2); ok(not "Never again" in says.call() and "Send away" in says.call(), "whose account it is, is not known yet"); Online._people = {2: "u2"}; till = now() + 3000; while now() < till and not "Never again" in says.call(): await get_tree().process_frame
-	ok("Never again" in says.call() and "Send away" in says.call() and "Download this world" in says.call(), "the owner: %s" % [says.call()])
+	h.open("crew"); await frames(2); ok(not "Ban" in says.call() and not "Download this world" in says.call(), "in a world of one's own computer: %s" % [says.call()]); h.close(); await frames(1); Online.world = {id = "w", mine = true}; h.open("crew"); await frames(2); ok(not "Ban" in says.call() and "Send away" in says.call(), "whose account it is, is not known yet"); Online._people = {2: "u2"}; till = now() + 3000; while now() < till and not "Ban" in says.call(): await get_tree().process_frame
+	ok("Ban" in says.call() and "Send away" in says.call() and "Download this world" in says.call(), "the owner: %s" % [says.call()])
 	Online.world.name = "The Long River"; h.win.find_children("*", "Button", true, false).filter(func(x): return x.text == "Download this world")[0].pressed.emit(); await frames(2); var f: FileDialog = h.root.get_children().filter(func(x): return x is FileDialog)[0]; ok(f.visible and f.current_file == "The Long River.sav", "it asks where to: %s" % f.current_file); f.canceled.emit(); await frames(2); ok(not is_instance_valid(f), "and is gone again")
-	var b: Button = h.win.find_children("*", "Button", true, false).filter(func(x): return x.text == "Never again")[0]; b.pressed.emit(); ok(b.text == "Really?", "asked once more"); h.close(); await frames(1)
+	var b: Button = h.win.find_children("*", "Button", true, false).filter(func(x): return x.text == "Ban")[0]; b.pressed.emit(); ok(b.text == "Really?", "asked once more"); h.close(); await frames(1)
 	Online._people = {}; Online.world = was[0]; Account.state = was[1]; Net._joined = was[2]; Net.party = was[3]; Net.online = was[4]; leave(w)
 ## Whoever drives is offered the autopilot once it is known, and one on autopilot that stands still says why above itself.
 func test_autopilot_told() -> void:
@@ -1909,7 +1911,7 @@ func test_deck_guess() -> void:
 func _asked_early(w: World, s: Sim, f, new: int, pump: Callable) -> void:
 	var b: Factory.B = w.fac.all[new]; var guess := Guess.TEMP + 7; var row := [guess, b.type, b.pos, b.rot, b.hp, "", ""]; var press := func(t: String) -> void: for q: Button in w.hud.win.find_children("*", "Button", true, false): if q.text == t: q.pressed.emit(); return
 	var part = s.parts.chariots; Net.hold = true; w.gone(new, false, true); f.stops.erase(new); w.placed(row, true); f.open(guess); await frames(2); ok(f.at == guess and w.hud.win != null, "the page of a stop nobody has confirmed"); var sent := Net.sent
-	press.call("Unload"); await frames(2); press.call("Rotate"); await frames(2); ok(Net.sent == sent and part.stops[new].mode == 0 and f.stops[guess][1] == 1, "asks nobody yet, and shows what was chosen: %s" % [f.stops])
+	press.call("Unload"); await frames(2); press.call("Turn"); await frames(2); ok(Net.sent == sent and part.stops[new].mode == 0 and f.stops[guess][1] == 1, "asks nobody yet, and shows what was chosen: %s" % [f.stops])
 	w.gone(guess, false, true); row[0] = new; w.placed(row, true); Net.hold = false; Net._ts = 1.0; await frames(3); ok(f.at == new and not f.stops.has(guess) and f.stops[new][1] == 1, "the page goes on with the real number, whatever the host says before it has heard of it: %d %s" % [f.at, f.stops]); await pump.call(30)
 	ok(part.stops[new].mode == 1 and f.stops[new][1] == 1 and s.fac.all[new].rot == (row[3] + 1) % 4, "and the host has heard both: %s %d" % [part.stops[new], s.fac.all[new].rot]); w.hud.close()
 	guess += 1; f._new[guess] = Vector2i(1, 1); f.stops[guess] = ["", 0, ""]; sent = Net.sent; f._ask("stop_set", [guess, "", 1, ""]); f._ask("chariot_orders", [f.list.keys()[0], [[new, 2, 30], [guess, 0, 30]]]); await frames(2); ok(not f.stops.has(guess) and f._later.is_empty() and Net.sent == sent + 1, "one that was refused is asked nothing, the rest goes out"); await pump.call(30); ok(part.list[0].orders == [[new, 2, 30]], "without it: %s" % [part.list[0].orders])
@@ -3266,6 +3268,14 @@ func test_reach() -> void:
 func spot_(w: World, b: Factory.B) -> Vector3:
 	if b.kind != "shell": return w.terrain.at(b.center()) + Vector3.UP * (0.15 if Factory.beltlike(b) or b.type == "track" else 0.8)
 	var at := w.terrain.at(b.center()); at.y = b.level + [0.02, Data.ROOM_H, 2.0][b.def.layer]; return at
+## After a fault in the Rust core the player is told once, and the save from before it stays for good.
+func test_fault_told() -> void:
+	var w := world(true); await frames(2); var dir := Saves.dir; var temp: bool = Settings.temp; var name_: String = Net.save_name; Settings.temp = false; Saves.dir = "user://test_fault_%d/" % OS.get_process_id(); Net.save_name = "Fault"; Net._faults = 0
+	var held := func() -> int: return Saves.copies("Fault").filter(func(c): return "-first" in c.file).size()
+	ok(Net.save_now() == "" and held.call() == 0, "saved, and nothing is held"); Engine.print_error_messages = false; _at_fault([]); Engine.print_error_messages = true; w.hud._faulty = false; for x in w.hud.toasts.get_children(): x.free()
+	await frames(3); ok(w.hud.toasts.get_child_count() == 1, "told once: %d" % w.hud.toasts.get_child_count()); Net.sim.credits += 5.0; ok(Net.save_now() == "" and held.call() == 1, "the one from before is"); Net.sim.credits += 5.0; ok(Net.save_now() == "" and held.call() == 1, "and no other")
+	OS.execute("rm", ["-rf", ProjectSettings.globalize_path(Saves.dir)]); Saves.dir = dir; Settings.temp = temp; Net.save_name = name_; leave(w)
+func _at_fault(back: Array) -> void: back.append(NativeFaults.cause())
 func test_copy_every() -> void:
 	var h: Array = await copiers_(); var w: World = h[0]; var p: Player = h[2]; var f = h[3]; var aim: Callable = h[4]; var t = w.feature("trowel"); var id := 5000; var seen := 0
 	for type: String in Data.BUILDINGS:

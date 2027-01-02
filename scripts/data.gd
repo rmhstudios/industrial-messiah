@@ -1222,7 +1222,7 @@ const OBJECTIVES := [
 	{id = "reach", text = "Walk to the golden field", why = "", goal = 1, mark = "spice"},
 	{id = "sift", text = "Hold {hit} to sift manna", why = "", goal = 40, mark = ""},
 	{id = "deposit", text = "Unload at your cottage with {use}", why = "", goal = 1, mark = "hub"},
-	{id = "mast", text = "Raise a trade mast with {build}", why = "Without one nobody buys from you", goal = 1, mark = "hub", pick = "mast"},
+	{id = "mast", text = "Build a trade mast with {build}", why = "Without one nobody buys from you", goal = 1, mark = "hub", pick = "mast"},
 	{id = "sell", text = "Sell the manna with {market}", why = "", goal = 1, mark = "", pick = "raw_spice"},
 	{id = "ore", text = "Hold {hit} on the iron vein", why = "", goal = 20, mark = "ore_fe"},
 	{id = "miner", text = "Place an ore miner on the vein with {build}", why = "", goal = 1, mark = "ore_fe", pick = "miner"},

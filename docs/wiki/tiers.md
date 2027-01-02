@@ -3,7 +3,7 @@
 
 Most things you build come in tiers. A higher one does the same work better in the same place.
 
-1. Learn the tier at the [scriptorium](research.md).
+1. Research the tier at the [scriptorium](research.md).
 2. Press **Shift + X** to take the trowel.
 3. Look at a building and click. It is raised where it stands.
 
@@ -236,7 +236,7 @@ Nothing new to learn: the research is that of the material.
 
 ## The whole fleet
 
-Harvesters and manna spires are raised by research alone. Learn it once and every one of them has it. See [Harvesters](harvesters.md#stronger-harvesters).
+Harvesters and manna spires are raised by research alone. Research it once and every one of them has it. See [Harvesters](harvesters.md#stronger-harvesters).
 
 <!-- data:fleet -->
 

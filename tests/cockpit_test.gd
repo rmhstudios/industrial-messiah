@@ -153,7 +153,7 @@ func _knock(host: Node, guest: Node, id: String) -> String:
 	host.dedicated = true; host.awake = true; var port: int = Door.open(func(p): return host.host({seed = 5, name = "door"}, true, p), ok); guest.who = id; guest.my_name = "Asher"
 	guest.message.connect(func(m, _d): if m == "welcome": said[0] = "in"); guest.failed.connect(func(t): said[0] = t); guest.join("127.0.0.1", port)
 	var end := Time.get_ticks_msec() + 5000; while said[0] == "" and Time.get_ticks_msec() < end: await get_tree().process_frame
-	if said[0] == "in": var p: Sim.P = host.sim.players.values()[0]; said[0] = "in as %s, %s" % [p.name, "known" if p.id == host.sim.folk_key(id) and p.id != "" else "not known"]
+	if said[0] == "in": var p: Sim.P = host.sim.players.values()[0]; said[0] = "in as %s, %s" % [p.name, "known" if host.sim.folk.has(p.id) and p.id != host.sim.folk_key(id) else "not known"]
 	host.stop(); guest.stop(); for q in [host, guest]: q.get_parent().free()
 	return said[0]
 ## Eight are a crew. A game that crashed holds its line to the host for up to 40 s, and whoever plays it still comes back at once. A ninth is told why not.
@@ -250,10 +250,10 @@ func test_pass_on() -> void:
 	# over
 	old.players[a.my_id()].heard = Time.get_ticks_msec(); old.players[c.my_id()].heard = Time.get_ticks_msec() - 5000   # that game has crashed, and the line does not know it yet
 	b.hold = true; host._emit("toast", ["of the old world"], ib); ok(await _within(5.0, func(): return not b._late.is_empty()), "somebody's world is still being made")   # what they are told until then waits
-	var next := Sim.new(6, 0, 2); next.salt = old.salt; next.folk = old.folk.duplicate(true); old.heir = next; var party: String = host.party.id
+	var next := Sim.new(6, 0, 2); next.salt = old.salt; next.folk = old.folk.duplicate(true); next.kin = old.kin.duplicate(); var ida: String = old.players[ia].id; var idb: String = old.players[ib].id; old.heir = next; var party: String = host.party.id
 	ok(await _within(5.0, func(): return [la, lb, lc].all(func(l): return l.msgs.any(func(q): return q[0] == "welcome"))), "everybody is welcomed again"); var w: Dictionary = la.msgs.filter(func(q): return q[0] == "welcome")[0][1]
 	ok(old.dedicated and next.dedicated, "both know that nobody plays on this machine"); ok(host.sim == next and next.save_name == "ark" and next.trust and next.archive.is_valid() and old.parts.is_empty(), "the host has let go of the old one"); ok(w.over and w.seed == 6 and w.planet == 2 and w.you == ia and w.looks.size() == 2 and w.looks[ib] == Look.any(ib), "with everything one has to know: %s" % [w.looks.keys()]); ok(la.msgs.filter(func(q): return q[0] == "toast").is_empty(), "nobody has joined")
-	ok(next.players.values().map(func(p): return p.name) == ["Asher", "Asher 2", "Cyrus"] and next.players[ia].id == next.folk_key(A), "who they were, in the order they came"); ok(host._deaf.size() == 3 and host.ears.size() == 2 and host.lock == "manna" and host.party.id == party and a.party.id == party and host.online, "the lines and all about them stay")
+	ok(next.players.values().map(func(p): return p.name) == ["Asher", "Asher 2", "Cyrus"] and next.players[ia].id == ida and next.folk.has(ida), "who they were, in the order they came"); ok(host._deaf.size() == 3 and host.ears.size() == 2 and host.lock == "manna" and host.party.id == party and a.party.id == party and host.online, "the lines and all about them stay")
 	b.hold = false; ok(not lb.msgs.any(func(q): return q[0] == "toast" and q[1] == ["of the old world"]), "what waited about the old world is not told in the new one")
 	# deaf: what they still say is about the old one
 	var p: Sim.P = next.players[ia]; var from := p.pos; await _within(0.3, no); la.ents = 0; la.people = 0; a.send("look", [Look.any(99)]); a.send("here", [5, 8.0]); await _within(0.7, walk.bind(20.0, 8.0, no))
@@ -261,7 +261,7 @@ func test_pass_on() -> void:
 	a.send("here", [6, 9.0]); ok(await _within(3.0, func(): return not host._deaf.has(ia)), "here they are"); await _within(0.4, no); ok(la.ents + la.people + la.belts + la.swift == 0, "but their world is still being built, so no pictures yet: %s" % [[la.ents, la.people, la.belts, la.swift]]); await _within(0.2, walk.bind(21.0, 8.9, no)); await _within(0.2, walk.bind(21.0, 9.0, no)); ok(p.pos == from, "a step they made in the old world comes late"); ok(await _within(2.0, walk.bind(22.0, 9.1, func(): return p.pos.x == 22.0)), "and this is one in the new"); a.send("look", [Look.any(99)]); ok(await _within(3.0, func(): return p.guise == Look.any(99) and la.ents > 0 and la.people > 0), "all is as ever")
 	ok(await _within(3.0, func(): return la.msgs.any(func(q): return q[0] == "me" and q[1][5] == a.sent)) and p.seq == a.sent, "no request was lost or done twice"); ok(await _within(3.0, func(): return la.msgs.any(func(q): return q[0] == "ears") and la.msgs.any(func(q): return q[0] == "stuck")), "who listens and what stands still is told anew")
 	# one goes in the middle of it and comes back, one comes for the first time
-	b.stop(); ok(await _within(5.0, func(): return not next.players.has(ib)) and not host._deaf.has(ib) and not host.ears.has(ib), "somebody leaves who was still deaf"); var b2: Array = await _guest(port, "Asher", B, "manna"); ok(b2[1] == "in" and not host._deaf.has(b2[0].my_id()) and next.players[b2[0].my_id()].name == "Asher 2" and next.players[b2[0].my_id()].id == next.folk_key(B), "and is known when they come back")
+	b.stop(); ok(await _within(5.0, func(): return not next.players.has(ib)) and not host._deaf.has(ib) and not host.ears.has(ib), "somebody leaves who was still deaf"); var b2: Array = await _guest(port, "Asher", B, "manna"); ok(b2[1] == "in" and not host._deaf.has(b2[0].my_id()) and next.players[b2[0].my_id()].name == "Asher 2" and next.players[b2[0].my_id()].id == idb and idb != "", "and is known when they come back")
 	var c2: Array = await _guest(port, "Cyrus", "00000000000000cc", "manna"); ok(next.players.values().filter(func(q): return q.name.begins_with("Cyrus")).map(func(q): return [q.peer, q.name]) == [[c2[0].my_id(), "Cyrus"]], "whose game had crashed before it is no stranger either")
 	await _within(0.2, walk.bind(22.0, 9.2, no)); var a2: Array = await _guest(port, "Asher", A, "manna"); ok(next.players[a2[0].my_id()].name != "Asher" and next.players.has(ia), "and whoever is still here is not put out by a second game of theirs")
 	var d: Array = await _guest(port, "Dan", "00000000000000dd", "bread"); ok(d[1] == "Wrong password", "the password is still the same")
@@ -309,6 +309,26 @@ func test_port_taken() -> void:
 func test_calls() -> void:
 	var l: Array = (load("res://scripts/net.gd") as GDScript).get_rpc_config().keys().map(func(k): return str(k)); l.sort(); var old := "_answer _belts _folk _hello _listen _msg _req _snap _state _swift _talk _voice".split(" ")
 	ok(l.slice(0, old.size()) == Array(old), "a call added since sorts before one that other versions know, so they cannot even tell each other why not. Give it a name behind _voice: %s" % [l])
+## Every host hears another word from us, so none can take our place with another. A world that has moved knows us all the same, and one that only says it is that world does not.
+func test_who() -> void:
+	var was: bool = Settings.temp; Settings.temp = true; var had: Array = Settings.profile.met; Settings.profile.met = []; var A := "00000000000000aa"; var words := []; var halls := []
+	var open := func(name_: String, s: Sim) -> Array:
+		var h: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "W%d" % get_child_count(); add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); h.name = "Net"; hall.add_child(h); h.dedicated = true; h.awake = true; halls.append(h)
+		var o := {seed = 5, name = name_}; if s: o.state = bytes_to_var(var_to_bytes(s.to_save()))
+		return [h, Door.open(func(p): return h.host(o, true, p), ok)]
+	var go := func(h: Array) -> Sim.P:
+		var g: Array = await _guest(h[1], "Asher", A); ok(g[1] == "in", "in: " + g[1]); var p: Sim.P = h[0].sim.players.values()[-1]; words.append(g[0].word(A, h[0].sim.mark(), Settings.profile.met[0][1])); g[0].stop(); g[0].get_parent().free(); await _within(2.0, func(): return h[0].sim.players.is_empty()); return p
+	var one: Array = open.call("one", null); var two: Array = open.call("two", null); var p1: Sim.P = await go.call(one); var p2: Sim.P = await go.call(two)
+	ok(words[0] != words[1] and words[0] != A and p1.id != "" and p2.id != "", "another word for each"); ok(one[0].sim.folk_key(words[1]) != p1.id and one[0].sim.folk_key(A) != p1.id, "and with that of the other nobody takes the place here")
+	ok((await go.call(one)).id == p1.id and words[2] == words[0] and one[0].sim.folk.size() == 1, "known when they come back")
+	var moved: Array = open.call("one", one[0].sim); var p3: Sim.P = await go.call(moved); ok(p3.id == p1.id and words[3] == words[0], "the world has moved, and knows them"); ok(Settings.profile.met.size() == 2, "kept once for each: %s" % [Settings.profile.met])
+	var thief: Array = open.call("thief", null); thief[0].sim.salt = "feed"; var mark: String = one[0].sim.mark(); var false_ := Claims_.new(5); false_.shown = mark; false_.trust = true; thief[0].sim.forget(); false_.emit = thief[0]._emit; false_.archive = thief[0]._archive; false_.desk = thief[0]._desk; thief[0].sim = false_
+	await go.call(thief); ok(words[4] != words[0], "one that only shows its mark hears another word"); ok((await go.call(one)).id == p1.id, "and the true one the old one")
+	for h in halls: h.stop(); h.get_parent().free()
+	Settings.profile.met = had; Settings.temp = was
+class Claims_ extends Sim:
+	var shown := ""
+	func mark() -> String: return shown
 func test_hello() -> void:
 	var was: bool = Settings.temp; Settings.temp = true; var New: GDScript = load("res://scripts/net.gd"); var A := "00000000000000aa"; var V := Data.VERSION; var B: String = New.build(); var other: String = New.OTHER; ok(other.contains(V) and not other.contains("mismatch"), "in plain words: %s" % other); ok(B.length() == 8 and B == New.build() and not B.contains(" "), "a short word for this build: %s" % B); var abc := PackedStringArray(Sim.PARTS.keys()); abc.sort(); ok(B == ("%d %s" % [New.WIRE, " ".join(abc)]).md5_text().left(8), "and the same on every machine, whatever lies where in its memory")
 	for q in [["new to new", New.new(), New.new(), A, "in as Asher, known"], ["without an id", New.new(), New.new(), "", "in as Asher, not known"], ["old to old", OldNet.new(), OldNet.new(), A, "in as Asher, not known"],
@@ -341,12 +361,10 @@ func test_put_back() -> void:
 	var s := Sim.new(5); s.trust = true; s.days = 6; s.clock = 0.4; var a := s.join(1, "A"); s.join(2, "B"); var w := Hall.new(); w.terrain = s.terrain; w.fac = s.fac; w.ents.w = w; w.player.w = w; w.nat.setup(8); var p := w.player; Net.sim = s; s.parts.sabbath.begin()
 	s.emit = func(m, d, to = 0):
 		if to == 1 and m == "held": p.told(d)
-		elif to == 1 and m == "ride" and d[0] and p.worm != d[0]: p.ride(d[0])
-		elif to == 1 and m == "ride" and d[0] == 0 and p.worm == d[1]: p.ride(0)
-		elif to == 1 and m == "drive" and d[0] and p.vehicle != d[0]: p.enter(d[0], d[1], d[2])
-		elif to == 1 and m == "drive" and d[0] == 0 and p.vehicle == d[3]: p.enter(0, d[1], d[2])
+		elif to == 1 and m == "ride": p.ridden(d)
+		elif to == 1 and m == "drive": p.driven(d)
 	for id in ["race", "derby", "hide"]:
-		var at := s.terrain.at(Vector2(70, 70)); a.pos = at; p.pos = at; p.bound = true; p.manner = Figures.TUMBLE; p.tumbling = true; p._asked = 99; s.request(1, "game_call", [id]); s.request(2, "game_join", []); for i in 31: s.tick()
+		var at := s.terrain.at(Vector2(70, 70)); a.pos = at; p.pos = at; p.bound = true; p.manner = Figures.TUMBLE; p.tumbling = true; p._asked = 99; p._steered = 99; s.request(1, "game_call", [id]); s.request(2, "game_join", []); for i in 31: s.tick()
 		var g: Games = s.parts.games; ok(g.phase == "set" and p.worm == a.worm and p.vehicle == a.vehicle and p.worm + p.vehicle == g.who[1].ent and not p.bound, "%s: on what is lent" % id); if id == "hide": ok(p.pos == a.pos and p.pos != at and not p.tumbling and p.manner == 0, "on your own feet, elsewhere")
 		p.pos = Vector3(300, 50, 300); s.request(2, "game_leave", []); ok(g.phase == "" and p.worm == 0 and p.vehicle == 0 and p.pos == at and p.vel == Vector3.ZERO, "%s: back where you stood: %s" % [id, p.pos])
 	Net.sim = null; s.emit = func(_m, _d, _p = 0): pass
@@ -388,6 +406,26 @@ func test_seats() -> void:
 	b.worm = 0; s.let_go(c); s.hold(b, h.id, 0); s.hold(c, -2, 0); folk.call(); draw.call(); up = v.people[3].at - v.people[2].at; ok(up.y > 1.2 and up.y < 1.8 and v.people[2].at.y > at.y + 4.0, "on a seat: %s" % up)
 	Net.sim = null; Net.sent = 0; s.emit = func(_m, _d, _p = 0): pass
 	n3.free(); v.free(); p.free()
+
+## In and out again within one round trip: the answer to the first comes when you have long done the second, and must not undo it.
+func test_late_wheel() -> void:
+	var s := Sim.new(5); s.trust = true; var a := s.join(1, "A"); var w := Hall.new(); w.terrain = s.terrain; w.fac = s.fac; w.ents.w = w; w.player.w = w; w.nat.setup(8); var p := w.player; Net.sim = s; Net.sent = 0; p.control = true
+	var post := []; s.emit = func(m, d, to = 0): if to == 1 and m in ["drive", "ride"]: post.append([m, d])
+	var mail := func(far: bool) -> bool:   # far: whether what you showed by yourself stands after every single one
+		var at := [p.vehicle, p.worm]; var kept := true
+		while post: var q: Array = post.pop_front(); if q[0] == "drive": p.driven(q[1]) else: p.ridden(q[1]); kept = kept and (not far or [p.vehicle, p.worm] == at)
+		return kept and p.vehicle == a.vehicle and p.worm == a.worm
+	var h := s.spawn("harvester", Vector2(75, 70)); var at := s.terrain.at(Vector2(70, 70)); a.pos = at; p.pos = at; var n := Node3D.new(); n.position = s.terrain.at(h.pos); w.ents.view[h.id] = {id = h.id, kind = "harvester", sub = "", pos = h.pos, yaw = 0.0, x = 0.0, node = n, driver = 0, track = NativeTrack.new()}
+	var into := func(): p.enter(h.id, h.pos, h.yaw); p._steer("enter", [h.id])
+	var out := func(): p._steer("exit", [p.vpos, p.vy, p.vyaw]); p.enter(0, p.vpos, p.vyaw)
+	into.call(); out.call(); ok(post.size() == 2 and mail.call(true) and p.vehicle == 0, "in and out: you stay out")
+	into.call(); out.call(); into.call(); ok(post.size() == 3 and mail.call(true) and p.vehicle == h.id, "and in again: you stay in")
+	s._exit(a); ok(mail.call(false) and p.vehicle == 0, "what the host does on its own counts"); h.driver = 7; into.call(); ok(mail.call(false) and p.vehicle == 0, "and that somebody else was quicker"); h.driver = 0
+	p.ride(77); p._steer("mount", [77]); ok(mail.call(false) and p.worm == 0, "no such serpent: you stand")
+	p.ride(77); p._steer("mount", [77]); p._steer("dismount"); p.ride(0); p.ride(77); p._steer("mount", [77]); var last: Array = post.pop_back(); while post: p.ridden(post.pop_front()[1])
+	ok(p.worm == 77, "the no to the first does not throw you off the second time"); p.ridden(last[1]); ok(p.worm == 0, "the last one does")
+	Net.sim = null; Net.sent = 0; s.emit = func(_m, _d, _p = 0): pass
+	n.free(); w.ents.free(); p.free()
 
 ## An illuminated page: its file, its name, and that everything the chronicle may say has room on it.
 func test_leaf() -> void:

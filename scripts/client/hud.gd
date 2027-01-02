@@ -153,7 +153,7 @@ func _owed_now(offering: Feature) -> void:
 # ---------------------------------------------------------------- the guide
 ## A gauge appears when it first means something, with one short word about it, and after that only while it matters, see `_show_known`.
 ## name: [step that brings it, what to say]
-const GAUGES := {pack = ["sift", "Your pack. It holds %d."], money = ["sell", ""], count = ["sell", "All manna ever taken. It makes your rank."], threat = ["harvester", "The serpent. At 100 % it comes."], power = ["gear", "Too little power slows machines."]}
+const GAUGES := {pack = ["sift", "Your pack. It holds %d."], money = ["sell", ""], count = ["sell", "All the manna your crew has taken. It raises your rank."], threat = ["harvester", "The serpent. At 100 % it comes."], power = ["gear", "Too little power slows machines."]}
 func known(g: String) -> bool:
 	if not Settings.v.guide or w.obj[0] >= Data.step(GAUGES[g][0]): return true
 	match g:
@@ -354,7 +354,9 @@ func _fade_keys(dt: float) -> void:
 func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANTS.has(e.get("sub", "")) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 
 func _process(dt: float) -> void: Probe.go(); _frame(dt); Probe.lap("hud")
+var _faulty := false
 func _frame(dt: float) -> void:
+	if not _faulty and NativeFaults.count() > 0: _faulty = true; toast("A fault inside the game. It goes on, but start it again soon", "bad")
 	if frozen: w.feature("chronicles").still(dt)
 	if frozen and not _may(): _freeze(false)   # opened to others from the menu
 	elif waits and not frozen and _may(): _freeze(true); if tab == "pause": _rebuild()
@@ -677,7 +679,7 @@ func toggle(t: String) -> void:
 	else: open(t)
 func open(t: String) -> void:
 	if w.title: return
-	if t == "market" and not w.fac.trading(): toast("Raise a trade mast first", "bad"); return
+	if t == "market" and not w.fac.trading(): toast("Build a trade mast first", "bad"); return
 	var k := pick(); if t == "build" and Data.BUILDINGS.has(k): pages.build.cat = Data.CATS.find(Data.BUILDINGS[k].cat)
 	elif t == "market" and not at_step("ore"): pages.market.tab = 0
 	elif t == "market" and w.obj[0] == Data.step("harvester"): pages.market.tab = 1

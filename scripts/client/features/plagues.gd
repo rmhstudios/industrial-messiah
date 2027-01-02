@@ -19,7 +19,7 @@ var _omen := []; var _by := 0.0; var _tell := ""   ## title and line, and when t
 var _now := 0.0; var _left := 0.0
 var _cutting := {}; var _cut := {}            ## {at, t, from, tool}. Trees that have no more to give, by their tile -> number of your request, 0 by the host's word
 var _lit := {}; var _unlit := {}             ## lampstands: number of the request with which you lit one, and those that are out by the host's word
-var _way := []; var _from := Vector2.INF; var _ring := 0.0   ## with frogs in your hands: [the nearest water or the edge, its name], where that was asked, and how far the search is, below zero: done
+var _way := []; var _rim := false; var _from := Vector2.INF; var _ring := 0.0   ## with frogs in your hands: [the nearest water or the edge, its name], where that was asked, and how far the search is, below zero: done
 var _woods := {}; var _near := []; var _ver := -1   ## field -> its trees, for the mark. Those near enough to be cut, and by which state of the garden
 
 var view: PlagueView      ## what all of it looks and sounds like
@@ -42,7 +42,7 @@ func guard(down: bool) -> bool:
 	return down
 func hint() -> String:
 	if w.player.decked(): return "Let them go on the ground"
-	return "{hit} let them go" if _away(w.player.p2()) or _way.is_empty() else "%s     {hit} let them go" % ("Over the edge" if _way[1] == "Edge" else "To the water")
+	return "{hit} let them go" if _away(w.player.p2()) or _way.is_empty() else "%s     {hit} let them go" % ("Over the edge" if _rim else "To the water")
 func goal() -> Array: return _way if mine and not _away(w.player.p2()) else []
 ## Does that lampstand burn, as far as nobody took its power?
 func burns(id: int) -> bool: return _lit.has(id) or not _unlit.has(id)
@@ -223,8 +223,8 @@ func _seek() -> void:
 	var o := w.player.p2(); if not _from.is_finite() or _from.distance_to(o) > 15.0: _from = o; _ring = 0.0
 	for k in 3:
 		if _ring < 0.0: return
-		_ring += 5.0; if _from.length() + _ring >= Data.PLATEAU_R: _way = [(_from.normalized() if _from else Vector2.RIGHT) * (Data.PLATEAU_R + 3.0), "Edge"]; _ring = -1.0; return
-		var n := ceili(TAU * _ring / 7.0); for i in n: var q := _from + Vector2.from_angle(i * TAU / n) * _ring; if w.terrain.wet(q.x, q.y): _way = [q, "Water"]; _ring = -1.0; return
+		_ring += 5.0; if _from.length() + _ring >= Data.PLATEAU_R: _way = [(_from.normalized() if _from else Vector2.RIGHT) * (Data.PLATEAU_R + 3.0), "Edge"]; _rim = true; _ring = -1.0; return
+		var n := ceili(TAU * _ring / 7.0); for i in n: var q := _from + Vector2.from_angle(i * TAU / n) * _ring; if w.terrain.wet(q.x, q.y): _way = [q, "Water"]; _rim = false; _ring = -1.0; return
 func _nearest() -> Vector2:
 	var best := Vector2.INF; var near := FAR; var o := w.player.p2()
 	for l: Array in _woods.values(): for q: Vector2 in l: var d := q.distance_to(o); if d < near and not _cut.has(_tile(q)): near = d; best = q

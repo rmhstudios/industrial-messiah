@@ -1,0 +1,6 @@
+# The Rust that everybody builds with, here, in CI and for the Mac. Raised on purpose, in a pull request of its own:
+# run tools/ci/mac_core.sh then, for another version may call other functions of the system.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

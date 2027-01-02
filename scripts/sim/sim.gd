@@ -420,7 +420,7 @@ func join(peer: int, name: String, id: Variant = "", was: P = null) -> P:
 	var who := was.id if was else folk_key(id); if who != "": for o: P in players.values(): if o.id == who and o.peer != peer: leave(o.peer)   # their game crashed, and nobody had noticed yet
 	var back: Dictionary = aboard.get(who, {}) if was == null else {}; aboard.erase(who)
 	var p := P.new(); p.peer = peer; p.id = who; var had := players.values().filter(func(o: P): return o.peer != peer).map(func(o: P): return o.place); while p.place in had: p.place += 1
-	var asked := name.strip_escapes().strip_edges().left(20).strip_edges(); if asked == "": asked = "Worker"   # no new line in a name: it stands in chat, toasts and the log of a server
+	var asked := _asked(name)
 	p.name = was.name if was else _own_name(peer, asked, who, not back.is_empty())
 	players[peer] = p; p.pos = _arrival(peer)
 	if was:
@@ -449,7 +449,19 @@ static func hex_id(x: Variant) -> String:
 ## of the gardens that come after it (`Flood.heir`), so that who comes back is known there too. From two saves of other worlds nobody sees that
 ## the same person played in both. Not the seed: people share those.
 var salt := Crypto.new().generate_random_bytes(8).hex_encode()
-func folk_key(id: Variant) -> String: var x := hex_id(id); return (salt + x).sha256_text().left(16) if x != "" else ""
+func folk_key(id: Variant) -> String: var x := hex_id(id); var k := (salt + x).sha256_text().left(16); return kin.get(k, k) if x != "" else ""
+## Whose word for themselves is one for this world alone, see "Who is who" in net.gd: what is made of it -> their `folk_key`. That is the same, except for
+## those who came before there were such words. What is kept of them stays where it lies. A world of the site leaves this empty: there an account says who it is.
+var kin := {}
+## Somebody comes with such a word for the first time. Who was here before there were any has to be found by the name they asked for, and each of them only
+## once. was: what they would have been called then, where that is known.
+func claim(id: Variant, name: String, was := "") -> void:
+	var k := folk_key(id); if k == "" or folk.has(k): return
+	var free := folk.keys().filter(func(q): return not q in kin.values() and not players.values().any(func(p: P): return p.id == q)); free.reverse()
+	var old: Array = [was] if was in free else free.filter(func(q): return folk[q][0].to_lower() == _asked(name).to_lower()); kin[k] = old[0] if old else k
+## The mark of this world, for everybody to see. It stays the same in the gardens after this one, as `salt` does, and says nothing of it.
+func mark() -> String: return ("mark" + salt).sha256_text().left(16)
+static func _asked(name: String) -> String: var t := name.strip_escapes().strip_edges().left(20).strip_edges(); return t if t != "" else "Worker"   # no new line in a name: it stands in chat, toasts and the log of a server
 var folk := {}   ## who was here: `folk_key` of their machine -> [name asked for, name given]. In the order they last came
 const FOLK := 64
 ## How long everybody in `folk` has played in this world, and when they were last here: folk_key -> [seconds, seconds since 1970]. By the clock
@@ -491,7 +503,7 @@ func _own_name(peer: int, asked: String, who: String, aboard_ := false) -> Strin
 	if other and last and not aboard_: _renamed(last[1], was[1], who)
 	for k: String in folk.keys().filter(func(q): return not settled(q)) + folk.keys().filter(settled):   # who counts stays, however many strangers come by. That many cannot be: each of them has played for an hour this week. And strangers go before anybody who ever had the hour, see `Flood._without`
 		if folk.size() <= FOLK: break
-		if k != who and not counts(k) and not players.values().any(func(p: P): return p.id == k): folk.erase(k); stays.erase(k)
+		if k != who and not counts(k) and not players.values().any(func(p: P): return p.id == k): folk.erase(k); stays.erase(k); if kin.find_key(k) != null: kin.erase(kin.find_key(k))
 	return name
 ## What was stored under the name `from` is `to`'s now, here and in every part, see `Part.renamed`. Shared: somebody else goes by `from`, so nothing
 ## is taken from under that name. "*" is what everybody has, and no name of anybody's.
@@ -627,10 +639,10 @@ func request(peer: int, act: String, a: Array) -> void:
 			var folded: bool = e != null and e.kind in Data.FLIES and mod("flight") <= 0.0; if folded: toast("Nobody can fly now", "bad", peer)
 			var busy: Ent = lifted() if e and e.kind == "airlifter" and not folded else null; if busy: toast("The cherub is busy with the %s" % busy.sub, "bad", peer)
 			if e and e.kind in Data.DRIVEN and e.sub not in Data.LENT and not folded and busy == null and e.state not in ["out", "land"] and (e.state != "away" or e.kind == "harvester") and e.driver == 0 and p.vehicle == 0 and p.on == 0 and e.pos.distance_to(p.p2()) < (40.0 if trust else 11.0) + (20.0 if Data.GIANTS.has(e.sub) or e.kind == "airlifter" else 0.0):
-				holder_gone(-peer); e.driver = peer; e.auto = false; p.vehicle = e.id; p.steer = Vector3(e.pos.x, e.y, e.pos.y); p.steer_yaw = e.yaw; emit.call("drive", [e.id, e.pos, e.yaw, e.id], peer)
+				holder_gone(-peer); e.driver = peer; e.auto = false; p.vehicle = e.id; p.steer = Vector3(e.pos.x, e.y, e.pos.y); p.steer_yaw = e.yaw; emit.call("drive", [e.id, e.pos, e.yaw, e.id, p.seq], peer)
 				if e.kind == "harvester": ach("first_harvester", peer); stats.drove = 1
 				elif e.kind == "thopter": ach("thopter", peer)
-			else: emit.call("drive", [0, Vector2.ZERO, 0.0, a[0]], peer)
+			else: emit.call("drive", [0, Vector2.ZERO, 0.0, a[0], p.seq], peer)
 		"exit":
 			var e: Ent = ents.get(p.vehicle); if trust and e and e.driver == peer and e.lift <= 0.0 and a.size() > 2: e.pos = (a[0] as Vector2).limit_length(1300.0); e.y = clampf(a[1], -Wire.FAR, Wire.FAR); e.yaw = a[2]
 			_exit(p)
@@ -653,8 +665,8 @@ func request(peer: int, act: String, a: Array) -> void:
 		"mount":   # no serpent of the grass carries anybody, see Brood
 			for e: Ent in ents.values():
 				if e.kind == "worm" and (Brood.ours(e.sub) or e.sub == "young") and parts.brood.answers(p, e) and e.state in ["circle", "ride"] and has_gear(p, "hooks") and e.driver == 0 and p.on == 0 and held_by(-peer).is_empty() and e.pos.distance_to(p.p2()) < (60.0 if trust else 24.0) * Brood.girth(e.sub) and (a.is_empty() or a[0] == e.id):
-					e.driver = peer; e.state = "ride"; e.t = 0.0; p.worm = e.id; p.vehicle = 0; p.steer = Vector3(e.pos.x, 0.0, e.pos.y); p.steer_yaw = e.yaw; emit.call("ride", [e.id, e.id], peer); ach("worm_ride", peer); stats.rides = stats.get("rides", 0) + 1; happen("worm_ridden", p.name); break
-			if p.worm == 0 and a.size() > 0: emit.call("ride", [0, a[0]], peer)
+					e.driver = peer; e.state = "ride"; e.t = 0.0; p.worm = e.id; p.vehicle = 0; p.steer = Vector3(e.pos.x, 0.0, e.pos.y); p.steer_yaw = e.yaw; emit.call("ride", [e.id, e.id, p.seq], peer); ach("worm_ride", peer); stats.rides = stats.get("rides", 0) + 1; happen("worm_ridden", p.name); break
+			if p.worm == 0 and a.size() > 0: emit.call("ride", [0, a[0], p.seq], peer)
 		"dismount": _dismount(p)
 		"leave_seat": if p.on > 0 and not in_belly(p) and not parts.flood.keeps(p): let_go(p)
 		"seated": _held(p)
@@ -693,7 +705,7 @@ func request(peer: int, act: String, a: Array) -> void:
 			if p != chief(): toast("Only %s can change the rules" % chief().name, "bad", peer); return
 			_rule(a[0], a[1]); toast("%s: %s" % [Data.MEASURES[a[0]].name, a[1]] if Data.MEASURES.has(a[0]) else Data.RULE_SAID[a[0]][int(a[1])]); _end_pranks()
 		"finale": pass
-		_: for q: Part in parts.values(): if q.request(p, act, a): break
+		_: if not parts.values().any(func(q: Part) -> bool: return q.request(p, act, a)): Note.warn("SIM", "nobody took the request '%s'" % act.left(32))
 
 func gift_cost() -> float: return snappedf(200.0 * pow(2.1, minf(level, 12)) * cost_mul(), 10.0)
 func _upd(b: Factory.B, by: P = null) -> void: emit.call("bupd", [b.id, b.rot, b.hp, b.recipe, b.filter, by.peer if by else 0, by.seq if by else 0], 0)
@@ -940,10 +952,10 @@ func _exit(p: P) -> void:
 	_dismount(p); var e: Ent = ents.get(p.vehicle)
 	if e: e.driver = 0; e.dig = false; if e.kind == "harvester": e.state = "idle"
 	if e and Data.BIRDS.has(e.kind): parts.wings.open(e, p.peer); if aloft(e): come_down(e)   # it cannot hang in the air as the wheel does
-	if p.vehicle: var id := p.vehicle; p.vehicle = 0; emit.call("drive", [0, Vector2.ZERO, 0.0, id], p.peer)
+	if p.vehicle: var id := p.vehicle; p.vehicle = 0; emit.call("drive", [0, Vector2.ZERO, 0.0, id, p.seq], p.peer)
 func _dismount(p: P) -> void:
 	var w: Ent = ents.get(p.worm); if w: w.driver = 0; w.state = "leave"; w.t = 0.0
-	if p.worm: var id := p.worm; p.worm = 0; emit.call("ride", [0, id], p.peer)
+	if p.worm: var id := p.worm; p.worm = 0; emit.call("ride", [0, id, p.seq], p.peer)
 
 # ---------------------------------------------------------------- held and seated
 ## A friend who carries, a seat, a belly: something else gives a person their place. On a friend, HELPED is being carried home,
@@ -1931,7 +1943,7 @@ func player_snapshot() -> Array:
 func me(peer: int) -> Array: var p: P = players.get(peer); return [ceilf(p.hp), p.pack, ceilf(p.dead), ceilf(p.shield_hp), 100.0, p.seq] if p else []
 func belt_snapshot() -> PackedByteArray: return fac.nat.belt_bytes()
 
-const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "psalms", "level", "claims", "glut", "time", "clock", "days", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "great", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "put_off", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "goals", "hoard", "rules", "folk", "stays", "salt", "covenant", "brought"]
+const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "psalms", "level", "claims", "glut", "time", "clock", "days", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "great", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "put_off", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "goals", "hoard", "rules", "folk", "kin", "stays", "salt", "covenant", "brought"]
 ## 4 since 0.5.0: 0.4.19 writes 3, takes a 3 with buildings it does not know for damaged and goes on with an older copy. A 4 it refuses.
 ## 5 since 0.5.4: the posts of scarlet cords, which 0.5.3 does not know.
 ## 6 after 0.5.7: `dug` in the place of `amt`. Of the ground only what is missing from it, so a save takes a third of the room.
@@ -2132,6 +2144,7 @@ static func from_save(d: Dictionary, lost: Variant = null) -> Sim:
 	s.hoard = {}; for k in d.get("hoard", {}): if Data.ITEMS.has(k) and _number(d.hoard[k]) and d.hoard[k] >= 1: s.hoard[k] = mini(int(d.hoard[k]), Data.HOARD_MOST)
 	s.brought = d.brought.filter(func(k): return k is String and Data.BUILDINGS.has(k)) if d.get("brought") is Array else []
 	s.salt = hex_id(d.get("salt")); s.folk = _known_folk(d.get("folk")) if s.salt != "" else {}; s.stays = _known_stays(d.get("stays"), s.folk); if s.salt == "": s.salt = word
+	s.kin = {}; if d.get("kin") is Dictionary: for k in d.kin: if hex_id(k) != "" and hex_id(d.kin[k]) in s.folk and not hex_id(d.kin[k]) in s.kin.values(): s.kin[hex_id(k)] = hex_id(d.kin[k])
 	s.rules = own; if d.get("rules") is Dictionary: s.take_rules(d.rules)   # before the manna is laid out: how much there is hangs on them
 	s.objective = Data.step(d.step)
 	s.fac.load_from(d.buildings); s.fac.load_made(d.made); if d.get("next_id") is int and d.next_id < 1 << 29: s.fac.next_id = maxi(s.fac.next_id, d.next_id)   # an id is never given twice: stops and bunks are known by it

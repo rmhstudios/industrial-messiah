@@ -56,8 +56,8 @@ func refuses(p: Sim.P, act: String, a: Array) -> bool:
 	if not plays(p) or act not in ["enter", "exit", "mount", "dismount", "chariot_ride", "along"]: return false
 	var e: Sim.Ent = s.ents.get(who[p.peer].ent)
 	if e: _seat(p, e)
-	elif act == "enter" and a: s.emit.call("drive", [0, Vector2.ZERO, 0.0, a[0]], p.peer)
-	elif act == "mount" and a: s.emit.call("ride", [0, a[0]], p.peer)
+	elif act == "enter" and a: s.emit.call("drive", [0, Vector2.ZERO, 0.0, a[0], p.seq], p.peer)
+	elif act == "mount" and a: s.emit.call("ride", [0, a[0], p.seq], p.peer)
 	return true
 
 # ---------------------------------------------------------------- beginning
@@ -84,8 +84,8 @@ func _lend(kind: String, at: Vector2, to: Vector2, p: Sim.P = null) -> Sim.Ent:
 	return e
 func _seat(p: Sim.P, e: Sim.Ent) -> void:
 	var y := s.terrain.height(e.pos.x, e.pos.y); p.pos = Vector3(e.pos.x, y, e.pos.y); p.steer = Vector3(e.pos.x, y, e.pos.y); p.steer_yaw = e.yaw
-	if e.kind == "worm": p.worm = e.id; s.emit.call("ride", [e.id, e.id], p.peer)
-	else: p.vehicle = e.id; s.emit.call("drive", [e.id, e.pos, e.yaw, e.id], p.peer)
+	if e.kind == "worm": p.worm = e.id; s.emit.call("ride", [e.id, e.id, p.seq, true], p.peer)
+	else: p.vehicle = e.id; s.emit.call("drive", [e.id, e.pos, e.yaw, e.id, p.seq, true], p.peer)
 
 # ---------------------------------------------------------------- ending
 func tick(dt: float) -> void:

@@ -123,6 +123,6 @@ func _first(id: int, kind: String) -> void:
 	var q := find(id); if q.is_empty(): return
 	q.first = kind; Net.send("plan_first", [id, kind]); _redraw()
 func _drop(id: int, b: Button) -> void:
-	if b.text != "Give up?": b.text = "Give up?"; return
+	if not UI.sure(b, "Give up?"): return
 	var q := find(id); if q.is_empty(): return
 	q.gone = true; q.g.visible = false; Net.send("plan_drop", [id]); _redraw()

@@ -133,7 +133,7 @@ Godot packs every texture twice into a build for Apple chips, for the graphics o
 - **The job turns red if a piece was packed as source only**, because every player's Mac would compile it then. Also if its library is cut short, or is another than the stand-in has for that source. It says which, and what Apple's compiler makes of it
 - **One piece at a time.** Godot names temporary files by date and microsecond (`FileAccess.create_temp`) and packs shaders on several threads. Two that pack the same source in the same microsecond share a name, one then reads a file that is no longer in its place: *Metal compiler created empty library*, with no word from the compiler. The editor takes no setting for its threads, so `addons/mac_shaders` keeps all but one busy while that job exports. *… while another was at work* above 0 or *Two pieces at once share the file …* mean that this no longer works, as after a new Godot version. Do not mend it with a clock of our own in `turn.c`: with more than `popen` replaced there Godot died at the start, without a word
 - **"with flags … does not know":** a new Godot version calls the compiler differently. Put the flags the job prints into `FLAGS` in `tools/ci/metal/xcrun`, or every shader is compiled each time
-- **"undefined symbol" in *Rust core (mac)*:** the core calls a system function it did not call before, or the Rust version in `mac_core.sh` was raised. Add it to `tools/ci/mac_symbols.txt`
+- **"undefined symbol" in *Rust core (mac)*:** the core calls a system function it did not call before, or the Rust version in `native/rust-toolchain.toml` was raised. Add it to `tools/ci/mac_symbols.txt`
 
 ## When something blinks or turns black
 

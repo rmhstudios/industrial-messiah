@@ -25,7 +25,7 @@ var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status :
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; (multiplayer as SceneMultiplayer).server_relay = false   # nobody talks to anyone but the host
-	multiplayer.peer_disconnected.connect(func(id): if sim: _gone(id, "left"); sim.leave(id); _lose(id))
+	multiplayer.peer_disconnected.connect(func(id): if sim: _gone(id, "left"); sim.leave(id); _lose(id)); get_tree().auto_accept_quit = false   # a closed window asks us first, see `_may_close`
 	multiplayer.peer_connected.connect(_be_patient)
 	multiplayer.connected_to_server.connect(func(): reached = GREETED; _heard = ms(); _hello.rpc_id(1, my_name, ("%s %s %s %s" % [Data.VERSION, who if who != "" else "-", build(), ticket]).strip_edges()))
 	multiplayer.connection_failed.connect(func(): _fail(NOBODY % _joined, true))
@@ -229,21 +229,22 @@ func stop(keep := true) -> void:
 ## tell: the player asked for it and wants to hear that it worked.
 func save(tell := false) -> void:
 	if sim == null or not _saves(): return
-	_said(saver.poll(true)); _tell = tell; saving.emit(); saver.start(sim, save_name, sim.players.keys() if keeper else []); _save_t = 0.0
+	_said(saver.poll(true)); _tell = tell; routine = false; saving.emit(); saver.start(sim, save_name, sim.players.keys() if keeper else []); _save_t = 0.0
 func _saves() -> bool: return keeper != null or not Settings.temp and not title
 ## Saves and waits for it. Empty when all is well, else what went wrong.
 func save_now() -> String:
 	if sim == null or not _saves(): return ""
 	if eye.is_valid() and keeper == null: eye.call()
-	saver.finish(); saving.emit(); saver.start(sim, save_name); var e := saver.finish(); saved.emit(e); if e == "": _kept()
+	saver.finish(); routine = false; saving.emit(); saver.start(sim, save_name); var e := saver.finish(); saved.emit(e); if e == "": _kept()
 	return e
 func _kept() -> void: if dedicated: Note.info("SERVER", "saved, at %.1f s" % sim.time)
 var eye := Callable()   ## takes a last picture of the world for its save, see `chronicles.gd`
 var saver := Saves.new(); var _tell := false
+var routine := false   ## the save on its way is only the one of every minute
 func _said(r: int) -> void:
 	if r != Saves.DONE or sim == null: return
 	saved.emit(saver.error)
-	if saver.error != "": _save_t = maxf(_save_t, 120.0); printerr("SAVE FAILED ", saver.error); sim.toast("Could not save: %s" % saver.error, "bad", 1)   # again in a minute
+	if saver.error != "": printerr("SAVE FAILED ", saver.error); sim.toast("Could not save: %s" % saver.error, "bad", 1)   # again in a minute
 	else: _kept(); if _tell: sim.toast("Saved", "good", 1)
 	_tell = false
 
@@ -267,10 +268,10 @@ const WIRE := 13
 ## ever. Nor may any of the older ones go or be renamed. See `test_calls`.
 ## What this build can do, as a short word. In the order of the alphabet: the keys are StringNames, and those sort by where they lie in memory.
 static func build() -> String: var k := PackedStringArray(Sim.PARTS.keys()); k.sort(); return ("%d %s" % [WIRE, " ".join(k)]).md5_text().left(8)
-const OTHER := "You and the host both have %s, but not the same build of it. Both should get the newest one" % Data.VERSION
+static var OTHER := "You and the host both have %s, but not the same build of it. Both should get the newest one" % Data.VERSION
 
 ## Why somebody who says this cannot join, or "". A version alone is a build from before there were ids, even with our own number.
-const MISFIT := "Version mismatch: host runs %s" % Data.VERSION
+static var MISFIT := "Version mismatch: host runs %s" % Data.VERSION
 static func misfit(version: String) -> String:
 	var q := version.split(" "); if q[0] != Data.VERSION: return MISFIT
 	if q.size() < 2: return "The host runs a newer build of %s" % Data.VERSION
@@ -517,7 +518,7 @@ func _process(dt: float) -> void:
 	if _tsp >= 1.0:
 		_tsp = 0.0; var s := sim.spice.nat.drain_dirty(); if s.size() > 0: _emit("spice", s)
 		Probe.lap("spice")
-	if _save_t > (60.0 if keeper else 180.0): Probe.go(); save(); Probe.lap("save")
+	if _save_t > 60.0: Probe.go(); save(); routine = true; Probe.lap("save")
 	_said(saver.poll())
 	_beacon(real)
 ## What parts have to say to each player by themselves, see `Part.swift`.
@@ -536,6 +537,15 @@ func _rest() -> bool:
 	var r := dedicated and not awake and sim.players.is_empty()
 	if r != resting: resting = r; Note.info("SERVER", "rests, nobody is here, at %.1f s" % sim.time if r else "goes on at %.1f s" % sim.time); _acc = 0.0; if r: save()
 	return r
-func _notification(what: int) -> void: if what == NOTIFICATION_WM_CLOSE_REQUEST and (keeper == null or not keeper.close()): stop()
+func _notification(what: int) -> void: if what == NOTIFICATION_WM_CLOSE_REQUEST and _may_close(): get_tree().quit()   # nobody else does it, see `_ready`
+const SURE := 30000; var _warned := -SURE   ## ms in which closing the window again means it, and when they were told
+## The window was closed. False: an online world goes into good hands first and then ends the game, or the world could not be saved and they are told.
+func _may_close() -> bool:
+	if keeper and keeper.close(): return false
+	var e := save_now()
+	if e != "":
+		printerr("SAVE FAILED ", e); var now := Time.get_ticks_msec()
+		if not dedicated and now - _warned > SURE: _warned = now; sim.toast("Could not save: %s. Close the window again to leave without saving." % e, "bad", 1); return false
+	stop(false); return true
 ## A guest to whom the world of the site was given: they run it now, or could not.
 @rpc("any_peer", "reliable") func _yours(took: bool) -> void: if keeper and sim: keeper.taken(multiplayer.get_remote_sender_id(), took)

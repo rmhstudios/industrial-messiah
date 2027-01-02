@@ -22,7 +22,7 @@ WORDS = dict(sign_in='Sign in', not_found='There is no such garden', password_ne
 class Site:
     LEASE = 30; HEARD = 13
     def __init__(s, port, ttl=3600):
-        s.codes, s.access, s.refresh, s.worlds, s.log, s.puts, s.answers, s.lock = {}, {}, {}, {}, [], [], [], threading.RLock(); s.kept, s.gone, s.spoil, s.slow, s.hold, s.room = {}, False, False, 0, 0, 1000; s.ttl = ttl; s.down = False; s.ports, s.routes, s.ships = {}, set(), {}; s.secret = secrets.token_hex(16); s.renewed = 0
+        s.codes, s.access, s.refresh, s.worlds, s.log, s.puts, s.answers, s.lock = {}, {}, {}, {}, [], [], [], threading.RLock(); s.kept, s.gone, s.spoil, s.slow, s.hold, s.room = {}, False, False, 0, 0, 1000; s.lose, s.beats = 0, []; s.ttl = ttl; s.down = False; s.ports, s.routes, s.ships = {}, set(), {}; s.secret = secrets.token_hex(16); s.renewed = 0
         s.users = {n.lower(): dict(id='u_' + n.lower(), name=n, handle=n.lower(), who=hashlib.sha256(n.encode()).hexdigest()[:16]) for n in ['Adam', 'Eve', 'Seth', 'Enoch']}
         s.crossing = RealCrossing(port + 5000, s.secret) if os.environ.get('CROSSING') else Crossing(port + 1, s.secret); site = s
         class H(BaseHTTPRequestHandler):
@@ -31,6 +31,7 @@ class Site:
             def do(s):
                 raw = s.rfile.read(int(s.headers.get('Content-Length') or 0))
                 if site.down: s.connection.shutdown(socket.SHUT_RDWR); s.close_connection = True; return
+                if site.lose and s.path.endswith('/beat'): site.lose -= 1; time.sleep(9); s.close_connection = True; return   # lost on the way: the game waits for as long as it likes
                 u = urllib.parse.urlsplit(s.path); q = dict(urllib.parse.parse_qsl(u.query)); code, body, more = 200, b'', {}
                 try:
                     r = site.oauth(s, u.path, q, raw) if u.path.startswith('/api/auth/') else site.cloud(s, s.command, u.path, q, raw) if u.path.startswith('/api/cloud-saves') else site.harbour(s, s.command, u.path, raw) if u.path.startswith('/api/harbours') else site.ask(s, s.command, u.path, q, raw)
@@ -149,7 +150,7 @@ class Site:
             elif not own and what == 'save' and u['id'] in w['banned']: raise No('banned')
             elif not own and (what not in ('leave', 'save') or u['id'] not in w['members']): raise No('not_found')
             if what == 'beat':
-                w['until'], w['heard'] = now + s.LEASE, now; w['players'] = d['players']; w['seconds'] = d['seconds']; assert set(d) == {'epoch', 'players', 'seconds'}; return {'ok': True, 'banned': sorted(w['banned'])}
+                w['until'], w['heard'] = now + s.LEASE, now; s.beats.append(now); w['players'] = d['players']; w['seconds'] = d['seconds']; assert set(d) == {'epoch', 'players', 'seconds'}; return {'ok': True, 'banned': sorted(w['banned']), 'crossing': s.cross(w, u, 'host')}
             if what == 'pass': w['heir'] = (d['to'], now + 30); w['until'] = max(w['until'], now + 30); s.log.append((round(now, 1), who, 'pass', d['to'])); return {'ok': True}
             if what == 'rest': w['until'] = 0; w['heir'] = None; w['players'] = []; s.log.append((round(now, 1), who, 'rest', ep)); return {'ok': True}
             if what == 'save' and how == 'PUT': assert 0 < len(raw) <= 16 << 20; w['saves'].insert(0, (secrets.token_hex(4), raw)); s.puts.append((now, w['id'], ep, who, len(raw))); w['resting'] = False; return {'ok': True, 'saveId': w['saves'][0][0]}
@@ -189,6 +190,10 @@ class Crossing:
     def __init__(s, port, secret):
         s.port, s.secret = port, secret; s.main = s.bind(port); s.hosts, s.lines, s.passed, s.wrong, s.deaf = {}, {}, 0, 0, ''; threading.Thread(target=s.run, daemon=True).start()
     def bind(s, p): u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.bind(('127.0.0.1', p)); return u
+    def cut(s):   # every line there is passes nothing any more, for good. A new one works
+        for l in list(s.lines.values()): l.update(cut=True, ok=True)
+    def moved(s, who):   # the address of every 'g'uest or 'h'ost has changed: what still comes from there is nobody's, until they say who they are
+        for l in s.lines.values(): l[who] = ('127.0.0.1', 9)
     def run(s):
         while True:
             for u in select.select([s.main] + [l['u'] for l in s.lines.values()], [], [], 0.1)[0]:
@@ -206,16 +211,16 @@ class Crossing:
             if k in s.deaf: return
             if k == 'L': [l.update(ok=True) for l in s.lines.values() if l['port'] == int.from_bytes(t[:2], 'big') and len(t) == 2]; return
             d = opened(t.decode(), s.secret); at = (d['w'], d['e'])
-            if k == 'H': assert d['r'] == 'host'; s.hosts.setdefault(at, {})['ctl'] = a; u.sendto(b'RMHXh', a)
+            if k == 'H': assert d['r'] == 'host'; s.hosts.setdefault(at, {}).update(ctl=a, x=d['x']); u.sendto(b'RMHXh', a)
             elif k == 'G':
                 assert d['r'] == 'guest'; h = s.hosts.get(at)
                 if not h or 'ctl' not in h: u.sendto(b'RMHXw', a); return
-                l = s.lines.get(at + (d['u'],))
-                if l is None: n = s.bind(0); l = s.lines[at + (d['u'],)] = dict(u=n, port=n.getsockname()[1], w=d['w'], e=d['e'], h=None, g=None, bytes=0)
-                if l.get('guest') != a: l.update(guest=a, told=0, ok=False, last=0); s.tell(l)
+                l = s.lines.get(at + (d['u'], a))   # a line for each address somebody asks from, and the one before stays
+                if l is None: n = s.bind(0); l = s.lines[at + (d['u'], a)] = dict(u=n, port=n.getsockname()[1], w=d['w'], e=d['e'], h=None, g=None, bytes=0, guest=a, told=0, ok=False, last=0); s.tell(l)
                 u.sendto(b'RMHXg' + l['port'].to_bytes(2, 'big'), a)
             return
         l = next(x for x in s.lines.values() if x['u'] is u)
+        if l.get('cut'): return
         if rm:
             if b[4:5] == b'B': d = opened(b[5:].decode(), s.secret); l['h' if d['r'] == 'host' else 'g'] = a
             return
@@ -376,9 +381,28 @@ def blocked(s):
     s.crossing.deaf = 'H'; r = eve('enter', dict(code=w['code'])); s.ok('has no line to the server' in r.get('error', ''), f'only the host does not get through: {r}')
     s.crossing.deaf = ''; time.sleep(1.5); r = eve('enter', dict(code=w['code'])); s.ok(r.get('role') == 'guest', f'open again, and she is in: {r}'); eve('stands', 60000); s.together([adam, eve], 90, 'two in one garden')
 
+def cut(s):   # the line of a guest dies and the host goes on, as when the crossing is started anew
+    if os.environ.get('CROSSING'): return
+    adam, eve = s.crew('Adam', 'Eve'); w = s.play(adam, eve); s.places([adam, eve]); before = s.together([adam, eve], 10, 'built'); n = len(before[1]['gaps']); lines = len(s.crossing.lines); s.crossing.cut(); t = time.time()
+    # how long the world takes to build is the machine's affair, so that is not counted
+    q = s.till(lambda: (lambda q: q if len(q['gaps']) > n and q['plays'] else None)(eve('state')), 60, 'Eve is back'); t = time.time() - t; built = q['gaps'][-1] / 1000 if q else 0; s.ok(q and t - built <= 15, f'{t - built:.1f} s after the line died, and {built:.1f} s more to build the world'); time.sleep(1); after = s.together([adam, eve], 20, 'two again')
+    s.ok([g['part'] for g in after] == ['host', 'guest'] and after[1]['epoch'] == before[1]['epoch'] and sum(l[2] == 'hosts' for l in s.site.log) == 1 and len(s.crossing.lines) > lines, 'with the same host, on a new line'); s.same(before, after, 'back', pack=False)   # what a guest carried goes to the stores when their line dies, as ever
+
+def moved(s):   # the address of a guest changes, then that of the host, and nobody notices much. The pass of the host is renewed, and he hears it when the crossing falls silent later on
+    if os.environ.get('CROSSING'): return
+    adam, eve = s.crew('Adam', 'Eve'); w = s.play(adam, eve); s.together([adam, eve], 20, 'both in'); h = next(iter(s.crossing.hosts.values())); x = h['x']; lines = len(s.crossing.lines); gaps = len(eve('state')['gaps'])
+    for who, name in (('g', 'the guest'), ('h', 'the host')):
+        s.crossing.moved(who); t = time.time(); n = s.crossing.passed; s.till(lambda: s.crossing.passed - n > 2000, 10, f'{name} has a new address, and the game goes on'); s.ok(time.time() - t < 7, f'after {time.time() - t:.1f} s'); time.sleep(2)
+    a = s.together([adam, eve], 10, 'the same two'); s.ok(len(a[1]['gaps']) == gaps and len(s.crossing.lines) == lines, 'without coming in anew'); s.till(lambda: h['x'] > x, 25, 'he calls with a new pass')
+    s.ok('the crossing does not answer' not in adam.log(), 'all was well so far'); s.crossing.deaf = 'H'; s.till(lambda: 'the crossing does not answer' in adam.log(), 35, 'the crossing falls silent, and he hears it')
+
 def two(s):
     adam, eve = s.crew('Adam', 'Eve'); s.play(adam, eve); s.places([adam, eve]); s.together([adam, eve], 90, 'built'); n = len(s.site.puts); adam('save'); s.till(lambda: len(s.site.puts) > n, 15, 'saved'); adam.kill(signal.SIGSTOP); s.till(lambda: eve('state')['part'] == 'host', 60, 'the host stands still for long, Eve takes over'); s.together([eve], 90, 'she plays on')
     adam.kill(signal.SIGCONT); adam('save'); s.together([adam, eve], 40, 'he wakes up, is not the host any more and joins her'); s.ok(any(l[1] == 'adam' and l[-1] == 'refused' for l in s.site.log), 'the site took nothing from him'); s.ok(eve('state')['part'] == 'host', 'she still is')
+
+def beats(s):   # two of the host's calls in a row are lost, and the garden is still his
+    adam, = s.crew('Adam'); w = s.play(adam); q = s.site.worlds[w['id']]; s.till(lambda: s.site.beats, 15, 'the host calls'); n = len(s.site.beats); s.site.lose = 2; ran = []
+    s.till(lambda: ran.append(time.time() > q['until']) or ran[-1] or len(s.site.beats) > n, 60, 'heard again'); s.ok(not s.site.lose and not any(ran), 'two calls lost, and the lease ' + ('ran out before he was heard again' if any(ran) else f'held: {s.site.beats[-1] - s.site.beats[n - 1]:.1f} of {s.site.LEASE} s without a call'))
 
 def heir(s):
     adam, eve, seth = s.crew('Adam', 'Eve', 'Seth'); s.play(adam, eve, seth); all_ = [adam, eve, seth]; s.places(all_); before = s.together(all_, 90, 'built'); eve.kill(signal.SIGSTOP); seth.kill(signal.SIGSTOP); i = adam.start('leave'); time.sleep(3); seth.kill(signal.SIGCONT)
@@ -410,7 +434,7 @@ def away(s):
     back = Game(s, 'Adam', 'Adam2'); s.till(lambda: len(s.site.puts) > n, 20, 'the next start brings it there'); s.till(lambda: not back('state')['debts'], 5, 'and that is all'); r = back.on('keep_copy', w['id']); s.ok(r.get('name') == 'Shared' and 'Shared' in back('saves'), f'a copy among his own: {r}'); r = back('enter', dict(id=w['id'])); back('stands', 60000); a = back('state'); s.ok(a['hash'] == q['hash'] and a['buildings'] == old['buildings'] + 2, 'with what was built last')
 
 if __name__ == '__main__':
-    port, names = int(sys.argv[1]), sys.argv[2:] or ['crew', 'crash', 'heir', 'cloud', 'cloud_rough', 'cloud_shelf', 'line', 'blocked', 'two', 'away', 'ships']; top = tempfile.mkdtemp(); bad = 0; todo = list(enumerate(names)); lock = threading.Lock(); t0 = time.time()
+    port, names = int(sys.argv[1]), sys.argv[2:] or ['crew', 'crash', 'beats', 'heir', 'cloud', 'cloud_rough', 'cloud_shelf', 'line', 'cut', 'moved', 'blocked', 'two', 'away', 'ships']; top = tempfile.mkdtemp(); bad = 0; todo = list(enumerate(names)); lock = threading.Lock(); t0 = time.time()
     def work():
         global bad
         while True:

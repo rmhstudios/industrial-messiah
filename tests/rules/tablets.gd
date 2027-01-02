@@ -222,7 +222,7 @@ func test_tablet_erase() -> void:
 			w.request(3, "tablet_erase", [3]); ok(t.list.size() == 3, "carved by nobody knows whom, not by just anybody, %s" % [q]); w.request(2 if given else 1, "tablet_erase", [3]); ok(t.list.size() == 2, "but by %s" % ["who has the hour" if given else "the host"])
 ## One as large as may be is asked a part a tick. Meanwhile somebody builds there, takes it back, or the stores run dry.
 func test_tablet_large() -> void:
-	var q := crew_(["A", "B"]); var s: Sim = q[0]; var heard: Array = q[1]; var t = s.parts.tablets; var rows: Array = load("res://scripts/client/stage.gd").hall(16)
+	var q := crew_(["A", "B"]); var s: Sim = q[0]; var heard: Array = q[1]; var t = s.parts.tablets; var rows: Array = load("res://staging/stage.gd").hall(16)
 	t._add(Pattern.sound({name = "Hall", size = Vector2i(16, 16), rows = rows})[0], "A"); var count: int = rows.size(); for k in Data.ITEMS: s.storage[k] = 90000
 	var at := Vector2i(10, 10); var had := s.storage.duplicate(); var n0 := s.fac.all.size(); var full := Pattern.cost(rows, PackedByteArray(range(count).map(func(_i): return Pattern.FREE)))
 	s.request(1, "tablet_lay", [1, at, 0]); s.tick(); ok(s.fac.shell.is_empty() and s.storage == had, "asked in part, nothing dreamt is left"); s.request(1, "tablet_back", []); run(s, 1.0); ok(s.fac.all.size() == n0 and s.storage == had and t.jobs.is_empty() and told_(heard, "tablet_laid") == [["tablet_laid", [0, 0, 0.0, 1, [at, 0]], 1]], "taken back before it was paid: %s" % [told_(heard, "tablet_laid")]); heard.clear()
@@ -233,7 +233,7 @@ func test_tablet_large() -> void:
 	heard.clear(); s.request(2, "tablet_lay", [1, Vector2i(-40, 30), 0]); s.leave(2); run(s, 4.0); ok(t.jobs.is_empty(), "who leaves blocks nobody")
 ## A hall that one stream keeps open, the worst there is to ask about: every shelf wants to know whether its room is closed.
 func test_tablet_open_hall() -> void:
-	var S: GDScript = load("res://scripts/client/stage.gd"); var rows: Array = S.hall(17); var most := {false: 0, true: 0}; var laid := {}
+	var S: GDScript = load("res://staging/stage.gd"); var rows: Array = S.hall(17); var most := {false: 0, true: 0}; var laid := {}
 	for hole in [false, true]:
 		var q := crew_(["A"]); var world: Sim = q[0]; for k in Data.ITEMS: world.storage[k] = 90000
 		world.parts.tablets._add({name = "Hall", size = Vector2i(18, 18), rows = rows}, "A"); if hole: world.fac.add("belt1", Vector2i(18, 18), 0)
@@ -256,7 +256,7 @@ func test_tablet_open_hall() -> void:
 ## Somebody asks without end. Four of theirs wait at most, so nobody else has to.
 func test_tablet_many() -> void:
 	var q := crew_(["A", "B"]); var s: Sim = q[0]; var heard: Array = q[1]; var t = s.parts.tablets; for k in Data.ITEMS: s.storage[k] = 9000000
-	t._add({name = "Hall", size = Vector2i(18, 18), rows = load("res://scripts/client/stage.gd").hall(17)}, "A"); t._add({name = "One", size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]}, "A")
+	t._add({name = "Hall", size = Vector2i(18, 18), rows = load("res://staging/stage.gd").hall(17)}, "A"); t._add({name = "One", size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]}, "A")
 	for i in 200: s.request(2, "tablet_lay", [1, Vector2i(-10 + i % 7, -40), i % 4])
 	ok(t.jobs.size() == 4 and told_(heard, "tablet_short").size() == 196, "four wait: %d" % t.jobs.size()); ok(told_(heard, "toast").filter(func(m): return m[2] == 2).size() <= 1, "and they are told once"); s.request(1, "tablet_lay", [2, Vector2i(10, 10), 0]); ok(t.jobs.size() == 5, "others are not kept from it"); for i in 4: s.request(2, "tablet_back", [])
 	s.request(2, "tablet_lay", [2, Vector2i(12, 10), 0]); ok(t.jobs.filter(func(j): return not j.has("back")).size() == 2, "taken back, there is room again")

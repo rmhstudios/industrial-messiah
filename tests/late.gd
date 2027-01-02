@@ -3,7 +3,7 @@ extends SceneTree
 ## part. godot --headless --path . -s tests/late.gd [-- LIMIT]: fails when a tick takes longer than LIMIT ms on average.
 func _init() -> void:
 	await process_frame
-	var St: Variant = load("res://scripts/client/stage.gd"); seed(1); var s := Sim.new(5); St.rich(s, 9, false); St.base(s); St.harvesters(s, 5)
+	var St: Variant = load("res://staging/stage.gd"); seed(1); var s := Sim.new(5); St.rich(s, 9, false); St.base(s); St.harvesters(s, 5)
 	for i in 8: var p := s.join(i + 1, "P%d" % i); p.pos = s.terrain.at(Vector2(10 + i * 3, 20))
 	var n := 0; var kinds := ["smelter", "assembler", "turret", "crate", "wind", "refinery"].filter(func(k): return Data.BUILDINGS.has(k))
 	for r in range(20, 100, 4):

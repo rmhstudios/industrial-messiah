@@ -7,8 +7,7 @@ HEADINGS = {'"Manna taken"', 'heading', '"Standing"', '"On your network"', 'Data
 OLD_FILES = {'scripts/verses.gd', 'scripts/sim/riddles.gd', 'scripts/client/loading.gd', 'scripts/sim/parts/law.gd', 'scripts/client/features/law.gd', 'scripts/news.gd'}
 OLD_LINES = ['motto = "', '"DUST THOU ART ', 'name = "Bruise Thy Head"', 'sweat = {name = "Sweat of thy face"', 'feast = {name = "My Cup Runneth Over"', 'const VERSE := {waters', '{hostile = "', '\tneutral = "', '\tfriend = "', 'const AGREES :=', 'const NO_PEACE :=', 'const WAR_VERSE :=']
 OLD = re.compile(r"\b(thou|thee|thy|thine|ye|hath|doth|shalt|unto|[a-z]{2,}(?<!be)(?<!te)eth(?<!teeth)(?<!beneath)(?<!something))\b", re.I)
-# Made for us, not for players: staged pictures and measurements.
-STAGED = {'scripts/client/director.gd', 'scripts/client/stage.gd', 'scripts/client/bench.gd'}
+# staging/ is made for us, not for players: staged pictures and measurements.
 FILLER = re.compile(r'^(this|toggles?|enables?|disables?|controls?|adjusts?|sets?|changes?|allows?|lets you|used (to|for|by)|click|press here|here you|a list of|shows?|displays?|choose|select|manage|view your)\b', re.I)
 UNITS = {'metre', 'meter', 'second', 'percent', 'fps', 'pixel', 'degree', 'minute'}
 STOP = set('a an the of for to in on at by and or with your you it its is are be from all every more new'.split())
@@ -34,7 +33,8 @@ for f in ['scripts/data.gd', *sorted(glob.glob('scripts/data/*.gd'))]:
 for i, l in enumerate(open('scripts/client/settings.gd'), 1):
     m = re.match(r'\t\w+ = \[' + STR + r'.*, ' + STR + r'\],\s*$', l)
     if m: n += 1; judge(f'scripts/client/settings.gd:{i}', m[1], m[2])
-for f in sorted(glob.glob('scripts/client/**/*.gd', recursive=True)):
+STAGING = sorted(glob.glob('staging/**/*.gd', recursive=True))
+for f in sorted(glob.glob('scripts/client/**/*.gd', recursive=True)) + STAGING:
     for i, l in enumerate(open(f), 1):
         if 'static func caps' in l: continue
         for m in re.finditer(r'UI\.caps\(((?:"[^"]*"|[^,()]|\([^()]*\))*)', l):
@@ -43,7 +43,7 @@ for f in sorted(glob.glob('scripts/client/**/*.gd', recursive=True)):
         for m in re.finditer(r'_row\(' + STR + r', UI\.edit\([^,]+, ' + STR, l): n += 1; judge(f'{f}:{i} placeholder', m[1], m[2])
         for m in re.finditer(r'UI\.label\(' + STR, l): n += 1; judge(f'{f}:{i}', '', m[1]) if len(words(m[1])) > 3 else None
 for f in sorted(glob.glob('scripts/**/*.gd', recursive=True)):
-    if f in OLD_FILES or f in STAGED: continue
+    if f in OLD_FILES: continue
     for i, l in enumerate(open(f), 1):
         if l.lstrip().startswith('#') or any(q in l for q in OLD_LINES): continue
         for m in re.finditer(STR + r'|#.*', l):
@@ -55,7 +55,7 @@ for f in sorted(glob.glob('scripts/**/*.gd', recursive=True)):
             n += 1
             if len(m[1]) > LONG: bad.append(f'{f}:{i}: {len(m[1])} characters, keep it under {LONG}: "{m[1]}"')
 for f in sorted(glob.glob('scripts/**/*.gd', recursive=True)):
-    for i, l in enumerate(open(f), 1) if f not in STAGED else ():
+    for i, l in enumerate(open(f), 1):
         m = re.search(r'\.text\s*(?:==|!=)\s*"[^"]', l)
         if m: bad.append(f'{f}:{i}: compares what stands on screen. In another language it reads otherwise: ask a variable, or UI.sure for a second press, see docs/TEXT.md')
 for b in bad: print(b)

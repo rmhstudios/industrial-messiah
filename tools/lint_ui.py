@@ -5,7 +5,7 @@ world, not on the screen) may do so."""
 import glob, os, re, sys
 
 os.chdir(os.path.join(os.path.dirname(__file__), '..'))
-OWN = {'scripts/client/ui.gd', 'scripts/client/hues.gd', 'scripts/client/director.gd'}  # director: stages pictures for the tests
+OWN = {'scripts/client/ui.gd', 'scripts/client/hues.gd'}
 # Still to take the named sizes, or changed right now by steps that do not know of them. Take a file out of here once it has.
 LATER = {
     'scripts/client/features/council.gd',

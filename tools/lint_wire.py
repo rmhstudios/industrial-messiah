@@ -38,7 +38,6 @@ def said():
     r = {}
     def put(kind, name, size): r.setdefault((kind, name), set()).add(size)
     for f in subprocess.run(['git', 'ls-files', 'scripts/*.gd'], capture_output=True, text=True).stdout.split():
-        if f == 'scripts/client/director.gd': continue   # staged pictures, nobody else is there
         s = re.sub(r'(?m)(^|\s)#.*$', '', open(f, encoding='utf-8').read())
         if f == 'scripts/net.gd':
             for m in re.finditer(r'@rpc\((.*?)\)\s*func (\w+)\((.*?)\) ->', s): put('call', m[2], ', '.join(re.findall(r':\s*(\w+)', m[3])) + ' | ' + m[1].replace('"', ''))

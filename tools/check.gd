@@ -7,7 +7,7 @@ func scan(d: String) -> Array:
 	return r
 func go() -> void:
 	var bad := 0
-	for f in scan("res://scripts") + scan("res://tests") + scan("res://tools") + scan("res://shaders"): var x = load(f); if x == null or (x is GDScript and not x.can_instantiate()): bad += 1; print("BAD ", f)
+	for f in scan("res://scripts") + scan("res://staging") + scan("res://tests") + scan("res://tools") + scan("res://shaders"): var x = load(f); if x == null or (x is GDScript and not x.can_instantiate()): bad += 1; print("BAD ", f)
 	print("scripts ok" if bad == 0 else "%d scripts failed" % bad)
 	if bad == 0: for m: String in load("res://tools/lint_saves.gd").run(): bad += 1; print("scripts and saves: ", m)   # check.sh shows lines that begin so, and what saves of the published version hold
 	quit(1 if bad else 0)

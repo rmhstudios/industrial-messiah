@@ -1,12 +1,12 @@
-"""The rules run on the server and must not lean on what only a client has. Finds every class, autoload or path of scripts/client or scripts/rt that they name."""
+"""The rules run on the server and must not lean on what only a client has. Finds every class, autoload or path of scripts/client, scripts/rt or staging that they name."""
 import re, glob, sys, os
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 RULES = glob.glob('scripts/sim/**/*.gd', recursive=True) + ['scripts/data.gd', 'scripts/tiers.gd', 'scripts/verses.gd', 'scripts/look.gd']
 names = set(re.findall(r'^(\w+)="\*?res://scripts/(?:client|rt)/', open('project.godot').read(), re.M))
-for f in glob.glob('scripts/client/**/*.gd', recursive=True) + glob.glob('scripts/rt/**/*.gd', recursive=True):
+for f in glob.glob('scripts/client/**/*.gd', recursive=True) + glob.glob('scripts/rt/**/*.gd', recursive=True) + glob.glob('staging/**/*.gd', recursive=True):
     names.update(re.findall(r'^class_name +(\w+)', open(f).read(), re.M))
 NAME = re.compile(r'(?<![\w.])(?:' + '|'.join(sorted(names)) + r')\b')
-PATH = re.compile(r'(?:res://scripts|\.\.)/(?:client|rt)/[\w./]*')
+PATH = re.compile(r'(?:res://scripts|\.\.)/(?:client|rt)/[\w./]*|res://staging/[\w./]*')
 TOKEN = re.compile(r'("""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\')|#[^\n]*')   # a string, or else a comment
 bad = 0
 for f in sorted(RULES):

@@ -8,7 +8,7 @@ text = []   # the strings of all files. In the code each is replaced by "@its nu
 def hide(m):
     if not m[1]: return ''
     text.append(m[1].strip('"\'')); return f'"@{len(text) - 1}"' + '\n' * m[1].count('\n')
-CODE = {f: TOKEN.sub(hide, open(f).read()) for f in sorted(glob.glob('scripts/**/*.gd', recursive=True))}
+CODE = {f: TOKEN.sub(hide, open(f).read()) for f in sorted(glob.glob('scripts/**/*.gd', recursive=True) + glob.glob('staging/**/*.gd', recursive=True))}
 
 def split(s, at):   # what stands between the commas from `at`, which is behind an opening bracket, up to its closing one
     depth, last, out = 0, at, []
@@ -94,7 +94,7 @@ def looked_for(files, seeds):
     return found
 
 RULES = [f for f in CODE if f.startswith('scripts/sim/') or f == 'scripts/net.gd']
-SEEN = [f for f in CODE if f.startswith('scripts/client/') or f in ('scripts/net.gd', 'scripts/online.gd')]
+SEEN = [f for f in CODE if f.startswith(('scripts/client/', 'staging/')) or f in ('scripts/net.gd', 'scripts/online.gd')]
 bad = 0
 def check(sent, known, what):
     global bad

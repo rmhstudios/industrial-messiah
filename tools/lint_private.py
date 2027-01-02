@@ -1,10 +1,8 @@
 """A leading `_` says "only for this file and the scripts that extend it". Finds every place in scripts/ that reaches into another file's
 name, with a dot or by a string. What a receiver is, the text mostly does not say: `x._name` is a fault unless x is self or super, or the
-file declares `_name` itself and x is not clearly of another class. tests/ and tools/ may look inside."""
+file declares `_name` itself and x is not clearly of another class. staging/, tests/ and tools/ may look inside."""
 import re, glob, sys, os
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-# Staging code, which gets its own folder soon: it puts the game into a pose and takes pictures or times of it, and may look inside like a test.
-STAGING = {'scripts/client/bench.gd', 'scripts/client/director.gd', 'scripts/client/stage.gd'}
 # The engine's own virtual functions: anybody may call them.
 ENGINE = {'_init', '_static_init', '_ready', '_process', '_physics_process', '_enter_tree', '_exit_tree', '_notification', '_input', '_unhandled_input',
           '_unhandled_key_input', '_shortcut_input', '_gui_input', '_draw', '_get', '_set', '_to_string', '_get_property_list', '_get_minimum_size',
@@ -14,7 +12,8 @@ DECL = re.compile(r'^(\t*)(?:@\w+(?:\([^)\n]*\))? +)*(?:static )?(?:func|var|con
 DOT = re.compile(r'((?:\w+(?:\("\w*"\))?\.)*\w*)([)\]"]?)\s*\.(_\w+)')
 BY_NAME = re.compile(r'(?:(\w+)\.)?\b(call|call_deferred|callv|has_method|has_signal|emit_signal|get|set|set_deferred|rpc|rpc_id|tween_property|Callable)\(\s*(?:[\w.]+,\s*)?[&^]?["\'](_\w+)["\'] *[,)]')
 
-FILES = sorted(f.replace('\\', '/') for f in glob.glob('scripts/**/*.gd', recursive=True))
+# staging/ puts the game into a pose and takes pictures or times of it, and may look inside like a test. Its files are read for their names all the same.
+FILES = sorted(f.replace('\\', '/') for d in ('scripts', 'staging') for f in glob.glob(d + '/**/*.gd', recursive=True))
 TEXT = {f: open(f, encoding='utf-8').read() for f in FILES}
 
 def bare(m):   # a string that is one word stays, so that feature("id") can be read. Of all others only the lines are left
@@ -22,7 +21,7 @@ def bare(m):   # a string that is one word stays, so that feature("id") can be r
     return m[1] if re.fullmatch(r'["\']\w*["\']', m[1]) else '""' + '\n' * m[1].count('\n')
 CODE = {f: TOKEN.sub(bare, TEXT[f]) for f in FILES}   # neither words nor comments
 CLASSES = {m[1]: f for f in FILES for m in re.finditer(r'^class_name +(\w+)', CODE[f], re.M)}
-if os.path.exists('project.godot'): CLASSES.update(re.findall(r'^(\w+)="\*?res://(scripts/[\w/]+\.gd)"', open('project.godot', encoding='utf-8').read(), re.M))
+if os.path.exists('project.godot'): CLASSES.update(re.findall(r'^(\w+)="\*?res://((?:scripts|staging)/[\w/]+\.gd)"', open('project.godot', encoding='utf-8').read(), re.M))
 
 def chain(f):   # the file and those it extends
     out = []
@@ -67,7 +66,7 @@ def stranger(f, expr):   # True if the receiver is clearly something of another 
 
 def faults():
     for f in FILES:
-        if f in STAGING: continue
+        if f.startswith('staging/'): continue
         mine = own(f)
         for i, line in enumerate(CODE[f].split('\n'), 1):
             for m in DOT.finditer(line):

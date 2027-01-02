@@ -28,10 +28,10 @@ func _ready() -> void:
 		var e := Net.host(o, true, int(args.get("port", str(Net.PORT))))
 		if e == "": Note.info("SERVER", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed])
 		else: Note.error("SERVER", e); get_tree().quit(1)
-		if e == "" and args.has("rich"): Stage.rich(Net.sim)
-		if e == "" and args.has("flood") and Net.sim.planet == 1: Stage.last_day(Net.sim)
-		if e == "" and args.has("giants"): Stage.parade(self, Net.sim)
-		if e == "" and args.has("full"): Stage.full(self, Net.sim)
+		if e == "" and args.has("rich"): _staging("stage").rich(Net.sim)
+		if e == "" and args.has("flood") and Net.sim.planet == 1: _staging("stage").last_day(Net.sim)
+		if e == "" and args.has("giants"): _staging("stage").parade(self, Net.sim)
+		if e == "" and args.has("full"): _staging("stage").full(self, Net.sim)
 		if args.has("mic"): Voice.trial()
 		if e == "": update = Update.make(args); if update: add_child(update)
 		if e == "" and args.has("savestorm"): Saves.gap = 0; get_tree().process_frame.connect(func(): if not Net.saver.writing(): Net.save())   # tests/saves.sh
@@ -111,15 +111,21 @@ func _on(m: String, d: Variant) -> void:
 	if world: world.queue_free()
 	var film = load("res://tools/trailer/shots.gd").new() if args.has("trailer") else null; if film: film.a = args; film.prepare(Net.sim)
 	if film: var q: Vector3 = d.pos; d = Net.sim.views.welcome(1); d.you = 1; d.pos = q
-	if args.has("shot") and not args.has("state"): Director.prepare(args)
-	var last: bool = args.has("flood") and Net.sim != null and Net.sim.planet == 1; if last: Stage.last_day(Net.sim)
+	var director: GDScript = _staging("director") if args.has("shot") else null
+	if director and not args.has("state") and not director.prepare(args):
+		get_tree().quit(1)
+		return
+	var last: bool = args.has("flood") and Net.sim != null and Net.sim.planet == 1; if last: _staging("stage").last_day(Net.sim)
 	if args.has("shot") or last: var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.views.welcome(you); d.you = you; d.pos = p
 	if args.has("ready"): World.bare = true; RenderingServer.render_loop_enabled = false   # so it takes a minute and not ten, see tools/ready.gd
 	world = World.new(); world.name = "World"; add_child(world); world.setup(d)
 	if args.has("ready"): add_child(load("res://tools/ready.gd").new()); return
 	_bot()
 	if film: film.w = world; world.director = film; world.add_child(film); film.start()
-	if args.has("shot"): var dr := Director.new(); dr.w = world; dr.a = args; world.director = dr; world.add_child(dr); dr.start()
+	if director: var dr: Node = director.new(); dr.w = world; dr.a = args; world.director = dr; world.add_child(dr); dr.start()
+## What stages a situation or takes its picture lies in staging/, apart from the game, and is loaded only when a flag asks for it.
+func _staging(file: String) -> GDScript:
+	return load("res://staging/%s.gd" % file)
 func _bot() -> void:
 	if not args.has("bot") or args.bot in ["pad", "keys", "title", "crew", "online"]: return
 	var code = load("res://tests/client_bot.gd"); if not code.can_instantiate(): get_tree().quit(1); return

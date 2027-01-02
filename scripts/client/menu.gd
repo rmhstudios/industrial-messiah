@@ -7,13 +7,27 @@ func _ready() -> void:
 	layer = 10; root.theme = UI.theme(); root.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(root); root.resized.connect(_fit); bg = ColorRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); var m := ShaderMaterial.new(); m.shader = load("res://shaders/title.gdshader"); m.set_shader_parameter("noise_t", Mats.tex("noise")); for q in [["art", "title.jpg"], ["sky_t", "title_sky.jpg"], ["cut_t", "title_cut.png"]]: m.set_shader_parameter(q[0], load("res://assets/ui/" + q[1]))
 	bg.material = m; get_viewport().disable_3d = true; root.add_child(bg)
 	if Settings.profile.name == "": Settings.profile.name = ["Asher", "Ilyra", "Tahn", "Sefa", "Odrin", "Keziah"].pick_random()
-	ip = Settings.profile.last_ip; settings_page = load("res://scripts/client/windows/settings.gd").new(); lan.bind(Net.LAN_PORT); note = UI.label("", 16, UI.AMBER, "body", 600); note.add_theme_color_override("font_outline_color", UI.INK); note.add_theme_constant_override("outline_size", 8); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; note.anchor_right = 1.0; note.anchor_top = 0.94; note.anchor_bottom = 1.0; root.add_child(note); Pad.host = self; Pad.mouse(true); me.changed.connect(_someone); safe.changed.connect(_moved); get_window().files_dropped.connect(_take_in); go("news" if Settings.updated() else "home"); Sfx.music("title")
+	ip = Settings.profile.last_ip; settings_page = load("res://scripts/client/windows/settings.gd").new(); lan.bind(Net.LAN_PORT); note = UI.label("", 16, UI.AMBER, "body", 600); note.add_theme_color_override("font_outline_color", UI.INK); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _below(); Pad.host = self; Pad.mouse(true); me.changed.connect(_someone); safe.changed.connect(_moved); get_window().files_dropped.connect(_take_in); go("news" if Settings.updated() else "home"); Sfx.music("title")
 func _exit_tree() -> void: lan.close()
-func notice(t: String) -> void: note.text = t
+## What there is to say, by its kind: "bad" went wrong, "good" is done, "busy" is under way. In a window it stands in the room kept for it, see `_room`.
+const TONE := {bad = "bad", good = "good", busy = "echo"}
+func notice(t: String, kind := "bad") -> void:
+	if note.text == t: return
+	note.text = t; note.add_theme_color_override("font_color", UI.AMBER if note.get_parent() == root else UI.SAYS[TONE[kind]])
+## Two lines are kept free for it, so that nothing moves when there is something to say.
+const NOTE := 42.0
+func _room(c: Control) -> void:
+	var s := Control.new(); s.custom_minimum_size.y = NOTE; s.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(s); note.reparent(s, false); note.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	note.add_theme_constant_override("outline_size", 0); note.add_theme_font_size_override("font_size", 15); note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; note.max_lines_visible = 2; note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+## Without such a window it stands at the foot of the painting.
+func _below() -> void:
+	if note.get_parent(): note.get_parent().remove_child(note)
+	root.add_child(note); note.add_theme_constant_override("outline_size", 8); note.add_theme_font_size_override("font_size", 16); note.add_theme_color_override("font_color", UI.AMBER); note.vertical_alignment = VERTICAL_ALIGNMENT_TOP; note.autowrap_mode = TextServer.AUTOWRAP_OFF; note.max_lines_visible = -1; note.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	note.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); note.anchor_top = 0.94
 func redo_settings() -> void: go("settings", false)
 var row: VBoxContainer; var emblem: Control; var star: TextureRect   ## the first page: words below the name, all on one middle line. The star turns
 func _process(_d: float) -> void:
-	var way: String = Net.way_in(); if way != "": note.text = way
+	var way: String = Net.way_in(); if way != "": notice(way, "busy")
 	_newer(); _gate(_d); if page in ["continue", "past"]: _unpack_one()
 	while lan.get_available_packet_count() > 0:
 		var a = bytes_to_var(lan.get_packet()); var from := lan.get_packet_ip(); if a is Array and a.size() == 5 and a[0] == "IMSS" and a[3] is int:
@@ -39,6 +53,7 @@ var booth: Booth
 func pad_root() -> Control: return panel
 var legal := 0   ## which half of the credits
 var told := 0   ## which version of News
+const Problem := preload("res://scripts/client/windows/problem.gd")
 const THANKS := [["Creator", "RMH Studios"],
 	["Piano", "Salamander Grand Piano V3, recorded by Alexander Holm. Licensed under Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0). Pitched and softened for this game."],
 	["Voices of the songs", "Kokoro-82M by hexgrad, Apache License 2.0. Mixed and set to our own tunes. The words are from the Aramaic of Daniel."], ["Clocks", "OwlStorm and cabled_mess on freesound.org"], ["Stone, metal and leather", "Poly Haven"], ["People", "Shaped from the base mesh of MakeHuman"],
@@ -53,13 +68,14 @@ static func _licences() -> PackedStringArray:
 	var parts := "PARTS OF GODOT ENGINE\n"; for q in Engine.get_copyright_info(): for p in q.parts: parts += "\n%s: %s. %s" % [q.name, ", ".join(p.copyright), p.license]
 	t.append(parts); var all := Engine.get_license_info(); for k in all: t.append("%s\n\n%s" % [k, all[k]])
 	return t
+const READ := ["credits", "likeness", "news", "settings", "wiki"]   ## pages where nothing is asked for, so nothing is answered
 ## Where Back leads, when that is not the first page.
 const UP := {crash = "broke", past = "continue", clash = "continue", off = "past", gone = "past", leave = "own", back = "stored", address = "worlds", found = "worlds", own = "worlds", knock = "worlds", stored = "own", drop = "own"}
 func pad_back() -> void:
 	if page == "continue" and is_instance_valid(_mine) and _mine.cancel(): return
 	if page != "home": go(UP.get(page, "home"))
 func go(p: String, anim := true) -> void:
-	page = p; _news = false; if panel: panel.queue_free()
+	page = p; _news = false; _below(); if panel: panel.queue_free()
 	if glass: glass.queue_free(); glass = null
 	if booth: booth.queue_free(); booth = null; get_viewport().disable_3d = true; create_tween().tween_property(bg, "modulate:a", 1.0, 0.3)
 	note.text = ""; var c: VBoxContainer = null if p == "home" else UI.v(12 if p != "new" else 9); _shelf = null
@@ -79,7 +95,7 @@ func go(p: String, anim := true) -> void:
 				_top(c, "New expedition"); var called := UI.edit(o.name, "", func(t): o.name = t, 300); called.max_length = 60; c.add_child(_row("Name", called)); c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300)))
 				for k in Data.RULES: var r := UI.h(16); r.custom_minimum_size.y = 43; r.add_child(UI.rule(k, 15)); r.add_child(UI.gap()); r.add_child(UI.toggle(o.rules.get(k, true), func(x): o.rules[k] = x)); c.add_child(r); sz.y += 53.0
 				for k in Data.MEASURES: c.add_child(UI.measure(k, o.rules.get(k, "usual"), func(v): o.rules[k] = v; go("new", false))); sz.y += 53.0 - 40.0   # they take up what was left free
-				c.add_child(UI.gap()); var land := UI.button("Go", func(): _host({name = o.name if o.name != "" else "Expedition", rules = o.rules}), true, 17); c.add_child(land); panel.set_meta("first", land)
+				c.add_child(UI.gap()); _room(c); var land := UI.button("Go", func(): _host({name = o.name if o.name != "" else "Expedition", rules = o.rules}), true, 17); c.add_child(land); panel.set_meta("first", land)
 			"continue": sz = Vector2(940, 664); _own_worlds(c)
 			"past": sz = Vector2(870, 664); _past(c)
 			"clash": sz = Vector2(700, 300); _clash(c)
@@ -91,7 +107,7 @@ func go(p: String, anim := true) -> void:
 			"leave":
 				sz.y = 280.0; _ask(c, "Remove from your list?", "own", "%s is not deleted. It belongs to %s, and you can join again with its code." % [_cut(pick.get("name", "")), _cut(pick.get("owner", {}).get("name", "somebody else"))], [UI.signed("leave", "Remove from list", func(): _did(await there.forget(pick.id), "worlds"), true)])
 			"back":
-				sz.y = 280.0; _ask(c, "Restore this save?", "stored", "%s goes back to how it was on %s, for everybody who plays there." % [_cut(pick.get("name", "")), _when(_older.get("createdAt"))], [UI.signed("restore", "Restore", func(): if _did(await there.restore(pick.id, _older.id), "own"): notice("Restored"), true)])
+				sz.y = 280.0; _ask(c, "Restore this save?", "stored", "%s goes back to how it was on %s, for everybody who plays there." % [_cut(pick.get("name", "")), _when(_older.get("createdAt"))], [UI.signed("restore", "Restore", func(): if _did(await there.restore(pick.id, _older.id), "own"): notice("Restored", "good"), true)])
 			"worlds": sz = Vector2(760, 664) if me.state == "in" else Vector2(632, 520); _worlds(c)
 			"address": _top(c, "By address", "worlds"); _address(c, true)
 			"found": _found(c)
@@ -102,7 +118,7 @@ func go(p: String, anim := true) -> void:
 			"knock":
 				sz.y = 236.0; _top(c, "Password", "worlds"); var e := _secret("", func(t): secret = t); secret = ""; var on := func() -> void: _enter(asked.merged({password = secret}, true))
 				e.placeholder_text = ""; e.set_meta("done", on); e.text_submitted.connect(func(_t): on.call())
-				c.add_child(_row(_cut(asked.get("name", asked.get("code", ""))), e)); c.add_child(UI.gap()); c.add_child(UI.button("Join", on, true, 17)); panel.set_meta("first", e)
+				c.add_child(_row(_cut(asked.get("name", asked.get("code", ""))), e)); c.add_child(UI.gap()); _room(c); c.add_child(UI.button("Join", on, true, 17)); panel.set_meta("first", e)
 			"credits":
 				sz = Vector2(760, 640); _top(c, "Credits"); var l := UI.v(10); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.add_child(UI.tabs(["Thanks", "Licences"], legal, func(i): legal = i; go("credits", false)))
 				if legal == 0:
@@ -123,11 +139,13 @@ func go(p: String, anim := true) -> void:
 				else:   # once, after the first
 					sz.y = 246.0; _asks = true; Settings.profile.asked = true; Settings.save(); _ask(c, "The last game broke off", "home", "Send a report of this crash and of later ones to RMH Studios? It holds the error, your system and graphics card, and no names.", [UI.button("Show it", go.bind("crash")), UI.button("No", func(): _asks = false; go("home")), UI.button("Send", _agree, true)])
 			"crash":
-				sz = Vector2(760, 640); _top(c, "Crash report", "broke"); var l := UI.v(0); c.add_child(UI.scroll(l, Vector2(680, 440))); _lines(l, JSON.stringify(Tell.report(Report.log_of(_of), _of, "broke", Tell._names()), "  ")); c.add_child(UI.gap()); var on := UI.button("Send", _agree, true); c.add_child(on); panel.set_meta("first", on)
+				sz = Vector2(760, 640); _top(c, "Crash report", "broke"); var l := UI.v(0); c.add_child(UI.scroll(l, Vector2(680, 440))); Problem.lines(l, JSON.stringify(Tell.report(Report.log_of(_of), _of, "broke", Tell._names()), "  ")); c.add_child(UI.gap()); var on := UI.button("Send", _agree, true); c.add_child(on); panel.set_meta("first", on)
 			"report": sz = Vector2(760, 640); _top(c, "Report a problem"); _report(c)
 			"wiki": sz = Vector2(1156, 704); _top(c, "Wiki"); c.add_child(WikiView.new(576.0))
 			"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); glass = Likeness.new(); root.add_child(glass); glass.fill(c, g, go.bind("home"))
 			"settings": sz = Vector2(996, 684); settings_page.build(c, self, go.bind("home"))
+		if note.get_parent() == root and p not in READ: _room(c)   # no buttons at the foot of this one
+		if note.get_parent() != root: sz.y += NOTE + c.get_theme_constant("separation")
 		g.custom_minimum_size = sz; g.anchor_left = 0.5; g.anchor_right = 0.5; g.anchor_top = 0.5; g.anchor_bottom = 0.5; g.offset_left = -sz.x / 2; g.offset_right = sz.x / 2; g.offset_top = -sz.y / 2; g.offset_bottom = sz.y / 2; g.pivot_offset = sz * 0.5; root.add_child(g)
 		if p == "likeness": g.anchor_left = 1.0; g.anchor_right = 1.0; g.offset_left = -sz.x - 24.0; g.offset_right = -24.0; g.pivot_offset.x = sz.x
 	_fit(); panel.set_meta("slot", p); panel.set_meta("keep", p == "home"); panel.set_meta("back", "" if p == "home" else "back"); if anim: UI.appear(panel)
@@ -158,7 +176,7 @@ class Word extends Button:
 			var c := Vector2(x, size.y * 0.54); var p := PackedVector2Array(); for i in 8: p.append(c + Vector2.from_angle(i * PI / 4.0) * (r if i % 2 == 0 else r * 0.34))
 			draw_polyline(p + PackedVector2Array([p[0]]), Color("4a2a55"), big * 0.13, true); draw_colored_polygon(p, Color("ffd873"))
 # ---------------------------------------------------------------- a problem, see Report
-var _asks := false; var _of := ""; var _with := false   ## _asks: whether crash reports may be sent is still unanswered. The first line in the log of the game that broke off. Whether a save goes along
+var _asks := false; var _of := ""   ## _asks: whether crash reports may be sent is still unanswered. The first line in the log of the game that broke off.
 ## When the menu comes up: what the last game left behind.
 func tell() -> void:
 	if Report.broke:
@@ -167,13 +185,8 @@ func tell() -> void:
 	Tell.flush(Account.at)
 func _agree() -> void: _asks = false; Settings.put("crashes", true); Tell.crash(_of); Tell.flush(Account.at); go("home"); notice("The report goes to RMH Studios. Settings, Game turns this off")
 func _report(c: Control) -> void:
-	var t := Report.text(_of); var l := UI.v(0); c.add_child(UI.scroll(l, Vector2(680, 380))); _lines(l, t); var s := Saves.list(); _with = false
-	if not s.is_empty(): c.add_child(_row("Add the save of %s" % _cut(s[0].title), UI.toggle(false, func(x): _with = x)))
-	c.add_child(UI.label("GitHub is public. Everybody can read what you attach there.", 15, UI.AMBER)); c.add_child(UI.gap())
-	var on := UI.signed("export", "Save it and open GitHub", func(): _hand_in(t, s[0].file if _with else ""), true); c.add_child(on); panel.set_meta("first", on)
-func _lines(l: Control, t: String) -> void:   # a piece a frame, so that the page opens at once
-	var all := t.split("\n"); var i := 0
-	while i < all.size() and is_instance_valid(l): l.add_child(UI.wrap(UI.label("\n".join(all.slice(i, i + 40)), 13), 650)); i += 40; await get_tree().process_frame
+	var t := Report.text(_of); var s := Saves.list(); var choice := {save = false}
+	var on := Problem.sheet(c, t, "" if s.is_empty() else _cut(s[0].title), choice, func(): _hand_in(t, s[0].file if choice.save else "")); panel.set_meta("first", on)
 func _hand_in(t: String, save: String) -> void:
 	var r := Report.pack(t, save); if r.has("error"): notice("Could not write it: %s" % r.error); return
 	notice("Attach %s to the form" % r.at.get_file()); Report.hand_in(r.at)
@@ -186,14 +199,14 @@ var _shelf: VBoxContainer; var _got := {}; var _next := ""; var _turn := 0; var 
 
 ## Signed in, signed out or on the way there.
 func _someone() -> void:
-	if page == "continue": go("continue", false); note.text = me.error; return
+	if page == "continue": go("continue", false); notice(me.error); return
 	if page not in ["worlds", "address", "found", "own", "stored", "drop", "leave", "back", "knock"]: return
 	if me.state != "in": _got = {}
-	go("worlds", false); note.text = me.error
+	go("worlds", false); notice(me.error)
 ## What is under way is said below, and what stands in the list does not grow old.
 func _gate(dt: float) -> void:
 	var way: String = there.busy if there.busy != "" else safe.busy
-	if way != "": note.text = way; _was = way
+	if way != "": notice(way, "busy"); _was = way
 	elif _was != "":
 		if note.text == _was: note.text = ""
 		_was = ""
@@ -210,7 +223,7 @@ func _worlds(c: Control) -> void:
 	var e := UI.edit(code, "Code or link", func(t): code = t, 300); e.set_meta("done", _by_code); e.text_submitted.connect(func(_t): _by_code()); panel.set_meta("first", e); var q := UI.h(10); q.add_child(e); q.add_child(UI.button("Join", _by_code)); q.add_child(UI.gap()); c.add_child(q)
 	if tab == 1: var f := UI.edit(ask, "Search", func(t): ask = t; _next = ""; _again = 0.4, 200); q.add_child(f)
 	_shelf = UI.v(6); _shelf.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.add_child(UI.scroll(_shelf, Vector2(680, 430))); _fill_shelf(); _again = 0.0
-	var l := UI.h(10); c.add_child(l); var n := UI.button("New world", func(): made = {name = o.name, visibility = "unlisted", password = "", save = ""}; go("found"), true, 16); l.add_child(n); l.add_child(UI.button("By address", go.bind("address"))); l.add_child(UI.gap()); l.add_child(_clip(me.user.get("name", ""), 160, 14, UI.DIM)); l.add_child(UI.button("Sign out", func(): me.sign_out()))
+	_room(c); var l := UI.h(10); c.add_child(l); var n := UI.button("New world", func(): made = {name = o.name, visibility = "unlisted", password = "", save = ""}; go("found"), true, 16); l.add_child(n); l.add_child(UI.button("By address", go.bind("address"))); l.add_child(UI.gap()); l.add_child(_clip(me.user.get("name", ""), 160, 14, UI.DIM)); l.add_child(UI.button("Sign out", func(): me.sign_out()))
 static func _cut(t: Variant, n := 28) -> String: var x := str(t); return x if x.length() <= n else x.left(n - 1) + "…"
 ## A name others have chosen: it never pushes anything else aside.
 func _clip(t: Variant, w: float, size := 15, tone := UI.BONE) -> Label: var l := UI.label(_cut(t, 40), size, tone); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.custom_minimum_size.x = minf(w, l.get_theme_font("font").get_string_size(l.text, 0, -1, size).x + 3.0); return l
@@ -244,7 +257,7 @@ func _col(t: Variant, w: float, size := 15, tone := UI.BONE, right := false) -> 
 	return l
 ## A question before something that cannot be taken back.
 func _ask(c: Control, t: String, back: String, what: String, l: Array) -> void:
-	_top(c, t, back); c.add_child(UI.wrap(UI.label(what, 15), 552)); c.add_child(UI.gap()); var r := UI.h(12); c.add_child(r); r.add_child(UI.gap()); for b in l: r.add_child(b)
+	_top(c, t, back); c.add_child(UI.wrap(UI.label(what, 15), 552)); c.add_child(UI.gap()); _room(c); var r := UI.h(12); c.add_child(r); r.add_child(UI.gap()); for b in l: r.add_child(b)
 var _older := {}   ## the save of an online world that is asked about
 ## So that a controller finds the same button again when the list has been filled anew.
 func _named(b: Button, w: Dictionary, k: String) -> Button: b.set_meta("what", "%s %s" % [k, w.get("id", w.get("name", ""))]); return b
@@ -270,32 +283,32 @@ func _did(a: Dictionary, to := "") -> bool:
 func _found(c: Control) -> void:
 	_top(c, "New world", "worlds"); c.add_child(_row("Name", UI.edit(made.name, "", func(t): made.name = t, 300))); c.add_child(_row("Open to", UI.tabs(["Anyone with the code", "Everybody"], int(made.visibility == "public"), func(i): made.visibility = ["unlisted", "public"][i]; go("found", false)))); c.add_child(_row("Password", _secret(made.password, func(t): made.password = t)))
 	var l := Saves.list(); var saves := l.map(func(s): return s.name); if saves: c.add_child(_row("Begin with", UI.choice(["A new garden"] + l.map(func(s): return _cut(s.title)), saves.find(made.save) + 1, func(i): made.save = saves[i - 1] if i > 0 else "", 300)))
-	c.add_child(UI.gap()); var b := UI.button("Go", _create, true, 17); c.add_child(b); panel.set_meta("first", b)
+	c.add_child(UI.gap()); _room(c); var b := UI.button("Go", _create, true, 17); c.add_child(b); panel.set_meta("first", b)
 func _create() -> void:
 	if there.busy != "": return
 	var a: Dictionary = await there.create(made.name.strip_edges() if made.name.strip_edges() != "" else "Expedition", made.visibility, made.password, made.save); if _did(a): tab = 0; _enter({id = a.world.id, name = a.world.name})
 func _open(w: Dictionary) -> void: pick = w; made = {name = w.name, password = ""}; go("own")
 ## One world: what everybody can do who has been in it, and what only its owner can.
 func _own(c: Control) -> void:
-	_top(c, _cut(pick.name), "worlds"); var name_: Label = UI.band(c).get_child(1).get_child(0); name_.custom_minimum_size.x = minf(430.0, name_.get_minimum_size().x); name_.clip_text = true; name_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # others have chosen it, and it may be all W
-	var k := UI.h(10); k.add_child(UI.label(pick.get("code", ""), 20, UI.BONE, "body", 600)); k.add_child(UI.button("Copy link", func(): DisplayServer.clipboard_set(there.link(pick.code)); notice("Link copied"), true)); c.add_child(_row("Code", k)); var l := UI.h(10); var take := [UI.signed("download", "Download", _download), UI.signed("import", "Save a copy", _copy)]
+	_top(c, _cut(pick.name), "worlds"); var name_: Label = UI.band(c).get_child(1).get_child(0); name_.custom_minimum_size.x = minf(430.0, name_.get_theme_font("font").get_string_size(name_.text, 0, -1, name_.get_theme_font_size("font_size")).x + 3.0); name_.clip_text = true; name_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # others have chosen it, and it may be all W. Not yet in the tree, the label cannot tell its own size
+	var k := UI.h(10); k.add_child(UI.label(pick.get("code", ""), 20, UI.BONE, "body", 600)); k.add_child(UI.button("Copy link", func(): DisplayServer.clipboard_set(there.link(pick.code)); notice("Link copied", "good"), true)); c.add_child(_row("Code", k)); var l := UI.h(10); var take := [UI.signed("download", "Download", _download), UI.signed("import", "Save a copy", _copy)]
 	if not pick.get("mine"):
-		c.add_child(UI.gap()); c.add_child(l); for b in take + [UI.gap(), UI.signed("leave", "Remove", go.bind("leave"))]: l.add_child(b)
+		c.add_child(UI.gap()); _room(c); c.add_child(l); for b in take + [UI.gap(), UI.signed("leave", "Remove", go.bind("leave"))]: l.add_child(b)
 		return
-	k.add_child(UI.button("New code", func(): if _did(await there.change(pick.id, {newCode = true}), "own"): notice("The old code and its links no longer work")))
+	k.add_child(UI.button("New code", func(): if _did(await there.change(pick.id, {newCode = true}), "own"): notice("The old code and its links no longer work", "good")))
 	c.add_child(_row("Open to", UI.tabs(["Anyone with the code", "Everybody"], int(pick.visibility == "public"), func(i): _did(await there.change(pick.id, {visibility = ["unlisted", "public"][i]}), "own"))))
 	c.add_child(_row("Name", UI.edit(made.name, "", func(t): made.name = t, 300))); var e := _secret(made.password, func(t): made.password = t); var p := UI.h(10); if pick.get("locked"): e.placeholder_text = "Unchanged"; e.custom_minimum_size.x = 150; p.add_child(UI.button("Remove password", func(): _did(await there.change(pick.id, {password = null}), "own")))
 	p.add_child(e); c.add_child(_row("Password", p)); var b := UI.button("Save", _keep, true); var s := UI.h(10); s.add_child(UI.gap()); s.add_child(b); c.add_child(s); c.add_child(UI.gap())
-	c.add_child(l); for q in take + [UI.signed("restore", "Earlier saves", go.bind("stored")), UI.gap(), UI.signed("delete", "Delete", go.bind("drop"))]: l.add_child(q)
+	_room(c); c.add_child(l); for q in take + [UI.signed("restore", "Earlier saves", go.bind("stored")), UI.gap(), UI.signed("delete", "Delete", go.bind("drop"))]: l.add_child(q)
 func _keep() -> void:
 	var f := {}; var n: String = made.name.strip_edges(); if n != "" and n != pick.name: f.name = n
 	if made.password != "": f.password = made.password
-	if f and _did(await there.change(pick.id, f)): made.password = ""; go("own", false); notice("Saved")
+	if f and _did(await there.change(pick.id, f)): made.password = ""; go("own", false); notice("Saved", "good")
 func _copy() -> void:
-	var a: Dictionary = await there.keep_copy(pick.id); if _did(a): notice("Saved under Continue as " + _cut(a.get("name", pick.name)))
+	var a: Dictionary = await there.keep_copy(pick.id); if _did(a): notice("Saved under Continue as " + _cut(a.get("name", pick.name)), "good")
 func _download() -> void: UI.files(root, FileDialog.FILE_MODE_SAVE_FILE, Saves.key(pick.name), func(p): _download_to(p[0]))
-func _download_to(p: String) -> void: if _did(await there.download(pick.id, p)): notice("Downloaded")
-func _drop() -> void: if _did(await there.remove(pick.id), "worlds"): notice("Deleted")
+func _download_to(p: String) -> void: if _did(await there.download(pick.id, p)): notice("Downloaded", "good")
+func _drop() -> void: if _did(await there.remove(pick.id), "worlds"): notice("Deleted", "good")
 func _stored(l: Array) -> void:
 	for k in _shelf.get_children(): _shelf.remove_child(k); k.queue_free()
 	for s: Dictionary in l:
@@ -317,7 +330,7 @@ func _own_worlds(c: Control) -> void:
 	var b := UI.h(10); c.add_child(b); b.add_child(UI.edit(_look, "Search", func(t): _look = t; _list_worlds(), 240)); b.add_child(UI.gap()); b.add_child(UI.label("Sort by", 14, UI.DIM)); _by = UI.choice(SORTS, _kept().sort, func(i): _kept().sort = i; Settings.save(); _list_worlds(), 150); b.add_child(_by); b.add_child(UI.signed("import", "Import", _import))
 	_mine = DragList.new(); _mine.dropped.connect(_dropped); c.add_child(UI.scroll(_mine, Vector2(850, 420 if me.state != "in" else 480))); _list_worlds()
 	if me.state == "in": return
-	var f := UI.h(14); f.custom_minimum_size.y = 40; c.add_child(f); f.add_child(UI.label("Go on in your browser" if me.state == "asking" else "Signed in, you can go on with them on any computer", 14, UI.DIM)); f.add_child(UI.gap())
+	_room(c); var f := UI.h(14); f.custom_minimum_size.y = 40; c.add_child(f); f.add_child(UI.label("Go on in your browser" if me.state == "asking" else "Signed in, you can go on with them on any computer", 14, UI.DIM)); f.add_child(UI.gap())
 	f.add_child(UI.button("Cancel", func(): me.cancel()) if me.state == "asking" else UI.button("Sign in with RMH Studios", func(): note.text = ""; me.sign_in()))
 func _list_worlds() -> void:
 	_late = _mine.held != null; if _late: return   # not under the hand, see `_dropped`
@@ -406,7 +419,7 @@ func _safe(a: Dictionary) -> bool:
 func _past(c: Control) -> void:
 	_wait.clear(); _top(c, _cut(own.title), "continue"); _title = own.title; var h := UI.h(18); c.add_child(h); h.add_child(_picture(own, Vector2(320, 180))); var v := UI.v(12); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(v)
 	var r := UI.h(8); v.add_child(r); var e := UI.edit(own.title, "Name", func(t): _title = t, 120); e.max_length = 60; e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; e.text_submitted.connect(func(_t): _rename()); r.add_child(e); r.add_child(UI.signed("rename", "Rename", _rename))
-	var x := UI.h(8); v.add_child(x); x.add_child(UI.signed("duplicate", "Duplicate", func(): _work(safe.twice.bind(own), func(a): go("continue", false); notice("Duplicated as " + _cut(a.title))))); x.add_child(UI.signed("export", "Export", _export)); x.add_child(UI.signed("delete", "Delete", go.bind("gone")))
+	var x := UI.h(8); v.add_child(x); x.add_child(UI.signed("duplicate", "Duplicate", func(): _work(safe.twice.bind(own), func(a): go("continue", false); notice("Duplicated as " + _cut(a.title), "good")))); x.add_child(UI.signed("export", "Export", _export)); x.add_child(UI.signed("delete", "Delete", go.bind("gone")))
 	_where = UI.h(8); v.add_child(_where); _tell_where()
 	var d: Dictionary = own.get("sum", {}); var f := UI.h(8); c.add_child(f); for q in [["Played", UI.clock(own.time) if own.time >= 0.0 else ""], ["Created", _date(own.born)]] + ([["Day", d.days], ["Rank", d.rank], ["Buildings", Data.fmt(d.built)], ["Raids won", d.won], ["Players", d.folk]] if d else []) + ([["Guide", "%d of %d" % [mini(d.guide, Data.OBJECTIVES.size()), Data.OBJECTIVES.size()]]] if d.get("guide", 0) > 0 else []): var k := UI.v(0); k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; k.add_child(UI.label(str(q[1]), 16)); k.add_child(UI.label(q[0], 13, UI.DIM)); f.add_child(k)
 	var tabs := UI.tabs(["Players", "Earlier saves"], _part, func(i): _part = i; go("past", false)); tabs.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; c.add_child(tabs); var l := UI.v(4); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.add_child(UI.scroll(l, Vector2(780, 232)))
@@ -447,7 +460,7 @@ func _renamed(a: Dictionary) -> void:
 	for q in safe.rows(): if q.name == a.name and q.state != "there": own = q
 	go("past", false)
 func _export() -> void: UI.files(root, FileDialog.FILE_MODE_SAVE_FILE, Saves.key(own.title), func(p): _export_to(p[0]))
-func _export_to(p: String) -> void: _work(safe.export.bind(own, p), func(_a): notice("Exported"))
+func _export_to(p: String) -> void: _work(safe.export.bind(own, p), func(_a): notice("Exported", "good"))
 func _import() -> void: UI.files(root, FileDialog.FILE_MODE_OPEN_FILES, "", _take_in)
 ## Also when they are dropped on the window.
 func _take_in(paths: PackedStringArray) -> void:
@@ -455,7 +468,7 @@ func _take_in(paths: PackedStringArray) -> void:
 	_landing = true; var bad := ""; var last := ""; for p in paths: var a: Dictionary = await safe.bring_in(p); if a.has("error"): bad = "%s: %s" % [_cut(p.get_file()), a.error]
 	else: last = a.title
 	_landing = false; if not is_inside_tree(): return
-	go("continue", false); notice(bad if bad != "" else "" if last == "" else "Imported as " + _cut(last) if paths.size() == 1 else "%d worlds imported" % paths.size())
+	go("continue", false); notice(bad if bad != "" else "" if last == "" else "Imported as " + _cut(last) if paths.size() == 1 else "%d worlds imported" % paths.size(), "bad" if bad != "" else "good")
 func _go_back(v: Dictionary) -> void:
 	if _landing or safe.busy != "": return
 	_landing = true; var a: Dictionary = await safe.earlier(own, v); _landing = false; if _safe(a): _host({save = a.name, copy = a.copy})

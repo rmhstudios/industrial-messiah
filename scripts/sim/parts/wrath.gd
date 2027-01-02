@@ -5,7 +5,6 @@ class_name Wrath extends Part
 ## It also knows every band of raiders there is, so that whatever counts them or sends them home means those of one band.
 
 const W := Data.WRATH; const B := Data.BONDS
-const OLD := 0.3                      ## what a point of wrath in a world from before takes from the relationship
 const CALLED := {sworn = "a sworn enemy", friend = "a friend", ally = "an ally"}   ## a level in a sentence, where its id will not do
 ## What moved a relationship, in words for players.
 const WHY := {works = "a works broken", dig = "a load dug by hand", giant = "a giant on its land", load = "loads of the autopilot", charter = "a charter on its land", wreck = "a lost harvester taken", stronghold = "a stronghold broken", failed = "a contract failed",
@@ -319,7 +318,7 @@ func state() -> Dictionary:
 	if truce.max() > 0.0: d.truce = truce.map(func(x): return ceili(x / 60.0) * 60)
 	return d
 ## Bands and who is in them are saved with the raid, see Passing.now.
-## `bonds` says that `Sim.rep` is the one relationship: before that there was wrath beside it, and nothing said so.
+## `bonds` says that `Sim.rep` is the one relationship, see `Older`.
 func keep() -> Dictionary:
 	var d := {}
 	if full_of.max() > 0.0: d.w = full_of.duplicate()
@@ -345,8 +344,5 @@ func take(d: Dictionary) -> void:
 	full_of = _four(d.get("w"), 0.0, 1e6); grown = _four(d.get("grown"), -W.gift, 1e6); dear = _four(d.get("dear"), 0.0, B.cool * 20.0); truce = _four(d.get("truce"), 0.0, B.truce); quiet = _four(d.get("quiet"), 0.0, B.calm)
 	held = _four(d.get("held"), 0.0, 4.0).map(func(x): return int(x)); eased = _num(d.get("eased"), 0.0, B.loads, 0.0); lesson = d.get("lesson") is bool and d.lesson
 	last = range(4).map(func(i): return [d.why[i][0], roundi(_num(d.why[i][1], -200.0, 200.0, 0.0))] if d.get("why") is Array and d.why.size() == 4 and d.why[i] is Array and d.why[i].size() == 2 and d.why[i][0] is String and WHY.has(d.why[i][0]) else [])
-	var rep := _four(s.rep, -100.0, 100.0)
 	party_t = _num(d.get("rest"), 0.0, W.rest, 0.0); coming = int(_num(d.get("coming"), -1.0, 3.0, -1.0)); parties = int(_num(d.get("parties"), 0.0, 1e6, 0.0)); _came = _num(d.get("came"), -1e9, s.time, -1e9)
-	if not d.has("bonds"):   # a world from before: what wrath there was is in the relationship, and nobody wakes up to a sworn enemy or to a raid that was due
-		rep = range(4).map(func(i): return maxf(B.levels.neutral - 1.0, roundf(rep[i] - OLD * full_of[i]))); full_of = _four(null, 0.0, 0.0); grown = _four(null, 0.0, 0.0); lesson = coming >= 0 and s.raids_won == 0; if not lesson: coming = -1
-	s.rep = rep; _pairs(); towed = d.towed.filter(func(i): return i is int and i >= 0 and i < Data.WRECKS.size()) if d.get("towed") is Array else []
+	s.rep = _four(s.rep, -100.0, 100.0); _pairs(); towed = d.towed.filter(func(i): return i is int and i >= 0 and i < Data.WRECKS.size()) if d.get("towed") is Array else []

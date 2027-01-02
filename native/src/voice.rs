@@ -79,7 +79,9 @@ impl Decoder {
     }
     fn one(p: *mut opus::OpusDecoder, b: &[u8], copy: bool, out: &mut [f32; FRAME]) -> bool {
         // SAFETY: a live decoder, and lengths are those of the buffers.
-        let n = unsafe { opus::opus_decode_float(p, b.as_ptr(), b.len() as i32, out.as_mut_ptr(), FRAME as i32, copy as i32) };
+        let n = unsafe {
+            opus::opus_decode_float(p, b.as_ptr(), b.len() as i32, out.as_mut_ptr(), FRAME as i32, copy as i32)
+        };
         out.iter_mut().for_each(|v| *v = if v.is_finite() { v.clamp(-1.0, 1.0) } else { 0.0 });
         n == FRAME as i32
     }
@@ -94,8 +96,16 @@ impl Decoder {
             return false;
         }
         // SAFETY: both are single blocks of this size with no pointers into themselves, as opus_decoder_get_size promises.
-        unsafe { std::ptr::copy_nonoverlapping(self.0 as *const u8, self.1 as *mut u8, opus::opus_decoder_get_size(1) as usize) };
-        if !Self::one(self.1, b, true, out) || out.chunks(FRAME / 4).any(|q| q.iter().filter(|v| v.abs() > 0.97).count() > 40) {
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                self.0 as *const u8,
+                self.1 as *mut u8,
+                opus::opus_decoder_get_size(1) as usize,
+            )
+        };
+        if !Self::one(self.1, b, true, out)
+            || out.chunks(FRAME / 4).any(|q| q.iter().filter(|v| v.abs() > 0.97).count() > 40)
+        {
             return false;
         }
         std::mem::swap(&mut self.0, &mut self.1);
@@ -128,8 +138,13 @@ impl Bridge {
     fn guess(&mut self, y: &mut [f32; FRAME]) {
         if self.round.is_empty() {
             let x = &self.last;
-            let sum = |l: usize| (400..800).map(|i| x[i] * x[i - l]).sum::<f32>() / (400..800).map(|i| x[i - l] * x[i - l]).sum::<f32>().max(1e-6).sqrt();
-            let p = (40..280).max_by(|&a, &b| (sum(a) * (1.0 - a as f32 * 3e-4)).total_cmp(&(sum(b) * (1.0 - b as f32 * 3e-4)))).unwrap();
+            let sum = |l: usize| {
+                (400..800).map(|i| x[i] * x[i - l]).sum::<f32>()
+                    / (400..800).map(|i| x[i - l] * x[i - l]).sum::<f32>().max(1e-6).sqrt()
+            };
+            let p = (40..280)
+                .max_by(|&a, &b| (sum(a) * (1.0 - a as f32 * 3e-4)).total_cmp(&(sum(b) * (1.0 - b as f32 * 3e-4))))
+                .unwrap();
             self.round = x[800 - p..].to_vec();
             for i in 0..16 {
                 let k = (i + 1) as f32 / 17.0; // the end leads into the beginning
@@ -221,8 +236,24 @@ pub struct Mouth {
 impl Mouth {
     pub fn new(rate: f64, seed: u32) -> Self {
         Mouth {
-            down: Down::new(rate), raw: vec![], low: Biquad::high(80.0, 0.7), gain: 2.0, floor: -60.0, hang: 0, key: 0, tongue: Tongue::new(seed), secret: false,
-            wait: [[0.0; HOP]; WAIT], open: 0.0, tail: 0, frame: vec![], enc: Encoder::new(), burst: seed as u8, seq: 0, live: false, level: 0.0,
+            down: Down::new(rate),
+            raw: vec![],
+            low: Biquad::high(80.0, 0.7),
+            gain: 2.0,
+            floor: -60.0,
+            hang: 0,
+            key: 0,
+            tongue: Tongue::new(seed),
+            secret: false,
+            wait: [[0.0; HOP]; WAIT],
+            open: 0.0,
+            tail: 0,
+            frame: vec![],
+            enc: Encoder::new(),
+            burst: seed as u8,
+            seq: 0,
+            live: false,
+            level: 0.0,
         }
     }
     /// talk: the key is down, or the microphone is open for good. secret: speak the tongue of angels.
@@ -248,7 +279,8 @@ impl Mouth {
         x.iter_mut().for_each(|v| *v = self.low.run(*v));
         let db = 10.0 * (x.iter().map(|v| v * v).sum::<f32>() / HOP as f32 + 1e-10).log10();
         if self.key > 0 {
-            self.floor = if db < self.floor { self.floor + (db - self.floor) * 0.2 } else { self.floor + 0.025 }.clamp(-75.0, -36.0);
+            self.floor = if db < self.floor { self.floor + (db - self.floor) * 0.2 } else { self.floor + 0.025 }
+                .clamp(-75.0, -36.0);
         }
         let loud = self.key > 0 && db > (self.floor + 9.0).max(-56.0);
         self.hang = if loud { (self.hang + 12).clamp(0, 36) } else { self.hang - 1 }; // a click alone is not speech
@@ -273,7 +305,8 @@ impl Mouth {
             y.iter_mut().enumerate().for_each(|(i, v)| *v *= a + (b - a) * (i + 1) as f32 / HOP as f32);
             self.open = b;
         }
-        self.level = if sound { self.level.max((y.iter().map(|v| v * v).sum::<f32>() / HOP as f32).sqrt()) } else { 0.0 };
+        self.level =
+            if sound { self.level.max((y.iter().map(|v| v * v).sum::<f32>() / HOP as f32).sqrt()) } else { 0.0 };
         if sound && !self.live {
             self.live = true;
             self.burst = self.burst.wrapping_add(1);
@@ -324,7 +357,17 @@ struct Hall {
 }
 impl Hall {
     fn new() -> Self {
-        Hall { past: [0.0; 2048], at: 0, turn: 0.0, lift: 0.0, rooms: [571, 743, 967, 1181].map(|n| vec![0.0; n]), ends: [0; 4], dull: [0.0; 4], clear: Biquad::high(260.0, 0.7), left: 0.0 }
+        Hall {
+            past: [0.0; 2048],
+            at: 0,
+            turn: 0.0,
+            lift: 0.0,
+            rooms: [571, 743, 967, 1181].map(|n| vec![0.0; n]),
+            ends: [0; 4],
+            dull: [0.0; 4],
+            clear: Biquad::high(260.0, 0.7),
+            left: 0.0,
+        }
     }
     fn rings(&self) -> bool {
         self.left > 4e-4
@@ -343,7 +386,10 @@ impl Hall {
         let many = self.back(210.0 + 26.0 * s) + self.back(355.0 + 31.0 * c);
         // an octave up: two readers run towards now at double speed and take turns
         self.lift = (self.lift + 1.0 / 900.0) % 1.0;
-        let up: f32 = [self.lift, (self.lift + 0.5) % 1.0].iter().map(|&p| self.back(2.0 + (1.0 - p) * 900.0) * (1.0 - (2.0 * p - 1.0).abs())).sum();
+        let up: f32 = [self.lift, (self.lift + 0.5) % 1.0]
+            .iter()
+            .map(|&p| self.back(2.0 + (1.0 - p) * 900.0) * (1.0 - (2.0 * p - 1.0).abs()))
+            .sum();
         let into = self.clear.run(x * 0.5 + many * 0.28 + up * 0.55);
         for i in 0..4 {
             self.dull[i] += (self.rooms[i][self.ends[i]] - self.dull[i]) * 0.55;
@@ -403,8 +449,31 @@ const LONGEST: usize = 3840;
 impl Ear {
     pub fn new(seed: u32) -> Self {
         Ear {
-            dec: Decoder::new(), bridge: Bridge { last: [0.0; 800], round: vec![], at: 0, gain: 0.0 }, box_: BTreeMap::new(), later: vec![], burst: -1, next: 0, end: -1, going: false, wait: 0, want: LEAST, gaps: 0, ripe: Default::default(), fade: 0.0, foreign: false, count: Count::default(), level: 0.0, half: [0.0; 32],
-hall: Hall::new(), air: [Biquad::high(330.0, 0.7), Biquad::high(260.0, 0.7), Biquad::low(2300.0, 0.6)], dice: Dice::new(seed), breeze: Biquad::band(600.0, 500.0), gust: [600.0, 0.5, 0.0], echo: vec![0.0; 2720], echo_at: 0, tail: 0,
+            dec: Decoder::new(),
+            bridge: Bridge { last: [0.0; 800], round: vec![], at: 0, gain: 0.0 },
+            box_: BTreeMap::new(),
+            later: vec![],
+            burst: -1,
+            next: 0,
+            end: -1,
+            going: false,
+            wait: 0,
+            want: LEAST,
+            gaps: 0,
+            ripe: Default::default(),
+            fade: 0.0,
+            foreign: false,
+            count: Count::default(),
+            level: 0.0,
+            half: [0.0; 32],
+            hall: Hall::new(),
+            air: [Biquad::high(330.0, 0.7), Biquad::high(260.0, 0.7), Biquad::low(2300.0, 0.6)],
+            dice: Dice::new(seed),
+            breeze: Biquad::band(600.0, 500.0),
+            gust: [600.0, 0.5, 0.0],
+            echo: vec![0.0; 2720],
+            echo_at: 0,
+            tail: 0,
         }
     }
     pub fn push(&mut self, b: &[u8]) -> bool {
@@ -470,7 +539,11 @@ hall: Hall::new(), air: [Biquad::high(330.0, 0.7), Biquad::high(260.0, 0.7), Biq
         let mut e = 0.0;
         for o in out.iter_mut() {
             let v = self.ripe.pop_front();
-            self.fade = if self.going || self.ripe.len() > 80 { (self.fade + 0.0125).min(1.0) } else { (self.fade - 0.0125).max(0.0) };
+            self.fade = if self.going || self.ripe.len() > 80 {
+                (self.fade + 0.0125).min(1.0)
+            } else {
+                (self.fade - 0.0125).max(0.0)
+            };
             *o = v.unwrap_or(0.0) * self.fade;
             e += *o * *o;
         }
@@ -492,7 +565,11 @@ hall: Hall::new(), air: [Biquad::high(330.0, 0.7), Biquad::high(260.0, 0.7), Biq
             }
         }
         if let Some(b) = self.box_.remove(&self.next) {
-            if self.dec.run(&b, &mut y) { self.bridge.real(&mut y) } else { self.bridge.guess(&mut y) }
+            if self.dec.run(&b, &mut y) {
+                self.bridge.real(&mut y)
+            } else {
+                self.bridge.guess(&mut y)
+            }
             self.count.played += 1;
             self.gaps = 0;
             self.over();
@@ -541,7 +618,11 @@ hall: Hall::new(), air: [Biquad::high(330.0, 0.7), Biquad::high(260.0, 0.7), Biq
     /// The same speech from far away, carried on the wind: airy, with a breath of it around the words and a soft echo behind.
     pub fn afar(&mut self, x: &[f32], out: &mut Vec<f32>) {
         for (i, &v) in x.iter().enumerate() {
-            if self.going { self.tail = 13000 } else { self.tail = self.tail.saturating_sub(1) }
+            if self.going {
+                self.tail = 13000
+            } else {
+                self.tail = self.tail.saturating_sub(1)
+            }
             if self.tail == 0 {
                 self.echo[self.echo_at] = 0.0;
                 self.echo_at = (self.echo_at + 1) % self.echo.len();
@@ -584,7 +665,12 @@ impl NativeMouth {
     #[func]
     fn feed(&mut self, x: PackedVector2Array, talk: bool, secret: bool) -> Array<PackedByteArray> {
         let mut out = vec![];
-        self.m.feed(x.as_slice().iter().map(|v| if v.x.is_finite() && v.y.is_finite() { (v.x + v.y) * 0.5 } else { 0.0 }), talk, secret, &mut out);
+        self.m.feed(
+            x.as_slice().iter().map(|v| if v.x.is_finite() && v.y.is_finite() { (v.x + v.y) * 0.5 } else { 0.0 }),
+            talk,
+            secret,
+            &mut out,
+        );
         out.iter().map(|b| PackedByteArray::from(b.as_slice())).collect()
     }
     #[func]
@@ -670,12 +756,14 @@ mod tests {
     /// Something like speech at 48 kHz: a buzzing tone that glides, with four loud and quiet stretches a second.
     fn talk(secs: f32) -> Vec<f32> {
         let mut ph = 0.0;
-        (0..(secs * 48000.0) as usize).map(|i| {
-            let t = i as f32 / 48000.0;
-            ph += (130.0 + 30.0 * (TAU * 0.4 * t).sin()) / 48000.0;
-            let s: f32 = (1..14).map(|k| (TAU * ph * k as f32).sin() / k as f32).sum();
-            s * 0.12 * (0.55 - 0.45 * (TAU * 4.0 * t).cos())
-        }).collect()
+        (0..(secs * 48000.0) as usize)
+            .map(|i| {
+                let t = i as f32 / 48000.0;
+                ph += (130.0 + 30.0 * (TAU * 0.4 * t).sin()) / 48000.0;
+                let s: f32 = (1..14).map(|k| (TAU * ph * k as f32).sin() / k as f32).sum();
+                s * 0.12 * (0.55 - 0.45 * (TAU * 4.0 * t).cos())
+            })
+            .collect()
     }
     fn say(m: &mut Mouth, x: &[f32], key: bool, secret: bool) -> Vec<Vec<u8>> {
         let mut out = vec![];
@@ -742,7 +830,11 @@ mod tests {
         let whole = hear(&mut Ear::new(1), &p, |_| false);
         let mut e = Ear::new(1);
         let y = hear(&mut e, &p, |i| i % 10 == 7);
-        assert!(e.count.mended > e.count.guessed && e.count.mended + e.count.guessed >= p.len() as i64 / 10 - 1, "{:?}", e.count);
+        assert!(
+            e.count.mended > e.count.guessed && e.count.mended + e.count.guessed >= p.len() as i64 / 10 - 1,
+            "{:?}",
+            e.count
+        );
         let ratio = loud(&y[16000..80000]) / loud(&whole[16000..80000]);
         assert!((0.9..1.1).contains(&ratio), "{ratio}");
         // no holes: the quietest 20 ms is not quieter than without loss
@@ -770,12 +862,20 @@ mod tests {
         assert!(!e.push(&[]) && !e.push(&[1, 2]) && !e.push(&[0; 2000]) && !e.push(&[7; 40]));
         let n: usize = std::env::var("FUZZ").ok().and_then(|x| x.parse().ok()).unwrap_or(4000);
         let mut s = 1u32;
-        let mut r = |n: usize| { s = s.wrapping_mul(747796405).wrapping_add(2891336453); (s >> 8) as usize % n };
+        let mut r = |n: usize| {
+            s = s.wrapping_mul(747796405).wrapping_add(2891336453);
+            (s >> 8) as usize % n
+        };
         for i in 0..n {
             let mut b = p[r(p.len())].clone();
             match i % 3 {
                 0 => b[HEAD + 1..].iter_mut().for_each(|v| *v = r(256) as u8),
-                1 => for _ in 0..3 { let k = r(b.len()); b[k] = r(256) as u8 },
+                1 => {
+                    for _ in 0..3 {
+                        let k = r(b.len());
+                        b[k] = r(256) as u8
+                    }
+                }
                 _ => b.truncate(r(b.len() - 1) + 2),
             }
             b[1] = (i % 251) as u8;
@@ -791,7 +891,8 @@ mod tests {
             let tone = |hz: f64| {
                 let mut d = Down::new(rate);
                 let mut y = vec![];
-                let x: Vec<f32> = (0..rate as usize).map(|i| (std::f64::consts::TAU * hz * i as f64 / rate).sin() as f32).collect();
+                let x: Vec<f32> =
+                    (0..rate as usize).map(|i| (std::f64::consts::TAU * hz * i as f64 / rate).sin() as f32).collect();
                 x.chunks(777).for_each(|c| d.run(c.iter().copied(), &mut y));
                 assert!((15900..=16000).contains(&y.len()), "{rate}: {}", y.len());
                 loud(&y[2000..15000])

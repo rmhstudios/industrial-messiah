@@ -110,6 +110,7 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | Game | **On screen** |  |
 | Game | **First person on foot** |  |
 | Game | **First person in vehicles** |  |
+| Game | **Always see yourself in third person** | The camera comes closer when something is between you and it. Off: it stays back. |
 | Game | **Compass turns with you** |  |
 | Game | **Map turns with you** |  |
 | Controls | **Mouse sensitivity** |  |

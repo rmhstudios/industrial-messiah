@@ -133,7 +133,7 @@ jobs:
           path: |
             ~/godot
             ~/.local/share/godot/export_templates
-          key: godot-templates-${{ env.GODOT_VERSION }}
+          key: godot-debug-templates-${{ env.GODOT_VERSION }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0, what Godot made of the models, pictures and sounds. An older one will do: only what has changed is made anew
         with: { path: .godot, key: "import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import') }}", restore-keys: 'import-${{ env.GODOT_VERSION }}-' }
       - run: tools/ci/stamp.sh ${{ needs.number.outputs.version }} ${{ needs.number.outputs.news }}
@@ -142,7 +142,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: mac_shaders, key: 'mac-shaders-${{ github.run_id }}-0', restore-keys: mac-shaders- }
       - name: Export   # or GitHub shows the first line, and that is only for the Mac
-        env: { GH_TOKEN: "${{ github.token }}" }   # for mac_shaders.sh
+        env: { GH_TOKEN: "${{ github.token }}", ERRORS: "${{ needs.number.outputs.news == 'latest' && '1' || '' }}" }   # the first for mac_shaders.sh. Early builds write down errors in scripts, see tools/export.sh
         run: |
           [ ${{ matrix.preset }} != macOS ] || tools/ci/mac_shaders.sh
           tools/ci/import.sh
@@ -176,7 +176,7 @@ jobs:
   # newer one in its own place: every player gets the next version by that.
   one-file:
     name: ${{ matrix.name }}
-    needs: export
+    needs: [number, export]
     if: ${{ !cancelled() && needs.export.result == 'success' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -195,6 +195,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: build }
       - run: ${{ matrix.run }}
+        env: { ERRORS: "${{ needs.number.outputs.news == 'latest' && '1' || '' }}" }   # what one.sh looks for
 
   # Only after a change to a shader or a new Godot version. This build takes the place of the one from Linux, and what was compiled is kept
   # for the next push to the same pull request.

@@ -307,7 +307,7 @@ No trial can be had:
 - when you have already defeated its captain in this garden, or his keep does not stand,
 - while a trial with another house is agreed.
 
-The trial holds for 30 minutes of play. It ends when you defeat him, when all of you who are in the keep have died, when the time is up, or when a war comes of something else. A fight with him that has begun is not cut off by the time.
+The trial holds for 30 minutes of play. It ends when you defeat him, when all of you who are in the keep have died, when the time is up, or when a war comes of something else. The time stands still while you fight him.
 
 - Only his defeat is allowed by it. Works and fortresses of the house are still attacked only in a war.
 - The garrison of the keep fights as ever.

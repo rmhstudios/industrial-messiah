@@ -110,8 +110,9 @@ func _trial_second() -> void:
 	if s.players.is_empty(): return
 	var folk := keeps.within(h)
 	if not folk.is_empty() and folk.all(func(p: Sim.P): return p.dead > 0.0): _end_trial("You were beaten. The trial of arms with the %s is over"); return
-	trial.left = maxf(1.0 if keeps.fighting(h) else 0.0, trial.left - 1.0)
-	if trial.left <= 0.0 and not keeps.fighting(h): _end_trial("The time for the trial of arms with the %s is over")
+	if keeps.fighting(h): trial.left = maxf(trial.left, 120.0); return   # and enough is left to walk back in if another machine takes over the world meanwhile
+	trial.left -= 1.0
+	if trial.left <= 0.0: _end_trial("The time for the trial of arms with the %s is over")
 
 # ---------------------------------------------------------------- how it ends
 ## Their favour has risen to neutral or better, see `Wrath.move`.

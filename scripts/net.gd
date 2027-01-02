@@ -26,7 +26,7 @@ var _lan: PacketPeerUDP; var _lan_t := 0.0; var upnp_status := ""; var host_labe
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; (multiplayer as SceneMultiplayer).server_relay = false   # nobody talks to anyone but the host
-	multiplayer.peer_disconnected.connect(func(id): if sim: _gone(id, "left"); sim.leave(id); _lose(id)); get_tree().auto_accept_quit = false   # a closed window asks us first, see `_may_close`
+	multiplayer.peer_disconnected.connect(_goes); left.connect(func(id): if sim: _gone(id, "left"); sim.leave(id); _lose(id)); get_tree().auto_accept_quit = false   # a closed window asks us first, see `_may_close`
 	multiplayer.peer_connected.connect(_be_patient)
 	multiplayer.connected_to_server.connect(func(): reached = GREETED; _heard = ms(); _hello.rpc_id(1, my_name, ("%s %s %s %s" % [Data.VERSION, "-", build(), ticket]).strip_edges()))
 	multiplayer.connection_failed.connect(func(): _fail(NOBODY % _joined, true))
@@ -53,16 +53,27 @@ func _look_back() -> void:
 ## Nor does it keep anything back. When the round trip gets longer than it was, ENet throws away up to 31 of 32 packets that are not reliable, and
 ## goes on with that for seconds, in which others stand still. 5000: as ENet has it. 32: at once back to full. 0: it never slows down. What that costs: docs/NETWORKING.md.
 func _be_patient(id: int) -> void:
+	if OS.get_thread_caller_id() != OS.get_main_thread_id(): _came.append(id); return   # see _meanwhile
 	var q := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id); q.set_timeout(32, PATIENCE, LONGEST); q.throttle_configure(5000, 32, 0)
 
-## Does work that takes seconds in one go and answers the host meanwhile, from a thread. Else the host measures those seconds as the
-## round trip, and sends whatever is lost afterwards again only after 10 to 20 s: no order and no message arrives until then.
-## What comes in is kept and handed out afterwards. `_wire` keeps `send` and the thread apart.
-## A host that leaves meanwhile: `peer_disconnected` comes on the thread, so what is connected to it must not touch nodes. `server_disconnected`
-## comes afterwards and on the main thread, so the guest is told when their world is done.
+## Does work that takes seconds in one go and answers the others meanwhile, from a thread: a guest the host, a host who builds a world their guests. Else
+## the other side measures those seconds as the round trip, and sends whatever is lost afterwards again only after 10 to 20 s: no order and no message
+## arrives until then, or the line is given up. What comes in is kept and handed out afterwards. `_wire` keeps what we send and the thread apart.
+## Somebody comes or leaves meanwhile: `peer_connected` and `peer_disconnected` come on the thread, where even `multiplayer` is out of reach, so nothing that
+## touches the world or a node may be connected to them. Who came gets our patience afterwards. Who left is told by `left`: always on the main thread,
+## and never in the middle of the work. So is `server_disconnected`: a guest is told when their world is done.
+signal left(id: int)
+var _went := PackedInt32Array()   ## who left meanwhile
+var _came := PackedInt32Array()   ## who called meanwhile
+func _goes(id: int) -> void:
+	if OS.get_thread_caller_id() == OS.get_main_thread_id(): left.emit(id)
+	else: _went.append(id)
 var _wire := Mutex.new()
 func _meanwhile(work: Callable) -> void:
+	if sim and not online: work.call(); return   # alone
 	var p := multiplayer.multiplayer_peer; var busy := [true]; var th := Thread.new(); th.start(_answer_for_us.bind(p, busy)); work.call(); busy[0] = false; th.wait_to_finish(); _frame = ms()   # we have not stood still
+	var c := _came; _came = PackedInt32Array(); for id in c: if _alive(id): _be_patient(id)
+	var l := _went; _went = PackedInt32Array(); for id in l: left.emit(id)
 func _answer_for_us(p: MultiplayerPeer, busy: Array) -> void:
 	var n := 0; if p == null: return   # nobody to answer: the line is gone
 	while busy[0]:
@@ -75,9 +86,10 @@ var hold := false: set = _held
 var _late := []
 func _held(x: bool) -> void:
 	hold = x; if x: return
-	var l := _late; _late = []; for q in l: message.emit(q[0], q[1])
+	var l := _late; _late = []; for q in l: _hand(q[0], q[1])
 func _hand(msg: String, data: Variant) -> void:
 	if hold: _late.append([msg, data])
+	elif msg == "welcome" and sim: _meanwhile(message.emit.bind(msg, data))   # our own world is built in there, and others may be here already
 	else: message.emit(msg, data)
 
 ## Seconds since the last word from the host, for a guest. Counted from the first `state` on, so not while the world is built, else -1.
@@ -327,7 +339,7 @@ func _said(r: int) -> void:
 	var why := misfit(version); if why != "": _turn_away(id, why); return
 	if keeper: keeper.greet(id, version.get_slice(" ", 3)); return
 	_door[id] = [Crypto.new().generate_random_bytes(16), name.left(40)]; _msg.rpc_id(id, "lock", [_door[id][0], sim.mark()])
-	_wait(10.0).connect(func(): if _door.has(id): _turn_away(id, "No answer from you"))
+	await _wait(10.0); if _door.has(id): _turn_away(id, "No answer from you")
 
 ## Raise it by hand when a message changes, comes or goes and `Sim.PARTS` stays the same. Several builds can carry one version number, and two that
 ## speak differently must not play together: the older one would miss buildings without a word.
@@ -387,7 +399,11 @@ func _show(b: PackedByteArray) -> PackedByteArray:
 	return PackedByteArray()
 
 ## Seconds on the wall. `host_timescale` is about the world: a line is as slow as it was, and guessing a password must not get ten times quicker.
-func _wait(sec: float) -> Signal: return get_tree().create_timer(sec, true, false, true).timeout
+## A timer counts the frame in which it is made in full, and that one may have taken 10 s: a host draws their world for the first time and hears only then who
+## has called. So the clock decides, else a guest who has just said hello is turned away in the same frame.
+func _wait(sec: float) -> void:
+	var end := Time.get_ticks_msec() + int(sec * 1000.0)
+	while Time.get_ticks_msec() < end: await get_tree().create_timer((end - Time.get_ticks_msec()) * 0.001, true, false, true).timeout
 func _turn_away(id: int, why: String) -> void:
 	_door.erase(id); if sim == null or not _alive(id): return
 	if dedicated: Note.info("SERVER", "turned someone away: " + why)
@@ -508,12 +524,13 @@ func _emit(msg: String, data: Variant, peer := 0) -> void:
 	for id in (ready_peers if peer <= 0 else {peer: true}):
 		if id == -peer: continue
 		if id == 1 and not dedicated: _hand(msg, data); continue
-		if not ready_peers.has(id) or not _alive(id): continue
+		_wire.lock(); if not ready_peers.has(id) or not _alive(id): _wire.unlock(); continue
 		var world := msg in ["welcome", "yours"]; if n == 0: b = var_to_bytes([msg, data]); n = b.size(); if n > BIG or world: b = b.compress(FileAccess.COMPRESSION_ZSTD)
 		if world:
 			_load[id] = [b, n, 0, [], 1 << 30]; for i in AHEAD: _next(id)
 		elif n > BIG: _zip.rpc_id(id, b, n)
 		else: _msg.rpc_id(id, msg, data)
+		_wire.unlock()
 ## Everything larger goes compressed: a world to a sixth.
 const BIG := 400; const HUGE := 1 << 26; const STREAMS := 1 << 21   ## bytes. The last: two for each tile of a garden that is nothing but streams
 @rpc("authority", "reliable") func _zip(b: PackedByteArray, n: int) -> void:

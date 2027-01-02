@@ -60,6 +60,10 @@ func found(pattern: String, at := "res://scripts") -> Dictionary:
 func test_hostile_sizes() -> void:
 	var net = Net.get_script().new(); var got := []; net.belts.connect(func(q): got.append(q)); var raw := PackedByteArray([1, 2, 3, 4]); net._belts(raw.compress(FileAccess.COMPRESSION_ZSTD), 4); ok(got == [raw], "streams arrive")
 	net._belts(raw.compress(FileAccess.COMPRESSION_ZSTD), 1500000000); net._belts(raw, -1); ok(got.size() == 1, "none of a size nobody has"); net.free()
+func test_flood_refused() -> void:
+	var net = Net.get_script().new(); var s := Sim.new(1); var got := []; s.emit = func(m, d, to = 0): if m in ["chat", "toast"]: got.append([m, to]); d.size()
+	net.sim = s; var p := s.join(7, "A"); got.clear(); for i in 50: net._asks(7, "chat", ["hello"])
+	ok(got.count(["chat", 0]) == 10 and got.count(["toast", 7]) == 1, "the crew reads ten, the writer is told: %s" % [got]); ok(p.seq == 50, "every one is counted: %d" % p.seq); net.sim = null; net.free()
 
 ## The save of every minute looks for a frame that has time for it.
 func test_save_waits() -> void:

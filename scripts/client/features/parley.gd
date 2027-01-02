@@ -203,7 +203,7 @@ func draw_page(c: Control) -> void:
 	w.hud._head(c, "The great houses"); _ui = {}
 	if said == "": said = greeting(house)
 	stage.look(house, house in told.down)
-	var row := UI.h(16); c.add_child(row); row.add_child(_left()); var right := UI.v(6); right.custom_minimum_size.x = RIGHT; row.add_child(right)
+	var row := UI.h(16); c.add_child(row); row.add_child(_left()); var right := UI.v(3); right.custom_minimum_size.x = RIGHT; row.add_child(right)
 	right.add_child(_tabs()); right.add_child(_standing()); right.add_child(_running())
 	if asking: right.add_child(_question(c))
 	elif sending: right.add_child(w.feature("envoys").sheet(c, RIGHT))

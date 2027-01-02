@@ -61,7 +61,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/online.gd`, `scripts/account.gd`, `scripts/crossing_line.gd`, `scripts/errand.gd` | Worlds that live on RMH Studios and pass from host to host, signing in there, the way through the site's crossing, one request. Read "Online worlds" in `docs/NETWORKING.md`. The site's side: `docs/hosted-worlds.md` in its repo |
 | `scripts/sim/passing.gd` | What goes along when another machine takes over a world that people are in |
 | `scripts/core.gd`, `tools/ci/pck.py one` | Windows as one single exe: the Rust core inside it, and how it gets onto the disk |
-| `scripts/update.gd` | The game updates itself: asks GitHub, loads, unpacks. `scripts/core.gd` swaps at the next start. Read "Updates" in `docs/ARCHITECTURE.md` |
+| `scripts/update.gd` | The game updates itself: asks GitHub, loads, unpacks. `scripts/core.gd` swaps at the next start. `scripts/pieces.gd`: only what is new is loaded. Read "Updates" in `docs/ARCHITECTURE.md` |
 | `scripts/sim/parts/harbour.gd`, `scripts/ships.gd` | Ships that trade goods with the gardens of friends, and who speaks of them with the site. Read "Ships between gardens" in `docs/NETWORKING.md` first. The site's side: `docs/harbours.md` in its repo |
 | `scripts/cloud.gd` | The player's own worlds on their account, so that they go on with them on any computer. Read "Worlds on the account" in `docs/NETWORKING.md` first |
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |

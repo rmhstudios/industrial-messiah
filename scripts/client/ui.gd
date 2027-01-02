@@ -97,6 +97,15 @@ static func faces(b: Button, on := false, cut := 9.0) -> void:
 ## Rows of a list without gaps, which has no room for a line round each. on: chosen by the keys.
 static func row(b: Button, on := false) -> void:
 	for q in [["normal", WARM if on else Color.TRANSPARENT], ["hover", Color("ffdf9c") if on else WARM], ["pressed", Color("ffe2a8")]]: b.add_theme_stylebox_override(q[0], box(q[1], 4, Vector2(14, 2), "flat", SPICE if on else Color.TRANSPARENT))
+## A heading or a row that opens and shuts what is below it, with a point that says which: down for open, aside for shut.
+static func fold(t: Control, open: bool, f: Callable, what: String) -> Button:
+	var b := Button.new(); b.custom_minimum_size.y = 34; b.focus_mode = Control.FOCUS_NONE; row(b); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; b.set_meta("what", what); b.pressed.connect(func(): Sfx.play("click"); f.call())
+	var r := h(8); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 10; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(r); var s := Fold.new(); s.open = open; r.add_child(s); b.set_meta("sign", s); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(t); return b
+class Fold extends Control:
+	var open := true:
+		set(x): open = x; queue_redraw()
+	func _init() -> void: custom_minimum_size = Vector2(14, 14); size_flags_vertical = Control.SIZE_SHRINK_CENTER; mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void: draw_colored_polygon(PackedVector2Array([Vector2(1, 3), Vector2(13, 3), Vector2(7, 12)] if open else [Vector2(3, 1), Vector2(12, 7), Vector2(3, 13)]), UI.BONE)
 static func button(t: String, f: Callable, primary := false, size := 14, pad := Vector2(14, 8)) -> Button:
 	var b := Button.new(); b.text = t; b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_override("font", font("body", 600, 1)); b.add_theme_font_size_override("font_size", size); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var c := SPICE if primary else INK; var ink := BONE; for q in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]: b.add_theme_color_override(q, ink)
@@ -232,7 +241,6 @@ static func clock(sec: float) -> String: var s := int(maxf(0.0, sec)); return "%
 static func appear(c: Control, from := Vector2(0, 14), t := 0.28) -> void:
 	c.modulate.a = 0.0; var p := c.position; c.position = p + from; var w := c.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); w.tween_property(c, "modulate:a", 1.0, t); w.tween_property(c, "position", p, t)
 
-## Item glyph drawn from primitives: heap, bar, drum or crystal in the item's own colour.
 ## The tiers of a thing: how high it stands, of how high it goes.
 static func pips(have: int, of: int) -> Pips: var p := Pips.new(); p.of = of; p.have = have; p.custom_minimum_size = Vector2(14.0 * of, 14); p.size = p.custom_minimum_size; p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; return p
 class Pips extends Control:
@@ -251,15 +259,9 @@ class Chip extends Control:
 	## The good whose picture the mouse points at, "" if there is none.
 	static func under(v: Viewport) -> String: var c := v.gui_get_hovered_control(); return c.item if c is Chip and not Pad.on else ""
 	func _draw() -> void: UI.good(self, item, Rect2(Vector2.ZERO, size))
-## A good as a small picture, in the form it has in the world: a crystal, a heap, bars or a drum. While something draws itself.
+## A good as a small picture, each in a shape of its own, see Goods. While something draws itself.
 static func good(on: CanvasItem, item: String, r: Rect2, a := 1.0) -> void:
-	var s := minf(r.size.x, r.size.y); var o := r.position + (r.size - Vector2(s, s)) * 0.5; var c := Color(Data.ITEMS[item].color, a); var hi := c.lightened(0.35); var lo := c.darkened(0.3); var P := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * s
-	match BuildView.SHAPES.get(item, 0):
-		1: on.draw_colored_polygon(PackedVector2Array([P.call(.04, .84), P.call(.30, .42), P.call(.50, .20), P.call(.74, .46), P.call(.96, .84)]), c); on.draw_colored_polygon(PackedVector2Array([P.call(.04, .84), P.call(.30, .42), P.call(.50, .20), P.call(.46, .84)]), hi)
-		2: for q in [[.10, .58], [.38, .30]]: on.draw_colored_polygon(PackedVector2Array([P.call(q[0], q[1] + .26), P.call(q[0] + .10, q[1]), P.call(q[0] + .44, q[1]), P.call(q[0] + .54, q[1] + .26)]), c if q[1] > .4 else hi)
-		3: on.draw_rect(Rect2(P.call(.24, .20), Vector2(.52, .64) * s), c); on.draw_rect(Rect2(P.call(.24, .20), Vector2(.18, .64) * s), hi); on.draw_rect(Rect2(P.call(.20, .14), Vector2(.60, .10) * s), lo)
-		4: on.draw_colored_polygon(PackedVector2Array([P.call(.04, .52), P.call(.24, .30), P.call(.48, .24), P.call(.72, .44), P.call(.96, .22), P.call(.90, .52), P.call(.96, .82), P.call(.72, .60), P.call(.48, .78), P.call(.24, .72)]), c); on.draw_colored_polygon(PackedVector2Array([P.call(.04, .52), P.call(.24, .30), P.call(.48, .24), P.call(.72, .44), P.call(.70, .52)]), lo); on.draw_circle(P.call(.21, .47), s * .045, hi)
-		_: on.draw_colored_polygon(PackedVector2Array([P.call(.50, .08), P.call(.90, .32), P.call(.90, .70), P.call(.50, .94), P.call(.10, .70), P.call(.10, .32)]), c); on.draw_colored_polygon(PackedVector2Array([P.call(.50, .08), P.call(.90, .32), P.call(.50, .54), P.call(.10, .32)]), hi); on.draw_colored_polygon(PackedVector2Array([P.call(.50, .54), P.call(.90, .32), P.call(.90, .70), P.call(.50, .94)]), lo)
+	var s := minf(r.size.x, r.size.y); Goods.draw(on, item, r.position + (r.size - Vector2(s, s)) * 0.5, s, a)
 ## Small signs in one line width, for a button or before a word. Each is an SVG path in a square of 24.
 const SIGNS := {
 	closer = "M12 5v14M5 12h14", farther = "M5 12h14", me = "M12 7a5 5 0 1 0 .01 0M12 2v5M12 17v5M2 12h5M17 12h5",

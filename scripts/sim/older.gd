@@ -26,7 +26,7 @@ static func bring(d: Dictionary, lost: Array = []) -> Dictionary:
 			1: _from_1(r)
 			2: _from_2(r)
 			6: _from_6(r)
-	_goals(r); _step(r); _days(r); _gifts_and_gear(r); _crook(r, lost); _ridden(r); _bonds(r)
+	_goals(r); _step(r); _days(r); _gifts_and_gear(r); _crook(r, lost); _ridden(r); _bonds(r); _won(r)
 	r.format = Sim.FORMAT
 	return r
 
@@ -85,3 +85,13 @@ static func _bonds(d: Dictionary) -> void:
 	var t: Dictionary = w.duplicate(); t.erase("w"); t.erase("grown"); t.bonds = 1
 	var coming := int(Wrath._num(t.get("coming"), -1.0, 3.0, -1.0)); t.lesson = coming >= 0 and d.get("raids_won", 0) <= 0; t.coming = coming if t.lesson else -1
 	d.parts = d.parts.duplicate(); d.parts.wrath = t
+
+## Captains and the crooked serpent gave nothing for good: one win for each that has been beaten here.
+static func _won(d: Dictionary) -> void:
+	if d.parts.get("boons") is Dictionary: return
+	var won := {}; var keeps: Variant = d.parts.get("keep"); var serpent: Variant = d.parts.get("serpent")
+	if keeps is Dictionary:
+		for id in Keeps.IDS:
+			var k: Variant = keeps.get(id); if k is Dictionary and ["given", "fallen", "own"].any(func(q): return is_same(k.get(q), true)): won[id] = 1   # as `keep` reads it
+	if serpent is Dictionary and is_same(serpent.get("tamed"), true): won.crooked = 1
+	if won: d.parts = d.parts.duplicate(); d.parts.boons = {won = won}

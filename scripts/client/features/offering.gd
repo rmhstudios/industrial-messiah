@@ -1,11 +1,15 @@
 extends Feature
 ## What is seen of the part `offering`: the goods the next rank asks for besides manna, what of them is given, and the giving at the scriptorium.
-## The card stands at the head of the Research window, the lintel shows the same in small (`HUD._owed_now`).
+## The card stands at the head of the Research window, the lintel shows the same in small (`HUD._owed_now`). The fight that a rank asks for stands with it.
 
 var given := {}; var at := 0   ## item -> how many were given, and the rank they are given for
 var _asked := {}               ## number of a request -> [rank, {item: given once the host has done it}]
+var can_fight := 0; var felled := []; var tamed := false   ## of this garden, as the host says: a guest does not know which keeps it never gets
 
-func hello(d: Dictionary) -> void: given = d.get("given", {}).duplicate(); at = w.st.level + 1
+func hello(d: Dictionary) -> void: given = d.get("given", {}).duplicate(); at = w.st.level + 1; state(d)
+func state(d: Dictionary) -> void: can_fight = d.get("can", 0); felled = d.get("felled", []); tamed = d.get("tamed", false)
+## The fight still wanting for that rank, {} for none.
+func foe(rank: int) -> Dictionary: return Offering.foe(rank, felled.size(), can_fight, tamed)
 func on(m: String, d: Variant) -> bool:
 	if m != "offered": return false
 	given = d[0].duplicate(); at = d[1]; w.hud.refresh(); return true
@@ -54,6 +58,9 @@ func card(v: Control, hud: Node) -> void:
 		var f := func() -> void: all.visible = waits(); all.disabled = hud.off("study") != 0.0 or can().is_empty()
 		f.call(); hud.live.append(f)
 	var row := UI.h(24); q.add_child(row)
+	var fight := UI.label("", 15, UI.AMBER); q.add_child(fight)
+	var told := func() -> void: var x := foe(w.st.level + 1); fight.visible = not x.is_empty(); fight.text = Offering.task(x) if x else ""
+	told.call(); hud.live.append(told)
 	for k: String in a:
 		var c := UI.h(12); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(c); var pic := icon(k, 56); pic.custom_minimum_size.x = 56; c.add_child(pic)
 		var t := UI.v(3); c.add_child(t); t.add_child(UI.label(Data.ITEMS[k].name, 15)); var line := UI.h(10); t.add_child(line)
